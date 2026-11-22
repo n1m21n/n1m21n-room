@@ -6,7 +6,8 @@ import { seo } from './seo.js';
 
 const OUT = path.resolve(import.meta.dirname, '../build-cache/review/stills');
 export default defineConfig({
-  build: { target: 'es2022' },
+  // three.js in its own chunk: it changes far less often than the room, so a visitor's cached copy survives our deploys
+  build: { target: 'es2022', chunkSizeWarningLimit: 700, rollupOptions: { output: { manualChunks: id => (id.includes('node_modules/three/') ? 'three' : undefined) } } },
   plugins: [seo(), {
     name: 'stills',
     configureServer(server) {

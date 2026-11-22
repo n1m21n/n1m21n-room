@@ -2,6 +2,15 @@
 
 Start here. Then read `BLUEPRINT_REVIEW.md` (review of the two Antigravity blueprints), `SIM_DESIGN.md`, `DATA_SOURCES.md`.
 
+## STATUS UPDATE (2026-11-22, instruments + nature room round)
+
+- Instruments (`site/src/instruments/`): one shared engine. `composer.js` writes a new 2-3 min piece per instrument per hour from the reference MIDI style; voices come from Infinite's nodes (Piano, String, Wind, Drum Sequencer). Piano, guitar (strummed), alto sax, flute, drum machine. Sax and flute sit on a stand clear of the other controls; the drum machine stays beside the vinyl.
+- Nature room (`site/src/nature.js`, `nature-sound.js`): a 6x6 m room at x -12 reached by portal. One head-tracked projection on all six faces, 6 scenes (forest, ocean, rain, aurora, desert, meadow) on the hour, a projector puck to change it locally, a bench to sit. Each scene has a synthesised soundscape, all about -21 dB RMS.
+- Poses: guitar pick grip and strum wrist, drum pads palm-down with wider hands, flute hand position from flute-teaching references.
+- Cleanup: removed unused `midi.js`; three.js split into its own chunk. SEO: `public/llms.txt` now wins over the generated one (it used to be overwritten by a stale copy in dist); llms.txt and the index about text describe the instruments and the nature room.
+- Gates: build OK, health 104/0, physics P1/P4/P6 0 fail, sim 48/0, Monte Carlo PASS, make_life rewritten. NOT committed, NOT deployed.
+- Next: the three chunk is still 738 kB (a size warning), so lazy-load the nature room and the instruments; add an art pass for the nature scenes at dusk.
+
 ## STATUS UPDATE (2026-10-18, round 7): short beats, breaks, shorter bouts: read `SIM_REVIEW.md` "Round 7"
 
 - `site/src/beats.js`: mood-picked 5-8 s seated beats every 25-55 s, plus `withBreaks`, which sends him on a 40-75 s trip every 5-10 min (wall clock, the same for every viewer). Max gap 9.2 min, enforced by `tests/beats.mjs` (≤ 10).

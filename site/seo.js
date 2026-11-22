@@ -102,7 +102,7 @@ function about({ links, albums, films, artworks }) {
   return `<main class="sr" id="about">
 <h2>Naman (n1m21n): electronic music producer and visual artist</h2>
 <p>${esc(BIO)}</p>
-<p>This site is an interactive 3D room: walk around, play his records on the turntable, read his books, watch films on the tv and visit a gallery of ${artworks} artworks.</p>
+<p>This site is an interactive 3D room: walk around, play his records on the turntable, read his books, watch films on the tv and visit a gallery of ${artworks} artworks. He plays piano, guitar, alto sax, flute and a drum machine, each a new piece composed live in the browser and voiced by Infinite's synth nodes, and a nature room projects a forest, ocean, rain, aurora, desert or meadow on every wall with its own soundscape.</p>
 <h3>Discography (15 Albums)</h3>
 <ul>${albums.map(a => li(a.links.spotify || a.links.apple_music || a.links.bandcamp || Object.values(a.links)[0], `${a.title} (${a.released.slice(0, 4)}, ${tracks(a)}) - IDM / Electronic`)).join('')}</ul>
 <h3>Streaming Platforms</h3>
@@ -203,7 +203,9 @@ export function seo() {
     },
     generateBundle() {
       const d = data();
-      for (const [fileName, source] of [['robots.txt', robots], ['sitemap.xml', sitemap()], ['llms.txt', llms(d)]])
+      // llms.txt: public/llms.txt is the hand-kept guide and wins; the generated one is only a fallback when it is missing
+      const own = fs.existsSync(path.resolve(import.meta.dirname, 'public/llms.txt'));
+      for (const [fileName, source] of [['robots.txt', robots], ['sitemap.xml', sitemap()], ...(own ? [] : [['llms.txt', llms(d)]])])
         this.emitFile({ type: 'asset', fileName, source });
     },
   };

@@ -19,8 +19,11 @@ import { GUITAR_AT, ACTS } from './acts.js';
 import { makeReading } from './reading.js';
 import { makeTelly } from './telly.js';
 import { makePortals } from './portal.js';
+import { buildNature, NATURE_ENTRY, SCENE_DOT } from './nature.js';
 import { makeDoors } from './doors.js';
 import { makeSfx } from './sfx.js';
+import { songFor } from './instruments/engine.js';
+import { sax as makeSax, flute as makeFlute, windStand, drumMachine, placeFlute, SAX_AT, ON_STAND } from './instruments/props.js';
 import { makeRoutine, istNow, istClock, mood } from './routine.js';
 import { makeUtilityAI } from './sim/utility.js';
 import { makeSimCore } from './sim/core.js';
@@ -67,6 +70,16 @@ disc(SNAKE_BED.x, SNAKE_BED.z, SNAKE_BED.r);                    // its cushion
 solid(0.4, -3, 2.2, -2.45);                                     // record shelf
 solid(-0.95, -2.8, 0.35, -2.4);                                 // keyboard
 disc(2.55, -1.9, 0.28); disc(3.35, -2.5, 0.28); disc(3.5, -1.0, 0.24); disc(-3.36, 2.36, 0.4);
+// the new instruments (instruments/props.js): a sax + flute stand on the open floor left of the rug, well clear of every
+// other control (the music corner is full), and a drum machine on a record crate on the shelf beside the turntable
+// (built in his frame at the DRUMS station, so it stands where he does)
+const STAND_AT = [-1.75, 0.35], wstand = windStand(); wstand.position.set(STAND_AT[0], 0, STAND_AT[1]); room.add(wstand);
+const saxObj = makeSax(), fluteObj = makeFlute();
+const rackSax = () => { wstand.add(saxObj); saxObj.position.set(...ON_STAND.sax.pos); saxObj.rotation.set(0, ON_STAND.sax.rotY, 0); };
+const rackFlute = () => { wstand.add(fluteObj); fluteObj.position.set(...ON_STAND.flute.pos); fluteObj.rotation.set(0, 0, ON_STAND.flute.rotZ); };
+rackSax(); rackFlute();
+disc(STAND_AT[0], STAND_AT[1], 0.17);
+const DRUM_AT = [0.75, -2.13], dmach = drumMachine(); dmach.position.set(DRUM_AT[0], 0, DRUM_AT[1]); dmach.rotation.y = Math.PI; room.add(dmach);
 const F = furnish({ room, walls, solid, W: RW, D: RD });
 // wardrobe: back to the right wall between the lamp and the doorway, opening into the room (-x)
 const ward = makeWardrobe(); ward.group.position.set(RW / 2 - 0.05 - WD.d / 2, 0, 0); ward.group.rotation.y = -Math.PI / 2; room.add(ward.group);
@@ -83,6 +96,8 @@ const gallery = await buildGallery({ walls, solid });
 scene.add(gallery.group);
 const annex = buildAnnex({ walls, solid });                   // bathroom + kitchen off the corridor
 scene.add(annex.group);
+const nature = buildNature({ walls, solid });                 // the projection room, west of the house (portal only)
+scene.add(nature.group);
 
 boot.step(0.5, 'waking him up');
 const man = await loadMan();
@@ -148,6 +163,15 @@ const soon = what => () => toast(`${what} — coming next`);
 // halls are reached by portal: it opens in front of him, he steps through and out just inside the hall's way in
 const portals = makePortals({ scene, player, man, camera });
 const goHall = z => portals.go(z.entry.x, z.entry.z, z.entry.heading);
+// the nature room is not joined to the house: any walk between it and the rest goes through a portal, then on to the spot
+const ROOM_DOOR = { x: 0.3, z: 1.2, heading: 0 };
+const goTo0 = player.goTo;
+player.goTo = (x, z, o = {}) => {
+  if (portals.busy || nature.inside(player.pos) === nature.inside({ x, z })) return goTo0(x, z, o);
+  const e = nature.inside({ x, z }) ? NATURE_ENTRY : ROOM_DOOR;
+  portals.go(e.x, e.z, e.heading).then(() => goTo0(x, z, o));
+  return [x, z];
+};
 // pinboard timeline: eras are the gallery halls (pick one -> he walks into it); milestones link out
 const links = await (await fetch('/data/links.json')).json();
 const PIN = { x: -3.47, z: -0.38, heading: -Math.PI / 2, act: 'pin', out: [-3.1, -0.38] };
@@ -187,6 +211,14 @@ const GUITAR = {
   enter: () => { man.root.add(body); body.position.set(...GUITAR_AT.pos); body.rotation.set(0, 0, GUITAR_AT.rotZ); },
   leave: () => { gt.add(body); body.position.copy(rack.p); body.rotation.copy(rack.r); },
 };
+// sax and flute: he takes one off the stand and plays standing beside it, facing the rug; drums: at the crate
+const SAX = { x: -1.22, z: 0.4, heading: Math.PI / 2 + 0.35, act: 'sax', out: [-0.95, 0.75],
+  enter: () => { man.root.add(saxObj); saxObj.position.set(...SAX_AT.pos); saxObj.rotation.set(0, 0, 0); }, leave: rackSax };
+const FLUTE = { x: -1.22, z: 0.4, heading: Math.PI / 2 + 0.15, act: 'flute', out: [-0.95, 0.75],
+  enter: () => { man.root.add(fluteObj); placeFlute(fluteObj); }, leave: rackFlute };
+let windNext = 'sax';
+const windAct = () => { if (player.st.seated) return player.stand(); player.sit(windNext === 'sax' ? SAX : FLUTE); windNext = windNext === 'sax' ? 'flute' : 'sax'; };
+const DRUMS = { x: DRUM_AT[0], z: DRUM_AT[1], heading: Math.PI, act: 'drums', out: [DRUM_AT[0], -1.75] };
 // wardrobe: he opens it, runs a hand along the rail, turns round to show the look; the outfit panel (#card.fitc) picks
 // hat / upper / lower / shoes, a weekday's look or a shuffle. Every change spins him once; picks hold for today (IST)
 const WARD = { x: RW / 2 - 0.05 - WD.d - 0.42, z: 0, heading: Math.PI / 2, act: 'wardrobe', out: [RW / 2 - 1.4, 0],
@@ -243,6 +275,11 @@ const stations = [
   },
   { label: 'pet the snake', obj: snk.group, p: [0, 0], live: () => snk.head.position, r: 1.1, act: () => { snk.pet(); sfx.fx('hiss'); toast('sss…'); man.face('delighted'); } },
   { label: 'play guitar', seat: GUITAR, obj: gt, p: [GUITAR.x, GUITAR.z], face: [2.55, -1.9], r: 1.0, act: () => (player.st.seated ? player.stand() : player.sit(GUITAR)) },
+  // one control for the stand: each go alternates sax and flute (the label says which); the flute entry is hidden and only
+  // there so 'stand up' finds his seat and the act checks see both
+  { get label() { return 'play ' + windNext; }, seat: SAX, obj: wstand, p: [SAX.x, SAX.z], face: STAND_AT, r: 1.0, act: windAct },
+  { label: 'play flute', seat: FLUTE, obj: wstand, p: [FLUTE.x, FLUTE.z], face: STAND_AT, r: 1.0, hidden: true, act: windAct },
+  { label: 'drum machine', seat: DRUMS, obj: dmach, p: [DRUMS.x, DRUMS.z], face: [DRUM_AT[0], -2.7], r: 0.9, act: () => (player.st.seated ? player.stand() : player.sit(DRUMS)) },
   { label: 'play keys', seat: KEYS, obj: kb, p: [KEYS.x, KEYS.z], face: [-0.3, -2.6], r: 1.1, act: () => (player.st.seated ? player.stand() : player.sit(KEYS)) },
   { label: 'computer', seat: F.CHAIR, obj: [F.desk, F.chair], p: [F.CHAIR.x, F.CHAIR.z - 0.5], r: 1.0, act: () => (player.st.seated ? player.stand() : player.sit(F.CHAIR)) },
   { label: 'lie down', seat: F.BED, obj: F.bed, p: F.BED.out, face: [F.BED.x, -1.9], r: 1.2, act: () => (player.st.seated ? player.stand() : player.sit(F.BED)) },
@@ -258,6 +295,12 @@ for (const f of gallery.frames) stations.push({
       <p class="cap">${w.caption || 'untitled'}</p><p class="meta">${w.date}${w.url ? ` · <a href="${w.url}" target="_blank" rel="noopener">open post ↗</a>` : ''}</p>`);
   },
 });
+stations.push(
+  { get label() { return 'next scene · ' + nature.scene; }, obj: nature.projector, p: [nature.projector.position.x, nature.projector.position.z], face: [nature.projector.position.x, nature.projector.position.z], r: 1.0,
+    act: () => { nature.next(); sfx.fx('lamp'); } },
+  { label: 'sit and listen', seat: nature.seat, obj: nature.bench, p: nature.seat.out, face: [nature.seat.x, nature.seat.z], r: 1.0, act: () => (player.st.seated ? player.stand() : player.sit(nature.seat)) },
+  { label: 'back to the room', p: [NATURE_ENTRY.x + 0.2, NATURE_ENTRY.z], face: [NATURE_ENTRY.x - 1, NATURE_ENTRY.z], r: 0.9, act: () => showMarker(player.goTo(0.3, 1.2)) },
+);
 for (const b of gallery.benches) stations.push({ label: 'sit on the bench', seat: b.seat, obj: b.obj, p: b.seat.out, face: b.face, r: 1.1, act: () => (player.st.seated ? player.stand() : player.sit(b.seat)) });
 stations.push(...doors.stations());
 // annex: bathroom (wash, brush, loo, shower) and kitchen (tea, cook, fridge, eat at the table). The camera swings behind him for the private ones
@@ -282,7 +325,7 @@ stations.push(...doors.stations());
 const at = (seat, face) => ({ seat, at: seat.out || [seat.x, seat.z], face, start: () => player.sit(seat) });
 const atA = s => ({ ...at(s, [s.x + Math.sin(s.heading), s.z + Math.cos(s.heading)]), at: s.act === 'eat' ? s.out : [s.x, s.z] });   // annex: walks right up to it (the chair: beside it)
 // a visitor playing with an object is recorded as part of their visit (sim/nudges.js posts one summary when they leave)
-const NUDGE_OF = { 'play guitar': 'guitar', 'play keys': 'keys', records: 'records', 'watch tv': 'tv', 'pet the snake': 'snake', 'look outside': 'window', books: 'read', computer: 'work', eat: 'eat', 'make tea': 'tea', cook: 'cook', 'open the fridge': 'fridge',
+const NUDGE_OF = { 'play guitar': 'guitar', 'play sax': 'guitar', 'play flute': 'guitar', 'drum machine': 'records', 'play keys': 'keys', records: 'records', 'watch tv': 'tv', 'pet the snake': 'snake', 'look outside': 'window', books: 'read', computer: 'work', eat: 'eat', 'make tea': 'tea', cook: 'cook', 'open the fridge': 'fridge',
   shower: 'shower', 'brush teeth': 'brush', 'wash face': 'wash', 'use the loo': 'loo', wardrobe: 'dress', 'sit on the bench': 'bench', look: 'gallery_view', 'lie down': 'sleep', lamp: 'lamp', sit: 'sit', timeline: 'timeline',
   'make a call': 'phone_call', 'water the plant': 'water_plant', paint: 'art_refine' };   // every thing he can use
 const visitBonus = {};                                              // what this visitor's own play just did to his numbers, shown to them only (fades; cleared when he goes live)
@@ -295,17 +338,21 @@ for (const st of stations) {
     return r;
   };
 }
-// the piece he plays while seated at the keys or guitar: live, the one the shared life picked for his mood; hands on (or if the shared life
-// is elsewhere), one picked by the same mood weighting, once per sitting. sfx plays it note by note (sim/data/midi.gen.js has 238 of them)
+// the piece he plays while seated at an instrument. The life picks a reference piece for his mood (sim/data/midi.gen.js);
+// the note engine (instruments/) composes a new 2-3 minute piece in that mood, the same one for every visitor that hour, and
+// sfx plays it on Infinite's synth node sounds. Hands on (or if the shared life is elsewhere) the same mood weighting picks, once per sitting
+const INSTRUMENT_OF = { keys: 'piano', guitar: 'guitar', sax: 'sax', flute: 'flute', drums: 'drums' };
 let sitPiece = null, sitSeat = null;
 function playedPiece() {
-  const seat = player.st.seated, act = seat === KEYS ? 'keys' : seat === GUITAR ? 'guitar' : null;
-  if (!act) { sitSeat = null; return null; }
+  const seat = player.st.seated, act = seat?.act, inst = INSTRUMENT_OF[act];
+  if (!inst) { sitSeat = null; return null; }
   let core; try { core = SIM_MODE === 'life' ? simLife.at(Date.now()) : simCore; } catch { return null; }      // the life is still loading
-  let id = routine.mine && core.doing === act ? core.piece : null;
-  if (!id) { if (sitSeat !== seat) { sitSeat = seat; sitPiece = core.suggestPiece(act); } id = sitPiece; }
+  const lifeAct = act === 'keys' ? 'keys' : 'guitar';
+  let id = routine.mine && variant(core.doing) === act ? core.piece : null;
+  if (!id) { if (sitSeat !== seat) { sitSeat = seat; sitPiece = core.suggestPiece(lifeAct); } id = sitPiece; }
   const p = id && MIDI_PIECES[id]; if (!p) return null;
-  return { url: '/media/midi/' + p.file, tempo: 0.8 + 0.4 * p.target.arousal, vel: 0.65 + 0.5 * p.target.energy };
+  const song = songFor(id, p.target, inst); if (!song) return null;
+  return { id, inst, song, vel: 0.75 + 0.35 * p.target.energy };
 }
 const bench = gallery.benches[istNow().day % gallery.benches.length];
 const AS = annex.spots;
@@ -318,10 +365,18 @@ const SIM_LIVE = !!SIM_MODE;
 const SPOT_OF = { nap_bench: 'nap', gallery_view: 'bench', night_shower: 'shower', work_through: 'work', night_work: 'work', phone_call: 'phone', answer_phone: 'answer', write_letter: 'write',
   art_sketch: 'easel', art_refine: 'easel', art_render: 'easel', art_review: 'easel', water_plant: 'plant', greet_visitor: 'greet', roam: 'roam', run_indoors: 'roam', pace: 'pace',
   wall_bump: 'stumble', false_start: 'glance', build: 'work', gather: 'records' };
+// one instrument per hour for the life's 'guitar' (guitar, sax or flute) and, every other hour, the drum machine for
+// 'records': picked from the hour alone, so every visitor sees the same him (the sim itself is unchanged)
+function variant(w) {
+  const h = Math.floor(Date.now() / 3600e3);
+  if (w === 'guitar') return ['guitar', 'sax', 'flute'][h % 3];
+  if (w === 'records') return h % 2 ? 'drums' : 'records';
+  return w;
+}
 const MICRO = new Set(['yawn', 'stretch', 'sigh', 'fidget', 'sip', 'glance', 'stumble']);   // done where he stands; a seated him stays put
 const simChooser = SIM_MODE === 'life' ? {
   next(current, spots) {                                              // the canonical life's act right now; one with no spot leaves him where he is
-    const a = simLife.at(Date.now()).doing, w = SPOT_OF[a] || a;
+    const a = simLife.at(Date.now()).doing, w = variant(SPOT_OF[a] || a);
     if (MICRO.has(w) && (player.st.seated || current === w)) return null;
     return spots[w] ? w : null;
   },
@@ -365,7 +420,7 @@ function stepWalker(dt) {                                         // pace / roam
 const routine = makeRoutine({
   chooser: SIM_MODE === 'life' ? withBreaks(simChooser, { mood: beatMood }) : simChooser,   // every 5-10 min a short trip somewhere and back (beats.js)
   player, utility, toast: (...a) => toast(...a), spots: {
-    sleep: at(F.BED), work: at(F.CHAIR), keys: at(KEYS), guitar: at(GUITAR),
+    sleep: at(F.BED), work: at(F.CHAIR), keys: at(KEYS), guitar: at(GUITAR), sax: at(SAX), flute: at(FLUTE), drums: at(DRUMS),
     window: { ...at(WINDOW), start: lookOut },
     read: { ...at(reading.READ), start: () => reading.read() },
     ...(bench && { bench: at(bench.seat) }),
@@ -493,6 +548,7 @@ async function shoot(act, { t = 2.5, off = [1.2, 0.4, 2.4], look = 'chest', fov 
   const s = stations.find(s => s.seat?.act === act);
   beats.force(beat ?? '', 1.5); if (beat !== undefined && player.st.seated) player.stand();       // a beat (beats.js) from 1.5 s in; none unless asked
   if (s && player.st.seated !== s.seat) { if (player.st.seated) player.stand(); if (s.seat === reading.READ) reading.READ.book ||= { title: 'test' }; player.sit(s.seat); }
+  if (s?.seat && INSTRUMENT_OF[act]) { if (act === 'drums') await (await import('./instruments/composer.js')).loadGrooves(); s.seat.song = playedPiece()?.song || null; }   // hands on a real piece
   for (let k = 0; k < t; k += 1 / 30) { player.update(1 / 30, k); reading.update(); telly.update(false); annex.update(1 / 30, k, player, man); props.update(1 / 30, k, player, man, { paint }); }
   man.root.updateMatrixWorld(true);
   const V = THREE.Vector3, B = n => man.bones[n].getWorldPosition(new V());
@@ -547,7 +603,7 @@ const sim = {
     },
   },
 };
-window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
+window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
 let near = null;
 function pickStation() {
   const p = player.pos, h = player.st.heading;
@@ -555,7 +611,7 @@ function pickStation() {
   for (const s of stations) {
     if (s.live) { const q = s.live(); s.p[0] = q.x; s.p[1] = q.z; }
     const dx = s.p[0] - p.x, dz = s.p[1] - p.z, d = Math.hypot(dx, dz);
-    if (d > s.r) continue;
+    if (d > s.r || (s.hidden && player.st.seated !== s.seat)) continue;
     const facing = (dx * Math.sin(h) + dz * Math.cos(h)) / (d || 1);   // prefer what he's facing
     const score = d - facing * 0.6;
     if (score < bd) { bd = score; best = s; }
@@ -647,6 +703,7 @@ function toast(s, ms = 3500) { $('toast').textContent = s; $('toast').hidden = f
 // where am I
 function whereAmI(p) {
   if (Math.abs(p.x) < RW / 2 && Math.abs(p.z) < RD / 2) return 'the room';
+  if (nature.inside(p)) return 'nature room';
   const a = annex.zoneAt(p); if (a) return a.name;
   const z = gallery.zoneAt(p);
   return z ? (z.name === 'corridor' ? 'gallery →' : 'gallery · ' + z.title) : 'gallery';
@@ -656,6 +713,7 @@ function whereAmI(p) {
 const PLACES = () => [
   { name: 'the room', dot: PAL.mag, at: [0.3, 1.2] },
   ...annex.zones.map((z, i) => ({ name: z.name, dot: [PAL.teal, '#2B5C2E'][i], at: z.at })),
+  { name: 'nature room', dot: SCENE_DOT[nature.scene] || PAL.green, at: nature.zone.at },
   ...gallery.zones.filter(z => z.entry).map((z, i) => ({ name: 'gallery · ' + z.title, short: z.title, dot: [PAL.spiral, '#2FB59A', PAL.orange, '#7B6CF6', PAL.red][i % 5], at: [z.entry.x, z.entry.z] })),
 ];
 let lastClock = '';
@@ -761,6 +819,7 @@ renderer.setAnimationLoop(() => {
   if (k !== tick) { tick = k; boilNow = true; shared.uBoil.value = (k % 3) + 1; comp.mat.uniforms.uSeed.value = (k % 3) * 7.31; }
   if (!audio.paused) shelf.userData.spin.rotation.y = t * 3.5;     // 33⅓-ish; stops where it was when paused
   const arm = shelf.userData.arm; arm.rotation.y += ((audio.paused ? 0 : ARM_PLAY) - arm.rotation.y) * (1 - Math.exp(-2.5 * dt));   // tonearm swings onto the record
+  const piece = playedPiece(); if (player.st.seated) player.st.seated.song = piece?.song || null;   // the hands read the notes (acts.js)
   player.update(dt, t);
   if (routine.mine && !portals.busy) director.update(dt, { doing: routine.doing, walking: routine.walking });
   stream?.update(dt);
@@ -775,6 +834,8 @@ renderer.setAnimationLoop(() => {
   snk.update(dt, t, player.pos);
   if (marker.visible) { marker.scale.setScalar(1 + Math.sin(t * 6) * 0.12); if (!player.auto.pts) marker.visible = false; }
   gallery.update(player.pos);
+  nature.update(dt, player.pos);
+  if (nature.inside(player.pos) && player.st.view === 'third') player.st.pitch = Math.min(player.st.pitch, 0.14);   // in there the camera stays low: the horizon is the point
   try {                                                          // shadow-mode observation: never affects the site
     if (SIM_LIVE) { moodPanel.update(dt); liveUpdate(dt); }
     if (routine.doing !== simDoing) { simDoing = routine.doing; if (simDoing) simCore.onActStart(simDoing); }
@@ -789,6 +850,6 @@ renderer.setAnimationLoop(() => {
   const w = whereAmI(player.pos);
   if (w !== lastWhere) { lastWhere = w; hudPlace(w); }
   hudClock(); hudSky();
-  sfx.tick(dt, { piece: playedPiece(), player, emotion: posture.state, musicPlaying: !audio.paused, hard: w !== 'the room', night: night(), pressed: telly.TV.pressed, tvOn: telly.on, portal: portals.busy, doors: doors.all });
+  sfx.tick(dt, { piece, player, emotion: posture.state, musicPlaying: !audio.paused, hard: w !== 'the room', night: night(), pressed: telly.TV.pressed, tvOn: telly.on, portal: portals.busy, doors: doors.all, nature: { scene: nature.scene, level: nature.inside(player.pos) ? 1 : 0 } });
   comp.render(scene, camera);
 });

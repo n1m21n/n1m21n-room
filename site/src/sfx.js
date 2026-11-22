@@ -2,13 +2,13 @@
 // doors, switches and typing, a random take each time; everything else, and anything still loading, is synthesised with
 // Web Audio. A vinyl crackle runs under the room whenever no record is playing; footsteps, bumps, chairs, typing, keys, guitar, pages, doors, the portal, the remote, the snake and
 // the HUD each get a small effect. main.js calls tick() every frame with what is going on and fx(name) for one-offs.
-import { parseMidi } from './midi.js';
-import { MUSIC_EXTRA } from './sim/data/emotions.gen.js';
+import { makeVoices } from './instruments/voices.js';
+import { makeNatureSound } from './nature-sound.js';
 
 const KEY = 'n1m21n-sound';
 export function makeSfx() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, out = null, amb = null, white = null, water = null;
+  let ctx = null, out = null, amb = null, white = null, water = null, voices = null, nature = null;
   let muted = false;
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
@@ -21,7 +21,8 @@ export function makeSfx() {
     out.connect(comp); comp.connect(ctx.destination);
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
-    amb = crackle(); water = stream();
+    amb = crackle(); water = stream(); voices = makeVoices(ctx, out);
+    nature = makeNatureSound({ ctx, out, white, tone, hiss });
     loadTakes();
   }
   const wake = () => { init(); if (ctx?.state === 'suspended' && !document.hidden) ctx.resume(); };
@@ -69,14 +70,8 @@ export function makeSfx() {
     const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 3200;
     s.connect(fl).connect(g).connect(out); s.start(t);
   }
-  // soft electric piano: sine + a quieter octave that dies first
-  function epiano(f, t, gain) {
-    tone({ t, f, gain, a: 0.005, d: 1.4 });
-    tone({ t, f: f * 2, gain: gain * 0.35, a: 0.003, d: 0.35 });
-    tone({ t, f: f * 3, type: 'triangle', gain: gain * 0.08, a: 0.002, d: 0.12 });
-  }
   const hz = m => 440 * 2 ** ((m - 69) / 12);
-  // piano for real pieces: struck sine + bright partials that fade first; rings for the held length (+ a short tail)
+  // stand-in piano while the Infinite piano samples load: struck sine + bright partials that fade first; rings for the held length (+ a short tail)
   function piano(f, t, dur, vel) {
     const g = 0.05 * (0.35 + vel * 0.9), ring = Math.min(4.5, dur * 0.85 + 0.5);
     tone({ t, f, gain: g, a: 0.004, d: ring, lp: 2600 });
@@ -222,96 +217,7 @@ export function makeSfx() {
   for (const [k, f] of Object.entries(FX)) FX[k] = (...a) => { heard.push(k); if (heard.length > 60) heard.shift(); return REAL[k]?.(...a) || f(...a); };
 
   // ---------- emotion-mapped music at the stations (expandable MIDI banks + chord & guitar voicings per affective state)
-  const EMOTION_MUSIC = {
-    delighted: {
-      midi: ['/media/midi/happy-prelude.mid', '/media/midi/clair-de-lune.mid'],
-      tempo: 1.22, vel: 1.15,
-      keys: [[60, 64, 67, 71, 74], [55, 59, 62, 66, 69], [53, 57, 60, 64, 67], [55, 59, 62, 64, 67]], // Cmaj9 - Gmaj7 - Fmaj7 - G6
-      guitar: [[43, 47, 50, 55, 62, 67], [50, 57, 62, 66, 69], [48, 52, 55, 62, 67], [43, 47, 50, 55, 59, 67]], // G - Dadd9 - Cadd9 - G
-    },
-    curious: {
-      midi: ['/media/midi/curious-etude.mid', '/media/midi/clair-de-lune.mid'],
-      tempo: 1.08, vel: 1.0,
-      keys: [[50, 53, 57, 60, 64], [55, 59, 62, 64, 69], [48, 52, 55, 59, 62], [57, 62, 64, 69]], // Dm9 - G13 - Cmaj9 - A7sus4
-      guitar: [[40, 47, 52, 55, 59, 66], [48, 52, 55, 59, 64], [45, 52, 57, 60, 64], [50, 57, 62, 64]], // Em9 - Cmaj7 - Am - Dsus2
-    },
-    calm: {
-      midi: ['/media/midi/clair-de-lune.mid'],
-      tempo: 1.0, vel: 0.92,
-      keys: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 60], [55, 59, 62]], // Am - Fmaj7 - C - G
-      guitar: [[40, 47, 52, 55, 59, 64], [48, 52, 55, 60, 64], [43, 47, 50, 55, 59, 67], [50, 57, 62, 66]], // Em - C - G - D
-    },
-    neutral: {
-      midi: ['/media/midi/clair-de-lune.mid'],
-      tempo: 1.0, vel: 0.9,
-      keys: [[57, 60, 64], [53, 57, 60, 64], [48, 52, 55, 60], [55, 59, 62]],
-      guitar: [[40, 47, 52, 55, 59, 64], [48, 52, 55, 60, 64], [43, 47, 50, 55, 59, 67], [50, 57, 62, 66]],
-    },
-    uneasy: {
-      midi: ['/media/midi/uneasy-nocturne.mid'],
-      tempo: 0.92, vel: 0.85,
-      keys: [[53, 56, 60, 64], [52, 56, 59, 62, 65], [57, 60, 64, 68], [50, 54, 56, 60]], // Fm(maj7) - E7b9 - Am(maj7) - D7b5
-      guitar: [[40, 47, 52, 55, 59, 64], [41, 48, 53, 57, 60, 64], [45, 52, 57, 60, 64], [47, 54, 57, 59, 63]], // Em - Fmaj7 - Am - B7
-    },
-    dazed: {
-      midi: ['/media/midi/dazed-drift.mid'],
-      tempo: 0.76, vel: 0.72,
-      keys: [[52, 55, 59, 62, 66], [48, 52, 55, 59], [45, 52, 55, 59, 60], [47, 52, 54, 59]], // Em9 - Cmaj7 - Am9 - B7sus4
-      guitar: [[45, 52, 55, 60, 64], [50, 57, 60, 65], [40, 47, 52, 55, 59], [45, 52, 57, 60]], // Am7 - Dm7 - Em7 - Am
-    },
-    given_up: {
-      midi: ['/media/midi/tired-lullaby.mid'],
-      tempo: 0.68, vel: 0.65,
-      keys: [[45, 52, 57, 60], [41, 48, 53, 57], [50, 53, 57, 60], [40, 47, 52, 56]], // Am - F - Dm7 - E
-      guitar: [[45, 52, 57, 60], [50, 57, 62, 65], [40, 47, 52, 55], [45, 52, 57, 60]], // Am - Dm - Em - Am
-    },
-  };
-  for (const [name, x] of Object.entries(MUSIC_EXTRA)) if (!EMOTION_MUSIC[name] && EMOTION_MUSIC[x.like]) EMOTION_MUSIC[name] = { ...EMOTION_MUSIC[x.like], tempo: x.tempo, vel: x.vel };   // generated emotions borrow a bank
-  const midiCache = new Map();
-  let song = null, activeMidiUrl = null;
-  function loadSong(emotionName = 'calm') {
-    const bank = EMOTION_MUSIC[emotionName] || EMOTION_MUSIC.calm;
-    const urls = bank.midi || ['/media/midi/clair-de-lune.mid'];
-    const targetUrl = urls[0];
-    if (midiCache.has(targetUrl)) { song = midiCache.get(targetUrl); activeMidiUrl = targetUrl; return; }
-    if (activeMidiUrl === targetUrl) return;
-    activeMidiUrl = targetUrl;
-    fetch(targetUrl).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(b => {
-      const parsed = parseMidi(b);
-      midiCache.set(targetUrl, parsed);
-      song = parsed;
-    }).catch(() => {
-      // Fallback to clair-de-lune.mid if custom emotion midi file is not yet on disk
-      const fb = '/media/midi/clair-de-lune.mid';
-      if (midiCache.has(fb)) { song = midiCache.get(fb); return; }
-      fetch(fb).then(r => r.arrayBuffer()).then(b => {
-        const parsed = parseMidi(b);
-        midiCache.set(fb, parsed);
-        if (!song?.notes) song = parsed;
-      }).catch(() => {});
-    });
-  }
-  function registerMidi(emotionName, url) {
-    if (!EMOTION_MUSIC[emotionName]) EMOTION_MUSIC[emotionName] = { ...EMOTION_MUSIC.calm, midi: [] };
-    EMOTION_MUSIC[emotionName].midi = [url, ...(EMOTION_MUSIC[emotionName].midi || [])];
-  }
-  function strum(i, down, emotionName = 'calm') {
-    heard.push('strum');
-    const bank = EMOTION_MUSIC[emotionName] || EMOTION_MUSIC.calm;
-    const gChords = bank.guitar || EMOTION_MUSIC.calm.guitar;
-    const vel = bank.vel || 1.0;
-    const t = now(), notes = gChords[i % gChords.length], ord = down ? notes : [...notes].reverse().slice(0, 4);
-    const spread = 0.014 / (bank.tempo || 1.0);
-    ord.forEach((m, k) => pluck(hz(m), t + k * spread, (down ? 0.16 : 0.09) * vel));
-  }
-
-  // the piece the sim chose for what he is feeling (core.pickPiece / suggestPiece): fetched once, then played note by note
-  const pend = new Set();
-  function songAt(url) {
-    if (midiCache.has(url)) return midiCache.get(url);
-    if (!pend.has(url)) { pend.add(url); fetch(url).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => { if (b) midiCache.set(url, parseMidi(b)); }).catch(() => {}); }
-    return null;
-  }
+  let song = null;                                                   // the piece playing now (dev / tests)
   function playSong(sg, sp, u, t, tempo, velScale, voice) {          // on the audio clock, looped, scaled by the piece's own tempo and loudness
     const L = sg.length + 3, at = (sp.tt ?? u * tempo) - 0.6 * tempo, loop = Math.floor(Math.max(0, at) / L), pos = at - loop * L;
     if (seen.song !== sg) { seen.song = sg; seen.loop = -1; }
@@ -326,11 +232,13 @@ export function makeSfx() {
     if (!ctx || ctx.state !== 'running') return;
     const t = now(), p = s.player, st = p.st, sp = st.seated;
     // vinyl bed under silence
-    const want = muted || s.musicPlaying ? 0 : 0.22;
+    const inNature = (s.nature?.level || 0) > 0.5;
+    const want = muted || s.musicPlaying || inNature ? 0 : 0.22;
     if (s.musicPlaying && !seen.music && !muted) FX.needle();               // needle drops into the lead-in groove
     seen.music = s.musicPlaying;
     if (want !== seen.ambT) { seen.ambT = want; amb.gain.setTargetAtTime(want, t, want ? 0.8 : 0.25); }
-    if (muted) { if (water) pour(0); return; }
+    if (muted) { if (water) pour(0); nature?.update(dt, { level: 0 }); return; }
+    nature?.update(dt, { scene: s.nature?.scene, level: (s.nature?.level || 0) * (s.musicPlaying ? 0.4 : 1) });
 
     // water: whichever act has it running (the act's clock; acts.js)
     const wu = sp?.t || 0;
@@ -359,44 +267,21 @@ export function makeSfx() {
     }
     if (sp) {
       const u = sp.t || 0;
-      const emoFace = s.emotion?.face || st.faceNow || 'calm';
-      const bank = EMOTION_MUSIC[emoFace] || EMOTION_MUSIC.calm;
       switch (sp.act) {
         case 'desk':                                               // typing in bursts, now and then a space
           if (t > seen.next && u > 0.5) { const sp_ = Math.random() < 0.12; FX.key(sp_); seen.next = t + (Math.random() < 0.08 ? rnd(0.5, 1.2) : rnd(0.07, 0.17)); }
           break;
-        case 'keys': {                                             // emotion-mapped MIDI piece or affective chord progression
-          const ps = s.piece && songAt(s.piece.url);
-          if (ps?.notes) { playSong(ps, sp, u, t, s.piece.tempo, s.piece.vel, (o, at, d, v) => { piano(hz(o.n), at, d, v); heard.push('piano'); }); break; }
-          loadSong(emoFace);
-          const useMidi = song?.notes && (emoFace === 'calm' || emoFace === 'neutral' || midiCache.has(bank.midi?.[0]));
-          if (useMidi) {                                           // on the audio clock, scaled by emotional tempo & velocity
-            const tempo = bank.tempo || 1.0, velScale = bank.vel || 1.0;
-            const L = song.length + 3, at = (sp.tt ?? u * tempo) - 0.6 * tempo, loop = Math.floor(Math.max(0, at) / L), pos = at - loop * L;   // sp.tt: act clock integrated at his tempo (no jump when the mood changes)
-            if (seen.song !== song) { seen.song = song; seen.loop = -1; }                                                                        // a different piece: re-find the note cursor
-            if (loop !== seen.loop) { seen.loop = loop; seen.mi = song.notes.findIndex(o => o.t >= pos); if (seen.mi < 0) seen.mi = song.notes.length; }
-            const N = song.notes;
-            while (at >= 0 && seen.mi < N.length && N[seen.mi].t < pos + 0.25) {
-              const o = N[seen.mi++]; piano(hz(o.n), t + Math.max(0, (o.t - pos) / tempo), o.d / tempo, Math.min(1, o.v * velScale)); heard.push('piano');
+        case 'keys': case 'guitar': case 'sax': case 'flute': case 'drums': {     // the note engine's piece (instruments/), on Infinite's node sounds
+          const pc = s.piece; if (!pc?.song) break;
+          voices.load(pc.inst); if (pc.inst !== 'piano' && pc.inst !== 'drums') voices.load('piano');   // winds play over a soft piano bed
+          song = pc.song;
+          playSong(pc.song, sp, u, t, sp.tempo || 1, pc.vel, (o, at, d, v) => {
+            const i = o.i || pc.inst;
+            if (!voices.play(i, o.n, at, d, v)) {                    // still loading: a synth stand-in so the first notes are not lost
+              if (i === 'piano') piano(hz(o.n), at, d, v); else if (i === 'drums') { if (o.n < 2) tone({ t: at, f: o.n ? 190 : 60, f2: o.n ? 160 : 40, gain: 0.12 * v, d: 0.18 }); } else pluck(hz(o.n), at, 0.05 + 0.16 * v);
             }
-            break;
-          }
-          const c = Math.floor((sp.tt ?? u * (bank.tempo || 1.0)) * 1.6);          // same 1.6 chords/s on the same clock as ACTS.keys
-          const kChords = bank.keys || EMOTION_MUSIC.calm.keys;
-          if (c !== seen.chord && u > 0.3) {
-            seen.chord = c; heard.push('piano');
-            const ch = kChords[Math.floor(c / 2) % kChords.length], v = 0.04 * (bank.vel || 1.0);
-            ch.forEach((m, k) => epiano(hz(m), t + k * 0.012, v));
-            if (c % 2) epiano(hz(ch[ch.length - 1] + 12 + [0, 2, -3][c % 3]), t + 0.2 / (bank.tempo || 1.0), v * 1.2);
-          }
-          break;
-        }
-        case 'guitar': {
-          const gs = s.piece && songAt(s.piece.url);
-          if (gs?.notes) { playSong(gs, sp, u, t, s.piece.tempo, s.piece.vel, (o, at, d, v) => { pluck(hz(o.n), at, 0.05 + 0.16 * v); heard.push('pluck'); }); break; }
-          // down-up strums, chord progression & tempo matched to emotion
-          const k = Math.floor((sp.tt ?? u * (bank.tempo || 1.0)) * 9 / Math.PI);   // a stroke every half cycle of ACTS.guitar's S(tt * 9), so strums land with the hand
-          if (k !== seen.strum && u > 0.5) { seen.strum = k; strum(Math.floor(k / 4), k % 2 === 0, emoFace); }
+            heard.push(i); if (heard.length > 60) heard.shift();
+          });
           break;
         }
         case 'read': {                                             // acts.js: book in hand at u 0.9 (x0.6), a page every ~5 s
@@ -448,5 +333,5 @@ export function makeSfx() {
     muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* private mode */ }
     if (ctx) out.gain.setTargetAtTime(m ? 0 : 0.9, now(), 0.05);
   }
-  return { tick, fx, setMuted, heard, takes, EMOTION_MUSIC, registerMidi, get song() { return song; }, get muted() { return muted; }, get state() { return ctx?.state; } };
+  return { tick, fx, setMuted, heard, takes, get voices() { return voices; }, get song() { return song; }, get muted() { return muted; }, get state() { return ctx?.state; } };
 }

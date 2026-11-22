@@ -14,6 +14,8 @@
 // IK puts hands and feet ON things (keys, neck, book, chin, floor) so limbs don't sink into furniture.
 import * as THREE from 'three';
 import { mood } from './routine.js';
+import { songPos, track, lastOnset } from './instruments/engine.js';
+import { SAX_HANDS, FLUTE_HANDS, FLUTE_AT, DM } from './instruments/props.js';
 
 const e = new THREE.Euler(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qp = new THREE.Quaternion();
 const A = new THREE.Vector3(), B = new THREE.Vector3(), C = new THREE.Vector3(), T = new THREE.Vector3(), P = new THREE.Vector3();
@@ -94,6 +96,7 @@ export const GRIPS = {
   cup:   { f: [0.2, 0.25], t: [0.15, 0.1] },
   hold:  { f: [1.2, 1.1], t: [0.5, 0.4] },                // wrapped round a remote / book spine / guitar neck
   fist:  { f: [1.5, 1.6], t: [0.7, 0.6] },
+  pick:  { f: [0.85, 0.75], t: [0.55, 0.3] },             // a plectrum between thumb and the side of the curled index
 };
 const FING = ['idx', 'mid', 'rng', 'pky'];
 export function shapeHand(Bn, side, g) {                          // curl is local z: +z curls the right hand in, -z the left
@@ -216,13 +219,27 @@ export const ACTS = {
     grip: { handR: 'cup', handL: 'cup' },
     pole: { handR: [0.05, -0.6, 0.8], handL: [0.5, -0.6, 0.2] },
   }),
-  // standing at the keyboard: keys top 1.032 spanning z 0.35-0.53; chords move up and down
+  // standing at the keyboard: keys top 1.032 spanning z 0.35-0.53. With a piece (sp.song, the note engine) each hand sits
+  // over the pitches it is playing (low on his left), presses on each onset and lifts as it glides to the next chord;
+  // without one, chords move up and down on his tempo clock
   keys: (u, t, sp) => {
-    const tt = sp?.tt ?? t * (sp?.tempo || 1.0), ch = Math.floor(tt * 1.6), pos = [0, 0.06, -0.04, 0.1][ch % 4], hit = s => Math.max(0, S(tt * 10 + s)) ** 4 * 0.01;
+    const tt = sp?.tt ?? t * (sp?.tempo || 1.0);
+    let L, R, hl = 0, hr = 0, look = S(tt * 0.8) * 0.1;
+    const pos = sp?.song ? songPos(sp.song, tt) : -1, tl = pos >= 0 && track(sp.song, pos, 'L'), tr = pos >= 0 && track(sp.song, pos, 'R');
+    if (tl || tr) {
+      const X = n => Math.max(-0.4, Math.min(0.42, (66 - n) * 0.015));                     // 61 keys over ~0.9 m, F#4 in front of him
+      const at = (k, side) => { if (!k) return [side * 0.15, 0]; const x = X(k.n1) + (X(k.n2) - X(k.n1)) * k.k, press = k.ago < 0.12 ? (1 - k.ago / 0.12) * (0.004 + 0.008 * k.v) : 0; return [x, press - S(Math.PI * k.k) * Math.min(0.02, k.gap * 0.06)]; };
+      [L, hl] = at(tl, 1); [R, hr] = at(tr, -1);
+      if (L - R < 0.13) { const m = (L + R) / 2; L = m + 0.065; R = m - 0.065; }             // hands never overlap
+      look = (L + R) * 0.35;
+    } else {
+      const ch = Math.floor(tt * 1.6), p0 = [0, 0.06, -0.04, 0.1][ch % 4], hit = s => Math.max(0, S(tt * 10 + s)) ** 4 * 0.01;
+      L = 0.15 + p0; R = -0.15 + p0 * 0.5; hl = hit(0); hr = hit(1.8);
+    }
     return {
       face: now(t, 0.33, 0.7) ? 'delighted' : 'calm',
-      fk: { spine: [0.1, 0, 0], chest: [0.04, 0, 0], neck: [0.1, 0, 0], head: [0.18, S(tt * 0.8) * 0.1, S(tt * 1.6) * 0.04] },
-      ik: { handL: [0.15 + pos, 1.078 - hit(0), 0.43], handR: [-0.15 + pos * 0.5, 1.078 - hit(1.8), 0.43] },
+      fk: { spine: [0.1, 0, 0], chest: [0.04, 0, 0], neck: [0.1, 0, 0], head: [0.18, look, S(tt * 1.6) * 0.04] },
+      ik: { handL: [L, 1.078 - hl, 0.43], handR: [R, 1.078 - hr, 0.43] },
       hand: { handL: KEYS(1), handR: KEYS(-1) },      // ref: pianist from above, palms level, fingers arched onto the keys
       pole: { handL: [0.45, -0.4, -0.3], handR: [-0.45, -0.4, -0.3] },
     };
@@ -230,14 +247,56 @@ export const ACTS = {
   // guitar on: strumming hand hangs over the top of the lower bout in front of the strings, fretting hand
   // behind the neck (fingers up past it, never through it)
   guitar: (u, t, sp) => {
-    const tt = sp?.tt ?? t * (sp?.tempo || 1.0), s = 0.64 + Math.floor(tt * 0.8) % 3 * 0.06, strum = S(tt * 9) * 0.03;
+    const tt = sp?.tt ?? t * (sp?.tempo || 1.0);
+    let s = 0.64 + Math.floor(tt * 0.8) % 3 * 0.06, x = S(tt * 9) * 0.012 - 0.02, out = 0.086;   // no piece yet: the old idle strum
+    const pos = sp?.song ? songPos(sp.song, tt) : -1;
+    const ch = pos >= 0 && track(sp.song, pos, 'S'), last = pos >= 0 && lastOnset(sp.song, pos, 'S');
+    if (ch) {                                                     // fretting hand moves up the neck with the chord
+      const F = n => 0.77 - Math.max(0, Math.min(1, (n - 50) / 20)) * 0.13;
+      s = F(ch.n1) + (F(ch.n2) - F(ch.n1)) * ch.k;
+    }
+    if (last) {                                                   // strumming arm: a steady down-up pendulum on the eighths (body +x is
+      const e = sp.song.beat / 2, ph = last.ago / e + 0.3 + (last.o.u ? 1 : 0);   // toward the floor), through the strings on each stroke
+      x = -0.065 * Math.cos(Math.PI * ph);
+      out = 0.092 + Math.max(0, x) * 0.5 + (last.ago > e * 1.05 ? 0.022 : 0);   // the forearm rides out over the bout at the bottom            // a missed stroke swings just clear of the strings
+    }
     return {
       face: now(t, 0.29, 0.7) ? 'delighted' : 'calm',
       fk: { neck: [0.12, 0, 0], head: [0.22, 0.35, 0.05], hips: [0, S(tt * 2) * 0.03, 0] },
-      ik: { handR: guitarAt(-0.05 + strum * 0.4, 0.12 + strum, 0.086), handL: guitarAt(0.02, s, -0.022) },
-      hand: { handR: [[0.45, -0.85, 0.05], [0, 0, -1]], handL: [GUP, [0, 0, 1]] },
-      grip: { handR: 'relax', handL: 'relax' },
+      ik: { handR: guitarAt(-0.03 + x, 0.13 + x * 0.25, out + 0.03), handL: guitarAt(0.02, s, -0.022) },
+      // strumming hand (ref: players from the front): loose fist round the pick, back of the hand out to us, the wrist
+      // leading - fingers trail up on the down stroke and down on the up stroke
+      hand: { handR: [[0.3 - x * 2.5, -0.9, 0.02], [0, 0.3, -1]], handL: [GUP, [0, 0, 1]] },
+      grip: { handR: 'pick', handL: 'relax' },
       pole: { handR: [-0.9, 0.3, 0.2], handL: [0.15, -0.7, 0.1] },          // strumming forearm over the bout's edge
+    };
+  },
+  // sax (alto, ref: a standing player, sax hung in front of the right hip): lips on the mouthpiece, left hand on the upper
+  // stack, right on the lower, elbows out and relaxed; fingers press on each note, the chest fills before a phrase and he
+  // leans into long notes. The sax hangs from his frame (props.js SAX_AT), so his head stays square to it
+  sax: (u, t, sp) => windAct(u, t, sp, SAX_HANDS, SAX_HAND, { handL: [0.5, -0.45, 0.1], handR: [-0.55, -0.5, -0.1] }),
+  // flute (ref: a standing flautist): out to his right, lip plate under the lower lip, left hand near the head joint with
+  // the palm toward him, right hand further out with the fingers over the top; head turned a touch to the right
+  flute: (u, t, sp) => windAct(u, t, sp, FLUTE_HANDS, FLUTE_HAND, { handL: [0.25, -0.75, -0.2], handR: [-0.6, -0.6, -0.1] }),
+  // drum machine on a crate (ref: finger drummer at an MPC): standing, leaning in a little, fingers hover over the pads and
+  // drop onto each one as it plays (left hand: kick, snare, clap, low tom; right: hats, high tom, bell)
+  drums: (u, t, sp) => {
+    const tt = sp?.tt ?? t * (sp?.tempo || 1.0), pos = sp?.song ? songPos(sp.song, tt) : -1;
+    const pad = (lanes, side) => {
+      const x = pos >= 0 && track(sp.song, pos, lanes, o => DM.pads[o.n][0]), z = x && track(sp.song, pos, lanes, o => DM.pads[o.n][1]);
+      if (!x) { const k = lanes[Math.floor(tt * 2 + (side > 0 ? 0 : 1)) % 2], hit = Math.max(0, S(tt * 7.5 + side)) ** 6; return [DM.pads[k][0], DM.top + 0.03 - hit * 0.02, DM.pads[k][1] - 0.05]; }
+      const lift = S(Math.PI * x.k) * Math.min(0.03, x.gap * 0.1), press = x.ago < 0.09 ? 1 - x.ago / 0.09 : 0;
+      return [x.n1 + (x.n2 - x.n1) * x.k, DM.top + 0.026 - press * 0.016 + lift, z.n1 + (z.n2 - z.n1) * z.k - 0.05];
+    };
+    const L = pad(DM.left, 1), R = pad(DM.right, -1), gap = L[0] - R[0];
+    if (gap < 0.18) { L[0] += (0.18 - gap) / 2; R[0] -= (0.18 - gap) / 2; }   // inner pads at once: hands side by side, never through each other
+    const bob = pos >= 0 && sp.song.beat ? Math.max(0, S(Math.PI * 2 * pos / sp.song.beat)) ** 2 * 0.03 : 0;
+    return {
+      face: now(t, 0.31, 0.6) ? 'delighted' : 'calm',
+      fk: { spine: [0.2, 0, 0], chest: [0.1, 0, 0], neck: [0.1 + bob, 0, 0], head: [0.3 + bob, (L[0] + R[0]) * 0.5, 0], thighL: [0.06, 0, 0], thighR: [0.06, 0, 0] },
+      ik: { handL: L, handR: R },
+      hand: { handL: [[0.12, -0.25, 1], [0, -1, 0]], handR: [[-0.12, -0.25, 1], [0, -1, 0]] },   // fingers forward and a touch out: two hands side by side, not converging
+      pole: { handL: [0.5, -0.4, -0.3], handR: [-0.5, -0.4, -0.3] },
     };
   },
   // reading (ref: standing reader in a library aisle): book open at the waist, a forearm's length out, tipped so the
@@ -643,6 +702,25 @@ export function guitarAt(x, along, out) {                  // a point on the gui
 }
 // fretting fingers: across the neck, pointing up (wrapping over it from behind)
 const GUP = [-Math.cos(GUITAR_AT.rotZ), -Math.sin(GUITAR_AT.rotZ), 0];       // neck runs (-sin, cos); this is it turned +90 deg
+// hands on the winds: [fingers, palm] per hand. Sax: both hands wrap round the body from his side, fingers onto the
+// front keys. Flute: left palm toward him under the tube, right hand behind it with the fingers over the top
+const SAX_HAND = { handL: [[-0.35, -0.25, 0.9], [-1, 0, 0]], handR: [[0.35, -0.2, 0.9], [1, 0, 0]] };
+const FLUTE_HAND = { handL: [[0.1, 0.7, 0.7], [0, 0.4, 0.9]], handR: [[0.1, 0.55, 0.83], [0, -0.1, 1]] };
+// a wind player: breathing between phrases, fingers pressing on each note, a slow lean with the line
+function windAct(u, t, sp, HANDS, HAND, pole) {
+  const tt = sp?.tt ?? t * (sp?.tempo || 1.0), pos = sp?.song ? songPos(sp.song, tt) : -1;
+  const m = pos >= 0 && track(sp.song, pos, 'R');
+  const press = m ? (m.ago < 0.1 ? 1 - m.ago / 0.1 : 0) * (0.5 + 0.5 * m.v) : Math.max(0, S(tt * 6)) ** 6;
+  const breath = m ? (m.gap > 0.6 && m.k > 0 ? S(Math.PI * m.k) : 0) : Math.max(0, S(tt * 0.9)) ** 4;   // a breath in the gap before a phrase
+  const lean = S(tt * 0.45) * 0.02, step = m ? (m.n1 + (m.n2 - m.n1) * m.k - 70) / 400 : 0;     // high notes: hands creep up the keys a hair
+  const at = (p, k) => [p[0], p[1] - press * 0.006 * k + step * 0.3, p[2]];
+  return {
+    face: breath > 0.5 ? 'calm' : now(t, 0.27, 0.75) ? 'delighted' : 'calm',
+    fk: { spine: [0.02 + lean, 0, 0], chest: [-0.02 - breath * 0.04, 0, 0], neck: [0.02, 0, 0], head: [0.03, 0, 0] },
+    ik: { handL: at(HANDS.handL, 1), handR: at(HANDS.handR, -1) },
+    hand: HAND, grip: { handL: 'relax', handR: 'relax' }, pole,
+  };
+}
 
 // the open book (reading.js): waist high (elbows at 90 deg put his hands at ~1.17), top edge tipped away 0.75 rad so
 // the pages face up at his eyes, halves opened 0.38 rad toward him.

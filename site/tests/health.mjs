@@ -82,17 +82,20 @@ run(async () => {
       if (!st) return { none: true };
       if (P.st.seated) P.stand(); P.pos.set(st.p[0], 0, st.p[1]); st.act();
       const t0 = performance.now(); while (!P.st.seated && performance.now() - t0 < 15000) await new Promise(r => setTimeout(r, 200));
-      const a = piano(); await new Promise(r => setTimeout(r, 6000)); const b = piano();
-      const out = { state: S.state, seated: !!P.st.seated, notes: S.song?.notes?.length || 0, played: b - a };
+      const sp = P.st.seated, tt0 = sp?.tt || 0, a = piano(), w0 = performance.now();                 // 6 s of his act clock (a slow headless GPU runs the clock slower than the wall)
+      while (sp && sp.tt - tt0 < 6 && performance.now() - w0 < 90000) await new Promise(r => setTimeout(r, 250));
+      const b = piano();
+      const out = { state: S.state, seated: !!P.st.seated, notes: S.song?.notes?.length || 0, played: b - a, sampled: !!S.voices?.ready('piano') };
       P.stand(); await new Promise(r => setTimeout(r, 800)); const c = piano(); await new Promise(r => setTimeout(r, 1500));
       out.after = piano() - c; return out;
     });
     if (o.none) r.fail('H9', 'no keys station');
     else if (o.state !== 'running') r.warn('H9', `audio context ${o.state}: cannot hear the keys here`);
     else {
-      r.expect(o.notes > 500, 'H9', `midi loaded: ${o.notes} notes`, JSON.stringify(o));
+      r.expect(o.notes > 300, 'H9', `piece composed: ${o.notes} notes`, JSON.stringify(o));
       r.expect(o.played >= 8, 'H9', `keys play the piece: ${o.played} notes in 6 s`, JSON.stringify(o));
       r.expect(o.after === 0, 'H9', 'music stops when he gets up', JSON.stringify(o));
+      r.expect(o.sampled, 'H9', 'Infinite piano samples loaded', JSON.stringify(o));
     }
   }
 
