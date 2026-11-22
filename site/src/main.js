@@ -711,10 +711,11 @@ function whereAmI(p) {
 
 // HUD: the clock chip (IST, little face, night colours after dark) and the room sign, which opens every place he can go
 const PLACES = () => [
-  { name: 'the room', dot: PAL.mag, at: [0.3, 1.2] },
-  ...annex.zones.map((z, i) => ({ name: z.name, dot: [PAL.teal, '#2B5C2E'][i], at: z.at })),
-  { name: 'nature room', dot: SCENE_DOT[nature.scene] || PAL.green, at: nature.zone.at },
-  ...gallery.zones.filter(z => z.entry).map((z, i) => ({ name: 'gallery · ' + z.title, short: z.title, dot: [PAL.spiral, '#2FB59A', PAL.orange, '#7B6CF6', PAL.red][i % 5], at: [z.entry.x, z.entry.z] })),
+  { name: 'the room', dot: PAL.mag, at: [0.3, 1.2], heading: Math.PI },
+  ...annex.zones.map((z, i) => { const c = [(z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2], small = (z.z1 - z.z0) * (z.x1 - z.x0) < 10;   // small rooms: land mid-room facing the door so the camera stays inside
+    return { name: z.name, dot: [PAL.teal, '#2B5C2E'][i], at: small ? c : z.at, heading: small ? Math.atan2(z.at[0] - c[0], z.at[1] - c[1]) : Math.atan2(c[0] - z.at[0], c[1] - z.at[1]) }; }),
+  { name: 'nature room', dot: SCENE_DOT[nature.scene] || PAL.green, at: nature.zone.at, heading: NATURE_ENTRY.heading },
+  ...gallery.zones.filter(z => z.entry).map((z, i) => ({ name: 'gallery · ' + z.title, short: z.title, dot: [PAL.spiral, '#2FB59A', PAL.orange, '#7B6CF6', PAL.red][i % 5], at: [z.entry.x, z.entry.z], heading: z.entry.heading })),
 ];
 let lastClock = '';
 function hudClock() {
@@ -743,7 +744,7 @@ function placesMenu(open = $('places').hidden) {
     const e = document.createElement('button'); e.setAttribute('role', 'menuitem'); if (p.name === here) e.className = 'here';
     e.innerHTML = `<i class="dot" style="background:${p.dot}"></i><span></span>${p.name === here ? '<small>you are here</small>' : ''}`;
     e.querySelector('span').textContent = p.short || p.name;
-    e.onclick = () => { placesMenu(false); if (p.name === here) return; if (player.st.seated) player.stand(); showMarker(player.goTo(p.at[0], p.at[1])); };
+    e.onclick = () => { placesMenu(false); if (p.name === here) return; portals.jump(p.at[0], p.at[1], p.heading ?? player.st.heading); };   // picked rooms are jumped to, never walked to
     return e;
   }));
   m.querySelector('button')?.focus({ preventScroll: true });

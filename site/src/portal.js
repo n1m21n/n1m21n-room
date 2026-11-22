@@ -2,6 +2,7 @@
 // in the room's pink / blue / yellow on ink) opens in front of him with a torn-paper rim; he steps in, the screen
 // spirals shut, and he steps out of a twin portal at the hall's door, which then folds away.
 //   go(x, z, heading)  ->  promise that resolves once he is out on the other side
+//   jump(x, z, heading) -> the same trip with no walking (the room picker)
 import * as THREE from 'three';
 import { shared } from './look.js';
 
@@ -81,5 +82,17 @@ export function makePortals({ scene, player, man, camera }) {
     await tween(420, k => { dst.u.uOpen.value = 1 - ease(k); });
     dst.g.visible = false; busy = false;
   }
-  return { go, get busy() { return busy; } };
+  // the room picker: no walking at all. The screen spirals shut on him where he stands and opens on him already at the spot
+  async function jump(x, z, heading) {
+    if (busy) return; busy = true;
+    if (player.st.seated) player.stand();
+    player.cancelAuto(); player.st.turnTo = null;
+    await wipeTo(onScreen(new THREE.Vector3(player.pos.x, 1, player.pos.z)), 150, 0, 380);
+    player.pos.set(x, 0, z); player.st.heading = heading;
+    player.st.yaw = heading - 0.55; player.st.pitch = 0.3;
+    for (let i = 0; i < 40; i++) player.update(1 / 30, performance.now() / 1000);   // settle the chase camera
+    await wipeTo(onScreen(new THREE.Vector3(x, 1, z)), 0, 150, 420);
+    wipe.hidden = true; busy = false;
+  }
+  return { go, jump, get busy() { return busy; } };
 }
