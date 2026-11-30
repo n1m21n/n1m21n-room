@@ -135,7 +135,7 @@ html.js .native { display: none; }
 /* crate (built by app.js): a wooden record crate standing sideways at an angle, front wall on the left */
 .crate { display: none; }
 .crate { --rs: clamp(190px, 30vw, 300px); }
-html.js .crate { display: block; position: relative; height: calc(var(--rs) * 2 + 84px); margin: 28px 0 8px; overflow: hidden; outline: none; scroll-margin-top: 140px; touch-action: pan-y; }
+html.js .crate { display: block; position: relative; isolation: isolate; /* its arrows and sleeves stay under the header and player */ height: calc(var(--rs) * 2 + 84px); margin: 28px 0 8px; overflow: hidden; outline: none; scroll-margin-top: 140px; touch-action: pan-y; }
 .crate .stage { position: absolute; inset: 72px 0 0; perspective: calc(var(--rs) * 5); perspective-origin: 50% -40%; }
 .crate .box { --W: calc(var(--rs) * 1.14); --D: calc(var(--rs) * 1.4); --H: calc(var(--rs) * .42);
   position: absolute; left: 50%; bottom: calc(var(--rs) * .75); width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-8deg) rotateY(-34deg); }
