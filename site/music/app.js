@@ -369,7 +369,7 @@ function crate() {
   el.innerHTML = `<div class="cap" aria-live="polite"></div>
 <div class="stage"><div class="box">
 <i class="w floor"></i><i class="w back"></i><i class="w side l"></i><i class="w side r"></i>
-${al.map((a, j) => `<button type="button" class="rec" role="option" data-a="${a.id}" data-j="${j}" aria-label="${esc(a.title)}, ${a.year}"><img src="/${esc(a.cover)}" alt="" loading="lazy" draggable="false" width="300" height="300"><i class="ed t"></i><i class="ed l"></i><i class="ed r"></i><span class="bk"><b>${esc(a.title)}</b><span>${a.year} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}</span></span></button>`).join('')}
+${al.map((a, j) => `<button type="button" class="rec" role="option" data-a="${a.id}" data-j="${j}" aria-label="${esc(a.title)}, ${a.year}"><img src="/${esc(a.cover)}" alt="" draggable="false" width="300" height="300"><i class="ed t"></i><i class="ed r"></i><span class="bk"><b>${esc(a.title)}</b><span>${a.year} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}</span></span></button>`).join('')}
 <i class="w front"><span class="grip"></span></i>
 </div></div>
 <button type="button" class="nav p" aria-label="previous record">←</button><button type="button" class="nav n" aria-label="next record">→</button>`;
