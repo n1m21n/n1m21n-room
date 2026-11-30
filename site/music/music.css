@@ -21,6 +21,8 @@ body { --line: color-mix(in oklab, var(--i) 85%, transparent); --sh: 5px 5px 0 v
 a { color: inherit; text-decoration-color: color-mix(in oklab, var(--a) 70%, transparent); text-underline-offset: 3px; }
 a:hover { color: var(--at); }
 :focus-visible { outline: 3px solid var(--a); outline-offset: 2px; border-radius: 4px; }
+/* the page title takes focus after an in-site page change (for screen readers); it is not a control, so no ring */
+[tabindex="-1"]:focus { outline: none; }
 h1, h2 { font-family: var(--head); font-weight: 800; font-variation-settings: 'wdth' 75; letter-spacing: -.01em; line-height: .95; margin: 0; }
 h1 { font-size: clamp(44px, 8vw, 96px); }
 h2 { font-size: clamp(24px, 3.4vw, 34px); margin: 40px 0 14px; }
@@ -139,14 +141,14 @@ html.js .crate { display: block; position: relative; height: calc(var(--rs) * 2 
   position: absolute; left: 50%; bottom: calc(var(--rs) * .75); width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-46deg); }
 .crate .w { position: absolute; bottom: 0; left: calc(var(--W) / -2); width: var(--W); height: var(--H); transform-origin: 50% 100%; box-sizing: border-box;
   border: 2px solid var(--i); background: var(--s) repeating-linear-gradient(180deg, transparent 0 calc(var(--H) / 3 - 2px), color-mix(in oklab, var(--i) 45%, transparent) calc(var(--H) / 3 - 2px) calc(var(--H) / 3)); }
-.crate .front { transform: translateZ(calc(var(--D) / 2)); border-radius: 3px; box-shadow: var(--sh); }
+.crate .front { transform: translateZ(calc(var(--D) / 2)); border-radius: 3px; }
 .crate .back { transform: translateZ(calc(var(--D) / -2)); background-color: color-mix(in oklab, var(--i) 14%, var(--s)); }
 .crate .side { left: calc(var(--D) / -2); width: var(--D); background-color: color-mix(in oklab, var(--i) 22%, var(--s)); }
 .crate .side.l { transform: translateX(calc(var(--W) / -2)) rotateY(90deg); }
 .crate .side.r { transform: translateX(calc(var(--W) / 2)) rotateY(-90deg); }
 .crate .floor { height: var(--D); transform: translateZ(calc(var(--D) / 2)) rotateX(90deg); background: color-mix(in oklab, var(--i) 30%, var(--s)); }
 .crate .grip { position: absolute; left: 50%; top: 22%; width: 26%; height: 22%; transform: translateX(-50%); border: 2px solid var(--i); border-radius: 999px; background: var(--i); }
-.crate .rec { position: absolute; bottom: 2px; left: calc(var(--rs) / -2); width: var(--rs); height: var(--rs); padding: 0; border: 0; background: none; cursor: pointer;
+.crate .rec { --T: calc(var(--rs) * .026); position: absolute; bottom: 2px; left: calc(var(--rs) / -2); width: var(--rs); height: var(--rs); padding: 0; border: 0; background: none; cursor: pointer;
   transform-origin: 50% 100%; transform-style: preserve-3d; transition: transform .45s cubic-bezier(.2, .8, .2, 1), filter .3s; }
 /* the front sleeve: a hand on it shows (hover peek on mouse), it can be pulled up (no page scroll from it), and it
    follows the hand without lag while held */
@@ -160,11 +162,27 @@ html.js .crate { display: block; position: relative; height: calc(var(--rs) * 2 
 .crate .rec.out { transition: transform .4s cubic-bezier(.3, 0, .2, 1), opacity .35s .1s; opacity: 0; }
 .crate .rec img { -webkit-user-drag: none; user-select: none; }
 .crate .rec img, .crate .rec .bk { position: absolute; inset: 0; width: 100%; height: 100%; border: 2px solid var(--i); border-radius: 3px; backface-visibility: hidden; }
-.crate .rec img { display: block; object-fit: cover; background: var(--s); filter: brightness(var(--dim, 1)); transition: filter .3s; }
-.crate .rec .bk { transform: rotateX(180deg); background: color-mix(in oklab, white 60%, var(--g)); display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 8% 10%; box-sizing: border-box; text-align: left; color: var(--i); }
+.crate .rec img { display: block; object-fit: cover; background: var(--s); filter: brightness(var(--dim, 1)); transition: filter .3s; transform: translateZ(calc(var(--T) / 2)); }
+.crate .rec .bk { transform: rotateX(180deg) translateZ(calc(var(--T) / 2)); background: linear-gradient(170deg, color-mix(in oklab, white 70%, var(--g)), color-mix(in oklab, white 35%, var(--g)) 70%, color-mix(in oklab, var(--i) 10%, var(--g)));
+  box-shadow: inset 0 0 calc(var(--rs) * .08) color-mix(in oklab, var(--i) 14%, transparent); display: flex; flex-direction: column; justify-content: flex-start; gap: 4px; padding: 8% 10%; box-sizing: border-box; text-align: left; color: var(--i); }
 .crate .rec .bk b { font: 800 calc(var(--rs) * .09)/1 var(--head); font-variation-settings: 'wdth' 75; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .crate .rec .bk span { font: max(12px, calc(var(--rs) * .045))/1.2 var(--mono); color: var(--m); }
 .crate .rec:focus-visible { outline: none; }
+/* depth: each sleeve is a thin slab (front cover, back, a cardboard top edge and side edges) with a soft gloss on the
+   front; the crate's boards show their thickness along the top */
+.crate .rec .ed { position: absolute; box-sizing: border-box; border: 1px solid var(--i); pointer-events: none;
+  background: color-mix(in oklab, var(--i) 18%, var(--s)); }
+.crate .rec .ed.t { left: 0; top: 0; width: 100%; height: var(--T); transform-origin: 50% 0; transform: translateZ(calc(var(--T) / 2)) rotateX(-90deg); }
+.crate .rec .ed.l, .crate .rec .ed.r { top: 0; width: var(--T); height: 100%; background: color-mix(in oklab, var(--i) 30%, var(--s)); }
+.crate .rec .ed.l { left: 0; transform-origin: 0 50%; transform: translateZ(calc(var(--T) / 2)) rotateY(90deg); }
+.crate .rec .ed.r { right: 0; transform-origin: 100% 50%; transform: translateZ(calc(var(--T) / 2)) rotateY(-90deg); }
+.crate .rec::after { content: ''; position: absolute; inset: 0; border-radius: 3px; pointer-events: none; backface-visibility: hidden;
+  transform: translateZ(calc(var(--T) / 2 + .5px));
+  background: linear-gradient(125deg, color-mix(in oklab, var(--paper) 30%, transparent), transparent 38% 62%, color-mix(in oklab, var(--ink0) 16%, transparent)); }
+.crate .w { transform-style: preserve-3d; }
+.crate .w:not(.floor)::after { content: ''; position: absolute; left: -2px; right: -2px; top: -2px; height: calc(var(--rs) * .045);
+  transform-origin: 50% 0; transform: rotateX(-90deg); border: 2px solid var(--i); box-sizing: border-box; border-radius: 2px;
+  background: color-mix(in oklab, white 25%, var(--s)); }
 .crate:focus-visible .rec.on img { outline: 3px solid var(--a); outline-offset: 3px; }
 .crate .cap { position: absolute; left: 0; right: 0; top: 0; text-align: center; padding: 0 56px; }
 .crate .cap b { font: 800 clamp(26px, 4vw, 40px)/1 var(--head); font-variation-settings: 'wdth' 75; display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
