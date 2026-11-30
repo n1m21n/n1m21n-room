@@ -31,6 +31,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_nkQ6Q6IWwP1a8O7chaYWQue4gzwv4VRqY",
   "bandcamp": "https://n1m21n.bandcamp.com/album/awakened"
  },
+ "musicbrainz": "https://musicbrainz.org/release/7ce97b82-f40e-4694-bcbc-2ca2243c3923",
  "cover": {
   "400": "media/covers/awakened-400.webp",
   "1000": "media/covers/awakened-1000.webp"
@@ -1865,9 +1866,10 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "owner",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

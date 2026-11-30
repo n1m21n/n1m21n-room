@@ -19,6 +19,7 @@
   "apple_music": "https://music.apple.com/in/album/ye-kesi-kahani-hai-single/1788022208",
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_lxM9DamMH12Gm50SLSOE5UPjUuMrXOEOg"
  },
+ "musicbrainz": "https://musicbrainz.org/release/b959020c-3097-4432-be4c-b7ddcd8bf39e",
  "cover": {
   "400": "media/covers/ye-kesi-kahani-hai-400.webp",
   "1000": "media/covers/ye-kesi-kahani-hai-1000.webp"
@@ -191,6 +192,7 @@
   "store_language": "tunecore",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "musicbrainz": "owner"
  }
 }

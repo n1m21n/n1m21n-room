@@ -19,6 +19,7 @@
   "apple_music": "https://music.apple.com/in/album/species/1717978280",
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_kCsubePLM9XnmEiJ6TYfr-8bKZpyKF30w"
  },
+ "musicbrainz": "https://musicbrainz.org/release/d378f7ea-d00e-4d14-8e1c-a661a973d68d",
  "cover": {
   "400": "media/covers/species-400.webp",
   "1000": "media/covers/species-1000.webp"
@@ -1241,6 +1242,7 @@
   "store_language": "tunecore",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "musicbrainz": "owner"
  }
 }

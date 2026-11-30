@@ -34,6 +34,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_l-QYFA1EkhahEXujxSwsp04TBLHcAtDOg",
   "bandcamp": "https://n1m21n.bandcamp.com/album/andhera"
  },
+ "musicbrainz": "https://musicbrainz.org/release/1a406ea4-4dc0-4f0f-999b-42ea928dc189",
  "cover": {
   "400": "media/covers/andhera-400.webp",
   "1000": "media/covers/andhera-1000.webp"
@@ -663,6 +664,7 @@
   "links": "site",
   "licence": "owner",
   "licence_url": "owner",
-  "about": "owner"
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

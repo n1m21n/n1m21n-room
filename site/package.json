@@ -6,6 +6,7 @@
     "dev": "MUSIC_DL_BASE=/dl node music/build.mjs && vite --port 5181 --host",
     "build": "node music/build.mjs && vite build && node music/check.mjs dist",
     "preview": "vite preview --port 5182",
+    "indexnow": "node indexnow.mjs",
     "test:sim": "node tests/sim.mjs",
     "test:ui": "node tests/ui-hygiene.mjs",
     "test:physics": "node tests/physics.mjs",

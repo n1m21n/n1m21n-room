@@ -19,6 +19,7 @@
   "apple_music": "https://music.apple.com/in/album/its-alchemy/1722768911",
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_mKLVDOvzSBiAmnutuAYV01LlSR-HlXoEM"
  },
+ "musicbrainz": "https://musicbrainz.org/release/6613b5f7-9cc6-471e-aedd-ae6eef9b1eae",
  "cover": {
   "400": "media/covers/it-s-alchemy-400.webp",
   "1000": "media/covers/it-s-alchemy-1000.webp"
@@ -1119,6 +1120,7 @@
   "store_language": "tunecore",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "musicbrainz": "owner"
  }
 }

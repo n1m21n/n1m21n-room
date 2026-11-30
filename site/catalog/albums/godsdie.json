@@ -33,6 +33,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_noLv8KnNIrYTevUCmqw8cLjazp1a7liNI",
   "bandcamp": "https://n1m21n.bandcamp.com/album/godsdie"
  },
+ "musicbrainz": "https://musicbrainz.org/release/218d9b79-c64d-4ea5-ba19-290f6728a650",
  "cover": {
   "400": "media/covers/godsdie-400.webp",
   "1000": "media/covers/godsdie-1000.webp"
@@ -1115,6 +1116,7 @@
   "links": "site",
   "licence": "owner",
   "licence_url": "owner",
-  "about": "owner"
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

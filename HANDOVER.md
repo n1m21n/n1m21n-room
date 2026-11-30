@@ -86,6 +86,7 @@ node tools/sim/make_life.mjs                                            # after 
 .venv/bin/python -s tools/emotions/simkit.py matrix                     # sim CLI (also: explain, near, reward, interrupt, art-map, add-*)
 cd site && npm run build && node tests/sim.mjs && node tests/physics.mjs --only=P1,P4,P6
 cd site && npm run build && npx wrangler@4 pages deploy dist --project-name naman-room --branch main   # DEPLOY: only with the owner's OK
+npm run indexnow   # after a deploy: tells IndexNow search engines the page list
 ```
 
 Deploy by direct upload, not by Git: art media is gitignored. The new account needs `npx wrangler login`, done

@@ -790,5 +790,95 @@
   "track": null,
   "field": "about",
   "value": "The feeling of losing yourself in the darkness, until you can't tell where it ends and you begin."
+ },
+ {
+  "album": "paranoia",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/353f7754-8904-4779-a185-0866fac3b879"
+ },
+ {
+  "album": "andhera",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/1a406ea4-4dc0-4f0f-999b-42ea928dc189"
+ },
+ {
+  "album": "redhand",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/1f06d196-105f-41f0-8379-83e5cc83d801"
+ },
+ {
+  "album": "synthetic-vision",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/93e9cdb5-85b3-48d6-90fa-fbef6e9d11f3"
+ },
+ {
+  "album": "godsdie",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/218d9b79-c64d-4ea5-ba19-290f6728a650"
+ },
+ {
+  "album": "ye-kesi-kahani-hai",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/b959020c-3097-4432-be4c-b7ddcd8bf39e"
+ },
+ {
+  "album": "circle-of-time",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/edbce984-1554-441b-a26e-d3ba79bce5d9"
+ },
+ {
+  "album": "awakened",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/7ce97b82-f40e-4694-bcbc-2ca2243c3923"
+ },
+ {
+  "album": "hiraku",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/6aade393-35c1-4f8f-8964-27fb49831adf"
+ },
+ {
+  "album": "realms",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/8f6eef23-37a7-4c70-8819-9e320d42c014"
+ },
+ {
+  "album": "rehab",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/561e641f-27bc-4dff-8513-2cec1a11ab44"
+ },
+ {
+  "album": "water-computer",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/38764d7e-bdd2-4f57-a2b3-1affeb9ff290"
+ },
+ {
+  "album": "it-s-alchemy",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/6613b5f7-9cc6-471e-aedd-ae6eef9b1eae"
+ },
+ {
+  "album": "species",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/d378f7ea-d00e-4d14-8e1c-a661a973d68d"
+ },
+ {
+  "album": "naked-space",
+  "track": null,
+  "field": "musicbrainz",
+  "value": "https://musicbrainz.org/release/e75c82cc-86d4-4b56-a226-15d0196a0d94"
  }
 ]

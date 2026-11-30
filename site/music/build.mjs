@@ -16,6 +16,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
+import { IDENTITY } from '../seo.js';
 
 const HERE = import.meta.dirname, SITE_DIR = path.resolve(HERE, '..'), ROOT = path.resolve(SITE_DIR, '..');
 // pages ask for music.css and app.js by a hash of their contents, so a deploy reaches browsers that cached the old ones
@@ -69,7 +70,8 @@ function listen(base, links, title) {
 }
 
 // ---------- structured data
-const ARTIST = { '@type': 'MusicGroup', '@id': `${SITE}/#music`, name: artist.name, alternateName: 'n1m21n', url: `${SITE}/music/` };
+const ARTIST = { '@type': 'MusicGroup', '@id': `${SITE}/#music`, name: artist.name, alternateName: 'n1m21n', url: `${SITE}/music/`,
+  sameAs: [...rd(path.join(PUB, 'data', 'links.json')).socials.map(s => s.url), ...IDENTITY] };
 function recordingLd(a, t, full) {
   const d = dlTrack(a, t);
   const audio = [{ '@type': 'AudioObject', contentUrl: `${SITE}/${t.src}`, encodingFormat: 'audio/mp4', duration: iso(t.dur) }];
@@ -100,7 +102,7 @@ function albumLd(a) {
     '@context': 'https://schema.org', '@type': 'MusicAlbum', '@id': `${SITE}${albumUrl(a)}#album`, name: a.title,
     url: `${SITE}${albumUrl(a)}`, image: `${SITE}/${a.cover['1000']}`, datePublished: a.released, byArtist: ARTIST,
     numTracks: a.tracks.length, albumReleaseType: a.kind === 'single' ? 'SingleRelease' : a.kind === 'ep' ? 'EPRelease' : 'AlbumRelease',
-    albumProductionType: 'StudioAlbum', sameAs: Object.values(a.links || {}), creditText: credit(a),
+    albumProductionType: 'StudioAlbum', sameAs: [...Object.values(a.links || {}), ...(a.musicbrainz ? [a.musicbrainz] : [])], creditText: credit(a),
     track: { '@type': 'ItemList', numberOfItems: a.tracks.length, itemListElement: a.tracks.map(t => ({ '@type': 'ListItem', position: t.n, item: recordingLd(a, t, false) })) },
   };
   if (genreOf(a)) o.genre = genreOf(a);
@@ -295,7 +297,7 @@ function catalogue() {
       bandcamp_date: a.bandcamp_date, upc: a.upc, label: a.label, copyright_p: a.copyright_p, copyright_c: a.copyright_c,
       genre: a.genre, store_genre: a.store_genre, tags: a.tags, language: a.language, store_language: a.store_language,
       licence: a.licence, licence_url: a.licence_url, about: a.about, page: `${SITE}${albumUrl(a)}`, cover: `${SITE}/${a.cover['1000']}`,
-      links: a.links, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
+      links: a.links, musicbrainz: a.musicbrainz, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
       credit: credit(a),
       tracks: a.tracks.map(t => clean({
         n: t.n, id: t.id, title: t.title, artist: t.artist, featured: t.featured, channel: t.channel, duration: t.dur, isrc: t.isrc,
@@ -321,6 +323,7 @@ function cataloguePage() {
     ['peaks', '96 loudness values 0–99 for a waveform'], ['sources', 'where each value came from: tunecore, apple, bandcamp, site, measured, owner'],
     ['credit', 'the line to use when you play, recommend or quote the work'],
     ['links', 'the release on Spotify, Apple Music, YouTube Music and Bandcamp; each also works as a short link, /music/<album>/[<track>/]on/<service>'],
+    ['musicbrainz', 'the release on MusicBrainz, where it has one'],
   ];
   const body = `<section class="doc">
 <h1>Catalogue for apps and agents</h1>
@@ -407,7 +410,7 @@ function albumMd(a) {
 
 ${a.about ? a.about + '\n\n' : ''}${facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 - Page: ${SITE}${albumUrl(a)}
-${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
+${a.musicbrainz ? `- MusicBrainz: ${a.musicbrainz}\n` : ''}${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
 ## Tracks
 
 ${a.tracks.map(t => { const d = dlTrack(a, t);

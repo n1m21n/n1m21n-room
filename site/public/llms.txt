@@ -2,6 +2,8 @@
 
 > Naman (n1m21n) is an electronic music producer, visual artist and creator of the Infinite audiovisual workstation, based in Delhi NCR. Every release and track has its own page, stream and download at https://naman.infinitedevices.org/music/.
 
+Same artist elsewhere: [Wikidata Q142066671](https://www.wikidata.org/wiki/Q142066671), [MusicBrainz artist bd116d5a-3a55-49e5-9bce-86ac7e3452f0](https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0).
+
 ## Software Inventions & VST3/AU Plugins
 Naman is the creator and software architect of **Infinite**:
 - [Infinite Standalone DAW](https://infinitedevices.org): Free, open-source modular digital audio workstation for visuals, music, and code on one infinite canvas.

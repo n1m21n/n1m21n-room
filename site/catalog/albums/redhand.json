@@ -31,6 +31,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_m287AtqqYa7V4U0chue9UiJS1TJyw92r4",
   "bandcamp": "https://n1m21n.bandcamp.com/album/redhand"
  },
+ "musicbrainz": "https://musicbrainz.org/release/1f06d196-105f-41f0-8379-83e5cc83d801",
  "cover": {
   "400": "media/covers/redhand-400.webp",
   "1000": "media/covers/redhand-1000.webp"
@@ -1113,6 +1114,7 @@
   "links": "site",
   "licence": "owner",
   "licence_url": "owner",
-  "about": "owner"
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

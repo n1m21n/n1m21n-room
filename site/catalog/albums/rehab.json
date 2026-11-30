@@ -31,6 +31,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_mfTNbCHsvmKyq4O-4KKX5QHHvy7KJbJFg",
   "bandcamp": "https://n1m21n.bandcamp.com/album/rehab"
  },
+ "musicbrainz": "https://musicbrainz.org/release/561e641f-27bc-4dff-8513-2cec1a11ab44",
  "cover": {
   "400": "media/covers/rehab-400.webp",
   "1000": "media/covers/rehab-1000.webp"
@@ -3677,9 +3678,10 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "owner",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

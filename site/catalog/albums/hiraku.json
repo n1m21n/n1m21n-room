@@ -32,6 +32,7 @@
   "youtube_music": "https://music.youtube.com/playlist?list=OLAK5uy_mObk1Sg6VRQcsC_7ZeLpSRKMnAFP8h4CM",
   "bandcamp": "https://n1m21n.bandcamp.com/album/hiraku"
  },
+ "musicbrainz": "https://musicbrainz.org/release/6aade393-35c1-4f8f-8964-27fb49831adf",
  "cover": {
   "400": "media/covers/hiraku-400.webp",
   "1000": "media/covers/hiraku-1000.webp"
@@ -2772,9 +2773,10 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "owner",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner",
+  "musicbrainz": "owner"
  }
 }

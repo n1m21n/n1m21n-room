@@ -6,6 +6,8 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 
 export const SITE = 'https://naman.infinitedevices.org';
+// the same artist elsewhere (Wikidata, MusicBrainz): shared with music/build.mjs
+export const IDENTITY = ['https://www.wikidata.org/wiki/Q142066671', 'https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0'];
 const BIO = 'Naman (n1m21n) is an electronic music producer, visual artist and creative technologist based in Delhi NCR, and the creator of the Infinite audiovisual workstation. His full catalogue, with a page, stream and download for every track, is at ' + SITE + '/music/.';
 const read = f => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'public/data', f), 'utf8'));
 const tracks = a => `${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}`;
@@ -19,7 +21,7 @@ function data() {
 }
 
 function jsonld({ links, albums }) {
-  const sameAs = [...links.socials.map(s => s.url), 'https://www.wikidata.org/wiki/Q142066671', 'https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0'];
+  const sameAs = [...links.socials.map(s => s.url), ...IDENTITY];
   return {
     '@context': 'https://schema.org',
     '@graph': [
@@ -76,7 +78,7 @@ function jsonld({ links, albums }) {
         genre: [...new Set(albums.map(a => a.genre).filter(Boolean))],
         url: `${SITE}/music/`,
         member: { '@id': `${SITE}/#naman` },
-        sameAs: links.socials.filter(s => ['spotify', 'apple_music', 'youtube_music', 'bandcamp'].includes(s.id)).map(s => s.url),
+        sameAs: [...links.socials.filter(s => ['spotify', 'apple_music', 'youtube_music', 'youtube', 'bandcamp'].includes(s.id)).map(s => s.url), ...IDENTITY],
         album: albums.map(a => ({
           '@type': 'MusicAlbum',
           name: a.title,
