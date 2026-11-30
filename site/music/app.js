@@ -1,4 +1,4 @@
-// n1m21n / music: the in-page player, the record crate, and library search.
+// n1m21n / music: the in-page player, and the record crate.
 // Pages are complete without this file (each track page has a native <audio>). With it:
 //  - one player bar that keeps playing while you browse (links inside /music/ swap <main> instead of reloading)
 //  - play/pause, previous/next, waveform seek, volume, shuffle (tracks / albums / everything), repeat, queue
@@ -218,7 +218,7 @@ if ('mediaSession' in navigator) {
   h('seekto', d => { audio.currentTime = d.seekTime; wave(); });
 }
 
-// keyboard: space play/pause · ←/→ seek 5 s · shift+←/→ (or p / n) previous / next · ↑/↓ volume · m mute · s shuffle · r repeat · q queue · / search
+// keyboard: space play/pause · ←/→ seek 5 s · shift+←/→ (or p / n) previous / next · ↑/↓ volume · m mute · s shuffle · r repeat · q queue
 addEventListener('keydown', e => {
   if (e.metaKey || e.ctrlKey || e.altKey || e.target.closest('input, select, textarea, [contenteditable]')) return;
   if (e.target.closest('#crate') && ['ArrowLeft', 'ArrowRight', 'Enter', ' '].includes(e.key)) return;
@@ -227,18 +227,18 @@ addEventListener('keydown', e => {
     ' ': toggle, k: toggle, ArrowLeft: () => e.shiftKey ? prev() : seek(-5), ArrowRight: () => e.shiftKey ? next() : seek(5),
     p: prev, n: () => next(), m: () => btn('mute').click(), s: () => btn('shuffle').click(), r: () => btn('repeat').click(), q: () => btn('queue').click(),
     ArrowUp: () => { S.vol = Math.min(1, S.vol + 0.05); paintButtons(); }, ArrowDown: () => { S.vol = Math.max(0, S.vol - 0.05); paintButtons(); },
-    '/': () => $('#q')?.focus(), Escape: () => { if (!Q.hidden) btn('queue').click(); },
+    Escape: () => { if (!Q.hidden) btn('queue').click(); },
   }[k];
-  if (!act || (!cur() && !['/', 'Escape'].includes(k))) return;
+  if (!act || (!cur() && k !== 'Escape')) return;
   if (['ArrowUp', 'ArrowDown'].includes(k) && !cur()) return;
   e.preventDefault(); act();
 });
 
 // ---------- page wiring (runs on first load and after every in-site navigation)
 function pageList(el) {
-  // the list a play button belongs to: the album on album/track pages, the visible tracks in the library index
+  // the list a play button belongs to: the album on album/track pages, every track in the library index
   const art = $('[data-album]');
-  if (el?.closest('#index')) return $$('#index .trk:not([hidden])').map(r => `${r.dataset.a}/${r.dataset.n}`);
+  if (el?.closest('#index')) return $$('#index .trk').map(r => `${r.dataset.a}/${r.dataset.n}`);
   const id = art?.dataset.album || el?.dataset.play?.split('/')[0];
   const a = DATA.albums.find(x => x.id === id);
   return a ? a.tracks.map(t => key(a, t)) : [];
@@ -273,21 +273,7 @@ document.addEventListener('click', e => {
 }, true);
 
 function library() {
-  const tools = $('.tools'); if (!tools) return;
-  tools.hidden = false;
-  // search filters the track index and the release grid (and so the crate)
-  $('#q').addEventListener('input', () => {
-    const q = $('#q').value.trim().toLowerCase();
-    const okT = (a, t) => !q || `${t.title} ${a.title} ${t.by} ${t.isrc || ''}`.toLowerCase().includes(q);
-    let shown = 0;
-    for (const r of $$('#index .trk')) { const m = BY[`${r.dataset.a}/${r.dataset.n}`]; r.hidden = !(m && okT(m.a, m.t)); shown += !r.hidden; }
-    for (const li of $$('#grid li')) { const a = DATA.albums.find(x => x.id === li.dataset.a); li.hidden = !a.tracks.some(t => okT(a, t)); }
-    const em = $('#empty');
-    if (!shown && !em) $('#index').insertAdjacentHTML('afterend', '<p class="empty" id="empty">Nothing matches.</p>');
-    if (shown && em) em.outerHTML = '';
-    ci = 0; crate();
-  });
-  crate();
+  if ($('#crate')) crate();
 }
 
 // the crate: a wooden record crate standing sideways at an angle, its front wall on the left. Sleeves stand in a
@@ -300,8 +286,8 @@ function library() {
 let ci = 0;
 function crate() {
   const el = $('#crate'); if (!el || !DATA) return;
-  const ids = $$('#grid li:not([hidden])').map(li => li.dataset.a), al = ids.map(id => DATA.albums.find(a => a.id === id));
-  if (!al.length) { el.innerHTML = '<p class="empty">Nothing matches.</p>'; return; }
+  const ids = $$('#grid li').map(li => li.dataset.a), al = ids.map(id => DATA.albums.find(a => a.id === id));
+  if (!al.length) return;
   ci = Math.min(ci, al.length - 1);
   if (!el.dataset.on) {
     el.dataset.on = 1; el.tabIndex = 0; el.setAttribute('role', 'listbox'); el.setAttribute('aria-roledescription', 'record crate');

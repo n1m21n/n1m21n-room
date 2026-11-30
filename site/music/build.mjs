@@ -112,12 +112,16 @@ function albumLd(a) {
 }
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
+// breadcrumbs: home > music > album > track, as many as the page is deep
+const crumbs = trail => ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [['n1m21n', '/'], ['Music', '/music/'], ...trail].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${u}` })) });
+
 // ---------- page shell
 // GA4, loaded after the page so it never slows playback; app.js sends music_play, music_complete, file_download,
 // and listen_elsewhere events through gtag when it is present
 const ga = id => `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)},1500)});window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${id}');</script>\n`;
 const themeStyle = th => th ? ` style="--g:${th.ground};--s:${th.surface};--i:${th.ink};--m:${th.muted};--a:${th.accent};--at:${th.accent_text};--oa:${th.on_accent};--l:${th.label};--lr:${th.label_ring}" data-scheme="${th.scheme}"` : '';
-function page({ title, desc, url, image, body, jsonld, theme, cls = '', md = true }) {
+function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = '', md = true }) {
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -134,7 +138,9 @@ function page({ title, desc, url, image, body, jsonld, theme, cls = '', md = tru
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="${theme ? theme.ground : '#F1E9D2'}">
-<link rel="icon" href="/favicon.svg">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
+<link rel="icon" type="image/svg+xml" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" type="application/json" title="Catalogue" href="/music/catalogue.json">
 <link rel="alternate" type="application/rss+xml" title="Audio feed" href="/feed.xml">
 ${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown" href="${url}index.md">\n` : ''}<link rel="alternate" type="text/plain" title="Plain-text guide for language models" href="/llms.txt">
@@ -143,6 +149,7 @@ ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.go
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/music/music.css?v=${VER}">
 ${jsonld ? ld(jsonld) : ''}
+${crumbs(trail)}
 </head>
 <body class="${cls}"${themeStyle(theme)}>
 <header class="top"><a class="mark" href="/music/">n1m21n <span>/ music</span></a>
@@ -210,7 +217,7 @@ ${listen(albumUrl(a), a.links, a.title)}
 <nav class="pn">${prev ? `<a href="${albumUrl(prev)}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${albumUrl(next)}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
 </article>`;
   const desc = `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
-  return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th });
+  return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]] });
 }
 
 // ---------- track page
@@ -254,7 +261,7 @@ ${listen(trackUrl(a, t), t.links, t.title)}
 </article>`;
   const desc = `${t.title} by ${artistLine(t)}, track ${t.n} on ${a.title} (${a.released.slice(0, 4)}), ${fmt(t.dur)}.${t.isrc ? ` ISRC ${t.isrc}.` : ''} Listen and download.`;
   const json = { '@context': 'https://schema.org', ...recordingLd(a, t, true) };
-  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th });
+  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th, trail: [[a.title, albumUrl(a)], [t.title, trackUrl(a, t)]] });
 }
 
 // ---------- library
@@ -262,9 +269,6 @@ function libraryPage() {
   const nTracks = albums.reduce((s, a) => s + a.tracks.length, 0);
   const body = `<section class="lib">
 <h1>Music</h1>
-<div class="tools" hidden>
-<input id="q" type="search" placeholder="search songs, albums, ISRC" aria-label="search">
-</div>
 <div class="crate" id="crate" aria-label="record crate"></div>
 <h2>Releases</h2>
 <ul class="grid" id="grid">${albums.map(a => `<li data-a="${a.id}"><a href="${albumUrl(a)}">${sleeve(a)}<b>${esc(a.title)}</b><span>${a.released.slice(0, 4)} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}${a.channel !== 'official' ? ' · special edition' : ''}</span></a></li>`).join('')}</ul>
@@ -338,7 +342,11 @@ function cataloguePage() {
 <h2>Credit</h2>
 <p>Use each item's <code>credit</code> line. The artist is Naman, also known as n1m21n.</p>
 </section>`;
-  return page({ title: 'Catalogue · Naman (n1m21n)', desc: 'Machine-readable catalogue of Naman (n1m21n): releases, tracks, ISRCs, UPCs, stream and download URLs.',
+  const desc = 'Machine-readable catalogue of Naman (n1m21n): releases, tracks, ISRCs, UPCs, stream and download URLs.';
+  const json = { '@context': 'https://schema.org', '@type': 'Dataset', name: 'Music catalogue of Naman (n1m21n)', description: desc,
+    url: `${SITE}/music/catalogue/`, creator: ARTIST, license: 'https://creativecommons.org/licenses/by-nc-nd/4.0/', isAccessibleForFree: true,
+    distribution: [{ '@type': 'DataDownload', encodingFormat: 'application/json', contentUrl: `${SITE}/music/catalogue.json` }] };
+  return page({ title: 'Catalogue · Naman (n1m21n)', desc, jsonld: json, trail: [['Catalogue', '/music/catalogue/']],
     url: '/music/catalogue/', image: `media/covers/${albums[0].id}-og.jpg`, body, cls: 'library', md: false });
 }
 

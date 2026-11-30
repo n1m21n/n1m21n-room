@@ -126,11 +126,6 @@ html.js .native { display: none; }
 .grid a:hover img { transform: translate(-2px, -2px); box-shadow: var(--sh); }
 .grid b { display: block; font: 800 20px/1 var(--head); font-variation-settings: 'wdth' 75; margin-top: 10px; }
 .grid span { font-size: 12px; color: var(--m); }
-.grid li[hidden], .trk[hidden] { display: none; }
-.tools { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px 12px; align-items: center; padding: 16px 0 14px; margin-top: 24px; border-bottom: 2px solid var(--line); }
-.tools[hidden] { display: none; }
-.tools input[type=search] { min-height: 44px; padding: 0 14px; border: 2px solid var(--i); border-radius: 10px; background: var(--s); color: var(--i); font: 14px var(--mono); width: 100%; }
-.empty { color: var(--m); padding: 24px 0; }
 
 /* crate (built by app.js): a wooden record crate standing sideways at an angle, front wall on the left */
 .crate { display: none; }

@@ -3,6 +3,7 @@
 // and robots.txt, sitemap.xml, llms.txt in dist.
 import fs from 'node:fs';
 import path from 'node:path';
+import { execFileSync } from 'node:child_process';
 
 export const SITE = 'https://naman.infinitedevices.org';
 const BIO = 'Naman (n1m21n) is an electronic music producer, visual artist and creative technologist based in Delhi NCR, and the creator of the Infinite audiovisual workstation. His full catalogue, with a page, stream and download for every track, is at ' + SITE + '/music/.';
@@ -37,7 +38,7 @@ function jsonld({ links, albums }) {
         name: 'Naman',
         alternateName: 'n1m21n',
         url: `${SITE}/`,
-        image: `${SITE}/media/covers/andhera-1000.webp`,
+        image: `${SITE}/media/covers/naraka-1000.webp`,
         description: BIO,
         jobTitle: ['Electronic Musician', 'Visual Artist', 'Creative Technologist', 'Audio Software Engineer'],
         knowsAbout: [
@@ -218,22 +219,40 @@ Sitemap: ${SITE}/sitemap.xml
 # Full music catalogue for language models: ${SITE}/llms-full.txt
 `;
 
+// last-modified date of a page = the newest change to the files its content comes from
+const git = (...args) => execFileSync('git', args, { cwd: import.meta.dirname, encoding: 'utf8' }).trim();
+const changed = new Map();
+const changedOn = f => {
+  if (!changed.has(f)) changed.set(f, git('status', '--porcelain', '--', f) ? new Date().toISOString().slice(0, 10) : git('log', '-1', '--format=%cs', '--', f));
+  return changed.get(f);
+};
+const sources = u => {
+  if (u === '/') return ['index.html', 'public/data'];
+  if (u === '/about/') return ['public/about/index.html'];
+  const [, id] = u.split('/').filter(Boolean);
+  if (u === '/music/') return ['catalog/albums', 'catalog/order.json'];
+  if (id === 'catalogue') return ['music/build.mjs'];
+  return [`catalog/albums/${id}.json`];
+};
+const lastmod = u => sources(u).map(changedOn).filter(Boolean).sort().at(-1);
+
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
     <loc>${SITE}/</loc>
-    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>
+    <lastmod>${lastmod('/')}</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
     <loc>${SITE}/about/</loc>
-    <lastmod>${new Date().toISOString().slice(0, 10)}</lastmod>
+    <lastmod>${lastmod('/about/')}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
 ${musicUrls().map(u => `  <url>
     <loc>${SITE}${u}</loc>
+    <lastmod>${lastmod(u)}</lastmod>
     <changefreq>monthly</changefreq>
     <priority>${u === '/music/' ? '0.9' : u.split('/').length > 4 ? '0.5' : '0.7'}</priority>
   </url>`).join('\n')}

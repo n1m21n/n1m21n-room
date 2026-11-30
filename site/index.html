@@ -10,20 +10,21 @@
 <meta name="author" content="Naman">
 <meta name="robots" content="index,follow,max-image-preview:large">
 <meta name="theme-color" content="#0A0618">
+<link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
-<link rel="apple-touch-icon" href="/favicon.svg">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
 <link rel="alternate" type="application/rss+xml" title="Naman - Open Audio Feed" href="/feed.xml">
 <link rel="alternate" type="application/feed+json" title="Naman - Open Music Feed" href="/feed.json">
 <meta property="og:type" content="profile"><meta property="og:site_name" content="n1m21n"><meta property="og:url" content="https://naman.infinitedevices.org/">
 <meta property="og:title" content="Naman (n1m21n)"><meta property="og:description" content="Visual artist and electronic musician. Walk the room, play the records, open the gallery.">
-<meta property="og:image" content="https://naman.infinitedevices.org/media/covers/andhera-1000.webp"><meta property="og:image:width" content="1000"><meta property="og:image:height" content="1000"><meta property="og:image:alt" content="Andhera album cover by Naman">
+<meta property="og:image" content="https://naman.infinitedevices.org/media/covers/naraka-og.jpg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Naraka album cover by Naman">
 <meta property="og:locale" content="en_US">
 <meta property="profile:username" content="n1m21n">
 <meta name="twitter:card" content="summary_large_image"><meta name="twitter:site" content="@n1m21n"><meta name="twitter:creator" content="@n1m21n">
 <meta name="twitter:title" content="Naman (n1m21n)"><meta name="twitter:description" content="Visual artist and electronic musician. Walk the room, play the records, open the gallery.">
-<meta name="twitter:image" content="https://naman.infinitedevices.org/media/covers/andhera-1000.webp"><meta name="twitter:image:alt" content="Andhera album cover by Naman">
+<meta name="twitter:image" content="https://naman.infinitedevices.org/media/covers/naraka-og.jpg"><meta name="twitter:image:alt" content="Naraka album cover by Naman">
 <!--seo:jsonld-->
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -366,10 +367,8 @@
   .guide.tc { display:none; } .guide.tc li { grid-template-columns:40px 1fr; }
   @media (pointer:coarse) { .guide.kb { display:none; } .guide.tc { display:grid; } }
   #enter, #tomusic { font:500 15px 'DM Mono',monospace; padding:15px 18px; min-height:48px; box-sizing:border-box; border:2px solid var(--ink); border-radius:999px; cursor:pointer; transition:transform .15s; text-decoration:none; }
-  #enter { background:var(--ink); color:var(--spiral); box-shadow:3px 3px 0 var(--pink); }
-  #tomusic { background:transparent; color:var(--ink); }
-  #enter:not(:disabled):hover, #tomusic:hover { transform:translate(-1px,-1px); }
-  #enter:not(:disabled):hover { box-shadow:4px 4px 0 var(--pink); }
+  #enter, #tomusic { background:transparent; color:var(--ink); text-align:center; }   /* equal choices: neither is highlighted */
+  #enter:not(:disabled):hover, #tomusic:hover { transform:translate(-1px,-1px); box-shadow:3px 3px 0 var(--pink); }
   #enter:focus-visible, #tomusic:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
   #boot .err { color:#E8263F; }
   @media (max-width:700px) {
@@ -390,7 +389,7 @@
     <div class="bwait"><div class="bbar"><i id="bootbar"></i></div><p class="bmsg"><span id="bootmsg"></span><span id="bootpc">0%</span></p></div>
     <div class="bgo">
       <button id="enter" disabled>enter the room →</button>
-      <a id="tomusic" href="/music/">music →</a>
+      <a id="tomusic" href="/music/">music catalogue →</a>
     </div>
     <!-- the controls guide: not shown here; the "?" panel in the room copies it (src/main.js) -->
     <div hidden>
@@ -434,7 +433,7 @@ window.boot = (() => {
   addEventListener('unhandledrejection', () => { if (!cb && !el.hidden) fail(); });
   return {
     step(p) { target = Math.max(target, p); },
-    ready(f) { cb = f; target = 1; btn.disabled = false; el.classList.add('ready'); btn.focus({ preventScroll: true }); },
+    ready(f) { cb = f; target = 1; btn.disabled = false; el.classList.add('ready'); },   // no auto-focus: its ring would single out one choice
   };
 })();
 </script>
@@ -462,7 +461,7 @@ window.boot = (() => {
 <div id="joy" aria-hidden="true"><i></i></div>
 <noscript>
 <div style="padding:24px;font-family:monospace;background:#F1E9D2;color:#0A0618;">
-  <h1>Naman (n1m21n)</h1>
+  <h2>Naman (n1m21n)</h2>
   <p>Visual artist, electronic musician, and creative technologist based in Delhi NCR.</p>
   <p>This 3D interactive room runs on WebGL and Three.js. If JavaScript is disabled, you can explore:</p>
   <ul>
