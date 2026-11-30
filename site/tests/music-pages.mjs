@@ -3,8 +3,7 @@
 // Per page and device: no console / network errors; no sideways scroll; every visible text uses a brand font,
 // is at least the brand minimum size and meets WCAG contrast against what is really behind it (4.5:1, 3:1 for
 // large text); controls in the hero and platform links are at least 44px tall on touch.
-// Behaviour: the technical-details toggle opens and its charts draw; GA4 events fire with the right names
-// (music_play, tech_details_open, listen_elsewhere, file_download) into dataLayer; Google's hosts are blocked so
+// Behaviour: GA4 events fire with the right names (music_play, listen_elsewhere, file_download) into dataLayer; Google's hosts are blocked so
 // a test run never reaches the real GA property.
 import { start, reporter, run, DEVICES, sleep } from './lib/harness.mjs';
 import fs from 'node:fs';
@@ -37,7 +36,7 @@ function audit(R) {
   const seen = new Set();
   for (let n; (n = walker.nextNode());) {
     const el = n.parentElement; if (!n.textContent.trim() || seen.has(el)) continue; seen.add(el);
-    if (el.closest('svg, [hidden], .sr, details:not([open]) > :not(summary)')) continue;
+    if (el.closest('svg, [hidden], .sr, details:not([open]) > :not(summary), :disabled')) continue;   // WCAG 1.4.3 exempts inactive controls
     const r = el.getBoundingClientRect(), s = getComputedStyle(el);
     if (!r.width || !r.height || s.visibility === 'hidden' || +s.opacity === 0) continue;
     const px = parseFloat(s.fontSize), bold = +s.fontWeight >= 700, label = `${el.tagName.toLowerCase()}.${el.className || ''} "${n.textContent.trim().slice(0, 30)}"`;
@@ -49,8 +48,8 @@ function audit(R) {
     const need = px >= 24 || (bold && px >= 18.66) ? 3 : 4.5;
     if (c < need) out.contrast.push(`${label} ${c.toFixed(2)}:1 (needs ${need})`);
   }
-  for (const el of document.querySelectorAll('.acts .btn, .svc, .chips button, .tech > summary')) {
-    const r = el.getBoundingClientRect(); if (r.width && r.height < 44 && !el.matches('.chips button')) out.targets.push(`${el.className} ${Math.round(r.height)}px`);
+  for (const el of document.querySelectorAll('.acts .btn, .svc, .trk, .crate .nav')) {
+    const r = el.getBoundingClientRect(); if (r.width && r.height < 44) out.targets.push(`${el.className} ${Math.round(r.height)}px`);
   }
   return out;
 }
@@ -79,14 +78,6 @@ run(async () => {
       await page.setViewport({ width: dev.w, height: dev.h, deviceScaleFactor: dev.dpr, hasTouch: dev.touch, isMobile: dev.touch });
       await page.goto(ctx.url + u, { waitUntil: 'networkidle2' });
       await page.evaluate(() => document.fonts.ready);
-      // open the technical details so they are audited too
-      const hasTech = await page.$('details.tech');
-      if (hasTech) {
-        await page.$eval('details.tech > summary', e => e.click()); await sleep(300);
-        const w = await page.$$eval('details.tech svg.chart', s => s.map(x => x.getBoundingClientRect().width));
-        T.expect(w.length > 0 && w.every(x => x > 200), u, `charts draw (${w.map(Math.round).join(', ')}px)`);
-        T.expect(await page.evaluate(() => __ev.some(e => e[0] === 'tech_details_open')), u, 'tech_details_open event');
-      }
       const a = await page.evaluate(audit, RULES);
       T.expect(a.overflow <= 1, u, `no sideways scroll`, `${a.overflow}px wider`);
       T.expect(!a.small.length, u, `text at least ${RULES.minFontPx}px`, a.small.slice(0, 4).join('; '));
@@ -101,6 +92,14 @@ run(async () => {
           if (!(await page.$(sel))) continue;
           await page.$eval(sel, el => { el.addEventListener('click', e => e.preventDefault(), { once: true }); el.click(); });
           T.expect(await page.evaluate(n => __ev.some(e => e[0] === n), ev), u, `${ev} event`);
+        }
+        // a press on the empty part of a track row (its length, not a link) plays that track
+        const rows = await page.$$('.list .trk:not(.here) .dur');
+        if (rows.length > 1) {
+          const n = await rows[1].evaluate(e => +e.closest('.trk').dataset.n);
+          await rows[1].evaluate(e => e.scrollIntoView({ block: 'center' }));   // not under the fixed player bar
+          await (dev.touch ? rows[1].tap() : rows[1].click()); await sleep(1500);
+          T.expect(await page.evaluate(n => __ev.some(e => e[0] === 'music_play' && e[1]?.n === n), n), u, `row press plays track ${n}`);
         }
       }
       T.expect(!errors.length, u, 'no console or network errors', [...new Set(errors)].slice(0, 3).join(' | '));

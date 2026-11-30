@@ -342,21 +342,21 @@
   #boot.out { clip-path:circle(0% at 50% 50%); pointer-events:none; }
   #boot .bg { position:fixed; inset:-50%; background:repeating-conic-gradient(from 0deg, #E0368F 0 30deg, #2E3BDB 30deg 60deg, #F6E27A 60deg 90deg, #5A22B8 90deg 120deg); opacity:.16; animation:warpspin 14s linear infinite; -webkit-mask:radial-gradient(circle, transparent 0 14%, #000 60%); mask:radial-gradient(circle, transparent 0 14%, #000 60%); }
   #boot .stars { position:fixed; inset:0; background-image:radial-gradient(1.5px 1.5px at 12% 18%, var(--paper) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 78% 12%, var(--paper) 50%, transparent 52%), radial-gradient(2px 2px at 88% 64%, var(--spiral) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 22% 82%, var(--paper) 50%, transparent 52%), radial-gradient(2px 2px at 52% 8%, var(--spiral) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 6% 56%, var(--paper) 50%, transparent 52%), radial-gradient(1.5px 1.5px at 64% 92%, var(--paper) 50%, transparent 52%); }
-  #boot .bcard { position:relative; margin:auto; width:min(780px, 100%); display:grid; grid-template-columns:1fr 1fr; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--pink); overflow:hidden; transition:transform .85s cubic-bezier(.7,0,.3,1); }
+  #boot .bcard { position:relative; margin:auto; width:min(380px, 100%); display:flex; flex-direction:column; align-items:center; gap:22px; padding:36px 28px 30px; box-sizing:border-box; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:16px; box-shadow:8px 8px 0 var(--pink); text-align:center; transition:transform .85s cubic-bezier(.7,0,.3,1); }
   #boot.out .bcard { transform:scale(.85) rotate(-4deg); }
-  #boot .bl { padding:32px 28px 26px; display:flex; flex-direction:column; gap:14px; border-right:2px solid var(--ink); }
-  #boot .br { padding:28px 26px 26px; display:flex; flex-direction:column; gap:14px; background:#E9DFC2; }
-  #boot .disc { width:92px; height:92px; border-radius:50%; position:relative; background:repeating-radial-gradient(circle, #0A0618 0 1.4px, #221a3d 1.4px 3px); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--blue); animation:rpm 1.8s linear infinite; }
+  #boot .disc { width:96px; height:96px; border-radius:50%; position:relative; background:repeating-radial-gradient(circle, #0A0618 0 1.4px, #221a3d 1.4px 3px); border:2px solid var(--ink); box-shadow:3px 3px 0 var(--blue); animation:rpm 1.8s linear infinite; }
   #boot .disc i { position:absolute; inset:27%; border-radius:50%; background:conic-gradient(#E0368F 0 25%, #2E3BDB 0 50%, #F6E27A 0 75%, #5A22B8 0); border:1.5px solid var(--ink); }
   #boot .disc i::after { content:''; position:absolute; left:50%; top:50%; width:16%; height:16%; transform:translate(-50%,-50%); border-radius:50%; background:var(--paper); border:1.5px solid var(--ink); }
-  #boot h1 { margin:6px 0 0; font:800 64px/.85 'Bricolage Grotesque',sans-serif; font-stretch:75%; letter-spacing:-0.03em; position:relative; }
+  #boot h1 { margin:0; font:800 64px/.85 'Bricolage Grotesque',sans-serif; font-stretch:75%; letter-spacing:-0.03em; position:relative; }
   #boot h1 b { color:var(--blue); mix-blend-mode:multiply; } #boot h1 span { position:absolute; left:3px; top:-2px; color:var(--pink); mix-blend-mode:multiply; }
-  #boot h1 small { display:block; font:500 13px 'DM Mono',monospace; letter-spacing:.32em; text-transform:uppercase; margin-top:12px; color:var(--ink); }
-  #boot .bsub { margin:0; font:400 12px/1.5 'DM Mono',monospace; opacity:.75; }
-  #boot .bbar { height:12px; border:2px solid var(--ink); border-radius:999px; overflow:hidden; background:var(--paper); margin-top:auto; }
+  #boot .bwait { width:100%; display:grid; gap:8px; }
+  #boot .bbar { height:12px; border:2px solid var(--ink); border-radius:999px; overflow:hidden; background:var(--paper); }
   #boot .bbar i { display:block; height:100%; width:100%; transform-origin:left; transform:scaleX(0); background:repeating-linear-gradient(-45deg, var(--pink) 0 8px, #c42a7a 8px 16px); }
-  #boot .bmsg { margin:0; display:flex; justify-content:space-between; font:400 11px 'DM Mono',monospace; }
-  #boot h2 { margin:0; font:800 22px/1 'Bricolage Grotesque',sans-serif; font-stretch:75%; }
+  #boot .bmsg { margin:0; display:flex; justify-content:space-between; gap:12px; font:400 12px 'DM Mono',monospace; text-align:left; }
+  #boot .bgo { width:100%; display:none; flex-direction:column; gap:12px; }
+  #boot.ready .bgo { display:flex; animation:bgoin .4s cubic-bezier(.2,.8,.2,1); }
+  #boot.ready .bwait:not(:has(.err)) { display:none; }
+  @keyframes bgoin { from { opacity:0; transform:translateY(8px); } }
   .guide { list-style:none; margin:0; padding:0; display:grid; gap:10px; font:400 12px/1.35 'DM Mono',monospace; }
   .guide li { display:grid; grid-template-columns:86px 1fr; gap:10px; align-items:center; }
   .guide .g { display:flex; gap:3px; flex-wrap:wrap; }
@@ -365,20 +365,17 @@
   .guide svg .f { fill:var(--pink); stroke:var(--ink); }
   .guide.tc { display:none; } .guide.tc li { grid-template-columns:40px 1fr; }
   @media (pointer:coarse) { .guide.kb { display:none; } .guide.tc { display:grid; } }
-  #enter { margin-top:auto; font:500 14px 'DM Mono',monospace; padding:14px 18px; border:2px solid var(--ink); border-radius:999px; background:var(--ink); color:var(--spiral); cursor:pointer; box-shadow:3px 3px 0 var(--pink); transition:transform .15s; }
-  #enter:not(:disabled):hover { transform:translate(-1px,-1px); box-shadow:4px 4px 0 var(--pink); }
-  #enter:disabled { background:transparent; color:var(--ink); opacity:.5; cursor:progress; box-shadow:none; }
-  #enter:not(:disabled) { animation:nudge 1.6s ease-in-out infinite; }
-  @keyframes nudge { 50% { transform:translateY(-2px); } }
+  #enter, #tomusic { font:500 15px 'DM Mono',monospace; padding:15px 18px; min-height:48px; box-sizing:border-box; border:2px solid var(--ink); border-radius:999px; cursor:pointer; transition:transform .15s; text-decoration:none; }
+  #enter { background:var(--ink); color:var(--spiral); box-shadow:3px 3px 0 var(--pink); }
+  #tomusic { background:transparent; color:var(--ink); }
+  #enter:not(:disabled):hover, #tomusic:hover { transform:translate(-1px,-1px); }
+  #enter:not(:disabled):hover { box-shadow:4px 4px 0 var(--pink); }
+  #enter:focus-visible, #tomusic:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
   #boot .err { color:#E8263F; }
   @media (max-width:700px) {
     #boot { padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); }
-    #boot .bcard { grid-template-columns:1fr; }
-    #boot .bl { border-right:0; border-bottom:2px solid var(--ink); padding:24px 20px 20px; }
-    #boot .br { padding:20px; }
-    #boot .disc { width:68px; height:68px; position:absolute; right:20px; top:22px; }
-    #boot h1 { font-size:52px; }
-    #enter { padding:16px; font-size:15px; }
+    #boot .bcard { padding:30px 22px 24px; }
+    #boot h1 { font-size:56px; }
   }
   @media (prefers-reduced-motion:reduce) { #boot .bg, #boot .disc, #enter { animation:none !important; } #boot { transition:none; } }
   [hidden] { display:none !important; }
@@ -388,15 +385,15 @@
 <div id="boot" role="dialog" aria-modal="true" aria-label="n1m21n portfolio">
   <div class="bg"></div><div class="stars"></div>
   <div class="bcard">
-    <section class="bl">
-      <div class="disc"><i></i></div>
-      <h1><b>n1m21n</b><span aria-hidden="true">n1m21n</span><small>portfolio</small></h1>
-      <p class="bsub">a room you can walk around: records, books, a tv, a snake, five instruments to play, a nature room and a gallery of five halls.</p>
-      <div class="bbar"><i id="bootbar"></i></div>
-      <p class="bmsg"><span id="bootmsg">opening the door…</span><span id="bootpc">0%</span></p>
-    </section>
-    <section class="br">
-      <h2>how to get around</h2>
+    <div class="disc"><i></i></div>
+    <h1><b>n1m21n</b><span aria-hidden="true">n1m21n</span></h1>
+    <div class="bwait"><div class="bbar"><i id="bootbar"></i></div><p class="bmsg"><span id="bootmsg"></span><span id="bootpc">0%</span></p></div>
+    <div class="bgo">
+      <button id="enter" disabled>enter the room →</button>
+      <a id="tomusic" href="/music/">music →</a>
+    </div>
+    <!-- the controls guide: not shown here; the "?" panel in the room copies it (src/main.js) -->
+    <div hidden>
       <ul class="guide kb">
         <li><span class="g"><kbd>click</kbd></span><span>anything to walk to it and use it</span></li>
         <li><span class="g"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span><span>walk · hold <kbd>shift</kbd> to run</span></li>
@@ -410,8 +407,7 @@
         <li><span class="g"><svg viewBox="0 0 34 34"><path d="M8 26l7-7M26 8l-7 7M8 26v-6M8 26h6M26 8v6M26 8h-6"/></svg></span><span>pinch to zoom in and out</span></li>
         <li><span class="g"><svg viewBox="0 0 34 34"><circle class="f" cx="17" cy="15" r="5"/><path d="M17 4v3M27 15h-3M10 15H7M24 8l-2 2M10 8l2 2"/><path d="M17 20v10"/></svg></span><span>tap anything to walk over and use it</span></li>
       </ul>
-      <button id="enter" disabled>loading…</button>
-    </section>
+    </div>
   </div>
 </div>
 <script>
@@ -432,13 +428,13 @@ window.boot = (() => {
     setTimeout(() => { el.hidden = true; live = false; }, 900);
   }
   btn.onclick = enter;
-  addEventListener('keydown', e => { if (!el.hidden && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopImmediatePropagation(); enter(); } }, true);
-  const fail = () => { msg.textContent = 'something broke while loading. try reloading the page.'; msg.className = 'err'; btn.textContent = 'reload'; btn.disabled = false; btn.onclick = () => location.reload(); };
+  addEventListener('keydown', e => { if (!el.hidden && (e.key === 'Enter' || e.key === ' ') && document.activeElement?.id !== 'tomusic') { e.preventDefault(); e.stopImmediatePropagation(); enter(); } }, true);
+  const fail = () => { msg.textContent = 'something broke while loading. try reloading the page.'; msg.className = 'err'; el.classList.add('ready'); btn.textContent = 'reload'; btn.disabled = false; btn.onclick = () => location.reload(); };
   addEventListener('error', e => { if (!cb && !el.hidden && e.message) fail(); });
   addEventListener('unhandledrejection', () => { if (!cb && !el.hidden) fail(); });
   return {
-    step(p, m) { target = Math.max(target, p); msg.textContent = m + '…'; },
-    ready(f) { cb = f; target = 1; msg.textContent = 'ready'; btn.disabled = false; btn.textContent = 'enter the room →'; btn.focus({ preventScroll: true }); },
+    step(p) { target = Math.max(target, p); },
+    ready(f) { cb = f; target = 1; btn.disabled = false; el.classList.add('ready'); btn.focus({ preventScroll: true }); },
   };
 })();
 </script>

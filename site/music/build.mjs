@@ -35,8 +35,6 @@ const order = rd(path.join(CAT, 'order.json'));
 const albums = order.map(id => rd(path.join(CAT, 'albums', id + '.json')));
 const dlFile = path.join(CAT, 'downloads.json');
 const downloads = fs.existsSync(dlFile) ? rd(dlFile) : {};
-const techFile = path.join(CAT, 'tech.json');
-const tech = fs.existsSync(techFile) ? rd(techFile) : { tracks: {} };
 const CFG = rd(path.join(HERE, 'config.json'));
 const redirects = [];   // [from, to]: short /on/<service> links, written to public/_redirects
 
@@ -51,14 +49,12 @@ const langOf = (a, t) => {
 };
 const totalDur = a => a.tracks.reduce((s, t) => s + t.dur, 0);
 const dlTrack = (a, t) => downloads[a.id]?.tracks?.[t.n];
-const kindLabel = a => a.channel === 'official' ? (KIND[a.kind] || a.kind) : `${KIND[a.kind] || a.kind} · website + Bandcamp`;
+const kindLabel = a => a.channel === 'official' ? (KIND[a.kind] || a.kind) : `${KIND[a.kind] || a.kind} · special edition`;
 const artistLine = t => t.artist + (t.featured?.length ? ` feat. ${t.featured.join(', ')}` : '');
 const quality = d => d ? (d.from_master ? 'MP3 320k' : `MP3 ${d.quality}k`) : null;
 const credit = (a, t) => `${t ? `"${t.title}" ` : ''}${t ? 'from ' : ''}${a.title} by Naman (n1m21n), ${SITE}${t ? trackUrl(a, t) : albumUrl(a)}`;
 
-const techOf = (a, t) => tech.tracks[`${a.id}/${t.n}`];
 const SVC_SLUG = k => k.replace(/_/g, '-');
-const n1 = v => (Math.round(v * 10) / 10).toFixed(1);
 
 // ---------- listen elsewhere: short links /music/<album>/[<track>/]on/<service> redirect (302) to the platform
 function listen(base, links, title) {
@@ -67,65 +63,6 @@ function listen(base, links, title) {
   for (const [k] of have) redirects.push([`${base}on/${SVC_SLUG(k)}`, links[k]]);
   return `<section class="listen" aria-label="listen elsewhere"><h2>Listen elsewhere</h2><p class="svcs">${have.map(([k, n]) =>
     `<a class="svc" href="${base}on/${SVC_SLUG(k)}" data-out="${k}" rel="noopener">${n}</a>`).join('')}</p></section>`;
-}
-
-// ---------- technical charts (inline SVG, drawn from catalog/tech.json; no script needed)
-const SPEC_TICKS = [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1k'], [2000, '2k'], [5000, '5k'], [10000, '10k'], [20000, '20k']];
-function spectrumSvg(main, others = [], label = 'spectrum') {
-  const E = tech.spectrum_edges_hz; if (!E) return '';
-  const W = 640, H = 220, L = 40, R = 10, T = 10, B = 26, lo = Math.log(20), hi = Math.log(20000);
-  const x = f => L + (Math.log(f) - lo) / (hi - lo) * (W - L - R), y = db => T + Math.min(60, -db) / 60 * (H - T - B);
-  const ctr = E.slice(0, -1).map((e, i) => Math.sqrt(e * E[i + 1]));
-  const path = v => v.map((d, i) => `${i ? 'L' : 'M'}${x(ctr[i]).toFixed(1)},${y(d).toFixed(1)}`).join('');
-  const grid = [0, -12, -24, -36, -48, -60].map(d => `<line x1="${L}" x2="${W - R}" y1="${y(d)}" y2="${y(d)}"/><text x="${L - 6}" y="${y(d) + 4}" text-anchor="end">${d}</text>`).join('')
-    + SPEC_TICKS.map(([f, t]) => `<text x="${x(f).toFixed(1)}" y="${H - 8}" text-anchor="middle">${t}</text>`).join('');
-  const dots = main.map((d, i) => `<circle cx="${x(ctr[i]).toFixed(1)}" cy="${y(d).toFixed(1)}" r="6"><title>${Math.round(E[i])}-${Math.round(E[i + 1])} Hz: ${n1(d)} dB</title></circle>`).join('');
-  return `<svg class="chart spec" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(label)}"><g class="grid">${grid}</g>
-${others.map(v => `<path class="ghost" d="${path(v)}"/>`).join('')}<path class="line" d="${path(main)}"/><g class="hit">${dots}</g>
-<text class="unit" x="${L}" y="${T - 1}">dB</text><text class="unit" x="${W - R}" y="${H - 8}" text-anchor="end"> Hz</text></svg>`;
-}
-function curveSvg(m, dur) {
-  const c = m.curve, W = 640, H = 180, L = 40, R = 10, T = 10, B = 26, top = 0, bot = -36;
-  const x = i => L + i / Math.max(1, c.length - 1) * (W - L - R), y = v => T + (top - Math.max(bot, Math.min(top, v))) / (top - bot) * (H - T - B);
-  const grid = [0, -12, -24, -36].map(d => `<line x1="${L}" x2="${W - R}" y1="${y(d)}" y2="${y(d)}"/><text x="${L - 6}" y="${y(d) + 4}" text-anchor="end">${d}</text>`).join('')
-    + [0, 0.25, 0.5, 0.75, 1].map(f => `<text x="${(L + f * (W - L - R)).toFixed(1)}" y="${H - 8}" text-anchor="middle">${fmt(f * dur)}</text>`).join('');
-  const dots = c.map((v, i) => `<circle cx="${x(i).toFixed(1)}" cy="${y(v).toFixed(1)}" r="6"><title>${fmt(i / Math.max(1, c.length - 1) * dur)}: ${n1(v)} LUFS</title></circle>`).join('');
-  return `<svg class="chart curve" viewBox="0 0 ${W} ${H}" role="img" aria-label="short-term loudness over time"><g class="grid">${grid}</g>
-<line class="ref" x1="${L}" x2="${W - R}" y1="${y(m.lufs)}" y2="${y(m.lufs)}"/><text class="reflbl" x="${W - R}" y="${y(m.lufs) - 5}" text-anchor="end">integrated ${n1(m.lufs)} LUFS</text>
-<path class="line" d="${c.map((v, i) => `${i ? 'L' : 'M'}${x(i).toFixed(1)},${y(v).toFixed(1)}`).join('')}"/><g class="hit">${dots}</g><text class="unit" x="${L}" y="${T - 1}">LUFS</text></svg>`;
-}
-const bandsHtml = b => `<ul class="bands">${Object.entries(b).map(([k, v]) => `<li><span>${k}</span><i style="--w:${Math.min(100, v * 2).toFixed(1)}%"></i><b>${n1(v)}%</b></li>`).join('')}</ul>`;
-const tile = (k, v, sub = '') => `<div class="tile"><span>${k}</span><b>${v}</b>${sub ? `<small>${sub}</small>` : ''}</div>`;
-const meanPow = rows => { const p = rows[0].map((_, i) => rows.reduce((s, r) => s + 10 ** (r[i] / 10), 0) / rows.length); const m = Math.max(...p); return p.map(v => Math.max(-90, 10 * Math.log10(v / m))); };
-const techNote = ms => `<p class="note">Measured from the download files${ms.some(m => m.file_kbps < 320) ? '. Original-release MP3s at 128k carry little above about 16 kHz, which shows at the right of the spectrum' : ''}. Tempo and key are estimates; loudness follows EBU R128. <a href="/music/catalogue/#tech">How this is measured</a>.</p>`;
-
-function techAlbum(a) {
-  const rows = a.tracks.map(t => ({ t, m: techOf(a, t) })).filter(r => r.m);
-  if (!rows.length) return '';
-  const ms = rows.map(r => r.m), avg = k => ms.reduce((s, m) => s + m[k], 0) / ms.length;
-  const bands = Object.fromEntries(Object.keys(ms[0].bands).map(k => [k, ms.reduce((s, m) => s + m.bands[k], 0) / ms.length]));
-  const bpms = a.tracks.map(t => t.bpm?.value).filter(Boolean);
-  const bar = (v, lo, hi) => `<i style="--w:${Math.max(2, Math.min(100, (v - lo) / (hi - lo) * 100)).toFixed(1)}%"></i>`;
-  return `<details class="tech" id="tech"><summary>Technical details <small>tempo, key, loudness, spectrum</small></summary>
-<div class="tiles">${tile('Loudness', `${n1(avg('lufs'))} <small>LUFS</small>`, 'album average')}${tile('Loudest', `${n1(Math.max(...ms.map(m => m.lufs)))} <small>LUFS</small>`)}${tile('True peak', `${n1(Math.max(...ms.map(m => m.tp)))} <small>dBTP</small>`, 'highest')}${tile('Range', `${n1(avg('lra'))} <small>LU</small>`, 'average')}${bpms.length ? tile('Tempo', `${Math.min(...bpms)}-${Math.max(...bpms)} <small>BPM</small>`, 'estimate') : ''}</div>
-<h3>Average spectrum</h3><p class="cap">The album's average tone, each track as a faint line. Higher means more energy at that frequency.</p>
-${spectrumSvg(meanPow(ms.map(m => m.spectrum)), ms.map(m => m.spectrum), `${a.title} average spectrum`)}
-<h3>Energy by band</h3>${bandsHtml(bands)}
-<h3>Per track</h3>
-<div class="tscroll"><table class="techt"><thead><tr><th>#</th><th>Track</th><th>Tempo <small>est.</small></th><th>Key <small>est.</small></th><th>Loudness</th><th>True peak</th><th>Range</th><th>Stereo</th></tr></thead><tbody>
-${rows.map(({ t, m }) => `<tr><td>${t.n}</td><td><a href="${trackUrl(a, t)}">${esc(t.title)}</a></td><td class="b">${t.bpm ? `${bar(t.bpm.value, 60, 200)}${t.bpm.value}` : ''}</td><td>${t.key ? esc(t.key.value) : ''}</td><td class="b">${bar(m.lufs, -24, -4)}${n1(m.lufs)} LUFS</td><td>${n1(m.tp)} dBTP</td><td>${n1(m.lra)} LU</td><td>${m.stereo.corr.toFixed(2)}</td></tr>`).join('')}
-</tbody></table></div>
-${techNote(ms)}</details>`;
-}
-function techTrack(a, t) {
-  const m = techOf(a, t); if (!m) return '';
-  const others = a.tracks.map(x => techOf(a, x)).filter(Boolean);
-  return `<details class="tech" id="tech"><summary>Technical details <small>loudness, spectrum, tempo, key</small></summary>
-<div class="tiles">${tile('Loudness', `${n1(m.lufs)} <small>LUFS</small>`, 'integrated')}${tile('True peak', `${n1(m.tp)} <small>dBTP</small>`)}${tile('Range', `${n1(m.lra)} <small>LU</small>`)}${tile('Peak to loudness', `${n1(m.plr)} <small>dB</small>`)}${tile('Stereo', m.stereo.corr.toFixed(2), 'L/R correlation')}${t.bpm ? tile('Tempo', `${t.bpm.value} <small>BPM</small>`, 'estimate') : ''}${t.key ? tile('Key', esc(t.key.value), 'estimate') : ''}</div>
-<h3>Loudness over time</h3>${curveSvg(m, t.dur)}
-<h3>Spectrum</h3><p class="cap">This track, with the album's other tracks as faint lines.</p>${spectrumSvg(m.spectrum, others.filter(o => o !== m).map(o => o.spectrum), `${t.title} spectrum`)}
-<h3>Energy by band</h3>${bandsHtml(m.bands)}
-${techNote([m])}</details>`;
 }
 
 // ---------- structured data
@@ -174,7 +111,7 @@ const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(
 
 // ---------- page shell
 // GA4, loaded after the page so it never slows playback; app.js sends music_play, music_complete, file_download,
-// listen_elsewhere and tech_details events through gtag when it is present
+// and listen_elsewhere events through gtag when it is present
 const ga = id => `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)},1500)});window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${id}');</script>\n`;
 const themeStyle = th => th ? ` style="--g:${th.ground};--s:${th.surface};--i:${th.ink};--m:${th.muted};--a:${th.accent};--at:${th.accent_text};--oa:${th.on_accent};--l:${th.label};--lr:${th.label_ring}" data-scheme="${th.scheme}"` : '';
 function page({ title, desc, url, image, body, jsonld, theme, cls = '', md = true }) {
@@ -258,7 +195,7 @@ function albumPage(a, i) {
 </div>
 </section>
 <section class="tracks"><h2 class="sr">Tracks</h2>
-${split ? `<ol class="list">${official.map(t => trackRow(a, t)).join('')}</ol><p class="divider">Website and Bandcamp only</p><ol class="list" start="${extras[0].n}">${extras.map(t => trackRow(a, t)).join('')}</ol>`
+${split ? `<ol class="list">${official.map(t => trackRow(a, t)).join('')}</ol><p class="divider">Bonus tracks</p><ol class="list" start="${extras[0].n}">${extras.map(t => trackRow(a, t)).join('')}</ol>`
     : `<ol class="list">${a.tracks.map(t => trackRow(a, t)).join('')}</ol>`}
 </section>
 <section class="facts"><h2>About this release</h2>
@@ -267,7 +204,6 @@ ${a.about ? `<p class="about">${esc(a.about)}</p>` : ''}
 <p class="credit">Credit: ${esc(credit(a))}</p>
 </section>
 ${listen(albumUrl(a), a.links, a.title)}
-${techAlbum(a)}
 <nav class="pn">${prev ? `<a href="${albumUrl(prev)}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${albumUrl(next)}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
 </article>`;
   const desc = `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
@@ -280,7 +216,7 @@ function trackPage(a, t) {
   const est = (v, unit = '') => v ? `${esc(v.value)}${unit} <small>(estimate)</small>` : null;
   const facts = [
     ['Artist', artistLine(t)], ['Album', `<a href="${albumUrl(a)}">${esc(a.title)}</a>, track ${t.n} of ${a.tracks.length}`],
-    ['Released', a.released], ['Length', fmt(t.dur)], t.channel !== 'official' && ['Release', 'website and Bandcamp only'],
+    ['Released', a.released], ['Length', fmt(t.dur)], t.channel !== 'official' && ['Release', a.channel === 'official' ? 'bonus track' : 'special edition'],
     genreFact(a), l && ['Language', l[1]], t.isrc && ['ISRC', t.isrc],
     t.bpm && ['Tempo', est(t.bpm, ' BPM')], t.key && ['Key', est(t.key)], t.mood && ['Mood', t.mood],
     t.composer && ['Composer', t.composer], t.lyricist && ['Lyricist', t.lyricist], t.producer && ['Producer', t.producer],
@@ -311,7 +247,6 @@ ${d ? `<p class="note">Download: ${quality(d)}${d.from_master ? ', encoded from 
 <section class="more"><h2>From <a href="${albumUrl(a)}">${esc(a.title)}</a></h2>
 <ol class="list">${a.tracks.map(x => trackRow(a, x).replace('<li class="trk', x.n === t.n ? '<li aria-current="page" class="trk here' : '<li class="trk')).join('')}</ol></section></div>
 ${listen(trackUrl(a, t), t.links, t.title)}
-${techTrack(a, t)}
 <nav class="pn">${prev ? `<a href="${trackUrl(a, prev)}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${trackUrl(a, next)}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
 </article>`;
   const desc = `${t.title} by ${artistLine(t)}, track ${t.n} on ${a.title} (${a.released.slice(0, 4)}), ${fmt(t.dur)}.${t.isrc ? ` ISRC ${t.isrc}.` : ''} Listen and download.`;
@@ -321,22 +256,15 @@ ${techTrack(a, t)}
 
 // ---------- library
 function libraryPage() {
-  const years = [...new Set(albums.map(a => a.released.slice(0, 4)))];
   const nTracks = albums.reduce((s, a) => s + a.tracks.length, 0);
   const body = `<section class="lib">
 <h1>Music</h1>
-<p class="lede">${albums.length} releases and ${nTracks} tracks by Naman (n1m21n), from ${albums.at(-1).released.slice(0, 4)} to ${albums[0].released.slice(0, 4)}. Every track plays here and can be downloaded.</p>
 <div class="tools" hidden>
 <input id="q" type="search" placeholder="search songs, albums, ISRC" aria-label="search">
-<label class="sort">sort <select id="sort" aria-label="sort"><option value="new">newest</option><option value="old">oldest</option><option value="az">A–Z</option><option value="long">longest</option></select></label>
-<div class="chips" role="group" aria-label="filter">
-<button type="button" data-f="all" aria-pressed="true">all</button><button type="button" data-f="official">official</button><button type="button" data-f="extra">website + Bandcamp</button>
-<button type="button" data-f="hindi">Hindi</button><button type="button" data-f="instrumental">instrumental</button>
-${years.map(y => `<button type="button" data-f="y${y}">${y}</button>`).join('')}</div>
 </div>
 <div class="crate" id="crate" aria-label="record crate"></div>
 <h2>Releases</h2>
-<ul class="grid" id="grid">${albums.map(a => `<li data-a="${a.id}"><a href="${albumUrl(a)}">${sleeve(a)}<b>${esc(a.title)}</b><span>${a.released.slice(0, 4)} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}${a.channel !== 'official' ? ' · website + Bandcamp' : ''}</span></a></li>`).join('')}</ul>
+<ul class="grid" id="grid">${albums.map(a => `<li data-a="${a.id}"><a href="${albumUrl(a)}">${sleeve(a)}<b>${esc(a.title)}</b><span>${a.released.slice(0, 4)} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}${a.channel !== 'official' ? ' · special edition' : ''}</span></a></li>`).join('')}</ul>
 <h2>All tracks</h2>
 <ol class="list index" id="index">${albums.flatMap(a => a.tracks.map(t => trackRow(a, t, true))).join('')}</ol>
 </section>`;
@@ -370,7 +298,6 @@ function catalogue() {
         download: dlTrack(a, t) && { url: `${DL}/${dlTrack(a, t).file}`, format: 'audio/mpeg', kbps: +dlTrack(a, t).quality,
           from_master: dlTrack(a, t).from_master, bytes: dlTrack(a, t).bytes, sha256: dlTrack(a, t).sha256 },
         links: t.links, peaks: t.peaks, credit: credit(a, t),
-        tech: techOf(a, t) && (({ sha256, curve, ...m }) => m)(techOf(a, t)),
         sources: t._src,
       })),
     })),
@@ -379,14 +306,13 @@ function catalogue() {
 
 function cataloguePage() {
   const fields = [
-    ['albums[].id / tracks[].id', 'stable slugs used in page URLs'], ['channel', '"official" = released to stores via TuneCore; "site+bandcamp" = only on this site and Bandcamp, by choice'],
+    ['albums[].id / tracks[].id', 'stable slugs used in page URLs'], ['channel', '"official" = released to stores via TuneCore; "site+bandcamp" = special editions and bonus tracks, only on this site and Bandcamp'],
     ['released', 'original release date (ISO 8601)'], ['store_date', 'date the stores list, when it differs'], ['upc', 'album barcode (schema.org gtin12/gtin13)'],
     ['isrc', 'recording code, official tracks only'], ['duration', 'seconds'], ['bpm, key', 'measured from the audio: always {value, estimate: true}'],
     ['stream.url', 'AAC 128k, plays in any browser, CORS open'], ['download.url', 'MP3 with ID3 tags and cover art; from_master false means the original lossy file'],
     ['peaks', '96 loudness values 0–99 for a waveform'], ['sources', 'where each value came from: tunecore, apple, bandcamp, site, measured, owner'],
     ['credit', 'the line to use when you play, recommend or quote the work'],
     ['links', 'the release on Spotify, Apple Music, YouTube Music and Bandcamp; each also works as a short link, /music/<album>/[<track>/]on/<service>'],
-    ['tech', 'measured from the download file: lufs (integrated loudness), lra (loudness range, LU), tp (true peak, dBTP), plr, bands (% energy), spectrum (dB, 40 log bands; edges in the page below), stereo.corr'],
   ];
   const body = `<section class="doc">
 <h1>Catalogue for apps and agents</h1>
@@ -400,8 +326,6 @@ function cataloguePage() {
 <dl>${fields.map(([k, v]) => `<dt><code>${esc(k)}</code></dt><dd>${esc(v)}</dd>`).join('')}</dl>
 <h2>Search, play, download</h2>
 <p>Fetch catalogue.json once and filter it locally, for example every Hindi track: <code>albums[].tracks[]</code> where <code>language</code> is <code>hi</code> or the album's <code>store_language</code> is Hindi. Play <code>stream.url</code>; download <code>download.url</code> and check <code>sha256</code>.</p>
-<h2 id="tech">Technical measurements</h2>
-<p>${esc(tech.method || '')} Tempo and key come from librosa (beat tracker; Krumhansl-Schmuckler key profiles) and are estimates. Band limits (Hz): ${(tech.bands || []).map(([n, lo, hi]) => `${n} ${lo}-${hi}`).join(', ')}.</p>
 <h2>Licence</h2>
 <p>Downloads are free under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" rel="license">CC BY-NC-ND 4.0</a>: share with credit, no commercial use, no modified versions. Each file carries the licence in its tags.</p>
 <h2>Every page as Markdown</h2>
@@ -463,7 +387,6 @@ ${items.map(({ a, t }) => `<item>
 
 // ---------- Markdown versions (index.md beside every album / track page) and llms-full.txt
 const mdLinks = (base, links) => SVC.filter(([k]) => links?.[k]).map(([k, n]) => `[${n}](${SITE}${base}on/${SVC_SLUG(k)})`).join(' · ');
-const mdTech = m => m ? `Loudness ${n1(m.lufs)} LUFS integrated, true peak ${n1(m.tp)} dBTP, loudness range ${n1(m.lra)} LU, stereo correlation ${m.stereo.corr.toFixed(2)}. Energy: ${Object.entries(m.bands).map(([k, v]) => `${k} ${n1(v)}%`).join(', ')}.` : '';
 function albumMd(a) {
   const facts = [['Artist', a.artist], ['Released', a.released], a.store_date && a.store_date !== a.released && ['In stores', a.store_date], ['Type', kindLabel(a)],
     genreFact(a), ['Tracks', `${a.tracks.length}, ${fmt(totalDur(a))}`], a.label && ['Label', a.label], a.upc && ['UPC', a.upc], a.copyright_p && ['Copyright', a.copyright_p],
@@ -475,16 +398,16 @@ ${a.about ? a.about + '\n\n' : ''}${facts.map(([k, v]) => `- ${k}: ${v}`).join('
 ${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
 ## Tracks
 
-${a.tracks.map(t => { const d = dlTrack(a, t), m = techOf(a, t);
-    return `${t.n}. [${t.title}](${SITE}${trackUrl(a, t)}) ${fmt(t.dur)}${t.featured?.length ? `, feat. ${t.featured.join(', ')}` : ''}${t.isrc ? `, ISRC ${t.isrc}` : ''}${t.channel !== 'official' && a.channel === 'official' ? ', website and Bandcamp only' : ''}${t.bpm ? `, about ${t.bpm.value} BPM (estimate)` : ''}${t.key ? `, ${t.key.value} (estimate)` : ''}${m ? `, ${n1(m.lufs)} LUFS` : ''}${d ? `, download ${DL}/${d.file}` : ''}`; }).join('\n')}
+${a.tracks.map(t => { const d = dlTrack(a, t);
+    return `${t.n}. [${t.title}](${SITE}${trackUrl(a, t)}) ${fmt(t.dur)}${t.featured?.length ? `, feat. ${t.featured.join(', ')}` : ''}${t.isrc ? `, ISRC ${t.isrc}` : ''}${t.channel !== 'official' && a.channel === 'official' ? ', bonus track' : ''}${t.bpm ? `, about ${t.bpm.value} BPM (estimate)` : ''}${t.key ? `, ${t.key.value} (estimate)` : ''}${d ? `, download ${DL}/${d.file}` : ''}`; }).join('\n')}
 
 Credit: ${credit(a)}
 `;
 }
 function trackMd(a, t) {
-  const d = dlTrack(a, t), l = langOf(a, t), m = techOf(a, t);
+  const d = dlTrack(a, t), l = langOf(a, t);
   const facts = [['Artist', artistLine(t)], ['Album', `[${a.title}](${SITE}${albumUrl(a)}), track ${t.n} of ${a.tracks.length}`], ['Released', a.released], ['Length', fmt(t.dur)],
-    t.channel !== 'official' && ['Release', 'website and Bandcamp only'], genreFact(a), l && ['Language', l[1]], t.isrc && ['ISRC', t.isrc],
+    t.channel !== 'official' && ['Release', a.channel === 'official' ? 'bonus track' : 'special edition'], genreFact(a), l && ['Language', l[1]], t.isrc && ['ISRC', t.isrc],
     t.bpm && ['Tempo', `${t.bpm.value} BPM (estimate)`], t.key && ['Key', `${t.key.value} (estimate)`], t.mood && ['Mood', t.mood],
     t.composer && ['Composer', t.composer], t.lyricist && ['Lyricist', t.lyricist], t.producer && ['Producer', t.producer], t.mixing && ['Mixing', t.mixing],
     t.mastering && ['Mastering', t.mastering], t.ai_use && ['AI use', t.ai_use], t.explicit && ['Content', 'explicit'], a.copyright_p && ['Copyright', a.copyright_p],
@@ -493,7 +416,7 @@ function trackMd(a, t) {
 
 ${facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 - Page: ${SITE}${trackUrl(a, t)}
-${mdLinks(trackUrl(a, t), t.links) ? `- Listen elsewhere: ${mdLinks(trackUrl(a, t), t.links)}\n` : ''}${m ? `\n## Technical\n\n${mdTech(m)} Measured from the download file.\n` : ''}${t.story ? `\n## Story\n\n${t.story}\n` : ''}${t.lyrics ? `\n## Lyrics\n\n${t.lyrics}\n` : ''}
+${mdLinks(trackUrl(a, t), t.links) ? `- Listen elsewhere: ${mdLinks(trackUrl(a, t), t.links)}\n` : ''}${t.story ? `\n## Story\n\n${t.story}\n` : ''}${t.lyrics ? `\n## Lyrics\n\n${t.lyrics}\n` : ''}
 Credit: ${credit(a, t)}
 `;
 }
@@ -572,4 +495,4 @@ if (want.size && fs.existsSync(DLSRC)) {
     try { fs.linkSync(src, dst); } catch { fs.copyFileSync(src, dst); }
   }
 }
-console.log(`music: ${urls.length} pages, ${redirects.length} platform links, tech for ${Object.keys(tech.tracks).length} tracks, ${want.size} downloads (${DL})`);
+console.log(`music: ${urls.length} pages, ${redirects.length} platform links, ${want.size} downloads (${DL})`);

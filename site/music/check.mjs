@@ -16,7 +16,6 @@ const RULES = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'tests/brand-rules.
 const CFG = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'music/config.json'), 'utf8'));
 const REDIR = new Map(fs.readFileSync(path.join(base, '_redirects'), 'utf8').split('\n').filter(l => l && !l.startsWith('#')).map(l => l.split(' ')));
 const HOSTS = /^https:\/\/(open\.spotify\.com|music\.apple\.com|music\.youtube\.com|[\w-]+\.bandcamp\.com)\//;
-const TECH = JSON.parse(fs.readFileSync(path.join(SITE_DIR, 'catalog/tech.json'), 'utf8')).tracks;
 const BANNED_TEXT = new RegExp(`(^|\\W)(${RULES.bannedText.map(w => w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|')})(\\W|$)`);
 const pages = new Map();
 const BANNED = /\b(cult|renowned|legendary|iconic|essential records|visionary|groundbreaking)\b/i;
@@ -50,12 +49,8 @@ for (const u of urls) {
     ok(fs.existsSync(md), `${u}: no index.md`);
     if (fs.existsSync(md)) { const t = fs.readFileSync(md, 'utf8'); ok(t.startsWith('# '), `${u}: md heading`); ok(!BANNED_TEXT.test(t), `${u}: md placeholder ${t.match(BANNED_TEXT)?.[2]}`); ok(h.includes(`href="${u}index.md"`), `${u}: md not linked`); }
   }
-  // technical charts: every page with measured tracks has the toggle; charts are labelled images; estimates say so
-  if (/<details class="tech"/.test(h)) {
-    for (const m of h.matchAll(/<svg class="chart[^"]*"([^>]*)>/g)) ok(/role="img"/.test(m[1]) && /aria-label="[^"]+"/.test(m[1]), `${u}: unlabelled chart`);
-    ok(!/<b>-?\d+(\.\d)? <small>BPM<\/small><\/b>(?!<small>estimate)/.test(h), `${u}: tempo tile not marked estimate`);
-    ok(/Tempo and key are estimates/.test(h), `${u}: tech note missing`);
-  }
+  // the technical-details section and the filter chips were taken off the pages (owner, 2026-11-30)
+  ok(!/<details class="tech"/.test(h) && !/class="chips"/.test(h), `${u}: technical details or filter chips are back`);
   for (const m of h.matchAll(/src="(\/media\/[^"]+)"/g)) ok(exists(m[1]), `${u}: missing file ${m[1]}`);
   // downloads: served from the site itself (Cloudflare Pages: 25 MiB per file); file present, MP3 only, no album zips
   for (const m of h.matchAll(/href="((?:https:\/\/naman\.infinitedevices\.org)?\/dl\/[^"]+)"[^>]*download/g)) {
@@ -69,7 +64,6 @@ for (const u of urls) {
   const depth = u.split('/').filter(Boolean).length;
   if (depth === 2 && u !== '/music/catalogue/') {
     const id = u.split('/')[2];
-    if (Object.keys(TECH).some(k => k.startsWith(id + '/'))) ok(h.includes('<details class="tech" id="tech">'), `${u}: no technical details`);
     const a = lds.find(x => x['@type'] === 'MusicAlbum');
     ok(a, `${u}: no MusicAlbum`);
     if (a) {

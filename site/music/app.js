@@ -1,4 +1,4 @@
-// n1m21n / music: the in-page player, the record crate, and library search / filter / sort.
+// n1m21n / music: the in-page player, the record crate, and library search.
 // Pages are complete without this file (each track page has a native <audio>). With it:
 //  - one player bar that keeps playing while you browse (links inside /music/ swap <main> instead of reloading)
 //  - play/pause, previous/next, waveform seek, volume, shuffle (tracks / albums / everything), repeat, queue
@@ -97,24 +97,46 @@ function mark() {
   for (const r of $$('.trk')) r.classList.toggle('now', `${r.dataset.a}/${r.dataset.n}` === c);
 }
 
-// ---------- waveform
+// ---------- waveform: thin rounded bars mirrored about the centre line, one every few pixels, resampled from the
+// track's peaks; the played part in the accent colour, the rest muted, a playhead, and a faint preview of where a
+// click would land while the mouse is over it
+let hoverF = -1;
 function wave() {
   const c = cur(); if (!c) return;
   const dpr = devicePixelRatio || 1, w = cv.clientWidth, h = cv.clientHeight;
   if (!w) return;
   cv.width = w * dpr; cv.height = h * dpr;
   const g = cv.getContext('2d'); g.scale(dpr, dpr);
-  const pk = c.t.peaks || [], n = pk.length || 1, bw = w / n, d = audio.duration || c.t.dur, f = d ? audio.currentTime / d : 0;
+  const pk = c.t.peaks || [], d = audio.duration || c.t.dur, f = d ? audio.currentTime / d : 0;
   const css = getComputedStyle(P), on = css.getPropertyValue('--pa').trim() || '#E0368F', off = css.color;
+  const bw = w < 500 ? 2 : 2.5, step = bw + (w < 500 ? 1.5 : 2), n = Math.max(1, Math.floor(w / step)), x0 = (w - n * step + (step - bw)) / 2;
+  // each bar takes the loudest peak in its span (or interpolates when there are more bars than peaks)
+  const at = i => {
+    if (!pk.length) return 0.1;
+    const lo = i / n * pk.length, hi = (i + 1) / n * pk.length;
+    if (hi - lo >= 1) { let m = 0; for (let k = Math.floor(lo); k < Math.ceil(hi) && k < pk.length; k++) m = Math.max(m, pk[k]); return m / 99; }
+    const p = Math.min(pk.length - 1, lo), k = Math.floor(p), t = p - k;
+    return ((pk[k] || 0) * (1 - t) + (pk[Math.min(pk.length - 1, k + 1)] || 0) * t) / 99;
+  };
+  const mid = h / 2, r = bw / 2;
   for (let i = 0; i < n; i++) {
-    const v = Math.max(0.06, (pk[i] || 0) / 99), bh = v * h;
-    g.globalAlpha = i / n < f ? 1 : 0.35; g.fillStyle = i / n < f ? on : off;
-    g.fillRect(i * bw + 0.5, (h - bh) / 2, Math.max(1, bw - 1.5), bh);
+    const x = x0 + i * step, bh = Math.max(bw, Math.min(1, at(i)) * (h - 4)), cx = (x + bw / 2) / w;
+    const played = cx <= f, hov = hoverF >= 0 && !played && cx <= hoverF;
+    g.fillStyle = played ? on : off; g.globalAlpha = played ? 1 : hov ? 0.6 : 0.28;
+    g.beginPath();
+    if (g.roundRect) g.roundRect(x, mid - bh / 2, bw, bh, r); else g.rect(x, mid - bh / 2, bw, bh);
+    g.fill();
   }
+  // playhead
+  g.globalAlpha = 1; g.fillStyle = off;
+  const px = Math.round(Math.min(w - 1, Math.max(1, f * w)));
+  g.fillRect(px - 1, 1, 2, h - 2);
   cv.setAttribute('aria-valuemax', Math.round(d)); cv.setAttribute('aria-valuenow', Math.round(audio.currentTime));
   cv.setAttribute('aria-valuetext', `${fmt(audio.currentTime)} of ${fmt(d)}`);
   $('.t0', P).textContent = fmt(audio.currentTime);
 }
+cv.addEventListener('pointermove', e => { if (e.pointerType !== 'mouse') return; const r = cv.getBoundingClientRect(); hoverF = (e.clientX - r.left) / r.width; wave(); });
+cv.addEventListener('pointerleave', () => { hoverF = -1; wave(); });
 let drag = false;
 const seekAt = e => { const r = cv.getBoundingClientRect(), d = audio.duration || cur()?.t.dur; if (d) audio.currentTime = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * d; wave(); };
 cv.addEventListener('pointerdown', e => { drag = true; cv.setPointerCapture(e.pointerId); seekAt(e); });
@@ -221,6 +243,16 @@ function pageList(el) {
   const a = DATA.albums.find(x => x.id === id);
   return a ? a.tracks.map(t => key(a, t)) : [];
 }
+// a track row plays when clicked anywhere: the title also opens the track page (the player keeps going), the
+// download and album links only do their own thing
+document.addEventListener('click', async e => {
+  const row = e.target.closest('.trk');
+  if (!row || e.target.closest('[data-play], a.dl, a.ta, abbr') || e.button || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  await ready;
+  const k = `${row.dataset.a}/${row.dataset.n}`, isTitle = e.target.closest('a.tt');
+  if (k === S.queue[S.i] && audio.src) { if (!isTitle) toggle(); else if (audio.paused) go(); return; }
+  playList(pageList(row), k);
+});
 document.addEventListener('click', async e => {
   const b = e.target.closest('[data-play], [data-shuffle]');
   if (!b) return;
@@ -231,7 +263,7 @@ document.addEventListener('click', async e => {
   playList(pageList(b), k);
 });
 
-// analytics for links: downloads, other platforms, the technical details toggle
+// analytics for links: downloads and other platforms
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href]'); if (!a) return;
   const art = $('[data-album]'), row = a.closest('[data-a]');
@@ -239,44 +271,32 @@ document.addEventListener('click', e => {
   if (a.hasAttribute('download')) track('file_download', { file_name: a.href.split('/').pop(), link_url: a.href, kind: 'track', album_id, n });
   else if (a.dataset.out) track('listen_elsewhere', { platform: a.dataset.out, link_url: a.href, album_id, n });
 }, true);
-document.addEventListener('toggle', e => { if (e.target.matches?.('details.tech') && e.target.open) track('tech_details_open', { page: location.pathname }); }, true);
 
 function library() {
   const tools = $('.tools'); if (!tools) return;
   tools.hidden = false;
-  let f = 'all';
-  const meta = k => BY[k];
-  const apply = () => {
+  // search filters the track index and the release grid (and so the crate)
+  $('#q').addEventListener('input', () => {
     const q = $('#q').value.trim().toLowerCase();
-    const okT = (a, t) => (f === 'all' || (f === 'official' && !t.extra) || (f === 'extra' && t.extra) || (f === 'hindi' && t.lang === 'hindi')
-      || (f === 'instrumental' && t.lang === 'instrumental') || (f[0] === 'y' && a.year === f.slice(1)))
-      && (!q || `${t.title} ${a.title} ${t.by} ${t.isrc || ''}`.toLowerCase().includes(q));
+    const okT = (a, t) => !q || `${t.title} ${a.title} ${t.by} ${t.isrc || ''}`.toLowerCase().includes(q);
     let shown = 0;
-    for (const r of $$('#index .trk')) { const m = meta(`${r.dataset.a}/${r.dataset.n}`); r.hidden = !(m && okT(m.a, m.t)); shown += !r.hidden; }
+    for (const r of $$('#index .trk')) { const m = BY[`${r.dataset.a}/${r.dataset.n}`]; r.hidden = !(m && okT(m.a, m.t)); shown += !r.hidden; }
     for (const li of $$('#grid li')) { const a = DATA.albums.find(x => x.id === li.dataset.a); li.hidden = !a.tracks.some(t => okT(a, t)); }
-    let em = $('#empty'); if (!shown) { if (!em) $('#index').insertAdjacentHTML('afterend', '<p class="empty" id="empty">Nothing matches.</p>'); } else em?.remove();
-    crate();
-  };
-  const sort = () => {
-    const how = $('#sort').value;
-    const cmp = { new: (x, y) => y.a.released.localeCompare(x.a.released) || x.t.n - y.t.n, old: (x, y) => x.a.released.localeCompare(y.a.released) || x.t.n - y.t.n,
-      az: (x, y) => x.t.title.localeCompare(y.t.title), long: (x, y) => y.t.dur - x.t.dur }[how];
-    const rows = $$('#index .trk').sort((p, q) => cmp(meta(`${p.dataset.a}/${p.dataset.n}`), meta(`${q.dataset.a}/${q.dataset.n}`)));
-    $('#index').append(...rows);
-    const acmp = { new: (x, y) => y.released.localeCompare(x.released), old: (x, y) => x.released.localeCompare(y.released),
-      az: (x, y) => x.title.localeCompare(y.title), long: (x, y) => y.tracks.reduce((s, t) => s + t.dur, 0) - x.tracks.reduce((s, t) => s + t.dur, 0) }[how];
-    const lis = $$('#grid li').sort((p, q) => acmp(DATA.albums.find(a => a.id === p.dataset.a), DATA.albums.find(a => a.id === q.dataset.a)));
-    $('#grid').append(...lis);
-    crate();
-  };
-  $('#q').addEventListener('input', apply);
-  $('.chips').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; f = b.dataset.f;
-    for (const x of $$('.chips button')) x.setAttribute('aria-pressed', x === b); apply(); });
-  $('#sort').addEventListener('change', sort);
+    const em = $('#empty');
+    if (!shown && !em) $('#index').insertAdjacentHTML('afterend', '<p class="empty" id="empty">Nothing matches.</p>');
+    if (shown && em) em.outerHTML = '';
+    ci = 0; crate();
+  });
   crate();
 }
 
-// the crate: sleeves standing in a bin; flip with ←/→, wheel, swipe or the buttons
+// the crate: a wooden record crate standing sideways at an angle, its front wall on the left. Sleeves stand in a
+// row running right; the ones you have flipped fall left onto the front wall (you see their backs), the one you are
+// on stands up a little. Mouse and touch work the same way, like a hand in a real crate:
+//   drag left   the sleeve under your hand tips over to the left and the next one comes up; keep going to flip on
+//   drag right  the last flipped sleeve stands back up
+//   lift the front sleeve up  it comes out of the crate and its album opens (or click / tap it, or Enter)
+//   wheel, ←/→ and the arrow buttons flip one at a time; a click on a sleeve further along flips to it; Space plays
 let ci = 0;
 function crate() {
   const el = $('#crate'); if (!el || !DATA) return;
@@ -286,47 +306,136 @@ function crate() {
   if (!el.dataset.on) {
     el.dataset.on = 1; el.tabIndex = 0; el.setAttribute('role', 'listbox'); el.setAttribute('aria-roledescription', 'record crate');
     el.addEventListener('keydown', e => {
-      const n = $$('.rec', el).length;
-      if (e.key === 'ArrowRight') ci = Math.min(n - 1, ci + 1); else if (e.key === 'ArrowLeft') ci = Math.max(0, ci - 1);
-      else if (e.key === 'Enter') return $('.rec.on', el)?.click();
+      if (e.key === 'ArrowRight') flip(ci + 1); else if (e.key === 'ArrowLeft') flip(ci - 1);
+      else if (e.key === 'Enter') return pickOut();
       else if (e.key === ' ') { e.preventDefault(); return playFrom($('.rec.on', el).dataset.a); }
       else return;
-      e.preventDefault(); layout();
+      e.preventDefault();
     });
     let wheelT = 0;
-    el.addEventListener('wheel', e => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) && !e.shiftKey) return; e.preventDefault(); const n = Date.now(); if (n - wheelT < 160) return; wheelT = n;
-      ci = Math.max(0, Math.min($$('.rec', el).length - 1, ci + Math.sign(e.deltaX || e.deltaY))); layout(); }, { passive: false });
-    let sx = null;
-    el.addEventListener('touchstart', e => { sx = e.touches[0].clientX; }, { passive: true });
-    el.addEventListener('touchend', e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null;
-      if (Math.abs(dx) > 30) { ci = Math.max(0, Math.min($$('.rec', el).length - 1, ci - Math.sign(dx))); layout(); } });
-    el.addEventListener('click', e => {
-      const nb = e.target.closest('.nav'); if (nb) { ci = Math.max(0, Math.min($$('.rec', el).length - 1, ci + (nb.classList.contains('n') ? 1 : -1))); return layout(); }
-      const r = e.target.closest('.rec'); if (!r) return;
-      const j = +r.dataset.j; if (j !== ci) { ci = j; return layout(); }
-      nav(`/music/${r.dataset.a}/`);
+    el.addEventListener('wheel', e => { if (Math.abs(e.deltaX) < Math.abs(e.deltaY) && !e.shiftKey) return; e.preventDefault(); const n = Date.now(); if (n - wheelT < 120) return; wheelT = n;
+      flip(ci + Math.sign(e.deltaX || e.deltaY)); }, { passive: false });
+    // one pointer model for mouse, pen and touch
+    let g = null;
+    const TIP = () => $('.rec', el).offsetWidth * 0.38;          // how far the hand travels to tip one sleeve over
+    el.addEventListener('pointerdown', e => {
+      if (e.button || e.target.closest('.nav') || el.dataset.out) return;
+      const rec = e.target.closest('.rec');
+      g = { x: e.clientX, y: e.clientY, mode: null, rec, id: e.pointerId, t: performance.now(), v: 0, lx: e.clientX, vy: 0, ly: e.clientY };
     });
+    el.addEventListener('pointermove', e => {
+      if (!g || e.pointerId !== g.id) return;
+      const dx = e.clientX - g.x, dy = e.clientY - g.y, rs = $('.rec', el).offsetWidth;
+      const now = performance.now(), dt = Math.max(1, now - g.t);
+      g.v = (e.clientX - g.lx) / dt; g.vy = (e.clientY - g.ly) / dt; g.t = now; g.lx = e.clientX; g.ly = e.clientY;
+      if (!g.mode) {
+        if (Math.hypot(dx, dy) < 8) return;
+        g.mode = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'fwd' : 'back')
+          : dy < 0 && g.rec?.classList.contains('on') ? 'pick' : 'none';   // anything else belongs to the page (scroll)
+        if (g.mode === 'none') { g = null; return; }
+        try { el.setPointerCapture(e.pointerId); } catch {}
+        el.classList.add('held'); el.classList.toggle('lifting', g.mode === 'pick');
+      }
+      if (g.mode === 'pick') return lift(Math.max(0, -dy) / rs);
+      // the sleeve follows the hand; once it has gone all the way over the hand is on the next one
+      let f = (g.mode === 'fwd' ? -dx : dx) / TIP();
+      const n = $$('.rec', el).length;
+      while (f >= 1 && (g.mode === 'fwd' ? ci < n - 1 : ci > 0)) { tip(0); flip(ci + (g.mode === 'fwd' ? 1 : -1), true); g.x += (g.mode === 'fwd' ? -1 : 1) * TIP(); f -= 1; }
+      const can = g.mode === 'fwd' ? ci < n - 1 : ci > 0;
+      tip(can ? (g.mode === 'fwd' ? 1 : -1) * Math.max(0, Math.min(1, f)) : 0);
+    });
+    const end = e => {
+      if (!g || e.pointerId !== g.id) return;
+      const m = g.mode, vy = g.vy, v = g.v, rs = $('.rec', el).offsetWidth, up = (g.y - e.clientY) / rs, f = Math.abs(+el.dataset.tip || 0);
+      el.classList.remove('held', 'lifting'); g = null;
+      // let go high enough, or flick it, and it comes out / falls; otherwise it settles back where it was
+      if (m === 'pick') { if (up > 0.3 || (up > 0.1 && vy < -0.6)) pickOut(); else lift(0); }
+      if (m === 'fwd') { tip(0); if (f > 0.4 || (f > 0.08 && v < -0.5)) flip(ci + 1, true); }
+      if (m === 'back') { tip(0); if (f > 0.4 || (f > 0.08 && v > 0.5)) flip(ci - 1, true); }
+      if (m) el.dataset.dragged = Date.now();
+    };
+    el.addEventListener('pointerup', end);
+    el.addEventListener('pointercancel', () => { if (g) { lift(0); tip(0); g = null; el.classList.remove('held', 'lifting'); } });
+    el.addEventListener('click', e => {
+      if (Date.now() - (+el.dataset.dragged || 0) < 350) return;
+      const nb = e.target.closest('.nav'); if (nb) return flip(ci + (nb.classList.contains('n') ? 1 : -1));
+      const r = e.target.closest('.rec'); if (!r) return;
+      if (+r.dataset.j !== ci) return flip(+r.dataset.j);
+      pickOut();
+    });
+    addEventListener('resize', () => $('#crate') && layout());
   }
-  el.innerHTML = `<div class="cap" aria-live="polite"></div>${al.map((a, j) => `<button type="button" class="rec" role="option" data-a="${a.id}" data-j="${j}" aria-label="${esc(a.title)}, ${a.year}"><img src="/${esc(a.cover)}" alt="" loading="lazy" width="300" height="300"></button>`).join('')}
-<button type="button" class="nav p" aria-label="previous record">←</button><button type="button" class="nav n" aria-label="next record">→</button><div class="bin"></div>`;
+  delete el.dataset.out;
+  el.innerHTML = `<div class="cap" aria-live="polite"></div>
+<div class="stage"><div class="box">
+<i class="w floor"></i><i class="w back"></i><i class="w side l"></i><i class="w side r"></i>
+${al.map((a, j) => `<button type="button" class="rec" role="option" data-a="${a.id}" data-j="${j}" aria-label="${esc(a.title)}, ${a.year}"><img src="/${esc(a.cover)}" alt="" loading="lazy" draggable="false" width="300" height="300"><span class="bk"><b>${esc(a.title)}</b><span>${a.year} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}</span></span></button>`).join('')}
+<i class="w front"><span class="grip"></span></i>
+</div></div>
+<button type="button" class="nav p" aria-label="previous record">←</button><button type="button" class="nav n" aria-label="next record">→</button>`;
   layout();
 }
+// move to sleeve j: the sleeves in between fall (or stand back up) one after another, like a thumb running over them
+function flip(j, now = false) {
+  const el = $('#crate'), recs = $$('.rec', el); if (!recs.length) return;
+  j = Math.max(0, Math.min(recs.length - 1, j)); if (j === ci) return;
+  const from = ci; ci = j;
+  recs.forEach((r, k) => {
+    const lo = Math.min(from, j), hi = Math.max(from, j);
+    r.style.transitionDelay = !now && k >= lo && k <= hi ? `${Math.abs(k - from) * 45}ms` : '0ms';
+  });
+  layout();
+}
+// a sleeve part-way over, held by the hand: f > 0 tips the front one forward, f < 0 stands the last flipped one up
+function tip(f) {
+  const el = $('#crate'); if (!el) return;
+  if (f) el.dataset.tip = f; else delete el.dataset.tip;
+  $$('.rec', el).forEach(r => r.classList.toggle('tipping', !!f && (f > 0 ? +r.dataset.j === ci : +r.dataset.j === ci - 1)));
+  layout();
+}
+// the front sleeve follows the hand up out of the crate (f = how far, in sleeve heights)
+function lift(f) {
+  const r = $('#crate .rec.on'); if (!r) return;
+  r.style.transitionDelay = '0ms';
+  r.dataset.lift = f; layout();
+}
+// take the front sleeve out of the crate and open its album
+function pickOut() {
+  const el = $('#crate'), r = $('.rec.on', el); if (!r || el.dataset.out) return;
+  el.dataset.out = 1; r.style.transitionDelay = '0ms'; r.classList.add('out');
+  const rs = r.offsetWidth, z = parseFloat(r.dataset.z);
+  r.style.transform = `translateZ(${z}px) translateY(${-rs * 1.15}px) rotateX(0deg)`;
+  setTimeout(() => nav(`/music/${r.dataset.a}/`), 380);
+}
 function layout() {
-  const el = $('#crate'), recs = $$('.rec', el), a = DATA.albums.find(x => x.id === recs[ci]?.dataset.a);
+  const el = $('#crate'), recs = $$('.rec', el); if (!recs.length) return;
+  const rs = recs[0].offsetWidth, D = rs * 1.12, n = recs.length;
+  // the first slot sits a little behind the front wall
+  const front = D / 2 - rs * 0.3, gap = Math.min(rs * 0.05, (D - rs * 0.42) / Math.max(1, n));
+  // flipped sleeves fall forward over the front wall, so from above you see their backs; the ones flipped first lie lowest
+  const lean = d => 42 + Math.min(12, (-d - 1) * 3);
   recs.forEach((r, j) => {
-    const d = j - ci, ad = Math.abs(d);
-    // the record you are on stands up; the ones behind lean back into the bin, the ones you passed fall forward
-    const k = Math.min(ad, 6);
-    const t = d === 0 ? 'translateY(-30%)'
-      : d > 0 ? `translateX(${k * 9}%) translateY(${-12 - k * 2}%) translateZ(${-ad * 30}px) rotateX(-8deg)`
-      : `translateX(${-k * 6}%) translateY(14%) rotateX(68deg)`;
-    r.style.transform = t; r.style.zIndex = d === 0 ? 40 : d > 0 ? 30 - Math.min(ad, 29) : 31 + Math.min(ad, 8);
-    r.style.filter = d === 0 ? '' : `brightness(${Math.max(0.45, 0.9 - ad * 0.08)})`;
-    r.style.visibility = ad > 9 ? 'hidden' : '';
+    const d = j - ci, z = front - j * gap;
+    r.dataset.z = z;
+    let t;
+    const tp = +el.dataset.tip || 0, up = rs * 0.22;
+    if (d === 0 && tp > 0)       // front sleeve on its way over: from standing (lifted) to lying forward
+      t = `translateZ(${z}px) translateY(${-up * (1 - tp)}px) rotateX(${-4 - (lean(-1) - 4) * tp}deg)`;
+    else if (d === -1 && tp < 0) // last flipped sleeve being stood back up
+      t = `translateZ(${z}px) translateY(${-up * -tp}px) rotateX(${-lean(-1) + (lean(-1) - 4) * -tp}deg)`;
+    else if (d < 0) t = `translateZ(${z}px) rotateX(${-lean(d)}deg)`;                                    // passed: tipped forward, back showing
+    else if (d === 0) {                                                                                // this one: lifted a little, more while held
+      const f = Math.min(1.1, +r.dataset.lift || 0);
+      t = `translateZ(${z + f * rs * 0.35}px) translateY(${-rs * (0.22 + f)}px) rotateX(${-4 + f * 4}deg)`;
+    } else t = `translateZ(${z}px) rotateX(${Math.min(18, 10 + d)}deg)`;                               // behind: standing, leaning back
+    if (d !== 0) delete r.dataset.lift;
+    r.style.transform = t;
+    r.style.setProperty('--dim', d > 0 ? Math.max(0.55, 0.92 - d * 0.04) : 1);   // on the image: a filter on the sleeve itself breaks depth sorting
     r.classList.toggle('on', d === 0); r.setAttribute('aria-selected', d === 0);
   });
-  if (a) $('.cap', el).innerHTML = `<b>${esc(a.title)}</b><span>${a.year} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''} · ${matchMedia('(hover: none)').matches ? 'tap to open' : 'click to open, space to play'}</span>`;
-  el.setAttribute('aria-activedescendant', '');
+  const a = DATA.albums.find(x => x.id === recs[ci].dataset.a);
+  if (a) $('.cap', el).innerHTML = `<b>${esc(a.title)}</b><span>${a.year} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''} · ${ci + 1} of ${n}</span>`;
+  $('.nav.p', el).disabled = ci === 0; $('.nav.n', el).disabled = ci === n - 1;
 }
 function playFrom(id) { const a = DATA.albums.find(x => x.id === id); if (a) playList(a.tracks.map(t => key(a, t)), key(a, a.tracks[0])); }
 
