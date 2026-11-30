@@ -46,6 +46,10 @@
     "estimate": true,
     "confidence": 0.326
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/0JSmTVTDK1cJKnb0BodL9T",
     "apple_music": "https://music.apple.com/in/album/slow-death/1727307976?i=1727308187",
@@ -167,7 +171,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -192,6 +200,10 @@
     "estimate": true,
     "confidence": 0.324
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/7e6R62gxu2jqRYOwDPNrXC",
     "apple_music": "https://music.apple.com/in/album/i-like-to-fly/1727307976?i=1727308189",
@@ -313,7 +325,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -338,6 +354,10 @@
     "estimate": true,
     "confidence": 0.021
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/5BgQMY0nJ2eUYUPCTsehqD",
     "apple_music": "https://music.apple.com/in/album/computer-tricks/1727307976?i=1727308191",
@@ -459,7 +479,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -484,6 +508,10 @@
     "estimate": true,
     "confidence": 0.118
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/6I2duGcr5KBcN4zTA9PRs6",
     "apple_music": "https://music.apple.com/in/album/past-is-future/1727307976?i=1727308193",
@@ -605,7 +633,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

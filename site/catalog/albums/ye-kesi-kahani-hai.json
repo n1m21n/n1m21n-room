@@ -44,6 +44,10 @@
     "estimate": true,
     "confidence": 0.054
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/03OJckXhDZ1I3id8ZGbN9b",
     "apple_music": "https://music.apple.com/in/album/ye-kesi-kahani-hai/1788022208?i=1788022209",
@@ -163,7 +167,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

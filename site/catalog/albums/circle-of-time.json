@@ -57,6 +57,10 @@
     "estimate": true,
     "confidence": 0.221
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/0kqdLsynjY4oaGnSFXV8SK",
     "apple_music": "https://music.apple.com/in/album/that-must-be-jazz/1771179037?i=1771179041",
@@ -177,7 +181,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -200,6 +208,10 @@
     "estimate": true,
     "confidence": 0.055
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3u01zRSxkkaBaRGj7d4Dfd",
     "apple_music": "https://music.apple.com/in/album/444/1771179037?i=1771179044",
@@ -320,7 +332,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -343,6 +359,10 @@
     "estimate": true,
     "confidence": 0.178
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/4ZEkBLqBvSSaUsIpFkcwOs",
     "apple_music": "https://music.apple.com/in/album/you-look-like-a-fool/1771179037?i=1771179046",
@@ -463,7 +483,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -486,6 +510,10 @@
     "estimate": true,
     "confidence": 0.312
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/7HRmj9f3XcGxs2U3b2ZEc5",
     "apple_music": "https://music.apple.com/in/album/i-still-need-you/1771179037?i=1771179199",
@@ -606,7 +634,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -629,6 +661,10 @@
     "estimate": true,
     "confidence": 0.247
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/6qhBhaOtelTD39KEp3IzMR",
     "apple_music": "https://music.apple.com/in/album/lost-star-21/1771179037?i=1771179205",
@@ -749,7 +785,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -772,6 +812,10 @@
     "estimate": true,
     "confidence": 0.046
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/6SXvssGUEtfg2APyD15iF0",
     "apple_music": "https://music.apple.com/in/album/im-spinning/1771179037?i=1771179208",
@@ -892,7 +936,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -915,6 +963,10 @@
     "estimate": true,
     "confidence": 0.212
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/2etZa2YOBuoH0PIlgAbc7C",
     "apple_music": "https://music.apple.com/in/album/clear-the-way/1771179037?i=1771179213",
@@ -1035,7 +1087,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1058,6 +1114,10 @@
     "estimate": true,
     "confidence": 0.07
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3RrHk1xmzbkLNSOkpfetsh",
     "apple_music": "https://music.apple.com/in/album/everything-is-a-dream/1771179037?i=1771179219",
@@ -1178,7 +1238,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1201,6 +1265,10 @@
     "estimate": true,
     "confidence": 0.309
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3sJ9WfKflgF6PmtgBm6QWs",
     "apple_music": "https://music.apple.com/in/album/stay-here-tonight/1771179037?i=1771179221",
@@ -1321,7 +1389,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1344,6 +1416,10 @@
     "estimate": true,
     "confidence": 0.06
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/12g5L6Lhj4kQHCWTMTFMgD",
     "apple_music": "https://music.apple.com/in/album/i-cant/1771179037?i=1771179320",
@@ -1464,7 +1540,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1487,6 +1567,10 @@
     "estimate": true,
     "confidence": 0.144
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/6GFo9IuhRMIaS0VPXagwJJ",
     "apple_music": "https://music.apple.com/in/album/final-break/1771179037?i=1771179321",
@@ -1607,7 +1691,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

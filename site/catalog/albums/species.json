@@ -44,6 +44,10 @@
     "estimate": true,
     "confidence": 0.04
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/09RpgKvIfjKekbCJZlNU3Z",
     "apple_music": "https://music.apple.com/in/album/origin/1717978280?i=1717978287",
@@ -163,7 +167,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -186,6 +194,10 @@
     "estimate": true,
     "confidence": 0.169
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/2kpT77DPnsyFNV71uFuClK",
     "apple_music": "https://music.apple.com/in/album/wild-summer/1717978280?i=1717978289",
@@ -305,7 +317,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -328,6 +344,10 @@
     "estimate": true,
     "confidence": 0.071
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/7asnRg7iJHXPJpGWF5dVOi",
     "apple_music": "https://music.apple.com/in/album/take-the-next-exit/1717978280?i=1717978294",
@@ -447,7 +467,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -470,6 +494,10 @@
     "estimate": true,
     "confidence": 0.112
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/4CrjvZihf7DYPuwgINVxgg",
     "apple_music": "https://music.apple.com/in/album/deranged/1717978280?i=1717978298",
@@ -589,7 +617,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -612,6 +644,10 @@
     "estimate": true,
     "confidence": 0.116
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/0hYxHMJSflxheTcdALt3cm",
     "apple_music": "https://music.apple.com/in/album/i-dont-belong-here/1717978280?i=1717978301",
@@ -731,7 +767,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -754,6 +794,10 @@
     "estimate": true,
     "confidence": 0.258
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/69IggikesVbjqsxsU6DDDy",
     "apple_music": "https://music.apple.com/in/album/arrival/1717978280?i=1717979035",
@@ -873,7 +917,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -896,6 +944,10 @@
     "estimate": true,
     "confidence": 0.272
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/0EALKMbgBigEcW7TnOLfY7",
     "apple_music": "https://music.apple.com/in/album/impulse/1717978280?i=1717979041",
@@ -1015,7 +1067,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1038,6 +1094,10 @@
     "estimate": true,
     "confidence": 0.276
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3KjbccBBrPLBDRa72xCBfI",
     "apple_music": "https://music.apple.com/in/album/thoughts-of-paradise/1717978280?i=1717979246",
@@ -1157,7 +1217,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

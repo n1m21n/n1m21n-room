@@ -48,6 +48,10 @@
     "estimate": true,
     "confidence": 0.135
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/an-invitation-to-demon"
    },
@@ -163,7 +167,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -184,6 +192,10 @@
     "estimate": true,
     "confidence": 0.256
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/algorithmic-tendencies"
    },
@@ -299,7 +311,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -320,6 +336,10 @@
     "estimate": true,
     "confidence": 0.036
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/minimal-design-gallery"
    },
@@ -435,7 +455,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -456,6 +480,10 @@
     "estimate": true,
     "confidence": 0.395
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/first-hour-of-the-day"
    },
@@ -571,7 +599,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -592,6 +624,10 @@
     "estimate": true,
     "confidence": 0.018
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/morning-glitter"
    },
@@ -707,7 +743,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -728,6 +768,10 @@
     "estimate": true,
     "confidence": 0.259
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/this-is-how-death-feels-like"
    },
@@ -843,7 +887,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -864,6 +912,10 @@
     "estimate": true,
     "confidence": 0.008
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/if-love-had-one-more-chance"
    },
@@ -979,7 +1031,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1000,6 +1056,10 @@
     "estimate": true,
     "confidence": 0.092
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/are-my-thougths-cold"
    },
@@ -1115,7 +1175,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1136,6 +1200,10 @@
     "estimate": true,
     "confidence": 0.032
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/you-are-my-dream"
    },
@@ -1251,7 +1319,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1272,6 +1344,10 @@
     "estimate": true,
     "confidence": 0.258
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/its-the-end-of-the-chapter"
    },
@@ -1387,7 +1463,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1408,6 +1488,10 @@
     "estimate": true,
     "confidence": 0.01
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/has-the-universe-answered-my-call"
    },
@@ -1523,7 +1607,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1544,6 +1632,10 @@
     "estimate": true,
     "confidence": 0.016
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/sound-of-your-voice"
    },
@@ -1659,7 +1751,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1680,6 +1776,10 @@
     "estimate": true,
     "confidence": 0.064
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/view-from-a-skyscraper"
    },
@@ -1795,7 +1895,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1816,6 +1920,10 @@
     "estimate": true,
     "confidence": 0.204
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/falling-down-from-a-staircase"
    },
@@ -1931,7 +2039,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1952,6 +2064,10 @@
     "estimate": true,
     "confidence": 0.066
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/formation-of-life"
    },
@@ -2067,7 +2183,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2088,6 +2208,10 @@
     "estimate": true,
     "confidence": 0.035
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/a-call-that-cant-be-answered"
    },
@@ -2203,7 +2327,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2224,6 +2352,10 @@
     "estimate": true,
     "confidence": 0.273
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/post-valentine-crisis"
    },
@@ -2339,7 +2471,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2360,6 +2496,10 @@
     "estimate": true,
     "confidence": 0.024
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/minor-resolution-period"
    },
@@ -2475,7 +2615,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2496,6 +2640,10 @@
     "estimate": true,
     "confidence": 0.144
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/as-if-evolution-stopped"
    },
@@ -2611,7 +2759,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2632,6 +2784,10 @@
     "estimate": true,
     "confidence": 0.213
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/another-maniac-occurence"
    },
@@ -2747,7 +2903,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2768,6 +2928,10 @@
     "estimate": true,
     "confidence": 0.106
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/worms"
    },
@@ -2883,7 +3047,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -2904,6 +3072,10 @@
     "estimate": true,
     "confidence": 0.119
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/regression"
    },
@@ -3019,7 +3191,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

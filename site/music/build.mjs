@@ -104,6 +104,7 @@ function albumLd(a) {
     track: { '@type': 'ItemList', numberOfItems: a.tracks.length, itemListElement: a.tracks.map(t => ({ '@type': 'ListItem', position: t.n, item: recordingLd(a, t, false) })) },
   };
   if (genreOf(a)) o.genre = genreOf(a);
+  if (a.about) o.description = a.about;
   if (a.upc) o[`gtin${a.upc.length}`] = a.upc;
   if (a.label) o.recordLabel = { '@type': 'Organization', name: a.label };
   if (a.copyright_p) o.copyrightNotice = a.copyright_p;
@@ -209,7 +210,7 @@ ${split ? `<ol class="list">${official.map(t => trackRow(a, t)).join('')}</ol><p
     : `<ol class="list">${a.tracks.map(t => trackRow(a, t)).join('')}</ol>`}
 </section>
 <section class="facts"><h2>About this release</h2>
-${a.about ? `<p class="about">${esc(a.about)}</p>` : ''}
+${a.about ? a.about.split('\n\n').map(p => `<p class="about">${esc(p)}</p>`).join('') : ''}
 <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Licence' ? v : esc(v)}</dd>`).join('')}</dl>
 <p class="credit">Credit: ${esc(credit(a))}</p>
 </section>

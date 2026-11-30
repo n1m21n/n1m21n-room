@@ -22,7 +22,7 @@
  "store_language": "Hindi",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
- "about": "hell is not outside, it's inside :)",
+ "about": "hell is not outside, it's inside :)\n\nNaraka is the feeling of living in hell. Either the inner world is hell, because of how we perceive it, or the outer world is, because we are suffering all the time. There is no hell waiting after death. This is it. This is after death.\n\nIt all came together at once. Mar Gya Hu was the first track I made. Yahi Hu Mai, with its whispered vocals and hypnotic feel, is me trying to say: yahi hu mai, do notice me.",
  "links": {
   "bandcamp": "https://n1m21n.bandcamp.com/album/naraka"
  },
@@ -49,6 +49,10 @@
     "estimate": true,
     "confidence": 0.176
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/antaryami"
    },
@@ -164,7 +168,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -185,6 +193,10 @@
     "estimate": true,
     "confidence": 0.005
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/sitaara"
    },
@@ -300,7 +312,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -321,6 +337,10 @@
     "estimate": true,
     "confidence": 0.017
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/mar-gya-hu"
    },
@@ -436,7 +456,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -457,6 +481,10 @@
     "estimate": true,
     "confidence": 0.006
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/gehraai"
    },
@@ -572,7 +600,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -593,6 +625,10 @@
     "estimate": true,
     "confidence": 0.095
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/yahi-hu-mai"
    },
@@ -708,7 +744,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -729,6 +769,10 @@
     "estimate": true,
     "confidence": 0.001
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/katal"
    },
@@ -844,7 +888,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -865,6 +913,10 @@
     "estimate": true,
     "confidence": 0.103
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/khatam"
    },
@@ -980,7 +1032,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1001,6 +1057,10 @@
     "estimate": true,
     "confidence": 0.159
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/neend"
    },
@@ -1116,7 +1176,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1137,6 +1201,10 @@
     "estimate": true,
     "confidence": 0.033
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/aahat"
    },
@@ -1252,7 +1320,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1273,6 +1345,10 @@
     "estimate": true,
     "confidence": 0.135
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/saans"
    },
@@ -1388,7 +1464,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -1409,6 +1489,10 @@
     "estimate": true,
     "confidence": 0.165
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/dhuaan"
    },
@@ -1524,7 +1608,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],
@@ -1542,7 +1630,7 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "bandcamp",
+  "about": "owner",
   "links": "site",
   "licence": "owner",
   "licence_url": "owner"

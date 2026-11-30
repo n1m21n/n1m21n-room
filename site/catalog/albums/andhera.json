@@ -58,6 +58,10 @@
     "estimate": true,
     "confidence": 0.025
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/0n0yXNPY9RBwf1CMv3j8Q6",
     "apple_music": "https://music.apple.com/in/album/bring-me-some-change/6768245318?i=6768245324",
@@ -178,7 +182,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -201,6 +209,10 @@
     "estimate": true,
     "confidence": 0.243
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/6CbaiRPDRWYvmhA6xgiGGT",
     "apple_music": "https://music.apple.com/in/album/teri-aankhon-mein/6768245318?i=6768245329",
@@ -321,7 +333,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -344,6 +360,10 @@
     "estimate": true,
     "confidence": 0.118
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3hmEBkJn00ICbhSTCwuPUM",
     "apple_music": "https://music.apple.com/in/album/ek-pinjare-mai/6768245318?i=6768245331",
@@ -464,7 +484,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -487,6 +511,10 @@
     "estimate": true,
     "confidence": 0.111
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/2925gdOJW5om1s67ey7IiG",
     "apple_music": "https://music.apple.com/in/album/meri-pyaari-si-jaan/6768245318?i=6768245335",
@@ -607,7 +635,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

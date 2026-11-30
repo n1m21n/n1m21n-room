@@ -46,6 +46,10 @@
     "estimate": true,
     "confidence": 0.076
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/7KBPnalXb1lp6E0qeeMtDj",
     "apple_music": "https://music.apple.com/in/album/warm-cold/1722768911?i=1722768916",
@@ -167,7 +171,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -192,6 +200,10 @@
     "estimate": true,
     "confidence": 0.073
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/5abrXZ57jNlTz5eKZQFtcx",
     "apple_music": "https://music.apple.com/in/album/i-was-being-lazy/1722768911?i=1722769140",
@@ -313,7 +325,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -338,6 +354,10 @@
     "estimate": true,
     "confidence": 0.04
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/5wkdBRgliFgKRMj99CjeBF",
     "apple_music": "https://music.apple.com/in/album/ascendant/1722768911?i=1722769143",
@@ -459,7 +479,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -484,6 +508,10 @@
     "estimate": true,
     "confidence": 0.233
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/1rOMFCF0UF71HJ7mWpMjvd",
     "apple_music": "https://music.apple.com/in/album/i-thought-it-was-love/1722768911?i=1722769150",
@@ -605,7 +633,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -630,6 +662,10 @@
     "estimate": true,
     "confidence": 0.231
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3NOCigiTvu4IUIQeYcjcdT",
     "apple_music": "https://music.apple.com/in/album/can-i-go-back-in-time/1722768911?i=1722769153",
@@ -751,7 +787,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -776,6 +816,10 @@
     "estimate": true,
     "confidence": 0.04
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3QSSl3Ig4wkOKXcPD7J7xE",
     "apple_music": "https://music.apple.com/in/album/when-we-locked-eyes/1722768911?i=1722769466",
@@ -897,7 +941,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -922,6 +970,10 @@
     "estimate": true,
     "confidence": 0.215
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/2eDKQIG5cq53IINpNgl1On",
     "apple_music": "https://music.apple.com/in/album/im-dizzying/1722768911?i=1722769468",
@@ -1043,7 +1095,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

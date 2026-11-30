@@ -56,6 +56,10 @@
     "estimate": true,
     "confidence": 0.116
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/1v4QL061vDQcpZkpPtgdu8",
     "apple_music": "https://music.apple.com/in/album/birth-of-light/1844956850?i=1844956858",
@@ -176,7 +180,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -199,6 +207,10 @@
     "estimate": true,
     "confidence": 0.17
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/26XXqDk90NoBZegDLH26rx",
     "apple_music": "https://music.apple.com/in/album/closer-door/1844956850?i=1844956862",
@@ -319,7 +331,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -342,6 +358,10 @@
     "estimate": true,
     "confidence": 0.031
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/1RRwsuVIIJHfGr4KkySHFq",
     "apple_music": "https://music.apple.com/in/album/pretty-trauma/1844956850?i=1844957108",
@@ -462,7 +482,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -485,6 +509,10 @@
     "estimate": true,
     "confidence": 0.173
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3WQG7csChUJ7SxbMhMX6I9",
     "apple_music": "https://music.apple.com/in/album/strangled/1844956850?i=1844957109",
@@ -605,7 +633,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -628,6 +660,10 @@
     "estimate": true,
     "confidence": 0.011
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3jha8w4Bjt9avHt6ckK1xu",
     "apple_music": "https://music.apple.com/in/album/the-creator/1844956850?i=1844957111",
@@ -748,7 +784,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -771,6 +811,10 @@
     "estimate": true,
     "confidence": 0.051
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/5Bzd1rXKVTIey5NG9tyN2S",
     "apple_music": "https://music.apple.com/in/album/wish-of-death/1844956850?i=1844957113",
@@ -891,7 +935,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -914,6 +962,10 @@
     "estimate": true,
     "confidence": 0.107
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/2BCQdxGhGo2iYSYaDn4oDH",
     "apple_music": "https://music.apple.com/in/album/cannibal/1844956850?i=1844957126",
@@ -1034,7 +1086,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

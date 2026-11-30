@@ -43,6 +43,10 @@
     "estimate": true,
     "confidence": 0.352
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "bandcamp": "https://n1m21n.bandcamp.com/track/dont-even-try"
    },
@@ -158,7 +162,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],

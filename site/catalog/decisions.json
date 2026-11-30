@@ -1,4 +1,740 @@
 [
- {"album": "*", "track": null, "field": "licence", "value": "CC BY-NC-ND 4.0"},
- {"album": "*", "track": null, "field": "licence_url", "value": "https://creativecommons.org/licenses/by-nc-nd/4.0/"}
+ {
+  "album": "*",
+  "track": null,
+  "field": "licence",
+  "value": "CC BY-NC-ND 4.0"
+ },
+ {
+  "album": "*",
+  "track": null,
+  "field": "licence_url",
+  "value": "https://creativecommons.org/licenses/by-nc-nd/4.0/"
+ },
+ {
+  "album": "naraka",
+  "track": null,
+  "field": "about",
+  "value": "hell is not outside, it's inside :)\n\nNaraka is the feeling of living in hell. Either the inner world is hell, because of how we perceive it, or the outer world is, because we are suffering all the time. There is no hell waiting after death. This is it. This is after death.\n\nIt all came together at once. Mar Gya Hu was the first track I made. Yahi Hu Mai, with its whispered vocals and hypnotic feel, is me trying to say: yahi hu mai, do notice me."
+ },
+ {
+  "album": "naraka",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naraka",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naraka",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naraka",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "andhera",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "andhera",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "andhera",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "andhera",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "a-moment-of-meta-awareness",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "a-moment-of-meta-awareness",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "a-moment-of-meta-awareness",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "a-moment-of-meta-awareness",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "redhand",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "redhand",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "redhand",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "redhand",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "paranoia",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "paranoia",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "paranoia",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "paranoia",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "synthetic-vision",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "synthetic-vision",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "synthetic-vision",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "synthetic-vision",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "godsdie",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "godsdie",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "godsdie",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "godsdie",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "electric-memory",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "electric-memory",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "electric-memory",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "electric-memory",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "ye-kesi-kahani-hai",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "ye-kesi-kahani-hai",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "ye-kesi-kahani-hai",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "ye-kesi-kahani-hai",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 1,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 1,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 1,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 1,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 2,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 2,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 2,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 2,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 3,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 3,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 3,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 3,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 4,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 4,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 4,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 4,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 5,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 5,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 5,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 5,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 6,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 6,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 6,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 6,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 7,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 7,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 7,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 7,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 9,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 9,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 9,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 9,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 10,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 10,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 10,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 10,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 12,
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 12,
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 12,
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "naked-space",
+  "track": 12,
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "blue-party",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "blue-party",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "blue-party",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "blue-party",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "circle-of-time",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "circle-of-time",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "circle-of-time",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "circle-of-time",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "don-t-even-try",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "don-t-even-try",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "don-t-even-try",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "don-t-even-try",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "awakened",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "awakened",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "awakened",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "awakened",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "liquid-x",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "liquid-x",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "liquid-x",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "liquid-x",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "hiraku",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "hiraku",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "hiraku",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "hiraku",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "realms",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "realms",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "realms",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "realms",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "rehab",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "rehab",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "rehab",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "rehab",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "water-computer",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "water-computer",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "water-computer",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "water-computer",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "it-s-alchemy",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "it-s-alchemy",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "it-s-alchemy",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "it-s-alchemy",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ },
+ {
+  "album": "species",
+  "track": "all",
+  "field": "composer",
+  "value": "Naman"
+ },
+ {
+  "album": "species",
+  "track": "all",
+  "field": "producer",
+  "value": "Naman"
+ },
+ {
+  "album": "species",
+  "track": "all",
+  "field": "mixing",
+  "value": "Naman"
+ },
+ {
+  "album": "species",
+  "track": "all",
+  "field": "mastering",
+  "value": "Naman"
+ }
 ]

@@ -19,7 +19,7 @@ function data() {
 }
 
 function jsonld({ links, albums }) {
-  const sameAs = [...links.socials.map(s => s.url), 'https://www.wikidata.org/wiki/Q142066671'];
+  const sameAs = [...links.socials.map(s => s.url), 'https://www.wikidata.org/wiki/Q142066671', 'https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0'];
   return {
     '@context': 'https://schema.org',
     '@graph': [

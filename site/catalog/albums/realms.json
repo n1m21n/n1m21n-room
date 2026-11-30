@@ -55,6 +55,10 @@
     "estimate": true,
     "confidence": 0.188
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/15O8piqcGfXMZk4jDE9T3c",
     "apple_music": "https://music.apple.com/in/album/collision/1742566911?i=1742566931",
@@ -175,7 +179,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -198,6 +206,10 @@
     "estimate": true,
     "confidence": 0.164
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/459pcR0zQ4M5H2FRLGP0LE",
     "apple_music": "https://music.apple.com/in/album/crawlers/1742566911?i=1742567122",
@@ -318,7 +330,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -341,6 +357,10 @@
     "estimate": true,
     "confidence": 0.23
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/18YkrczE4laKXroEuk08eu",
     "apple_music": "https://music.apple.com/in/album/fantasy-of-clouds/1742566911?i=1742567130",
@@ -461,7 +481,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -484,6 +508,10 @@
     "estimate": true,
     "confidence": 0.104
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/3zDYWDH38zVgqrwyLZuemr",
     "apple_music": "https://music.apple.com/in/album/magick/1742566911?i=1742567138",
@@ -604,7 +632,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -627,6 +659,10 @@
     "estimate": true,
     "confidence": 0.079
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/1JDZTOIzglVNVqfcenUPHG",
     "apple_music": "https://music.apple.com/in/album/secrets-of-life/1742566911?i=1742567365",
@@ -747,7 +783,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -770,6 +810,10 @@
     "estimate": true,
     "confidence": 0.047
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/7vT4V1Gi34r8TQp6oiDMTb",
     "apple_music": "https://music.apple.com/in/album/wizardry/1742566911?i=1742567373",
@@ -890,7 +934,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   },
   {
@@ -913,6 +961,10 @@
     "estimate": true,
     "confidence": 0.075
    },
+   "composer": "Naman",
+   "producer": "Naman",
+   "mixing": "Naman",
+   "mastering": "Naman",
    "links": {
     "spotify": "https://open.spotify.com/track/79Qsufv7z4KUjAZwjonJrO",
     "apple_music": "https://music.apple.com/in/album/the-end-of-everything-else/1742566911?i=1742567385",
@@ -1033,7 +1085,11 @@
     "bytes": "site",
     "peaks": "site",
     "bpm": "measured",
-    "key": "measured"
+    "key": "measured",
+    "composer": "owner",
+    "producer": "owner",
+    "mixing": "owner",
+    "mastering": "owner"
    }
   }
  ],
