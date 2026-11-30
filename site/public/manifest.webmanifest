@@ -1,0 +1,17 @@
+{
+  "name": "Naman (n1m21n) — 3D Audiovisual Room",
+  "short_name": "n1m21n",
+  "description": "Visual artist, electronic musician, and creative technologist. Interactive 3D spatial room, discography, and art gallery.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#F1E9D2",
+  "theme_color": "#0A0618",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

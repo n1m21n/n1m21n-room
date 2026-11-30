@@ -101,5 +101,14 @@
     "#mood",
     "#liveinfo",
     "#livebtn"
-  ]
+  ],
+  "musicTokens": {
+    "_note": "Colour literals the music pages (site/music/music.css) may declare in :root besides the palette. Every other rule uses var(). Album pages override --g --s --i --m --a --at --oa --l --lr with contrast-checked themes (tools/album_themes.py).",
+    "#e8dec2": "surface: paper one step darker",
+    "#4a4258": "muted text on paper",
+    "#a3135f": "pink as small text on paper (>= 4.5:1)",
+    "#111": "vinyl groove (a physical object, not UI)",
+    "#1b1b1f": "vinyl groove, lighter ring",
+    "rgba(255,255,255,.05)": "vinyl sheen"
+  }
 }

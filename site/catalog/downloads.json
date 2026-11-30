@@ -1,0 +1,1402 @@
+{
+ "naraka": {
+  "tracks": {
+   "1": {
+    "file": "naraka/01-antaryami.mp3",
+    "bytes": 6938620,
+    "sha256": "3c5e5bcf84f7c0d14a1aafd0c8fdde2517076eb86473df47c92088d36a6a4fe1",
+    "quality": "320",
+    "from_master": true
+   },
+   "2": {
+    "file": "naraka/02-sitaara.mp3",
+    "bytes": 7779453,
+    "sha256": "bdaccd3df2ad1331a8ae693150e45ba94394106c0a63ecf2ba440bdc9c6b7765",
+    "quality": "320",
+    "from_master": true
+   },
+   "3": {
+    "file": "naraka/03-mar-gya-hu.mp3",
+    "bytes": 8700064,
+    "sha256": "60c6e4d8a4321d0a76dd747d03fa6e914089d9698c9d8e4999f65d5e469a0a33",
+    "quality": "320",
+    "from_master": true
+   },
+   "4": {
+    "file": "naraka/04-gehraai.mp3",
+    "bytes": 2463466,
+    "sha256": "e7e53a025fbe4b7fdb8ed44b42057e3acae49946e28e133945b9e2e8bae7c140",
+    "quality": "320",
+    "from_master": true
+   },
+   "5": {
+    "file": "naraka/05-yahi-hu-mai.mp3",
+    "bytes": 6613824,
+    "sha256": "d636f5dc88826bee4f4dbad4b96446b1ec1b9989bf05e5d9f162225892d08ccf",
+    "quality": "320",
+    "from_master": true
+   },
+   "6": {
+    "file": "naraka/06-katal.mp3",
+    "bytes": 7570916,
+    "sha256": "1e9cf5417e425d3d971090907e1c31f93c161d0cad771424246cd3aabb4934ce",
+    "quality": "320",
+    "from_master": true
+   },
+   "7": {
+    "file": "naraka/07-khatam.mp3",
+    "bytes": 8195545,
+    "sha256": "2f8054c9f78f8d771eff2ba2a6a7315d1953a678bc1713f8cfee278df3af192d",
+    "quality": "320",
+    "from_master": true
+   },
+   "8": {
+    "file": "naraka/08-neend.mp3",
+    "bytes": 5063678,
+    "sha256": "853553157872fbc4f2c482cecd02022c5ecc09ea41a9e978db2badee58f789e7",
+    "quality": "320",
+    "from_master": true
+   },
+   "9": {
+    "file": "naraka/09-aahat.mp3",
+    "bytes": 4336747,
+    "sha256": "831b5acab1788150f7715e5ea8fe7de957289144f8aed8ff394ecc005186f75c",
+    "quality": "320",
+    "from_master": true
+   },
+   "10": {
+    "file": "naraka/10-saans.mp3",
+    "bytes": 2451959,
+    "sha256": "2800666bf918cb83fa4c6e1334fcc8b2539f3c22aec8932f7fc51a581ab17cdc",
+    "quality": "320",
+    "from_master": true
+   },
+   "11": {
+    "file": "naraka/11-dhuaan.mp3",
+    "bytes": 5789566,
+    "sha256": "fc66e210589773590f860c8d1c791b4bed3ba56f9daeeee733e671f8c0d31b97",
+    "quality": "320",
+    "from_master": true
+   }
+  },
+  "zip": {
+   "file": "naraka/naman-naraka-2026.zip",
+   "bytes": 66273842,
+   "sha256": "dfe03a4276a3ee6566aa5bde216930342a7e855eca8af3423265cf9391c68931"
+  }
+ },
+ "andhera": {
+  "tracks": {
+   "1": {
+    "file": "andhera/01-bring-me-some-change.mp3",
+    "bytes": 6213624,
+    "sha256": "96fac3e2cd0d328051ccbdf4df39baffc0438cc06b3447bd6cf246ac34c4db0c",
+    "quality": "320",
+    "from_master": true
+   },
+   "2": {
+    "file": "andhera/02-teri-aankhon-mein.mp3",
+    "bytes": 8980131,
+    "sha256": "f18ed6ce6ecd97eb1013f88efb68332f4f785af8272fec124860c8db9c333a70",
+    "quality": "320",
+    "from_master": true
+   },
+   "3": {
+    "file": "andhera/03-ek-pinjare-mai.mp3",
+    "bytes": 6694733,
+    "sha256": "f89aa070c5d541921ac7566aedbc3a24e515dd47c5e8ccabbef1c56378dfc68a",
+    "quality": "320",
+    "from_master": true
+   },
+   "4": {
+    "file": "andhera/04-meri-pyaari-si-jaan.mp3",
+    "bytes": 7573346,
+    "sha256": "247b182f3050f82d3d470ac58f06ccd8bd6f06bcc3b8739c9812bd527f9fec06",
+    "quality": "320",
+    "from_master": true
+   }
+  },
+  "zip": {
+   "file": "andhera/naman-andhera-2026.zip",
+   "bytes": 29683778,
+   "sha256": "5cf711ce169af5eecd145f585e3d4260c2b41d2cc82f32e44aa8dacd9b84bcda"
+  }
+ },
+ "a-moment-of-meta-awareness": {
+  "tracks": {
+   "1": {
+    "file": "a-moment-of-meta-awareness/01-an-invitation-to-demon.mp3",
+    "bytes": 2978682,
+    "sha256": "82f116fb8ef8118561d130930e48e0ec46c8999beeb6531421a44aceada469be",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "a-moment-of-meta-awareness/02-algorithmic-tendencies.mp3",
+    "bytes": 4446349,
+    "sha256": "796b66dc23dea98dbd174e08a5d3ba0df1902a69fa047089ef3721dc0627d76b",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "a-moment-of-meta-awareness/03-minimal-design-gallery.mp3",
+    "bytes": 2187529,
+    "sha256": "a608ec1481cd52dc38884809ccd7d2faeec035df1ae5019518e6ec6089ed0115",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "a-moment-of-meta-awareness/04-first-hour-of-the-day.mp3",
+    "bytes": 567570,
+    "sha256": "f7445170705016955051a774bc21def1df5b7fe74a26b0743c3b18a11e850730",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "a-moment-of-meta-awareness/05-morning-glitter.mp3",
+    "bytes": 2664034,
+    "sha256": "b531c02f5c9deff6d4157c7474976ea205310c4fdee26b31b10e9c04c3cb334b",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "a-moment-of-meta-awareness/06-this-is-how-death-feels-like.mp3",
+    "bytes": 2314740,
+    "sha256": "da0075dea9af2e110f777554003f3e850386f719c8a1f125a355186cf2e01c0f",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "a-moment-of-meta-awareness/07-if-love-had-one-more-chance.mp3",
+    "bytes": 1685497,
+    "sha256": "c2d803522a9f987487d9b7581ec564b55b37e52ea537785e8f1c38d5c6c43729",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "a-moment-of-meta-awareness/08-are-my-thougths-cold.mp3",
+    "bytes": 4481067,
+    "sha256": "fd35bc235e9ae62423fd18f6d1a4c9784d9a7671defb9844bc70434a5ac9aaf9",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "a-moment-of-meta-awareness/09-you-are-my-dream.mp3",
+    "bytes": 4131704,
+    "sha256": "be0816237c462be5fd7fa811f3dca5db124264f34230195dfa0b09f7dcf83814",
+    "quality": "128",
+    "from_master": false
+   },
+   "10": {
+    "file": "a-moment-of-meta-awareness/10-it-s-the-end-of-the-chapter.mp3",
+    "bytes": 3223034,
+    "sha256": "a1f1ccda8f47797b5e3848b920a634ff14e00fe27a108243b8c73a5db105e1e3",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "a-moment-of-meta-awareness/11-has-the-universe-answered-my-call.mp3",
+    "bytes": 4586130,
+    "sha256": "74910a608463d7da3e6dca7b2b7675f49c92f1e7a8dfd5dac89d64fcc3aa5acb",
+    "quality": "128",
+    "from_master": false
+   },
+   "12": {
+    "file": "a-moment-of-meta-awareness/12-sound-of-your-voice.mp3",
+    "bytes": 10185635,
+    "sha256": "eeda21e41cd4010bf29b8b76d0f2e2707e7d3842aeae1bc830de9ff8d068c752",
+    "quality": "128",
+    "from_master": false
+   },
+   "13": {
+    "file": "a-moment-of-meta-awareness/13-view-from-a-skyscraper.mp3",
+    "bytes": 1472943,
+    "sha256": "602ac7eda5f3d0301e740e6a296d13db9a029ea8620ed06c1a7f400fe54a1924",
+    "quality": "128",
+    "from_master": false
+   },
+   "14": {
+    "file": "a-moment-of-meta-awareness/14-falling-down-from-a-staircase.mp3",
+    "bytes": 4411234,
+    "sha256": "12df5f69dbb6125939171ed0d9360ab5e89d30e34070224cf36e416bd986ebee",
+    "quality": "128",
+    "from_master": false
+   },
+   "15": {
+    "file": "a-moment-of-meta-awareness/15-formation-of-life.mp3",
+    "bytes": 10597732,
+    "sha256": "38ae54053078af7bdef4d104ca717f12d13d69cfbb63f1900b5f84a4ae47612a",
+    "quality": "320",
+    "from_master": true
+   },
+   "16": {
+    "file": "a-moment-of-meta-awareness/16-a-call-that-can-t-be-answered.mp3",
+    "bytes": 8395021,
+    "sha256": "e424b74edc57718cc037aecaddb0c6019fda90b852861c163403311d28b3b6c4",
+    "quality": "128",
+    "from_master": false
+   },
+   "17": {
+    "file": "a-moment-of-meta-awareness/17-post-valentine-crisis.mp3",
+    "bytes": 2733927,
+    "sha256": "2c92fa7a6d7c457a7fb0a43a3eae6cedcab2eab2c46b7be7d75e0c245b5c886e",
+    "quality": "128",
+    "from_master": false
+   },
+   "18": {
+    "file": "a-moment-of-meta-awareness/18-minor-resolution-period.mp3",
+    "bytes": 1336137,
+    "sha256": "b96593c5a0b014b3fdcad983043151e9de0708d6c7e75711983c7aca2a6783cd",
+    "quality": "128",
+    "from_master": false
+   },
+   "19": {
+    "file": "a-moment-of-meta-awareness/19-as-if-evolution-stopped.mp3",
+    "bytes": 5354650,
+    "sha256": "234e46b3bad972c300820170145daaefd89b527e87f3f23a29058beee5c9b18f",
+    "quality": "128",
+    "from_master": false
+   },
+   "20": {
+    "file": "a-moment-of-meta-awareness/20-another-maniac-occurence.mp3",
+    "bytes": 7588583,
+    "sha256": "77b72f5283310f188a6e5115833cc90f28036dec327edaa04e03c02cb1f76a42",
+    "quality": "320",
+    "from_master": true
+   },
+   "21": {
+    "file": "a-moment-of-meta-awareness/21-worms.mp3",
+    "bytes": 3078606,
+    "sha256": "7d9e47fe2c3773e47aa67adab93de5658ea6dbe8602e56e7fd5eb72019260c42",
+    "quality": "128",
+    "from_master": false
+   },
+   "22": {
+    "file": "a-moment-of-meta-awareness/22-regression.mp3",
+    "bytes": 7136884,
+    "sha256": "df169f9b0088de5071d198e51eabdbea5c4c330ce9e10049f274e17d447d8395",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "a-moment-of-meta-awareness/naman-a-moment-of-meta-awareness-2026.zip",
+   "bytes": 95848735,
+   "sha256": "9723829aef5f81e9b46645c7572681a9417df5ee19571f61526c1ec6449057fa"
+  }
+ },
+ "redhand": {
+  "tracks": {
+   "1": {
+    "file": "redhand/01-bad-record.mp3",
+    "bytes": 2938521,
+    "sha256": "1ce4aac63ca3b2b62b32e8814ffd7bcf0ebe2f047444fbf08c1521d1b5bd11ee",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "redhand/02-hypnotic.mp3",
+    "bytes": 5545426,
+    "sha256": "f19e38df3140b5854a1c8b48b4bbdd28e76433f5722e78c31cf69221867a752f",
+    "quality": "320",
+    "from_master": true
+   },
+   "3": {
+    "file": "redhand/03-charged.mp3",
+    "bytes": 7752361,
+    "sha256": "ecd7f2b7cfae62c91405d16ac29d33114083607de2a2f36805dcc25937829d11",
+    "quality": "320",
+    "from_master": true
+   },
+   "4": {
+    "file": "redhand/04-passing-by.mp3",
+    "bytes": 2578299,
+    "sha256": "fbc646c45d73fd61402c78b8fadfbe7adcbe5adcc8c4a6e53a832a9782825c9a",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "redhand/05-third-degree.mp3",
+    "bytes": 2635207,
+    "sha256": "19c84788b2feb386bf087ff5fd70ea9146dc53f2cf1d93e5b500c6ee075b702b",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "redhand/06-kab-tak-karunga.mp3",
+    "bytes": 6856022,
+    "sha256": "3207e6d221094c0edc2cf430acae1793c20de9f7cd270e3804574b3fc07fd583",
+    "quality": "320",
+    "from_master": true
+   },
+   "7": {
+    "file": "redhand/07-after-life.mp3",
+    "bytes": 2290874,
+    "sha256": "dace7f462a1cc19f3f944a8c1e6cf8c7c4229b7f8627db9f8faf297dcefce5e1",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "redhand/naman-redhand-2025.zip",
+   "bytes": 30878979,
+   "sha256": "224c7d179f18f60365fa9f7c46b0a5228605ee8a484f82862af4e679dd2d50be"
+  }
+ },
+ "paranoia": {
+  "tracks": {
+   "1": {
+    "file": "paranoia/01-birth-of-light.mp3",
+    "bytes": 2687923,
+    "sha256": "10ec9c3717b586f0b41b49463def392d95a8979b827805bd92cdeb62df760247",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "paranoia/02-closer-door.mp3",
+    "bytes": 2351953,
+    "sha256": "cdae814de3d442c9793b8b35fab9d314a70e0e8e6581f722de9efaee655e4bb0",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "paranoia/03-pretty-trauma.mp3",
+    "bytes": 3135583,
+    "sha256": "0fa2c33ebd10b017eedac7f80fe9fa0db5bd3605609da1faf81095116cf094a5",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "paranoia/04-strangled.mp3",
+    "bytes": 2575778,
+    "sha256": "61acd72b62988692076f3ea1138980dad10304cde406f56f8fc96e86f5a7e7c7",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "paranoia/05-the-creator.mp3",
+    "bytes": 2805474,
+    "sha256": "6ada1e489b0524eff867e8bb91015573540b72a0f134781eeae1fa464fbc48cf",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "paranoia/06-wish-of-death.mp3",
+    "bytes": 2943129,
+    "sha256": "52e2c15a30dd6c1a02864e0f135d4fe26a9eb51318321b1938c501bae2455188",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "paranoia/07-cannibal.mp3",
+    "bytes": 2571172,
+    "sha256": "69cae2dd471aa6da817637eccc8667de68263137dd374c46e6f5f969ffaf31c0",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "paranoia/naman-paranoia-2025.zip",
+   "bytes": 19514386,
+   "sha256": "701a88822b021ddd2d987badf4d8c5707ffe8c53b57f6d3abd53598e1f4d8d7f"
+  }
+ },
+ "synthetic-vision": {
+  "tracks": {
+   "1": {
+    "file": "synthetic-vision/01-collapse.mp3",
+    "bytes": 2406770,
+    "sha256": "e028e12e5417f6a8908a577e78d1337b84388ab7e2f2b0b4d4b1224ec5cc0ea0",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "synthetic-vision/02-garden-of-eyes.mp3",
+    "bytes": 2722645,
+    "sha256": "7b90bb6edeaabdf0bde9fbfc29c40d83df59c4c091b9a243803e8ab425694e5f",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "synthetic-vision/03-natural-response.mp3",
+    "bytes": 2598001,
+    "sha256": "99beaae149c8fc1b7078de0ef4deeabc4943c879348c334fd3399cf6717e1069",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "synthetic-vision/04-she-loves-me-not.mp3",
+    "bytes": 1329062,
+    "sha256": "8926a836da7b2b7aff1b67df878d173203a8a4bdc800f4ed7ff4191b54bf8cb1",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "synthetic-vision/05-red-bloom.mp3",
+    "bytes": 2536448,
+    "sha256": "afd6e74488a045fac05fcd4fe8349f72b305e7b1dbe258a9afc3e66d07dbb66a",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "synthetic-vision/06-the-five-senses.mp3",
+    "bytes": 2685413,
+    "sha256": "d4d1b9909eccb1bb64cd2d3531f9f4433cbbd44f15e7f528f77c087bfee47ce6",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "synthetic-vision/07-vision-is-a-lie.mp3",
+    "bytes": 2296741,
+    "sha256": "ff38b885669a3de83253405a53223b814815d133d037ee18f555ad56ebafda28",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "synthetic-vision/naman-synthetic-vision-2025.zip",
+   "bytes": 16894395,
+   "sha256": "fcbc21534c3c1c62d9e90ca866981158c01440037074da1caa007cb370cc63d0"
+  }
+ },
+ "godsdie": {
+  "tracks": {
+   "1": {
+    "file": "godsdie/01-stonecry.mp3",
+    "bytes": 2500831,
+    "sha256": "6a49490b7490655bec95ea817db5e43cbf2c573d2b59aee11c91e39a5f627cc2",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "godsdie/02-bloodrush.mp3",
+    "bytes": 2310054,
+    "sha256": "64d08b908579e7acf22c81afd3348438d85afce3532c9cacba2ec67158caee5f",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "godsdie/03-dreamsnap.mp3",
+    "bytes": 3115849,
+    "sha256": "d771629070f5a63100b94884296d61401d6a22da565e7e08a9d267792fcb9767",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "godsdie/04-heartlove.mp3",
+    "bytes": 6066245,
+    "sha256": "e241feb0e57b3f17c77baf7f49f33af5612828da1d6a6700138b166bdce66b99",
+    "quality": "320",
+    "from_master": false
+   },
+   "5": {
+    "file": "godsdie/05-thunderlock.mp3",
+    "bytes": 2524690,
+    "sha256": "590c524063fe99de40e8b8b2bd4f03c82f3359def8b3c2a97d5b1ce0c31da00b",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "godsdie/06-wavecrush.mp3",
+    "bytes": 2689521,
+    "sha256": "d2fadf5695468c9cb53eb460912aaa27f0f51beced15d75478b1bd2f1427e7f5",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "godsdie/07-deepsync.mp3",
+    "bytes": 2712529,
+    "sha256": "ac205f407715c35efd9d86ce6a33edc343e5f522e0653daf51ff5204331365c7",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "godsdie/naman-godsdie-2025.zip",
+   "bytes": 22137051,
+   "sha256": "324f3d286efeb4d5829dbed6d1e0a2c100df8964521fc872577d6323df9620a6"
+  }
+ },
+ "electric-memory": {
+  "tracks": {
+   "1": {
+    "file": "electric-memory/01-electric-memory.mp3",
+    "bytes": 4932602,
+    "sha256": "1051ec4b52984a1c7389089c690ffc5ab5cbc6d055f1fab207d15004fdb7e0d9",
+    "quality": "271",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "electric-memory/naman-electric-memory-2025.zip",
+   "bytes": 5262215,
+   "sha256": "c84f9e8b4ab9fd9b8802089f9064c3d0a7dee67298d84824997116971774ec12"
+  }
+ },
+ "ye-kesi-kahani-hai": {
+  "tracks": {
+   "1": {
+    "file": "ye-kesi-kahani-hai/01-ye-kesi-kahani-hai.mp3",
+    "bytes": 4016640,
+    "sha256": "65bad9432f7f6221534e129107408974761911d6273dfd453e0a6448a0ab6f67",
+    "quality": "240",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "ye-kesi-kahani-hai/naman-ye-kesi-kahani-hai-2024.zip",
+   "bytes": 4337429,
+   "sha256": "5c167c46469f928cf1488b69529fa8024c2e567cdf88850044cc2b3726c9751e"
+  }
+ },
+ "naked-space": {
+  "tracks": {
+   "1": {
+    "file": "naked-space/01-the-day-i-saw-you.mp3",
+    "bytes": 2336732,
+    "sha256": "711ba9075c378250b8eedf81c82709702dcec427d4c0a9ed07f31260dab911cc",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "naked-space/02-lover-s-point.mp3",
+    "bytes": 2210783,
+    "sha256": "2d4f2b533f8037a97cd0d64b5a29d2425ba34a533e680d8a0ddf2abd0613ae98",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "naked-space/03-find-me-baby.mp3",
+    "bytes": 2498625,
+    "sha256": "36c204bb5e95081bc2f430631bd5a0f0cbd0649d354b9e4eca1eaed90b49c71a",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "naked-space/04-peppermint.mp3",
+    "bytes": 2325826,
+    "sha256": "b96fd94b9a1c510ccd77e68995f79dd1d541c95d75df2872d2a1726afaba4763",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "naked-space/05-summer.mp3",
+    "bytes": 2224981,
+    "sha256": "36f190de3733589dea95dde2cdfe2c1c56942b21d51052a0b28985b85ad4c306",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "naked-space/06-don-t-let-me-fall.mp3",
+    "bytes": 2467683,
+    "sha256": "7b88f1e914fa93d065bd03d06ea8bd67db1de8510f49e230f6bacaa942adc947",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "naked-space/07-bring-back-my-freedom.mp3",
+    "bytes": 3876374,
+    "sha256": "7e602f8e177b40ac4c012d347c7b37828e5374110db27de57878a038bbf6d330",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "naked-space/08-too-late.mp3",
+    "bytes": 2748838,
+    "sha256": "d97acfd25759405142e0f898507a93b12daf3783b5b0d7fa26aab0ccce9e9f5b",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "naked-space/09-commander-cory.mp3",
+    "bytes": 7285643,
+    "sha256": "0fd80d5f581c47cb5464da2282dbcfaae71651ad03f7c9659ecda0f6c652fb27",
+    "quality": "320",
+    "from_master": true
+   },
+   "10": {
+    "file": "naked-space/10-dead-man-sky.mp3",
+    "bytes": 2287761,
+    "sha256": "1389f09ade8d9055d4eef585c1091badbd83ce73fa13719c7a3e9c37caf87d27",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "naked-space/11-oh-my-love-halley.mp3",
+    "bytes": 2106220,
+    "sha256": "9be0be6a4bca1fa67796276031ccd7bde43b40e648694559fbb979961863df5f",
+    "quality": "128",
+    "from_master": false
+   },
+   "12": {
+    "file": "naked-space/12-what-would-be-space-without-us.mp3",
+    "bytes": 2621701,
+    "sha256": "f0b9396049d6f2712f055dd66968f13149ed1f69b892a58ab9e7ad74fe3d4e8c",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "naked-space/naman-naked-space-2024.zip",
+   "bytes": 35280350,
+   "sha256": "77cc236aebe826e478c81c36a1d07dbd15c8a0591edd8a2f63b9c94163579ae2"
+  }
+ },
+ "blue-party": {
+  "tracks": {
+   "1": {
+    "file": "blue-party/01-blue-party.mp3",
+    "bytes": 2970687,
+    "sha256": "8024477de144750b500bca8295ec45f6d48df2ee10b8325ca298b3a3fd12dac0",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "blue-party/naman-blue-party-2024.zip",
+   "bytes": 3158101,
+   "sha256": "792a7e5ed687695152fa29b3cc896c6b5f53ba267321285489d6c93e4ba44a1c"
+  }
+ },
+ "circle-of-time": {
+  "tracks": {
+   "1": {
+    "file": "circle-of-time/01-that-must-be-jazz.mp3",
+    "bytes": 2302256,
+    "sha256": "9d245ceb2cffce6f137c132c800d898317ff43d31bc3c6b449f0d74890e37776",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "circle-of-time/02-444.mp3",
+    "bytes": 2568289,
+    "sha256": "43bf55273615534d5f564abec7e299260f8195164a273d32053175cb9880a78f",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "circle-of-time/03-you-look-like-a-fool.mp3",
+    "bytes": 2479660,
+    "sha256": "199fb4515db6835aadac222af4153efa19089c7cd4cb51027fee0d02e40061de",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "circle-of-time/04-i-still-need-you.mp3",
+    "bytes": 2479644,
+    "sha256": "1b1e33430a884e0880abf66f4855fa512ace82dcba7fa2c1cbcdc6303466874c",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "circle-of-time/05-lost-star-21.mp3",
+    "bytes": 2204336,
+    "sha256": "5cdc09817174aa183c1f649a7d7fca414dad9a361309e9fa4f2b3b5cbd552bff",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "circle-of-time/06-i-m-spinning.mp3",
+    "bytes": 2568324,
+    "sha256": "a86f64c638a74b989a87cfde45d927bad852c696f2cea5602e6beb85053e7745",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "circle-of-time/07-clear-the-way.mp3",
+    "bytes": 2240320,
+    "sha256": "b040cf2cbf31c8641ec2ac28f402ab7193b19fb8c243c55e306c6758a31f9f28",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "circle-of-time/08-everything-is-a-dream.mp3",
+    "bytes": 2302272,
+    "sha256": "d8fa6775c89479eff409ed83a84bf7531730f54a20162925ccbafdee07c3141e",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "circle-of-time/09-stay-here-tonight.mp3",
+    "bytes": 2376309,
+    "sha256": "5e9bd6140a36599e2e39a124086e77d42ebcbfef0808f69eee24a9dbca547a15",
+    "quality": "128",
+    "from_master": false
+   },
+   "10": {
+    "file": "circle-of-time/10-i-can-t.mp3",
+    "bytes": 2580019,
+    "sha256": "7ae8e8f52c6acbdf67a0f6c8cfdf77691cb95149c31d42c437f4675c7a845383",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "circle-of-time/11-final-break.mp3",
+    "bytes": 2598026,
+    "sha256": "065b19990db4cb9df848efab922392ebdecabec7be9817c43f07bbed18e802ec",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "circle-of-time/naman-circle-of-time-2024.zip",
+   "bytes": 26961505,
+   "sha256": "8f2489e16f09531e31edddce5b428c9376341a8e3034f0b7ee3e101c2cc2ee3e"
+  }
+ },
+ "don-t-even-try": {
+  "tracks": {
+   "1": {
+    "file": "don-t-even-try/01-don-t-even-try.mp3",
+    "bytes": 2776219,
+    "sha256": "1da80895b7d8336c87466daacfd56bea0bd499c69d795cef61c63c5f641e863c",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "don-t-even-try/naman-don-t-even-try-2024.zip",
+   "bytes": 3007670,
+   "sha256": "98e8d020b125140dc8109f9c66c2b14aa6eb929209714b3e2c7c9f186e262058"
+  }
+ },
+ "awakened": {
+  "tracks": {
+   "1": {
+    "file": "awakened/01-flux.mp3",
+    "bytes": 2706375,
+    "sha256": "28c52f2ff96fa769395d70a6c0ef3bfcbc2765e30dae788163f3d31c05cceebc",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "awakened/02-chronome.mp3",
+    "bytes": 2610165,
+    "sha256": "aefdb606c247eee47d4f058a9aeb25a468a4ab66cdb0c1b5d3c127ecb7256dbf",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "awakened/03-third-dimension.mp3",
+    "bytes": 2308543,
+    "sha256": "d075e1248cc81f7152bab3aed1fbeeaa91dffe18b9559b77a9d0647663427864",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "awakened/04-nexus.mp3",
+    "bytes": 2852392,
+    "sha256": "099a089191bddfa11758d0c4e195b141b643a7e3bd7936b736ee287b0962ddb8",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "awakened/05-wavex.mp3",
+    "bytes": 2514344,
+    "sha256": "8ce7ee52ebfa87444a9d97ac956a2a2f8b09042876854c6c475e6121cea7edcd",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "awakened/06-siphyrium.mp3",
+    "bytes": 2239904,
+    "sha256": "525909bc8961728e08420330ef7dcbe03c3eab8eb0b4c97a269805546eb8d740",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "awakened/07-lilith.mp3",
+    "bytes": 2632750,
+    "sha256": "ca54af5ed6a3bab62f6ca876cd807115ba7c109b687132513370d7174ace8d29",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "awakened/08-phexal.mp3",
+    "bytes": 2257882,
+    "sha256": "efece542514fd91936bd59679bf56fff44118362492e194ac851aa42d47fb027",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "awakened/09-silver.mp3",
+    "bytes": 2552003,
+    "sha256": "3cfc27c1757ea347a80757992e6782cd7412a52b91041ec09024479844dcbdae",
+    "quality": "128",
+    "from_master": false
+   },
+   "10": {
+    "file": "awakened/10-junos.mp3",
+    "bytes": 2433598,
+    "sha256": "af3b72ac5f8a83564076b3fc220f52568d53fd46bcb49645f715735b82078349",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "awakened/11-zylyte.mp3",
+    "bytes": 2307254,
+    "sha256": "56f7cfe72a1c66d823f87e68db5dfdb0bf286a2184234a5e713bdc4ea3ae08a8",
+    "quality": "128",
+    "from_master": false
+   },
+   "12": {
+    "file": "awakened/12-pyronation.mp3",
+    "bytes": 2205604,
+    "sha256": "1b3e0ffcb24120c553cfab2ac6ebb4ed8610fd403687316a1c9cd8f2b511136f",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "awakened/naman-awakened-2024.zip",
+   "bytes": 29828736,
+   "sha256": "7084c9564e5e4e5a8a4a155b174d01950b706b1a02e62a5b409e10b257534ac8"
+  }
+ },
+ "liquid-x": {
+  "tracks": {
+   "1": {
+    "file": "liquid-x/01-liquid-x.mp3",
+    "bytes": 2874340,
+    "sha256": "16fe3bb0e27a627512ee905cefb81108443a8d67922fb70e4ba26700d8803999",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "liquid-x/naman-liquid-x-2024.zip",
+   "bytes": 3103881,
+   "sha256": "f6b4f2e4760e49d119f6bfeb5a29f4adce00b965ad7af6cf50f59046b12f807f"
+  }
+ },
+ "hiraku": {
+  "tracks": {
+   "1": {
+    "file": "hiraku/01-ooze.mp3",
+    "bytes": 3825436,
+    "sha256": "f0ae094420112668d1263548cee2a1208de98f4bad1414973aeb3dcd8deff018",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "hiraku/02-world-450.mp3",
+    "bytes": 2907955,
+    "sha256": "4b7f402760a3457b122505bf1121f2794b9fc1d797ebfe6482e504d8e43b06e7",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "hiraku/03-erratic.mp3",
+    "bytes": 2553163,
+    "sha256": "0c1fc168a17638a40f30336c7ab264406b1c4d44f68b452bac52291d0b9a8188",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "hiraku/04-the-world-is-a-very-weird-place.mp3",
+    "bytes": 2648230,
+    "sha256": "165388fe2bb86f0df1e357b9d8cb97b6182b56983fce3063b266197576014747",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "hiraku/05-parallels.mp3",
+    "bytes": 2616346,
+    "sha256": "b530a7c966216248f2515117c33adb49ffcbd2446b94e9baab6873d67dc71d9b",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "hiraku/06-my-soul-can-t-find-itself.mp3",
+    "bytes": 2621849,
+    "sha256": "c47d32fb3a7ed18253e2cb92bc4f9ffa81ea39341cd9f62b9e8f23b0538aa1c8",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "hiraku/07-nebula.mp3",
+    "bytes": 2103822,
+    "sha256": "be4e5524e3e38a9d10c0ec837bf618743735ff98e2d915660c7093220e9ac647",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "hiraku/08-goodbye-love.mp3",
+    "bytes": 2212624,
+    "sha256": "3e4a906ad0fb6ab4a8241cc64844af7423d11d43a45c8208ffba528fa8e26c32",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "hiraku/09-breaking.mp3",
+    "bytes": 2144412,
+    "sha256": "9fcd99e136cca58197e0d03a789e819948dab2dcda08186f61bd2ecf94ef2573",
+    "quality": "128",
+    "from_master": false
+   },
+   "10": {
+    "file": "hiraku/10-vete-la.mp3",
+    "bytes": 2351506,
+    "sha256": "ef9c233b46e96e6884b39830700862ef9915b21856d80d8382b03e5054d9b1ac",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "hiraku/11-bob-the-pop.mp3",
+    "bytes": 2051965,
+    "sha256": "df888f16884aa5912c311bef8c5a946b59e8a862a5196a0d4155cd0aa1a86384",
+    "quality": "128",
+    "from_master": false
+   },
+   "12": {
+    "file": "hiraku/12-al0n3.mp3",
+    "bytes": 2777825,
+    "sha256": "bb7fab2be9532b5ad75a7ee63ea3336e06464ab0f0d66b2696411e35800cb575",
+    "quality": "128",
+    "from_master": false
+   },
+   "13": {
+    "file": "hiraku/13-maze.mp3",
+    "bytes": 4051779,
+    "sha256": "32d0fecf3061bb3723ea30e7e1938117f6112079c410ca8ba0e993e15fc3bd51",
+    "quality": "128",
+    "from_master": false
+   },
+   "14": {
+    "file": "hiraku/14-noox.mp3",
+    "bytes": 1915546,
+    "sha256": "75a1f3b8d536a72dda6735ea3b65325cfdf52f33549fc1488e0aed58811d8285",
+    "quality": "128",
+    "from_master": false
+   },
+   "15": {
+    "file": "hiraku/15-zaza.mp3",
+    "bytes": 3052276,
+    "sha256": "74f177ca182227fa5d3965234f295f9ba814c2ecf26da963793b972a434ee242",
+    "quality": "128",
+    "from_master": false
+   },
+   "16": {
+    "file": "hiraku/16-thor.mp3",
+    "bytes": 1990853,
+    "sha256": "a4ef60921ab19b12c9aab777565abb221e73d603c7b4210e3a6970748b2d6cc8",
+    "quality": "128",
+    "from_master": false
+   },
+   "17": {
+    "file": "hiraku/17-morine.mp3",
+    "bytes": 2689132,
+    "sha256": "f86caaa66cf445ad04db4255834baccd07d32022516ba8316b2cc912cbeb5a8a",
+    "quality": "128",
+    "from_master": false
+   },
+   "18": {
+    "file": "hiraku/18-it-s-sunday.mp3",
+    "bytes": 2551925,
+    "sha256": "ae7203f095a17d7e1d4c274b81bb311ae07578912d1baaed6c87f51d89524461",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "hiraku/naman-hiraku-2024.zip",
+   "bytes": 47345501,
+   "sha256": "b44f6a6a9f3587d96b7e92b47dba424b43662c5fca930a1bd6a2b07ef3b3e3dc"
+  }
+ },
+ "realms": {
+  "tracks": {
+   "1": {
+    "file": "realms/01-collision.mp3",
+    "bytes": 2336355,
+    "sha256": "c535cf1079e3dbe5366bcd0047beb05e517bc945f5e57390c225eceaffb346b3",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "realms/02-crawlers.mp3",
+    "bytes": 3220800,
+    "sha256": "3078d925198b01491c7b6940e1084c9fc110b0c2d09b1920a18cae0443d96546",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "realms/03-fantasy-of-clouds.mp3",
+    "bytes": 2541392,
+    "sha256": "9e06fd415ecb1e3aa9a954d57a8fdedc25fb7865fee439a26439d2deb8b6046a",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "realms/04-magick.mp3",
+    "bytes": 4661683,
+    "sha256": "ae98fa5e3eb36d2521b82b361d453345479564997e65dd00ac20a3890ed20e1a",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "realms/05-secrets-of-life.mp3",
+    "bytes": 3000343,
+    "sha256": "a73d12421efc7e9ec97b12bc7db8a9640b3265548cd36446007ddbc81d54fb68",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "realms/06-wizardry.mp3",
+    "bytes": 2750963,
+    "sha256": "c18b98ddea542f7e1973b6ebd127ab37ff1630fdfecfe2c4778db3b93b3f3dff",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "realms/07-the-end-of-everything-else.mp3",
+    "bytes": 5238706,
+    "sha256": "ef2a439c5b53d27367f676d18e1a5006e45a3a7429e19f307f2de323c24eed9c",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "realms/naman-realms-2024.zip",
+   "bytes": 23938291,
+   "sha256": "447e7843543480b76270f490fde4185628066525819f8d9fbf724582d1f71834"
+  }
+ },
+ "rehab": {
+  "tracks": {
+   "1": {
+    "file": "rehab/01-signal.mp3",
+    "bytes": 4032330,
+    "sha256": "cf0bc56042dd8cfe0c5b7cc2db910cbe27bbc196eb9bd49f62822a3d72289559",
+    "quality": "128",
+    "from_master": false
+   },
+   "2": {
+    "file": "rehab/02-channel.mp3",
+    "bytes": 3464596,
+    "sha256": "c33c83b487e5ad1c66bfce8ab5810c8551f363a52d66b23bdfdcd6be5ffe3c18",
+    "quality": "128",
+    "from_master": false
+   },
+   "3": {
+    "file": "rehab/03-division.mp3",
+    "bytes": 2775114,
+    "sha256": "c30d3c66459cffd8566d5b91366cce1968093f91f38c7cf448c165422c538b21",
+    "quality": "128",
+    "from_master": false
+   },
+   "4": {
+    "file": "rehab/04-ignorance.mp3",
+    "bytes": 2668432,
+    "sha256": "3e108a09f587ea5de23a6a1abffaaae819f6e5e95a2aa86246f0e8576080ceab",
+    "quality": "128",
+    "from_master": false
+   },
+   "5": {
+    "file": "rehab/05-side-love.mp3",
+    "bytes": 3012757,
+    "sha256": "4dea3812e37cc863f0500230da3b51fce9e61ecfe90d9f6437b3d36d6160b2a6",
+    "quality": "128",
+    "from_master": false
+   },
+   "6": {
+    "file": "rehab/06-clear-feeling.mp3",
+    "bytes": 1783999,
+    "sha256": "b7b960ba5a9b8dda4d310a86933df2a5c8b118fd933c2d74b133b4b2470bbc76",
+    "quality": "128",
+    "from_master": false
+   },
+   "7": {
+    "file": "rehab/07-hold-me.mp3",
+    "bytes": 2388948,
+    "sha256": "391e6a42506e93a317fc5c581bc69a587fa63da0213d97c9bb8c3b51ac59fdac",
+    "quality": "128",
+    "from_master": false
+   },
+   "8": {
+    "file": "rehab/08-installation.mp3",
+    "bytes": 2483521,
+    "sha256": "2e86559ad7cf174105fb4b8ba148d022e9163ae54ee61cdfb0b0d0f82e8fce31",
+    "quality": "128",
+    "from_master": false
+   },
+   "9": {
+    "file": "rehab/09-skulls.mp3",
+    "bytes": 2743727,
+    "sha256": "e8da74bc2c8c587bdb8f94309867a19a2a7801dab75684aeaedc5843e267db52",
+    "quality": "128",
+    "from_master": false
+   },
+   "10": {
+    "file": "rehab/10-net.mp3",
+    "bytes": 3087624,
+    "sha256": "dc57e687e91821f6651d504e408e7ba2fbcf3d18ad6db2246618ca0d5dc2afb2",
+    "quality": "128",
+    "from_master": false
+   },
+   "11": {
+    "file": "rehab/11-blur.mp3",
+    "bytes": 2913165,
+    "sha256": "7a9d818d0f2caa15261c9ec5ed0158dda4b39ce4bc8bbfb785bc64327f78b711",
+    "quality": "128",
+    "from_master": false
+   },
+   "12": {
+    "file": "rehab/12-voyage.mp3",
+    "bytes": 2353802,
+    "sha256": "b9d705b9fcdb6354c100ea137c3183527ef878a87ffcb738bc7e37b102224d66",
+    "quality": "128",
+    "from_master": false
+   },
+   "13": {
+    "file": "rehab/13-do-my-laundry.mp3",
+    "bytes": 2214091,
+    "sha256": "5b91205d1dd696510cbf290061fd1da62724f5c1d97e10678033e674db1f727c",
+    "quality": "128",
+    "from_master": false
+   },
+   "14": {
+    "file": "rehab/14-forget-it.mp3",
+    "bytes": 2765078,
+    "sha256": "7ad8a5238133eec64352ddfb3813dbafd95dfc8713314bc24e4f83ae8e0705e2",
+    "quality": "128",
+    "from_master": false
+   },
+   "15": {
+    "file": "rehab/15-i-was-about-to-chill.mp3",
+    "bytes": 2709478,
+    "sha256": "b50aa10011532c31f4a24202bf6ec7179c13d365f5806a6b9a8a8a8a314e0c63",
+    "quality": "128",
+    "from_master": false
+   },
+   "16": {
+    "file": "rehab/16-my-dreams-are-not-okay.mp3",
+    "bytes": 2096146,
+    "sha256": "06f8c9584390e96b29bd7715858c0a39ab92c32d2c9344a6a13eb5de059600dd",
+    "quality": "128",
+    "from_master": false
+   },
+   "17": {
+    "file": "rehab/17-this-feels-like-a-journal.mp3",
+    "bytes": 2581893,
+    "sha256": "54e508558b79bbc35fb3244ee83bb91f63f368446d07541c88c0fcccbefe5d13",
+    "quality": "128",
+    "from_master": false
+   },
+   "18": {
+    "file": "rehab/18-i-can-feel-the-trance.mp3",
+    "bytes": 3262995,
+    "sha256": "2af129741d23ea0d67ca1b9d316df7042431da1b6caee65d8166fd09e4dc7791",
+    "quality": "128",
+    "from_master": false
+   },
+   "19": {
+    "file": "rehab/19-space-boy.mp3",
+    "bytes": 2850845,
+    "sha256": "462c7157f4dde9a6eb611411224700924863abdbb3d5372230565850e3eb4a3b",
+    "quality": "128",
+    "from_master": false
+   },
+   "20": {
+    "file": "rehab/20-reality-is-defect.mp3",
+    "bytes": 2881000,
+    "sha256": "a45d9de82e5beba7dc4f72ebc7f2245f803d08ccee38f584cda32c3de7ca58c0",
+    "quality": "128",
+    "from_master": false
+   },
+   "21": {
+    "file": "rehab/21-tunnel.mp3",
+    "bytes": 2254227,
+    "sha256": "7ad7b550c201e778ae8cb627980a76bc76f9bfa5fce01cb5273ed71ef9bdde23",
+    "quality": "128",
+    "from_master": false
+   },
+   "22": {
+    "file": "rehab/22-external.mp3",
+    "bytes": 3261269,
+    "sha256": "ea22f0d7a1f4e2d89b30a9afde8f47d545704efd7aef0e5a97adce740f996eb7",
+    "quality": "128",
+    "from_master": false
+   },
+   "23": {
+    "file": "rehab/23-deep-inside-my-cells.mp3",
+    "bytes": 1689893,
+    "sha256": "0eaa84779ce118439d35319d781445737cf10f5728698048bf0f17ce321df250",
+    "quality": "128",
+    "from_master": false
+   },
+   "24": {
+    "file": "rehab/24-it-s-time-to-go-home.mp3",
+    "bytes": 2946280,
+    "sha256": "3bfe011008254ac34b55fee12c08b37ab1706923b7ff9f2e7f1b917706569097",
+    "quality": "128",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "rehab/naman-rehab-2024.zip",
+   "bytes": 65445890,
+   "sha256": "52a76ea06bb13d74f1b4a3a848d162aa89e9ece8fcd6ffe1429bfcc4c050a9b1"
+  }
+ },
+ "water-computer": {
+  "tracks": {
+   "1": {
+    "file": "water-computer/01-slow-death.mp3",
+    "bytes": 5743453,
+    "sha256": "c57503d6d1bd301d2c9d3ec8e106c90bd89b16a74c9c2ab47a20bc8471264c15",
+    "quality": "238",
+    "from_master": false
+   },
+   "2": {
+    "file": "water-computer/02-i-like-to-fly.mp3",
+    "bytes": 5819384,
+    "sha256": "a45c4644f8d851af771ef2339a5dae015b95f38802f75834f44ef9d935afe559",
+    "quality": "252",
+    "from_master": false
+   },
+   "3": {
+    "file": "water-computer/03-computer-tricks.mp3",
+    "bytes": 5428754,
+    "sha256": "35b7148cd2ee5d144e46ea845a6251811e4aa783988033f5924c56b73811ec7f",
+    "quality": "256",
+    "from_master": false
+   },
+   "4": {
+    "file": "water-computer/04-past-is-future.mp3",
+    "bytes": 4862314,
+    "sha256": "28f1e5c634f03773c326e436a166542dd31919208e529669dde850fd9e2cc652",
+    "quality": "236",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "water-computer/naman-water-computer-2024.zip",
+   "bytes": 22152429,
+   "sha256": "9bfc2d9a360798f734480394a941135314d8fa9bb46789bc0f89747e2ed1195a"
+  }
+ },
+ "it-s-alchemy": {
+  "tracks": {
+   "1": {
+    "file": "it-s-alchemy/01-warm-and-cold.mp3",
+    "bytes": 5096106,
+    "sha256": "94bb8653ec6a7ca8689f905473682863fface942417895e42d94e0e3d1e5e8ed",
+    "quality": "243",
+    "from_master": false
+   },
+   "2": {
+    "file": "it-s-alchemy/02-i-was-being-lazy.mp3",
+    "bytes": 5094601,
+    "sha256": "54160f54ead12d9963c1e2c535c670ee5aa0dacda9b7d8667ae136987e4be1a9",
+    "quality": "235",
+    "from_master": false
+   },
+   "3": {
+    "file": "it-s-alchemy/03-ascendant.mp3",
+    "bytes": 8478413,
+    "sha256": "dd2459e30109fb986beb1e0a47d518436401859b018d1d0869c7418811536403",
+    "quality": "256",
+    "from_master": false
+   },
+   "4": {
+    "file": "it-s-alchemy/04-i-thought-it-was-love.mp3",
+    "bytes": 4680476,
+    "sha256": "f2f39f0f8d7f86aa8da2661297b061517b495195f7bc0b7b70551f51c1ec1214",
+    "quality": "240",
+    "from_master": false
+   },
+   "5": {
+    "file": "it-s-alchemy/05-can-i-go-back-in-time.mp3",
+    "bytes": 4579929,
+    "sha256": "37cedb93fdc08ad4ff7e402d1bef23f5c3be149d27094692776778b4b7f6d556",
+    "quality": "250",
+    "from_master": false
+   },
+   "6": {
+    "file": "it-s-alchemy/06-when-we-locked-eyes.mp3",
+    "bytes": 4088685,
+    "sha256": "0452c79832b5dd6348276e24830827d948afc2304bdb8ba67f7675462ac39e3d",
+    "quality": "235",
+    "from_master": false
+   },
+   "7": {
+    "file": "it-s-alchemy/07-i-m-dizzying.mp3",
+    "bytes": 4333906,
+    "sha256": "ba95755eb63f013de38872fd5a364fe889cb63b106c32a8a4555e0fabc78c70e",
+    "quality": "248",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "it-s-alchemy/naman-it-s-alchemy-2023.zip",
+   "bytes": 36707313,
+   "sha256": "78a22c2ca68a3bfae6364f0637fbb3d3c638b7daca3260ed0529f16d26c8e038"
+  }
+ },
+ "species": {
+  "tracks": {
+   "1": {
+    "file": "species/01-origin.mp3",
+    "bytes": 4891408,
+    "sha256": "466565ca9e9905f16ee9aeda86c0b058cca549524de7961d36f1dcc42e7bf5a1",
+    "quality": "228",
+    "from_master": false
+   },
+   "2": {
+    "file": "species/02-wild-summer.mp3",
+    "bytes": 5116711,
+    "sha256": "0811e1ae85eba7fd38a3782b2465f965c0bb1e7e8b9573fbd3bd0516a8ff0936",
+    "quality": "248",
+    "from_master": false
+   },
+   "3": {
+    "file": "species/03-take-the-next-exit.mp3",
+    "bytes": 3779190,
+    "sha256": "fd743c7c3ea36ff09a035ead782fb9dd4a1a096a80acc4fa4136c855555d5b00",
+    "quality": "213",
+    "from_master": false
+   },
+   "4": {
+    "file": "species/04-deranged.mp3",
+    "bytes": 5941972,
+    "sha256": "cb77c336ba075dfcd8a99db441d194feac184634b8ee81f0e94a19931ada838d",
+    "quality": "247",
+    "from_master": false
+   },
+   "5": {
+    "file": "species/05-i-don-t-belong-here.mp3",
+    "bytes": 8337171,
+    "sha256": "3f6d9a3c55226165e7f74c257c8a4e100da84be5e96084536954b47a5b01cfbd",
+    "quality": "242",
+    "from_master": false
+   },
+   "6": {
+    "file": "species/06-arrival.mp3",
+    "bytes": 4138834,
+    "sha256": "a8df1966880b07175cc2fc97fdf9fe4679e4577132fd758066138f5876c70896",
+    "quality": "246",
+    "from_master": false
+   },
+   "7": {
+    "file": "species/07-impulse.mp3",
+    "bytes": 4812996,
+    "sha256": "d96d85891ad7bce3748913bbd2c154b26fe8ffb059bd0bb1bac8cd5a2b1f2bef",
+    "quality": "253",
+    "from_master": false
+   },
+   "8": {
+    "file": "species/08-thoughts-of-paradise.mp3",
+    "bytes": 7194942,
+    "sha256": "5d6939359ec7303327f0c3bc3f520dead4b89d86dcd73489d16c3741324acfdf",
+    "quality": "254",
+    "from_master": false
+   }
+  },
+  "zip": {
+   "file": "species/naman-species-2023.zip",
+   "bytes": 44543462,
+   "sha256": "732b50ca5c5d5911b91f4eb3589fef003f4246d9b24f2835d83b5fca22ce12c1"
+  }
+ }
+}

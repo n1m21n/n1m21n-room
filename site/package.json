@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --port 5181 --host",
-    "build": "vite build",
+    "dev": "MUSIC_DL_BASE=/dl node music/build.mjs && vite --port 5181 --host",
+    "build": "node music/build.mjs && vite build && node music/check.mjs dist",
     "preview": "vite preview --port 5182",
     "test:sim": "node tests/sim.mjs",
     "test:ui": "node tests/ui-hygiene.mjs",
@@ -17,7 +17,8 @@
     "test:walls": "node tests/walls.mjs",
     "test:cutaway": "node tests/cutaway.mjs",
     "stills": "node tests/stills.mjs",
-    "test": "node tests/sim.mjs && node tests/ui-hygiene.mjs && node tests/physics.mjs && node tests/layout.mjs && node tests/design.mjs && node tests/platform.mjs && node tests/content.mjs && node tests/health.mjs"
+    "test": "node tests/sim.mjs && node tests/ui-hygiene.mjs && node tests/physics.mjs && node tests/layout.mjs && node tests/design.mjs && node tests/platform.mjs && node tests/content.mjs && node tests/health.mjs && node music/check.mjs && node tests/music-pages.mjs",
+    "test:music": "node music/check.mjs"
   },
   "dependencies": {
     "three": "0.170.0"
