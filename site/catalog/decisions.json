@@ -880,5 +880,19 @@
   "track": null,
   "field": "musicbrainz",
   "value": "https://musicbrainz.org/release/e75c82cc-86d4-4b56-a226-15d0196a0d94"
+ },
+ {
+  "album": "andhera",
+  "track": null,
+  "field": "press",
+  "value": [
+   {
+    "title": "Naman's 'Andhera': A Psychedelic, Hindi-Inflected Electronic Exploration of Love, Isolation and Survival",
+    "publication": "The Indian Music Diaries",
+    "author": "Nishtha",
+    "date": "2026-07-07",
+    "url": "https://theindianmusicdiaries.com/namans-andhera-a-psychedelic-hindi-inflected-electronic-exploration-of-love-isolation-and-survival/"
+   }
+  ]
  }
 ]

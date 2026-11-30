@@ -16,6 +16,9 @@ An interactive 3D room you can walk, with a little simulated life of his own:
 - Also: a turntable with his records, a bookshelf, a tv of favourite films, a kitchen, a bathroom and a gallery of his artworks by era.
 - Sounds: Infinite, by Naman Soni (n1m21n), https://infinitedevices.org
 
+## Press
+- [Naman's 'Andhera': A Psychedelic, Hindi-Inflected Electronic Exploration of Love, Isolation and Survival](https://theindianmusicdiaries.com/namans-andhera-a-psychedelic-hindi-inflected-electronic-exploration-of-love-isolation-and-survival/): review of the album [Andhera](https://naman.infinitedevices.org/music/andhera/), The Indian Music Diaries, 2026-07-07.
+
 ## Open audio and data
 - [Music library](https://naman.infinitedevices.org/music/): every release and track, playable and downloadable.
 - [Catalogue (catalogue.json)](https://naman.infinitedevices.org/music/catalogue.json), documented at https://naman.infinitedevices.org/music/catalogue/: titles, dates, ISRCs, UPCs, credits, stream and download URLs.

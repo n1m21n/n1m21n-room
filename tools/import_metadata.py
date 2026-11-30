@@ -30,7 +30,7 @@ slug = lambda s: re.sub(r"[^a-z0-9]+", "-", s.lower().replace("&", "and")).strip
 # Album fields in display order. Track fields likewise. Anything not listed here is not part of the model.
 ALBUM_FIELDS = ["id", "title", "artist", "kind", "channel", "released", "store_date", "bandcamp_date", "upc",
                 "label", "copyright_p", "copyright_c", "genre", "store_genre", "store_genre_2", "tags",
-                "language", "store_language", "licence", "licence_url", "about", "credits_text", "links", "musicbrainz", "cover", "tracks"]
+                "language", "store_language", "licence", "licence_url", "about", "credits_text", "links", "musicbrainz", "press", "cover", "tracks"]
 TRACK_FIELDS = ["n", "id", "title", "title_site", "artist", "featured", "channel", "dur", "isrc", "explicit",
                 "genre", "language", "instrumental", "mood", "bpm", "key", "composer", "lyricist", "producer",
                 "mixing", "mastering", "lyrics", "story", "ai_use", "links", "src", "bytes", "peaks"]

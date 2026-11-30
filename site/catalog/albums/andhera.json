@@ -35,6 +35,15 @@
   "bandcamp": "https://n1m21n.bandcamp.com/album/andhera"
  },
  "musicbrainz": "https://musicbrainz.org/release/1a406ea4-4dc0-4f0f-999b-42ea928dc189",
+ "press": [
+  {
+   "title": "Naman's 'Andhera': A Psychedelic, Hindi-Inflected Electronic Exploration of Love, Isolation and Survival",
+   "publication": "The Indian Music Diaries",
+   "author": "Nishtha",
+   "date": "2026-07-07",
+   "url": "https://theindianmusicdiaries.com/namans-andhera-a-psychedelic-hindi-inflected-electronic-exploration-of-love-isolation-and-survival/"
+  }
+ ],
  "cover": {
   "400": "media/covers/andhera-400.webp",
   "1000": "media/covers/andhera-1000.webp"
@@ -665,6 +674,7 @@
   "licence": "owner",
   "licence_url": "owner",
   "about": "owner",
-  "musicbrainz": "owner"
+  "musicbrainz": "owner",
+  "press": "owner"
  }
 }

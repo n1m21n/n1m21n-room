@@ -107,6 +107,8 @@ function albumLd(a) {
   };
   if (genreOf(a)) o.genre = genreOf(a);
   if (a.about) o.description = a.about;
+  if (a.press) o.subjectOf = a.press.map(p => ({ '@type': 'Article', headline: p.title, url: p.url, datePublished: p.date,
+    author: { '@type': 'Person', name: p.author }, publisher: { '@type': 'Organization', name: p.publication } }));
   if (a.upc) o[`gtin${a.upc.length}`] = a.upc;
   if (a.label) o.recordLabel = { '@type': 'Organization', name: a.label };
   if (a.copyright_p) o.copyrightNotice = a.copyright_p;
@@ -214,6 +216,7 @@ ${split ? `<ol class="list">${official.map(t => trackRow(a, t)).join('')}</ol><p
 <section class="facts"><h2>About this release</h2>
 ${a.about ? a.about.split('\n\n').map(p => `<p class="about">${esc(p)}</p>`).join('') : ''}
 <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Licence' ? v : esc(v)}</dd>`).join('')}</dl>
+${(a.press || []).map(p => `<p class="credit">Review: <a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>, ${esc(p.publication)}, ${p.date}</p>`).join('')}
 <p class="credit">Credit: ${esc(credit(a))}</p>
 </section>
 ${listen(albumUrl(a), a.links, a.title)}
@@ -297,7 +300,7 @@ function catalogue() {
       bandcamp_date: a.bandcamp_date, upc: a.upc, label: a.label, copyright_p: a.copyright_p, copyright_c: a.copyright_c,
       genre: a.genre, store_genre: a.store_genre, tags: a.tags, language: a.language, store_language: a.store_language,
       licence: a.licence, licence_url: a.licence_url, about: a.about, page: `${SITE}${albumUrl(a)}`, cover: `${SITE}/${a.cover['1000']}`,
-      links: a.links, musicbrainz: a.musicbrainz, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
+      links: a.links, musicbrainz: a.musicbrainz, press: a.press, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
       credit: credit(a),
       tracks: a.tracks.map(t => clean({
         n: t.n, id: t.id, title: t.title, artist: t.artist, featured: t.featured, channel: t.channel, duration: t.dur, isrc: t.isrc,
@@ -324,6 +327,7 @@ function cataloguePage() {
     ['credit', 'the line to use when you play, recommend or quote the work'],
     ['links', 'the release on Spotify, Apple Music, YouTube Music and Bandcamp; each also works as a short link, /music/<album>/[<track>/]on/<service>'],
     ['musicbrainz', 'the release on MusicBrainz, where it has one'],
+    ['press', 'reviews of the release by other publications'],
   ];
   const body = `<section class="doc">
 <h1>Catalogue for apps and agents</h1>
@@ -410,7 +414,7 @@ function albumMd(a) {
 
 ${a.about ? a.about + '\n\n' : ''}${facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 - Page: ${SITE}${albumUrl(a)}
-${a.musicbrainz ? `- MusicBrainz: ${a.musicbrainz}\n` : ''}${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
+${a.musicbrainz ? `- MusicBrainz: ${a.musicbrainz}\n` : ''}${(a.press || []).map(p => `- Review: [${p.title}](${p.url}), ${p.publication}, ${p.date}\n`).join('')}${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
 ## Tracks
 
 ${a.tracks.map(t => { const d = dlTrack(a, t);
