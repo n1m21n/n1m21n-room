@@ -465,6 +465,10 @@ async function nav(url, push = true) {
     ci = 0; wire();
   } catch { location.href = url; }
 }
+// on a touch screen the now-playing cover and title sit right beside the controls and were opening the song page
+// by accident; there they do nothing (the song page is a tap away in the lists). With a mouse they stay a link.
+const TOUCH = matchMedia('(hover: none)');
+P.addEventListener('click', e => { if (TOUCH.matches && e.target.closest('.now')) e.preventDefault(); });
 document.addEventListener('click', e => {
   const a = e.target.closest('a[href]');
   if (!a || e.defaultPrevented || e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || a.target || a.hasAttribute('download') || a.dataset.out) return;

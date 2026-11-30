@@ -241,8 +241,10 @@ html.js .crate { display: block; position: relative; isolation: isolate; /* its 
   .facts p, .doc p, .doc li { overflow-wrap: anywhere; }
   .doc dl { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .doc dd { margin-bottom: 12px; overflow-wrap: anywhere; }
-  .facts dl { grid-template-columns: 1fr; gap: 2px; }
-  .facts dd { margin-bottom: 10px; }
+  /* phone: the album's track list first, then the details as a compact two-column list */
+  .cols .more { order: -1; }
+  .facts dl { grid-template-columns: max-content minmax(0, 1fr); gap: 6px 14px; font-size: 13px; line-height: 1.35; }
+  .facts dd { margin-bottom: 0; }
   .top nav { gap: 12px; font-size: 12px; }
   .mark span { display: none; }
   #player .row { grid-template-columns: minmax(0, 1fr) auto; }
