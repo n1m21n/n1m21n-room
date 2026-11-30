@@ -24,6 +24,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "Psychedelic and disorienting. What you see stops being trustworthy, and the last track says it: vision is a lie.",
  "links": {
   "spotify": "https://open.spotify.com/album/5sDvwsolVqP0pBNS5QGnZ6",
   "apple_music": "https://music.apple.com/in/album/synthetic-vision/1820942202",
@@ -1111,6 +1112,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

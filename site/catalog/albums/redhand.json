@@ -24,6 +24,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "Hypnotic, dark, experimental techno. This one felt undeniably powerful.",
  "links": {
   "spotify": "https://open.spotify.com/album/6soWGXV1ZAk86SUCcP9IuM",
   "apple_music": "https://music.apple.com/in/album/redhand/1864736290",
@@ -1111,6 +1112,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

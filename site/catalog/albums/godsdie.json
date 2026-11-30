@@ -26,6 +26,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "A jazz house record: seven tracks where jazz rides a house pulse.",
  "links": {
   "spotify": "https://open.spotify.com/album/0UALYJdLPYodLfWVLLXk7G",
   "apple_music": "https://music.apple.com/in/album/godsdie/1794224379",
@@ -1113,6 +1114,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

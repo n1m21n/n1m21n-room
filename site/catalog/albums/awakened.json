@@ -24,7 +24,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
- "about": "are you awakened yet?",
+ "about": "are you awakened yet?\n\nThe search that Hiraku opened led here. This is the awakening.",
  "links": {
   "spotify": "https://open.spotify.com/album/2yc3evZohmnhj3qvvHbyos",
   "apple_music": "https://music.apple.com/in/album/awakened/1760902107",
@@ -1865,7 +1865,7 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "bandcamp",
+  "about": "owner",
   "links": "site",
   "licence": "owner",
   "licence_url": "owner"

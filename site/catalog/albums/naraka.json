@@ -1630,9 +1630,9 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "about": "owner",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

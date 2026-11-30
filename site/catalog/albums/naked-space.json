@@ -25,6 +25,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "Reality is raw and naked, and underneath everything there is emptiness. This is that space, with nothing covering it.",
  "links": {
   "spotify": "https://open.spotify.com/album/6Se0loyKIBy5Znzjwdg2dH",
   "apple_music": "https://music.apple.com/in/album/naked-space/1795653113",
@@ -1859,6 +1860,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

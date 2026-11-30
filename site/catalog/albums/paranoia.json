@@ -25,6 +25,7 @@
  "store_language": "English",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "Psychedelic and disorienting. The mind turning on itself, from Birth of Light to Cannibal.",
  "links": {
   "spotify": "https://open.spotify.com/album/2fhTKEeKJVWbcszPSHSqTD",
   "apple_music": "https://music.apple.com/in/album/paranoia/1844956850",
@@ -1112,6 +1113,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }

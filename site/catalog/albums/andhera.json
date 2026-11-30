@@ -27,6 +27,7 @@
  "store_language": "Hindi",
  "licence": "CC BY-NC-ND 4.0",
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
+ "about": "The feeling of losing yourself in the darkness, until you can't tell where it ends and you begin.",
  "links": {
   "spotify": "https://open.spotify.com/album/7GFHbn0YZzXIO0SNy5b9kF",
   "apple_music": "https://music.apple.com/in/album/andhera-ep/6768245318",
@@ -661,6 +662,7 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
+  "licence_url": "owner",
+  "about": "owner"
  }
 }
