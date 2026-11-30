@@ -35,7 +35,7 @@ for (const u of urls) {
   pages.set(u, h);
   ok(!BANNED_TEXT.test(text), `${u}: placeholder text ${text.match(BANNED_TEXT)?.[2]}`);
   for (const m of h.matchAll(/href="(\/music\/[^"]*)"/g)) {
-    const [p] = m[1].split('#');
+    const [p] = m[1].split(/[#?]/);
     if (/\/on\/[\w-]+$/.test(p)) { ok(REDIR.has(p), `${u}: platform link not in _redirects ${p}`); ok(/data-out="\w+"/.test(h), `${u}: platform link without data-out`); continue; }
     ok(urls.includes(p) || exists(p), `${u}: dead link ${m[1]}`);
   }

@@ -409,11 +409,12 @@ function pickOut() {
 }
 function layout() {
   const el = $('#crate'), recs = $$('.rec', el); if (!recs.length) return;
-  const rs = recs[0].offsetWidth, D = rs * 1.12, n = recs.length;
-  // the first slot sits a little behind the front wall
-  const front = D / 2 - rs * 0.3, gap = Math.min(rs * 0.05, (D - rs * 0.42) / Math.max(1, n));
-  // flipped sleeves fall forward over the front wall, so from above you see their backs; the ones flipped first lie lowest
-  const lean = d => 42 + Math.min(12, (-d - 1) * 3);
+  const rs = recs[0].offsetWidth, D = rs * 1.4, n = recs.length, m = rs * 0.06;   // D: inside depth (music.css --D)
+  // every sleeve stays inside the walls. Flipped ones lie forward, all at one angle (so they never cut through each
+  // other), the first one just clearing the front wall; the ones still to come lean back a little, clear of the back wall
+  const FWD = rs * 0.42, BACK = rs * Math.sin(8 * Math.PI / 180);
+  const front = D / 2 - m - FWD, gap = Math.min(rs * 0.05, (D - 2 * m - FWD - BACK) / Math.max(1, n - 1));
+  const lean = () => Math.asin(FWD / rs) * 180 / Math.PI;
   recs.forEach((r, j) => {
     const d = j - ci, z = front - j * gap;
     r.dataset.z = z;
@@ -427,7 +428,7 @@ function layout() {
     else if (d === 0) {                                                                                // this one: lifted a little, more while held
       const f = Math.min(1.1, +r.dataset.lift || 0);
       t = `translateZ(${z + f * rs * 0.35}px) translateY(${-rs * (0.22 + f)}px) rotateX(${-4 + f * 4}deg)`;
-    } else t = `translateZ(${z}px) rotateX(${Math.min(18, 10 + d)}deg)`;                               // behind: standing, leaning back
+    } else t = `translateZ(${z}px) rotateX(8deg)`;                                                     // behind: standing, leaning back
     if (d !== 0) delete r.dataset.lift;
     r.style.transform = t;
     r.style.setProperty('--dim', d > 0 ? Math.max(0.55, 0.92 - d * 0.04) : 1);   // on the image: a filter on the sleeve itself breaks depth sorting

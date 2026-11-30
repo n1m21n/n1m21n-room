@@ -15,8 +15,11 @@
 // no album zips (owner, 2026-11-30: one-by-one track downloads only). MUSIC_DL_BASE overrides the base (dev uses /dl).
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 
 const HERE = import.meta.dirname, SITE_DIR = path.resolve(HERE, '..'), ROOT = path.resolve(SITE_DIR, '..');
+// pages ask for music.css and app.js by a hash of their contents, so a deploy reaches browsers that cached the old ones
+const VER = crypto.createHash('sha1').update(['music.css', 'app.js'].map(f => fs.readFileSync(path.join(HERE, f), 'utf8')).join('')).digest('hex').slice(0, 10);
 const CAT = path.join(SITE_DIR, 'catalog'), PUB = path.join(SITE_DIR, 'public'), OUT = path.join(PUB, 'music');
 export const SITE = 'https://naman.infinitedevices.org';
 const DL = (process.env.MUSIC_DL_BASE || `${SITE}/dl`).replace(/\/$/, '');
@@ -138,7 +141,7 @@ ${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown"
 <link rel="alternate" type="text/plain" title="Full catalogue for language models" href="/llms-full.txt">
 ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/music/music.css">
+<link rel="stylesheet" href="/music/music.css?v=${VER}">
 ${jsonld ? ld(jsonld) : ''}
 </head>
 <body class="${cls}"${themeStyle(theme)}>
@@ -149,7 +152,7 @@ ${body}
 </main>
 <footer class="foot"><p>Music by Naman (n1m21n), free to download under <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/" rel="license">CC BY-NC-ND 4.0</a>. <a href="/music/catalogue/">Catalogue for apps and agents</a> · <a href="/feed.xml">audio feed</a> · <a href="/llms.txt">llms.txt</a></p></footer>
 <div id="player" hidden></div>
-<script type="module" src="/music/app.js"></script>
+<script type="module" src="/music/app.js?v=${VER}"></script>
 </body>
 </html>
 `;

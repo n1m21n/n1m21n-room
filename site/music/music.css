@@ -137,8 +137,8 @@ html.js .native { display: none; }
 .crate { --rs: clamp(190px, 30vw, 300px); }
 html.js .crate { display: block; position: relative; height: calc(var(--rs) * 2 + 84px); margin: 28px 0 8px; overflow: hidden; outline: none; scroll-margin-top: 140px; touch-action: pan-y; }
 .crate .stage { position: absolute; inset: 72px 0 0; perspective: calc(var(--rs) * 5); perspective-origin: 50% -40%; }
-.crate .box { --W: calc(var(--rs) * 1.14); --D: calc(var(--rs) * 1.12); --H: calc(var(--rs) * .42);
-  position: absolute; left: 50%; bottom: calc(var(--rs) * .75); width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-20deg) rotateY(-34deg); }
+.crate .box { --W: calc(var(--rs) * 1.14); --D: calc(var(--rs) * 1.4); --H: calc(var(--rs) * .42);
+  position: absolute; left: 50%; bottom: calc(var(--rs) * .75); width: 0; height: 0; transform-style: preserve-3d; transform: rotateX(-8deg) rotateY(-34deg); }
 .crate .w { position: absolute; bottom: 0; left: calc(var(--W) / -2); width: var(--W); height: var(--H); transform-origin: 50% 100%; box-sizing: border-box;
   border: 2px solid var(--i); background: var(--s) repeating-linear-gradient(180deg, transparent 0 calc(var(--H) / 3 - 2px), color-mix(in oklab, var(--i) 45%, transparent) calc(var(--H) / 3 - 2px) calc(var(--H) / 3)); }
 .crate .front { transform: translateZ(calc(var(--D) / 2)); border-radius: 3px; }
