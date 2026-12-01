@@ -349,7 +349,7 @@ function artPage() {
 <figcaption>${w.caption ? esc(w.caption) + ' · ' : ''}<a href="${esc(w.url)}" rel="noopener">${w.date}</a></figcaption></figure>`;
   const body = `<section class="art">
 <h1>Art</h1>
-<p>${works.length} artworks and moving images by <a href="/bio/">Naman (n1m21n)</a>, from 2020 on, with the captions they were posted with.</p>
+<p>${works.length} artworks and moving images by <a href="/bio/">Naman (n1m21n)</a>, from 2020 on, with their captions.</p>
 ${[...ART].reverse().map(h => `<h2 id="${h.id}">${esc(h.title)}</h2>\n<div class="wall">${[...h.works].reverse().map(figure).join('\n')}</div>`).join('\n')}
 </section>`;
   const by = { '@id': `${SITE}/#naman` };

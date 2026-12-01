@@ -38,7 +38,8 @@ def main():
         if os.path.exists(os.path.join(SRC, f + ".json")):
             meta = json.load(open(os.path.join(SRC, f + ".json")))
         cap = caption(meta)
-        if SKIP.search(cap) or (keep is not None and f.rsplit(".", 1)[0] not in keep):
+        # the keep list is the owner's word; SKIP only guards a run without one
+        if (SKIP.search(cap) if keep is None else f.rsplit(".", 1)[0] not in keep):
             continue
         year = int(f[:4])
         hall = next(h for h, _, ys in HALLS if year in ys)
