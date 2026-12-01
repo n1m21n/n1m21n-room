@@ -5,6 +5,7 @@
 //   public/music/<album>/index.html              album page, themed from its cover
 //   public/music/<album>/<track>/index.html      track page with a plain <audio> player (works without JS)
 //   public/music/catalogue/index.html            documentation of the machine-readable catalogue
+//   public/bio/, public/art/index.html          artist bio and artworks pages
 //   public/music/catalogue.json                  the full catalogue for agents and apps
 //   public/music/urls.json                       every page URL (seo.js puts them in sitemap.xml)
 //   public/data/music.json                       the room's player data (same shape as before, from the catalogue)
@@ -16,7 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { IDENTITY } from '../seo.js';
+import { IDENTITY, PERSON, INFINITE } from '../seo.js';
 
 const HERE = import.meta.dirname, SITE_DIR = path.resolve(HERE, '..'), ROOT = path.resolve(SITE_DIR, '..');
 // pages ask for music.css and app.js by a hash of their contents, so a deploy reaches browsers that cached the old ones
@@ -109,6 +110,8 @@ function albumLd(a) {
   if (a.about) o.description = a.about;
   if (a.press) o.subjectOf = a.press.map(p => ({ '@type': 'Article', headline: p.title, url: p.url, datePublished: p.date,
     author: { '@type': 'Person', name: p.author }, publisher: { '@type': 'Organization', name: p.publication } }));
+  if (a.videos) o.video = a.videos.map(v => ({ '@type': 'VideoObject', name: v.title, url: v.url, uploadDate: v.date, description: `${v.title}, from ${a.title} by Naman (n1m21n)`,
+    thumbnailUrl: `https://i.ytimg.com/vi/${v.url.split('v=')[1]}/hqdefault.jpg`, embedUrl: `https://www.youtube.com/embed/${v.url.split('v=')[1]}` }));
   if (a.upc) o[`gtin${a.upc.length}`] = a.upc;
   if (a.label) o.recordLabel = { '@type': 'Organization', name: a.label };
   if (a.copyright_p) o.copyrightNotice = a.copyright_p;
@@ -118,8 +121,8 @@ function albumLd(a) {
 const ld = o => `<script type="application/ld+json">${JSON.stringify(o).replace(/</g, '\\u003c')}</script>`;
 
 // breadcrumbs: home > music > album > track, as many as the page is deep
-const crumbs = trail => ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
-  itemListElement: [['n1m21n', '/'], ['Music', '/music/'], ...trail].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${u}` })) });
+const crumbs = (trail, url) => ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList',
+  itemListElement: [['n1m21n', '/'], ...(url === '/art/' ? [['Art', url]] : [['Music', '/music/'], ...trail])].map(([name, u], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${SITE}${u}` })) });
 
 // ---------- page shell
 // GA4, loaded after the page so it never slows playback; app.js sends music_play, music_complete, file_download,
@@ -154,11 +157,11 @@ ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.go
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/music/music.css?v=${VER}">
 ${jsonld ? ld(jsonld) : ''}
-${crumbs(trail)}
+${crumbs(trail, url)}
 </head>
 <body class="${cls}"${themeStyle(theme)}>
 <header class="top"><a class="mark" href="/music/">n1m21n <span>/ music</span></a>
-<nav><a href="/music/">library</a><a href="/bio/">bio</a><a href="/music/catalogue/">catalogue</a><a href="/">the room</a></nav></header>
+<nav><a href="/music/">library</a><a href="/art/">art</a><a href="/bio/">bio</a><a href="/music/catalogue/">catalogue</a><a href="/">the room</a></nav></header>
 <main id="main">
 ${body}
 </main>
@@ -219,6 +222,7 @@ ${split ? `<ol class="list">${official.map(t => trackRow(a, t)).join('')}</ol><p
 <section class="facts"><h2>About this release</h2>
 ${a.about ? a.about.split('\n\n').map(p => `<p class="about">${esc(p)}</p>`).join('') : ''}
 <dl>${facts.map(([k, v]) => `<dt>${k}</dt><dd>${k === 'Licence' ? v : esc(v)}</dd>`).join('')}</dl>
+${(a.videos || []).map(v => `<p class="credit">Video: <a href="${esc(v.url)}" rel="noopener">${esc(v.title)}</a>, YouTube, ${v.date}</p>`).join('')}
 ${(a.press || []).map(p => `<p class="credit">Review: <a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>, ${esc(p.publication)}, ${p.date}</p>`).join('')}
 <p class="credit">Credit: ${esc(credit(a))}</p>
 </section>
@@ -296,11 +300,19 @@ const BIO = fs.readFileSync(path.join(CAT, 'bio.txt'), 'utf8').trim().split('\n\
 const socials = rd(path.join(PUB, 'data', 'links.json')).socials;
 const elsewhere = [...socials.map(s => [s.label, s.url]), ['Wikidata', IDENTITY[0]], ['MusicBrainz', IDENTITY[1]]];
 const reviews = albums.flatMap(a => (a.press || []).map(p => ({ ...p, album: a })));
+const WORK = [
+  ['Music', '/music/', `${albums.length} releases, ${albums.reduce((s, a) => s + a.tracks.length, 0)} tracks, to play and download`],
+  ['Visuals', '/art/', 'artworks and moving images since 2020'],
+  ['Software', INFINITE.url, 'Infinite, a free, open-source audiovisual workstation'],
+];
 function bioPage() {
   const link = s => esc(s).replace(/https:\/\/[^\s<]+[^\s<.,]/g, u => `<a href="${u}">${u}</a>`);
   const body = `<section class="doc">
 <h1>Naman (n1m21n)</h1>
 ${BIO.map(p => `<p>${link(p)}</p>`).join('\n')}
+<h2>One person</h2>
+<p>Naman, n1m21n and Naman Soni are the same person.</p>
+<ul>${WORK.map(([k, u, d]) => `<li>${k}: <a href="${u}">${d}</a></li>`).join('')}</ul>
 <h2>Releases</h2>
 <ul>${albums.map(a => `<li><a href="${albumUrl(a)}">${esc(a.title)}</a>, ${a.released.slice(0, 4)}, ${kindLabel(a)}</li>`).join('')}</ul>
 ${reviews.length ? `<h2>Press</h2>\n<ul>${reviews.map(p => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>, ${esc(p.publication)}, ${p.date}</li>`).join('')}</ul>` : ''}
@@ -308,13 +320,16 @@ ${reviews.length ? `<h2>Press</h2>\n<ul>${reviews.map(p => `<li><a href="${esc(p
 <ul>${elsewhere.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul>
 </section>`;
   const jsonld = { '@context': 'https://schema.org', '@type': 'ProfilePage', url: `${SITE}/bio/`, name: 'Naman (n1m21n)',
-    mainEntity: { '@type': 'Person', '@id': `${SITE}/#naman`, name: 'Naman', alternateName: 'n1m21n', url: `${SITE}/bio/`, description: BIO.slice(0, -1).join(' '),
-      homeLocation: { '@type': 'Place', name: 'Delhi NCR, India' }, sameAs: elsewhere.map(e => e[1]) } };
-  return page({ title: 'Naman (n1m21n): bio', desc: clip(BIO[0].replace('https://', '')), url: '/bio/', image: `media/covers/${albums[0].id}-og.jpg`, body, jsonld, trail: [['Bio', '/bio/']] });
+    mainEntity: { ...PERSON, url: `${SITE}/bio/`, description: BIO.slice(0, -1).join(' '), sameAs: elsewhere.map(e => e[1]) } };
+  return page({ title: 'Naman (n1m21n): bio, music, art and Infinite', desc: 'Naman Soni (n1m21n): electronic music producer and visual artist from Delhi NCR, maker of Infinite. Bio, releases, press and official links.', url: '/bio/', image: `media/covers/${albums[0].id}-og.jpg`, body, jsonld, trail: [['Bio', '/bio/']] });
 }
 const bioMd = () => `# Naman (n1m21n)
 
 ${BIO.join('\n\n')}
+
+## One person
+Naman, n1m21n and Naman Soni are the same person.
+${WORK.map(([k, u, d]) => `- ${k}: [${d}](${u.startsWith('/') ? SITE + u : u})`).join('\n')}
 
 ## Releases
 ${albums.map(a => `- [${a.title}](${SITE}${albumUrl(a)}), ${a.released}`).join('\n')}
@@ -322,6 +337,29 @@ ${reviews.length ? `\n## Press\n${reviews.map(p => `- [${p.title}](${p.url}), ${
 ## Elsewhere
 ${elsewhere.map(([n, u]) => `- [${n}](${u})`).join('\n')}
 `;
+
+// ---------- artworks (/art/): the room's gallery (public/data/art.json) as plain HTML; captions are the owner's own
+const ART = rd(path.join(PUB, 'data', 'art.json')).halls;
+function artPage() {
+  const works = ART.flatMap(h => h.works);
+  const name = w => w.caption?.split('\n')[0].trim() || `Artwork, ${w.date}`;
+  const figure = w => `<figure>${w.video
+    ? `<video controls preload="none" playsinline poster="${w.img}" width="${w.w}" height="${w.h}" src="${w.video}" aria-label="${esc(name(w))}"></video>`
+    : `<img src="${w.img}" alt="${esc(`${name(w)} (artwork by Naman, n1m21n, ${w.date})`)}" loading="lazy" width="${w.w}" height="${w.h}">`}
+<figcaption>${w.caption ? esc(w.caption) + ' · ' : ''}<a href="${esc(w.url)}" rel="noopener">${w.date}</a></figcaption></figure>`;
+  const body = `<section class="art">
+<h1>Art</h1>
+<p>${works.length} artworks and moving images by <a href="/bio/">Naman (n1m21n)</a>, from 2020 on, with the captions they were posted with.</p>
+${[...ART].reverse().map(h => `<h2 id="${h.id}">${esc(h.title)}</h2>\n<div class="wall">${[...h.works].reverse().map(figure).join('\n')}</div>`).join('\n')}
+</section>`;
+  const by = { '@id': `${SITE}/#naman` };
+  const media = w => ({ name: name(w), creator: by, creditText: 'Naman (n1m21n)', url: `${SITE}/art/`, ...(w.video
+    ? { '@type': 'VideoObject', contentUrl: SITE + w.video, thumbnailUrl: SITE + w.img, uploadDate: w.date, description: w.caption || name(w) }
+    : { '@type': 'ImageObject', contentUrl: SITE + w.img, datePublished: w.date, ...(w.caption ? { caption: w.caption } : {}) }) });
+  const jsonld = { '@context': 'https://schema.org', '@graph': [PERSON, { '@type': 'CollectionPage', url: `${SITE}/art/`, name: 'Art by Naman (n1m21n)', author: by, hasPart: works.map(media) }] };
+  return page({ title: 'Art and visuals · Naman (n1m21n)', desc: `${works.length} artworks and moving images by Naman (n1m21n), visual artist and electronic musician from Delhi NCR, 2020 onwards.`,
+    url: '/art/', image: `media/covers/${albums[0].id}-og.jpg`, body, jsonld, trail: [], md: false });
+}
 
 // ---------- machine catalogue
 function catalogue() {
@@ -505,8 +543,9 @@ function llmsMusic() {
 // ---------- write
 function write(rel, s) { const f = path.join(PUB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s)); }
 for (const d of fs.readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory()) fs.rmSync(path.join(OUT, d.name), { recursive: true });
-const urls = ['/music/', '/music/catalogue/', '/bio/'];
+const urls = ['/music/', '/music/catalogue/', '/bio/', '/art/'];
 write('bio/index.html', bioPage()); write('bio/index.md', bioMd());
+write('art/index.html', artPage());
 write('music/index.html', libraryPage());
 write('music/catalogue/index.html', cataloguePage());
 albums.forEach((a, i) => {

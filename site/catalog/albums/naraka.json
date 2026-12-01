@@ -28,6 +28,13 @@
   "spotify": "https://open.spotify.com/album/07cQahG1t4PBYw61rUgykA",
   "bandcamp": "https://n1m21n.bandcamp.com/album/naraka"
  },
+ "videos": [
+  {
+   "title": "नरक (Naraka), full album",
+   "url": "https://www.youtube.com/watch?v=9nkTiA4ny34",
+   "date": "2026-12-01"
+  }
+ ],
  "cover": {
   "400": "media/covers/naraka-400.webp",
   "1000": "media/covers/naraka-1000.webp"
@@ -1657,6 +1664,7 @@
   "licence": "owner",
   "licence_url": "owner",
   "about": "owner",
-  "upc": "owner"
+  "upc": "owner",
+  "videos": "owner"
  }
 }

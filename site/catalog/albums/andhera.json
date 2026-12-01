@@ -44,6 +44,13 @@
    "url": "https://theindianmusicdiaries.com/namans-andhera-a-psychedelic-hindi-inflected-electronic-exploration-of-love-isolation-and-survival/"
   }
  ],
+ "videos": [
+  {
+   "title": "Ek Pinjare Mai, animated music video",
+   "url": "https://www.youtube.com/watch?v=SaYzlwB5A8U",
+   "date": "2026-10-05"
+  }
+ ],
  "cover": {
   "400": "media/covers/andhera-400.webp",
   "1000": "media/covers/andhera-1000.webp"
@@ -675,6 +682,7 @@
   "licence_url": "owner",
   "about": "owner",
   "musicbrainz": "owner",
-  "press": "owner"
+  "press": "owner",
+  "videos": "owner"
  }
 }

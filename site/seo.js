@@ -8,6 +8,9 @@ import { execFileSync } from 'node:child_process';
 export const SITE = 'https://naman.infinitedevices.org';
 // the same artist elsewhere (Wikidata, MusicBrainz): shared with music/build.mjs
 export const IDENTITY = ['https://www.wikidata.org/wiki/Q142066671', 'https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0'];
+// the artist as one person across music, visuals and software
+export const INFINITE = { '@type': 'SoftwareApplication', '@id': 'https://infinitedevices.org/#infinite', name: 'Infinite', url: 'https://infinitedevices.org/', applicationCategory: 'MultimediaApplication', operatingSystem: 'macOS, Windows, Linux', sameAs: ['https://github.com/n1m21n/Infinite', 'https://www.wikidata.org/wiki/Q141970398'], author: { '@id': `${SITE}/#naman` } };
+export const PERSON = { '@type': 'Person', '@id': `${SITE}/#naman`, name: 'Naman', alternateName: ['n1m21n', 'Naman Soni'], jobTitle: ['Electronic music producer', 'Visual artist', 'Creative technologist'], homeLocation: { '@type': 'Place', name: 'Delhi NCR, India' } };
 const BIO = 'Naman (n1m21n) is an electronic music producer, visual artist and creative technologist based in Delhi NCR, and the creator of the Infinite audiovisual workstation. His full catalogue, with a page, stream and download for every track, is at ' + SITE + '/music/.';
 const read = f => JSON.parse(fs.readFileSync(path.resolve(import.meta.dirname, 'public/data', f), 'utf8'));
 const tracks = a => `${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}`;
@@ -34,15 +37,12 @@ function jsonld({ links, albums }) {
         description: 'Interactive 3D spatial room, music discography, and generative art archive of Naman (n1m21n).',
         author: { '@id': `${SITE}/#naman` }
       },
+      INFINITE,
       {
-        '@type': 'Person',
-        '@id': `${SITE}/#naman`,
-        name: 'Naman',
-        alternateName: 'n1m21n',
+        ...PERSON,
         url: `${SITE}/`,
         image: `${SITE}/media/covers/naraka-1000.webp`,
         description: BIO,
-        jobTitle: ['Electronic Musician', 'Visual Artist', 'Creative Technologist', 'Audio Software Engineer'],
         knowsAbout: [
           'Electronic Music Production',
           'Intelligent Dance Music (IDM)',
@@ -111,6 +111,7 @@ function about({ links, albums, films, artworks }) {
 <ul>${albums.map(a => li(`/music/${a.id}/`, `${a.title} (${a.released.slice(0, 4)}, ${tracks(a)})`)).join('')}</ul>
 <p><a href="/music/">Every release and track</a></p>
 <p><a href="/bio/">Bio of Naman (n1m21n)</a></p>
+<p><a href="/art/">Artworks and visuals by Naman (n1m21n)</a></p>
 <h3>Streaming Platforms</h3>
 <ul>${links.socials.filter(s => ['spotify', 'apple_music', 'youtube_music', 'bandcamp'].includes(s.id)).map(s => li(s.url, s.label)).join('')}</ul>
 <h3>Software & Tools</h3>
@@ -119,35 +120,6 @@ function about({ links, albums, films, artworks }) {
 <ul>${links.socials.map(s => li(s.url, s.label)).join('')}</ul>
 <p>${films.length} favourite films play on the tv in the room. A plain-text guide for AI agents is available at <a href="/llms.txt">/llms.txt</a>.</p>
 </main>`;
-}
-
-function llms({ links, albums, films, artworks, music }) {
-  const line = (t, u, d) => `- [${t}](${u})${d ? `: ${d}` : ''}`;
-  return `# Naman (n1m21n)
-
-> ${BIO}
-
-## Music
-Every release and track: ${SITE}/music/ (catalogue: ${SITE}/music/catalogue.json)
-${music.albums.map(a => line(`${a.title} (${a.released})`, `${SITE}/music/${a.id}/`, tracks(a))).join('\n')}
-
-## Software & Hardware Engineering
-${links.software.map(s => line(s.label, s.url, `${s.tagline}; source ${s.source}`)).join('\n')}
-- Every synthesizer, Field kernel, and sound processor in the Infinite DAW was built by Naman to achieve the precise textures, microtonal tuning, and raw sub-bass heard across his discography.
-
-## Streaming & Social Links
-${links.socials.map(s => line(s.label, s.url)).join('\n')}
-
-## Timeline
-${links.timeline.map(t => `- ${t.from}${t.to ? `–${t.to}` : ''}: ${t.label}`).join('\n')}
-
-## Machine-Readable Data
-${line('music.json', `${SITE}/data/music.json`, 'albums, tracks, release dates, streaming links')}
-${line('art.json', `${SITE}/data/art.json`, 'the gallery, hall by hall')}
-${line('films.json', `${SITE}/data/films.json`, `${films.length} films on the tv`)}
-${line('books.json', `${SITE}/data/books.json`, 'the bookshelf')}
-${line('links.json', `${SITE}/data/links.json`, 'socials, software, timeline')}
-`;
 }
 
 // every music page, written by music/build.mjs
@@ -230,6 +202,7 @@ const changedOn = f => {
   return changed.get(f);
 };
 const sources = u => {
+  if (u === '/art/') return ['public/data/art.json'];
   if (u === '/') return ['index.html', 'public/data'];
   if (u === '/about/') return ['public/about/index.html'];
   if (u === '/bio/') return ['catalog/bio.txt'];
@@ -238,10 +211,18 @@ const sources = u => {
   if (id === 'catalogue') return ['music/build.mjs'];
   return [`catalog/albums/${id}.json`];
 };
-const lastmod = u => sources(u).map(changedOn).filter(Boolean).sort().at(-1);
+// art.json is generated and not in git, so its date is the file's own
+const lastmod = u => u === '/art/' ? fs.statSync(path.resolve(import.meta.dirname, 'public/data/art.json')).mtime.toISOString().slice(0, 10) : sources(u).map(changedOn).filter(Boolean).sort().at(-1);
+
+const images = u => {
+  const [section, id, track] = u.split('/').filter(Boolean);
+  const list = section === 'art' ? read('art.json').halls.flatMap(h => h.works.map(w => w.img))
+    : section === 'music' && id && !track && id !== 'catalogue' ? [`/media/covers/${id}-1000.webp`] : [];
+  return list.map(i => `\n    <image:image><image:loc>${SITE}${i}</image:loc></image:image>`).join('');
+};
 
 const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>${SITE}/</loc>
     <lastmod>${lastmod('/')}</lastmod>
@@ -258,7 +239,7 @@ ${musicUrls().map(u => `  <url>
     <loc>${SITE}${u}</loc>
     <lastmod>${lastmod(u)}</lastmod>
     <changefreq>monthly</changefreq>
-    <priority>${u === '/music/' ? '0.9' : u.split('/').length > 4 ? '0.5' : '0.7'}</priority>
+    <priority>${u === '/music/' ? '0.9' : u.split('/').length > 4 ? '0.5' : '0.7'}</priority>${images(u)}
   </url>`).join('\n')}
 </urlset>
 `;
@@ -275,9 +256,7 @@ export function seo() {
     },
     generateBundle() {
       const d = data();
-      // llms.txt: public/llms.txt is the hand-kept guide and wins; the generated one is only a fallback when it is missing
-      const own = fs.existsSync(path.resolve(import.meta.dirname, 'public/llms.txt'));
-      for (const [fileName, source] of [['robots.txt', robots], ['sitemap.xml', sitemap()], ...(own ? [] : [['llms.txt', llms(d)]])])
+      for (const [fileName, source] of [['robots.txt', robots], ['sitemap.xml', sitemap()]])
         this.emitFile({ type: 'asset', fileName, source });
     },
   };

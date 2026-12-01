@@ -2,14 +2,19 @@
 
 > Naman (n1m21n) is an electronic music producer, visual artist and creator of the Infinite audiovisual workstation, based in Delhi NCR. Every release and track has its own page, stream and download at https://naman.infinitedevices.org/music/.
 
+Naman (the artist name on releases), n1m21n (the handle) and Naman Soni are the same person: the music, the visuals and the Infinite software are all his work.
+
+Art: https://naman.infinitedevices.org/art/ (artworks and moving images since 2020, with captions).
+Videos: [नरक (Naraka), full album](https://www.youtube.com/watch?v=9nkTiA4ny34), [Ek Pinjare Mai, animated music video](https://www.youtube.com/watch?v=SaYzlwB5A8U).
+
 Bio: https://naman.infinitedevices.org/bio/ (Markdown: https://naman.infinitedevices.org/bio/index.md).
 
 Same artist elsewhere: [Wikidata Q142066671](https://www.wikidata.org/wiki/Q142066671), [MusicBrainz artist bd116d5a-3a55-49e5-9bce-86ac7e3452f0](https://musicbrainz.org/artist/bd116d5a-3a55-49e5-9bce-86ac7e3452f0).
 
-## Software Inventions & VST3/AU Plugins
-Naman is the creator and software architect of **Infinite**:
-- [Infinite Standalone DAW](https://infinitedevices.org): Free, open-source modular digital audio workstation for visuals, music, and code on one infinite canvas.
-- [Infinite VST3 & AU Plugin](https://infinitedevices.org/plugin.html): Run Infinite's entire modular synth canvas, custom DSP kernels, and real-time GPU visuals directly inside your DAW (Ableton Live, Logic Pro, FL Studio, Reaper, Bitwig Studio, Cubase). One-time $99 ($79 launch price with code `LAUNCH79`), offline Ed25519 licence key, 2 computers, all 1.x updates included free. ([Buy / Pre-order](https://infinitedevices.org/buy.html)).
+## Software
+Naman is the creator of **Infinite**:
+- [Infinite](https://infinitedevices.org): free, open-source modular audiovisual workstation (visuals, music and code on one canvas). [Source](https://github.com/n1m21n/Infinite).
+- [Infinite VST3 & AU Plugin](https://infinitedevices.org/plugin.html): Infinite inside other DAWs, paid; price and licence on that page.
 
 ## The 3D Room (naman.infinitedevices.org)
 An interactive 3D room you can walk, with a little simulated life of his own:

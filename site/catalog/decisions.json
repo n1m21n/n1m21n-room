@@ -1014,5 +1014,29 @@
    "spotify": "https://open.spotify.com/track/11kh83sxt188LvgQj2Cvlt",
    "bandcamp": "https://n1m21n.bandcamp.com/track/khatam"
   }
+ },
+ {
+  "album": "naraka",
+  "track": null,
+  "field": "videos",
+  "value": [
+   {
+    "title": "नरक (Naraka), full album",
+    "url": "https://www.youtube.com/watch?v=9nkTiA4ny34",
+    "date": "2026-12-01"
+   }
+  ]
+ },
+ {
+  "album": "andhera",
+  "track": null,
+  "field": "videos",
+  "value": [
+   {
+    "title": "Ek Pinjare Mai, animated music video",
+    "url": "https://www.youtube.com/watch?v=SaYzlwB5A8U",
+    "date": "2026-10-05"
+   }
+  ]
  }
 ]
