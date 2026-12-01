@@ -181,6 +181,8 @@
   "tags": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
- }
+  "licence_url": "owner",
+  "musicbrainz": "owner"
+ },
+ "musicbrainz": "https://musicbrainz.org/release/bb2878a7-c79e-4bdd-980c-a5a527708420"
 }

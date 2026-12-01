@@ -3211,6 +3211,8 @@
   "about": "bandcamp",
   "links": "site",
   "licence": "owner",
-  "licence_url": "owner"
- }
+  "licence_url": "owner",
+  "musicbrainz": "owner"
+ },
+ "musicbrainz": "https://musicbrainz.org/release/19eda23f-f46d-4e58-a987-c8725a941b23"
 }
