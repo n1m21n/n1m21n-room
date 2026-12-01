@@ -26,7 +26,7 @@ for (const u of urls) {
   if (!fs.existsSync(f)) { fails.push(`${u}: missing`); continue; }
   const h = fs.readFileSync(f, 'utf8'); n++;
   const text = h.replace(/<script[\s\S]*?<\/script>/g, '').replace(/<style[\s\S]*?<\/style>/g, '').replace(/<[^>]+>/g, ' ');
-  ok(/<h1>[^<]+<\/h1>/.test(h), `${u}: no h1`);
+  ok(/<h1[^>]*>[^<]+<\/h1>/.test(h), `${u}: no h1`);
   ok(h.includes(`<link rel="canonical" href="https://naman.infinitedevices.org${u}">`), `${u}: canonical`);
   ok(/<meta name="description" content="[^"]{40,}"/.test(h), `${u}: description`);
   const og = h.match(/property="og:image" content="([^"]+)"/)?.[1];

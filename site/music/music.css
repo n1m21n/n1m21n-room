@@ -255,15 +255,10 @@ html.js .crate { display: block; position: relative; isolation: isolate; /* its 
 @media (max-width: 560px) { .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px 14px; } .grid b { font-size: 17px; overflow-wrap: anywhere; } }
 
 /* artworks */
-.art h1 { margin-top: clamp(24px, 5vw, 56px); }
-.art .rooms { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0 0; }
-.art .rooms a { padding: 8px 14px; border: 2px solid var(--i); border-radius: 999px; text-decoration: none; }
-.art h2 { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 8px; }
-.art h2 a { font: 400 13px var(--mono); }
-/* justified rows: every work keeps its shape, each row shares one height, reading order stays left to right */
-.art .wall { --row: clamp(170px, 22vw, 240px); display: flex; flex-wrap: wrap; align-items: flex-start; gap: 20px 12px; }
-.art .wall::after { content: ''; flex-grow: 1000000; }
-.art figure { flex: var(--r) 1 calc(var(--r) * var(--row)); min-width: 0; margin: 0; }
-.art figure a:has(img) { display: block; }
-.art img, .art video { display: block; width: 100%; height: auto; }
-.art figcaption { margin-top: 6px; color: var(--m); font-size: .8em; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+/* edge to edge, every row full: tiles grow to close their row and crop a little rather than leave a hole */
+.art { margin: 0 calc(50% - 50vw); }
+.art .wall { --row: clamp(120px, 20vw, 260px); display: flex; flex-wrap: wrap; gap: 3px; }
+.art .wall a { flex: var(--r) 1 calc(var(--r) * var(--row)); height: var(--row); min-width: 0; }
+.art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+body:has(.art) main { padding-bottom: 0; }
+body:has(.art) { overflow-x: clip; }
