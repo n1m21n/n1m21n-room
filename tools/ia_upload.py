@@ -62,7 +62,9 @@ def main():
     plan = []
     for i in ids:
         a = json.loads((CAT / "albums" / f"{i}.json").read_text())
-        files = [DL / t["file"] for _, t in sorted(man[i]["tracks"].items(), key=lambda kv: int(kv[0]))]
+        # a store release goes up as released: its bonus tracks stay on the site and Bandcamp
+        keep = {t["n"] for t in a["tracks"] if a["channel"] != "official" or t["channel"] == "official"}
+        files = [DL / t["file"] for n, t in sorted(man[i]["tracks"].items(), key=lambda kv: int(kv[0])) if int(n) in keep]
         files.append(ROOT / "site" / "public" / a["cover"]["1000"])
         missing = [f for f in files if not f.is_file()]
         if missing:
