@@ -1665,6 +1665,8 @@
   "licence_url": "owner",
   "about": "owner",
   "upc": "owner",
-  "videos": "owner"
- }
+  "videos": "owner",
+  "musicbrainz": "owner"
+ },
+ "musicbrainz": "https://musicbrainz.org/release/34345f26-2af2-4cfe-8841-6bce8e791eb9"
 }
