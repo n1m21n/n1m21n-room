@@ -201,7 +201,7 @@
    "bpm": {
     "value": 118,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "D major",
@@ -1116,5 +1116,6 @@
   "licence_url": "owner",
   "about": "owner",
   "musicbrainz": "owner"
- }
+ },
+ "discogs": "https://www.discogs.com/release/39202542-Naman-Synthetic-Vision"
 }
