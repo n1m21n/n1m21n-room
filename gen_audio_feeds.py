@@ -108,10 +108,6 @@ def main():
     <description>Open-access, self-hosted electronic music feed by producer and visual artist Naman Soni (n1m21n). Direct streaming audio across house, IDM, downtempo, jazztronica, electronica, psychedelic, and ambient.</description>
     <language>en</language>
     <itunes:author>Naman Soni (n1m21n)</itunes:author>
-    <itunes:owner>
-      <itunes:name>Naman Soni</itunes:name>
-      <itunes:email>namansoniiii21@gmail.com</itunes:email>
-    </itunes:owner>
     <itunes:image href="{BASE}/media/covers/andhera-1000.webp" />
     <itunes:category text="Music" />
 {chr(10).join(xml_items)}

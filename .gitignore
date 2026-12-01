@@ -20,3 +20,6 @@ site/public/art/index.html
 site/public/_redirects
 site/public/llms-full.txt
 site/public/dl/
+
+# private notes and metadata sheets: kept on this machine only
+handover/
