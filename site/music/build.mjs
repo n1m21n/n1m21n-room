@@ -161,7 +161,7 @@ ${crumbs(trail, url)}
 </head>
 <body class="${cls}"${themeStyle(theme)}>
 <header class="top"><a class="mark" href="/music/">n1m21n <span>/ music</span></a>
-<nav><a href="/music/">library</a><a href="/art/">art</a><a href="/bio/">bio</a><a href="/music/catalogue/">catalogue</a><a href="/">the room</a></nav></header>
+<nav><a href="/music/">music</a><a href="/art/">art</a><a href="/bio/">bio</a><a href="/">the room</a></nav></header>
 <main id="main">
 ${body}
 </main>
