@@ -154,6 +154,7 @@ export function makeRoutine({ player, spots, toast, idleAfter = 120, utility = n
     spots,
     handBack() { lastInput = -1e9; mine = true; going = false; acc = 9; },      // the visitor lets go: he rejoins the live feed at once
     get mine() { return mine; },
+    take: touched,                                             // the visitor has him, as if they had pressed a key
     get doing() { return doing; },
   };
 }

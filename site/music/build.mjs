@@ -343,14 +343,14 @@ const ART = rd(path.join(PUB, 'data', 'art.json')).halls;
 function artPage() {
   const works = ART.flatMap(h => h.works);
   const name = w => w.caption?.split('\n')[0].trim() || `Artwork, ${w.date}`;
-  const figure = w => `<figure>${w.video
+  const figure = w => `<figure style="--r:${(w.w / w.h).toFixed(3)}">${w.video
     ? `<video controls preload="none" playsinline poster="${w.img}" width="${w.w}" height="${w.h}" src="${w.video}" aria-label="${esc(name(w))}"></video>`
-    : `<img src="${w.img}" alt="${esc(`${name(w)} (artwork by Naman, n1m21n, ${w.date})`)}" loading="lazy" width="${w.w}" height="${w.h}">`}
+    : `<a href="/?hall=${w.hall}"><img src="${w.img}" alt="${esc(`${name(w)} (artwork by Naman, n1m21n, ${w.date})`)}" loading="lazy" width="${w.w}" height="${w.h}"></a>`}
 <figcaption>${w.caption ? esc(w.caption) + ' · ' : ''}<a href="${esc(w.url)}" rel="noopener">${w.date}</a></figcaption></figure>`;
   const body = `<section class="art">
 <h1>Art</h1>
-<p>${works.length} artworks and moving images by <a href="/bio/">Naman (n1m21n)</a>, from 2020 on, with their captions.</p>
-${[...ART].reverse().map(h => `<h2 id="${h.id}">${esc(h.title)}</h2>\n<div class="wall">${[...h.works].reverse().map(figure).join('\n')}</div>`).join('\n')}
+<nav class="rooms" aria-label="Gallery rooms">${[...ART].reverse().map(h => `<a href="/?hall=${h.id}">${esc(h.title)}</a>`).join('')}</nav>
+${[...ART].reverse().map(h => `<h2 id="${h.id}">${esc(h.title)} <a href="/?hall=${h.id}">walk this room</a></h2>\n<div class="wall">${[...h.works].reverse().map(figure).join('\n')}</div>`).join('\n')}
 </section>`;
   const by = { '@id': `${SITE}/#naman` };
   const media = w => ({ name: name(w), creator: by, creditText: 'Naman (n1m21n)', url: `${SITE}/art/`, ...(w.video

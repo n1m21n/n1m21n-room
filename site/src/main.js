@@ -797,6 +797,8 @@ boot.ready(() => {
   player.st.frozen = false;
   routine.handBack();   // the click on enter is not play: he starts live
   toast(arrived, 5000);
+  const hall = halls.find(z => z.name === new URLSearchParams(location.search).get('hall'));   // /?hall=<id>: the art page's way in
+  if (hall) { routine.take(); player.stand(); goHall(hall); toast(`→ ${hall.title}`); }
   if (IS_STREAM) {
     setTimeout(() => {
       $('enter')?.click();
