@@ -1721,6 +1721,8 @@
   "links": "site",
   "licence": "owner",
   "licence_url": "owner",
-  "musicbrainz": "owner"
- }
+  "musicbrainz": "owner",
+  "internet_archive": "owner"
+ },
+ "internet_archive": "https://archive.org/details/n1m21n-circle-of-time"
 }

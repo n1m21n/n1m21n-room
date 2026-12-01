@@ -182,7 +182,9 @@
   "links": "site",
   "licence": "owner",
   "licence_url": "owner",
-  "musicbrainz": "owner"
+  "musicbrainz": "owner",
+  "internet_archive": "owner"
  },
- "musicbrainz": "https://musicbrainz.org/release/1925e1e8-3604-40c2-93e2-cc61a6763e07"
+ "musicbrainz": "https://musicbrainz.org/release/1925e1e8-3604-40c2-93e2-cc61a6763e07",
+ "internet_archive": "https://archive.org/details/n1m21n-electric-memory"
 }

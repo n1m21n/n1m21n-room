@@ -103,7 +103,7 @@ function albumLd(a) {
     '@context': 'https://schema.org', '@type': 'MusicAlbum', '@id': `${SITE}${albumUrl(a)}#album`, name: a.title,
     url: `${SITE}${albumUrl(a)}`, image: `${SITE}/${a.cover['1000']}`, datePublished: a.released, byArtist: ARTIST,
     numTracks: a.tracks.length, albumReleaseType: a.kind === 'single' ? 'SingleRelease' : a.kind === 'ep' ? 'EPRelease' : 'AlbumRelease',
-    albumProductionType: 'StudioAlbum', sameAs: [...Object.values(a.links || {}), ...(a.musicbrainz ? [a.musicbrainz] : [])], creditText: credit(a),
+    albumProductionType: 'StudioAlbum', sameAs: [...Object.values(a.links || {}), ...[a.musicbrainz, a.internet_archive].filter(Boolean)], creditText: credit(a),
     track: { '@type': 'ItemList', numberOfItems: a.tracks.length, itemListElement: a.tracks.map(t => ({ '@type': 'ListItem', position: t.n, item: recordingLd(a, t, false) })) },
   };
   if (genreOf(a)) o.genre = genreOf(a);
@@ -371,7 +371,7 @@ function catalogue() {
       bandcamp_date: a.bandcamp_date, upc: a.upc, label: a.label, copyright_p: a.copyright_p, copyright_c: a.copyright_c,
       genre: a.genre, store_genre: a.store_genre, tags: a.tags, language: a.language, store_language: a.store_language,
       licence: a.licence, licence_url: a.licence_url, about: a.about, page: `${SITE}${albumUrl(a)}`, cover: `${SITE}/${a.cover['1000']}`,
-      links: a.links, musicbrainz: a.musicbrainz, press: a.press, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
+      links: a.links, musicbrainz: a.musicbrainz, internet_archive: a.internet_archive, press: a.press, theme: themes[a.id] && { ground: themes[a.id].ground, ink: themes[a.id].ink, accent: themes[a.id].accent },
       credit: credit(a),
       tracks: a.tracks.map(t => clean({
         n: t.n, id: t.id, title: t.title, artist: t.artist, featured: t.featured, channel: t.channel, duration: t.dur, isrc: t.isrc,
@@ -398,6 +398,7 @@ function cataloguePage() {
     ['credit', 'the line to use when you play, recommend or quote the work'],
     ['links', 'the release on Spotify, Apple Music, YouTube Music and Bandcamp; each also works as a short link, /music/<album>/[<track>/]on/<service>'],
     ['musicbrainz', 'the release on MusicBrainz, where it has one'],
+    ['internet_archive', 'the release on the Internet Archive, where it has one'],
     ['press', 'reviews of the release by other publications'],
   ];
   const body = `<section class="doc">
@@ -485,7 +486,7 @@ function albumMd(a) {
 
 ${a.about ? a.about + '\n\n' : ''}${facts.map(([k, v]) => `- ${k}: ${v}`).join('\n')}
 - Page: ${SITE}${albumUrl(a)}
-${a.musicbrainz ? `- MusicBrainz: ${a.musicbrainz}\n` : ''}${(a.press || []).map(p => `- Review: [${p.title}](${p.url}), ${p.publication}, ${p.date}\n`).join('')}${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
+${a.musicbrainz ? `- MusicBrainz: ${a.musicbrainz}\n` : ''}${a.internet_archive ? `- Internet Archive: ${a.internet_archive}\n` : ''}${(a.press || []).map(p => `- Review: [${p.title}](${p.url}), ${p.publication}, ${p.date}\n`).join('')}${mdLinks(albumUrl(a), a.links) ? `- Listen elsewhere: ${mdLinks(albumUrl(a), a.links)}\n` : ''}
 ## Tracks
 
 ${a.tracks.map(t => { const d = dlTrack(a, t);
