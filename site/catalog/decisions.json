@@ -894,5 +894,125 @@
     "url": "https://theindianmusicdiaries.com/namans-andhera-a-psychedelic-hindi-inflected-electronic-exploration-of-love-isolation-and-survival/"
    }
   ]
+ },
+ {
+  "album": "naraka",
+  "track": null,
+  "field": "upc",
+  "value": "859752532440"
+ },
+ {
+  "album": "naraka",
+  "track": null,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/album/07cQahG1t4PBYw61rUgykA",
+   "bandcamp": "https://n1m21n.bandcamp.com/album/naraka"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 1,
+  "field": "isrc",
+  "value": "QT66F2626151"
+ },
+ {
+  "album": "naraka",
+  "track": 1,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/4bx11MI5R5w7N6maRINmTf",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/antaryami"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 2,
+  "field": "isrc",
+  "value": "QT66F2626152"
+ },
+ {
+  "album": "naraka",
+  "track": 2,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/5bm1OR4MoPc4INCdQzkxDi",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/sitaara"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 3,
+  "field": "isrc",
+  "value": "QT66F2626153"
+ },
+ {
+  "album": "naraka",
+  "track": 3,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/0gSfGOqfzQ2ffpjPlhOvK9",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/mar-gya-hu"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 4,
+  "field": "isrc",
+  "value": "QT66F2626154"
+ },
+ {
+  "album": "naraka",
+  "track": 4,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/4M8jqsf5o4Snn2OS8o02FJ",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/gehraai"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 5,
+  "field": "isrc",
+  "value": "QT66F2626155"
+ },
+ {
+  "album": "naraka",
+  "track": 5,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/5UCLKI5HzBQyHWW0RHDvI1",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/yahi-hu-mai"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 6,
+  "field": "isrc",
+  "value": "QT66F2626156"
+ },
+ {
+  "album": "naraka",
+  "track": 6,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/4Zc2t6I7UdIHv9oDf1MNho",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/katal"
+  }
+ },
+ {
+  "album": "naraka",
+  "track": 7,
+  "field": "isrc",
+  "value": "QT66F2626157"
+ },
+ {
+  "album": "naraka",
+  "track": 7,
+  "field": "links",
+  "value": {
+   "spotify": "https://open.spotify.com/track/11kh83sxt188LvgQj2Cvlt",
+   "bandcamp": "https://n1m21n.bandcamp.com/track/khatam"
+  }
  }
 ]

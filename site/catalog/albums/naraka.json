@@ -7,6 +7,7 @@
  "released": "2026-11-29",
  "store_date": "2026-11-29",
  "bandcamp_date": "2026-11-29",
+ "upc": "859752532440",
  "label": "Naman",
  "store_genre": "Electronic / Techno (Raw / Deep / Hypnotic)",
  "store_genre_2": "Electronic / Electronica",
@@ -24,6 +25,7 @@
  "licence_url": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
  "about": "hell is not outside, it's inside :)\n\nNaraka is the feeling of living in hell. Either the inner world is hell, because of how we perceive it, or the outer world is, because we are suffering all the time. There is no hell waiting after death. This is it. This is after death.\n\nIt all came together at once. Mar Gya Hu was the first track I made. Yahi Hu Mai, with its whispered vocals and hypnotic feel, is me trying to say: yahi hu mai, do notice me.",
  "links": {
+  "spotify": "https://open.spotify.com/album/07cQahG1t4PBYw61rUgykA",
   "bandcamp": "https://n1m21n.bandcamp.com/album/naraka"
  },
  "cover": {
@@ -39,6 +41,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 164,
+   "isrc": "QT66F2626151",
    "bpm": {
     "value": 144,
     "estimate": true,
@@ -54,6 +57,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/4bx11MI5R5w7N6maRINmTf",
     "bandcamp": "https://n1m21n.bandcamp.com/track/antaryami"
    },
    "src": "media/audio/naraka/01-antaryami.m4a",
@@ -163,7 +167,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -172,7 +176,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -183,6 +188,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 185,
+   "isrc": "QT66F2626152",
    "bpm": {
     "value": 136,
     "estimate": true,
@@ -198,6 +204,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/5bm1OR4MoPc4INCdQzkxDi",
     "bandcamp": "https://n1m21n.bandcamp.com/track/sitaara"
    },
    "src": "media/audio/naraka/02-sitaara.m4a",
@@ -307,7 +314,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -316,7 +323,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -327,6 +335,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 208,
+   "isrc": "QT66F2626153",
    "bpm": {
     "value": 144,
     "estimate": true,
@@ -342,6 +351,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/0gSfGOqfzQ2ffpjPlhOvK9",
     "bandcamp": "https://n1m21n.bandcamp.com/track/mar-gya-hu"
    },
    "src": "media/audio/naraka/03-mar-gya-hu.m4a",
@@ -451,7 +461,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -460,7 +470,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -471,6 +482,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 52.245,
+   "isrc": "QT66F2626154",
    "bpm": {
     "value": 123,
     "estimate": true,
@@ -486,6 +498,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/4M8jqsf5o4Snn2OS8o02FJ",
     "bandcamp": "https://n1m21n.bandcamp.com/track/gehraai"
    },
    "src": "media/audio/naraka/04-gehraai.m4a",
@@ -595,7 +608,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -604,7 +617,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -615,6 +629,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 155.9,
+   "isrc": "QT66F2626155",
    "bpm": {
     "value": 144,
     "estimate": true,
@@ -630,6 +645,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/5UCLKI5HzBQyHWW0RHDvI1",
     "bandcamp": "https://n1m21n.bandcamp.com/track/yahi-hu-mai"
    },
    "src": "media/audio/naraka/05-yahi-hu-mai.m4a",
@@ -739,7 +755,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -748,7 +764,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -759,6 +776,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 179.8,
+   "isrc": "QT66F2626156",
    "bpm": {
     "value": 136,
     "estimate": true,
@@ -774,6 +792,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/4Zc2t6I7UdIHv9oDf1MNho",
     "bandcamp": "https://n1m21n.bandcamp.com/track/katal"
    },
    "src": "media/audio/naraka/06-katal.m4a",
@@ -883,7 +902,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -892,7 +911,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -903,6 +923,7 @@
    "artist": "Naman",
    "channel": "official",
    "dur": 195.4,
+   "isrc": "QT66F2626157",
    "bpm": {
     "value": 152,
     "estimate": true,
@@ -918,6 +939,7 @@
    "mixing": "Naman",
    "mastering": "Naman",
    "links": {
+    "spotify": "https://open.spotify.com/track/11kh83sxt188LvgQj2Cvlt",
     "bandcamp": "https://n1m21n.bandcamp.com/track/khatam"
    },
    "src": "media/audio/naraka/07-khatam.m4a",
@@ -1027,7 +1049,7 @@
     "artist": "site",
     "channel": "tunecore",
     "dur": "site",
-    "links": "site",
+    "links": "owner",
     "src": "site",
     "bytes": "site",
     "peaks": "site",
@@ -1036,7 +1058,8 @@
     "composer": "owner",
     "producer": "owner",
     "mixing": "owner",
-    "mastering": "owner"
+    "mastering": "owner",
+    "isrc": "owner"
    }
   },
   {
@@ -1630,9 +1653,10 @@
   "store_genre_2": "tunecore",
   "store_language": "tunecore",
   "tags": "bandcamp",
-  "links": "site",
+  "links": "owner",
   "licence": "owner",
   "licence_url": "owner",
-  "about": "owner"
+  "about": "owner",
+  "upc": "owner"
  }
 }

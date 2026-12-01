@@ -135,7 +135,7 @@ function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = 
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
 <link rel="canonical" href="${SITE}${url}">
-<meta property="og:type" content="${url.split('/').length > 4 ? 'music.song' : url === '/music/' ? 'website' : 'music.album'}">
+<meta property="og:type" content="${url === '/bio/' ? 'profile' : url.split('/').length > 4 ? 'music.song' : url === '/music/' ? 'website' : 'music.album'}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${SITE}${url}">
@@ -158,7 +158,7 @@ ${crumbs(trail)}
 </head>
 <body class="${cls}"${themeStyle(theme)}>
 <header class="top"><a class="mark" href="/music/">n1m21n <span>/ music</span></a>
-<nav><a href="/music/">library</a><a href="/music/catalogue/">catalogue</a><a href="/">the room</a></nav></header>
+<nav><a href="/music/">library</a><a href="/bio/">bio</a><a href="/music/catalogue/">catalogue</a><a href="/">the room</a></nav></header>
 <main id="main">
 ${body}
 </main>
@@ -185,6 +185,9 @@ ${showAlbum ? `<a class="ta" href="${albumUrl(a)}">${esc(a.title)}</a>` : ''}
 ${d ? `<a class="dl" href="${DL}/${d.file}" download aria-label="download ${esc(t.title)} (${quality(d)})" title="${quality(d)}">${dlIcon}</a>` : '<span class="dl"></span>'}
 </li>`;
 }
+
+// search snippet: cut at a word, never longer than about 160 characters
+const clip = s => s.length <= 160 ? s : s.slice(0, 157).replace(/\s+\S*$/, '') + '…';
 
 // ---------- album page
 function albumPage(a, i) {
@@ -222,7 +225,8 @@ ${(a.press || []).map(p => `<p class="credit">Review: <a href="${esc(p.url)}" re
 ${listen(albumUrl(a), a.links, a.title)}
 <nav class="pn">${prev ? `<a href="${albumUrl(prev)}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${albumUrl(next)}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
 </article>`;
-  const desc = `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
+  const desc = a.about ? clip(`${a.title} by Naman (n1m21n): ${a.about.split('\n')[0]}`)
+    : `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
   return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]] });
 }
 
@@ -286,6 +290,38 @@ function libraryPage() {
   return page({ title: 'Music · Naman (n1m21n)', desc: `${albums.length} releases and ${nTracks} tracks by Naman (n1m21n). Listen, download, credits and ISRCs.`,
     url: '/music/', image: `media/covers/${albums[0].id}-og.jpg`, body, jsonld: json, cls: 'library', md: false });
 }
+
+// ---------- artist bio (/bio/): the owner's own text, catalog/bio.txt
+const BIO = fs.readFileSync(path.join(CAT, 'bio.txt'), 'utf8').trim().split('\n\n');
+const socials = rd(path.join(PUB, 'data', 'links.json')).socials;
+const elsewhere = [...socials.map(s => [s.label, s.url]), ['Wikidata', IDENTITY[0]], ['MusicBrainz', IDENTITY[1]]];
+const reviews = albums.flatMap(a => (a.press || []).map(p => ({ ...p, album: a })));
+function bioPage() {
+  const link = s => esc(s).replace(/https:\/\/[^\s<]+[^\s<.,]/g, u => `<a href="${u}">${u}</a>`);
+  const body = `<section class="doc">
+<h1>Naman (n1m21n)</h1>
+${BIO.map(p => `<p>${link(p)}</p>`).join('\n')}
+<h2>Releases</h2>
+<ul>${albums.map(a => `<li><a href="${albumUrl(a)}">${esc(a.title)}</a>, ${a.released.slice(0, 4)}, ${kindLabel(a)}</li>`).join('')}</ul>
+${reviews.length ? `<h2>Press</h2>\n<ul>${reviews.map(p => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>, ${esc(p.publication)}, ${p.date}</li>`).join('')}</ul>` : ''}
+<h2>Elsewhere</h2>
+<ul>${elsewhere.map(([n, u]) => `<li><a href="${esc(u)}" rel="me noopener">${esc(n)}</a></li>`).join('')}</ul>
+</section>`;
+  const jsonld = { '@context': 'https://schema.org', '@type': 'ProfilePage', url: `${SITE}/bio/`, name: 'Naman (n1m21n)',
+    mainEntity: { '@type': 'Person', '@id': `${SITE}/#naman`, name: 'Naman', alternateName: 'n1m21n', url: `${SITE}/bio/`, description: BIO.slice(0, -1).join(' '),
+      homeLocation: { '@type': 'Place', name: 'Delhi NCR, India' }, sameAs: elsewhere.map(e => e[1]) } };
+  return page({ title: 'Naman (n1m21n): bio', desc: clip(BIO[0].replace('https://', '')), url: '/bio/', image: `media/covers/${albums[0].id}-og.jpg`, body, jsonld, trail: [['Bio', '/bio/']] });
+}
+const bioMd = () => `# Naman (n1m21n)
+
+${BIO.join('\n\n')}
+
+## Releases
+${albums.map(a => `- [${a.title}](${SITE}${albumUrl(a)}), ${a.released}`).join('\n')}
+${reviews.length ? `\n## Press\n${reviews.map(p => `- [${p.title}](${p.url}), ${p.publication}, ${p.date}`).join('\n')}\n` : ''}
+## Elsewhere
+${elsewhere.map(([n, u]) => `- [${n}](${u})`).join('\n')}
+`;
 
 // ---------- machine catalogue
 function catalogue() {
@@ -469,7 +505,8 @@ function llmsMusic() {
 // ---------- write
 function write(rel, s) { const f = path.join(PUB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s)); }
 for (const d of fs.readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory()) fs.rmSync(path.join(OUT, d.name), { recursive: true });
-const urls = ['/music/', '/music/catalogue/'];
+const urls = ['/music/', '/music/catalogue/', '/bio/'];
+write('bio/index.html', bioPage()); write('bio/index.md', bioMd());
 write('music/index.html', libraryPage());
 write('music/catalogue/index.html', cataloguePage());
 albums.forEach((a, i) => {

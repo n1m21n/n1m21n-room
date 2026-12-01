@@ -110,6 +110,7 @@ function about({ links, albums, films, artworks }) {
 <h3>Discography (${albums.length} albums)</h3>
 <ul>${albums.map(a => li(`/music/${a.id}/`, `${a.title} (${a.released.slice(0, 4)}, ${tracks(a)})`)).join('')}</ul>
 <p><a href="/music/">Every release and track</a></p>
+<p><a href="/bio/">Bio of Naman (n1m21n)</a></p>
 <h3>Streaming Platforms</h3>
 <ul>${links.socials.filter(s => ['spotify', 'apple_music', 'youtube_music', 'bandcamp'].includes(s.id)).map(s => li(s.url, s.label)).join('')}</ul>
 <h3>Software & Tools</h3>
@@ -231,6 +232,7 @@ const changedOn = f => {
 const sources = u => {
   if (u === '/') return ['index.html', 'public/data'];
   if (u === '/about/') return ['public/about/index.html'];
+  if (u === '/bio/') return ['catalog/bio.txt'];
   const [, id] = u.split('/').filter(Boolean);
   if (u === '/music/') return ['catalog/albums', 'catalog/order.json'];
   if (id === 'catalogue') return ['music/build.mjs'];
