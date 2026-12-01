@@ -111,7 +111,7 @@ function albumLd(a) {
     '@context': 'https://schema.org', '@type': 'MusicAlbum', '@id': `${SITE}${albumUrl(a)}#album`, name: a.title,
     url: `${SITE}${albumUrl(a)}`, image: `${SITE}/${a.cover['1000']}`, datePublished: a.released, byArtist: ARTIST,
     numTracks: a.tracks.length, albumReleaseType: a.kind === 'single' ? 'SingleRelease' : a.kind === 'ep' ? 'EPRelease' : 'AlbumRelease',
-    albumProductionType: 'StudioAlbum', sameAs: [...Object.values(a.links || {}), ...[a.musicbrainz, a.discogs, a.internet_archive].filter(Boolean)], creditText: credit(a),
+    albumProductionType: 'StudioAlbum', sameAs: [...Object.values(a.links || {}), ...[a.musicbrainz, a.wikidata, a.discogs, a.internet_archive].filter(Boolean)], creditText: credit(a),
     track: { '@type': 'ItemList', numberOfItems: a.tracks.length, itemListElement: a.tracks.map(t => ({ '@type': 'ListItem', position: t.n, item: recordingLd(a, t, false) })) },
   };
   if (genreOf(a)) o.genre = genreOf(a);
