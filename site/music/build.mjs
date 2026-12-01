@@ -93,6 +93,14 @@ function recordingLd(a, t, full) {
     if (t.explicit !== undefined) o.isFamilyFriendly = !t.explicit;
     if (a.copyright_p) o.copyrightNotice = a.copyright_p;
     if (a.licence_url) o.license = a.licence_url;
+    if (a.tags?.length) o.keywords = a.tags.join(', ');
+    if (t.lyrics || t.composer || t.lyricist) {
+      const comp = { '@type': 'MusicComposition', name: t.title };
+      if (t.composer) comp.composer = { '@type': 'Person', name: t.composer };
+      if (t.lyricist) comp.lyricist = { '@type': 'Person', name: t.lyricist };
+      if (t.lyrics) comp.lyrics = { '@type': 'CreativeWork', text: t.lyrics };
+      o.recordingOf = comp;
+    }
     o.creditText = credit(a, t);
     o.sameAs = Object.values(t.links || {});
   }
@@ -107,6 +115,9 @@ function albumLd(a) {
     track: { '@type': 'ItemList', numberOfItems: a.tracks.length, itemListElement: a.tracks.map(t => ({ '@type': 'ListItem', position: t.n, item: recordingLd(a, t, false) })) },
   };
   if (genreOf(a)) o.genre = genreOf(a);
+  if (a.tags?.length) o.keywords = a.tags.join(', ');
+  const al = LANG[(a.language || a.store_language || '').toLowerCase()];
+  if (al) o.inLanguage = al[0];
   if (a.about) o.description = a.about;
   if (a.press) o.subjectOf = a.press.map(p => ({ '@type': 'Article', headline: p.title, url: p.url, datePublished: p.date,
     author: { '@type': 'Person', name: p.author }, publisher: { '@type': 'Organization', name: p.publication } }));
@@ -129,7 +140,8 @@ const crumbs = (trail, url) => ld({ '@context': 'https://schema.org', '@type': '
 // and listen_elsewhere events through gtag when it is present
 const ga = id => `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)},1500)});window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${id}');</script>\n`;
 const themeStyle = th => th ? ` style="--g:${th.ground};--s:${th.surface};--i:${th.ink};--m:${th.muted};--a:${th.accent};--at:${th.accent_text};--oa:${th.on_accent};--l:${th.label};--lr:${th.label_ring}" data-scheme="${th.scheme}"` : '';
-function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = '', md = true }) {
+function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = '', md = true, ogExtra = '' }) {
+  const ogType = url === '/bio/' ? 'profile' : url === '/music/' || url === '/art/' || url === '/music/catalogue/' ? 'website' : url.split('/').length > 4 ? 'music.song' : 'music.album';
   return `<!doctype html>
 <html lang="en">
 <head>
@@ -137,20 +149,25 @@ function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = 
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>${esc(title)}</title>
 <meta name="description" content="${esc(desc)}">
+<meta name="robots" content="index,follow,max-image-preview:large">
 <link rel="canonical" href="${SITE}${url}">
-<meta property="og:type" content="${url === '/bio/' ? 'profile' : url.split('/').length > 4 ? 'music.song' : url === '/music/' ? 'website' : 'music.album'}">
+<meta property="og:site_name" content="n1m21n">
+<meta property="og:type" content="${ogType}">
 <meta property="og:title" content="${esc(title)}">
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${SITE}${url}">
 <meta property="og:image" content="${SITE}/${image}">
 <meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
-<meta name="twitter:card" content="summary_large_image">
+${ogExtra}<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:site" content="@n1m21n"><meta name="twitter:creator" content="@n1m21n">
+<meta name="twitter:title" content="${esc(title)}"><meta name="twitter:description" content="${esc(desc)}"><meta name="twitter:image" content="${SITE}/${image}">
 <meta name="theme-color" content="${theme ? theme.ground : '#F1E9D2'}">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="alternate" type="application/json" title="Catalogue" href="/music/catalogue.json">
 <link rel="alternate" type="application/rss+xml" title="Audio feed" href="/feed.xml">
+<link rel="alternate" type="application/feed+json" title="Audio feed (JSON)" href="/feed.json">
 ${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown" href="${url}index.md">\n` : ''}<link rel="alternate" type="text/plain" title="Plain-text guide for language models" href="/llms.txt">
 <link rel="alternate" type="text/plain" title="Full catalogue for language models" href="/llms-full.txt">
 ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
@@ -231,7 +248,8 @@ ${listen(albumUrl(a), a.links, a.title)}
 </article>`;
   const desc = a.about ? clip(`${a.title} by Naman (n1m21n): ${a.about.split('\n')[0]}`)
     : `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
-  return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]] });
+  const ogExtra = `<meta property="music:musician" content="${SITE}/music/">\n<meta property="music:release_date" content="${esc(a.released)}">\n` + a.tracks.map(t => `<meta property="music:song" content="${SITE}${trackUrl(a, t)}">`).join('\n') + '\n';
+  return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]], ogExtra });
 }
 
 // ---------- track page
@@ -275,7 +293,8 @@ ${listen(trackUrl(a, t), t.links, t.title)}
 </article>`;
   const desc = `${t.title} by ${artistLine(t)}, track ${t.n} on ${a.title} (${a.released.slice(0, 4)}), ${fmt(t.dur)}.${t.isrc ? ` ISRC ${t.isrc}.` : ''} Listen and download.`;
   const json = { '@context': 'https://schema.org', ...recordingLd(a, t, true) };
-  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th, trail: [[a.title, albumUrl(a)], [t.title, trackUrl(a, t)]] });
+  const ogExtra = `<meta property="music:musician" content="${SITE}/music/">\n<meta property="music:album" content="${SITE}${albumUrl(a)}">\n<meta property="music:album:track" content="${t.n}">\n<meta property="music:duration" content="${Math.round(t.dur)}">\n<meta property="og:audio" content="${SITE}/${esc(t.src)}">\n<meta property="og:audio:type" content="audio/mp4">\n`;
+  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th, trail: [[a.title, albumUrl(a)], [t.title, trackUrl(a, t)]], ogExtra });
 }
 
 // ---------- library
