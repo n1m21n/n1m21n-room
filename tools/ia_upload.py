@@ -77,8 +77,8 @@ def main():
     if not args.go:
         print("dry run: nothing sent (add --go)")
         return
-    key = os.environ.get("IA_ACCESS") or getpass.getpass("IA access key: ")
-    secret = os.environ.get("IA_SECRET") or getpass.getpass("IA secret key: ")
+    key = (os.environ.get("IA_ACCESS") or getpass.getpass("IA access key: ")).strip()
+    secret = (os.environ.get("IA_SECRET") or getpass.getpass("IA secret key: ")).strip()
     for a, files in plan:
         have, meta = remote_sizes(item(a)), headers(metadata(a))
         for n, f in enumerate(files):
