@@ -1724,5 +1724,6 @@
   "musicbrainz": "owner",
   "internet_archive": "owner"
  },
- "internet_archive": "https://archive.org/details/n1m21n-circle-of-time"
+ "internet_archive": "https://archive.org/details/n1m21n-circle-of-time",
+ "wikidata": "https://www.wikidata.org/wiki/Q142354834"
 }

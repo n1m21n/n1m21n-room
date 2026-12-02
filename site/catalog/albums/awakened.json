@@ -1873,5 +1873,6 @@
   "musicbrainz": "owner",
   "internet_archive": "owner"
  },
- "internet_archive": "https://archive.org/details/n1m21n-awakened"
+ "internet_archive": "https://archive.org/details/n1m21n-awakened",
+ "wikidata": "https://www.wikidata.org/wiki/Q142354853"
 }

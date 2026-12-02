@@ -805,7 +805,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "G major",
@@ -956,7 +956,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "A minor",
@@ -1107,7 +1107,7 @@
    "bpm": {
     "value": 103,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "G minor",
@@ -1711,7 +1711,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "G major",
@@ -1862,7 +1862,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "A minor",
@@ -2768,7 +2768,7 @@
    "bpm": {
     "value": 118,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C major",
@@ -3683,5 +3683,6 @@
   "licence_url": "owner",
   "about": "owner",
   "musicbrainz": "owner"
- }
+ },
+ "wikidata": "https://www.wikidata.org/wiki/Q142354984"
 }

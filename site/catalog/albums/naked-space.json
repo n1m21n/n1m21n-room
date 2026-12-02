@@ -51,7 +51,7 @@
    "bpm": {
     "value": 123,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C# major",
@@ -1255,7 +1255,7 @@
    "bpm": {
     "value": 123,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "D# minor",
@@ -1406,7 +1406,7 @@
    "bpm": {
     "value": 123,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "E minor",
@@ -1866,5 +1866,6 @@
   "musicbrainz": "owner",
   "internet_archive": "owner"
  },
- "internet_archive": "https://archive.org/details/n1m21n-naked-space"
+ "internet_archive": "https://archive.org/details/n1m21n-naked-space",
+ "wikidata": "https://www.wikidata.org/wiki/Q142354826"
 }

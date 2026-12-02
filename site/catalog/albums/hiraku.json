@@ -51,7 +51,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C minor",
@@ -655,7 +655,7 @@
    "bpm": {
     "value": 118,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C minor",
@@ -2780,5 +2780,6 @@
   "musicbrainz": "owner",
   "internet_archive": "owner"
  },
- "internet_archive": "https://archive.org/details/n1m21n-hiraku"
+ "internet_archive": "https://archive.org/details/n1m21n-hiraku",
+ "wikidata": "https://www.wikidata.org/wiki/Q142354866"
 }

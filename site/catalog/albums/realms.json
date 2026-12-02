@@ -804,7 +804,7 @@
    "bpm": {
     "value": 112,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C major",
@@ -1114,5 +1114,6 @@
   "licence": "owner",
   "licence_url": "owner",
   "musicbrainz": "owner"
- }
+ },
+ "wikidata": "https://www.wikidata.org/wiki/Q142354890"
 }
