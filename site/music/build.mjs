@@ -246,10 +246,11 @@ ${(a.press || []).map(p => `<p class="credit">Review: <a href="${esc(p.url)}" re
 ${listen(albumUrl(a), a.links, a.title)}
 <nav class="pn">${prev ? `<a href="${albumUrl(prev)}">← ${esc(prev.title)}</a>` : '<span></span>'}${next ? `<a href="${albumUrl(next)}">${esc(next.title)} →</a>` : '<span></span>'}</nav>
 </article>`;
-  const desc = a.about ? clip(`${a.title} by Naman (n1m21n): ${a.about.split('\n')[0]}`)
-    : `${a.title} by Naman (n1m21n): ${kindLabel(a)}, ${a.released}, ${a.tracks.length} tracks${genreOf(a) ? `, ${genreOf(a)}` : ''}. Listen, download and see credits.`;
+  const onSvc = SVC.filter(([k]) => a.links?.[k]).map(([, n]) => n);
+  const stream = onSvc.length ? ` Stream on ${onSvc.length > 1 ? onSvc.slice(0, -1).join(', ') + ' and ' + onSvc.at(-1) : onSvc[0]}.` : '';
+  const desc = clip(`${a.title}, ${kindLabel(a).replace(' · special edition', ' (special edition)').toLowerCase()} by Naman (n1m21n), ${a.released.slice(0, 4)}.${stream}${a.about ? ' ' + a.about.split('\n')[0] : ''}`);
   const ogExtra = `<meta property="music:musician" content="${SITE}/music/">\n<meta property="music:release_date" content="${esc(a.released)}">\n` + a.tracks.map(t => `<meta property="music:song" content="${SITE}${trackUrl(a, t)}">`).join('\n') + '\n';
-  return page({ title: `${a.title} · Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]], ogExtra });
+  return page({ title: `${a.title} (${a.released.slice(0, 4)}) · ${kindLabel(a).split(' · ')[0].toLowerCase()} by Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]], ogExtra });
 }
 
 // ---------- track page
