@@ -108,7 +108,7 @@ function makeHat(kind, color, fit) {
 export function makeOutfits(man) {
   const mats = {};
   const byName = n => { const out = []; man.root.traverse(o => { if (o.isSkinnedMesh && o.userData.look === n) out.push(o.material); }); return out; };
-  for (const k of ['tee', 'collar', 'pants', 'boot', 'sole', 'hair']) mats[k] = byName(k);
+  for (const k of ['tee', 'collar', 'pants', 'boot', 'sole', 'lace', 'hair']) mats[k] = byName(k);
 
   // hat fit, measured once in the rest pose in head-bone space. The hair is a big poof, so a hat that swallowed it
   // would look like a helmet: instead the hat squashes the hair (as real ones do). Every hair vertex above the brow is
@@ -163,7 +163,7 @@ export function makeOutfits(man) {
     }
     set(mats.collar, up.collar);
     set(mats.pants, lo.color, lo.shadeCol);
-    set(mats.boot, sh.boot, sh.bootSh); set(mats.sole, sh.sole, sh.soleSh);
+    set(mats.boot, sh.boot, sh.bootSh); set(mats.sole, sh.sole, sh.soleSh); set(mats.lace, sh.lace || sh.sole, sh.soleSh);
     if (hat) { hb.remove(hat); hat.traverse(o => { o.geometry?.dispose(); o.material?.dispose?.(); }); hat = null; }
     if (ht.hat) { hat = makeHat(ht.hat, ht.color, fit); hb.add(hat); }
     for (const o of shine) o.userData.underHat = !!hat;

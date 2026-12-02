@@ -1,6 +1,7 @@
 // n1m21n room: play as the man. The room is home; its doorway leads to the gallery halls.
 import * as THREE from 'three';
 import { makeCompositor, shared } from './look.js';
+import { makeSecondary } from './secondary.js';
 import { makeMusic } from './music.js';
 import { makePhysics } from './physics.js';
 import { ARM_PLAY, buildRoom, stool, W as RW, D as RD } from './room.js';
@@ -15,11 +16,12 @@ import { buildAnnex, ANNEX } from './annex.js';
 import { buildProps } from './props.js';
 import { loadMan } from './man.js';
 import { makePlayer, VIEW_LABEL } from './player.js';
-import { GUITAR_AT, ACTS } from './acts.js';
+import { GUITAR_AT, ACTS, applyAct } from './acts.js';
 import { makeReading } from './reading.js';
 import { makeTelly } from './telly.js';
 import { makePortals } from './portal.js';
 import { buildNature, NATURE_ENTRY, SCENE_DOT } from './nature.js';
+import { buildCity, CITY_ENTRY } from './city.js';
 import { makeDoors } from './doors.js';
 import { makeSfx } from './sfx.js';
 import { songFor } from './instruments/engine.js';
@@ -27,6 +29,7 @@ import { sax as makeSax, flute as makeFlute, windStand, drumMachine, placeFlute,
 import { makeRoutine, istNow, istClock, mood } from './routine.js';
 import { makeUtilityAI } from './sim/utility.js';
 import { makeSimCore } from './sim/core.js';
+import { mindToMusicProfile, expressMidiSong } from './sim/music_mind.js';
 import { ACTIVITIES } from './sim/data/activities.gen.js';
 import { MIDI_PIECES } from './sim/data/midi.gen.js';
 import { makeStorage } from './sim/persist.js';
@@ -96,11 +99,14 @@ const gallery = await buildGallery({ walls, solid });
 scene.add(gallery.group);
 const annex = buildAnnex({ walls, solid });                   // bathroom + kitchen off the corridor
 scene.add(annex.group);
-const nature = buildNature({ walls, solid });                 // the projection room, west of the house (portal only)
+const nature = buildNature({ walls, solid });                 // endless peaceful nature expanse, west of the house (portal)
 scene.add(nature.group);
+const city = buildCity({ solid });                            // procedural external city with shops & NPCs, south of the house (portal)
+scene.add(city.group);
 
 boot.step(0.5, 'waking him up');
 const man = await loadMan();
+const secondary = makeSecondary(man);
 man.pose('stand');
 scene.add(man.root);
 const fits = makeOutfits(man);                                   // today's look (weekday, or what he picked today)
@@ -163,12 +169,14 @@ const soon = what => () => toast(`${what} — coming next`);
 // halls are reached by portal: it opens in front of him, he steps through and out just inside the hall's way in
 const portals = makePortals({ scene, player, man, camera });
 const goHall = z => portals.go(z.entry.x, z.entry.z, z.entry.heading);
-// the nature room is not joined to the house: any walk between it and the rest goes through a portal, then on to the spot
+// isolated realms (endless nature & procedural city) are reached seamlessly through a spiral portal
 const ROOM_DOOR = { x: 0.3, z: 1.2, heading: 0 };
+const realmOf = p => (nature.inside(p) ? 'nature' : city.inside(p) ? 'city' : 'house');
 const goTo0 = player.goTo;
 player.goTo = (x, z, o = {}) => {
-  if (portals.busy || nature.inside(player.pos) === nature.inside({ x, z })) return goTo0(x, z, o);
-  const e = nature.inside({ x, z }) ? NATURE_ENTRY : ROOM_DOOR;
+  const fromR = realmOf(player.pos), toR = realmOf({ x, z });
+  if (portals.busy || fromR === toR) return goTo0(x, z, o);
+  const e = toR === 'nature' ? NATURE_ENTRY : toR === 'city' ? CITY_ENTRY : ROOM_DOOR;
   portals.go(e.x, e.z, e.heading).then(() => goTo0(x, z, o));
   return [x, z];
 };
@@ -351,9 +359,23 @@ function playedPiece() {
   let id = routine.mine && variant(core.doing) === act ? core.piece : null;
   if (!id) { if (sitSeat !== seat) { sitSeat = seat; sitPiece = core.suggestPiece(lifeAct); } id = sitPiece; }
   const p = id && MIDI_PIECES[id]; if (!p) return null;
-  const song = songFor(id, p.target, inst); if (!song) return null;
-  return { id, inst, song, vel: 0.75 + 0.35 * p.target.energy };
+  const mindProfile = mindToMusicProfile(core);
+  const songKey = `${id}|${inst}|${mindProfile.mode}|${mindProfile.emotion}`;
+  if (cachedExpressKey !== songKey) {
+    const blendedTarget = {
+      valence: 0.55 * mindProfile.mood.valence + 0.45 * (p.target.valence ?? 0.5),
+      arousal: 0.55 * mindProfile.mood.arousal + 0.45 * (p.target.arousal ?? 0.5),
+      energy:  0.55 * mindProfile.mood.energy  + 0.45 * (p.target.energy  ?? 0.5),
+    };
+    const baseSong = songFor(id, blendedTarget, inst); if (!baseSong) return null;
+    cachedExpressSong = expressMidiSong(baseSong, mindProfile, { liveFreeWill: !routine.mine || SIM_MODE === 'local' });
+    cachedExpressVel = clamp01(0.70 + 0.35 * blendedTarget.energy) * mindProfile.velocityScale;
+    cachedExpressKey = songKey;
+  }
+  return { id, inst, song: cachedExpressSong, vel: cachedExpressVel };
 }
+let cachedExpressKey = '', cachedExpressSong = null, cachedExpressVel = 0.85;
+const clamp01 = v => Math.max(0, Math.min(1, v));
 const bench = gallery.benches[istNow().day % gallery.benches.length];
 const AS = annex.spots;
 // ?sim=1 (or localStorage n1m21n.sim = 1): the sim core chooses what he does; the old planner stays as the default and the fallback
@@ -363,7 +385,7 @@ const SIM_MODE = (() => { try { const q = new URLSearchParams(location.search).g
 const SIM_LIVE = !!SIM_MODE;
 // every act he can live has a spot; build / gather need the sim's open-world grid (not in this room) and stay off-screen
 const SPOT_OF = { nap_bench: 'nap', gallery_view: 'bench', night_shower: 'shower', work_through: 'work', night_work: 'work', phone_call: 'phone', answer_phone: 'answer', write_letter: 'write',
-  art_sketch: 'easel', art_refine: 'easel', art_render: 'easel', art_review: 'easel', water_plant: 'plant', greet_visitor: 'greet', roam: 'roam', run_indoors: 'roam', pace: 'pace',
+  art_sketch: 'easel', art_refine: 'easel', art_render: 'easel', art_review: 'easel', water_plant: 'plant', greet_visitor: 'greet', roam: 'roam', run_indoors: 'roam', pace: 'pace', nature_escape: 'nature', city_visit: 'city',
   wall_bump: 'stumble', false_start: 'glance', build: 'work', gather: 'records' };
 // one instrument per hour for the life's 'guitar' (guitar, sax or flute) and, every other hour, the drum machine for
 // 'records': picked from the hour alone, so every visitor sees the same him (the sim itself is unchanged)
@@ -410,12 +432,24 @@ const here = act => ({ at: () => [player.pos.x, player.pos.z], start: () => { co
 const PACE = [[-2.3, -1.5], [-0.6, -1.5]];
 const ROAM = [[0.3, 1.2], [-1.6, -1.2], [1.6, -0.6], [-2.4, 0.4], [0.9, 0.2], [2.9, 0.2], [-0.8, 1.5]];
 const walker = { at: 0, i: 0 };
-function stepWalker(dt) {                                         // pace / roam: the next leg once he has stood at the last one a moment
-  const w = routine.doing; if ((w !== 'pace' && w !== 'roam') || !routine.mine || player.st.seated || player.auto.pts) { walker.at = 0; return; }
+const activeCore = () => { try { return SIM_MODE === 'life' ? simLife.at(Date.now()) : simCore; } catch { return simCore; } };
+function stepWalker(dt) {                                         // pace / roam / nature / city: autonomous spatial free-roam across all realms
+  const w = routine.doing; if ((w !== 'pace' && w !== 'roam' && w !== 'nature' && w !== 'city') || !routine.mine || player.st.seated || player.auto.pts) { walker.at = 0; return; }
   if ((walker.at += dt) < (w === 'pace' ? 2 : 3.5)) return;
   walker.at = 0; walker.i++;
-  const p = w === 'pace' ? PACE[walker.i % 2] : ROAM[(walker.i * 3 + istNow().min) % ROAM.length];
-  player.goTo(p[0], p[1]);
+  if (w === 'pace') {
+    const p = PACE[walker.i % 2];
+    player.goTo(p[0], p[1]);
+    return;
+  }
+  const c = activeCore();
+  const target = simCore.spatial?.pickRoamTarget(player.pos, { ...(c?.affect || {}), energy: c?.motives?.energy ?? 0.7 }, (w === 'nature' || w === 'city') ? null : nav);
+  if (target) {
+    player.goTo(target.x, target.z);
+  } else {
+    const p = ROAM[(walker.i * 3 + istNow().min) % ROAM.length];
+    player.goTo(p[0], p[1]);
+  }
 }
 const routine = makeRoutine({
   chooser: SIM_MODE === 'life' ? withBreaks(simChooser, { mood: beatMood }) : simChooser,   // every 5-10 min a short trip somewhere and back (beats.js)
@@ -435,6 +469,8 @@ const routine = makeRoutine({
     write: at(WRITE), ...(NAP && { nap: at(NAP) }), greet: at(GREET, [4, 1.6]),
     yawn: here('yawn'), stretch: here('stretch'), sigh: here('sigh'), fidget: here('fidget'), sip: here('sip'), glance: here('glance'), stumble: here('stumble'),
     pace: { at: PACE[0], start: () => { walker.at = 0; } }, roam: { at: ROAM[0], start: () => { walker.at = 0; } },
+    nature: { at: () => [NATURE_ENTRY.x + 1.3, NATURE_ENTRY.z], start: () => { walker.at = 0; } },
+    city: { at: () => [CITY_ENTRY.x, CITY_ENTRY.z - 2.0], start: () => { walker.at = 0; } },
   },
 });
 // live / your room: hands off, he is the shared him everyone sees; take the controls and he is yours until you leave, and the visit is
@@ -561,6 +597,19 @@ async function shoot(act, { t = 2.5, off = [1.2, 0.4, 2.4], look = 'chest', fov 
   beats.force(null);
   return name;
 }
+// dev: a still of one act's pose wherever he stands (no station, no walk-up): dev.posed('stretch', { t, off, look, fov, name })
+async function posed(act, { t = 2.5, off = [0.6, 0.2, 1.6], look = 'chest', fov = 50, name = 'posed_' + act, spec } = {}) {
+  player.st.frozen = true;
+  applyAct(man, spec || ACTS[act](t, t, { tt: t }));
+  man.root.updateMatrixWorld(true);
+  const tgt = man.bones[look].getWorldPosition(new THREE.Vector3());
+  camera.fov = fov; camera.updateProjectionMatrix();
+  camera.position.copy(new THREE.Vector3(...off).applyQuaternion(man.root.getWorldQuaternion(new THREE.Quaternion())).add(tgt));
+  camera.lookAt(tgt); camera.updateMatrixWorld(); comp.render(scene, camera);
+  await fetch('/__still?name=' + name, { method: 'POST', body: renderer.domElement.toDataURL('image/png') });
+  player.st.frozen = false;
+  return name;
+}
 const sim = {
   core: simCore,
   life: { get now() { return simLife.at(Date.now()); }, since: ms => simLife.since(ms) },
@@ -603,7 +652,7 @@ const sim = {
     },
   },
 };
-window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
+window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, posed, secondary, city, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
 let near = null;
 function pickStation() {
   const p = player.pos, h = player.st.heading;
@@ -694,7 +743,7 @@ snd.onclick = () => { sfx.setMuted(!sfx.muted); paintSnd(); }; paintSnd();
 document.addEventListener('click', ev => { if (ev.target.closest('.chrome button, #deck button, #prompt, .crate button, .x')) sfx.fx('tick'); }, true);
 
 // thought / speech bubbles over his head (src/thoughts.js)
-const bubble = makeThoughts({ el: $('thought'), man, camera, player, routine: { get doing() { return routine.doing; } }, window: WINDOW, core: () => (SIM_LIVE && routine.mine ? (SIM_MODE === 'life' ? simLife.at(Date.now()) : simCore) : null) });
+const bubble = makeThoughts({ el: $('thought'), man, camera, player, routine: { get doing() { return routine.doing; } }, window: WINDOW, core: () => (SIM_LIVE ? activeCore() : null) });
 const thought = dt => bubble.update(dt);
 
 let toastT = 0;
@@ -704,6 +753,7 @@ function toast(s, ms = 3500) { $('toast').textContent = s; $('toast').hidden = f
 function whereAmI(p) {
   if (Math.abs(p.x) < RW / 2 && Math.abs(p.z) < RD / 2) return 'the room';
   if (nature.inside(p)) return 'nature room';
+  if (city.inside(p)) return 'the city';
   const a = annex.zoneAt(p); if (a) return a.name;
   const z = gallery.zoneAt(p);
   return z ? (z.name === 'corridor' ? 'gallery →' : 'gallery · ' + z.title) : 'gallery';
@@ -715,6 +765,7 @@ const PLACES = () => [
   ...annex.zones.map((z, i) => { const c = [(z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2], small = (z.z1 - z.z0) * (z.x1 - z.x0) < 10;   // small rooms: land mid-room facing the door so the camera stays inside
     return { name: z.name, dot: [PAL.teal, '#2B5C2E'][i], at: small ? c : z.at, heading: small ? Math.atan2(z.at[0] - c[0], z.at[1] - c[1]) : Math.atan2(c[0] - z.at[0], c[1] - z.at[1]) }; }),
   { name: 'nature room', dot: SCENE_DOT[nature.scene] || PAL.green, at: nature.zone.at, heading: NATURE_ENTRY.heading },
+  { name: 'the city', dot: PAL.orange, at: city.zone.at, heading: CITY_ENTRY.heading },
   ...gallery.zones.filter(z => z.entry).map((z, i) => ({ name: 'gallery · ' + z.title, short: z.title, dot: [PAL.spiral, '#2FB59A', PAL.orange, '#7B6CF6', PAL.red][i % 5], at: [z.entry.x, z.entry.z], heading: z.entry.heading })),
 ];
 let lastClock = '';
@@ -824,6 +875,7 @@ renderer.setAnimationLoop(() => {
   const arm = shelf.userData.arm; arm.rotation.y += ((audio.paused ? 0 : ARM_PLAY) - arm.rotation.y) * (1 - Math.exp(-2.5 * dt));   // tonearm swings onto the record
   const piece = playedPiece(); if (player.st.seated) player.st.seated.song = piece?.song || null;   // the hands read the notes (acts.js)
   player.update(dt, t);
+  man.blink(dt); secondary(dt);
   if (routine.mine && !portals.busy) director.update(dt, { doing: routine.doing, walking: routine.walking });
   stream?.update(dt);
   errands.update(dt);
@@ -838,13 +890,20 @@ renderer.setAnimationLoop(() => {
   if (marker.visible) { marker.scale.setScalar(1 + Math.sin(t * 6) * 0.12); if (!player.auto.pts) marker.visible = false; }
   gallery.update(player.pos);
   nature.update(dt, player.pos);
+  city.update(dt, player.pos);
   if (nature.inside(player.pos) && player.st.view === 'third') player.st.pitch = Math.min(player.st.pitch, 0.14);   // in there the camera stays low: the horizon is the point
-  try {                                                          // shadow-mode observation: never affects the site
+  try {                                                          // unified brain + live spatial awareness sync
     if (SIM_LIVE) { moodPanel.update(dt); liveUpdate(dt); }
     if (routine.doing !== simDoing) { simDoing = routine.doing; if (simDoing) simCore.onActStart(simDoing); }
+    // Sync live 3D position into spatial occupancy grid & detect real wall/furniture bumps
+    const sync = simCore.spatial?.syncLive(player.pos.x, player.pos.z, dt);
+    if (sync?.noveltyGain > 0.4) simCore.ledger.write('roam_new_cell', { scale: 0.4, note: sync.zone });
+    if (player.st.bumps > (simCore._lastBumps || 0)) { simCore._lastBumps = player.st.bumps; simCore.bump(); }
     const sr = simCore.tick(dt, utility.motives);
-    posture.setSimEmotion(sr?.emotion);
-    nav.setBias(ROUTE_BIAS[sr?.emotion] || 0);
+    // Unified emotion source: posture & route bias read from the active brain (shared life or local core)
+    const emo = (SIM_MODE === 'life' ? activeCore()?.emotion?.current : sr?.emotion) || sr?.emotion;
+    posture.setSimEmotion(emo);
+    nav.setBias(ROUTE_BIAS[emo] || 0);
     if ((simSaved += dt) > 20) { simSaved = 0; simCore.save(); }
   } catch (e) { simSaved = -1e9; console.warn('sim core disabled', e); }
   routine.update(dt, { busy: !$('card').hidden || (player.st.seated === telly.TV && !routine.mine) || portals.busy });

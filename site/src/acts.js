@@ -117,6 +117,21 @@ export function curlFingers(Bn, amt) {
 }
 
 // apply a spec to the man (root already placed at the spot); returns the spec
+// shoulder (clavicle) lift: the higher the hand goes above the shoulder line, the more the shoulder rolls up
+// (up to ~0.4 rad at arms overhead), so a raised arm takes the tee's shoulder with it instead of pivoting out of it
+const SH = new THREE.Vector3(), SD = new THREE.Vector3(), SAX = new THREE.Vector3(), sq = new THREE.Quaternion();
+export function shrug(Bn, sd, target, rootQ, extra = 0) {
+  const b = Bn['shoulder' + sd]; if (!b) return;
+  Bn['upperarm' + sd].getWorldPosition(SH);
+  SD.subVectors(target, SH).applyQuaternion(sq.copy(rootQ).invert()).normalize();   // man-local direction to the hand
+  const elev = Math.acos(THREE.MathUtils.clamp(-SD.y, -1, 1));                       // 0 = hanging down, pi = straight up
+  const k = ease((elev - 1.2) / 1.6) * 0.32 + extra;
+  if (k <= 0) return;
+  SAX.set(0, 0, sd === 'L' ? 1 : -1).applyQuaternion(rootQ);
+  b.getWorldQuaternion(q).premultiply(sq.setFromAxisAngle(SAX, k));
+  b.parent.getWorldQuaternion(qp).invert();
+  b.quaternion.copy(qp.multiply(q)); b.updateMatrixWorld(true);
+}
 export function applyAct(man, spec) {
   if (!calib) calibrate(man);
   const Bn = man.bones;
@@ -148,6 +163,7 @@ export function applyAct(man, spec) {
     man.root.localToWorld(tw);
     Bn[u].getWorldPosition(pw); man.root.worldToLocal(pw);
     pw.add(new THREE.Vector3(...(spec.pole?.[eff] || POLE[eff]))); man.root.localToWorld(pw);
+    if (eff[0] === 'h') shrug(Bn, eff[4], tw, rootQ);              // a hand going up lifts the shoulder first (no wings)
     ik2(Bn[u], Bn[m], Bn[eff], tw, pw);
     if (hd) orientHand(Bn[eff], calib[eff], F, N);
   }
@@ -208,12 +224,12 @@ export const ACTS = {
     hand: { handL: [[-1, 0.1, 0], [0, 0, -1]], handR: [[1, -0.1, 0], [0, 0, -1]] },
     pole: { handL: [0.6, 0, -0.4], handR: [-0.6, 0, -0.4] },
   }),
-  // window: right palm on his cheek (fingers up to the temple, follows the head), left hand cupping under the right
+  // window: chin on the right fist at the jaw (follows the head), left hand cupping under the right
   // forearm near the elbow, looking up at the sky
   think: (u, t) => ({
     face: now(t, 0.15, -0.2) ? 'curious' : 'calm',
     fk: { hips: [0, 0, 0.03], spine: [-0.02, 0, 0], neck: [-0.05, 0, 0], head: [-0.08, 0.15 + S(t * 0.3) * 0.06, 0.1] },
-    ik: { handR: [-0.16, 0.05, 0.06], handL: B => add(lerp3(B('forearmR'), B('handR'), 0.1), [0, -0.05, 0.03]) },
+    ik: { handR: [-0.135, 0.015, 0.1], handL: B => add(lerp3(B('forearmR'), B('handR'), 0.1), [0, -0.05, 0.03]) },
     follow: { handR: 'head' },
     hand: { handR: [[0.05, 0.85, -0.5], [1, 0, 0.1]], handL: [[-1, 0, -0.5], [0, 1, 0]] },
     grip: { handR: 'cup', handL: 'cup' },
@@ -704,7 +720,7 @@ export function guitarAt(x, along, out) {                  // a point on the gui
 const GUP = [-Math.cos(GUITAR_AT.rotZ), -Math.sin(GUITAR_AT.rotZ), 0];       // neck runs (-sin, cos); this is it turned +90 deg
 // hands on the winds: [fingers, palm] per hand. Sax: both hands wrap round the body from his side, fingers onto the
 // front keys. Flute: left palm toward him under the tube, right hand behind it with the fingers over the top
-const SAX_HAND = { handL: [[-0.35, -0.25, 0.9], [-1, 0, 0]], handR: [[0.35, -0.2, 0.9], [1, 0, 0]] };
+const SAX_HAND = { handL: [[-0.85, -0.35, -0.2], [-0.25, 0, -1]], handR: [[0.35, -0.2, 0.9], [1, 0, 0]] };
 const FLUTE_HAND = { handL: [[0.1, 0.7, 0.7], [0, 0.4, 0.9]], handR: [[0.1, 0.55, 0.83], [0, -0.1, 1]] };
 // a wind player: breathing between phrases, fingers pressing on each note, a slow lean with the line
 function windAct(u, t, sp, HANDS, HAND, pole) {

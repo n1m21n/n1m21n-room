@@ -8,7 +8,7 @@ import os
 
 import bmesh
 import bpy
-from mathutils import Vector
+from mathutils import Matrix, Vector
 from mathutils.bvhtree import BVHTree
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -17,30 +17,35 @@ OUT = os.path.join(ROOT, "site", "public", "media", "man", "man.glb")
 # ---------------------------------------------------------------- joints (m)
 J = dict(
     hips=(0, 0, 0.96), spine=(0, 0, 1.12), chest=(0, 0, 1.30), neck=(0, 0, 1.44), head=(0, 0, 1.48), top=(0, 0, 1.89),
+    hairp=(0, 0.012, 1.70), hairt=(0, 0.012, 1.52), hemp=(0, 0, 1.12), hemt=(0, 0, 0.90),
 )
 for s, x in (("L", 1), ("R", -1)):
     J.update({
-        f"sh.{s}": (x * 0.16, 0.0, 1.41), f"el.{s}": (x * 0.21, 0.015, 1.16), f"wr.{s}": (x * 0.235, -0.005, 0.93),
+        f"cl.{s}": (x * 0.035, 0.0, 1.385), f"sh.{s}": (x * 0.16, 0.0, 1.41), f"el.{s}": (x * 0.21, 0.015, 1.16), f"wr.{s}": (x * 0.235, -0.005, 0.93),
         f"fi.{s}": (x * 0.245, -0.015, 0.76),
         f"hip.{s}": (x * 0.088, 0.0, 0.93), f"kn.{s}": (x * 0.096, -0.01, 0.52), f"an.{s}": (x * 0.10, 0.015, 0.115),
         f"toe.{s}": (x * 0.105, -0.15, 0.04),
     })
 V = lambda k: Vector(J[k])
+HAND_PARTS = {}                                                  # hand piece name -> how it is weighted
+SLEEVE_AXIS = {}                                                 # side -> (shoulder end, hem end)
 
 BONES = [  # name, head, tail, parent
     ("hips", "hips", "spine", None), ("spine", "spine", "chest", "hips"), ("chest", "chest", "neck", "spine"),
     ("neck", "neck", "head", "chest"), ("head", "head", "top", "neck"),
+    # secondary-motion bones (site/src/secondary.js springs them): hair locks below the skull centre, the tee hem
+    ("hair", "hairp", "hairt", "head"), ("hem", "hemp", "hemt", "hips"),
 ]
 for s in "LR":
     BONES += [
-        (f"upperarm.{s}", f"sh.{s}", f"el.{s}", "chest"), (f"forearm.{s}", f"el.{s}", f"wr.{s}", f"upperarm.{s}"),
+        (f"shoulder.{s}", f"cl.{s}", f"sh.{s}", "chest"), (f"upperarm.{s}", f"sh.{s}", f"el.{s}", f"shoulder.{s}"), (f"forearm.{s}", f"el.{s}", f"wr.{s}", f"upperarm.{s}"),
         (f"hand.{s}", f"wr.{s}", f"fi.{s}", f"forearm.{s}"),
         (f"thigh.{s}", f"hip.{s}", f"kn.{s}", "hips"), (f"shin.{s}", f"kn.{s}", f"an.{s}", f"thigh.{s}"),
         (f"foot.{s}", f"an.{s}", f"toe.{s}", f"shin.{s}"),
     ]
 
 PAL = dict(skin="#F7A39F", tee="#3B2BB0", sleeve="#3B2BB0", pants="#3A49C9", boot="#141026", sole="#E8263F",
-           lace="#FF2E4A", hair="#1A1438", hair_hi="#7FA6FF", collar="#B8B5F0", face="#F7A39F", ear="#F7A39F")
+           lace="#E8263F", hair="#1A1438", hair_hi="#7FA6FF", collar="#B8B5F0", face="#F7A39F", ear="#F7A39F")
 
 
 def srgb(h):
@@ -156,16 +161,15 @@ def subsurf(name, bm, mat, subd):
 # ---------------------------------------------------------------- body pieces
 def build_body():
     objs = []
-    # arms (skin): sleeve covers the upper arm, so the visible skin starts ~ mid upper arm
+    # arms (skin): the skin starts inside the sleeve hem (the sleeve hides the shoulder) and ends in a round cap at the
+    # wrist. The hand is its own pieces, rooted inside that cap: a ball joint, so the wrist can bend and twist (palm
+    # down on the keys) without one ring of vertices taking the whole twist and collapsing.
     for s in "LR":
-        sh, el, wr, fi = V(f"sh.{s}"), V(f"el.{s}"), V(f"wr.{s}"), V(f"fi.{s}")
-        # the forearm runs on past the wrist into the palm (weighted to the hand there), so the joint is one piece of
-        # skin however the hand turns: no gap, no ink ring round the wrist
-        _wr, kn, _ = hand_joints(s)
-        pts = [lerp(sh, el, 0.22), lerp(sh, el, 0.55), el, lerp(el, wr, 0.35), wr, lerp(wr, kn, 0.5)]
-        objs.append(skin_mesh(f"arm.{s}", pts, [(i, i + 1) for i in range(5)],
-                              [0.062, 0.06, 0.05, 0.055, 0.042, 0.036], "skin"))
-        objs.append(hand(s))
+        sh, el, wr = V(f"sh.{s}"), V(f"el.{s}"), V(f"wr.{s}")
+        pts = [lerp(sh, el, 0.34), lerp(sh, el, 0.6), el, lerp(el, wr, 0.4), wr + (wr - el).normalized() * 0.01]
+        objs.append(skin_mesh(f"arm.{s}", pts, [(i, i + 1) for i in range(4)],
+                              [0.05, 0.058, 0.05, 0.053, 0.043], "skin"))
+        objs += hand(s)
     objs.append(skin_mesh("neck", [V("chest") + Vector((0, 0.005, 0.06)), V("neck"), V("head") + Vector((0, 0.005, 0.05))],
                           [(0, 1), (1, 2)], [0.056, 0.054, 0.052], "skin"))
     # tee: boxy torso lofted from rounded-rect sections, square shoulders (2D tee is a box with straight sides)
@@ -173,8 +177,9 @@ def build_body():
                              (1.405, 0.158, 0.09), (1.425, 0.112, 0.074), (1.434, 0.066, 0.058)], "tee", cap_bottom=True))
     for s, x in (("L", 1), ("R", -1)):                         # short boxy sleeves: open flared tubes, square at the shoulder
         sh, el = V(f"sh.{s}"), V(f"el.{s}")
-        a, b = sh + Vector((-x * 0.03, 0, -0.035)), lerp(sh, el, 0.48)
-        objs.append(tube(f"sleeve.{s}", a, b, [(0.0, 0.058, 0.06), (0.2, 0.066, 0.068), (1.0, 0.078, 0.076)], "tee"))
+        a, b = sh + Vector((-x * 0.035, 0, -0.03)), lerp(sh, el, 0.5)
+        objs.append(tube(f"sleeve.{s}", a, b, [(0.0, 0.07, 0.072), (0.25, 0.074, 0.076), (1.0, 0.082, 0.08)], "tee"))
+        SLEEVE_AXIS[s] = (a, b)
     # collar rib: a torus around the neck base
     bm = bmesh.new()
     bmesh.ops.create_cone(bm, cap_ends=False, segments=24, radius1=0.076, radius2=0.064, depth=0.03)
@@ -210,36 +215,126 @@ def hand_joints(s):
 
 
 def hand(s):
-    """Big cartoon hand hanging down: palm + four fingers + thumb, each finger on its own two bones."""
+    """Big cartoon hand hanging down, in jointed pieces (palm, four fingers, thumb), each rooted inside the piece it
+    hangs from so a bend turns it about a buried round end: no shared vertices to tear between fingers or at the wrist.
+    The palm is rigid on the hand bone; each finger blends its two bones only around its middle knuckle."""
     k = HK
     wr, knuck, fingers = hand_joints(s)
-    pts = [wr, knuck]
-    edges = [(0, 1)]
-    rad = [(0.032 * k, 0.024 * k), (0.046 * k, 0.022 * k)]
-    for n in FINGERS:
-        a = len(pts)
-        pts += fingers[n]
-        rad += [0.014 * k, 0.013 * k, 0.0115 * k]
-        edges += [(1, a), (a, a + 1), (a + 1, a + 2)]
-    a = len(pts)
-    pts += fingers["thb"]
-    rad += [0.017 * k, 0.014 * k, 0.012 * k]
-    edges += [(0, a), (a, a + 1), (a + 1, a + 2)]
-    return skin_mesh(f"hand.{s}", pts, edges, rad, "skin", subd=1)
+    d = (knuck - wr).normalized()
+    dA = (wr - V(f"el.{s}")).normalized()
+    # the palm's root runs back up inside the forearm and is skinned to it: wrist = one continuous bend, its twist
+    # buried inside the forearm's end (subsurf pulls a chain's end in by ~its radius, so ends that only meet leave a gap)
+    palm = skin_mesh(f"hand.{s}", [wr - dA * 0.045, wr + d * 0.012, lerp(wr, knuck, 0.55), knuck + d * 0.006], [(0, 1), (1, 2), (2, 3)],
+                     [(0.03, 0.026), (0.026 * k, 0.019 * k), (0.042 * k, 0.021 * k), (0.046 * k, 0.02 * k)], "skin", subd=2)
+    HAND_PARTS[palm.name] = ("wrist", f"forearm.{s}", f"hand.{s}", wr, knuck)
+    out = [palm]
+    for n in FINGERS + ("thb",):
+        b, m, t = fingers[n]
+        root = b - (m - b).normalized() * 0.02 * k                  # buried in the palm
+        r = (0.0145, 0.0135, 0.012) if n != "thb" else (0.0175, 0.015, 0.0125)
+        f = skin_mesh(f"finger.{n}.{s}", [root, m, t], [(0, 1), (1, 2)], [x * k for x in r], "skin", subd=2)
+        HAND_PARTS[f.name] = ("blend", f"{n}1.{s}", f"{n}2.{s}", root, t, m)
+        out.append(f)
+    return out
+
+
+SOLE_T = 0.034                                                   # sole thickness (m)
+
+
+def foot_outline(s, n=40):
+    """Footprint of a shoe, heel (+y) to toe (-y): round heel, pinched waist, wide ball, round toe. (x, y) list."""
+    an, toe = V(f"an.{s}"), V(f"toe.{s}")
+    x0, heel_y, toe_y = an.x, 0.085, toe.y - 0.04
+    L = heel_y - toe_y
+    # half-width along the length u (0 heel .. 1 toe); the inner side (towards the other foot) is the straighter one
+    W = [(0.0, 0.0), (0.03, 0.03), (0.1, 0.041), (0.25, 0.043), (0.45, 0.039), (0.68, 0.05), (0.82, 0.05), (0.93, 0.04), (0.985, 0.022), (1.0, 0.0)]
+
+    def hw(u):
+        for (u0, w0), (u1, w1) in zip(W, W[1:]):
+            if u0 <= u <= u1:
+                t = (u - u0) / (u1 - u0)
+                return w0 + (w1 - w0) * (0.5 - 0.5 * math.cos(math.pi * t)) if u1 > 0.9 or u0 < 0.05 else w0 + (w1 - w0) * t
+        return 0.0
+    sx = 1 if s == "L" else -1
+    left, right = [], []
+    for i in range(n + 1):
+        u = 0.5 - 0.5 * math.cos(math.pi * i / n)                 # dense at heel and toe, where the outline turns
+        y = heel_y - u * L
+        w = hw(u)
+        bulge = 0.004 * math.sin(math.pi * min(1, max(0, (u - 0.55) / 0.4)))
+        left.append((x0 + sx * (w + bulge), y))                   # outer side bulges at the little toe
+        right.append((x0 - sx * w * 0.94, y))
+    pts = left + right[::-1][1:-1]
+    return pts, heel_y, toe_y
+
+
+def toe_spring(y, heel_y, toe_y):
+    u = (heel_y - y) / (heel_y - toe_y)
+    return 0.022 * max(0.0, (u - 0.72) / 0.28) ** 2
 
 
 def boot(s):
-    an, toe = V(f"an.{s}"), V(f"toe.{s}")
-    heel = Vector((an.x, 0.05, 0.06))
-    pts = [an + Vector((0, 0, 0.09)), Vector((an.x, 0.02, 0.08)), Vector((toe.x, -0.07, 0.065)), Vector((toe.x, toe.y - 0.01, 0.06))]
-    b = skin_mesh(f"boot.{s}", pts, [(0, 1), (1, 2), (2, 3)], [0.072, (0.078, 0.08), (0.075, 0.062), (0.066, 0.055)], "boot")
+    """A high-top shoe on a rubber cupsole: an extruded footprint sole with toe spring, a lofted upper on top of it
+    (low at the toe, rising to the instep and the heel counter), an ankle collar the jeans cover, and a lace row."""
+    an = V(f"an.{s}")
+    pts, heel_y, toe_y = foot_outline(s)
+    # -- sole: extrude the outline, bevel the rim so the ink reads it as a rounded rubber edge
     bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=1)
-    bmesh.ops.scale(bm, vec=(0.145, 0.26, 0.03), verts=bm.verts)
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(an.x, -0.045, 0.02))
-    bmesh.ops.bevel(bm, geom=bm.edges[:], offset=0.012, segments=2, affect="EDGES")
+    lo = [bm.verts.new((x, y, 0.004 + toe_spring(y, heel_y, toe_y))) for x, y in pts]
+    hi = [bm.verts.new((x, y, 0.004 + SOLE_T + toe_spring(y, heel_y, toe_y) * 0.85)) for x, y in pts]
+    bridge(bm, [lo, hi])
+    bm.faces.new(list(reversed(lo)))
+    bm.faces.new(hi)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    rim = [e for e in bm.edges if any(len(f.verts) > 4 for f in e.link_faces)]      # the top and bottom outline loops
+    bmesh.ops.bevel(bm, geom=rim, offset=0.007, segments=3, affect="EDGES", profile=0.5)
     sole = finish(f"sole.{s}", bm, "sole")
-    return [b, sole]
+    # -- upper: superellipse sections across the foot (x by z) lofted heel -> toe, sitting into the sole
+    top = SOLE_T + 0.002
+    L = heel_y - toe_y
+    sx = 1 if s == "L" else -1
+    # (u along the foot, half-width factor of the sole, top height above the sole)
+    SECS = [(0.02, 0.62, 0.105), (0.08, 0.9, 0.11), (0.25, 0.94, 0.1), (0.42, 0.92, 0.086), (0.6, 0.95, 0.064),
+            (0.75, 0.96, 0.05), (0.88, 0.88, 0.042), (0.96, 0.62, 0.034), (0.995, 0.25, 0.022)]
+    bm = bmesh.new()
+    rings = []
+    for u, wf, h in SECS:
+        y = heel_y - u * L
+        xs = [x for x, yy in pts if abs(yy - y) < L * 0.04] or [an.x]
+        # half-widths on each side at this y from the outline (nearest points)
+        outer = max(xs) if sx > 0 else min(xs)
+        inner = min(xs) if sx > 0 else max(xs)
+        cx = (outer + inner) / 2
+        hw = abs(outer - inner) / 2 * wf
+        z0 = top + toe_spring(y, heel_y, toe_y) * 0.85 - 0.01
+        c = Vector((cx, y, z0 + h / 2))
+        rings.append(ring(bm, c, hw, h / 2 + 0.006, Vector((1, 0, 0)), Vector((0, 0, 1)), n=24, p=3.2))
+    bridge(bm, rings)
+    bm.faces.new(list(reversed(rings[0])))
+    bm.faces.new(rings[-1])
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    upper = subsurf(f"boot.{s}", bm, "boot", 1)
+    # -- ankle collar: a padded tube round the ankle, from inside the upper up under the jeans hem
+    bm = bmesh.new()
+    cc = Vector((an.x, 0.03, 0.0))
+    rr = [ring(bm, cc + Vector((0, 0, z)), hx, hy, Vector((1, 0, 0)), Vector((0, 1, 0)), n=20, p=2.4)
+          for z, hx, hy in ((0.09, 0.05, 0.058), (0.15, 0.05, 0.056), (0.2, 0.053, 0.057), (0.215, 0.056, 0.06))]
+    bridge(bm, rr)
+    bm.faces.new(list(reversed(rr[0])))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:])
+    collar = subsurf(f"boot_collar.{s}", bm, "boot", 1)
+    # -- laces: short flat bars across the instep, following the upper's top line
+    bm = bmesh.new()
+    for i, u in enumerate((0.3, 0.38, 0.46, 0.54)):
+        y = heel_y - u * L
+        h = next(hh for uu, _, hh in SECS if uu >= u)
+        zt = top - 0.01 + h + 0.011 - (u - 0.3) * 0.02
+        g = bmesh.ops.create_cube(bm, size=1)["verts"]
+        bmesh.ops.scale(bm, vec=(0.056, 0.013, 0.01), verts=g)
+        bmesh.ops.rotate(bm, verts=g, cent=Vector((0, 0, 0)), matrix=Matrix.Rotation(-0.35 + (u - 0.3) * 0.5, 3, "X"))
+        bmesh.ops.translate(bm, verts=g, vec=(an.x - sx * 0.002, y, zt))
+    laces = finish(f"lace.{s}", bm, "lace", smooth=False)
+    return [upper, collar, sole, laces]
 
 
 # ---------------------------------------------------------------- head, ears, hair
@@ -421,6 +516,30 @@ def weight(ob, rig, bones):
     mod.object = rig
 
 
+def smooth(e0, e1, x):
+    t = max(0.0, min(1.0, (x - e0) / (e1 - e0)))
+    return t * t * (3 - 2 * t)
+
+
+def weight_fn(ob, rig, fn):
+    """Explicit weights: fn(co) -> {bone: w}. Used where nearest-bone guessing tears cloth (sleeves, fingers, shoes)."""
+    groups = {}
+    for v in ob.data.vertices:
+        ws = {n: w for n, w in fn(v.co).items() if w > 1e-3}
+        s = sum(ws.values())
+        for n, w in ws.items():
+            if n not in groups:
+                groups[n] = ob.vertex_groups.new(name=n)
+            groups[n].add([v.index], w / s, "REPLACE")
+    ob.parent = rig
+    ob.modifiers.new("rig", "ARMATURE").object = rig
+
+
+def along(co, a, b):
+    ab = b - a
+    return (co - a).dot(ab) / ab.length_squared
+
+
 # ---------------------------------------------------------------- main
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -432,21 +551,60 @@ def main():
         n = ob.name
         if n.startswith("arm."):
             s = n[-1]
-            weight(ob, rig, ["chest", f"upperarm.{s}", f"forearm.{s}", f"hand.{s}"])
-        elif n.startswith("hand."):
-            weight(ob, rig, [f"hand.{n[-1]}"] + [f"{f}{i}.{n[-1]}" for f in FINGERS + ("thb",) for i in (1, 2)])
+            el = V(f"el.{s}")
+            # upper arm -> forearm blended over a short band round the elbow; the wrist cap is all forearm
+            weight_fn(ob, rig, lambda co, s=s, el=el: (lambda w: {f"upperarm.{s}": 1 - w, f"forearm.{s}": w})(
+                smooth(-0.035, 0.035, along(co, V(f"sh.{s}"), el) * (el - V(f"sh.{s}")).length - (el - V(f"sh.{s}")).length)))
+        elif n in HAND_PARTS:
+            spec = HAND_PARTS[n]
+            if spec[0] == "rigid":
+                weight_fn(ob, rig, lambda co, b=spec[1]: {b: 1.0})
+            elif spec[0] == "wrist":
+                _, b0, b1, wr_, kn_ = spec
+                L = (kn_ - wr_).length
+                weight_fn(ob, rig, lambda co, b0=b0, b1=b1, wr_=wr_, kn_=kn_, L=L:
+                          (lambda w: {b0: 1 - w, b1: w})(smooth(-0.025, 0.02, along(co, wr_, kn_) * L)))
+            else:
+                _, b1, b2, root, tip, mid = spec
+                tm = along(mid, root, tip)
+                weight_fn(ob, rig, lambda co, b1=b1, b2=b2, root=root, tip=tip, tm=tm:
+                          (lambda w: {b1: 1 - w, b2: w})(smooth(tm - 0.12, tm + 0.12, along(co, root, tip))))
         elif n == "tee":
-            weight(ob, rig, ["hips", "spine", "chest", "upperarm.L", "upperarm.R"])
+            # the torso is cloth on the spine only: the sleeves bridge to the arms (an arm-weighted shoulder tears)
+            # spine bands, and the shoulder caps ride the shoulder bones so a raised arm lifts the tee's shoulder line
+            def tee_w(co):
+                z, ax = co.z, abs(co.x)
+                ws = {"hips": 1 - smooth(0.98, 1.08, z), "spine": smooth(0.98, 1.08, z) * (1 - smooth(1.18, 1.3, z)), "chest": smooth(1.18, 1.3, z)}
+                h = (1 - smooth(0.9, 1.05, z)) * 0.85                   # the hem swings on its own bone (secondary.js)
+                if h > 0:
+                    ws = {n: w * (1 - h) for n, w in ws.items()}
+                    ws["hem"] = h
+                k = smooth(0.105, 0.16, ax) * smooth(1.28, 1.38, z) * (1 - smooth(1.395, 1.425, z)) * 0.8
+                if k > 0:
+                    ws = {n: w * (1 - k) for n, w in ws.items()}
+                    ws["shoulder.L" if co.x > 0 else "shoulder.R"] = k
+                return ws
+            weight_fn(ob, rig, tee_w)
         elif n.startswith("sleeve."):
-            weight(ob, rig, ["chest", f"upperarm.{n[-1]}"])
+            s = n[-1]
+            a, b = SLEEVE_AXIS[s]
+            # the shoulder seam stays on the chest, the hem rides the arm: the sleeve bends like a cuff, never splits
+            weight_fn(ob, rig, lambda co, s=s, a=a, b=b: (lambda w: {f"shoulder.{s}": 1 - w, f"upperarm.{s}": w})(0.82 + 0.18 * smooth(0.0, 0.25, along(co, a, b))))
+        elif n.startswith(("boot.", "sole.", "lace.")):
+            weight_fn(ob, rig, lambda co, s=n[-1]: {f"foot.{s}": 1.0})
+        elif n.startswith("boot_collar."):
+            s = n[-1]
+            weight_fn(ob, rig, lambda co, s=s: (lambda w: {f"foot.{s}": 1 - w, f"shin.{s}": w})(smooth(0.11, 0.19, co.z)))
         elif n == "collar":
             weight(ob, rig, ["chest"])
         elif n == "neck":
             weight(ob, rig, ["chest", "neck", "head"])
         elif n.startswith("jeans."):
             weight(ob, rig, ["hips", f"thigh.{n[-1]}", f"shin.{n[-1]}"])
-        elif n.startswith(("boot.", "sole.")):
-            weight(ob, rig, [f"foot.{n[-1]}"] if not n.startswith("boot.") else [f"shin.{n[-1]}", f"foot.{n[-1]}"])
+        elif n in ("hair", "hair_hi"):
+            # the shell stays on the head; locks below the skull centre ride the hair bone (a spring in secondary.js)
+            weight_fn(ob, rig, lambda co: (lambda w: {"head": 1 - w, "hair": w} if w > 0 else {"head": 1.0})(
+                0.9 * (1 - smooth(1.56, 1.70, co.z))))
         else:                                            # head, ears, hair: rigid on the head bone
             weight(ob, rig, ["head"])
     for ob in body + head + hair:

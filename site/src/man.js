@@ -14,6 +14,7 @@ const LOOK = {                                   // glTF material name -> toon o
   pants: ['#3A49C9', { shadeCol: '#232A8F', shade: 1, ink: 0.012 }],
   boot: ['#141026', { shadeCol: '#0B0B0B', shade: 0.5, ink: 0.012 }],
   sole: ['#E8263F', { shadeCol: '#A3122E', shade: 1, ink: 0.008 }],
+  lace: ['#E8263F', { shadeCol: '#A3122E', shade: 0.4, ink: 0.003 }],
   hair: ['#1A1438', { shadeCol: '#0B0820', shade: 0.6, ink: 0.014, twoSided: true }],
   hair_hi: ['#7FA6FF', { shadeCol: '#3B2BB0', shade: 0.4, ink: false, unlit: true, onTop: true }],
 };
@@ -54,7 +55,17 @@ export async function loadMan() {
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
   const head = meshes.find(o => o.material.uniforms.uMap.value === faces.neutral);
-  const man = { root, bones, head, pose: p => pose(man, p), face: n => { head.material.uniforms.uMap.value = faceTex(n); } };
+  // blink: every 2.5-6 s (sometimes a double) the eye band of the shown face is swapped for face-sleep's closed lids for ~0.12 s
+  Object.assign(head.material.uniforms, { uLid: { value: faceTex('sleep') }, uBlink: { value: 0 } });
+  let shown = 'neutral', next = 3, left = 0;
+  const NO_BLINK = new Set(['sleep', 'drowsy', 'alarm']);
+  const man = { root, bones, head, pose: p => pose(man, p),
+    face: n => { shown = n; head.material.uniforms.uMap.value = faceTex(n); },
+    blink(dt) {
+      next -= dt; left -= dt;
+      if (next <= 0) { left = 0.12; next = Math.random() < 0.15 ? 0.25 : 2.5 + Math.random() * 3.5; }
+      head.material.uniforms.uBlink.value = left > 0 && !NO_BLINK.has(shown) ? 1 : 0;
+    } };
   return man;
 }
 

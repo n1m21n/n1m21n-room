@@ -26,7 +26,7 @@ export const SAX_AT = { pos: [-0.09, 1.2, 0.24] };
 const SAX_PTS = [[0, 1.528, 0.2], [-0.004, 1.5, 0.245], [-0.018, 1.46, 0.27], [-0.034, 1.4, 0.268], [-0.058, 1.22, 0.258], [-0.078, 1.04, 0.244],
   [-0.092, 0.96, 0.228], [-0.13, 0.935, 0.222], [-0.166, 0.972, 0.226], [-0.182, 1.06, 0.236], [-0.188, 1.12, 0.246]];
 // hands (his frame): left on the upper stack, right on the lower; palm contact points beside the tube
-export const SAX_HANDS = { handL: [0.0, 1.345, 0.272], handR: [-0.1, 1.15, 0.252] };
+export const SAX_HANDS = { handL: [-0.02, 1.36, 0.305], handR: [-0.1, 1.15, 0.252] };
 export function sax() {
   const g = new THREE.Group(); g.name = 'sax';
   const O = V(...SAX_AT.pos), pts = SAX_PTS.map(p => V(...p).sub(O));

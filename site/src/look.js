@@ -13,6 +13,8 @@ export const shared = {
   uLamp: { value: 0 },                                   // shader pool off until the lamp station; floor decal carries it
   uShadeCol: { value: new THREE.Color('#140B52') },
   uWarm: { value: new THREE.Color('#FFD27A') },
+  uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
+  uBlink: { value: 0 }, uLid: { value: null },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -110,7 +112,8 @@ export const fading = new Set();
 
 export const toonFrag = /* glsl */`
   uniform vec3 uColor; uniform sampler2D uMap; uniform float uHasMap; uniform float uUnlit;
-  uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm;
+  uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
+  uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
@@ -122,6 +125,7 @@ export const toonFrag = /* glsl */`
     vec2 uv = vUv;
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
+    if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
     if (uUnlit > 0.5) { gl_FragColor = vec4(base,1.0); return; }
     if (uMat > 0.5) base = material(base, vRest * uMatScale, normalize(vON));
     vec3 n = normalize(vN);
@@ -132,6 +136,7 @@ export const toonFrag = /* glsl */`
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
+    c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;

@@ -8,6 +8,7 @@ import { mesh, shared } from './look.js';
 import { PAL } from './textures.js';
 
 export const NATURE = { x: -12, z: 0, w: 6, d: 6, h: 3.4 };
+export const NATURE_EAST_WALL = -8.5; // east separator from the house; -x, +z, -z are endless
 export const SCENES = ['forest', 'ocean', 'rain', 'aurora', 'desert', 'meadow'];
 export const SCENE_DOT = { forest: '#2E9E5B', ocean: '#2E3BDB', rain: '#B8B5F0', aurora: '#3FC1B0', desert: '#F2643A', meadow: '#F6E27A' };
 const X0 = NATURE.x - NATURE.w / 2, X1 = NATURE.x + NATURE.w / 2, Z0 = NATURE.z - NATURE.d / 2, Z1 = NATURE.z + NATURE.d / 2;
@@ -135,22 +136,26 @@ export function buildNature({ walls, solid }) {
   const g = new THREE.Group(); g.name = 'nature room';
   const u = { uTime: shared.uTime, uBoil: shared.uBoil, uA: { value: 0 }, uB: { value: 0 }, uMix: { value: 0 }, uEye: { value: new THREE.Vector3(NATURE.x, 1.55, NATURE.z) }, uC: { value: new THREE.Vector2(NATURE.x, NATURE.z) } };
   const mat = new THREE.ShaderMaterial({ uniforms: u, vertexShader: vert, fragmentShader: frag });
-  const { w, d, h } = NATURE;
-  // six inward faces (plain planes, front side in): walls stop the camera arm, the floor takes taps
+  // Endless sky + ground enclosure: follows the player's (x, z) seamlessly so he can walk infinitely
+  // in -x, +z, -z across the procedural biomes with no bounding walls (only the east house separator).
+  const dome = new THREE.Group(); dome.name = 'nature dome';
+  const EW = 84, ED = 84, EH = 26;
   const face = (W, H, pos, rot, kind) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(W, H), mat); m.position.set(...pos); m.rotation.set(...rot); m.userData.phys = 'none';
-    if (kind === 'wall') { m.userData.wall = true; m.userData.arm = true; m.userData.hall = true; walls.push(m); }
     if (kind === 'floor') m.userData.floor = true;
     m.onBeforeRender = (r, s, cam) => u.uEye.value.setFromMatrixPosition(cam.matrixWorld);
-    g.add(m); return m;
+    dome.add(m); return m;
   };
-  face(w, h, [NATURE.x, h / 2, Z0], [0, 0, 0], 'wall');
-  face(w, h, [NATURE.x, h / 2, Z1], [0, Math.PI, 0], 'wall');
-  face(d, h, [X0, h / 2, NATURE.z], [0, Math.PI / 2, 0], 'wall');
-  face(d, h, [X1, h / 2, NATURE.z], [0, -Math.PI / 2, 0], 'wall');
-  face(w, d, [NATURE.x, 0.001, NATURE.z], [-Math.PI / 2, 0, 0], 'floor');
-  face(w, d, [NATURE.x, h, NATURE.z], [Math.PI / 2, 0, 0], 'ceil');
-  for (const b of [[X0 - 0.1, Z0 - 0.1, X1 + 0.1, Z0], [X0 - 0.1, Z1, X1 + 0.1, Z1 + 0.1], [X0 - 0.1, Z0, X0, Z1], [X1, Z0, X1 + 0.1, Z1]]) solid(...b);
+  face(EW, EH, [0, EH / 2, -ED / 2], [0, 0, 0], 'sky');
+  face(EW, EH, [0, EH / 2,  ED / 2], [0, Math.PI, 0], 'sky');
+  face(ED, EH, [-EW / 2, EH / 2, 0], [0, Math.PI / 2, 0], 'sky');
+  face(ED, EH, [ EW / 2, EH / 2, 0], [0, -Math.PI / 2, 0], 'sky');
+  face(EW, ED, [0, 0.001, 0], [-Math.PI / 2, 0, 0], 'floor');
+  face(EW, ED, [0, EH, 0], [Math.PI / 2, 0, 0], 'ceil');
+  dome.position.set(NATURE.x, 0, NATURE.z);
+  g.add(dome);
+  // Only one subtle east boundary separating the endless nature expanse from the house at x = -4
+  solid(NATURE_EAST_WALL, -400, NATURE_EAST_WALL + 0.2, 400);
 
   // the projector: a low ink puck in the middle with a glowing lens on top (tap it for the next scene)
   const proj = new THREE.Group(); proj.name = 'projector';
@@ -169,10 +174,11 @@ export function buildNature({ walls, solid }) {
   const hourNow = () => Math.floor(Date.now() / 3600e3);
   const sceneNow = () => { const hr = hourNow(); if (hr !== nudgeHour) nudge = 0; return (hr + nudge) % SCENES.length; };
   function next() { nudgeHour = hourNow(); nudge++; }
-  const inside = p => p.x > X0 && p.x < X1 && p.z > Z0 && p.z < Z1;
+  const inside = p => p.x < NATURE_EAST_WALL;
   function update(dt, p) {
-    const near = Math.abs(p.x - NATURE.x) < NATURE.w && Math.abs(p.z - NATURE.z) < NATURE.d;
-    g.visible = near;                                                  // the shader only runs when he is in (or by) it
+    const inN = inside(p);
+    g.visible = inN;                                                   // the shader only runs when he is in the endless nature expanse
+    if (inN) dome.position.set(p.x, 0, p.z);                           // horizon follows him infinitely in every direction
     const want = sceneNow();
     if (cur < 0) { cur = want; u.uA.value = want; }
     if (want !== cur && mixT >= 1) { u.uB.value = want; mixT = 0; }

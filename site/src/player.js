@@ -118,10 +118,12 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       const ss = s * sg;
       set('thigh' + side, ss * amp * 0.9 + run * 0.15);
       set('shin' + side, -(0.08 + Math.max(0, Math.sin(st.phase * sg + 1.3)) * (0.5 + 0.7 * run)) * a);
-      set('foot' + side, Math.max(0, -ss) * 0.25 * a);
+      set('foot' + side, (Math.max(0, -ss) * 0.25 - Math.max(0, ss) ** 3 * 0.22) * a);   // toe-off behind, heel strike (toe up) in front
       set('upperarm' + side, -ss * amp * 0.8, 0, (side === 'L' ? 1 : -1) * (0.04 + 0.16 * run) + (posture?.state.deltas['upperarm' + side]?.[2] || 0));   // +z on the left = out: hands clear the thighs
       set('forearm' + side, 0.15 + (0.25 + 0.9 * run) * a + Math.max(0, -ss) * 0.2 * a);
-      set('hand' + side, -0.1);
+      const lag = -Math.sin(st.phase - 0.7) * sg * amp * 0.8;                     // where the arm was a beat ago: the wrist trails it
+      set('hand' + side, -0.1 - (lag + ss * amp * 0.8) * 0.35);
+      set('shoulder' + side, 0);
     }
     const pState = posture ? posture.step(dt, t, { pos, heading: st.heading, speed: sp, seated: null }) : null;
     const breathe = pState ? 0 : Math.sin(t * 1.6) * 0.02 * (1 - a);
@@ -130,13 +132,18 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     const dChest = pState ? pState.deltas.chest : [-breathe, 0, 0];
     const dNeck  = pState ? pState.deltas.neck  : [0, 0, 0];
     const dHead  = pState ? pState.deltas.head  : [0, 0, 0];
-    set('hips', dHips[0] * (1 - a), s * 0.08 * a + dHips[1] * (1 - a), dHips[2] * (1 - a));
-    set('spine', 0.04 + run * 0.12 + dSpine[0] * (1 - a * 0.5), -s * 0.06 * a + dSpine[1] * (1 - a), dSpine[2] * (1 - a));
+    // lean into a start, rock back on a stop (smoothed acceleration)
+    st.acc = (st.acc || 0) + ((sp - (st.lastSp ?? sp)) / Math.max(dt, 1e-3) - (st.acc || 0)) * Math.min(1, dt * 6); st.lastSp = sp;
+    const lean = THREE.MathUtils.clamp(st.acc * 0.035, -0.08, 0.1);
+    // pelvis: yaw with the stride, and drops on the swinging leg's side as the other one takes his weight
+    set('hips', dHips[0] * (1 - a), s * 0.08 * a + dHips[1] * (1 - a), c * 0.05 * a + dHips[2] * (1 - a));
+    set('spine', 0.04 + run * 0.12 + lean + dSpine[0] * (1 - a * 0.5), -s * 0.06 * a + dSpine[1] * (1 - a), dSpine[2] * (1 - a));
     set('chest', 0.02 + run * 0.08 + dChest[0] * (1 - a * 0.5), -s * 0.08 * a + dChest[1] * (1 - a), dChest[2] * (1 - a));
     set('neck', -run * 0.1 + dNeck[0] * (1 - a * 0.5), dNeck[1] * (1 - a), dNeck[2] * (1 - a));
-    set('head', -run * 0.08 + Math.sin(t * 0.7) * 0.02 * (1 - a) + dHead[0] * (1 - a), Math.sin(t * 0.37) * 0.08 * (1 - a) + dHead[1] * (1 - a), dHead[2] * (1 - a));
+    // the head stays level and looks where he goes: it undoes the torso's twist, roll and the start / stop lean
+    set('head', -run * 0.08 - lean * 0.7 + Math.sin(t * 0.7) * 0.02 * (1 - a) + dHead[0] * (1 - a), s * 0.12 * a + Math.sin(t * 0.37) * 0.08 * (1 - a) + dHead[1] * (1 - a), -c * 0.04 * a + dHead[2] * (1 - a));
     if (pState?.face) { const sh = posture.shownFace(pState.face); if (sh !== st.faceNow) { man.face(sh); st.faceNow = sh; } }
-    man.root.position.y = -Math.abs(c) * 0.025 * a * (1 + run);
+    man.root.position.y = -Math.abs(s) * 0.025 * a * (1 + run);                 // lowest with the legs apart, highest passing over the planted foot
     relaxHands(B, run > 0.5 ? 'fist' : 'relax');
     if (pState) curlFingers(B, pState.deltas.fingers + pState.deltas.fingersT);
     plant();

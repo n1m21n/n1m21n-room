@@ -112,8 +112,8 @@ export function makeRoutine({ player, spots, toast, idleAfter = 120, utility = n
     going = true;
     player.goTo(target[0], target[1], { face, done: () => { if (going) { going = false; s.start(); } } });
   }
-  // arriving: he's already at it, no walk
-  function arrive() { const w = planned(); begin(w, { walk: false }); return `${istClock()} in india · ${SAY[w]}`; }
+  // arriving: he's already at it, no walk (uses the active sim brain when available)
+  function arrive() { const w = (chooser && chooser.next(null, spots)) || planned(); begin(w, { walk: false }); return `${istClock()} in india · ${SAY[w] || w}`; }
 
   // Pure Utility AI loop: continuously decay/restore motives; when idle, evaluate affordances every 3-4 seconds
   let acc = 0;
