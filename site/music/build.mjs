@@ -140,7 +140,7 @@ const crumbs = (trail, url) => ld({ '@context': 'https://schema.org', '@type': '
 // and listen_elsewhere events through gtag when it is present
 const ga = id => `<script>addEventListener('load',function(){setTimeout(function(){var s=document.createElement('script');s.async=true;s.src='https://www.googletagmanager.com/gtag/js?id=${id}';document.head.appendChild(s)},1500)});window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','${id}');</script>\n`;
 const themeStyle = th => th ? ` style="--g:${th.ground};--s:${th.surface};--i:${th.ink};--m:${th.muted};--a:${th.accent};--at:${th.accent_text};--oa:${th.on_accent};--l:${th.label};--lr:${th.label_ring}" data-scheme="${th.scheme}"` : '';
-function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = '', md = true, ogExtra = '' }) {
+function page({ title, desc, url, image, body, jsonld, theme, trail = [], cls = '', md = true, oembed = false, ogExtra = '' }) {
   const ogType = url === '/bio/' ? 'profile' : url === '/music/' || url === '/art/' || url === '/music/catalogue/' ? 'website' : url.split('/').length > 4 ? 'music.song' : 'music.album';
   return `<!doctype html>
 <html lang="en">
@@ -168,7 +168,7 @@ ${ogExtra}<meta name="twitter:card" content="summary_large_image">
 <link rel="alternate" type="application/json" title="Catalogue" href="/music/catalogue.json">
 <link rel="alternate" type="application/rss+xml" title="Audio feed" href="/feed.xml">
 <link rel="alternate" type="application/feed+json" title="Audio feed (JSON)" href="/feed.json">
-${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown" href="${url}index.md">\n` : ''}<link rel="alternate" type="text/plain" title="Plain-text guide for language models" href="/llms.txt">
+${oembed ? `<link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${SITE}${url}oembed.json">\n` : ''}${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown" href="${url}index.md">\n` : ''}<link rel="alternate" type="text/plain" title="Plain-text guide for language models" href="/llms.txt">
 <link rel="alternate" type="text/plain" title="Full catalogue for language models" href="/llms-full.txt">
 ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -250,7 +250,7 @@ ${listen(albumUrl(a), a.links, a.title)}
   const stream = onSvc.length ? ` Stream on ${onSvc.length > 1 ? onSvc.slice(0, -1).join(', ') + ' and ' + onSvc.at(-1) : onSvc[0]}.` : '';
   const desc = clip(`${a.title}, ${kindLabel(a).replace(' · special edition', ' (special edition)').toLowerCase()} by Naman (n1m21n), ${a.released.slice(0, 4)}.${stream}${a.about ? ' ' + a.about.split('\n')[0] : ''}`);
   const ogExtra = `<meta property="music:musician" content="${SITE}/music/">\n<meta property="music:release_date" content="${esc(a.released)}">\n` + a.tracks.map(t => `<meta property="music:song" content="${SITE}${trackUrl(a, t)}">`).join('\n') + '\n';
-  return page({ title: `${a.title} (${a.released.slice(0, 4)}) · ${kindLabel(a).split(' · ')[0].toLowerCase()} by Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]], ogExtra });
+  return page({ title: `${a.title} (${a.released.slice(0, 4)}) · ${kindLabel(a).split(' · ')[0].toLowerCase()} by Naman (n1m21n)`, desc, url: albumUrl(a), image: `media/covers/${a.id}-og.jpg`, body, jsonld: albumLd(a), theme: th, trail: [[a.title, albumUrl(a)]], oembed: true, ogExtra });
 }
 
 // ---------- track page
@@ -295,7 +295,7 @@ ${listen(trackUrl(a, t), t.links, t.title)}
   const desc = `${t.title} by ${artistLine(t)}, track ${t.n} on ${a.title} (${a.released.slice(0, 4)}), ${fmt(t.dur)}.${t.isrc ? ` ISRC ${t.isrc}.` : ''} Listen and download.`;
   const json = { '@context': 'https://schema.org', ...recordingLd(a, t, true) };
   const ogExtra = `<meta property="music:musician" content="${SITE}/music/">\n<meta property="music:album" content="${SITE}${albumUrl(a)}">\n<meta property="music:album:track" content="${t.n}">\n<meta property="music:duration" content="${Math.round(t.dur)}">\n<meta property="og:audio" content="${SITE}/${esc(t.src)}">\n<meta property="og:audio:type" content="audio/mp4">\n`;
-  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th, trail: [[a.title, albumUrl(a)], [t.title, trackUrl(a, t)]], ogExtra });
+  return page({ title: `${t.title} · ${a.title} · Naman (n1m21n)`, desc, url: trackUrl(a, t), image: `media/covers/${a.id}-og.jpg`, body, jsonld: json, theme: th, trail: [[a.title, albumUrl(a)], [t.title, trackUrl(a, t)]], oembed: true, ogExtra });
 }
 
 // ---------- library
@@ -558,6 +558,35 @@ function llmsMusic() {
   return lines.join('\n');
 }
 
+// ---------- oEmbed + minimal iframe player
+function embedPage(a, t) {
+  const th = themes[a.id];
+  const tr = t || a.tracks[0];
+  const u = t ? trackUrl(a, t) : albumUrl(a);
+  const heading = t ? t.title : a.title;
+  const sub = t ? `${artistLine(t)} · ${a.title}` : `${a.artist} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${esc(heading)} · Naman (n1m21n)</title><meta name="robots" content="noindex">
+<style>*{box-sizing:border-box;margin:0}body{font:14px/1.35 system-ui,-apple-system,sans-serif;background:var(--g,#111);color:var(--i,#f5f5f5);padding:12px;display:flex;gap:12px;align-items:center;height:100vh}
+img{width:96px;height:96px;border-radius:6px;object-fit:cover;flex:0 0 auto}.meta{min-width:0;flex:1}h1{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+p{font-size:12px;opacity:.75;margin:2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}audio{width:100%;height:34px}
+a{color:inherit;text-decoration:none}a:hover{text-decoration:underline}</style></head>
+<body${themeStyle(th)}><a href="${SITE}${u}" target="_blank" rel="noopener"><img src="/${esc(a.cover['400'])}" alt="${esc(a.title)} cover"></a>
+<div class="meta"><h1><a href="${SITE}${u}" target="_blank" rel="noopener">${esc(heading)}</a></h1><p>${esc(sub)}</p>
+<audio controls preload="none" src="/${esc(tr.src)}"></audio></div></body></html>`;
+}
+function oembedData(a, t) {
+  const u = t ? trackUrl(a, t) : albumUrl(a);
+  const title = t ? `${t.title} · ${a.title} · Naman (n1m21n)` : `${a.title} · Naman (n1m21n)`;
+  return {
+    version: '1.0', type: 'rich', provider_name: 'n1m21n', provider_url: `${SITE}/music/`,
+    author_name: 'Naman (n1m21n)', author_url: `${SITE}/music/`, title,
+    thumbnail_url: `${SITE}/media/covers/${a.id}-og.jpg`, thumbnail_width: 1200, thumbnail_height: 630,
+    width: 520, height: 140,
+    html: `<iframe src="${SITE}${u}embed/" width="100%" height="140" frameborder="0" allow="autoplay" loading="lazy" title="${esc(title)}"></iframe>`,
+  };
+}
+
 // ---------- write
 function write(rel, s) { const f = path.join(PUB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s)); }
 for (const d of fs.readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory()) fs.rmSync(path.join(OUT, d.name), { recursive: true });
@@ -567,8 +596,14 @@ write('art/index.html', artPage());
 write('music/index.html', libraryPage());
 write('music/catalogue/index.html', cataloguePage());
 albums.forEach((a, i) => {
-  write(`music/${a.id}/index.html`, albumPage(a, i)); write(`music/${a.id}/index.md`, albumMd(a)); urls.push(albumUrl(a));
-  for (const t of a.tracks) { write(`music/${a.id}/${t.id}/index.html`, trackPage(a, t)); write(`music/${a.id}/${t.id}/index.md`, trackMd(a, t)); urls.push(trackUrl(a, t)); }
+  write(`music/${a.id}/index.html`, albumPage(a, i)); write(`music/${a.id}/index.md`, albumMd(a));
+  write(`music/${a.id}/oembed.json`, oembedData(a)); write(`music/${a.id}/embed/index.html`, embedPage(a));
+  urls.push(albumUrl(a));
+  for (const t of a.tracks) {
+    write(`music/${a.id}/${t.id}/index.html`, trackPage(a, t)); write(`music/${a.id}/${t.id}/index.md`, trackMd(a, t));
+    write(`music/${a.id}/${t.id}/oembed.json`, oembedData(a, t)); write(`music/${a.id}/${t.id}/embed/index.html`, embedPage(a, t));
+    urls.push(trackUrl(a, t));
+  }
 });
 write('music/catalogue.json', catalogue());
 for (const f of ['music.css', 'app.js']) if (fs.existsSync(path.join(HERE, f))) fs.copyFileSync(path.join(HERE, f), path.join(OUT, f));

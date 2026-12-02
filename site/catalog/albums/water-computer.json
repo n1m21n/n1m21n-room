@@ -194,7 +194,7 @@
    "bpm": {
     "value": 123,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "A minor",
@@ -660,5 +660,6 @@
   "licence": "owner",
   "licence_url": "owner",
   "musicbrainz": "owner"
- }
+ },
+ "wikidata": "https://www.wikidata.org/wiki/Q142355134"
 }
