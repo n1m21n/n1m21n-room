@@ -348,7 +348,7 @@
    "bpm": {
     "value": 118,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "A minor",
@@ -502,7 +502,7 @@
    "bpm": {
     "value": 118,
     "estimate": true,
-    "regularity": 1.0
+    "regularity": 1
    },
    "key": {
     "value": "C# major",
@@ -1124,5 +1124,6 @@
   "musicbrainz": "owner",
   "internet_archive": "owner"
  },
- "internet_archive": "https://archive.org/details/n1m21n-it-s-alchemy"
+ "internet_archive": "https://archive.org/details/n1m21n-it-s-alchemy",
+ "wikidata": "https://www.wikidata.org/wiki/Q142359373"
 }
