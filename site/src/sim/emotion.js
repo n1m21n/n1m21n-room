@@ -51,9 +51,17 @@ export function makeEmotionPicker({ rng, inst, def = EMOTIONS, minHold = 4 } = {
     const e = def[name]; if (!e) return;
     transient = name; transientLeft = e.hold || 1.2; heldFor = 0;
   }
+  // Top-2 continuous blended emotions at the current 5D affect point (e.g. 62% curious + 38% restless)
+  function blend(state, T = 0.06) {
+    const dist = distribution(state, T);
+    const top = Object.entries(dist).sort((a, b) => b[1] - a[1]).slice(0, 2);
+    const sum = top.reduce((s, [, w]) => s + w, 0) || 1;
+    return top.map(([name, w]) => ({ name, weight: +(w / sum).toFixed(2) }));
+  }
+
   const faceOf = n => FACE_MAP[n] || 'neutral';
   return {
-    pick, trigger, distribution, faceOf,
+    pick, trigger, distribution, blend, faceOf,
     get current() { return transient || current; },
     set current(v) { if (def[v]) { current = v; heldFor = 0; } },
     names,

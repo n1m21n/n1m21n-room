@@ -62,8 +62,29 @@ const sig = c => JSON.stringify(c.days.map(d => [d.n, d.v, d.s, d.erratic]));
   const t1 = LIFE_EPOCH_MS + 9 * 86400e3 + 11 * 3600e3, t2 = t1 + 5 * 3600e3;
   const a = makeLife(), b = makeLife(); a.at(t2); const sa = JSON.stringify(a.at(t2).debug().motives), sb = JSON.stringify((b.at(t1), b.at(t2)).debug().motives);
   ok(sa === sb, 'two visitors at different times agree on the same moment');
-  const c = mk({ seed: 2026, withGrid: false }); c.advance(7 * 1440); const snap = c.snapshot(); const d = makeLife({ checkpoints: { snaps: [snap] } }); const e = makeLife();
+  const c = mk({ seed: 2026, withGrid: true }); c.advance(7 * 1440); const snap = c.snapshot(); const d = makeLife({ checkpoints: { snaps: [snap] } }); const e = makeLife();
   ok(JSON.stringify(d.at(LIFE_EPOCH_MS + 12 * 86400e3).debug().motives) === JSON.stringify(e.at(LIFE_EPOCH_MS + 12 * 86400e3).debug().motives), 'checkpoint resume equals full replay'); }
+
+// neural brain, solidified reward function, and spatial awareness
+{ const { computeReward } = await import('../src/sim/reward.js');
+  const { OBS_DIM } = await import('../src/sim/brain.js');
+  const c = makeSimCore({ seed: 42, withGrid: true });
+  const obs = c.observe();
+  ok(obs.length === OBS_DIM && obs.every(Number.isFinite), 'neural observation vector finite and exact dim');
+  ok(c.brain.trained === true, 'neural brain loaded trained PPO weights');
+  c.advance(1440 * 2);
+  ok(c.reward.count > 20 && Number.isFinite(c.reward.rolling), 'solidified reward tracker records finite rewards');
+  const sp = c.spatial.sense();
+  ok(sp.visitedFraction > 0 && Number.isFinite(sp.openness) && Number.isFinite(sp.security), 'spatial awareness tracks world visits and metrics');
+  const tgt = c.spatial.pickRoamTarget(c.spatial.pos, c.affect);
+  ok(tgt && Number.isFinite(tgt.x) && Number.isFinite(tgt.z), 'free-roam target selection works');
+  const rGood = computeReward({ motives: { energy: 0.2, hunger: 0.2, bladder: 0.5, hygiene: 0.7, fun: 0.6, focus: 0.6, social: 0.6 }, affect: { valence: 0.4, stress: 0.4 }, tMin: 1200 },
+                              { motives: { energy: 0.2, hunger: 0.9, bladder: 0.5, hygiene: 0.7, fun: 0.7, focus: 0.7, social: 0.6 }, affect: { valence: 0.65, stress: 0.25 }, tMin: 1215 },
+                              { act: 'eat', actDef: ACTIVITIES.eat, outcome: 'ok', noveltyGain: 0.3 });
+  const rOversleep = computeReward({ motives: { energy: 0.8, hunger: 0.7, bladder: 0.7, hygiene: 0.7, fun: 0.7, focus: 0.7, social: 0.7 }, affect: { valence: 0.7, stress: 0.1 }, tMin: 720 },
+                                   { motives: { energy: 0.9, hunger: 0.5, bladder: 0.5, hygiene: 0.7, fun: 0.6, focus: 0.7, social: 0.6 }, affect: { valence: 0.65, stress: 0.1 }, tMin: 900 },
+                                   { act: 'sleep', actDef: ACTIVITIES.sleep, outcome: 'ok', sleepMinToday: 600 });
+  ok(rGood.total > 0 && rGood.total > rOversleep.total, 'reward function rewards need satisfaction over daytime oversleep'); }
 
 // data sanity: legacy tables intact, 22 emotions, every chain act exists
 ok(Object.keys(EMOTIONS).length >= 22, '22 emotions'); ok(Object.keys(POSTURE_MATRIX_LEGACY).length >= 8, 'legacy matrix present');

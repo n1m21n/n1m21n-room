@@ -48,15 +48,22 @@ export function makeVoices(ctx, dest) {
     const g = ctx.createGain(), lv = drum ? 0.55 * v : 0.12 + 0.55 * v * v;
     const wind = !!e.loop, rel = drum ? 0 : wind ? 0.18 : name === 'piano' ? 0.35 : 0.25;
     let end;                                                    // audio time the note is silent
-    if (wind) {                                                 // breath in, hold on the loop, breathe out
+    if (wind) {                                                 // breath in, hold on the loop with gentle vibrato, breathe out
       s.loop = true; s.loopStart = start + e.loop[0]; s.loopEnd = start + e.loop[1];
       end = t + Math.max(0.12, d) + rel;
       g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(lv, t + 0.05);
       g.gain.setValueAtTime(lv, end - rel); g.gain.linearRampToValueAtTime(0.0001, end);
+      if (d > 0.32 && s.detune) {                               // expressive breath vibrato fades in on sustained notes
+        const lfo = ctx.createOscillator(), lg = ctx.createGain();
+        lfo.frequency.value = 4.8 + v * 1.4;
+        lg.gain.setValueAtTime(0, t); lg.gain.linearRampToValueAtTime(10 + v * 10, t + 0.28);
+        lfo.connect(lg).connect(s.detune); lfo.start(t); lfo.stop(end + 0.05);
+      }
       s.start(t, start);
     } else {
       const ring = len / rate;                                  // the slice's own length at this pitch
       end = drum ? t + ring : t + Math.min(ring, Math.max(0.15, d) + rel);
+      if (!drum && s.detune) s.detune.value = (Math.random() - 0.5) * 4; // subtle acoustic warmth
       g.gain.setValueAtTime(lv, t);
       if (!drum && end < t + ring) { g.gain.setValueAtTime(lv, end - rel); g.gain.exponentialRampToValueAtTime(0.0005, end); }
       s.start(t, start, len);

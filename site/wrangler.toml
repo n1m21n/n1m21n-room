@@ -8,3 +8,6 @@ binding = "DB"
 database_name = "naman-room-nudges"
 database_id = "0f031eee-9a17-477f-a28c-8f3bc1323066"
 migrations_dir = "migrations"
+
+[ai]
+binding = "AI"
