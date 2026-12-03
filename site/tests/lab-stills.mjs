@@ -7,8 +7,9 @@ import fs from 'node:fs';
 import { start, run, arg, ROOT } from './lib/harness.mjs';
 
 // --units=1bhk,2bhk renders whole units instead (sheets units-<kind>.png)
-const UNITS = arg('units') ? arg('units').split(',') : null;
-const TYPES = UNITS ? UNITS.map(u => 'unit-' + u) : (arg('types') || 'living,bedroom,kitchen,bathroom,study,hall').split(',');
+const UNITS = arg('units') ? arg('units').split(',') : null, BLDS = arg('buildings') ? arg('buildings').split(',') : null, CUT = arg('interiors') || null;
+// --buildings=walkup,any [--interiors=1] renders buildings (sheets buildings-<kind>[-cut].png)
+const TYPES = BLDS ? BLDS.map(k => 'bld-' + k + (CUT != null ? '-cut' : '')) : UNITS ? UNITS.map(u => 'unit-' + u) : (arg('types') || 'living,bedroom,kitchen,bathroom,study,hall').split(',');
 const SEEDS = arg('seeds') || '1-12';
 const STILLS = path.resolve(ROOT, '../build-cache/review/stills'), SHEETS = path.resolve(ROOT, '../build-cache/review/sheets');
 run(async () => {
@@ -18,17 +19,19 @@ run(async () => {
     const page = await ctx.browser.newPage(), errs = [];
     page.on('pageerror', e => errs.push(String(e.message || e)));
     page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
-    await page.goto(`${ctx.url}/lab.html?${t.startsWith('unit-') ? 'unit=' + t.slice(5) : 'type=' + t}&seeds=${SEEDS}&save=1`);
+    const q = t.startsWith('bld-') ? 'building=' + t.slice(4).replace('-cut', '') + (CUT != null ? '&interiors=' + CUT : '') : t.startsWith('unit-') ? 'unit=' + t.slice(5) : 'type=' + t;
+    await page.goto(`${ctx.url}/lab.html?${q}&seeds=${SEEDS}&save=1`);
     await page.waitForFunction(() => window.lab?.done || false, { timeout: 600000, polling: 500 }).catch(e => errs.push('timeout ' + e.message));
     const plans = await page.evaluate(() => window.lab?.plans || []);
     console.log(t, plans.length, 'rooms', errs.length ? 'ERRORS: ' + errs.slice(0, 3).join(' | ') : '');
     bad += errs.length;
+    if (plans[0]?.meshes != null) for (const p of plans) console.log(`  #${p.seed} ${p.kind} ${p.floors}F meshes ${p.meshes} build ${p.ms}ms`);
     await page.close();
     for (const f of fs.readdirSync(STILLS)) if (new RegExp(`^lab-${t}-(\\d+)\\.png$`).test(f)) {
       const n = +f.match(/(\d+)\.png$/)[1], [a, b] = SEEDS.split('-').map(Number);
       if (n < a || n > (b ?? a)) fs.rmSync(path.join(STILLS, f));                   // stale seeds from an older run
     }
-    execFileSync('python3', [path.resolve(ROOT, '../tools/sheet.py'), path.join(SHEETS, t.startsWith('unit-') ? `units-${t.slice(5)}.png` : `rooms-${t}.png`), path.join(STILLS, `lab-${t}-*.png`), '--title', `${t} - seeds ${SEEDS}`], { stdio: 'inherit' });
+    execFileSync('python3', [path.resolve(ROOT, '../tools/sheet.py'), path.join(SHEETS, t.startsWith('bld-') ? `buildings-${t.slice(4)}.png` : t.startsWith('unit-') ? `units-${t.slice(5)}.png` : `rooms-${t}.png`), path.join(STILLS, `lab-${t}-*.png`), '--title', `${t} - seeds ${SEEDS}`], { stdio: 'inherit' });
   }
   await ctx.close();
   return bad;

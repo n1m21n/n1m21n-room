@@ -1,0 +1,303 @@
+// Seeded buildings: units stacked into floors around a stair core, wrapped in a facade cut from the units' real
+// windows. Every floor of a column shares one unit layout (so windows stack like a real building) and is furnished with
+// its own seed. Interiors are built only when asked (interiors: 'all' | a floor index | 'none'), so a street of these
+// costs a facade each until someone walks in.
+//
+// Building coords: x across the front, z toward the street (+z = front), y up, ground floor at y = 0.
+import * as THREE from 'three';
+import { rng, childSeed } from '../seed.js';
+import { box, cyl, at, tiledBox, geoPart, bake } from '../parts.js';
+import { finish } from '../finishes.js';
+import { planUnit } from './units.js';
+import { buildUnit } from './build.js';
+import { PAL } from '../../textures.js';
+
+const T = 0.12, SKIN = 0.05, SLAB = 0.3;
+const q = v => Math.round(v * 10) / 10;
+
+export const BUILDING_KINDS = {
+  bungalow: { floors: [1, 1], units: 1, core: false, roof: 'gable', kinds: ['1bhk', '2bhk', 'study'] },
+  house: { floors: [2, 2], units: 1, core: 'side', roof: 'gable', kinds: ['1bhk', '2bhk', 'study'] },
+  walkup: { floors: [3, 5], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', 'study'] },
+  block: { floors: [6, 9], units: 2, core: 'mid', roof: 'flat', kinds: ['2bhk', '3bhk', 'study', '2bhk'] },
+};
+const FACADES = [
+  { kind: 'brick', a: ['#C8553D', '#B5543C', '#D49A62', '#9E4A3A', '#E8C6A0'] },
+  { kind: 'plaster', a: ['#F2E6CF', '#E9D3B0', '#CFE3F7', '#F7C6C0', '#BFD8C8', '#FBF8E8', '#E7E1F5', '#F4D35E'] },
+  { kind: 'concrete', a: ['#C9C2B0', '#B9B4A8', '#D8D2C4'] },
+  { kind: 'tile', a: ['#FBF8E8', '#CFE3F7', '#BFD8C8'] },
+];
+
+// ---------------------------------------------------------------------------------------------------------- plan
+export function planBuilding(seed, opts = {}) {
+  const r = rng(childSeed(seed, 'building'));
+  const kind = opts.kind || r.weighted({ bungalow: 1, house: 2, walkup: 3, block: 2 });
+  const K = BUILDING_KINDS[kind];
+  const floors = opts.floors ?? r.int(K.floors[0], K.floors[1]);
+  const H = q(r.range(2.7, 3.0)), FH = H + SLAB;
+  const unitKind = opts.unitKind || r.pick(K.kinds);
+  const hall = unitKind !== '1bhk';
+  const D = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6));
+  const party = opts.party || [];                                  // sides built against a neighbour: no windows there
+  const coreW = K.core ? q(r.range(2.6, 3.0)) : 0;
+  // columns left to right: [unit] / [unit core] / [unit core unit]
+  const cols = [];
+  const outsideFor = (side) => ['N', 'S', ...side].filter(w => !party.includes(w));
+  if (K.units === 1 && !K.core) cols.push({ type: 'unit', entrance: 'S', outside: outsideFor(['E', 'W']) });
+  else if (K.units === 1) {
+    const left = r.chance(0.5);                                      // the core on one side
+    if (left) cols.push({ type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(['E']) });
+    else cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(['W']) }, { type: 'core' });
+  } else cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(['W']) }, { type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(['E']) });
+  // fix each unit column's layout once (floor 0 proves it furnishes), then lay the columns out side by side
+  let x = 0;
+  cols.forEach((c, i) => {
+    if (c.type === 'unit') {
+      c.layoutSeed = childSeed(seed, 'col' + i);
+      const u0 = planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed });
+      c.layoutAttempt = u0.attempt; c.W = u0.bbox.x1 - u0.bbox.x0; c.unit0 = u0;
+      c.ox = x - u0.bbox.x0; c.oz = -D / 2 - u0.bbox.z0;              // unit coords -> building coords
+    } else c.W = coreW;
+    c.x0 = x; c.x1 = x + c.W; x += c.W + T;
+  });
+  const W = x - T, shift = -W / 2;                                    // centre the footprint on x = 0
+  for (const c of cols) { c.x0 += shift; c.x1 += shift; if (c.ox != null) c.ox += shift; }
+  // the look
+  const fr = r.child('facade'), fam = opts.facade || fr.weighted({ brick: 3, plaster: 4, concrete: 1, tile: 1 });
+  const F = FACADES.find(f => f.kind === fam);
+  const facade = {
+    kind: fam, a: fr.pick(F.a), b: fr.pick(['#FBF8E8', '#E8C6A0', '#C9C2B0']), seed: fr.int(1, 1e6),
+    base: fr.chance(0.6) ? { kind: fr.pick(['concrete', 'brick', 'plaster', 'tile']), a: fr.pick(['#8C8577', '#C9C2B0', '#5A4A6E', '#2A1A9E', '#B5543C']), seed: fr.int(1, 1e6) } : null,
+    trim: fr.pick([PAL.white, '#FBF8E8', PAL.ink, '#2A1A9E', '#C9C2B0']),
+    band: kind === 'walkup' || kind === 'block' ? fr.pick([null, '#C9C2B0', PAL.white, '#8C8577']) : null,
+    roof: fr.pick(['#B5543C', '#5A4A6E', '#2A1A9E', '#8C8577', '#3FC1B0']),
+    door: fr.pick(['#2A1A9E', '#C8553D', PAL.ink, '#3FC1B0', '#F4D35E']),
+    balcony: fr.range(0, kind === 'block' ? 0.7 : 0.5), ac: fr.range(0.1, 0.5), tank: fr.chance(0.6),
+  };
+  return { seed, kind, floors, H, FH, D, W, cols, facade, party, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2, height: floors * FH + (K.roof === 'flat' ? 1.0 : D * 0.35) };
+}
+
+// the unit plan for (floor, column): same layout as floor 0, furnished with its own seed
+export function unitAt(b, f, ci) {
+  const c = b.cols[ci];
+  if (f === 0) return c.unit0;
+  return planUnit(childSeed(b.seed, `f${f}c${ci}`), { kind: c.unit0.kind, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt });
+}
+
+// ---------------------------------------------------------------------------------------------------------- facade
+// a side of the building as a strip: t runs left to right seen from outside, o outward from the outer wall face
+function side(b, s) {
+  const X0 = b.x0 - T - SKIN, X1 = b.x1 + T + SKIN, Z0 = b.z0 - T - SKIN, Z1 = b.z1 + T + SKIN;
+  if (s === 'S') return { len: X1 - X0, ry: 0, P: (t, o) => ({ x: X0 + t, z: b.z1 + T + o }), T: (x, z) => x - X0 };
+  if (s === 'N') return { len: X1 - X0, ry: Math.PI, P: (t, o) => ({ x: X1 - t, z: b.z0 - T - o }), T: (x, z) => X1 - x };
+  if (s === 'E') return { len: Z1 - Z0, ry: Math.PI / 2, P: (t, o) => ({ x: b.x1 + T + o, z: Z1 - t }), T: (x, z) => Z1 - z };
+  return { len: Z1 - Z0, ry: -Math.PI / 2, P: (t, o) => ({ x: b.x0 - T - o, z: Z0 + t }), T: (x, z) => z - Z0 };
+}
+// a room opening (room wall + t) -> the building side's t range
+function openingOnSide(b, sd, c, rect, o) {
+  const ux = v => v + c.ox, uz = v => v + c.oz;
+  const pt = t => (o.wall === 'N' ? [ux(rect.x0 + t), uz(rect.z0)] : o.wall === 'S' ? [ux(rect.x1 - t), uz(rect.z1)] : o.wall === 'E' ? [ux(rect.x1), uz(rect.z0 + t)] : [ux(rect.x0), uz(rect.z1 - t)]);
+  const a = sd.T(...pt(o.t0)), e = sd.T(...pt(o.t1));
+  return { t0: Math.min(a, e), t1: Math.max(a, e), y0: o.y0, y1: o.y1, kind: o.kind };
+}
+// every hole in side s on a floor: unit windows (same every floor) and the core's door / stair windows
+function holes(b, s, f) {
+  const sd = side(b, s), out = [];
+  b.cols.forEach((c, ci) => {
+    if (c.type === 'unit') {
+      for (const m of c.unit0.rooms) for (const o of m.openings) {
+        if (o.kind === 'window' && o.wall === s && m.outside.includes(s)) out.push({ ...openingOnSide(b, sd, c, m.rect, o), room: m.type, ci });
+        if (o.entrance && o.wall === s && f === 0 && m.outside.includes(s)) out.push({ ...openingOnSide(b, sd, c, m.rect, o), kind: 'door', ci });
+      }
+    } else if (s === 'S' || s === 'N') {
+      const mid = sd.T((c.x0 + c.x1) / 2, 0), w = s === 'S' && f === 0 ? 1.4 : 0.7;
+      if (s === 'S' && f === 0) out.push({ t0: mid - w / 2, t1: mid + w / 2, y0: 0, y1: 2.3, kind: 'door', core: true });
+      else if (s === 'S') out.push({ t0: mid - w / 2, t1: mid + w / 2, y0: 0.9, y1: 2.1, kind: 'window', core: true });
+      else out.push({ t0: mid - w / 2, t1: mid + w / 2, y0: b.FH / 2 - 0.2 + 0.0, y1: Math.min(b.FH / 2 + 1.0, b.FH - 0.2), kind: 'window', core: true });
+    }
+  });
+  return out.sort((p, q2) => p.t0 - q2.t0);
+}
+// a strip of wall with holes, texture continuous along it
+function strip(grp, sd, len, y0, y1, hs, fin, depth, o, opt = {}) {
+  const piece = (a, e, p0, p1) => {
+    if (e - a < 0.01 || p1 - p0 < 0.01) return;
+    const m = tiledBox(e - a, p1 - p0, depth, fin.tex, fin.tile, { u0: a, v0: p0, ink: 0.01, own: !!opt.own });
+    const p = sd.P((a + e) / 2, o + depth / 2); m.position.set(p.x, (p0 + p1) / 2, p.z); m.rotation.y = sd.ry; grp.add(m);
+  };
+  let s = 0;
+  for (const h of hs) {
+    const hy0 = y0 + h.y0, hy1 = y0 + h.y1;
+    piece(s, h.t0, y0, y1);
+    piece(h.t0, h.t1, y0, Math.min(y1, hy0)); piece(h.t0, h.t1, Math.max(y0, hy1), y1);
+    s = Math.max(s, h.t1);
+  }
+  piece(s, len, y0, y1);
+}
+
+function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
+  const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;
+  const g = new THREE.Group(), p = sd.P(mid, 0); g.position.set(p.x, y, p.z); g.rotation.y = sd.ry; grp.add(g);
+  const o = SKIN;                                                       // outer face of the skin
+  if (h.kind === 'door') {                                              // the street door of the stair core, with a canopy
+    if (!inner || h.core) {                                            // a flat's own door: its room builds the leaf
+      g.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), 0, h.y1 / 2, -T / 2));
+      g.add(at(box(0.08, 0.3, 0.03, PAL.ink, { ink: 0.003 }), w * 0.3, 1.05, -T / 2 + 0.05));
+    }
+    for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y1 / 2, 0.08, h.y1], [w / 2 + 0.04, h.y1 / 2, 0.08, h.y1]])
+      g.add(at(box(bw, bh, 0.05, F.trim, { ink: 0.005 }), x, yy, o + 0.025));
+    g.add(at(box(w + 0.8, 0.1, 0.9, F.trim, { ink: 0.008 }), 0, h.y1 + 0.25, o + 0.45));
+    g.add(at(box(w + 0.6, 0.15, 0.6, '#8C8577', { ink: 0.006 }), 0, -0.05, o + 0.3));
+    return;
+  }
+  if (!inner) g.add(at(box(w, hh, 0.02, h.lit ? '#F7D774' : h.curtain || '#CFE3F7', { ink: false, unlit: true }), 0, h.y0 + hh / 2, -T / 2 - SKIN / 2));
+  for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y0 + hh / 2, 0.08, hh], [w / 2 + 0.04, h.y0 + hh / 2, 0.08, hh]])
+    g.add(at(box(bw, bh, 0.05, F.trim, { ink: 0.005 }), x, yy, o + 0.025));
+  g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
+  if (inner) return;
+  // things outside some windows: stacked balconies on the front, AC boxes, flower boxes
+  const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`));          // per column: the same every floor
+  const fr2 = r;
+  if (sd.ry === 0 && f > 0 && (h.room === 'living' || h.room === 'bedroom') && cr.f() < F.balcony) {
+    const bw = w + 0.6, bd = 1.0;
+    g.add(at(box(bw, 0.12, bd, '#C9C2B0', { ink: 0.008 }), 0, -0.06, o + bd / 2));
+    if (cr.chance(0.5)) g.add(at(box(bw, 0.9, 0.06, F.trim, { ink: 0.008 }), 0, 0.45, o + bd - 0.03));       // solid parapet
+    else {
+      g.add(at(box(bw, 0.05, 0.05, PAL.ink, { ink: 0.003 }), 0, 0.95, o + bd - 0.03));
+      for (let k = 0; k <= Math.round(bw / 0.14); k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), -bw / 2 + k * bw / Math.round(bw / 0.14), 0.45, o + bd - 0.03));
+    }
+    for (const sx of [-1, 1]) g.add(at(box(0.05, 0.95, bd, PAL.ink, { ink: false }), sx * bw / 2, 0.47, o + bd / 2));
+    if (fr2.chance(0.5)) g.add(at(cyl(0.14, 0.11, 0.26, fr2.pick(['#C8553D', PAL.white, PAL.teal]), { ink: 0.004 }), fr2.range(-bw / 2 + 0.2, bw / 2 - 0.2), 0.13, o + 0.3));
+    if (fr2.chance(0.3)) g.add(at(box(0.5, 0.5, 0.5, fr2.pick(['#5FBF7A', PAL.green]), { ink: 0.005, mat: 'leaf' }), fr2.range(-bw / 2 + 0.3, bw / 2 - 0.3), 0.35, o + 0.4));
+  } else if (fr2.f() < F.ac && h.room !== 'bathroom') {
+    const sx = fr2.pick([-1, 1]);
+    g.add(at(box(0.8, 0.55, 0.32, '#E8E6DF', { ink: 0.006, mat: 'metal' }), sx * (w / 2 + 0.55), h.y0 + 0.2, o + 0.16));
+    const fan = at(cyl(0.2, 0.2, 0.02, '#8C8577', { ink: 0.003 }), sx * (w / 2 + 0.55) + 0.1, h.y0 + 0.22, o + 0.33); fan.rotation.x = Math.PI / 2; g.add(fan);
+  } else if (h.y0 > 0.7 && fr2.chance(0.15)) {
+    g.add(at(box(w, 0.2, 0.22, fr2.pick(['#C8553D', '#8C5A3C', F.trim]), { ink: 0.005 }), 0, h.y0 - 0.16, o + 0.13));
+    for (let k = 0; k < 4; k++) g.add(at(box(0.18, 0.16, 0.16, fr2.pick([PAL.red, PAL.mag, '#5FBF7A', PAL.yellow]), { ink: 0.003, mat: 'leaf' }), -w / 2 + (k + 0.5) * w / 4, h.y0 + 0.02, o + 0.13));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------- core
+function buildCore(grp, b, c, f, cut, fin) {
+  const { FH, H } = b, y = f * FH, Wc = c.x1 - c.x0, lobby = Math.min(4.2, b.D * 0.42), zs = b.z1 - lobby;   // stairs behind the lobby
+  // lobby floor; the stair zone has the flights (none above the top floor)
+  grp.add(at(box(Wc + T, 0.1, lobby + T, '#C9C2B0', { ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, b.z1 - lobby / 2 + T / 2));
+  // front and back walls of the core (the units' walls stop at their own columns), holed like the skin
+  for (const s of ['S', 'N']) {
+    const sd = side(b, s), t0 = sd.T(s === 'S' ? c.x0 - T / 2 : c.x1 + T / 2, 0), len = Wc + T;
+    const hs = holes(b, s, f).filter(h => h.core).map(h => ({ ...h, t0: h.t0 - t0, t1: h.t1 - t0 }));
+    strip(grp, { ry: sd.ry, P: (t, o) => sd.P(t0 + t, o) }, len, y, y + (cut ? Math.min(1.0, H) : H), hs, fin, T, -T);
+  }
+  if (f === 0) grp.add(at(box(Wc + T, 0.1, zs - b.z0, '#C9C2B0', { ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, (b.z0 + zs) / 2));
+  if (f < b.floors - 1 || b.roofAccess) {
+    const n = Math.ceil(FH / 2 / 0.18), rise = FH / 2 / n, fw = (Wc - 0.08) / 2, run = Math.min(0.27, (zs - b.z0 - 1.1) / n);
+    const land = zs - n * run;                                                 // the half landing at the back
+    for (let i = 0; i < n; i++) {
+      grp.add(at(box(fw, rise, run, '#D8D2C4', { ink: 0.004 }), c.x0 + fw / 2, y + (i + 0.5) * rise, zs - (i + 0.5) * run));
+      grp.add(at(box(fw, rise, run, '#D8D2C4', { ink: 0.004 }), c.x1 - fw / 2, y + FH / 2 + (i + 0.5) * rise, land + (i + 0.5) * run));
+    }
+    grp.add(at(box(Wc, 0.15, land - b.z0, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y + FH / 2 - 0.075, (b.z0 + land) / 2));
+    grp.add(at(box(0.06, FH, n * run, '#8C8577', { ink: 0.004 }), (c.x0 + c.x1) / 2, y + FH / 2, zs - n * run / 2));   // the wall between flights
+  }
+  // side linings over the units' walls: core paint, holes for the flat doors
+  const top = cut ? Math.min(1.0, H) : H;
+  for (const sideX of ['W', 'E']) {
+    const x = sideX === 'W' ? c.x0 : c.x1;
+    const sd = { ry: sideX === 'W' ? Math.PI / 2 : -Math.PI / 2, P: (t, o) => ({ x: sideX === 'W' ? x + o : x - o, z: sideX === 'W' ? b.z1 - t : b.z0 + t }) };
+    const hs = [];
+    for (const u of b.cols) if (u.type === 'unit') for (const m of u.unit0.rooms) for (const o of m.openings) if (o.entrance && Math.abs((sideX === 'W' ? m.rect.x1 + u.ox + T : m.rect.x0 + u.ox - T) - x) < 0.05) {
+      const z0 = (o.wall === 'E' ? m.rect.z0 + o.t0 : m.rect.z1 - o.t1) + u.oz, z1 = (o.wall === 'E' ? m.rect.z0 + o.t1 : m.rect.z1 - o.t0) + u.oz;
+      hs.push(sideX === 'W' ? { t0: b.z1 - z1, t1: b.z1 - z0, y0: 0, y1: 2.1 } : { t0: z0 - b.z0, t1: z1 - b.z0, y0: 0, y1: 2.1 });
+    }
+    strip(grp, sd, b.D, y, y + top, hs.sort((p, q2) => p.t0 - q2.t0), fin, 0.02, 0);
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------- roofs
+function gableRoof(grp, b, F) {
+  const y = b.floors * b.FH - SLAB, ov = 0.45, Wr = b.W + 2 * T + 2 * ov, half = b.D / 2 + T + ov, pitch = 0.55, rise = (b.D / 2 + T) * Math.tan(pitch);
+  for (const sz of [-1, 1]) {
+    const len = half / Math.cos(pitch), m = box(Wr, 0.14, len, F.roof, { ink: 0.012, mat: 'clay' });
+    m.position.set(0, y + (rise - ov * Math.tan(pitch)) / 2 + 0.08, sz * half / 2); m.rotation.x = sz * pitch; grp.add(m);
+  }
+  // the two gable triangles in facade skin
+  const sh = new THREE.Shape();
+  sh.moveTo(-b.D / 2 - T - SKIN, 0); sh.lineTo(b.D / 2 + T + SKIN, 0); sh.lineTo(0, rise + 0.05); sh.closePath();
+  const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false });
+  for (const sx of [-1, 1]) {
+    const m = geoPart(geo.clone(), F.a, { ink: 0.01 }); m.rotation.y = Math.PI / 2; m.position.set(sx > 0 ? b.x1 + T + SKIN - 0.1 : b.x0 - T - SKIN, y, 0); grp.add(m);
+  }
+  grp.add(at(box(Wr, 0.1, 0.1, F.trim, { ink: 0.006 }), 0, y + rise + 0.16, 0));
+}
+function flatRoof(grp, b, F, fin, r) {
+  const y = b.floors * b.FH - SLAB;
+  grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { ink: 0.01 }), 0, y + SLAB / 2, 0));
+  for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y + SLAB, y + SLAB + 0.9, [], fin, 0.15, -0.15); }
+  const core = b.cols.find(c => c.type === 'core');
+  if (core) {                                                                  // stair bulkhead + door to the roof
+    const zs = b.z1 - Math.min(4.2, b.D * 0.42), cw = core.x1 - core.x0 + 2 * T, cd = zs - b.z0 + 2 * T;
+    grp.add(at(box(cw, 2.4, cd, F.a, { ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
+    grp.add(at(box(0.8, 2.0, 0.05, F.door, { ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
+    if (F.tank) {                                                              // a water tank on legs, wood or plastic
+      const wood = r.chance(0.5), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + 2.4;
+      for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) grp.add(at(box(0.08, 0.8, 0.08, PAL.ink, { ink: false }), tx + lx, ty + 0.4, tz + lz));
+      grp.add(at(cyl(0.85, 0.85, 1.4, wood ? '#8C5A3C' : PAL.ink, { ink: 0.01, mat: wood ? 'wood' : 'plastic' }), tx, ty + 1.5, tz));
+      if (wood) grp.add(at(cyl(0.15, 0.95, 0.5, '#8C5A3C', { ink: 0.008 }), tx, ty + 2.45, tz));
+    }
+  }
+  for (let k = 0; k < r.int(0, 3); k++) {                                    // rooftop clutter: AC condensers, vents
+    const x = r.range(b.x0 + 0.8, b.x1 - 0.8), z = r.range(b.z0 + 0.8, b.z1 - 0.8);
+    if (core && x > core.x0 - 0.8 && x < core.x1 + 0.8) continue;
+    grp.add(at(box(1.0, 0.7, 0.6, '#E8E6DF', { ink: 0.008, mat: 'metal' }), x, y + SLAB + 0.35, z, r.pick([0, Math.PI / 2])));
+  }
+}
+
+// ---------------------------------------------------------------------------------------------------------- build
+// opts.interiors: 'none' (facade only, for streets) | 'all' | n (floors 0..n with interiors, floor n cut low, nothing above)
+export function buildBuilding(b, opts = {}) {
+  const grp = new THREE.Group(); grp.name = `building:${b.kind}:${b.seed}`;
+  const r = rng(childSeed(b.seed, 'build')), F = b.facade;
+  const fin = finish(F.kind, F.a, F.b, F.seed), bfin = F.base ? finish(F.base.kind, F.base.a, '#FBF8E8', F.base.seed) : fin;
+  const inter = opts.interiors ?? 'none', cutAt = typeof inter === 'number' ? inter : null;
+  const top = cutAt != null ? cutAt : b.floors - 1;
+  const coreFin = finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1);
+  const night = !!opts.night;
+  // plinth
+  grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { ink: 0.01 }), 0, -0.3, 0));
+  for (let f = 0; f <= top; f++) {
+    const y = f * b.FH, cut = f === cutAt, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
+    // slab under the floor (not over the stair zone)
+    if (f > 0) {
+      for (const c of b.cols) {
+        if (c.type === 'core') { const lobby = Math.min(4.2, b.D * 0.42); grp.add(at(box(c.x1 - c.x0 + T, SLAB - 0.1, lobby + T, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, b.z1 - lobby / 2 + T / 2)); }
+        else grp.add(at(box(c.x1 - c.x0 + 2 * T, SLAB - 0.1, b.D + 2 * T, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, 0));
+      }
+    }
+    // skin on every side; slab band between floors
+    for (const s of ['N', 'E', 'S', 'W']) {
+      const sd = side(b, s), hs = holes(b, s, f).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      const skin = f === 0 && F.base ? bfin : fin;
+      strip(grp, sd, sd.len, y, y + wallTop, hs, skin, SKIN, 0);
+      if (f > 0) strip(grp, sd, sd.len, y - SLAB, y, [], F.band ? finish('plaster', F.band, F.band, 7) : skin, SKIN + (F.band ? 0.03 : 0), 0);
+      if (cut) continue;
+      for (const h of hs) if (!b.party.includes(s) || h.core) windowDressing(grp, b, sd, h, y, r.child(`d${f}${s}${Math.round(h.t0 * 10)}`), F, f, withIn);
+    }
+    // inside: the core, and the flats
+    for (const [ci, c] of b.cols.entries()) {
+      if (c.type === 'core') { if (withIn || f === 0) buildCore(grp, b, c, f, cut, coreFin); continue; }
+      if (!withIn) {                                                            // facade-only: a dark box so nothing shows through
+        grp.add(at(box(c.x1 - c.x0, wallTop, b.D, '#2A2340', { ink: false, unlit: true }), (c.x0 + c.x1) / 2, y + wallTop / 2, 0));
+        continue;
+      }
+      const u = unitAt(b, f, ci), ug = buildUnit(u, { cut: cut ? 'all' : undefined, stub: 1.0 });
+      ug.position.set(c.ox, y, c.oz); grp.add(ug);
+    }
+  }
+  if (cutAt == null) { if (BUILDING_KINDS[b.kind].roof === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
+  grp.userData = { building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height };
+  // facade-only buildings bake into a few meshes (a street of them stays cheap); interiors stay live parts
+  if (opts.bake ?? inter === 'none') { const out = bake(grp); grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); return out; }
+  return grp;
+}

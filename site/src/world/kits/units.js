@@ -99,9 +99,14 @@ function layoutUnit(r, kind, opts) {
     front.push(back.splice(k, 1)[0]);
     if (r.chance(0.5)) front.reverse();
   }
+  if (opts.entrance === 'E' || opts.entrance === 'W') {          // the door from a stair core: the living room takes that end
+    front.splice(front.indexOf('living'), 1);
+    if (opts.entrance === 'E') front.push('living'); else front.unshift('living');
+  }
   const W = opts.W ?? q(Math.max(bandW(back), bandW(front)) * r.range(0.95, 1.08));
   const Db = q(r.range(3.2, 4.0)), Dh = P.hall ? q(r.range(1.2, 1.5)) : 0, Df = q(r.range(3.8, 4.8));
-  const D = opts.D ?? q(Db + Df + Dh + (P.hall ? 2 * T : T));
+  let D = q(Db + Df + Dh + (P.hall ? 2 * T : T));
+  if (opts.D) { D = opts.D; if (D - Db - Dh - (P.hall ? 2 * T : T) < 3.6) return null; }
   const x0 = -W / 2, z0 = -D / 2;
   const rooms = [];
   const band = (types, za, zb) => {
@@ -152,29 +157,46 @@ function glaze(r, U, outside) {
   }
 }
 
-// opts: kind (1bhk | 2bhk | 3bhk | study), W/D to fit a building, H, entrance wall, outside walls that get windows
-export function planUnit(seed, opts = {}) {
-  for (let attempt = 0; attempt < 12; attempt++) {
-    const r = rng(childSeed(seed, 'unit#' + attempt));
-    const kind = opts.kind || r.pick(UNIT_KINDS);
-    const U = layoutUnit(r.child('layout'), kind, opts);
-    if (!connect(r.child('doors'), U, opts.entrance)) continue;
-    glaze(r.child('windows'), U, opts.outside || ['N', 'E', 'S', 'W']);
-    const H = opts.H ?? q(r.range(2.7, 3.0));
-    // the home's look: one scheme, the main floor through living, hall and bedrooms, one paint (sometimes papered)
-    const hr = r.child('home'), sc = opts.scheme || makeScheme(hr.child('scheme'));
-    const home = {
-      scheme: sc,
-      floor: { kind: hr.pick(['planks', 'terrazzo', 'planks', 'tiles', 'concrete', 'lino']), a: hr.pick([sc.floor, sc.wood, sc.floor]), b: hr.pick([sc.wall2, '#FBF8E8', sc.accent2]), seed: hr.int(1, 1e6) },
-      wall: { kind: hr.pick(['plaster', 'plaster', 'plaster', 'stripe', 'pattern']), a: sc.wall, b: hr.pick([sc.wall2, '#FBF8E8']), seed: hr.int(1, 1e6) },
-    };
-    try {
-      U.rooms.forEach((m, i) => {
-        m.plan = planRoom(m.type, childSeed(seed, `room${i}`), { W: m.W, D: m.D, H, openings: m.openings, home });
-        m.half = ['N', 'E', 'S', 'W'].filter(w => !m.outside.includes(w));
-      });
-    } catch (e) { continue; }
-    return { seed, attempt, kind, W: U.W, D: U.D, H, home, rooms: U.rooms };
+// the layout half of a unit (rooms, doors, windows); cheap and the same for every floor of a building column
+function layoutAt(layoutSeed, attempt, opts) {
+  const r = rng(childSeed(layoutSeed, 'unit#' + attempt));
+  const kind = opts.kind || r.pick(UNIT_KINDS);
+  const U = layoutUnit(r.child('layout'), kind, opts); if (!U) return null;
+  if (!connect(r.child('doors'), U, opts.entrance)) return null;
+  glaze(r.child('windows'), U, opts.outside || ['N', 'E', 'S', 'W']);
+  U.kind = kind; U.H = opts.H ?? q(r.range(2.7, 3.0));
+  const R = U.rooms.map(m => m.rect), bb = { x0: Math.min(...R.map(c => c.x0)), x1: Math.max(...R.map(c => c.x1)), z0: Math.min(...R.map(c => c.z0)), z1: Math.max(...R.map(c => c.z1)) };
+  for (const m of U.rooms) {                                   // half walls only between the unit's own rooms
+    const c = m.rect, edge = { N: Math.abs(c.z0 - bb.z0) < 0.01, S: Math.abs(c.z1 - bb.z1) < 0.01, W: Math.abs(c.x0 - bb.x0) < 0.01, E: Math.abs(c.x1 - bb.x1) < 0.01 };
+    m.half = ['N', 'E', 'S', 'W'].filter(w => !edge[w]);
   }
-  throw new Error(`unit ${seed}: no layout in 12 attempts`);
+  U.bbox = bb;
+  return U;
+}
+// the furnishing half: the home's look and every room's plan
+function furnish(U, seed, salt, opts) {
+  const hr = rng(childSeed(seed, 'home' + salt)), sc = opts.scheme || makeScheme(hr.child('scheme'));
+  const home = {
+    scheme: sc,
+    floor: { kind: hr.pick(['planks', 'terrazzo', 'planks', 'tiles', 'concrete', 'lino']), a: hr.pick([sc.floor, sc.wood, sc.floor]), b: hr.pick([sc.wall2, '#FBF8E8', sc.accent2]), seed: hr.int(1, 1e6) },
+    wall: { kind: hr.pick(['plaster', 'plaster', 'plaster', 'stripe', 'pattern']), a: sc.wall, b: hr.pick([sc.wall2, '#FBF8E8']), seed: hr.int(1, 1e6) },
+  };
+  U.rooms.forEach((m, i) => { m.plan = planRoom(m.type, childSeed(seed, `room${i}` + (salt ? '#' + salt : '')), { W: m.W, D: m.D, H: U.H, openings: m.openings, home }); });
+  return home;
+}
+
+// opts: kind (1bhk | 2bhk | 3bhk | study), W/D to fit a building, H, entrance wall (S | E | W), outside walls that get
+// windows, layoutSeed (+ layoutAttempt once known) to share one layout between floors while each floor is furnished anew
+export function planUnit(seed, opts = {}) {
+  const ls = opts.layoutSeed ?? seed, fixed = opts.layoutAttempt != null;
+  for (const a of fixed ? [opts.layoutAttempt] : Array.from({ length: 12 }, (_, k) => k)) {
+    for (const salt of fixed ? [0, 1, 2, 3, 4, 5] : [0]) {
+      const U = layoutAt(ls, a, opts); if (!U) break;          // fresh rooms each try: planRoom raises sills in place
+      try {
+        const home = furnish(U, seed, salt, opts);
+        return { seed, attempt: a, kind: U.kind, W: U.W, D: U.D, H: U.H, bbox: U.bbox, home, rooms: U.rooms };
+      } catch (e) { /* next salt / attempt */ }
+    }
+  }
+  throw new Error(`unit ${seed}: no layout`);
 }

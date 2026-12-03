@@ -3,13 +3,14 @@
 // centre on the floor, front facing +z.
 import * as THREE from 'three';
 import { toon, addInk } from '../look.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
-const MATS = new Map();
+const MATS = new Map(), MATS_SET = new Set();
 // a shared toon material: same colour + finish = same program and uniforms (don't use for walls that cut away)
 export function tmat(color, o = {}) {
   const k = `${color}|${o.mat || ''}|${o.matAxis || 'x'}|${o.matScale || 1}|${o.unlit ? 1 : 0}|${o.map ? o.map.uuid : ''}|${o.shade ?? 0.5}`;
   let m = MATS.get(k);
-  if (!m) { m = toon(color, o); MATS.set(k, m); }
+  if (!m) { m = toon(color, o); MATS.set(k, m); MATS_SET.add(m); }
   return m;
 }
 export const materialCount = () => MATS.size;
@@ -63,4 +64,47 @@ export function canvasTex(w, h, draw, repeat = true) {
 export function footprint(g) {
   const b = new THREE.Box3().setFromObject(g);
   return { w: b.max.x - b.min.x, d: b.max.z - b.min.z, h: b.max.y };
+}
+
+// Bake a static group (a facade, a street) into a few meshes: solids merged per shared material, ink hulls merged per
+// line width. Same picture, a few dozen draw calls instead of thousands. Parts with their own material (o.own, walls
+// that fade) or flagged userData.live stay as they are.
+const HULLS = new Map();
+export function bake(group) {
+  group.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m = new THREE.Matrix4();
+  const solids = new Map(), hulls = new Map(), keep = [];
+  const clean = (g, attrs) => {
+    let c = g.index ? g.toNonIndexed() : g.clone();
+    for (const k of Object.keys(c.attributes)) if (!attrs.includes(k)) c.deleteAttribute(k);
+    if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
+    c.clearGroups(); return c;
+  };
+  group.traverse(o => {
+    if (!o.isMesh || o.isSkinnedMesh) return;
+    let vis = true; for (let p = o; p && p !== group; p = p.parent) if (!p.visible || p.userData.live) vis = false;
+    if (!vis) return;
+    if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
+      const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) return;   // kept parts keep their hulls
+      const k = w.toFixed(4) + '|' + o.layers.mask; m.multiplyMatrices(inv, o.matrixWorld);
+      const g = clean(o.geometry, ['position', 'normal']).applyMatrix4(m);
+      (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(g);
+      return;
+    }
+    if (!MATS_SET.has(o.material)) { keep.push(o); return; }
+    m.multiplyMatrices(inv, o.matrixWorld);
+    const g = clean(o.geometry, ['position', 'normal', 'uv']).applyMatrix4(m);
+    (solids.get(o.material) || solids.set(o.material, []).get(o.material)).push(g);
+  });
+  const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData;
+  for (const [mat, geos] of solids) { const g = mergeGeometries(geos); geos.forEach(x => x.dispose()); out.add(new THREE.Mesh(g, mat)); }
+  for (const [k, { mat, geos }] of hulls) {
+    const g = mergeGeometries(geos); geos.forEach(x => x.dispose());
+    const [w, mask] = k.split('|').map(Number);
+    let hm = HULLS.get(k);
+    if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 } }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
+    const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h);
+  }
+  for (const o of keep) { const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
+  return out;
 }
