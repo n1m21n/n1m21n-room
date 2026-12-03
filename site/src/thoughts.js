@@ -106,7 +106,7 @@ export function makeThoughts({ el, man, camera, player, routine, window: win, co
   const recentTexts = [];
   const rememberText = t => { if (!t) return; recentTexts.push(t); if (recentTexts.length > 16) recentTexts.shift(); };
 
-  // Non-blocking Small-LLM Inner Voice fetch (/api/thought on Cloudflare Workers AI) with 1200ms timeout;
+  // Non-blocking Small-LLM Inner Voice fetch (/api/thought on Cloudflare Workers AI, shared per minute, daily budget) with a 4 s timeout;
   // falls back silently to thought_gen.js if offline or slow.
   function requestLLMThought(k, doing) {
     if (llmPending || Date.now() < llmBackoffUntil || typeof fetch !== 'function') return;
@@ -147,7 +147,7 @@ export function makeThoughts({ el, man, camera, player, routine, window: win, co
       recent: recentTexts.slice(-5),
     };
     const ctrl = new AbortController();
-    const timer = setTimeout(() => ctrl.abort(), 1400);
+    const timer = setTimeout(() => ctrl.abort(), 4000);     // the model often needs 1-3 s; an aborted call still spends budget
     fetch('/api/thought', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload), signal: ctrl.signal })
       .then(r => (r.ok ? r.json() : null))
       .then(d => {
@@ -157,6 +157,8 @@ export function makeThoughts({ el, man, camera, player, routine, window: win, co
           currentSource = d.source || currentSource;
           try { if (k.reflect) k.reflect(d.text, currentSource); } catch {}
           if (casualHold > 0) casualHold = Math.max(casualHold, 6);
+        } else if (d?.reason === 'budget') {
+          llmBackoffUntil = Math.min(d.retry_at || 0, Date.now() + 6 * 3600e3) || Date.now() + 3600e3;   // daily AI budget spent: local thoughts until the reset
         } else if (!d?.ok) {
           llmBackoffUntil = Date.now() + 60000;
         }
