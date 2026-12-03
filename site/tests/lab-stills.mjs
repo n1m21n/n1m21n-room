@@ -1,0 +1,33 @@
+// Seed lab stills: every room type x seeds, one sheet per type in build-cache/review/sheets/rooms-<type>.png
+//   node tests/lab-stills.mjs                     all types, seeds 1-12
+//   node tests/lab-stills.mjs --types=kitchen --seeds=1-24
+import { execFileSync } from 'node:child_process';
+import path from 'node:path';
+import fs from 'node:fs';
+import { start, run, arg, ROOT } from './lib/harness.mjs';
+
+const TYPES = (arg('types') || 'living,bedroom,kitchen,bathroom,study,hall').split(',');
+const SEEDS = arg('seeds') || '1-12';
+const STILLS = path.resolve(ROOT, '../build-cache/review/stills'), SHEETS = path.resolve(ROOT, '../build-cache/review/sheets');
+run(async () => {
+  const ctx = await start(); let bad = 0;
+  fs.mkdirSync(SHEETS, { recursive: true });
+  for (const t of TYPES) {
+    const page = await ctx.browser.newPage(), errs = [];
+    page.on('pageerror', e => errs.push(String(e.message || e)));
+    page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
+    await page.goto(`${ctx.url}/lab.html?type=${t}&seeds=${SEEDS}&save=1`);
+    await page.waitForFunction(() => window.lab?.done || false, { timeout: 600000, polling: 500 }).catch(e => errs.push('timeout ' + e.message));
+    const plans = await page.evaluate(() => window.lab?.plans || []);
+    console.log(t, plans.length, 'rooms', errs.length ? 'ERRORS: ' + errs.slice(0, 3).join(' | ') : '');
+    bad += errs.length;
+    await page.close();
+    for (const f of fs.readdirSync(STILLS)) if (new RegExp(`^lab-${t}-(\\d+)\\.png$`).test(f)) {
+      const n = +f.match(/(\d+)\.png$/)[1], [a, b] = SEEDS.split('-').map(Number);
+      if (n < a || n > (b ?? a)) fs.rmSync(path.join(STILLS, f));                   // stale seeds from an older run
+    }
+    execFileSync('python3', [path.resolve(ROOT, '../tools/sheet.py'), path.join(SHEETS, `rooms-${t}.png`), path.join(STILLS, `lab-${t}-*.png`), '--title', `${t} - seeds ${SEEDS}`], { stdio: 'inherit' });
+  }
+  await ctx.close();
+  return bad;
+});

@@ -1,0 +1,207 @@
+// Room layout solver. Pure maths (no three.js) so it can run in tests: given a room size, door, windows and a list of
+// furniture requests, it places each item with seeded choices and hard rules:
+//   - wall items stand with their back to a wall, never across the door or its swing, tall items never block a window
+//   - every item keeps its clear zone (the floor you stand on to use it) free of other furniture
+//   - anchored items sit relative to another (coffee table in front of the sofa, nightstands at the bed head ...)
+//   - after each placement every item must still be reachable from the door (grid flood fill); if not, try the next
+//     candidate, and optional items are dropped rather than ever blocking the room
+// Room frame: origin at the floor centre, x across (width W), z deep (depth D). Walls: N (z = -D/2, faces +z),
+// E (x = +W/2, faces -x), S (z = +D/2, faces -z), W (x = -W/2, faces +x). Wall position t runs along each wall
+// clockwise seen from above: N left->right, E back->front, S right->left, W front->back.
+
+export const CELL = 0.1;
+export const WALLS = ['N', 'E', 'S', 'W'];
+const FREE = 0, SOLID = 1, KEEP = 2;
+
+export const wallLen = (room, w) => (w === 'N' || w === 'S' ? room.W : room.D);
+// wall-local (t along, o out from the wall) -> room x, z, plus the rotation that turns a kit's +z front into the room
+export function wallToRoom(room, w, t, o) {
+  const { W, D } = room;
+  if (w === 'N') return { x: -W / 2 + t, z: -D / 2 + o, ry: 0 };
+  if (w === 'E') return { x: W / 2 - o, z: -D / 2 + t, ry: -Math.PI / 2 };
+  if (w === 'S') return { x: W / 2 - t, z: D / 2 - o, ry: Math.PI };
+  return { x: -W / 2 + o, z: D / 2 - t, ry: Math.PI / 2 };
+}
+// a wall-local rectangle [t0, t1] x [o0, o1] -> room AABB
+function wallRect(room, w, t0, t1, o0, o1) {
+  const a = wallToRoom(room, w, t0, o0), b = wallToRoom(room, w, t1, o1);
+  return [Math.min(a.x, b.x), Math.min(a.z, b.z), Math.max(a.x, b.x), Math.max(a.z, b.z)];
+}
+// an item-local rectangle (centred item at x, z, ry in quarter turns) -> room AABB
+export function itemRect(x, z, ry, lx0, lz0, lx1, lz1) {
+  const c = Math.round(Math.cos(ry)), s = Math.round(Math.sin(ry));
+  const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([u, v]) => [x + u * c + v * s, z - u * s + v * c]);
+  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
+  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+}
+export function itemPoint(it, lx, lz) {
+  const c = Math.cos(it.ry), s = Math.sin(it.ry);
+  return { x: it.x + lx * c + lz * s, z: it.z - lx * s + lz * c };
+}
+
+export class Plan {
+  constructor(room) {
+    this.room = room;
+    this.nx = Math.round(room.W / CELL); this.nz = Math.round(room.D / CELL);
+    this.g = new Uint8Array(this.nx * this.nz);
+    this.items = []; this.hang = { N: [], E: [], S: [], W: [] };
+    this.openings = room.openings || [];                          // { wall, t0, t1, y0, y1, kind: 'door'|'window' }
+    for (const op of this.openings) if (op.kind === 'door') {     // doorway + swing zone stay clear
+      const sw = op.t1 - op.t0;
+      this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), KEEP);
+    }
+  }
+  cells([x0, z0, x1, z1]) {
+    const { W, D } = this.room, e = 1e-6;
+    const i0 = Math.max(0, Math.floor((x0 + W / 2) / CELL + e)), i1 = Math.min(this.nx - 1, Math.ceil((x1 + W / 2) / CELL - e) - 1);
+    const j0 = Math.max(0, Math.floor((z0 + D / 2) / CELL + e)), j1 = Math.min(this.nz - 1, Math.ceil((z1 + D / 2) / CELL - e) - 1);
+    const out = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push(j * this.nx + i);
+    return out;
+  }
+  inside([x0, z0, x1, z1]) { const { W, D } = this.room, e = 0.001; return x0 >= -W / 2 - e && z0 >= -D / 2 - e && x1 <= W / 2 + e && z1 <= D / 2 + e; }
+  mark(rect, v) { for (const k of this.cells(rect)) if (v === SOLID || this.g[k] === FREE) this.g[k] = v; }
+  // can a solid footprint + its clear zone go here?
+  // overKeep: the footprint may stand in other items' clear zones (an L counter leg in the run's corner, an armchair
+  // pulled up to the coffee table); the reachability check still has the last word
+  fits(foot, clear, overKeep = false) {
+    if (!this.inside(foot)) return false;
+    for (const k of this.cells(foot)) if (overKeep ? this.g[k] === SOLID : this.g[k] !== FREE) return false;
+    if (clear) { if (!this.inside(clear)) return false; for (const k of this.cells(clear)) if (this.g[k] === SOLID) return false; }
+    return true;
+  }
+  cellAt(x, z) {
+    const i = Math.floor((x + this.room.W / 2) / CELL), j = Math.floor((z + this.room.D / 2) / CELL);
+    return i < 0 || j < 0 || i >= this.nx || j >= this.nz ? -1 : j * this.nx + i;
+  }
+  // flood fill over non-solid cells from just inside the door
+  reach() {
+    const door = this.openings.find(o => o.kind === 'door');
+    const seen = new Uint8Array(this.g.length);
+    if (!door) { seen.fill(1); return seen; }
+    const p = wallToRoom(this.room, door.wall, (door.t0 + door.t1) / 2, 0.15), s = this.cellAt(p.x, p.z);
+    if (s < 0 || this.g[s] === SOLID) return seen;
+    const q = [s]; seen[s] = 1;
+    while (q.length) {
+      const k = q.pop(), i = k % this.nx, j = (k / this.nx) | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= this.nx || b >= this.nz) continue;
+        const n = b * this.nx + a; if (!seen[n] && this.g[n] !== SOLID) { seen[n] = 1; q.push(n); }
+      }
+    }
+    return seen;
+  }
+  // every placed item's approach cell (middle of its clear zone, or any cell around it) is reachable
+  allReachable() {
+    const seen = this.reach();
+    for (const it of this.items) {
+      if (!it.approach) continue;
+      if (!it.approach.some(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;
+    }
+    return true;
+  }
+  snapshot() { return { g: this.g.slice(), n: this.items.length }; }
+  restore(s) { this.g = s.g; this.items.length = s.n; }
+
+  // try to commit an item; returns it or null. it = { id, x, z, ry, w, d, h, clear, wall?, t?, ... }
+  commit(it) {
+    const foot = itemRect(it.x, it.z, it.ry, -it.w / 2, -it.d / 2, it.w / 2, it.d / 2);
+    const clear = it.clear > 0 ? itemRect(it.x, it.z, it.ry, -it.w / 2, it.d / 2, it.w / 2, it.d / 2 + it.clear) : null;
+    if (it.flat) { this.items.push(it); return it; }                // rugs: no footprint
+    if (!this.fits(foot, clear, it.overKeep)) return null;
+    const snap = this.snapshot();
+    this.mark(foot, SOLID); if (clear) this.mark(clear, KEEP);
+    if (clear) { const a = itemPoint(it, 0, it.d / 2 + it.clear * 0.6), b = itemPoint(it, -it.w * 0.35, it.d / 2 + it.clear * 0.6), c = itemPoint(it, it.w * 0.35, it.d / 2 + it.clear * 0.6); it.approach = [[a.x, a.z], [b.x, b.z], [c.x, c.z]]; }
+    else if (it.needsReach) { it.approach = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([u, v]) => { const p = itemPoint(it, u * (it.w / 2 + 0.2), v * (it.d / 2 + 0.2)); return [p.x, p.z]; }); }
+    it.foot = foot;
+    this.items.push(it);
+    if (!this.allReachable()) { this.restore(snap); return null; }
+    return it;
+  }
+
+  // ---------------------------------------------------------------- candidate generators
+  // wall spans not covered by the door or by a window whose sill is below the item's top
+  wallSpans(w, h) {
+    const L = wallLen(this.room, w);
+    const blocks = this.openings.filter(o => o.wall === w && (o.kind === 'door' || o.y0 < h + 0.02))
+      .map(o => [o.t0 - (o.kind === 'door' ? 0.1 : 0.02), o.t1 + (o.kind === 'door' ? 0.1 : 0.02)]).sort((a, b) => a[0] - b[0]);
+    const spans = []; let s = 0.02;
+    for (const [a, b] of blocks) { if (a > s) spans.push([s, a]); s = Math.max(s, b); }
+    if (s < L - 0.02) spans.push([s, L - 0.02]);
+    return spans;
+  }
+  // try wall positions for an item of width w, depth d; pref(t, wall) scores; returns committed item or null
+  placeOnWall(r, it, walls, { corner = false, pref = null, step = 0.1 } = {}) {
+    const cands = [];
+    for (const w of walls) for (const [a, b] of this.wallSpans(w, it.tall ? 9 : (it.spanH ?? it.h))) {
+      if (b - a < it.w) continue;
+      const ts = corner ? [a + it.w / 2, b - it.w / 2].filter(t => t - it.w / 2 < 0.05 || wallLen(this.room, w) - (t + it.w / 2) < 0.05)
+        : Array.from({ length: Math.floor((b - a - it.w) / step) + 1 }, (_, k) => a + it.w / 2 + k * step);
+      for (const t of ts) cands.push({ w, t, score: (pref ? pref(t, w) : 0) + r.f() * 0.6 });
+    }
+    cands.sort((p, q) => q.score - p.score);
+    for (const c of cands) {
+      const p = wallToRoom(this.room, c.w, c.t, it.d / 2 + (it.gap || 0));
+      const got = this.commit({ ...it, x: p.x, z: p.z, ry: p.ry, wall: c.w, t: c.t });
+      if (got) return got;
+    }
+    return null;
+  }
+  // free-standing: grid positions, best = most room around it (score fn optional)
+  placeFree(r, it, { score = null, rys = [0, Math.PI / 2] } = {}) {
+    const { W, D } = this.room, cands = [];
+    for (let x = -W / 2 + it.w / 2; x <= W / 2 - it.w / 2 + 1e-6; x += 0.1) for (let z = -D / 2 + it.d / 2; z <= D / 2 - it.d / 2 + 1e-6; z += 0.1)
+      for (const ry of rys) cands.push({ x, z, ry, s: (score ? score(x, z, ry) : -Math.hypot(x, z)) + r.f() * 0.3 });
+    cands.sort((a, b) => b.s - a.s);
+    for (const c of cands.slice(0, 400)) { const got = this.commit({ ...it, x: c.x, z: c.z, ry: c.ry }); if (got) return got; }
+    return null;
+  }
+  // hung on a wall above the floor (y0..y1): avoid openings, other hung things, and tall floor items in front
+  placeHang(r, it, walls, { pref = null } = {}) {
+    const cands = [];
+    for (const w of walls) {
+      const L = wallLen(this.room, w);
+      for (let t = it.w / 2 + 0.1; t <= L - it.w / 2 - 0.1 + 1e-6; t += 0.1) cands.push({ w, t, s: (pref ? pref(t, w) : 0) + r.f() * 0.6 });
+    }
+    cands.sort((a, b) => b.s - a.s);
+    const y0 = it.y, y1 = it.y + it.h;
+    for (const c of cands) {
+      const t0 = c.t - it.w / 2, t1 = c.t + it.w / 2;
+      const hit = (a0, a1) => a0 < t1 + 0.05 && a1 > t0 - 0.05;
+      if (this.openings.some(o => o.wall === c.w && hit(o.t0, o.t1) && o.y0 < y1 && o.y1 > y0)) continue;
+      if (this.hang[c.w].some(h => hit(h.t0, h.t1) && h.y0 < y1 + 0.05 && h.y1 > y0 - 0.05)) continue;
+      if (this.items.some(f => f.wall === c.w && !f.flat && hit(f.t - f.w / 2, f.t + f.w / 2) && f.h > y0 - 0.05)) continue;
+      this.hang[c.w].push({ t0, t1, y0, y1 });
+      const p = wallToRoom(this.room, c.w, c.t, it.d / 2);
+      const got = { ...it, x: p.x, z: p.z, ry: p.ry, wall: c.w, t: c.t, hung: true };
+      this.items.push(got); return got;
+    }
+    return null;
+  }
+  // how far a wall point is from the door (prefer far for beds, sofas)
+  doorDist(w, t) {
+    const d = this.openings.find(o => o.kind === 'door'); if (!d) return 0;
+    const a = wallToRoom(this.room, w, t, 0), b = wallToRoom(this.room, d.wall, (d.t0 + d.t1) / 2, 0);
+    return Math.hypot(a.x - b.x, a.z - b.z);
+  }
+  under(w, t) { return this.openings.some(o => o.kind === 'window' && o.wall === w && t > o.t0 && t < o.t1); }
+}
+
+// openings for a room: one door, 0..n windows, all seeded. kind: 'room' | 'bath' (small high window)
+export function makeOpenings(r, room, { door = null, windows = [1, 2], bath = false } = {}) {
+  const ops = [];
+  const dw = r.pick([0.8, 0.85, 0.9]);
+  const dwall = door?.wall || r.pick(WALLS), dL = wallLen(room, dwall);
+  const dt = door?.t ?? (r.chance(0.6) ? r.pick([0.15 + dw / 2, dL - 0.15 - dw / 2]) : r.range(0.15 + dw / 2, dL - 0.15 - dw / 2));
+  ops.push({ kind: 'door', wall: dwall, t0: dt - dw / 2, t1: dt + dw / 2, y0: 0, y1: 2.1 });
+  const nwin = r.int(windows[0], windows[1]);
+  const others = r.shuffle(WALLS.filter(w => w !== dwall));
+  for (let i = 0; i < nwin && i < others.length; i++) {
+    const w = others[i], L = wallLen(room, w);
+    const ww = bath ? r.range(0.5, 0.8) : Math.min(L - 0.8, r.pick([0.9, 1.2, 1.5, 1.8]));
+    if (ww < 0.5) continue;
+    const t = r.range(0.4 + ww / 2, L - 0.4 - ww / 2);
+    const y0 = bath ? 1.55 : r.pick([0.9, 0.9, 1.0, 0.6]), y1 = bath ? 2.1 : Math.min(2.4, y0 + r.pick([1.2, 1.4, 1.5]));
+    ops.push({ kind: 'window', wall: w, t0: t - ww / 2, t1: t + ww / 2, y0, y1 });
+  }
+  return ops;
+}

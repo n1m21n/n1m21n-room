@@ -1,0 +1,120 @@
+// Seeded surface finishes: floors and walls as small seamless canvas tiles drawn in the riso way (flat fills, ink
+// joints, a little hand wobble). A finish = { tex, tile } where tile is the real size in metres one texture covers.
+// Same (kind, colours, seed) -> same cached texture.
+import { canvasTex } from './parts.js';
+import { rng } from './seed.js';
+import { PAL } from '../textures.js';
+
+const CACHE = new Map();
+const S = 256;                                  // texture px (one tile)
+const shade = (hex, k) => {                     // k < 0 darker toward deep indigo, > 0 lighter
+  const n = parseInt(hex.slice(1), 16), c = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const to = k < 0 ? [20, 11, 82] : [255, 255, 255], a = Math.abs(k);
+  return `rgb(${c.map((v, i) => Math.round(v + (to[i] - v) * a)).join(',')})`;
+};
+const ink = (g, w, a = 1) => { g.strokeStyle = `rgba(11,11,11,${a})`; g.lineWidth = w; g.lineCap = 'round'; g.lineJoin = 'round'; };
+function wob(g, x0, y0, x1, y1, r, amp = 1.2) {           // a hand-drawn straight line
+  g.beginPath(); g.moveTo(x0 + r.jitter(amp), y0 + r.jitter(amp));
+  const n = 4;
+  for (let i = 1; i <= n; i++) g.lineTo(x0 + (x1 - x0) * i / n + r.jitter(amp), y0 + (y1 - y0) * i / n + r.jitter(amp));
+  g.stroke();
+}
+
+const FLOOR = {
+  planks(g, r, c) {                             // board width ~ tile/5, staggered butt joints
+    const n = 5, bw = S / n;
+    for (let i = 0; i < n; i++) {
+      g.fillStyle = shade(c.a, r.range(-0.08, 0.08)); g.fillRect(i * bw, 0, bw, S);
+      ink(g, 1, 0.18); for (let k = 0; k < 3; k++) { const x = i * bw + r.range(6, bw - 6); wob(g, x, 0, x + r.jitter(4), S, r, 2); }
+      ink(g, 2.2, 0.85); wob(g, i * bw, 0, i * bw, S, r);
+      const y = r.range(0.15, 0.85) * S; ink(g, 2, 0.8); wob(g, i * bw, y, (i + 1) * bw, y, r);
+    }
+  },
+  tiles(g, r, c) {                              // square tiles, 4 per tile, ink grout
+    const n = 4, tw = S / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = shade(c.a, r.range(-0.05, 0.06)); g.fillRect(i * tw, j * tw, tw, tw); }
+    ink(g, 2.4, 0.8); for (let i = 0; i <= n; i++) { wob(g, i * tw, 0, i * tw, S, r, 0.8); wob(g, 0, i * tw, S, i * tw, r, 0.8); }
+  },
+  checker(g, r, c) {
+    const n = 4, tw = S / n;
+    for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? c.a : c.b; g.fillRect(i * tw, j * tw, tw, tw); }
+    ink(g, 1.6, 0.6); for (let i = 0; i <= n; i++) { wob(g, i * tw, 0, i * tw, S, r, 0.6); wob(g, 0, i * tw, S, i * tw, r, 0.6); }
+  },
+  terrazzo(g, r, c) {                           // the Indian / mid-century chip floor
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = r.pick([c.b, PAL.white, shade(c.a, -0.3), PAL.ink, c.b]);
+      const x = r.f() * S, y = r.f() * S, s = r.range(2, 7);
+      g.beginPath(); g.moveTo(x, y - s); g.lineTo(x + s, y + r.jitter(s)); g.lineTo(x - s * 0.7, y + s); g.fill();
+    }
+  },
+  lino(g, r, c) {
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 140; i++) { g.fillStyle = r.chance(0.5) ? shade(c.a, 0.25) : shade(c.a, -0.2); g.fillRect(r.f() * S, r.f() * S, 2, 2); }
+  },
+  carpet(g, r, c) {                             // flat-weave: stripes or a diamond lattice
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    if (r.chance(0.5)) { g.fillStyle = c.b; for (let y = 0; y < S; y += 32) g.fillRect(0, y, S, 10); }
+    else { ink(g, 3, 0.55); g.strokeStyle = c.b; for (let k = -S; k < 2 * S; k += 64) { wob(g, k, 0, k + S, S, r, 0.6); wob(g, k + S, 0, k, S, r, 0.6); } }
+  },
+  concrete(g, r, c) {
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(20,11,82,${r.range(0.03, 0.08)})`; g.beginPath(); g.ellipse(r.f() * S, r.f() * S, r.range(8, 40), r.range(5, 20), r.f() * 3, 0, 7); g.fill(); }
+    ink(g, 1.4, 0.5); wob(g, 0, S - 1, S, S - 1, r); wob(g, S - 1, 0, S - 1, S, r);
+  },
+};
+
+const WALL = {
+  tile(g, r, c) {                               // subway / square ceramic: bath and kitchen splash
+    const metro = r.chance(0.6), rows = metro ? 8 : 5, cols = metro ? 4 : 5, th = S / rows, tw = S / cols;
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { g.fillStyle = shade(c.a, r.range(-0.04, 0.07)); g.fillRect(i * tw + (metro && j % 2 ? tw / 2 : 0), j * th, tw, th); }
+    ink(g, 1.8, 0.7);
+    for (let j = 0; j <= rows; j++) wob(g, 0, j * th, S, j * th, r, 0.5);
+    for (let j = 0; j < rows; j++) for (let i = 0; i <= cols; i++) { const x = i * tw + (metro && j % 2 ? tw / 2 : 0); wob(g, x % (S + 1), j * th, x % (S + 1), (j + 1) * th, r, 0.4); }
+  },
+  stripe(g, r, c) {                             // wallpaper stripes
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    const n = r.pick([4, 6, 8]), w = S / n;
+    g.fillStyle = c.b; for (let i = 0; i < n; i += 2) g.fillRect(i * w + w * 0.2, 0, w * 0.6, S);
+  },
+  pattern(g, r, c) {                            // wallpaper motif: dots, leaves or little suns
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    const kind = r.pick(['dots', 'leaf', 'sun']), n = 4, s = S / n;
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const x = (i + (j % 2) * 0.5 + 0.25) * s, y = (j + 0.5) * s;
+      g.fillStyle = c.b; ink(g, 1.6, 0.6);
+      if (kind === 'dots') { g.beginPath(); g.arc(x, y, s * 0.12, 0, 7); g.fill(); }
+      else if (kind === 'leaf') { g.beginPath(); g.ellipse(x, y, s * 0.22, s * 0.09, -0.6, 0, 7); g.fill(); g.stroke(); }
+      else { g.beginPath(); g.arc(x, y, s * 0.1, 0, 7); g.fill(); for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; wob(g, x + Math.cos(a) * s * 0.15, y + Math.sin(a) * s * 0.15, x + Math.cos(a) * s * 0.22, y + Math.sin(a) * s * 0.22, r, 0.3); } }
+    }
+  },
+  brick(g, r, c) {                              // exposed brick (cafes, lofts, facades)
+    const rows = 8, cols = 4, bh = S / rows, bw = S / cols;
+    g.fillStyle = shade(c.a, 0.35); g.fillRect(0, 0, S, S);
+    for (let j = 0; j < rows; j++) for (let i = -1; i <= cols; i++) {
+      g.fillStyle = shade(c.a, r.range(-0.15, 0.1));
+      g.fillRect(i * bw + (j % 2) * bw / 2 + 2, j * bh + 2, bw - 4, bh - 4);
+    }
+    ink(g, 1.2, 0.35); for (let j = 0; j <= rows; j++) wob(g, 0, j * bh, S, j * bh, r, 0.5);
+  },
+  plaster(g, r, c) {
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 30; i++) { g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.10)' : 'rgba(20,11,82,0.05)'; g.beginPath(); g.ellipse(r.f() * S, r.f() * S, r.range(10, 50), r.range(6, 24), r.f() * 3, 0, 7); g.fill(); }
+  },
+};
+
+// size in metres one texture covers
+const TILE = { planks: 1.6, tiles: 1.2, checker: 1.2, terrazzo: 1.0, lino: 1.0, carpet: 1.2, concrete: 2.0, tile: 0.9, stripe: 1.0, pattern: 1.0, brick: 1.2, plaster: 1.5 };
+
+export const FLOOR_KINDS = Object.keys(FLOOR), WALL_KINDS = Object.keys(WALL);
+export function finish(kind, a, b = PAL.white, seed = 1) {
+  const key = `${kind}|${a}|${b}|${seed}`;
+  if (CACHE.has(key)) return CACHE.get(key);
+  const draw = FLOOR[kind] || WALL[kind];
+  if (!draw) throw new Error('unknown finish ' + kind);
+  const r = rng(seed);
+  const out = { kind, tex: canvasTex(S, S, g => draw(g, r, { a, b })), tile: TILE[kind] };
+  CACHE.set(key, out);
+  return out;
+}
