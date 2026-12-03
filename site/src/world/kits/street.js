@@ -7,12 +7,13 @@ import { rng, childSeed } from '../seed.js';
 import { box, cyl, ball, at, tiledBox, bake } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planBuilding, buildBuilding } from './buildings.js';
+import { planShop, buildShop } from './shops.js';
 import { PAL } from '../../textures.js';
 
 const EDGE = 0.17;                                     // wall + skin outside the building's room footprint
 export const STREET_KINDS = {
-  main: { road: [7.0, 8.4], walk: [2.8, 3.4], kinds: { walkup: 3, block: 2, house: 1 }, gap: 0.25, trees: 0.7, stalls: 0, awnings: 0.15 },
-  market: { road: [4.2, 5.2], walk: [2.2, 2.8], kinds: { house: 3, walkup: 3, bungalow: 1 }, gap: 0.12, trees: 0.15, stalls: 0.75, awnings: 0.7 },
+  main: { road: [7.0, 8.4], walk: [2.8, 3.4], kinds: { walkup: 3, block: 2, house: 1 }, gap: 0.25, trees: 0.7, stalls: 0, awnings: 0.15, shops: 0.4 },
+  market: { road: [4.2, 5.2], walk: [2.2, 2.8], kinds: { house: 3, walkup: 3, bungalow: 1 }, gap: 0.12, trees: 0.15, stalls: 0.75, awnings: 0.7, shops: 0.85 },
 };
 const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];
 
@@ -34,7 +35,10 @@ export function planStreet(seed, opts = {}) {
       const b = planBuilding(ls, { kind: rng(ls).weighted(K.kinds), party });
       const w = b.W + 2 * EDGE;
       if (x + w > L / 2 + 2) break;                    // the row ends; its last wall stays blank, like a cut terrace
-      lots.push({ side: s, i, seed: ls, b, x: x + w / 2, z: s === 'N' ? -front - b.z1 - EDGE : front + b.z1 + EDGE, ry: s === 'N' ? 0 : Math.PI, w, d: b.D + 2 * EDGE });
+      // ground-floor shops: some unit columns open onto the street (not the stair core, which keeps its door)
+      const shops = [];
+      b.cols.forEach((c, ci) => { if (c.type === 'unit' && c.W > 2.4 && rr.chance(K.shops)) shops.push({ ci, x0: c.x0, x1: c.x1, plan: planShop(childSeed(ls, 'shop' + ci)) }); });
+      lots.push({ side: s, i, seed: ls, b, shops, x: x + w / 2, z: s === 'N' ? -front - b.z1 - EDGE : front + b.z1 + EDGE, ry: s === 'N' ? 0 : Math.PI, w, d: b.D + 2 * EDGE });
       x += w + (gapR ? rr.range(1.6, 4.5) : 0); gapL = gapR; i++;
     }
   }
@@ -111,10 +115,10 @@ function stall(r) {                                                     // a car
 const MAKE = { lamp: (r, L) => lamp(r, L.lamp), tree, bench, bin, bollard, stall };
 
 // an awning over a ground-floor front: a slanted sheet on two brackets
-function awning(r, w) {
+function awning(r, w, top = 2.75) {
   const g = new THREE.Group(), a = r.pick(AWN), b = r.chance(0.5) ? r.pick(AWN.filter(x => x !== a)) : a, n = Math.max(2, Math.round(w / 0.6)), dp = r.range(1.0, 1.6);
-  for (let i = 0; i < n; i++) { const s = box(w / n, 0.03, dp, i % 2 ? a : b, { ink: 0.004, mat: 'fabric' }); s.position.set(-w / 2 + (i + 0.5) * w / n, 2.75, dp / 2); s.rotation.x = 0.3; g.add(s); }
-  g.add(at(box(w, 0.18, 0.03, a, { ink: 0.004 }), 0, 2.75 - Math.sin(0.3) * dp / 2 - 0.08, dp * Math.cos(0.3)));     // valance
+  for (let i = 0; i < n; i++) { const s = box(w / n, 0.03, dp, i % 2 ? a : b, { ink: 0.004, mat: 'fabric' }); s.position.set(-w / 2 + (i + 0.5) * w / n, top, dp / 2); s.rotation.x = 0.3; g.add(s); }
+  g.add(at(box(w, 0.18, 0.03, a, { ink: 0.004 }), 0, top - Math.sin(0.3) * dp / 2 - 0.08, dp * Math.cos(0.3)));     // valance
   return g;
 }
 
@@ -140,15 +144,20 @@ export function buildStreet(st, opts = {}) {
   }
   // awnings on ground-floor fronts
   for (const lot of st.lots) {
-    if (!fr.chance(look.awnings)) continue;
+    const sz = lot.side === 'N' ? -1 : 1, ry = lot.side === 'N' ? 0 : Math.PI, wx = bx => lot.x + (lot.side === 'N' ? bx : -bx);
+    for (const sh of lot.shops) {                                       // shopfronts, each with a chance of an awning under its sign
+      const w = sh.x1 - sh.x0 + 0.1, g = buildShop(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
+      g.position.set(cx, 0.15, sz * (st.front - 0.02)); g.rotation.y = ry; ground.add(g);
+      if (fr.chance(0.5)) { const aw = awning(fr.child('saw' + lot.side + lot.i + sh.ci), w - 0.3, 2.4); aw.position.set(cx, 0.15, sz * (st.front - 0.18)); aw.rotation.y = ry; ground.add(aw); }
+    }
+    if (lot.shops.length || !fr.chance(look.awnings)) continue;
     const aw = awning(fr.child('aw' + lot.side + lot.i), Math.min(lot.w - 0.6, fr.range(2.4, 4.5)));
-    const sz = lot.side === 'N' ? -1 : 1;
-    aw.position.set(lot.x + fr.range(-0.2, 0.2) * (lot.w - 4), 0.15, sz * st.front); aw.rotation.y = lot.side === 'N' ? 0 : Math.PI; ground.add(aw);
+    aw.position.set(lot.x + fr.range(-0.2, 0.2) * (lot.w - 4), 0.15, sz * st.front); aw.rotation.y = ry; ground.add(aw);
   }
   grp.add(bake(ground)); ground.traverse(o => o.geometry?.dispose());
   // buildings, each baked on its own (a far one can be swapped for interiors when someone walks in)
   for (const lot of st.lots) {
-    const bg = buildBuilding(lot.b, { interiors: 'none', night: opts.night });
+    const bg = buildBuilding(lot.b, { interiors: 'none', night: opts.night, shopCols: lot.shops.map(s => s.ci) });
     bg.position.set(lot.x, 0.15, lot.z); bg.rotation.y = lot.ry; bg.userData.lot = lot; grp.add(bg);
     solids.push([lot.x - lot.w / 2, lot.z - lot.d / 2, lot.x + lot.w / 2, lot.z + lot.d / 2]);
   }

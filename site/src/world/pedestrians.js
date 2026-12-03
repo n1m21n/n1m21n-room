@@ -8,7 +8,7 @@ import { genPerson, makePerson } from '../crowd.js';
 export function planPeople(st, opts = {}) {
   const r = rng(childSeed(st.seed, 'people')), out = [];
   const n = opts.walkers ?? Math.round(st.L / (st.kind === 'market' ? 5 : 7.5));
-  const z0 = st.road / 2 + 0.85, z1 = st.front - 0.45;                    // the walkable band of a sidewalk
+  const z0 = st.road / 2 + 0.85, z1 = st.front - 0.9;                      // the walkable band of a sidewalk
   for (let i = 0; i < n; i++) {
     const side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
     out.push({ kind: 'walk', seed: childSeed(st.seed, 'p' + i), x: r.range(-st.L / 2, st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1 });

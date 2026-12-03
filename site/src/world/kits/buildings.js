@@ -288,7 +288,7 @@ export function buildBuilding(b, opts = {}) {
       strip(grp, sd, sd.len, y, y + wallTop, hs, skin, SKIN, 0);
       if (f > 0) strip(grp, sd, sd.len, y - SLAB, y, [], F.band ? finish('plaster', F.band, F.band, 7) : skin, SKIN + (F.band ? 0.03 : 0), 0);
       if (cut) continue;
-      for (const h of hs) if (!b.party.includes(s) || h.core) windowDressing(grp, b, sd, h, y, r.child(`d${f}${s}${Math.round(h.t0 * 10)}`), F, f, withIn);
+      for (const h of hs) if (!(f === 0 && s === 'S' && opts.shopCols?.includes(h.ci))) if (!b.party.includes(s) || h.core) windowDressing(grp, b, sd, h, y, r.child(`d${f}${s}${Math.round(h.t0 * 10)}`), F, f, withIn);
     }
     // inside: the core, and the flats
     for (const [ci, c] of b.cols.entries()) {
