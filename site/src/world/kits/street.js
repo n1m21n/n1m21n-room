@@ -4,7 +4,7 @@
 // Buildings are baked (facade only); the furniture is baked into one group too. solids = [x0, z0, x1, z1] footprints.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, ball, at, tiledBox, bake } from '../parts.js';
+import { box, cyl, ball, at, tiledBox, bake, canvasTex } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planBuilding, buildBuilding } from './buildings.js';
 import { planShop, buildShop } from './shops.js';
@@ -123,18 +123,57 @@ function awning(r, w, top = 2.75) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- build
+// the city beyond the street: rows carry on past both ends, a cross row closes each vista, taller blocks stand behind.
+// Unlit window-grid boxes in three tiers that darken toward the sky (atmospheric value shift), so the street never
+// ends in a void. Seeded from the street seed; cheap (three materials, all baked with the ground).
+const TIERS = [['#4A4166', 0.5], ['#342D52', 0.42], ['#221D3C', 0.34]];
+const tierTex = new Map();
+function tierMat(i, night) {
+  const k = i + (night ? 'n' : 'd');
+  if (!tierTex.has(k)) {
+    const [wall, lit] = TIERS[i], r = rng(77 + i);
+    tierTex.set(k, canvasTex(128, 128, (c, w, h) => {                  // one tile = 4 m x 4 m: two floors, two bays
+      c.fillStyle = wall; c.fillRect(0, 0, w, h);
+      for (let fy = 0; fy < 2; fy++) for (let bx = 0; bx < 2; bx++) {
+        c.fillStyle = r.chance(night ? lit : lit * 0.3) ? r.pick(['#F4D35E', '#FBF8E8', '#F7A39F', '#F4D35E']) : 'rgba(0,0,0,0.28)';
+        c.fillRect(bx * 64 + 16, fy * 64 + 18, 32, 30);
+      }
+    }));
+  }
+  return tierTex.get(k);
+}
+function skyline(st, ground, E, night) {
+  const r = rng(childSeed(st.seed, 'skyline')), { L, front } = st, dmax = Math.max(...st.lots.map(l => l.d));
+  const block = (tier, x, z, w, d, h) => ground.add(at(tiledBox(w, h, d, tierMat(tier, night), 4, { unlit: true, ink: 0.02 }), x, h / 2 + 0.15, z));
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) for (let x = L / 2 + 0.5; x < L / 2 + E - 8;) {          // the rows carry on past the end
+      const w = r.range(5, 11), d = r.range(7, 11), h = r.range(7, 22);
+      block(0, sx * (x + w / 2), sz * (front + d / 2), w, d, h); x += w + (r.chance(0.2) ? r.range(1, 3) : 0.05);
+    }
+    for (let z = -front - 30; z < front + 30;) {                                     // a cross row closes the vista
+      const w = r.range(6, 12), h = r.range(10, 28);
+      block(1, sx * (L / 2 + E - 2), z + w / 2, 8, w, h); z += w + 0.05;
+    }
+  }
+  for (const sz of [-1, 1]) for (const [tier, off, hmin, hmax] of [[1, 6, 12, 30], [2, 22, 18, 52]]) // taller blocks behind the rows
+    for (let x = -L / 2 - E + 4; x < L / 2 + E - 4;) {
+      const w = r.range(7, 14), d = r.range(8, 14), h = r.range(hmin, hmax);
+      block(tier, x + w / 2, sz * (front + dmax + off + d / 2), w, d, h); x += w + r.range(0.5, 4);
+    }
+}
+
 export function buildStreet(st, opts = {}) {
   const grp = new THREE.Group(); grp.name = `street:${st.kind}:${st.seed}`;
   const { L, road, walk, look } = st, solids = [];
-  const ground = new THREE.Group();
+  const ground = new THREE.Group(), E = opts.skyline === false ? 4 : 26;   // E: how far road and walks run past the street's ends
   // road, kerbs, sidewalks (sidewalks run on under the building plinths)
   const rf = finish('concrete', look.road, '#3E3A4C', look.seed), wf = finish('tile', look.walk, '#FBF8E8', look.seed + 1);
-  ground.add(at(tiledBox(L + 8, 0.1, road, rf.tex, rf.tile, { ink: 0.01 }), 0, -0.05, 0));
+  ground.add(at(tiledBox(L + 2 * E, 0.1, road, rf.tex, rf.tile, { ink: 0.01 }), 0, -0.05, 0));
   for (const sz of [-1, 1]) {
-    ground.add(at(tiledBox(L + 8, 0.15, walk + 4, wf.tex, wf.tile, { ink: 0.01 }), 0, 0.075, sz * (road / 2 + (walk + 4) / 2)));
-    ground.add(at(box(L + 8, 0.18, 0.18, look.kerb, { ink: 0.006 }), 0, 0.06, sz * (road / 2 + 0.09)));
+    ground.add(at(tiledBox(L + 2 * E, 0.15, walk + 4, wf.tex, wf.tile, { ink: 0.01 }), 0, 0.075, sz * (road / 2 + (walk + 4) / 2)));
+    ground.add(at(box(L + 2 * E, 0.18, 0.18, look.kerb, { ink: 0.006 }), 0, 0.06, sz * (road / 2 + 0.09)));
   }
-  for (let x = -L / 2; x < L / 2; x += 3) ground.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { ink: false }), x, 0.006, 0));   // centre dashes
+  for (let x = -L / 2 - E + 2; x < L / 2 + E - 2; x += 3) ground.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { ink: false }), x, 0.006, 0));   // centre dashes
   if (st.crossing != null) for (let k = -road / 2 + 0.4; k < road / 2 - 0.3; k += 0.8) ground.add(at(box(2.6, 0.014, 0.45, '#FBF8E8', { ink: false }), st.crossing, 0.007, k + 0.22));
   const fr = rng(childSeed(st.seed, 'make'));
   for (const it of st.items) {
@@ -154,6 +193,7 @@ export function buildStreet(st, opts = {}) {
     const aw = awning(fr.child('aw' + lot.side + lot.i), Math.min(lot.w - 0.6, fr.range(2.4, 4.5)));
     aw.position.set(lot.x + fr.range(-0.2, 0.2) * (lot.w - 4), 0.15, sz * st.front); aw.rotation.y = ry; ground.add(aw);
   }
+  if (opts.skyline !== false) skyline(st, ground, E, !!opts.night);
   grp.add(bake(ground)); ground.traverse(o => o.geometry?.dispose());
   // buildings, each baked on its own (a far one can be swapped for interiors when someone walks in)
   for (const lot of st.lots) {
