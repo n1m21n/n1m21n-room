@@ -82,6 +82,13 @@ procedural wall/floor textures from Field Pixel where a canvas texture is not en
 
 Done when: every room, building and street comes from a kit + seed; the owner picks from stills sheets.
 
+Progress (2026-12-04): steps 1-6 built, not deployed. `world/kits/{rooms,units,buildings,street}.js`; lab modes
+`?type= / ?unit= / ?building= / ?street=` (`&view=eye`); sheets in `build-cache/review/sheets/` via
+`node tests/lab-stills.mjs --types= | --units= | --buildings= [--interiors=1] | --streets=main,market [--view=eye]`.
+A facade-only building bakes to ~30 meshes (25-60 ms); a 60 m street with ~6-8 buildings is ~150-240 meshes and
+~100-160 ms. Full interiors cost ~17k meshes for a block, so build them only for the building someone walks into.
+Not wired into the live world yet (Gali No. 4 unchanged). Next: step 7 people, step 8 sound.
+
 ## Block B: life (interiors, actions, vehicles, sound)
 
 **B1. Places to go in.** Each is a kit interior with its own interactions, sound and music:
