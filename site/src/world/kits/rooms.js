@@ -150,6 +150,7 @@ Plan.prototype.distFrom = function (x, z, it) {
 };
 
 // the whole plan for (type, seed); same inputs = same room
+// opts: W, D, H, openings, door (fit a room into a unit), home: { scheme, floor, wall } shared across a unit
 export function planRoom(type, seed, opts = {}) {
   const kit = ROOMS[type]; if (!kit) throw new Error('no room kit ' + type);
   for (let attempt = 0; attempt < 8; attempt++) {
@@ -160,11 +161,19 @@ export function planRoom(type, seed, opts = {}) {
     if (kit.sill) for (const o of room.openings) if (o.kind === 'window') o.y0 = Math.max(o.y0, kit.sill);
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;
-    const c = makeScheme(r.child('scheme'));
+    let c = makeScheme(r.child('scheme'));
     const fr = r.child('finish');
-    const floor = { kind: fr.pick(kit.floors), a: fr.pick([c.floor, c.wood, c.floor, c.wall2]), b: fr.pick([c.wall2, c.accent2, '#FBF8E8', c.floor]), seed: fr.int(1, 1e6) };
+    const home = opts.home;                                     // a unit's shared look: one scheme, one main floor, one paint
+    if (home) { c = { ...home.scheme }; if (type === 'bedroom' || type === 'study') { const hr = r.child('own'); c.fabric = hr.pick([c.fabric, c.fabric2, c.accent2]); c.accent2 = hr.pick([c.accent2, c.accent, c.fabric2]); } }
+    let floor = { kind: fr.pick(kit.floors), a: fr.pick([c.floor, c.wood, c.floor, c.wall2]), b: fr.pick([c.wall2, c.accent2, '#FBF8E8', c.floor]), seed: fr.int(1, 1e6) };
     const wk = fr.pick(kit.walls);
     const wall = { kind: wk, a: wk === 'tile' ? fr.pick(['#FBF8E8', c.wall, '#CFE3F7', c.wall2]) : wk === 'brick' ? fr.pick(['#C8553D', '#D49A62', '#E8C6A0']) : c.wall, b: fr.pick([c.wall2, c.accent2, '#FBF8E8']), seed: fr.int(1, 1e6) };
+    if (home) {
+      const own = r.child('ownfin');
+      if (type !== 'kitchen' && type !== 'bathroom' && !(type === 'bedroom' && own.chance(0.3))) floor = { ...home.floor };
+      else if (type === 'kitchen' || type === 'bathroom') floor = { ...floor, kind: own.pick(kit.floors.filter(k => k !== 'planks' && k !== 'carpet')) };
+      if (type === 'living' || type === 'hall' || ((type === 'bedroom' || type === 'study') && own.chance(0.5)) || wall.kind === 'brick') Object.assign(wall, home.wall);
+    }
     // kitchens: a tiled splash band behind the counter; baths: tile to a height, paint above
     const band = type === 'kitchen' ? { kind: 'tile', a: fr.pick(['#FBF8E8', '#CFE3F7', c.accent2, c.wall2]), b: '#FBF8E8', y0: 0.9, y1: 1.5, seed: fr.int(1, 1e6) }
       : type === 'bathroom' ? { kind: 'tile', a: wall.a, b: '#FBF8E8', y0: 0, y1: fr.pick([1.2, 1.5, 2.1, H]), seed: wall.seed } : null;

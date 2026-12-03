@@ -1,10 +1,12 @@
 // The seed lab (dev only): render seeded rooms in the riso look, one per seed, dollhouse cut on the two near walls.
 //   /lab.html?type=living&seed=7            one room, drag to orbit
 //   /lab.html?type=living&seeds=1-12&save=1 each seed in turn, saved as stills (tests/lab-stills.mjs drives this)
+//   /lab.html?unit=2bhk&seeds=1-8            whole units (flats), every wall cut low
 import * as THREE from 'three';
 import { makeCompositor, shared } from './look.js';
 import { planRoom, ROOM_TYPES } from './world/kits/rooms.js';
-import { buildRoom } from './world/kits/build.js';
+import { buildRoom, buildUnit } from './world/kits/build.js';
+import { planUnit, UNIT_KINDS } from './world/kits/units.js';
 import { materialCount } from './world/parts.js';
 
 const P = new URLSearchParams(location.search);
@@ -37,15 +39,27 @@ function show(type, seed) {
   hud.textContent = `${type} #${seed}  ${plan.room.W}x${plan.room.D}m  ${plan.items.length} items  ${plan.scheme.style}  floor:${plan.floor.kind} wall:${plan.wall.kind}  mats:${materialCount()}`;
   return plan;
 }
-const type = P.get('type') || 'living';
-if (!ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
+function showUnit(kind, seed) {
+  if (room) { scene.remove(room); room.traverse(o => o.geometry?.dispose()); }
+  const unit = planUnit(seed, { kind });
+  room = buildUnit(unit, { cut: 'all', stub: +(P.get('stub') || 1.0) });
+  scene.add(room); frame(); comp.render(scene, camera);
+  const n = unit.rooms.reduce((a, m) => a + m.plan.items.length, 0);
+  hud.textContent = `${kind} #${seed}  ${unit.W}x${unit.D}m  ${unit.rooms.map(m => m.type).join(' ')}  ${n} items  mats:${materialCount()}`;
+  return { room: { W: unit.W, D: unit.D }, items: unit.rooms.flatMap(m => m.plan.items) };
+}
+const unitKind = P.get('unit');
+if (unitKind) { az = +(P.get('az') || 0.5); el = +(P.get('el') || 0.95); }
+if (unitKind && !UNIT_KINDS.includes(unitKind)) throw new Error('unit: ' + UNIT_KINDS.join('|'));
+const type = unitKind ? 'unit-' + unitKind : P.get('type') || 'living';
+if (!unitKind && !ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
 const range = (P.get('seeds') || P.get('seed') || '1').split('-').map(Number), seeds = [];
 for (let s = range[0]; s <= (range[1] ?? range[0]); s++) seeds.push(s);
 
 window.lab = { done: false, plans: [] };
 (async () => {
   for (const s of seeds) {
-    const plan = show(type, s);
+    const plan = unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id) });
     if (P.get('save')) await fetch(`/__still?name=lab-${type}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }

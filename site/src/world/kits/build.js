@@ -14,7 +14,10 @@ const HANG_Y = { painting: 'centre', towel_rail: 0.25 };
 
 // one wall: pieces between and around openings, the texture continuous across them
 function buildWall(room, w, H, plan, opts, grp) {
-  const L = wallLen(room, w), ext = w === 'N' || w === 'S' ? T : 0;   // N/S run over the corners
+  // half: walls shared with a neighbour room inside a unit, each side builds its own half of the thickness
+  const th = x => (opts.half?.includes(x) ? T / 2 : T), Tw = th(w);
+  const L = wallLen(room, w);
+  const e0 = w === 'N' ? th('W') : w === 'S' ? th('E') : 0, e1 = w === 'N' ? th('E') : w === 'S' ? th('W') : 0;   // N/S run over the corners
   const ops = room.openings.filter(o => o.wall === w).sort((a, b) => a.t0 - b.t0);
   const stub = opts.cut?.includes(w) ? (opts.stub ?? 0.18) : 0;
   const fin = finish(plan.wall.kind, plan.wall.a, plan.wall.b, plan.wall.seed);
@@ -27,19 +30,19 @@ function buildWall(room, w, H, plan, opts, grp) {
     const cuts = band ? [[y0, Math.min(y1, band.y0), fin], [Math.max(y0, band.y0), Math.min(y1, band.y1), bfin], [Math.max(y0, band.y1), y1, fin]] : [[y0, y1, fin]];
     for (const [c0, c1, f] of cuts) {
       if (c1 - c0 < 0.01) continue;
-      const m = tiledBox(b - a, c1 - c0, T, f.tex, f.tile, { u0: a, v0: c0, ink: 0.01, own: !!opts.own });
-      const p = wallToRoom(room, w, (a + b) / 2, -T / 2);
+      const m = tiledBox(b - a, c1 - c0, Tw, f.tex, f.tile, { u0: a, v0: c0, ink: 0.01, own: !!opts.own });
+      const p = wallToRoom(room, w, (a + b) / 2, -Tw / 2);
       m.position.set(p.x, (c0 + c1) / 2, p.z); m.rotation.y = p.ry; m.userData.wall = w; grp.add(m);
     }
   };
-  let s = -ext;
+  let s = -e0;
   for (const o of ops) {
     piece(s, o.t0, 0, top);
     if (!stub) { piece(o.t0, o.t1, 0, o.y0); piece(o.t0, o.t1, o.y1, H); }
     else if (o.kind === 'window') piece(o.t0, o.t1, 0, Math.min(stub, o.y0));
     s = o.t1;
   }
-  piece(s, L + ext, 0, top);
+  piece(s, L + e1, 0, top);
   // skirting along the base, broken at doors
   const sk = plan.scheme.trim; let a = 0;
   for (const o of [...ops.filter(o => o.kind === 'door'), { t0: L, t1: L }]) {
@@ -70,6 +73,7 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
   const c = plan.scheme, w = o.t1 - o.t0;
   const col = r.pick([c.accent, c.wood, PAL.white, c.accent2]);
   const hinge = wallToRoom(room, o.wall, o.t0 + 0.02, 0.02);
+  if (o.leaf === false) return;                                              // the other side of a unit door: its room owns leaf and frame
   const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); leaf.rotation.y = hinge.ry - r.range(0.9, 1.4);                            // swings into the room
   leaf.add(at(box(w - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (w - 0.04) / 2, 1.025, 0));
   leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { ink: 0.003 }), w - 0.14, 1.0, 0.04));
@@ -84,12 +88,15 @@ export function buildRoom(plan, opts = {}) {
   const { room, scheme: c } = plan, grp = new THREE.Group(), r = rng(childSeed(plan.seed, 'build'));
   grp.name = `room:${plan.type}:${plan.seed}`;
   const ff = finish(plan.floor.kind, plan.floor.a, plan.floor.b, plan.floor.seed);
-  const floor = tiledBox(room.W + 2 * T, 0.1, room.D + 2 * T, ff.tex, ff.tile, { ink: 0.01 }); floor.position.y = -0.05; grp.add(floor);
+  const th = x => (opts.half?.includes(x) ? T / 2 : T);
+  const floor = tiledBox(room.W + th('W') + th('E'), 0.1, room.D + th('N') + th('S'), ff.tex, ff.tile, { ink: 0.01 });
+  floor.position.set((th('E') - th('W')) / 2, -0.05, (th('S') - th('N')) / 2); grp.add(floor);
   for (const w of ['N', 'E', 'S', 'W']) buildWall(room, w, room.H, plan, opts, grp);
+  let nd = 0;
   for (const o of room.openings) {
     const stubbed = !!opts.cut?.includes(o.wall);
     if (o.kind === 'window') buildWindow(room, o, plan, r.child('win' + o.wall + o.t0.toFixed(2)), grp, stubbed);
-    else buildDoor(room, o, plan, r.child('door'), grp, stubbed);
+    else buildDoor(room, o, plan, r.child(nd++ ? 'door' + nd : 'door'), grp, stubbed);
   }
   plan.items.forEach((it, i) => {
     if (it.hung && opts.cut?.includes(it.wall)) return;                     // nothing hangs on a cut-away wall
@@ -105,4 +112,17 @@ export function buildRoom(plan, opts = {}) {
   });
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };
   return grp;
+}
+
+// three.js: every room at its place. cut/stub as in buildRoom, applied to every wall (a plan cutaway) when cut === 'all'
+export function buildUnit(unit, opts = {}) {
+  const g = new THREE.Group(); g.name = `unit:${unit.kind}:${unit.seed}`;
+  for (const m of unit.rooms) {
+    const cut = opts.cut === 'all' ? ['N', 'E', 'S', 'W'] : opts.cut;
+    const rg = buildRoom(m.plan, { half: m.half, cut, stub: opts.stub, own: opts.own });
+    rg.position.set((m.rect.x0 + m.rect.x1) / 2, 0, (m.rect.z0 + m.rect.z1) / 2);
+    g.add(rg);
+  }
+  g.userData = { unit, W: unit.W, D: unit.D, H: unit.H };
+  return g;
 }

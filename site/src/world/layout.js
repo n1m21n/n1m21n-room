@@ -11,7 +11,7 @@
 
 export const CELL = 0.1;
 export const WALLS = ['N', 'E', 'S', 'W'];
-const FREE = 0, SOLID = 1, KEEP = 2;
+const FREE = 0, SOLID = 1, KEEP = 2, DOOR = 3;      // DOOR: a doorway's swing, never built on, even overKeep
 
 export const wallLen = (room, w) => (w === 'N' || w === 'S' ? room.W : room.D);
 // wall-local (t along, o out from the wall) -> room x, z, plus the rotation that turns a kit's +z front into the room
@@ -48,7 +48,7 @@ export class Plan {
     this.openings = room.openings || [];                          // { wall, t0, t1, y0, y1, kind: 'door'|'window' }
     for (const op of this.openings) if (op.kind === 'door') {     // doorway + swing zone stay clear
       const sw = op.t1 - op.t0;
-      this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), KEEP);
+      this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), DOOR);
     }
   }
   cells([x0, z0, x1, z1]) {
@@ -65,7 +65,7 @@ export class Plan {
   // pulled up to the coffee table); the reachability check still has the last word
   fits(foot, clear, overKeep = false) {
     if (!this.inside(foot)) return false;
-    for (const k of this.cells(foot)) if (overKeep ? this.g[k] === SOLID : this.g[k] !== FREE) return false;
+    for (const k of this.cells(foot)) if (overKeep ? this.g[k] === SOLID || this.g[k] === DOOR : this.g[k] !== FREE) return false;
     if (clear) { if (!this.inside(clear)) return false; for (const k of this.cells(clear)) if (this.g[k] === SOLID) return false; }
     return true;
   }
@@ -96,6 +96,10 @@ export class Plan {
     for (const it of this.items) {
       if (!it.approach) continue;
       if (!it.approach.some(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;
+    }
+    for (const o of this.openings) if (o.kind === 'door') {                // every doorway (a unit room can have several)
+      const p = wallToRoom(this.room, o.wall, (o.t0 + o.t1) / 2, 0.15), k = this.cellAt(p.x, p.z);
+      if (k < 0 || !seen[k]) return false;
     }
     return true;
   }
