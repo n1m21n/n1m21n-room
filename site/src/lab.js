@@ -3,6 +3,7 @@
 //   /lab.html?type=living&seeds=1-12&save=1 each seed in turn, saved as stills (tests/lab-stills.mjs drives this)
 //   /lab.html?unit=2bhk&seeds=1-8            whole units (flats), every wall cut low
 //   /lab.html?building=walkup&seeds=1-8      buildings: facade only, or &interiors=1 to cut at floor 1 (any = seeded kind)
+//   /lab.html?street=main&seeds=1-6          streets: aerial, or &view=eye for a pedestrian's view down the street
 import * as THREE from 'three';
 import { makeCompositor, shared } from './look.js';
 import { planRoom, ROOM_TYPES } from './world/kits/rooms.js';
@@ -10,6 +11,7 @@ import { buildRoom, buildUnit } from './world/kits/build.js';
 import { planUnit, UNIT_KINDS } from './world/kits/units.js';
 import { planBuilding, buildBuilding, BUILDING_KINDS } from './world/kits/buildings.js';
 import { materialCount } from './world/parts.js';
+import { planStreet, buildStreet, STREET_KINDS } from './world/kits/street.js';
 
 const P = new URLSearchParams(location.search);
 const W = +(P.get('w') || 900), H = +(P.get('h') || 700);
@@ -18,11 +20,16 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDra
 renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace;
 const comp = makeCompositor(renderer, { samples: 4 });
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0A0618');
-const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 100);
+const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 400);
 shared.uKeyDir.value.set(-0.45, 0.8, 0.4).normalize();
 
 let az = +(P.get('az') || 0.72), el = +(P.get('el') || 0.62), room = null;
 function frame() {
+  if (room.userData.street) {
+    const st = room.userData.street;
+    if (P.get('view') === 'eye') { camera.fov = 55; camera.updateProjectionMatrix(); camera.position.set(-st.L / 2 - 3, 1.7, st.road / 2 + st.walk * 0.4); camera.lookAt(st.L / 4, 3.2, -st.road * 0.15); return; }
+    camera.fov = 50; camera.updateProjectionMatrix(); camera.position.set(-st.L / 2 - 6, 18, 3); camera.lookAt(st.L * 0.1, 0, 0); return;
+  }
   const { W: rw, D: rd, H: rh } = room.userData, tall = !!room.userData.building, rad = Math.hypot(rw, rd, rh * (tall ? 1 : 0.6)) / 2;
   const dist = rad / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 0.98;
   camera.position.set(Math.sin(az) * Math.cos(el) * dist, 0.6 + Math.sin(el) * dist, Math.cos(az) * Math.cos(el) * dist);
@@ -61,21 +68,34 @@ function showBuilding(kind, seed) {
   hud.textContent = `${b.kind} #${seed}  ${b.floors}F  ${b.W.toFixed(1)}x${b.D}m  ${b.cols.map(c => c.type === 'unit' ? c.unit0.kind : 'core').join(' ')}  ${b.facade.kind}  meshes:${meshes} build:${(performance.now() - t0) | 0}ms`;
   return { room: { W: b.W, D: b.D }, items: [], meshes, ms: (performance.now() - t0) | 0, kind: b.kind, floors: b.floors };
 }
+function showStreet(kind, seed) {
+  if (room) { scene.remove(room); room.traverse(o => o.geometry?.dispose()); }
+  const st = planStreet(seed, kind === 'any' ? {} : { kind });
+  const t0 = performance.now();
+  room = buildStreet(st, { night: !!P.get('night') });
+  let meshes = 0; room.traverse(o => { if (o.isMesh) meshes++; });
+  scene.add(room); frame(); comp.render(scene, camera);
+  const ms = (performance.now() - t0) | 0;
+  hud.textContent = `${st.kind} street #${seed}  ${st.lots.length} buildings (${st.lots.map(l => l.b.kind[0] + l.b.floors).join(' ')})  ${st.items.length} props  meshes:${meshes} build:${ms}ms`;
+  return { room: { W: st.L, D: st.front * 2 }, items: st.items, meshes, ms, kind: st.kind, floors: st.lots.length };
+}
+const sKind = P.get('street');
 const bKind = P.get('building');
 const unitKind = P.get('unit');
 if (unitKind) { az = +(P.get('az') || 0.5); el = +(P.get('el') || 0.95); }
 if (unitKind && !UNIT_KINDS.includes(unitKind)) throw new Error('unit: ' + UNIT_KINDS.join('|'));
-const type = bKind ? 'bld-' + bKind + (P.get('interiors') != null ? '-cut' : '') : unitKind ? 'unit-' + unitKind : P.get('type') || 'living';
+const type = sKind ? 'street-' + sKind + (P.get('view') ? '-' + P.get('view') : '') : bKind ? 'bld-' + bKind + (P.get('interiors') != null ? '-cut' : '') : unitKind ? 'unit-' + unitKind : P.get('type') || 'living';
 if (bKind && bKind !== 'any' && !BUILDING_KINDS[bKind]) throw new Error('building: any|' + Object.keys(BUILDING_KINDS).join('|'));
 if (bKind) { az = +(P.get('az') || 0.55); el = +(P.get('el') || 0.3); }
-if (!unitKind && !bKind && !ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
+if (sKind && sKind !== 'any' && !STREET_KINDS[sKind]) throw new Error('street: any|' + Object.keys(STREET_KINDS).join('|'));
+if (!sKind && !unitKind && !bKind && !ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
 const range = (P.get('seeds') || P.get('seed') || '1').split('-').map(Number), seeds = [];
 for (let s = range[0]; s <= (range[1] ?? range[0]); s++) seeds.push(s);
 
 window.lab = { done: false, plans: [] };
 (async () => {
   for (const s of seeds) {
-    const plan = bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
+    const plan = sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
     if (P.get('save')) await fetch(`/__still?name=lab-${type}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }

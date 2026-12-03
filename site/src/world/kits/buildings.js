@@ -161,12 +161,18 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   if (sd.ry === 0 && f > 0 && (h.room === 'living' || h.room === 'bedroom') && cr.f() < F.balcony) {
     const bw = w + 0.6, bd = 1.0;
     g.add(at(box(bw, 0.12, bd, '#C9C2B0', { ink: 0.008 }), 0, -0.06, o + bd / 2));
-    if (cr.chance(0.5)) g.add(at(box(bw, 0.9, 0.06, F.trim, { ink: 0.008 }), 0, 0.45, o + bd - 0.03));       // solid parapet
-    else {
+    if (cr.chance(0.5)) {                                                                                       // solid parapet, three sides
+      g.add(at(box(bw, 0.9, 0.06, F.trim, { ink: 0.008 }), 0, 0.45, o + bd - 0.03));
+      for (const sx of [-1, 1]) g.add(at(box(0.06, 0.9, bd - 0.06, F.trim, { ink: 0.008 }), sx * (bw / 2 - 0.03), 0.45, o + (bd - 0.06) / 2));
+    } else {                                                                                                    // rail and balusters, three sides
+      const n = Math.round(bw / 0.14), m = Math.round(bd / 0.14);
       g.add(at(box(bw, 0.05, 0.05, PAL.ink, { ink: 0.003 }), 0, 0.95, o + bd - 0.03));
-      for (let k = 0; k <= Math.round(bw / 0.14); k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), -bw / 2 + k * bw / Math.round(bw / 0.14), 0.45, o + bd - 0.03));
+      for (let k = 0; k <= n; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), -bw / 2 + k * bw / n, 0.45, o + bd - 0.03));
+      for (const sx of [-1, 1]) {
+        g.add(at(box(0.05, 0.05, bd, PAL.ink, { ink: 0.003 }), sx * (bw / 2 - 0.025), 0.95, o + bd / 2));
+        for (let k = 1; k < m; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), sx * (bw / 2 - 0.025), 0.45, o + k * bd / m));
+      }
     }
-    for (const sx of [-1, 1]) g.add(at(box(0.05, 0.95, bd, PAL.ink, { ink: false }), sx * bw / 2, 0.47, o + bd / 2));
     if (fr2.chance(0.5)) g.add(at(cyl(0.14, 0.11, 0.26, fr2.pick(['#C8553D', PAL.white, PAL.teal]), { ink: 0.004 }), fr2.range(-bw / 2 + 0.2, bw / 2 - 0.2), 0.13, o + 0.3));
     if (fr2.chance(0.3)) g.add(at(box(0.5, 0.5, 0.5, fr2.pick(['#5FBF7A', PAL.green]), { ink: 0.005, mat: 'leaf' }), fr2.range(-bw / 2 + 0.3, bw / 2 - 0.3), 0.35, o + 0.4));
   } else if (fr2.f() < F.ac && h.room !== 'bathroom') {
@@ -175,7 +181,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
     const fan = at(cyl(0.2, 0.2, 0.02, '#8C8577', { ink: 0.003 }), sx * (w / 2 + 0.55) + 0.1, h.y0 + 0.22, o + 0.33); fan.rotation.x = Math.PI / 2; g.add(fan);
   } else if (h.y0 > 0.7 && fr2.chance(0.15)) {
     g.add(at(box(w, 0.2, 0.22, fr2.pick(['#C8553D', '#8C5A3C', F.trim]), { ink: 0.005 }), 0, h.y0 - 0.16, o + 0.13));
-    for (let k = 0; k < 4; k++) g.add(at(box(0.18, 0.16, 0.16, fr2.pick([PAL.red, PAL.mag, '#5FBF7A', PAL.yellow]), { ink: 0.003, mat: 'leaf' }), -w / 2 + (k + 0.5) * w / 4, h.y0 + 0.02, o + 0.13));
+    for (let k = 0; k < 4; k++) g.add(at(box(0.18, 0.16, 0.16, fr2.pick([PAL.red, PAL.mag, '#5FBF7A', '#F4D35E']), { ink: 0.003, mat: 'leaf' }), -w / 2 + (k + 0.5) * w / 4, h.y0 + 0.02, o + 0.13));
   }
 }
 
