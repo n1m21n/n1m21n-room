@@ -14,6 +14,7 @@ import { planBuilding, buildBuilding, BUILDING_KINDS } from './world/kits/buildi
 import { materialCount } from './world/parts.js';
 import { planStreet, buildStreet, STREET_KINDS } from './world/kits/street.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
+import { spawnPeople } from './world/pedestrians.js';
 
 const P = new URLSearchParams(location.search);
 const W = +(P.get('w') || 900), H = +(P.get('h') || 700);
@@ -75,6 +76,7 @@ function showStreet(kind, seed) {
   const st = planStreet(seed, kind === 'any' ? {} : { kind });
   const t0 = performance.now();
   room = buildStreet(st, { night: !!P.get('night') });
+  if (P.get('people') !== '0' && peopleBase) { const ppl = spawnPeople(st, peopleBase); for (let k = 0; k < 40; k++) ppl.update(0.1); room.add(ppl.group); room.userData.people = ppl; }
   let meshes = 0; room.traverse(o => { if (o.isMesh) meshes++; });
   scene.add(room); frame(); comp.render(scene, camera);
   const ms = (performance.now() - t0) | 0;
@@ -98,7 +100,8 @@ async function showPeople(style, seed) {
   hud.textContent = `${style} #${seed}  ${lab.join('  ')}`;
   return { room: { W: 6, D: 1 }, items: lab.map(id => ({ id })) };
 }
-const pStyle = P.get('people');
+const pStyle = P.get('street') ? null : P.get('people');
+let peopleBase = null;
 const sKind = P.get('street');
 const bKind = P.get('building');
 const unitKind = P.get('unit');
@@ -114,12 +117,18 @@ for (let s = range[0]; s <= (range[1] ?? range[0]); s++) seeds.push(s);
 
 window.lab = { done: false, plans: [] };
 (async () => {
+  if (P.get('street') && P.get('people') !== '0') peopleBase = await loadCrowdBase();
   for (const s of seeds) {
     const plan = pStyle ? await showPeople(pStyle, s) : sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
     if (P.get('save')) await fetch(`/__still?name=lab-${type}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }
   window.lab.done = true;
+  if (P.get('live') && room?.userData.people) {                    // &live=1: the street's people keep walking
+    let last = performance.now();
+    const tick = now => { room.userData.people.update(Math.min(0.05, (now - last) / 1000)); last = now; comp.render(scene, camera); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+  }
 })();
 // one-room mode: drag to orbit
 let drag = null;
