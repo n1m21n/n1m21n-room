@@ -3,6 +3,7 @@
 //   /lab.html?type=living&seeds=1-12&save=1 each seed in turn, saved as stills (tests/lab-stills.mjs drives this)
 //   /lab.html?unit=2bhk&seeds=1-8            whole units (flats), every wall cut low
 //   /lab.html?building=walkup&seeds=1-8      buildings: facade only, or &interiors=1 to cut at floor 1 (any = seeded kind)
+//   /lab.html?people=everyday&seeds=1-4      a lineup of six seeded people per still (everyday | lane)
 //   /lab.html?street=main&seeds=1-6          streets: aerial, or &view=eye for a pedestrian's view down the street
 import * as THREE from 'three';
 import { makeCompositor, shared } from './look.js';
@@ -12,6 +13,7 @@ import { planUnit, UNIT_KINDS } from './world/kits/units.js';
 import { planBuilding, buildBuilding, BUILDING_KINDS } from './world/kits/buildings.js';
 import { materialCount } from './world/parts.js';
 import { planStreet, buildStreet, STREET_KINDS } from './world/kits/street.js';
+import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 
 const P = new URLSearchParams(location.search);
 const W = +(P.get('w') || 900), H = +(P.get('h') || 700);
@@ -79,23 +81,41 @@ function showStreet(kind, seed) {
   hud.textContent = `${st.kind} street #${seed}  ${st.lots.length} buildings (${st.lots.map(l => l.b.kind[0] + l.b.floors).join(' ')})  ${st.items.length} props  meshes:${meshes} build:${ms}ms`;
   return { room: { W: st.L, D: st.front * 2 }, items: st.items, meshes, ms, kind: st.kind, floors: st.lots.length };
 }
+async function showPeople(style, seed) {
+  if (room) { scene.remove(room); }
+  const base = await loadCrowdBase();
+  room = new THREE.Group(); const lab = [];
+  const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ color: '#D8D2C4' })); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  for (let i = 0; i < 6; i++) {
+    const ps = seed * 100 + i, gp = genPerson(ps, style === 'everyday' ? { style: 'everyday' } : {}), p = makePerson(base, gp);
+    p.walk(i * 1.1, 0.8); p.g.position.set(-2.5 + i, 0, (i % 2) * 0.3); p.g.rotation.y = 0.25; room.add(p.g);
+    lab.push(`${gp.fem ? 'f' : 'm'}-${gp.age}-${gp.clothes.dress}-${gp.carry}`);
+  }
+  room.userData = { W: 6.5, D: 1.5, H: 1.9, people: true };
+  scene.add(room);
+  camera.fov = 34; camera.updateProjectionMatrix(); camera.position.set(0.3, 1.25, 6.4); camera.lookAt(0, 0.92, 0);
+  comp.render(scene, camera);
+  hud.textContent = `${style} #${seed}  ${lab.join('  ')}`;
+  return { room: { W: 6, D: 1 }, items: lab.map(id => ({ id })) };
+}
+const pStyle = P.get('people');
 const sKind = P.get('street');
 const bKind = P.get('building');
 const unitKind = P.get('unit');
 if (unitKind) { az = +(P.get('az') || 0.5); el = +(P.get('el') || 0.95); }
 if (unitKind && !UNIT_KINDS.includes(unitKind)) throw new Error('unit: ' + UNIT_KINDS.join('|'));
-const type = sKind ? 'street-' + sKind + (P.get('view') ? '-' + P.get('view') : '') : bKind ? 'bld-' + bKind + (P.get('interiors') != null ? '-cut' : '') : unitKind ? 'unit-' + unitKind : P.get('type') || 'living';
+const type = pStyle ? 'people-' + pStyle : sKind ? 'street-' + sKind + (P.get('view') ? '-' + P.get('view') : '') : bKind ? 'bld-' + bKind + (P.get('interiors') != null ? '-cut' : '') : unitKind ? 'unit-' + unitKind : P.get('type') || 'living';
 if (bKind && bKind !== 'any' && !BUILDING_KINDS[bKind]) throw new Error('building: any|' + Object.keys(BUILDING_KINDS).join('|'));
 if (bKind) { az = +(P.get('az') || 0.55); el = +(P.get('el') || 0.3); }
 if (sKind && sKind !== 'any' && !STREET_KINDS[sKind]) throw new Error('street: any|' + Object.keys(STREET_KINDS).join('|'));
-if (!sKind && !unitKind && !bKind && !ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
+if (!pStyle && !sKind && !unitKind && !bKind && !ROOM_TYPES.includes(type)) throw new Error('type: ' + ROOM_TYPES.join('|'));
 const range = (P.get('seeds') || P.get('seed') || '1').split('-').map(Number), seeds = [];
 for (let s = range[0]; s <= (range[1] ?? range[0]); s++) seeds.push(s);
 
 window.lab = { done: false, plans: [] };
 (async () => {
   for (const s of seeds) {
-    const plan = sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
+    const plan = pStyle ? await showPeople(pStyle, s) : sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
     if (P.get('save')) await fetch(`/__still?name=lab-${type}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }
