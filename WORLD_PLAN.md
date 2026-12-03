@@ -87,7 +87,10 @@ Progress (2026-12-04): steps 1-6 built, not deployed. `world/kits/{rooms,units,b
 `node tests/lab-stills.mjs --types= | --units= | --buildings= [--interiors=1] | --streets=main,market [--view=eye]`.
 A facade-only building bakes to ~30 meshes (25-60 ms); a 60 m street with ~6-8 buildings is ~150-240 meshes and
 ~100-160 ms. Full interiors cost ~17k meshes for a block, so build them only for the building someone walks into.
-Not wired into the live world yet (Gali No. 4 unchanged). Next: step 7 people, step 8 sound.
+Step 7 people: `world/pedestrians.js` (everyday-style walkers, stall sellers/shoppers, bench sitters; `?people=`
+lineups). Seeded shopfronts `world/kits/shops.js` (grocery, kiosk, clothes, cafe, records) on ground-floor units, and
+a seeded skyline closes both ends of every street. Not wired into the live world yet (Gali No. 4 unchanged).
+Next: step 8 sound (made with Infinite), then wiring a street into the live world.
 
 ## Block B: life (interiors, actions, vehicles, sound)
 
