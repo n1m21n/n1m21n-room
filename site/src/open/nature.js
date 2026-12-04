@@ -100,10 +100,10 @@ const MAKE = new Proxy(MAKE_OLD, { get: (o, id) => SPECIES[id] ? (r, it) => plan
 
 // ------------------------------------------------------------------------------------------------ ground
 let sandTex = null, grassTex = null, litterTex = null;
-const sand = () => sandTex ||= canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#F6E8C8'; c.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { c.fillStyle = Math.random() < 0.5 ? '#EBD7AC' : '#FBF2DC'; c.fillRect(Math.random() * w, Math.random() * h, 2, 2); } });
+const sand = () => sandTex ||= canvasTex(128, 128, (c, w, h) => { const q = rng(103); c.fillStyle = '#F6E8C8'; c.fillRect(0, 0, w, h); for (let k = 0; k < 260; k++) { c.fillStyle = q.f() < 0.5 ? '#EBD7AC' : '#FBF2DC'; c.fillRect(q.f() * w, q.f() * h, 2, 2); } });
 // forest floor: leaf litter and moss in the canopy's shade, dark olive with brown and a few lit flecks
 const litter = () => litterTex ||= canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#3E4A26'; c.fillRect(0, 0, w, h); const R = rng(9); for (let k = 0; k < 1400; k++) { c.fillStyle = R.pick(['#5A4A2C', '#4B5A2A', '#33401F', '#6B5A34', '#2C3A1E', '#7A8A3A']); c.save(); c.translate(R.f() * w, R.f() * h); c.rotate(R.f() * 6.28); c.fillRect(-3, -1.5, 6, 3); c.restore(); } });
-const grass = () => grassTex ||= canvasTex(128, 128, (c, w, h) => { c.fillStyle = '#5BAF5E'; c.fillRect(0, 0, w, h); for (let k = 0; k < 300; k++) { c.fillStyle = ['#4C9E52', '#6CC17A', '#3E8E4A'][k % 3]; c.fillRect(Math.random() * w, Math.random() * h, 2, 5); } });
+const grass = () => grassTex ||= canvasTex(128, 128, (c, w, h) => { const q = rng(106); c.fillStyle = '#5BAF5E'; c.fillRect(0, 0, w, h); for (let k = 0; k < 300; k++) { c.fillStyle = ['#4C9E52', '#6CC17A', '#3E8E4A'][k % 3]; c.fillRect(q.f() * w, q.f() * h, 2, 5); } });
 
 // a height-field ground patch for the chunk (jungle hills, the beach slope), textured, unbaked (one mesh)
 function heightPatch(p, fn, tex, tile, seg = 36) {
@@ -166,8 +166,11 @@ export function buildLaneLand(p) {
     if (!built) {                                                     // open land: corner stakes, a string line, wild grass
       for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.add(at(box(0.08, 0.7, 0.08, '#C8A26A', { ink: 0.004 }), pl.x + dx * (pl.w / 2 - 0.3), 0.47, zc + dz * (pl.d / 2 - 0.3)));
       parts.add(at(box(pl.w - 0.6, 0.015, 0.015, '#FBF8E8', { ink: false }), pl.x, 0.62, zc - sz * (pl.d / 2 - 0.3)));
-      for (let k = 0, n = rr.int(4, 9); k < n; k++) parts.add(at(ball(rr.range(0.25, 0.55), rr.pick(['#6E9E4A', '#8DB25A', '#A7B86A', '#5E8E46']), { ink: 0.004 }, 1, 0.55, 1), pl.x + rr.range(-0.45, 0.45) * pl.w, 0.15, zc + rr.range(-0.4, 0.4) * pl.d));
-      if (rr.chance(0.25)) parts.add(at(ball(rr.range(0.7, 1.1), rr.pick(LEAF), { ink: 0.008 }, 1, 0.8, 1), pl.x + rr.range(-0.3, 0.3) * pl.w, 0.7, zc + rr.range(-0.3, 0.3) * pl.d));   // a bush left standing
+      for (let k = 0, n = rr.int(3, 6); k < n; k++) {                // wild grass: patches of tufts
+        const cx = pl.x + rr.range(-0.42, 0.42) * pl.w, cz = zc + rr.range(-0.38, 0.38) * pl.d;
+        for (let j = 0, m = rr.int(2, 5); j < m; j++) { const t = plant('grass', rr.int(1, 1e9), rr.range(0.35, 0.8)).g; t.position.set(cx + rr.range(-0.5, 0.5), 0.12, cz + rr.range(-0.5, 0.5)); parts.add(t); }
+      }
+      if (rr.chance(0.25)) { const b = plant('bush', rr.int(1, 1e9), rr.range(1.0, 1.6)).g; b.position.set(pl.x + rr.range(-0.3, 0.3) * pl.w, 0.12, zc + rr.range(-0.3, 0.3) * pl.d); parts.add(b); }   // a bush left standing
       if (rr.chance(0.45)) {                                         // a sale board facing the lane
         const bx = pl.x + rr.range(-0.3, 0.3) * pl.w, bz = zc - sz * (pl.d / 2 - 0.8);
         parts.add(at(box(0.07, 1.3, 0.07, '#6B4E3A', { ink: 0.004 }), bx - 0.5, 0.8, bz), at(box(0.07, 1.3, 0.07, '#6B4E3A', { ink: 0.004 }), bx + 0.5, 0.8, bz));

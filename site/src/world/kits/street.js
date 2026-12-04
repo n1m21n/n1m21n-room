@@ -10,6 +10,7 @@ import { planBuilding, buildBuilding } from './buildings.js';
 import { planShop, buildShop } from './shops.js';
 import { PAL } from '../../textures.js';
 import { streetAsset } from '../assets/street.js';
+import { plant } from './trees.js';
 
 const EDGE = 0.17;                                     // wall + skin outside the building's room footprint
 export const STREET_KINDS = {
@@ -100,11 +101,10 @@ export function planLane(seed, opts = {}) {
 
 // ---------------------------------------------------------------------------------------------------------- furniture
 function tree(r) {
-  const g = new THREE.Group(), h = r.range(2.2, 3.4);
+  const g = new THREE.Group();
   g.add(at(box(1.0, 0.06, 1.0, '#8C8577', { ink: 0.005 }), 0, 0.03, 0));                         // the pit
-  g.add(at(cyl(0.07, 0.11, h, '#8A4A2E', { ink: 0.006 }, 8), 0, h / 2, 0));
-  const leaf = r.pick([PAL.green, PAL.greenD, '#5FBF7A', '#3FC1B0']);
-  for (let i = 0; i < 6; i++) { const a = r.f() * 6.3, rr = r.range(0.2, 0.7); g.add(at(ball(r.range(0.5, 0.85), r.pick([leaf, PAL.greenD]), { ink: 0.008, mat: 'leaf' }), Math.cos(a) * rr, h + r.range(-0.1, 0.8), Math.sin(a) * rr)); }
+  g.add(at(box(0.84, 0.02, 0.84, '#5E4A3A', { ink: false }), 0, 0.065, 0));                       // soil in the pit
+  const t = plant('broadleaf', r.int(1, 1e6), r.range(4.5, 6.2)).g; t.position.y = 0.06; g.add(t);
   return g;
 }
 function bin(r) {

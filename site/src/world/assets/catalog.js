@@ -18,7 +18,7 @@ const heroes = grp => Object.keys(ASSETS).filter(k => k.startsWith(grp + '/')).m
 export const FAMILIES = {
   cafe: { label: 'café (new, room-grade heroes)', items: heroes('cafe') },
   furniture: { label: 'room furniture (kits/furniture.js)', items: Object.keys(FURN).map(id => ({ id, label: id, make: () => makeItem(id, rng(S).child(id), sch()).group })) },
-  street: { label: 'street props (assets/street.js heroes + kits/street.js)', items: [...heroes('street'), ...['bin', 'bollard', 'awning'].map(id => ({ id, label: id + ' (old)', make: () => STREET_PROPS[id](rng(S).child(id)) }))] },
+  street: { label: 'street props (assets/street.js heroes + kits/street.js)', items: [...heroes('street'), ...['tree', 'bin', 'bollard', 'awning'].map(id => ({ id, label: id === 'tree' ? 'street tree' : id + ' (old)', make: () => STREET_PROPS[id](rng(S).child(id)) }))] },
   nature: { label: 'beach + country props (assets/nature.js heroes + open/nature.js)', items: [...heroes('nature'), ...Object.keys(NATURE_PROPS).map(id => ({ id, label: id + ' (old)', make: () => NATURE_PROPS[id](rng(S).child(id)) }))] },
   plants: { label: 'trees + plants (kits/trees.js)', items: Object.keys(SPECIES).map(id => ({ id, label: id, make: () => plant(id, 11).g })) },
   vehicles: { label: 'vehicles (kits/vehicles.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
