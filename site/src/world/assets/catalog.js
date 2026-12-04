@@ -24,6 +24,7 @@ export const FAMILIES = {
   vehicles: { label: 'vehicles (kits/vehicles.js + kits/cars.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
   shopfronts: { label: 'shopfronts (kits/shops.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' front', make: () => buildShop(planShop(S, { kind }), SHOP_KINDS[kind].w + 1) })) },
   interiors: { label: 'shop interiors (kits/shopfit.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' inside', make: () => buildFit(planShop(S, { kind }), kind === 'kiosk' ? 3 : 5, 6, 3.2) })) },
-  buildings: { label: 'buildings (kits/buildings.js)', items: Object.keys(BUILDING_KINDS).map(kind => ({ id: kind, label: kind, make: () => buildBuilding(planBuilding(S, { kind }), { interiors: 'none' }) })) },
+  buildings: { label: 'buildings, German brutalist (kits/buildings.js, seeds 1-2)', items: Object.keys(BUILDING_KINDS).flatMap(kind => [1, 2].map(s => ({ id: `${kind}-${s}`, label: `${kind} #${s}`, make: () => buildBuilding(planBuilding(s, { kind }), { interiors: 'none' }) }))) },
+  'buildings-classic': { label: 'buildings, classic style (kits/buildings.js)', items: Object.keys(BUILDING_KINDS).map(kind => ({ id: kind, label: kind, make: () => buildBuilding(planBuilding(S, { kind, style: 'classic' }), { interiors: 'none' }) })) },
   people: { label: 'people (crowd.js, seeds 1-8)', items: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + (i + 1), label: `person #${i + 1}`, person: true, make: ({ base }) => { const p = makePerson(base, genPerson(i + 1, i < 4 ? { style: 'everyday' } : {})); p.walk(0, 0); return p.g; } })) },
 };

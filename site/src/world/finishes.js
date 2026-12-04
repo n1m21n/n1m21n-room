@@ -98,6 +98,20 @@ const WALL = {
     }
     ink(g, 1.2, 0.35); for (let j = 0; j <= rows; j++) wob(g, 0, j * bh, S, j * bh, r, 0.5);
   },
+  board(g, r, c) {                              // board-marked concrete: 16 shuttering boards, tie holes on a 0.6 m grid
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    const n = 16, bh = S / n;
+    for (let j = 0; j < n; j++) { g.fillStyle = shade(c.a, r.range(-0.07, 0.05)); g.fillRect(0, j * bh, S, bh); }
+    for (let i = 0; i < 70; i++) { g.fillStyle = `rgba(20,11,82,${r.range(0.03, 0.07)})`; g.fillRect(r.f() * S, Math.floor(r.f() * n) * bh + r.range(1, bh - 2), r.range(20, 90), 1.2); }
+    ink(g, 1, 0.22); for (let j = 0; j <= n; j++) wob(g, 0, j * bh, S, j * bh, r, 0.3);
+    g.fillStyle = 'rgba(11,11,11,0.45)'; for (const y of [S / 8, S * 5 / 8]) for (const x of [S / 8, S * 3 / 8, S * 5 / 8, S * 7 / 8]) { g.beginPath(); g.arc(x, y, 2.4, 0, 7); g.fill(); }
+  },
+  panel(g, r, c) {                              // precast panel: speckled face, a deep joint on the tile edge
+    g.fillStyle = c.a; g.fillRect(0, 0, S, S);
+    for (let i = 0; i < 260; i++) { g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.12)' : `rgba(20,11,82,${r.range(0.05, 0.12)})`; g.fillRect(r.f() * S, r.f() * S, 2, 2); }
+    for (let i = 0; i < 6; i++) { g.fillStyle = 'rgba(20,11,82,0.05)'; g.fillRect(r.f() * S, 0, r.range(3, 10), S * r.range(0.3, 1)); }   // rain streaks
+    ink(g, 3, 0.55); wob(g, 0, 1.5, S, 1.5, r, 0.3); wob(g, 1.5, 0, 1.5, S, r, 0.3);
+  },
   plaster(g, r, c) {
     g.fillStyle = c.a; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 30; i++) { g.fillStyle = r.chance(0.5) ? 'rgba(255,255,255,0.10)' : 'rgba(20,11,82,0.05)'; g.beginPath(); g.ellipse(r.f() * S, r.f() * S, r.range(10, 50), r.range(6, 24), r.f() * 3, 0, 7); g.fill(); }
@@ -105,7 +119,7 @@ const WALL = {
 };
 
 // size in metres one texture covers
-const TILE = { planks: 1.6, tiles: 1.2, checker: 1.2, terrazzo: 1.0, lino: 1.0, carpet: 1.2, concrete: 2.0, tile: 0.9, stripe: 1.0, pattern: 1.0, brick: 1.2, plaster: 1.5 };
+const TILE = { planks: 1.6, tiles: 1.2, checker: 1.2, terrazzo: 1.0, lino: 1.0, carpet: 1.2, concrete: 2.0, tile: 0.9, stripe: 1.0, pattern: 1.0, brick: 1.2, plaster: 1.5, board: 2.4, panel: 3.0 };
 
 export const FLOOR_KINDS = Object.keys(FLOOR), WALL_KINDS = Object.keys(WALL);
 export function finish(kind, a, b = PAL.white, seed = 1) {
