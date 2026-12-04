@@ -139,7 +139,18 @@ This plan covers master-plan items 18 (look), 33 (light not like sunlight) and B
 | 3. Downloaded CC0 photo texture sets (Poly Haven, ambientCG) | Real detail at once | Download size; repeats and looks photographic against drawn people; needs UVs on every part | Can be added later for a few hero surfaces only |
 
 ## 10. Benchmarking
-To be filled after each block, linked to sections 6 and 7.
+### Block M (2026-12-05, commit 8a4cf79)
+Tests now render on the Mac GPU (ANGLE Metal, headless). Before/after both on GPU: the baseline is served from the previous commit by `tests/ab-base.sh`.
+
+| Gate | Result |
+|---|---|
+| Coverage | catalog 4365/4365, live world 6806/6806 (people, nature, sea, lanes). Allowlist scanner `tests/mat-scan.mjs` (`--live`) ✅ |
+| Frame | per view, before → after ms: street 18.5 → 14.4, close 12.0 → 11.9, golden 14.1 → 10.1, gali 15.4 → 17.3, market 17.5 → 17.8, night 12.9 → 15.1, galiNight 22.1 → 20.0. Within noise, under the 1.25× bar ✅ |
+| Draw calls | not measured: `world.stats().calls` reads 1 (the compositor's last pass resets the counter). Open |
+| Correctness | 0 page errors in scans, swatches, A/B and `world.mjs --only=city,moves` (8 checks, 0 fail) ✅ |
+| Owner pick | pending: sheets `build-cache/review/sheets/mat-ab.png` and `mat-swatch.png` |
+
+Notes: 30 materials (fruit, food, skin, hair added). The change reads subtly at street distance, because light is still the old one; Blocks D and N carry the rest. Hair sheen shows as a grey patch: look at it in D.
 
 ## 11. Critique
 - Real values pull toward photo realism. The bar is "reads as real", judged on sheets, not "measures as real".
