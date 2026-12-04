@@ -89,7 +89,7 @@ window.__bench = { comp, scene, camera, renderer };   // dev handle for debuggin
         let g, err = null;
         try { g = it.make({ base }); } catch (e) { err = String(e.message || e); g = new THREE.Group(); }
         const { b, meshes } = measure(g); if (b.isEmpty()) b.set(new THREE.Vector3(-0.5, 0, -0.5), new THREE.Vector3(0.5, 1, 0.5));
-        const box = stage(g, b, { withPerson: !it.person }); shoot(box, 0.72, 0.32, { aim: 0.42 });
+        const box = stage(g, b, { withPerson: !it.person }); shoot(box, 0.72, 0.32, { aim: 0.5, zoom: 1.08 });
         const sz = [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y];
         window.bench.checks.push({ family: f, id: it.id, size: sz.map(v => +v.toFixed(2)), meshes, err });
         tile(i, cols, it.label, err ? '!' + err.slice(0, 40) : `${sz.map(v => v.toFixed(2)).join('×')} m · ${meshes}`);
@@ -111,7 +111,7 @@ window.__bench = { comp, scene, camera, renderer };   // dev handle for debuggin
     sheet.width = cols * T; sheet.height = Math.ceil(n / cols) * (T + 34);
     for (let s = s0; s <= s1; s++) {
       const { g, a, b, check } = build(ID, s); window.bench.checks.push(check);
-      const box = stage(g, b, { wallBack: !!a.wall }); shoot(box, 0.72, 0.38); tile(s - s0, cols, `${a.name} #${s}`, flag(check));
+      const box = stage(g, b, { wallBack: !!a.wall }); shoot(box, 0.72, 0.38, { aim: 0.5, zoom: 1.08 }); tile(s - s0, cols, `${a.name} #${s}`, flag(check));
       g.traverse(o => o.geometry?.dispose());
     }
     name = `bench-${ID.replace('/', '-')}-variants`;

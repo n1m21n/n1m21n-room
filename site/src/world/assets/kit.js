@@ -3,6 +3,7 @@
 // every kit: metres, origin at the footprint centre on the floor, front +z. Ink follows DESIGN-SYSTEM.md: by part size.
 import * as THREE from 'three';
 import { geoPart, canvasTex } from '../parts.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLASS_LAYER } from '../../look.js';
 
 // ink width by the smallest side of a part (design system table)
@@ -68,6 +69,34 @@ export function glass(w, h, d, { tint = '#CFEFF4', opacity = 0.32 } = {}) {
   const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ map: glassTex(tint), transparent: true, opacity, depthWrite: false }));
   m.layers.set(GLASS_LAYER); m.renderOrder = 2;
   return m;
+}
+
+// glass of any shape (a lantern, a jar): same look as glass(), the geometry given
+export function glassOf(geo, o = {}) { const m = glass(0.01, 0.01, 0.01, o); m.geometry.dispose(); m.geometry = geo; return m; }
+
+// Fuse: many small parts of one colour (slats, spokes, a heap of fruit) built as one mesh, so a detailed asset stays in
+// its mesh budget. Each piece is welded on its own, so the ink hull still outlines every piece.
+//   const f = fuse(); f.box(w, h, d, [x, y, z], [rx, ry, rz]); f.add(geo, [x, y, z], [rx, ry, rz], [sx, sy, sz]); f.mesh(color, o)
+export function fuse() {
+  const geos = [], o3 = new THREE.Object3D();
+  const add = (geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => {
+    o3.position.set(...p); o3.rotation.set(...rot); o3.scale.set(...sc); o3.updateMatrix();
+    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.clearGroups(); g.applyMatrix4(o3.matrix); geos.push(g); geo.dispose?.(); return api;
+  };
+  const api = {
+    add,
+    box: (w, h, d, p, rot) => add(new THREE.BoxGeometry(w, h, d), p, rot),
+    cyl: (rt, rb, h, p, rot, seg = 10) => add(new THREE.CylinderGeometry(rt, rb, h, seg), p, rot),
+    ball: (r, p, sc = [1, 1, 1], seg = 10) => add(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), p, [0, 0, 0], sc),
+    rod(a, b, r0, r1 = r0, seg = 8) { const A = V(a), B = V(b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), e = new THREE.Euler().setFromQuaternion(q); return add(new THREE.CylinderGeometry(r1, r0, d.length(), seg), A.addScaledVector(d, 0.5).toArray(), [e.x, e.y, e.z]); },
+    get count() { return geos.length; },
+    geometry() { return geos.length ? mergeGeometries(geos) : null; },
+    mesh(color, o = {}) { const g = api.geometry(); return g ? geoPart(g, color, { ink: 0.004, ...o }) : new THREE.Group(); },
+  };
+  return api;
 }
 
 // ---- drawn textures (cached by key)

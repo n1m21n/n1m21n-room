@@ -9,6 +9,7 @@ import { finish } from '../finishes.js';
 import { planBuilding, buildBuilding } from './buildings.js';
 import { planShop, buildShop } from './shops.js';
 import { PAL } from '../../textures.js';
+import { streetAsset } from '../assets/street.js';
 
 const EDGE = 0.17;                                     // wall + skin outside the building's room footprint
 export const STREET_KINDS = {
@@ -98,29 +99,12 @@ export function planLane(seed, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------------------- furniture
-function lamp(r, c) {
-  const g = new THREE.Group(), h = r.range(4.2, 5.2);
-  g.add(at(cyl(0.06, 0.08, h, c, { ink: 0.006 }, 8), 0, h / 2, 0));
-  g.add(at(cyl(0.14, 0.16, 0.3, c, { ink: 0.006 }, 8), 0, 0.15, 0));
-  const arm = r.range(0.6, 1.0);
-  g.add(at(box(0.05, 0.05, arm, c, { ink: 0.005 }), 0, h - 0.05, arm / 2));
-  g.add(at(box(0.22, 0.1, 0.4, c, { ink: 0.006 }), 0, h - 0.1, arm));
-  g.add(at(box(0.18, 0.02, 0.34, '#F6E27A', { ink: false, unlit: true }), 0, h - 0.16, arm));
-  return g;
-}
 function tree(r) {
   const g = new THREE.Group(), h = r.range(2.2, 3.4);
   g.add(at(box(1.0, 0.06, 1.0, '#8C8577', { ink: 0.005 }), 0, 0.03, 0));                         // the pit
   g.add(at(cyl(0.07, 0.11, h, '#8A4A2E', { ink: 0.006 }, 8), 0, h / 2, 0));
   const leaf = r.pick([PAL.green, PAL.greenD, '#5FBF7A', '#3FC1B0']);
   for (let i = 0; i < 6; i++) { const a = r.f() * 6.3, rr = r.range(0.2, 0.7); g.add(at(ball(r.range(0.5, 0.85), r.pick([leaf, PAL.greenD]), { ink: 0.008, mat: 'leaf' }), Math.cos(a) * rr, h + r.range(-0.1, 0.8), Math.sin(a) * rr)); }
-  return g;
-}
-function bench(r) {
-  const g = new THREE.Group(), w = r.range(1.4, 1.9), c = r.pick(['#C8553D', '#2A1A9E', '#2E9E5B', PAL.ink]);
-  g.add(at(box(w, 0.06, 0.42, c, { ink: 0.005 }), 0, 0.45, 0));
-  g.add(at(box(w, 0.36, 0.05, c, { ink: 0.005 }), 0, 0.72, -0.2));
-  for (const sx of [-1, 1]) g.add(at(box(0.06, 0.45, 0.4, PAL.ink, { ink: 0.004 }), sx * (w / 2 - 0.1), 0.225, 0));
   return g;
 }
 function bin(r) {
@@ -134,21 +118,9 @@ function bollard(r) {
   for (const dx of [-0.7, 0, 0.7]) g.add(at(cyl(0.08, 0.09, 0.8, c, { ink: 0.005 }, 10), dx, 0.4, 0));
   return g;
 }
-function stall(r) {                                                     // a cart with a striped canopy and heaps of goods
-  const g = new THREE.Group(), w = r.range(1.6, 2.2), d = r.range(0.9, 1.2), a = r.pick(AWN), b = r.pick(AWN.filter(x => x !== a));
-  g.add(at(box(w, 0.08, d, '#C8553D', { ink: 0.006 }), 0, 0.85, 0));
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(box(0.05, 0.85, 0.05, PAL.ink, { ink: 0.004 }), sx * (w / 2 - 0.05), 0.425, sz * (d / 2 - 0.05)));
-  for (const sx of [-1, 1]) { const wh = at(cyl(0.22, 0.22, 0.06, PAL.ink, { ink: 0.004 }, 14), sx * w * 0.3, 0.22, d / 2 + 0.04); wh.rotation.x = Math.PI / 2; g.add(wh); }
-  const n = 5;                                                            // canopy: alternating stripes, tilted to the front
-  for (let i = 0; i < n; i++) { const s = box(w / n, 0.03, d + 0.4, i % 2 ? a : b, { ink: 0.004, mat: 'fabric' }); s.position.set(-w / 2 + (i + 0.5) * w / n, 2.05, 0.1); s.rotation.x = 0.18; g.add(s); }
-  for (const sx of [-1, 1]) g.add(at(box(0.04, 1.2, 0.04, PAL.ink, { ink: 0.004 }), sx * (w / 2 - 0.05), 1.5, -d / 2 + 0.05));
-  const goods = r.pick([['#F2643A', '#F4D35E'], ['#2E9E5B', '#5FBF7A'], ['#E0368F', '#FF2E4A'], ['#F6E27A', '#2E9E5B']]);
-  for (let i = 0; i < 18; i++) g.add(at(ball(r.range(0.06, 0.1), r.pick(goods), { ink: 0.003 }), r.range(-w / 2 + 0.15, w / 2 - 0.15), 0.95 + r.range(0, 0.12), r.range(-d / 2 + 0.15, d / 2 - 0.15)));
-  return g;
-}
-const MAKE = { lamp: (r, L) => lamp(r, L.lamp), tree, bench, bin, bollard, stall };
+const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree, bench: r => streetAsset('bench', r), bin, bollard, stall: r => streetAsset('stall', r) };
 // every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
-export const STREET_PROPS = { lamp: r => lamp(r, r.pick([PAL.ink, '#2E9E5B', '#5A4A6E'])), tree, bench, bin, bollard, stall, awning: r => awning(r, 3) };
+export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3) };
 
 // an awning over a ground-floor front: a slanted sheet on two brackets
 function awning(r, w, top = 2.75) {

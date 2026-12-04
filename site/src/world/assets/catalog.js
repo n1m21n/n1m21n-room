@@ -14,11 +14,12 @@ import { genPerson, makePerson } from '../../crowd.js';
 import { ASSETS } from './index.js';
 
 const S = 1, sch = () => scheme(rng(S).child('scheme'));
+const heroes = grp => Object.keys(ASSETS).filter(k => k.startsWith(grp + '/')).map(id => ({ id, label: ASSETS[id].label, make: () => { const a = ASSETS[id], L = a.look(null); return a.make(a.spec(null, L), L); } }));
 export const FAMILIES = {
-  cafe: { label: 'café (new, room-grade heroes)', items: Object.keys(ASSETS).filter(k => k.startsWith('cafe/')).map(id => ({ id, label: ASSETS[id].label, make: () => { const a = ASSETS[id], L = a.look(null); return a.make(a.spec(null, L), L); } })) },
+  cafe: { label: 'café (new, room-grade heroes)', items: heroes('cafe') },
   furniture: { label: 'room furniture (kits/furniture.js)', items: Object.keys(FURN).map(id => ({ id, label: id, make: () => makeItem(id, rng(S).child(id), sch()).group })) },
-  street: { label: 'street props (kits/street.js)', items: Object.keys(STREET_PROPS).map(id => ({ id, label: id, make: () => STREET_PROPS[id](rng(S).child(id)) })) },
-  nature: { label: 'beach + country props (open/nature.js)', items: Object.keys(NATURE_PROPS).map(id => ({ id, label: id, make: () => NATURE_PROPS[id](rng(S).child(id)) })) },
+  street: { label: 'street props (assets/street.js heroes + kits/street.js)', items: [...heroes('street'), ...['bin', 'bollard', 'awning'].map(id => ({ id, label: id + ' (old)', make: () => STREET_PROPS[id](rng(S).child(id)) }))] },
+  nature: { label: 'beach + country props (assets/nature.js heroes + open/nature.js)', items: [...heroes('nature'), ...Object.keys(NATURE_PROPS).map(id => ({ id, label: id + ' (old)', make: () => NATURE_PROPS[id](rng(S).child(id)) }))] },
   plants: { label: 'trees + plants (kits/trees.js)', items: Object.keys(SPECIES).map(id => ({ id, label: id, make: () => plant(id, 11).g })) },
   vehicles: { label: 'vehicles (kits/vehicles.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
   shopfronts: { label: 'shopfronts (kits/shops.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' front', make: () => buildShop(planShop(S, { kind }), SHOP_KINDS[kind].w + 1) })) },

@@ -5,6 +5,8 @@ import * as THREE from 'three';
 import { rng } from '../world/seed.js';
 import { box, cyl, ball, at, bake, canvasTex, tiledBox, tmat } from '../world/parts.js';
 import { L, CW, PX, PZ, BEACH_J, JUNGLE_I, jungleHeight, beachHeight, countryHeight } from './citygen.js';
+import { streetAsset } from '../world/assets/street.js';
+import { natureAsset } from '../world/assets/nature.js';
 import { SPECIES, plant, plantHeight, shadowGeo, shadowMat } from '../world/kits/trees.js';
 
 const LEAF = ['#2E9E5B', '#1F7A5C', '#3FAF6A', '#5BBF6E', '#2AA198', '#6CC17A'];
@@ -67,7 +69,6 @@ export function natureSolids(p, items) {
 }
 
 // ------------------------------------------------------------------------------------------------ parts
-function rock(r, s) { return at(ball(0.8 * s, r.pick(['#8C8577', '#A39E93', '#6E6A78']), { ink: 0.012 }, 1.2, 0.6, 1), 0, 0.15 * s, 0); }
 function flowers(r) {
   const g = new THREE.Group();
   for (let k = 0; k < 9; k++) { const x = r.range(-0.8, 0.8), z = r.range(-0.8, 0.8); g.add(at(cyl(0.01, 0.01, 0.35, '#2E9E5B', { ink: false }, 4), x, 0.17, z), at(ball(0.06, r.pick(FLOWER), { ink: 0.003, unlit: true }), x, 0.36, z)); }
@@ -90,25 +91,14 @@ function hut(r) {
   for (let k = 0; k < 4; k++) g.add(at(cyl(0.12, 0.1, 0.25, r.pick(FLOWER), { ink: 0.003 }, 8), -1.2 + k * 0.8, 1.23, 0.6));            // coconuts / glasses on the counter
   return g;
 }
-function boat(r) {
-  const g = new THREE.Group(), c = r.pick(['#2E3BDB', '#E8263F', '#3FC1B0', '#F4D35E']);
-  g.add(at(box(1.4, 0.6, 5.5, c, { ink: 0.01 }), 0, 0.3, 0));
-  g.add(at(box(1.42, 0.12, 5.52, '#FBF8E8', { ink: false }), 0, 0.55, 0));
-  g.add(at(cyl(0.05, 0.05, 3.2, '#6B4E3A', { ink: 0.004 }, 6), 0, 2.0, 0.6));
-  return g;
 }
 function lamp(r) { const g = new THREE.Group(); g.add(at(cyl(0.05, 0.07, 3.6, '#2A2A35', { ink: 0.005 }, 8), 0, 1.8, 0), at(ball(0.18, '#FBF8E8', { ink: 0.004, unlit: true }), 0, 3.7, 0)); return g; }
-const CROP = { wheat: ['#D9B45A', '#C9A24A'], green: ['#6FAF4E', '#5E9E44'], fallow: ['#9A7A52', '#8A6A46'] };
-function field(r, it) {
-  const g = new THREE.Group(), [a, b] = CROP[it.crop], rows = Math.max(2, Math.floor(it.w / 0.9));
-  g.add(at(box(it.w, 0.04, it.d, '#7A5E3E', { ink: false }), 0, 0.14, 0));
-  if (it.crop !== 'fallow') for (let k = 0; k < rows; k++) g.add(at(box(0.5, it.crop === 'wheat' ? 0.55 : 0.3, it.d - 0.6, k % 2 ? a : b, { ink: 0.004 }), -it.w / 2 + 0.45 + k * (it.w - 0.9) / (rows - 1), it.crop === 'wheat' ? 0.42 : 0.3, 0));
-  return g;
 }
 function bench(r) { const g = new THREE.Group(), c = r.pick(['#8A5A3C', '#6B4E3A']); g.add(at(box(1.6, 0.08, 0.45, c, { ink: 0.005 }), 0, 0.48, 0), at(box(1.6, 0.4, 0.06, c, { ink: 0.005 }), 0, 0.75, -0.2)); for (const x of [-0.7, 0.7]) g.add(at(box(0.08, 0.45, 0.4, '#3A3A40', { ink: 0.004 }), x, 0.24, 0)); return g; }
-const MAKE_OLD = { rock: (r, it) => rock(r, it.h), flowers, umbrella, towel, hut, boat, lamp, field, bench };
+const fieldCrop = (r, c) => c === 'green' ? r.pick(['green', 'green', 'cabbage']) : c === 'fallow' ? r.pick(['fallow', 'stubble']) : 'wheat';
+const MAKE_OLD = { rock: (r, it) => natureAsset('rock', r, { size: (it.h || 1) * 0.7 }), flowers, umbrella, towel, hut, boat: r => natureAsset('boat', r), lamp: r => streetAsset('lamp', r, {}, { kind: 'globe' }), field: (r, it) => natureAsset('field', r, { w: it.w, d: it.d, crop: fieldCrop(r, it.crop) }), bench: r => streetAsset('bench', r, {}, { kind: 'park' }) };
 // every beach / country prop on its own, for the asset bench's catalog
-export const NATURE_PROPS = { rock: r => rock(r, 1.2), flowers, umbrella, towel, hut, boat, lamp, field: r => field(r, { crop: 'wheat', w: 4, d: 3 }), 'field-green': r => field(r, { crop: 'green', w: 4, d: 3 }), bench };
+export const NATURE_PROPS = { flowers, umbrella, towel, hut };
 let FAR = false;
 const MAKE = new Proxy(MAKE_OLD, { get: (o, id) => SPECIES[id] ? (r, it) => plant(id, it.seed, it.h, it, FAR) : o[id] });
 
