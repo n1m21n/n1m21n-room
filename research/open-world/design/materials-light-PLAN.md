@@ -146,11 +146,25 @@ Tests now render on the Mac GPU (ANGLE Metal, headless). Before/after both on GP
 |---|---|
 | Coverage | catalog 4365/4365, live world 6806/6806 (people, nature, sea, lanes). Allowlist scanner `tests/mat-scan.mjs` (`--live`) ✅ |
 | Frame | per view, before → after ms: street 18.5 → 14.4, close 12.0 → 11.9, golden 14.1 → 10.1, gali 15.4 → 17.3, market 17.5 → 17.8, night 12.9 → 15.1, galiNight 22.1 → 20.0. Within noise, under the 1.25× bar ✅ |
-| Draw calls | not measured: `world.stats().calls` reads 1 (the compositor's last pass resets the counter). Open |
+| Draw calls | not measured then: `world.stats().calls` read 1 (the compositor's last pass reset the counter). Fixed in Block D |
 | Correctness | 0 page errors in scans, swatches, A/B and `world.mjs --only=city,moves` (8 checks, 0 fail) ✅ |
 | Owner pick | pending: sheets `build-cache/review/sheets/mat-ab.png` and `mat-swatch.png` |
 
 Notes: 30 materials (fruit, food, skin, hair added). The change reads subtly at street distance, because light is still the old one; Blocks D and N carry the rest. Hair sheen shows as a grey patch: look at it in D.
+
+### Block D (2026-12-05)
+Real sun (latitude 19°N, day of year, hour angle) drives a sun shadow map (2048², ±40 m around the hero, texel-snapped, PCF that softens with distance, normal offset), sky fill and warm ground bounce in shade, contact darkening from a top-down height map (±24 m), and a highlight shoulder plus eye adaptation in the open world only (the room is unchanged).
+
+| Gate | Result |
+|---|---|
+| Frame | same views, Block M → Block D ms: close 19.4 → 20.8, golden 20.4 → 21.5, 08:00 22.1 → 22.3, 12:00 23.6 → 22.8, 17:30 23.1 → 21.6, lane 29.0 → 29.5. Within ×1.08 ✅ |
+| Draw calls | now counted per frame (`renderer.info.autoReset` off). Same page, passes on vs off (`mat-ab.mjs --price`): mean ×1.17 to ×1.30, peak ×1.27 to ×1.49 (the frame that redraws the sun map). Mean meets ×1.3 ✅, peak does not. Kept down by drawing the sun map every 2nd frame and the contact map every 6th frame, never on the same frame, and by skipping casters too small for their distance |
+| Pass cost | same page, passes on vs off: +4 to 5 ms at spawn (×1.26 to ×1.29), +2.4 ms in the lane, 0 close up. The GPU's real price of shadows on this M2 |
+| Shadows stay put | glitch `shadow-swim` (sub-texel drift as he walks) and `shadow-detach` (map off the lit sun, map off centre): clean on the real build, each catches its planted bug (mutation 2 / 2) ✅ |
+| Correctness | 0 page errors in the A/B renders. `world.mjs` 2 fails and glitch `[flicker]` 0.89 % fail the same way on the Block M build (0.96 %), so not from D |
+| Owner pick | pending: sheet `build-cache/review/sheets/mat-ab-blockD.png` |
+
+Notes: with the real July sun low in the WNW, golden hour and 17:30 put this street in building shade. The old warm glow on the paving is gone, which is real but changes the mood. The hair sheen band is fixed (hair roughness 0.8). Contact darkening is subtle.
 
 ## 11. Critique
 - Real values pull toward photo realism. The bar is "reads as real", judged on sheets, not "measures as real".

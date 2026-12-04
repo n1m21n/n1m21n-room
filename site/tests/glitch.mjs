@@ -17,7 +17,7 @@ import { createHash } from 'node:crypto';
 export const BUGS = {
   nan: 'nan', caroverlap: 'car-overlap', personoverlap: 'person-overlap', wall: 'through-wall', sink: 'below-floor',
   freeze: 'stuck', jitter: 'jitter', flip: 'flipped', speed: 'speed', zfight: 'flicker', pop: 'pop', hitch: 'hitch',
-  leak: 'leak', nondet: 'determinism', error: 'errors',
+  leak: 'leak', nondet: 'determinism', error: 'errors', shadowswim: 'shadow-swim', shadowdetach: 'shadow-detach',
 };
 
 // real glitches found by this tester that belong to a later block of the plan (00-PLAN.md): reported as warnings
@@ -154,6 +154,25 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
   const maxDiff = Math.max(...pix.diffs), med = pix.diffs.slice().sort((a, b) => a - b)[pix.diffs.length >> 1];
   if (maxDiff > 0.04 && maxDiff > med * 5) await W(m => G.add('pop', m), `${(maxDiff * 100).toFixed(1)}% of the picture changed in one frame with nothing moving`);
   if (pix.flick > 0.002) await W(m => G.add('flicker', m), `${(pix.flick * 100).toFixed(2)}% of pixels flicker back and forth as the camera creeps`);
+
+  // sun shadow (Block D, design/materials-light-PLAN.md section 7): drawn frames while he walks at 10:00.
+  // swim: a fixed world point must keep its sub-texel place in the shadow map (the map slides in whole texels);
+  // detach: the map must look down the same sun the faces are lit by, and stay centred on him
+  const sh = await phase('shadow', () => {
+    const p = world.plan(0, 0); world.teleport(p.x - 10, p.z + p.st.road / 2 + 1.4, -Math.PI / 2); G.teleported = 3; world.step(20, 1 / 30);
+    const proj = (M, x, y, z) => [M[0] * x + M[4] * y + M[8] * z + M[12], M[1] * x + M[5] * y + M[9] * z + M[13]];
+    let swim = 0, detach = 0, off = 0, n = 0, f0 = null; world.keys.add('KeyW');
+    for (let k = 0; k < 40; k++) { world.step(1, 1 / 30); const L = world.light(); if (L.on <= 0) continue; n++;
+      const [u, v] = proj(L.M, 3.3, 0, 7.7).map(a => (a * 0.5 + 0.5) / L.tx), f = [u - Math.round(u), v - Math.round(v)];
+      if (f0) swim = Math.max(swim, Math.hypot(f[0] - f0[0], f[1] - f0[1])); f0 = f;
+      const a = proj(L.M, 0, 0, 0), b = proj(L.M, L.key[0] * 10, L.key[1] * 10, L.key[2] * 10);
+      detach = Math.max(detach, Math.hypot(a[0] - b[0], a[1] - b[1]) * 0.5 / L.tx);
+      const h = world.hero?.pos || world.H?.pos; if (h) { const c = proj(L.M, h.x, h.y, h.z); off = Math.max(off, Math.abs(c[0]), Math.abs(c[1])); } }
+    world.keys.clear(); return { swim, detach, off, n };
+  });
+  if (sh.n && sh.swim > 0.02) await W(m => G.add('shadow-swim', m), `a fixed point moves ${sh.swim.toFixed(2)} texel inside the shadow map as he walks (shadows crawl)`);
+  if (sh.n && (sh.detach > 0.5 || sh.off > 0.5)) await W(m => G.add('shadow-detach', m), `the shadow map is ${sh.detach.toFixed(1)} texels off the lighting sun over 10 m, ${(sh.off * 100).toFixed(0)}% off centre (shadows leave their casters)`);
+  if (!sh.n) await W(m => G.add('shadow-detach', m), 'no sun shadow drawn at 10:00');
 
   const hashA = await W(() => G.hash());
   if (routes) {

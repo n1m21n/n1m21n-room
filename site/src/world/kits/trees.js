@@ -370,15 +370,17 @@ let SHADOW_MAT = null;
 export function shadowMat() {
   return SHADOW_MAT ||= new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2,
-    uniforms: { uSun: shared.uSun, uShadeCol: shared.uShadeCol, uNight: shared.uNight },
-    vertexShader: `attribute float aLift; attribute float aEdge; attribute vec2 aC; uniform vec3 uSun; varying float vE;
+    uniforms: { uSun: shared.uSun, uShadeCol: shared.uShadeCol, uNight: shared.uNight, uShadowOn: shared.uShadowOn, uCam: shared.uCam },
+    vertexShader: `attribute float aLift; attribute float aEdge; attribute vec2 aC; uniform vec3 uSun; uniform vec3 uCam; varying float vE; varying float vD;
       void main(){ vec3 p = position; float up = max(uSun.y, 0.22), k = min(1.0 / up, 3.5);
         vec2 sd = normalize(uSun.xz + vec2(1e-4)), d = position.xz - aC;
         d += sd * dot(d, sd) * (k - 1.0) * 0.5;                          // the shadow stretches away from a low sun
         p.xz = aC + d - sd * sqrt(max(1.0 - up * up, 0.0)) / up * min(aLift, aLift * k);
-        vE = aEdge;
+        vE = aEdge; vD = distance((modelMatrix * vec4(p, 1.0)).xz, uCam.xz);
         gl_Position = projectionMatrix * modelViewMatrix * vec4(p, 1.0); }`,
-    fragmentShader: `uniform vec3 uShadeCol; uniform float uNight; varying float vE;
-      void main(){ float a = (1.0 - smoothstep(0.55, 1.0, vE)) * 0.42 * (1.0 - uNight * 1.2); gl_FragColor = vec4(uShadeCol * 0.6, max(a, 0.0)); }`,
+    fragmentShader: `uniform vec3 uShadeCol; uniform float uNight; uniform float uShadowOn; varying float vE; varying float vD;
+      void main(){ float a = (1.0 - smoothstep(0.55, 1.0, vE)) * 0.42 * (1.0 - uNight * 1.2);
+        a *= 1.0 - uShadowOn * (1.0 - smoothstep(26.0, 36.0, vD));        // Block D: inside the sun-shadow ring the real shadow takes over
+        gl_FragColor = vec4(uShadeCol * 0.6, max(a, 0.0)); }`,
   });
 }

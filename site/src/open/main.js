@@ -6,7 +6,7 @@
 // never waits. Everything he does feeds the sim's motive table (life.js).
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import * as THREE from 'three';
-import { makeCompositor, shared } from '../look.js';
+import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake } from '../world/parts.js';
 import { buildBuilding } from '../world/kits/buildings.js';
@@ -40,7 +40,13 @@ const canvas = document.getElementById('c'), hudL = document.getElementById('hud
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.info.autoReset = false;   // counted per frame over every pass (shadow, contact, fill, ink, composite); reset in frame()
 const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
+comp.mat.uniforms.uTone.value = 1;                     // Block D: filmic shoulder + eye adaptation (exposure eased in frame())
+let exposure = 1, lastCalls = 0;
+const contactMap = Q.has('noshadow') ? null : makeContactMap(renderer);
+let passesOn = 1;   // tests switch the shadow + contact passes off in the same page (world.passes = false) to price them
+const sunShadow = Q.has('noshadow') ? null : makeSunShadow(renderer, { size: matchMedia('(pointer: coarse)').matches ? 1024 : 2048, half: 40, snap: BUG !== 'shadowswim' });   // Block D
 // block L A/B: ?look=paint draws the painted pass (soft ramp + paper wobble, bleed, broken ink); default stays print until picked
 const setLook = k => { const on = k === 'paint' ? 1 : 0; comp.mat.uniforms.uPaint.value = on; shared.uSoft.value = on; };
 setLook(Q.get('look'));
@@ -64,10 +70,10 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
       vec2 g = floor(vD.xz / (vD.y + 0.3) * 90.0); c += step(0.997, h(g)) * uNight * smoothstep(0.1, 0.4, y) * 0.8;  // stars
       gl_FragColor = vec4(c, 1.0); }`,
 }));
-sky.frustumCulled = false; sky.renderOrder = -1; scene.add(sky);
+sky.frustumCulled = false; sky.renderOrder = -1; sky.layers.set(NOCAST_LAYER); scene.add(sky);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#CFC8B8' }));
-ground.position.y = SEA_Y - 0.95; scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
-const sea = makeSea(); sea.position.y = SEA_Y; scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
+ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
+const sea = makeSea(); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
@@ -75,15 +81,25 @@ const SKY = [  // hour -> [top, horizon]
   [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
+// Block D: the real sun for the town's latitude (~19 N) on this day of the year. x east, z south, y up; local solar time
+const LAT = 19 * Math.PI / 180;
+let shadowOn = 0;
+function sunDir(h, d) {
+  const dec = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (d + 10) / 365), H = (h - 12) * 15 * Math.PI / 180;
+  const el = Math.asin(Math.sin(LAT) * Math.sin(dec) + Math.cos(LAT) * Math.cos(dec) * Math.cos(H));
+  // azimuth from north toward east
+  const az = Math.atan2(-Math.sin(H) * Math.cos(dec), Math.sin(dec) * Math.cos(LAT) - Math.cos(dec) * Math.sin(LAT) * Math.cos(H));
+  return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
+}
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
   const t = (hour - a[0]) / Math.max(0.001, b[0] - a[0]);
   const top = a[1].clone().lerp(b[1], t), hor = a[2].clone().lerp(b[2], t);
   sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uHor.value.copy(hor);
-  const sunA = (hour - 6) / 12 * Math.PI, sun = new THREE.Vector3(Math.cos(sunA) * 0.8, Math.sin(sunA), 0.35).normalize();
+  const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
-  const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(Math.sin(sunA), -0.12, 0.2), 0, 1) * 0.72;
+  const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
@@ -92,7 +108,11 @@ function setSky() {
   shared.uSun.value.copy(sun); shared.uSunCol.value.copy(sunCol).multiplyScalar(1.03); shared.uHemi.value = 1;
   shared.uSkyCol.value.copy(top).lerp(hor, 0.3);
   shared.uShadeCol.value.copy(top).multiplyScalar(0.42).lerp(C('#140B52'), 0.25 + night * 0.6);
-  shared.uKeyDir.value.copy(night > 0.5 ? new THREE.Vector3(0.3, 0.8, -0.4).normalize() : sun.clone().setY(Math.max(0.35, sun.y)).normalize());
+  // Block D: the key is the real sun (kept a little above the horizon so it never grazes), and the shadow map uses the
+  // same direction, so a lit face and its cast shadow always agree. After dark the moon keys, its shadows wait for Block N
+  shared.uKeyDir.value.copy(night > 0.5 ? new THREE.Vector3(0.3, 0.8, -0.4).normalize() : sun.clone().setY(Math.max(0.12, sun.y)).normalize());
+  shadowOn = THREE.MathUtils.clamp(1 - night / 0.5, 0, 1) * THREE.MathUtils.smoothstep(sun.y, 0.02, 0.12) * 0.92;
+  shared.uBounce.value.set('#E8C9A0').multiply(sunCol).multiplyScalar(0.22 * Math.max(0, sun.y) * (1 - night));
   shared.uHazeCol.value.copy(hor); ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
 }
@@ -757,7 +777,10 @@ function frame() {
   if (BUG) plantBugs();
   const tf1 = performance.now();
   world.preRender?.();
-  if (drawFrame) comp.render(scene, camera);
+  // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
+  const expWant = (inside ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
+  exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;
+  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1 };
   world.onFrame?.(dt);
 }
@@ -792,6 +815,7 @@ const world = window.world = {
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
+  set passes(v) { passesOn = v ? 1 : 0; },
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
@@ -801,6 +825,7 @@ const world = window.world = {
   nearestVehicle, nearestDoor, solidsNear, homeHere, groundAt: (x, z) => groundAt(WORLD, x, z),
   look: setLook,
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
-  stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: renderer.info.render.calls }; },
+  light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
+  stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls }; },
 };
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });

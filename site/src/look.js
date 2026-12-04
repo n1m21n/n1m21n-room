@@ -7,6 +7,7 @@ import { MAT_IDS, MAT_GLSL } from './world/materials.js';
 export const INK_LAYER = 1;
 export const CUT_LAYER = 2;                              // alpha cut-outs (2D sprites): colour in the fill pass, black mask in the ink pass
 export const GLASS_LAYER = 3;                            // see-through panes: drawn in the fill pass only, so ink behind them still shows
+export const NOCAST_LAYER = 4;                           // drawn like layer 0 but never casts a sun shadow (sky, sea, ground, decals)
 export const shared = {
   uTime: { value: 0 },
   uBoil: { value: 0 },                                   // re-seeded on twos (12 fps)
@@ -25,6 +26,11 @@ export const shared = {
   // Defaults are neutral (white sun, no sky fill) so the room keeps its look
   uSun: { value: new THREE.Vector3(0.3, 0.8, 0.3).normalize() }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyCol: { value: new THREE.Color(0.6, 0.75, 1) }, uHemi: { value: 0 },
   // distance haze (open world only): 0 everywhere else, so the room's look is unchanged
+  // Block D sun shadow (makeSunShadow): depth from the sun over the near ring; 0 = off (the room)
+  uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowP: { value: new THREE.Vector4(1 / 2048, 40, 0, 0) },
+  uBounce: { value: new THREE.Color(0, 0, 0) },
+  // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
+  uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
@@ -176,8 +182,35 @@ export const toonFrag = /* glsl */`
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
+  uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
+  uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
+  // contact: how much of the near hemisphere is filled by things standing taller than this point (top-down height map),
+  // sampled on a small ring pushed out along the normal, so a face never darkens itself. 1 = open, down to ~0.45 at a foot
+  float contact(vec3 w, vec3 n){
+    if (uHeightP.w <= 0.0) return 1.0;
+    vec2 c = w.xz + n.xz * 0.28; float o = 0.0;
+    for (int i = 0; i < 6; i++) { float a = float(i) * 1.0472 + 0.5; vec2 p = c + vec2(cos(a), sin(a)) * 0.32;
+      vec2 uv = (p - uHeightP.xy) / (2.0 * uHeightP.z) + 0.5; uv.y = 1.0 - uv.y;
+      float hy = uHeightY.x - texture2D(uHeight, uv).r * uHeightY.y;          // top of whatever stands there
+      o += smoothstep(0.04, 0.5, hy - w.y) * (1.0 - smoothstep(0.6, 1.6, hy - w.y) * 0.5); }
+    vec2 e = abs(w.xz - uHeightP.xy) / uHeightP.z;
+    return 1.0 - o / 6.0 * 0.55 * uHeightP.w * (1.0 - smoothstep(0.7, 0.95, max(e.x, e.y)));
+  }
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
+  // 1 = in the sun, 0 = in a cast shadow. Normal offset against acne; a wider 3x3 filter further from the eye, so
+  // shadows soften with distance; fades out toward the map's edge (no hard line where the near ring ends)
+  float sunShadow(vec3 w, vec3 n, float key){
+    if (uShadowOn <= 0.0 || key <= 0.0) return 1.0;
+    float dc = distance(w, uCam), tx = uShadowP.x;
+    vec4 s = uShadowM * vec4(w + n * uShadowP.y * tx * mix(1.5, 3.0, 1.0 - key), 1.0);
+    vec3 q = s.xyz * 0.5 + 0.5;
+    float e = max(abs(q.x - 0.5), abs(q.y - 0.5)) * 2.0, fade = 1.0 - smoothstep(0.75, 0.98, e);
+    if (fade <= 0.0 || q.z >= 1.0) return 1.0;
+    float r = tx * mix(0.9, 2.2, smoothstep(4.0, 45.0, dc)), sh = 0.0, z = q.z - 0.0004;
+    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += step(z, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * r).r);
+    return mix(1.0, smoothstep(0.1, 0.9, sh / 9.0), fade * uShadowOn);
+  }
   ${cutGLSL}
   void main(){
     if (cut()) discard;
@@ -214,10 +247,14 @@ export const toonFrag = /* glsl */`
     float lit = smoothstep(0.02, 0.08, key);                       // one hard terminator: light plane / shadow plane
     // soft: shadow, a half-tone band at the turn, light; each step brushed in over a short ramp, not a hard cut
     lit = mix(lit, smoothstep(-0.16, -0.04, key) * 0.45 + smoothstep(0.1, 0.24, key) * 0.55, uSoft);
+    lit *= sunShadow(vW, n, key);                                  // Block D: what stands between this face and the sun
     vec3 shade = mix(base, uShadeCol, uShadeAmt) * vec3(0.92, 0.9, 1.08);   // hue-shifted toward indigo
-    shade = mix(shade, shade * 0.8 + uSkyCol * base * 0.55, uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));   // sky fill: upward shadow faces go sky-blue
+    // sky fill: upward shadow faces take the sky's blue, held back so a cast shadow on paving reads cool, not blue paint
+    shade = mix(shade, mix(shade * 0.8 + uSkyCol * base * 0.55, base * mix(vec3(0.6), uSkyCol, 0.45), uShadowOn), uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 c = mix(shade, base * uSunCol, lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
+    c += uBounce * base * clamp(0.35 - n.y * 0.45, 0.0, 1.0) * (1.0 - lit);
+    c *= contact(vW, n);                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
     if (uReal > 0.0) {
       vec3 V = normalize(cameraPosition - vW);
       float rough = mp.x, metal = mp.y, ndv = max(dot(nb, V), 0.0), day = 1.0 - uNight;
@@ -341,7 +378,13 @@ export function mesh(geo, color, opts = {}) {
 const compFrag = /* glsl */`
   uniform sampler2D tFill; uniform sampler2D tInk; uniform vec2 uRes; uniform float uSeed; uniform vec2 uOff;
   uniform vec3 uPaper; uniform vec3 uInk; uniform float uCoverage; uniform float uGrain;
+  uniform float uExposure; uniform float uTone;
   varying vec2 vUv;
+  // Block D (part E): exposure, then a gentle filmic shoulder: everything under 0.9 stays as drawn (white walls lose < 2%),
+  // brighter values (sun highlights, glaze, an opened-up exposure) roll off smoothly with slope 1 at the knee, and the
+  // colour is scaled by its brightest channel so a warm highlight keeps its hue instead of clipping to yellow. uTone 0 = off (the room)
+  vec3 tone(vec3 c){ c *= mix(1.0, uExposure, uTone); float m = max(max(c.r, c.g), c.b), k = 0.9, x = max(m - k, 0.0);
+    float t = m <= k ? m : min(k + x / sqrt(1.0 + x * x / 0.0225), 1.0); return mix(c, c * (t / max(m, 1e-4)), uTone); }
   // sine-free hash (Hoskins): sin() of large screen coords loses precision on GPUs and shows as blocky noise
   float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031 + uSeed * 0.0137); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -356,6 +399,7 @@ const compFrag = /* glsl */`
     vec2 wob = (vec2(vnoise(g / 23.0), vnoise(g / 23.0 + 17.3)) - 0.5) * 5.0 * uPaint * px * (uRes.y / 900.0);
     vec2 fuv = vUv - uOff * px + wob;
     vec4 F = texture2D(tFill, fuv);                          // misregistered colour plate
+    F.rgb = tone(F.rgb);
     float K = texture2D(tInk, vUv + wob * 0.6).r;
     float mott = vnoise(g / 7.0) * 0.6 + vnoise(g / 31.0) * 0.4;   // fine tooth + soft ink coverage
     float speck = step(0.985, hash(g));
@@ -388,7 +432,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       tFill: { value: rtF.texture }, tInk: { value: rtK.texture }, uRes: { value: new THREE.Vector2() },
       uSeed: { value: 0 }, uOff: { value: new THREE.Vector2(3, -2) },
       uPaper: { value: new THREE.Color('#F1E9D2') }, uInk: { value: new THREE.Color('#0B0B0B') },
-      uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 },
+      uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 }, uExposure: { value: 1 }, uTone: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,
@@ -408,11 +452,11 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       const dpr = renderer.getPixelRatio();
       mat.uniforms.uOff.value.set(3 * dpr / 2, -2 * dpr / 2);
       // fill plate
-      camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER);
+      camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER); camera.layers.enable(NOCAST_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
       // ink plate: fills write depth only, then hulls in white
       renderer.setRenderTarget(rtK); renderer.setClearColor(black, 1); renderer.clear();
-      camera.layers.set(0);
+      camera.layers.set(0); camera.layers.enable(NOCAST_LAYER);
       const bg = scene.background; scene.background = null;   // before the depth pass too: a background would clear the ink plate to its colour (a light one = ink everywhere)
       for (const o of fading) if (o.userData.fadeK > 0.5 && o.visible) { o.visible = false; skipped.push(o); }
       scene.overrideMaterial = depthOnly; renderer.render(scene, camera); scene.overrideMaterial = null;
@@ -429,6 +473,77 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       camera.layers.set(0);
       renderer.setRenderTarget(null);
       renderer.render(quadScene, quadCam);
+    },
+  };
+}
+
+// ---------- Block D sun shadow (design/materials-light-PLAN.md, part C): one depth map from the sun over the near ring
+// round the focus. The light's frame is snapped to whole texels so shadows never swim as he walks. Casters: layer 0 only
+// (sky, sea and ground sit on NOCAST_LAYER; ink hulls, glass and sprites are on their own layers).
+// casters too small for their distance from the hero cast nothing you could see (a 4 cm texel, soft PCF): hide them for the
+// depth pass only. k: smallest radius per metre past 5 m (sun 0.035 = 0.35 m at 15 m, 1.2 m at 40 m); everything within ~5 m casts
+const _sp = new THREE.Sphere(), _hid = [];
+function renderCasters(renderer, scene, cam, focus, k) {
+  _hid.length = 0;
+  scene.traverseVisible(o => {
+    if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || !o.geometry) return;
+    const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();
+    _sp.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+    if (_sp.radius < k * Math.max(0, _sp.center.distanceTo(focus) - 5)) _hid.push(o);
+  });
+  for (const o of _hid) o.visible = false;
+  renderer.render(scene, cam);
+  for (const o of _hid) o.visible = true;
+}
+
+export function makeSunShadow(renderer, { size = 2048, half = 40, depth = 260, every = 2, snap = true } = {}) {   // every: redraw the map every n frames (the sun creeps; a walker's shadow lags one frame at most)
+  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(size, size); rt.depthTexture.type = THREE.UnsignedIntType;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0, depth);
+  const caster = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  const tx = 2 * half / size, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), c = new THREE.Vector3(), cl = new THREE.Vector3();
+  shared.uShadow.value = rt.depthTexture; shared.uShadowP.value.set(1 / size, tx, 0, 0);
+  let n = 0;
+  return {
+    cam, rt,
+    update(scene, focus, dir, on = 1) {
+      shared.uShadowOn.value = on; if (on <= 0 || n++ % every) return;
+      const d = dir.clone().normalize();
+      if (Math.abs(d.y) > 0.999) d.x += 1e-3;
+      // light frame: snap the focus to whole texels across the light's view, so the map slides texel by texel
+      m.lookAt(d, new THREE.Vector3(), up); const inv = m.clone().invert();
+      cl.copy(focus).applyMatrix4(inv); if (snap) { cl.x = Math.round(cl.x / tx) * tx; cl.y = Math.round(cl.y / tx) * tx; } c.copy(cl).applyMatrix4(m);
+      cam.position.copy(c).addScaledVector(d, depth * 0.5); cam.quaternion.setFromRotationMatrix(m);
+      cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      shared.uShadowM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+      const bg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      scene.background = null; scene.overrideMaterial = caster; cam.layers.set(0);
+      renderer.setRenderTarget(rt); renderer.clear(); renderCasters(renderer, scene, cam, focus, 0.035);
+      scene.overrideMaterial = null; scene.background = bg; renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
+    },
+  };
+}
+
+// ---------- Block D contact darkening (part B): depth straight down over the near ring, read as "how tall is what stands
+// here". Cheap ambient occlusion where things meet the ground; redrawn every few frames (the world mostly stands still)
+export function makeContactMap(renderer, { size = 1024, half = 24, top = 150, range = 300, every = 6 } = {}) {
+  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
+  rt.depthTexture = new THREE.DepthTexture(size, size); rt.depthTexture.type = THREE.UnsignedIntType;
+  const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0, range);
+  cam.up.set(0, 0, -1);
+  const caster = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }), tx = 2 * half / size;
+  shared.uHeight.value = rt.depthTexture; shared.uHeightY.value.set(top, range);
+  let n = 0;
+  return {
+    update(scene, focus, on = 1) {
+      shared.uHeightP.value.w = on; if (on <= 0 || n++ % every !== 1) return;   // frame 1 of 6: never the same frame as the sun map (even frames)
+      const x = Math.round(focus.x / tx) * tx, z = Math.round(focus.z / tx) * tx;
+      cam.position.set(x, top, z); cam.lookAt(x, 0, z); cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+      shared.uHeightP.value.set(x, z, half, on);
+      const bg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
+      scene.background = null; scene.overrideMaterial = caster; cam.layers.set(0);
+      renderer.setRenderTarget(rt); renderer.clear(); renderCasters(renderer, scene, cam, focus, 0.06);
+      scene.overrideMaterial = null; scene.background = bg; renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
     },
   };
 }

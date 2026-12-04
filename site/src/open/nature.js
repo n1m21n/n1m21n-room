@@ -148,7 +148,7 @@ export function buildNature(p, items, lod = 'full') {
     const made = MAKE[it.id](rng(it.seed), it), o = made.g || made; o.position.set(it.x, y, it.z); o.rotation.y = it.ry ?? rng(it.seed + 1).range(0, 6.28); parts.add(o);
     if (made.g && made.h > 1.2) { const t = made.top; shadows.push({ x: it.x + (t ? t.x : 0), y, z: it.z + (t ? t.z : 0), r: made.r * 0.95, lift: made.crown }); }
   }
-  if (shadows.length) { const sm = new THREE.Mesh(shadowGeo(shadows), shadowMat()); sm.renderOrder = 1; sm.frustumCulled = false; g.add(sm); }
+  if (shadows.length) { const sm = new THREE.Mesh(shadowGeo(shadows), shadowMat()); sm.renderOrder = 1; sm.layers.set(4); sm.frustumCulled = false; g.add(sm); }   // layer 4 = NOCAST_LAYER: a drawn shadow, never a caster
   g.add(bake(parts)); parts.traverse(o => o.geometry?.dispose());
   return g;
 }

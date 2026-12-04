@@ -9,6 +9,7 @@ REV="${1:-HEAD}"; PORT="${2:-5288}"; WT="${TMPDIR:-/tmp}/n1m21n-ab-base"
 git -C "$REPO" worktree remove --force "$WT" 2>/dev/null || true
 git -C "$REPO" worktree add --detach "$WT" "$REV" >/dev/null
 ln -s "$SITE/node_modules" "$WT/site/node_modules"
+rm -rf "$WT/build-cache"; ln -s "$REPO/build-cache" "$WT/build-cache"   # stills land with this checkout's, for the sheet
 # every untracked or ignored path under public/ that the commit lacks (git lists ignored dirs collapsed)
 git -C "$SITE" status --porcelain --ignored=matching --untracked-files=normal -- public | sed -n 's/^[?!][?!] site\///p' | while read -r p; do
   p="${p%/}"; [ -e "$WT/site/$p" ] && continue

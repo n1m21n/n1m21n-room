@@ -12,13 +12,13 @@ It follows the 12-section research format:
 
 ---
 
-## Tracker · Block 1 (updated 2026-12-05)
+## Tracker · Block 1 (updated 2026-12-05, Block D)
 
 | Item | Status | Where |
 |---|---|---|
 | 1a Look pick: print vs paint | 🟡 your pick pending (materials and light work under both) | `?look=paint` |
 | 1a Design system | ✅ design system + asset bench + catalog | 6806167 |
-| 1a Material library | ✅ Block M done 12-05 (8a4cf79): 30 materials, every part tagged; your pick on the sheets pending · next: Block D | design/materials-light-PLAN.md |
+| 1a Material library | ✅ Block M done 12-05 (8a4cf79): 30 materials, every part tagged; your pick on the sheets pending | design/materials-light-PLAN.md |
 | 1c-1 People: 3D face, hair, clothes kits, idle poses | ⬜ skipped so far; after light | |
 | 1c-2 Street kit | ✅ props 977418d; imperfection (curves, grades, raised roads, kerbs, trees) + galis + original gali kept | this commit |
 | 1c-3 Café in and out | ✅ heroes + interior; your pick pending | 6806167, 9de3f99 |
@@ -27,10 +27,10 @@ It follows the 12-section research format:
 | 1c-6 Homes | ⬜ | |
 | 1c-7 Nature | 🟡 plants, trees, rocks, fields done; sea, sand, forest floor, paths left | 57bda1f, 9e5aad0 |
 | 1c-8 Vehicles | 🟡 cars, motorbike done; bicycle, scooter, van at close range left | 49f7519, afda2da |
-| 1c-9 Sky and light | ⬜ Blocks D (day) and N (night) | design/materials-light-PLAN.md |
+| 1c-9 Sky and light | 🟡 Block D (day) done 12-05: real sun, sun shadows, sky fill, bounce, contact darkening, exposure; your pick on `mat-ab-blockD.png` pending · next: Block N (night) | design/materials-light-PLAN.md |
 | 1d UI/UX | ⬜ | |
 
-Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Blocks 2 and 3 wait on your yes to the research pass.
+Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); next write plan 08 §8–12 from it.
 
 ---
 
@@ -84,7 +84,7 @@ Order to finish Block 1: M materials → D day light → N night light → peopl
 | 42 | Polish UI/UX, assets, elements, characters, inner mind, economy, finance, society, politics, café indoors/outdoors (12-04) | ⬜ | Blocks 1–3 |
 | 43 | Real-world imperfection: curvy, uneven, dead-end, raised roads; uneven pavements and trees; asymmetric buildings and shops; refs from outside (12-04) | ✅ streetshape.js, refs/streets.md | Block 1 · street kit |
 | 44 | Keep the original gali in one area; more gali streets for social clustering (12-04) | ✅ gali kind (chai adda, chowk, overhead), core districts gali-heavy, original at chunk (-1, 0) | Block 1 · street kit |
-| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | 🟡 materials done (Block M, 8a4cf79); day light (D) and night light (N) next | Block 1 · 1a material library + 1c-9 sky and light |
+| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | 🟡 materials (Block M, 8a4cf79) and day light (Block D) done; night light (N) next | Block 1 · 1a material library + 1c-9 sky and light |
 
 ---
 
