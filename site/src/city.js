@@ -283,7 +283,9 @@ function dog(col, patch) {
 }
 
 // ---------------------------------------------------------------- build
-export function buildCity({ solid }) {
+// embed: { phase() } when the lane stands inside the open world (open/main.js): no sky dome, backdrop, outer walls or
+// cross-street traffic of its own, the mouth open between its bollards, always shown, the world's own day and night
+export function buildCity({ solid, embed = null }) {
   const g = new THREE.Group(); g.name = 'city lane';
   const r = mulberry(4207);
   const buckets = new Map(), laundryLines = [];
@@ -585,15 +587,15 @@ export function buildCity({ solid }) {
     solid(x - 0.17, z - 0.17, x + 0.17, z + 0.17);
   }
   // bollards at the south mouth, the cross street beyond
-  for (let x = WX + 0.6; x <= EX - 0.5; x += 1.1) { if (Math.abs(x - LX) < 0.6) continue; put(cyl(0.1, 0.12, 0.8, 10), x % 2.2 < 1.1 ? PAL.spiral : PAL.ink, x, 0.4, SZ + 0.4, { ink: 0.008 }); }
-  solid(X0, SZ + 0.25, X1, SZ + 0.6);
-  const bd = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), toon('#ffffff', { map: backdropTex(), unlit: true }));
-  bd.position.set(LX, 5, 56.2); bd.rotation.y = Math.PI; bd.userData.phys = 'none'; g.add(bd);
+  for (let x = WX + 0.6; x <= EX - 0.5; x += 1.1) { if (Math.abs(x - LX) < 0.6) continue; put(cyl(0.1, 0.12, 0.8, 10), x % 2.2 < 1.1 ? PAL.spiral : PAL.ink, x, 0.4, SZ + 0.4, { ink: 0.008 }); if (embed) solid(x - 0.14, SZ + 0.26, x + 0.14, SZ + 0.54); }
+  if (!embed) solid(X0, SZ + 0.25, X1, SZ + 0.6);
+  if (!embed) { const bd = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), toon('#ffffff', { map: backdropTex(), unlit: true }));
+  bd.position.set(LX, 5, 56.2); bd.rotation.y = Math.PI; bd.userData.phys = 'none'; g.add(bd); }
 
   // ---- sky dome (follows India time) and the merge
   const skyMat = toon('#ffffff', { unlit: true, map: skyTex('day') });
   const sky = new THREE.Mesh(new THREE.SphereGeometry(52, 24, 14), skyMat);
-  sky.material.side = THREE.BackSide; sky.position.set(LX, 0, CITY.z); sky.userData.phys = 'none'; g.add(sky);
+  sky.material.side = THREE.BackSide; sky.position.set(LX, 0, CITY.z); sky.userData.phys = 'none'; if (!embed) g.add(sky);
 
   for (const b of buckets.values()) {
     const list = b.list.some(x => !x.index) ? b.list.map(x => (x.index ? x.toNonIndexed() : x)) : b.list;
@@ -686,7 +688,7 @@ export function buildCity({ solid }) {
   let flock = 'ground', flockT = 0;
   // autos and scooters passing on the cross street
   const traffic = [];
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < (embed ? 0 : 3); i++) {
     const v = new THREE.Group(), auto = i < 2;
     if (auto) {
       const lo = mesh(box(1.3, 0.7, 2.3), PAL.green, { ink: 0.012 }); lo.position.y = 0.55; v.add(lo);
@@ -703,8 +705,8 @@ export function buildCity({ solid }) {
   }
 
   // outer bounds
-  solid(X0 - 0.5, Z0 - 0.5, X1 + 0.5, Z0); solid(X0 - 0.5, Z1, X1 + 0.5, Z1 + 0.5);
-  solid(X0 - 0.5, Z0, X0, Z1); solid(X1, Z0, X1 + 0.5, Z1);
+  if (!embed) { solid(X0 - 0.5, Z0 - 0.5, X1 + 0.5, Z0); solid(X0 - 0.5, Z1, X1 + 0.5, Z1 + 0.5);
+    solid(X0 - 0.5, Z0, X0, Z1); solid(X1, Z0, X1 + 0.5, Z1); }
 
   const inside = p => p.x >= X0 && p.x <= X1 && p.z >= Z0 && p.z <= Z1;
 
@@ -727,11 +729,14 @@ export function buildCity({ solid }) {
   const tmp = new THREE.Vector3();
   function update(dt, p) {
     const inC = inside(p);
-    g.visible = inC;
-    if (!inC) { if (shared.uNight.value && phase) shared.uNight.value = 0; return; }
+    if (embed) { if ((phaseCheck -= dt) <= 0) { phaseCheck = 2; setPhase(forced || embed.phase()); } if (!inC) return; }
+    else {
+      g.visible = inC;
+      if (!inC) { if (shared.uNight.value && phase) shared.uNight.value = 0; return; }
+      if ((phaseCheck -= dt) <= 0) { phaseCheck = 5; setPhase(forced || phaseNow()); }
+      shared.uNight.value = NIGHT[phase] * 0.85;
+    }
     dt = Math.min(dt, 0.1); T += dt;
-    if ((phaseCheck -= dt) <= 0) { phaseCheck = 5; setPhase(forced || phaseNow()); }
-    shared.uNight.value = NIGHT[phase] * 0.85;
     const gust = 0.6 + 0.4 * Math.sin(T * 0.37) * Math.sin(T * 0.23);
     for (const s of sway) s.o.rotation[s.ax] = Math.sin(T * 2.1 + s.ph) * s.amp * (s.gust ? gust : 1);
     for (const c of crowns) c.m.position.y = c.y + Math.sin(T * 0.8 + c.ph) * 0.03;

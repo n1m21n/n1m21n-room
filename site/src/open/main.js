@@ -14,7 +14,9 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
+import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
+import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNature, makeSea, buildLaneLand, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf } from '../social/town.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
@@ -102,14 +104,32 @@ const chunks = new Map();                               // key -> { p, lod, g, p
 const taken = new Set();                                // parked vehicle ids he has moved (they leave the parked bake)
 let crowdBase = null;
 const distToChunk = (p, x, z) => Math.hypot(Math.max(0, Math.abs(x - p.x) - PX / 2), Math.max(0, Math.abs(z - p.z) - PZ / 2));
+// the old gali (src/city.js, the first street, kept as it was): built once on first need, then kept for the session; it
+// stands in its chunk at either level of detail. Lane frame (x across, z along, mouth at z 52.2) -> chunk local:
+// x = z + OLD_OFF.x, z = OLD_OFF.z - x, so the lane runs along the chunk's street and opens onto the cross road east
+const OLD_OFF = { x: L / 2 - 52.2, z: 18 };
+let oldGali = null;
+function oldGaliOf(p) {
+  if (oldGali) return oldGali;
+  const sol = [], toW = (x, z) => [p.x + z + OLD_OFF.x, p.z + OLD_OFF.z - x];
+  const city = buildCity({
+    solid: (x0, z0, x1, z1) => { const [ax, az] = toW(x0, z0), [bx, bz] = toW(x1, z1); sol.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]); },
+    embed: { phase: () => (isNight ? 'night' : hour >= 5 && hour < 7 ? 'dawn' : hour >= 17 && hour < 19.5 ? 'dusk' : 'day') },
+  });
+  city.group.rotation.y = Math.PI / 2; city.group.position.set(p.x + OLD_OFF.x, 0, p.z + OLD_OFF.z);
+  oldGali = { city, solids: sol, lane: new THREE.Vector3(), toLane(x, z) { return this.lane.set(OLD_OFF.z - (z - p.z), 0, x - p.x - OLD_OFF.x); } };
+  return oldGali;
+}
 function solidsOf(p) {
   if (p.solids) return p.solids;
+  if (p.oldGali) return (p.solids = [...citySolids(p), ...oldGaliOf(p).solids]);
   if (p.zone === 'city') p.solids = p.edge ? [...citySolids(p), ...laneSolids(p)] : citySolids(p);
   else if (p.zone === 'beach' || p.zone === 'jungle' || p.zone === 'country') { p.items = planNature(p); p.solids = natureSolids(p, p.items); }
   else p.solids = [];
   return p.solids;
 }
 function dispose(c) {
+  if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null;
 }
@@ -134,7 +154,8 @@ function makeTraffic(c) {
     baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : (k + r.range(0, 0.6)) / n - 0.5) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
     if (BUG === 'flip') baked.rotation.z = Math.PI;
     const d = driverOf(childSeed(c.p.seed, 't' + k), live.ride); if (BUG === 'speed') d.v0 = 60;
-    cars.push({ m: baked, dir, v: BUG === 'speed' ? 60 : d.v0 * 0.7, d, len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride, lane: (dir > 0 ? 'e' : 'w') + (live.ride === 'car' ? 'c' : 't') });
+    cars.push({ m: baked, dir, lz: lane, v: BUG === 'speed' ? 60 : d.v0 * 0.7, d, len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride, lane: (dir > 0 ? 'e' : 'w') + (live.ride === 'car' ? 'c' : 't') });
+    placeCar(c, cars[cars.length - 1]);
   }
   if (BUG === 'caroverlap') { const m2 = cars[0].m.clone(); g.add(m2); cars.push({ ...cars[0], m: m2, v: cars[0].v * 0.8, d: { ...cars[0].d, v0: 60 } }); }
   // the signal at the zebra: a pelican crossing, a pole at each kerb with car lights facing both ways and a walk light
@@ -143,7 +164,8 @@ function makeTraffic(c) {
     sig = signalFor(c.p.seed, st.road, st.kind === 'market' ? 200 : 420);
     const lamp = col => new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: col }));
     for (const sz of [-1, 1]) {
-      const px = c.p.x + st.crossing + sz * 1.9, pz = c.p.z + sz * (st.road / 2 + 0.45);
+      const sp = st.shape ? mapPt(st.shape, st.crossing + sz * 1.9, sz * (st.road / 2 + 0.45)) : { x: st.crossing + sz * 1.9, z: sz * (st.road / 2 + 0.45) };
+      const px = c.p.x + sp.x, pz = c.p.z + sp.z;
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.1, 8), new THREE.MeshBasicMaterial({ color: '#2B2838' })); pole.position.set(px, 1.7, pz); g.add(pole);
       const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.3), new THREE.MeshBasicMaterial({ color: '#141026' })); head.position.set(px, 2.75, pz); g.add(head);
       const L3 = {};
@@ -157,6 +179,14 @@ function makeTraffic(c) {
   scene.add(g);
   return { group: g, cars, sig, lamps, stopAt: dir => c.p.x + st.crossing - dir * 2.4 };
 }
+// a car on the street's real ground: its lane is a straight-plan line, mapped through the street's bend, slope and rise
+function placeCar(c, t) {
+  const sh = c.p.st.shape, base = t.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+  if (!sh) { t.m.position.z = c.p.z + t.lz; return; }
+  const lx = t.m.position.x - c.p.x, m = mapPt(sh, lx, t.lz), ahead = mapPt(sh, lx + t.dir * 1.2, t.lz);
+  t.m.position.set(t.m.position.x, m.y, c.p.z + m.z); t.m.rotation.set(0, base + m.ry, 0);
+  t.m.rotateX(-Math.atan2(ahead.y - m.y, 1.2));                      // nose up a slope, down the other side
+}
 // one traffic step for a street: IDM on each lane, held at the stop line on amber / red and for anyone on the road
 function stepTraffic(c, dt) {
   const T = c.traffic, ph = T.sig ? phaseOf(T.sig, simT) : 'go', red = ph !== 'go';
@@ -164,17 +194,18 @@ function stepTraffic(c, dt) {
     const on = { r: ph !== 'go' && ph !== 'amber', a: ph === 'amber', g: ph === 'go', wr: ph !== 'walk', wg: ph === 'walk' };
     for (const k in L3) for (const m of L3[k]) m.material.color.copy(m.userData.col).multiplyScalar(on[k] ? 1.25 : 0.18);
   }
-  const walkers = (c.people?.onRoad?.() || []).map(p => ({ x: c.p.x + p.x, z: c.p.z + p.z }));
-  const him = ride ? ride.live.g.position : H.pos;
+  const walkers = (c.people?.onRoad?.() || []).map(p => ({ x: c.p.x + p.x, z: c.p.z + p.z }));   // straight-plan z
+  const him = ride ? ride.live.g.position : H.pos, sh = c.p.st.shape;
+  const himZ = sh && Math.abs(him.x - c.p.x) < L / 2 ? c.p.z + unmapZ(sh, him.x - c.p.x, him.z - c.p.z) : him.z;
   const lanes = {};
   for (const t of T.cars) (lanes[t.lane] ??= []).push(t);
   for (const k in lanes) {
-    const cars = lanes[k], dir = cars[0].dir, z = cars[0].m.position.z, obstacles = [];
-    if (!inside && Math.abs(him.z - z) < 1.7 && him.x > cars[0].x0 && him.x < cars[0].x1) obstacles.push({ x: him.x, w: ride ? 2.2 : 0.8 });
+    const cars = lanes[k], dir = cars[0].dir, z = c.p.z + cars[0].lz, obstacles = [];
+    if (!inside && Math.abs(himZ - z) < 1.7 && him.x > cars[0].x0 && him.x < cars[0].x1) obstacles.push({ x: him.x, w: ride ? 2.2 : 0.8 });
     for (const w of walkers) if (Math.abs(w.z - z) < 1.8) obstacles.push({ x: w.x, w: 0.8 });
     for (const t of cars) t.x = t.m.position.x;
     stepLane(cars, dir, cars[0].x0, cars[0].x1, dt, { stop: T.sig ? T.stopAt(dir) : null, red, obstacles });
-    for (const t of cars) t.m.position.x = t.x;
+    for (const t of cars) { t.m.position.x = t.x; placeCar(c, t); }
   }
   T.phase = ph; return ph;
 }
@@ -208,6 +239,7 @@ function buildChunk(p, lod) {
   if (p.zone === 'city') {
     c.g = lod === 'full' ? buildCityFull(p, WORLD, { night: isNight }) : buildCityFar(p, WORLD);
     if (p.edge && lod === 'full') c.g.add(buildLaneLand(p));
+    if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
     c.g.position.set(p.x, 0, p.z);
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   } else {
@@ -225,7 +257,7 @@ function townCrowd() {
 const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
 const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id });
 function rosterOf(c) {                                  // who of the town is on this core street now
-  if (!c.rosterAt) { c.rosterAt = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'market' ? 10 : 7).map(q => q.id); c.roster = new Set(c.rosterAt); }
+  if (!c.rosterAt) { c.rosterAt = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'gali' ? 12 : c.p.st.kind === 'market' ? 10 : 7).map(q => q.id); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
 }
 // people: only on the street he is on and its neighbours, built one street at a time
@@ -237,10 +269,10 @@ function streamPeople(x, z) {
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { who: rosterOf(c).map(lookPid) } : { walkers: c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { who: rosterOf(c).map(lookPid) } : { walkers: c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
-      if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; } }
+      if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
     } else if (!near && c.people && d > 40) { scene.remove(c.people.group); c.people = null; }
     else if (c.people && c.roster && inCore(c.p) && n === 0) {     // the roster moved on: one newcomer per tick, at a street end
       const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add(lookPid(miss)); n++; }
@@ -458,9 +490,9 @@ function enter(d, f) {
   const facade = c.g.children.find(o => o.userData?.lot === lot) || c.g.getObjectByProperty?.('name', `building:${b.kind}:${b.seed}`);
   if (facade) facade.visible = false;
   const g = buildBuilding(b, { interiors: f, bake: false, shopCols: lot.shops.map(s => s.ci), shopFit: Object.fromEntries(lot.shops.map(s => [s.ci, s.plan])) });
-  g.position.set(c.p.x + lot.x, 0.15, c.p.z + lot.z); g.rotation.y = lot.ry; scene.add(g); g.updateMatrixWorld(true);
+  g.position.set(c.p.x + lot.x, 0.15 + (lot.y || 0), c.p.z + lot.z); g.rotation.y = lot.ry; scene.add(g); g.updateMatrixWorld(true);
   // solids: every upright thing on this floor that he could walk into
-  const y0 = 0.15 + f * b.FH, solids = [], bx = new THREE.Box3();
+  const y0 = 0.15 + (lot.y || 0) + f * b.FH, solids = [], bx = new THREE.Box3();
   g.traverse(o => {
     if (!o.isMesh || o.userData.inkOf) return;
     bx.setFromObject(o); const h = bx.max.y - bx.min.y, wx = bx.max.x - bx.min.x, wz = bx.max.z - bx.min.z;
@@ -671,8 +703,8 @@ function activity(m) {
 function nearShop() {
   const c = chunks.get(chunkOf(H.pos.x, H.pos.z).join(',')); if (!c?.p.st) return false;
   const lx = H.pos.x - c.p.x, lz = H.pos.z - c.p.z;
-  if (c.p.st.items.some(it => it.id === 'stall' && Math.hypot(it.x - lx, it.z - lz) < 1.8)) return true;
-  return c.p.st.lots.some(l => l.shops.length && Math.abs(Math.abs(lz) - c.p.st.front) < 1.4 && l.shops.some(s => Math.abs(l.x + (l.ry ? -1 : 1) * (s.x0 + s.x1) / 2 - lx) < (s.x1 - s.x0) / 2));
+  if (c.p.st.items.some(it => (it.id === 'stall' || it.id === 'chai') && Math.hypot(it.x - lx, it.z - lz) < 1.8)) return true;
+  return c.p.st.lots.some(l => l.shops.length && Math.abs(lz - (l.zf ?? (l.ry ? 1 : -1) * c.p.st.front)) < 1.4 && l.shops.some(s => Math.abs(l.x + (l.ry ? -1 : 1) * (s.x0 + s.x1) / 2 - lx) < (s.x1 - s.x0) / 2));
 }
 
 // ------------------------------------------------------------------------------------------------ the loop
@@ -706,6 +738,7 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);

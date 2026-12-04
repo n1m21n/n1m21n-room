@@ -12,6 +12,28 @@ It follows the 12-section research format:
 
 ---
 
+## Tracker · Block 1 (updated 2026-12-05)
+
+| Item | Status | Where |
+|---|---|---|
+| 1a Look pick: print vs paint | 🟡 your pick pending (materials and light work under both) | `?look=paint` |
+| 1a Design system | ✅ design system + asset bench + catalog | 6806167 |
+| 1a Material library | ⬜ next: Block M | design/materials-light-PLAN.md |
+| 1c-1 People: 3D face, hair, clothes kits, idle poses | ⬜ skipped so far; after light | |
+| 1c-2 Street kit | ✅ props 977418d; imperfection (curves, grades, raised roads, kerbs, trees) + galis + original gali kept | this commit |
+| 1c-3 Café in and out | ✅ heroes + interior; your pick pending | 6806167, 9de3f99 |
+| 1c-4 Shops | ✅ fronts + interiors; your pick pending | 9de3f99 |
+| 1c-5 Facades | ✅ brutalist, 7 colour schemes, tower + slab (passed) | 59d9532, 8add98c |
+| 1c-6 Homes | ⬜ | |
+| 1c-7 Nature | 🟡 plants, trees, rocks, fields done; sea, sand, forest floor, paths left | 57bda1f, 9e5aad0 |
+| 1c-8 Vehicles | 🟡 cars, motorbike done; bicycle, scooter, van at close range left | 49f7519, afda2da |
+| 1c-9 Sky and light | ⬜ Blocks D (day) and N (night) | design/materials-light-PLAN.md |
+| 1d UI/UX | ⬜ | |
+
+Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Blocks 2 and 3 wait on your yes to the research pass.
+
+---
+
 ## Part A · Every ask so far, and where it stands
 
 ✅ built · 🟡 partly · ⬜ not started · 🔁 built, but below the bar: redo in Block 1
@@ -60,6 +82,9 @@ It follows the 12-section research format:
 | 40 | Ground it in research: economics, sociology, evolution, humanities (12-04) | ⬜ research pass proposed | Block 2 · R1–R5 |
 | 41 | Design is childish, not at the room's level: design each asset one by one from real references, then seed (12-04) | ⬜ | **Block 1, the core** |
 | 42 | Polish UI/UX, assets, elements, characters, inner mind, economy, finance, society, politics, café indoors/outdoors (12-04) | ⬜ | Blocks 1–3 |
+| 43 | Real-world imperfection: curvy, uneven, dead-end, raised roads; uneven pavements and trees; asymmetric buildings and shops; refs from outside (12-04) | ✅ streetshape.js, refs/streets.md | Block 1 · street kit |
+| 44 | Keep the original gali in one area; more gali streets for social clustering (12-04) | ✅ gali kind (chai adda, chowk, overhead), core districts gali-heavy, original at chunk (-1, 0) | Block 1 · street kit |
+| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | ⬜ plan written | Block 1 · 1a material library + 1c-9 sky and light |
 
 ---
 

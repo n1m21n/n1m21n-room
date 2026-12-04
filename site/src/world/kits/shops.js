@@ -112,9 +112,10 @@ export function buildShop(s, w) {
   const kiosk = s.kind === 'kiosk';
 
   // ---- pilasters, consoles, fascia, cornice
+  const pr = rng(childSeed(s.seed, 'pier'));                               // the two piers are never the same: one was rebuilt, one is the party wall
   for (const sx of [-1, 1]) {
-    const px = sx * (w / 2 - 0.09);
-    Bf.box(F, 0.18, fy0, 0.16, [px, fy0 / 2, 0.08]);
+    const pw = pr.range(0.16, 0.3), px = sx * (w / 2 - pw / 2);
+    Bf.box(F, pw, fy0, 0.16, [px, fy0 / 2, 0.08]);
     if (L.classic) {
       Bf.box(F, 0.22, 0.36, 0.2, [px, 0.18, 0.1]); Bf.box(F, 0.22, 0.05, 0.2, [px, 0.385, 0.1]);         // plinth
       Bf.box(F, 0.22, 0.06, 0.21, [px, fy0 - 0.03, 0.105]);                                              // capital
@@ -128,15 +129,23 @@ export function buildShop(s, w) {
     const sg = flatPic(fw - 0.16, fh - 0.14, signTex(s, fw - 0.16, fh - 0.14)); sg.position.set(0, fy, 0.222); g.add(sg);
   } else if (L.sign === 'board') {
     Bf.box(F, w, fh, 0.14, [0, fy, 0.07]);
-    const bw = Math.min(fw - 0.2, Math.max(1.4, s.name.length * 0.22));
-    Bf.box(s.bg, bw, fh - 0.16, 0.05, [0, fy, 0.165]);
-    const sg = flatPic(bw - 0.06, fh - 0.22, letterTex(s.name, s.bg, s.fg, 512, 128, 'board')); sg.position.set(0, fy, 0.191); g.add(sg);
+    const bw = Math.min(fw - 0.2, Math.max(1.4, s.name.length * 0.22)), wr = rng(childSeed(s.seed, 'hang'));   // hung by hand: off centre, not level
+    const bx = wr.range(-1, 1) * Math.max(0, fw - 0.2 - bw) / 2, tilt = wr.range(-0.025, 0.025);
+    Bf.box(s.bg, bw, fh - 0.16, 0.05, [bx, fy, 0.165], [0, 0, tilt]);
+    const sg = flatPic(bw - 0.06, fh - 0.22, letterTex(s.name, s.bg, s.fg, 512, 128, 'board')); sg.position.set(bx, fy, 0.191); sg.rotation.z = tilt; g.add(sg);
   } else {
     Bf.box(s.bg, fw, fh, 0.14, [0, fy, 0.07]);
     const tex = L.sign === 'script' ? letterTex(s.name, s.bg, s.fg, 640, 128, 'fascia') : signTex(s, fw - 0.08, fh - 0.08);
     const sg = flatPic(fw - 0.08, fh - 0.08, tex); sg.position.set(0, fy, 0.142); g.add(sg);
   }
   Bf.box(F, w + 0.06, 0.05, 0.22, [0, fy0 + fh + 0.025, 0.11]); Bf.box(F, w + 0.1, 0.035, 0.26, [0, fy0 + fh + 0.068, 0.13]);   // cornice
+  const xr = rng(childSeed(s.seed, 'flex'));
+  if (xr.chance(0.3)) {                                                     // a printed flex banner tied over part of the front, crooked
+    const bw2 = Math.min(w - 0.3, xr.range(1.2, 2.6)), bh2 = xr.range(0.45, 0.7), bx2 = xr.range(-1, 1) * (w - 0.3 - bw2) / 2, by2 = xr.chance(0.5) ? fy : hGlass - bh2 / 2 + 0.1;
+    const [bg2, fg2] = xr.pick(SIGN), word = xr.pick(['SALE', 'NEW STOCK', 'OFFER', 'OPEN', '50% OFF', 'FRESH', 'BEST PRICE']), rz = xr.range(-0.05, 0.05);
+    const fl = flatPic(bw2, bh2, letterTex(word, bg2, fg2, 512, 160, 'board')); fl.position.set(bx2, by2, 0.26); fl.rotation.z = rz; g.add(fl);
+    for (const sx of [-1, 1]) B.box('#F1E4C0', 0.012, 0.18, 0.012, [bx2 + sx * (bw2 / 2 - 0.02), by2 + bh2 / 2 + 0.06, 0.24]);   // the ties
+  }
   if (L.lamps) for (let k = 0; k < Math.max(2, Math.round(w / 1.6)); k++) {                                                   // goose-neck lamps over the sign
     const x = -w / 2 + (k + 0.5) * w / Math.max(2, Math.round(w / 1.6));
     B.geo('#141026', new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(new THREE.Vector3(x, fy0 + fh + 0.08, 0.12), new THREE.Vector3(x, fy0 + fh + 0.3, 0.3), new THREE.Vector3(x, fy0 + fh + 0.12, 0.5)), 8, 0.01, 6));
@@ -155,7 +164,8 @@ export function buildShop(s, w) {
   Bf.box(F, glassW + 0.06, 0.05, 0.17, [gx, bedTop + 0.025, 0.09]);                                    // cill
   Bf.box(F, glassW + 0.06, 0.08, 0.08, [gx, hGlass, 0.06]);                                            // head
   const mulls = kiosk ? 0 : L.mull, upY = 1.95;
-  for (let k = 1; k <= mulls; k++) Bf.box(F, 0.05, hGlass - bedTop, 0.07, [wx0 + k * glassW / (mulls + 1), (hGlass + bedTop) / 2, 0.06]);
+  const mr = rng(childSeed(s.seed, 'mull'));                               // glazing bars set by a fitter, not a grid: uneven panes
+  for (let k = 1; k <= mulls; k++) Bf.box(F, 0.05, hGlass - bedTop, 0.07, [wx0 + (k + mr.range(-0.22, 0.22)) * glassW / (mulls + 1), (hGlass + bedTop) / 2, 0.06]);
   if (L.upper && !kiosk) Bf.box(F, glassW, 0.05, 0.07, [gx, upY, 0.06]);
   if (kiosk) {                                                                                          // the hatch: one pane slid across, a ledge out front
     const gl = glass(glassW / 2, hGlass - bedTop - 0.06, 0.01); gl.position.set(gx - s.doorAt * glassW / 4, (hGlass + bedTop) / 2, 0.04); g.add(gl);

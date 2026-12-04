@@ -12,6 +12,7 @@ import { planStreet, buildStreet, planLane } from '../world/kits/street.js';
 import { planBuilding } from '../world/kits/buildings.js';
 import { planShop } from '../world/kits/shops.js';
 import { planVehicle } from '../world/kits/vehicles.js';
+import { mapPt, unmapZ, liftAt, riseAt, warpGroup } from '../world/kits/streetshape.js';
 
 export const L = 60, CW = 14, PX = L + CW, PZ = 52, ZW = 3;         // street length, cross-road corridor, walk on it
 export const BEACH_J = 3, JUNGLE_I = -4;
@@ -20,6 +21,9 @@ export const SHORE_Z = BEACH_Z0 + 14 + (0.15 - SEA_Y) / 0.032;         // the wa
 
 // districts: the 1966 town core, the outskirts ring of lanes and empty plots the town grows into, then open country
 export const CORE = { i: [-1, 0], j: [-1, 0] }, EDGE_R = 2;
+// the old gali (src/city.js, the first street built, kept as it was) stands in this core chunk, its mouth on the cross
+// road east of the chunk; the chunk's own seeded gali runs from the west end up to its end wall (local x < OLD_X1)
+export const OLD_GALI = { i: -1, j: 0 }, OLD_X1 = 1.6;
 export function districtOf(i, j) {
   const di = Math.max(CORE.i[0] - i, i - CORE.i[1], 0), dj = Math.max(CORE.j[0] - j, j - CORE.j[1], 0), d = Math.max(di, dj);
   return d === 0 ? 'core' : d <= EDGE_R ? 'edge' : 'country';
@@ -60,9 +64,15 @@ export function planChunk(world, i, j) {
     p.plots = p.st.plots;
     p.vehicles = parkVehicles(p, r.child('park')).filter((v, k) => k % 3 === 0);
   } else if (zone === 'city') {
-    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8);
-    p.st = planStreet(seed, { kind: r.chance(d < 2.2 ? 0.65 : 0.2) ? 'market' : 'main', length: L });
+    // galis cluster round the old centre (the bazaar quarter), market streets ring them, main roads further out
+    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_GALI.i && j === OLD_GALI.j;
+    const kind = old ? 'gali' : r.weighted(p.district === 'core' ? { gali: 5, market: 3.5, main: 1.5 } : d < 2.2 ? { gali: 3, market: 4.5, main: 2.5 } : { gali: 0.6, market: 1.7, main: 7.7 });
+    p.st = planStreet(seed, { kind, length: L, ...(old ? { x1: OLD_X1 } : {}) });
+    if (old) p.oldGali = true;
     p.vehicles = parkVehicles(p, r.child('park'));
+    // a road that leads nowhere: now and then the cross road east of the street is closed at the chunk's south edge
+    // (a kerb, bollards, a planter), the way through-traffic gets cut in old neighbourhoods
+    p.deadEnd = r.child('dead').chance(0.18) && zoneOf(i, j + 1) === 'city';
   }
   plans.set(ck, p);
   if (plans.size > 400) plans.delete(plans.keys().next().value);
@@ -80,8 +90,11 @@ function parkVehicles(p, r) {
       const two = ['bicycle', 'scooter', 'motorbike'].includes(v.kind);
       if (two && st.items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < 1.6)) continue;
       if (!two && st.road < 6) continue;                                   // market lanes are too narrow to park a car
+      if (st.kind === 'gali' && (!two || r.chance(0.55) || (st.x1 != null && x > st.x1 - 2))) continue;   // a gali: a scooter here and there
       const z = two ? sz * (st.road / 2 + 0.75) : sz * (st.road / 2 - 1.05);
-      out.push({ id: `${p.key}:${out.length}`, plan: v, x: p.x + x, z: p.z + z, ry: (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0), y: two ? 0.15 : 0 });
+      if (two && st.shape && riseAt(st.shape, x) > 0.04) continue;          // no room on the walk beside a retaining wall
+      const m = st.shape ? mapPt(st.shape, x, z) : { x, z, y: 0, ry: 0 };
+      out.push({ id: `${p.key}:${out.length}`, plan: v, x: p.x + m.x, z: p.z + m.z, ry: (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0) + m.ry, y: two ? 0.15 : 0 });
     }
   }
   return out;
@@ -91,6 +104,12 @@ function parkVehicles(p, r) {
 export function groundAt(world, x, z) {
   const [i, j] = chunkOf(x, z), p = planChunk(world, i, j), lx = x - p.x, lz = z - p.z;
   if (p.zone === 'city') {
+    const sh = p.st.shape;
+    if (p.oldGali && lx > OLD_X1 && lx < L / 2) return 0;                                 // the old gali's own floor
+    if (sh && Math.abs(lx) < L / 2) {                                                    // the bent, sloped street
+      const pz = unmapZ(sh, lx, lz);
+      return (Math.abs(pz) < p.st.road / 2 ? 0 : 0.15) + liftAt(sh, lx, pz);
+    }
     if (Math.abs(lz) < p.st.road / 2 && Math.abs(lx) < L / 2 + CW / 2) return 0;          // the street's carriageway
     const cx = Math.abs(lx) - (L / 2 + ZW);                                               // the cross roads
     if (cx > 0 && cx < CW - 2 * ZW) return 0;
@@ -148,6 +167,13 @@ function crossRoad(g, p, next) {
   for (const [x, z0] of [[L / 2 + ZW / 2, zA], [L / 2 + CW - ZW / 2, zB]]) for (const sz of [-1, 1]) {
     const len = PZ / 2 - z0; if (len > 0.1) g.add(at(tiledBox(ZW, 0.15, len, wf.tex, wf.tile, { ink: 0.008 }), x, 0.075, sz * (z0 + len / 2)));
   }
+  if (p.deadEnd) {                                                           // the cross road stops: kerb, bollards, a planter
+    const z = PZ / 2 - 0.4, w = CW - 2 * ZW;
+    g.add(at(box(w, 0.18, 0.5, st.look.kerb, { ink: 0.008 }), xr, 0.09, z));
+    for (let x = -w / 2 + 0.6; x < w / 2 - 0.4; x += 1.4) g.add(at(box(0.18, 0.9, 0.18, x > 1 ? '#E8C547' : '#3A3646', { ink: 0.006 }), xr + x, 0.45, z - 0.6));
+    g.add(at(box(1.6, 0.55, 0.8, '#9A958A', { ink: 0.008 }), xr + 1.4, 0.45, z));
+    g.add(at(box(1.4, 0.3, 0.6, '#3E7A3A', { ink: 0.006 }), xr + 1.4, 0.85, z));
+  }
   for (const sz of [-1, 1]) for (const k of [-1, 1]) {                        // zebra crossings over the cross road
     const z = sz * (st.road / 2 + 0.9);
     for (let x = L / 2 + ZW + 0.3; x < L / 2 + CW - ZW - 0.2; x += 0.9) g.add(at(box(0.45, 0.012, 1.4, '#FBF8E8', { ink: false }), x, 0.002, z + k * 0));
@@ -156,7 +182,11 @@ function crossRoad(g, p, next) {
 // yards behind the rows (between the walks and the next street's yards)
 function yards(g, p) {
   const st = p.st, z0 = st.road / 2 + st.walk + 4, len = PZ / 2 - z0, yf = finish('concrete', '#B7C49A', '#D8D2C4', p.seed % 997 + 3);
-  for (const sz of [-1, 1]) g.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { ink: false }), 0, 0.07, sz * (z0 + len / 2)));
+  const yg = new THREE.Group();
+  for (const sz of [-1, 1]) yg.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { ink: false, seg: [Math.ceil((L + 2 * ZW) / 2), 1, Math.max(1, Math.ceil(len / 3))] }), 0, 0.07, sz * (z0 + len / 2)));
+  const o = bake(yg); yg.traverse(m => m.geometry?.dispose());
+  if (st.shape) warpGroup(st.shape, o, 'walk');                              // yards follow the street's bend and slope
+  g.add(o);
 }
 
 export function buildCityFull(p, world, { night = false } = {}) {
@@ -169,14 +199,17 @@ export function buildCityFull(p, world, { night = false } = {}) {
 }
 
 export function buildCityFar(p, world) {
-  const st = p.st, g = new THREE.Group();
-  g.add(at(box(L + CW, 0.1, st.road, st.look.road, { ink: false }), 0, -0.05, 0));
-  for (const sz of [-1, 1]) g.add(at(box(L + 2 * ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { ink: false }), 0, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
+  const st = p.st, g = new THREE.Group(), gr = new THREE.Group(), gw = new THREE.Group(), n = Math.ceil((L + CW) / 4);
+  const xr = st.x1 ?? L / 2 + CW / 2, xw = st.x1 ?? L / 2 + ZW;                // the old gali's chunk: only up to its end wall
+  gr.add(at(box(xr + L / 2 + CW / 2, 0.1, st.road, st.look.road, { ink: false, seg: [n, 1, 1] }), (xr - L / 2 - CW / 2) / 2, -0.05, 0));
+  for (const sz of [-1, 1]) gw.add(at(box(xw + L / 2 + ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { ink: false, seg: [n, 1, 4] }), (xw - L / 2 - ZW) / 2, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
+  for (const [G, layer] of [[gr, 'road'], [gw, 'walk']]) { const o = bake(G); G.traverse(m => m.geometry?.dispose()); if (st.shape) warpGroup(st.shape, o, layer); g.add(o); }
   g.add(at(box(CW - 2 * ZW, 0.1, PZ, st.look.road, { ink: false }), L / 2 + CW / 2, -0.056, 0));
   for (const lot of st.lots) {
     const b = lot.b, h = b.floors * b.FH;
-    g.add(at(tiledBox(lot.w, h, lot.d, farMat(b.facade.a), 3, { unlit: false, ink: 0.03 }), lot.x, 0.15 + h / 2, lot.z));
-    if (b.height > h + 0.5) g.add(at(box(lot.w * 0.98, (b.height - h) * 0.6, lot.d * 0.9, b.facade.roof, { ink: 0.03 }), lot.x, 0.15 + h + (b.height - h) * 0.3, lot.z));
+    const y0 = 0.15 + (lot.y || 0);
+    g.add(at(tiledBox(lot.w, h, lot.d, farMat(b.facade.a), 3, { unlit: false, ink: 0.03 }), lot.x, y0 + h / 2, lot.z));
+    if (b.height > h + 0.5) g.add(at(box(lot.w * 0.98, (b.height - h) * 0.6, lot.d * 0.9, b.facade.roof, { ink: 0.03 }), lot.x, y0 + h + (b.height - h) * 0.3, lot.z));
   }
   const out = bake(g); g.traverse(o => o.geometry?.dispose());
   return out;
@@ -186,10 +219,16 @@ export function buildCityFar(p, world) {
 export function citySolids(p) {
   const st = p.st, out = [];
   for (const lot of st.lots) out.push([p.x + lot.x - lot.w / 2, p.z + lot.z - lot.d / 2, p.x + lot.x + lot.w / 2, p.z + lot.z + lot.d / 2, lot]);
+  const sh = st.shape;
   for (const it of st.items) {
-    const rad = { lamp: 0.16, tree: 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0 }[it.id] || 0.3;
-    const rz = it.id === 'bench' || it.id === 'stall' ? 0.45 : rad;
-    out.push([p.x + it.x - rad, p.z + it.z - rz, p.x + it.x + rad, p.z + it.z + rz]);
+    const rad = { lamp: 0.16, tree: it.state === 'empty' || it.state === 'stump' ? 0.2 : it.pit === 'ring' || it.pit === 'guard' ? 0.62 : 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0, chai: 0.68, chabutra: (it.size || 3.2) / 2 }[it.id] || 0.3;
+    const rz = it.id === 'bench' || it.id === 'stall' || it.id === 'chai' ? 0.45 : rad, m = sh ? mapPt(sh, it.x, it.z) : it;
+    out.push([p.x + m.x - rad, p.z + m.z - rz, p.x + m.x + rad, p.z + m.z + rz]);
   }
+  if (sh?.rise) for (let x = -L / 2; x < L / 2; x += 1) {                     // the retaining walls of a raised carriageway
+    if (Math.max(riseAt(sh, x), riseAt(sh, x + 1)) <= 0.04) continue;
+    for (const sz of [-1, 1]) { const a = mapPt(sh, x + 0.5, sz * (st.road / 2 + 0.12)); out.push([p.x + a.x - 0.52, p.z + a.z - 0.16, p.x + a.x + 0.52, p.z + a.z + 0.16]); }
+  }
+  if (p.deadEnd) out.push([p.x + L / 2 + ZW, p.z + PZ / 2 - 1.1, p.x + L / 2 + CW - ZW, p.z + PZ / 2]);
   return out;
 }

@@ -113,8 +113,34 @@ export function planBuilding(seed, opts = {}) {
   const style = opts.style || 'brutalist', roof = style === 'brutalist' ? 'flat' : K.roof;
   const fr = r.child('facade');
   const facade = style === 'brutalist' ? brutFacade(fr, kind, opts.facade, opts.scheme) : classicFacade(fr, kind, opts.facade);
-  return { seed, kind, style, roof, floors, H, FH, D, W, cols, facade, party, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
-    height: floors * FH + (roof === 'flat' ? Math.max(1.0, facade.attic || 0) : D * 0.35) };
+  const quirks = opts.quirks === false ? null : planQuirks(r.child('quirks'), { kind, floors, cols, W, D, roof, facade });
+  if (quirks?.tank) facade.tank = true;
+  return { seed, kind, style, roof, floors, H, FH, D, W, cols, facade, party, quirks, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
+    height: floors * FH + (roof === 'flat' ? Math.max(1.0, facade.attic || 0) : D * 0.35) + (quirks?.addOn ? quirks.addOn.h : 0) };
+}
+// How people change a building after it is built (refs: research/open-world/design/refs/streets.md, "buildings"): an
+// owner repaints just their flat, a family adds a room on the roof, balconies get glazed or grilled in, AC boxes and
+// dishes go wherever someone wanted them, rain streaks the concrete under sills, a downpipe is run down the front.
+// Pure data from the building's seed, so it is the same every time the building is built.
+const REPAINT = ['#E9D3B0', '#CFE3F7', '#F7C6C0', '#BFD8C8', '#F4D35E', '#E7E1F5', '#F2A97A', '#A8D5C2', '#FBF8E8'];
+function planQuirks(r, { kind, floors, cols, W, D, roof }) {
+  const units = cols.map((c, ci) => c.type === 'unit' ? ci : -1).filter(ci => ci >= 0), q = { repaint: [], pipes: [] };
+  if (floors > 1) for (let k = 0, n = r.weighted({ 0: 2, 1: 3, 2: 1.5 }); k < n; k++) {     // one flat's own paint, floor(s) of one column
+    const f0 = r.int(1, floors - 1), f1 = Math.min(floors - 1, f0 + (r.chance(0.3) ? r.int(1, 2) : 0));
+    q.repaint.push({ ci: r.pick(units), f0, f1, col: r.pick(REPAINT), seed: r.int(1, 1e6) });
+  }
+  if (roof === 'flat' && kind !== 'tower' && r.chance(kind === 'slab' ? 0.15 : 0.4)) {   // a room on the roof, never the full width
+    const left = r.chance(0.5), cores = cols.filter(c => c.type === 'core');   // in the run from one end to the nearest stair core
+    const room = left ? Math.min(W, ...cores.map(c => c.x0 + W / 2 - 0.3)) : Math.min(W, ...cores.map(c => W / 2 - c.x1 - 0.3));
+    const w = Math.min(room - 0.4, Math.max(3, W * r.range(0.25, 0.6))), d = Math.max(3, D * r.range(0.4, 0.8)), inset = Math.min(0.6, Math.max(0, room - w - 0.1)) * r.f();
+    if (w >= 2.6) q.addOn = { x: left ? -W / 2 + w / 2 + inset : W / 2 - w / 2 - inset, z: -D / 2 + d / 2 + r.range(0, 0.5), w, d, h: r.range(2.4, 2.8),
+      wall: r.weighted({ brick: 2, plaster: 2 }), col: r.pick(['#B5543C', '#C8553D', ...REPAINT]), roof: r.pick(['#8FA6B4', '#9E4A3A', '#2E5C8A', '#7E8A8E']), tin: r.chance(0.65), seed: r.int(1, 1e6) };
+  }
+  for (let k = 0, n = r.weighted({ 0: 1, 1: 2, 2: 1 }); k < n; k++) q.pipes.push({ ci: r.int(0, cols.length - 1), off: r.range(0.25, 0.7) * (r.chance(0.5) ? 1 : -1), col: r.pick(['#8C8577', '#2B2B2E', '#C9C2B0', '#3F6A8A']) });
+  q.tank = roof === 'flat' && r.chance(0.55);
+  q.dish = roof === 'flat' && r.chance(0.35);
+  q.ac = r.range(0.06, 0.26); q.enclose = r.range(0.1, 0.45); q.stain = r.range(0.1, 0.5);   // per window / balcony chances
+  return q;
 }
 function classicFacade(fr, kind, want) {
   const fam = want || fr.weighted({ brick: 3, plaster: 4, concrete: 1, tile: 1 });
@@ -266,14 +292,61 @@ function brutWindow(g, b, h, F, f, inner) {
   g.add(at(box(w + 2 * k, k, R, C, { ink: 0.006 }), 0, h.y1 + k / 2, o + R / 2));                    // lintel
   g.add(at(box(w + 2 * k, k, R + 0.04, C, { ink: 0.006 }), 0, h.y0 - k / 2, o + (R + 0.04) / 2));   // sill, a lip proud
   for (const sx of [-1, 1]) g.add(at(box(k, hh, R, C, { ink: 0.006 }), sx * (w / 2 + k / 2), h.y0 + hh / 2, o + R / 2));
-  if (inner || h.core || F.balcony !== 'box' || f === 0 || g.rotation.y !== 0 || h.room === 'bathroom') return;
-  const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`));             // per column: the same every floor
-  if (cr.f() >= F.balconyChance) return;
+  const Q = b.quirks, qr = rng(childSeed(b.seed, `q${f}:${h.ci}:${Math.round(h.t0 * 10)}`));   // per window, per floor
+  const balc = !(inner || h.core || F.balcony !== 'box' || f === 0 || g.rotation.y !== 0 || h.room === 'bathroom') && rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`)).f() < F.balconyChance;
+  if (Q && !h.core && qr.chance(Q.stain)) {                                        // rain streaks down from the sill
+    const sw = w * qr.range(0.25, 0.9), sl = qr.range(0.5, Math.min(2.4, h.y0 + b.FH - 0.6));
+    g.add(at(box(sw, sl, 0.01, '#' + new THREE.Color(F.a).multiplyScalar(qr.range(0.6, 0.8)).getHexString(), { ink: false }), qr.range(-0.2, 0.2) * (w - sw), h.y0 - k - sl / 2, o + 0.006));
+  }
+  if (Q && !h.core && !balc && f > 0 && qr.chance(Q.ac)) {                          // a split-AC box on a bracket under the window
+    const ax = qr.range(-0.3, 0.3) * w, ay = h.y0 - k - 0.5;
+    g.add(at(box(0.8, 0.55, 0.3, qr.pick(['#E8E6DF', '#D8D6CF', '#BDBAB0']), { ink: 0.006, mat: 'metal' }), ax, ay, o + 0.2));
+    g.add(at(box(0.5, 0.42, 0.02, '#4A4650', { ink: false }), ax + 0.1, ay, o + 0.36));
+    g.add(at(box(0.9, 0.04, 0.38, '#5A5660', { ink: false }), ax, ay - 0.3, o + 0.2));
+  }
+  if (!balc) return;
+  const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`)); cr.f();   // per column: the same every floor
   const bw = w + 1.2, bd = F.bd, pc = F.panelAccent ? parapet(F, f, h.ci, b.floors) : C;
   g.add(at(box(bw, 0.2, bd, C, { ink: 0.008 }), 0, -0.1, o + bd / 2));
   g.add(at(box(bw, 1.05, 0.14, pc, { ink: 0.008 }), 0, 0.525, o + bd - 0.07));
   for (const sx of [-1, 1]) g.add(at(box(0.14, 1.05, bd - 0.14, C, { ink: 0.008 }), sx * (bw / 2 - 0.07), 0.525, o + (bd - 0.14) / 2));
   if (cr.chance(0.4)) for (let i = 0; i < 3; i++) g.add(at(box(0.36, 0.3, 0.3, cr.pick(['#5FBF7A', '#4E8F5A', '#7FAF5A']), { ink: 0.004, mat: 'leaf' }), -bw / 2 + (i + 0.5) * bw / 3, 1.2, o + bd - 0.2));
+  if (Q && qr.chance(Q.enclose)) {                         // this flat closed its balcony in
+    const top = b.FH - SLAB - 0.05, eh = top - 1.05, kind2 = qr.weighted({ grille: 3, glass: 2, sheet: 1 }), ey = 1.05 + eh / 2, ez = o + bd - 0.07;
+    if (kind2 === 'glass') { g.add(at(box(bw - 0.1, eh, 0.03, qr.pick(['#8FB4C4', '#9FC0B8', '#7E98B0']), { ink: false, unlit: true }), 0, ey, ez)); for (let x = -bw / 2 + 0.05; x <= bw / 2; x += bw / Math.max(2, Math.round(bw / 0.9))) g.add(at(box(0.05, eh, 0.06, qr.pick(['#E8E6DF', '#2B2B2E', '#8C8577']), { ink: false }), x, ey, ez)); }
+    else if (kind2 === 'sheet') g.add(at(box(bw - 0.1, eh * qr.range(0.5, 1), 0.03, qr.pick(['#2E5C8A', '#3F7A5A', '#8FA6B4', '#C8553D']), { ink: 0.004 }), 0, 1.05 + eh * 0.25, ez));
+    else { const gc = qr.pick(['#2B2B2E', '#3F7A5A', '#2E5C8A', '#E8E6DF']); for (let x = -bw / 2 + 0.06; x < bw / 2; x += 0.13) g.add(at(box(0.025, eh, 0.025, gc, { ink: false }), x, ey, ez)); for (const yy of [1.1, 1.05 + eh * 0.5, top - 0.03]) g.add(at(box(bw - 0.1, 0.04, 0.04, gc, { ink: false }), 0, yy, ez)); }
+  }
+}
+// building-level quirks: repainted flats (over the skin, holes kept), downpipes, a room built on the roof, a dish
+function buildQuirks(grp, b, F, opts) {
+  const Q = b.quirks; if (!Q) return;
+  const sd = side(b, 'S'), top = b.floors * b.FH;
+  for (const p of Q.repaint) {
+    const c = b.cols[p.ci]; if (!c) continue;
+    const fin = finish(F.kind === 'board' || F.kind === 'panel' ? 'plaster' : F.kind, p.col, p.col, p.seed);
+    const ta = sd.T(c.x0 - T / 2, 0), tb = sd.T(c.x1 + T / 2, 0), t0 = Math.min(ta, tb), len = Math.abs(tb - ta);
+    for (let f = p.f0; f <= p.f1; f++) {
+      const hs = holes(b, 'S', f, opts.shopCols).filter(h => h.t1 > t0 && h.t0 < t0 + len).map(h => ({ ...h, t0: Math.max(0, h.t0 - t0), t1: Math.min(len, h.t1 - t0) }));
+      strip(grp, { ry: sd.ry, P: (t, o) => sd.P(t0 + t, o) }, len, f * b.FH, f * b.FH + b.H, hs, fin, 0.012, SKIN);
+    }
+  }
+  for (const p of Q.pipes) {
+    const c = b.cols[p.ci]; if (!c) continue;
+    const t = sd.T(p.off > 0 ? c.x1 - p.off : c.x0 - p.off, 0), q2 = sd.P(Math.min(sd.len - 0.1, Math.max(0.1, t)), SKIN + 0.07);
+    grp.add(at(cyl(0.045, 0.045, top + 0.2, p.col, { ink: 0.004 }, 6), q2.x, (top + 0.2) / 2 + 0.02, q2.z));
+    for (let y = 1.2; y < top; y += b.FH) grp.add(at(box(0.14, 0.05, 0.1, p.col, { ink: false }), q2.x, y, q2.z));
+  }
+  if (b.roof !== 'flat') return;
+  const y = top;
+  if (Q.addOn) {                                                                   // the extra room on the roof
+    const A = Q.addOn, fin = finish(A.wall, A.col, A.col, A.seed);
+    grp.add(at(tiledBox(A.w, A.h, A.d, fin.tex, fin.tile, { ink: 0.01 }), A.x, y + A.h / 2, A.z));
+    grp.add(at(box(0.9, 1.0, 0.04, '#1E1A2E', { ink: 0.004, unlit: true }), A.x + A.w * 0.2, y + 1.5, A.z + A.d / 2 + 0.02));
+    grp.add(at(box(0.85, 2.0, 0.04, '#5A4A3A', { ink: 0.004 }), A.x - A.w * 0.25, y + 1.0, A.z + A.d / 2 + 0.02));
+    const rf = box(A.w + 0.5, 0.05, A.d + 0.5, A.roof, { ink: 0.006, mat: 'metal' }); rf.position.set(A.x, y + A.h + 0.15, A.z); rf.rotation.x = A.tin ? 0.08 : 0; grp.add(rf);
+  }
+  if (Q.dish) { const d = cyl(0.42, 0.06, 0.18, '#E8E6DF', { ink: 0.004 }, 14); d.position.set(b.x1 - 1.2, y + F.attic + 0.5, b.z1 - 0.6); d.rotation.x = -1.0; grp.add(d); }
 }
 // a band all round the building (slab edge, attic): front and back run past the corners, party sides stay flush
 function concreteRing(grp, b, y0, hgt, out, fin) {
@@ -370,7 +443,7 @@ function flatRoof(grp, b, F, fin, r) {
     grp.add(at(box(cw, 2.4, cd, F.a, { ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
     grp.add(at(box(0.8, 2.0, 0.05, F.door, { ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
     if (F.tank) {                                                              // a water tank on legs, wood or plastic
-      const wood = r.chance(0.5), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + 2.4;
+      const wood = r.chance(0.2), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + 2.4;
       for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) grp.add(at(box(0.08, 0.8, 0.08, PAL.ink, { ink: false }), tx + lx, ty + 0.4, tz + lz));
       grp.add(at(cyl(0.85, 0.85, 1.4, wood ? '#8C5A3C' : PAL.ink, { ink: 0.01, mat: wood ? 'wood' : 'plastic' }), tx, ty + 1.5, tz));
       if (wood) grp.add(at(cyl(0.15, 0.95, 0.5, '#8C5A3C', { ink: 0.008 }), tx, ty + 2.45, tz));
@@ -429,6 +502,7 @@ export function buildBuilding(b, opts = {}) {
   }
   if (cutAt == null) { if ((b.roof || BUILDING_KINDS[b.kind].roof) === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
   if (F.style === 'brutalist' && cutAt == null) brutFront(grp, b, F, fin);
+  if (cutAt == null) buildQuirks(grp, b, F, opts);
   grp.userData = { building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height };
   // facade-only buildings bake into a few meshes (a street of them stays cheap); interiors stay live parts
   if (opts.bake ?? inter === 'none') { const out = bake(grp); grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); return out; }

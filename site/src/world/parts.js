@@ -24,7 +24,7 @@ function part(geo, color, o = {}, hull = null) {
 const UNIT = { box: () => new THREE.BoxGeometry(1, 1, 1), ball: () => new THREE.SphereGeometry(1, 16, 12) }, unitHull = {}, unitGeo = {};
 const unit = (k, sx, sy, sz) => new THREE.BufferGeometry().copy(unitGeo[k] ||= UNIT[k]()).scale(sx, sy, sz);   // copy, not clone: clone() first builds a default shape
 const scaledHull = (k, sx, sy, sz) => () => { const g = (unitHull[k] ||= hullGeometry(UNIT[k]())).clone().scale(sx, sy, sz); g.computeVertexNormals(); return g; };
-export const box = (w, h, d, c, o) => part(unit('box', w, h, d), c, o, scaledHull('box', w, h, d));
+export const box = (w, h, d, c, o) => o?.seg ? part(new THREE.BoxGeometry(w, h, d, ...o.seg), c, o) : part(unit('box', w, h, d), c, o, scaledHull('box', w, h, d));   // o.seg: a segmented box that can be bent
 export const cyl = (rt, rb, h, c, o, seg = 16) => part(new THREE.CylinderGeometry(rt, rb, h, seg), c, o);
 export const ball = (r, c, o, sx = 1, sy = 1, sz = 1) => part(unit('ball', r * sx, r * sy, r * sz), c, o, scaledHull('ball', r * sx, r * sy, r * sz));
 export const capsule = (r, l, c, o) => part(new THREE.CapsuleGeometry(r, l, 4, 10), c, o);
@@ -44,7 +44,7 @@ export function flatPic(w, h, tex) {
 // a plane / box whose UVs run in metres / tile, so a seamless finish texture tiles at its real size. o.u0 / o.v0 (metres)
 // shift the pattern, so wall pieces cut around a window keep one continuous pattern
 export function tiledBox(w, h, d, tex, tile, o = {}) {
-  const g = new THREE.BoxGeometry(w, h, d), uv = g.attributes.uv, n = g.attributes.normal;
+  const g = new THREE.BoxGeometry(w, h, d, ...(o.seg || [1, 1, 1])), uv = g.attributes.uv, n = g.attributes.normal;   // o.seg: segments, for ground that bends
   for (let i = 0; i < uv.count; i++) {
     const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
     const [su, sv] = ax > 0.5 ? [d, h] : ay > 0.5 ? [w, d] : [w, h];

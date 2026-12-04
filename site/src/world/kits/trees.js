@@ -231,7 +231,7 @@ function conifer(r, h) {
   const tiers = Math.round((LITE ? 4 : 7) + h * (LITE ? 0.15 : 0.3)), y0 = h * r.range(0.12, 0.2);
   for (let k = 0; k < tiers; k++) {
     const t = k / tiers, R = h * 0.21 * Math.pow(1 - t, 0.85) + 0.25, Hc = (h - y0) / tiers * 2.1, y = y0 + t * (h - y0 - Hc * 0.75);
-    tones[Math.min(2, Math.floor(t * 2.6 + r.range(-0.3, 0.3)))].add(skirtGeo(r, R, Hc, LITE ? 8 : 14), [0, y, 0], [0, r.range(0, 6.3), 0]);
+    tones[Math.max(0, Math.min(2, Math.floor(t * 2.6 + r.range(-0.3, 0.3))))].add(skirtGeo(r, R, Hc, LITE ? 8 : 14), [0, y, 0], [0, r.range(0, 6.3), 0]);
   }
   g.add(bark.mesh(r.pick(BARK.brown), { mat: 'wood', ink: ink(0.006) }));
   tones.forEach((t, k) => { if (t.count) g.add(t.mesh(G[k + 1], { mat: 'leaf', ink: ink(0.009) })); });
