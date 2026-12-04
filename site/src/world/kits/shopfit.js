@@ -2,66 +2,42 @@
 // small goods, clothes rails, a cafe's counter and tables, record bins), with a counter where the keeper stands and
 // a seeded price list. Frame: the unit's centre on its floor, x across the frontage, +z toward the street (the
 // shopfront), so the door side matches the shopfront's doorAt. Pure plan (planFit) + build (buildFit), like the kits.
+// Fixtures and goods come from shopgoods.js (sizes from research/open-world/design/refs/shops.md); the cafe reuses
+// the cafe heroes (assets/cafe.js) in the shop's own colours.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, at, canvasTex, tiledBox } from '../parts.js';
-import { PAL } from '../../textures.js';
+import { box, at, canvasTex, tiledBox, bake } from '../parts.js';
+import { CAFE, cafeLook } from '../assets/cafe.js';
+import {
+  GOODS, GOODS_COL, bucket, gondola, chiller, till, newsRack, packWall, sweetJars, produceStand, priceCard, crate,
+  clothesRail, nestTables, mannequin, fittingRoom, mirror, recordBin, sleeveWall, listeningPost, poster, faceRow,
+} from './shopgoods.js';
 
-// what each kind sells, with a base price in the nation's currency (constant 2026 value, like social/kit.js) and what it
-// does for him: food and drink move his motives at once, the rest goes in his bag. Prices vary +-15% by shop.
-export const GOODS = {
-  grocery: [
-    { id: 'bread', label: 'a loaf of bread', price: 3, eat: { hunger: 0.15 } },
-    { id: 'fruit', label: 'a bag of fruit', price: 4, eat: { hunger: 0.12, comfort: 0.03 } },
-    { id: 'milk', label: 'milk', price: 2, eat: { hunger: 0.06 } },
-    { id: 'rice', label: 'a sack of rice', price: 14 },
-    { id: 'soap', label: 'soap', price: 3, eat: { hygiene: 0.08 } },
-    { id: 'flowers', label: 'flowers', price: 6, eat: { comfort: 0.08, fun: 0.04 } },
-  ],
-  kiosk: [
-    { id: 'paper', label: 'the paper', price: 2, eat: { curiosity: 0.1 } },
-    { id: 'cola', label: 'a cold drink', price: 2, eat: { hunger: 0.04, energy: 0.05 } },
-    { id: 'snack', label: 'a snack', price: 2, eat: { hunger: 0.06, fun: 0.03 } },
-    { id: 'gum', label: 'gum', price: 1, eat: { fun: 0.02 } },
-    { id: 'topup', label: 'phone credit', price: 10, eat: { social: 0.08 } },
-  ],
-  clothes: [
-    { id: 'tee', label: 'a tee', price: 18, eat: { pride: 0.08 } },
-    { id: 'scarf', label: 'a scarf', price: 12, eat: { comfort: 0.05 } },
-    { id: 'trousers', label: 'trousers', price: 30, eat: { pride: 0.08 } },
-    { id: 'shoes', label: 'shoes', price: 45, eat: { pride: 0.12, comfort: 0.05 } },
-    { id: 'jacket', label: 'a jacket', price: 65, eat: { pride: 0.18, comfort: 0.08 } },
-  ],
-  cafe: [
-    { id: 'coffee', label: 'a coffee', price: 4, eat: { energy: 0.15 } },
-    { id: 'tea', label: 'a tea', price: 3, eat: { energy: 0.08, comfort: 0.06 } },
-    { id: 'pastry', label: 'a pastry', price: 4, eat: { hunger: 0.1, fun: 0.04 } },
-    { id: 'sandwich', label: 'a sandwich', price: 7, eat: { hunger: 0.25 } },
-    { id: 'juice', label: 'a juice', price: 5, eat: { hunger: 0.05, energy: 0.05 } },
-  ],
-  records: [
-    { id: 'single', label: 'a single', price: 6, eat: { fun: 0.08 } },
-    { id: 'tape', label: 'a tape', price: 5, eat: { fun: 0.06 } },
-    { id: 'usedlp', label: 'a used LP', price: 9, eat: { fun: 0.15 } },
-    { id: 'lp', label: 'a new LP', price: 28, eat: { fun: 0.25, pride: 0.05 } },
-    { id: 'poster', label: 'a poster', price: 4, eat: { pride: 0.03 } },
-  ],
-};
+export { GOODS };
+// merge a group of hero parts into a few meshes, keeping the group's own place and turn
+const baked = grp => { const o = bake(grp); o.position.copy(grp.position); o.quaternion.copy(grp.quaternion); grp.traverse(m => m.geometry?.dispose()); return o; };
 export function priceList(s) {
   const r = rng(childSeed(s.seed, 'prices'));
   return (GOODS[s.kind] || []).map(g => ({ ...g, price: Math.max(1, Math.round(g.price * r.range(0.85, 1.15))) }));
 }
+// one cafe look per shop, shared by its front (shops.js) and its inside: the cafe heroes in the shop's own colours
+export const cafeLookOf = s => ({ ...cafeLook(rng(childSeed(s.seed, 'cafelook'))), brand: s.bg, brand2: s.fg, name: s.name });
 
-const LOOK = {
-  grocery: { wall: '#F4EFD8', floor: ['#EDEBE2', '#C9D6CF'], shelf: '#E6E1D3' },
-  kiosk: { wall: '#F6E27A', floor: ['#B9B4A8', '#A9A496'], shelf: '#8C5A3C' },
-  clothes: { wall: '#F1E9D2', floor: ['#C9A27A', '#BC9468'], shelf: '#141026' },
-  cafe: { wall: '#E8C6A0', floor: ['#8C5A3C', '#7A4C32'], shelf: '#5A4A6E' },
-  records: { wall: '#B8B5F0', floor: ['#3A3550', '#2E2A42'], shelf: '#8C5A3C' },
+// the room's look per kind: wall, floor pattern and colours, fixture colour; each a short seeded choice
+const LOOKS = {
+  grocery: { wall: ['#F4EFD8', '#E6F0E4', '#F6E9D8', '#EAF2F4'], floor: [['check', '#EDEBE2', '#C9D6CF'], ['check', '#F1E9D2', '#E3B7A0'], ['tile', '#E8E2D0', '#D4CCB8']], fix: ['#E6E1D3', '#FBF8E8', '#D8E4E0'] },
+  kiosk: { wall: ['#F6E27A', '#F7A39F', '#9AD0C2', '#B8B5F0'], floor: [['check', '#B9B4A8', '#A9A496'], ['tile', '#C9C2B0', '#B0A890']], fix: ['#8C5A3C', '#3A3550', '#2A2340'] },
+  clothes: { wall: ['#F1E9D2', '#FBF8E8', '#E8E2EE', '#F4E4DA'], floor: [['board', '#C9A27A', '#BC9468'], ['board', '#D8C8A8', '#C8B898'], ['tile', '#E8E2D0', '#DCD4C0']], fix: ['#141026', '#C8A27A', '#FBF8E8'] },
+  cafe: { wall: ['#E8C6A0', '#F1E9D2', '#DDE6D8', '#F4D8C8'], floor: [['board', '#8C5A3C', '#7A4C32'], ['check', '#EDEBE2', '#3A3550'], ['tile', '#C8553D', '#B04A34']], fix: ['#5A4A6E', '#6B3A26', '#141026'] },
+  records: { wall: ['#B8B5F0', '#3A3550', '#F2643A', '#9AD0C2'], floor: [['board', '#3A3550', '#2E2A42'], ['check', '#141026', '#3A3550'], ['board', '#8C5A3C', '#7A4C32']], fix: ['#8C5A3C', '#141026', '#C8A27A'] },
 };
-const GOODS_COL = ['#E8263F', '#2E3BDB', '#F2643A', '#2E9E5B', '#FBF8E8', '#E0368F', '#F4D35E', '#3FC1B0'];
 const floorTex = {};
-const floorOf = k => floorTex[k] ||= canvasTex(64, 64, (g, w, h) => { const [a, b] = LOOK[k].floor; g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; if (k === 'grocery' || k === 'kiosk') { g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); } else for (let y = 0; y < h; y += 16) g.fillRect(0, y, w, 2); });
+const floorOf = ([kind, a, b]) => floorTex[kind + a + b] ||= canvasTex(64, 64, (g, w, h) => {
+  g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b;
+  if (kind === 'check') { g.fillRect(0, 0, w / 2, h / 2); g.fillRect(w / 2, h / 2, w / 2, h / 2); }
+  else if (kind === 'tile') { g.fillRect(0, 0, w, 2); g.fillRect(0, 0, 2, h); g.fillRect(0, h / 2, w, 2); g.fillRect(w / 2, 0, 2, h); }
+  else for (let y = 0; y < h; y += 16) { g.fillRect(0, y, w, 2); g.fillRect(((y / 16) % 2) * w / 2, y, 2, 16); }
+});
 
 // the plan: counter, keeper and customer spots (unit frame), so the world can stand the keeper and know where to talk
 export function planFit(s, W, D) {
@@ -73,119 +49,157 @@ export function planFit(s, W, D) {
   return { door, side, counter, keeper, talk, W, D };
 }
 
-// shelving: a unit of boards with goods on it, along x (w) and depth d, at (x, z)
-function shelf(g, r, x, z, w, d, h, col, rows, ry = 0, goods = true, small = false) {
-  const u = new THREE.Group();
-  u.add(at(box(w, h, 0.04, col, { ink: 0.004 }), 0, h / 2, -d / 2 + 0.02));
-  for (const sx of [-1, 1]) u.add(at(box(0.04, h, d, col, { ink: 0.004 }), sx * (w / 2 - 0.02), h / 2, 0));
-  for (let k = 0; k < rows; k++) {
-    const y = 0.12 + k * (h - 0.2) / rows;
-    u.add(at(box(w - 0.06, 0.03, d, col, { ink: 0.003 }), 0, y, 0));
-    if (!goods) continue;
-    for (let x0 = -w / 2 + 0.06; x0 < w / 2 - 0.12;) {
-      const bw = r.range(small ? 0.06 : 0.1, small ? 0.12 : 0.22), bh = r.range(0.12, Math.min(0.3, (h - 0.2) / rows - 0.04));
-      u.add(at(box(bw, bh, d * 0.7, r.pick(GOODS_COL), { ink: 0.002 }), x0 + bw / 2, y + 0.015 + bh / 2, 0.02)); x0 += bw + 0.02;
-    }
-  }
-  u.position.set(x, 0, z); u.rotation.y = ry; g.add(u);
-}
-function rail(g, r, x, z, len, ry) {                                           // a clothes rail with hangers
-  const u = new THREE.Group();
-  u.add(at(box(len, 0.03, 0.03, PAL.ink, { ink: false }), 0, 1.55, 0));
-  for (const sx of [-1, 1]) u.add(at(box(0.03, 1.55, 0.03, PAL.ink, { ink: false }), sx * len / 2, 0.775, 0));
-  for (let t = -len / 2 + 0.12; t < len / 2 - 0.1; t += r.range(0.09, 0.14)) {
-    const h = r.range(0.55, 0.95);
-    u.add(at(box(0.05, h, 0.42, r.pick(['#E0368F', '#2E3BDB', '#141026', '#F2643A', '#9AD0C2', '#F4D35E', '#5A22B8', '#FBF8E8']), { ink: 0.003 }), t, 1.52 - h / 2, 0));
-  }
-  u.position.set(x, 0, z); u.rotation.y = ry; g.add(u);
-}
-function bin(g, r, x, z, w, d) {                                              // a record crate: sleeves standing on edge
-  g.add(at(box(w, 0.75, d, '#8C5A3C', { ink: 0.004 }), x, 0.375, z));
-  for (let t = -d / 2 + 0.06; t < d / 2 - 0.04; t += 0.035) g.add(at(box(w - 0.08, 0.32, 0.012, r.pick(GOODS_COL.concat(['#141026', '#141026'])), { ink: false }), x, 0.85, z + t));
-}
-function tableSet(g, r, x, z, top) {
-  g.add(at(box(0.62, 0.04, 0.62, PAL.white, { ink: 0.004 }), x, 0.74, z)); g.add(at(box(0.06, 0.72, 0.06, PAL.ink, { ink: false }), x, 0.36, z));
-  for (const sx of [-1, 1]) { g.add(at(box(0.4, 0.05, 0.4, top, { ink: 0.004 }), x + sx * 0.55, 0.45, z)); g.add(at(box(0.04, 0.45, 0.04, PAL.ink, { ink: false }), x + sx * 0.55, 0.225, z)); g.add(at(box(0.4, 0.4, 0.04, top, { ink: 0.003 }), x + sx * 0.75, 0.68, z)); }
-  if (r.chance(0.6)) g.add(at(box(0.08, 0.1, 0.08, '#FBF8E8', { ink: 0.002 }), x + 0.1, 0.81, z - 0.05));
-}
-
 // the fitted unit. cut: the cutaway walls (1 m, so the camera sees in), as the building's interiors
 export function buildFit(s, W, D, FH, { cut = true } = {}) {
-  const g = new THREE.Group(), r = rng(childSeed(s.seed, 'fit')), L = LOOK[s.kind] || LOOK.grocery, P = planFit(s, W, D), wallH = cut ? 1.0 : FH - 0.05;
+  const g = new THREE.Group(), r = rng(childSeed(s.seed, 'fit')), P = planFit(s, W, D), wallH = cut ? 1.0 : FH - 0.05;
+  const LK = LOOKS[s.kind] || LOOKS.grocery, L = { wall: r.pick(LK.wall), floor: r.pick(LK.floor), fix: r.pick(LK.fix) };
+  const B = bucket(0.0025), Bf = bucket(0.005);
   g.name = `shopfit:${s.kind}:${s.seed}`;
-  g.add(at(tiledBox(W, 0.04, D, floorOf(s.kind), 0.6, { ink: false }), 0, 0.02, 0));
+  // fixtures in a moved frame: both buckets move together; sub(...) is a group in the same frame for glass and pictures
+  const sub = (x, z, ry, y = 0) => { const q = new THREE.Group(); q.position.set(x, y, z); q.rotation.y = ry; g.add(q); return q; };
+  const put = (x, z, ry, fn, y = 0) => B.in(x, y, z, ry, () => Bf.in(x, y, z, ry, () => fn(sub(x, z, ry, y))));
+  const facing = sd => -sd * Math.PI / 2;                                   // a fixture on the wall at x side sd, facing in
+  const onWall = (sd, z, fn, off = 0.08, y = 0) => put(sd * (W / 2 - off), z, facing(sd), fn, y);
+  const backing = (len, h, col = L.fix) => { if (cut) Bf.box(col, len, h, 0.03, [0, h / 2, -0.03]); };   // cut walls are low: wall things get a board
+
+  // the shell: floor, walls (cut low), a skirting line
+  g.add(at(tiledBox(W, 0.04, D, floorOf(L.floor), 0.6, { ink: false }), 0, 0.02, 0));
   g.add(at(box(W, wallH, 0.08, L.wall, { ink: 0.006 }), 0, wallH / 2, -D / 2 + 0.04));
   for (const sx of [-1, 1]) g.add(at(box(0.08, wallH, D, L.wall, { ink: 0.006 }), sx * (W / 2 - 0.04), wallH / 2, 0));
-  const back = -D / 2 + 0.3, frontLim = D / 2 - 2.4, run = Math.max(1, frontLim - back);
-  const C = P.counter;
-  // the counter: body, top, till; a record shop puts a turntable on it, a cafe its machine and a pastry case
-  g.add(at(box(C.w, 0.95, C.d, L.shelf, { ink: 0.006 }), C.x, 0.475, C.z));
-  g.add(at(box(C.w + 0.06, 0.05, C.d + 0.06, '#FBF8E8', { ink: 0.004 }), C.x, 0.975, C.z));
-  g.add(at(box(0.3, 0.16, 0.24, '#141026', { ink: 0.003 }), C.x + (s.kind === 'kiosk' ? C.w / 2 - 0.4 : 0), 1.08, C.z + (s.kind === 'kiosk' ? 0 : 0.3)));
-  if (s.kind === 'records') { g.add(at(box(0.42, 0.08, 0.36, '#2A2340', { ink: 0.003 }), C.x, 1.04, C.z - 0.3)); g.add(at(box(0.3, 0.012, 0.3, '#0B0B0B', { ink: false }), C.x, 1.085, C.z - 0.3)); }
-  if (s.kind === 'cafe') {
-    g.add(at(box(0.36, 0.42, 0.4, '#C9C2B0', { ink: 0.004 }), C.x, 1.2, C.z - 0.35));
-    g.add(at(box(C.w, 0.3, 0.5, '#BFE6F0', { ink: 0.003 }), C.x, 1.15, C.z + 0.35));
-    for (let k = 0; k < 4; k++) g.add(at(box(0.1, 0.05, 0.1, r.pick(['#E2B07A', '#C8553D', '#F6E27A']), { ink: false }), C.x - 0.15 + (k % 2) * 0.3, 1.04, C.z + 0.25 + (k >> 1) * 0.18));
-  }
-  const wallSide = P.side, doorSide = P.door, rot = sx => (sx > 0 ? -Math.PI / 2 : Math.PI / 2);
-  // the free floor: wall to wall less the counter's strip, back shelf to the entry zone; fittings fill it on a grid
-  const xa = wallSide > 0 ? -W / 2 + 0.6 : -W / 2 + 1.9, xb = wallSide > 0 ? W / 2 - 1.9 : W / 2 - 0.6;
-  const za = back + 0.7, zb = D / 2 - 1.7, grid = (a, e, step, pad) => { const n = Math.max(1, Math.floor((e - a - 2 * pad) / step) + 1), w = (n - 1) * step, o = (a + e) / 2 - w / 2; return [...Array(n).keys()].map(k => o + k * step); };
-  const easel = (x, z) => { g.add(at(box(0.6, 0.9, 0.05, '#141026', { ink: 0.004 }), x, 0.75, z)); for (let k = 0; k < 4; k++) g.add(at(box(r.range(0.25, 0.45), 0.03, 0.01, '#FBF8E8', { ink: false }), x, 1.0 - k * 0.14, z + 0.03)); g.add(at(box(0.05, 0.5, 0.3, '#8C5A3C', { ink: false }), x, 0.25, z - 0.1)); };
+  Bf.box('#3A3550', W - 0.16, 0.1, 0.02, [0, 0.05, -D / 2 + 0.09]);
+  for (const sx of [-1, 1]) Bf.box('#3A3550', 0.02, 0.1, D, [sx * (W / 2 - 0.09), 0.05, 0]);
+
+  const C = P.counter, side = P.side, door = P.door, back = -D / 2 + 0.3;
+  // the free floor: wall to wall less the counter's strip, back fittings to the entry zone; fittings fill it on a grid
+  const xa = side > 0 ? -W / 2 + 0.6 : -W / 2 + 1.9, xb = side > 0 ? W / 2 - 1.9 : W / 2 - 0.6;
+  const za = back + 0.7, zb = D / 2 - 1.7;
+  const grid = (a, e, step, pad) => { const n = Math.max(1, Math.floor((e - a - 2 * pad) / step) + 1), w = (n - 1) * step, o = (a + e) / 2 - w / 2; return [...Array(n).keys()].map(k => o + k * step); };
+  const zc0 = C.z - C.d / 2 - 0.35;                                         // where the counter side wall is free, behind the counter
+  // the side counter (every kind but the kiosk): a till turned to face the shop floor
+  const sideTill = (o = {}) => put(C.x, C.z, facing(side), () => till(B, Bf, r, C.d, { body: o.body || L.fix, top: o.top || '#FBF8E8', face: o.face ?? (r.chance(0.5) ? s.bg : null) }));
+
   if (s.kind === 'grocery') {
-    shelf(g, r, 0, back, W - 0.3, 0.4, 1.8, L.shelf, 5);                                                  // back wall
-    shelf(g, r, doorSide * (W / 2 - 0.28), (back + zb) / 2 + 0.2, zb - back - 0.4, 0.4, 1.6, L.shelf, 4, rot(doorSide));
-    const cz0 = C.z - C.d / 2 - 0.4; if (cz0 - back > 1.4) shelf(g, r, wallSide * (W / 2 - 0.28), (back + 0.9 + cz0) / 2, cz0 - back - 0.9, 0.4, 1.6, L.shelf, 4, rot(wallSide));
-    g.add(at(box(0.7, 1.9, 0.6, '#EDEBE2', { ink: 0.006 }), wallSide * (W / 2 - 0.45), 0.95, back + 0.2));   // a drinks fridge
-    g.add(at(box(0.58, 1.6, 0.02, '#BFE6F0', { ink: 0.003 }), wallSide * (W / 2 - 0.45), 1.0, back + 0.51));
-    const len = zb - za - 0.6;
-    if (len > 1.2) for (const x of grid(xa + 0.4, xb - 0.4, 1.8, 0.3)) for (const sx of [-1, 1]) shelf(g, r, x + sx * 0.19, za + 0.3 + len / 2, len, 0.36, 1.35, L.shelf, 3, rot(-sx));   // aisles: gondolas back to back
-    for (let k = 0; k < 3; k++) g.add(at(box(0.4, 0.22, 0.3, '#E8263F', { ink: 0.003 }), doorSide * (W / 2 - 0.6), 0.11 + k * 0.08, D / 2 - 0.7));   // baskets
+    const strip = r.pick(['#F4D35E', '#E8263F', '#2E9E5B', s.bg]), h = r.pick([1.5, 1.6, 1.8]);
+    const doors = W > 4.5 ? 3 : 2, cw = doors * 0.7;
+    put(side * (W / 2 - 0.12 - cw / 2), -D / 2 + 0.46, 0, q => chiller(B, Bf, q, r, doors, { head: s.bg, word: r.pick(['COLD DRINKS', 'DAIRY', 'FRESH', 'CHILLED']) }));
+    const bl = W - 0.3 - cw - 0.1;                                          // the back wall bay beside the chiller
+    if (bl > 0.8) put(-side * (W / 2 - 0.15 - bl / 2), -D / 2 + 0.1, 0, () => { gondola(B, Bf, r, bl, 1.9, { double: false, dep: 0.42, col: L.fix, strip }); backing(bl, 1.9); });
+    const dl = zb - back - 0.6;                                             // the door-side wall bay
+    if (dl > 0.9) onWall(door, (back + 0.6 + zb) / 2, () => { gondola(B, Bf, r, dl, h, { double: false, dep: 0.38, col: L.fix, strip }); backing(dl, h); }, 0.1);
+    const sl = zc0 - back - 0.6;                                            // the counter-side wall bay, behind the till
+    if (sl > 0.9) onWall(side, (back + 0.6 + zc0) / 2, () => { gondola(B, Bf, r, sl, h, { double: false, dep: 0.38, col: L.fix, strip }); backing(sl, h); }, 0.1);
+    sideTill({ body: L.fix });
+    const produce = W >= 3.4, zEnd = produce ? zb - 1.25 : zb - 0.3, len = zEnd - (za + 0.2);
+    // aisles: double gondolas with end caps, running toward the street
+    if (len > 1.2 && xb - xa > 1.0) for (const x of grid(xa + 0.1, xb - 0.1, 1.95, 0.45)) put(x, (za + 0.2 + zEnd) / 2, Math.PI / 2, () => gondola(B, Bf, r, len, Math.min(h, 1.5), { double: true, dep: 0.36, col: L.fix, strip, ends: true }));
+    if (produce) {                                                          // the produce island, met first
+      const pl = Math.min(1.8, xb - xa - 0.2), px = (xa + xb) / 2, pz = zb - 0.45;
+      put(px, pz, 0, q => { for (const k of produceStand(B, r, pl, 2)) if (r.chance(0.6)) priceCard(q, `${r.int(1, 4)}.${r.pick(['00', '50', '20', '99'])}`, k.x, k.y + 0.12, k.z + 0.12); });
+    }
+    put(door * (W / 2 - 0.55), D / 2 - 0.75, 0, () => { for (let k = 0; k < 4; k++) B.in(0, 0.01 + k * 0.07, 0, r.range(-0.08, 0.08), () => crate(B, 0.42, 0.3, 0.2, r.pick(['#E8263F', '#2E3BDB', '#2E9E5B']))); });   // stacked baskets
   }
+
   if (s.kind === 'kiosk') {
-    shelf(g, r, 0, back, W - 0.2, 0.3, 2.0, L.shelf, 7, 0, true, true);                                     // the wall of small goods behind him
-    g.add(at(box(0.6, 1.1, 0.3, '#2E3BDB', { ink: 0.004 }), doorSide * (W / 2 - 0.45), 0.55, D / 2 - 0.6));   // the paper rack
-    for (let k = 0; k < 4; k++) g.add(at(box(0.5, 0.02, 0.22, r.pick(['#FBF8E8', '#F1E9D2', '#F4D35E']), { ink: false }), doorSide * (W / 2 - 0.45), 0.3 + k * 0.24, D / 2 - 0.42));
-    g.add(at(box(0.7, 1.9, 0.6, '#EDEBE2', { ink: 0.006 }), wallSide * (W / 2 - 0.45), 0.95, C.z + 1.2)); g.add(at(box(0.58, 1.6, 0.02, '#BFE6F0', { ink: 0.003 }), wallSide * (W / 2 - 0.45), 1.0, C.z + 1.51));
-    for (const sx of [-1, 1]) { const z0 = C.z + 2.0, len = D / 2 - 1.4 - z0; if (len > 0.8) shelf(g, r, sx * (W / 2 - 0.22), z0 + len / 2, len, 0.3, 1.5, L.shelf, 5, rot(sx), true, true); }
-    const z0 = C.z + 1.5, len = D / 2 - 2.3 - z0;                             // a wide kiosk is a corner store: low stands in the middle
-    if (W > 5.5 && len > 1.2) for (const x of grid(-W / 2 + 1.6, W / 2 - 1.6, 2.2, 0.2)) for (const sx of [-1, 1]) shelf(g, r, x + sx * 0.17, z0 + len / 2, len, 0.32, 1.1, L.shelf, 3, rot(-sx), true, true);
+    const pw = Math.min(W - 0.3, 4.2);                                      // the wall of small packs behind him
+    put(0, -D / 2 + 0.26, 0, () => packWall(B, Bf, r, pw, 2.0, L.fix));
+    put(C.x, C.z, 0, () => till(B, Bf, r, C.w, { body: L.fix, top: '#FBF8E8', face: s.bg }));
+    if (C.w > 1.4) put(C.x + C.w / 2 - 0.75, C.z + 0.12, 0, q => sweetJars(B, q, r, C.w > 2.4 ? 3 : 2), 0.97);
+    // the lotto stand: a little desk with a slip rack at the counter's end
+    if (W / 2 - C.w / 2 > 0.65) put(C.x - door * (C.w / 2 + 0.35), C.z + 0.2, 0, () => { Bf.box(s.bg, 0.4, 1.1, 0.3, [0, 0.55, 0]); Bf.box('#FBF8E8', 0.42, 0.03, 0.34, [0, 1.11, 0], [-0.25, 0, 0]); for (let k = 0; k < 3; k++) B.box(r.pick(['#F4D35E', '#E8263F', '#FBF8E8']), 0.09, 0.12, 0.01, [-0.12 + k * 0.12, 0.75, 0.16]); });
+    const fz = C.z + 1.0 + 0.7;
+    if (fz + 0.7 < D / 2 - 1.2) onWall(side, fz, q => chiller(B, Bf, q, r, 2, { head: s.bg, word: 'COLD' }), 0.46);
+    onWall(door, D / 2 - 1.1, () => newsRack(B, r, 0.8), 0.35);            // the paper rack by the door
+    const wl = D / 2 - 1.7 - (C.z + 0.8);                                   // shelves on the door side, the customer's side
+    if (wl > 0.9) onWall(door, C.z + 0.8 + wl / 2, () => { gondola(B, Bf, r, wl, 1.5, { double: false, dep: 0.3, set: 'kiosk', col: L.fix, strip: s.bg }); backing(wl, 1.5); }, 0.1);
+    const z0 = C.z + 1.5, len = D / 2 - 2.3 - z0;                           // a wide kiosk is a corner store: low stands in the middle
+    if (W > 5.5 && len > 1.2) for (const x of grid(-W / 2 + 1.6, W / 2 - 1.6, 2.2, 0.2)) put(x, z0 + len / 2, Math.PI / 2, () => gondola(B, Bf, r, len, 1.1, { double: true, dep: 0.3, set: 'kiosk', col: L.fix, strip: s.bg, ends: true }));
   }
+
   if (s.kind === 'clothes') {
-    rail(g, r, wallSide * (W / 2 - 0.35), (back + 0.4 + C.z - C.d / 2 - 0.3) / 2, Math.max(0.8, C.z - C.d / 2 - 0.7 - back), Math.PI / 2);
-    rail(g, r, doorSide * (W / 2 - 0.35), (za + zb) / 2, zb - za, Math.PI / 2);
-    rail(g, r, 0, back + 0.25, W - 1.0, 0);
-    const xs = grid(xa + 0.6, xb - 0.6, 2.1, 0.2), zs = grid(za + 0.8, zb - 0.3, 2.6, 0.2);
-    xs.forEach((x, k) => zs.forEach((tz, m) => {
-      if ((k + m) % 2 === 0) {                                                 // a table of folded stacks
-        g.add(at(box(1.1, 0.8, 0.7, '#8C5A3C', { ink: 0.005 }), x, 0.4, tz));
-        for (let n = 0; n < 6; n++) for (let j = 0; j < r.int(2, 4); j++) g.add(at(box(0.3, 0.05, 0.25, r.pick(GOODS_COL), { ink: 0.002 }), x - 0.36 + (n % 3) * 0.36, 0.83 + j * 0.055, tz - 0.15 + (n > 2) * 0.3));
-      } else rail(g, r, x, tz, 1.6, Math.PI / 2);                              // an island rail
+    const fw = 1.0, pal = null;
+    put(side * (W / 2 - 0.12 - fw / 2), -D / 2 + 0.6, 0, q => fittingRoom(B, Bf, q, r, fw, { curtain: r.pick([s.bg, '#E0368F', '#3A3550', '#8A1F3D']) }));
+    const bl = W - 0.3 - fw - 0.15;                                         // the back wall: a rail, folded stacks on a shelf above
+    if (bl > 0.8) put(-side * (W / 2 - 0.15 - bl / 2), -D / 2 + 0.4, 0, () => {
+      clothesRail(B, Bf, r, bl, { h: 1.55, wall: true, palette: pal }); backing(bl, 2.1);
+      Bf.box(L.fix, bl, 0.03, 0.34, [0, 1.95, -0.15]);
+      for (let x = -bl / 2 + 0.2; x < bl / 2 - 0.15; x += 0.36) { const col = r.pick(GOODS_COL), m = r.int(3, 6); for (let k = 0; k < m; k++) B.box(r.chance(0.8) ? col : r.pick(GOODS_COL), 0.3, 0.028, 0.24, [x, 1.98 + k * 0.03, -0.15]); }
+    });
+    const dl = zb - back - 0.4;
+    if (dl > 0.8) onWall(door, (back + 0.4 + zb) / 2, () => { clothesRail(B, Bf, r, dl, { h: 1.55, wall: true }); backing(dl, 1.8); }, 0.42);
+    const sl = zc0 - back - 0.9;
+    if (sl > 0.8) onWall(side, (back + 0.9 + zc0) / 2 + 0.3, () => { clothesRail(B, Bf, r, sl, { h: 1.55, wall: true }); backing(sl, 1.8); }, 0.42);
+    onWall(door, back + 0.55, q => mirror(Bf, q, 0.55, 1.75, L.fix === '#FBF8E8' ? '#141026' : L.fix), 0.1);
+    sideTill({ body: L.fix === '#FBF8E8' ? '#C8A27A' : L.fix });
+    const xs = grid(xa + 0.6, xb - 0.6, 2.1, 0.2), zs = grid(za + 0.8, zb - 0.6, 2.4, 0.2);
+    if (xb - xa > 1.5) xs.forEach((x, k) => zs.forEach((z, m) => {
+      if ((k + m) % 2 === 0) put(x, z, r.pick([0, Math.PI / 2]) + r.range(-0.1, 0.1), () => nestTables(B, Bf, r, { wood: L.fix === '#141026' ? '#C8A27A' : L.fix === '#FBF8E8' ? '#D8C8A8' : L.fix }));
+      else put(x, z, Math.PI / 2, () => clothesRail(B, Bf, r, 1.4, { h: 1.5 }));
     }));
-    g.add(at(box(0.5, 1.7, 0.04, '#BFE6F0', { ink: 0.004 }), doorSide * (W / 2 - 0.1), 1.05, back + 0.9, rot(doorSide)));   // the mirror
-    g.add(at(box(0.9, 2.0, 0.04, '#E0368F', { ink: 0.004 }), wallSide * (W / 2 - 0.55), 1.0, back + 0.9, 0));                // fitting-room curtain
+    const mz = Math.min(zb - 0.2, zs[zs.length - 1] + 1.3);                 // two mannequins near the door, looking out
+    for (const dx of [-0.45, 0.45]) if (mz > za && xb - xa > 1.0) put((xa + xb) / 2 + dx, mz, r.range(-0.3, 0.3), () => mannequin(B, r));
   }
+
   if (s.kind === 'cafe') {
-    easel(wallSide * (W / 2 - 1.2), C.z + C.d / 2 + 0.6);                     // the chalk menu by the counter
-    shelf(g, r, wallSide * (W / 2 - 0.25), back + 0.7, 1.2, 0.3, 1.5, '#5A4A6E', 3, rot(wallSide), true, true);   // cups and tins behind
-    shelf(g, r, 0, back, Math.min(2.4, W - 1.2), 0.3, 1.0, '#5A4A6E', 2, 0, true, true);
-    for (const x of grid(xa, xb, 1.9, 0.6)) for (const z of grid(za, zb, 1.8, 0.5)) {
-      tableSet(g, r, x, z, s.bg);
-      g.add(at(box(0.3, 0.16, 0.3, '#F6E27A', { ink: 0.003 }), x, 2.35, z));   // the pendant shade over it
+    const Lc = cafeLookOf(s), cr = r.child('cafe');
+    const mk = (k, slot, x, y, z, ry = 0, over = {}) => { const a = CAFE[k], sp = { ...a.spec(cr.child(slot), Lc), ...over }; const q = a.make(sp, Lc); q.position.set(x, y, z); q.rotation.y = ry; return [q, sp]; };
+    // the counter set against the side wall: counter, machine and grinder facing the barista, the case, the menu board
+    const cnt = new THREE.Group(), cs = CAFE.counter.spec(cr.child('counter'), Lc);
+    cs.L = Math.max(2.4, Math.min(cs.L, zb - back - 0.5));
+    const span = cs.L / 2, cz = Math.min(Math.max(C.z, back + 0.3 + span), D / 2 - 1.4 - span);
+    cnt.add(at(CAFE.counter.make(cs, Lc), 0, 0, 0.75));
+    cnt.add(mk('espresso-machine', 'm', -cs.L / 2 + 0.6, 1.05, 0.68, Math.PI)[0]);
+    cnt.add(mk('grinder', 'g', -cs.L / 2 + 1.12, 1.05, 0.62, Math.PI)[0]);
+    cnt.add(mk('pastry-case', 'p', cs.L / 2 - 1.15, 1.05, 0.78)[0]);
+    if (!cut) cnt.add(mk('menu-board', 'b', 0.7, 0, 0.0)[0]);
+    cnt.position.set(side * (W / 2 - 0.08), 0, cz); cnt.rotation.y = facing(side); g.add(baked(cnt));
+    // shelves of tins and jars on the back wall; a bench seat under them when the room is wide
+    const sw = Math.min(2.4, W - 1.6);
+    if (sw > 0.8) put(-side * 0.4, -D / 2 + 0.1, 0, () => {
+      backing(sw, 1.9);
+      for (const y of [1.35, 1.7]) { Bf.box(Lc.woodD, sw, 0.03, 0.22, [0, y, 0.11]); faceRow(B, r, -sw / 2 + 0.05, sw / 2 - 0.05, y + 0.015, 0.2, 0.2, 0.25, 'cafe'); }
+    });
+    const bench = W > 3.8;
+    if (bench) {
+      const bw = W - 2.4, bx = -side * 0.5;
+      put(bx, -D / 2 + 0.32, 0, () => { Bf.box(Lc.woodD, bw, 0.42, 0.45, [0, 0.21, 0]); B.box(Lc.brand, bw - 0.04, 0.07, 0.43, [0, 0.455, 0.01]); B.box(Lc.brand, bw - 0.04, 0.45, 0.08, [0, 0.72, -0.19], [-0.12, 0, 0]); });
     }
+    // tables: one chair kind for the whole room, two chairs each (one when the table is at the bench)
+    const tables = new THREE.Group(), chair = cr.pick(['chair-bentwood', 'chair-steel', 'chair-wood']), chairOver = CAFE[chair].spec(cr.child('chair'), Lc), tOver = CAFE['table-bistro'].spec(cr.child('table'), Lc);
+    const zs = grid(za + (bench ? 0.5 : 0), zb - 0.2, 1.7, 0.45), xs = grid(xa, xb, 1.8, 0.55);
+    for (const x of xs) for (const z of zs) {
+      tables.add(mk('table-bistro', 't', x, 0, z, 0, tOver)[0]);
+      const atBench = bench && z === zs[0] && z - (-D / 2 + 0.55) < 1.0;
+      for (const sx of atBench ? [1] : [-1, 1]) tables.add(mk(chair, 'c', x, 0, z + sx * 0.55, sx > 0 ? Math.PI : 0, chairOver)[0]);
+      if (!cut) { B.rod('#141026', [x, 2.45, z], [x, 2.75, z], 0.006); B.lathe(Lc.brand2, [[0.02, 0.3], [0.05, 0.28], [0.14, 0.08], [0.15, 0]], [x, 2.15, z], 16); }
+    }
+    g.add(baked(tables));
+    if (W > 4.0) { const [pl] = mk('planter', 'pl', door * (W / 2 - 0.7), 0, D / 2 - 1.0); g.add(baked(pl)); }
   }
+
   if (s.kind === 'records') {
-    for (const sx of [-1, 1]) {                                                 // sleeves faced out on the side walls
-      const len = sx === wallSide ? C.z - C.d / 2 - back - 0.6 : run;
-      for (let t = 0; t < len - 0.3; t += 0.34) for (let k = 0; k < 2; k++) g.add(at(box(0.02, 0.3, 0.3, r.pick(GOODS_COL.concat(['#141026'])), { ink: 0.002 }), sx * (W / 2 - 0.1), 1.25 + k * 0.36, back + 0.3 + t, 0));
-    }
-    const bl = Math.min(2.2, zb - za - 0.4);
-    for (const x of grid(xa + 0.3, xb - 0.3, 1.4, 0.2)) for (const z of grid(za, zb, bl + 1.1, 0.2)) bin(g, r, x, z, 0.5, bl);
-    shelf(g, r, 0, back, W - 0.4, 0.3, 1.0, '#8C5A3C', 2);
-    g.add(at(box(0.5, 0.9, 0.4, '#2A2340', { ink: 0.004 }), doorSide * (W / 2 - 0.5), 0.45, back + 0.6));   // the listening post
-    g.add(at(box(0.3, 0.2, 0.06, '#141026', { ink: 0.003 }), doorSide * (W / 2 - 0.5), 1.4, back + 0.5));
+    const wood = L.fix === '#141026' ? '#8C5A3C' : L.fix;
+    const dl = zb - back - 0.3;                                             // sleeves faced out above a row of bins on the door side
+    if (dl > 0.9) onWall(door, (back + 0.3 + zb) / 2, () => { sleeveWall(B, Bf, r, dl, 2, 1.25, wood); backing(dl, 2.0, '#141026'); }, 0.1);
+    if (dl > 0.9) onWall(door, (back + 0.3 + zb) / 2, () => recordBin(B, Bf, r, Math.min(dl, 3.2), { wood }), 0.36);
+    const sl = zc0 - back - 0.3;                                            // sleeves on the counter-side wall, behind the till
+    if (sl > 0.9) onWall(side, (back + 0.3 + zc0) / 2, () => { sleeveWall(B, Bf, r, sl, 2, 1.25, wood); backing(sl, 2.0, '#141026'); }, 0.1);
+    // the back wall: posters over low shelves of crates; the listening post in the door-side corner
+    const bw = W - 1.4;
+    put(-door * 0.35, -D / 2 + 0.1, 0, q => {
+      backing(bw, 1.0, wood);
+      Bf.box(wood, bw, 0.03, 0.42, [0, 0.42, 0.21]);
+      for (let x = -bw / 2 + 0.22; x < bw / 2 - 0.2; x += 0.4) B.in(x, 0.44, 0.2, 0, () => { crate(B, 0.36, 0.36, 0.2, r.pick(['#C8A27A', '#E8263F', '#3A3550'])); for (let z = -0.15; z < 0.12; z += 0.014) B.box(r.pick(GOODS_COL), 0.31, 0.31, 0.004, [0, 0.16, z], [-0.15, 0, 0]); });
+      if (!cut) for (let k = 0, n = Math.max(1, Math.floor(bw / 0.7)); k < n; k++) poster(q, r, 0.5, 0.7, -bw / 2 + 0.35 + k * (bw - 0.7) / Math.max(1, n - 1), 1.9 + r.range(-0.08, 0.08), 0.02, 0);
+    });
+    onWall(door, back + 0.35, q => listeningPost(B, Bf, q, r, '#2A2340'), 0.3);
+    // island bins back to back, in rows toward the street
+    const il = Math.min(2.0, zb - za - 0.4);
+    if (il > 0.8) for (const x of grid(xa + 0.2, xb - 0.2, 1.85, 0.4)) for (const z of grid(za, zb, il + 1.1, il / 2)) for (const sd of [-1, 1]) put(x + sd * 0.22, z, sd * Math.PI / 2, () => recordBin(B, Bf, r, il, { wood, crates: true }));
+    sideTill({ body: wood });                                               // the till, and the shop's deck on the counter
+    if (C.d >= 1.5) put(C.x, C.z, facing(side), () => B.in(0.05, 0.95, -0.05, 0, () => { B.box('#3A3550', 0.45, 0.09, 0.36, [0, 0.045, 0]); B.cyl('#0B0B0B', 0.15, 0.15, 0.012, [-0.05, 0.1, 0], [0, 0, 0], 24); B.cyl(r.pick(GOODS_COL), 0.05, 0.05, 0.005, [-0.05, 0.108, 0], [0, 0, 0], 14); }));
   }
+
+  B.into(g); Bf.into(g);
   g.userData.fit = P;
   return g;
 }

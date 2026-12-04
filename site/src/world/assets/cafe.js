@@ -7,7 +7,7 @@ import { box, cyl, ball, at, flatPic, tiledBox, geoPart } from '../parts.js';
 import { rng } from '../seed.js';
 import { finish } from '../finishes.js';
 import { PAL } from '../../textures.js';
-import { GOODS } from '../kits/shopfit.js';
+import { GOODS } from '../kits/shopgoods.js';
 import { rod, tube, lathe, slab, ring, glass, inkFor, caneTex, marbleTex, chalkTex, letterTex, stripeTex } from './kit.js';
 
 const MET = { mat: 'metal', matAxis: 'y' }, WOOD = { mat: 'wood' }, FAB = { mat: 'fabric' }, GLZ = { mat: 'glaze' }, PNT = { mat: 'paint', matAxis: 'y' };
