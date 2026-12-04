@@ -84,7 +84,7 @@ Order to finish Block 1: M materials → D day light → N night light → peopl
 | 42 | Polish UI/UX, assets, elements, characters, inner mind, economy, finance, society, politics, café indoors/outdoors (12-04) | ⬜ | Blocks 1–3 |
 | 43 | Real-world imperfection: curvy, uneven, dead-end, raised roads; uneven pavements and trees; asymmetric buildings and shops; refs from outside (12-04) | ✅ streetshape.js, refs/streets.md | Block 1 · street kit |
 | 44 | Keep the original gali in one area; more gali streets for social clustering (12-04) | ✅ gali kind (chai adda, chowk, overhead), core districts gali-heavy, original at chunk (-1, 0) | Block 1 · street kit |
-| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | ⬜ plan written | Block 1 · 1a material library + 1c-9 sky and light |
+| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | 🟡 materials done (Block M, 8a4cf79); day light (D) and night light (N) next | Block 1 · 1a material library + 1c-9 sky and light |
 
 ---
 
