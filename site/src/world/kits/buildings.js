@@ -4,6 +4,7 @@
 // costs a facade each until someone walks in.
 //
 // Building coords: x across the front, z toward the street (+z = front), y up, ground floor at y = 0.
+import { buildFit } from './shopfit.js';
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
 import { box, cyl, at, tiledBox, geoPart, bake } from '../parts.js';
@@ -101,10 +102,13 @@ function openingOnSide(b, sd, c, rect, o) {
   return { t0: Math.min(a, e), t1: Math.max(a, e), y0: o.y0, y1: o.y1, kind: o.kind };
 }
 // every hole in side s on a floor: unit windows (same every floor) and the core's door / stair windows
-function holes(b, s, f) {
+function holes(b, s, f, shopCols = []) {
   const sd = side(b, s), out = [];
   b.cols.forEach((c, ci) => {
-    if (c.type === 'unit') {
+    if (c.type === 'unit' && f === 0 && s === 'S' && shopCols.includes(ci)) {   // a shop: the whole frontage opens behind the shopfront
+      const a = sd.T(c.x0 + 0.12, 0), e = sd.T(c.x1 - 0.12, 0);
+      out.push({ t0: Math.min(a, e), t1: Math.max(a, e), y0: 0, y1: 2.6, kind: 'shop', ci });
+    } else if (c.type === 'unit') {
       for (const m of c.unit0.rooms) for (const o of m.openings) {
         if (o.kind === 'window' && o.wall === s && m.outside.includes(s)) out.push({ ...openingOnSide(b, sd, c, m.rect, o), room: m.type, ci });
         if (o.entrance && o.wall === s && f === 0 && m.outside.includes(s)) out.push({ ...openingOnSide(b, sd, c, m.rect, o), kind: 'door', ci });
@@ -283,7 +287,7 @@ export function buildBuilding(b, opts = {}) {
     }
     // skin on every side; slab band between floors
     for (const s of ['N', 'E', 'S', 'W']) {
-      const sd = side(b, s), hs = holes(b, s, f).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
       const skin = f === 0 && F.base ? bfin : fin;
       strip(grp, sd, sd.len, y, y + wallTop, hs, skin, SKIN, 0);
       if (f > 0) strip(grp, sd, sd.len, y - SLAB, y, [], F.band ? finish('plaster', F.band, F.band, 7) : skin, SKIN + (F.band ? 0.03 : 0), 0);
@@ -293,6 +297,8 @@ export function buildBuilding(b, opts = {}) {
     // inside: the core, and the flats
     for (const [ci, c] of b.cols.entries()) {
       if (c.type === 'core') { if (withIn || f === 0) buildCore(grp, b, c, f, cut, coreFin); continue; }
+      const fitPlan = f === 0 && opts.shopFit?.[ci];
+      if (fitPlan && withIn) { const fg = buildFit(fitPlan, c.x1 - c.x0, b.z1 - b.z0, b.FH, { cut }); fg.position.set((c.x0 + c.x1) / 2, y, (b.z0 + b.z1) / 2); grp.add(fg); continue; }
       if (!withIn) {                                                            // facade-only: a dark box so nothing shows through
         grp.add(at(box(c.x1 - c.x0, wallTop, b.D, '#2A2340', { ink: false, unlit: true }), (c.x0 + c.x1) / 2, y + wallTop / 2, 0));
         continue;

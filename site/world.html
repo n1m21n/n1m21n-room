@@ -10,10 +10,11 @@ canvas{display:block;touch-action:none}
 #hudR .b i{position:absolute;left:0;top:0;bottom:0;background:#F29A6E}
 #hudR .b span{position:relative;padding-left:5px;font-size:10px}
 .k{display:inline-block;padding:0 4px;margin:0 2px;border:1px solid #141026;border-radius:3px;font-size:10px}
+#shop{position:fixed;right:16px;bottom:110px;min-width:260px;padding:12px 14px;background:#141026;color:#FBF8E8;border-radius:8px;font:13px/1.5 ui-monospace,Menlo,monospace;display:none}#shop .row{display:flex;gap:8px}#shop .row em{margin-left:auto;font-style:normal;color:#F6E27A}#shop .by{opacity:.75;font-size:12px;margin:2px 0}#shop .k{display:inline-block;min-width:16px;text-align:center;background:#FBF8E8;color:#141026;border-radius:3px;margin-right:6px}
 #hint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;background:#141026;color:#FBF8E8;border-radius:6px;opacity:0;transition:opacity .2s}
 #toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:16px;font-weight:600;padding:6px 16px;background:rgba(251,248,232,.9);border-radius:6px;opacity:0;transition:opacity .4s}
 #curtain{position:fixed;inset:0;display:grid;place-items:center;background:#F7D3C8;font-size:14px;transition:opacity .6s}
 #curtain.gone{opacity:0;pointer-events:none}
 </style></head><body>
-<canvas id="c"></canvas><div id="hudL"></div><div id="hudR"></div><div id="hint"></div><div id="toast"></div><div id="curtain">building the city...</div>
+<canvas id="c"></canvas><div id="hudL"></div><div id="hudR"></div><div id="hint"></div><div id="toast"></div><div id="shop"></div><div id="curtain">building the city...</div>
 <script type="module" src="/src/open/main.js"></script></body></html>

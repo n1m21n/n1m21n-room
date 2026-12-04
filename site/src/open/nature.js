@@ -193,7 +193,7 @@ export function buildLaneLand(p) {
       parts.add(at(box(pl.w, hh, th, col, { ink: 0.006 }), pl.x, 0.12 + hh / 2, back));
       for (const dx of [-1, 1]) parts.add(at(box(th, hh, pl.d, col, { ink: 0.006 }), pl.x + dx * pl.w / 2, 0.12 + hh / 2, zc));
       for (const dx of [-1, 1]) parts.add(at(box(pl.w / 2 - 1.2, hh, th, col, { ink: 0.006 }), pl.x + dx * (pl.w / 4 + 0.6), 0.12 + hh / 2, front));   // a gate gap in the middle
-      if (rr.chance(0.75)) { const tx = pl.x + rr.pick([-1, 1]) * (pl.w / 2 - 1.6), tz = zc + sz * rr.range(0, pl.d / 3); const t = canopy(rr, rr.range(4.5, 7.5), 0); t.position.set(tx, 0.12, tz); t.scale.setScalar(0.65); parts.add(t); }
+      if (rr.chance(0.75)) { const tx = pl.x + rr.pick([-1, 1]) * (pl.w / 2 - 1.6), tz = zc + sz * rr.range(0, pl.d / 3); const t = plant('broadleaf', rr.int(1, 1e9), rr.range(3.5, 6.5)).g; t.position.set(tx, 0.12, tz); parts.add(t); }
       for (let k = 0, n = rr.int(2, 5); k < n; k++) parts.add(at(ball(0.35, rr.pick(FLOWER), { ink: 0.003 }, 1, 0.6, 1), pl.x + rr.range(-0.4, 0.4) * pl.w, 0.2, front + sz * rr.range(0.6, 1.4)));
     }
   }
