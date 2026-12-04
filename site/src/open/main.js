@@ -21,6 +21,9 @@ import { makeAudio } from './audio.js';
 import { makeLife } from './life.js';
 
 const Q = new URLSearchParams(location.search);
+// test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
+// tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
+const TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 const canvas = document.getElementById('c'), hudL = document.getElementById('hudL'), hudR = document.getElementById('hudR'), hint = document.getElementById('hint'), toast = document.getElementById('toast');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
@@ -106,9 +109,11 @@ function makeTraffic(c) {
     const dir = k % 2 ? -1 : 1, live = buildVehicle(planVehicle(childSeed(c.p.seed, 't' + k), { kind: r.pick(['hatch', 'sedan', 'taxi', 'van', 'scooter', 'motorbike']) }));
     const baked = bake(live.g); live.g.traverse(m => m.geometry?.dispose());
     const lane = dir * (live.ride === 'car' ? st.road / 4 : st.road / 2 - 0.9);
-    baked.position.set(c.p.x + r.range(-L / 2, L / 2), 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
-    cars.push({ m: baked, dir, v: r.range(5, 9), len: live.len || 2, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride });
+    baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : r.range(-0.5, 0.5)) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
+    if (BUG === 'flip') baked.rotation.z = Math.PI;
+    cars.push({ m: baked, dir, v: BUG === 'speed' ? 60 : r.range(5, 9), len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride });
   }
+  if (BUG === 'caroverlap') { const m2 = cars[0].m.clone(); g.add(m2); cars.push({ ...cars[0], m: m2, v: cars[0].v * 0.8 }); }
   scene.add(g);
   return { group: g, cars };
 }
@@ -124,13 +129,13 @@ function streamChunks(x, z) {
   for (const [k, c] of chunks) if (!keep.has(k)) { dispose(c); chunks.delete(k); }
   // build one chunk per frame, nearest first; full detail before far
   want.sort((a, b) => (a.lod === b.lod ? a.d - b.d : a.lod === 'full' ? -1 : 1));
-  let budget = performance.now() + 10;
+  let budget = performance.now() + 10, nb = 0;
   for (const w of want) {
     const c = chunks.get(w.p.key);
     if (c && (c.lod === w.lod || (c.lod === 'full' && w.d < FULL_D + 14)) && (c.lod !== 'full' || c.p.zone !== 'city' || c.night === isNight)) continue;      // a little hysteresis before dropping detail
-    if (performance.now() > budget) break;
+    if (TEST ? nb >= 3 : performance.now() > budget) break;
     if (inside && inside.c.p.key === w.p.key && c) continue;   // never rebuild the building he is in
-    buildChunk(w.p, w.lod); building++;
+    buildChunk(w.p, w.lod); building++; nb++;
     if (w.lod === 'full') break;                        // a full chunk is the whole frame's budget
   }
 }
@@ -157,6 +162,8 @@ function streamPeople(x, z) {
     if (near && !c.people && n === 0) {
       c.people = spawnPeople(c.p.st, crowdBase, { walkers: c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
+      if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
+      if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; } }
     } else if (!near && c.people && distToChunk(c.p, x, z) > 40) { scene.remove(c.people.group); c.people = null; }
   }
 }
@@ -170,14 +177,16 @@ function solidsNear(x, z) {
   for (const l of loose) if (l.live.ride === 'car') out.push(carRect(l.live.g.position.x, l.live.g.position.z, l.live.g.rotation.y, l.live.len, l.live.wid));
   return out;
 }
-function carRect(x, z, ry, len, wid) {                  // axis-aligned box round a car turned to ry
-  const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hx = (wid * c + len * s) / 2, hz = (wid * s + len * c) / 2;
-  return [x - hx, z - hz, x + hx, z + hz];
+function carRect(x, z, ry, len, wid) {                  // the axis-aligned bounds round a car turned to ry, and .o: the car's own
+  const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hx = (wid * c + len * s) / 2, hz = (wid * s + len * c) / 2;   // turned box, which
+  const r = [x - hx, z - hz, x + hx, z + hz]; r.o = [x, z, Math.sin(ry), Math.cos(ry), wid / 2, len / 2];                      // collide uses (a car at 45
+  return r;                                                                                                                    // degrees has no fat invisible corners)
 }
 // push a circle out of every box; returns true if it hit something
 function collide(pos, r, solids) {
   let hit = false;
   for (let it = 0; it < 2; it++) for (const s of solids) {
+    if (s.o) { if (collideTurned(pos, r, s.o)) hit = true; continue; }
     const cx = Math.max(s[0], Math.min(pos.x, s[2])), cz = Math.max(s[1], Math.min(pos.z, s[3]));
     const dx = pos.x - cx, dz = pos.z - cz, d2 = dx * dx + dz * dz;
     if (d2 >= r * r) continue;
@@ -189,6 +198,21 @@ function collide(pos, r, solids) {
     }
   }
   return hit;
+}
+
+// a circle against a turned box [x, z, sin, cos, half width, half length]: work in the box's frame, push out, turn back
+function collideTurned(pos, r, [ox, oz, sn, cs, hu, hw]) {
+  const dx = pos.x - ox, dz = pos.z - oz, u = dx * cs - dz * sn, w = dx * sn + dz * cs;
+  let du = u - Math.max(-hu, Math.min(u, hu)), dw = w - Math.max(-hw, Math.min(w, hw));
+  const d2 = du * du + dw * dw;
+  if (d2 >= r * r) return false;
+  if (d2 > 1e-8) { const d = Math.sqrt(d2), k = (r - d) / d; du *= k; dw *= k; }
+  else {                                                // centre inside: out the nearest side
+    const o = [u + hu, hu - u, w + hw, hw - w], i = o.indexOf(Math.min(...o));
+    du = i === 0 ? -(o[0] + r) : i === 1 ? o[1] + r : 0; dw = i === 2 ? -(o[2] + r) : i === 3 ? o[3] + r : 0;
+  }
+  pos.x += du * cs + dw * sn; pos.z += -du * sn + dw * cs;
+  return true;
 }
 
 // ------------------------------------------------------------------------------------------------ him
@@ -273,8 +297,17 @@ function mount(n) {
 }
 function dismount() {
   if (Math.abs(ride.v) > 2.5) return say('slow down first');
-  const live = ride.live, g = live.g, side = live.ride === 'car' ? live.wid / 2 + 0.6 : 0.8;
-  const wp = new THREE.Vector3(side, 0, live.ride === 'car' ? 0.3 : 0).applyAxisAngle(new THREE.Vector3(0, 1, 0), ride.h).add(g.position);
+  const live = ride.live, g = live.g, side = live.ride === 'car' ? live.wid / 2 + 0.6 : 0.8, end = (live.len || 2) / 2 + 0.7;
+  // step off on the first free side: driver's side, the other side, then front / back (never into a wall)
+  let wp = null;
+  for (const [ox, oz] of [[side, live.ride === 'car' ? 0.3 : 0], [-side, 0.3], [0, end], [0, -end]]) {
+    const t = new THREE.Vector3(ox, 0, oz).applyAxisAngle(new THREE.Vector3(0, 1, 0), ride.h).add(g.position), t0 = t.clone();
+    const own = live.ride === 'car' ? [carRect(g.position.x, g.position.z, ride.h, live.len, live.wid)] : [];
+    const hit = collide(t, 0.3, [...solidsNear(t.x, t.z), ...own]);
+    if (!hit && groundAt(WORLD, t.x, t.z) > SEA_Y - 0.6) { wp = t; break; }
+    wp ||= t0.distanceTo(t) < 0.5 ? t : null;
+  }
+  if (!wp) return say('no room to get off here');
   scene.add(hero); hero.visible = true; hero.position.copy(wp); hero.position.y = groundAt(WORLD, wp.x, wp.z); hero.rotation.set(0, ride.h, 0); H.yaw = ride.h;
   if (live.lean) g.rotation.z = 0.12;                    // stood on its stand
   loose.push({ live }); if (loose.length > 6) { const o = loose.shift(); scene.remove(o.live.g); }
@@ -373,7 +406,8 @@ function walkStep(dt) {
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   const p = H.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw)), H.speed * dt);
-  collide(p, 0.3, solidsNear(p.x, p.z));
+  if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z));
+  if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
     const [x0, z0, x1, z1] = inside.rect;
     if (inside.f === 0 && (p.x < x0 - 0.2 || p.x > x1 + 0.2 || p.z < z0 - 0.2 || p.z > z1 + 0.2)) { H.pos.x = p.x; H.pos.z = p.z; leave(); return { moving, run }; }
@@ -388,6 +422,7 @@ function walkStep(dt) {
   if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); } }
   else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
   else H.pos.y += (floorY - H.pos.y) * Math.min(1, dt * 14);
+  if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
   H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : 2.4 + H.speed * 1.7); H.moveT += dt;
@@ -473,12 +508,13 @@ function hud() {
   hint.textContent = v ? `E  ${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' + kind : 'ride the ' + kind}` : d ? `E  go into the ${d.lot.b.kind}` : inside && coreRect(inside) && (() => { const cr = coreRect(inside); return H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3]; })() ? 'E  upstairs   Q  downstairs' : '';
   hint.style.opacity = hint.textContent ? 1 : 0;
 }
+let drawFrame = true;                                  // world.step(n, dt, false) runs the sim without drawing
 function frame() {
-  const dt = Math.min(0.05, clock.getDelta());
+  const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   hour = (hour + dt * daySpeed) % 24; const night = setSky();
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
-  shared.uTime.value += dt; shared.uBoil.value = Math.floor(shared.uTime.value * 12);
+  if (!world.calm) { shared.uTime.value += dt; shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : walkStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
@@ -504,7 +540,21 @@ function frame() {
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside });
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   if ((toastT -= dt) < 0) toast.style.opacity = 0;
-  comp.render(scene, camera);
+  if (BUG) plantBugs();
+  const tf1 = performance.now();
+  world.preRender?.();
+  if (drawFrame) comp.render(scene, camera);
+  world.timing = { update: tf1 - tf0, render: performance.now() - tf1 };
+  world.onFrame?.(dt);
+}
+// the planted glitches that live in the frame (the rest sit where their kind of bug would)
+function plantBugs() {
+  const car = [...chunks.values()].find(c => c.traffic)?.traffic.cars[0];
+  if (BUG === 'nan' && frames > 60 && car) car.m.scale.y = NaN;
+  if (BUG === 'error' && frames % 50 === 0) console.error('planted: a texture failed to load');
+  if (BUG === 'leak') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)); m.position.set(0, -50, 0); scene.add(m); }
+  if (BUG === 'hitch' && frames % 40 === 0) { const t = performance.now() + 120; while (performance.now() < t); }
+  if (BUG === 'pop') { const c = [...chunks.values()].filter(c => c.lod === 'full').sort((a, b) => distToChunk(a.p, H.pos.x, H.pos.z) - distToChunk(b.p, H.pos.x, H.pos.z))[0]; if (c?.g) c.g.visible = Math.floor(frames / 12) % 2 === 0; }
 }
 
 // ------------------------------------------------------------------------------------------------ boot
@@ -514,22 +564,24 @@ async function boot() {
   setSky();
   // the first ring before the first frame, so the world is there when the curtain lifts
   for (let k = 0; k < 40; k++) streamChunks(x0, z0);
+  if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   man = await loadMan(); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
   R.walk(0, 0);
   loadCrowdBase().then(b => { crowdBase = b; });
   document.getElementById('curtain').classList.add('gone');
-  renderer.setAnimationLoop(frame);
+  if (!(TEST && Q.get('manual'))) renderer.setAnimationLoop(frame);    // manual: only world.step advances time (repeatable runs)
   world.ready = true;
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
-  ready: false, H, life, chunks, keys, hero, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
+  ready: false, H, life, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   // run the loop n frames at a fixed step (headless renders are slow; the sim must not skip)
-  step(n = 1, dt = 1 / 30) { for (let k = 0; k < n; k++) { clock.getDelta = () => dt; frame(); } clock.getDelta = THREE.Clock.prototype.getDelta; },
+  step(n = 1, dt = 1 / 30, draw = true) { drawFrame = draw; for (let k = 0; k < n; k++) { clock.getDelta = () => dt; frame(); } clock.getDelta = THREE.Clock.prototype.getDelta; drawFrame = true; },
   K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf,
   nearestVehicle, nearestDoor, solidsNear, groundAt: (x, z) => groundAt(WORLD, x, z),
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },

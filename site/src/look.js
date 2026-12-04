@@ -194,15 +194,33 @@ const hullHazeFrag = /* glsl */`${cutGLSL}
     if (hz > 0.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.37)) < hz) discard;
     gl_FragColor = vec4(1.0); }`;
 
+// the welded, smooth-normal copy of a geometry a hull is drawn with. Welding is the slow part of building a street
+// (every box, ball and person), and most parts are the same few shapes, so the result is kept by a hash of the
+// vertex data (positions + skin): equal data, equal hull. Bounded; a dispose() only frees the GPU copy.
+const hullCache = new Map();
+export function hullGeometry(src) {
+  const keep = ['position', 'skinIndex', 'skinWeight'];
+  let h = 2166136261 >>> 0, n = 0;
+  const mix = arr => { const u = new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >> 2); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619); n += u.length; };
+  for (const k of keep) { const a = src.attributes[k]; if (a && !a.isInterleavedBufferAttribute && a.array.byteLength % 4 === 0) mix(a.array); else if (a) return weld(src, keep); }
+  if (src.index) mix(src.index.array.BYTES_PER_ELEMENT === 4 ? src.index.array : new Uint32Array(src.index.array));
+  const key = (h >>> 0) + ':' + n;
+  let g = hullCache.get(key);
+  if (!g) { g = weld(src, keep); if (hullCache.size > 1500) hullCache.clear(); hullCache.set(key, g); }
+  return g;
+}
+function weld(src, keep) {
+  let g = src.clone();
+  for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
+  g = mergeVertices(g, 1e-4);
+  g.computeVertexNormals();                             // smooth normals so hulls don't crack at box corners
+  return g;
+}
 // live: share the mesh's own geometry (it must already be seamless with smooth normals), for meshes deformed on the CPU
-export function addInk(mesh, width = 0.012, { live = false } = {}) {
+// hull: a ready welded geometry (parts.js scales one unit shape instead of welding every box and ball)
+export function addInk(mesh, width = 0.012, { live = false, hull: given = null } = {}) {
   let g = mesh.geometry;
-  if (!live) {
-    g = g.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
-    g = mergeVertices(g, 1e-4);
-    g.computeVertexNormals();                             // smooth normals so hulls don't crack at box corners
-  }
+  if (given) g = given; else if (!live) g = hullGeometry(g);
   const m = new THREE.ShaderMaterial({
     uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam },
     vertexShader: hullVert, fragmentShader: hullHazeFrag, side: THREE.BackSide,

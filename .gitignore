@@ -23,3 +23,7 @@ site/public/dl/
 
 # private notes and metadata sheets: kept on this machine only
 handover/
+
+# third-party packs (large; see assets/third_party/README.md)
+assets/third_party/*
+!assets/third_party/README.md

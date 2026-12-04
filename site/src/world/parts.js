@@ -2,7 +2,7 @@
 // street of seeded rooms costs a few dozen materials, not thousands. Kits build in metres, origin at the footprint
 // centre on the floor, front facing +z.
 import * as THREE from 'three';
-import { toon, addInk } from '../look.js';
+import { toon, addInk, hullGeometry } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const MATS = new Map(), MATS_SET = new Set();
@@ -15,14 +15,18 @@ export function tmat(color, o = {}) {
 }
 export const materialCount = () => MATS.size;
 
-function part(geo, color, o = {}) {
+function part(geo, color, o = {}, hull = null) {
   const m = new THREE.Mesh(geo, o.own ? toon(color, o) : tmat(color, o));
-  if (o.ink !== false) addInk(m, o.ink || 0.01);
+  if (o.ink !== false) addInk(m, o.ink || 0.01, { hull: hull?.() });
   return m;
 }
-export const box = (w, h, d, c, o) => part(new THREE.BoxGeometry(w, h, d), c, o);
+// boxes and balls are a unit shape scaled: weld the unit shape once, scale the welded copy, redo its normals
+const UNIT = { box: () => new THREE.BoxGeometry(1, 1, 1), ball: () => new THREE.SphereGeometry(1, 16, 12) }, unitHull = {}, unitGeo = {};
+const unit = (k, sx, sy, sz) => new THREE.BufferGeometry().copy(unitGeo[k] ||= UNIT[k]()).scale(sx, sy, sz);   // copy, not clone: clone() first builds a default shape
+const scaledHull = (k, sx, sy, sz) => () => { const g = (unitHull[k] ||= hullGeometry(UNIT[k]())).clone().scale(sx, sy, sz); g.computeVertexNormals(); return g; };
+export const box = (w, h, d, c, o) => part(unit('box', w, h, d), c, o, scaledHull('box', w, h, d));
 export const cyl = (rt, rb, h, c, o, seg = 16) => part(new THREE.CylinderGeometry(rt, rb, h, seg), c, o);
-export const ball = (r, c, o, sx = 1, sy = 1, sz = 1) => part(new THREE.SphereGeometry(r, 16, 12).scale(sx, sy, sz), c, o);
+export const ball = (r, c, o, sx = 1, sy = 1, sz = 1) => part(unit('ball', r * sx, r * sy, r * sz), c, o, scaledHull('ball', r * sx, r * sy, r * sz));
 export const capsule = (r, l, c, o) => part(new THREE.CapsuleGeometry(r, l, 4, 10), c, o);
 export const torus = (r, t, c, o, arc = Math.PI * 2) => part(new THREE.TorusGeometry(r, t, 8, 24, arc), c, o);
 export const geoPart = part;
