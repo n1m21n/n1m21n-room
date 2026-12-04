@@ -88,6 +88,25 @@ async function showPeople(style, seed) {
   const base = await loadCrowdBase();
   room = new THREE.Group(); const lab = [];
   const floor = new THREE.Mesh(new THREE.PlaneGeometry(12, 6), new THREE.MeshBasicMaterial({ color: '#D8D2C4' })); floor.rotation.x = -Math.PI / 2; room.add(floor);
+  if (style === 'bodies') {
+    // the body sheet: 2 people a still, each standing front / side / back, plain tee so the shape reads
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 12), new THREE.MeshBasicMaterial({ color: '#E6E0D2' })); wall.position.set(0, 3, -1.5); room.add(wall);
+    for (let i = 0; i < 2; i++) {
+      const ps = seed * 100 + i, pin = P.get('body')?.split(',')[i], gp = genPerson(ps, { style: 'everyday', dress: 'tee', carry: 'none', age: (seed + i) % 4 === 3 ? 'mid' : 'young', ...(pin ? { body: { type: pin.replace(/^[fm]-/, '') }, fem: pin.startsWith('f-') } : {}) });
+      for (let k = 0; k < 3; k++) {
+        const p = makePerson(base, gp); p.walk(0, 0);
+        p.g.position.set(-2.35 + i * 2.6 + k * 0.85, 0, 0); p.g.rotation.y = [0, Math.PI / 2, Math.PI][k]; room.add(p.g);
+      }
+      const B = gp.body.B;
+      lab.push(`${gp.fem ? 'f' : 'm'}-${B.type} ${B.cm.stature | 0}cm w${B.cm.waistCirc | 0} h${B.cm.buttockCirc | 0}`);
+    }
+    room.userData = { W: 11, D: 1.5, H: 1.9, people: true };
+    scene.add(room);
+    camera.fov = 30; camera.updateProjectionMatrix(); camera.position.set(0, 1.0, 8.2); camera.lookAt(0, 0.86, 0);
+    comp.render(scene, camera);
+    hud.textContent = `bodies #${seed}  ${lab.join('  ·  ')}`;
+    return { room: { W: 11, D: 1 }, items: lab.map(id => ({ id })) };
+  }
   for (let i = 0; i < 6; i++) {
     const ps = seed * 100 + i, gp = genPerson(ps, style === 'everyday' ? { style: 'everyday' } : {}), p = makePerson(base, gp);
     p.walk(i * 1.1, 0.8); p.g.position.set(-2.5 + i, 0, (i % 2) * 0.3); p.g.rotation.y = 0.25; room.add(p.g);

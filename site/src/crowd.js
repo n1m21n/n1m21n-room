@@ -10,7 +10,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toon, addInk, mesh } from './look.js';
+import { toon, addInk, mesh, hullGeometry } from './look.js';
+import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, headMorph, morphGeometry, morphEar, hairGeometry, paintFace } from './creator.js';
@@ -53,22 +54,25 @@ export function genPerson(seed, o = {}) {
   let accent = r.pick(CLOTH); if (accent === top) accent = CLOTH[(CLOTH.indexOf(top) + 5) % CLOTH.length];
   // the creator's parts (each its own sub-seed, so pinning one part never reshuffles the others)
   const part = (k, menu, i) => pickPart(rng(seed * 31 + i), k, menu, fem, age, o[k]);
-  const body = part('body', BODY, 1), head = part('head', HEAD_SHAPES, 2), eyes = part('eyes', EYE_SHAPES, 3);
+  // the body: its own sub-seed, a factor model over ANSUR measures (body.js); pin with o.body = { type: 'heavy', fat: 1 }
+  const B = genBody(rng(seed * 31 + 10), fem, age, o.body || {}), hb = headFromBody(B);
+  const body = part('body', BODY, 1), head0 = part('head', HEAD_SHAPES, 2), eyes = part('eyes', EYE_SHAPES, 3);
   const brows = part('brows', BROW_SHAPES, 4), nose = part('nose', NOSE_SHAPES, 5), mouth = part('mouth', MOUTH_SHAPES, 6);
   let hair = part('hair', HAIR_STYLES, 7);
   if (everyday && !o.hair && (hair.cover === 'turban' || hair.cover === 'topi')) hair = pickPart(rng(seed * 31 + 7), 'hair', HAIR_STYLES, fem, age, rng(seed * 31 + 9).pick(fem ? ['bob', 'long', 'ponytail', 'wavy', 'bun'] : ['crop', 'sidepart', 'buzz', 'curly', 'cap']));
   const rr = rng(seed * 31 + 8);
+  const head = { ...head0 }; if (!o.head || typeof o.head === 'string') for (const k in hb) head[k] = (head[k] || 0) + hb[k];
   eyes.iris = rr.pick(IRIS);
   if (age === 'kid') { eyes.gap = (eyes.gap || 0) - 8; }
   mouth.col = mouth.shape === 'spiral' ? rr.pick(['#F6E27A', '#F6E27A', '#E0368F', '#7FA6FF', '#9AD0C2', '#F29A2E']) : rr.pick(['#B03A5B', '#8E2C48', '#C0568E', '#7A3B4F']);
   const ears = { size: o.ears?.size ?? rr.range(0.85, 1.3), stick: o.ears?.stick ?? (rr.chance(0.3) ? rr.range(0.1, 0.35) : rr.range(0, 0.08)) };
   const baseH = age === 'kid' ? rr.range(0.66, 0.76) : (fem ? rr.range(0.88, 0.97) : rr.range(0.94, 1.06)) * (age === 'old' ? 0.97 : 1);
   return {
-    seed, fem, age, h: o.h ?? baseH + (age === 'kid' ? 0 : body.h || 0),
+    seed, fem, age, h: o.h ?? (age === 'kid' ? baseH : B.ratio.stature * (age === 'old' ? 0.98 : 1)),
     skin: o.skin ?? r.pick(SKIN),
     body: {
-      type: body.shape, build: o.build ?? body.build, belly: o.belly ?? body.belly * (age === 'young' ? 0.4 : 1),
-      shoulders: o.shoulders ?? body.shoulders * (fem ? 0.92 : 1), headSize: age === 'kid' ? 1.12 : 1,
+      type: B.type, B, build: o.build ?? B.ratio.hipBreadth, belly: o.belly ?? B.extra.belly,
+      shoulders: o.shoulders ?? B.ratio.biacromial, headSize: age === 'kid' ? 1.12 : 1,
       stoop: age === 'old' ? rr.range(0.06, 0.18) : rr.range(0, 0.04),
     },
     head, eyes, brows, nose, mouth, ears,
@@ -141,6 +145,7 @@ function frame(root, bone) {
 
 // his rig is ~38 skinned pieces (every finger, lace, collar): a crowd of those is ~80 draws a head with the ink.
 // Pieces that share a material and a bind are merged into one skinned mesh: ~11 a head, same look, same skeleton.
+const mergedCache = new Map();
 function mergeByMaterial(root) {
   const all = []; root.traverse(o => { if (o.isMesh) all.push(o); });
   const groups = new Map();
@@ -150,11 +155,16 @@ function mergeByMaterial(root) {
     const first = list[0];
     const same = list.filter(o => o.isSkinnedMesh && o.skeleton.bones.length === first.skeleton.bones.length && o.skeleton.bones.every((b, i) => b === first.skeleton.bones[i]) && o.bindMatrix.equals(first.bindMatrix) && o.matrix.equals(first.matrix) && o.parent === first.parent);
     if (same.length < 2 || !first.isSkinnedMesh) { out.push(...list); continue; }
+    const mk = first.material.name + '|' + same.map(o => o.geometry.uuid).join(',');
+    let merged = mergedCache.get(mk);
+    if (!merged) {
     const keys = Object.keys(first.geometry.attributes).filter(k => same.every(o => o.geometry.attributes[k]));
     const geos = same.map(o => { const g = o.geometry.clone(); for (const k of Object.keys(g.attributes)) if (!keys.includes(k)) g.deleteAttribute(k); for (const k of Object.keys(g.morphAttributes)) delete g.morphAttributes[k]; return g.index ? g : g; });
     const allIdx = geos.every(g => g.index), noIdx = geos.every(g => !g.index);
-    const merged = mergeGeometries(allIdx || noIdx ? geos : geos.map(g => g.index ? g.toNonIndexed() : g));
+    merged = mergeGeometries(allIdx || noIdx ? geos : geos.map(g => g.index ? g.toNonIndexed() : g));
     if (!merged) { out.push(...list); continue; }
+    merged._stable = true; mergedCache.set(mk, merged);                   // every person shares it: anything that reshapes a mesh clones first
+    }
     const m = new THREE.SkinnedMesh(merged, first.material);
     m.name = first.name; m.position.copy(first.position); m.quaternion.copy(first.quaternion); m.scale.copy(first.scale);
     first.parent.add(m); m.bind(first.skeleton, first.bindMatrix);
@@ -164,10 +174,86 @@ function mergeByMaterial(root) {
   return out;
 }
 
+const BODY_MESHES = new Set(['skin', 'tee', 'pants', 'collar']);
+// ---- the body field as a linear basis. The field (body.js) is near-linear in its inputs, so once per mesh we evaluate it
+// at a reference body and at one step along each input, and keep the sparse per-vertex deltas (position, and normal by
+// the field's Jacobian). A person is then the reference plus a weighted sum: ~0.3 ms instead of ~5 ms of field calls.
+const P0 = Object.fromEntries(PKEYS.map(k => [k, /[GWD]$/.test(k) ? 1 : 0]));
+const QUAD = new Set(['breast', 'thighG']);
+const PSTEP = k => (P0[k] === 1 ? 0.25 : 0.5);              // a secant over a typical spread, not a tangent
+const _J3 = new THREE.Matrix3();
+function shapeAt(g, names, p) {
+  const f = fieldFrom(p), mv = f.prep(names), Pa = g.attributes.position, Na = g.attributes.normal, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array;
+  const n = Pa.count, pos = Float32Array.from(Pa.array), nor = Na ? Float32Array.from(Na.array) : null, m4 = [null, null, null, null], ws = [0, 0, 0, 0];
+  const at = (v, i) => {
+    const j = i * 4; m4[0] = mv[SI[j]]; m4[1] = mv[SI[j + 1]]; m4[2] = mv[SI[j + 2]]; m4[3] = mv[SI[j + 3]];
+    if (!m4[0] && !m4[1] && !m4[2] && !m4[3]) return false;
+    ws[0] = SW[j]; ws[1] = SW[j + 1]; ws[2] = SW[j + 2]; ws[3] = SW[j + 3];
+    return f(v, m4, ws);
+  };
+  const v = new THREE.Vector3(), a = new THREE.Vector3(), q = new THREE.Vector3(), nn = new THREE.Vector3(), e = 1e-3, E = _J3.elements;
+  for (let i = 0; i < n; i++) {
+    v.fromBufferAttribute(Pa, i); a.copy(v); if (at(a, i) === false) continue;
+    pos[i * 3] = a.x; pos[i * 3 + 1] = a.y; pos[i * 3 + 2] = a.z;
+    if (!nor) continue;
+    for (let k = 0; k < 3; k++) { q.copy(v); q.setComponent(k, q.getComponent(k) + e); at(q, i); q.sub(a).divideScalar(e); E[k * 3] = q.x; E[k * 3 + 1] = q.y; E[k * 3 + 2] = q.z; }
+    _J3.invert().transpose(); nn.fromBufferAttribute(Na, i).applyMatrix3(_J3).normalize();
+    nor[i * 3] = nn.x; nor[i * 3 + 1] = nn.y; nor[i * 3 + 2] = nn.z;
+  }
+  return { pos, nor };
+}
+function shapeBasis(g, names) {
+  if (g._basis) return g._basis;
+  const base = shapeAt(g, names, P0), terms = [];
+  const diff = (s1, s2, h, quad) => {                 // per-vertex slope (and curvature for the inputs that bend: breast, thigh)
+    const n = base.pos.length / 3, lin = { idx: [], d: [] }, sq = { idx: [], d: [] };
+    const A = (B, S, i) => B ? (S[i] - B[i]) : 0;
+    for (let i = 0; i < n; i++) {
+      const r1 = [], r2 = []; let b1 = false, b2 = false;
+      for (const [arr, tol] of [['pos', 1e-6], ['nor', 1e-5]]) for (let c = 0; c < 3; c++) {
+        const j = i * 3 + c, y1 = A(base[arr], s1[arr], j);
+        let a = y1 / h, b = 0;
+        if (quad) { const y2 = A(base[arr], s2[arr], j); b = (y2 - 2 * y1) / (2 * h * h); a = (y1 - b * h * h) / h; }
+        r1.push(a); r2.push(b); if (Math.abs(a) > tol) b1 = true; if (Math.abs(b) > tol) b2 = true;
+      }
+      if (b1 || b2) { lin.idx.push(i); lin.d.push(...r1); }
+      if (b2) { sq.idx.push(i); sq.d.push(...r2); }
+    }
+    return [lin, sq];
+  };
+  for (const k of PKEYS) {
+    const h = PSTEP(k), quad = QUAD.has(k), s1 = shapeAt(g, names, { ...P0, [k]: P0[k] + h }), s2 = quad && shapeAt(g, names, { ...P0, [k]: P0[k] + 2 * h });
+    const [lin, sq] = diff(s1, s2, h, quad);
+    terms.push({ k, pow: 1, idx: Int32Array.from(lin.idx), d: Float32Array.from(lin.d) });
+    if (quad) terms.push({ k, pow: 2, idx: Int32Array.from(sq.idx), d: Float32Array.from(sq.d) });
+  }
+  return (g._basis = { base, terms });
+}
+// a person's copy of g: own position and normal, everything else shared
+function shaped(g, names, p) {
+  const { base, terms } = shapeBasis(g, names), pos = base.pos.slice(), nor = base.nor && base.nor.slice();
+  for (const { k, pow, idx, d } of terms) {
+    const w = (p[k] - P0[k]) ** pow; if (Math.abs(w) < 1e-6) continue;
+    for (let t = 0; t < idx.length; t++) {
+      const i = idx[t] * 3, o = t * 6;
+      pos[i] += w * d[o]; pos[i + 1] += w * d[o + 1]; pos[i + 2] += w * d[o + 2];
+      if (nor) { nor[i] += w * d[o + 3]; nor[i + 1] += w * d[o + 4]; nor[i + 2] += w * d[o + 5]; }
+    }
+  }
+  if (nor) for (let i = 0; i < nor.length; i += 3) { const l = Math.hypot(nor[i], nor[i + 1], nor[i + 2]) || 1; nor[i] /= l; nor[i + 1] /= l; nor[i + 2] /= l; }
+  const out = new THREE.BufferGeometry();
+  for (const [n, at] of Object.entries(g.attributes)) out.setAttribute(n, at);
+  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  if (nor) out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+  out.setIndex(g.index); for (const gr of g.groups) out.addGroup(gr.start, gr.count, gr.materialIndex);
+  out.computeBoundingBox(); out.computeBoundingSphere();
+  return out;
+}
+
 // build one person in the scene from a genPerson() description
 export function makePerson(baseScene, P) {
   const root = skClone(baseScene);
-  const outer = new THREE.Group(); outer.add(root); outer.userData.crowd = true;
+  const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true;   // lift: longer legs stand taller
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);
   const LOOK = {
     skin: [sk, { shadeCol: skSh, shade: 1, ink: 0.011 }],
@@ -187,10 +273,17 @@ export function makePerson(baseScene, P) {
   let head = null;
   const meshes = mergeByMaterial(root);
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
+  const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB);
   for (const o of meshes) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}];
     // the head shape is real geometry: face, ears and his hair all ride the same field
-    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(o.geometry.clone(), morph);
+    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
+    let hull = null;
+    if (bp && BODY_MESHES.has(name) && o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
+      const names = o.skeleton.bones.map(b => b.name);
+      if (opts.ink !== false) hull = shaped(hullGeometry(o.geometry), names, bp);
+      o.geometry = shaped(o.geometry, names, bp);
+    }
     if (name === 'ear') o.geometry = morphEar(o.geometry.clone(), morph, P.ears);
     if ((name === 'hair' || name === 'hair_hi') && !hisHair) { o.removeFromParent(); continue; }
     const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : null;
@@ -199,7 +292,7 @@ export function makePerson(baseScene, P) {
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;
     if (name === 'face') { head = o; Object.assign(o.material.uniforms, { uLid: { value: faceOf('sleep') }, uBlink: { value: 0 } }); }
-    if (opts.ink !== false) addInk(o, opts.ink);
+    if (opts.ink !== false) addInk(o, opts.ink, { hull });
   }
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
@@ -214,6 +307,19 @@ export function makePerson(baseScene, P) {
   sc('neck', 1 / (Bd.build * Bd.shoulders), 1, 1 / Bd.build);
   sc('head', Bd.headSize, Bd.headSize, Bd.headSize);
   for (const s of 'LR') sc('shoulder' + s, 1 / Bd.shoulders, 1, 1);
+  if (BB) {
+    // proportions are bone moves; girth is the field. All ratios are to his height, so they stay near 1.
+    const R = BB.ratio, legs = R.crotchHeight, arms = R.armLength, torso = R.sittingHeight;
+    sc('hips', 1, 1, 1); sc('spine', 1, torso, 1); sc('chest', 1, 1 / torso, 1); sc('neck', 1, 1, 1);
+    sc('head', Bd.headSize * R.headCirc, Bd.headSize * R.headCirc, Bd.headSize * R.headCirc);
+    for (const s of 'LR') {
+      sc('shoulder' + s, 1, 1, 1);
+      bones['upperarm' + s]?.position.multiplyScalar(1 + 0.16 * (R.biacromial - 1) / 0.124);   // the shoulder joint moves out by the breadth change
+      sc('thigh' + s, 1, legs, 1); sc('foot' + s, 1, 1 / legs, 1);
+      sc('upperarm' + s, 1, arms, 1); sc('hand' + s, 1, 1 / arms, 1);
+    }
+    lift.position.y = (legs - 1) * 0.9 * P.h;
+  }
 
   // ---- rigid add-ons (hair styles, dress overlays, carried things)
   const add = (f, geo, col, x, y, z, o = {}) => { const m = mesh(geo, col, { ink: o.ink ?? 0.008, shadeCol: shadeOf(col, 0.55), shade: o.shade ?? 0.6 }); m.position.set(x, y, z); if (o.rot) m.rotation.set(...o.rot); if (o.s) m.scale.set(...o.s); f.add(m); return m; };
@@ -320,3 +426,4 @@ export function makePerson(baseScene, P) {
 
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }
+export const __shape = { shapeAt, shaped, P0 };   // tests: the basis against the exact field

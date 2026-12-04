@@ -167,9 +167,9 @@ const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _n = new THREE.Vector3
 export function morphGeometry(geo, fn) {
   const P = geo.attributes.position, N = geo.attributes.normal, e = 1e-3, cols = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < P.count; i++) {
-    _p.fromBufferAttribute(P, i); _a.copy(_p); fn(_a);
+    _p.fromBufferAttribute(P, i); _a.copy(_p); if (fn(_a, i) === false) continue;           // false: the field leaves this vertex alone
     if (N) {
-      for (let k = 0; k < 3; k++) { const q = _p.clone(); q.setComponent(k, q.getComponent(k) + e); fn(q); cols[k].subVectors(q, _a).divideScalar(e); }
+      for (let k = 0; k < 3; k++) { const q = _p.clone(); q.setComponent(k, q.getComponent(k) + e); fn(q, i); cols[k].subVectors(q, _a).divideScalar(e); }
       _J.set(cols[0].x, cols[1].x, cols[2].x, cols[0].y, cols[1].y, cols[2].y, cols[0].z, cols[1].z, cols[2].z).invert().transpose();
       _n.fromBufferAttribute(N, i).applyMatrix3(_J).normalize(); N.setXYZ(i, _n.x, _n.y, _n.z);
     }

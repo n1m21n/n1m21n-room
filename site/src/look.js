@@ -199,6 +199,7 @@ const hullHazeFrag = /* glsl */`${cutGLSL}
 // vertex data (positions + skin): equal data, equal hull. Bounded; a dispose() only frees the GPU copy.
 const hullCache = new Map();
 export function hullGeometry(src) {
+  if (src._stable && src._hull) return src._hull;       // a source geometry its owner promises never to edit: hashed once
   const keep = ['position', 'skinIndex', 'skinWeight'];
   let h = 2166136261 >>> 0, n = 0;
   const mix = arr => { const u = new Uint32Array(arr.buffer, arr.byteOffset, arr.byteLength >> 2); for (let i = 0; i < u.length; i++) h = Math.imul(h ^ u[i], 16777619); n += u.length; };
@@ -207,7 +208,7 @@ export function hullGeometry(src) {
   const key = (h >>> 0) + ':' + n;
   let g = hullCache.get(key);
   if (!g) { g = weld(src, keep); if (hullCache.size > 1500) hullCache.clear(); hullCache.set(key, g); }
-  return g;
+  return (src._hull = g);
 }
 function weld(src, keep) {
   let g = src.clone();
