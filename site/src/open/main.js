@@ -96,6 +96,7 @@ function setSky() {
   shared.uHazeCol.value.copy(hor); ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
 }
+shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 shared.uHaze.value = 1; shared.uHazeNear.value = 55; shared.uHazeFar.value = 200;
 
 // ------------------------------------------------------------------------------------------------ chunks
@@ -743,6 +744,7 @@ function frame() {
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
   cameraStep(dt); shared.uCam.value.copy(camera.position);
+  shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
   tickShop(dt);
   const act = activity(m), res = life.tick(dt, act);

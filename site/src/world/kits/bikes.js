@@ -68,7 +68,7 @@ function bikeWheel(R, w, style, rim, disc) {
   M.add(new THREE.CylinderGeometry(0.045, 0.045, w * 1.1, 10), [0, 0, 0], [0, 0, Math.PI / 2]);           // hub
   if (style === 'spoke') for (let k = 0; k < 24; k++) { const a = k / 24 * Math.PI * 2, x = k % 2 ? 0.02 : -0.02; M.add(new THREE.BoxGeometry(0.005, rr - 0.04, 0.005), [x, Math.cos(a) * (rr + 0.04) / 2, Math.sin(a) * (rr + 0.04) / 2], [a, 0, 0]); }
   else for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; M.add(new THREE.BoxGeometry(0.022, rr - 0.03, 0.03), [0, Math.cos(a) * (rr + 0.03) / 2, Math.sin(a) * (rr + 0.03) / 2], [a, 0, 0]); }
-  const parts = [T.mesh(TYRE, { ink: 0.006 }), M.mesh(rim, { ink: 0.002, mat: 'metal' })];
+  const parts = [T.mesh(TYRE, { mat: 'rubber', ink: 0.006 }), M.mesh(rim, { ink: 0.002, mat: 'metal' })];
   if (disc) { const D = fuse(); D.add(new THREE.CylinderGeometry(R * 0.5, R * 0.5, 0.006, 22), [disc, 0, 0], [0, 0, Math.PI / 2]); parts.push(D.mesh(CHROME, { ink: 0.002, mat: 'metal' })); }
   g.add(...parts); return g;
 }
@@ -206,9 +206,9 @@ export function buildBike(c) {
   }
 
   // meshes
-  const B = { paint: [c.paint, 'paint'], frame: [c.frame, 'paint'], chrome: [CHROME, 'metal'], engine: [c.engine, 'metal'], seat: [c.seatC, 'vinyl'], dark: [DARK], tail: [TAIL, null, true], amber: [AMBER, null, true], plate: ['#F4F1E6'], stripe: [c.stripe || LAMP, 'paint'] };
+  const B = { paint: [c.paint, 'paint'], frame: [c.frame, 'paint'], chrome: [CHROME, 'metal'], engine: [c.engine, 'metal'], seat: [c.seatC, 'vinyl'], dark: [DARK, 'rubber'], tail: [TAIL, null, true], amber: [AMBER, null, true], plate: ['#F4F1E6', 'paint'], stripe: [c.stripe || LAMP, 'paint'] };
   for (const [k, [col, mat, unlit]] of Object.entries(B)) if (F[k].count) g.add(F[k].mesh(col, { ink: k === 'chrome' || k === 'frame' ? 0.0025 : 0.004, ...(mat ? { mat } : {}), ...(unlit ? { unlit: true } : {}) }));
-  const SB = { paint: [c.paint, 'paint'], chrome: [CHROME, 'metal'], dark: [DARK], lamp: [LAMP, null, true], amber: [AMBER, null, true] };
+  const SB = { paint: [c.paint, 'paint'], chrome: [CHROME, 'metal'], dark: [DARK, 'rubber'], lamp: [LAMP, null, true], amber: [AMBER, null, true] };
   for (const [k, [col, mat, unlit]] of Object.entries(SB)) if (S[k].count) steer.add(S[k].mesh(col, { ink: k === 'chrome' ? 0.0025 : 0.004, ...(mat ? { mat } : {}), ...(unlit ? { unlit: true } : {}) }));
 
   // rider points in the bike frame (steer group at rest)

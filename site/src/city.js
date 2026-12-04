@@ -261,21 +261,21 @@ function bladeTex(kind) {                      // the hanging shop signs: an ico
 
 // ---------------------------------------------------------------- characters
 function limb(parent, x, y, z) { const p = new THREE.Group(); p.position.set(x, y, z); parent.add(p); return p; }
-function seg(parent, len, r0, r1, col, inkW = 0.007) { const m = mesh(new THREE.CylinderGeometry(r0, r1, len, 8), col, { ink: inkW }); m.position.y = -len / 2; parent.add(m); return m; }
+function seg(parent, len, r0, r1, col, inkW = 0.007) { const m = mesh(new THREE.CylinderGeometry(r0, r1, len, 8), col, { mat: 'hair', ink: inkW }); m.position.y = -len / 2; parent.add(m); return m; }
 
 // street dog built facing +z: { g, body, legs[4] (FL, FR, BL, BR), head, tail }
 function dog(col, patch) {
   const g = new THREE.Group(), body = limb(g, 0, 0.36, 0);
-  const torso = mesh(new THREE.CapsuleGeometry(0.11, 0.36, 4, 10), col, { ink: 0.008 }); torso.rotation.x = Math.PI / 2; torso.scale.set(0.85, 1, 1); body.add(torso);
-  const belly = mesh(new THREE.SphereGeometry(0.09, 10, 8), patch, { ink: 0.005 }); belly.position.set(0, -0.04, 0.16); belly.scale.set(0.9, 0.9, 1.1); body.add(belly);
+  const torso = mesh(new THREE.CapsuleGeometry(0.11, 0.36, 4, 10), col, { mat: 'hair', ink: 0.008 }); torso.rotation.x = Math.PI / 2; torso.scale.set(0.85, 1, 1); body.add(torso);
+  const belly = mesh(new THREE.SphereGeometry(0.09, 10, 8), patch, { mat: 'hair', ink: 0.005 }); belly.position.set(0, -0.04, 0.16); belly.scale.set(0.9, 0.9, 1.1); body.add(belly);
   const legs = [];
   for (const [x, z] of [[-0.07, 0.19], [0.07, 0.19], [-0.07, -0.19], [0.07, -0.19]]) { const l = limb(body, x, -0.02, z); seg(l, 0.34, 0.032, 0.026, col, 0.005); legs.push(l); }
   const head = limb(body, 0, 0.1, 0.3);
-  const hd = mesh(new THREE.SphereGeometry(0.095, 12, 10), col, { ink: 0.007 }); head.add(hd);
-  const sn = mesh(new THREE.BoxGeometry(0.07, 0.065, 0.12), patch, { ink: 0.005 }); sn.position.set(0, -0.025, 0.1); head.add(sn);
+  const hd = mesh(new THREE.SphereGeometry(0.095, 12, 10), col, { mat: 'hair', ink: 0.007 }); head.add(hd);
+  const sn = mesh(new THREE.BoxGeometry(0.07, 0.065, 0.12), patch, { mat: 'hair', ink: 0.005 }); sn.position.set(0, -0.025, 0.1); head.add(sn);
   const nose = new THREE.Mesh(new THREE.SphereGeometry(0.018, 6, 5), toon(PAL.ink, { unlit: true })); nose.position.set(0, -0.005, 0.165); head.add(nose);
   for (const sx of [-1, 1]) {
-    const ear = mesh(new THREE.ConeGeometry(0.035, 0.09, 4), tone(col, -0.2), { ink: 0.004 }); ear.position.set(sx * 0.06, 0.09, -0.02); ear.rotation.z = -sx * 0.35; head.add(ear);
+    const ear = mesh(new THREE.ConeGeometry(0.035, 0.09, 4), tone(col, -0.2), { mat: 'hair', ink: 0.004 }); ear.position.set(sx * 0.06, 0.09, -0.02); ear.rotation.z = -sx * 0.35; head.add(ear);
     const eye = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), toon(PAL.ink, { unlit: true })); eye.position.set(sx * 0.04, 0.03, 0.08); head.add(eye);
   }
   const tail = limb(body, 0, 0.06, -0.28); seg(tail, 0.24, 0.022, 0.012, col, 0.004); tail.rotation.x = -2.3;
@@ -306,32 +306,32 @@ export function buildCity({ solid, embed = null }) {
   const laneLen = SZ + 3.8 - NZ;
   const gGeo = new THREE.PlaneGeometry(EX - WX + 0.6, laneLen);
   const uv = gGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (EX - WX + 0.6) / 2.4, uv.getY(i) * laneLen / 2.4);
-  const ground = new THREE.Mesh(gGeo, toon('#ffffff', { map: groundTex(), shade: 0.25 }));
+  const ground = new THREE.Mesh(gGeo, toon('#ffffff', { mat: 'paving', map: groundTex(), shade: 0.25 }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(LX, 0.002, NZ + laneLen / 2); ground.userData.floor = true; ground.userData.phys = 'none';
   g.add(ground);
-  const under = new THREE.Mesh(new THREE.PlaneGeometry(CITY.w + 24, CITY.d + 24), toon('#4A4566', { shade: 0.2 }));
+  const under = new THREE.Mesh(new THREE.PlaneGeometry(CITY.w + 24, CITY.d + 24), toon('#4A4566', { mat: 'asphalt', shade: 0.2 }));
   under.rotation.x = -Math.PI / 2; under.position.set(CITY.x, -0.004, CITY.z); under.userData.floor = true; under.userData.phys = 'none'; g.add(under);
-  put(flat(new THREE.PlaneGeometry(40, 3.2)), '#2A2935', LX, 0.003, 54.2, { ink: false, shade: 0.2 });           // cross street asphalt
-  for (let x = -2; x < 38; x += 2.4) put(flat(new THREE.PlaneGeometry(1.2, 0.12)), PAL.paper, x, 0.006, 54.2, { ink: false, unlit: true });
+  put(flat(new THREE.PlaneGeometry(40, 3.2)), '#2A2935', LX, 0.003, 54.2, { mat: 'asphalt', ink: false, shade: 0.2 });           // cross street asphalt
+  for (let x = -2; x < 38; x += 2.4) put(flat(new THREE.PlaneGeometry(1.2, 0.12)), PAL.paper, x, 0.006, 54.2, { mat: 'paint', ink: false, unlit: true });
   for (const [fx, sx] of [[WX, 1], [EX, -1]]) {                                // open drain along each foot, slabbed over in places
     const cx = fx + sx * 0.22;
-    put(flat(new THREE.PlaneGeometry(0.4, SZ - NZ)), '#1A1438', cx, 0.005, (NZ + SZ) / 2, { ink: false, unlit: true });
+    put(flat(new THREE.PlaneGeometry(0.4, SZ - NZ)), '#1A1438', cx, 0.005, (NZ + SZ) / 2, { mat: 'paint', ink: false, unlit: true });
     for (let z = NZ + 0.3; z < SZ - 0.5; z += 0.62) {
       if (r() < 0.22) continue;
-      put(box(0.46, 0.05, 0.56), '#A9A3C2', cx, 0.025, z + 0.28, { ink: 0.006, shade: 0.4 });
+      put(box(0.46, 0.05, 0.56), '#A9A3C2', cx, 0.025, z + 0.28, { mat: 'concrete', ink: 0.006, shade: 0.4 });
     }
     solid(Math.min(fx, cx + sx * 0.25), NZ, Math.max(fx, cx + sx * 0.25), SZ);   // the drain strip is not walked on
   }
   for (let k = 0; k < 2; k++) {                                                   // cast-iron grate across the lane
     const gz = 37.0 + k * 9.5;
-    put(box(EX - WX - 0.8, 0.02, 0.45), '#2A2440', LX, 0.012, gz, { ink: 0.005, shade: 0.3 });
-    for (let x = WX + 0.6; x < EX - 0.5; x += 0.12) put(box(0.04, 0.025, 0.45), '#5A5480', x, 0.022, gz, { ink: false });
+    put(box(EX - WX - 0.8, 0.02, 0.45), '#2A2440', LX, 0.012, gz, { mat: 'concrete', ink: 0.005, shade: 0.3 });
+    for (let x = WX + 0.6; x < EX - 0.5; x += 0.12) put(box(0.04, 0.025, 0.45), '#5A5480', x, 0.022, gz, { mat: 'steel', ink: false });
   }
-  put(flat(new THREE.CircleGeometry(0.38, 20), 0.008), '#3A3458', 19.6, 0.008, 33.1, { ink: 0.006 });             // manhole
-  put(flat(new THREE.RingGeometry(0.2, 0.26, 20), 0.01), '#7C80A8', 19.6, 0.01, 33.1, { ink: false });
+  put(flat(new THREE.CircleGeometry(0.38, 20), 0.008), '#3A3458', 19.6, 0.008, 33.1, { mat: 'steel', ink: 0.006 });             // manhole
+  put(flat(new THREE.RingGeometry(0.2, 0.26, 20), 0.01), '#7C80A8', 19.6, 0.01, 33.1, { mat: 'steel', ink: false });
   for (const [px, pz, a, b] of [[16.6, 40.4, 0.9, 0.45], [19.3, 46.8, 0.6, 0.35], [17.4, 34.6, 0.5, 0.28]]) {    // puddles, with a sky glint
-    put(flat(new THREE.CircleGeometry(1, 20), 0.007), '#5A6BD8', px, 0.007, pz, { s: [a, 1, b], ink: false, unlit: true });
-    put(flat(new THREE.CircleGeometry(1, 12), 0.009), '#B6E3FB', px + a * 0.25, 0.009, pz - b * 0.2, { s: [a * 0.3, 1, b * 0.18], ink: false, unlit: true });
+    put(flat(new THREE.CircleGeometry(1, 20), 0.007), '#5A6BD8', px, 0.007, pz, { mat: 'water', s: [a, 1, b], ink: false, unlit: true });
+    put(flat(new THREE.CircleGeometry(1, 12), 0.009), '#B6E3FB', px + a * 0.25, 0.009, pz - b * 0.2, { mat: 'water', s: [a * 0.3, 1, b * 0.18], ink: false, unlit: true });
   }
 
   // ---- the two rows of buildings
@@ -346,29 +346,29 @@ export function buildCity({ solid, embed = null }) {
       solid(Math.min(fx, fx - sx * DEPTH), b.z0, Math.max(fx, fx - sx * DEPTH), b.z1);
       const tex = facadeTex(b, r);
       const ry = side === 'west' ? Math.PI / 2 : -Math.PI / 2;
-      const fm = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), toon('#ffffff', { map: tex.day, shade: 0.35 }));
+      const fm = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), toon('#ffffff', { mat: 'plaster', map: tex.day, shade: 0.35 }));
       fm.position.set(fx + sx * 0.012, b.h / 2, cz); fm.rotation.y = ry; fm.userData.phys = 'none'; g.add(fm);
       const nm = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshBasicMaterial({ map: tex.night, transparent: true, depthWrite: false }));
       nm.position.set(fx + sx * 0.02, b.h / 2, cz); nm.rotation.y = ry; nm.visible = false; nm.userData.phys = 'none'; g.add(nm);
       facades.push(nm);
       const top = b.h - 0.9;
-      put(box(DEPTH + 0.1, 0.12, b.w + 0.02), '#8F8AB0', bx, top + 0.06, cz, { ink: 0.01 });                    // roof slab
+      put(box(DEPTH + 0.1, 0.12, b.w + 0.02), '#8F8AB0', bx, top + 0.06, cz, { mat: 'concrete', ink: 0.01 });                    // roof slab
       // rooftop: black water tanks, a dish, a stair head
       for (let k = 0; k < (b.tank || 0); k++) {
         const tx = bx - sx * (0.6 + k * 1.3), tz = cz + (k ? -1 : 1) * b.w * 0.18;
-        put(cyl(0.55, 0.55, 1.1, 14), '#221C33', tx, top + 0.67, tz, { ink: 0.012 });
-        for (const yy of [0.35, 0.75]) put(cyl(0.565, 0.565, 0.05, 14), '#3A3458', tx, top + 0.12 + yy, tz, { ink: false });
-        put(cyl(0.22, 0.22, 0.12, 10), '#221C33', tx, top + 1.28, tz, { ink: 0.008 });
+        put(cyl(0.55, 0.55, 1.1, 14), '#221C33', tx, top + 0.67, tz, { mat: 'plastic', ink: 0.012 });
+        for (const yy of [0.35, 0.75]) put(cyl(0.565, 0.565, 0.05, 14), '#3A3458', tx, top + 0.12 + yy, tz, { mat: 'plastic', ink: false });
+        put(cyl(0.22, 0.22, 0.12, 10), '#221C33', tx, top + 1.28, tz, { mat: 'plastic', ink: 0.008 });
       }
-      if (r() < 0.6) { put(new THREE.SphereGeometry(0.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), PAL.white, bx + sx * 1.2, top + 1.3, cz, { rx: sx * 1.0, rz: 0.4, s: [1, 0.35, 1], ink: 0.008 });
-        put(cyl(0.03, 0.03, 0.9, 6), '#7C80A8', bx + sx * 1.2, top + 0.6, cz, { ink: 0.004 }); }
+      if (r() < 0.6) { put(new THREE.SphereGeometry(0.4, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), PAL.white, bx + sx * 1.2, top + 1.3, cz, { mat: 'metal', rx: sx * 1.0, rz: 0.4, s: [1, 0.35, 1], ink: 0.008 });
+        put(cyl(0.03, 0.03, 0.9, 6), '#7C80A8', bx + sx * 1.2, top + 0.6, cz, { mat: 'steel', ink: 0.004 }); }
       // balconies: slab, grille rail, pots
       for (const f of b.balc || []) {
         const y0 = GF + (f - 1) * FH, bw = Math.min(2.6, b.w * 0.6), px = fx + sx * 0.45;
-        put(box(0.9, 0.14, bw), tone(b.col, -0.2), px, y0 + 0.07, cz, { ink: 0.01 });
-        put(box(0.05, 0.05, bw), PAL.ink, fx + sx * 0.88, y0 + 1.0, cz, { ink: false });
-        for (let z = cz - bw / 2 + 0.05; z <= cz + bw / 2; z += 0.13) put(box(0.025, 0.86, 0.025), FRAMES[(f + b.floors) % FRAMES.length], fx + sx * 0.88, y0 + 0.57, z, { ink: 0.003 });
-        for (const ez of [-1, 1]) put(box(0.84, 0.05, 0.05), PAL.ink, px, y0 + 1.0, cz + ez * bw / 2, { ink: false });
+        put(box(0.9, 0.14, bw), tone(b.col, -0.2), px, y0 + 0.07, cz, { mat: 'concrete', ink: 0.01 });
+        put(box(0.05, 0.05, bw), PAL.ink, fx + sx * 0.88, y0 + 1.0, cz, { mat: 'steel', ink: false });
+        for (let z = cz - bw / 2 + 0.05; z <= cz + bw / 2; z += 0.13) put(box(0.025, 0.86, 0.025), FRAMES[(f + b.floors) % FRAMES.length], fx + sx * 0.88, y0 + 0.57, z, { mat: 'steel', ink: 0.003 });
+        for (const ez of [-1, 1]) put(box(0.84, 0.05, 0.05), PAL.ink, px, y0 + 1.0, cz + ez * bw / 2, { mat: 'steel', ink: false });
         for (let k = 0; k < 2 + Math.floor(r() * 2); k++) {
           const pz = cz - bw / 2 + 0.3 + r() * (bw - 0.6);
           put(cyl(0.12, 0.09, 0.22, 8), PAL.wood, fx + sx * 0.6, y0 + 0.25, pz, { ink: 0.006, mat: 'clay' });
@@ -380,14 +380,14 @@ export function buildCity({ solid, embed = null }) {
         const y0 = GF + (f - 1) * FH, az = b.z0 + 0.55 + r() * 0.3;
         put(box(0.4, 0.5, 0.75), '#E9E6F2', fx + sx * 0.2, y0 + 1.1, az, { ink: 0.008, mat: 'metal' });
         b.acAt ||= [fx + sx * 0.2, y0 + 1.35, az];
-        put(new THREE.CircleGeometry(0.17, 16).rotateY(sx * Math.PI / 2), '#5A5480', fx + sx * 0.405, y0 + 1.1, az, { ink: false });
+        put(new THREE.CircleGeometry(0.17, 16).rotateY(sx * Math.PI / 2), '#5A5480', fx + sx * 0.405, y0 + 1.1, az, { mat: 'metal', ink: false });
       }
       // awnings over the open shops (tin, sloped) and plinths (otla) in front of doors
       if (b.ground === 'shop') put(box(1.1, 0.05, b.w - 0.4), b.venue === 'cafe' ? PAL.orange : b.venue === 'record shop' ? PAL.mag : b.venue === 'art shop' ? PAL.teal : '#7FA6FF',
         fx + sx * 0.55, 3.0, cz, { rz: -sx * 0.22, ink: 0.01, mat: 'metal', matAxis: 'z' });
       if (b.ground === 'door') {
-        put(box(0.5, 0.18, 1.5), '#A9A3C2', fx + sx * 0.25, 0.09, cz, { ink: 0.008 });
-        put(box(0.3, 0.09, 1.5), '#A9A3C2', fx + sx * 0.6, 0.045, cz, { ink: 0.008 });
+        put(box(0.5, 0.18, 1.5), '#A9A3C2', fx + sx * 0.25, 0.09, cz, { mat: 'concrete', ink: 0.008 });
+        put(box(0.3, 0.09, 1.5), '#A9A3C2', fx + sx * 0.6, 0.045, cz, { mat: 'concrete', ink: 0.008 });
         solid(Math.min(fx, fx + sx * 0.75), cz - 0.75, Math.max(fx, fx + sx * 0.75), cz + 0.75);
       }
       if (b.venue) VENUES.push({ name: b.venue, x: fx + sx * 1.5, z: cz, awning: b.sign[1], sign: b.sign[1], face: [fx, cz] });
@@ -396,23 +396,23 @@ export function buildCity({ solid, embed = null }) {
   const venue = n => VENUES.find(v => v.name === n);
 
   // ---- north end: the end wall and the peepal on its chabutra
-  put(box(18, 4.2, 0.4), '#C8553D', LX, 2.1, NZ - 0.2, { ink: 0.014 });
-  const wm = new THREE.Mesh(new THREE.PlaneGeometry(EX - WX, 3.9), toon('#ffffff', { map: wallTex(), shade: 0.3 }));
+  put(box(18, 4.2, 0.4), '#C8553D', LX, 2.1, NZ - 0.2, { mat: 'brick', ink: 0.014 });
+  const wm = new THREE.Mesh(new THREE.PlaneGeometry(EX - WX, 3.9), toon('#ffffff', { mat: 'brick', map: wallTex(), shade: 0.3 }));
   wm.position.set(LX, 2.0, NZ + 0.01); wm.userData.phys = 'none'; g.add(wm);
   solid(X0, NZ - 0.5, X1, NZ);
   const TX = 17.1, TZ = 27.4;
   put(cyl(1.35, 1.45, 0.45, 8), PAL.paper, TX, 0.225, TZ, { ink: 0.012, mat: 'plaster' });
-  put(cyl(1.38, 1.38, 0.06, 8), '#C8553D', TX, 0.46, TZ, { ink: 0.008 });
+  put(cyl(1.38, 1.38, 0.06, 8), '#C8553D', TX, 0.46, TZ, { mat: 'brick', ink: 0.008 });
   solid(TX - 1.35, TZ - 1.35, TX + 1.35, TZ + 1.35);
   put(cyl(0.26, 0.42, 3.2, 9), '#6B4A5E', TX, 2.0, TZ, { ink: 0.014, mat: 'wood', matAxis: 'y' });
-  put(new THREE.TorusGeometry(0.3, 0.025, 6, 16).rotateX(Math.PI / 2), PAL.red, TX, 1.3, TZ, { ink: false });   // sacred thread round the trunk
-  put(new THREE.TorusGeometry(0.29, 0.02, 6, 16).rotateX(Math.PI / 2), PAL.spiral, TX, 1.38, TZ, { ink: false });
+  put(new THREE.TorusGeometry(0.3, 0.025, 6, 16).rotateX(Math.PI / 2), PAL.red, TX, 1.3, TZ, { mat: 'fabric', ink: false });   // sacred thread round the trunk
+  put(new THREE.TorusGeometry(0.29, 0.02, 6, 16).rotateX(Math.PI / 2), PAL.spiral, TX, 1.38, TZ, { mat: 'fabric', ink: false });
   const branches = [[0.9, 0.5, 0.4], [-0.8, 0.6, -0.3], [0.2, 0.7, -0.9], [-0.3, 0.4, 0.9]];
   for (const [bx, by, bz] of branches) {
     const len = Math.hypot(bx, by, bz) * 1.8;
     const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(bx, by, bz).normalize());
     const e = new THREE.Euler().setFromQuaternion(q);
-    put(cyl(0.08, 0.16, len, 7), '#6B4A5E', TX + bx * len * 0.5, 3.3 + by * len * 0.5, TZ + bz * len * 0.5, { rx: e.x, ry: e.y, rz: e.z, ink: 0.01 });
+    put(cyl(0.08, 0.16, len, 7), '#6B4A5E', TX + bx * len * 0.5, 3.3 + by * len * 0.5, TZ + bz * len * 0.5, { mat: 'bark', rx: e.x, ry: e.y, rz: e.z, ink: 0.01 });
   }
   const crowns = [];
   for (let i = 0; i < 9; i++) {
@@ -421,8 +421,8 @@ export function buildCity({ solid, embed = null }) {
     cr.position.set(cx, cy, cz); cr.userData.phys = 'none'; g.add(cr); crowns.push({ m: cr, y: cy, ph: r() * 6 });
   }
   // bench under the tree (stone slab on two legs), and the man's seat, for the sim later
-  put(box(1.6, 0.08, 0.45), '#A9A3C2', 20.2, 0.45, 27.4, { ink: 0.01 });
-  for (const dz of [-0.6, 0.6]) put(box(0.1, 0.42, 0.4), '#8F8AB0', 20.2 + dz, 0.21, 27.4, { ink: 0.008 });
+  put(box(1.6, 0.08, 0.45), '#A9A3C2', 20.2, 0.45, 27.4, { mat: 'stone', ink: 0.01 });
+  for (const dz of [-0.6, 0.6]) put(box(0.1, 0.42, 0.4), '#8F8AB0', 20.2 + dz, 0.21, 27.4, { mat: 'stone', ink: 0.008 });
   solid(19.4, 27.15, 21.0, 27.65);
 
   // ---- overhead: electric poles, wire tangle, transformer, bracket lamps
@@ -431,20 +431,20 @@ export function buildCity({ solid, embed = null }) {
   const wire = (a, b, sag, rad = 0.012) => {
     const pts = []; for (let i = 0; i <= 16; i++) { const t = i / 16; pts.push(new THREE.Vector3().lerpVectors(a, b, t).add(V.set(0, -sag * 4 * t * (1 - t), 0))); }
     const c = new THREE.CatmullRomCurve3(pts); wires.push(c);
-    put(new THREE.TubeGeometry(c, 16, rad, 4), '#1A1438', 0, 0, 0, { ink: false, unlit: true });
+    put(new THREE.TubeGeometry(c, 16, rad, 4), '#1A1438', 0, 0, 0, { mat: 'rubber', ink: false, unlit: true });
   };
   const lampBulbs = [], lampPools = [];
   poles.forEach(([px, pz], i) => {
     put(cyl(0.07, 0.11, 7.6, 8), '#6C6890', px, 3.8, pz, { ink: 0.01, mat: 'metal', matAxis: 'y' });
-    put(box(1.3, 0.08, 0.08), '#6C6890', px, 7.2, pz, { ink: 0.006 });
-    for (const dx of [-0.5, 0, 0.5]) put(cyl(0.03, 0.04, 0.12, 6), PAL.white, px + dx, 7.3, pz, { ink: 0.004 });
-    put(new THREE.TorusGeometry(0.28, 0.035, 5, 14).rotateY(Math.PI / 2), '#1A1438', px, 5.6, pz, { s: [1, 0.6, 1], ink: false, unlit: true });   // coiled slack
-    put(new THREE.TorusGeometry(0.2, 0.03, 5, 14).rotateY(Math.PI / 2), '#1A1438', px, 5.25, pz, { ink: false, unlit: true });
+    put(box(1.3, 0.08, 0.08), '#6C6890', px, 7.2, pz, { mat: 'steel', ink: 0.006 });
+    for (const dx of [-0.5, 0, 0.5]) put(cyl(0.03, 0.04, 0.12, 6), PAL.white, px + dx, 7.3, pz, { mat: 'glaze', ink: 0.004 });
+    put(new THREE.TorusGeometry(0.28, 0.035, 5, 14).rotateY(Math.PI / 2), '#1A1438', px, 5.6, pz, { mat: 'rubber', s: [1, 0.6, 1], ink: false, unlit: true });   // coiled slack
+    put(new THREE.TorusGeometry(0.2, 0.03, 5, 14).rotateY(Math.PI / 2), '#1A1438', px, 5.25, pz, { mat: 'rubber', ink: false, unlit: true });
     solid(px - 0.14, pz - 0.14, px + 0.14, pz + 0.14);
-    if (i === 2) { put(box(0.5, 0.8, 0.5), '#7C80A8', px - 0.35, 5.3, pz, { ink: 0.01, mat: 'metal' }); put(box(0.15, 0.3, 0.6), '#5A5480', px - 0.35, 4.75, pz, { ink: 0.006 }); }
+    if (i === 2) { put(box(0.5, 0.8, 0.5), '#7C80A8', px - 0.35, 5.3, pz, { ink: 0.01, mat: 'metal' }); put(box(0.15, 0.3, 0.6), '#5A5480', px - 0.35, 4.75, pz, { mat: 'metal', ink: 0.006 }); }
     const dir = px < LX ? 1 : -1;                                                   // bracket lamp reaching over the lane
-    put(cyl(0.025, 0.025, 1.3, 6), '#6C6890', px + dir * 0.6, 5.2, pz, { rz: Math.PI / 2 - dir * 0.15, ink: 0.005 });
-    put(new THREE.ConeGeometry(0.22, 0.18, 10, 1, true), '#3A3458', px + dir * 1.2, 5.25, pz, { ink: 0.008 });
+    put(cyl(0.025, 0.025, 1.3, 6), '#6C6890', px + dir * 0.6, 5.2, pz, { mat: 'steel', rz: Math.PI / 2 - dir * 0.15, ink: 0.005 });
+    put(new THREE.ConeGeometry(0.22, 0.18, 10, 1, true), '#3A3458', px + dir * 1.2, 5.25, pz, { mat: 'metal', ink: 0.008 });
     const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), toon('#D8D2C0', { unlit: true })); bulb.position.set(px + dir * 1.2, 5.12, pz); bulb.userData.phys = 'none'; g.add(bulb); lampBulbs.push(bulb);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(2.1, 24), new THREE.MeshBasicMaterial({ color: '#FFB347', transparent: true, opacity: 0.22, depthWrite: false }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(px + dir * 1.4, 0.015, pz); pool.visible = false; pool.userData.phys = 'none'; g.add(pool); lampPools.push(pool);
@@ -467,7 +467,7 @@ export function buildCity({ solid, embed = null }) {
     const c = wires[wires.length - 1];
     for (let i = 1; i < 16; i++) {
       const p = c.getPointAt(i / 16), f = new THREE.Group(); f.position.copy(p);
-      const fl = mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.13, 0, 0), new THREE.Vector3(0.13, 0, 0), new THREE.Vector3(0, -0.3, 0)]).setIndex([0, 2, 1]), [PAL.mag, PAL.spiral, PAL.teal, PAL.orange, PAL.blue][i % 5], { ink: false });
+      const fl = mesh(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-0.13, 0, 0), new THREE.Vector3(0.13, 0, 0), new THREE.Vector3(0, -0.3, 0)]).setIndex([0, 2, 1]), [PAL.mag, PAL.spiral, PAL.teal, PAL.orange, PAL.blue][i % 5], { mat: 'leaf', ink: false });
       fl.geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2)); fl.geometry.computeVertexNormals();
       fl.material.side = THREE.DoubleSide; f.rotation.y = Math.atan2(b.x - a.x, b.z - a.z) - Math.PI / 2;
       f.add(fl); fl.userData.phys = 'none'; g.add(f); sway.push({ o: f, ph: i * 0.7, amp: 0.25, ax: 'x' });
@@ -487,7 +487,7 @@ export function buildCity({ solid, embed = null }) {
   // ---- grass in the cracks: along both feet, round the platform, at pole bases
   const tuft = (x, z, k = 1) => {
     for (let i = 0; i < 5; i++) put(new THREE.ConeGeometry(0.025 * k, (0.16 + r() * 0.14) * k, 4), r() < 0.5 ? PAL.green : '#7BC46A', x + (r() - 0.5) * 0.14, 0.08 * k, z + (r() - 0.5) * 0.14,
-      { rx: (r() - 0.5) * 0.7, rz: (r() - 0.5) * 0.7, ink: false, shade: 0.35 });
+      { mat: 'leaf', rx: (r() - 0.5) * 0.7, rz: (r() - 0.5) * 0.7, ink: false, shade: 0.35 });
   };
   for (let z = NZ + 0.6; z < SZ; z += 0.7 + r() * 1.6) { if (r() < 0.6) tuft(WX + 0.48, z); if (r() < 0.6) tuft(EX - 0.48, z); }
   for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; tuft(TX + Math.cos(a) * 1.5, TZ + Math.sin(a) * 1.5, 1.3); }
@@ -499,13 +499,13 @@ export function buildCity({ solid, embed = null }) {
   // chai: a wooden cart in front of the shop, stove + kettle, glass jars, kulhad stack; stools and a bench
   const cx = WX + 1.0, cz = cafe.z - 0.6;
   put(box(0.8, 0.9, 1.6), PAL.wood, cx, 0.45, cz, { ink: 0.012, mat: 'wood', matAxis: 'z' });
-  put(box(0.86, 0.05, 1.66), tone(PAL.wood, -0.3), cx, 0.92, cz, { ink: 0.008 });
-  put(cyl(0.16, 0.18, 0.12, 12), '#3A3458', cx, 1.0, cz - 0.4, { ink: 0.006 });
+  put(box(0.86, 0.05, 1.66), tone(PAL.wood, -0.3), cx, 0.92, cz, { mat: 'wood', ink: 0.008 });
+  put(cyl(0.16, 0.18, 0.12, 12), '#3A3458', cx, 1.0, cz - 0.4, { mat: 'metal', ink: 0.006 });
   put(cyl(0.11, 0.14, 0.2, 12), '#B9BCD6', cx, 1.16, cz - 0.4, { ink: 0.008, mat: 'metal' });
-  put(cyl(0.02, 0.02, 0.12, 6), '#B9BCD6', cx + 0.12, 1.22, cz - 0.4, { rz: -0.9, ink: 0.004 });
+  put(cyl(0.02, 0.02, 0.12, 6), '#B9BCD6', cx + 0.12, 1.22, cz - 0.4, { mat: 'metal', rz: -0.9, ink: 0.004 });
   const flame = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 8), toon('#5FB2F0', { unlit: true })); flame.position.set(cx, 1.0 + 0.05, cz - 0.4); flame.userData.phys = 'none'; g.add(flame);
-  for (let k = 0; k < 3; k++) { put(cyl(0.09, 0.09, 0.22, 10), '#B6E3FB', cx - 0.1, 1.06, cz + 0.05 + k * 0.22, { ink: 0.006 }); put(cyl(0.095, 0.095, 0.04, 10), PAL.red, cx - 0.1, 1.19, cz + 0.05 + k * 0.22, { ink: 0.004 }); }
-  for (let k = 0; k < 5; k++) put(cyl(0.035, 0.025, 0.07, 8), PAL.wood, cx + 0.22, 0.97 + k * 0.065, cz + 0.55, { ink: 0.003 });
+  for (let k = 0; k < 3; k++) { put(cyl(0.09, 0.09, 0.22, 10), '#B6E3FB', cx - 0.1, 1.06, cz + 0.05 + k * 0.22, { mat: 'glass', ink: 0.006 }); put(cyl(0.095, 0.095, 0.04, 10), PAL.red, cx - 0.1, 1.19, cz + 0.05 + k * 0.22, { mat: 'plastic', ink: 0.004 }); }
+  for (let k = 0; k < 5; k++) put(cyl(0.035, 0.025, 0.07, 8), PAL.wood, cx + 0.22, 0.97 + k * 0.065, cz + 0.55, { mat: 'wood', ink: 0.003 });
   solid(cx - 0.45, cz - 0.85, cx + 0.45, cz + 0.85);
   const stools = [[cx + 1.2, cz - 0.6, PAL.red], [cx + 1.3, cz + 0.4, PAL.blue], [cx + 1.0, cz + 1.5, PAL.red]];
   for (const [sxp, szp, col] of stools) {
@@ -513,81 +513,81 @@ export function buildCity({ solid, embed = null }) {
     solid(sxp - 0.18, szp - 0.18, sxp + 0.18, szp + 0.18);
   }
   put(box(0.5, 0.06, 1.5), PAL.wood, WX + 0.75, 0.45, cafe.z + 1.9, { ink: 0.01, mat: 'wood', matAxis: 'z' });
-  for (const dz of [-0.6, 0.6]) put(box(0.4, 0.42, 0.06), tone(PAL.wood, -0.25), WX + 0.75, 0.21, cafe.z + 1.9 + dz, { ink: 0.006 });
+  for (const dz of [-0.6, 0.6]) put(box(0.4, 0.42, 0.06), tone(PAL.wood, -0.25), WX + 0.75, 0.21, cafe.z + 1.9 + dz, { mat: 'wood', ink: 0.006 });
   solid(WX + 0.5, cafe.z + 1.15, WX + 1.0, cafe.z + 2.65);
   // record shop: crates of records on the step, a poster board
   for (let k = 0; k < 3; k++) {
     const rx = EX - 0.75, rz = rec.z - 1.6 + k * 1.1;
     put(box(0.5, 0.36, 0.5), PAL.wood, rx, 0.18, rz, { ink: 0.01, mat: 'wood' });
-    for (let j = 0; j < 7; j++) put(box(0.32, 0.32, 0.012), [PAL.mag, PAL.spiral, PAL.teal, PAL.blue, PAL.orange, PAL.ink, PAL.lav][(j + k * 2) % 7], rx, 0.4, rz - 0.18 + j * 0.055, { rx: -0.25, ink: 0.003 });
+    for (let j = 0; j < 7; j++) put(box(0.32, 0.32, 0.012), [PAL.mag, PAL.spiral, PAL.teal, PAL.blue, PAL.orange, PAL.ink, PAL.lav][(j + k * 2) % 7], rx, 0.4, rz - 0.18 + j * 0.055, { mat: 'paper', rx: -0.25, ink: 0.003 });
     solid(rx - 0.26, rz - 0.26, rx + 0.26, rz + 0.26);
   }
-  put(box(0.06, 1.2, 0.8), PAL.ink, EX - 0.4, 0.9, rec.z + 2.1, { rz: 0.15, ink: false });
-  put(box(0.02, 1.0, 0.65), PAL.spiral, EX - 0.48, 0.95, rec.z + 2.1, { rz: 0.15, ink: 0.004 });
+  put(box(0.06, 1.2, 0.8), PAL.ink, EX - 0.4, 0.9, rec.z + 2.1, { mat: 'wood', rz: 0.15, ink: false });
+  put(box(0.02, 1.0, 0.65), PAL.spiral, EX - 0.48, 0.95, rec.z + 2.1, { mat: 'paper', rz: 0.15, ink: 0.004 });
   // paper + pigment: a table of pigment heaps in steel bowls, rolls of paper
   const tx = WX + 0.8, tz = art.z - 0.7;
   put(box(0.7, 0.75, 1.6), tone(PAL.wood, -0.1), tx, 0.375, tz, { ink: 0.01, mat: 'wood', matAxis: 'z' });
   ['#FF2E4A', '#F6E27A', '#2E3BDB', '#E0368F', '#3FC1B0', '#F2643A'].forEach((col, k) => {
     const bz = tz - 0.6 + (k % 3) * 0.6, bxp = tx + (k < 3 ? -0.15 : 0.17);
     put(cyl(0.14, 0.1, 0.07, 12), '#B9BCD6', bxp, 0.79, bz, { ink: 0.004, mat: 'metal' });
-    put(new THREE.ConeGeometry(0.13, 0.16, 12), col, bxp, 0.9, bz, { ink: 0.005 });
+    put(new THREE.ConeGeometry(0.13, 0.16, 12), col, bxp, 0.9, bz, { mat: 'soil', ink: 0.005 });
   });
   solid(tx - 0.36, tz - 0.81, tx + 0.36, tz + 0.81);
-  for (let k = 0; k < 4; k++) put(cyl(0.07, 0.07, 1.1, 10), [PAL.white, PAL.paper, PAL.lav, PAL.cream][k], WX + 0.35, 0.55, art.z + 0.9 + k * 0.16, { rz: 0.18, ink: 0.006 });
+  for (let k = 0; k < 4; k++) put(cyl(0.07, 0.07, 1.1, 10), [PAL.white, PAL.paper, PAL.lav, PAL.cream][k], WX + 0.35, 0.55, art.z + 0.9 + k * 0.16, { mat: 'paper', rz: 0.18, ink: 0.006 });
   solid(WX + 0.15, art.z + 0.8, WX + 0.6, art.z + 1.5);
   // blade signs over the three venues
   for (const [v, kind] of [[cafe, 'chai'], [rec, 'vinyl'], [art, 'pigment']]) {
     const fx = v.face[0], sx = fx < LX ? 1 : -1;
-    const s = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.06), toon('#ffffff', { map: bladeTex(kind), shade: 0.3 }));
+    const s = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.06), toon('#ffffff', { mat: 'paint', map: bladeTex(kind), shade: 0.3 }));
     s.position.set(fx + sx * 0.6, 3.7, v.z + 1.4); s.userData.phys = 'none'; g.add(s);
-    put(box(0.9, 0.04, 0.04), PAL.ink, fx + sx * 0.5, 4.12, v.z + 1.4, { ink: false });
+    put(box(0.9, 0.04, 0.04), PAL.ink, fx + sx * 0.5, 4.12, v.z + 1.4, { mat: 'steel', ink: false });
   }
   // paan kiosk at the east mouth: a box on legs with hanging sachet strips
   const kx = EX - 0.75, kz = 49.6;
-  put(box(1.0, 1.0, 1.5), '#2E9E5B', kx, 0.8, kz, { ink: 0.012 });
-  put(box(1.2, 0.08, 1.8), PAL.ink, kx, 2.3, kz, { ink: 0.008 });
-  for (const dz of [-0.7, 0.7]) put(box(0.05, 1.0, 0.05), PAL.ink, kx - 0.45, 1.8, kz + dz, { ink: false });
-  for (let k = 0; k < 7; k++) put(box(0.01, 0.55, 0.1), [PAL.red, PAL.spiral, PAL.mag, PAL.teal][k % 4], kx - 0.5, 1.95, kz - 0.55 + k * 0.18, { ink: 0.003 });
+  put(box(1.0, 1.0, 1.5), '#2E9E5B', kx, 0.8, kz, { mat: 'paint', ink: 0.012 });
+  put(box(1.2, 0.08, 1.8), PAL.ink, kx, 2.3, kz, { mat: 'steel', ink: 0.008 });
+  for (const dz of [-0.7, 0.7]) put(box(0.05, 1.0, 0.05), PAL.ink, kx - 0.45, 1.8, kz + dz, { mat: 'steel', ink: false });
+  for (let k = 0; k < 7; k++) put(box(0.01, 0.55, 0.1), [PAL.red, PAL.spiral, PAL.mag, PAL.teal][k % 4], kx - 0.5, 1.95, kz - 0.55 + k * 0.18, { mat: 'paper', ink: 0.003 });
   solid(kx - 0.55, kz - 0.8, kx + 0.55, kz + 0.8);
   // sabzi cart (thela): planks on two bicycle wheels, heaps of veg
   const vx = EX - 1.0, vz = 41.0;
   put(box(0.9, 0.08, 1.9), PAL.wood, vx, 0.75, vz, { ink: 0.01, mat: 'wood', matAxis: 'z' });
-  for (const dz of [-0.9, 0.9]) put(box(0.04, 0.12, 0.04), PAL.wood, vx, 0.85, vz + dz, { ink: false });
-  for (const sxx of [-1, 1]) { put(new THREE.TorusGeometry(0.33, 0.025, 6, 20).rotateY(Math.PI / 2), PAL.ink, vx + sxx * 0.47, 0.38, vz, { ink: false, unlit: true });
-    for (let k = 0; k < 4; k++) put(box(0.01, 0.64, 0.01), '#7C80A8', vx + sxx * 0.47, 0.38, vz, { rx: k * 0.785, ink: false }); }
+  for (const dz of [-0.9, 0.9]) put(box(0.04, 0.12, 0.04), PAL.wood, vx, 0.85, vz + dz, { mat: 'wood', ink: false });
+  for (const sxx of [-1, 1]) { put(new THREE.TorusGeometry(0.33, 0.025, 6, 20).rotateY(Math.PI / 2), PAL.ink, vx + sxx * 0.47, 0.38, vz, { mat: 'rubber', ink: false, unlit: true });
+    for (let k = 0; k < 4; k++) put(box(0.01, 0.64, 0.01), '#7C80A8', vx + sxx * 0.47, 0.38, vz, { mat: 'steel', rx: k * 0.785, ink: false }); }
   [[PAL.red, -0.6], [PAL.green, 0], ['#C46BB0', 0.6]].forEach(([col, dz]) => {
-    for (let k = 0; k < 9; k++) put(new THREE.SphereGeometry(0.06 + r() * 0.02, 8, 6), col, vx + (r() - 0.5) * 0.6, 0.86 + (k < 5 ? 0 : 0.08), vz + dz + (r() - 0.5) * 0.4, { ink: 0.004 });
+    for (let k = 0; k < 9; k++) put(new THREE.SphereGeometry(0.06 + r() * 0.02, 8, 6), col, vx + (r() - 0.5) * 0.6, 0.86 + (k < 5 ? 0 : 0.08), vz + dz + (r() - 0.5) * 0.4, { mat: 'fruit', ink: 0.004 });
   });
   solid(vx - 0.5, vz - 0.95, vx + 0.5, vz + 0.95);
   // two scooters and a cycle parked along the east foot
   const scooter = (x, z, col, ang) => {
-    const o = { ry: ang, ink: 0.008 };
+    const o = { mat: 'paint', ry: ang, ink: 0.008 };
     const P = (dx, dy, dz) => [x + Math.sin(ang) * dz + Math.cos(ang) * dx, dy, z + Math.cos(ang) * dz - Math.sin(ang) * dx];
     put(box(0.34, 0.32, 1.1), col, ...P(0, 0.42, 0), o);
     put(box(0.3, 0.12, 0.6), PAL.ink, ...P(0, 0.64, -0.15), o);
     put(box(0.3, 0.6, 0.1), col, ...P(0, 0.62, 0.5), o);
-    put(cyl(0.02, 0.02, 0.55, 6), PAL.ink, ...P(0, 0.98, 0.55), { ry: ang, rz: Math.PI / 2, ink: false });
-    for (const dz of [-0.48, 0.55]) put(cyl(0.2, 0.2, 0.09, 14), '#1A1438', ...P(0, 0.2, dz), { ry: ang, rz: Math.PI / 2, ink: 0.006 });
+    put(cyl(0.02, 0.02, 0.55, 6), PAL.ink, ...P(0, 0.98, 0.55), { mat: 'steel', ry: ang, rz: Math.PI / 2, ink: false });
+    for (const dz of [-0.48, 0.55]) put(cyl(0.2, 0.2, 0.09, 14), '#1A1438', ...P(0, 0.2, dz), { mat: 'rubber', ry: ang, rz: Math.PI / 2, ink: 0.006 });
     const [sx1, , sz1] = P(0, 0, 0); solid(sx1 - 0.45, sz1 - 0.65, sx1 + 0.45, sz1 + 0.65);
   };
   scooter(EX - 0.9, 30.9, '#F2643A', 0.15); scooter(EX - 0.95, 44.6, '#7FA6FF', -0.12); scooter(WX + 0.95, 49.0, PAL.mag, 0.2);
-  for (const sxx of [-1, 1]) put(new THREE.TorusGeometry(0.3, 0.02, 6, 20).rotateY(Math.PI / 2), PAL.ink, WX + 0.5, 0.32, 38.6 + sxx * 0.5, { ink: false, unlit: true });   // cycle on the wall
-  put(cyl(0.02, 0.02, 1.0, 6), PAL.teal, WX + 0.5, 0.55, 38.6, { rx: Math.PI / 2, ink: false });
-  put(cyl(0.02, 0.02, 0.6, 6), PAL.teal, WX + 0.5, 0.5, 38.75, { rx: 0.6, ink: false });
+  for (const sxx of [-1, 1]) put(new THREE.TorusGeometry(0.3, 0.02, 6, 20).rotateY(Math.PI / 2), PAL.ink, WX + 0.5, 0.32, 38.6 + sxx * 0.5, { mat: 'rubber', ink: false, unlit: true });   // cycle on the wall
+  put(cyl(0.02, 0.02, 1.0, 6), PAL.teal, WX + 0.5, 0.55, 38.6, { mat: 'steel', rx: Math.PI / 2, ink: false });
+  put(cyl(0.02, 0.02, 0.6, 6), PAL.teal, WX + 0.5, 0.5, 38.75, { mat: 'steel', rx: 0.6, ink: false });
   solid(WX + 0.3, 38.0, WX + 0.7, 39.2);
   // crates, a gas cylinder, a dustbin, pots at the door steps, a little roadside shrine niche of flowers
   for (const [x, z, h] of [[EX - 0.5, 42.8, 2], [WX + 0.55, 51.4, 3]]) { for (let k = 0; k < h; k++) put(box(0.5, 0.3, 0.4), k % 2 ? PAL.blue : PAL.red, x, 0.15 + k * 0.3, z, { ry: k * 0.2, ink: 0.008, mat: 'plastic' }); solid(x - 0.3, z - 0.3, x + 0.3, z + 0.3); }
-  put(cyl(0.15, 0.15, 0.55, 12), PAL.red, WX + 0.55, 0.28, 45.2, { ink: 0.008 }); put(cyl(0.06, 0.08, 0.1, 8), '#7C80A8', WX + 0.55, 0.6, 45.2, { ink: 0.004 });
+  put(cyl(0.15, 0.15, 0.55, 12), PAL.red, WX + 0.55, 0.28, 45.2, { mat: 'steel', ink: 0.008 }); put(cyl(0.06, 0.08, 0.1, 8), '#7C80A8', WX + 0.55, 0.6, 45.2, { mat: 'metal', ink: 0.004 });
   put(cyl(0.22, 0.18, 0.7, 12), PAL.green, EX - 0.5, 0.35, 35.9 - 3.2, { ink: 0.008, mat: 'plastic' });
   solid(EX - 0.75, 32.45, EX - 0.25, 32.95);
   for (const [x, z] of [[WX + 0.4, 25.8], [WX + 0.4, 28.7], [EX - 0.4, 26.2], [EX - 0.4, 29.4], [EX - 0.4, 43.4], [EX - 0.4, 46.9]]) {
     put(cyl(0.16, 0.12, 0.3, 8), PAL.wood, x, 0.15, z, { ink: 0.006, mat: 'clay' });
     put(new THREE.IcosahedronGeometry(0.22, 0), r() < 0.5 ? PAL.green : PAL.greenD, x, 0.45, z, { ink: 0.006, mat: 'leaf' });
-    put(new THREE.SphereGeometry(0.04, 6, 5), r() < 0.5 ? PAL.mag : PAL.spiral, x + 0.1, 0.55, z + 0.05, { ink: false });
+    put(new THREE.SphereGeometry(0.04, 6, 5), r() < 0.5 ? PAL.mag : PAL.spiral, x + 0.1, 0.55, z + 0.05, { mat: 'leaf', ink: false });
     solid(x - 0.17, z - 0.17, x + 0.17, z + 0.17);
   }
   // bollards at the south mouth, the cross street beyond
-  for (let x = WX + 0.6; x <= EX - 0.5; x += 1.1) { if (Math.abs(x - LX) < 0.6) continue; put(cyl(0.1, 0.12, 0.8, 10), x % 2.2 < 1.1 ? PAL.spiral : PAL.ink, x, 0.4, SZ + 0.4, { ink: 0.008 }); if (embed) solid(x - 0.14, SZ + 0.26, x + 0.14, SZ + 0.54); }
+  for (let x = WX + 0.6; x <= EX - 0.5; x += 1.1) { if (Math.abs(x - LX) < 0.6) continue; put(cyl(0.1, 0.12, 0.8, 10), x % 2.2 < 1.1 ? PAL.spiral : PAL.ink, x, 0.4, SZ + 0.4, { mat: 'paint', ink: 0.008 }); if (embed) solid(x - 0.14, SZ + 0.26, x + 0.14, SZ + 0.54); }
   if (!embed) solid(X0, SZ + 0.25, X1, SZ + 0.6);
   if (!embed) { const bd = new THREE.Mesh(new THREE.PlaneGeometry(40, 10), toon('#ffffff', { map: backdropTex(), unlit: true }));
   bd.position.set(LX, 5, 56.2); bd.rotation.y = Math.PI; bd.userData.phys = 'none'; g.add(bd); }
@@ -613,7 +613,7 @@ export function buildCity({ solid, embed = null }) {
     for (let i = 0; i < n; i++) {
       const z = L.z0 + (i + 0.5) * (L.z1 - L.z0) / n, piv = new THREE.Group(); piv.position.set(L.x, L.y, z);
       const kind = r(), w = kind < 0.4 ? 0.3 : 0.38, h = kind < 0.4 ? 0.7 : 0.45;
-      const cl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon([PAL.mag, PAL.spiral, PAL.white, PAL.teal, PAL.orange, '#7FA6FF', PAL.red][Math.floor(r() * 7)], { shade: 0.3 }));
+      const cl = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon([PAL.mag, PAL.spiral, PAL.white, PAL.teal, PAL.orange, '#7FA6FF', PAL.red][Math.floor(r() * 7)], { mat: 'fabric', shade: 0.3 }));
       cl.material.side = THREE.DoubleSide; cl.rotation.y = Math.PI / 2; cl.position.y = -h / 2; cl.userData.phys = 'none';
       piv.add(cl); g.add(piv); sway.push({ o: piv, ph: r() * 6, amp: 0.18 * -L.sx, ax: 'z', gust: true });
     }
@@ -654,7 +654,7 @@ export function buildCity({ solid, embed = null }) {
     rider.set('upperarmL', 0.9, 0, 0.1); rider.set('upperarmR', 0.9, 0, -0.1); rider.set('forearmL', 0.3); rider.set('forearmR', 0.3);
     traffic.find(t => !t.auto)?.v.add(rider.g);
   });
-  const rstool = mesh(cyl(0.17, 0.2, 0.42, 10), PAL.red, { ink: 0.008 }); rstool.position.set(EX - 1.2, 0.21, rec.z + 0.2); g.add(rstool);
+  const rstool = mesh(cyl(0.17, 0.2, 0.42, 10), PAL.red, { mat: 'plastic', ink: 0.008 }); rstool.position.set(EX - 1.2, 0.21, rec.z + 0.2); g.add(rstool);
   solid(EX - 1.45, rec.z - 0.05, EX - 0.95, rec.z + 0.45);
   solid(WX + 0.1, cz - 0.55, WX + 0.6, cz - 0.05);
 
@@ -666,9 +666,9 @@ export function buildCity({ solid, embed = null }) {
   dogs.push({ d: d2, state: 'idle', t: 2, target: new THREE.Vector3(17.4, 0, 39.0), ph: 0, heading: 0, wag: 0 });
   // a cat on the AC box, tail curling
   const cat = new THREE.Group();
-  const cb = mesh(new THREE.SphereGeometry(0.12, 10, 8), PAL.ink, { ink: 0.006 }); cb.scale.set(0.8, 0.9, 1.3); cb.position.y = 0.1; cat.add(cb);
-  const chd = mesh(new THREE.SphereGeometry(0.075, 10, 8), PAL.ink, { ink: 0.005 }); chd.position.set(0, 0.24, 0.1); cat.add(chd);
-  for (const sxx of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(0.025, 0.06, 4), PAL.ink, { ink: 0.003 }); e.position.set(sxx * 0.04, 0.31, 0.1); cat.add(e);
+  const cb = mesh(new THREE.SphereGeometry(0.12, 10, 8), PAL.ink, { mat: 'hair', ink: 0.006 }); cb.scale.set(0.8, 0.9, 1.3); cb.position.y = 0.1; cat.add(cb);
+  const chd = mesh(new THREE.SphereGeometry(0.075, 10, 8), PAL.ink, { mat: 'hair', ink: 0.005 }); chd.position.set(0, 0.24, 0.1); cat.add(chd);
+  for (const sxx of [-1, 1]) { const e = mesh(new THREE.ConeGeometry(0.025, 0.06, 4), PAL.ink, { mat: 'hair', ink: 0.003 }); e.position.set(sxx * 0.04, 0.31, 0.1); cat.add(e);
     const ey = new THREE.Mesh(new THREE.SphereGeometry(0.012, 6, 5), toon(PAL.spiral, { unlit: true })); ey.position.set(sxx * 0.03, 0.25, 0.165); cat.add(ey); }
   const ctail = limb(cat, 0, 0.06, -0.14); seg(ctail, 0.24, 0.018, 0.012, PAL.ink, 0.003); ctail.rotation.x = -2.5;
   cat.position.set(...ROW.west[2].acAt); cat.rotation.y = Math.PI / 2;   // on the tailor's 2nd-floor AC
@@ -678,9 +678,9 @@ export function buildCity({ solid, embed = null }) {
   const perch = wires[0];
   for (let i = 0; i < 8; i++) {
     const pg = new THREE.Group();
-    const pb = mesh(new THREE.SphereGeometry(0.07, 8, 6), '#8D8FB8', { ink: 0.004 }); pb.scale.set(0.85, 0.85, 1.4); pg.add(pb);
-    const ph = mesh(new THREE.SphereGeometry(0.04, 8, 6), '#5A5480', { ink: 0.003 }); ph.position.set(0, 0.07, 0.08); pg.add(ph);
-    const nk = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), toon(PAL.teal)); nk.position.set(0, 0.04, 0.06); pg.add(nk);
+    const pb = mesh(new THREE.SphereGeometry(0.07, 8, 6), '#8D8FB8', { mat: 'hair', ink: 0.004 }); pb.scale.set(0.85, 0.85, 1.4); pg.add(pb);
+    const ph = mesh(new THREE.SphereGeometry(0.04, 8, 6), '#5A5480', { mat: 'hair', ink: 0.003 }); ph.position.set(0, 0.07, 0.08); pg.add(ph);
+    const nk = new THREE.Mesh(new THREE.SphereGeometry(0.03, 6, 5), toon(PAL.teal, { mat: 'hair' })); nk.position.set(0, 0.04, 0.06); pg.add(nk);
     const home = new THREE.Vector3(TX + 1.6 + r() * 1.4, 0.07, TZ + 1.4 + r() * 1.6);
     pg.position.copy(home); pg.rotation.y = r() * 6.28; g.add(pg);
     pigeons.push({ o: pg, head: ph, home, at: home.clone(), from: home.clone(), to: home.clone(), t: 1, ph: r() * 6, peck: r() * 3, perch: perch.getPointAt(0.25 + i * 0.06).add(V.set(0, 0.07, 0)) });
@@ -691,13 +691,13 @@ export function buildCity({ solid, embed = null }) {
   for (let i = 0; i < (embed ? 0 : 3); i++) {
     const v = new THREE.Group(), auto = i < 2;
     if (auto) {
-      const lo = mesh(box(1.3, 0.7, 2.3), PAL.green, { ink: 0.012 }); lo.position.y = 0.55; v.add(lo);
-      const hiM = mesh(box(1.25, 0.65, 1.9), '#F6E27A', { ink: 0.012 }); hiM.position.set(0, 1.25, -0.1); v.add(hiM);
-      const roof = mesh(box(1.35, 0.1, 2.1), PAL.ink, { ink: 0.008 }); roof.position.set(0, 1.62, -0.05); v.add(roof);
-      for (const [x, z] of [[0, 1.0], [-0.55, -0.8], [0.55, -0.8]]) { const wh = mesh(cyl(0.22, 0.22, 0.12, 12), PAL.ink, { ink: 0.005 }); wh.rotation.z = Math.PI / 2; wh.position.set(x, 0.22, z); v.add(wh); }
+      const lo = mesh(box(1.3, 0.7, 2.3), PAL.green, { mat: 'paint', ink: 0.012 }); lo.position.y = 0.55; v.add(lo);
+      const hiM = mesh(box(1.25, 0.65, 1.9), '#F6E27A', { mat: 'paint', ink: 0.012 }); hiM.position.set(0, 1.25, -0.1); v.add(hiM);
+      const roof = mesh(box(1.35, 0.1, 2.1), PAL.ink, { mat: 'paint', ink: 0.008 }); roof.position.set(0, 1.62, -0.05); v.add(roof);
+      for (const [x, z] of [[0, 1.0], [-0.55, -0.8], [0.55, -0.8]]) { const wh = mesh(cyl(0.22, 0.22, 0.12, 12), PAL.ink, { mat: 'rubber', ink: 0.005 }); wh.rotation.z = Math.PI / 2; wh.position.set(x, 0.22, z); v.add(wh); }
     } else {
-      const bd2 = mesh(box(0.35, 0.5, 1.3), PAL.mag, { ink: 0.01 }); bd2.position.y = 0.5; v.add(bd2);
-      for (const z of [-0.5, 0.5]) { const wh = mesh(cyl(0.22, 0.22, 0.1, 12), PAL.ink, { ink: 0.005 }); wh.rotation.z = Math.PI / 2; wh.position.set(0, 0.22, z); v.add(wh); }
+      const bd2 = mesh(box(0.35, 0.5, 1.3), PAL.mag, { mat: 'paint', ink: 0.01 }); bd2.position.y = 0.5; v.add(bd2);
+      for (const z of [-0.5, 0.5]) { const wh = mesh(cyl(0.22, 0.22, 0.1, 12), PAL.ink, { mat: 'rubber', ink: 0.005 }); wh.rotation.z = Math.PI / 2; wh.position.set(0, 0.22, z); v.add(wh); }
     }
     v.rotation.y = i % 2 ? -Math.PI / 2 : Math.PI / 2;
     v.position.set(i % 2 ? 40 : -4, 0, i % 2 ? 54.9 : 53.6);

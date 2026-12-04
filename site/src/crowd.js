@@ -6,7 +6,7 @@
 //   clothes tee pattern + colours, pants, shoes; kurta / saree / dupatta overlays
 //   motion  his walk gait (player.js) and his seated pose, on their own bones; blink from face-sleep
 // genPerson(seed, overrides) is deterministic: the same seed is the same person.
-import * as THREE from 'three';
+import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -295,7 +295,7 @@ function makePerson0(baseScene, P) {
     if (name === 'ear') o.geometry = morphEar(o.geometry.clone(), morph, P.ears);
     if ((name === 'hair' || name === 'hair_hi') && !hisHair) { o.removeFromParent(); continue; }
     const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : null;
-    o.material = toon(color, { ...opts, map });
+    o.material = toon(color, { mat: BODY_MAT[name], ...opts, map });
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;
@@ -330,12 +330,12 @@ function makePerson0(baseScene, P) {
   }
 
   // ---- rigid add-ons (hair styles, dress overlays, carried things)
-  const add = (f, geo, col, x, y, z, o = {}) => { const m = mesh(geo, col, { ink: o.ink ?? 0.008, shadeCol: shadeOf(col, 0.55), shade: o.shade ?? 0.6 }); m.position.set(x, y, z); if (o.rot) m.rotation.set(...o.rot); if (o.s) m.scale.set(...o.s); f.add(m); return m; };
+  const add = (f, geo, col, x, y, z, o = {}) => { const m = mesh(geo, col, { mat: o.mat ?? 'fabric', ink: o.ink ?? 0.008, shadeCol: shadeOf(col, 0.55), shade: o.shade ?? 0.6 }); m.position.set(x, y, z); if (o.rot) m.rotation.set(...o.rot); if (o.s) m.scale.set(...o.s); f.add(m); return m; };
   const hc = P.hair.col, hs = P.hair.style;
   const SKY = 0.215, SKR = 0.135;                  // skull centre above the head joint, skull radius (model space, metres)
   // the hairstyle: one shell mesh built for this head (creator.js), riding the head
   const hg = hairGeometry(P.hair, P.seed, morph);
-  if (hg) { const m = new THREE.Mesh(hg, toon(hc, { shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m); }
+  if (hg) { const m = new THREE.Mesh(hg, toon(hc, { mat: 'hair', shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m); }
   const cv = P.hair.cover;
   if (cv === 'cap') { add(HF, new THREE.SphereGeometry(SKR * 1.12, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), C.accent, 0, SKY + 0.01, -0.005); add(HF, new THREE.BoxGeometry(0.2, 0.014, 0.12), C.accent, 0, SKY + 0.065, 0.155, { rot: [-0.12, 0, 0] }); }
   if (cv === 'turban') {                           // a wrapped dome: a raised, squashed shell, banded by wraps crossing at the front

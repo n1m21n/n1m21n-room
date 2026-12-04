@@ -7,7 +7,7 @@
 //   tall: true if it would block a window
 //   use: points people use, in item space: { kind: 'sit'|'lie'|'stand'|'open'|'wash'|'cook'|'watch', x, z, face }
 //   make(r, s, c) -> THREE.Group, origin = footprint centre on the floor, back at z = -s.d/2, front facing +z
-import * as THREE from 'three';
+import * as THREE from 'three'; import { MAT_IDS } from '../materials.js';
 import { box, cyl, ball, capsule, at, flatPic, canvasTex } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { rng } from '../seed.js';
@@ -28,7 +28,7 @@ function legs(g, w, d, h, col, r, style = r.pick(['post', 'taper', 'metal'])) {
   }
 }
 const handle = (col = PAL.ink) => box(0.1, 0.018, 0.02, col, { ink: 0.003, mat: 'metal', matAxis: 'x' });
-const knob = (col = PAL.ink) => ball(0.016, col, { ink: 0.003 });
+const knob = (col = PAL.ink) => ball(0.016, col, { mat: 'metal', ink: 0.003 });
 const rot = (o, ax, a) => { o.rotation[ax] = a; return o; };
 
 // a stack of book spines along x, seeded colours and heights
@@ -38,7 +38,7 @@ function books(g, len, y, z, r, c, depth = 0.18) {
     const t = r.range(0.02, 0.05), h = r.range(0.17, 0.27);
     if (r.chance(0.08)) { x += r.range(0.04, 0.1); continue; }                    // a gap
     const col = r.pick([c.accent, c.accent2, c.fabric, c.fabric2, PAL.white, PAL.ink, PAL.spiral, PAL.teal]);
-    const b = box(t, h, depth * r.range(0.8, 1), col, { ink: 0.003 });
+    const b = box(t, h, depth * r.range(0.8, 1), col, { mat: 'paper', ink: 0.003 });
     b.position.set(x + t / 2, y + h / 2, z); if (r.chance(0.07)) b.rotation.z = 0.25;
     g.add(b); x += t + 0.002;
   }
@@ -89,10 +89,10 @@ export const FURN = {
       g.add(at(handle(), 0, s.h - 0.13, s.d / 2 + 0.01));
       if (r.chance(0.75)) {                                                     // bedside lamp
         g.add(at(cyl(0.05, 0.07, 0.04, c.accent, glaze, 14), -s.w * 0.15, s.h + 0.02, -0.04));
-        g.add(at(cyl(0.01, 0.01, 0.22, PAL.ink, { ink: false }, 6), -s.w * 0.15, s.h + 0.15, -0.04));
+        g.add(at(cyl(0.01, 0.01, 0.22, PAL.ink, { mat: 'metal', ink: false }, 6), -s.w * 0.15, s.h + 0.15, -0.04));
         g.add(at(cyl(0.07, 0.12, 0.15, r.pick([PAL.cream, PAL.white, c.accent2]), fab, 16), -s.w * 0.15, s.h + 0.3, -0.04));
       }
-      if (r.chance(0.5)) g.add(at(box(0.14, 0.03, 0.2, r.pick([c.accent, PAL.blue, PAL.red]), { ink: 0.003 }), s.w * 0.18, s.h + 0.015, 0.03, 0.3));
+      if (r.chance(0.5)) g.add(at(box(0.14, 0.03, 0.2, r.pick([c.accent, PAL.blue, PAL.red]), { mat: 'paper', ink: 0.003 }), s.w * 0.18, s.h + 0.015, 0.03, 0.3));
       return g;
     },
   },
@@ -102,12 +102,12 @@ export const FURN = {
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick([c.wood, PAL.white, c.wall2, c.accent2]), o = col === c.wood ? wood(col, 'y') : paint('y');
       g.add(at(box(s.w, s.h - 0.06, s.d, col, o), 0, (s.h - 0.06) / 2 + 0.06, 0));
-      g.add(at(box(s.w - 0.04, 0.06, s.d - 0.04, PAL.ink, { ink: false }), 0, 0.03, 0));
+      g.add(at(box(s.w - 0.04, 0.06, s.d - 0.04, PAL.ink, { mat: 'wood', ink: false }), 0, 0.03, 0));
       const n = s.w > 1.4 ? 3 : 2, dw = s.w / n, mirror = r.chance(0.4) ? r.int(0, n - 1) : -1;
       for (let i = 0; i < n; i++) {
         const x = -s.w / 2 + dw * (i + 0.5);
-        g.add(at(box(0.012, s.h - 0.16, 0.01, PAL.ink, { ink: false }), x + dw / 2, s.h / 2 + 0.03, s.d / 2 + 0.002));
-        if (i === mirror) g.add(at(box(dw * 0.7, s.h * 0.62, 0.01, '#CFE3F7', { ink: 0.004 }), x, s.h * 0.55, s.d / 2 + 0.006));
+        g.add(at(box(0.012, s.h - 0.16, 0.01, PAL.ink, { mat: 'metal', ink: false }), x + dw / 2, s.h / 2 + 0.03, s.d / 2 + 0.002));
+        if (i === mirror) g.add(at(box(dw * 0.7, s.h * 0.62, 0.01, '#CFE3F7', { mat: 'glass', ink: 0.004 }), x, s.h * 0.55, s.d / 2 + 0.006));
         const hx = x + (i % 2 ? -1 : 1) * dw * 0.38; g.add(at(box(0.02, 0.22, 0.03, PAL.ink, { ink: 0.003, mat: 'metal' }), hx, s.h * 0.52, s.d / 2 + 0.02));
       }
       return g;
@@ -119,9 +119,9 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([c.wood, c.accent2, PAL.white, c.wall2]);
       g.add(at(box(s.w, s.h - 0.1, s.d, col, wood(col)), 0, (s.h - 0.1) / 2 + 0.1, 0)); legs(g, s.w, s.d, 0.1, col, r, 'taper');
       const n = r.int(3, 4), dh = (s.h - 0.14) / n;
-      for (let i = 0; i < n; i++) { const y = 0.12 + dh * (i + 0.5); g.add(at(box(s.w - 0.04, 0.008, 0.01, PAL.ink, { ink: false }), 0, 0.12 + dh * i, s.d / 2 + 0.003)); g.add(at(handle(), 0, y, s.d / 2 + 0.01)); }
+      for (let i = 0; i < n; i++) { const y = 0.12 + dh * (i + 0.5); g.add(at(box(s.w - 0.04, 0.008, 0.01, PAL.ink, { mat: 'wood', ink: false }), 0, 0.12 + dh * i, s.d / 2 + 0.003)); g.add(at(handle(), 0, y, s.d / 2 + 0.01)); }
       if (r.chance(0.6)) g.add(at(cyl(0.05, 0.04, 0.16, c.pot, glaze, 12), s.w * 0.3, s.h + 0.08, 0));
-      if (r.chance(0.5)) { const t = artTex(r, c, 128, 160), p = flatPic(0.24, 0.3, t); g.add(at(box(0.28, 0.34, 0.02, c.trim, { ink: 0.004 }), -s.w * 0.2, s.h + 0.17, -s.d * 0.2, 0)); g.add(at(p, -s.w * 0.2, s.h + 0.17, -s.d * 0.2 + 0.012)); g.children.at(-2).rotation.x = -0.12; p.rotation.x = -0.12; }
+      if (r.chance(0.5)) { const t = artTex(r, c, 128, 160), p = flatPic(0.24, 0.3, t); g.add(at(box(0.28, 0.34, 0.02, c.trim, { mat: 'wood', ink: 0.004 }), -s.w * 0.2, s.h + 0.17, -s.d * 0.2, 0)); g.add(at(p, -s.w * 0.2, s.h + 0.17, -s.d * 0.2 + 0.012)); g.children.at(-2).rotation.x = -0.12; p.rotation.x = -0.12; }
       return g;
     },
   },
@@ -164,7 +164,7 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([c.wood, c.accent2, PAL.white, PAL.ink]);
       if (r.chance(0.3)) { g.add(at(cyl(s.d / 2 + 0.1, s.d / 2 + 0.1, 0.04, col, wood(col), 28), 0, s.h - 0.02, 0)); g.add(at(cyl(0.05, 0.12, s.h - 0.04, PAL.ink, met(), 12), 0, (s.h - 0.04) / 2, 0)); }
       else { g.add(at(box(s.w, 0.04, s.d, col, wood(col)), 0, s.h - 0.02, 0)); legs(g, s.w, s.d, s.h - 0.04, col, r); if (r.chance(0.5)) g.add(at(box(s.w - 0.1, 0.02, s.d - 0.1, col, wood(col)), 0, 0.12, 0)); }
-      if (r.chance(0.6)) g.add(at(box(0.22, 0.04, 0.16, r.pick([c.accent, PAL.blue, PAL.spiral]), { ink: 0.003 }), -0.12, s.h + 0.02, 0, 0.3));
+      if (r.chance(0.6)) g.add(at(box(0.22, 0.04, 0.16, r.pick([c.accent, PAL.blue, PAL.spiral]), { mat: 'paper', ink: 0.003 }), -0.12, s.h + 0.02, 0, 0.3));
       if (r.chance(0.6)) g.add(at(cyl(0.04, 0.035, 0.09, r.pick([PAL.white, c.accent2]), glaze, 12), 0.18, s.h + 0.045, 0.05));
       return g;
     },
@@ -175,7 +175,7 @@ export const FURN = {
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick([c.wood, PAL.white, PAL.ink, c.accent2]);
       g.add(at(box(s.w, s.h - 0.08, s.d, col, wood(col)), 0, (s.h - 0.08) / 2 + 0.08, 0)); legs(g, s.w, s.d, 0.08, PAL.ink, r, 'metal');
-      for (let i = 1; i < 3; i++) g.add(at(box(0.008, s.h - 0.14, 0.01, PAL.ink, { ink: false }), -s.w / 2 + s.w * i / 3, s.h / 2 + 0.04, s.d / 2 + 0.003));
+      for (let i = 1; i < 3; i++) g.add(at(box(0.008, s.h - 0.14, 0.01, PAL.ink, { mat: 'metal', ink: false }), -s.w / 2 + s.w * i / 3, s.h / 2 + 0.04, s.d / 2 + 0.003));
       const tw = Math.min(s.w * 0.8, r.range(0.9, 1.3)), th = tw * 0.58;
       g.add(at(box(tw, th, 0.04, PAL.ink, plas), 0, s.h + 0.08 + th / 2, -0.05));
       g.add(at(box(tw - 0.04, th - 0.04, 0.005, r.pick(['#211560', '#2A1A9E', '#140B52']), { ink: false, unlit: true }), 0, s.h + 0.08 + th / 2, -0.028));
@@ -220,7 +220,7 @@ export const FURN = {
         if (k === 'circle') { g.beginPath(); g.ellipse(w / 2, h / 2, w * 0.35, h * 0.35, 0, 0, 7); g.fill(); }
       }, false);
       const g = new THREE.Group(), m = flatPic(s.w, s.d, tex); m.rotation.x = -Math.PI / 2; m.position.y = 0.006;
-      m.material = m.material.clone(); m.material.uniforms.uUnlit.value = 0;          // a rug takes the room light
+      m.material = m.material.clone(); m.material.uniforms.uUnlit.value = 0; m.material.uniforms.uMat.value = MAT_IDS.fabric;   // a rug takes the room light
       g.add(m); return g;
     },
   },
@@ -249,7 +249,7 @@ export const FURN = {
     size: { w: [0.4, 1.0], d: 0.04, h: [0.5, 0.9] }, place: 'hang', at: [1.35, 1.7], clear: 0,
     make(r, s, c) {
       const g = new THREE.Group(), tex = artTex(r, c, 256, Math.round(256 * s.h / s.w));
-      g.add(at(box(s.w, s.h, 0.03, r.pick([c.trim, PAL.ink, c.wood, PAL.white]), { ink: 0.005 }), 0, 0, 0));
+      g.add(at(box(s.w, s.h, 0.03, r.pick([c.trim, PAL.ink, c.wood, PAL.white]), { mat: 'paper', ink: 0.005 }), 0, 0, 0));
       const p = flatPic(s.w - 0.08, s.h - 0.08, tex); p.position.z = 0.017; g.add(p);
       g.userData.art = p;                                                    // slot: an Infinite Field render can go here
       return g;
@@ -323,9 +323,9 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([PAL.white, c.metal, c.accent, PAL.cream, '#7FA6FF']);
       g.add(at(box(s.w, s.h, s.d, col, { ...F, mat: 'paint', matAxis: 'y' }), 0, s.h / 2, 0));
       const split = s.h * r.range(0.6, 0.7);
-      g.add(at(box(s.w, 0.012, 0.01, PAL.ink, { ink: false }), 0, split, s.d / 2 + 0.003));
-      for (const y of [split + (s.h - split) / 2, split * 0.6]) g.add(at(box(0.025, 0.3, 0.035, c.metal === col ? PAL.ink : c.metal, { ink: 0.003 }), s.w / 2 - 0.07, y, s.d / 2 + 0.02));
-      for (let i = 0; i < r.int(0, 3); i++) g.add(at(box(0.07, 0.07, 0.008, r.pick([PAL.red, PAL.spiral, PAL.teal, PAL.mag]), { ink: 0.002 }), r.range(-0.15, 0.1), split + r.range(0.1, 0.5), s.d / 2 + 0.006, r.jitter(0.3)));   // magnets
+      g.add(at(box(s.w, 0.012, 0.01, PAL.ink, { mat: 'plastic', ink: false }), 0, split, s.d / 2 + 0.003));
+      for (const y of [split + (s.h - split) / 2, split * 0.6]) g.add(at(box(0.025, 0.3, 0.035, c.metal === col ? PAL.ink : c.metal, { mat: 'plastic', ink: 0.003 }), s.w / 2 - 0.07, y, s.d / 2 + 0.02));
+      for (let i = 0; i < r.int(0, 3); i++) g.add(at(box(0.07, 0.07, 0.008, r.pick([PAL.red, PAL.spiral, PAL.teal, PAL.mag]), { mat: 'plastic', ink: 0.002 }), r.range(-0.15, 0.1), split + r.range(0.1, 0.5), s.d / 2 + 0.006, r.jitter(0.3)));   // magnets
       return g;
     },
   },
@@ -335,7 +335,7 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([c.accent2, PAL.white, c.wood, c.wall2]);
       g.add(at(box(s.w, s.h, s.d, col, paint('x')), 0, s.h / 2, 0));
       const n = Math.max(1, Math.round(s.w / 0.5)), dw = s.w / n;
-      for (let i = 0; i < n; i++) { g.add(at(box(0.008, s.h - 0.03, 0.01, PAL.ink, { ink: false }), -s.w / 2 + dw * i, s.h / 2, s.d / 2 + 0.003)); g.add(at(handle(), -s.w / 2 + dw * (i + 0.5), 0.08, s.d / 2 + 0.012)); }
+      for (let i = 0; i < n; i++) { g.add(at(box(0.008, s.h - 0.03, 0.01, PAL.ink, { mat: 'metal', ink: false }), -s.w / 2 + dw * i, s.h / 2, s.d / 2 + 0.003)); g.add(at(handle(), -s.w / 2 + dw * (i + 0.5), 0.08, s.d / 2 + 0.012)); }
       return g;
     },
   },
@@ -349,7 +349,7 @@ export const FURN = {
       g.add(at(ball(0.2, col, glaze, 1, 0.32, 1.3), 0, 0.4, 0.08));
       g.add(at(ball(0.19, r.pick([col, c.accent2, PAL.ink]), glaze, 1, 0.08, 1.25), 0, 0.46, 0.08));
       g.add(at(box(0.38, 0.38, 0.18, col, glaze), 0, 0.62, -s.d / 2 + 0.09));
-      g.add(at(box(0.08, 0.03, 0.04, c.metal, { ink: 0.003 }), 0.08, 0.82, -s.d / 2 + 0.12));
+      g.add(at(box(0.08, 0.03, 0.04, c.metal, { mat: 'metal', ink: 0.003 }), 0.08, 0.82, -s.d / 2 + 0.12));
       return g;
     },
   },
@@ -361,13 +361,13 @@ export const FURN = {
       if (vanity) { const col = r.pick([c.wood, c.accent2, PAL.white]); g.add(at(box(s.w, s.h - 0.15, s.d, col, wood(col)), 0, (s.h - 0.15) / 2 + 0.1, 0)); g.add(at(handle(), 0, s.h - 0.2, s.d / 2 + 0.01)); }
       else g.add(at(cyl(0.08, 0.11, s.h - 0.12, PAL.white, glaze, 14), 0, (s.h - 0.12) / 2, -0.05));
       g.add(at(box(s.w, 0.14, s.d, PAL.white, glaze), 0, s.h - 0.07, 0));
-      g.add(at(cyl(0.16, 0.12, 0.02, '#CFE3F7', { ink: 0.004 }, 18), 0, s.h + 0.001, 0.02));
+      g.add(at(cyl(0.16, 0.12, 0.02, '#CFE3F7', { mat: 'glaze', ink: 0.004 }, 18), 0, s.h + 0.001, 0.02));
       g.add(at(cyl(0.012, 0.012, 0.18, c.metal, met(), 8), 0, s.h + 0.09, -s.d / 2 + 0.08)); g.add(at(box(0.024, 0.024, 0.12, c.metal, met('z')), 0, s.h + 0.17, -s.d / 2 + 0.13));
       // mirror above (hung on the wall behind)
       const mw = Math.min(s.w, r.range(0.45, 0.7)), mh = r.range(0.55, 0.8), round = r.chance(0.4);
       const mg = new THREE.Group(); mg.userData.onWall = true; g.add(mg);
-      if (round) mg.add(rot((at(cyl(mw / 2, mw / 2, 0.02, '#CFE3F7', { ink: 0.006 }, 28), 0, s.h + 0.35 + mw / 2, -s.d / 2 + 0.01)), 'x', Math.PI / 2));
-      else { mg.add(at(box(mw + 0.05, mh + 0.05, 0.02, c.trim, { ink: 0.005 }), 0, s.h + 0.35 + mh / 2, -s.d / 2 + 0.01)); mg.add(at(box(mw, mh, 0.01, '#CFE3F7', { ink: false }), 0, s.h + 0.35 + mh / 2, -s.d / 2 + 0.022)); }
+      if (round) mg.add(rot((at(cyl(mw / 2, mw / 2, 0.02, '#CFE3F7', { mat: 'glass', ink: 0.006 }, 28), 0, s.h + 0.35 + mw / 2, -s.d / 2 + 0.01)), 'x', Math.PI / 2));
+      else { mg.add(at(box(mw + 0.05, mh + 0.05, 0.02, c.trim, { mat: 'wood', ink: 0.005 }), 0, s.h + 0.35 + mh / 2, -s.d / 2 + 0.01)); mg.add(at(box(mw, mh, 0.01, '#CFE3F7', { mat: 'glass', ink: false }), 0, s.h + 0.35 + mh / 2, -s.d / 2 + 0.022)); }
       return g;
     },
   },
@@ -377,7 +377,7 @@ export const FURN = {
     make(r, s, c) {
       const g = new THREE.Group();
       g.add(at(box(s.w, 0.08, s.d, PAL.white, glaze), 0, 0.04, 0));
-      g.add(at(cyl(0.03, 0.03, 0.01, PAL.ink, { ink: false }, 12), 0, 0.085, 0));
+      g.add(at(cyl(0.03, 0.03, 0.01, PAL.ink, { mat: 'metal', ink: false }, 12), 0, 0.085, 0));
       g.add(at(cyl(0.01, 0.01, s.h - 0.1, c.metal, met(), 6), s.w / 2 - 0.08, s.h / 2, -s.d / 2 + 0.05));
       g.add(at(cyl(0.08, 0.06, 0.02, c.metal, met(), 14), s.w / 2 - 0.2, s.h - 0.05, -s.d / 2 + 0.1));
       // curtain on an L rail (front + open side), bunched toward the wall
@@ -393,7 +393,7 @@ export const FURN = {
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick([PAL.white, c.accent2, '#7FA6FF', PAL.white]);
       g.add(at(box(s.w, s.h, s.d, col, glaze), 0, s.h / 2, 0));
-      g.add(at(box(s.w - 0.12, 0.01, s.d - 0.12, '#CFE3F7', { ink: 0.004 }), 0, s.h - 0.06, 0));
+      g.add(at(box(s.w - 0.12, 0.01, s.d - 0.12, '#CFE3F7', { mat: 'glaze', ink: 0.004 }), 0, s.h - 0.06, 0));
       g.add(at(cyl(0.015, 0.015, 0.2, c.metal, met(), 8), -s.w / 2 + 0.12, s.h + 0.1, -s.d / 2 + 0.06));
       return g;
     },
@@ -404,8 +404,8 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, c.metal]);
       g.add(at(box(s.w, s.h, s.d, col, plas), 0, s.h / 2, 0));
       g.add(rot((at(cyl(0.2, 0.2, 0.03, c.metal, met(), 24), 0, s.h * 0.45, s.d / 2 + 0.01)), 'x', Math.PI / 2));
-      g.add(rot((at(cyl(0.15, 0.15, 0.01, '#9AD6FA', { ink: false }, 24), 0, s.h * 0.45, s.d / 2 + 0.027)), 'x', Math.PI / 2));
-      g.add(at(box(s.w - 0.06, 0.08, 0.01, PAL.ink, { ink: false }), 0, s.h - 0.07, s.d / 2 + 0.003));
+      g.add(rot((at(cyl(0.15, 0.15, 0.01, '#9AD6FA', { mat: 'glass', ink: false }, 24), 0, s.h * 0.45, s.d / 2 + 0.027)), 'x', Math.PI / 2));
+      g.add(at(box(s.w - 0.06, 0.08, 0.01, PAL.ink, { mat: 'plastic', ink: false }), 0, s.h - 0.07, s.d / 2 + 0.003));
       return g;
     },
   },
@@ -425,21 +425,21 @@ export function counterRun(r, s, c, extras) {
   const g = new THREE.Group(), col = r.pick([c.accent2, PAL.white, c.wood, c.wall2, c.accent]), top = r.pick([PAL.white, '#C9C2B0', PAL.ink, c.wood, '#E8C6A0']);
   const n = Math.max(1, Math.round(s.w / 0.6)), mw = s.w / n;
   g.add(at(box(s.w, s.h - 0.1, s.d - 0.05, col, paint('x')), 0, (s.h - 0.1) / 2 + 0.1, -0.025));
-  g.add(at(box(s.w - 0.02, 0.1, s.d - 0.1, PAL.ink, { ink: false }), 0, 0.05, -0.05));
+  g.add(at(box(s.w - 0.02, 0.1, s.d - 0.1, PAL.ink, { mat: 'wood', ink: false }), 0, 0.05, -0.05));
   g.add(at(box(s.w + 0.02, 0.04, s.d + 0.02, top, { ...F, mat: top === c.wood ? 'wood' : 'lino' }), 0, s.h - 0.02, 0));
   const slots = r.shuffle([...Array(n).keys()]), used = {};
   for (const e of extras) used[e] = slots.find(i => !Object.values(used).includes(i));
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + mw * (i + 0.5);
-    g.add(at(box(0.008, s.h - 0.16, 0.01, PAL.ink, { ink: false }), -s.w / 2 + mw * i, (s.h - 0.06) / 2 + 0.07, s.d / 2 - 0.045));
+    g.add(at(box(0.008, s.h - 0.16, 0.01, PAL.ink, { mat: 'metal', ink: false }), -s.w / 2 + mw * i, (s.h - 0.06) / 2 + 0.07, s.d / 2 - 0.045));
     if (used.stove === i) {
-      for (const [dx, dz] of [[-0.13, -0.12], [0.13, -0.12], [-0.13, 0.12], [0.13, 0.12]]) g.add(at(cyl(0.07, 0.07, 0.01, PAL.ink, { ink: 0.003 }, 16), x + dx, s.h + 0.005, dz));
-      g.add(at(box(mw - 0.08, s.h * 0.45, 0.01, PAL.ink, { ink: false }), x, s.h * 0.45, s.d / 2 - 0.045));
-      g.add(at(box(mw - 0.16, s.h * 0.3, 0.005, '#2A1A9E', { ink: false }), x, s.h * 0.45, s.d / 2 - 0.038));
-      g.add(at(box(mw * 0.7, 0.025, 0.03, c.metal, { ink: 0.003 }), x, s.h * 0.72, s.d / 2 - 0.02));
+      for (const [dx, dz] of [[-0.13, -0.12], [0.13, -0.12], [-0.13, 0.12], [0.13, 0.12]]) g.add(at(cyl(0.07, 0.07, 0.01, PAL.ink, { mat: 'metal', ink: 0.003 }, 16), x + dx, s.h + 0.005, dz));
+      g.add(at(box(mw - 0.08, s.h * 0.45, 0.01, PAL.ink, { mat: 'glass', ink: false }), x, s.h * 0.45, s.d / 2 - 0.045));
+      g.add(at(box(mw - 0.16, s.h * 0.3, 0.005, '#2A1A9E', { mat: 'glass', ink: false }), x, s.h * 0.45, s.d / 2 - 0.038));
+      g.add(at(box(mw * 0.7, 0.025, 0.03, c.metal, { mat: 'metal', ink: 0.003 }), x, s.h * 0.72, s.d / 2 - 0.02));
       if (r.chance(0.7)) { g.add(at(cyl(0.11, 0.1, 0.12, r.pick([PAL.red, c.metal, PAL.teal, PAL.ink]), met(), 16), x - 0.13, s.h + 0.07, 0.12)); }
     } else if (used.sink === i) {
-      g.add(at(box(mw - 0.14, 0.012, s.d - 0.2, '#CFE3F7', { ink: 0.004 }), x, s.h + 0.002, 0));
+      g.add(at(box(mw - 0.14, 0.012, s.d - 0.2, '#CFE3F7', { mat: 'glass', ink: 0.004 }), x, s.h + 0.002, 0));
       g.add(at(cyl(0.012, 0.012, 0.28, c.metal, met(), 8), x, s.h + 0.14, -s.d / 2 + 0.07)); g.add(at(box(0.024, 0.024, 0.18, c.metal, met('z')), x, s.h + 0.28, -s.d / 2 + 0.15));
       g.add(at(handle(), x, s.h - 0.12, s.d / 2 - 0.035));
     } else {

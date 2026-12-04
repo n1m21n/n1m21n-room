@@ -17,17 +17,17 @@ const TYRE = '#1E1A2E', METAL = '#C9CCD6', DARK = '#2A2A35';
 
 // a rod from a to b (cylinder along its length)
 const up = new THREE.Vector3(0, 1, 0);
-function rod(a, b, r, c, o = { ink: 0.006 }) {
+function rod(a, b, r, c, o = { ink: 0.006, mat: c === METAL ? 'metal' : 'steel' }) {   // bare or painted tube
   const A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), m = cyl(r, r, d.length(), c, o, 8);
   m.position.copy(A).addScaledVector(d, 0.5); m.quaternion.setFromUnitVectors(up, d.normalize()); return m;
 }
 // a wheel: tyre torus + hub + spokes, in a group that spins about local x
 function wheel(R, w, rim, spokes = 0) {
   const g = new THREE.Group();
-  const t = torus(R - w / 2, w / 2, TYRE, { ink: 0.008 }); t.rotation.y = Math.PI / 2; g.add(t);
-  const hub = cyl(R * 0.18, R * 0.18, w * 1.2, rim, { ink: 0.005 }, 10); hub.rotation.z = Math.PI / 2; g.add(hub);
-  if (spokes) for (let k = 0; k < spokes; k++) { const s = box(0.008, R * 1.85, 0.008, METAL, { ink: false }); s.rotation.x = (k / spokes) * Math.PI; g.add(s); }
-  else { const disc = cyl(R * 0.62, R * 0.62, w * 0.9, rim, { ink: 0.005 }, 14); disc.rotation.z = Math.PI / 2; g.add(disc); }
+  const t = torus(R - w / 2, w / 2, TYRE, { mat: 'rubber', ink: 0.008 }); t.rotation.y = Math.PI / 2; g.add(t);
+  const hub = cyl(R * 0.18, R * 0.18, w * 1.2, rim, { mat: 'metal', ink: 0.005 }, 10); hub.rotation.z = Math.PI / 2; g.add(hub);
+  if (spokes) for (let k = 0; k < spokes; k++) { const s = box(0.008, R * 1.85, 0.008, METAL, { mat: 'metal', ink: false }); s.rotation.x = (k / spokes) * Math.PI; g.add(s); }
+  else { const disc = cyl(R * 0.62, R * 0.62, w * 0.9, rim, { mat: 'steel', ink: 0.005 }, 14); disc.rotation.z = Math.PI / 2; g.add(disc); }
   return g;
 }
 export function planVehicle(seed, opts = {}) {
@@ -61,18 +61,18 @@ function bicycle(v, L) {
   g.add(rod(BB, ST, 0.02, c), rod(ST, HT, 0.019, c), rod(BB, HB, 0.022, c), rod(BB, [0, R, -wb / 2], 0.014, c), rod(ST, [0, R, -wb / 2], 0.013, c));
   fork.add(rod([0, 0.48, -0.12], [0, 0, 0], 0.016, METAL), rod([0, 0.48, -0.12], [0, 0.66, -0.16], 0.016, METAL));
   const bar = rod([-0.28, 0.7, -0.2], [0.28, 0.7, -0.2], 0.014, DARK); fork.add(bar);
-  for (const sx of [-1, 1]) fork.add(at(cyl(0.022, 0.022, 0.1, '#141026', { ink: 0.004 }, 8), sx * 0.26, 0.7, -0.2).rotateZ(Math.PI / 2));
+  for (const sx of [-1, 1]) fork.add(at(cyl(0.022, 0.022, 0.1, '#141026', { mat: 'steel', ink: 0.004 }, 8), sx * 0.26, 0.7, -0.2).rotateZ(Math.PI / 2));
   g.add(rod(ST, [0, 0.95, -0.24], 0.013, METAL));
-  g.add(at(box(0.14, 0.05, 0.26, v.seat, { ink: 0.006 }), 0, 0.98, -0.25));
+  g.add(at(box(0.14, 0.05, 0.26, v.seat, { mat: 'plastic', ink: 0.006 }), 0, 0.98, -0.25));
   const crank = new THREE.Group(); crank.position.set(...BB); g.add(crank);
-  crank.add(at(cyl(0.09, 0.09, 0.02, METAL, { ink: 0.004 }, 14), 0.05, 0, 0).rotateZ(Math.PI / 2));
+  crank.add(at(cyl(0.09, 0.09, 0.02, METAL, { mat: 'metal', ink: 0.004 }, 14), 0.05, 0, 0).rotateZ(Math.PI / 2));
   for (const sx of [-1, 1]) {
     const arm = new THREE.Group(); arm.rotation.x = sx > 0 ? 0 : Math.PI; crank.add(arm);
-    arm.add(at(box(0.02, 0.17, 0.025, METAL, { ink: 0.003 }), sx * 0.08, -0.085, 0));
-    arm.add(at(box(0.1, 0.022, 0.06, DARK, { ink: 0.003 }), sx * 0.13, -0.17, 0));
+    arm.add(at(box(0.02, 0.17, 0.025, METAL, { mat: 'metal', ink: 0.003 }), sx * 0.08, -0.085, 0));
+    arm.add(at(box(0.1, 0.022, 0.06, DARK, { mat: 'steel', ink: 0.003 }), sx * 0.13, -0.17, 0));
   }
-  if (v.basket) fork.add(at(box(0.36, 0.22, 0.26, '#E2B07A', { ink: 0.006 }), 0, 0.62, 0.02));
-  g.add(at(box(0.1, 0.04, 0.3, DARK, { ink: 0.004 }), 0, R + 0.38, -wb / 2 - 0.02));   // rear rack
+  if (v.basket) fork.add(at(box(0.36, 0.22, 0.26, '#E2B07A', { mat: 'wood', ink: 0.006 }), 0, 0.62, 0.02));
+  g.add(at(box(0.1, 0.04, 0.3, DARK, { mat: 'steel', ink: 0.004 }), 0, R + 0.38, -wb / 2 - 0.02));   // rear rack
   L.wheels.push({ m: rear, R }, { m: front, R }); L.steer.push(fork); L.crank = crank;
   Object.assign(L, { wb, R, seat: [0, 1.0, -0.25], bars: [[-0.26, 1.36, wb / 2 - 0.36], [0.26, 1.36, wb / 2 - 0.36]], pedal: [0, 0.3, -0.04], crankR: 0.17,
     ride: 'bicycle', maxV: 7.5, acc: 2.2, brake: 6, steerMax: 0.55, radius: 0.45, camDist: 4.6, mass: 1, lean: 0.9 });
@@ -83,16 +83,16 @@ function scooter(v, L) {
   const rear = wheel(R, 0.1, DARK), front = wheel(R, 0.09, DARK);
   rear.position.set(0, R, -wb / 2); g.add(rear);
   const fork = new THREE.Group(); fork.position.set(0, R, wb / 2); g.add(fork); fork.add(front);
-  g.add(at(box(0.36, 0.34, 0.62, c, { ink: 0.008 }), 0, 0.5, -0.36));                      // rear body over the engine
-  g.add(at(box(0.3, 0.07, 0.5, '#2A2A35', { ink: 0.006 }), 0, 0.3, 0.12));                  // floorboard
-  g.add(at(box(0.34, 0.62, 0.16, c, { ink: 0.008 }), 0, 0.64, 0.46).rotateX(-0.25));         // leg shield
-  g.add(at(box(0.3, 0.09, 0.56, v.seat, { ink: 0.006 }), 0, 0.72, -0.32));
-  fork.add(at(box(0.16, 0.2, 0.3, c, { ink: 0.006 }), 0, 0.12, 0.0));                        // front mudguard
+  g.add(at(box(0.36, 0.34, 0.62, c, { mat: 'steel', ink: 0.008 }), 0, 0.5, -0.36));                      // rear body over the engine
+  g.add(at(box(0.3, 0.07, 0.5, '#2A2A35', { mat: 'rubber', ink: 0.006 }), 0, 0.3, 0.12));                  // floorboard
+  g.add(at(box(0.34, 0.62, 0.16, c, { mat: 'steel', ink: 0.008 }), 0, 0.64, 0.46).rotateX(-0.25));         // leg shield
+  g.add(at(box(0.3, 0.09, 0.56, v.seat, { mat: 'plastic', ink: 0.006 }), 0, 0.72, -0.32));
+  fork.add(at(box(0.16, 0.2, 0.3, c, { mat: 'steel', ink: 0.006 }), 0, 0.12, 0.0));                        // front mudguard
   fork.add(rod([0, 0.1, -0.05], [0, 0.82, -0.25], 0.03, METAL));
-  fork.add(at(box(0.62, 0.08, 0.12, c, { ink: 0.006 }), 0, 0.84, -0.26));
+  fork.add(at(box(0.62, 0.08, 0.12, c, { mat: 'steel', ink: 0.006 }), 0, 0.84, -0.26));
   fork.add(at(ball(0.07, '#FBF8E8', { ink: 0.004, unlit: true }), 0, 0.82, -0.18));
-  if (v.crate) g.add(at(box(0.36, 0.28, 0.36, '#3FC1B0', { ink: 0.006 }), 0, 0.92, -0.82));
-  for (const sx of [-1, 1]) g.add(at(box(0.08, 0.02, 0.06, DARK, { ink: 0.003 }), sx * 0.22, 0.32, -0.02));   // footpegs
+  if (v.crate) g.add(at(box(0.36, 0.28, 0.36, '#3FC1B0', { mat: 'plastic', ink: 0.006 }), 0, 0.92, -0.82));
+  for (const sx of [-1, 1]) g.add(at(box(0.08, 0.02, 0.06, DARK, { mat: 'rubber', ink: 0.003 }), sx * 0.22, 0.32, -0.02));   // footpegs
   L.wheels.push({ m: rear, R }, { m: front, R }); L.steer.push(fork);
   Object.assign(L, { wb, R, seat: [0, 0.78, -0.3], bars: [[-0.3, 1.12, wb / 2 - 0.26], [0.3, 1.12, wb / 2 - 0.26]], pegs: [0, 0.32, 0.12],
     ride: 'scooter', maxV: 15, acc: 4, brake: 9, steerMax: 0.5, radius: 0.55, camDist: 5.2, mass: 2, lean: 1.1 });

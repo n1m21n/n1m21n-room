@@ -199,7 +199,7 @@ function rainCanopy(r, h) {
     const li = fuse();
     for (let k = 0, n = r.int(2, 4); k < n; k++) { const a = r.range(0, 6.28), x = top.x + Math.cos(a) * w * 0.7, z = top.z + Math.sin(a) * w * 0.7, y0 = h * 0.72, y1 = r.range(h * 0.15, h * 0.4);
       for (let i = 0; i < 4; i++) li.rod([x + Math.sin(i) * 0.3, y0 - (y0 - y1) * i / 4, z], [x + Math.sin(i + 1) * 0.3, y0 - (y0 - y1) * (i + 1) / 4, z], 0.03, 0.03, 4); }
-    g.add(li.mesh('#3F5A2F', { ink: false }));
+    g.add(li.mesh('#3F5A2F', { mat: 'leaf', ink: false }));
   }
   return done(g, h, 0.78);
 }
@@ -250,8 +250,8 @@ function palm(r, h, lean = r.range(-0.35, 0.35), leanDir = r.range(0, 6.28)) {
   }
   bark.cyl(0.2, 0.3, 0.35, [0, 0.17, 0], [0, 0, 0], 9);
   g.add(bark.mesh(r.pick(BARK.grey), { mat: 'wood', ink: ink(0.006) }));
-  if (rings.count) g.add(rings.mesh('#6E675C', { ink: false }));
-  g.add(at(geoPart(new THREE.SphereGeometry(0.24, 10, 8).scale(1, 1.5, 1), '#6E7A4A', { ink: ink(0.005) }), p.x, p.y + 0.1, p.z));   // crownshaft
+  if (rings.count) g.add(rings.mesh('#6E675C', { mat: 'bark', ink: false }));
+  g.add(at(geoPart(new THREE.SphereGeometry(0.24, 10, 8).scale(1, 1.5, 1), '#6E7A4A', { mat: 'leaf', ink: ink(0.005) }), p.x, p.y + 0.1, p.z));   // crownshaft
   const fam = r.weighted({ yellow: 3, mid: 2 }), G = GREENS[fam], fronds = LITE ? 9 : r.int(14, 18), leaf = [fuse(), fuse()], dry = fuse(), ribs = fuse();
   const dryN = r.int(1, 3);
   for (let k = 0; k < fronds; k++) {
@@ -262,10 +262,10 @@ function palm(r, h, lean = r.range(-0.35, 0.35), leanDir = r.range(0, 6.28)) {
     if (!LITE) { const rb = fuse(); ribRods(rb, rib, 0.035, 0.012); ribs.add(rb.geometry().applyMatrix4(m)); }
   }
   leaf.forEach((f, k) => g.add(f.mesh(G[2 + k], { mat: 'leaf', ink: false })));
-  if (dry.count) g.add(dry.mesh('#8A6E44', { ink: false }));
-  if (ribs.count) g.add(ribs.mesh(G[1], { ink: false }));
+  if (dry.count) g.add(dry.mesh('#8A6E44', { mat: 'leaf', ink: false }));
+  if (ribs.count) g.add(ribs.mesh(G[1], { mat: 'leaf', ink: false }));
   const nuts = fuse(); for (let k = 0, nn = r.int(3, 7); k < nn; k++) nuts.ball(0.13, [p.x + Math.cos(k * 1.7) * 0.2, p.y - 0.12 - (k % 2) * 0.1, p.z + Math.sin(k * 1.7) * 0.2], [1, 1.1, 1], 8);
-  g.add(nuts.mesh(r.pick(['#5E6A2A', '#7A5A30']), { ink: ink(0.004) }));
+  g.add(nuts.mesh(r.pick(['#5E6A2A', '#7A5A30']), { mat: 'fruit', ink: ink(0.004) }));
   const out = done(g, h, 0.92); out.top = p.clone().multiplyScalar(out.g.scale.x); return out;
 }
 // a big-leaf plant (banana): a green pseudostem, 5-8 long paddle leaves arching out, the older ones torn into strips
@@ -282,7 +282,7 @@ function bigleaf(r, h) {
   }
   g.add(stem.mesh(G[1], { mat: 'leaf', ink: ink(0.005) }));
   leaf.forEach((f, k) => g.add(f.mesh(G[2 + k], { mat: 'leaf', ink: false })));
-  if (ribs.count) g.add(ribs.mesh(G[3], { ink: false }));
+  if (ribs.count) g.add(ribs.mesh(G[3], { mat: 'leaf', ink: false }));
   return done(g, h, 0.7);
 }
 // fern: 8-12 pinnate fronds arching out of a dark crown, curling at the tips. h ~ 0.6..1.8 (then flattened to 0.6 h)
@@ -294,7 +294,7 @@ function fern(r, h) {
     leaf[k % 2].add(geo.applyMatrix4(new THREE.Matrix4().makeRotationY(a)));
   }
   leaf.forEach((f, k) => g.add(f.mesh(G[1 + k * 2], { mat: 'leaf', ink: false })));
-  g.add(at(geoPart(new THREE.SphereGeometry(h * 0.08, 8, 6).scale(1, 0.6, 1), G[0], { ink: false }), 0, h * 0.03, 0));
+  g.add(at(geoPart(new THREE.SphereGeometry(h * 0.08, 8, 6).scale(1, 0.6, 1), G[0], { mat: 'leaf', ink: false }), 0, h * 0.03, 0));
   return done(g, h * 0.6, 0.5);
 }
 // bush: one dense rounded mass of clumps sitting on the ground, a few twigs at the foot, sometimes in flower
@@ -326,7 +326,7 @@ function grass(r, h) {
     bl[k % 2].add(geo);
   }
   bl.forEach((f, k) => g.add(f.mesh(G[1 + k * 2], { mat: 'leaf', ink: false })));
-  if (!LITE && r.chance(0.5)) { const sd = fuse(); for (let k = 0, n = r.int(2, 5); k < n; k++) { const a = r.range(0, 6.28), x = Math.cos(a) * h * 0.15, z = Math.sin(a) * h * 0.15; sd.rod([0, 0, 0], [x, h * 1.15, z], 0.006, 0.006, 3); sd.ball(0.025, [x, h * 1.15, z], [0.6, 1.8, 0.6], 5); } g.add(sd.mesh('#C9B07A', { ink: false })); }
+  if (!LITE && r.chance(0.5)) { const sd = fuse(); for (let k = 0, n = r.int(2, 5); k < n; k++) { const a = r.range(0, 6.28), x = Math.cos(a) * h * 0.15, z = Math.sin(a) * h * 0.15; sd.rod([0, 0, 0], [x, h * 1.15, z], 0.006, 0.006, 3); sd.ball(0.025, [x, h * 1.15, z], [0.6, 1.8, 0.6], 5); } g.add(sd.mesh('#C9B07A', { mat: 'leaf', ink: false })); }
   return done(g, h, 0.5);
 }
 

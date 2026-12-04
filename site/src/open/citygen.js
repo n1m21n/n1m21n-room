@@ -155,13 +155,13 @@ function farMat(col) {
   }
   return farTex.get(col);
 }
-const slab = (w, d, y, col, x, z, fin) => fin ? at(tiledBox(w, 0.1, d, fin.tex, fin.tile, { ink: false }), x, y - 0.05, z) : at(box(w, 0.1, d, col, { ink: false }), x, y - 0.05, z);
+const slab = (w, d, y, col, x, z, fin) => fin ? at(tiledBox(w, 0.1, d, fin.tex, fin.tile, { ink: false }), x, y - 0.05, z) : at(box(w, 0.1, d, col, { mat: 'concrete', ink: false }), x, y - 0.05, z);
 
 // the cross road east of the street (local x = L/2 .. L/2 + CW), walks on both sides outside the street's own walks
 function crossRoad(g, p, next) {
   const st = p.st, xr = L / 2 + CW / 2, rf = finish('concrete', st.look.road, '#3E3A4C', st.look.seed);
   g.add(at(tiledBox(CW - 2 * ZW, 0.1, PZ, rf.tex, rf.tile, { ink: false }), xr, -0.056, 0));
-  for (let z = -PZ / 2 + 1.5; z < PZ / 2; z += 3) if (Math.abs(z) > st.road / 2 + 1) g.add(at(box(0.12, 0.012, 1.6, '#FBF8E8', { ink: false }), xr, 0.0, z));
+  for (let z = -PZ / 2 + 1.5; z < PZ / 2; z += 3) if (Math.abs(z) > st.road / 2 + 1) g.add(at(box(0.12, 0.012, 1.6, '#FBF8E8', { mat: 'paint', ink: false }), xr, 0.0, z));
   const wf = finish('tile', st.look.walk, '#FBF8E8', st.look.seed + 1);
   const zA = st.road / 2 + st.walk + 4, zB = next ? next.st.road / 2 + next.st.walk + 4 : zA;
   for (const [x, z0] of [[L / 2 + ZW / 2, zA], [L / 2 + CW - ZW / 2, zB]]) for (const sz of [-1, 1]) {
@@ -169,21 +169,21 @@ function crossRoad(g, p, next) {
   }
   if (p.deadEnd) {                                                           // the cross road stops: kerb, bollards, a planter
     const z = PZ / 2 - 0.4, w = CW - 2 * ZW;
-    g.add(at(box(w, 0.18, 0.5, st.look.kerb, { ink: 0.008 }), xr, 0.09, z));
-    for (let x = -w / 2 + 0.6; x < w / 2 - 0.4; x += 1.4) g.add(at(box(0.18, 0.9, 0.18, x > 1 ? '#E8C547' : '#3A3646', { ink: 0.006 }), xr + x, 0.45, z - 0.6));
-    g.add(at(box(1.6, 0.55, 0.8, '#9A958A', { ink: 0.008 }), xr + 1.4, 0.45, z));
-    g.add(at(box(1.4, 0.3, 0.6, '#3E7A3A', { ink: 0.006 }), xr + 1.4, 0.85, z));
+    g.add(at(box(w, 0.18, 0.5, st.look.kerb, { mat: 'stone', ink: 0.008 }), xr, 0.09, z));
+    for (let x = -w / 2 + 0.6; x < w / 2 - 0.4; x += 1.4) g.add(at(box(0.18, 0.9, 0.18, x > 1 ? '#E8C547' : '#3A3646', { mat: 'paint', ink: 0.006 }), xr + x, 0.45, z - 0.6));
+    g.add(at(box(1.6, 0.55, 0.8, '#9A958A', { mat: 'concrete', ink: 0.008 }), xr + 1.4, 0.45, z));
+    g.add(at(box(1.4, 0.3, 0.6, '#3E7A3A', { mat: 'leaf', ink: 0.006 }), xr + 1.4, 0.85, z));
   }
   for (const sz of [-1, 1]) for (const k of [-1, 1]) {                        // zebra crossings over the cross road
     const z = sz * (st.road / 2 + 0.9);
-    for (let x = L / 2 + ZW + 0.3; x < L / 2 + CW - ZW - 0.2; x += 0.9) g.add(at(box(0.45, 0.012, 1.4, '#FBF8E8', { ink: false }), x, 0.002, z + k * 0));
+    for (let x = L / 2 + ZW + 0.3; x < L / 2 + CW - ZW - 0.2; x += 0.9) g.add(at(box(0.45, 0.012, 1.4, '#FBF8E8', { mat: 'paint', ink: false }), x, 0.002, z + k * 0));
   }
 }
 // yards behind the rows (between the walks and the next street's yards)
 function yards(g, p) {
   const st = p.st, z0 = st.road / 2 + st.walk + 4, len = PZ / 2 - z0, yf = finish('concrete', '#B7C49A', '#D8D2C4', p.seed % 997 + 3);
   const yg = new THREE.Group();
-  for (const sz of [-1, 1]) yg.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { ink: false, seg: [Math.ceil((L + 2 * ZW) / 2), 1, Math.max(1, Math.ceil(len / 3))] }), 0, 0.07, sz * (z0 + len / 2)));
+  for (const sz of [-1, 1]) yg.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { mat: 'concrete', ink: false, seg: [Math.ceil((L + 2 * ZW) / 2), 1, Math.max(1, Math.ceil(len / 3))] }), 0, 0.07, sz * (z0 + len / 2)));
   const o = bake(yg); yg.traverse(m => m.geometry?.dispose());
   if (st.shape) warpGroup(st.shape, o, 'walk');                              // yards follow the street's bend and slope
   g.add(o);
@@ -201,15 +201,15 @@ export function buildCityFull(p, world, { night = false } = {}) {
 export function buildCityFar(p, world) {
   const st = p.st, g = new THREE.Group(), gr = new THREE.Group(), gw = new THREE.Group(), n = Math.ceil((L + CW) / 4);
   const xr = st.x1 ?? L / 2 + CW / 2, xw = st.x1 ?? L / 2 + ZW;                // the old gali's chunk: only up to its end wall
-  gr.add(at(box(xr + L / 2 + CW / 2, 0.1, st.road, st.look.road, { ink: false, seg: [n, 1, 1] }), (xr - L / 2 - CW / 2) / 2, -0.05, 0));
-  for (const sz of [-1, 1]) gw.add(at(box(xw + L / 2 + ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { ink: false, seg: [n, 1, 4] }), (xw - L / 2 - ZW) / 2, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
+  gr.add(at(box(xr + L / 2 + CW / 2, 0.1, st.road, st.look.road, { mat: 'asphalt', ink: false, seg: [n, 1, 1] }), (xr - L / 2 - CW / 2) / 2, -0.05, 0));
+  for (const sz of [-1, 1]) gw.add(at(box(xw + L / 2 + ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { mat: 'paving', ink: false, seg: [n, 1, 4] }), (xw - L / 2 - ZW) / 2, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
   for (const [G, layer] of [[gr, 'road'], [gw, 'walk']]) { const o = bake(G); G.traverse(m => m.geometry?.dispose()); if (st.shape) warpGroup(st.shape, o, layer); g.add(o); }
-  g.add(at(box(CW - 2 * ZW, 0.1, PZ, st.look.road, { ink: false }), L / 2 + CW / 2, -0.056, 0));
+  g.add(at(box(CW - 2 * ZW, 0.1, PZ, st.look.road, { mat: 'asphalt', ink: false }), L / 2 + CW / 2, -0.056, 0));
   for (const lot of st.lots) {
     const b = lot.b, h = b.floors * b.FH;
     const y0 = 0.15 + (lot.y || 0);
-    g.add(at(tiledBox(lot.w, h, lot.d, farMat(b.facade.a), 3, { unlit: false, ink: 0.03 }), lot.x, y0 + h / 2, lot.z));
-    if (b.height > h + 0.5) g.add(at(box(lot.w * 0.98, (b.height - h) * 0.6, lot.d * 0.9, b.facade.roof, { ink: 0.03 }), lot.x, y0 + h + (b.height - h) * 0.3, lot.z));
+    g.add(at(tiledBox(lot.w, h, lot.d, farMat(b.facade.a), 3, { mat: 'plaster', unlit: false, ink: 0.03 }), lot.x, y0 + h / 2, lot.z));
+    if (b.height > h + 0.5) g.add(at(box(lot.w * 0.98, (b.height - h) * 0.6, lot.d * 0.9, b.facade.roof, { mat: 'concrete', ink: 0.03 }), lot.x, y0 + h + (b.height - h) * 0.3, lot.z));
   }
   const out = bake(g); g.traverse(o => o.geometry?.dispose());
   return out;

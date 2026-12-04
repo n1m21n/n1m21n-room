@@ -58,7 +58,7 @@ export function fruitHeap(kind, w, d, r, layers = 3) {
       fs[r.int(0, cols.length - 1)].add(F.geo(r), [x, y, z], [r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3)]);
     }
   }
-  fs.forEach((f, i) => f.count && g.add(f.mesh(F.map ? '#ffffff' : cols[i], { ink: inkFor(F.r * 2), ...(F.map ? { map: F.map() } : {}) })));
+  fs.forEach((f, i) => f.count && g.add(f.mesh(F.map ? '#ffffff' : cols[i], { mat: 'fruit', ink: inkFor(F.r * 2), ...(F.map ? { mat: 'fruit', map: F.map() } : {}) })));
   return g;
 }
 
@@ -100,12 +100,12 @@ export const STREET = {
       const g = new THREE.Group(), c = s.col, h = s.h, o = { ...MET };
       if (s.kind === 'modern') {                                                                   // a tapered steel mast, slim arm, flat LED head
         g.add(at(slab(0.36, 0.36, 0.03, 0.02, '#9AA3B5', { ...MET, ink: 0.004 }), 0, 0, 0));
-        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(cyl(0.014, 0.014, 0.03, '#5A5466', { ink: false }, 6), x * 0.13, 0.045, z * 0.13));   // anchor nuts
+        for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(cyl(0.014, 0.014, 0.03, '#5A5466', { mat: 'steel', ink: false }, 6), x * 0.13, 0.045, z * 0.13));   // anchor nuts
         g.add(rod([0, 0, 0], [0, h, 0], 0.075, 0.042, c, { ...o, seg: 14 }));
         g.add(at(box(0.12, 0.3, 0.02, '#9AA3B5', { ...MET, ink: 0.003 }), 0, 0.7, 0.07));        // the access door
         g.add(tube([[0, h - 0.25, 0], [0, h - 0.02, 0.08], [0, h + 0.02, 0.35], [0, h + 0.03, s.arm]], 0.03, c, o));
         const head = at(slab(0.2, 0.6, 0.06, 0.03, c, { ...o, ink: 0.004 }), 0, h - 0.02, s.arm + 0.12); head.rotation.x = -0.08; g.add(head);
-        g.add(at(box(0.15, 0.01, 0.5, s.on ? WARM : '#E8E4D8', { ink: false, unlit: s.on }), 0, h - 0.03, s.arm + 0.12));
+        g.add(at(box(0.15, 0.01, 0.5, s.on ? WARM : '#E8E4D8', { mat: 'plastic', ink: false, unlit: s.on }), 0, h - 0.03, s.arm + 0.12));
         return g;
       }
       // the cast base: a fluted turned foot, then the post with two collars
@@ -155,7 +155,7 @@ export const STREET = {
       if (s.kind === 'block') {                                                                    // two board-marked concrete plinths, a hardwood top
         for (const x of [-1, 1]) {
           g.add(at(box(0.36, 0.4, 0.46, s.concrete, { mat: 'plaster', ink: 0.006 }), x * (w / 2 - 0.25), 0.2, 0));
-          for (let k = 0; k < 4; k++) g.add(at(box(0.362, 0.004, 0.462, '#8E897F', { ink: false }), x * (w / 2 - 0.25), 0.08 + k * 0.09, 0));   // shutter-board lines
+          for (let k = 0; k < 4; k++) g.add(at(box(0.362, 0.004, 0.462, '#8E897F', { mat: 'concrete', ink: false }), x * (w / 2 - 0.25), 0.08 + k * 0.09, 0));   // shutter-board lines
         }
         const f = fuse(); for (let k = 0; k < 5; k++) f.add(slabGeo(w, 0.085, 0.045), [0, 0.4, -0.2 + k * 0.1]);
         g.add(f.mesh(s.wood, { ...WOOD, ink: 0.004 }));
@@ -188,7 +188,7 @@ export const STREET = {
         for (const sx of [-1, 1]) b.cyl(0.008, 0.008, 0.008, [sx * (w / 2 - 0.12), y, z + 0.018], [Math.PI / 2 - 0.23, 0, 0]);
       }
       g.add(f.mesh(s.wood, { ...WOOD, ink: 0.004 }));
-      g.add(b.mesh('#2A2A35', { ink: false }));
+      g.add(b.mesh('#2A2A35', { mat: 'steel', ink: false }));
       if (s.plaque) g.add(at(box(0.16, 0.04, 0.004, '#C9A64A', { ...MET, ink: 0.002 }), 0, 0.7, -0.27).rotateX(-0.23));
       return g;
     },
@@ -208,7 +208,7 @@ export const STREET = {
       // the cart: a box body on a frame, two spoked wheels at the sides, handles out the back
       g.add(at(box(w, 0.32, d, s.body, { mat: 'paint', ink: 0.008 }), 0, bed - 0.16, 0));
       const pf = fuse(); for (let k = 0; k < Math.round(w / 0.14); k++) pf.box(0.012, 0.28, 0.006, [-w / 2 + 0.07 + k * 0.14, bed - 0.16, d / 2 + 0.003]);   // board joints
-      g.add(pf.mesh('#141026', { ink: false }));
+      g.add(pf.mesh('#141026', { mat: 'steel', ink: false }));
       g.add(at(box(w + 0.04, 0.03, d + 0.04, s.crate, { ...WOOD, ink: 0.004 }), 0, bed + 0.015, 0));
       for (const x of [-1, 1]) g.add(at(cartWheel(0.36, '#8A5A3C', '#2A2A35'), x * (w / 2 + 0.06), 0.36, 0.05, Math.PI / 2));
       for (const x of [-1, 1]) g.add(rod([x * (w / 2 - 0.06), 0, -d / 2 + 0.08], [x * (w / 2 - 0.06), bed - 0.3, -d / 2 + 0.08], 0.025, 0.025, '#2A2A35', MET));   // back legs
@@ -223,8 +223,8 @@ export const STREET = {
         cg.rotation.x = back ? 0.28 : 0.12;
         g.add(cg);
         const tag = new THREE.Group();                                                              // a chalk price on a stick
-        tag.add(at(box(0.1, 0.06, 0.006, '#ffffff', { map: letterTex((1 + r.int(1, 8) * 0.5).toFixed(2), '#1E2622', '#F4F0DC', 128, 72), ink: 0.002 }), 0, 0.12, 0));
-        tag.add(at(box(0.005, 0.1, 0.005, s.crate, { ink: false }), 0, 0.05, 0));
+        tag.add(at(box(0.1, 0.06, 0.006, '#ffffff', { mat: 'paper', map: letterTex((1 + r.int(1, 8) * 0.5).toFixed(2), '#1E2622', '#F4F0DC', 128, 72), ink: 0.002 }), 0, 0.12, 0));
+        tag.add(at(box(0.005, 0.1, 0.005, s.crate, { mat: 'wood', ink: false }), 0, 0.05, 0));
         g.add(at(tag, cg.position.x + cw * 0.3, cg.position.y + 0.08, cg.position.z + (back ? 0.02 : cd / 2 - 0.02)));
       }
       if (s.melons) { const m = fruitHeap('melon', 0.6, 0.3, r.child('m'), 2); g.add(at(m, -w / 2 + 0.4, 0, d / 2 + 0.25)); g.add(at(crate(0.7, 0.4, 0.1, s.crate), -w / 2 + 0.4, 0, d / 2 + 0.25)); }
@@ -243,17 +243,17 @@ export const STREET = {
       g.add(valance(cvD / 2 + 0.05, top - 0.05)); g.add(valance(-cvD / 2 + 0.05, top + rise - 0.05));
       // hung from the front bar: banana bunches, a grape bunch, a hanging scale
       g.add(rod([-w / 2, top - 0.04, d / 2 - 0.02], [w / 2, top - 0.04, d / 2 - 0.02], 0.014, 0.014, '#2A2A35', MET));
-      if (s.bananas) for (const x of [-0.35, -0.15]) { const f = fuse(); bananaBunch(r, f, [0, 0, 0], 0); const m = f.mesh('#F4D84A', { ink: 0.003 }); m.rotation.x = -1.2; m.position.set(x * w, top - 0.3, d / 2); g.add(m); g.add(rod([x * w, top - 0.04, d / 2], [x * w, top - 0.26, d / 2], 0.003, 0.003, '#6B3A26', { ink: false })); }
-      if (s.grapes) { const f = fuse(); grapeBunch(r, f); const m = f.mesh('#6A2A6E', { ink: 0.002 }); m.rotation.x = Math.PI; m.position.set(0.05 * w, top - 0.12, d / 2); g.add(m); }
+      if (s.bananas) for (const x of [-0.35, -0.15]) { const f = fuse(); bananaBunch(r, f, [0, 0, 0], 0); const m = f.mesh('#F4D84A', { mat: 'fruit', ink: 0.003 }); m.rotation.x = -1.2; m.position.set(x * w, top - 0.3, d / 2); g.add(m); g.add(rod([x * w, top - 0.04, d / 2], [x * w, top - 0.26, d / 2], 0.003, 0.003, '#6B3A26', { mat: 'fruit', ink: false })); }
+      if (s.grapes) { const f = fuse(); grapeBunch(r, f); const m = f.mesh('#6A2A6E', { mat: 'fruit', ink: 0.002 }); m.rotation.x = Math.PI; m.position.set(0.05 * w, top - 0.12, d / 2); g.add(m); }
       const sc = new THREE.Group();                                                                  // the scale: dial, rod, pan on three chains
-      sc.add(at(cyl(0.08, 0.08, 0.04, '#FBF8E8', { ink: 0.003 }, 18), 0, 0, 0).rotateX(Math.PI / 2));
-      sc.add(at(ring(0.08, 0.008, '#C8203A', { ink: false }), 0, 0, 0.0).rotateX(-Math.PI / 2));
+      sc.add(at(cyl(0.08, 0.08, 0.04, '#FBF8E8', { mat: 'metal', ink: 0.003 }, 18), 0, 0, 0).rotateX(Math.PI / 2));
+      sc.add(at(ring(0.08, 0.008, '#C8203A', { mat: 'paint', ink: false }), 0, 0, 0.0).rotateX(-Math.PI / 2));
       sc.add(at(lathe([[0, 0], [0.12, 0.03], [0.13, 0.04], [0, 0.01]], '#C9CCD6', { ...MET, ink: 0.003 }), 0, -0.42, 0));
-      for (let k = 0; k < 3; k++) { const a = k * 2.09; sc.add(rod([0, -0.1, 0], [Math.cos(a) * 0.12, -0.39, Math.sin(a) * 0.12], 0.002, 0.002, '#9AA3B5', { ink: false })); }
+      for (let k = 0; k < 3; k++) { const a = k * 2.09; sc.add(rod([0, -0.1, 0], [Math.cos(a) * 0.12, -0.39, Math.sin(a) * 0.12], 0.002, 0.002, '#9AA3B5', { mat: 'metal', ink: false })); }
       g.add(at(sc, 0.3 * w, top - 0.2, d / 2));
-      g.add(rod([0.3 * w, top - 0.04, d / 2], [0.3 * w, top - 0.12, d / 2], 0.004, 0.004, '#9AA3B5', { ink: false }));
+      g.add(rod([0.3 * w, top - 0.04, d / 2], [0.3 * w, top - 0.12, d / 2], 0.004, 0.004, '#9AA3B5', { mat: 'metal', ink: false }));
       // paper bags stacked on the corner
-      for (let k = 0; k < 4; k++) g.add(at(box(0.16, 0.004, 0.1, '#D9C3A0', { ink: 0.002 }), w / 2 - 0.15, bed + 0.035 + k * 0.006, d / 2 - 0.1, r.range(-0.2, 0.2)));
+      for (let k = 0; k < 4; k++) g.add(at(box(0.16, 0.004, 0.1, '#D9C3A0', { mat: 'paper', ink: 0.002 }), w / 2 - 0.15, bed + 0.035 + k * 0.006, d / 2 - 0.1, r.range(-0.2, 0.2)));
       return g;
     },
   },

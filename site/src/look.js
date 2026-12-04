@@ -2,6 +2,7 @@
 // composited like lib/riso.py Plates.compose: fill plate misregistered, uneven coverage, paper, grain.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MAT_IDS, MAT_GLSL } from './world/materials.js';
 
 export const INK_LAYER = 1;
 export const CUT_LAYER = 2;                              // alpha cut-outs (2D sprites): colour in the fill pass, black mask in the ink pass
@@ -17,6 +18,9 @@ export const shared = {
   uSoft: { value: 0 },                                   // block L: 0 = one hard terminator, 1 = a soft three-step ramp
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
   uBlink: { value: 0 }, uLid: { value: null },
+  // Block M (design/materials-light-PLAN.md): 0 = the drawn look as it was (the room); 1 = materials act on light:
+  // relief from the marks, a highlight sized by roughness, sky in smooth and metal faces, wear. uGroundY: ground under the camera (grime line)
+  uReal: { value: 0 }, uGroundY: { value: 0 },
   // open-world sunlight: the sun's direction and colour on lit faces, the sky's colour filling faces that look up.
   // Defaults are neutral (white sun, no sky fill) so the room keeps its look
   uSun: { value: new THREE.Vector3(0.3, 0.8, 0.3).normalize() }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyCol: { value: new THREE.Color(0.6, 0.75, 1) }, uHemi: { value: 0 },
@@ -43,7 +47,7 @@ export const toonVert = /* glsl */`
 
 // ---------- material marks: how each thing is made, drawn as flat riso marks in its own colour (object space, so they
 // stay put on the object; anti-aliased with fwidth and faded out where they would get denser than the pixels)
-export const MATS = { wood: 1, fabric: 2, plaster: 3, metal: 4, clay: 5, cork: 6, leaf: 7, vinyl: 8, lino: 9, paint: 10, plastic: 11, blade: 12, glaze: 13 };
+export const MATS = MAT_IDS;   // world/materials.js: the one registry (ids 1-13 are the room's marks, 14+ the open world's)
 const matGLSL = /* glsl */`
   float th(vec3 p){ p = fract(p * 0.1031); p += dot(p, p.zyx + 31.32); return fract((p.x + p.y) * p.z); }
   float n3(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -54,6 +58,13 @@ const matGLSL = /* glsl */`
     return (1.0 - smoothstep(w - a * 0.6, w + a * 0.6, d)) * (1.0 - smoothstep(0.18, 0.4, a)); }
   float dots(vec3 p, float k){ vec3 q = floor(p); return step(k, th(q)) * (1.0 - smoothstep(0.3, 0.7, length(fwidth(p)))); }
   vec2 plane(vec3 p, vec3 n){ vec3 a = abs(n); return a.x > a.y && a.x > a.z ? p.yz : a.y > a.z ? p.xz : p.xy; }
+  ${MAT_GLSL}
+  vec2 wallUV(vec3 p, vec3 n){ vec3 a = abs(n); return a.y > a.x && a.y > a.z ? p.xz : a.x > a.z ? p.zy : p.xy; }   // (along, up) on walls, plan on floors
+  // bond joints: 1 on a joint of half-width w (metres) between units of size sz, rows staggered by stag; id = which unit
+  float joint(vec2 q, vec2 sz, float stag, float w, out vec2 id){
+    float row = floor(q.y / sz.y), x = q.x / sz.x + mod(row, 2.0) * stag; id = vec2(floor(x), row);
+    vec2 f = vec2(fract(x) * sz.x, fract(q.y / sz.y) * sz.y); float d = min(min(f.x, sz.x - f.x), min(f.y, sz.y - f.y));
+    float aa = length(fwidth(q)); return (1.0 - smoothstep(w - aa, w + aa, d)) * (1.0 - smoothstep(0.012, 0.03, aa)); }
   vec3 material(vec3 b, vec3 p, vec3 n){
     int m = int(uMat + 0.5); float k = uMatAmt;
     float along = uMatAxis < 0.5 ? p.x : uMatAxis < 1.5 ? p.y : p.z;
@@ -102,7 +113,46 @@ const matGLSL = /* glsl */`
       b = mix(b, dark, dots(p * 160.0, 0.9) * 0.3 * k);
     } else if (m == 12) {                           // snake-plant blade: wavy cross bands
       b = mix(b, lite * 1.05, ln(p.y * 7.0 + sin(atan(p.x, p.z) * 3.0) * 0.2 + n3(p * 6.0) * 0.5, 0.16) * 0.7 * k);
+    } else if (m == 14) {                           // concrete: pores, form-board seams every 0.3 m, damp blotches
+      b = mix(b, dark, dots(p * 70.0, 0.965) * 0.55 * k);
+      b = mix(b, mix(b, dark, 0.6), smoothstep(0.55, 0.78, n3(p * 1.3)) * 0.4 * k);
+      b = mix(b, dark, ln(p.y * 3.33, 0.025) * 0.3 * k);
+    } else if (m == 15) {                           // asphalt: light and dark aggregate, oil and patch blotches
+      b = mix(b, lite * 1.25 + 0.04, dots(p * 150.0, 0.92) * 0.55 * k);
+      b = mix(b, b * 0.6, dots(p * 95.0 + 5.0, 0.9) * 0.45 * k);
+      b = mix(b, b * 0.75, smoothstep(0.62, 0.8, n3(p * 0.55)) * 0.4 * k);
+    } else if (m == 16 || m == 17) {                // brick (stretcher bond 225 x 75 + 10 mm mortar) / paving (400 mm slabs, 6 mm joints)
+      vec2 q = wallUV(p, n), id;
+      float j = m == 16 ? joint(q, vec2(0.235, 0.085), 0.5, 0.005, id) : joint(q, vec2(0.4, 0.4), 0.0, 0.003, id);
+      b *= 0.86 + 0.28 * th(vec3(id, float(m)));                                     // each brick / slab its own firing
+      b = mix(b, b * 0.8, dots(p * 120.0, 0.94) * 0.5 * k);
+      b = mix(b, m == 16 ? vec3(0.6, 0.57, 0.52) : b * 0.45, j * k);
+    } else if (m == 18) {                           // stone: grains of three tones
+      b = mix(b, lite * 1.1, dots(p * 120.0, 0.9) * 0.5 * k);
+      b = mix(b, b * 0.55, dots(p * 80.0 + 3.0, 0.88) * 0.5 * k);
+      b = mix(b, dark, smoothstep(0.6, 0.72, n3(p * 3.0)) * 0.3 * k);
+    } else if (m == 20 || m == 22) {                // rubber: faint scuffs / soil: clods
+      float s = m == 22 ? 1.0 : 0.35;
+      b = mix(b, b * 0.6, dots(p * 60.0, 0.85) * 0.6 * s * k);
+      b = mix(b, lite, dots(p * 35.0 + 7.0, 0.93) * 0.5 * s * k);
+    } else if (m == 21) {                           // bark: furrows running up the trunk
+      float a = atan(p.x, p.z) * 9.0 + n3(p * vec3(6.0, 1.2, 6.0)) * 2.5;
+      b = mix(b, b * 0.5, ln(a / 6.2832 * 6.0, 0.16) * 0.8 * k);
+      b = mix(b, lite, dots(p * vec3(40.0, 8.0, 40.0), 0.95) * 0.4 * k);
+    } else if (m == 23) {                           // galvanised corrugated sheet: 76 mm pitch ridges, spangle, rust runs
+      float r = sin(o.x * 82.7);
+      b = mix(b, r > 0.0 ? lite : dark, abs(r) * 0.45 * k);
+      b = mix(b, vec3(0.42, 0.2, 0.08), smoothstep(0.66, 0.82, n3(p * vec3(2.5, 0.5, 2.5))) * 0.7 * uMatAmt);
+    } else if (m == 24) {                           // painted steel: chips and edges show bare metal, a little rust
+      float ch = smoothstep(0.84, 0.86, n3(p * 16.0));
+      b = mix(b, vec3(0.36, 0.34, 0.33), ch * k);
+      b = mix(b, vec3(0.4, 0.2, 0.09), ch * smoothstep(0.7, 0.9, n3(p * 40.0)) * 0.6 * k);
+    } else if (m == 25) {                           // water: ripple glints
+      b = mix(b, lite * 1.2, ln(n3(p * vec3(1.5, 0.0, 1.5) + uTime * 0.2) * 9.0, 0.05) * 0.5 * k);
+    } else if (m == 26) {                           // paper: fibres
+      b = mix(b, dark, dots(p * 200.0, 0.97) * 0.3 * k);
     }
+
     return b;
   }`;
 
@@ -125,6 +175,7 @@ export const toonFrag = /* glsl */`
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
+  uniform float uReal; uniform float uGroundY; uniform float uTime;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
   ${cutGLSL}
@@ -137,8 +188,28 @@ export const toonFrag = /* glsl */`
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
     float hz = uHaze * smoothstep(uHazeNear, uHazeFar, distance(vW, uCam));
     if (uUnlit > 0.5) { gl_FragColor = vec4(mix(base, uHazeCol, hz),1.0); return; }
-    if (uMat > 0.5) base = material(base, vRest * uMatScale, normalize(vON));
-    vec3 n = normalize(vN);
+    float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
+    // a mapped brick / paving face already draws its own bond: the marks would lay a second grid over it
+    int mi = int(uMat + 0.5);
+    if (uMat > 0.5 && !(uHasMap > 0.5 && (mi == 16 || mi == 17))) base = material(base, vRest * uMatScale, normalize(vON));
+    float lumM = dot(base, vec3(0.3, 0.59, 0.11)) - lum0 + uHasMap * lum0 * 0.6;   // relief height: marks, and a map's own tones
+    vec3 n = normalize(vN), nb = n;
+    vec4 mp = matProps(mi);                          // rough, metal, bump, wear (world/materials.js)
+    if (uReal > 0.0) {
+      // wear, in world space so it lines up across parts: grime rising from the ground, rain runs down walls, sun-fade mottle
+      float wr = mp.w * uReal, pix = length(fwidth(vW)), wall = 1.0 - smoothstep(0.45, 0.7, abs(n.y));
+      float grime = (1.0 - smoothstep(0.0, 0.3 + n3(vW * vec3(2.2, 0.0, 2.2)) * 0.55, vW.y - uGroundY)) * wall;
+      float run = smoothstep(0.58, 0.82, n3(vec3(dot(vW.xz, vec2(-n.z, n.x)) * 6.0, vW.y * 0.3, 0.0))) * wall * (1.0 - smoothstep(0.04, 0.12, pix));
+      float mott = n3(vW * 0.4) - 0.5;
+      base = mix(base, base * vec3(0.66, 0.62, 0.58), grime * 0.75 * wr);
+      base = mix(base, base * 0.78, run * 0.5 * wr);
+      base = mix(base * (1.0 + mott * 0.24 * wr), vec3(dot(base, vec3(0.333))), max(mott, 0.0) * 0.35 * wr);
+      // relief: the marks are the height (dark mortar, pores and furrows sink), plus a slow swell; bumped normal from derivatives
+      float h = lumM * 0.03 + n3(vRest * uMatScale * 1.7) * 0.004;
+      h *= mp.z * uReal * (1.0 - smoothstep(0.02, 0.08, pix));
+      vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
+      nb = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+    }
     float key = dot(n, uKeyDir);
     float lit = smoothstep(0.02, 0.08, key);                       // one hard terminator: light plane / shadow plane
     // soft: shadow, a half-tone band at the turn, light; each step brushed in over a short ramp, not a hard cut
@@ -147,6 +218,19 @@ export const toonFrag = /* glsl */`
     shade = mix(shade, shade * 0.8 + uSkyCol * base * 0.55, uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));   // sky fill: upward shadow faces go sky-blue
     vec3 c = mix(shade, base * uSunCol, lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
+    if (uReal > 0.0) {
+      vec3 V = normalize(cameraPosition - vW);
+      float rough = mp.x, metal = mp.y, ndv = max(dot(nb, V), 0.0), day = 1.0 - uNight;
+      c *= clamp(1.0 + (dot(nb, uKeyDir) - key) * mix(1.2, 3.0, lit) * uReal, 0.55, 1.45);         // relief catches the sun, softer in shade
+      c = mix(c, c * mix(vec3(1.0), base * 1.6, 0.6), metal * 0.35 * uReal);                         // bare metal: its own colour, deeper
+      // highlight: a painted band, wide and faint when rough, small and bright when smooth; metal tints it
+      float sp = pow(max(dot(nb, normalize(uKeyDir + V)), 0.0), min(2.0 / max(pow(rough, 4.0), 0.002) - 2.0, 900.0));
+      float hl = smoothstep(0.42, 0.58, sp) * pow(1.0 - rough, 1.5) * mix(0.55, 1.1, metal);
+      c += mix(uSunCol, uSunCol * base * 1.4, metal) * hl * lit * day * uReal;
+      // sky in the surface: Schlick fresnel, stronger on smooth faces (glass, metal, water, glaze)
+      float fr = mix(0.04, 0.7, metal) + (1.0 - mix(0.04, 0.7, metal)) * pow(1.0 - ndv, 5.0);
+      c = mix(c, mix(uSkyCol, uSkyCol * base * 2.0, metal) * day + c * 0.3 * uNight, clamp(fr * pow(1.0 - rough, 2.0) * 0.8, 0.0, 0.85) * uReal * uHemi);
+    }
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
@@ -159,7 +243,7 @@ export const toonFrag = /* glsl */`
 // shadeCol: the part's own shadow colour (2D man: skin_sh, pants_sh ...); default the room's indigo
 // mat: a MATS name; matAxis: 'x' | 'y' | 'z' the grain / brush direction in object space; matScale: pattern zoom
 export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1 } = {}) {
-  return new THREE.ShaderMaterial({
+  const m = new THREE.ShaderMaterial({
     uniforms: {
       ...shared,
       uColor: { value: new THREE.Color(color || '#ffffff') },
@@ -171,6 +255,8 @@ export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol =
     },
     vertexShader: toonVert, fragmentShader: toonFrag,
   });
+  if (globalThis.__matScan) m.userData.site = new Error().stack;   // tests/mat-scan.mjs: which line made an untagged part
+  return m;
 }
 
 // inverted hull; width wobbles with a boil seed so lines "re-draw" on twos like the 2D film

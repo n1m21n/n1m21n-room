@@ -1,6 +1,6 @@
 // The man: Blender-built skinned toon puppet (tools/build_man.py -> media/man/man.glb), dressed in the riso look.
 // Colours + shadow colours are man2d's (ek-pinjare-mai lib/man2d.py C / LIQUID); face = man2d features (tools/export_face.py).
-import * as THREE from 'three';
+import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toon, addInk } from './look.js';
 import * as T from './textures.js';
@@ -45,7 +45,7 @@ export async function loadMan() {
     const [color, opts] = LOOK[o.material.name] || ['#ff00ff', {}];
     const map = o.material.name === 'face' ? faceTex() : o.material.name === 'tee' ? tee : null;
     o.userData.look = o.material.name;             // outfits.js finds the tee / pants / boots by this
-    o.material = toon(color, { ...opts, map });
+    o.material = toon(color, { mat: BODY_MAT[o.material.name], ...opts, map });
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;                       // skinned bounds don't follow the pose

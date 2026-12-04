@@ -195,38 +195,38 @@ export function planLane(seed, opts = {}) {
 // its own lognormal height and lean, or what is left of it (an empty pit, a stump), or a young replacement on a stake
 function tree(r, look, it = {}) {
   const g = new THREE.Group(), pit = it.pit || 'soil', state = it.state || 'tree';
-  if (pit === 'soil' || pit === 'guard') { g.add(at(box(1.0, 0.06, 1.0, '#8C8577', { ink: 0.005 }), 0, 0.03, 0)); g.add(at(box(0.84, 0.02, 0.84, '#5E4A3A', { ink: false }), 0, 0.065, 0)); }
+  if (pit === 'soil' || pit === 'guard') { g.add(at(box(1.0, 0.06, 1.0, '#8C8577', { mat: 'concrete', ink: 0.005 }), 0, 0.03, 0)); g.add(at(box(0.84, 0.02, 0.84, '#5E4A3A', { mat: 'soil', ink: false }), 0, 0.065, 0)); }
   if (pit === 'grate') {
-    g.add(at(box(1.2, 0.05, 1.2, '#3A3646', { ink: 0.005 }), 0, 0.025, 0));
-    for (let k = -0.45; k <= 0.46; k += 0.15) g.add(at(box(0.03, 0.012, 1.1, '#24212E', { ink: false }), k, 0.056, 0));
+    g.add(at(box(1.2, 0.05, 1.2, '#3A3646', { mat: 'steel', ink: 0.005 }), 0, 0.025, 0));
+    for (let k = -0.45; k <= 0.46; k += 0.15) g.add(at(box(0.03, 0.012, 1.1, '#24212E', { mat: 'steel', ink: false }), k, 0.056, 0));
   }
-  if (pit === 'ring') { g.add(at(cyl(0.62, 0.66, 0.42, r.pick(['#A8543A', '#B5654A', '#C9C2B0']), { ink: 0.006 }, 16), 0, 0.21, 0)); g.add(at(cyl(0.54, 0.54, 0.02, '#5E4A3A', { ink: false }, 16), 0, 0.41, 0)); }
-  if (pit === 'paved') g.add(at(cyl(0.3, 0.3, 0.012, '#4E4838', { ink: false }, 12), 0, 0.006, 0));
+  if (pit === 'ring') { g.add(at(cyl(0.62, 0.66, 0.42, r.pick(['#A8543A', '#B5654A', '#C9C2B0']), { mat: 'clay', ink: 0.006 }, 16), 0, 0.21, 0)); g.add(at(cyl(0.54, 0.54, 0.02, '#5E4A3A', { mat: 'soil', ink: false }, 16), 0, 0.41, 0)); }
+  if (pit === 'paved') g.add(at(cyl(0.3, 0.3, 0.012, '#4E4838', { mat: 'paving', ink: false }, 12), 0, 0.006, 0));
   const y0 = pit === 'ring' ? 0.42 : 0.06;
-  if (state === 'stump') g.add(at(cyl(0.16, 0.2, 0.35, '#6E5640', { ink: 0.006 }, 10), 0, y0 + 0.17, 0));
+  if (state === 'stump') g.add(at(cyl(0.16, 0.2, 0.35, '#6E5640', { mat: 'bark', ink: 0.006 }, 10), 0, y0 + 0.17, 0));
   if (state === 'tree' || state === 'young') {
     const sp = state === 'young' ? (it.species === 'palm' ? 'palm' : 'understory') : (it.species || 'broadleaf');
     const t = plant(sp, it.seed || r.int(1, 1e6), it.h || r.range(4.5, 6.2), { lean: it.lean, leanDir: it.leanDir }).g;
     if (sp !== 'palm' && it.lean) { t.rotation.x = it.lean * Math.cos(it.leanDir || 0); t.rotation.z = it.lean * Math.sin(it.leanDir || 0); }
     t.position.y = y0; g.add(t);
-    if (state === 'young') g.add(at(cyl(0.025, 0.025, 1.9, '#B08A5A', { ink: 0.004 }, 6), 0.14, y0 + 0.95, 0));
+    if (state === 'young') g.add(at(cyl(0.025, 0.025, 1.9, '#B08A5A', { mat: 'wood', ink: 0.004 }, 6), 0.14, y0 + 0.95, 0));
   }
   if (pit === 'guard' && state !== 'empty' && state !== 'stump') {           // a round cage of flat bars, painted, a bit bent
     const c = r.pick(['#2E9E5B', '#2A1A9E', '#C9C2B0', '#3A3646']), n = 10;
-    for (let k = 0; k < n; k++) { const a = k / n * 6.28, b = box(0.03, 1.4, 0.012, c, { ink: 0.003 }); b.position.set(Math.cos(a) * 0.38, y0 + 0.7, Math.sin(a) * 0.38); b.rotation.y = -a; b.rotation.z = r.range(-0.05, 0.05); g.add(b); }
-    for (const y of [0.25, 1.35]) g.add(at(cyl(0.39, 0.39, 0.03, c, { ink: 0.003 }, 14), 0, y0 + y, 0));
+    for (let k = 0; k < n; k++) { const a = k / n * 6.28, b = box(0.03, 1.4, 0.012, c, { mat: 'steel', ink: 0.003 }); b.position.set(Math.cos(a) * 0.38, y0 + 0.7, Math.sin(a) * 0.38); b.rotation.y = -a; b.rotation.z = r.range(-0.05, 0.05); g.add(b); }
+    for (const y of [0.25, 1.35]) g.add(at(cyl(0.39, 0.39, 0.03, c, { mat: 'steel', ink: 0.003 }, 14), 0, y0 + y, 0));
   }
   return g;
 }
 function bin(r) {
   const g = new THREE.Group(), c = r.pick(['#2E9E5B', '#2A1A9E', '#F2643A', '#5A4A6E']);
-  g.add(at(cyl(0.24, 0.21, 0.85, c, { ink: 0.006 }, 12), 0, 0.425, 0));
-  g.add(at(cyl(0.26, 0.26, 0.05, PAL.ink, { ink: 0.004 }, 12), 0, 0.87, 0));
+  g.add(at(cyl(0.24, 0.21, 0.85, c, { mat: 'plastic', ink: 0.006 }, 12), 0, 0.425, 0));
+  g.add(at(cyl(0.26, 0.26, 0.05, PAL.ink, { mat: 'plastic', ink: 0.004 }, 12), 0, 0.87, 0));
   return g;
 }
 function bollard(r) {
   const g = new THREE.Group(), c = r.pick([PAL.ink, '#F4D35E', '#FBF8E8']);
-  for (const dx of [-0.7, 0, 0.7]) g.add(at(cyl(0.08, 0.09, 0.8, c, { ink: 0.005 }, 10), dx, 0.4, 0));
+  for (const dx of [-0.7, 0, 0.7]) g.add(at(cyl(0.08, 0.09, 0.8, c, { mat: 'concrete', ink: 0.005 }, 10), dx, 0.4, 0));
   return g;
 }
 // a chai adda: the cart (a stove, a kettle, glasses on a tray, a jar of rusks), a bench along the wall, two or three
@@ -234,22 +234,22 @@ function bollard(r) {
 function chai(r, look, it = {}) {
   const g = new THREE.Group(), body = r.pick(['#2E3BDB', '#C8553D', '#2E9E5B', '#5A4A6E']);
   g.add(at(box(1.3, 0.75, 0.7, body, { ink: 0.006, mat: 'paint' }), 0, 0.5, 0));
-  g.add(at(box(1.36, 0.04, 0.76, '#B9BCC6', { ink: 0.004 }), 0, 0.89, 0));
-  for (const x of [-0.55, 0.55]) g.add(at(cyl(0.12, 0.12, 0.05, '#2A2A35', { ink: 0.004 }, 12), x, 0.12, 0.38));
-  g.add(at(cyl(0.12, 0.13, 0.1, '#2A2A35', { ink: 0.004 }, 12), -0.35, 0.96, 0));                    // the stove
-  g.add(at(cyl(0.11, 0.13, 0.16, '#C9CCD6', { ink: 0.004 }, 12), -0.35, 1.09, 0));                   // the kettle
-  g.add(at(cyl(0.02, 0.02, 0.12, '#C9CCD6', { ink: false }, 6), -0.24, 1.12, 0));
-  for (let k = 0; k < 6; k++) g.add(at(cyl(0.028, 0.024, 0.08, '#E8E4D8', { ink: 0.002 }, 8), 0.15 + (k % 3) * 0.08, 0.95, -0.05 + Math.floor(k / 3) * 0.08));
-  g.add(at(cyl(0.09, 0.09, 0.22, '#F4D35E', { ink: 0.003 }, 10), 0.48, 1.02, 0.05));                // rusk jar
-  g.add(at(box(0.04, 1.2, 0.04, '#2A2A35', { ink: false }), 0.6, 1.5, -0.3));                        // a pole, a tin sign
-  g.add(at(box(0.5, 0.3, 0.02, r.pick(['#F4D35E', '#E0368F', '#FBF8E8']), { ink: 0.004 }), 0.6, 2.0, -0.28));
+  g.add(at(box(1.36, 0.04, 0.76, '#B9BCC6', { mat: 'steel', ink: 0.004 }), 0, 0.89, 0));
+  for (const x of [-0.55, 0.55]) g.add(at(cyl(0.12, 0.12, 0.05, '#2A2A35', { mat: 'rubber', ink: 0.004 }, 12), x, 0.12, 0.38));
+  g.add(at(cyl(0.12, 0.13, 0.1, '#2A2A35', { mat: 'steel', ink: 0.004 }, 12), -0.35, 0.96, 0));                    // the stove
+  g.add(at(cyl(0.11, 0.13, 0.16, '#C9CCD6', { mat: 'metal', ink: 0.004 }, 12), -0.35, 1.09, 0));                   // the kettle
+  g.add(at(cyl(0.02, 0.02, 0.12, '#C9CCD6', { mat: 'metal', ink: false }, 6), -0.24, 1.12, 0));
+  for (let k = 0; k < 6; k++) g.add(at(cyl(0.028, 0.024, 0.08, '#E8E4D8', { mat: 'concrete', ink: 0.002 }, 8), 0.15 + (k % 3) * 0.08, 0.95, -0.05 + Math.floor(k / 3) * 0.08));
+  g.add(at(cyl(0.09, 0.09, 0.22, '#F4D35E', { mat: 'glass', ink: 0.003 }, 10), 0.48, 1.02, 0.05));                // rusk jar
+  g.add(at(box(0.04, 1.2, 0.04, '#2A2A35', { mat: 'steel', ink: false }), 0.6, 1.5, -0.3));                        // a pole, a tin sign
+  g.add(at(box(0.5, 0.3, 0.02, r.pick(['#F4D35E', '#E0368F', '#FBF8E8']), { mat: 'tin', ink: 0.004 }), 0.6, 2.0, -0.28));
   const [bx, bz] = it.bench || [1.55, -0.75];                                                         // bench beside the cart, against the wall
-  g.add(at(box(1.4, 0.05, 0.34, '#8A5A3C', { ink: 0.004 }), bx, 0.44, bz));
-  for (const x of [-0.58, 0.58]) g.add(at(box(0.05, 0.42, 0.3, '#6E4A30', { ink: false }), bx + x, 0.21, bz));
+  g.add(at(box(1.4, 0.05, 0.34, '#8A5A3C', { mat: 'wood', ink: 0.004 }), bx, 0.44, bz));
+  for (const x of [-0.58, 0.58]) g.add(at(box(0.05, 0.42, 0.3, '#6E4A30', { mat: 'wood', ink: false }), bx + x, 0.21, bz));
   for (const [a, z, kind] of it.stools || [[-0.5, 1.1, 'crate'], [0.4, 1.0, 'plastic']]) {
-    if (kind === 'crate') g.add(at(box(0.42, 0.3, 0.32, r.pick(['#E0368F', '#2E3BDB', '#F2643A']), { ink: 0.004 }), a, 0.15, z, r.range(-0.4, 0.4)));
-    else if (kind === 'plastic') g.add(at(cyl(0.16, 0.19, 0.42, r.pick(['#C8203A', '#2E9E5B', '#2E3BDB']), { ink: 0.004 }, 10), a, 0.21, z));
-    else for (let b = 0; b < 3; b++) g.add(at(box(0.22, 0.07, 0.11, '#A8543A', { ink: 0.003 }), a + r.range(-0.02, 0.02), 0.035 + b * 0.07, z, b % 2 ? 1.57 : 0));
+    if (kind === 'crate') g.add(at(box(0.42, 0.3, 0.32, r.pick(['#E0368F', '#2E3BDB', '#F2643A']), { mat: 'plastic', ink: 0.004 }), a, 0.15, z, r.range(-0.4, 0.4)));
+    else if (kind === 'plastic') g.add(at(cyl(0.16, 0.19, 0.42, r.pick(['#C8203A', '#2E9E5B', '#2E3BDB']), { mat: 'plastic', ink: 0.004 }, 10), a, 0.21, z));
+    else for (let b = 0; b < 3; b++) g.add(at(box(0.22, 0.07, 0.11, '#A8543A', { mat: 'brick', ink: 0.003 }), a + r.range(-0.02, 0.02), 0.035 + b * 0.07, z, b % 2 ? 1.57 : 0));
   }
   return g;
 }
@@ -257,14 +257,14 @@ function chai(r, look, it = {}) {
 // a stone under it with marigolds, the edge worn where people sit
 function chabutra(r, look, it = {}) {
   const g = new THREE.Group(), s = it.size || 3.2, top = 0.5, col = r.pick(['#E8DCC2', '#D8C8A8', '#C9C2B0', '#E2B9A0']);
-  g.add(at(box(s, top, s, col, { ink: 0.006 }), 0, top / 2, 0));
-  g.add(at(box(s + 0.08, 0.06, s + 0.08, '#9A958A', { ink: 0.004 }), 0, top + 0.03, 0));
-  g.add(at(box(s * 0.6, 0.2, 0.35, col, { ink: 0.005 }), r.range(-0.4, 0.4), 0.1, s / 2 + 0.17));                // a step
-  g.add(at(box(s * 0.8, 0.012, 0.25, '#8E8A80', { ink: false }), 0, top + 0.067, s / 2 - 0.15));                  // the worn edge
+  g.add(at(box(s, top, s, col, { mat: 'plaster', ink: 0.006 }), 0, top / 2, 0));
+  g.add(at(box(s + 0.08, 0.06, s + 0.08, '#9A958A', { mat: 'concrete', ink: 0.004 }), 0, top + 0.03, 0));
+  g.add(at(box(s * 0.6, 0.2, 0.35, col, { mat: 'concrete', ink: 0.005 }), r.range(-0.4, 0.4), 0.1, s / 2 + 0.17));                // a step
+  g.add(at(box(s * 0.8, 0.012, 0.25, '#8E8A80', { mat: 'stone', ink: false }), 0, top + 0.067, s / 2 - 0.15));                  // the worn edge
   const t = plant('broadleaf', it.seed || r.int(1, 1e6), r.range(9, 12)).g; t.position.y = top + 0.06; t.scale.setScalar(1.25); g.add(t);
-  for (let k = 0; k < 4; k++) g.add(at(cyl(0.3, 0.3, 0.025, '#C8203A', { ink: false }, 14), 0, top + 0.7 + k * 0.08, 0));   // red thread
-  g.add(at(box(0.3, 0.4, 0.22, '#E2552C', { ink: 0.004 }), 0.55, top + 0.26, 0.4));
-  for (let k = 0; k < 5; k++) g.add(at(ball(0.04, '#F4A11E', { ink: false }), 0.4 + k * 0.07, top + 0.08, 0.6));
+  for (let k = 0; k < 4; k++) g.add(at(cyl(0.3, 0.3, 0.025, '#C8203A', { mat: 'fabric', ink: false }, 14), 0, top + 0.7 + k * 0.08, 0));   // red thread
+  g.add(at(box(0.3, 0.4, 0.22, '#E2552C', { mat: 'clay', ink: 0.004 }), 0.55, top + 0.26, 0.4));
+  for (let k = 0; k < 5; k++) g.add(at(ball(0.04, '#F4A11E', { mat: 'fruit', ink: false }), 0.4 + k * 0.07, top + 0.08, 0.6));
   return g;
 }
 const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => streetAsset('bench', r), bin, bollard, stall: r => streetAsset('stall', r), chai, chabutra };
@@ -279,7 +279,7 @@ function buildSpans(st, ground) {
     for (let w = 0; w < q.n; w++) {
       const a = P(q.x + w * 0.12, -E, q.yN - w * 0.1), b = P(q.x + q.dx + w * 0.1, E, q.yS - w * 0.12), mid = a.clone().lerp(b, 0.5); mid.y -= q.sag * 2;
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
-      ground.add(geoPart(new THREE.TubeGeometry(curve, 14, q.kind === 'wires' ? 0.012 : 0.008, 5), q.kind === 'wires' ? '#1A1626' : '#3A3646', { ink: false }));
+      ground.add(geoPart(new THREE.TubeGeometry(curve, 14, q.kind === 'wires' ? 0.012 : 0.008, 5), q.kind === 'wires' ? '#1A1626' : '#3A3646', { mat: 'rubber', ink: false }));
       if (q.kind === 'wires') continue;
       const n = q.kind === 'bulbs' ? 12 : q.kind === 'laundry' ? r.int(4, 8) : 14;
       for (let k = 0; k < n; k++) {
@@ -296,7 +296,7 @@ function buildSpans(st, ground) {
 function awning(r, w, top = 2.75) {
   const g = new THREE.Group(), a = r.pick(AWN), b = r.chance(0.5) ? r.pick(AWN.filter(x => x !== a)) : a, n = Math.max(2, Math.round(w / 0.6)), dp = r.range(1.0, 1.6);
   for (let i = 0; i < n; i++) { const s = box(w / n, 0.03, dp, i % 2 ? a : b, { ink: 0.004, mat: 'fabric' }); s.position.set(-w / 2 + (i + 0.5) * w / n, top, dp / 2); s.rotation.x = 0.3; g.add(s); }
-  g.add(at(box(w, 0.18, 0.03, a, { ink: 0.004 }), 0, top - Math.sin(0.3) * dp / 2 - 0.08, dp * Math.cos(0.3)));     // valance
+  g.add(at(box(w, 0.18, 0.03, a, { mat: 'fabric', ink: 0.004 }), 0, top - Math.sin(0.3) * dp / 2 - 0.08, dp * Math.cos(0.3)));     // valance
   return g;
 }
 
@@ -349,33 +349,33 @@ export function buildStreet(st, opts = {}) {
   const sh = st.shape, X1 = st.x1 ?? L / 2 + E, X1w = st.x1 ?? L / 2 + EW, nx = Math.ceil((X1 + L / 2 + E) / 2);   // a trimmed street (st.x1) stops there
   const rf = finish('concrete', look.road, '#3E3A4C', look.seed), wf = finish('tile', look.walk, '#FBF8E8', look.seed + 1);
   const RG = new THREE.Group(), WG = new THREE.Group(), D = st.details || { road: [], walk: [], kerb: [], dash: [] };
-  RG.add(at(tiledBox(X1 + L / 2 + E, 0.1, road, rf.tex, rf.tile, { ink: 0.01, seg: [nx, 1, 2] }), (X1 - L / 2 - E) / 2, -0.05, 0));
-  for (const sz of [-1, 1]) WG.add(at(tiledBox(X1w + L / 2 + EW, 0.15, walk + 4, wf.tex, wf.tile, { ink: 0.01, seg: [Math.ceil((X1w + L / 2 + EW) / 2), 1, 4] }), (X1w - L / 2 - EW) / 2, 0.075, sz * (road / 2 + (walk + 4) / 2)));
+  RG.add(at(tiledBox(X1 + L / 2 + E, 0.1, road, rf.tex, rf.tile, { mat: 'asphalt', ink: 0.01, seg: [nx, 1, 2] }), (X1 - L / 2 - E) / 2, -0.05, 0));
+  for (const sz of [-1, 1]) WG.add(at(tiledBox(X1w + L / 2 + EW, 0.15, walk + 4, wf.tex, wf.tile, { mat: 'paving', ink: 0.01, seg: [Math.ceil((X1w + L / 2 + EW) / 2), 1, 4] }), (X1w - L / 2 - EW) / 2, 0.075, sz * (road / 2 + (walk + 4) / 2)));
   const tone = (hex, k) => '#' + new THREE.Color(hex).lerp(new THREE.Color(k < 0 ? '#1A1626' : '#FFFFFF'), Math.abs(k)).getHexString();
   const raised = x => sh && riseAt(sh, x) > 0.04;
   for (const k of D.kerb) {                                             // kerb stones: one by one, worn unevenly
     if (raised(k.x)) continue;
-    const top = k.h < 0.08 ? 0.04 : 0.15 + (k.h - 0.15) * 0.6, s2 = box(k.len, top + 0.04, 0.18, tone(look.kerb, k.tone), { ink: 0.005 });
+    const top = k.h < 0.08 ? 0.04 : 0.15 + (k.h - 0.15) * 0.6, s2 = box(k.len, top + 0.04, 0.18, tone(look.kerb, k.tone), { mat: 'stone', ink: 0.005 });
     s2.position.set(k.x, (top - 0.04) / 2, k.sz * (road / 2 + 0.09)); s2.rotation.x = k.tilt; WG.add(s2);
   }
   if (sh?.rise) for (let x = -L / 2; x < L / 2; x += 1) {                // retaining walls where the carriageway climbs
     const rv = Math.max(riseAt(sh, x), riseAt(sh, x + 1)); if (rv <= 0.04) continue;
-    for (const sz of [-1, 1]) { const h = rv + 0.85; WG.add(at(box(1.02, h, 0.24, '#9A958A', { ink: 0.006 }), x + 0.5, 0.05 + h / 2 - 0.05, sz * (road / 2 + 0.12))); WG.add(at(box(1.02, 0.06, 0.3, '#B7B2A6', { ink: 0.004 }), x + 0.5, 0.05 + h - 0.05, sz * (road / 2 + 0.12))); }
+    for (const sz of [-1, 1]) { const h = rv + 0.85; WG.add(at(box(1.02, h, 0.24, '#9A958A', { mat: 'concrete', ink: 0.006 }), x + 0.5, 0.05 + h / 2 - 0.05, sz * (road / 2 + 0.12))); WG.add(at(box(1.02, 0.06, 0.3, '#B7B2A6', { mat: 'concrete', ink: 0.004 }), x + 0.5, 0.05 + h - 0.05, sz * (road / 2 + 0.12))); }
   }
   if (st.kind === 'gali') for (const sz of [-1, 1]) {                    // the open drain along each otla, slabbed over in places
-    RG.add(at(box(X1 + L / 2 + E, 0.012, 0.34, '#1A1438', { ink: false, seg: [nx, 1, 1] }), (X1 - L / 2 - E) / 2, 0.007, sz * (road / 2 - 0.2)));
+    RG.add(at(box(X1 + L / 2 + E, 0.012, 0.34, '#1A1438', { mat: 'asphalt', ink: false, seg: [nx, 1, 1] }), (X1 - L / 2 - E) / 2, 0.007, sz * (road / 2 - 0.2)));
     const dr = rng(childSeed(st.seed, 'drain' + sz));
-    for (let x = -L / 2; x < Math.min(L / 2, X1) - 0.6; x += 0.62) if (dr.chance(0.6)) RG.add(at(box(0.56, 0.05, 0.44, tone('#A9A3B0', dr.range(-0.1, 0.1)), { ink: 0.004 }), x + 0.3, 0.025, sz * (road / 2 - 0.2)));
+    for (let x = -L / 2; x < Math.min(L / 2, X1) - 0.6; x += 0.62) if (dr.chance(0.6)) RG.add(at(box(0.56, 0.05, 0.44, tone('#A9A3B0', dr.range(-0.1, 0.1)), { mat: 'stone', ink: 0.004 }), x + 0.3, 0.025, sz * (road / 2 - 0.2)));
   }
-  for (const d of D.dash) RG.add(at(box(d.len, 0.012, 0.12, tone('#FBF8E8', -(1 - d.fade) * 0.7), { ink: false }), d.x, 0.006, 0));   // centre dashes, faded
-  if (st.crossing != null) for (let k = -road / 2 + 0.4; k < road / 2 - 0.3; k += 0.8) RG.add(at(box(2.6, 0.014, 0.45, '#FBF8E8', { ink: false }), st.crossing, 0.007, k + 0.22));
+  for (const d of D.dash) RG.add(at(box(d.len, 0.012, 0.12, tone('#FBF8E8', -(1 - d.fade) * 0.7), { mat: 'paint', ink: false }), d.x, 0.006, 0));   // centre dashes, faded
+  if (st.crossing != null) for (let k = -road / 2 + 0.4; k < road / 2 - 0.3; k += 0.8) RG.add(at(box(2.6, 0.014, 0.45, '#FBF8E8', { mat: 'paint', ink: false }), st.crossing, 0.007, k + 0.22));
   for (const q of D.road) {
     if (Math.abs(q.z) > road / 2 - 0.3) continue;
-    const m = q.kind === 'patch' ? box(q.w, 0.012, q.d, tone(look.road, -0.18), { ink: false }) : q.kind === 'pothole' ? cyl(q.d * 0.35, q.d * 0.3, 0.012, '#24212E', { ink: false }, 9) : cyl(0.32, 0.32, 0.016, '#6E6A78', { ink: 0.004 }, 14);
+    const m = q.kind === 'patch' ? box(q.w, 0.012, q.d, tone(look.road, -0.18), { mat: 'asphalt', ink: false }) : q.kind === 'pothole' ? cyl(q.d * 0.35, q.d * 0.3, 0.012, '#24212E', { mat: 'asphalt', ink: false }, 9) : cyl(0.32, 0.32, 0.016, '#6E6A78', { mat: 'steel', ink: 0.004 }, 14);
     m.position.set(q.x, 0.004, q.kind === 'patch' ? q.z : q.z * 0.7); m.rotation.y = q.ry; if (q.kind === 'pothole') m.scale.set(1.4, 1, 0.8); RG.add(m);
   }
   for (const q of D.walk) {
-    const m = q.kind === 'crack' ? box(q.w, 0.006, 0.025, '#4A4458', { ink: false }) : box(q.w, 0.006, q.d, tone(look.walk, q.kind === 'stain' ? -0.22 : (q.w > 1.2 ? 0.12 : -0.1)), { ink: false });
+    const m = q.kind === 'crack' ? box(q.w, 0.006, 0.025, '#4A4458', { mat: 'paving', ink: false }) : box(q.w, 0.006, q.d, tone(look.walk, q.kind === 'stain' ? -0.22 : (q.w > 1.2 ? 0.12 : -0.1)), { mat: 'paving', ink: false });
     m.position.set(q.x, 0.152, q.z); m.rotation.y = q.ry; WG.add(m);
   }
   for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = bake(G); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
@@ -385,7 +385,7 @@ export function buildStreet(st, opts = {}) {
     const sz = lot.side === 'N' ? -1 : 1, drop = (lot.y || 0) - (lot.low || 0), otla = (lot.back || 0) > 0.3 ? Math.min(lot.back, 0.9) : 0;
     if (drop < 0.03 && !otla) continue;
     const top = 0.15 + (lot.y || 0), bot = 0.15 + (lot.low || 0) - 0.15, h = top - bot, dep = lot.d + otla;
-    ground.add(at(box(lot.w, h, dep, look.kerb, { ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
+    ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
   }
   const fr = rng(childSeed(st.seed, 'make'));
   for (const it of st.items) {

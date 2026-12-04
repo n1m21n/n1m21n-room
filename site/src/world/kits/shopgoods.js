@@ -110,15 +110,20 @@ export const GOODS = {
 };
 
 // ---------------------------------------------------------------- the bucket
+// what a part is made of when no B.as() says: the fixture colours are steel, chrome, wood and kraft; printed
+// card (packs, sleeves, papers) is paper; any other colour is a painted fixture. Goods say what they are with B.as()
+const MAT_BY_COL = { [IRON]: 'steel', [CHROME]: 'metal', '#8C5A3C': 'wood', [KRAFT]: 'wood', '#141026': 'plastic', '#0B0B0B': 'vinyl' };
+const matOf = col => MAT_BY_COL[col] || (ATLAS.bg.includes(col) ? 'paper' : 'paint');
 // B.box(col, w, h, d, [x, y, z], [rx, ry, rz]); B.cyl / B.ball / B.lathe / B.rod / B.geo; B.print(cell, w, h, p, rot);
 // B.in(x, y, z, ry, fn) runs fn inside a moved frame; B.into(group) makes the meshes.
 export function bucket(ink = 0.0035) {
   if (!ATLAS.tex) drawAtlas();
   const F = new Map(), o3 = new THREE.Object3D(), tmp = new THREE.Matrix4();
-  let frame = new THREE.Matrix4();
-  const put = (key, geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => {
+  let frame = new THREE.Matrix4(), cur = null;                            // cur: the material B.as() is drawing in
+  const put = (col, geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => {
     o3.position.set(...p); o3.rotation.set(...rot); o3.scale.set(...sc); o3.updateMatrix();
     geo.applyMatrix4(tmp.multiplyMatrices(frame, o3.matrix));
+    const key = col === '@print' ? col : `${col}|${cur || matOf(col)}`;
     (F.get(key) || (F.set(key, fuse()), F.get(key))).add(geo);
     return B;
   };
@@ -133,6 +138,7 @@ export function bucket(ink = 0.0035) {
       const e = new THREE.Euler().setFromQuaternion(q); return put(col, new THREE.CylinderGeometry(rad, rad, D.length(), seg), A.addScaledVector(D, 0.5).toArray(), [e.x, e.y, e.z]);
     },
     print: (cell, w, h, p, rot) => put('@print', cellQuad(cell, w, h), p, rot),
+    as(mat, fn) { const prev = cur; cur = mat; fn(); cur = prev; return B; },   // everything fn draws is made of mat
     in(x, y, z, ry, fn, rx = 0) {
       const prev = frame; o3.position.set(x, y, z); o3.rotation.set(rx, ry, 0, 'YXZ'); o3.scale.set(1, 1, 1); o3.updateMatrix();
       frame = prev.clone().multiply(o3.matrix); fn(); frame = prev; return B;
@@ -141,7 +147,7 @@ export function bucket(ink = 0.0035) {
       for (const [k, f] of F) {
         if (!f.count) continue;
         if (k === '@print') { const m = new THREE.Mesh(f.geometry(), flatPic(1, 1, ATLAS.tex).material); m.material.side = THREE.DoubleSide; g.add(m); }
-        else g.add(f.mesh(k, { ink }));
+        else { const [col, mat] = k.split('|'); g.add(f.mesh(col, { ink, mat })); }
       }
       F.clear(); return g;
     },
@@ -154,13 +160,13 @@ export function pack(B, r, x, y, z, w, h, d) {
   const k = pickCell(r, 'pack'); B.box(ATLAS.bg[k], w, h, d, [x, y + h / 2, z]); B.print(k, w * 0.98, h * 0.98, [x, y + h / 2, z + d / 2 + 0.002]);
 }
 export function can(B, x, y, z, rad, h, col) {
-  B.cyl(col, rad, rad, h, [x, y + h / 2, z]); B.cyl(CHROME, rad * 0.92, rad, 0.008, [x, y + h + 0.004, z]);
+  B.as('metal', () => B.cyl(col, rad, rad, h, [x, y + h / 2, z])); B.cyl(CHROME, rad * 0.92, rad, 0.008, [x, y + h + 0.004, z]);
 }
 export function bottle(B, x, y, z, rad, h, col, cap = '#141026') {
-  B.lathe(col, [[0, 0], [rad, 0], [rad, h * 0.58], [rad * 0.42, h * 0.78], [rad * 0.36, h * 0.92], [0, h * 0.92]], [x, y, z]);
-  B.cyl(cap, rad * 0.4, rad * 0.4, h * 0.08, [x, y + h * 0.96, z]);
+  B.as('glass', () => B.lathe(col, [[0, 0], [rad, 0], [rad, h * 0.58], [rad * 0.42, h * 0.78], [rad * 0.36, h * 0.92], [0, h * 0.92]], [x, y, z]));
+  B.as('plastic', () => B.cyl(cap, rad * 0.4, rad * 0.4, h * 0.08, [x, y + h * 0.96, z]));
 }
-export function jar(B, x, y, z, rad, h, col) { B.cyl(col, rad, rad, h * 0.85, [x, y + h * 0.425, z]); B.cyl(r0(col), rad * 1.02, rad * 1.02, h * 0.15, [x, y + h * 0.925, z]); }
+export function jar(B, x, y, z, rad, h, col) { B.as('glass', () => B.cyl(col, rad, rad, h * 0.85, [x, y + h * 0.425, z])); B.cyl(r0(col), rad * 1.02, rad * 1.02, h * 0.15, [x, y + h * 0.925, z]); }
 const r0 = c => (c === '#F4D35E' ? '#E8263F' : '#F4D35E');                 // a jar's lid: a colour that reads against it
 
 // one shelf's worth of goods: blocks of the same product side by side (real shelves are faced in blocks), x0..x1
@@ -176,7 +182,7 @@ export function faceRow(B, r, x0, x1, y, z, depth, room, set = 'grocery') {
       else if (kind === 'bottle') bottle(B, cx, y, cz, S.w / 2, S.h, col, r.pick(['#141026', '#FBF8E8', '#E8263F']));
       else if (kind === 'jar') jar(B, cx, y, cz, S.w / 2, S.h, col);
       else if (kind === 'bar') { const k = pickCell(r, 'sweet'); B.box(ATLAS.bg[k], S.w, S.h, S.d, [cx, y + S.h / 2, cz], [-0.35, 0, 0]); }
-      else if (kind === 'sack') B.box(r.pick(['#E9DDBF', '#D8C8A8', '#C8A27A']), S.w, S.h, S.d, [cx, y + S.h / 2, cz], [0, r.range(-0.08, 0.08), 0]);
+      else if (kind === 'sack') B.as('fabric', () => B.box(r.pick(['#E9DDBF', '#D8C8A8', '#C8A27A']), S.w, S.h, S.d, [cx, y + S.h / 2, cz], [0, r.range(-0.08, 0.08), 0]));
     }
     x += 0.02;
   }
@@ -215,7 +221,7 @@ export function heap(B, r, kind, w, d, y) {
       if (layer && r.chance(0.25)) continue;
       const px = -w / 2 + sx * (i + 0.5 + (layer % 2) * 0.5), pz = -d / 2 + sz * (j + 0.5 + (layer % 2) * 0.5);
       if (px > w / 2 - sx / 2 || pz > d / 2 - sz / 2) continue;
-      B.ball(r.pick(P.cols), R, [px + r.range(-0.006, 0.006), yy, pz + r.range(-0.006, 0.006)], [sc[0], sc[1], sc[2]].map(v => v * r.range(0.9, 1.08)));
+      B.as('fruit', () => B.ball(r.pick(P.cols), R, [px + r.range(-0.006, 0.006), yy, pz + r.range(-0.006, 0.006)], [sc[0], sc[1], sc[2]].map(v => v * r.range(0.9, 1.08))));
     }
   }
 }
@@ -326,7 +332,7 @@ export function sweetJars(B, g, r, n, spacing = 0.16) {
   for (let i = 0; i < n; i++) {
     const x = (i - (n - 1) / 2) * spacing, col = r.pick(GOODS_COL.slice(0, 8)), h = r.range(0.2, 0.26), R = 0.06;
     g.add(at(glassOf(new THREE.CylinderGeometry(R, R, h, 14), { tint: '#E6F6F8', opacity: 0.25 }), x, h / 2, 0));
-    for (let s = 0; s < 14; s++) B.ball(r.chance(0.7) ? col : r.pick(GOODS_COL), 0.014, [x + r.range(-0.04, 0.04), 0.015 + r.range(0, h * 0.55), r.range(-0.04, 0.04)]);
+    B.as('glaze', () => { for (let s = 0; s < 14; s++) B.ball(r.chance(0.7) ? col : r.pick(GOODS_COL), 0.014, [x + r.range(-0.04, 0.04), 0.015 + r.range(0, h * 0.55), r.range(-0.04, 0.04)]); });   // boiled sweets: glassy
     B.cyl('#E8263F', R * 1.05, R * 1.05, 0.03, [x, h + 0.015, 0]);
   }
 }
@@ -356,7 +362,7 @@ export function hanger(B, r, x, y, z, kind, col, faceOut = false) {
   B.in(x, y, z, ry, () => {
     B.geo(hc, new THREE.TorusGeometry(0.022, 0.003, 4, 8, Math.PI * 1.3), [0, -0.005, 0], [0, Math.PI / 2, 0]);
     B.box(hc, 0.012, 0.012, 0.4, [0, -0.05, 0]);
-    B.geo(col, garmentGeo(kind).clone(), [0, -0.05, 0]);
+    B.as('fabric', () => B.geo(col, garmentGeo(kind).clone(), [0, -0.05, 0]));
   });
 }
 // a rail: chrome tube on two uprights with round feet (or a wall rail when wall is true); garments along it
@@ -381,7 +387,7 @@ export function nestTables(B, Bf, r, { wood = '#C8A27A', leg = IRON } = {}) {
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       if (h > 0.6 || j === nz - 1 || i === nx - 1) {
         const col = r.pick(CLOTH), m = r.int(3, 7);
-        for (let k = 0; k < m; k++) B.box(r.chance(0.8) ? col : r.pick(CLOTH), 0.3, 0.028, 0.24, [x - w / 2 + 0.2 + i * 0.36 + r.range(-0.01, 0.01), h + 0.016 + k * 0.03, z - d / 2 + 0.16 + j * 0.28 + r.range(-0.01, 0.01)], [0, r.range(-0.05, 0.05), 0]);
+        for (let k = 0; k < m; k++) B.as('fabric', () => B.box(r.chance(0.8) ? col : r.pick(CLOTH), 0.3, 0.028, 0.24, [x - w / 2 + 0.2 + i * 0.36 + r.range(-0.01, 0.01), h + 0.016 + k * 0.03, z - d / 2 + 0.16 + j * 0.28 + r.range(-0.01, 0.01)], [0, r.range(-0.05, 0.05), 0]));
       }
     }
   }
@@ -389,13 +395,13 @@ export function nestTables(B, Bf, r, { wood = '#C8A27A', leg = IRON } = {}) {
 // mannequin: a standing figure on a rod and round base, dressed (top colour, legs colour), head on or a neck cap
 export function mannequin(B, r, { top = r.pick(CLOTH), legs = r.pick(['#141026', '#2E3BDB', '#D8C8A8', '#3A3550']), skin = r.pick(['#F1E9D2', '#E8E2D0', '#3A3550']), pose = r.f() } = {}) {
   B.cyl('#141026', 0.17, 0.18, 0.025, [0, 0.0125, 0], [0, 0, 0], 20); B.rod(CHROME, [0, 0.02, -0.04], [0, 0.85, -0.04], 0.01);
-  for (const sx of [-1, 1]) B.lathe(legs, [[0.0005, 0], [0.05, 0.02], [0.055, 0.45], [0.075, 0.9], [0.0005, 0.92]], [sx * 0.085 + (pose > 0.5 ? sx * 0.02 : 0), 0.06, sx * (pose - 0.5) * 0.06], 10);
-  B.lathe(top, [[0.0005, 0], [0.16, 0.01], [0.15, 0.14], [0.13, 0.28], [0.16, 0.42], [0.18, 0.5], [0.12, 0.56], [0.045, 0.6], [0.0005, 0.6]], [0, 0.94, 0], 14, [1, 1, 0.62]);
+  for (const sx of [-1, 1]) B.as('fabric', () => B.lathe(legs, [[0.0005, 0], [0.05, 0.02], [0.055, 0.45], [0.075, 0.9], [0.0005, 0.92]], [sx * 0.085 + (pose > 0.5 ? sx * 0.02 : 0), 0.06, sx * (pose - 0.5) * 0.06], 10));
+  B.as('fabric', () => B.lathe(top, [[0.0005, 0], [0.16, 0.01], [0.15, 0.14], [0.13, 0.28], [0.16, 0.42], [0.18, 0.5], [0.12, 0.56], [0.045, 0.6], [0.0005, 0.6]], [0, 0.94, 0], 14, [1, 1, 0.62]));
   B.cyl(skin, 0.04, 0.045, 0.09, [0, 1.58, 0]);
   if (pose > 0.25) B.ball(skin, 0.1, [0, 1.73, 0], [0.85, 1.12, 0.95]);
   for (const sx of [-1, 1]) {                                                 // arms: down at the side, or one on the hip
     const hip = pose > 0.6 && sx > 0;
-    B.rod(top, [sx * 0.19, 1.42, 0], [sx * (hip ? 0.3 : 0.22), hip ? 1.2 : 1.15, hip ? 0.02 : 0], 0.04, 8);
+    B.as('fabric', () => B.rod(top, [sx * 0.19, 1.42, 0], [sx * (hip ? 0.3 : 0.22), hip ? 1.2 : 1.15, hip ? 0.02 : 0], 0.04, 8));
     B.rod(skin, [sx * (hip ? 0.3 : 0.22), hip ? 1.2 : 1.15, hip ? 0.02 : 0], [sx * (hip ? 0.2 : 0.23), hip ? 1.02 : 0.88, hip ? 0.04 : 0.02], 0.028, 8);
   }
 }
@@ -415,7 +421,7 @@ export function fittingRoom(B, Bf, g, r, w = 1.0, { panel = '#F1E9D2', curtain =
 // a tall mirror in a frame, standing against a wall (leaning 4 degrees) or flat on it
 export function mirror(Bf, g, w = 0.55, h = 1.75, frame = '#141026') {
   const m = new THREE.Group();
-  for (const [bw, bh, x, y] of [[w, 0.04, 0, 0.02], [w, 0.04, 0, h - 0.02], [0.04, h, -w / 2 + 0.02, h / 2], [0.04, h, w / 2 - 0.02, h / 2]]) m.add(at(box(bw, bh, 0.04, frame, { ink: 0.004 }), x, y, 0));
+  for (const [bw, bh, x, y] of [[w, 0.04, 0, 0.02], [w, 0.04, 0, h - 0.02], [0.04, h, -w / 2 + 0.02, h / 2], [0.04, h, w / 2 - 0.02, h / 2]]) m.add(at(box(bw, bh, 0.04, frame, { mat: 'steel', ink: 0.004 }), x, y, 0));
   m.add(at(box(w - 0.06, h - 0.06, 0.01, '#CFE0E6', { mat: 'glaze', ink: false }), 0, h / 2, -0.005));
   const s = box(0.05, h * 0.7, 0.002, '#FBF8E8', { ink: false, unlit: true }); s.position.set(-w * 0.15, h * 0.55, 0.002); s.rotation.z = -0.35; m.add(s);
   m.rotation.x = -0.07; g.add(m); return m;

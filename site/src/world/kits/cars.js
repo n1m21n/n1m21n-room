@@ -215,11 +215,11 @@ export function buildCar(c) {
   if (c.sign) { F.lamp.box(0.56, 0.16, 0.22, [0, c.H + 0.1, (s.zRF + s.zRR) / 2]); F.dark.box(0.5, 0.025, 0.16, [0, c.H + 0.01, (s.zRF + s.zRR) / 2]); }
 
   body.add(F.paint.mesh(c.paint, { ink: 0.012, mat: 'paint' }));
-  if (F.roof.count) body.add(F.roof.mesh(c.roof, { ink: 0.006 }));
+  if (F.roof.count) body.add(F.roof.mesh(c.roof, { mat: 'steel', ink: 0.006 }));
   body.add(F.glass.mesh(GLASS, { ink: 0.008, mat: 'glaze' }));
-  if (F.trim.count) body.add(F.trim.mesh(c.trim, { ink: 0.008 }));
-  body.add(F.dark.mesh(DARK, { ink: 0.004 }));
-  body.add(F.lamp.mesh(LAMP, { ink: 0.004, unlit: true }), F.tail.mesh(TAIL, { ink: 0.004, unlit: true }), F.amber.mesh(AMBER, { ink: false, unlit: true }), F.plate.mesh('#FBF8E8', { ink: 0.003 }));
+  if (F.trim.count) body.add(F.trim.mesh(c.trim, { mat: 'steel', ink: 0.008 }));
+  body.add(F.dark.mesh(DARK, { mat: 'plastic', ink: 0.004 }));
+  body.add(F.lamp.mesh(LAMP, { mat: 'glass', ink: 0.004, unlit: true }), F.tail.mesh(TAIL, { mat: 'glass', ink: 0.004, unlit: true }), F.amber.mesh(AMBER, { mat: 'glass', ink: false, unlit: true }), F.plate.mesh('#FBF8E8', { mat: 'glass', ink: 0.003 }));
 
   // wheels: rear pair fixed, front pair on steer pivots (each wheel its own group: they spin)
   const wheels = [], steer = [], tw = c.R * 0.7;
@@ -235,7 +235,7 @@ export function buildCar(c) {
   const live = { g, body, wheels, steer, wb: c.wb, R: c.R, len: c.len, wid: c.W, seat: [dx, sy, seatZ], wheelAt: [dx, sy + 0.4, seatZ + 0.48], door: [s.W2 + 0.55, 0, seatZ + 0.15],
     ride: 'car', maxV: { van: 18, pickup: 22, kei: 18, suv: 24, coupe: 30 }[c.style] || 26, acc: { van: 4, kei: 4, coupe: 8 }[c.style] || 6, brake: 10, steerMax: 0.6, radius: s.W2, camDist: 4 + c.len * 0.85, mass: c.style === 'kei' ? 4 : 6, lean: 0 };
   const sw = new THREE.Group(); sw.position.set(...live.wheelAt); sw.rotation.x = -0.9; g.add(sw);
-  sw.add(geoPart(new THREE.TorusGeometry(0.17, 0.018, 6, 16), DARK, { ink: 0.003 })); live.wheelMesh = sw;
+  sw.add(geoPart(new THREE.TorusGeometry(0.17, 0.018, 6, 16), DARK, { mat: 'plastic', ink: 0.003 })); live.wheelMesh = sw;
   return live;
 }
 
@@ -251,6 +251,6 @@ function carWheel(R, w, style, rim) {
   else if (style === 'steel') { Rm.add(new THREE.CylinderGeometry(rr * 0.9, rr * 0.9, 0.02, 20), [fx - 0.02, 0, 0], [0, 0, Math.PI / 2]); for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; D.add(new THREE.CylinderGeometry(0.03, 0.03, 0.03, 8), [fx - 0.008, Math.cos(a) * rr * 0.55, Math.sin(a) * rr * 0.55], [0, 0, Math.PI / 2]); } }
   else { const n = style === 'five' ? 5 : 10, sw = style === 'five' ? 0.05 : 0.022; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; Rm.add(new THREE.BoxGeometry(0.03, rr * 0.88, sw), [fx - 0.012, Math.cos(a) * rr * 0.46, Math.sin(a) * rr * 0.46], [a, 0, 0]); } }
   Rm.add(new THREE.CylinderGeometry(rr * 0.22, rr * 0.22, 0.05, 12), [fx, 0, 0], [0, 0, Math.PI / 2]);  // hub
-  g.add(T.mesh(TYRE, { ink: 0.006 }), D.mesh('#14121C', { ink: false }), Rm.mesh(rim, { ink: 0.003 }));
+  g.add(T.mesh(TYRE, { mat: 'rubber', ink: 0.006 }), D.mesh('#14121C', { mat: 'rubber', ink: false }), Rm.mesh(rim, { mat: 'metal', ink: 0.003 }));
   return g;
 }

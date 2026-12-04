@@ -121,6 +121,8 @@ const WALL = {
 // size in metres one texture covers
 const TILE = { planks: 1.6, tiles: 1.2, checker: 1.2, terrazzo: 1.0, lino: 1.0, carpet: 1.2, concrete: 2.0, tile: 0.9, stripe: 1.0, pattern: 1.0, brick: 1.2, plaster: 1.5, board: 2.4, panel: 3.0 };
 
+// the material each finish is, for relief, highlight and wear (Block M)
+const FINISH_MAT = { planks: 'wood', tiles: 'glaze', checker: 'lino', terrazzo: 'stone', lino: 'lino', carpet: 'fabric', concrete: 'concrete', tile: 'paving', stripe: 'paper', pattern: 'paper', brick: 'brick', plaster: 'plaster', board: 'wood', panel: 'paint' };
 export const FLOOR_KINDS = Object.keys(FLOOR), WALL_KINDS = Object.keys(WALL);
 export function finish(kind, a, b = PAL.white, seed = 1) {
   const key = `${kind}|${a}|${b}|${seed}`;
@@ -129,6 +131,7 @@ export function finish(kind, a, b = PAL.white, seed = 1) {
   if (!draw) throw new Error('unknown finish ' + kind);
   const r = rng(seed);
   const out = { kind, tex: canvasTex(S, S, g => draw(g, r, { a, b })), tile: TILE[kind] };
+  out.tex.userData.mat = FINISH_MAT[kind];                       // what a tiledBox wearing it is made of (world/materials.js)
   CACHE.set(key, out);
   return out;
 }

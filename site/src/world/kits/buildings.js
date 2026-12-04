@@ -226,45 +226,45 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   if (h.kind === 'door') {                                              // the street door of the stair core, with a canopy
     if (!inner || h.core) {                                            // a flat's own door: its room builds the leaf
       g.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), 0, h.y1 / 2, -T / 2));
-      g.add(at(box(0.08, 0.3, 0.03, PAL.ink, { ink: 0.003 }), w * 0.3, 1.05, -T / 2 + 0.05));
+      g.add(at(box(0.08, 0.3, 0.03, PAL.ink, { mat: 'metal', ink: 0.003 }), w * 0.3, 1.05, -T / 2 + 0.05));
     }
     for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y1 / 2, 0.08, h.y1], [w / 2 + 0.04, h.y1 / 2, 0.08, h.y1]])
-      g.add(at(box(bw, bh, 0.05, F.trim, { ink: 0.005 }), x, yy, o + 0.025));
-    g.add(at(box(w + 0.8, 0.1, 0.9, F.trim, { ink: 0.008 }), 0, h.y1 + 0.25, o + 0.45));
-    g.add(at(box(w + 0.6, 0.15, 0.6, '#8C8577', { ink: 0.006 }), 0, -0.05, o + 0.3));
+      g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
+    g.add(at(box(w + 0.8, 0.1, 0.9, F.trim, { mat: 'concrete', ink: 0.008 }), 0, h.y1 + 0.25, o + 0.45));
+    g.add(at(box(w + 0.6, 0.15, 0.6, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.3));
     return;
   }
   if (!inner) g.add(at(box(w, hh, 0.02, h.lit ? '#F7D774' : h.curtain || '#CFE3F7', { ink: false, unlit: true }), 0, h.y0 + hh / 2, -T / 2 - SKIN / 2));
   for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y0 + hh / 2, 0.08, hh], [w / 2 + 0.04, h.y0 + hh / 2, 0.08, hh]])
-    g.add(at(box(bw, bh, 0.05, F.trim, { ink: 0.005 }), x, yy, o + 0.025));
-  g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
+    g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
+  g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { mat: 'paint', ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
   if (inner) return;
   // things outside some windows: stacked balconies on the front, AC boxes, flower boxes
   const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`));          // per column: the same every floor
   const fr2 = r;
   if (sd.ry === 0 && f > 0 && (h.room === 'living' || h.room === 'bedroom') && cr.f() < F.balcony) {
     const bw = w + 0.6, bd = 1.0;
-    g.add(at(box(bw, 0.12, bd, '#C9C2B0', { ink: 0.008 }), 0, -0.06, o + bd / 2));
+    g.add(at(box(bw, 0.12, bd, '#C9C2B0', { mat: 'concrete', ink: 0.008 }), 0, -0.06, o + bd / 2));
     if (cr.chance(0.5)) {                                                                                       // solid parapet, three sides
-      g.add(at(box(bw, 0.9, 0.06, F.trim, { ink: 0.008 }), 0, 0.45, o + bd - 0.03));
-      for (const sx of [-1, 1]) g.add(at(box(0.06, 0.9, bd - 0.06, F.trim, { ink: 0.008 }), sx * (bw / 2 - 0.03), 0.45, o + (bd - 0.06) / 2));
+      g.add(at(box(bw, 0.9, 0.06, F.trim, { mat: 'steel', ink: 0.008 }), 0, 0.45, o + bd - 0.03));
+      for (const sx of [-1, 1]) g.add(at(box(0.06, 0.9, bd - 0.06, F.trim, { mat: 'steel', ink: 0.008 }), sx * (bw / 2 - 0.03), 0.45, o + (bd - 0.06) / 2));
     } else {                                                                                                    // rail and balusters, three sides
       const n = Math.round(bw / 0.14), m = Math.round(bd / 0.14);
-      g.add(at(box(bw, 0.05, 0.05, PAL.ink, { ink: 0.003 }), 0, 0.95, o + bd - 0.03));
-      for (let k = 0; k <= n; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), -bw / 2 + k * bw / n, 0.45, o + bd - 0.03));
+      g.add(at(box(bw, 0.05, 0.05, PAL.ink, { mat: 'steel', ink: 0.003 }), 0, 0.95, o + bd - 0.03));
+      for (let k = 0; k <= n; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { mat: 'steel', ink: false }), -bw / 2 + k * bw / n, 0.45, o + bd - 0.03));
       for (const sx of [-1, 1]) {
-        g.add(at(box(0.05, 0.05, bd, PAL.ink, { ink: 0.003 }), sx * (bw / 2 - 0.025), 0.95, o + bd / 2));
-        for (let k = 1; k < m; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { ink: false }), sx * (bw / 2 - 0.025), 0.45, o + k * bd / m));
+        g.add(at(box(0.05, 0.05, bd, PAL.ink, { mat: 'steel', ink: 0.003 }), sx * (bw / 2 - 0.025), 0.95, o + bd / 2));
+        for (let k = 1; k < m; k++) g.add(at(box(0.02, 0.9, 0.02, PAL.ink, { mat: 'steel', ink: false }), sx * (bw / 2 - 0.025), 0.45, o + k * bd / m));
       }
     }
-    if (fr2.chance(0.5)) g.add(at(cyl(0.14, 0.11, 0.26, fr2.pick(['#C8553D', PAL.white, PAL.teal]), { ink: 0.004 }), fr2.range(-bw / 2 + 0.2, bw / 2 - 0.2), 0.13, o + 0.3));
+    if (fr2.chance(0.5)) g.add(at(cyl(0.14, 0.11, 0.26, fr2.pick(['#C8553D', PAL.white, PAL.teal]), { mat: 'clay', ink: 0.004 }), fr2.range(-bw / 2 + 0.2, bw / 2 - 0.2), 0.13, o + 0.3));
     if (fr2.chance(0.3)) g.add(at(box(0.5, 0.5, 0.5, fr2.pick(['#5FBF7A', PAL.green]), { ink: 0.005, mat: 'leaf' }), fr2.range(-bw / 2 + 0.3, bw / 2 - 0.3), 0.35, o + 0.4));
   } else if (fr2.f() < F.ac && h.room !== 'bathroom') {
     const sx = fr2.pick([-1, 1]);
     g.add(at(box(0.8, 0.55, 0.32, '#E8E6DF', { ink: 0.006, mat: 'metal' }), sx * (w / 2 + 0.55), h.y0 + 0.2, o + 0.16));
-    const fan = at(cyl(0.2, 0.2, 0.02, '#8C8577', { ink: 0.003 }), sx * (w / 2 + 0.55) + 0.1, h.y0 + 0.22, o + 0.33); fan.rotation.x = Math.PI / 2; g.add(fan);
+    const fan = at(cyl(0.2, 0.2, 0.02, '#8C8577', { mat: 'metal', ink: 0.003 }), sx * (w / 2 + 0.55) + 0.1, h.y0 + 0.22, o + 0.33); fan.rotation.x = Math.PI / 2; g.add(fan);
   } else if (h.y0 > 0.7 && fr2.chance(0.15)) {
-    g.add(at(box(w, 0.2, 0.22, fr2.pick(['#C8553D', '#8C5A3C', F.trim]), { ink: 0.005 }), 0, h.y0 - 0.16, o + 0.13));
+    g.add(at(box(w, 0.2, 0.22, fr2.pick(['#C8553D', '#8C5A3C', F.trim]), { mat: 'paint', ink: 0.005 }), 0, h.y0 - 0.16, o + 0.13));
     for (let k = 0; k < 4; k++) g.add(at(box(0.18, 0.16, 0.16, fr2.pick([PAL.red, PAL.mag, '#5FBF7A', '#F4D35E']), { ink: 0.003, mat: 'leaf' }), -w / 2 + (k + 0.5) * w / 4, h.y0 + 0.02, o + 0.13));
   }
 }
@@ -275,9 +275,9 @@ function brutWindow(g, b, h, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, o = SKIN, R = F.reveal, k = 0.16, C = F.trim;
   if (h.kind === 'door') {
     if (!inner || h.core) g.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), 0, h.y1 / 2, -T / 2));
-    for (const sx of [-1, 1]) g.add(at(box(k, h.y1, R, C, { ink: 0.006 }), sx * (w / 2 + k / 2), h.y1 / 2, o + R / 2));
-    g.add(at(box(w + 1.8, 0.28, 1.5, C, { ink: 0.01 }), 0, h.y1 + 0.14, o + 0.75));
-    g.add(at(box(w + 0.6, 0.15, 0.9, '#8C8577', { ink: 0.006 }), 0, -0.05, o + 0.45));
+    for (const sx of [-1, 1]) g.add(at(box(k, h.y1, R, C, { mat: 'concrete', ink: 0.006 }), sx * (w / 2 + k / 2), h.y1 / 2, o + R / 2));
+    g.add(at(box(w + 1.8, 0.28, 1.5, C, { mat: 'concrete', ink: 0.01 }), 0, h.y1 + 0.14, o + 0.75));
+    g.add(at(box(w + 0.6, 0.15, 0.9, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.45));
     return;
   }
   const z = -T / 2 - SKIN / 2;
@@ -285,37 +285,37 @@ function brutWindow(g, b, h, F, f, inner) {
     g.add(at(box(w, hh, 0.02, h.lit ? '#F7D774' : h.curtain || '#8FA6B4', { ink: false, unlit: true }), 0, h.y0 + hh / 2, z));
     const fb = 0.05, n = Math.max(0, Math.round(w / 0.9) - 1);
     for (const [x, yy, bw, bh] of [[0, h.y1 - fb / 2, w, fb], [0, h.y0 + fb / 2, w, fb], [-w / 2 + fb / 2, h.y0 + hh / 2, fb, hh], [w / 2 - fb / 2, h.y0 + hh / 2, fb, hh]])
-      g.add(at(box(bw, bh, 0.06, F.frame, { ink: false }), x, yy, z + 0.03));
-    for (let i = 1; i <= n; i++) g.add(at(box(fb, hh, 0.06, F.frame, { ink: false }), -w / 2 + i * w / (n + 1), h.y0 + hh / 2, z + 0.03));
-    if (hh > 1.5) g.add(at(box(w, fb, 0.06, F.frame, { ink: false }), 0, h.y0 + hh * 0.72, z + 0.03));
+      g.add(at(box(bw, bh, 0.06, F.frame, { mat: 'paint', ink: false }), x, yy, z + 0.03));
+    for (let i = 1; i <= n; i++) g.add(at(box(fb, hh, 0.06, F.frame, { mat: 'paint', ink: false }), -w / 2 + i * w / (n + 1), h.y0 + hh / 2, z + 0.03));
+    if (hh > 1.5) g.add(at(box(w, fb, 0.06, F.frame, { mat: 'paint', ink: false }), 0, h.y0 + hh * 0.72, z + 0.03));
   }
-  g.add(at(box(w + 2 * k, k, R, C, { ink: 0.006 }), 0, h.y1 + k / 2, o + R / 2));                    // lintel
-  g.add(at(box(w + 2 * k, k, R + 0.04, C, { ink: 0.006 }), 0, h.y0 - k / 2, o + (R + 0.04) / 2));   // sill, a lip proud
-  for (const sx of [-1, 1]) g.add(at(box(k, hh, R, C, { ink: 0.006 }), sx * (w / 2 + k / 2), h.y0 + hh / 2, o + R / 2));
+  g.add(at(box(w + 2 * k, k, R, C, { mat: 'concrete', ink: 0.006 }), 0, h.y1 + k / 2, o + R / 2));                    // lintel
+  g.add(at(box(w + 2 * k, k, R + 0.04, C, { mat: 'concrete', ink: 0.006 }), 0, h.y0 - k / 2, o + (R + 0.04) / 2));   // sill, a lip proud
+  for (const sx of [-1, 1]) g.add(at(box(k, hh, R, C, { mat: 'concrete', ink: 0.006 }), sx * (w / 2 + k / 2), h.y0 + hh / 2, o + R / 2));
   const Q = b.quirks, qr = rng(childSeed(b.seed, `q${f}:${h.ci}:${Math.round(h.t0 * 10)}`));   // per window, per floor
   const balc = !(inner || h.core || F.balcony !== 'box' || f === 0 || g.rotation.y !== 0 || h.room === 'bathroom') && rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`)).f() < F.balconyChance;
   if (Q && !h.core && qr.chance(Q.stain)) {                                        // rain streaks down from the sill
     const sw = w * qr.range(0.25, 0.9), sl = qr.range(0.5, Math.min(2.4, h.y0 + b.FH - 0.6));
-    g.add(at(box(sw, sl, 0.01, '#' + new THREE.Color(F.a).multiplyScalar(qr.range(0.6, 0.8)).getHexString(), { ink: false }), qr.range(-0.2, 0.2) * (w - sw), h.y0 - k - sl / 2, o + 0.006));
+    g.add(at(box(sw, sl, 0.01, '#' + new THREE.Color(F.a).multiplyScalar(qr.range(0.6, 0.8)).getHexString(), { mat: 'plaster', ink: false }), qr.range(-0.2, 0.2) * (w - sw), h.y0 - k - sl / 2, o + 0.006));
   }
   if (Q && !h.core && !balc && f > 0 && qr.chance(Q.ac)) {                          // a split-AC box on a bracket under the window
     const ax = qr.range(-0.3, 0.3) * w, ay = h.y0 - k - 0.5;
     g.add(at(box(0.8, 0.55, 0.3, qr.pick(['#E8E6DF', '#D8D6CF', '#BDBAB0']), { ink: 0.006, mat: 'metal' }), ax, ay, o + 0.2));
-    g.add(at(box(0.5, 0.42, 0.02, '#4A4650', { ink: false }), ax + 0.1, ay, o + 0.36));
-    g.add(at(box(0.9, 0.04, 0.38, '#5A5660', { ink: false }), ax, ay - 0.3, o + 0.2));
+    g.add(at(box(0.5, 0.42, 0.02, '#4A4650', { mat: 'steel', ink: false }), ax + 0.1, ay, o + 0.36));
+    g.add(at(box(0.9, 0.04, 0.38, '#5A5660', { mat: 'concrete', ink: false }), ax, ay - 0.3, o + 0.2));
   }
   if (!balc) return;
   const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`)); cr.f();   // per column: the same every floor
   const bw = w + 1.2, bd = F.bd, pc = F.panelAccent ? parapet(F, f, h.ci, b.floors) : C;
-  g.add(at(box(bw, 0.2, bd, C, { ink: 0.008 }), 0, -0.1, o + bd / 2));
-  g.add(at(box(bw, 1.05, 0.14, pc, { ink: 0.008 }), 0, 0.525, o + bd - 0.07));
-  for (const sx of [-1, 1]) g.add(at(box(0.14, 1.05, bd - 0.14, C, { ink: 0.008 }), sx * (bw / 2 - 0.07), 0.525, o + (bd - 0.14) / 2));
+  g.add(at(box(bw, 0.2, bd, C, { mat: 'concrete', ink: 0.008 }), 0, -0.1, o + bd / 2));
+  g.add(at(box(bw, 1.05, 0.14, pc, { mat: 'steel', ink: 0.008 }), 0, 0.525, o + bd - 0.07));
+  for (const sx of [-1, 1]) g.add(at(box(0.14, 1.05, bd - 0.14, C, { mat: 'concrete', ink: 0.008 }), sx * (bw / 2 - 0.07), 0.525, o + (bd - 0.14) / 2));
   if (cr.chance(0.4)) for (let i = 0; i < 3; i++) g.add(at(box(0.36, 0.3, 0.3, cr.pick(['#5FBF7A', '#4E8F5A', '#7FAF5A']), { ink: 0.004, mat: 'leaf' }), -bw / 2 + (i + 0.5) * bw / 3, 1.2, o + bd - 0.2));
   if (Q && qr.chance(Q.enclose)) {                         // this flat closed its balcony in
     const top = b.FH - SLAB - 0.05, eh = top - 1.05, kind2 = qr.weighted({ grille: 3, glass: 2, sheet: 1 }), ey = 1.05 + eh / 2, ez = o + bd - 0.07;
-    if (kind2 === 'glass') { g.add(at(box(bw - 0.1, eh, 0.03, qr.pick(['#8FB4C4', '#9FC0B8', '#7E98B0']), { ink: false, unlit: true }), 0, ey, ez)); for (let x = -bw / 2 + 0.05; x <= bw / 2; x += bw / Math.max(2, Math.round(bw / 0.9))) g.add(at(box(0.05, eh, 0.06, qr.pick(['#E8E6DF', '#2B2B2E', '#8C8577']), { ink: false }), x, ey, ez)); }
-    else if (kind2 === 'sheet') g.add(at(box(bw - 0.1, eh * qr.range(0.5, 1), 0.03, qr.pick(['#2E5C8A', '#3F7A5A', '#8FA6B4', '#C8553D']), { ink: 0.004 }), 0, 1.05 + eh * 0.25, ez));
-    else { const gc = qr.pick(['#2B2B2E', '#3F7A5A', '#2E5C8A', '#E8E6DF']); for (let x = -bw / 2 + 0.06; x < bw / 2; x += 0.13) g.add(at(box(0.025, eh, 0.025, gc, { ink: false }), x, ey, ez)); for (const yy of [1.1, 1.05 + eh * 0.5, top - 0.03]) g.add(at(box(bw - 0.1, 0.04, 0.04, gc, { ink: false }), 0, yy, ez)); }
+    if (kind2 === 'glass') { g.add(at(box(bw - 0.1, eh, 0.03, qr.pick(['#8FB4C4', '#9FC0B8', '#7E98B0']), { mat: 'glass', ink: false, unlit: true }), 0, ey, ez)); for (let x = -bw / 2 + 0.05; x <= bw / 2; x += bw / Math.max(2, Math.round(bw / 0.9))) g.add(at(box(0.05, eh, 0.06, qr.pick(['#E8E6DF', '#2B2B2E', '#8C8577']), { mat: 'steel', ink: false }), x, ey, ez)); }
+    else if (kind2 === 'sheet') g.add(at(box(bw - 0.1, eh * qr.range(0.5, 1), 0.03, qr.pick(['#2E5C8A', '#3F7A5A', '#8FA6B4', '#C8553D']), { mat: 'steel', ink: 0.004 }), 0, 1.05 + eh * 0.25, ez));
+    else { const gc = qr.pick(['#2B2B2E', '#3F7A5A', '#2E5C8A', '#E8E6DF']); for (let x = -bw / 2 + 0.06; x < bw / 2; x += 0.13) g.add(at(box(0.025, eh, 0.025, gc, { mat: 'steel', ink: false }), x, ey, ez)); for (const yy of [1.1, 1.05 + eh * 0.5, top - 0.03]) g.add(at(box(bw - 0.1, 0.04, 0.04, gc, { mat: 'steel', ink: false }), 0, yy, ez)); }
   }
 }
 // building-level quirks: repainted flats (over the skin, holes kept), downpipes, a room built on the roof, a dish
@@ -334,8 +334,8 @@ function buildQuirks(grp, b, F, opts) {
   for (const p of Q.pipes) {
     const c = b.cols[p.ci]; if (!c) continue;
     const t = sd.T(p.off > 0 ? c.x1 - p.off : c.x0 - p.off, 0), q2 = sd.P(Math.min(sd.len - 0.1, Math.max(0.1, t)), SKIN + 0.07);
-    grp.add(at(cyl(0.045, 0.045, top + 0.2, p.col, { ink: 0.004 }, 6), q2.x, (top + 0.2) / 2 + 0.02, q2.z));
-    for (let y = 1.2; y < top; y += b.FH) grp.add(at(box(0.14, 0.05, 0.1, p.col, { ink: false }), q2.x, y, q2.z));
+    grp.add(at(cyl(0.045, 0.045, top + 0.2, p.col, { mat: 'steel', ink: 0.004 }, 6), q2.x, (top + 0.2) / 2 + 0.02, q2.z));
+    for (let y = 1.2; y < top; y += b.FH) grp.add(at(box(0.14, 0.05, 0.1, p.col, { mat: 'steel', ink: false }), q2.x, y, q2.z));
   }
   if (b.roof !== 'flat') return;
   const y = top;
@@ -343,10 +343,10 @@ function buildQuirks(grp, b, F, opts) {
     const A = Q.addOn, fin = finish(A.wall, A.col, A.col, A.seed);
     grp.add(at(tiledBox(A.w, A.h, A.d, fin.tex, fin.tile, { ink: 0.01 }), A.x, y + A.h / 2, A.z));
     grp.add(at(box(0.9, 1.0, 0.04, '#1E1A2E', { ink: 0.004, unlit: true }), A.x + A.w * 0.2, y + 1.5, A.z + A.d / 2 + 0.02));
-    grp.add(at(box(0.85, 2.0, 0.04, '#5A4A3A', { ink: 0.004 }), A.x - A.w * 0.25, y + 1.0, A.z + A.d / 2 + 0.02));
+    grp.add(at(box(0.85, 2.0, 0.04, '#5A4A3A', { mat: 'wood', ink: 0.004 }), A.x - A.w * 0.25, y + 1.0, A.z + A.d / 2 + 0.02));
     const rf = box(A.w + 0.5, 0.05, A.d + 0.5, A.roof, { ink: 0.006, mat: 'metal' }); rf.position.set(A.x, y + A.h + 0.15, A.z); rf.rotation.x = A.tin ? 0.08 : 0; grp.add(rf);
   }
-  if (Q.dish) { const d = cyl(0.42, 0.06, 0.18, '#E8E6DF', { ink: 0.004 }, 14); d.position.set(b.x1 - 1.2, y + F.attic + 0.5, b.z1 - 0.6); d.rotation.x = -1.0; grp.add(d); }
+  if (Q.dish) { const d = cyl(0.42, 0.06, 0.18, '#E8E6DF', { mat: 'metal', ink: 0.004 }, 14); d.position.set(b.x1 - 1.2, y + F.attic + 0.5, b.z1 - 0.6); d.rotation.x = -1.0; grp.add(d); }
 }
 // a band all round the building (slab edge, attic): front and back run past the corners, party sides stay flush
 function concreteRing(grp, b, y0, hgt, out, fin) {
@@ -374,9 +374,9 @@ function brutFront(grp, b, F, fin) {
   for (let f = 1; f < b.floors; f++) {
     const pc = F.panelAccent ? parapet(F, f, 0, b.floors) : F.trim;
     const y = f * b.FH, p = sd.P(sd.len / 2, SKIN + F.bd / 2);
-    grp.add(at(box(sd.len, 0.2, F.bd, F.trim, { ink: 0.01 }), p.x, y - 0.1, p.z));
+    grp.add(at(box(sd.len, 0.2, F.bd, F.trim, { mat: 'concrete', ink: 0.01 }), p.x, y - 0.1, p.z));
     const q2 = sd.P(sd.len / 2, SKIN + F.bd - 0.07);
-    grp.add(at(box(sd.len, 1.05, 0.14, pc, { ink: 0.01 }), q2.x, y + 0.525, q2.z));
+    grp.add(at(box(sd.len, 1.05, 0.14, pc, { mat: 'steel', ink: 0.01 }), q2.x, y + 0.525, q2.z));
   }
 }
 
@@ -384,23 +384,23 @@ function brutFront(grp, b, F, fin) {
 function buildCore(grp, b, c, f, cut, fin) {
   const { FH, H } = b, y = f * FH, Wc = c.x1 - c.x0, lobby = Math.min(4.2, b.D * 0.42), zs = b.z1 - lobby;   // stairs behind the lobby
   // lobby floor; the stair zone has the flights (none above the top floor)
-  grp.add(at(box(Wc + T, 0.1, lobby + T, '#C9C2B0', { ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, b.z1 - lobby / 2 + T / 2));
+  grp.add(at(box(Wc + T, 0.1, lobby + T, '#C9C2B0', { mat: 'concrete', ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, b.z1 - lobby / 2 + T / 2));
   // front and back walls of the core (the units' walls stop at their own columns), holed like the skin
   for (const s of ['S', 'N']) {
     const sd = side(b, s), t0 = sd.T(s === 'S' ? c.x0 - T / 2 : c.x1 + T / 2, 0), len = Wc + T;
     const hs = holes(b, s, f).filter(h => h.core).map(h => ({ ...h, t0: h.t0 - t0, t1: h.t1 - t0 }));
     strip(grp, { ry: sd.ry, P: (t, o) => sd.P(t0 + t, o) }, len, y, y + (cut ? Math.min(1.0, H) : H), hs, fin, T, -T);
   }
-  if (f === 0) grp.add(at(box(Wc + T, 0.1, zs - b.z0, '#C9C2B0', { ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, (b.z0 + zs) / 2));
+  if (f === 0) grp.add(at(box(Wc + T, 0.1, zs - b.z0, '#C9C2B0', { mat: 'concrete', ink: 0.008 }), (c.x0 + c.x1) / 2, y - 0.05, (b.z0 + zs) / 2));
   if (f < b.floors - 1 || b.roofAccess) {
     const n = Math.ceil(FH / 2 / 0.18), rise = FH / 2 / n, fw = (Wc - 0.08) / 2, run = Math.min(0.27, (zs - b.z0 - 1.1) / n);
     const land = zs - n * run;                                                 // the half landing at the back
     for (let i = 0; i < n; i++) {
-      grp.add(at(box(fw, rise, run, '#D8D2C4', { ink: 0.004 }), c.x0 + fw / 2, y + (i + 0.5) * rise, zs - (i + 0.5) * run));
-      grp.add(at(box(fw, rise, run, '#D8D2C4', { ink: 0.004 }), c.x1 - fw / 2, y + FH / 2 + (i + 0.5) * rise, land + (i + 0.5) * run));
+      grp.add(at(box(fw, rise, run, '#D8D2C4', { mat: 'concrete', ink: 0.004 }), c.x0 + fw / 2, y + (i + 0.5) * rise, zs - (i + 0.5) * run));
+      grp.add(at(box(fw, rise, run, '#D8D2C4', { mat: 'concrete', ink: 0.004 }), c.x1 - fw / 2, y + FH / 2 + (i + 0.5) * rise, land + (i + 0.5) * run));
     }
-    grp.add(at(box(Wc, 0.15, land - b.z0, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y + FH / 2 - 0.075, (b.z0 + land) / 2));
-    grp.add(at(box(0.06, FH, n * run, '#8C8577', { ink: 0.004 }), (c.x0 + c.x1) / 2, y + FH / 2, zs - n * run / 2));   // the wall between flights
+    grp.add(at(box(Wc, 0.15, land - b.z0, '#C9C2B0', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, y + FH / 2 - 0.075, (b.z0 + land) / 2));
+    grp.add(at(box(0.06, FH, n * run, '#8C8577', { mat: 'concrete', ink: 0.004 }), (c.x0 + c.x1) / 2, y + FH / 2, zs - n * run / 2));   // the wall between flights
   }
   // side linings over the units' walls: core paint, holes for the flat doors
   const top = cut ? Math.min(1.0, H) : H;
@@ -428,25 +428,25 @@ function gableRoof(grp, b, F) {
   sh.moveTo(-b.D / 2 - T - SKIN, 0); sh.lineTo(b.D / 2 + T + SKIN, 0); sh.lineTo(0, rise + 0.05); sh.closePath();
   const geo = new THREE.ExtrudeGeometry(sh, { depth: 0.1, bevelEnabled: false });
   for (const sx of [-1, 1]) {
-    const m = geoPart(geo.clone(), F.a, { ink: 0.01 }); m.rotation.y = Math.PI / 2; m.position.set(sx > 0 ? b.x1 + T + SKIN - 0.1 : b.x0 - T - SKIN, y, 0); grp.add(m);
+    const m = geoPart(geo.clone(), F.a, { mat: 'plaster', ink: 0.01 }); m.rotation.y = Math.PI / 2; m.position.set(sx > 0 ? b.x1 + T + SKIN - 0.1 : b.x0 - T - SKIN, y, 0); grp.add(m);
   }
-  grp.add(at(box(Wr, 0.1, 0.1, F.trim, { ink: 0.006 }), 0, y + rise + 0.16, 0));
+  grp.add(at(box(Wr, 0.1, 0.1, F.trim, { mat: 'concrete', ink: 0.006 }), 0, y + rise + 0.16, 0));
 }
 function flatRoof(grp, b, F, fin, r) {
   const y = b.floors * b.FH - SLAB;
-  grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { ink: 0.01 }), 0, y + SLAB / 2, 0));
+  grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { mat: 'concrete', ink: 0.01 }), 0, y + SLAB / 2, 0));
   if (F.style === 'brutalist') concreteRing(grp, b, y, SLAB + F.attic, F.edge + F.atticOv, fin);
   else for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y + SLAB, y + SLAB + 0.9, [], fin, 0.15, -0.15); }
   const cores = b.cols.filter(c => c.type === 'core');
   for (const core of cores) {                                                                  // stair bulkhead + door to the roof
     const zs = b.z1 - Math.min(4.2, b.D * 0.42), cw = core.x1 - core.x0 + 2 * T, cd = zs - b.z0 + 2 * T;
-    grp.add(at(box(cw, 2.4, cd, F.a, { ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
-    grp.add(at(box(0.8, 2.0, 0.05, F.door, { ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
+    grp.add(at(box(cw, 2.4, cd, F.a, { mat: 'plaster', ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
+    grp.add(at(box(0.8, 2.0, 0.05, F.door, { mat: 'paint', ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
     if (F.tank) {                                                              // a water tank on legs, wood or plastic
       const wood = r.chance(0.2), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + 2.4;
-      for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) grp.add(at(box(0.08, 0.8, 0.08, PAL.ink, { ink: false }), tx + lx, ty + 0.4, tz + lz));
+      for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) grp.add(at(box(0.08, 0.8, 0.08, PAL.ink, { mat: 'steel', ink: false }), tx + lx, ty + 0.4, tz + lz));
       grp.add(at(cyl(0.85, 0.85, 1.4, wood ? '#8C5A3C' : PAL.ink, { ink: 0.01, mat: wood ? 'wood' : 'plastic' }), tx, ty + 1.5, tz));
-      if (wood) grp.add(at(cyl(0.15, 0.95, 0.5, '#8C5A3C', { ink: 0.008 }), tx, ty + 2.45, tz));
+      if (wood) grp.add(at(cyl(0.15, 0.95, 0.5, '#8C5A3C', { mat: 'wood', ink: 0.008 }), tx, ty + 2.45, tz));
     }
   }
   for (let k = 0; k < r.int(0, 3); k++) {                                    // rooftop clutter: AC condensers, vents
@@ -467,14 +467,14 @@ export function buildBuilding(b, opts = {}) {
   const coreFin = finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1);
   const night = !!opts.night;
   // plinth
-  grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { ink: 0.01 }), 0, -0.3, 0));
+  grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { mat: 'concrete', ink: 0.01 }), 0, -0.3, 0));
   for (let f = 0; f <= top; f++) {
     const y = f * b.FH, cut = f === cutAt, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
     // slab under the floor (not over the stair zone)
     if (f > 0) {
       for (const c of b.cols) {
-        if (c.type === 'core') { const lobby = Math.min(4.2, b.D * 0.42); grp.add(at(box(c.x1 - c.x0 + T, SLAB - 0.1, lobby + T, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, b.z1 - lobby / 2 + T / 2)); }
-        else grp.add(at(box(c.x1 - c.x0 + 2 * T, SLAB - 0.1, b.D + 2 * T, '#C9C2B0', { ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, 0));
+        if (c.type === 'core') { const lobby = Math.min(4.2, b.D * 0.42); grp.add(at(box(c.x1 - c.x0 + T, SLAB - 0.1, lobby + T, '#C9C2B0', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, b.z1 - lobby / 2 + T / 2)); }
+        else grp.add(at(box(c.x1 - c.x0 + 2 * T, SLAB - 0.1, b.D + 2 * T, '#C9C2B0', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, 0));
       }
     }
     // skin on every side; slab band between floors (brutalist: a projecting slab edge all round)

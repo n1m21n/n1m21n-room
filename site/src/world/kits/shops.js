@@ -158,7 +158,7 @@ export function buildShop(s, w) {
 
   // ---- the window section
   const wx0 = gx - glassW / 2, wx1 = gx + glassW / 2, bedTop = kiosk ? 1.0 : rH;
-  if (L.riser === 'tile') g.add(at(tiledBox(glassW, bedTop, 0.12, tilesOf(L.tile), 0.3, { ink: 0.006 }), gx, bedTop / 2, 0.06));
+  if (L.riser === 'tile') g.add(at(tiledBox(glassW, bedTop, 0.12, tilesOf(L.tile), 0.3, { mat: 'glaze', ink: 0.006 }), gx, bedTop / 2, 0.06));
   else if (L.riser === 'stone') Bf.box('#3A3550', glassW, bedTop, 0.12, [gx, bedTop / 2, 0.06]);
   else { Bf.box(F, glassW, bedTop, 0.12, [gx, bedTop / 2, 0.06]); const n = Math.max(1, Math.round(glassW / 0.9)); for (let k = 0; k < n; k++) Bf.box(F, glassW / n - 0.12, bedTop - 0.16, 0.03, [wx0 + (k + 0.5) * glassW / n, bedTop / 2, 0.13]); }
   Bf.box(F, glassW + 0.06, 0.05, 0.17, [gx, bedTop + 0.025, 0.09]);                                    // cill

@@ -63,9 +63,9 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
   const backing = (len, h, col = L.fix) => { if (cut) Bf.box(col, len, h, 0.03, [0, h / 2, -0.03]); };   // cut walls are low: wall things get a board
 
   // the shell: floor, walls (cut low), a skirting line
-  g.add(at(tiledBox(W, 0.04, D, floorOf(L.floor), 0.6, { ink: false }), 0, 0.02, 0));
-  g.add(at(box(W, wallH, 0.08, L.wall, { ink: 0.006 }), 0, wallH / 2, -D / 2 + 0.04));
-  for (const sx of [-1, 1]) g.add(at(box(0.08, wallH, D, L.wall, { ink: 0.006 }), sx * (W / 2 - 0.04), wallH / 2, 0));
+  g.add(at(tiledBox(W, 0.04, D, floorOf(L.floor), 0.6, { mat: { check: 'lino', tile: 'glaze' }[L.floor[0]] || 'wood', ink: false }), 0, 0.02, 0));
+  g.add(at(box(W, wallH, 0.08, L.wall, { mat: 'plaster', ink: 0.006 }), 0, wallH / 2, -D / 2 + 0.04));
+  for (const sx of [-1, 1]) g.add(at(box(0.08, wallH, D, L.wall, { mat: 'plaster', ink: 0.006 }), sx * (W / 2 - 0.04), wallH / 2, 0));
   Bf.box('#3A3550', W - 0.16, 0.1, 0.02, [0, 0.05, -D / 2 + 0.09]);
   for (const sx of [-1, 1]) Bf.box('#3A3550', 0.02, 0.1, D, [sx * (W / 2 - 0.09), 0.05, 0]);
 

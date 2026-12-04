@@ -24,7 +24,7 @@ renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.outputColorSpace = T
 const comp = makeCompositor(renderer, { samples: 4 });
 const scene = new THREE.Scene(); scene.background = new THREE.Color('#0A0618');
 const camera = new THREE.PerspectiveCamera(34, W / H, 0.05, 400);
-shared.uKeyDir.value.set(-0.45, 0.8, 0.4).normalize();
+shared.uKeyDir.value.set(-0.45, 0.8, 0.4).normalize(); shared.uReal.value = 1;   // the lab shows assets as the open world draws them (Block M materials)
 
 let az = +(P.get('az') || 0.72), el = +(P.get('el') || 0.62), room = null;
 function frame() {

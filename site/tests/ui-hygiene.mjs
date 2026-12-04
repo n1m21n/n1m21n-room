@@ -14,7 +14,7 @@
 import puppeteer from 'puppeteer-core';
 import { createServer } from 'vite';
 import fs from 'node:fs';
-import path from 'node:path';
+import path from 'node:path'; import { GL_ARGS } from './lib/harness.mjs';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const OUT = path.resolve(ROOT, '../build-cache/review/ui-hygiene');
@@ -188,7 +188,7 @@ async function main() {
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');
   }
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--autoplay-policy=no-user-gesture-required', '--mute-audio'] });
   const vps = VIEWPORTS.filter(v => !want('vp').length || want('vp').some(k => v.name.includes(k)));
   const views = VIEWS.filter(v => !want('view').length || want('view').includes(v));
   const states = Object.keys(STATES).filter(s => !want('state').length || want('state').includes(s));

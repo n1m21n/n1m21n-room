@@ -26,13 +26,19 @@ export const DEVICES = [
   { name: 'ultrawide', w: 2560, h: 1080, dpr: 1, touch: false },
 ];
 
+// GL backend: the Mac's GPU through ANGLE Metal (a world frame in ~15 ms) unless --gl=soft or CI (no GPU there), which
+// falls back to SwiftShader, software GL (~10-20 s a frame). A/B numbers only compare within one backend: GL_NAME says which
+export const SOFT_GL = arg('gl') === 'soft' || !!process.env.CI || process.platform !== 'darwin';
+export const GL_NAME = SOFT_GL ? 'swiftshader' : 'gpu';
+export const GL_ARGS = SOFT_GL ? ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] : ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'];
+
 export async function start() {
   let server = null, url = arg('url');
   if (!url) {
     server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');
   }
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000, args: [...GL_ARGS, '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   return { url, browser, close: async () => { await browser.close(); if (server) await server.close(); } };
 }
 

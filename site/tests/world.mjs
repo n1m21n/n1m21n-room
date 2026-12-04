@@ -1,7 +1,7 @@
 // The open world (world.html): boots, streams, never black; walk / run / jump / moves; ride a bicycle, motorbike and a
 // car; go into a building and up its stairs; beach, sea and jungle; day and night. Saves stills for review sheets:
 //   node tests/world.mjs [--url=http://127.0.0.1:5173] [--only=city,moves,vehicles,inside,nature,night]   -> build-cache/review/stills/world-*.png
-import { start, reporter, sleep } from './lib/harness.mjs';
+import { start, reporter, sleep, GL_NAME } from './lib/harness.mjs';
 
 const T = reporter('world'), ctx = await start();
 const page = await ctx.browser.newPage(), errors = [];
@@ -111,7 +111,7 @@ await W(() => { world.setHour(18.4); world.teleport(20, 4.2, Math.PI * 0.9); });
 
 T.section('health');
 const perf = await W(() => { world.setHour(10); world.teleport(0, 4.2); const t = performance.now(); world.step(30); return (performance.now() - t) / 30; });
-T.ok('perf', `swiftshader ${perf.toFixed(0)} ms / frame (software GL; real GPUs far faster)`);
+T.ok('perf', `${GL_NAME} ${perf.toFixed(0)} ms / frame`);
 const uniq = [...new Set(errors)];
 T.expect(uniq.length === 0, 'errors', `no console errors (${uniq.length})`, uniq.slice(0, 5).join(' | '));
 const nf = T.finish(); await ctx.close(); process.exit(nf ? 1 : 0);

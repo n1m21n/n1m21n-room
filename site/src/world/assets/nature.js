@@ -97,10 +97,10 @@ export const NATURE = {
       for (let k = 0; k < s.n; k++) { const a = r.range(0, 6.3), d = S * r.range(0.95, 1.2), R = S * r.range(0.25, 0.5); small.add(boulderGeo(r, R, 0.7), [Math.cos(a) * d, 0, Math.sin(a) * d * 0.8], [0, r.range(0, 6), 0]); }
       for (let k = 0; k < 9; k++) { const a = r.range(0, 6.3), d = S * r.range(1.0, 1.35); pebbles.add(new THREE.IcosahedronGeometry(S * r.range(0.04, 0.08), 0), [Math.cos(a) * d, S * 0.02, Math.sin(a) * d * 0.85], [r.f(), r.f(), r.f()], [1, 0.6, 1]); }
       if (small.count) g.add(small.mesh(c2, { ink: inkFor(S * 0.3), mat: 'plaster', matAmt: 0.5 }));
-      g.add(pebbles.mesh(c2, { ink: false }));
+      g.add(pebbles.mesh(c2, { mat: 'stone', ink: false }));
       if (s.lichen) {                                                            // lichen / moss patches on the top facets
         for (let k = 0; k < 7; k++) { const a = r.range(0, 6.3), d = S * r.range(0, 0.45); lichen.add(new THREE.CircleGeometry(S * r.range(0.07, 0.15), 7).rotateX(-Math.PI / 2), [Math.cos(a) * d, S * 0.66 + 0.005, Math.sin(a) * d], [r.range(-0.3, 0.3), 0, r.range(-0.3, 0.3)]); }
-        g.add(lichen.mesh(r.pick(['#9FBF5A', '#C8C86A', '#7FA050']), { ink: false }));
+        g.add(lichen.mesh(r.pick(['#9FBF5A', '#C8C86A', '#7FA050']), { mat: 'leaf', ink: false }));
       }
       // facets are random, so fit the finished cluster to its promised footprint and height
       const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3()), [W, D, Hh] = NATURE.rock.size(s);
@@ -128,9 +128,9 @@ export const NATURE = {
       for (const side of [-1, 1]) {
         const rail = h.rail(side);
         g.add(tube(rail.map(v => v.clone().add(new THREE.Vector3(side * 0.012, 0.012, 0))), 0.022, s.stripe === '#141026' ? '#FBF8E8' : s.stripe, { mat: 'wood', ink: 0.004 }));   // gunwale
-        g.add(tube(rail.map(v => v.clone().add(new THREE.Vector3(side * 0.006, -0.09, 0))), 0.012, s.stripe, { ink: false }));                                                 // painted stripe
+        g.add(tube(rail.map(v => v.clone().add(new THREE.Vector3(side * 0.006, -0.09, 0))), 0.012, s.stripe, { mat: 'paint', ink: false }));                                                 // painted stripe
       }
-      g.add(tube([[0, 0.02, -s.L / 2], [0, 0.0, 0], [0, 0.06, s.L * 0.4], [0, h.sheer(1) + 0.02, s.L / 2 + 0.02]], 0.022, s.bottom, { ink: 0.004 }));   // keel and stem
+      g.add(tube([[0, 0.02, -s.L / 2], [0, 0.0, 0], [0, 0.06, s.L * 0.4], [0, h.sheer(1) + 0.02, s.L / 2 + 0.02]], 0.022, s.bottom, { mat: 'paint', ink: 0.004 }));   // keel and stem
       // thwarts (seats) and floorboards
       const seats = fuse(), floor = fuse();
       for (const t of [0.18, 0.48, 0.74]) { const b = h.beam(t) - 0.03, y = h.sheer(t) - 0.17; seats.box(b * 2 - 0.04, 0.03, 0.2, [0, y, (t - 0.5) * s.L]); }
@@ -139,21 +139,21 @@ export const NATURE = {
       g.add(floor.mesh('#A8784A', { mat: 'wood', ink: false }));
       g.add(at(geoPart(new THREE.TorusGeometry(0.035, 0.008, 6, 12), '#9AA3B5', { mat: 'metal', ink: false }), 0, h.sheer(1) - 0.05, s.L / 2 + 0.02));   // bow ring
       // a mooring rope from the bow ring, coiled on the sand
-      g.add(tube([[0, h.sheer(1) - 0.05, s.L / 2 + 0.03], [0.1, 0.4, s.L / 2 + 0.35], [0.25, 0.03, s.L / 2 + 0.7], [0.55, 0.02, s.L / 2 + 0.75]], 0.012, '#C8A06A', { ink: false }));
+      g.add(tube([[0, h.sheer(1) - 0.05, s.L / 2 + 0.03], [0.1, 0.4, s.L / 2 + 0.35], [0.25, 0.03, s.L / 2 + 0.7], [0.55, 0.02, s.L / 2 + 0.75]], 0.012, '#C8A06A', { mat: 'wood', ink: false }));
       if (s.kind === 'row') {                                                       // two oars resting across the thwarts
         for (const side of [-1, 1]) {
           const a = [side * 0.25, h.sheer(0.4) - 0.1, -s.L * 0.35], b = [side * 0.32, h.sheer(0.6) - 0.08, s.L * 0.3];
           g.add(rod(a, b, 0.018, 0.018, '#D9B47A', { mat: 'wood', ink: 0.003 }));
           const bl = at(box(0.13, 0.012, 0.5, '#D9B47A', { mat: 'wood', ink: 0.003 }), b[0] + side * 0.01, b[1] + 0.01, b[2] + 0.25); g.add(bl);
-          g.add(at(box(0.135, 0.014, 0.12, s.hull, { ink: false }), b[0] + side * 0.01, b[1] + 0.012, b[2] + 0.44));    // painted blade tip
+          g.add(at(box(0.135, 0.014, 0.12, s.hull, { mat: 'paint', ink: false }), b[0] + side * 0.01, b[1] + 0.012, b[2] + 0.44));    // painted blade tip
           g.add(at(cyl(0.012, 0.012, 0.1, '#5A5466', { mat: 'metal', ink: false }, 6), side * (h.beam(0.45) + 0.0), h.sheer(0.45) + 0.05, (0.45 - 0.5) * s.L));   // rowlock
         }
       } else {                                                                      // an outboard on the transom, a fuel can
         const ob = new THREE.Group();
         ob.add(at(box(0.3, 0.3, 0.4, '#141026', { mat: 'plastic', ink: 0.005 }), 0, 0.2, -0.12));
-        ob.add(at(box(0.31, 0.04, 0.41, '#E8263F', { ink: false }), 0, 0.2, -0.12));
+        ob.add(at(box(0.31, 0.04, 0.41, '#E8263F', { mat: 'plastic', ink: false }), 0, 0.2, -0.12));
         ob.add(at(box(0.08, 0.65, 0.12, '#2A2A35', { mat: 'metal', ink: 0.003 }), 0, -0.3, -0.12));
-        ob.add(rod([0, 0.15, 0.05], [0, 0.22, 0.55], 0.015, 0.015, '#2A2A35', { ink: false }));                   // tiller
+        ob.add(rod([0, 0.15, 0.05], [0, 0.22, 0.55], 0.015, 0.015, '#2A2A35', { mat: 'wood', ink: false }));                   // tiller
         ob.rotation.x = 1.1;                                                     // tilted up, as it sits on a beached boat
         g.add(at(ob, 0, h.sheer(0) + 0.0, -s.L / 2 - 0.05));
         g.add(at(box(0.25, 0.3, 0.18, '#E8263F', { mat: 'plastic', ink: 0.004 }), 0.15, 0.26, -s.L * 0.3));

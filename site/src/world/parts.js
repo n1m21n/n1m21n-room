@@ -18,6 +18,7 @@ export const materialCount = () => MATS.size;
 function part(geo, color, o = {}, hull = null) {
   const m = new THREE.Mesh(geo, o.own ? toon(color, o) : tmat(color, o));
   if (o.ink !== false) addInk(m, o.ink || 0.01, { hull: hull?.() });
+  if (globalThis.__matScan) m.userData.site = new Error().stack;
   return m;
 }
 // boxes and balls are a unit shape scaled: weld the unit shape once, scale the welded copy, redo its normals
@@ -44,6 +45,7 @@ export function flatPic(w, h, tex) {
 // a plane / box whose UVs run in metres / tile, so a seamless finish texture tiles at its real size. o.u0 / o.v0 (metres)
 // shift the pattern, so wall pieces cut around a window keep one continuous pattern
 export function tiledBox(w, h, d, tex, tile, o = {}) {
+  if (!o.mat && tex?.userData?.mat) o = { ...o, mat: tex.userData.mat };   // a finish says what it is made of
   const g = new THREE.BoxGeometry(w, h, d, ...(o.seg || [1, 1, 1])), uv = g.attributes.uv, n = g.attributes.normal;   // o.seg: segments, for ground that bends
   for (let i = 0; i < uv.count; i++) {
     const ax = Math.abs(n.getX(i)), ay = Math.abs(n.getY(i));
@@ -52,6 +54,7 @@ export function tiledBox(w, h, d, tex, tile, o = {}) {
   }
   const m = new THREE.Mesh(g, o.own ? toon('#ffffff', { ...o, map: tex }) : tmat('#ffffff', { ...o, map: tex }));
   if (o.ink !== false) addInk(m, o.ink || 0.01);
+  if (globalThis.__matScan) m.userData.site = new Error().stack;
   return m;
 }
 

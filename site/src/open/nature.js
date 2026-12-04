@@ -71,24 +71,24 @@ export function natureSolids(p, items) {
 // ------------------------------------------------------------------------------------------------ parts
 function flowers(r) {
   const g = new THREE.Group();
-  for (let k = 0; k < 9; k++) { const x = r.range(-0.8, 0.8), z = r.range(-0.8, 0.8); g.add(at(cyl(0.01, 0.01, 0.35, '#2E9E5B', { ink: false }, 4), x, 0.17, z), at(ball(0.06, r.pick(FLOWER), { ink: 0.003, unlit: true }), x, 0.36, z)); }
+  for (let k = 0; k < 9; k++) { const x = r.range(-0.8, 0.8), z = r.range(-0.8, 0.8); g.add(at(cyl(0.01, 0.01, 0.35, '#2E9E5B', { mat: 'leaf', ink: false }, 4), x, 0.17, z), at(ball(0.06, r.pick(FLOWER), { mat: 'leaf', ink: 0.003, unlit: true }), x, 0.36, z)); }
   return g;
 }
 function umbrella(r) {
   const g = new THREE.Group(), c = r.pick(['#E0368F', '#F4D35E', '#3FC1B0', '#F2643A', '#2E3BDB']);
-  g.add(at(cyl(0.03, 0.03, 2.3, '#FBF8E8', { ink: 0.004 }, 6), 0, 1.15, 0));
-  const top = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 10, 1, true), tmat(c)); top.position.y = 2.3; g.add(top);
-  for (const sx of [-1, 1]) g.add(at(box(0.6, 0.06, 1.7, r.pick(['#FBF8E8', '#3FC1B0', '#E8263F', '#F4D35E']), { ink: 0.004 }), sx * 0.7, 0.12, 0.6).rotateX(-0.1));
+  g.add(at(cyl(0.03, 0.03, 2.3, '#FBF8E8', { mat: 'steel', ink: 0.004 }, 6), 0, 1.15, 0));
+  const top = new THREE.Mesh(new THREE.ConeGeometry(1.3, 0.5, 10, 1, true), tmat(c, { mat: 'fabric' })); top.position.y = 2.3; g.add(top);
+  for (const sx of [-1, 1]) g.add(at(box(0.6, 0.06, 1.7, r.pick(['#FBF8E8', '#3FC1B0', '#E8263F', '#F4D35E']), { mat: 'plastic', ink: 0.004 }), sx * 0.7, 0.12, 0.6).rotateX(-0.1));
   return g;
 }
-function towel(r) { return at(box(0.8, 0.02, 1.8, r.pick(['#E0368F', '#3FC1B0', '#F4D35E', '#2E3BDB']), { ink: 0.004 }), 0, 0.01, 0); }
+function towel(r) { return at(box(0.8, 0.02, 1.8, r.pick(['#E0368F', '#3FC1B0', '#F4D35E', '#2E3BDB']), { mat: 'fabric', ink: 0.004 }), 0, 0.01, 0); }
 function hut(r) {
   const g = new THREE.Group(), w = 3.6, d = 2.6;
-  g.add(at(box(w, 1.1, d, '#C8A26A', { ink: 0.01 }), 0, 0.55, 0));                       // counter
-  for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) g.add(at(cyl(0.07, 0.07, 2.6, '#6B4E3A', { ink: 0.005 }, 6), x, 1.3, z));
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.1, 1.3, 4, 1), tmat('#E2B07A')); roof.rotation.y = Math.PI / 4; roof.position.y = 3.2; roof.scale.set(1, 1, 0.8); g.add(roof);
+  g.add(at(box(w, 1.1, d, '#C8A26A', { mat: 'wood', ink: 0.01 }), 0, 0.55, 0));                       // counter
+  for (const [x, z] of [[-w / 2, -d / 2], [w / 2, -d / 2], [-w / 2, d / 2], [w / 2, d / 2]]) g.add(at(cyl(0.07, 0.07, 2.6, '#6B4E3A', { mat: 'wood', ink: 0.005 }, 6), x, 1.3, z));
+  const roof = new THREE.Mesh(new THREE.ConeGeometry(3.1, 1.3, 4, 1), tmat('#E2B07A', { mat: 'leaf' })); roof.rotation.y = Math.PI / 4; roof.position.y = 3.2; roof.scale.set(1, 1, 0.8); g.add(roof);
   g.add(at(box(w * 0.9, 0.5, 0.06, r.pick(['#E0368F', '#3FC1B0', '#F4D35E']), { ink: 0.004, unlit: true }), 0, 2.4, d / 2 + 0.05));   // the sign
-  for (let k = 0; k < 4; k++) g.add(at(cyl(0.12, 0.1, 0.25, r.pick(FLOWER), { ink: 0.003 }, 8), -1.2 + k * 0.8, 1.23, 0.6));            // coconuts / glasses on the counter
+  for (let k = 0; k < 4; k++) g.add(at(cyl(0.12, 0.1, 0.25, r.pick(FLOWER), { mat: 'fruit', ink: 0.003 }, 8), -1.2 + k * 0.8, 1.23, 0.6));            // coconuts / glasses on the counter
   return g;
 }
 const fieldCrop = (r, c) => c === 'green' ? r.pick(['green', 'green', 'cabbage']) : c === 'fallow' ? r.pick(['fallow', 'stubble']) : 'wheat';
@@ -115,7 +115,7 @@ function heightPatch(p, fn, tex, tile, seg = 36) {
     uv.setXY(i, (p.x + x) / tile, (p.z + z) / tile);
   }
   geo.computeVertexNormals();
-  const m = new THREE.Mesh(geo, tmat('#ffffff', { map: tex }));
+  const m = new THREE.Mesh(geo, tmat('#ffffff', { map: tex, mat: 'soil' }));
   return m;
 }
 
@@ -127,19 +127,19 @@ export function buildNature(p, items, lod = 'full') {
     // the path: a dirt strip along local z = 0 following the ground
     const pg = new THREE.PlaneGeometry(PX, 4.2, 30, 1).rotateX(-Math.PI / 2), pp = pg.attributes.position;
     for (let i = 0; i < pp.count; i++) pp.setY(i, jungleHeight(p.x + pp.getX(i), p.z + pp.getZ(i)) + 0.02);
-    pg.computeVertexNormals(); g.add(new THREE.Mesh(pg, tmat('#B8875A')));
+    pg.computeVertexNormals(); g.add(new THREE.Mesh(pg, tmat('#B8875A', { mat: 'soil' })));
   } else if (p.zone === 'country') {
     g.add(heightPatch(p, countryHeight, grass(), 6, 24));
     const pg = new THREE.PlaneGeometry(PX, 3.4, 24, 1).rotateX(-Math.PI / 2), pp = pg.attributes.position;          // the dirt track
     for (let i = 0; i < pp.count; i++) pp.setY(i, countryHeight(p.x + pp.getX(i), p.z + pp.getZ(i)) + 0.02);
-    pg.computeVertexNormals(); g.add(new THREE.Mesh(pg, tmat('#B8875A')));
+    pg.computeVertexNormals(); g.add(new THREE.Mesh(pg, tmat('#B8875A', { mat: 'soil' })));
   } else if (p.zone === 'beach') {
     const z0 = -PZ / 2;
-    parts.add(at(box(PX, 0.15, 4.5, '#C9C2B0', { ink: 0.008 }), 0, 0.075, z0 + 2.25));             // the city-side walk
-    parts.add(at(box(PX, 0.1, 7, '#4A4458', { ink: 0.01 }), 0, -0.05, z0 + 8));                      // the coast road
-    for (let x = -PX / 2 + 1.5; x < PX / 2; x += 3) parts.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { ink: false }), x, 0.006, z0 + 8));
-    parts.add(at(box(PX, 0.15, 2.5, '#E8C6A0', { ink: 0.008 }), 0, 0.075, z0 + 12.75));             // the promenade
-    parts.add(at(box(PX, 0.5, 0.2, '#FBF8E8', { ink: 0.008 }), 0, 0.25, z0 + 13.95));               // its rail wall
+    parts.add(at(box(PX, 0.15, 4.5, '#C9C2B0', { mat: 'paving', ink: 0.008 }), 0, 0.075, z0 + 2.25));             // the city-side walk
+    parts.add(at(box(PX, 0.1, 7, '#4A4458', { mat: 'asphalt', ink: 0.01 }), 0, -0.05, z0 + 8));                      // the coast road
+    for (let x = -PX / 2 + 1.5; x < PX / 2; x += 3) parts.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { mat: 'paint', ink: false }), x, 0.006, z0 + 8));
+    parts.add(at(box(PX, 0.15, 2.5, '#E8C6A0', { mat: 'paving', ink: 0.008 }), 0, 0.075, z0 + 12.75));             // the promenade
+    parts.add(at(box(PX, 0.5, 0.2, '#FBF8E8', { mat: 'plaster', ink: 0.008 }), 0, 0.25, z0 + 13.95));               // its rail wall
     const sandM = heightPatch(p, (x, z) => (z < BEACH_J * PZ - PZ / 2 + 14 ? -0.2 : beachHeight(z)), sand(), 5, 24); g.add(sandM);
   }
   const shadows = [];
@@ -159,13 +159,13 @@ export function buildNature(p, items, lod = 'full') {
 export function buildLaneLand(p) {
   const st = p.st, g = new THREE.Group(), parts = new THREE.Group(), r = rng(p.seed + 11);
   const z0 = st.road / 2 + st.walk;
-  for (const sz of [-1, 1]) g.add(at(tiledBox(PX, 0.12, PZ / 2 - z0, grass(), 6, { ink: false }), -CW / 2 + 0.0, 0.06, sz * (z0 + (PZ / 2 - z0) / 2)));
+  for (const sz of [-1, 1]) g.add(at(tiledBox(PX, 0.12, PZ / 2 - z0, grass(), 6, { mat: 'leaf', ink: false }), -CW / 2 + 0.0, 0.06, sz * (z0 + (PZ / 2 - z0) / 2)));
   for (const pl of st.plots) {
     const sz = pl.side === 'N' ? -1 : 1, zc = pl.zc, rr = rng(pl.seed);
     const built = pl.lot != null;
     if (!built) {                                                     // open land: corner stakes, a string line, wild grass
-      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.add(at(box(0.08, 0.7, 0.08, '#C8A26A', { ink: 0.004 }), pl.x + dx * (pl.w / 2 - 0.3), 0.47, zc + dz * (pl.d / 2 - 0.3)));
-      parts.add(at(box(pl.w - 0.6, 0.015, 0.015, '#FBF8E8', { ink: false }), pl.x, 0.62, zc - sz * (pl.d / 2 - 0.3)));
+      for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) parts.add(at(box(0.08, 0.7, 0.08, '#C8A26A', { mat: 'wood', ink: 0.004 }), pl.x + dx * (pl.w / 2 - 0.3), 0.47, zc + dz * (pl.d / 2 - 0.3)));
+      parts.add(at(box(pl.w - 0.6, 0.015, 0.015, '#FBF8E8', { mat: 'fabric', ink: false }), pl.x, 0.62, zc - sz * (pl.d / 2 - 0.3)));
       for (let k = 0, n = rr.int(3, 6); k < n; k++) {                // wild grass: patches of tufts
         const cx = pl.x + rr.range(-0.42, 0.42) * pl.w, cz = zc + rr.range(-0.38, 0.38) * pl.d;
         for (let j = 0, m = rr.int(2, 5); j < m; j++) { const t = plant('grass', rr.int(1, 1e9), rr.range(0.35, 0.8)).g; t.position.set(cx + rr.range(-0.5, 0.5), 0.12, cz + rr.range(-0.5, 0.5)); parts.add(t); }
@@ -173,19 +173,19 @@ export function buildLaneLand(p) {
       if (rr.chance(0.25)) { const b = plant('bush', rr.int(1, 1e9), rr.range(1.0, 1.6)).g; b.position.set(pl.x + rr.range(-0.3, 0.3) * pl.w, 0.12, zc + rr.range(-0.3, 0.3) * pl.d); parts.add(b); }   // a bush left standing
       if (rr.chance(0.45)) {                                         // a sale board facing the lane
         const bx = pl.x + rr.range(-0.3, 0.3) * pl.w, bz = zc - sz * (pl.d / 2 - 0.8);
-        parts.add(at(box(0.07, 1.3, 0.07, '#6B4E3A', { ink: 0.004 }), bx - 0.5, 0.8, bz), at(box(0.07, 1.3, 0.07, '#6B4E3A', { ink: 0.004 }), bx + 0.5, 0.8, bz));
-        parts.add(at(box(1.3, 0.7, 0.05, rr.pick(['#F4D35E', '#FBF8E8', '#3FC1B0']), { ink: 0.006 }), bx, 1.25, bz));
-        parts.add(at(box(0.9, 0.08, 0.06, '#2A1A9E', { ink: false }), bx, 1.38, bz), at(box(0.6, 0.06, 0.06, '#2A1A9E', { ink: false }), bx, 1.18, bz));
+        parts.add(at(box(0.07, 1.3, 0.07, '#6B4E3A', { mat: 'wood', ink: 0.004 }), bx - 0.5, 0.8, bz), at(box(0.07, 1.3, 0.07, '#6B4E3A', { mat: 'wood', ink: 0.004 }), bx + 0.5, 0.8, bz));
+        parts.add(at(box(1.3, 0.7, 0.05, rr.pick(['#F4D35E', '#FBF8E8', '#3FC1B0']), { mat: 'paint', ink: 0.006 }), bx, 1.25, bz));
+        parts.add(at(box(0.9, 0.08, 0.06, '#2A1A9E', { mat: 'paint', ink: false }), bx, 1.38, bz), at(box(0.6, 0.06, 0.06, '#2A1A9E', { mat: 'paint', ink: false }), bx, 1.18, bz));
       }
     } else {                                                          // a garden: low hedge or picket fence round three sides, a tree
       const hedge = rr.chance(0.5), col = hedge ? rr.pick(['#2E9E5B', '#3A8A50']) : rr.pick(['#FBF8E8', '#C8A26A', '#8C8577']);
       const hh = hedge ? 0.8 : 0.6, th = hedge ? 0.6 : 0.06;
       const front = zc - sz * pl.d / 2, back = zc + sz * pl.d / 2;
-      parts.add(at(box(pl.w, hh, th, col, { ink: 0.006 }), pl.x, 0.12 + hh / 2, back));
-      for (const dx of [-1, 1]) parts.add(at(box(th, hh, pl.d, col, { ink: 0.006 }), pl.x + dx * pl.w / 2, 0.12 + hh / 2, zc));
-      for (const dx of [-1, 1]) parts.add(at(box(pl.w / 2 - 1.2, hh, th, col, { ink: 0.006 }), pl.x + dx * (pl.w / 4 + 0.6), 0.12 + hh / 2, front));   // a gate gap in the middle
+      parts.add(at(box(pl.w, hh, th, col, { mat: 'plaster', ink: 0.006 }), pl.x, 0.12 + hh / 2, back));
+      for (const dx of [-1, 1]) parts.add(at(box(th, hh, pl.d, col, { mat: 'plaster', ink: 0.006 }), pl.x + dx * pl.w / 2, 0.12 + hh / 2, zc));
+      for (const dx of [-1, 1]) parts.add(at(box(pl.w / 2 - 1.2, hh, th, col, { mat: 'plaster', ink: 0.006 }), pl.x + dx * (pl.w / 4 + 0.6), 0.12 + hh / 2, front));   // a gate gap in the middle
       if (rr.chance(0.75)) { const tx = pl.x + rr.pick([-1, 1]) * (pl.w / 2 - 1.6), tz = zc + sz * rr.range(0, pl.d / 3); const t = plant('broadleaf', rr.int(1, 1e9), rr.range(3.5, 6.5)).g; t.position.set(tx, 0.12, tz); parts.add(t); }
-      for (let k = 0, n = rr.int(2, 5); k < n; k++) parts.add(at(ball(0.35, rr.pick(FLOWER), { ink: 0.003 }, 1, 0.6, 1), pl.x + rr.range(-0.4, 0.4) * pl.w, 0.2, front + sz * rr.range(0.6, 1.4)));
+      for (let k = 0, n = rr.int(2, 5); k < n; k++) parts.add(at(ball(0.35, rr.pick(FLOWER), { mat: 'leaf', ink: 0.003 }, 1, 0.6, 1), pl.x + rr.range(-0.4, 0.4) * pl.w, 0.2, front + sz * rr.range(0.6, 1.4)));
     }
   }
   g.add(bake(parts)); parts.traverse(o => o.geometry?.dispose());

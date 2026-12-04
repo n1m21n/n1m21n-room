@@ -46,7 +46,7 @@ function buildWall(room, w, H, plan, opts, grp) {
   // skirting along the base, broken at doors
   const sk = plan.scheme.trim; let a = 0;
   for (const o of [...ops.filter(o => o.kind === 'door'), { t0: L, t1: L }]) {
-    if (o.t0 - a > 0.05) { const p = wallToRoom(room, w, (a + o.t0) / 2, 0.01); grp.add(at(box(o.t0 - a, 0.08, 0.02, sk, { ink: 0.004 }), p.x, 0.04, p.z, p.ry)); }
+    if (o.t0 - a > 0.05) { const p = wallToRoom(room, w, (a + o.t0) / 2, 0.01); grp.add(at(box(o.t0 - a, 0.08, 0.02, sk, { mat: 'wood', ink: 0.004 }), p.x, 0.04, p.z, p.ry)); }
     a = o.t1;
   }
 }
@@ -59,11 +59,11 @@ function buildWindow(room, o, plan, r, grp, stubbed) {
   const g = new THREE.Group(), p = P(mid, -T / 2); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; grp.add(g);
   g.add(at(box(w, h, 0.01, '#CFE3F7', { ink: false, unlit: true }), 0, o.y0 + h / 2, -0.02));                 // sky
   for (const [x, y, bw, bh] of [[0, o.y0 + 0.03, w, 0.06], [0, o.y1 - 0.03, w, 0.06], [-w / 2 + 0.03, o.y0 + h / 2, 0.06, h], [w / 2 - 0.03, o.y0 + h / 2, 0.06, h], [0, o.y0 + h / 2, 0.04, h], ...(h > 1 ? [[0, o.y0 + h * 0.62, w, 0.04]] : [])])
-    g.add(at(box(bw, bh, T + 0.02, frame, { ink: 0.005 }), x, y, 0));
-  g.add(at(box(w + 0.1, 0.04, T / 2 + 0.12, frame, { ink: 0.005 }), 0, o.y0 - 0.02, T / 2 + 0.04));                 // sill
+    g.add(at(box(bw, bh, T + 0.02, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));
+  g.add(at(box(w + 0.1, 0.04, T / 2 + 0.12, frame, { mat: 'paint', ink: 0.005 }), 0, o.y0 - 0.02, T / 2 + 0.04));                 // sill
   if (plan.type !== 'bathroom' && plan.type !== 'kitchen' && r.chance(0.7)) {                                    // curtains, bunched at the sides
     const cc = r.pick([c.fabric, c.fabric2, c.accent2, PAL.cream]), ch = Math.min(room.H - 0.1, o.y1 + 0.15) - Math.max(0.05, o.y0 - 0.3);
-    g.add(at(box(w + 0.5, 0.025, 0.025, PAL.ink, { ink: false }), 0, o.y1 + 0.17, T / 2 + 0.08));
+    g.add(at(box(w + 0.5, 0.025, 0.025, PAL.ink, { mat: 'metal', ink: false }), 0, o.y1 + 0.17, T / 2 + 0.08));
     for (const sx of [-1, 1]) for (let k = 0; k < 3; k++)
       g.add(at(box(0.11, ch, 0.05, cc, { ink: 0.005, mat: 'fabric' }), sx * (w / 2 + 0.1 - k * 0.09), o.y1 + 0.15 - ch / 2, T / 2 + 0.1 + (k % 2) * 0.03));
   }
@@ -76,12 +76,12 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
   if (o.leaf === false) return;                                              // the other side of a unit door: its room owns leaf and frame
   const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); leaf.rotation.y = hinge.ry - r.range(0.9, 1.4);                            // swings into the room
   leaf.add(at(box(w - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (w - 0.04) / 2, 1.025, 0));
-  leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { ink: 0.003 }), w - 0.14, 1.0, 0.04));
+  leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { mat: 'metal', ink: 0.003 }), w - 0.14, 1.0, 0.04));
   if (stubbed) return;                                                       // dollhouse: an open gap, no leaf in the way
   grp.add(leaf);
   const p = wallToRoom(room, o.wall, (o.t0 + o.t1) / 2, -T / 2), frame = c.trim;
   const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; grp.add(g);
-  for (const [x, y, bw, bh] of [[-w / 2 - 0.03, 1.07, 0.07, 2.14], [w / 2 + 0.03, 1.07, 0.07, 2.14], [0, 2.13, w + 0.13, 0.07]]) g.add(at(box(bw, bh, T + 0.04, frame, { ink: 0.005 }), x, y, 0));
+  for (const [x, y, bw, bh] of [[-w / 2 - 0.03, 1.07, 0.07, 2.14], [w / 2 + 0.03, 1.07, 0.07, 2.14], [0, 2.13, w + 0.13, 0.07]]) g.add(at(box(bw, bh, T + 0.04, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));
 }
 
 export function buildRoom(plan, opts = {}) {
