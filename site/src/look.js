@@ -13,6 +13,7 @@ export const shared = {
   uLamp: { value: 0 },                                   // shader pool off until the lamp station; floor decal carries it
   uShadeCol: { value: new THREE.Color('#140B52') },
   uWarm: { value: new THREE.Color('#FFD27A') },
+  uSoft: { value: 0 },                                   // block L: 0 = one hard terminator, 1 = a soft three-step ramp
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
   uBlink: { value: 0 }, uLid: { value: null },
   // distance haze (open world only): 0 everywhere else, so the room's look is unchanged
@@ -115,7 +116,7 @@ export const fading = new Set();
 export const toonFrag = /* glsl */`
   uniform vec3 uColor; uniform sampler2D uMap; uniform float uHasMap; uniform float uUnlit;
   uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
-  uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight;
+  uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
@@ -135,6 +136,8 @@ export const toonFrag = /* glsl */`
     vec3 n = normalize(vN);
     float key = dot(n, uKeyDir);
     float lit = smoothstep(0.02, 0.08, key);                       // one hard terminator: light plane / shadow plane
+    // soft: shadow, a half-tone band at the turn, light; each step brushed in over a short ramp, not a hard cut
+    lit = mix(lit, smoothstep(-0.16, -0.04, key) * 0.45 + smoothstep(0.1, 0.24, key) * 0.55, uSoft);
     vec3 shade = mix(base, uShadeCol, uShadeAmt) * vec3(0.92, 0.9, 1.08);   // hue-shifted toward indigo
     vec3 c = mix(shade, base, lit);
     vec3 L = uLampPos - vW; float d = length(L);
@@ -251,17 +254,34 @@ const compFrag = /* glsl */`
   float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
     float a=hash(i), b=hash(i+vec2(1,0)), c=hash(i+vec2(0,1)), d=hash(i+vec2(1,1));
     return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
+  uniform float uPaint;     // block L: 0 = the print look as it was; 1 = painted (wobble, bleed, edge pooling, broken ink)
+  vec3 fillAt(vec2 uv){ vec4 f = texture2D(tFill, uv); return mix(uPaper, f.rgb, f.a); }
   void main(){
     vec2 px = 1.0 / uRes;
-    vec4 F = texture2D(tFill, vUv - uOff * px);              // misregistered colour plate
-    float K = texture2D(tInk, vUv).r;
-    float mott = vnoise(gl_FragCoord.xy / 7.0) * 0.6 + vnoise(gl_FragCoord.xy / 31.0) * 0.4;   // fine tooth + soft ink coverage
-    float speck = step(0.985, hash(gl_FragCoord.xy));
+    vec2 g = gl_FragCoord.xy;
+    // paper wobble: the whole picture sits on slightly uneven paper, so every edge wanders by a pixel or two (boils on twos)
+    vec2 wob = (vec2(vnoise(g / 23.0), vnoise(g / 23.0 + 17.3)) - 0.5) * 5.0 * uPaint * px * (uRes.y / 900.0);
+    vec2 fuv = vUv - uOff * px + wob;
+    vec4 F = texture2D(tFill, fuv);                          // misregistered colour plate
+    float K = texture2D(tInk, vUv + wob * 0.6).r;
+    float mott = vnoise(g / 7.0) * 0.6 + vnoise(g / 31.0) * 0.4;   // fine tooth + soft ink coverage
+    float speck = step(0.985, hash(g));
     float cover = clamp(1.0 - uCoverage * mott - 0.7 * speck * uCoverage, 0.0, 1.0);
     vec3 c = mix(uPaper, F.rgb, cover * F.a);
+    if (uPaint > 0.0) {
+      // pigment: neighbours bleed into each other a little where the paper is wet (mottle), and pool dark at colour edges
+      vec2 d = 3.0 * px * (uRes.y / 900.0);
+      vec3 a = fillAt(fuv + vec2(d.x, 0.0)), b = fillAt(fuv - vec2(d.x, 0.0)), e = fillAt(fuv + vec2(0.0, d.y)), f = fillAt(fuv - vec2(0.0, d.y));
+      vec3 avg = (a + b + e + f) * 0.25;
+      c = mix(c, avg, uPaint * 0.7 * smoothstep(0.3, 0.75, mott));
+      float edge = length(a - b) + length(e - f);
+      c *= 1.0 - uPaint * 0.35 * smoothstep(0.04, 0.3, edge) * F.a;
+      // ink: lighter where the pen ran dry, with small breaks along the line
+      K *= mix(1.0, (0.82 + 0.18 * mott) * (1.0 - 0.9 * step(0.7, vnoise(g / 4.0))), uPaint);
+    }
     c = mix(c, uInk, K * (1.0 - 0.2 * speck));
-    float gr = hash(floor(gl_FragCoord.xy)) - 0.5;
-    c += gr * 0.03 * uGrain;
+    float gr = hash(floor(g)) - 0.5;
+    c += gr * 0.03 * uGrain * (1.0 - 0.45 * uPaint);
     gl_FragColor = vec4(c, 1.0);
   }`;
 
@@ -275,7 +295,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       tFill: { value: rtF.texture }, tInk: { value: rtK.texture }, uRes: { value: new THREE.Vector2() },
       uSeed: { value: 0 }, uOff: { value: new THREE.Vector2(3, -2) },
       uPaper: { value: new THREE.Color('#F1E9D2') }, uInk: { value: new THREE.Color('#0B0B0B') },
-      uCoverage: { value: 0.07 }, uGrain: { value: 1 },
+      uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,
