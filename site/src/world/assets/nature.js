@@ -64,26 +64,31 @@ function cropTex(kind) {
   t.flipY = false; CROPTEX.set(kind, t); return t;
 }
 // a row of standing crop: one sheet with a jagged top (stalk tips), running along z, base on y = 0
-function fringeGeo(len, hLo, hHi, step, r) {
+function fringeGeo(len, hLo, hHi, step, r, wave = null) {
   const s = new THREE.Shape(); s.moveTo(0, 0);
-  for (let x = 0; x <= len; x += step) { s.lineTo(x, r.range(hLo, hHi) * 0.82); s.lineTo(Math.min(len, x + step / 2), r.range(hLo, hHi)); }
+  for (let x = 0; x <= len; x += step) { const m = wave ? wave(x) : 1; s.lineTo(x, r.range(hLo, hHi) * 0.82 * m); s.lineTo(Math.min(len, x + step / 2), r.range(hLo, hHi) * m); }
   s.lineTo(len, 0); s.closePath();
   const g = new THREE.ShapeGeometry(s, 1), uv = g.attributes.uv, p = g.attributes.position;
   for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.7, 1 - p.getY(i) / (hHi * 1.05));
   return g.rotateY(-Math.PI / 2).translate(0, 0, -len / 2);
 }
-// soil ridges across the field: one extruded profile with a bump per row, length d along z
-function ridgesGeo(w, d, rows, amp) {
-  const s = new THREE.Shape(), n = rows * 8; s.moveTo(-w / 2, 0);
-  for (let i = 0; i <= n; i++) { const x = -w / 2 + i / n * w; s.lineTo(x, 0.05 + amp * (0.5 - 0.5 * Math.cos(i / 8 * Math.PI * 2))); }
-  s.lineTo(w / 2, 0); s.closePath();
-  return new THREE.ExtrudeGeometry(s, { depth: d, bevelEnabled: false, curveSegments: 1 }).translate(0, 0, -d / 2);
+// soil ridges across the field: a soft surface with a bump per row; rows wobble a little along z and the soil heaves, so it reads as earth, not planks
+function ridgesGeo(w, d, rows, amp, r) {
+  const nx = rows * 6, nz = Math.max(8, Math.round(d * 3)), g = new THREE.PlaneGeometry(w, d, nx, nz).rotateX(-Math.PI / 2), p = g.attributes.position;
+  const ph = [r.range(0, 6), r.range(0, 6), r.range(0, 6)], wob = r.range(0.03, 0.07);
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), z = p.getZ(i), edge = Math.abs(x) > w / 2 - 1e-4;
+    const xs = edge ? x : x + Math.sin(z * 0.9 + ph[0]) * wob;
+    const u = (xs + w / 2) / w * rows, bump = 0.5 - 0.5 * Math.cos(u * Math.PI * 2);
+    const heave = 0.025 * Math.sin(x * 1.3 + ph[1]) * Math.sin(z * 1.1 + ph[2]);
+    p.setXYZ(i, xs, 0.05 + amp * bump * r.range(0.8, 1.1) + heave, z);
+  }
+  g.computeVertexNormals(); return g;
 }
-
 export const NATURE = {
   // ------------------------------------------------------------------ rock
   rock: {
-    label: 'rocks', size: s => [s.size * 2.3, s.size * 1.9, s.size * 1.05],
+    label: 'rocks', size: s => [s.size * 2.6, s.size * 2.2, s.size * 0.85],
     spec: (r) => ({ size: H(r, 1.0, r => r.range(0.5, 1.6)), stone: H(r, 0, r => r.int(0, STONE.length - 1)), n: H(r, 3, r => r.int(0, 4)), lichen: H(r, true, r => r.chance(0.6)), seed: H(r, 4, r => r.int(1, 999)) }),
     make(s) {
       const g = new THREE.Group(), r = rng(s.seed), [c, c2] = STONE[s.stone], S = s.size;
@@ -97,12 +102,15 @@ export const NATURE = {
         for (let k = 0; k < 7; k++) { const a = r.range(0, 6.3), d = S * r.range(0, 0.45); lichen.add(new THREE.CircleGeometry(S * r.range(0.07, 0.15), 7).rotateX(-Math.PI / 2), [Math.cos(a) * d, S * 0.66 + 0.005, Math.sin(a) * d], [r.range(-0.3, 0.3), 0, r.range(-0.3, 0.3)]); }
         g.add(lichen.mesh(r.pick(['#9FBF5A', '#C8C86A', '#7FA050']), { ink: false }));
       }
-      return g;
+      // facets are random, so fit the finished cluster to its promised footprint and height
+      const b = new THREE.Box3().setFromObject(g), sz = b.getSize(new THREE.Vector3()), [W, D, Hh] = NATURE.rock.size(s);
+      g.scale.set(W / sz.x, Hh / sz.y, D / sz.z); g.position.set(-(b.min.x + b.max.x) / 2 * W / sz.x, -b.min.y * Hh / sz.y, -(b.min.z + b.max.z) / 2 * D / sz.z);
+      const w = new THREE.Group(); w.add(g); return w;
     },
   },
   // ------------------------------------------------------------------ boat
   boat: {
-    label: 'boat', size: s => [s.B * 2 + 0.07, s.L + (s.kind === 'motor' ? 1.15 : 0.78), s.D + s.rise + 0.045],
+    label: 'boat', size: s => [s.B * 2 + 0.07, s.L + (s.kind === 'motor' ? 1.46 : 0.78), s.kind === 'motor' ? Math.max(s.D + s.rise + 0.045, s.D + 0.52) : s.D + s.rise + 0.045],
     spec: (r) => {
       const kind = H(r, 'row', r => r.weighted({ row: 3, motor: 2 }));
       return { kind, L: H(r, 4.2, r => r.range(3.4, 5.4)), B: H(r, 0.72, r => r.range(0.62, 0.85)), D: H(r, 0.62, r => r.range(0.55, 0.7)), rise: H(r, 0.25, r => r.range(0.12, 0.35)),
@@ -146,6 +154,7 @@ export const NATURE = {
         ob.add(at(box(0.31, 0.04, 0.41, '#E8263F', { ink: false }), 0, 0.2, -0.12));
         ob.add(at(box(0.08, 0.65, 0.12, '#2A2A35', { mat: 'metal', ink: 0.003 }), 0, -0.3, -0.12));
         ob.add(rod([0, 0.15, 0.05], [0, 0.22, 0.55], 0.015, 0.015, '#2A2A35', { ink: false }));                   // tiller
+        ob.rotation.x = 1.1;                                                     // tilted up, as it sits on a beached boat
         g.add(at(ob, 0, h.sheer(0) + 0.0, -s.L / 2 - 0.05));
         g.add(at(box(0.25, 0.3, 0.18, '#E8263F', { mat: 'plastic', ink: 0.004 }), 0.15, 0.26, -s.L * 0.3));
       }
@@ -156,32 +165,50 @@ export const NATURE = {
   },
   // ------------------------------------------------------------------ field
   field: {
-    label: 'field', size: s => [s.w + 1.0, s.d + 1.0, { wheat: 0.95, green: 0.48, cabbage: 0.42, fallow: 0.42, stubble: 1.55 }[s.crop]],
+    label: 'field', size: s => [s.w + 1.0, s.d + 1.0, { wheat: 1.12, green: 0.5, cabbage: 0.42, fallow: 0.42, stubble: 1.33 }[s.crop]],
     spec: (r) => ({ crop: H(r, 'wheat', r => r.pick(['wheat', 'green', 'cabbage', 'fallow', 'stubble'])), w: H(r, 6, r => r.range(4, 8)), d: H(r, 5, r => r.range(4, 7)), soil: H(r, '#7A5E3E', r => r.pick(['#7A5E3E', '#6B4E34', '#8A6A46'])), seed: H(r, 9, r => r.int(1, 999)) }),
     make(s) {
       const g = new THREE.Group(), r = rng(s.seed), { w, d } = s, crop = s.crop;
       const pitch = crop === 'cabbage' ? 0.7 : crop === 'fallow' ? 0.5 : 0.38, rows = Math.max(2, Math.floor(w / pitch));
-      g.add(at(box(w + 1.0, 0.05, d + 1.0, '#6FA050', { mat: 'leaf', ink: false }), 0, 0.025, 0));                 // the grass margin
-      g.add(at(geoPart(ridgesGeo(w, d, rows, crop === 'fallow' ? 0.16 : 0.1), s.soil, { mat: 'plaster', ink: 0.006 }), 0, 0.0, 0));
-      const margin = fuse(), flw = fuse();                                                                          // tall margin grass and a few wildflowers
-      for (let k = 0; k < 4; k++) { const len = k < 2 ? w + 0.8 : d + 0.8; const geo = fringeGeo(len, 0.12, 0.32, 0.07, r); if (k < 2) geo.rotateY(Math.PI / 2); margin.add(geo, k < 2 ? [0, 0.04, (k ? 1 : -1) * (d / 2 + 0.3)] : [(k === 3 ? 1 : -1) * (w / 2 + 0.3), 0.04, 0]); }
-      g.add(sheet(margin.geometry(), '#ffffff', { map: cropTex('green'), mat: 'leaf', ink: 0.002 }));
+      // the grass margin: a flat ragged-edged turf, not a slab
+      const turf = new THREE.Shape(), W2 = w / 2 + 0.5, D2 = d / 2 + 0.5, per = [];
+      for (let k = 0; k < 48; k++) { const t = k / 48, side = Math.floor(t * 4), f = t * 4 - side, q = r.range(-0.18, 0.12);
+        per.push(side === 0 ? [-W2 + f * 2 * W2, -D2 - q] : side === 1 ? [W2 + q, -D2 + f * 2 * D2] : side === 2 ? [W2 - f * 2 * W2, D2 + q] : [-W2 - q, D2 - f * 2 * D2]); }
+      turf.moveTo(...per[0]); for (const v of per.slice(1)) turf.lineTo(...v); turf.closePath();
+      g.add(at(sheet(new THREE.ShapeGeometry(turf).rotateX(-Math.PI / 2), '#6FA050', { mat: 'leaf', ink: false }), 0, 0.02, 0));
+      g.add(at(geoPart(ridgesGeo(w, d, rows, crop === 'fallow' ? 0.12 : 0.08, r), s.soil, { mat: 'plaster', ink: 0.006 }), 0, 0.0, 0));
+      const margin = fuse(), flw = fuse();                                                                          // margin grass in clumps, with gaps, and a few wildflowers
+      for (let k = 0; k < 4; k++) { const len = k < 2 ? w + 0.8 : d + 0.8;
+        for (let a = 0; a < len - 0.3;) { const run = r.range(0.4, 1.4); if (r.chance(0.7)) { const geo = fringeGeo(Math.min(run, len - a), 0.08, r.range(0.18, 0.32), 0.07, r); const c = a + run / 2 - len / 2;
+            if (k < 2) margin.add(geo.rotateY(Math.PI / 2), [c, 0.03, (k ? 1 : -1) * (d / 2 + r.range(0.2, 0.4))]); else margin.add(geo, [(k === 3 ? 1 : -1) * (w / 2 + r.range(0.2, 0.4)), 0.03, c]); }
+          a += run + r.range(0.05, 0.4); } }
+      g.add(sheet(margin.geometry(), '#ffffff', { map: cropTex('green'), mat: 'leaf', ink: false }));
       for (let k = 0; k < 24; k++) { const e = r.int(0, 3), t = r.range(-0.5, 0.5); flw.ball(0.035, e < 2 ? [t * w, r.range(0.25, 0.38), (e ? 1 : -1) * (d / 2 + 0.3)] : [(e === 3 ? 1 : -1) * (w / 2 + 0.3), r.range(0.25, 0.38), t * d], [1, 0.7, 1], 6); }
       g.add(flw.mesh(r.pick(['#E8263F', '#F4D35E', '#FBF8E8', '#B8B5F0']), { ink: false, unlit: true }));
       const xs = k => -w / 2 + (k + 0.5) * w / rows;
       if (crop === 'wheat' || crop === 'green' || crop === 'stubble') {
         const [lo, hi] = { wheat: [0.68, 0.9], green: [0.25, 0.38], stubble: [0.06, 0.11] }[crop];
         const A = fuse(), B = fuse();
-        for (let k = 0; k < rows; k++) { (k % 2 ? A : B).add(fringeGeo(d - 0.2, lo, hi, Math.max(crop === 'wheat' ? 0.05 : 0.06, d / 120), r), [xs(k) - 0.05, 0.1, 0]); (k % 2 ? B : A).add(fringeGeo(d - 0.2, lo * 0.9, hi * 0.95, Math.max(0.06, d / 120), r), [xs(k) + 0.05, 0.1, 0]); }
+        const head = crop === 'stubble' ? 0.2 : 0.7, L = d - head * 2, tram = r.int(5, 7), ph = r.range(0, 6);     // a bare headland at each end; tramline gaps every few rows
+        for (let k = 0; k < rows; k++) {
+          if (crop !== 'stubble' && k % tram === tram - 1) continue;
+          const edgeM = k === 0 || k === rows - 1 ? 0.78 : 1, rowM = edgeM * r.range(0.9, 1.05);
+          const wave = x => rowM * (1 + 0.12 * Math.sin(x * 0.8 + k * 0.5 + ph)) * Math.min(1, 0.55 + Math.min(x, L - x) * 1.5);   // rolling top, shorter at the row ends
+          (k % 2 ? A : B).add(fringeGeo(L, lo, hi, Math.max(crop === 'wheat' ? 0.05 : 0.06, d / 120), r, wave), [xs(k) - 0.05, 0.1, 0]);
+          (k % 2 ? B : A).add(fringeGeo(L, lo * 0.9, hi * 0.95, Math.max(0.06, d / 120), r, wave), [xs(k) + 0.05, 0.1, 0]);
+        }
         const tex = cropTex(crop);
         g.add(sheet(A.geometry(), '#ffffff', { map: tex, mat: 'leaf', ink: 0.002 }));
         g.add(sheet(B.geometry(), '#ffffff', { map: tex, mat: 'leaf', ink: false, shade: 0.7 }));
         if (crop === 'stubble') {                                                    // round hay bales
           const bales = fuse(), ends = fuse();
-          for (let k = 0, n = Math.max(2, Math.round(w * d / 9)); k < n; k++) {
-            const x = r.range(-w / 2 + 0.8, w / 2 - 0.8), z = r.range(-d / 2 + 0.8, d / 2 - 0.8), ry = r.range(0, 6.3);
-            bales.add(new THREE.CylinderGeometry(0.72, 0.72, 1.2, 18).rotateZ(Math.PI / 2), [x, 0.82, z], [0, ry, 0]);
-            for (const sd of [-1, 1]) ends.add(new THREE.CircleGeometry(0.6, 16).rotateY(sd * Math.PI / 2).translate(sd * 0.605, 0, 0), [x, 0.82, z], [0, ry, 0]);
+          const R = 0.6, spots = [];                                                // bales sit on the stubble, spread apart
+          for (let k = 0, n = Math.max(1, Math.round(w * d / 14)), tries = 0; k < n && tries < 60; tries++) {
+            const x = r.range(-w / 2 + 0.8, w / 2 - 0.8), z = r.range(-d / 2 + 0.8, d / 2 - 0.8);
+            if (spots.some(([a, b]) => Math.hypot(a - x, b - z) < 1.8)) continue; spots.push([x, z]); k++;
+            const ry = r.range(0, 6.3), y = R + 0.1;
+            bales.add(new THREE.CylinderGeometry(R, R, 1.2, 18).rotateZ(Math.PI / 2), [x, y, z], [0, ry, 0]);
+            for (const sd of [-1, 1]) ends.add(new THREE.CircleGeometry(R * 0.85, 16).rotateY(sd * Math.PI / 2).translate(sd * 0.605, 0, 0), [x, y, z], [0, ry, 0]);
           }
           g.add(bales.mesh('#D9B45A', { mat: 'fabric', ink: 0.006 }));
           g.add(ends.mesh('#C9A24A', { mat: 'fabric', matScale: 4, ink: false }));
