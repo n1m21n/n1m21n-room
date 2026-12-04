@@ -6,6 +6,7 @@ import { STREET, streetLook } from './street.js';
 import { NATURE, natureLook } from './nature.js';
 import * as THREE from 'three';
 import { SPECIES, plant, plantHeight } from '../kits/trees.js';
+import { planCar, buildCar } from '../kits/cars.js';
 
 // plants: the kit in kits/trees.js, one asset per species. The hero is seed 11 at the species' median height; a
 // variant is any seed at its log-normal height. size() rebuilds and measures, but keeps the height the plan asked for,
@@ -23,4 +24,7 @@ for (const [name, a] of Object.entries(STREET)) ASSETS['street/' + name] = { gro
 for (const [name, a] of Object.entries(NATURE)) ASSETS['nature/' + name] = { group: 'nature', name, cls: CLS[name] || 'fixture', look: natureLook, ...a };
 for (const [name, S] of Object.entries(SPECIES)) ASSETS['plants/' + name] = { group: 'plants', name, cls: 'fixture', look: () => ({}), label: name,
   size: s => plantSize(name, s), spec: r => { const seed = r ? r.int(1, 1e6) : 11; return { seed, h: r ? plantHeight(name, seed) : S.m }; }, make: s => plant(name, s.seed, s.h).g };
+// cars: one kit (kits/cars.js), any seed is a new car. The hero is a sedan; a variant is any seed of any style.
+ASSETS['vehicles/car'] = { group: 'vehicles', name: 'car', cls: 'fixture', look: () => ({}), label: 'car (kit)',
+  size: c => [c.W + 0.2, c.len + 0.07, c.H + (c.sign ? 0.18 : c.rack ? 0.02 : 0)], spec: r => planCar(r ? r.int(1, 1e6) : 7, r ? {} : { kind: 'sedan' }), make: c => buildCar(c).g };
 export const groupIds = g => Object.keys(ASSETS).filter(k => k.startsWith(g + '/'));

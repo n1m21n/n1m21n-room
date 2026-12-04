@@ -4,10 +4,12 @@
 // seat (hip point), bars (hands), pegs / pedals (feet), plus the handling numbers the driving code reads.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, ball, torus, at, canvasTex, tmat } from '../parts.js';
+import { box, cyl, ball, torus, at } from '../parts.js';
 import { PAL } from '../../textures.js';
+import { CAR_STYLES, planCar, buildCar } from './cars.js';
 
-export const VEHICLE_KINDS = ['bicycle', 'scooter', 'motorbike', 'hatch', 'sedan', 'taxi', 'van'];
+export const VEHICLE_KINDS = ['bicycle', 'scooter', 'motorbike', ...Object.keys(CAR_STYLES), 'taxi'];
+const isCar = k => k === 'taxi' || !!CAR_STYLES[k];
 const PAINT = ['#E8263F', '#2E3BDB', '#F4D35E', '#3FC1B0', '#FBF8E8', '#141026', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#8C8577', '#5A22B8'];
 const BIKE = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8E8', '#E0368F', '#2E9E5B'];
 const TYRE = '#1E1A2E', METAL = '#C9CCD6', DARK = '#2A2A35';
@@ -27,13 +29,10 @@ function wheel(R, w, rim, spokes = 0) {
   else { const disc = cyl(R * 0.62, R * 0.62, w * 0.9, rim, { ink: 0.005 }, 14); disc.rotation.z = Math.PI / 2; g.add(disc); }
   return g;
 }
-// car glass: a dark pane with a light streak (one texture for every car)
-let glassTex = null;
-const glass = () => glassTex ||= canvasTex(64, 64, (c, w, h) => { c.fillStyle = '#2A3566'; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(207,227,247,0.55)'; c.beginPath(); c.moveTo(w * 0.15, h); c.lineTo(w * 0.45, 0); c.lineTo(w * 0.6, 0); c.lineTo(w * 0.3, h); c.fill(); }, false);
-
 export function planVehicle(seed, opts = {}) {
   const r = rng(childSeed(seed, 'vehicle'));
-  const kind = opts.kind || r.weighted({ bicycle: 3, scooter: 3, motorbike: 2, hatch: 3, sedan: 3, taxi: 1, van: 1 });
+  const kind = opts.kind || r.weighted({ bicycle: 3, scooter: 3, motorbike: 2, hatch: 3, sedan: 3, wagon: 1, coupe: 1, suv: 2, pickup: 1, kei: 2, taxi: 1, van: 1 });
+  if (isCar(kind)) return { ...planCar(seed, { kind }), car: true };
   const paint = kind === 'taxi' ? r.pick(['#F4D35E', '#F2C230']) : kind === 'bicycle' ? r.pick(BIKE) : r.pick(PAINT);
   return { seed, kind, paint, trim: r.pick([PAL.white, '#FBF8E8', DARK, METAL]), seat: r.pick(['#141026', '#6B4E3A', '#3A2E50', '#8A1F3D']),
     len: kind === 'van' ? r.range(4.6, 5.0) : kind === 'sedan' || kind === 'taxi' ? r.range(4.2, 4.6) : kind === 'hatch' ? r.range(3.6, 3.9) : 0,
@@ -45,7 +44,7 @@ export function buildVehicle(v) {
   const live = { g, kind: v.kind, plan: v, wheels: [], steer: [], crank: null };
   if (v.kind === 'bicycle') bicycle(v, live);
   else if (v.kind === 'scooter' || v.kind === 'motorbike') motorbike(v, live);
-  else car(v, live);
+  else return Object.assign(buildCar(v), { kind: v.kind, plan: v, crank: null });
   return live;
 }
 
@@ -108,45 +107,3 @@ function motorbike(v, L) {
   Object.assign(L, { wb, R, seat: [0, sy, scooter ? -0.3 : -0.36], bars: [[-0.3, scooter ? 1.12 : 1.26, wb / 2 - 0.26], [0.3, scooter ? 1.12 : 1.26, wb / 2 - 0.26]], pegs: [0, 0.32, scooter ? 0.12 : -0.02],
     ride: scooter ? 'scooter' : 'motorbike', maxV: scooter ? 15 : 24, acc: scooter ? 4 : 7, brake: 9, steerMax: 0.5, radius: 0.55, camDist: 5.2, mass: 2, lean: 1.1 });
 }
-
-function car(v, L) {
-  const g = L.g, K = v.kind, len = v.len, wid = K === 'van' ? 1.9 : 1.75, R = 0.32, wb = len * 0.62, c = v.paint;
-  const body = new THREE.Group(); g.add(body);
-  const bh = K === 'van' ? 0.8 : 0.6, by = R + 0.1;
-  body.add(at(box(wid, bh, len, c, { ink: 0.012 }), 0, by + bh / 2, 0));
-  if (v.stripe) body.add(at(box(wid + 0.01, 0.1, len * 0.9, v.stripe, { ink: false }), 0, by + bh * 0.55, 0));
-  // cabin: van = tall box all the way; hatch short tail; sedan / taxi three-box
-  const ch = K === 'van' ? 1.0 : 0.62, cl = K === 'van' ? len * 0.8 : K === 'hatch' ? len * 0.6 : len * 0.5, cz = K === 'van' ? -len * 0.06 : K === 'hatch' ? -len * 0.1 : -len * 0.04;
-  const cab = at(box(wid * 0.92, ch, cl, c, { ink: 0.01 }), 0, by + bh + ch / 2, cz); body.add(cab);
-  const gl = new THREE.MeshBasicMaterial({ map: glass() });
-  for (const sx of [-1, 1]) {                                                       // side windows
-    const w = new THREE.Mesh(new THREE.PlaneGeometry(cl * 0.86, ch * 0.66), gl); w.rotation.y = sx * Math.PI / 2;
-    w.position.set(sx * (wid * 0.46 + 0.006), by + bh + ch * 0.55, cz); body.add(swapToon(w));
-  }
-  const wsF = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.82, ch * 0.7), gl); wsF.position.set(0, by + bh + ch * 0.55, cz + cl / 2 + 0.006); body.add(swapToon(wsF));
-  const wsB = new THREE.Mesh(new THREE.PlaneGeometry(wid * 0.82, ch * 0.6), gl); wsB.rotation.y = Math.PI; wsB.position.set(0, by + bh + ch * 0.55, cz - cl / 2 - 0.006); body.add(swapToon(wsB));
-  for (const sx of [-1, 1]) {
-    body.add(at(box(0.34, 0.14, 0.04, '#FBF8E8', { ink: 0.004, unlit: true }), sx * (wid / 2 - 0.3), by + bh * 0.65, len / 2 + 0.01));   // headlights
-    body.add(at(box(0.3, 0.12, 0.04, '#E8263F', { ink: 0.004, unlit: true }), sx * (wid / 2 - 0.28), by + bh * 0.7, -len / 2 - 0.01));   // tail lights
-    body.add(at(box(0.06, 0.08, 0.16, c, { ink: 0.004 }), sx * (wid / 2 + 0.05), by + bh + 0.08, cz + cl / 2 - 0.1));                     // mirrors
-  }
-  body.add(at(box(wid * 0.9, 0.12, 0.08, DARK, { ink: 0.005 }), 0, by + 0.1, len / 2 + 0.02));       // bumpers
-  body.add(at(box(wid * 0.9, 0.12, 0.08, DARK, { ink: 0.005 }), 0, by + 0.1, -len / 2 - 0.02));
-  body.add(at(box(0.5, 0.12, 0.02, '#FBF8E8', { ink: 0.003 }), 0, by + 0.12, -len / 2 - 0.07));      // plate
-  if (v.roofSign) body.add(at(box(0.6, 0.18, 0.24, '#FBF8E8', { ink: 0.006, unlit: true }), 0, by + bh + ch + 0.09, cz));
-  // wheels: rear pair fixed, front pair on steer pivots
-  for (const sz of [-1, 1]) for (const sx of [-1, 1]) {
-    const w = wheel(R, 0.2, METAL);
-    if (sz > 0) { const p = new THREE.Group(); p.position.set(sx * (wid / 2 - 0.12), R, wb / 2); g.add(p); p.add(w); L.steer.push(p); }
-    else { w.position.set(sx * (wid / 2 - 0.12), R, -wb / 2); g.add(w); }
-    L.wheels.push({ m: w, R });
-  }
-  // left-hand drive: the driver sits on the car's left (+x when it faces +z)
-  const sy = by + bh * 0.55;
-  Object.assign(L, { wb, R, len, wid, seat: [0.38, sy + 0.05, cz + 0.05], wheelAt: [0.38, sy + 0.42, cz + cl / 2 - 0.42], door: [wid / 2 + 0.55, 0, cz + 0.2],
-    ride: 'car', maxV: K === 'van' ? 18 : 26, acc: K === 'van' ? 4 : 6, brake: 10, steerMax: 0.6, radius: wid / 2, camDist: 7.5, mass: 6, lean: 0, body });
-  const sw = new THREE.Group(); sw.position.set(...L.wheelAt); sw.rotation.x = -0.9; g.add(sw);       // steering wheel
-  sw.add(torus(0.17, 0.018, DARK, { ink: 0.003 })); L.wheelMesh = sw;
-}
-// glass panes use the toon look unlit (bake keeps tmat materials; MeshBasic would stay a separate draw)
-function swapToon(m) { m.material = tmat('#ffffff', { map: glass(), unlit: true }); return m; }

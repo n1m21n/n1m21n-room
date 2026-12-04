@@ -21,7 +21,7 @@ export const FAMILIES = {
   street: { label: 'street props (assets/street.js heroes + kits/street.js)', items: [...heroes('street'), ...['tree', 'bin', 'bollard', 'awning'].map(id => ({ id, label: id === 'tree' ? 'street tree' : id + ' (old)', make: () => STREET_PROPS[id](rng(S).child(id)) }))] },
   nature: { label: 'beach + country props (assets/nature.js heroes + open/nature.js)', items: [...heroes('nature'), ...Object.keys(NATURE_PROPS).map(id => ({ id, label: id + ' (old)', make: () => NATURE_PROPS[id](rng(S).child(id)) }))] },
   plants: { label: 'trees + plants (kits/trees.js)', items: Object.keys(SPECIES).map(id => ({ id, label: id, make: () => plant(id, 11).g })) },
-  vehicles: { label: 'vehicles (kits/vehicles.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
+  vehicles: { label: 'vehicles (kits/vehicles.js + kits/cars.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
   shopfronts: { label: 'shopfronts (kits/shops.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' front', make: () => buildShop(planShop(S, { kind }), SHOP_KINDS[kind].w + 1) })) },
   interiors: { label: 'shop interiors (kits/shopfit.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' inside', make: () => buildFit(planShop(S, { kind }), kind === 'kiosk' ? 3 : 5, 6, 3.2) })) },
   buildings: { label: 'buildings (kits/buildings.js)', items: Object.keys(BUILDING_KINDS).map(kind => ({ id: kind, label: kind, make: () => buildBuilding(planBuilding(S, { kind }), { interiors: 'none' }) })) },
