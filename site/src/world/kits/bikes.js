@@ -57,7 +57,7 @@ function fender(F, y0, z0, r, a0, a1, w, n = 14) {
     const cy = y0 + Math.sin(a) * r, cz = z0 + Math.cos(a) * r, ny = Math.sin(a), nz = Math.cos(a);
     return Array.from({ length: 10 }, (_, j) => { const t = (j / 10) * Math.PI * 2, x = w / 2 * pw(Math.cos(t), 0.4), d = 0.012 * pw(Math.sin(t), 0.6) - 0.025 * (1 - Math.abs(Math.cos(t)) ** 2) * 0; return [x, cy + ny * d - ny * 0.03 * (x / (w / 2)) ** 2, cz + nz * d - nz * 0.03 * (x / (w / 2)) ** 2]; });
   });
-  both(F, loft(rings, true, true));
+  F.add(loft(rings, true, true));
 }
 
 function bikeWheel(R, w, style, rim, disc) {
@@ -90,21 +90,21 @@ export function buildBike(c) {
   // tank: a lofted teardrop sitting on the main tube, wide at the front third
   const zT1 = H[2] - 0.06, zT0 = zT1 - c.tankL, yb = z => c.hY - 0.12 + (z - zT1) / (zT0 - zT1) * (c.seatY - 0.12 - (c.hY - 0.12));
   const tankRings = zs(zT0, zT1, 14).map(z => {
-    const u = (z - zT0) / (zT1 - zT0), s = u < 0.62 ? u / 0.62 : (1 - u) / 0.38, k = (1 - (1 - s) ** 2.2) ** 0.45;
+    const u = (z - zT0) / (zT1 - zT0), s = clamp(u < 0.62 ? u / 0.62 : (1 - u) / 0.38), k = (1 - (1 - s) ** 2.2) ** 0.45;
     const a = c.tankW * Math.max(0.18, k) * (classic ? 1 : 0.92 + 0.08 * u), b = c.tankH * Math.max(0.25, (1 - (1 - s) ** 2) ** 0.5);
     return ring(z, 0, yb(z) + b * 0.75, a, b, classic ? 2.4 : 3.2);
   });
   F.paint.add(loft(tankRings));
-  if (c.stripe) F.stripe.add(loft(zs(zT0 + 0.08, zT1 - 0.06, 8).map(z => { const u = (z - zT0) / (zT1 - zT0), s = u < 0.62 ? u / 0.62 : (1 - u) / 0.38, k = (1 - (1 - s) ** 2.2) ** 0.45; const b = c.tankH * Math.max(0.25, (1 - (1 - s) ** 2) ** 0.5); return ring(z, 0, yb(z) + b * 0.75, c.tankW * Math.max(0.18, k) * 0.92 + 0.006, 0.025, 2.4, 12); })));
+  if (c.stripe) F.stripe.add(loft(zs(zT0 + 0.08, zT1 - 0.06, 8).map(z => { const u = (z - zT0) / (zT1 - zT0), s = clamp(u < 0.62 ? u / 0.62 : (1 - u) / 0.38), k = (1 - (1 - s) ** 2.2) ** 0.45; const b = c.tankH * Math.max(0.25, (1 - (1 - s) ** 2) ** 0.5); return ring(z, 0, yb(z) + b * 0.75, c.tankW * Math.max(0.18, k) * 0.92 + 0.006, 0.025, 2.4, 12); })));
   if (classic) for (const sx of [-1, 1]) F.chrome.ball(1, [sx * c.tankW * 0.82, yb(zT0 + c.tankL * 0.5) + c.tankH * 0.6, zT0 + c.tankL * 0.5], [0.02, 0.06, 0.1], 10);     // knee pads
-  if (street) for (const sx of [-1, 1]) F.paint.add(new THREE.BoxGeometry(0.03, 0.2, 0.26), [sx * (c.tankW + 0.02), c.hY - 0.22, zT1 - 0.04], [0.5, sx * 0.25, 0]);          // tank shrouds
+  if (street) for (const sx of [-1, 1]) F.paint.ball(1, [sx * (c.tankW * 0.82), c.hY - 0.2, zT1 - 0.06], [0.035, 0.1, 0.15], 10);          // tank shrouds
   F.chrome.cyl(0.035, 0.035, 0.02, [0, yb(zT1 - c.tankL * 0.35) + c.tankH * 1.72, zT1 - c.tankL * 0.35], [0, 0, 0], 10);                                                   // filler cap
 
   // seat: a long rounded slab from the tank back; street seats step up for the pillion
   const zS1 = zT0 + 0.04, zS0 = zS1 - c.seatL, seatTop = z => c.seatY + (street ? (z < zS1 - c.seatL * 0.55 ? 0.06 : 0) : 0.025 * (zS1 - z) / c.seatL);
-  const seatRing = z => { const u = (z - zS0) / (zS1 - zS0), a = c.seatW * Math.max(0.3, (1 - Math.abs(2 * u - 1) ** 5) ** 0.3) * (street ? 0.8 + 0.2 * u : 1), b = 0.045; return ring(z, 0, seatTop(z) - b, a, b, 3); };
+  const seatRing = z => { const u = (z - zS0) / (zS1 - zS0), a = c.seatW * Math.max(0.3, (1 - Math.min(1, Math.abs(2 * u - 1)) ** 5) ** 0.3) * (street ? 0.8 + 0.2 * u : 1), b = 0.045; return ring(z, 0, seatTop(z) - b, a, b, 3); };
   if (c.split) {
-    F.seat.add(loft(zs(zS1 - 0.32, zS1, 8).map(z => ring(z, 0, c.seatY + 0.03, c.seatW * (0.75 + 0.25 * Math.sin(Math.PI * (z - zS1 + 0.32) / 0.32) ** 0.3), 0.04, 3))));
+    F.seat.add(loft(zs(zS1 - 0.32, zS1, 8).map(z => ring(z, 0, c.seatY + 0.03, c.seatW * (0.75 + 0.25 * Math.max(0, Math.sin(Math.PI * (z - zS1 + 0.32) / 0.32)) ** 0.3), 0.04, 3))));
     for (const sx of [-1, 1]) F.chrome.add(new THREE.CylinderGeometry(0.018, 0.018, 0.12, 8), [sx * 0.07, c.seatY - 0.05, zS1 - 0.3]);   // seat springs
     F.seat.add(loft(zs(zS0, zS0 + 0.26, 6).map(z => ring(z, 0, c.seatY - 0.01, c.seatW * 0.85, 0.035, 3))));
   } else F.seat.add(loft(zs(zS0, zS1, 12).map(seatRing)));
@@ -112,8 +112,8 @@ export function buildBike(c) {
   // side panels / tail under the seat
   const zP1 = zS1 - 0.04, zP0 = street ? zS0 - 0.08 : zS0 + 0.1;
   F.paint.add(loft(zs(zP0, zP1, 10).map(z => { const u = (z - zP0) / (zP1 - zP0); return street
-    ? ring(z, 0, c.seatY - 0.1 + 0.07 * (1 - u), 0.11 * (0.35 + 0.65 * Math.sqrt(u)), 0.07 * (0.5 + 0.5 * u), 2.6)
-    : ring(z, 0, c.seatY - 0.13, 0.115 * Math.max(0.35, Math.sin(Math.PI * clamp(u * 1.1)) ** 0.4), 0.09, 4); })));
+    ? ring(z, 0, c.seatY - 0.1 + 0.07 * (1 - u), 0.11 * (0.35 + 0.65 * Math.sqrt(clamp(u))), 0.07 * (0.5 + 0.5 * u), 2.6)
+    : ring(z, 0, c.seatY - 0.13, 0.115 * Math.max(0.35, Math.max(0, Math.sin(Math.PI * clamp(u * 1.1))) ** 0.4), 0.09, 4); })));
 
   // frame: main tube, down tube and cradle, seat rails, swingarm, shocks
   const fr = classic ? 0.024 : 0.021, yRail = c.seatY - 0.12;
@@ -201,8 +201,8 @@ export function buildBike(c) {
   for (const sx of [-1, 1]) {
     S.dark.add(new THREE.CylinderGeometry(0.018, 0.018, 0.11, 8), [sx * (bw - 0.03), Lf + 0.06 + br, -0.155], [0, 0, Math.PI / 2 + sx * 0.12]);
     tube(S.chrome, [[sx * (bw - 0.13), Lf + 0.07 + br, -0.12], [sx * (bw - 0.02), Lf + 0.06 + br, -0.06]], 0.006, 2);
-    tube(S.chrome, [[sx * (bw - 0.15), Lf + 0.08 + br, -0.12], [sx * (bw - 0.06), Lf + 0.36 + br, -0.17]], 0.007, 2);
-    S.dark.ball(1, [sx * (bw - 0.04), Lf + 0.39 + br, -0.17], [0.065, 0.045, 0.015], 10);
+    tube(S.chrome, [[sx * (bw - 0.15), Lf + 0.08 + br, -0.12], [sx * (bw - 0.05), Lf + 0.2 + br, -0.15]], 0.007, 2);
+    S.dark.ball(1, [sx * (bw - 0.03), Lf + 0.23 + br, -0.15], [0.06, 0.042, 0.015], 10);
   }
 
   // meshes
