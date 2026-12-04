@@ -171,7 +171,7 @@ export function buildCityFull(p, world, { night = false } = {}) {
 export function buildCityFar(p, world) {
   const st = p.st, g = new THREE.Group();
   g.add(at(box(L + CW, 0.1, st.road, st.look.road, { ink: false }), 0, -0.05, 0));
-  for (const sz of [-1, 1]) g.add(at(box(L + 2 * ZW, 0.15, PZ / 2 - st.road / 2, st.look.walk, { ink: false }), 0, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));
+  for (const sz of [-1, 1]) g.add(at(box(L + 2 * ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { ink: false }), 0, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
   g.add(at(box(CW - 2 * ZW, 0.1, PZ, st.look.road, { ink: false }), L / 2 + CW / 2, -0.056, 0));
   for (const lot of st.lots) {
     const b = lot.b, h = b.floors * b.FH;

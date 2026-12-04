@@ -52,6 +52,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     void main(){ float y = clamp(vD.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, smoothstep(0.0, 0.55, y));
       float s = dot(vD, normalize(uSun)); c = mix(c, uSunCol, smoothstep(0.9975, 0.9985, s) * (1.0 - uNight));       // the sun: a flat disc
+      c += uSunCol * (pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s, 0.0), 6.0) * 0.12) * (1.0 - uNight);                // its glow, wide and warm near the horizon
       c = mix(c, vec3(0.96,0.94,0.86), smoothstep(0.9988, 0.9992, dot(vD, -normalize(uSun))) * uNight);              // the moon
       vec2 g = floor(vD.xz / (vD.y + 0.3) * 90.0); c += step(0.997, h(g)) * uNight * smoothstep(0.1, 0.4, y) * 0.8;  // stars
       gl_FragColor = vec4(c, 1.0); }`,
@@ -63,7 +64,8 @@ const sea = makeSea(); sea.position.y = SEA_Y; scene.add(sea); sea.material.unif
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
-  [16, C('#8FC3F0'), C('#F7E2C8')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
+  [10, C('#6FA9E6'), C('#D6E6F2')], [14, C('#6AA5E4'), C('#D9E7F0')],
+  [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 function setSky() {
   let a = SKY[0], b = SKY[1];
@@ -75,6 +77,13 @@ function setSky() {
   sky.material.uniforms.uSun.value.copy(sun);
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(Math.sin(sunA), -0.12, 0.2), 0, 1) * 0.72;
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
+  // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
+  const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
+  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm);
+  sky.material.uniforms.uSunCol.value.copy(sunCol).lerp(C('#FFFFFF'), 0.25);
+  shared.uSun.value.copy(sun); shared.uSunCol.value.copy(sunCol).multiplyScalar(1.03); shared.uHemi.value = 1;
+  shared.uSkyCol.value.copy(top).lerp(hor, 0.3);
+  shared.uShadeCol.value.copy(top).multiplyScalar(0.42).lerp(C('#140B52'), 0.25 + night * 0.6);
   shared.uKeyDir.value.copy(night > 0.5 ? new THREE.Vector3(0.3, 0.8, -0.4).normalize() : sun.clone().setY(Math.max(0.35, sun.y)).normalize());
   shared.uHazeCol.value.copy(hor); ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
@@ -157,7 +166,7 @@ function buildChunk(p, lod) {
     c.g.position.set(p.x, 0, p.z);
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   } else {
-    c.g = buildNature(p, p.items); c.g.position.set(p.x, 0, p.z);
+    c.g = buildNature(p, p.items, lod); c.g.position.set(p.x, 0, p.z);
   }
   scene.add(c.g); chunks.set(p.key, c);
 }

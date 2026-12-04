@@ -16,6 +16,9 @@ export const shared = {
   uSoft: { value: 0 },                                   // block L: 0 = one hard terminator, 1 = a soft three-step ramp
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
   uBlink: { value: 0 }, uLid: { value: null },
+  // open-world sunlight: the sun's direction and colour on lit faces, the sky's colour filling faces that look up.
+  // Defaults are neutral (white sun, no sky fill) so the room keeps its look
+  uSun: { value: new THREE.Vector3(0.3, 0.8, 0.3).normalize() }, uSunCol: { value: new THREE.Color(1, 1, 1) }, uSkyCol: { value: new THREE.Color(0.6, 0.75, 1) }, uHemi: { value: 0 },
   // distance haze (open world only): 0 everywhere else, so the room's look is unchanged
   uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
@@ -117,6 +120,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uColor; uniform sampler2D uMap; uniform float uHasMap; uniform float uUnlit;
   uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
+  uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uHemi;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
@@ -139,7 +143,9 @@ export const toonFrag = /* glsl */`
     // soft: shadow, a half-tone band at the turn, light; each step brushed in over a short ramp, not a hard cut
     lit = mix(lit, smoothstep(-0.16, -0.04, key) * 0.45 + smoothstep(0.1, 0.24, key) * 0.55, uSoft);
     vec3 shade = mix(base, uShadeCol, uShadeAmt) * vec3(0.92, 0.9, 1.08);   // hue-shifted toward indigo
-    vec3 c = mix(shade, base, lit);
+    shade = mix(shade, shade * 0.8 + uSkyCol * base * 0.55, uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));   // sky fill: upward shadow faces go sky-blue
+    vec3 c = mix(shade, base * uSunCol, lit);
+    c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
