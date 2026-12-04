@@ -107,6 +107,8 @@ function field(r, it) {
 }
 function bench(r) { const g = new THREE.Group(), c = r.pick(['#8A5A3C', '#6B4E3A']); g.add(at(box(1.6, 0.08, 0.45, c, { ink: 0.005 }), 0, 0.48, 0), at(box(1.6, 0.4, 0.06, c, { ink: 0.005 }), 0, 0.75, -0.2)); for (const x of [-0.7, 0.7]) g.add(at(box(0.08, 0.45, 0.4, '#3A3A40', { ink: 0.004 }), x, 0.24, 0)); return g; }
 const MAKE_OLD = { rock: (r, it) => rock(r, it.h), flowers, umbrella, towel, hut, boat, lamp, field, bench };
+// every beach / country prop on its own, for the asset bench's catalog
+export const NATURE_PROPS = { rock: r => rock(r, 1.2), flowers, umbrella, towel, hut, boat, lamp, field: r => field(r, { crop: 'wheat', w: 4, d: 3 }), 'field-green': r => field(r, { crop: 'green', w: 4, d: 3 }), bench };
 let FAR = false;
 const MAKE = new Proxy(MAKE_OLD, { get: (o, id) => SPECIES[id] ? (r, it) => plant(id, it.seed, it.h, it, FAR) : o[id] });
 

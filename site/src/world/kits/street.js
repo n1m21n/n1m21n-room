@@ -147,6 +147,8 @@ function stall(r) {                                                     // a car
   return g;
 }
 const MAKE = { lamp: (r, L) => lamp(r, L.lamp), tree, bench, bin, bollard, stall };
+// every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
+export const STREET_PROPS = { lamp: r => lamp(r, r.pick([PAL.ink, '#2E9E5B', '#5A4A6E'])), tree, bench, bin, bollard, stall, awning: r => awning(r, 3) };
 
 // an awning over a ground-floor front: a slanted sheet on two brackets
 function awning(r, w, top = 2.75) {

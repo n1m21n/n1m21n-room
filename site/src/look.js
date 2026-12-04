@@ -5,6 +5,7 @@ import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 export const INK_LAYER = 1;
 export const CUT_LAYER = 2;                              // alpha cut-outs (2D sprites): colour in the fill pass, black mask in the ink pass
+export const GLASS_LAYER = 3;                            // see-through panes: drawn in the fill pass only, so ink behind them still shows
 export const shared = {
   uTime: { value: 0 },
   uBoil: { value: 0 },                                   // re-seeded on twos (12 fps)
@@ -321,16 +322,16 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       const dpr = renderer.getPixelRatio();
       mat.uniforms.uOff.value.set(3 * dpr / 2, -2 * dpr / 2);
       // fill plate
-      camera.layers.set(0); camera.layers.enable(CUT_LAYER);
+      camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
       // ink plate: fills write depth only, then hulls in white
       renderer.setRenderTarget(rtK); renderer.setClearColor(black, 1); renderer.clear();
       camera.layers.set(0);
+      const bg = scene.background; scene.background = null;   // before the depth pass too: a background would clear the ink plate to its colour (a light one = ink everywhere)
       for (const o of fading) if (o.userData.fadeK > 0.5 && o.visible) { o.visible = false; skipped.push(o); }
       scene.overrideMaterial = depthOnly; renderer.render(scene, camera); scene.overrideMaterial = null;
       for (const o of skipped) o.visible = true; skipped.length = 0;
       const ac = renderer.autoClear; renderer.autoClear = false;
-      const bg = scene.background; scene.background = null;
       camera.layers.set(CUT_LAYER);                     // sprites hide the ink behind them, keep their own ink
       if (!inked || ++age > 60) { inked = []; age = 0; scene.traverse(o => { if (o.userData.inkMat) inked.push(o); }); }   // rescan once a second
       const swaps = inked.map(o => { const m = o.material; o.material = o.userData.inkMat; return m; });

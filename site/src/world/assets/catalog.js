@@ -1,0 +1,28 @@
+// Every asset the world is built from, by family, for the bench's catalog sheets (bench.html?mode=catalog&family=x).
+// Each entry: { id, label, make(ctx) -> THREE.Object3D }; ctx.base is the crowd base (people). Seed 1 unless noted.
+import { rng } from '../seed.js';
+import { scheme } from '../palette.js';
+import { FURN, makeItem } from '../kits/furniture.js';
+import { STREET_PROPS } from '../kits/street.js';
+import { NATURE_PROPS } from '../../open/nature.js';
+import { SPECIES, plant } from '../kits/trees.js';
+import { VEHICLE_KINDS, planVehicle, buildVehicle } from '../kits/vehicles.js';
+import { SHOP_KINDS, planShop, buildShop } from '../kits/shops.js';
+import { buildFit } from '../kits/shopfit.js';
+import { BUILDING_KINDS, planBuilding, buildBuilding } from '../kits/buildings.js';
+import { genPerson, makePerson } from '../../crowd.js';
+import { ASSETS } from './index.js';
+
+const S = 1, sch = () => scheme(rng(S).child('scheme'));
+export const FAMILIES = {
+  cafe: { label: 'café (new, room-grade heroes)', items: Object.keys(ASSETS).filter(k => k.startsWith('cafe/')).map(id => ({ id, label: ASSETS[id].label, make: () => { const a = ASSETS[id], L = a.look(null); return a.make(a.spec(null, L), L); } })) },
+  furniture: { label: 'room furniture (kits/furniture.js)', items: Object.keys(FURN).map(id => ({ id, label: id, make: () => makeItem(id, rng(S).child(id), sch()).group })) },
+  street: { label: 'street props (kits/street.js)', items: Object.keys(STREET_PROPS).map(id => ({ id, label: id, make: () => STREET_PROPS[id](rng(S).child(id)) })) },
+  nature: { label: 'beach + country props (open/nature.js)', items: Object.keys(NATURE_PROPS).map(id => ({ id, label: id, make: () => NATURE_PROPS[id](rng(S).child(id)) })) },
+  plants: { label: 'trees + plants (kits/trees.js)', items: Object.keys(SPECIES).map(id => ({ id, label: id, make: () => plant(id, 11).g })) },
+  vehicles: { label: 'vehicles (kits/vehicles.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
+  shopfronts: { label: 'shopfronts (kits/shops.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' front', make: () => buildShop(planShop(S, { kind }), SHOP_KINDS[kind].w + 1) })) },
+  interiors: { label: 'shop interiors (kits/shopfit.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' inside', make: () => buildFit(planShop(S, { kind }), kind === 'kiosk' ? 3 : 5, 6, 3.2) })) },
+  buildings: { label: 'buildings (kits/buildings.js)', items: Object.keys(BUILDING_KINDS).map(kind => ({ id: kind, label: kind, make: () => buildBuilding(planBuilding(S, { kind }), { interiors: 'none' }) })) },
+  people: { label: 'people (crowd.js, seeds 1-8)', items: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + (i + 1), label: `person #${i + 1}`, person: true, make: ({ base }) => { const p = makePerson(base, genPerson(i + 1, i < 4 ? { style: 'everyday' } : {})); p.walk(0, 0); return p.g; } })) },
+};
