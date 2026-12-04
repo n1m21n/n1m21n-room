@@ -38,6 +38,7 @@ export const ageOf = (T, p) => T.year - p.born;
 export const isHere = p => p.died == null && p.left == null;
 export const alive = T => T.people.filter(isHere);
 export const householdOf = (T, p) => T.hh.get(p.hh);
+export const nameOf = p => `${p.given} ${p.wed || p.family}`;              // a wife usually takes her husband's family name
 const R = (T, tag) => rng(childSeed(T.seed, `${T.year}/${tag}`));
 const note = (T, p, e, x = {}) => p.life.push({ y: T.year, e, ...x });
 const members = (T, h) => [...h.members].map(id => T.people[id]);
@@ -148,8 +149,8 @@ function lose(T, p, why) { note(T, p, why, { occ: p.occ }); p.occ = null; p.inc 
 function schoolAndWork(T) {
   for (const p of alive(T)) {
     const a = ageOf(T, p), r = R(T, 'work' + p.id), t = p.traits;
+    if (!p.eduDone && a > 25) { p.eduDone = true; p.edu = Math.max(p.edu, 1); }
     if (!p.eduDone) {
-      if (a >= 6 && p.edu < 1 && a < 15) p.edu = 0;
       if (a === 15) {                                                     // leaves school early or finishes
         const h = householdOf(T, p), rich = h ? clamp((h.money + incomeOf(T, h)) / (members(T, h).length * 4e5)) : 0.3;
         const drop = clamp(0.35 * (1 - (T.year - 1966) / 70) + 0.15 * (1 - rich) - 0.2 * t.C, 0.02, 0.6);
@@ -263,11 +264,18 @@ function closeBiz(T, b, why) {
   if (o.occ === 'owner') { o.occ = null; o.inc = 0; }
   note(T, o, 'closed business', { kind: b.kind, why });
 }
+const SHOP_NAMES = {
+  grocery: ['{F} General Stores', '{G} Kirana', 'New {F} Stores', '{F} Provisions'], kiosk: ['{G} Pan & Cold Drinks', '{F} Kiosk', '{G} Corner'],
+  clothes: ['{F} Garments', '{G} Collection', '{F} Drapers'], cafe: ["{G}'s Cafe", 'Cafe {F}', '{G} Chai Corner'],
+  records: ['{G} Music House', '{F} Records', '{G} Sound Centre'], tiffin: ["{G}'s Tiffins", '{F} Dabba Service'],
+  tuition: ['{G} Classes', '{F} Coaching'], tailoring: ['{G} Tailors', '{F} Stitching'],
+};
+const shopName = (r, kind, p) => r.pick(SHOP_NAMES[kind]).replace('{F}', p.wed || p.family).replace('{G}', p.given);
 function startBiz(T, r, p, kind, site) {
   const K = BUSINESSES[kind], h = householdOf(T, p);
   let need = K.capital;
   const fromMe = Math.min(Math.max(p.money, 0), need); need -= fromMe;
-  const b = { id: T.biz.length, kind, owner: p.id, site: site?.key || null, name: site?.name || null, money: 0, debt: 0, open: true, opened: T.year, years: 0, last: 0, losses: 0, staff: [] };
+  const b = { id: T.biz.length, kind, owner: p.id, site: site?.key || null, name: shopName(r, kind, p), money: 0, debt: 0, open: true, opened: T.year, years: 0, last: 0, losses: 0, staff: [] };
   T.biz.push(b);
   pay(T, p, b, fromMe, 'capital');
   if (need > 0 && h) need -= pay(T, h, b, Math.min(Math.max(h.money, 0), need), 'family capital');
@@ -332,6 +340,7 @@ function marry(T, r, a, b) {
   const tfr = eraOf('tfr', T.year), want = Math.round(clamp(tfr * (0.7 + 0.5 * (a.traits.A + b.traits.A) / 2) + r.jitter(1.2), 0, 6));
   a.desired = b.desired = want;
   note(T, a, 'married', { to: b.id }); note(T, b, 'married', { to: a.id });
+  if (a.sex !== b.sex) { const w = a.sex === 'f' ? a : b, m = w === a ? b : a; if (r.chance(0.85)) w.wed = m.family; }
   // where they live: the wife joins the husband's household (joint family) if it has room, else a home of their own
   const [stay, move] = a.sex === b.sex ? (ageOf(T, a) >= ageOf(T, b) ? [a, b] : [b, a]) : (a.sex === 'm' ? [a, b] : [b, a]);
   const hs = householdOf(T, stay), hm = householdOf(T, move);
@@ -505,7 +514,9 @@ function choices(T) {
         const sites = T.map.sites.filter(s => s.biz == null);
         const opts = Object.entries(BUSINESSES).filter(([k, K]) => (!K.edu || p.edu >= K.edu) && (!K.occ || p.occ === K.occ || p.lastOcc === K.occ) && (K.site ? sites.some(s => s.kind === k) : true) && purse >= K.capital * 0.5);
         if (opts.length) {
-          const [kind] = r.pick(opts), K = BUSINESSES[kind];
+          const count = k => T.biz.filter(b => b.open && b.kind === k).length;
+          const w = opts.map(([k, K]) => [k, (K.site ? 1 : 0.4) / (1 + count(k) * (K.site ? 0.2 : 0.6))]);
+          const kind = r.weighted(w), K = BUSINESSES[kind];
           startBiz(T, r, p, kind, K.site ? r.pick(sites.filter(s => s.kind === kind)) : null);
           continue;
         }
@@ -571,7 +582,7 @@ function founders(T) {
     const he = newPerson(T, { given: nameFor(T, r, comm, 'm'), family: fam, sex: 'm', born: T.year - ha, comm, edu: edu(), eduDone: true, origin: 'founder' });
     const she = newPerson(T, { given: nameFor(T, r, comm, 'f'), family: r.chance(0.9) ? fam : r.pick(COMMUNITIES[comm].family), sex: 'f', born: T.year - wa, comm, faith: he.faith, edu: Math.min(he.edu, edu()), eduDone: true, origin: 'founder' });
     he.orient = she.orient = 'straight';
-    he.spouse = she.id; she.spouse = he.id; he.compat = she.compat = +(0.5 + r.f() * 0.4).toFixed(2); he.desired = she.desired = r.int(2, 5);
+    he.spouse = she.id; she.spouse = he.id; she.wed = fam; he.compat = she.compat = +(0.5 + r.f() * 0.4).toFixed(2); he.desired = she.desired = r.int(2, 5);
     note(T, he, 'married', { to: she.id, before: true }); note(T, she, 'married', { to: he.id, before: true });
     const group = [he, she];
     // his widowed parent lives with them (an older generation the trees start from)
@@ -586,7 +597,7 @@ function founders(T) {
     for (let c = 0; c < nk; c++) {
       const ca = wa - 19 - c * r.int(2, 3), cs = r.chance(0.515) ? 'm' : 'f';
       if (ca < 0) break;
-      group.push(newPerson(T, { given: nameFor(T, r, comm, cs, new Set(group.map(g => g.given))), family: fam, sex: cs, born: T.year - ca, comm, faith: he.faith, mother: she.id, father: he.id, traits: traitsFrom(r, she.traits, he.traits), origin: 'founder' }));
+      group.push(newPerson(T, { given: nameFor(T, r, comm, cs, new Set(group.map(g => g.given))), family: fam, sex: cs, born: T.year - ca, comm, faith: he.faith, mother: she.id, father: he.id, traits: traitsFrom(r, she.traits, he.traits), origin: 'founder', eduDone: ca >= 18, edu: ca >= 18 ? 1 : 0 }));
     }
     for (const g of group) {
       const a = ageOf(T, g);
