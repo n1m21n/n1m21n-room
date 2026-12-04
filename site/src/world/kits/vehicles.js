@@ -7,6 +7,7 @@ import { rng, childSeed } from '../seed.js';
 import { box, cyl, ball, torus, at } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { CAR_STYLES, planCar, buildCar } from './cars.js';
+import { planBike, buildBike } from './bikes.js';
 
 export const VEHICLE_KINDS = ['bicycle', 'scooter', 'motorbike', ...Object.keys(CAR_STYLES), 'taxi'];
 const isCar = k => k === 'taxi' || !!CAR_STYLES[k];
@@ -33,6 +34,7 @@ export function planVehicle(seed, opts = {}) {
   const r = rng(childSeed(seed, 'vehicle'));
   const kind = opts.kind || r.weighted({ bicycle: 3, scooter: 3, motorbike: 2, hatch: 3, sedan: 3, wagon: 1, coupe: 1, suv: 2, pickup: 1, kei: 2, taxi: 1, van: 1 });
   if (isCar(kind)) return { ...planCar(seed, { kind }), car: true };
+  if (kind === 'motorbike') return planBike(seed);
   const paint = kind === 'taxi' ? r.pick(['#F4D35E', '#F2C230']) : kind === 'bicycle' ? r.pick(BIKE) : r.pick(PAINT);
   return { seed, kind, paint, trim: r.pick([PAL.white, '#FBF8E8', DARK, METAL]), seat: r.pick(['#141026', '#6B4E3A', '#3A2E50', '#8A1F3D']),
     len: kind === 'van' ? r.range(4.6, 5.0) : kind === 'sedan' || kind === 'taxi' ? r.range(4.2, 4.6) : kind === 'hatch' ? r.range(3.6, 3.9) : 0,
@@ -43,7 +45,8 @@ export function buildVehicle(v) {
   const g = new THREE.Group(); g.name = `vehicle:${v.kind}:${v.seed}`;
   const live = { g, kind: v.kind, plan: v, wheels: [], steer: [], crank: null };
   if (v.kind === 'bicycle') bicycle(v, live);
-  else if (v.kind === 'scooter' || v.kind === 'motorbike') motorbike(v, live);
+  else if (v.kind === 'scooter') scooter(v, live);
+  else if (v.kind === 'motorbike') return Object.assign(buildBike(v), { kind: v.kind, plan: v, crank: null });
   else return Object.assign(buildCar(v), { kind: v.kind, plan: v, crank: null });
   return live;
 }
@@ -75,35 +78,22 @@ function bicycle(v, L) {
     ride: 'bicycle', maxV: 7.5, acc: 2.2, brake: 6, steerMax: 0.55, radius: 0.45, camDist: 4.6, mass: 1, lean: 0.9 });
 }
 
-function motorbike(v, L) {
-  const g = L.g, scooter = v.kind === 'scooter', R = scooter ? 0.26 : 0.31, wb = scooter ? 1.28 : 1.42, c = v.paint;
-  const rear = wheel(R, scooter ? 0.1 : 0.12, DARK), front = wheel(R, scooter ? 0.09 : 0.1, DARK);
+function scooter(v, L) {
+  const g = L.g, R = 0.26, wb = 1.28, c = v.paint;
+  const rear = wheel(R, 0.1, DARK), front = wheel(R, 0.09, DARK);
   rear.position.set(0, R, -wb / 2); g.add(rear);
   const fork = new THREE.Group(); fork.position.set(0, R, wb / 2); g.add(fork); fork.add(front);
-  if (scooter) {
-    g.add(at(box(0.36, 0.34, 0.62, c, { ink: 0.008 }), 0, 0.5, -0.36));                      // rear body over the engine
-    g.add(at(box(0.3, 0.07, 0.5, '#2A2A35', { ink: 0.006 }), 0, 0.3, 0.12));                  // floorboard
-    g.add(at(box(0.34, 0.62, 0.16, c, { ink: 0.008 }), 0, 0.64, 0.46).rotateX(-0.25));         // leg shield
-    g.add(at(box(0.3, 0.09, 0.56, v.seat, { ink: 0.006 }), 0, 0.72, -0.32));
-    fork.add(at(box(0.16, 0.2, 0.3, c, { ink: 0.006 }), 0, 0.12, 0.0));                        // front mudguard
-    fork.add(rod([0, 0.1, -0.05], [0, 0.82, -0.25], 0.03, METAL));
-    fork.add(at(box(0.62, 0.08, 0.12, c, { ink: 0.006 }), 0, 0.84, -0.26));
-    fork.add(at(ball(0.07, '#FBF8E8', { ink: 0.004, unlit: true }), 0, 0.82, -0.18));
-    if (v.crate) g.add(at(box(0.36, 0.28, 0.36, '#3FC1B0', { ink: 0.006 }), 0, 0.92, -0.82));
-  } else {
-    g.add(at(box(0.3, 0.26, 0.5, c, { ink: 0.008 }), 0, 0.86, 0.16).rotateX(0.12));            // tank
-    g.add(at(box(0.32, 0.32, 0.46, DARK, { ink: 0.008, mat: 'metal' }), 0, 0.46, 0.0));        // engine block
-    g.add(rod([0.14, 0.32, -0.1], [0.16, 0.42, -0.9], 0.045, METAL));                         // exhaust
-    g.add(at(box(0.28, 0.1, 0.6, v.seat, { ink: 0.006 }), 0, 0.84, -0.38));
-    g.add(at(box(0.22, 0.14, 0.42, c, { ink: 0.006 }), 0, 0.82, -0.78).rotateX(-0.2));        // tail
-    g.add(rod([0, 0.4, -0.12], [0, R, -wb / 2], 0.03, METAL));
-    fork.add(rod([0.09, 0, 0], [0.09, 0.88, -0.28], 0.025, METAL), rod([-0.09, 0, 0], [-0.09, 0.88, -0.28], 0.025, METAL));
-    fork.add(rod([-0.36, 0.98, -0.36], [0.36, 0.98, -0.36], 0.018, DARK));
-    fork.add(at(ball(0.09, '#FBF8E8', { ink: 0.005, unlit: true }), 0, 0.82, -0.16));
-  }
+  g.add(at(box(0.36, 0.34, 0.62, c, { ink: 0.008 }), 0, 0.5, -0.36));                      // rear body over the engine
+  g.add(at(box(0.3, 0.07, 0.5, '#2A2A35', { ink: 0.006 }), 0, 0.3, 0.12));                  // floorboard
+  g.add(at(box(0.34, 0.62, 0.16, c, { ink: 0.008 }), 0, 0.64, 0.46).rotateX(-0.25));         // leg shield
+  g.add(at(box(0.3, 0.09, 0.56, v.seat, { ink: 0.006 }), 0, 0.72, -0.32));
+  fork.add(at(box(0.16, 0.2, 0.3, c, { ink: 0.006 }), 0, 0.12, 0.0));                        // front mudguard
+  fork.add(rod([0, 0.1, -0.05], [0, 0.82, -0.25], 0.03, METAL));
+  fork.add(at(box(0.62, 0.08, 0.12, c, { ink: 0.006 }), 0, 0.84, -0.26));
+  fork.add(at(ball(0.07, '#FBF8E8', { ink: 0.004, unlit: true }), 0, 0.82, -0.18));
+  if (v.crate) g.add(at(box(0.36, 0.28, 0.36, '#3FC1B0', { ink: 0.006 }), 0, 0.92, -0.82));
   for (const sx of [-1, 1]) g.add(at(box(0.08, 0.02, 0.06, DARK, { ink: 0.003 }), sx * 0.22, 0.32, -0.02));   // footpegs
   L.wheels.push({ m: rear, R }, { m: front, R }); L.steer.push(fork);
-  const sy = scooter ? 0.78 : 0.9;
-  Object.assign(L, { wb, R, seat: [0, sy, scooter ? -0.3 : -0.36], bars: [[-0.3, scooter ? 1.12 : 1.26, wb / 2 - 0.26], [0.3, scooter ? 1.12 : 1.26, wb / 2 - 0.26]], pegs: [0, 0.32, scooter ? 0.12 : -0.02],
-    ride: scooter ? 'scooter' : 'motorbike', maxV: scooter ? 15 : 24, acc: scooter ? 4 : 7, brake: 9, steerMax: 0.5, radius: 0.55, camDist: 5.2, mass: 2, lean: 1.1 });
+  Object.assign(L, { wb, R, seat: [0, 0.78, -0.3], bars: [[-0.3, 1.12, wb / 2 - 0.26], [0.3, 1.12, wb / 2 - 0.26]], pegs: [0, 0.32, 0.12],
+    ride: 'scooter', maxV: 15, acc: 4, brake: 9, steerMax: 0.5, radius: 0.55, camDist: 5.2, mass: 2, lean: 1.1 });
 }

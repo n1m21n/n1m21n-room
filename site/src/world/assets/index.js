@@ -6,6 +6,8 @@ import { STREET, streetLook } from './street.js';
 import { NATURE, natureLook } from './nature.js';
 import * as THREE from 'three';
 import { SPECIES, plant, plantHeight } from '../kits/trees.js';
+import { planBike, buildBike } from '../kits/bikes.js';
+import { INK_LAYER } from '../../look.js';
 import { planCar, buildCar } from '../kits/cars.js';
 
 // plants: the kit in kits/trees.js, one asset per species. The hero is seed 11 at the species' median height; a
@@ -27,4 +29,8 @@ for (const [name, S] of Object.entries(SPECIES)) ASSETS['plants/' + name] = { gr
 // cars: one kit (kits/cars.js), any seed is a new car. The hero is a sedan; a variant is any seed of any style.
 ASSETS['vehicles/car'] = { group: 'vehicles', name: 'car', cls: 'fixture', look: () => ({}), label: 'car (kit)',
   size: c => [c.W + 0.2, c.len + 0.07, c.H + (c.sign ? 0.18 : c.rack ? 0.02 : 0)], spec: r => planCar(r ? r.int(1, 1e6) : 7, r ? {} : { kind: 'sedan' }), make: c => buildCar(c).g };
+// motorbikes: one kit (kits/bikes.js); the hero is a commuter, a variant is any seed of any style
+const BIKE_SIZES = new Map(), bikeSize = c => { const k = c.seed + c.style; if (!BIKE_SIZES.has(k)) { const g = buildBike(c).g, b = new THREE.Box3(); g.updateMatrixWorld(true); g.traverse(o => { if (o.isMesh && o.layers.mask !== 1 << INK_LAYER && o.geometry) { o.geometry.computeBoundingBox(); b.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); } }); BIKE_SIZES.set(k, [b.max.x - b.min.x, b.max.z - b.min.z, b.max.y]); } return BIKE_SIZES.get(k); };
+ASSETS['vehicles/motorbike-kit'] = { group: 'vehicles', name: 'motorbike-kit', cls: 'fixture', look: () => ({}), label: 'motorbike (kit)',
+  size: bikeSize, spec: r => planBike(r ? r.int(1, 1e6) : 5, r ? {} : { style: 'commuter' }), make: c => buildBike(c).g };
 export const groupIds = g => Object.keys(ASSETS).filter(k => k.startsWith(g + '/'));

@@ -52,7 +52,7 @@ export function planCar(seed, opts = {}) {
 const sgn = Math.sign, pw = (v, e) => sgn(v) * Math.abs(v) ** e;
 const ease = t => t * t * (3 - 2 * t), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // a loft through rings of equal point count (closed rings, or open strips); caps the two ends of closed lofts
-function loft(rings, closed = true, caps = closed) {
+export function loft(rings, closed = true, caps = closed) {
   const n = rings[0].length, pos = [], idx = [];
   for (const ring of rings) for (const p of ring) pos.push(p[0], p[1], p[2]);
   const m = closed ? n : n - 1;
