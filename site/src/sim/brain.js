@@ -22,7 +22,7 @@ import { BRAIN_WEIGHTS } from './data/brain_weights.gen.js';
 import { executiveWeight } from './reward.js';
 import { clamp } from './rng.js';
 
-export const BRAIN_ACTIONS = [...Object.keys(ACTIVITIES), 'nature_escape', 'city_visit'];
+export const BRAIN_ACTIONS = [...Object.keys(ACTIVITIES).filter(k => !ACTIVITIES[k].requires?.includes('open')), 'nature_escape', 'city_visit'];
 export const ACTION_TO_IDX = Object.fromEntries(BRAIN_ACTIONS.map((a, i) => [a, i]));
 export const MOTIVE_ORDER = ['energy', 'hunger', 'fun', 'focus', 'hygiene', 'bladder', 'social'];
 export const NEURO_ORDER = ['DA', 'HT', 'NE', 'CORT', 'OXY', 'SLP'];

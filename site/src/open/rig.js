@@ -1,0 +1,144 @@
+// One body controller for him and for everyone in the open world: per-bone euler deltas on the rest pose (+x swings a
+// limb forward), the walk / run cycle, and the new moves: dance, box, kick, crawl, wave, ride (bicycle pedalling, bike
+// pegs, car seat), swim and sit. Every move is a pure function of a phase, so it loops cleanly and costs nothing.
+import * as THREE from 'three';
+
+const e = new THREE.Euler(), q = new THREE.Quaternion();
+export function rig(bones, root, h = 1) {
+  const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
+  const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
+  const rest = () => { for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest); root.position.y = 0; };
+  const both = (f) => { f('L', 1); f('R', -1); };
+  const R = {
+    set, more, rest,
+    // walk (amp <= 1) and run (amp up to 1.8: longer stride, more arm, forward lean)
+    walk(ph, amp = 1) {
+      const s = Math.sin(ph), c = Math.cos(ph), run = Math.max(0, amp - 1), a = Math.min(1, amp), A = 0.5 * a + 0.25 * run;
+      both((sd, sg) => {
+        const ss = s * sg;
+        set('thigh' + sd, ss * A * 0.9 + run * 0.15);
+        set('shin' + sd, -(0.08 + Math.max(0, Math.sin(ph * sg + 1.3)) * (0.5 + run * 0.8)) * a);
+        set('foot' + sd, (Math.max(0, -ss) * 0.25 - Math.max(0, ss) ** 3 * 0.22) * a);
+        set('upperarm' + sd, -ss * A * 0.8, 0, sg * 0.06);
+        set('forearm' + sd, 0.15 + 0.25 * a + run * 0.9 + Math.max(0, -ss) * 0.2 * a);
+        set('hand' + sd, -0.1);
+      });
+      set('hips', 0, s * 0.08 * a, c * 0.05 * a);
+      set('spine', 0.04 + run * 0.18, -s * 0.06 * a, 0);
+      set('chest', 0.02 + run * 0.06, -s * 0.08 * a, 0);
+      set('neck', -run * 0.12); set('head', -run * 0.08, s * 0.1 * a, 0);
+      root.position.y = -Math.abs(s) * (0.025 + run * 0.03) * a * h;
+    },
+    // in the air: knees up, arms out
+    jump(k) {
+      both((sd, sg) => { set('thigh' + sd, 0.5 * k + sg * 0.15 * k); set('shin' + sd, -0.9 * k); set('upperarm' + sd, -0.3 * k, 0, sg * 0.5 * k); set('forearm' + sd, 0.4 * k); });
+      set('spine', 0.1 * k); root.position.y = 0;
+    },
+    // bhangra-ish bounce: shoulders up and down, hands over the head on the off beat, knees pumping
+    dance(ph, style = 0) {
+      const s = Math.sin(ph), b = Math.abs(Math.sin(ph * 0.5)), sw = Math.sin(ph * 0.5);
+      if (style === 0) {
+        both((sd, sg) => {
+          set('upperarm' + sd, -2.4 + sg * 0.2 * s, 0, sg * (0.3 + 0.2 * b)); set('forearm' + sd, 0.6 + 0.3 * b); set('hand' + sd, -0.4, sg * 0.6 * s, 0);
+          set('thigh' + sd, Math.max(0, s * sg) * 0.9); set('shin' + sd, -Math.max(0, s * sg) * 1.2); set('foot' + sd, 0);
+        });
+        set('hips', 0, sw * 0.25, s * 0.08); set('spine', 0.05, -sw * 0.15, 0); set('chest', 0, 0, sw * 0.1);
+        set('head', 0.1 * b, sw * 0.2, s * 0.08); root.position.y = -b * 0.06 * h;
+      } else {                                                   // side step with snaps
+        const st = Math.sin(ph * 0.5);
+        both((sd, sg) => {
+          set('upperarm' + sd, -0.4 - 0.4 * Math.max(0, st * sg), 0, sg * (0.6 + 0.3 * Math.max(0, -st * sg))); set('forearm' + sd, 1.4 + 0.3 * s);
+          set('thigh' + sd, 0.1 * s, 0, sg * 0.18 * Math.max(0, st * sg)); set('shin' + sd, -0.25 - 0.15 * s);
+        });
+        set('hips', 0, st * 0.3, st * 0.12); set('chest', 0.06, -st * 0.2, -st * 0.1); set('head', 0.12 * Math.abs(s), st * 0.3, 0);
+        root.position.y = -Math.abs(s) * 0.05 * h;
+      }
+    },
+    // boxing: guard up, jab with the lead, cross with the rear, bob and weave between
+    box(ph) {
+      const k = (ph / (Math.PI * 2)) % 2, jab = Math.max(0, Math.sin(Math.min(1, k * 3) * Math.PI)), cross = k > 1 ? Math.max(0, Math.sin(Math.min(1, (k - 1) * 3) * Math.PI)) : 0;
+      const bob = Math.sin(ph * 2) * 0.05;
+      set('upperarmL', -1.1 - 0.5 * jab, 0.25, 0.35 - 0.35 * jab); set('forearmL', 2.0 - 1.9 * jab); set('handL', 0, 0, 0);
+      set('upperarmR', -1.0 - 0.6 * cross, -0.25, -0.4 + 0.4 * cross); set('forearmR', 2.1 - 2.0 * cross); set('handR', 0, 0, 0);
+      both((sd, sg) => { set('thigh' + sd, 0.35 + sg * 0.12); set('shin' + sd, -0.6); set('foot' + sd, 0.2); });
+      set('hips', 0, -0.35 + 0.35 * cross, 0); set('spine', 0.18, 0.15 * jab - 0.4 * cross, 0); set('chest', 0.1, 0.1 * jab - 0.2 * cross, 0);
+      set('neck', -0.15); set('head', -0.1, 0.2, 0); root.position.y = (-0.12 + bob) * h;
+    },
+    // kick: chamber, snap the right leg out, recoil, set down
+    kick(ph) {
+      const k = (ph / (Math.PI * 2)) % 1, ch = THREE.MathUtils.smoothstep(k, 0, 0.3) * (1 - THREE.MathUtils.smoothstep(k, 0.7, 1)), ext = Math.max(0, Math.sin(THREE.MathUtils.clamp((k - 0.25) / 0.35, 0, 1) * Math.PI));
+      set('thighR', 1.6 * ch); set('shinR', -1.9 * ch + 1.8 * ext); set('footR', 0.6 * ext);
+      set('thighL', 0.15 * ch); set('shinL', -0.3 * ch); set('footL', 0.1 * ch);
+      set('upperarmL', -0.9, 0.2, 0.5 * ch + 0.2); set('forearmL', 1.8); set('upperarmR', -0.6 + 0.5 * ext, -0.2, -0.6 * ch - 0.2); set('forearmR', 1.6 - 0.6 * ext);
+      set('spine', -0.25 * ext, 0, 0); set('chest', -0.1 * ext); set('hips', -0.15 * ext, 0.2 * ch, 0); set('head', 0.2 * ext);
+      root.position.y = -0.04 * ch * h;
+    },
+    // crawl on hands and knees: the body pitched forward 90 degrees, diagonal limbs move together
+    crawl(ph, amp = 1) {
+      const s = Math.sin(ph) * amp;
+      set('hips', 1.45, 0, 0); set('spine', 0.05, s * 0.08, 0); set('chest', 0.0); set('neck', -0.9); set('head', -0.5, s * 0.1, 0);
+      both((sd, sg) => {
+        const ss = s * sg;
+        // hips pitched forward 1.45: a forward swing (+x) brings thighs and arms back down to the floor
+        set('thigh' + sd, 1.45 + 0.3 * ss, 0, sg * 0.08); set('shin' + sd, -1.55 + 0.25 * Math.max(0, ss)); set('foot' + sd, 0.5);
+        set('upperarm' + sd, 1.4 - 0.3 * ss, 0, sg * 0.12); set('forearm' + sd, 0.1 + Math.max(0, -ss) * 0.35); set('hand' + sd, 0.9);
+      });
+      root.position.y = -0.52 * h;
+    },
+    // hello: the right arm up, the hand rocking
+    wave(ph) {
+      set('upperarmR', -2.6, 0, -0.35); set('forearmR', 0.5 + 0.25 * Math.sin(ph * 2)); set('handR', 0, 0, 0.4 * Math.sin(ph * 2));
+      set('upperarmL', 0, 0, 0.06); set('forearmL', 0.2); set('head', 0.05, 0.15, 0.1 * Math.sin(ph)); set('chest', 0, 0, -0.05);
+    },
+    // swim: front crawl, body flat in the water
+    swim(ph) {
+      const s = Math.sin(ph);
+      set('hips', 1.35, 0, 0); set('spine', 0.0, s * 0.15, 0); set('neck', -1.0); set('head', -0.3, s * 0.3, 0);
+      both((sd, sg) => {
+        const a = ph + (sg > 0 ? 0 : Math.PI);
+        // front crawl: overhead (pi) -> pull under the body (pi/2) -> hip (0) -> recover over the back (-pi/2)
+        const x = Math.PI - (((a % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2));
+        set('upperarm' + sd, x, 0, sg * (0.15 + 0.25 * Math.max(0, -Math.sin(x)))); set('forearm' + sd, 0.2 + 0.6 * Math.max(0, -Math.sin(x)));
+        set('thigh' + sd, 0.25 * Math.sin(ph * 3 + (sg > 0 ? 0 : Math.PI))); set('shin' + sd, -0.2); set('foot' + sd, -0.6);
+      });
+      root.position.y = -0.95 * h;
+    },
+    // riding: kind = bicycle | scooter | motorbike | car; crank = pedal angle (bicycle), steer in radians
+    ride(kind, crank = 0, steer = 0) {
+      if (kind === 'bicycle') {
+        both((sd, sg) => {
+          const a = crank + (sg > 0 ? 0 : Math.PI), up = Math.sin(a);                         // pedal height
+          set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
+          set('upperarm' + sd, -0.95 + sg * steer * 0.4, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2);
+        });
+        set('hips', 0.0, 0, 0); set('spine', 0.35, -steer * 0.2, 0); set('chest', 0.12); set('neck', -0.3); set('head', -0.15, steer * 0.5, 0);
+      } else if (kind === 'car') {
+        both((sd, sg) => { set('thigh' + sd, 1.45); set('shin' + sd, -1.1); set('foot' + sd, 0.1); set('upperarm' + sd, -1.0 + sg * steer * 0.5, 0, sg * 0.25); set('forearm' + sd, 0.9); set('hand' + sd, 0); });
+        set('spine', -0.05); set('chest', 0); set('neck', 0); set('head', 0, steer * 0.6, 0);
+      } else {
+        const sc = kind === 'scooter';
+        both((sd, sg) => {
+          set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * 0.12); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
+          set('upperarm' + sd, -1.0 + sg * steer * 0.4, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2);
+        });
+        set('spine', sc ? 0.05 : 0.3, -steer * 0.2, 0); set('chest', sc ? 0 : 0.1); set('neck', sc ? 0 : -0.25); set('head', sc ? 0 : -0.1, steer * 0.5, 0);
+      }
+      root.position.y = 0;
+    },
+    sit() {
+      both((sd) => { set('thigh' + sd, 1.5); set('shin' + sd, -1.45); set('foot' + sd, -0.1); set('upperarm' + sd, -0.2); set('forearm' + sd, 0.6); });
+      set('spine', 0.06); set('chest', 0.06); set('neck', -0.05); set('head', -0.04);
+    },
+  };
+  return R;
+}
+
+// the moves he can do on foot (keys 1-6) and what they count as in the sim's ledger
+export const MOVES = [
+  { id: 'dance', key: '1', label: 'dance', act: 'dance' },
+  { id: 'dance2', key: '2', label: 'side step', act: 'dance' },
+  { id: 'box', key: '3', label: 'shadow box', act: 'boxing' },
+  { id: 'kick', key: '4', label: 'kick', act: 'boxing' },
+  { id: 'crawl', key: '5', label: 'crawl', act: 'crawl' },
+  { id: 'wave', key: '6', label: 'wave', act: 'greet' },
+];

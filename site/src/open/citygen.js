@@ -1,0 +1,158 @@
+// The open world from one seed: an endless grid of chunks. Each city chunk is one seeded street (60 m, along x) with
+// its two building rows, plus the cross road (along z) on its east side; the beach band runs along the south edge and
+// the jungle grows west of the city. Chunks build in two levels of detail: 'full' (the street kit, live vehicles,
+// people) near him, 'far' (boxes with window grids, one bake) further out. Pure layout lives here; builders below.
+//
+//   world x = i * PX + local x, world z = j * PZ + local z;  street centre line at local z = 0
+import * as THREE from 'three';
+import { rng, childSeed } from '../world/seed.js';
+import { box, at, tiledBox, bake, canvasTex, tmat } from '../world/parts.js';
+import { finish } from '../world/finishes.js';
+import { planStreet, buildStreet } from '../world/kits/street.js';
+import { planVehicle } from '../world/kits/vehicles.js';
+
+export const L = 60, CW = 14, PX = L + CW, PZ = 52, ZW = 3;         // street length, cross-road corridor, walk on it
+export const BEACH_J = 3, JUNGLE_I = -4;
+export const SEA_Y = -0.35, BEACH_Z0 = BEACH_J * PZ - PZ / 2;              // sea level; where the beach band starts (world z)
+export const SHORE_Z = BEACH_Z0 + 14 + (0.15 - SEA_Y) / 0.032;         // the waterline (world z), where the sand meets the sea
+
+export function zoneOf(i, j) {
+  if (j > BEACH_J) return 'sea';
+  if (j === BEACH_J) return 'beach';
+  if (i <= JUNGLE_I) return 'jungle';
+  return 'city';
+}
+export const chunkOf = (x, z) => [Math.round(x / PX), Math.round(z / PZ)];
+
+// districts: market streets near the old centre, main streets further out (a seeded wobble so it isn't a ring)
+const plans = new Map();
+export function planChunk(world, i, j) {
+  const key = i + ',' + j;
+  if (plans.has(key)) return plans.get(key);
+  const zone = zoneOf(i, j), seed = childSeed(world, 'c' + key), r = rng(seed);
+  const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ };
+  if (zone === 'city') {
+    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8);
+    p.st = planStreet(seed, { kind: r.chance(d < 2.2 ? 0.65 : 0.2) ? 'market' : 'main', length: L });
+    p.vehicles = parkVehicles(p, r.child('park'));
+  }
+  plans.set(key, p);
+  if (plans.size > 400) plans.delete(plans.keys().next().value);
+  return p;
+}
+
+// parked along both kerbs: cars on the carriageway edge, two-wheelers on the walk by the kerb; nothing at the crossing,
+// a lamp, a tree or a stall. Right-hand traffic: south-side vehicles face +x, north-side ones face -x
+function parkVehicles(p, r) {
+  const st = p.st, out = [];
+  for (const sz of [-1, 1]) {
+    for (let x = -L / 2 + r.range(2, 6); x < L / 2 - 3; x += r.range(5.5, 13)) {
+      if (st.crossing != null && Math.abs(x - st.crossing) < 3.5) continue;
+      const vs = childSeed(p.seed, `v${sz}${Math.round(x)}`), v = planVehicle(vs, st.kind === 'market' && r.chance(0.7) ? { kind: r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) } : {});
+      const two = ['bicycle', 'scooter', 'motorbike'].includes(v.kind);
+      if (two && st.items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < 1.6)) continue;
+      if (!two && st.road < 6) continue;                                   // market lanes are too narrow to park a car
+      const z = two ? sz * (st.road / 2 + 0.75) : sz * (st.road / 2 - 1.05);
+      out.push({ id: `${p.key}:${out.length}`, plan: v, x: p.x + x, z: p.z + z, ry: (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0), y: two ? 0.15 : 0 });
+    }
+  }
+  return out;
+}
+
+// ground height (y of the walkable surface) at a world point
+export function groundAt(world, x, z) {
+  const [i, j] = chunkOf(x, z), p = planChunk(world, i, j), lx = x - p.x, lz = z - p.z;
+  if (p.zone === 'city') {
+    if (Math.abs(lz) < p.st.road / 2 && Math.abs(lx) < L / 2 + CW / 2) return 0;          // the street's carriageway
+    const cx = Math.abs(lx) - (L / 2 + ZW);                                               // the cross roads
+    if (cx > 0 && cx < CW - 2 * ZW) return 0;
+    return 0.15;
+  }
+  if (p.zone === 'jungle') return jungleHeight(x, z);
+  if (p.zone === 'beach' || p.zone === 'sea') return beachHeight(z);
+  return 0;
+}
+export function jungleHeight(x, z) {
+  const edge = THREE.MathUtils.smoothstep(-(x - (JUNGLE_I + 0.5) * PX), 0, 30);          // flat where it meets the city
+  const h = Math.sin(x * 0.045) * 0.9 + Math.cos(z * 0.05 + x * 0.02) * 0.8 + Math.sin((x + z) * 0.11) * 0.25 + 0.6;
+  const path = Math.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 8);                      // the dirt paths carry on the streets
+  return 0.15 + Math.max(0, h) * edge * (1 - path * 0.85);
+}
+export function beachHeight(z) {
+  const z0 = BEACH_J * PZ - PZ / 2;                                                       // where the beach band starts
+  if (z < z0 + 14) return z < z0 + 4.5 ? 0.15 : z < z0 + 11.5 ? 0 : 0.15;               // walk | coast road | promenade
+  return Math.max(-1.2, 0.15 - (z - (z0 + 14)) * 0.032);                                // sand sloping to the sea
+}
+
+// ------------------------------------------------------------------------------------------------ builders
+// window-grid texture for far boxes, one per wall colour (white-ish walls, dark or lit windows)
+const farTex = new Map();
+function farMat(col) {
+  if (!farTex.has(col)) {
+    const r = rng(childSeed(7, col));
+    farTex.set(col, canvasTex(64, 64, (c, w, h) => {                  // one tile = 3 m x 3 m (a floor, a bay)
+      c.fillStyle = col; c.fillRect(0, 0, w, h);
+      c.fillStyle = 'rgba(20,16,38,0.16)'; c.fillRect(0, h - 6, w, 6);
+      c.fillStyle = r.chance(0.2) ? '#F4D35E' : '#2A3566'; c.fillRect(18, 14, 28, 30);
+      c.fillStyle = 'rgba(251,248,232,0.5)'; c.fillRect(18, 14, 28, 3);
+    }));
+  }
+  return farTex.get(col);
+}
+const slab = (w, d, y, col, x, z, fin) => fin ? at(tiledBox(w, 0.1, d, fin.tex, fin.tile, { ink: false }), x, y - 0.05, z) : at(box(w, 0.1, d, col, { ink: false }), x, y - 0.05, z);
+
+// the cross road east of the street (local x = L/2 .. L/2 + CW), walks on both sides outside the street's own walks
+function crossRoad(g, p, next) {
+  const st = p.st, xr = L / 2 + CW / 2, rf = finish('concrete', st.look.road, '#3E3A4C', st.look.seed);
+  g.add(at(tiledBox(CW - 2 * ZW, 0.1, PZ, rf.tex, rf.tile, { ink: false }), xr, -0.056, 0));
+  for (let z = -PZ / 2 + 1.5; z < PZ / 2; z += 3) if (Math.abs(z) > st.road / 2 + 1) g.add(at(box(0.12, 0.012, 1.6, '#FBF8E8', { ink: false }), xr, 0.0, z));
+  const wf = finish('tile', st.look.walk, '#FBF8E8', st.look.seed + 1);
+  const zA = st.road / 2 + st.walk + 4, zB = next ? next.st.road / 2 + next.st.walk + 4 : zA;
+  for (const [x, z0] of [[L / 2 + ZW / 2, zA], [L / 2 + CW - ZW / 2, zB]]) for (const sz of [-1, 1]) {
+    const len = PZ / 2 - z0; if (len > 0.1) g.add(at(tiledBox(ZW, 0.15, len, wf.tex, wf.tile, { ink: 0.008 }), x, 0.075, sz * (z0 + len / 2)));
+  }
+  for (const sz of [-1, 1]) for (const k of [-1, 1]) {                        // zebra crossings over the cross road
+    const z = sz * (st.road / 2 + 0.9);
+    for (let x = L / 2 + ZW + 0.3; x < L / 2 + CW - ZW - 0.2; x += 0.9) g.add(at(box(0.45, 0.012, 1.4, '#FBF8E8', { ink: false }), x, 0.002, z + k * 0));
+  }
+}
+// yards behind the rows (between the walks and the next street's yards)
+function yards(g, p) {
+  const st = p.st, z0 = st.road / 2 + st.walk + 4, len = PZ / 2 - z0, yf = finish('concrete', '#B7C49A', '#D8D2C4', p.seed % 997 + 3);
+  for (const sz of [-1, 1]) g.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { ink: false }), 0, 0.07, sz * (z0 + len / 2)));
+}
+
+export function buildCityFull(p, world, { night = false } = {}) {
+  const g = buildStreet(p.st, { skyline: false, ext: CW / 2, walkExt: ZW, night });
+  const extra = new THREE.Group();
+  crossRoad(extra, p, planChunk(world, p.i + 1, p.j).zone === 'city' ? planChunk(world, p.i + 1, p.j) : null);
+  yards(extra, p);
+  g.add(bake(extra)); extra.traverse(o => o.geometry?.dispose());
+  return g;
+}
+
+export function buildCityFar(p, world) {
+  const st = p.st, g = new THREE.Group();
+  g.add(at(box(L + CW, 0.1, st.road, st.look.road, { ink: false }), 0, -0.05, 0));
+  for (const sz of [-1, 1]) g.add(at(box(L + 2 * ZW, 0.15, PZ / 2 - st.road / 2, st.look.walk, { ink: false }), 0, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));
+  g.add(at(box(CW - 2 * ZW, 0.1, PZ, st.look.road, { ink: false }), L / 2 + CW / 2, -0.056, 0));
+  for (const lot of st.lots) {
+    const b = lot.b, h = b.floors * b.FH;
+    g.add(at(tiledBox(lot.w, h, lot.d, farMat(b.facade.a), 3, { unlit: false, ink: 0.03 }), lot.x, 0.15 + h / 2, lot.z));
+    if (b.height > h + 0.5) g.add(at(box(lot.w * 0.98, (b.height - h) * 0.6, lot.d * 0.9, b.facade.roof, { ink: 0.03 }), lot.x, 0.15 + h + (b.height - h) * 0.3, lot.z));
+  }
+  const out = bake(g); g.traverse(o => o.geometry?.dispose());
+  return out;
+}
+
+// solids of a city chunk in world coords: building footprints and street furniture (from the plan, no build needed)
+export function citySolids(p) {
+  const st = p.st, out = [];
+  for (const lot of st.lots) out.push([p.x + lot.x - lot.w / 2, p.z + lot.z - lot.d / 2, p.x + lot.x + lot.w / 2, p.z + lot.z + lot.d / 2, lot]);
+  for (const it of st.items) {
+    const rad = { lamp: 0.16, tree: 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0 }[it.id] || 0.3;
+    const rz = it.id === 'bench' || it.id === 'stall' ? 0.45 : rad;
+    out.push([p.x + it.x - rad, p.z + it.z - rz, p.x + it.x + rad, p.z + it.z + rz]);
+  }
+  return out;
+}

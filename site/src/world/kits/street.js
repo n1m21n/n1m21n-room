@@ -165,13 +165,13 @@ function skyline(st, ground, E, night) {
 export function buildStreet(st, opts = {}) {
   const grp = new THREE.Group(); grp.name = `street:${st.kind}:${st.seed}`;
   const { L, road, walk, look } = st, solids = [];
-  const ground = new THREE.Group(), E = opts.skyline === false ? 4 : 26;   // E: how far road and walks run past the street's ends
+  const ground = new THREE.Group(), E = opts.ext ?? (opts.skyline === false ? 4 : 26), EW = opts.walkExt ?? E;   // how far road (E) and walks (EW) run past the ends
   // road, kerbs, sidewalks (sidewalks run on under the building plinths)
   const rf = finish('concrete', look.road, '#3E3A4C', look.seed), wf = finish('tile', look.walk, '#FBF8E8', look.seed + 1);
   ground.add(at(tiledBox(L + 2 * E, 0.1, road, rf.tex, rf.tile, { ink: 0.01 }), 0, -0.05, 0));
   for (const sz of [-1, 1]) {
-    ground.add(at(tiledBox(L + 2 * E, 0.15, walk + 4, wf.tex, wf.tile, { ink: 0.01 }), 0, 0.075, sz * (road / 2 + (walk + 4) / 2)));
-    ground.add(at(box(L + 2 * E, 0.18, 0.18, look.kerb, { ink: 0.006 }), 0, 0.06, sz * (road / 2 + 0.09)));
+    ground.add(at(tiledBox(L + 2 * EW, 0.15, walk + 4, wf.tex, wf.tile, { ink: 0.01 }), 0, 0.075, sz * (road / 2 + (walk + 4) / 2)));
+    ground.add(at(box(L + 2 * EW, 0.18, 0.18, look.kerb, { ink: 0.006 }), 0, 0.06, sz * (road / 2 + 0.09)));
   }
   for (let x = -L / 2 - E + 2; x < L / 2 + E - 2; x += 3) ground.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { ink: false }), x, 0.006, 0));   // centre dashes
   if (st.crossing != null) for (let k = -road / 2 + 0.4; k < road / 2 - 0.3; k += 0.8) ground.add(at(box(2.6, 0.014, 0.45, '#FBF8E8', { ink: false }), st.crossing, 0.007, k + 0.22));

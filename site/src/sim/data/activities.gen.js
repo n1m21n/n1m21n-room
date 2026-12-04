@@ -1135,6 +1135,412 @@ export const ACTIVITIES = {
   "durationSource": "hand 4 (watering one pot)",
   "due": 1440,
   "dueNote": "the plant needs water about once a day: appeal scales with time since last watered"
+ },
+ "cycle": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Ride a bicycle",
+  "rewards": {
+   "fun": 0.55,
+   "focus": 0.2
+  },
+  "drain": {
+   "energy": 0.0042,
+   "hygiene": 0.0012,
+   "hunger": 0.00096
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 20,
+  "spread": 0.5,
+  "intensity": "walkSpeed",
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "joyful": 1,
+   "restless": 1.2
+  },
+  "world": "open"
+ },
+ "motor_ride": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Ride a scooter / motorbike",
+  "rewards": {
+   "fun": 0.65,
+   "focus": 0.25
+  },
+  "drain": {
+   "energy": 0.00072
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 20,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "restless": 1.3,
+   "delighted": 1
+  },
+  "world": "open"
+ },
+ "drive": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Drive a car",
+  "rewards": {
+   "fun": 0.4,
+   "focus": 0.35,
+   "stress": 0.05
+  },
+  "drain": {
+   "energy": 0.00096
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 25,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "restless": 1,
+   "curious": 0.8
+  },
+  "world": "open"
+ },
+ "dance": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "expressive",
+  "label": "Dance",
+  "rewards": {
+   "fun": 0.8,
+   "social": 0.15
+  },
+  "drain": {
+   "energy": 0.0036,
+   "stress": 0.0048,
+   "hygiene": 0.00096
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "joyful": 1.5,
+   "delighted": 1.2,
+   "restless": 1
+  },
+  "world": "open"
+ },
+ "boxing": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Shadow box / kick",
+  "rewards": {
+   "fun": 0.35,
+   "focus": 0.3,
+   "pride": 0.2
+  },
+  "drain": {
+   "energy": 0.0054,
+   "stress": 0.0066,
+   "hygiene": 0.0018
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "frustrated": 1.6,
+   "anxious": 1,
+   "restless": 1.2
+  },
+  "world": "open"
+ },
+ "crawl": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "expressive",
+  "label": "Crawl about",
+  "rewards": {
+   "fun": 0.3,
+   "curiosity": 0.3
+  },
+  "drain": {
+   "energy": 0.0018
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 3,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "amusement": 1.2,
+   "curious": 0.8
+  },
+  "world": "open"
+ },
+ "greet": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "social",
+  "label": "Wave hello",
+  "rewards": {
+   "social": 0.45,
+   "fun": 0.1
+  },
+  "drain": {},
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 1,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "lonely": 1.5,
+   "content": 0.6
+  },
+  "world": "open"
+ },
+ "beach": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "leisure",
+  "label": "Time at the beach",
+  "rewards": {
+   "fun": 0.5,
+   "energy": 0.1,
+   "comfort": 0.25
+  },
+  "drain": {
+   "stress": 0.0054
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 40,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "calm": 1,
+   "awe": 1,
+   "sad": 0.8
+  },
+  "world": "open"
+ },
+ "swim": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Swim in the sea",
+  "rewards": {
+   "fun": 0.6,
+   "hygiene": 0.2
+  },
+  "drain": {
+   "energy": 0.0048,
+   "stress": 0.0048
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 20,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "delighted": 1,
+   "restless": 1
+  },
+  "world": "open"
+ },
+ "jungle": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "leisure",
+  "label": "Walk in the jungle",
+  "rewards": {
+   "fun": 0.4,
+   "curiosity": 0.55,
+   "focus": 0.25
+  },
+  "drain": {
+   "stress": 0.006,
+   "energy": 0.0018
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 30,
+  "spread": 0.5,
+  "intensity": "walkSpeed",
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "awe": 1.2,
+   "curious": 1.2,
+   "anxious": 1
+  },
+  "world": "open"
+ },
+ "shop": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "social",
+  "label": "Browse a shop / stall",
+  "rewards": {
+   "fun": 0.3,
+   "social": 0.35,
+   "hunger": 0.1
+  },
+  "drain": {},
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "bored": 1,
+   "curious": 1
+  },
+  "world": "open"
+ },
+ "visit_flat": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "social",
+  "label": "Go into a building",
+  "rewards": {
+   "curiosity": 0.45,
+   "social": 0.25,
+   "fun": 0.15
+  },
+  "drain": {},
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "curious": 1.3,
+   "lonely": 1
+  },
+  "world": "open"
+ },
+ "city_walk": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Walk the city streets",
+  "rewards": {
+   "fun": 0.3,
+   "social": 0.2,
+   "curiosity": 0.35
+  },
+  "drain": {
+   "energy": 0.0012
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 20,
+  "spread": 0.5,
+  "intensity": "walkSpeed",
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "curious": 1,
+   "bored": 1
+  },
+  "world": "open"
+ },
+ "run": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "movement",
+  "label": "Run",
+  "rewards": {
+   "fun": 0.25
+  },
+  "drain": {
+   "energy": 0.0066,
+   "stress": 0.0042,
+   "hygiene": 0.0018
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": "walkSpeed",
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "restless": 1.5,
+   "anxious": 1
+  },
+  "world": "open"
  }
 };
 export const STATION_AFFORDANCES = {

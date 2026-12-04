@@ -28,7 +28,8 @@ export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), list = planPeople(st, opts), Y = 0.15;     // sidewalk top
   const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3 }[it.id] }));
   const P = list.map(d => {
-    const p = makePerson(base, genPerson(d.seed, { style: 'everyday', ...(d.kind === 'sell' ? { carry: 'none' } : {}) }));
+    const lane = opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;      // opts.mix: share in lane dress (kurta, saree, turban)
+    const p = makePerson(base, genPerson(d.seed, { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : {}) }));
     p.g.position.set(d.x, Y, d.z); g.add(p.g);
     if (d.kind === 'sit') { p.sit(0.45); p.g.rotation.y = d.ry; }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }

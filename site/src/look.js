@@ -14,7 +14,9 @@ export const shared = {
   uShadeCol: { value: new THREE.Color('#140B52') },
   uWarm: { value: new THREE.Color('#FFD27A') },
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
-  uBlink: { value: 0 }, uLid: { value: null },            // defaults: a face (man.js, crowd.js) brings its own pair
+  uBlink: { value: 0 }, uLid: { value: null },
+  // distance haze (open world only): 0 everywhere else, so the room's look is unchanged
+  uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -114,6 +116,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uColor; uniform sampler2D uMap; uniform float uHasMap; uniform float uUnlit;
   uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight;
+  uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
@@ -126,7 +129,8 @@ export const toonFrag = /* glsl */`
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
-    if (uUnlit > 0.5) { gl_FragColor = vec4(base,1.0); return; }
+    float hz = uHaze * smoothstep(uHazeNear, uHazeFar, distance(vW, uCam));
+    if (uUnlit > 0.5) { gl_FragColor = vec4(mix(base, uHazeCol, hz),1.0); return; }
     if (uMat > 0.5) base = material(base, vRest * uMatScale, normalize(vON));
     vec3 n = normalize(vN);
     float key = dot(n, uKeyDir);
@@ -137,6 +141,7 @@ export const toonFrag = /* glsl */`
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
+    c = mix(c, uHazeCol, hz);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -162,7 +167,7 @@ export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol =
 export const hullVert = /* glsl */`
   #include <common>
   #include <skinning_pars_vertex>
-  uniform float uW; uniform float uBoil; varying float vCy;
+  uniform float uW; uniform float uBoil; varying float vCy; varying vec3 vHW;
   float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)) + uBoil*17.13) * 43758.5453); }
   void main(){
     #include <beginnormal_vertex>
@@ -171,7 +176,7 @@ export const hullVert = /* glsl */`
     #include <begin_vertex>
     #include <skinning_vertex>
     vec4 w = modelMatrix * vec4(transformed,1.0);
-    vCy = w.y;
+    vCy = w.y; vHW = w.xyz;
     vec3 n = normalize(mat3(modelMatrix) * objectNormal);
     float j = 0.65 + 0.7 * h(floor(position * 9.0));               // seeded in rest space so the boil doesn't crawl as he moves
     vec4 v = viewMatrix * w;
@@ -181,6 +186,13 @@ export const hullVert = /* glsl */`
   }`;
 export const hullFrag = /* glsl */`${cutGLSL}
   void main(){ if (cut()) discard; gl_FragColor = vec4(1.0); }`;
+// addInk's hulls (hullVert) also thin out into the open world's haze, dithered, so far lines don't stay black on the sky
+const hullHazeFrag = /* glsl */`${cutGLSL}
+  uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; varying vec3 vHW;
+  void main(){ if (cut()) discard;
+    float hz = uHaze * smoothstep(uHazeNear, uHazeFar * 0.8, distance(vHW, uCam));
+    if (hz > 0.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.37)) < hz) discard;
+    gl_FragColor = vec4(1.0); }`;
 
 // live: share the mesh's own geometry (it must already be seamless with smooth normals), for meshes deformed on the CPU
 export function addInk(mesh, width = 0.012, { live = false } = {}) {
@@ -192,8 +204,8 @@ export function addInk(mesh, width = 0.012, { live = false } = {}) {
     g.computeVertexNormals();                             // smooth normals so hulls don't crack at box corners
   }
   const m = new THREE.ShaderMaterial({
-    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 } },
-    vertexShader: hullVert, fragmentShader: hullFrag, side: THREE.BackSide,
+    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam },
+    vertexShader: hullVert, fragmentShader: hullHazeFrag, side: THREE.BackSide,
   });
   let hull;
   if (mesh.isSkinnedMesh) { hull = new THREE.SkinnedMesh(g, m); hull.bind(mesh.skeleton, mesh.bindMatrix); }

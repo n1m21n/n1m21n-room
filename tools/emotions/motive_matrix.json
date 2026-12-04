@@ -250,6 +250,89 @@
    "focus": 25,
    "social": 8,
    "energy": -3
+  },
+  "cycle": {
+   "fun": 55,
+   "energy": -35,
+   "focus": 20,
+   "hygiene": -10,
+   "hunger": -8
+  },
+  "motor_ride": {
+   "fun": 65,
+   "focus": 25,
+   "energy": -6
+  },
+  "drive": {
+   "fun": 40,
+   "focus": 35,
+   "energy": -8,
+   "stress": 5
+  },
+  "dance": {
+   "fun": 80,
+   "energy": -30,
+   "social": 15,
+   "stress": -40,
+   "hygiene": -8
+  },
+  "boxing": {
+   "fun": 35,
+   "energy": -45,
+   "focus": 30,
+   "stress": -55,
+   "hygiene": -15,
+   "pride": 20
+  },
+  "crawl": {
+   "fun": 30,
+   "energy": -15,
+   "curiosity": 30
+  },
+  "greet": {
+   "social": 45,
+   "fun": 10
+  },
+  "beach": {
+   "fun": 50,
+   "stress": -45,
+   "energy": 10,
+   "comfort": 25
+  },
+  "swim": {
+   "fun": 60,
+   "energy": -40,
+   "hygiene": 20,
+   "stress": -40
+  },
+  "jungle": {
+   "fun": 40,
+   "curiosity": 55,
+   "stress": -50,
+   "energy": -15,
+   "focus": 25
+  },
+  "shop": {
+   "fun": 30,
+   "social": 35,
+   "hunger": 10
+  },
+  "visit_flat": {
+   "curiosity": 45,
+   "social": 25,
+   "fun": 15
+  },
+  "city_walk": {
+   "fun": 30,
+   "social": 20,
+   "curiosity": 35,
+   "energy": -10
+  },
+  "run": {
+   "fun": 25,
+   "energy": -55,
+   "stress": -35,
+   "hygiene": -15
   }
  },
  "sources": {

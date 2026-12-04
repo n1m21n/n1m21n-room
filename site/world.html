@@ -1,0 +1,19 @@
+<!doctype html>
+<!-- dev only (not in the build yet): the open world. /world.html?seed=n1m21n&x=0&z=4&hour=10 -->
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>n1m21n - the city</title>
+<style>
+html,body{margin:0;height:100%;overflow:hidden;background:#F7D3C8;color:#141026;font:12px/1.5 ui-monospace,Menlo,monospace}
+canvas{display:block;touch-action:none}
+#hudL{position:fixed;left:12px;top:10px;padding:6px 10px;background:rgba(251,248,232,.82);border-radius:6px;max-width:62vw}
+#hudR{position:fixed;right:12px;top:10px;width:168px;padding:6px 10px;background:rgba(251,248,232,.82);border-radius:6px}
+#hudR .b{position:relative;height:13px;margin-top:3px;background:#E8E2CF;border-radius:3px;overflow:hidden}
+#hudR .b i{position:absolute;left:0;top:0;bottom:0;background:#F29A6E}
+#hudR .b span{position:relative;padding-left:5px;font-size:10px}
+.k{display:inline-block;padding:0 4px;margin:0 2px;border:1px solid #141026;border-radius:3px;font-size:10px}
+#hint{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);padding:6px 14px;background:#141026;color:#FBF8E8;border-radius:6px;opacity:0;transition:opacity .2s}
+#toast{position:fixed;left:50%;top:18%;transform:translateX(-50%);font-size:16px;font-weight:600;padding:6px 16px;background:rgba(251,248,232,.9);border-radius:6px;opacity:0;transition:opacity .4s}
+#curtain{position:fixed;inset:0;display:grid;place-items:center;background:#F7D3C8;font-size:14px;transition:opacity .6s}
+#curtain.gone{opacity:0;pointer-events:none}
+</style></head><body>
+<canvas id="c"></canvas><div id="hudL"></div><div id="hudR"></div><div id="hint"></div><div id="toast"></div><div id="curtain">building the city...</div>
+<script type="module" src="/src/open/main.js"></script></body></html>

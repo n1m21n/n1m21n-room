@@ -153,7 +153,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
         continue;
       }
       if (candidates) { if (name in candidates) mask[i] = 1; continue; }
-      if (a.requires?.includes('inventory') || (a.requires?.includes('grid') && !grid && name !== 'roam')) continue;
+      if (a.requires?.includes('inventory') || a.requires?.includes('open') || (a.requires?.includes('grid') && !grid && name !== 'roam')) continue;
       if (a.forcedOnly) continue;
       if (a.artStage && name !== 'art_sketch' && (!art.active || savouring)) continue;
       if (['wall_bump', 'stumble', 'false_start'].includes(name)) continue;
@@ -264,7 +264,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
     const hourPlan = planAdj.adjust({ act: '*' }, { day, index: Math.floor(tMin / 60), valence: affect.valence, stress: affect.stress, energy: motives.energy });
     if (hourPlan.action === 'cancel' && cancelledKey !== hourKey) { cancelledKey = hourKey; cur.cancelled++; }
     for (const [name, a] of Object.entries(ACTIVITIES)) {
-      if (a.requires?.includes('inventory') || (a.requires?.includes('grid') && !grid && name !== 'roam')) continue;
+      if (a.requires?.includes('inventory') || a.requires?.includes('open') || (a.requires?.includes('grid') && !grid && name !== 'roam')) continue;
       if (a.forcedOnly) continue;
       if (a.artStage && name !== 'art_sketch' && (!art.active || savouring)) continue;
       if (['wall_bump', 'stumble', 'false_start'].includes(name)) continue;                           // hazard-driven, not chosen
