@@ -202,8 +202,10 @@ function shapeAt(g, names, p) {
   }
   return { pos, nor };
 }
+export const shapeStats = { builds: 0, ms: 0, people: 0, peopleMs: 0, worst: 0 };   // basis bakes (a handful a session) and spawn cost
 function shapeBasis(g, names) {
   if (g._basis) return g._basis;
+  const t0 = performance.now(); shapeStats.builds++;
   const base = shapeAt(g, names, P0), terms = [];
   const diff = (s1, s2, h, quad) => {                 // per-vertex slope (and curvature for the inputs that bend: breast, thigh)
     const n = base.pos.length / 3, lin = { idx: [], d: [] }, sq = { idx: [], d: [] };
@@ -227,6 +229,7 @@ function shapeBasis(g, names) {
     terms.push({ k, pow: 1, idx: Int32Array.from(lin.idx), d: Float32Array.from(lin.d) });
     if (quad) terms.push({ k, pow: 2, idx: Int32Array.from(sq.idx), d: Float32Array.from(sq.d) });
   }
+  shapeStats.ms += performance.now() - t0;
   return (g._basis = { base, terms });
 }
 // a person's copy of g: own position and normal, everything else shared
@@ -252,6 +255,11 @@ function shaped(g, names, p) {
 
 // build one person in the scene from a genPerson() description
 export function makePerson(baseScene, P) {
+  const t0 = performance.now(), out = makePerson0(baseScene, P), dt = performance.now() - t0;
+  shapeStats.people++; shapeStats.peopleMs += dt; shapeStats.worst = Math.max(shapeStats.worst, dt);
+  return out;
+}
+function makePerson0(baseScene, P) {
   const root = skClone(baseScene);
   const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true;   // lift: longer legs stand taller
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);

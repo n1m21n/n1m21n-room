@@ -1,6 +1,6 @@
 // The open world (world.html): boots, streams, never black; walk / run / jump / moves; ride a bicycle, motorbike and a
 // car; go into a building and up its stairs; beach, sea and jungle; day and night. Saves stills for review sheets:
-//   node tests/world.mjs [--url=http://127.0.0.1:5173]   -> build-cache/review/stills/world-*.png
+//   node tests/world.mjs [--url=http://127.0.0.1:5173] [--only=city,moves,vehicles,inside,nature,night]   -> build-cache/review/stills/world-*.png
 import { start, reporter, sleep } from './lib/harness.mjs';
 
 const T = reporter('world'), ctx = await start();
@@ -16,13 +16,17 @@ T.expect(await page.evaluate(() => !!window.world?.ready), 'boot', `ready in ${(
 const W = (fn, ...a) => page.evaluate(fn, ...a);
 const shot = async (name, n = 30) => { await W((n) => world.step(n), n); await W(nm => world.still(nm), 'world-' + name); };
 // how much of the frame is one flat colour (a black / empty frame is ~all one colour)
+// --only=city,moves runs just those sections (tiered testing: quick checks per change, the full run once per block)
+const ONLY = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7).split(',').filter(Boolean), on = k => !ONLY.length || ONLY.includes(k);
+let f, s;
 const flat = () => W(() => { const c = document.getElementById('c'), g = document.createElement('canvas'); g.width = 64; g.height = 40; const x = g.getContext('2d'); x.drawImage(c, 0, 0, 64, 40); const d = x.getImageData(0, 0, 64, 40).data, m = new Map(); let dark = 0; for (let i = 0; i < d.length; i += 4) { const k = (d[i] >> 4) + ',' + (d[i + 1] >> 4) + ',' + (d[i + 2] >> 4); m.set(k, (m.get(k) || 0) + 1); if (d[i] + d[i + 1] + d[i + 2] < 40) dark++; } return { top: Math.max(...m.values()) / 2560, dark: dark / 2560 }; });
 
+if (on('city')) {
 T.section('city');
 await W(() => { world.teleport(0, 4.2, Math.PI * 0.8); });
 await shot('01-street', 60);
-let f = await flat(); T.expect(f.top < 0.6 && f.dark < 0.3, 'city', `street frame has content (top colour ${(f.top * 100) | 0}%, dark ${(f.dark * 100) | 0}%)`);
-let s = await W(() => world.stats()); T.expect(s.chunks >= 15 && s.full >= 1, 'stream', `${s.chunks} chunks (${s.full} full), ${s.meshes} meshes, ${s.calls} draw calls`);
+f = await flat(); T.expect(f.top < 0.6 && f.dark < 0.3, 'city', `street frame has content (top colour ${(f.top * 100) | 0}%, dark ${(f.dark * 100) | 0}%)`);
+s = await W(() => world.stats()); T.expect(s.chunks >= 15 && s.full >= 1, 'stream', `${s.chunks} chunks (${s.full} full), ${s.meshes} meshes, ${s.calls} draw calls`);
 await W(() => { world.cam.want = 60; world.cam.pitch = 0.75; });
 await shot('02-aerial', 90);
 f = await flat(); T.expect(f.dark < 0.2, 'stream', `aerial: never black (dark ${(f.dark * 100) | 0}%)`);
@@ -36,7 +40,9 @@ const hit = await W(() => {
   return { z: world.H.pos.z, zf, s };
 });
 T.expect((hit.z - hit.zf) * hit.s > 0.2, 'collide', `walking into a building stops at its face (${((hit.z - hit.zf) * hit.s).toFixed(2)} m out)`);
+}
 
+if (on('moves')) {
 T.section('moves');
 // an open bit of sidewalk: away from stalls, benches, people's lanes; camera from the road side
 await W(() => { const p = world.plan(0, 0), st = p.st, z = st.road / 2 + 1.2; let x = 0;
@@ -47,7 +53,9 @@ await W(() => { world.move(null); world.crawl(true); world.keys.add('KeyW'); });
 await W(() => { world.keys.add('KeyW'); world.keys.add('ShiftLeft'); }); await shot('03-move-run', 25); await W(() => { world.keys.clear(); });
 const acts = await W(() => world.life.ledger.map(e => e.act));
 T.expect(['dance', 'boxing'].every(a => acts.includes(a)), 'life', `moves feed the sim: ledger ${[...new Set(acts)].join(', ')}`);
+}
 
+if (on('vehicles')) {
 T.section('vehicles');
 for (const kind of [['bicycle'], ['scooter', 'motorbike'], ['hatch', 'sedan', 'taxi', 'van']]) {
   const r = await W((kinds) => {
@@ -64,7 +72,9 @@ for (const kind of [['bicycle'], ['scooter', 'motorbike'], ['hatch', 'sedan', 't
 }
 const rideActs = await W(() => world.life.ledger.map(e => e.act));
 T.expect(rideActs.includes('cycle') && rideActs.includes('drive'), 'life', `riding feeds the sim (${[...new Set(rideActs)].join(', ')})`);
+}
 
+if (on('inside')) {
 T.section('inside');
 const ins = await W(() => {
   for (let i = 0; i <= 2; i++) for (let j = -1; j <= 1; j++) {
@@ -81,7 +91,9 @@ if (T.expect(!!ins, 'inside', `went into a building (${ins?.kind}, ${ins?.floors
   await W(() => { world.stairs(-1); world.teleport(0, 4.2); });
   T.expect(await W(() => !world.inside), 'inside', 'teleport out leaves the building');
 }
+}
 
+if (on('nature')) {
 T.section('nature');
 await W(() => { const K = world.K; world.teleport(10, K.BEACH_Z0 + 22, Math.PI * 1.1); world.cam.want = 8; world.cam.pitch = 0.3; });
 await shot('06-beach', 60);
@@ -89,10 +101,13 @@ await W(() => { const K = world.K; world.teleport(14, K.SHORE_Z + 24, Math.PI); 
 T.expect(await W(() => world.H.swim), 'nature', 'out past the shore he swims');
 await W(() => { const K = world.K; world.teleport(-4 * K.PX, 0, Math.PI * 0.5); world.cam.want = 7; }); await shot('07-jungle', 60);
 f = await flat(); T.expect(f.top < 0.7, 'nature', `jungle frame has content (top colour ${(f.top * 100) | 0}%)`);
+}
 
+if (on('night')) {
 T.section('night');
 await W(() => { world.setHour(21); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 9; world.cam.pitch = 0.35; }); await shot('08-night', 40);
 await W(() => { world.setHour(18.4); world.teleport(20, 4.2, Math.PI * 0.9); }); await shot('08-dusk', 30);
+}
 
 T.section('health');
 const perf = await W(() => { world.setHour(10); world.teleport(0, 4.2); const t = performance.now(); world.step(30); return (performance.now() - t) / 30; });
