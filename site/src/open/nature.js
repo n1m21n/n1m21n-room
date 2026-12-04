@@ -91,10 +91,6 @@ function hut(r) {
   for (let k = 0; k < 4; k++) g.add(at(cyl(0.12, 0.1, 0.25, r.pick(FLOWER), { ink: 0.003 }, 8), -1.2 + k * 0.8, 1.23, 0.6));            // coconuts / glasses on the counter
   return g;
 }
-}
-function lamp(r) { const g = new THREE.Group(); g.add(at(cyl(0.05, 0.07, 3.6, '#2A2A35', { ink: 0.005 }, 8), 0, 1.8, 0), at(ball(0.18, '#FBF8E8', { ink: 0.004, unlit: true }), 0, 3.7, 0)); return g; }
-}
-function bench(r) { const g = new THREE.Group(), c = r.pick(['#8A5A3C', '#6B4E3A']); g.add(at(box(1.6, 0.08, 0.45, c, { ink: 0.005 }), 0, 0.48, 0), at(box(1.6, 0.4, 0.06, c, { ink: 0.005 }), 0, 0.75, -0.2)); for (const x of [-0.7, 0.7]) g.add(at(box(0.08, 0.45, 0.4, '#3A3A40', { ink: 0.004 }), x, 0.24, 0)); return g; }
 const fieldCrop = (r, c) => c === 'green' ? r.pick(['green', 'green', 'cabbage']) : c === 'fallow' ? r.pick(['fallow', 'stubble']) : 'wheat';
 const MAKE_OLD = { rock: (r, it) => natureAsset('rock', r, { size: (it.h || 1) * 0.7 }), flowers, umbrella, towel, hut, boat: r => natureAsset('boat', r), lamp: r => streetAsset('lamp', r, {}, { kind: 'globe' }), field: (r, it) => natureAsset('field', r, { w: it.w, d: it.d, crop: fieldCrop(r, it.crop) }), bench: r => streetAsset('bench', r, {}, { kind: 'park' }) };
 // every beach / country prop on its own, for the asset bench's catalog
