@@ -14,7 +14,7 @@ import { plant } from './trees.js';
 
 const EDGE = 0.17;                                     // wall + skin outside the building's room footprint
 export const STREET_KINDS = {
-  main: { road: [7.0, 8.4], walk: [2.8, 3.4], kinds: { walkup: 3, block: 2, house: 1 }, gap: 0.25, trees: 0.7, stalls: 0, awnings: 0.15, shops: 0.4 },
+  main: { road: [7.0, 8.4], walk: [2.8, 3.4], kinds: { walkup: 3, block: 2, house: 1, tower: 0.8, slab: 0.6 }, gap: 0.25, trees: 0.7, stalls: 0, awnings: 0.15, shops: 0.4 },
   market: { road: [4.2, 5.2], walk: [2.2, 2.8], kinds: { house: 3, walkup: 3, bungalow: 1 }, gap: 0.12, trees: 0.15, stalls: 0.75, awnings: 0.7, shops: 0.85 },
 };
 const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];

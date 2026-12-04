@@ -25,18 +25,35 @@ export const BUILDING_KINDS = {
   house: { floors: [2, 2], units: 1, core: 'side', roof: 'gable', kinds: ['1bhk', '2bhk', 'study'] },
   walkup: { floors: [3, 5], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', 'study'] },
   block: { floors: [6, 9], units: 2, core: 'mid', roof: 'flat', kinds: ['2bhk', '3bhk', 'study', '2bhk'] },
+  tower: { floors: [10, 15], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', 'study'] },              // Punkthochhaus
+  slab: { floors: [4, 7], units: 2, core: 'mid', sections: [2, 3], roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', '3bhk'] },   // Zeilenbau: stair sections in a row
 };
 // German brutalist: concrete greys (warm to cool), one signal accent at most, dark or anodised frames
 const CONCRETE = ['#D6D1C6', '#CCC7BC', '#DCD8CF', '#C9C5BD', '#D2CCBE', '#CDCAC3'];
 const ACCENTS = ['#C8642B', '#D9A43A', '#2E5C8A', '#3F7A5A', '#9E3B2F'];
-function brutFacade(fr, kind, want) {
-  const tall = kind === 'walkup' || kind === 'block', a = fr.pick(CONCRETE);
-  const accent = fr.chance(0.45) ? fr.pick(ACCENTS) : null;
-  return {
-    style: 'brutalist', kind: want === 'board' || want === 'panel' ? want : fr.weighted({ board: 3, panel: 2 }), a, b: a, seed: fr.int(1, 1e6),
-    base: fr.chance(0.5) ? { kind: 'board', a: fr.pick(['#ADA99F', '#B5B1A7', '#A29E95']), seed: fr.int(1, 1e6) } : null,
-    trim: fr.pick(['#C2BDB2', '#CAC5BA', a]), frame: fr.pick(['#2B2B2E', '#4A4640', '#8E8A80', accent || '#2B2B2E']),
-    accent, panelAccent: !!accent && fr.chance(0.6), band: null, roof: '#8C8577',
+// artistic colour schemes on the concrete: raw grey with one accent, or the whole frame painted (render on concrete),
+// balcony parapets painted per building ('one'), per stack ('column') or as a ramp up the floors ('floor')
+const SCHEMES = {
+  raw: { wall: CONCRETE, trim: ['#C2BDB2', '#CAC5BA'], para: [ACCENTS], paint: 'one', frame: ['#2B2B2E', '#4A4640', '#8E8A80'], base: ['#ADA99F', '#A29E95'] },
+  rose: { wall: ['#E7A1A6', '#DE8C93', '#EBB2AE'], trim: ['#F4D9D0', '#B85C6B'], para: [['#3B5BA9', '#7E4FA0', '#2F8F9D'], ['#3B5BA9', '#F4D9D0']], paint: 'column', frame: ['#3B2A4A'], base: ['#B85C6B'] },
+  terracotta: { wall: ['#C8704A', '#B9603C', '#D4825A'], trim: ['#E8C9A0', '#8E3F2A'], para: [['#2E5C8A'], ['#E8C9A0', '#2E5C8A']], paint: 'column', frame: ['#2B2B2E', '#E8C9A0'], base: ['#8E3F2A'] },
+  ochre: { wall: ['#D9B65A', '#CFA748', '#E2C47A'], trim: ['#7E6A4A', '#F1E4C0'], para: [['#3F7A5A', '#2E5C8A', '#C8553D'], ['#3F7A5A']], paint: 'column', frame: ['#3A3326'], base: ['#7E6A4A'] },
+  ramp: { wall: CONCRETE, trim: ['#C2BDB2', '#EDE8DD'], para: [['#F4D35E', '#F2A33A', '#E8692C', '#C8402F', '#8E2A3A'], ['#BFE3D0', '#7CC4B0', '#3FA0A0', '#2E6E9E', '#2A3F7E'], ['#F7C6C0', '#E7A1A6', '#C76B98', '#7E4FA0', '#3B2A6E']], paint: 'floor', frame: ['#2B2B2E'], base: ['#ADA99F'] },
+  dusk: { wall: ['#5A6390', '#4E5784', '#66709C'], trim: ['#AEB6D6', '#D9DCEB'], para: [['#F4B942', '#E0736A'], ['#F4B942']], paint: 'column', frame: ['#1E2140', '#F4B942'], base: ['#3A4068'] },
+  mint: { wall: ['#A8D5C2', '#9CCBB8', '#B8DDCB'], trim: ['#EDE7D6', '#3F7A6A'], para: [['#D9534F', '#F4B942'], ['#D9534F']], paint: 'one', frame: ['#24403A', '#EDE7D6'], base: ['#3F7A6A'] },
+};
+export const BUILDING_SCHEMES = ['raw', 'rose', 'terracotta', 'ochre', 'ramp', 'dusk', 'mint'];
+const SCHEME_W = { raw: 3, rose: 1, terracotta: 1.2, ochre: 1, ramp: 1.6, dusk: 0.8, mint: 0.8 };
+export const parapet = (F, f, ci, nf) => F.para[F.paint === 'floor' ? Math.min(F.para.length - 1, Math.floor((f - 1) / Math.max(1, nf - 1) * F.para.length)) : F.paint === 'column' ? ci % F.para.length : 0];   // a ramp runs up the whole height
+function brutFacade(fr, kind, want, scheme) {
+  const tall = kind !== 'bungalow' && kind !== 'house', drawn = SCHEMES[fr.weighted(SCHEME_W)], sc = SCHEMES[scheme] || drawn, a = fr.pick(sc.wall);
+  const para = sc.paint === 'one' && sc.wall === CONCRETE ? [fr.pick(ACCENTS)] : fr.pick(sc.para);
+  const accent = sc.wall === CONCRETE && sc.paint === 'one' ? (fr.chance(0.45) ? para[0] : null) : para[0];
+  const F = {
+    style: 'brutalist', scheme: Object.keys(SCHEMES).find(k => SCHEMES[k] === sc), kind: want === 'board' || want === 'panel' ? want : fr.weighted({ board: 3, panel: 2 }), a, b: a, seed: fr.int(1, 1e6),
+    base: fr.chance(0.5) ? { kind: 'board', a: fr.pick(sc.base), seed: fr.int(1, 1e6) } : null,
+    trim: fr.pick(sc.trim), frame: fr.pick(sc.frame),
+    accent, para: accent ? para : null, paint: sc.paint, panelAccent: !!accent && (sc !== SCHEMES.raw || fr.chance(0.6)), band: null, roof: '#8C8577',
     door: accent || fr.pick(['#2B2B2E', '#7A4A2A', '#4A4640']),
     edge: q(fr.range(0.15, 0.35)), reveal: fr.range(0.22, 0.4),                       // slab edge and window reveal depth (m)
     fins: fr.chance(tall ? 0.6 : 0.3), finD: fr.range(0.45, 0.8),
@@ -45,6 +62,8 @@ function brutFacade(fr, kind, want) {
     attic: tall ? fr.range(1.1, 1.8) : fr.range(0.4, 0.7), atticOv: fr.range(0.15, 0.4),
     ac: 0, tank: false,
   };
+  if (sc.paint === 'floor') { if (F.balcony === 'none') F.balcony = tall ? 'band' : 'box'; F.balconyChance = 1; }   // a ramp needs balconies to show on
+  return F;
 }
 const FACADES = [
   { kind: 'brick', a: ['#C8553D', '#B5543C', '#D49A62', '#9E4A3A', '#E8C6A0'] },
@@ -73,7 +92,10 @@ export function planBuilding(seed, opts = {}) {
     const left = r.chance(0.5);                                      // the core on one side
     if (left) cols.push({ type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(['E']) });
     else cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(['W']) }, { type: 'core' });
-  } else cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(['W']) }, { type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(['E']) });
+  } else {
+    const n = K.sections ? r.int(K.sections[0], K.sections[1]) : 1;   // units only face out at the row's two ends
+    for (let k = 0; k < n; k++) cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(k === 0 ? ['W'] : []) }, { type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(k === n - 1 ? ['E'] : []) });
+  }
   // fix each unit column's layout once (floor 0 proves it furnishes), then lay the columns out side by side
   let x = 0;
   cols.forEach((c, i) => {
@@ -90,7 +112,7 @@ export function planBuilding(seed, opts = {}) {
   // the look
   const style = opts.style || 'brutalist', roof = style === 'brutalist' ? 'flat' : K.roof;
   const fr = r.child('facade');
-  const facade = style === 'brutalist' ? brutFacade(fr, kind, opts.facade) : classicFacade(fr, kind, opts.facade);
+  const facade = style === 'brutalist' ? brutFacade(fr, kind, opts.facade, opts.scheme) : classicFacade(fr, kind, opts.facade);
   return { seed, kind, style, roof, floors, H, FH, D, W, cols, facade, party, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
     height: floors * FH + (roof === 'flat' ? Math.max(1.0, facade.attic || 0) : D * 0.35) };
 }
@@ -247,7 +269,7 @@ function brutWindow(g, b, h, F, f, inner) {
   if (inner || h.core || F.balcony !== 'box' || f === 0 || g.rotation.y !== 0 || h.room === 'bathroom') return;
   const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`));             // per column: the same every floor
   if (cr.f() >= F.balconyChance) return;
-  const bw = w + 1.2, bd = F.bd, pc = F.panelAccent ? F.accent : C;
+  const bw = w + 1.2, bd = F.bd, pc = F.panelAccent ? parapet(F, f, h.ci, b.floors) : C;
   g.add(at(box(bw, 0.2, bd, C, { ink: 0.008 }), 0, -0.1, o + bd / 2));
   g.add(at(box(bw, 1.05, 0.14, pc, { ink: 0.008 }), 0, 0.525, o + bd - 0.07));
   for (const sx of [-1, 1]) g.add(at(box(0.14, 1.05, bd - 0.14, C, { ink: 0.008 }), sx * (bw / 2 - 0.07), 0.525, o + (bd - 0.14) / 2));
@@ -263,6 +285,7 @@ function concreteRing(grp, b, y0, hgt, out, fin) {
 }
 // fins on the front and back at every column joint and both ends; continuous balconies on the front
 function brutFront(grp, b, F, fin) {
+  fin = finish(F.kind, F.trim, F.trim, F.seed + 1);
   const top = b.floors * b.FH + F.attic, band = F.balcony === 'band' && b.floors > 1;
   const finD = Math.max(F.finD, band ? F.bd + 0.1 : 0), ft = 0.22;
   for (const s of ['S', 'N']) {
@@ -274,8 +297,9 @@ function brutFront(grp, b, F, fin) {
     }
   }
   if (!band) return;
-  const sd = side(b, 'S'), pc = F.panelAccent ? F.accent : F.trim;
+  const sd = side(b, 'S');
   for (let f = 1; f < b.floors; f++) {
+    const pc = F.panelAccent ? parapet(F, f, 0, b.floors) : F.trim;
     const y = f * b.FH, p = sd.P(sd.len / 2, SKIN + F.bd / 2);
     grp.add(at(box(sd.len, 0.2, F.bd, F.trim, { ink: 0.01 }), p.x, y - 0.1, p.z));
     const q2 = sd.P(sd.len / 2, SKIN + F.bd - 0.07);
@@ -340,8 +364,8 @@ function flatRoof(grp, b, F, fin, r) {
   grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { ink: 0.01 }), 0, y + SLAB / 2, 0));
   if (F.style === 'brutalist') concreteRing(grp, b, y, SLAB + F.attic, F.edge + F.atticOv, fin);
   else for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y + SLAB, y + SLAB + 0.9, [], fin, 0.15, -0.15); }
-  const core = b.cols.find(c => c.type === 'core');
-  if (core) {                                                                  // stair bulkhead + door to the roof
+  const cores = b.cols.filter(c => c.type === 'core');
+  for (const core of cores) {                                                                  // stair bulkhead + door to the roof
     const zs = b.z1 - Math.min(4.2, b.D * 0.42), cw = core.x1 - core.x0 + 2 * T, cd = zs - b.z0 + 2 * T;
     grp.add(at(box(cw, 2.4, cd, F.a, { ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
     grp.add(at(box(0.8, 2.0, 0.05, F.door, { ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
@@ -354,7 +378,7 @@ function flatRoof(grp, b, F, fin, r) {
   }
   for (let k = 0; k < r.int(0, 3); k++) {                                    // rooftop clutter: AC condensers, vents
     const x = r.range(b.x0 + 0.8, b.x1 - 0.8), z = r.range(b.z0 + 0.8, b.z1 - 0.8);
-    if (core && x > core.x0 - 0.8 && x < core.x1 + 0.8) continue;
+    if (cores.some(c => x > c.x0 - 0.8 && x < c.x1 + 0.8)) continue;
     grp.add(at(box(1.0, 0.7, 0.6, '#E8E6DF', { ink: 0.008, mat: 'metal' }), x, y + SLAB + 0.35, z, r.pick([0, Math.PI / 2])));
   }
 }
@@ -381,7 +405,7 @@ export function buildBuilding(b, opts = {}) {
       }
     }
     // skin on every side; slab band between floors (brutalist: a projecting slab edge all round)
-    if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, fin);
+    if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, finish(F.kind, F.trim, F.trim, F.seed + 1));
     for (const s of ['N', 'E', 'S', 'W']) {
       const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
       const skin = f === 0 && F.base ? bfin : fin;

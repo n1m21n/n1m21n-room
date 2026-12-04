@@ -9,7 +9,7 @@ import { SPECIES, plant } from '../kits/trees.js';
 import { VEHICLE_KINDS, planVehicle, buildVehicle } from '../kits/vehicles.js';
 import { SHOP_KINDS, planShop, buildShop } from '../kits/shops.js';
 import { buildFit } from '../kits/shopfit.js';
-import { BUILDING_KINDS, planBuilding, buildBuilding } from '../kits/buildings.js';
+import { BUILDING_KINDS, BUILDING_SCHEMES as SCHEMES_B, planBuilding, buildBuilding } from '../kits/buildings.js';
 import { genPerson, makePerson } from '../../crowd.js';
 import { ASSETS } from './index.js';
 
@@ -24,7 +24,7 @@ export const FAMILIES = {
   vehicles: { label: 'vehicles (kits/vehicles.js + kits/cars.js)', items: VEHICLE_KINDS.map(kind => ({ id: kind, label: kind, make: () => buildVehicle(planVehicle(S, { kind })).g })) },
   shopfronts: { label: 'shopfronts (kits/shops.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' front', make: () => buildShop(planShop(S, { kind }), SHOP_KINDS[kind].w + 1) })) },
   interiors: { label: 'shop interiors (kits/shopfit.js)', items: Object.keys(SHOP_KINDS).map(kind => ({ id: kind, label: kind + ' inside', make: () => buildFit(planShop(S, { kind }), kind === 'kiosk' ? 3 : 5, 6, 3.2) })) },
-  buildings: { label: 'buildings, German brutalist (kits/buildings.js, seeds 1-2)', items: Object.keys(BUILDING_KINDS).flatMap(kind => [1, 2].map(s => ({ id: `${kind}-${s}`, label: `${kind} #${s}`, make: () => buildBuilding(planBuilding(s, { kind }), { interiors: 'none' }) }))) },
+  buildings: { label: 'buildings, brutalist forms + colour schemes (seeds 1-2)', items: Object.keys(BUILDING_KINDS).flatMap((kind, k) => [1, 2].map(s => { const scheme = SCHEMES_B[(2 * k + s - 1) % SCHEMES_B.length]; return { id: `${kind}-${s}`, label: `${kind} #${s} ${scheme}`, make: () => buildBuilding(planBuilding(s, { kind, scheme }), { interiors: 'none' }) }; })) },
   'buildings-classic': { label: 'buildings, classic style (kits/buildings.js)', items: Object.keys(BUILDING_KINDS).map(kind => ({ id: kind, label: kind, make: () => buildBuilding(planBuilding(S, { kind, style: 'classic' }), { interiors: 'none' }) })) },
   people: { label: 'people (crowd.js, seeds 1-8)', items: Array.from({ length: 8 }, (_, i) => ({ id: 'p' + (i + 1), label: `person #${i + 1}`, person: true, make: ({ base }) => { const p = makePerson(base, genPerson(i + 1, i < 4 ? { style: 'everyday' } : {})); p.walk(0, 0); return p.g; } })) },
 };
