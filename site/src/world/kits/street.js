@@ -63,6 +63,40 @@ export function planStreet(seed, opts = {}) {
   return { seed, kind, L, road, walk, front, lots, items, crossing, look };
 }
 
+// an outskirts lane: a narrow road with earth verges and a row of plots each side. Plots are land first; the town
+// decides what stands on each (opts.built(key) -> { use, shopKind } or nothing), opts.building makes the same
+// building the town planned. Built plots become ordinary lots, so doors, interiors and collisions work as on a street.
+export function planLane(seed, opts = {}) {
+  const r = rng(childSeed(seed, 'lane')), L = opts.length ?? 60;
+  const road = +r.range(4.6, 5.4).toFixed(1), walk = +r.range(1.4, 1.9).toFixed(1), front = road / 2 + walk;
+  const plots = [], lots = [];
+  for (const s of ['N', 'S']) {
+    const rr = r.child('plots' + s);
+    let x = -L / 2 + rr.range(0.5, 2), i = 0;
+    while (x < L / 2 - 10) {
+      const w = Math.min(+rr.range(13, 19).toFixed(1), L / 2 - x - 0.5), d = +rr.range(14, 17).toFixed(1), setback = +rr.range(1.5, 3.5).toFixed(1);
+      if (w < 11) break;
+      const pl = { key: `${opts.key}:${s}${i}`, side: s, i, seed: childSeed(seed, `plot${s}${i}`), x: x + w / 2, w, d, setback, zc: (s === 'N' ? -1 : 1) * (front + setback + d / 2) };
+      plots.push(pl);
+      const st = opts.built?.(pl.key);
+      if (st && opts.building) {
+        const { b, shops } = opts.building({ ...pl, shopKind: st.shopKind }, st.use);
+        const zl = (s === 'N' ? -1 : 1) * (front + (st.use === 'shop' ? 0 : setback) + b.z1 + EDGE);
+        pl.lot = lots.length;
+        lots.push({ side: s, i, seed: pl.seed, b, shops, x: pl.x, z: zl, ry: s === 'N' ? 0 : Math.PI, w: b.W + 2 * EDGE, d: b.D + 2 * EDGE, plot: pl.key, use: st.use, built: st.built });
+      }
+      x += w + rr.range(0.4, 1.2); i++;
+    }
+  }
+  const fr = r.child('furn'), items = [];
+  for (const s of ['N', 'S']) {
+    const sz = s === 'N' ? -1 : 1, kerbZ = sz * (road / 2 + 0.35);
+    for (let x = -L / 2 + fr.range(3, 10); x < L / 2; x += fr.range(18, 26)) items.push({ id: 'lamp', x, z: kerbZ, ry: s === 'N' ? 0 : Math.PI, seed: fr.int(1, 1e6) });
+  }
+  const look = { road: fr.pick(['#5A5466', '#6E6A78', '#4A4458']), walk: fr.pick(['#C8B48A', '#BFA77E', '#D2BE94']), kerb: fr.pick(['#8C8577', '#A39E93']), lamp: fr.pick([PAL.ink, '#2E9E5B', '#5A4A6E']), awnings: 0, seed: fr.int(1, 1e6) };
+  return { seed, kind: 'lane', L, road, walk, front, lots, items, plots, crossing: null, look };
+}
+
 // ---------------------------------------------------------------------------------------------------------- furniture
 function lamp(r, c) {
   const g = new THREE.Group(), h = r.range(4.2, 5.2);

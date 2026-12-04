@@ -8,7 +8,9 @@ import * as THREE from 'three';
 import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, canvasTex, tmat } from '../world/parts.js';
 import { finish } from '../world/finishes.js';
-import { planStreet, buildStreet } from '../world/kits/street.js';
+import { planStreet, buildStreet, planLane } from '../world/kits/street.js';
+import { planBuilding } from '../world/kits/buildings.js';
+import { planShop } from '../world/kits/shops.js';
 import { planVehicle } from '../world/kits/vehicles.js';
 
 export const L = 60, CW = 14, PX = L + CW, PZ = 52, ZW = 3;         // street length, cross-road corridor, walk on it
@@ -16,27 +18,53 @@ export const BEACH_J = 3, JUNGLE_I = -4;
 export const SEA_Y = -0.35, BEACH_Z0 = BEACH_J * PZ - PZ / 2;              // sea level; where the beach band starts (world z)
 export const SHORE_Z = BEACH_Z0 + 14 + (0.15 - SEA_Y) / 0.032;         // the waterline (world z), where the sand meets the sea
 
+// districts: the 1966 town core, the outskirts ring of lanes and empty plots the town grows into, then open country
+export const CORE = { i: [-1, 0], j: [-1, 0] }, EDGE_R = 2;
+export function districtOf(i, j) {
+  const di = Math.max(CORE.i[0] - i, i - CORE.i[1], 0), dj = Math.max(CORE.j[0] - j, j - CORE.j[1], 0), d = Math.max(di, dj);
+  return d === 0 ? 'core' : d <= EDGE_R ? 'edge' : 'country';
+}
 export function zoneOf(i, j) {
   if (j > BEACH_J) return 'sea';
   if (j === BEACH_J) return 'beach';
   if (i <= JUNGLE_I) return 'jungle';
-  return 'city';
+  return districtOf(i, j) === 'country' ? 'country' : 'city';
+}
+
+// what stands on each outskirts plot: set from the town (setPlots), read when a lane is planned. Empty = open land
+const PLOTS = new Map();
+export function setPlots(world, list) {
+  PLOTS.clear(); for (const pl of list) if (pl.use) PLOTS.set(world + '|' + pl.key, pl);
+  for (const k of [...plans.keys()]) if (plans.get(k).edge) plans.delete(k);
+}
+// the building a plot's use puts up (pure: the town sim and the world build the same one)
+export function plotBuilding(plot, use) {
+  const s = childSeed(plot.seed, use), kind = use === 'rental' ? 'walkup' : use === 'shop' ? 'house' : rng(s).chance(0.5) ? 'house' : 'bungalow';
+  const b = planBuilding(s, { kind, floors: use === 'rental' ? 3 : undefined });
+  const shops = [];
+  if (use === 'shop') { const ci = b.cols.findIndex(c => c.type === 'unit'); shops.push({ ci, x0: b.cols[ci].x0, x1: b.cols[ci].x1, plan: planShop(childSeed(s, 'shop'), { kind: plot.shopKind }) }); }
+  return { b, shops };
 }
 export const chunkOf = (x, z) => [Math.round(x / PX), Math.round(z / PZ)];
 
-// districts: market streets near the old centre, main streets further out (a seeded wobble so it isn't a ring)
 const plans = new Map();
+// districts: market streets near the old centre, main streets further out (a seeded wobble so it isn't a ring)
 export function planChunk(world, i, j) {
-  const key = i + ',' + j;
-  if (plans.has(key)) return plans.get(key);
+  const key = i + ',' + j, ck = world + '|' + key;
+  if (plans.has(ck)) return plans.get(ck);
   const zone = zoneOf(i, j), seed = childSeed(world, 'c' + key), r = rng(seed);
-  const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ };
-  if (zone === 'city') {
+  const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ, district: districtOf(i, j) };
+  if (zone === 'city' && p.district === 'edge') {
+    p.edge = true;
+    p.st = planLane(seed, { length: L, key, built: k => PLOTS.get(world + '|' + k), building: plotBuilding });
+    p.plots = p.st.plots;
+    p.vehicles = parkVehicles(p, r.child('park')).filter((v, k) => k % 3 === 0);
+  } else if (zone === 'city') {
     const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8);
     p.st = planStreet(seed, { kind: r.chance(d < 2.2 ? 0.65 : 0.2) ? 'market' : 'main', length: L });
     p.vehicles = parkVehicles(p, r.child('park'));
   }
-  plans.set(key, p);
+  plans.set(ck, p);
   if (plans.size > 400) plans.delete(plans.keys().next().value);
   return p;
 }
@@ -69,8 +97,17 @@ export function groundAt(world, x, z) {
     return 0.15;
   }
   if (p.zone === 'jungle') return jungleHeight(x, z);
+  if (p.zone === 'country') return countryHeight(x, z);
   if (p.zone === 'beach' || p.zone === 'sea') return beachHeight(z);
   return 0;
+}
+// open country: flat where it meets the outskirts, then long low swells; the tracks stay level
+export function countryHeight(x, z) {
+  const x0 = (CORE.i[0] - EDGE_R - 0.5) * PX, x1 = (CORE.i[1] + EDGE_R + 0.5) * PX, z0 = (CORE.j[0] - EDGE_R - 0.5) * PZ, z1 = (CORE.j[1] + EDGE_R + 0.5) * PZ;
+  const out = Math.max(x0 - x, x - x1, z0 - z, z - z1, 0), rise = THREE.MathUtils.smoothstep(out, 4, 45);
+  const h = Math.sin(x * 0.021 + 1.3) * 0.9 + Math.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8;
+  const track = Math.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 10);
+  return 0.12 + Math.max(0, h) * rise * (1 - track * 0.9);
 }
 export function jungleHeight(x, z) {
   const edge = THREE.MathUtils.smoothstep(-(x - (JUNGLE_I + 0.5) * PX), 0, 30);          // flat where it meets the city
@@ -126,7 +163,7 @@ export function buildCityFull(p, world, { night = false } = {}) {
   const g = buildStreet(p.st, { skyline: false, ext: CW / 2, walkExt: ZW, night });
   const extra = new THREE.Group();
   crossRoad(extra, p, planChunk(world, p.i + 1, p.j).zone === 'city' ? planChunk(world, p.i + 1, p.j) : null);
-  yards(extra, p);
+  if (!p.edge) yards(extra, p);
   g.add(bake(extra)); extra.traverse(o => o.geometry?.dispose());
   return g;
 }

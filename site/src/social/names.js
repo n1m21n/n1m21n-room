@@ -1,74 +1,90 @@
-// Mumbai's communities as a naming and culture kit: language, faith mix, surnames, given names by sex.
-// Weights are rough shares of the city's home languages (2011 census order: Marathi, Hindi, Urdu, Gujarati, then the
-// smaller ones) and are a culture knob, not a claim about any one street. Names are common, everyday names only.
-// Occupation, money and temperament never depend on the community: only names, faith and festivals do.
+// Invented nations, each with its own made-up language: one seed and one phonology give its name, its people's given
+// and family names, its towns, its currency, its beliefs and their festivals. Nothing here is a real country, place,
+// language or faith. More nations later = more rows in NATIONS (a mixed town picks people from several of them).
+// Within a nation, home regions shift the sound a little, so a family's name hints where it came from.
+// Occupation, money and temperament never depend on nation, region or belief: only names, beliefs and festivals do.
+import { rng, childSeed, toSeed } from '../world/seed.js';
 
-export const COMMUNITIES = {
-  marathi: {
-    w: 0.34, lang: 'Marathi', faith: { hindu: 0.86, buddhist: 0.12, jain: 0.02 },
-    family: ['Patil', 'Jadhav', 'Pawar', 'Shinde', 'Kulkarni', 'Deshmukh', 'Gaikwad', 'More', 'Salunkhe', 'Kamble', 'Bhosale', 'Joshi', 'Sawant', 'Chavan', 'Naik', 'Kadam', 'Mane', 'Gokhale'],
-    m: ['Aditya', 'Rohan', 'Sachin', 'Rahul', 'Prasad', 'Mahesh', 'Ganesh', 'Vinayak', 'Omkar', 'Tushar', 'Ajinkya', 'Siddharth', 'Nikhil', 'Sameer', 'Amol', 'Kedar', 'Sanket', 'Vishal', 'Pranav', 'Yash', 'Shrikant', 'Datta', 'Vasant', 'Sudhir'],
-    f: ['Sneha', 'Pooja', 'Sayali', 'Snehal', 'Ashwini', 'Madhuri', 'Shweta', 'Prajakta', 'Rutuja', 'Aarti', 'Vaishali', 'Manasi', 'Gauri', 'Komal', 'Sonali', 'Ketaki', 'Mrunal', 'Shraddha', 'Anuja', 'Pallavi', 'Sunanda', 'Lata', 'Shobha', 'Usha'],
-  },
-  hindi: {
-    w: 0.20, lang: 'Hindi', faith: { hindu: 1 },
-    family: ['Yadav', 'Mishra', 'Pandey', 'Tiwari', 'Gupta', 'Singh', 'Verma', 'Dubey', 'Shukla', 'Chaurasia', 'Prajapati', 'Maurya', 'Upadhyay', 'Jaiswal'],
-    m: ['Rakesh', 'Suresh', 'Manoj', 'Ajay', 'Vikas', 'Pankaj', 'Santosh', 'Ravi', 'Deepak', 'Anil', 'Arvind', 'Saurabh', 'Ankit', 'Rajesh', 'Vivek', 'Abhishek', 'Shivam', 'Aman', 'Ramesh', 'Dinesh'],
-    f: ['Sunita', 'Rekha', 'Anita', 'Kiran', 'Neha', 'Priya', 'Sapna', 'Rani', 'Kavita', 'Poonam', 'Shalini', 'Nisha', 'Ritu', 'Anjali', 'Pinki', 'Khushboo', 'Sakshi', 'Divya', 'Kamla', 'Savitri'],
-  },
-  muslim: {
-    w: 0.17, lang: 'Urdu', faith: { muslim: 1 },
-    family: ['Shaikh', 'Khan', 'Ansari', 'Qureshi', 'Siddiqui', 'Sayyed', 'Pathan', 'Mulla', 'Momin', 'Kazi', 'Chaudhary', 'Mirza'],
-    m: ['Imran', 'Salman', 'Arif', 'Faisal', 'Irfan', 'Javed', 'Zubair', 'Sohail', 'Asif', 'Aamir', 'Danish', 'Rehan', 'Sameer', 'Junaid', 'Fahad', 'Altaf', 'Shahid', 'Ayaan', 'Yusuf', 'Rafiq'],
-    f: ['Ayesha', 'Fatima', 'Zainab', 'Sana', 'Nazia', 'Shabana', 'Rukhsar', 'Heena', 'Farah', 'Mehreen', 'Saba', 'Nasreen', 'Shaista', 'Uzma', 'Afreen', 'Zoya', 'Alina', 'Tabassum', 'Zubeida', 'Rehana'],
-  },
-  gujarati: {
-    w: 0.11, lang: 'Gujarati', faith: { hindu: 0.7, jain: 0.3 },
-    family: ['Shah', 'Mehta', 'Desai', 'Patel', 'Parikh', 'Doshi', 'Gandhi', 'Trivedi', 'Vora', 'Sheth', 'Bhatt', 'Kothari', 'Thakkar', 'Dalal'],
-    m: ['Hitesh', 'Jignesh', 'Ketan', 'Paresh', 'Nilesh', 'Bhavesh', 'Dhaval', 'Harsh', 'Parth', 'Chirag', 'Kunal', 'Mehul', 'Viral', 'Jay', 'Darshan', 'Kalpesh', 'Pratik', 'Rushabh', 'Kantilal', 'Mukesh'],
-    f: ['Hetal', 'Krupa', 'Bhavna', 'Nidhi', 'Dhara', 'Jinal', 'Kinjal', 'Foram', 'Riddhi', 'Payal', 'Mansi', 'Trupti', 'Hiral', 'Urvi', 'Khushi', 'Janvi', 'Zalak', 'Pooja', 'Hansa', 'Jyoti'],
-  },
-  south: {
-    w: 0.07, lang: 'Tamil', faith: { hindu: 0.9, christian: 0.1 },
-    family: ['Iyer', 'Pillai', 'Nair', 'Menon', 'Reddy', 'Rao', 'Shetty', 'Krishnan', 'Subramanian', 'Raman', 'Naidu', 'Kamath'],
-    m: ['Karthik', 'Suresh', 'Ganesh', 'Arjun', 'Vijay', 'Prakash', 'Srinivas', 'Venkat', 'Hari', 'Ramesh', 'Balaji', 'Aravind', 'Naveen', 'Sanjay', 'Mohan', 'Kiran', 'Anand', 'Rajiv'],
-    f: ['Lakshmi', 'Priya', 'Divya', 'Meena', 'Revathi', 'Kavya', 'Anusha', 'Shruti', 'Deepa', 'Gayathri', 'Sangeetha', 'Radha', 'Vidya', 'Aishwarya', 'Keerthi', 'Nandini', 'Sowmya', 'Janani'],
-  },
-  catholic: {
-    w: 0.05, lang: 'Konkani', faith: { christian: 1 },
-    family: ["D'Souza", 'Fernandes', 'Pereira', 'Rodrigues', "D'Mello", 'Gonsalves', 'Pinto', 'Lobo', 'Dias', 'Almeida', 'Coutinho', 'Mascarenhas'],
-    m: ['Joseph', 'Anthony', 'Francis', 'Peter', 'Allan', 'Glen', 'Clive', 'Neil', 'Brian', 'Kevin', 'Lloyd', 'Jerome', 'Ryan', 'Dominic', 'Elton', 'Joel', 'Savio', 'Mark'],
-    f: ['Maria', 'Agnes', 'Sharon', 'Gloria', 'Rita', 'Lavina', 'Fiona', 'Natasha', 'Carol', 'Melissa', 'Jennifer', 'Sheryl', 'Anita', 'Celine', 'Leona', 'Rhea', 'Tanya', 'Bianca'],
-  },
-  punjabi: {
-    w: 0.03, lang: 'Punjabi', faith: { sikh: 0.55, hindu: 0.45 },
-    family: ['Gill', 'Sandhu', 'Malhotra', 'Kapoor', 'Arora', 'Khanna', 'Sethi', 'Bedi', 'Ahuja', 'Chopra', 'Grewal', 'Bajwa'],
-    m: ['Harpreet', 'Gurpreet', 'Manpreet', 'Jaspal', 'Rajinder', 'Kuldeep', 'Navdeep', 'Arjun', 'Karan', 'Rohit', 'Varun', 'Tejinder', 'Balwinder', 'Inder', 'Sahil', 'Ishaan'],
-    f: ['Harleen', 'Jaspreet', 'Manjeet', 'Simran', 'Navneet', 'Gurleen', 'Rupinder', 'Parminder', 'Ritika', 'Mehak', 'Tanvi', 'Isha', 'Sukhmani', 'Jasleen', 'Prabhjot', 'Noor'],
-  },
-  bengali: {
-    w: 0.02, lang: 'Bengali', faith: { hindu: 1 },
-    family: ['Banerjee', 'Chatterjee', 'Mukherjee', 'Das', 'Ghosh', 'Bose', 'Sen', 'Roy', 'Dutta', 'Bhattacharya', 'Sarkar', 'Mitra'],
-    m: ['Arnab', 'Sourav', 'Debashish', 'Abhijit', 'Subhajit', 'Anirban', 'Partha', 'Rajat', 'Sayan', 'Tanmoy', 'Indranil', 'Ritwik'],
-    f: ['Moumita', 'Sharmila', 'Ananya', 'Rituparna', 'Shreya', 'Paromita', 'Debjani', 'Sohini', 'Tanushree', 'Madhumita', 'Ishita', 'Rimjhim'],
-  },
-  parsi: {
-    w: 0.01, lang: 'Gujarati', faith: { zoroastrian: 1 },
-    family: ['Irani', 'Mistry', 'Wadia', 'Engineer', 'Contractor', 'Daruwalla', 'Bharucha', 'Batliwala'],
-    m: ['Cyrus', 'Rustom', 'Darius', 'Jehangir', 'Farhad', 'Zubin', 'Kaizad', 'Xerxes'],
-    f: ['Shirin', 'Roshan', 'Perizad', 'Delnaz', 'Zenobia', 'Freny', 'Kashmira', 'Dilnavaz'],
+export const NATIONS = {
+  ostrel: {
+    seed: 'nation:ostrel',
+    // the sound of the language: syllable onsets, vowels, codas, with how often each appears
+    phon: {
+      on: { '': 3, b: 2, d: 3, f: 1, g: 1, h: 2, k: 3, l: 4, m: 3, n: 3, r: 3, s: 3, t: 3, v: 3, z: 1, th: 2, sk: 1, vr: 1, dr: 1, tl: 0.5, y: 1 },
+      vo: { a: 5, e: 4, i: 3, o: 4, u: 2, ae: 1, ei: 1, ou: 1, y: 1 },
+      co: { '': 8, n: 3, r: 3, l: 3, s: 2, th: 1, m: 1, sk: 0.5, v: 1 },
+    },
+    endM: ['en', 'ar', 'oth', 'ul', 'im', 'ek', 'o', 'is'],
+    endF: ['a', 'ie', 'ell', 'yn', 'ae', 'esse', 'ira', 'ue'],
+    endFam: ['esk', 'oval', 'ven', 'ith', 'auro', 'ard', 'emme', 'ulv'],
+    endPlace: ['ost', 'avel', 'enn', 'orra', 'ive', 'umbar'],
+    regions: { coast: { w: 0.4, on: { s: 2, l: 2 } }, hill: { w: 0.25, on: { k: 2, th: 2, sk: 1 } }, river: { w: 0.2, on: { v: 2, m: 2, n: 1 } }, north: { w: 0.15, on: { dr: 2, vr: 2, h: 1 } } },
+    // beliefs: two traditions and none. share = of the founders; each later adult may leave it (ERA.secular)
+    beliefs: [
+      { id: 'b1', share: 0.6, kinds: ['lights', 'harvest', 'remembrance'] },
+      { id: 'b2', share: 0.3, kinds: ['fast', 'water', 'procession'] },
+    ],
   },
 };
-export const COMMUNITY_W = Object.fromEntries(Object.entries(COMMUNITIES).map(([k, c]) => [k, c.w]));
 
-// festivals each faith keeps (the hooks schedules and moods use later); everyone shares the city's big public ones
-export const FESTIVALS = {
-  hindu: ['Ganeshotsav', 'Diwali', 'Holi', 'Navratri', 'Gudi Padwa'],
-  buddhist: ['Buddha Purnima', 'Dhamma Chakra Day'],
-  jain: ['Paryushan', 'Mahavir Jayanti', 'Diwali'],
-  muslim: ['Eid al-Fitr', 'Eid al-Adha', 'Ramzan', 'Muharram'],
-  christian: ['Christmas', 'Easter', 'Mount Mary Feast'],
-  sikh: ['Gurpurab', 'Baisakhi', 'Lohri'],
-  zoroastrian: ['Navroz', 'Khordad Sal'],
-  city: ['Ganeshotsav', 'Diwali', 'Holi', 'New Year', 'Independence Day'],
-};
+const pickW = (r, w) => r.weighted(w);
+const merge = (a, b) => { const o = { ...a }; for (const k in b || {}) o[k] = (o[k] || 0) + b[k]; return o; };
+const cap = s => s[0].toUpperCase() + s.slice(1);
+
+function syllable(r, ph, on) { return pickW(r, on) + pickW(r, ph.vo) + pickW(r, ph.co); }
+function word(r, ph, on, n) {
+  let w = '';
+  for (let k = 0; k < n; k++) w += syllable(r, ph, on);
+  return w.replace(/(.)\1\1/g, '$1$1').replace(/([aeiouy]{3,})/g, m => m.slice(0, 2));
+}
+const ONSET2 = /^(th|sk|vr|dr|tl|sh|[^aeiouy][aeiouy]|[aeiouy])/;
+const okWord = (w, max = 9) => w.length >= 3 && w.length <= max && ONSET2.test(w) && !/[^aeiouy]{3}/.test(w) && !/(.)\1/.test(w);
+function coin(r, ph, on, syl, end, seen, max = 9) {
+  for (let t = 0; t < 40; t++) {
+    let w = word(r, ph, on, syl());
+    if (end) w = w.replace(/[aeiouy]+$/, '') + r.pick(end);
+    w = w.replace(/([^aeiouy])\1/g, '$1');
+    if (okWord(w, max) && !seen.has(w)) { seen.add(w); return cap(w); }
+  }
+  return null;
+}
+// Zipf popularity: a few names are common, most are rare, like real name lists
+const zipf = list => Object.fromEntries(list.map((n, i) => [n, 1 / (i + 1) ** 0.9]));
+
+const LEX = new Map();
+export function lexicon(nationId = 'ostrel') {
+  if (LEX.has(nationId)) return LEX.get(nationId);
+  const N = NATIONS[nationId], r = rng(childSeed(toSeed(N.seed), 'lex')), ph = N.phon, seen = new Set();
+  const syl = () => r.weighted({ 1: 3, 2: 5 });
+  const L = { id: nationId, regions: {}, beliefs: {} };
+  L.name = coin(r, ph, ph.on, () => 2, ['ia', 'ell', 'orn'], seen);
+  L.people = L.name.replace(/(ia|ell|orn)$/, '') + 'ish';
+  L.lang = L.name.replace(/(ia|ell|orn)$/, '') + 'i';
+  L.currency = { one: coin(r, ph, ph.on, () => 1, null, seen).toLowerCase(), many: null };
+  L.currency.many = L.currency.one + 's';
+  for (const [rid, R] of Object.entries(N.regions)) {
+    const on = merge(ph.on, R.on), rr = r.child(rid);
+    const list = (n, end, max) => { const o = []; while (o.length < n) { const w = coin(rr, ph, on, syl, end, seen, max); if (w) o.push(w); } return o; };
+    L.regions[rid] = { w: R.w, m: zipf(list(40, N.endM, 7)), f: zipf(list(40, N.endF, 7)), family: zipf(list(30, N.endFam, 9)) };
+  }
+  const MONTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
+  for (const b of N.beliefs) {
+    const rb = r.child(b.id), nm = coin(rb, ph, ph.on, () => 2, null, seen);
+    L.beliefs[b.id] = { id: b.id, name: `the ${nm} way`, share: b.share, festivals: b.kinds.map(kind => ({ name: coin(rb, ph, ph.on, () => 2, null, seen), kind, month: rb.pick(MONTHS), days: kind === 'fast' ? 20 : rb.int(1, 3) })) };
+  }
+  L.beliefs.none = { id: 'none', name: 'no belief', share: 1 - N.beliefs.reduce((s, b) => s + b.share, 0), festivals: [] };
+  L.public = [{ name: 'New Year', kind: 'new year', month: 1, days: 1 }, { name: coin(r, ph, ph.on, () => 2, null, seen) + ' Day', kind: 'national', month: r.pick(MONTHS), days: 1 }];
+  LEX.set(nationId, L);
+  return L;
+}
+
+// a town's own name and founding day, from the nation's sound and the town seed
+export function townName(nationId, seed) {
+  const N = NATIONS[nationId], r = rng(childSeed(toSeed(seed), 'townname')), seen = new Set();
+  return coin(r, N.phon, N.phon.on, () => r.int(1, 2), N.endPlace, seen);
+}
+export const regionW = L => Object.fromEntries(Object.entries(L.regions).map(([k, v]) => [k, v.w]));
+export const beliefW = L => Object.fromEntries(Object.entries(L.beliefs).map(([k, v]) => [k, v.share]));
+export function festivalsOf(L, belief, town) {
+  return [...(L.beliefs[belief]?.festivals || []), ...L.public, ...(town ? [{ name: `${town} Founding`, kind: 'town', month: 6, days: 1 }] : [])];
+}

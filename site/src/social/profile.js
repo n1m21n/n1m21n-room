@@ -2,7 +2,7 @@
 // day sim (plan 07 Tier 0-2). Same seed, same profile. Nothing here depends on community except festivals and food.
 //   profile(T, p) -> { archetype, wake, needs{}, mood{v,a,stress}, concerns[], festivals[], role }
 import { ageOf, householdOf } from './town.js';
-import { FESTIVALS } from './names.js';
+import { festivalsOf } from './names.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -10,6 +10,7 @@ export function archetypeOf(T, p) {
   const a = ageOf(T, p);
   if (a < 5) return 'small child';
   if (!p.eduDone) return a < 18 ? 'school' : 'college';
+  if (p.study > T.year) return 'college';                               // rare: an adult back at study
   if (p.occ === 'owner' || (p.biz != null && T.biz[p.biz].open && T.biz[p.biz].site)) return 'shopkeeper';
   if (p.occ === 'retired') return 'retired';
   if (p.care > T.year) return 'carer';
@@ -42,7 +43,7 @@ export function profile(T, p) {
   const t = p.traits, a = ageOf(T, p), h = householdOf(T, p), arch = archetypeOf(T, p);
   const ms = h ? h.members.size : 1;
   const perHead = h ? (h.money + [...h.members].reduce((s, id) => s + T.people[id].inc, 0)) / ms : 0;
-  const secure = clamp(perHead / 6e5);
+  const secure = clamp(perHead / 75e3);
   const concerns = concernsOf(T, p);
   const needs = {
     social: +(0.3 + 0.6 * t.E * (1 - 0.3 * (ms > 4))).toFixed(2),          // a full house fills the social need at home
@@ -50,7 +51,7 @@ export function profile(T, p) {
     novelty: +(0.2 + 0.6 * t.O * (a < 40 ? 1 : 0.7)).toFixed(2),
     order: +(0.2 + 0.6 * t.C).toFixed(2),
     care: +(0.2 + 0.6 * t.A + 0.2 * (p.kids.length > 0)).toFixed(2),
-    faith: +(clamp(0.2 + 0.012 * a)).toFixed(2),
+    faith: +(p.faith === 'none' ? 0.05 : clamp(0.2 + 0.012 * a)).toFixed(2),
   };
   const mood = {
     v: +clamp(0.55 + 0.2 * secure - 0.25 * t.N - 0.06 * concerns.length + (p.spouse != null ? 0.05 : 0)).toFixed(2),
@@ -59,5 +60,5 @@ export function profile(T, p) {
   };
   const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 : arch === 'shopkeeper' ? 6.5 : a < 25 ? 8 : 7;
   const role = p.spouse != null ? (h && [...h.members].some(id => ageOf(T, T.people[id]) > a + 18) ? 'married child' : 'head') : a < 18 ? 'child' : 'single';
-  return { archetype: arch, wake, needs, mood, concerns, festivals: [...new Set([...(FESTIVALS[p.faith] || []), ...FESTIVALS.city])], role };
+  return { archetype: arch, wake, needs, mood, concerns, festivals: festivalsOf(T.lex, p.faith, T.name).map(f => f.name), role };
 }

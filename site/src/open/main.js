@@ -14,8 +14,9 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
-import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids } from './citygen.js';
-import { planNature, natureSolids, buildNature, makeSea } from './nature.js';
+import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots } from './citygen.js';
+import { planNature, natureSolids, buildNature, makeSea, buildLaneLand, laneSolids } from './nature.js';
+import { makeTown } from '../social/town.js';
 import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
 import { makeLife } from './life.js';
@@ -25,6 +26,9 @@ const Q = new URLSearchParams(location.search);
 // tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
 const TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
+// the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
+const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
+setPlots(WORLD, TOWN.map.plots);
 const canvas = document.getElementById('c'), hudL = document.getElementById('hudL'), hudR = document.getElementById('hudR'), hint = document.getElementById('hint'), toast = document.getElementById('toast');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : 1.5);
@@ -85,8 +89,8 @@ let crowdBase = null;
 const distToChunk = (p, x, z) => Math.hypot(Math.max(0, Math.abs(x - p.x) - PX / 2), Math.max(0, Math.abs(z - p.z) - PZ / 2));
 function solidsOf(p) {
   if (p.solids) return p.solids;
-  if (p.zone === 'city') p.solids = citySolids(p);
-  else if (p.zone === 'beach' || p.zone === 'jungle') { p.items = planNature(p); p.solids = natureSolids(p, p.items); }
+  if (p.zone === 'city') p.solids = p.edge ? [...citySolids(p), ...laneSolids(p)] : citySolids(p);
+  else if (p.zone === 'beach' || p.zone === 'jungle' || p.zone === 'country') { p.items = planNature(p); p.solids = natureSolids(p, p.items); }
   else p.solids = [];
   return p.solids;
 }
@@ -149,6 +153,7 @@ function buildChunk(p, lod) {
   solidsOf(p);
   if (p.zone === 'city') {
     c.g = lod === 'full' ? buildCityFull(p, WORLD, { night: isNight }) : buildCityFar(p, WORLD);
+    if (p.edge && lod === 'full') c.g.add(buildLaneLand(p));
     c.g.position.set(p.x, 0, p.z);
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   } else {
@@ -474,7 +479,7 @@ function nearOf(x, z) {
   const sea = THREE.MathUtils.clamp(1 - (SHORE_Z - z) / 45, 0, 1), jungle = THREE.MathUtils.clamp((-3.5 * PX - x) / 30 + 0.5, 0, 1);
   return { city: city * (1 - jungle), sea, jungle };
 }
-function surfaceAt(x, z) { if (inside) return 'floor'; const zn = zoneOf(...chunkOf(x, z)); if (H.swim) return 'water'; if (zn === 'beach' && z > BEACH_Z0 + 14) return groundAt(WORLD, x, z) < SEA_Y ? 'water' : 'sand'; if (zn === 'jungle') return 'grass'; return 'stone'; }
+function surfaceAt(x, z) { if (inside) return 'floor'; const zn = zoneOf(...chunkOf(x, z)); if (H.swim) return 'water'; if (zn === 'beach' && z > BEACH_Z0 + 14) return groundAt(WORLD, x, z) < SEA_Y ? 'water' : 'sand'; if (zn === 'jungle' || zn === 'country') return 'grass'; return 'stone'; }
 function activity(m) {
   if (ride) return Math.abs(ride.v) < 0.3 ? null : ride.live.ride === 'bicycle' ? 'cycle' : ride.live.ride === 'car' ? 'drive' : 'motor_ride';
   if (H.swim) return 'swim';
@@ -485,6 +490,7 @@ function activity(m) {
   if (inside) return 'visit_flat';
   const zn = zoneOf(...chunkOf(H.pos.x, H.pos.z));
   if (zn === 'jungle') return 'jungle';
+  if (zn === 'country') return 'country_walk';
   if (zn === 'beach' && H.pos.z > BEACH_Z0 + 14) return 'beach';
   if (m.run && m.moving) return 'run';
   if (zn === 'city' && !m.moving && nearShop()) return 'shop';
@@ -585,7 +591,7 @@ const world = window.world = {
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   // run the loop n frames at a fixed step (headless renders are slow; the sim must not skip)
   step(n = 1, dt = 1 / 30, draw = true) { drawFrame = draw; for (let k = 0; k < n; k++) { clock.getDelta = () => dt; frame(); } clock.getDelta = THREE.Clock.prototype.getDelta; drawFrame = true; },
-  K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf,
+  K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf, town: TOWN,
   nearestVehicle, nearestDoor, solidsNear, groundAt: (x, z) => groundAt(WORLD, x, z),
   look: setLook,
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },

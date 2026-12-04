@@ -1541,6 +1541,37 @@ export const ACTIVITIES = {
    "anxious": 1
   },
   "world": "open"
+ },
+ "country_walk": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "leisure",
+  "label": "Walk in the country",
+  "rewards": {
+   "fun": 0.3,
+   "curiosity": 0.35,
+   "comfort": 0.2
+  },
+  "drain": {
+   "stress": 0.0066,
+   "energy": 0.00144
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 30,
+  "spread": 0.5,
+  "intensity": "walkSpeed",
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "calm": 1.2,
+   "content": 1.1,
+   "curious": 0.8
+  },
+  "world": "open"
  }
 };
 export const STATION_AFFORDANCES = {

@@ -333,6 +333,13 @@
    "energy": -55,
    "stress": -35,
    "hygiene": -15
+  },
+  "country_walk": {
+   "fun": 30,
+   "curiosity": 35,
+   "stress": -55,
+   "energy": -12,
+   "comfort": 20
   }
  },
  "sources": {

@@ -5,13 +5,17 @@
 //   kin         no blood kin up to second cousins married; spouses symmetric; mothers 18..45 at birth; one spouse
 //   trees       three-generation families exist; family names follow the father
 //   money       inside money == net of every outside account, to the rupee
+//   life        invented names only; jobs balanced; businesses within demand; adult students rare
+//   land        the town grows onto outskirts plots over the decades; the world stands the same building there
 //   graph       clusters and social scores for everyone; families sit inside clusters
 //   mc          N seeds: distributions and quirk flags (collapse, runaway money, no marriages, empty shops)
 import { makeTown, alive, ageOf, insideMoney, outsideNet } from '../src/social/town.js';
 import { marriageBlocked, blood } from '../src/social/kin.js';
 import { ties, clusters, scores } from '../src/social/graph.js';
-import { profile } from '../src/social/profile.js';
-import { hash32 } from '../src/world/seed.js';
+import { profile, archetypeOf } from '../src/social/profile.js';
+import { BUSINESSES, OCCUPATIONS } from '../src/social/kit.js';
+import { hash32, toSeed } from '../src/world/seed.js';
+import { planChunk, setPlots } from '../src/open/citygen.js';
 
 let fails = 0, passes = 0;
 const ok = (c, m) => { if (c) passes++; else { fails++; console.log('FAIL', m); } };
@@ -46,6 +50,24 @@ function check(T, tag) {
   ok(three.length >= 5, `${pre} only ${three.length} people with a living grandparent in town`);
   // money
   ok(Math.abs(insideMoney(T) - outsideNet(T)) < 1, `${pre} books off by ${insideMoney(T) - outsideNet(T)}`);
+  // life: names come from the invented nation; jobs and shops balanced; odd cases rare
+  const known = new Set(Object.values(T.lex.regions).flatMap(g => [...Object.keys(g.m), ...Object.keys(g.f), ...Object.keys(g.family)]));
+  ok(P.every(p => known.has(p.given) && known.has(p.family)), `${pre} a name outside the nation's lexicon`);
+  ok(T.name && !known.has(T.name), `${pre} town name ${T.name}`);
+  const workers = P.filter(p => p.occ && !['retired', 'owner'].includes(p.occ)), share = {};
+  for (const p of workers) share[p.occ] = (share[p.occ] || 0) + 1 / workers.length;
+  ok(Math.max(...Object.values(share)) < 0.25, `${pre} one job holds ${(Math.max(...Object.values(share)) * 100) | 0}% of workers`);
+  const low = workers.filter(p => OCCUPATIONS[p.occ]?.edu === 0).length / workers.length;
+  ok(low > 0.2 && low < 0.65, `${pre} unskilled share ${low.toFixed(2)}`);
+  for (const k in BUSINESSES) { const n = T.biz.filter(b => b.open && b.kind === k).length; ok(n <= Math.ceil(P.length * BUSINESSES[k].perK / 1000) + 1, `${pre} ${n} ${k} for ${P.length} people`); }
+  const oldStudents = P.filter(p => ageOf(T, p) >= 30 && archetypeOf(T, p) === 'college').length;
+  ok(oldStudents <= Math.max(2, P.length * 0.012), `${pre} ${oldStudents} students over 30`);
+  const lostFaith = P.filter(p => p.faith === 'none').length / P.length;
+  ok(lostFaith > 0.03 && lostFaith < 0.35, `${pre} no-belief share ${lostFaith.toFixed(2)}`);
+  // land: growth onto open plots, spread over time, with open land left
+  const used = T.map.plots.filter(x => x.use), decades = new Set(used.map(x => Math.floor(x.built / 10)));
+  ok(used.length >= 6 && used.length < T.map.plots.length * 0.5, `${pre} ${used.length} of ${T.map.plots.length} plots built`);
+  ok(decades.size >= 3, `${pre} plots built in only ${decades.size} decades`);
   // graph
   const G = ties(T), C = clusters(T, G), S = scores(T, G);
   ok(C.size === P.length && S.size === P.length, `${pre} graph misses people`);
@@ -66,6 +88,13 @@ ok(fp(A) === fp(B), 'same seed, different town');
 ok(fp(A) !== fp(Cc), 'different seeds, same town');
 ok(ms < 3000, `60 years took ${ms} ms`);
 check(A, 'n1m21n');
+{ // the world reads the town's plots: every built plot is a lot on its lane, with the same building
+  setPlots(A.world, A.map.plots);
+  let n = 0, same = 0;
+  for (const pl of A.map.plots.filter(x => x.use)) { const p = planChunk(A.world, ...pl.chunk), lot = p.st.lots.find(l => l.plot === pl.key); n++; if (lot && lot.use === pl.use && A.map.homes.some(h => h.key.startsWith(pl.key + ':') && h.building === lot.b.kind)) same++; }
+  ok(n > 0 && same === n, `world shows ${same} of ${n} built plots`);
+  setPlots(A.world, []);
+}
 
 // Monte Carlo over seeds: distributions and quirks
 const rows = [];
