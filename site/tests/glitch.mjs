@@ -70,7 +70,10 @@ function installProbe() {
       if ((a.cur ?? a.v) > 25) add('speed', `a ${a.ride} doing ${(a.cur ?? a.v).toFixed(0)} m/s`);
       const key = a.m.uuid, h = hist(key, pa.x, pa.z, 100);
       const far = Math.hypot(pa.x - H.pos.x, pa.z - H.pos.z) > 12 && !(W.ride && Math.hypot(pa.x - W.ride.live.g.position.x, pa.z - W.ride.live.g.position.z) < 12);
-      if (far && h.length >= 90 && G.t - h[0][0] > 2.9 && Math.hypot(pa.x - h[0][1], pa.z - h[0][2]) < 0.5) { add('stuck', `a ${a.ride} has not moved for 3 s with nothing in its way`); h.length = 0; }
+      // waiting is allowed: at a red light, in the queue behind another car, for someone crossing
+      const tr = cars[i].c?.traffic, held = (tr?.phase && tr.phase !== 'go' && Math.abs(tr.stopAt(a.dir) - pa.x) < a.len + 4) || cars.some(o => o.t !== a && o.t.lane === a.lane && Math.abs(o.t.m.position.z - pa.z) < 1 && (o.t.m.position.x - pa.x) * a.dir > 0 && (o.t.m.position.x - pa.x) * a.dir < a.len + 6) || (cars[i].c?.people?.onRoad?.().length > 0);
+      if (held) h.length = 0;
+      if (far && !held && h.length >= 90 && G.t - h[0][0] > 2.9 && Math.hypot(pa.x - h[0][1], pa.z - h[0][2]) < 0.5) { add('stuck', `a ${a.ride} has not moved for 3 s with nothing in its way`); h.length = 0; }
     }
     // people: overlap each other, stand in furniture / buildings, stuck, jitter
     if (f % 3 === 0) for (const c of W.chunks.values()) {
@@ -81,6 +84,7 @@ function installProbe() {
         for (let j = i + 1; j < ws.length; j++) { const q = ws[j].p.g.position; if (Math.hypot(p.x - q.x, p.z - q.z) < 0.3) add('person-overlap', `two walkers inside each other at x ${x.toFixed(1)} z ${z.toFixed(1)}`); }
         for (const s of W.solidsNear(x, z)) if (inRect(x, z, s, 0.08)) add('person-overlap', `a walker is inside ${s[4] ? 'a building' : 'street furniture'} at x ${x.toFixed(1)} z ${z.toFixed(1)}`);
         const h = hist(ws[i].p.g.uuid, x, z, 100);
+        if (ws[i].state === 'wait') h.length = 0;                         // waiting at the kerb for the walk light
         if (h.length >= 90 && G.t - h[0][0] > 2.9 && Math.hypot(x - h[0][1], z - h[0][2]) < 0.2) { add('stuck', `a walker has not moved for 3 s`); h.length = 0; }
         if (h.length > 20 && flips(h, 2, 0.02) > 4) add('jitter', `a walker shakes side to side (${flips(h, 2, 0.02)} reversals / s)`);
       }

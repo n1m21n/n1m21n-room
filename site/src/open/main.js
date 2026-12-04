@@ -14,11 +14,14 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
-import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots } from './citygen.js';
+import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
 import { planNature, natureSolids, buildNature, makeSea, buildLaneLand, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf } from '../social/town.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
+import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
+import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
+import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
 import { makeLife } from './life.js';
@@ -69,6 +72,7 @@ const SKY = [  // hour -> [top, horizon]
   [10, C('#6FA9E6'), C('#D6E6F2')], [14, C('#6AA5E4'), C('#D9E7F0')],
   [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
+let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -106,8 +110,8 @@ function solidsOf(p) {
   return p.solids;
 }
 function dispose(c) {
-  for (const k of ['g', 'parked', 'traffic', 'people']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
-  c.g = c.parked = c.traffic = c.people = null;
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
+  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 function bakeParked(c) {
@@ -122,18 +126,57 @@ function bakeParked(c) {
 function makeTraffic(c) {
   const st = c.p.st; if (!st || st.road < 6) return null;
   const r = rng(childSeed(c.p.seed, 'traffic')), cars = [], g = new THREE.Group();
-  const n = r.int(1, 3);
+  const n = r.int(2, 4);
   for (let k = 0; k < n; k++) {
     const dir = k % 2 ? -1 : 1, live = buildVehicle(planVehicle(childSeed(c.p.seed, 't' + k), { kind: r.pick(['hatch', 'sedan', 'taxi', 'van', 'scooter', 'motorbike']) }));
     const baked = bake(live.g); live.g.traverse(m => m.geometry?.dispose());
     const lane = dir * (live.ride === 'car' ? st.road / 4 : st.road / 2 - 0.9);
-    baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : r.range(-0.5, 0.5)) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
+    baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : (k + r.range(0, 0.6)) / n - 0.5) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
     if (BUG === 'flip') baked.rotation.z = Math.PI;
-    cars.push({ m: baked, dir, v: BUG === 'speed' ? 60 : r.range(5, 9), len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride });
+    const d = driverOf(childSeed(c.p.seed, 't' + k), live.ride); if (BUG === 'speed') d.v0 = 60;
+    cars.push({ m: baked, dir, v: BUG === 'speed' ? 60 : d.v0 * 0.7, d, len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride, lane: (dir > 0 ? 'e' : 'w') + (live.ride === 'car' ? 'c' : 't') });
   }
-  if (BUG === 'caroverlap') { const m2 = cars[0].m.clone(); g.add(m2); cars.push({ ...cars[0], m: m2, v: cars[0].v * 0.8 }); }
+  if (BUG === 'caroverlap') { const m2 = cars[0].m.clone(); g.add(m2); cars.push({ ...cars[0], m: m2, v: cars[0].v * 0.8, d: { ...cars[0].d, v0: 60 } }); }
+  // the signal at the zebra: a pelican crossing, a pole at each kerb with car lights facing both ways and a walk light
+  let sig = null, lamps = [];
+  if (st.crossing != null) {
+    sig = signalFor(c.p.seed, st.road, st.kind === 'market' ? 200 : 420);
+    const lamp = col => new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshBasicMaterial({ color: col }));
+    for (const sz of [-1, 1]) {
+      const px = c.p.x + st.crossing + sz * 1.9, pz = c.p.z + sz * (st.road / 2 + 0.45);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 3.1, 8), new THREE.MeshBasicMaterial({ color: '#2B2838' })); pole.position.set(px, 1.7, pz); g.add(pole);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.95, 0.3), new THREE.MeshBasicMaterial({ color: '#141026' })); head.position.set(px, 2.75, pz); g.add(head);
+      const L3 = {};
+      for (const [k, col, y] of [['r', '#E8263F', 3.03], ['a', '#F4A52E', 2.75], ['g', '#2EC46B', 2.47]]) for (const fx of [-1, 1]) { const m = lamp(col); m.position.set(px + fx * 0.16, y, pz); g.add(m); (L3[k] ??= []).push(m); }
+      const walkHead = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.5, 0.26), new THREE.MeshBasicMaterial({ color: '#141026' })); walkHead.position.set(px, 1.75, pz); g.add(walkHead);
+      for (const [k, col, y] of [['wr', '#E8263F', 1.86], ['wg', '#2EC46B', 1.64]]) { const m = lamp(col); m.scale.setScalar(0.8); m.position.set(px, y, pz - sz * 0.14); g.add(m); (L3[k] ??= []).push(m); }
+      lamps.push(L3);
+    }
+    for (const L3 of lamps) for (const k in L3) for (const m of L3[k]) m.userData.col = m.material.color.clone();
+  }
   scene.add(g);
-  return { group: g, cars };
+  return { group: g, cars, sig, lamps, stopAt: dir => c.p.x + st.crossing - dir * 2.4 };
+}
+// one traffic step for a street: IDM on each lane, held at the stop line on amber / red and for anyone on the road
+function stepTraffic(c, dt) {
+  const T = c.traffic, ph = T.sig ? phaseOf(T.sig, simT) : 'go', red = ph !== 'go';
+  for (const L3 of T.lamps) {                                       // lit lamp = full colour, the rest dark
+    const on = { r: ph !== 'go' && ph !== 'amber', a: ph === 'amber', g: ph === 'go', wr: ph !== 'walk', wg: ph === 'walk' };
+    for (const k in L3) for (const m of L3[k]) m.material.color.copy(m.userData.col).multiplyScalar(on[k] ? 1.25 : 0.18);
+  }
+  const walkers = (c.people?.onRoad?.() || []).map(p => ({ x: c.p.x + p.x, z: c.p.z + p.z }));
+  const him = ride ? ride.live.g.position : H.pos;
+  const lanes = {};
+  for (const t of T.cars) (lanes[t.lane] ??= []).push(t);
+  for (const k in lanes) {
+    const cars = lanes[k], dir = cars[0].dir, z = cars[0].m.position.z, obstacles = [];
+    if (!inside && Math.abs(him.z - z) < 1.7 && him.x > cars[0].x0 && him.x < cars[0].x1) obstacles.push({ x: him.x, w: ride ? 2.2 : 0.8 });
+    for (const w of walkers) if (Math.abs(w.z - z) < 1.8) obstacles.push({ x: w.x, w: 0.8 });
+    for (const t of cars) t.x = t.m.position.x;
+    stepLane(cars, dir, cars[0].x0, cars[0].x1, dt, { stop: T.sig ? T.stopAt(dir) : null, red, obstacles });
+    for (const t of cars) t.m.position.x = t.x;
+  }
+  T.phase = ph; return ph;
 }
 let building = 0, isNight = false;                     // full chunks are built lit (windows on) after dark
 function streamChunks(x, z) {
@@ -172,18 +215,48 @@ function buildChunk(p, lod) {
   }
   scene.add(c.g); chunks.set(p.key, c);
 }
+// the town's whereabouts, worked out once per quarter hour
+let crowdKey = '', crowd = null;
+function townCrowd() {
+  const k = `${day}/${Math.floor(hour * 4)}`;
+  if (k !== crowdKey) { crowdKey = k; crowd = crowdAt(TOWN, day, Math.floor(hour * 4) / 4 + 0.125); for (const c of chunks.values()) c.rosterAt = null; }
+  return crowd;
+}
+const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
+const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id });
+function rosterOf(c) {                                  // who of the town is on this core street now
+  if (!c.rosterAt) { c.rosterAt = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'market' ? 10 : 7).map(q => q.id); c.roster = new Set(c.rosterAt); }
+  return c.rosterAt;
+}
 // people: only on the street he is on and its neighbours, built one street at a time
 function streamPeople(x, z) {
   if (!crowdBase) return;
   let n = 0;
   for (const c of chunks.values()) {
-    const near = c.lod === 'full' && c.p.zone === 'city' && distToChunk(c.p, x, z) < 18;
+    const d = distToChunk(c.p, x, z);
+    const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
-      c.people = spawnPeople(c.p.st, crowdBase, { walkers: c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      const town = inCore(c.p) && !BUG;
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { who: rosterOf(c).map(lookPid) } : { walkers: c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; } }
-    } else if (!near && c.people && distToChunk(c.p, x, z) > 40) { scene.remove(c.people.group); c.people = null; }
+    } else if (!near && c.people && d > 40) { scene.remove(c.people.group); c.people = null; }
+    else if (c.people && c.roster && inCore(c.p) && n === 0) {     // the roster moved on: one newcomer per tick, at a street end
+      const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add(lookPid(miss)); n++; }
+    }
+    // households out in nature, on the nature chunks near town
+    const wild = c.p.zone === 'beach' || c.p.zone === 'jungle' || c.p.zone === 'country';
+    if (wild && c.lod === 'full' && d < 30 && n === 0 && c.visitAt !== `${day}/${Math.floor(hour * 4)}`) {
+      if (c.visitors) { scene.remove(c.visitors.group); c.visitors = null; }
+      townCrowd(); c.visitAt = crowdKey;
+      const groups = visitorsOn(TOWN, crowd, c.p.zone, c.p.i, c.p.j, day);
+      if (groups.length) {
+        const hf = c.p.zone === 'beach' ? (x, z) => beachHeight(c.p.z + z) : c.p.zone === 'jungle' ? (x, z) => jungleHeight(c.p.x + x, c.p.z + z) : (x, z) => countryHeight(c.p.x + x, c.p.z + z);
+        c.visitors = spawnVisitors(c.p, c.p.items || [], groups, crowdBase, { ageOf: q => ageOf(TOWN, q), look: q => lookOf(TOWN, q), height: hf });
+        c.visitors.group.position.set(c.p.x, 0, c.p.z); scene.add(c.visitors.group); n++;
+      }
+    } else if (c.visitors && d > 50) { scene.remove(c.visitors.group); c.visitors = null; c.visitAt = null; }
   }
 }
 
@@ -607,7 +680,8 @@ const clock = new THREE.Clock(); let fps = 60, frames = 0, hudT = 0;
 function hud() {
   const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j), zn = inside ? (inside.shop ? `in ${inside.shop.name}` : `${homeHere() || 'inside a ' + inside.lot.b.kind}, floor ${inside.f}`) : p.zone === 'city' ? `${p.st.kind} street ${i},${j}` : p.zone;
   const hh = Math.floor(hour), mm = Math.floor((hour % 1) * 60);
-  hudL.innerHTML = `<b>${zn}</b>  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${fps | 0} fps<br><span class="k">WASD</span> move <span class="k">shift</span> run <span class="k">space</span> jump <span class="k">E</span> use <span class="k">C</span> crawl <span class="k">1-6</span> dance · step · box · kick · crawl · wave <span class="k">M</span> sound`;
+  const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7], kd = kindOfDay(TOWN, day);
+  hudL.innerHTML = `<b>${zn}</b>  ${wd}${kd === 'holiday' ? ' (holiday)' : ''}  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${fps | 0} fps<br><span class="k">WASD</span> move <span class="k">shift</span> run <span class="k">space</span> jump <span class="k">E</span> use <span class="k">C</span> crawl <span class="k">1-6</span> dance · step · box · kick · crawl · wave <span class="k">M</span> sound`;
   const m = life.m, bar = k => `<div class="b"><i style="width:${(m[k] * 100) | 0}%"></i><span>${k}</span></div>`;
   hudR.innerHTML = (life.act ? `<b>${life.label(life.act)}</b>` : '<b>idle</b>') + ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'].map(bar).join('');
   const v = !ride && !inside && nearestVehicle(), d = !ride && !inside && !v && nearestDoor();
@@ -619,7 +693,7 @@ let drawFrame = true;                                  // world.step(n, dt, fals
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
-  hour = (hour + dt * daySpeed) % 24; const night = setSky();
+  simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : walkStep(dt);
@@ -627,13 +701,10 @@ function frame() {
   const focus = ride ? ride.live.g.position : H.pos;
   streamChunks(focus.x, focus.z); streamPeople(focus.x, focus.z);
   for (const c of chunks.values()) {
-    c.people?.update(dt);
-    if (c.traffic) for (const t of c.traffic.cars) {
-      const ahead = (H.pos.x - t.m.position.x) * t.dir, blocked = ahead > 0 && ahead < 6 + t.len && Math.abs(H.pos.z - t.m.position.z) < 1.6;
-      t.cur = (t.cur ?? t.v) + ((blocked ? 0 : t.v) - (t.cur ?? t.v)) * Math.min(1, dt * (blocked ? 4 : 1));
-      t.m.position.x += t.dir * t.cur * dt;
-      if (t.m.position.x > t.x1) t.m.position.x = t.x0; else if (t.m.position.x < t.x0) t.m.position.x = t.x1;
-    }
+    const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
+    c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
+    if (c.traffic) stepTraffic(c, dt);
+    c.visitors?.update(dt);
   }
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
@@ -686,6 +757,7 @@ const world = window.world = {
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
+  setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   // run the loop n frames at a fixed step (headless renders are slow; the sim must not skip)
