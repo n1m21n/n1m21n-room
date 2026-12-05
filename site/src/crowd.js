@@ -380,9 +380,10 @@ function makePerson0(baseScene, P) {
   const SKY = 0.215, SKR = 0.135;                  // skull centre above the head joint, skull radius (model space, metres)
   // the hairstyle: one shell mesh built for this head (creator.js), riding the head
   const hg = hairGeometry(P.hair, P.seed, morph);
-  if (hg) { const m = new THREE.Mesh(hg, toon(hc, { mat: 'hair', shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m); }
+  if (hg) { const m = new THREE.Mesh(hg, toon(hc, { mat: 'hair', shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m);
+    if (hg.userData.streaks) { const st = new THREE.Mesh(hg.userData.streaks, toon(P.hair.hi, { unlit: true })); Object.assign(st.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); st.frustumCulled = false; m.add(st); } }
   const cv = P.hair.cover;
-  if (cv === 'cap') { add(HF, new THREE.SphereGeometry(SKR * 1.12, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.45), C.accent, 0, SKY + 0.01, -0.005); add(HF, new THREE.BoxGeometry(0.2, 0.014, 0.12), C.accent, 0, SKY + 0.065, 0.155, { rot: [-0.12, 0, 0] }); }
+  if (cv === 'cap') { add(HF, new THREE.SphereGeometry(SKR * 1.18, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.47), C.accent, 0, SKY + 0.005, -0.005); add(HF, new THREE.BoxGeometry(0.2, 0.014, 0.12), C.accent, 0, SKY + 0.065, 0.155, { rot: [-0.12, 0, 0] }); }
   if (cv === 'turban') {                           // a wrapped dome: a raised, squashed shell, banded by wraps crossing at the front
     const tc = C.accent;
     add(HF, new THREE.SphereGeometry(SKR * 1.2, 18, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), tc, 0, SKY - 0.005, -0.01, { s: [1.08, 0.95, 1.12], ink: 0.009 });

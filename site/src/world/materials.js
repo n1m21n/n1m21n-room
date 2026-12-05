@@ -39,7 +39,7 @@ export const MATERIALS = {
   paper:     { id: 26, alb: [0.1, 0.9],   rough: 0.95, metal: 0, bump: 0.05, wear: 0.3,  note: 'posters, signs, boxes' },
   fruit:     { id: 27, alb: [0.05, 0.6],  rough: 0.42, metal: 0, bump: 0.08, wear: 0,    note: 'waxy skin: a soft highlight, no marks' },
   food:      { id: 28, alb: [0.15, 0.75], rough: 0.75, metal: 0, bump: 0.3,  wear: 0,    note: 'baked: crumb, crust, icing' },
-  skin:      { id: 29, alb: [0.08, 0.7],  rough: 0.55, metal: 0, bump: 0.05, wear: 0,    note: 'soft sheen, no marks' },
+  skin:      { id: 29, alb: [0.08, 0.7],  rough: 0.68, metal: 0, bump: 0.05, wear: 0,    note: 'soft sheen, no marks' },
   hair:      { id: 30, alb: [0.02, 0.6],  rough: 0.8,  metal: 0, bump: 0.25, wear: 0,    note: 'hair and fur' },
 };
 // people: glTF material name -> material (man.js, crowd.js); hair_hi is a glow

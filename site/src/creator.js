@@ -74,15 +74,15 @@ export const MOUTH = {
 };
 export const HAIR = {      // front / side / back: lowest height the hair reaches (-1 chin .. 1 crown); lock: pointed lock length (m)
   his:       { mesh: 'his' },
-  crop:      { front: 0.5, side: 0.06, back: -0.35, lock: 0.035, spike: 0.6, vol: 0.88, curl: 0.025 },
-  buzz:      { front: 0.55, side: 0.12, back: -0.3, lock: 0, vol: 0.85, curl: 0.006 },
-  sidepart:  { front: 0.36, side: -0.02, back: -0.42, lock: 0.06, spike: 0.25, vol: 0.92, sweep: 0.05, curl: 0.015 },
-  spiky:     { front: 0.55, side: 0.06, back: -0.35, lock: 0.02, vol: 0.88, tufts: 16, tuftLen: 0.075, curl: 0.02 },
-  slick:     { front: 0.62, side: 0.0, back: -0.5, lock: 0, vol: 0.88, curl: 0, quiff: 0.05 },
+  crop:      { front: 0.5, side: 0.06, back: -0.6, lock: 0.035, spike: 0.6, vol: 0.88, curl: 0.025 },
+  buzz:      { front: 0.55, side: 0.12, back: -0.56, lock: 0, vol: 0.85, curl: 0.006 },
+  sidepart:  { front: 0.36, side: -0.02, back: -0.62, lock: 0.06, spike: 0.25, vol: 0.92, sweep: 0.05, curl: 0.015 },
+  spiky:     { front: 0.55, side: 0.06, back: -0.6, lock: 0.02, vol: 0.88, tufts: 16, tuftLen: 0.075, curl: 0.02 },
+  slick:     { front: 0.62, side: 0.0, back: -0.62, lock: 0, vol: 0.88, curl: 0, quiff: 0.05 },
   curly:     { front: 0.42, side: -0.15, back: -0.5, lock: 0.025, vol: 1.0, curl: 0.12, curlF: 3.2 },
   afro:      { front: 0.5, side: -0.3, back: -0.55, lock: 0, vol: 1.38, curl: 0.07, curlF: 4.5 },
-  receding:  { front: 0.8, side: 0.02, back: -0.4, lock: 0.025, vol: 0.88, curl: 0.02, temples: 0.35 },
-  horseshoe: { front: 0.85, side: 0.0, back: -0.45, lock: 0.02, vol: 0.88, curl: 0.03, crown: 0.42 },
+  receding:  { front: 0.8, side: 0.02, back: -0.58, lock: 0.025, vol: 0.88, curl: 0.02, temples: 0.35 },
+  horseshoe: { front: 0.85, side: 0.0, back: -0.58, lock: 0.02, vol: 0.88, curl: 0.03, crown: 0.42 },
   bob:       { front: 0.26, side: -0.82, back: -0.78, lock: 0.02, spike: 0, vol: 1.0, curl: 0.01 },
   long:      { front: 0.3, side: -0.8, back: -0.85, lock: 0.035, spike: 0.4, vol: 0.98, hang: 0.3, curl: 0.012 },
   wavy:      { front: 0.32, side: -0.8, back: -0.85, lock: 0.04, spike: 0.4, vol: 1.02, hang: 0.24, curl: 0.04, wave: 1 },
@@ -90,9 +90,9 @@ export const HAIR = {      // front / side / back: lowest height the hair reache
   ponytail:  { front: 0.38, side: -0.25, back: -0.55, lock: 0, vol: 0.9, curl: 0.008, add: 'ponytail' },
   braid:     { front: 0.34, side: -0.3, back: -0.55, lock: 0, vol: 0.9, curl: 0.008, add: 'braid' },
   bald:      { none: 1 },
-  cap:       { front: 0.5, side: 0.06, back: -0.35, lock: 0.02, vol: 0.88, curl: 0.01, cover: 'cap' },
+  cap:       { front: 0.5, side: 0.06, back: -0.58, lock: 0.02, vol: 0.8, curl: 0.01, cover: 'cap' },
   turban:    { none: 1, cover: 'turban' },
-  topi:      { front: 0.55, side: 0.1, back: -0.3, lock: 0.02, vol: 0.86, curl: 0.01, cover: 'topi' },
+  topi:      { front: 0.55, side: 0.1, back: -0.52, lock: 0.02, vol: 0.72, curl: 0.01, cover: 'topi' },
 };
 export const BODY = {
   slim:    { build: 0.9, belly: 0, shoulders: 0.95, h: 0.01 },
@@ -334,6 +334,19 @@ export function hairGeometry(H, seed, morph) {
   if (H.add === 'ponytail') { put(new THREE.SphereGeometry(0.045, 10, 8), 0, HCEN.y + 0.03, -0.19); put(new THREE.CapsuleGeometry(0.042, 0.2, 4, 8), 0, HCEN.y - 0.1, -0.24, [0.35, 0, 0], [1, 1, 0.8]); }
   if (H.add === 'braid') for (let k = 0; k < 6; k++) put(new THREE.SphereGeometry(0.036 - k * 0.003, 8, 6), (k % 2 ? 0.008 : -0.008), HCEN.y - 0.1 - k * 0.055, -0.17 - k * 0.012, null, [1, 1.25, 0.9]);
   g = mergeGeometries(parts.map(p => { for (const k of Object.keys(p.attributes)) if (k !== 'position' && k !== 'normal') p.deleteAttribute(k); return p.index ? p : p; }));
+  // highlight streaks in his manner (his hair_hi): thin ribbons from the crown down toward the cut, just over the shell
+  const sv = [], si = [], NS = 3 + Math.floor(r() * 3), NP = 12;
+  for (let k = 0; k < NS; k++) {
+    const az0 = (r() < 0.5 ? -1 : 1) * lerp(0.25, 1.7, r()), bend = (r() - 0.5) * 0.5, w = 0.009 + r() * 0.006, base = sv.length / 3;
+    const elEnd = Math.asin(edge(az0)) + 0.12, elTop = H.crown ? Math.asin(H.crown) - 0.05 : lerp(1.05, 1.35, r());
+    for (let i = 0; i < NP; i++) {
+      const t = i / (NP - 1), el = lerp(elTop, elEnd, t), az = az0 + bend * t * t, ww = w * Math.sin(Math.PI * Math.min(1, t * 1.15 + 0.05));
+      const p = at(az, el, 1.018), da = ww / Math.max(0.05, HRAD.x * Math.cos(el)), a = at(az - da, el, 1.018), b = at(az + da, el, 1.018);
+      for (const q of [a, b]) { morph && morph(q); sv.push(q.x, q.y, q.z); }
+      if (i) { const o = base + i * 2; si.push(o - 2, o - 1, o, o - 1, o + 1, o); }
+    }
+  }
+  if (sv.length) { const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sv, 3)); sg.setIndex(si); sg.computeVertexNormals(); g.userData.streaks = sg; }
   return g;
 }
 
