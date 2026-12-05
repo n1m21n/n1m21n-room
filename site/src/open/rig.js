@@ -23,12 +23,21 @@ function reach2(b1, b2, end, t) {
 }
 export function rig(bones, root, h = 1) {
   let ankle = null;                                        // foot bone height over the ground at rest (measured once)
+  const soleOff = {};                                      // the sole under each ankle at rest, in the foot's own frame
   const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
   const rest = () => { for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest); root.position.y = 0; };
   const both = (f) => { f('L', 1); f('R', -1); };
+  // the foot bone's height over the ground at rest, measured once (the pose is kept)
+  const ankleH = () => {
+    if (ankle != null) return ankle; const f = bones.footL; if (!f || !root.parent) return 0.1;
+    const keep = Object.values(bones).map(b => [b, b.quaternion.clone()]), y = root.position.y;
+    rest(); root.updateWorldMatrix(true, true); f.getWorldPosition(_b); root.parent.getWorldPosition(_a); ankle = _b.y - _a.y;
+    both(sd => { const ft = bones['foot' + sd]; if (ft) { ft.getWorldPosition(_b); _b.y -= ankle; soleOff[sd] = ft.worldToLocal(_b.clone()); } });
+    for (const [b, qq] of keep) b.quaternion.copy(qq); root.position.y = y; root.updateWorldMatrix(true, true); return ankle;
+  };
   const R = {
-    set, more, rest,
+    set, more, rest, ankleH,
     // walk (amp <= 1) and run (amp up to 1.8: longer stride, more arm, forward lean)
     walk(ph, amp = 1) {
       const s = Math.sin(ph), c = Math.cos(ph), run = Math.max(0, amp - 1), a = Math.min(1, amp), A = 0.5 * a + 0.25 * run;
@@ -51,20 +60,32 @@ export function rig(bones, root, h = 1) {
     // ground under his body (base); the hips drop to the lower foot (up to 0.3 m) and each leg bends to its own ground.
     // Flat ground: nothing changes. Returns the hip drop.
     feet(probe, base) {
-      const off = {}; let lo = 0;
+      const off = {}; let lo = 0; ankleH();
       both(sd => {
         const f = bones['foot' + sd]; if (!f) return;
         f.updateWorldMatrix(true, false); f.getWorldPosition(_b);
-        const g = probe(_b.x, _b.z, base + 0.5); off[sd] = THREE.MathUtils.clamp((g ?? base) - base, -0.3, 0.45); lo = Math.min(lo, off[sd]);
+        let g = probe(_b.x, _b.z, base + 0.5);
+        if (soleOff[sd]) { f.localToWorld(_t.copy(soleOff[sd])); const gs = probe(_t.x, _t.z, base + 0.5); if (gs != null && (g == null || gs > g)) g = gs; }   // the sole over a step's edge: on the step
+        off[sd] = THREE.MathUtils.clamp((g ?? base) - base, -0.3, 0.45); lo = Math.min(lo, off[sd]);
       });
-      const drop = -lo;
+      const drop = -lo, ak = ankleH();
       if (drop > 0.005) { root.position.y -= drop; root.updateWorldMatrix(true, true); }
+      const want = {};
       both(sd => {
         const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !s2 || !f || off[sd] == null) return;
-        const dy = off[sd] + drop; if (Math.abs(dy) < 0.01) return;
-        f.getWorldPosition(_b); _b.y += dy; reach2(t, s2, f, _b);
+        f.getWorldPosition(_b);
+        // the pose's own lift kept, moved onto this foot's ground; and never under it (the walk's hip bounce would sink the planted foot)
+        want[sd] = Math.max(_b.y + off[sd] + drop, base + off[sd] + ak); if (Math.abs(want[sd] - _b.y) < 0.005) return;
+        _b.y = want[sd]; reach2(t, s2, f, _b);
       });
-      return drop;
+      // a leg folded as far as it goes (the upper foot on a stair while the hips sit down for the lower one): the hips come up
+      // by what it is short, and both legs solve again
+      let short = 0; both(sd => { const f = bones['foot' + sd]; if (f && want[sd] != null) { f.getWorldPosition(_b); short = Math.max(short, want[sd] - _b.y); } });
+      if (short > 0.008) {
+        root.position.y += short; root.updateWorldMatrix(true, true);
+        both(sd => { const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !s2 || !f || want[sd] == null) return; f.getWorldPosition(_b); _b.y = want[sd]; reach2(t, s2, f, _b); });
+      }
+      return drop - Math.max(0, short);
     },
     // in the air: knees up, arms out
     jump(k) {
@@ -122,6 +143,31 @@ export function rig(bones, root, h = 1) {
       });
       root.position.y = -0.52 * h;
     },
+    // crawling over uneven ground (plan 11 P1.5): knees and hands are what touch it. The body rises by the deepest one
+    // (up a kerb), then each hand reaches its own ground (down the far side). probe(x, z, yFrom) -> y. Returns the lift.
+    crawlGround(probe) {
+      root.updateWorldMatrix(true, true); let lift = 0; const g = {};
+      for (const [k, pad] of [['shinL', 0.03], ['shinR', 0.03], ['handL', 0.03], ['handR', 0.03]]) {
+        const b = bones[k]; if (!b) continue; b.getWorldPosition(_b); g[k] = probe(_b.x, _b.z, _b.y + 0.45); lift = Math.max(lift, g[k] + pad - _b.y);
+      }
+      lift = Math.min(lift, 0.45); if (lift > 0.005) { root.position.y += lift; root.updateWorldMatrix(true, true); }
+      // the feet trail behind: a toe that would dig in turns up until the sole clears its ground
+      ankleH();
+      both(sd => {
+        const f = bones['foot' + sd]; if (!f || !soleOff[sd]) return;
+        f.getWorldPosition(_b); const ga = probe(_b.x, _b.z, _b.y + 0.45) + 0.05;       // the ankle itself clear first (the leg bends)
+        if (_b.y < ga) { _b.y = ga; reach2(bones['thigh' + sd], bones['shin' + sd], f, _b); }
+        const sole = () => { f.updateWorldMatrix(true, false); return f.localToWorld(_t.copy(soleOff[sd])); };
+        const p = sole(), y0 = p.y, gy = probe(p.x, p.z, y0 + 0.45) + 0.01; if (y0 >= gy) return;
+        let d = 0.15; more('foot' + sd, d); if (sole().y < y0) { d = -d; more('foot' + sd, 2 * d); }
+        for (let i = 0; i < 10 && sole().y < gy; i++) more('foot' + sd, d);
+      });
+      both(sd => {
+        const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd || g['hand' + sd] == null) return;
+        hd.getWorldPosition(_b); const want = g['hand' + sd] + 0.03; if (Math.abs(want - _b.y) < 0.01) return; _b.y = want; reach2(u, f, hd, _b);
+      });
+      return lift;
+    },
     // hello: the right arm up, the hand rocking
     wave(ph) {
       set('upperarmR', -2.6, 0, -0.35); set('forearmR', 0.5 + 0.25 * Math.sin(ph * 2)); set('handR', 0, 0, 0.4 * Math.sin(ph * 2));
@@ -171,7 +217,7 @@ export function rig(bones, root, h = 1) {
     // chabutra edge lets them hang, a kerb folds the knees up. Returns the hip height reached.
     seated(top, probe, k = 1) {
       const t0 = bones.thighL, fL = bones.footL; if (!t0 || !fL) { R.sit(); return 0; }
-      if (ankle == null) { R.rest(); root.updateWorldMatrix(true, true); fL.getWorldPosition(_b); root.parent.getWorldPosition(_a); ankle = _b.y - _a.y; }
+      ankleH();
       both((sd) => { set('thigh' + sd, 1.5 * k); set('shin' + sd, -1.45 * k); set('foot' + sd, -0.1 * k); set('upperarm' + sd, -0.2 * k, 0, 0.06); set('forearm' + sd, 0.15 + 0.45 * k); set('hand' + sd, -0.1); });
       set('hips', 0, 0, 0); set('spine', 0.06 * k); set('chest', 0.06 * k); set('neck', -0.05 * k); set('head', -0.04 * k);
       root.position.y = 0; root.updateWorldMatrix(true, true);

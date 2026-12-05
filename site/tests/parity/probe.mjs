@@ -16,6 +16,7 @@ export function installParity() {
     for (const g of roots) g.traverse(o => {
       if (!o.isMesh || o.userData.inkOf || isHero(o)) return;
       const m = Array.isArray(o.material) ? o.material[0] : o.material; if (!m || m.side === T.BackSide || m.transparent && m.opacity < 0.5) return;
+      if (o.userData.phys === 'none' || /\|leaf\|/.test(m.userData?.key || '')) return;   // foliage and crops: walked through by design (parts.js: leaf has no box), as in games
       if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
       _s.copy(o.geometry.boundingSphere).applyMatrix4(o.matrixWorld); if (_s.center.distanceTo(c) > _s.radius + r) return;
       if (shown(o)) out.push(o);
@@ -40,16 +41,20 @@ export function installParity() {
     let d = Math.min(up.d, dn ? dn.d : 1e9); for (let k = 2; k < 6; k++) { const h = first(p, DIRS[k], list, 4); if (h && h.back) d = Math.min(d, h.d); }
     return d;
   };
-  // his contact points: soles (ankle less the standing ankle height), knees, hands, hips
+  // his contact points: soles (the standing sole point, carried in the foot's frame), knees, hands, hips
   const B = W.man.bones, pts = {};
   P.points = () => {
     if (P.mw !== W.frames) { W.scene.updateMatrixWorld(); P.mw = W.frames; }
     const g = k => B[k].getWorldPosition(new T.Vector3());
-    pts.soleL = g('footL').sub(_a.set(0, P.ankle, 0)); pts.soleR = g('footR').sub(_a.set(0, P.ankle, 0));
+    pts.soleL = B.footL.localToWorld(P.soleOff.L.clone()); pts.soleR = B.footR.localToWorld(P.soleOff.R.clone());   // turns with the foot (a crawl's foot lies on its top)
     pts.kneeL = g('shinL'); pts.kneeR = g('shinR'); pts.handL = g('handL'); pts.handR = g('handR'); pts.hips = g('hips');
     return pts;
   };
-  P.calibrate = () => { W.hero.updateMatrixWorld(true); P.ankle = (B.footL.getWorldPosition(new T.Vector3()).y + B.footR.getWorldPosition(new T.Vector3()).y) / 2 - W.H.pos.y; return P.ankle; };
+  P.calibrate = () => { for (let i = 0; i < 60 && (Math.abs(W.H.vy || 0) > 1e-3 || W.man.root.position.y > 1e-3 || !W.H.onGround); i++) W.step(1, 1 / 30, false);   // settled: standing still on the ground
+    W.keys.clear(); W.step(2, 1 / 30, false); W.hero.updateMatrixWorld(true); P.ankle = (B.footL.getWorldPosition(new T.Vector3()).y + B.footR.getWorldPosition(new T.Vector3()).y) / 2 - W.H.pos.y;
+    // the sole in each foot's own frame, from the standing pose: straight under the ankle by the ankle height
+    P.soleOff = {}; for (const sd of ['L', 'R']) { const f = B['foot' + sd]; P.soleOff[sd] = f.worldToLocal(f.getWorldPosition(new T.Vector3()).sub(_a.set(0, P.ankle, 0))); }
+    return P.ankle; };
   // one probe: every contact point, the lens, and whether the world hides him
   P.probeNow = () => {
     const ps = P.points(), c = ps.hips, list = P.meshes(c, 2.5); let worst = null;

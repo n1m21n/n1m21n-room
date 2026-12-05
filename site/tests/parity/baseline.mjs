@@ -10,7 +10,7 @@
 //   teleports  per kind of change (door, floor, mount, dismount): his jump and the camera's jump in one frame
 //   shots      the owner's five shots (2026-12-05) rebuilt by script: a picture each + the check that says why it fails
 //
-//   node tests/parity/baseline.mjs [--minutes=10] [--events=200] [--seed=one] [--only=body,landing,...]
+//   node tests/parity/baseline.mjs [--minutes=10] [--events=200] [--seed=one] [--only=body,landing,...] [--out=r0 (folder under parity/)]
 //
 // "Inside" is measured against the drawn meshes, not the game's own collision boxes: a ray straight up from the point
 // whose first hit is the back of a face means the point is under a surface (a floor, a step, a seat, a kerb); the depth
@@ -20,7 +20,7 @@ import { installParity } from './probe.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
-const DIR = path.resolve(OUT, '../parity/r0'), ONLY = want('only'), on = k => !ONLY.length || ONLY.includes(k);
+const DIR = path.resolve(OUT, '../parity/' + arg('out', 'r0')), ONLY = want('only'), on = k => !ONLY.length || ONLY.includes(k);
 const MINUTES = +arg('minutes', '10'), EVENTS = +arg('events', '200'), SEED = arg('seed');
 
 // ------------------------------------------------------------------------------------------------ courses (in page)

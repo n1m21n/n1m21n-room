@@ -817,6 +817,7 @@ function walkStep(dt) {
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   const p = H.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw)), H.speed * dt);
   if (BUG !== 'wall') { collide(p, 0.3, solidsNear(p.x, p.z)); bodyPush(p, H.pos.y); }
+  if (moving && dt > 0) H.speed = Math.min(H.speed, Math.hypot(p.x - H.pos.x, p.z - H.pos.z) / dt + 0.15);   // against a wall the stride shortens to what he really moves (no feet through it)
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
     const [x0, z0, x1, z1] = inside.rect;
@@ -845,7 +846,7 @@ function walkStep(dt) {
   H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : 2.4 + H.speed * 1.7); H.moveT += dt;
   if (!H.onGround) R.jump(THREE.MathUtils.clamp(0.5 + H.vy * 0.15, 0, 1));
   else if (H.swim) R.swim(H.ph);
-  else if (H.crawl) R.crawl(H.ph, Math.min(1, H.speed / 0.5));
+  else if (H.crawl) { R.crawl(H.ph, Math.min(1, H.speed / 0.5)); if (BUG !== 'sink') { hero.updateWorldMatrix(true, true); R.crawlGround(footGround); } }
   else if (H.move && !moving) {
     const t = H.moveT * Math.PI * 2;
     if (H.move === 'dance') R.dance(t * 1.67 / 2 * 2 / 2 * 2, 0); else if (H.move === 'dance2') R.dance(t * 1.67, 1);
@@ -1257,7 +1258,7 @@ const world = window.world = {
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
-  stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
+  stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests
   // tests/ui-sheet.mjs: stand at the nearest shop door or block door; step up to the counter and open the till
   trip(kind) {
