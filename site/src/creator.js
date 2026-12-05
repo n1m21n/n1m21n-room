@@ -145,7 +145,8 @@ export function pickPart(r, part, menu, f, a, pin) {
 }
 
 // ================================================================ head geometry (model space, his head)
-const HC = new THREE.Vector3(0, 1.645, 0.01), HR = 0.172;   // head centre, half height (tools/build_man.py HC, HS)
+const HC = new THREE.Vector3(0, 1.645, 0.01), HR = 0.172;
+const NASION = 1.675, FACE_LEN = 1.22;   // the brow line of his head; how far the face below it is lengthened   // head centre, half height (tools/build_man.py HC, HS)
 
 // the deformation: a field over model space; anything on or around the head (face, ears, hair) follows it
 export function headMorph(F) {
@@ -157,10 +158,15 @@ export function headMorph(F) {
     const jt = Math.min(1, Math.max(0, (1.625 - v.y) / 0.145)), taper = 1 - 0.31 * Math.pow(jt, 1.3);
     const w = taper + g('width') + g('forehead') * S(t, 0.15, 0.7) + g('skull') * S(t, 0.45, 1)
       + g('cheek') * bump(t, -0.2, 0.45) + g('jaw') * S(below, 0.25, 0.75) - g('point') * 0.3 * S(below, 0.45, 1.05);   // 0.45 before the base taper
-    const dx = v.x, dz = v.z - HC.z;
+    // real proportion (Farkas anthropometry: face height nasion-chin / cheekbone width ~0.88-0.94 in adults; his round
+    // head read 0.57, too wide and too short): the face narrows to 0.8, the skull above the brows less (a skull is wider
+    // than the cheekbones), and the face below the eyes is let down by FACE_LEN (tests/face-ratios.mjs measures it)
+    const nar = 0.8 + 0.1 * S(v.y, 1.70, 1.78);
+    const dx = v.x * nar, dz = v.z - HC.z;
     v.x = dx * w;
     v.z = HC.z + dz * (1 + g('depth') + (w - taper) * 0.4);   // the taper narrows, it does not pull the chin back
     let dy = (v.y - HC.y) * (1 + g('length'));
+    { const d = v.y - NASION, e = 0.02; dy += (FACE_LEN - 1) * (d < -e ? d : d < e ? -((e - d) ** 2) / (4 * e) : 0); }   // min(d, 0), rounded over the brow
     if (t < 0) { const k = S(below, 0.35, 1.05); dy -= g('chin') * 0.07 * k + g('point') * 0.018 * k * Math.max(0, 1 - Math.abs(dx) / 0.12); }
     if (t > 0) dy += g('skull') * 0.03 * S(t, 0.5, 1);
     v.y = HC.y + dy;
@@ -254,9 +260,15 @@ function splitOnce(geo, sel) {
 
 // ears: ride the field at their centre, then size / stick out about it
 export function morphEar(geo, fn, E) {
-  geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()), c2 = c.clone(); fn(c2);
-  const sd = Math.sign(c.x), s = E.size, st = E.stick;
+  // one geometry holds both ears: each side scales about its own centre, and that centre rides the head's field
+  const P = geo.attributes.position, cs = {}, s = E.size, st = E.stick;
+  for (const sd of [-1, 1]) {
+    const b = new THREE.Box3(), q = new THREE.Vector3();
+    for (let i = 0; i < P.count; i++) if (Math.sign(P.getX(i)) === sd) b.expandByPoint(q.fromBufferAttribute(P, i));
+    const c = b.getCenter(new THREE.Vector3()), c2 = c.clone(); fn(c2); c2.x += sd * 0.012; cs[sd] = [c, c2];   // a real ear stands a little off the skull
+  }
   return morphGeometry(geo, v => {
+    const sd = v.x < 0 ? -1 : 1, [c, c2] = cs[sd];
     let x = (v.x - c.x) * s, y = (v.y - c.y) * s, z = (v.z - c.z) * s;
     const ox = x + sd * Math.max(0, -z) * st * 2.2;               // the back edge swings out: ears that stick out
     v.set(c2.x + ox, c2.y + y, c2.z + z);

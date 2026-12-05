@@ -328,7 +328,7 @@ function makePerson0(baseScene, P) {
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
   const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk, P.mouth.w);
   for (const o of meshes) {
-    const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}];
+    const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}]; o.userData.part = name;
     // the head shape is real geometry: face, ears and his hair all ride the same field
     if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
     let hull = null;

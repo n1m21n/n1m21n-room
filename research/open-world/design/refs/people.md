@@ -78,3 +78,13 @@ Cost: +2.8k vertices per person over the old head (+11 %), because the second sp
 - Idle: a standing person shifts weight from foot to foot every several seconds, with the free knee eased, and breathes in the chest. Each person holds one arm pose, picked by seed: hang (2 in 6), hands on hips, arms crossed, hands behind back, hand at the hip, or phone (anyone carrying a phone). Chatting, waiting, shopping and selling people all build on this; a talker's hand leaves its hold while they talk.
 - Cost: at 18:00, 23 people (about 31 meshes each) hold 60 fps on the test GPU (`node tests/crowd-time.mjs --hour=18`).
 - Sheets: people-faces-hair-before / hair-after, people-faces-idle.
+
+## Face height to width (12-05)
+
+- Rule: in real adults, face height (nasion to chin) divided by cheekbone width (zy-zy) comes to about 0.88–0.94 (Farkas landmarks; for example, a Serbian adult sample measured 116.8 / 124.1 mm). The thirds n-sn and sn-gn are about equal. Our heads measured 0.57, which explains why they looked short and wide in the cheeks with short chins.
+- Fix in headMorph, applied to every head:
+  - The face narrows to 0.8 of its width; the skull above the brows narrows to 0.9, since a real skull is wider than the cheekbones.
+  - The face below the brow line is lengthened ×1.22, so the thirds stay equal.
+  - The mean index is now 0.86.
+- Ears: one geometry holds both ears. They were scaled about x = 0, so they never followed the head. Each side now follows its own centre and stands about 1.2 cm off the skull.
+- Check: `node tests/face-ratios.mjs` prints the index, the thirds and the jaw width for each seed. Sheet: people-faces-ratio-ab.
