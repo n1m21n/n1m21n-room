@@ -1,0 +1,66 @@
+# Plan 12: fundamentals first (shared systems, from GTA V references)
+
+Status: sections 1-7 signed off by the owner 2026-12-06; step 1 (camera rig) in progress. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
+
+## 1. Goal
+Make the world read as a AAA open world (GTA V level) by getting a small set of fundamentals right once, as shared systems. When one interior is right, every interior is right; when walking one flight is right, every flight is right; the same for streets, fields, camera and animation.
+
+## 2. Problem
+We fixed symptoms shot by shot (P1.1-P1.5) on top of foundations that differ from how open-world games are built:
+
+| Area | GTA V (reference sheets) | Ours now (views.mjs) | Root cause in code |
+|---|---|---|---|
+| Interiors | Closed rooms: full walls, ceiling with lights, outside seen only as glare through windows and doors | No ceiling, his floor's walls cut to 1 m, the whole street drawn around the room; fans hang in open sky | `buildings.js:461` interiors cut low by design (dollhouse); the room is built inside the live street |
+| Indoor camera | Close third person, eye height, pulls in at walls | 9 m out, pitch 0.95 rad, top-down | `main.js enter()` sets `cam.want = 9`, pitch >= 0.95 to see over the cut walls |
+| Street camera | Behind him, never inside props | Street eye view stuck behind a crate; bushes fill the near frame | camera collision is a ray march outdoors only, no near-prop fade |
+| Which places open | Few chosen interiors (shops, homes, bars); most frontages closed | Every lot enterable, each built on entry the same cut way | no "interior cell" concept: interior = the facade building with floors cut |
+| Farmland | Large fenced parcels (tens to hundreds of metres), dirt yards, farmsteads, tracks, fences, power lines, windmills | 9-18 m crop strips inside one chunk, a bush hedge at the path, a ring of trees | `nature.js planNature` lays fields per chunk; no zone-scale layout or density table |
+| Density | Each area has its own measured mix (props per street metre, buildings per hectare) | Hand-picked counts in each generator | numbers live in generators, not one table |
+| Animation | One blended state machine, IK on every surface | Each state sets its pose outright; IK added per case | no shared locomotion graph (ledger D4.06) |
+
+## 3. Scope
+In: interior cells (shell, ceiling, openings, lighting, which lots open), one camera rig for every context, one density table per zone with generators reading it, zone-scale country layout (parcels, fences, farmsteads, tracks), one locomotion/animation graph with blends on top of the P1 body (IK, collision). Each built once and applied everywhere.
+Out: art style (ours stays), guns/gore/online (plan 11), new sim features. Plan 11 rows are not re-decided here; this plan changes the order and the shared code they sit on.
+
+## 4. Existing constraints
+- M2 8 GB laptop, browser target: an interior cell must load in the same budget as today's room build (no frame over ~50 ms).
+- Our own box collision world (P1.1) and the body work (P1.2-P1.5, commit af448f7) stay; they are already shared and pass their tests.
+- Sim drives everything (rooms have use spots the sim reads; plan 11 "sim way").
+- References: stills only from the GTA wiki (no video playback in my tools); animation references need video frames (see 5, H5).
+- Tests in `site/tests/parity/`; no edits under `src/` while a parity run is going.
+
+## 5. Hypothesis
+| # | If | Then |
+|---|---|---|
+| H1 | Every interior is a closed cell (floor, full walls, ceiling, openings as portals) and the outside is hidden while inside except through openings | The "outside visible from the bathroom" class disappears from every building at once |
+| H2 | One camera rig with context presets (street, interior, vehicle) and collision against the box world | Dollhouse view and camera-inside-props go away everywhere; indoor shots look like the GTA sheets |
+| H3 | Only chosen lots open (shops with a business, homes he has a reason to visit), each opening a cell; the rest are closed frontages | Interiors can afford real detail (ceiling lights, wall dressing) in the same budget |
+| H4 | A per-zone density table (measured from references) drives every generator, and the country is laid out at zone scale (parcels across chunks) | Farmland and streets read right without hand-tuning each generator |
+| H5 | One locomotion graph (walk, run, stairs, sit, crawl, ride, drive) with 0.15-0.3 s blends, sharing the P1 IK | Pops and per-case pose fixes stop; new moves cost one graph node each |
+
+## 6. Baseline (recorded once, 2026-12-06, seed default, `views.mjs` + plan 11 `p1b/baseline.json`)
+| Measure | Now |
+|---|---|
+| Interiors with a ceiling over his floor | 0 of 3 viewed (shop, house ground, house upstairs); by code 0 of all |
+| Outside drawn while inside (views) | 3 of 3 |
+| Indoor camera | 9 m out, pitch 0.95 rad |
+| Camera inside a prop (plan 11 R0 lens-inside) | 7.2% of frames |
+| Field size | 9-18 m strips, one chunk deep; reference parcels ~50-200 m |
+| Body probes inside the world | 0.7% (13 of 1889) |
+| Landings on free floor | 93 of 97 (shop entries 0.4 m high) |
+| State changes with a blend | 0 (ledger D4.06) |
+
+## 7. Success metric
+| Fundamental | Pass |
+|---|---|
+| Interiors | 100% of opened rooms have a ceiling and full walls; 0 outside pixels drawn while inside except through openings (pixel probe on 20 rooms); owner picks ours vs reference side by side as "same kind of picture" for shop, cafe, home, bathroom |
+| Camera | Indoors 2-3.5 m out, pitch under 0.4 rad; lens inside geometry 0% of frames on the plan 11 camera course; no cut over 1 m on doors/floors |
+| Density | Every generator count comes from the zone table (allowlist scanner: 0 literals outside it); country parcels >= 40 m with fences and tracks; owner signs the farmland and street sheets |
+| Animation | Every state change blends 0.15-0.3 s; body probes stay <= 0.7% inside; foot slide within 10% |
+| Overall | Plan 11 shots 1-5 pass and the reference-vs-ours sheets are signed off by the owner |
+
+## 8. Methodology (after sign-off)
+One fundamental at a time, in this order, each on its own branch: camera rig -> interior cells -> which lots open -> density table + country layout -> locomotion graph. For each: reference sheet first, then the shared system, then apply to every user of it, then the side-by-side sheet and its test. Video references for animation: YouTube frames grabbed in the browser at set times (stills only, nothing downloaded).
+
+## 9-12
+Solution options with pros/cons, benchmarks, critique and next steps are written after 1-7 are signed off.
