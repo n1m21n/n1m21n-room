@@ -965,8 +965,23 @@ function plantBugs() {
 }
 
 // ------------------------------------------------------------------------------------------------ boot
+// a fresh place every visit: mostly a city street (standing in its middle, looking along it), else the beach, the
+// countryside or the jungle. ?x=&z= still pins the spot (tests, the stills harness).
+function spawnPoint() {
+  const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[Math.floor(Math.random() * a.length)];
+  const kind = Math.random() < 0.6 ? 'city' : pick(['beach', 'country', 'jungle']);
+  for (let tries = 0; tries < 60; tries++) {
+    const i = Math.round(rnd(-6, 4)), j = Math.round(rnd(-4, 3)), z = zoneOf(i, j);
+    if (z !== kind || (i === -1 && j === 0)) continue;                     // skip the old gali chunk: it is walled in
+    if (kind === 'city') return { x: i * PX + rnd(-L / 2 + 4, L / 2 - 4), z: j * PZ + rnd(-0.8, 0.8), yaw: pick([Math.PI / 2, -Math.PI / 2]) };
+    if (kind === 'beach') return { x: i * PX + rnd(-PX / 2, PX / 2), z: rnd(BEACH_Z0 + 6, SHORE_Z - 4), yaw: Math.PI };   // facing the sea
+    return { x: i * PX + rnd(-PX / 3, PX / 3), z: j * PZ + rnd(-PZ / 3, PZ / 3), yaw: rnd(-Math.PI, Math.PI) };
+  }
+  return { x: 0, z: 0, yaw: Math.PI / 2 };
+}
 async function boot() {
-  const x0 = +(Q.get('x') ?? 0), z0 = +(Q.get('z') ?? 4.2);
+  const sp = Q.has('x') ? { x: +Q.get('x'), z: +(Q.get('z') ?? 4.2), yaw: cam.yaw } : TEST ? { x: 0, z: 4.2, yaw: cam.yaw } : spawnPoint();
+  const x0 = sp.x, z0 = sp.z; cam.yaw = sp.yaw;
   H.pos.set(x0, groundAt(WORLD, x0, z0), z0);
   setSky();
   await warmSociety((y) => { const el = document.getElementById('curtain'); if (el) el.dataset.year = y; });
