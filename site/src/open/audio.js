@@ -8,10 +8,16 @@
 // beds run on one bus, inside beds on another; indoors the street drops and dulls through the wall. Buffers load when a
 // place first needs them and the least recently used ones are let go. The synth beds stay as a quiet floor under them.
 // main.js calls tick(state) every frame and fx(name) for one-offs. Starts on the first gesture (browser rule).
+// Spatial (src/spatial.js, Infinite's binaural kernel): the sea sits at the nearest shore, the jungle at its edge, the
+// four nearest traffic engines are positioned voices with Doppler, and cafe / records / clothes shops have speakers
+// (back corners, 2.6 m up) playing the town's synced cafe program (src/cafe-music.js), muffled through the door outside.
+import { makeSpatialMix } from '../spatial.js';
+import { makeCafeProgram } from '../cafe-music.js';
+import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, out = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {};
+  let ctx = null, out = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -22,7 +28,13 @@ export function makeAudio() {
     out.connect(comp).connect(ctx.destination);
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
-    beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5), leaves: noiseBed('highpass', 3500, 0.6) };
+    sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
+    seaSrc = sp.source({ ref: 30, send: 0.08 }); jungleSrc = sp.source({ ref: 24, send: 0.1 });
+    beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5, seaSrc.input), leaves: noiseBed('highpass', 3500, 0.6, jungleSrc.input) };
+    cars = Array.from({ length: 4 }, () => carVoice());
+    cafe = makeCafeProgram(ctx);
+    spk = Array.from({ length: 6 }, () => { const s = sp.source({ ref: 1.6, send: 0.3 }); cafe.bus.connect(s.input); s.level = 0; return s; });
+    settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); });
     eng = engine();
     rec.init(); tex = texture();
     for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
@@ -51,10 +63,10 @@ export function makeAudio() {
     const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(out); s.start(); return true;
   }
   // a looping filtered-noise bed whose level is set every frame
-  function noiseBed(type, f, q) {
+  function noiseBed(type, f, q, dest = out) {
     const s = ctx.createBufferSource(); s.buffer = white; s.loop = true;
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.frequency.value = f; fl.Q.value = q;
-    const g = ctx.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(out); s.start();
+    const g = ctx.createGain(); g.gain.value = 0; s.connect(fl).connect(g).connect(dest); s.start();
     return { g, fl };
   }
   // engine: two detuned saws through a lowpass, plus a pulse LFO for the thump
@@ -67,6 +79,20 @@ export function makeAudio() {
     return { o1, o2, fl, g, lfo };
   }
   const set = (p, v, k = 0.08) => p.setTargetAtTime(v, now(), k);
+  // a passing vehicle: a hum (saw + sub square) through a lowpass, into a spatial source with Doppler
+  function carVoice() {
+    const src = sp.source({ ref: 3, send: 0.12, doppler: true });
+    const o1 = ctx.createOscillator(), o2 = ctx.createOscillator(); o1.type = 'sawtooth'; o2.type = 'square';
+    const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 300; fl.Q.value = 1.2;
+    const tyre = ctx.createBufferSource(); tyre.buffer = white; tyre.loop = true; const tf = ctx.createBiquadFilter(); tf.type = 'bandpass'; tf.frequency.value = 700; tf.Q.value = 0.6; const tg = ctx.createGain(); tg.gain.value = 0;
+    const g = ctx.createGain(); g.gain.value = 0;
+    o1.connect(fl); o2.connect(fl); fl.connect(g); tyre.connect(tf).connect(tg).connect(g); g.connect(src.input); o1.start(); o2.start(); tyre.start(0, Math.random());
+    return { src, o1, o2, fl, g, tg, id: null };
+  }
+  // speakers of the music shops near the listener: { x, y, z, occ, level }[] (filled by main.js)
+  function placeSpeakers(list) {
+    for (let i = 0; i < spk.length; i++) { const q = list[i], s = spk[i]; if (!q) { s.level = 0; continue; } s.at(q.x, q.y, q.z); s.occlusion = q.occ; s.level = q.level; }
+  }
 
   // micro texture: buffers made once, levels set per place in tick (places.json texture)
   function texture() {
@@ -188,14 +214,40 @@ export function makeAudio() {
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   return {
     get muted() { return muted; },
-    report() { return ctx ? { state: ctx.state, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
-    setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85); },
+    report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
+    setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85 * settings.get('sound.master')); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
     //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
-      const dt = s.dt, inside = s.inside ? 0.25 : 1;
-      rec.tick(s); tickTexture(s, dt); const syn = rec.playing ? 0.3 : 1;
+      const dt = s.dt, inside = s.inside ? 0.25 : 1, ambK = settings.get('sound.ambience');
+      rec.tick(s); tickTexture(s, dt); const syn = (rec.playing ? 0.3 : 1) * ambK;
+      if (s.ear) {
+        sp.listener(s.ear.pos, s.ear.fwd);
+        if (s.seaPt) seaSrc.at(s.seaPt.x, s.seaPt.y, s.seaPt.z);
+        if (s.junglePt) jungleSrc.at(s.junglePt.x, s.junglePt.y, s.junglePt.z);
+        // traffic: the nearest four vehicles (main.js sorts them), each keeps its voice while it stays in the list
+        const list = s.cars || [];
+        // a voice stays with its car while the car stays in the list (sorting must not swap voices); a freed voice
+        // takes a new car silenced, so its Doppler delay settles before it is heard
+        const ids = new Set(list.map(c => c.id)), held = new Set(cars.filter(v => ids.has(v.id)).map(v => v.id));
+        const fresh = list.filter(c => !held.has(c.id));
+        for (const v of cars) if (!ids.has(v.id)) { const c = fresh.shift(); v.id = c ? c.id : null; if (c) v.g.gain.setValueAtTime(0, now()); }
+        for (const v of cars) {
+          const c = v.id && list.find(q => q.id === v.id);
+          if (!c) { set(v.g.gain, 0, 0.2); continue; }
+          v.src.at(c.x, c.y + 0.5, c.z); v.src.occlusion = s.inside ? 0.8 : 0;
+          const sp2 = Math.abs(c.v), bike = c.ride !== 'car', base = bike ? 62 : 36;
+          set(v.o1.frequency, base + sp2 * (bike ? 6 : 3.5)); set(v.o2.frequency, (base + sp2 * 3) * 0.5); set(v.fl.frequency, 260 + sp2 * 45);
+          set(v.tg.gain, Math.min(0.5, sp2 * 0.05)); set(v.g.gain, (bike ? 0.05 : 0.04) * Math.min(1, 0.3 + sp2 / 10) * ambK * (s.night ? 0.8 : 1), 0.15);
+        }
+        // the cafe program plays while any speaker is in reach
+        const want = settings.get('sound.cafe') && (s.speakers?.length || 0) > 0;
+        cafe.setOn(want, 0.55 * settings.get('sound.cafeVol')); if (want) cafe.tick();
+        placeSpeakers(s.speakers || []);
+        sp.setReverb(s.inside ? 0.22 : 0.1);
+        sp.update();
+      }
       set(beds.city.g.gain, syn * 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));
       set(beds.chatter.g.gain, syn * 0.012 * s.near.city * inside * (s.night ? 0.3 : 1));
       swellT += dt; const swell = 0.5 + 0.5 * Math.sin(swellT * 0.55) ** 2;

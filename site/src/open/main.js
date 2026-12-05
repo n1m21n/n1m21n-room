@@ -29,6 +29,8 @@ import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
 import { lightsOf, pickLights } from './lights.js';
 import { makeLife } from './life.js';
+import { settings, mountSettings } from '../settings.js';
+import { society, warmSociety } from '../society/live.js';
 
 const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
@@ -41,7 +43,8 @@ setPlots(WORLD, TOWN.map.plots);
 const canvas = document.getElementById('c');
 const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps') });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
-const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : 1.5);
+const QDPR = { fast: 1, auto: 1.5, sharp: 2 };
+const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[settings.get('look.quality')] || 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.info.autoReset = false;   // counted per frame over every pass (shadow, contact, fill, ink, composite); reset in frame()
 const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
@@ -52,7 +55,10 @@ let passesOn = 1, lampN = 0; const lightLists = [];   // tests switch the shadow
 const sunShadow = Q.has('noshadow') ? null : makeSunShadow(renderer, { size: matchMedia('(pointer: coarse)').matches ? 1024 : 2048, half: 40, snap: BUG !== 'shadowswim' });   // Block D
 // block L A/B: ?look=paint draws the painted pass (soft ramp + paper wobble, bleed, broken ink); default stays print until picked
 const setLook = k => { const on = k === 'paint' ? 1 : 0; comp.mat.uniforms.uPaint.value = on; shared.uSoft.value = on; };
-setLook(Q.get('look'));
+setLook(Q.get('look') || settings.get('look.style'));
+// settings (gear panel): look applies live; quality needs a reload (the passes are sized once)
+const applyLook = st => { if (!Q.get('look')) setLook(st.look.style); comp.mat.uniforms.uGrain.value = st.look.grain; };
+applyLook(settings.all()); settings.on((path, v, st) => { applyLook(st); if (path === 'look.quality' && !Q.get('dpr')) renderer.setPixelRatio(Math.min(devicePixelRatio, QDPR[v] || 1.5)); });
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
@@ -721,6 +727,55 @@ function nearOf(x, z) {
   const sea = THREE.MathUtils.clamp(1 - (SHORE_Z - z) / 45, 0, 1), jungle = THREE.MathUtils.clamp((-3.5 * PX - x) / 30 + 0.5, 0, 1);
   return { city: city * (1 - jungle), sea, jungle };
 }
+// the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
+function liveRain() {
+  const c = society().summary().climate; if (!c) return 0;
+  if (c.disaster && (c.disaster.kind === 'flood' || c.disaster.kind === 'cyclone')) return 1;
+  if (!c.rain) return 0;
+  const tm = performance.now() / 60000, show = 0.5 + 0.5 * Math.sin(tm * 0.9 + 1.3) * Math.sin(tm * 0.37);   // showers come and go over minutes
+  return THREE.MathUtils.clamp(c.rain * (0.35 + 0.9 * show), 0, 1);
+}
+// where every spatial sound is (audio.js spatial mix): his ears (the camera), the sea and the jungle edge, the nearest
+// cars, and the cafe-radio speakers in the nearest music shops (cafe, records, clothes). Speakers sit in the back
+// corners near the ceiling; from the street the open door is the loudest source and the walls muffle the rest.
+const MUSIC_SHOPS = new Set(['cafe', 'records', 'clothes']);
+const fwd = new THREE.Vector3(); let spkAt = 0, spkList = [];
+function soundSpace() {
+  camera.getWorldDirection(fwd);
+  const cx = camera.position.x, cz = camera.position.z, t = performance.now();
+  if (t - spkAt > 2000 || inside?.shop !== spkList.shop) {
+    spkAt = t; const found = [];
+    for (const c of chunks.values()) {
+      if (!c.p.st?.lots || distToChunk(c.p, cx, cz) > 45) continue;
+      for (const lot of c.p.st.lots) for (const sh of lot.shops || []) {
+        if (!MUSIC_SHOPS.has(sh.plan?.kind)) continue;
+        const b = lot.b, sd = shopDoorOf(lot, sh), door = toW(c, lot, sd.bx, sd.front), e = Math.hypot(door.x - cx, door.z - cz);
+        if (e > 45 && !(inside?.shop?.sh === sh)) continue;
+        found.push({ e: inside?.shop?.sh === sh ? -1 : e, door, a: toW(c, lot, sh.x0 + 0.45, b.z0 + 0.45), z: toW(c, lot, sh.x1 - 0.45, b.z0 + 0.45), mine: inside?.shop?.sh === sh });
+      }
+    }
+    found.sort((p, q) => p.e - q.e);
+    spkList = []; spkList.shop = inside?.shop;
+    for (const f of found.slice(0, 2)) {
+      const y = (f.mine ? inside.y0 : groundAt(WORLD, f.door.x, f.door.z)) + 2.6;
+      if (f.mine) spkList.push({ x: f.a.x, y, z: f.a.z, occ: 0, level: 1 }, { x: f.z.x, y, z: f.z.z, occ: 0, level: 1 });
+      else spkList.push({ x: f.door.x, y: y - 1.4, z: f.door.z, occ: 0.45, level: 0.7 }, { x: f.a.x, y, z: f.a.z, occ: 0.85, level: 0.5 }, { x: f.z.x, y, z: f.z.z, occ: 0.85, level: 0.5 });
+    }
+  }
+  // cars: the nearest four within 70 m (the one he drives is his own engine, not a passing one)
+  const cars = [];
+  for (const c of chunks.values()) if (c.traffic) for (const k of c.traffic.cars) {
+    const p = k.m.position; if (ride && ride.live === k) continue;
+    const e = Math.hypot(p.x - cx, p.z - cz); if (e < 70) cars.push({ e, id: k, x: p.x, y: p.y + 0.5, z: p.z, v: Math.abs(k.v), ride: k.ride });
+  }
+  cars.sort((p, q) => p.e - q.e);
+  return {
+    ear: { pos: camera.position, fwd },
+    seaPt: { x: cx, y: SEA_Y, z: Math.max(SHORE_Z + 3, cz + 3) },
+    junglePt: { x: Math.min(-3.5 * PX, cx - 3), y: groundAt(WORLD, cx, cz) + 2, z: cz },
+    cars: cars.slice(0, 4), speakers: inside && !inside.shop ? [] : spkList,
+  };
+}
 // where he is, for the recorded places in audio.js (street kind, chunk, shop or flat); cached per chunk
 let sndAt = { k: null };
 function soundPlace(x, z) {
@@ -859,7 +914,7 @@ function frame() {
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
-  if (!world.calm) { shared.uTime.value += dt; shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
+  if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : walkStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
@@ -882,7 +937,7 @@ function frame() {
   if (res.started) { say(life.label(res.started)); }
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
   const near = nearOf(focus.x, focus.z);
-  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: +(Q.get('rain') ?? 0), ...soundPlace(focus.x, focus.z) });
+  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...soundPlace(focus.x, focus.z), ...soundSpace() });
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   if (BUG) plantBugs();
@@ -914,6 +969,8 @@ async function boot() {
   const x0 = +(Q.get('x') ?? 0), z0 = +(Q.get('z') ?? 4.2);
   H.pos.set(x0, groundAt(WORLD, x0, z0), z0);
   setSky();
+  await warmSociety((y) => { const el = document.getElementById('curtain'); if (el) el.dataset.year = y; });
+  mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill' });
   // the first ring before the first frame, so the world is there when the curtain lifts
   for (let k = 0; k < 40; k++) streamChunks(x0, z0);
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane

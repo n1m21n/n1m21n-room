@@ -72,12 +72,12 @@ export function makeEra({ era = 'modern', initialSustenance = 0.68 } = {}) {
   }
 
   // Advance societal resource constraints for an activity of `mins` story minutes
-  function step(act, mins, { artFinished = false } = {}) {
+  function step(act, mins, { artFinished = false, payMul = 1, costMul = 1 } = {}) {   // payMul/costMul: the town's economy (society/mind.js money())
     const prev = sustenance;
-    sustenance -= active.upkeepPerMin * mins;
-    if (act === 'eat' || act === 'fridge' || act === 'cook') sustenance -= active.foodCost;
-    if (act === 'work' || act === 'work_through' || act === 'night_work') sustenance += active.workPayPerMin * mins;
-    if (act === 'keys' || act === 'guitar') sustenance += active.musicPayPerMin * mins;
+    sustenance -= active.upkeepPerMin * mins * costMul;
+    if (act === 'eat' || act === 'fridge' || act === 'cook') sustenance -= active.foodCost * costMul;
+    if (act === 'work' || act === 'work_through' || act === 'night_work') sustenance += active.workPayPerMin * mins * payMul;
+    if (act === 'keys' || act === 'guitar') sustenance += active.musicPayPerMin * mins * payMul;
     if (act === 'nature_escape' || act === 'roam') sustenance += active.natureSurvivalPay * mins;
     if (artFinished) sustenance += active.artPay;
     sustenance = clamp(sustenance, 0, 1);

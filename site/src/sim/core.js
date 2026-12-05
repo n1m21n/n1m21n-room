@@ -34,6 +34,8 @@ import { CHAINS } from './data/world.gen.js';
 import { MIDI_PIECES } from './data/midi.gen.js';
 import { FEEL } from './data/feel.gen.js';
 import { FOLLOW } from './data/follow.gen.js';
+import { NEURO } from './data/world.gen.js';
+import { makeMindLink } from '../society/mind.js';
 
 const MOTIVES = Object.keys(TUNE.decay);
 const ESSENTIAL = new Set(['sleep', 'eat', 'cook', 'shower', 'brush', 'wash', 'loo', 'dress']);   // never cancelled by a bad mood
@@ -48,7 +50,7 @@ const CITY_VISIT_ACT = {
 };
 const actDefOf = act => ACTIVITIES[act] || (act === 'nature_escape' ? NATURE_ESCAPE_ACT : act === 'city_visit' ? CITY_VISIT_ACT : null);
 
-export function makeSimCore({ seed = 1, storage = null, instability = {}, awayScale = 1, withGrid = true, gridBounds = null, solids = null, era: eraId = 'modern', brain: extBrain = null, useBrain = true, neuralShare = 0.85, brainTemp = 1.0, onTransition = null } = {}) {
+export function makeSimCore({ seed = 1, storage = null, instability = {}, awayScale = 1, withGrid = true, gridBounds = null, solids = null, era: eraId = 'modern', brain: extBrain = null, useBrain = true, neuralShare = 0.85, brainTemp = 1.0, onTransition = null, society = null } = {}) {
   const rng = makeRng(seed);
   const neuro = makeNeuro();
   const inst = makeInstability({ rng, neuro });
@@ -70,7 +72,8 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
   const memory = makeMemory();                                   // Hippocampal STM + sticky LTM with sleep consolidation
   const workspace = makeWorkspace();                             // Global Workspace Theory thinking & broadcast loop
   const era = makeEra({ era: eraId });                           // Societal construct / era constraints (modern, forager, craft, contemplative)
-  const weather = makeWeather({ seed });                         // External weather & weekday/weekend calendar
+  const weather = makeWeather({ seed, society });
+  const link = society ? makeMindLink({ society, seed, neuroDef: NEURO }) : null;   // the town's conditions -> his mind (null: the room alone, as before)                         // External weather & weekday/weekend calendar
   const meta = makeMetaObserver();                               // Non-intervening Metacognitive Observer (pure telemetry)
   const selfModel = makeSelfModel();                             // Narrative Self-Model: closes Voice -> Identity -> Subconscious loop
   const brain = extBrain || makeBrain({ rng, temp: brainTemp });
@@ -173,6 +176,16 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
   function tick(dt, liveMotives) {
     if (liveMotives) { Object.assign(motives, liveMotives); tMin += dt; rollDay(); }          // live: 1 story minute = 1 sim second
     neuro.step(dt, { asleep: doing === 'sleep' });
+    if (link) {
+      neuro.impulse(link.tonic(tMin, dt));
+      for (const e of link.events(tMin)) {                                          // a day the whole town remembers
+        if (e.face) emotion.trigger(e.face);
+        if (e.interrupt === 'hard') for (const x of chains.interrupt(tMin)) chainEvent(x);
+        else if (e.interrupt === 'soft') for (const x of chains.suspend(tMin)) chainEvent(x);
+        memory.encode({ tMin, day, act: doing || 'idle', valence: e.valence, stress: e.stress, rpe: 0.6, milestone: true, note: e.id });
+        cur.events.push(e.id); log('society', { id: e.id });
+      }
+    }
     inst.step(dt);
     ledger.step(dt);
     emotion.pick(affect, dt, neuro.corner().label);
@@ -290,6 +303,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
       else if (deadNight && name !== 'sleep' && !a.artStage) score *= TUNE.nightQuiet;
       if (name === 'nap_bench' && motives.energy > 0.42) score *= 0.08;
       score *= world.needMul(name, tMin) * world.caffeineMul(name, tMin) * world.pay(name, tMin) * intents.mul(name, tMin, TUNE.intentPull);
+      if (link) score *= link.actMul(name, tMin);
       if (goal && plan.length && world.clobbers(name, plan, tMin)) score *= TUNE.clobberMul;      // would undo what his plan relies on                      // the world asks (dishes in the sink, pyjamas at noon); caffeine already in him
       if (a.due) score *= Math.min(2.5, Math.max(0.05, (tMin - (lastDoneAt[name] ?? tMin - a.due)) / a.due)) ** 2;   // a thing in the world that needs doing again (the plant's thirst), not one of his motives
       // habituation: the same act again soon pays less (a decaying count of recent repeats; replaces the old per-day caps)
@@ -368,6 +382,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
     if (!(hourNow >= 1 && hourNow < 5)) w.nature_escape = escW ** TUNE.pickExp;
     const cityW = clamp((motives.social < 0.65 ? (0.7 - motives.social) * 1.9 : 0.10) + (motives.fun < 0.55 ? 0.35 : 0) + nostalgiaPull + (wxNow.socialPull || 0) + (wxNow.sunBreak ? 0.25 : 0), 0.05, 1.5);
     if (hourNow >= 8 && hourNow < 22) w.city_visit = cityW ** TUNE.pickExp;
+    if (link) { const pl = link.pulls(tMin); if (w.nature_escape) w.nature_escape *= pl.nature; if (w.city_visit) w.city_visit *= pl.city; }
     { const f = leanF(), ks = Object.keys(lean); if (ks.length) { const vs = Object.values(w), avg = vs.reduce((x, y) => x + y, 0) / (vs.length || 1); for (const a of ks) if (a in w) w[a] = w[a] * (1 + lean[a] * f) + lean[a] * f * avg * 0.35; } }       // a visit adds weight of its own, since a rarely chosen act has almost none to multiply
 
     // 1. Hippocampal Associative Memory Recall (Context -> Memory)
@@ -640,7 +655,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
     if (cur.ticks && affect.valence > 0.8) cur.events.push('high');
 
     // Step Societal Construct (era) constraints & evolutionary mismatch pressure
-    const eraRes = era.step(act, lived, { artFinished: !!stepArtVerdict });
+    const eraRes = era.step(act, lived, { artFinished: !!stepArtVerdict, ...(link ? link.money(tMin) : {}) });
     if (eraRes.anxiety > 0.35) neuro.impulse({ CORT: 0.025 * eraRes.anxiety });
 
     // Compute Dual-Horizon reward, McClure Executive RPE -> Dopamine, & Hippocampal Memory Encoding
@@ -766,13 +781,13 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
 
   // -------- persistence + away --------
   function snapshot() {
-    return { v: 1, seed, tMin, day, doing, motives: { ...motives }, rng: rng.state(), neuro: neuro.snapshot(), inst: inst.snapshot(), ledger: ledger.snapshot(), emotion: emotion.snapshot(), chains: chains.snapshot(), outcomes: outcomes.snapshot(), hazards: hazards.snapshot(), planAdj: planAdj.snapshot(), art: art.snapshot(), savouring, plan: [...plan], world: world.snapshot(), intents: intents.snapshot(), goal: goal && JSON.parse(JSON.stringify(goal)), seg: [...seg], segFlow, segM0, grid: grid?.snapshot(), spatial: spatial.snapshot(), memory: memory.snapshot(), workspace: workspace.snapshot(), era: era.snapshot(), meta: meta.snapshot(), selfModel: selfModel.snapshot(), flow, incubation, lastSocialT, artifacts: JSON.parse(JSON.stringify(artifacts)), brainState: brain.snapshot(), reward: rewardTracker.snapshot(), lastAct, lastDoneAt: { ...lastDoneAt }, habit: JSON.parse(JSON.stringify(habit)), cancelledKey, forced, lean: { ...lean }, leanAt, recent: [...recent], affect: { ...affect }, journal: journal.slice(-200), days: days.slice(-60), cur, lastSeen: Date.now() };
+    return { v: 1, seed, tMin, day, doing, motives: { ...motives }, rng: rng.state(), neuro: neuro.snapshot(), inst: inst.snapshot(), ledger: ledger.snapshot(), emotion: emotion.snapshot(), chains: chains.snapshot(), outcomes: outcomes.snapshot(), hazards: hazards.snapshot(), planAdj: planAdj.snapshot(), art: art.snapshot(), savouring, plan: [...plan], world: world.snapshot(), intents: intents.snapshot(), goal: goal && JSON.parse(JSON.stringify(goal)), seg: [...seg], segFlow, segM0, grid: grid?.snapshot(), spatial: spatial.snapshot(), memory: memory.snapshot(), workspace: workspace.snapshot(), era: era.snapshot(), mindLink: link?.snapshot(), meta: meta.snapshot(), selfModel: selfModel.snapshot(), flow, incubation, lastSocialT, artifacts: JSON.parse(JSON.stringify(artifacts)), brainState: brain.snapshot(), reward: rewardTracker.snapshot(), lastAct, lastDoneAt: { ...lastDoneAt }, habit: JSON.parse(JSON.stringify(habit)), cancelledKey, forced, lean: { ...lean }, leanAt, recent: [...recent], affect: { ...affect }, journal: journal.slice(-200), days: days.slice(-60), cur, lastSeen: Date.now() };
   }
   function restore(s) {
     if (!s || s.v !== 1) return false;
     nudgeQ.length = 0; tMin = s.tMin; day = s.day; doing = s.doing || 'idle'; Object.assign(motives, s.motives); rng.setState(s.rng);
     neuro.restore(s.neuro); inst.restore(s.inst); ledger.restore(s.ledger); emotion.restore(s.emotion); chains.restore(s.chains); if (s.affect) affect = { ...s.affect }; lastAct = s.lastAct ?? null; lastDoneAt = { ...(s.lastDoneAt || {}) }; habit = JSON.parse(JSON.stringify(s.habit || {})); cancelledKey = s.cancelledKey || ''; lean = { ...(s.lean || {}) }; leanAt = s.leanAt ?? 0; forced = s.forced ?? null; recent.length = 0; recent.push(...(s.recent || []));
-    outcomes.restore(s.outcomes); hazards.restore(s.hazards); planAdj.restore(s.planAdj); art.restore(s.art); savouring = !!s.savouring; plan = Array.isArray(s.plan) ? [...s.plan] : []; world.restore(s.world); intents.restore(s.intents); goal = s.goal ? JSON.parse(JSON.stringify(s.goal)) : null; seg = s.seg || []; segFlow = s.segFlow || 0; segM0 = s.segM0 ?? null; if (s.spatial) spatial.restore(s.spatial); else grid?.restore(s.grid); memory.restore(s.memory); workspace.restore(s.workspace); era.restore(s.era); meta.restore(s.meta); if (s.selfModel) selfModel.restore(s.selfModel); flow = s.flow ?? 0; incubation = s.incubation ?? 0; lastSocialT = s.lastSocialT ?? (7 * 60); artifacts = s.artifacts ? JSON.parse(JSON.stringify(s.artifacts)) : { canvas: null, motif: null, desk: null }; brain.restore(s.brainState); rewardTracker.restore(s.reward);
+    outcomes.restore(s.outcomes); hazards.restore(s.hazards); planAdj.restore(s.planAdj); art.restore(s.art); savouring = !!s.savouring; plan = Array.isArray(s.plan) ? [...s.plan] : []; world.restore(s.world); intents.restore(s.intents); goal = s.goal ? JSON.parse(JSON.stringify(s.goal)) : null; seg = s.seg || []; segFlow = s.segFlow || 0; segM0 = s.segM0 ?? null; if (s.spatial) spatial.restore(s.spatial); else grid?.restore(s.grid); memory.restore(s.memory); workspace.restore(s.workspace); era.restore(s.era); if (link && s.mindLink) link.restore(s.mindLink); meta.restore(s.meta); if (s.selfModel) selfModel.restore(s.selfModel); flow = s.flow ?? 0; incubation = s.incubation ?? 0; lastSocialT = s.lastSocialT ?? (7 * 60); artifacts = s.artifacts ? JSON.parse(JSON.stringify(s.artifacts)) : { canvas: null, motif: null, desk: null }; brain.restore(s.brainState); rewardTracker.restore(s.reward);
     journal.length = 0; journal.push(...(s.journal || [])); seq = journal.reduce((m, e) => Math.max(m, e.seq || 0), 0); days.length = 0; days.push(...(s.days || [])); cur = s.cur || newDay(day);
     return true;
   }
@@ -804,7 +819,7 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
   }
 
   return {
-    rng, neuro, inst, ledger, emotion, chains, outcomes, hazards, planAdj, grid, spatial, memory, workspace, era, weather, meta, selfModel, brain, reward: rewardTracker, motives, world, intents, episodes, get goal() { return goal && { ...goal, plan: [...plan] }; },
+    society: link, rng, neuro, inst, ledger, emotion, chains, outcomes, hazards, planAdj, grid, spatial, memory, workspace, era, weather, meta, selfModel, brain, reward: rewardTracker, motives, world, intents, episodes, get goal() { return goal && { ...goal, plan: [...plan] }; },
     tick, onActStart, onActEnd, noteLive, liveDuration, advance, recompute, pickAct, actWeights, observe, actionMask, follow, chainProb, freeChains, runAct, snapshot, restore, save, catchUp, boot,
     cue, reflect,
     suggestPiece, get piece() { return nowPiece; },
@@ -823,6 +838,6 @@ export function makeSimCore({ seed = 1, storage = null, instability = {}, awaySc
     ledgerRecent: n => ledger.recent(n),
     emotionBlend: () => emotion.blend(affect),
     art,
-    debug: () => ({ emotion: emotion.current, emotionBlend: emotion.blend(affect), affect, neuro: { ...neuro.vars }, traces: { ...ledger.traces }, motives: { ...motives }, spatial: spatial.sense(), memory: memory.summary(), workspace: workspace.last, era: era.summary(), weather: weather.at(tMin), meta: meta.report, reward: { rolling: rewardTracker.rolling, cumulative: rewardTracker.cumulative, last: rewardTracker.last, rpe: rewardTracker.lastRpe }, brain: { trained: brain.trained, meta: brain.meta }, live: chains.live, today: cur }),
+    debug: () => ({ emotion: emotion.current, emotionBlend: emotion.blend(affect), affect, neuro: { ...neuro.vars }, traces: { ...ledger.traces }, motives: { ...motives }, spatial: spatial.sense(), memory: memory.summary(), workspace: workspace.last, era: era.summary(), society: link?.summary(tMin), weather: weather.at(tMin), meta: meta.report, reward: { rolling: rewardTracker.rolling, cumulative: rewardTracker.cumulative, last: rewardTracker.last, rpe: rewardTracker.lastRpe }, brain: { trained: brain.trained, meta: brain.meta }, live: chains.live, today: cur }),
   };
 }

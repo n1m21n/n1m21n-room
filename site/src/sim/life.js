@@ -11,10 +11,10 @@ const START_MIN = 0;                                                           /
 
 export const storyMinutesAt = (ms, epoch = LIFE_EPOCH_MS) => START_MIN + Math.max(0, (ms - epoch) / 60000);
 
-export function makeLife({ seed = LIFE_SEED, epochMs = LIFE_EPOCH_MS, checkpoints = null, tune = null, withGrid = true } = {}) {
-  let core = makeSimCore({ seed, withGrid });
+export function makeLife({ seed = LIFE_SEED, epochMs = LIFE_EPOCH_MS, checkpoints = null, tune = null, withGrid = true, society = null } = {}) {   // society: the town around him (society/live.js); null = the room alone
+  let core = makeSimCore({ seed, withGrid, society });
   let events = [], applied = 0, startAt = 0;                       // nudge log, sorted by (t, seq); `applied` = how many the core has already seen
-  const fresh = () => { core = makeSimCore({ seed, withGrid }); applied = 0; startAt = 0; };
+  const fresh = () => { core = makeSimCore({ seed, withGrid, society }); applied = 0; startAt = 0; };
   const evMin = e => storyMinutesAt(e.t, epochMs);
   function best(target) {                                          // latest checkpoint at or before target (and before the first nudge, which a checkpoint would not contain)
     const cap = events.length ? Math.min(target, evMin(events[0])) : target;

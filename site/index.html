@@ -374,6 +374,14 @@
   #enter, #tomusic { background:transparent; color:var(--ink); text-align:center; }   /* equal choices: neither is highlighted */
   #enter:not(:disabled):hover, #tomusic:hover { transform:translate(-1px,-1px); box-shadow:3px 3px 0 var(--pink); }
   #enter:focus-visible, #tomusic:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
+  #boot .bhist { width:100%; display:grid; gap:7px; text-align:left; font:400 11px/1.35 'DM Mono',monospace; }
+  #boot .bhist .yr { display:flex; justify-content:space-between; align-items:baseline; }
+  #boot .bhist .yr b { font:800 30px/1 'Bricolage Grotesque',sans-serif; font-stretch:75%; color:var(--blue); font-variant-numeric:tabular-nums; }
+  #boot .bhist .pil { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
+  #boot .bhist .pil span { display:flex; flex-direction:column; gap:3px; align-items:center; font-size:9px; opacity:.75; }
+  #boot .bhist .pil i { width:100%; height:26px; border:1.5px solid var(--ink); border-radius:5px; background:linear-gradient(to top, var(--pink) var(--v, 0%), var(--paper) 0); transition:--v .3s; }
+  #boot .bhist .news { min-height:2.7em; font-style:italic; }
+  #boot.ready .bhist .news { font-style:normal; }
   #boot .err { color:#E8263F; }
   @media (max-width:700px) {
     #boot { padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); }
@@ -390,6 +398,7 @@
   <div class="bcard">
     <div class="disc"><i></i></div>
     <h1><b>n1m21n</b><span aria-hidden="true">n1m21n</span></h1>
+    <div class="bhist" id="bhist" hidden><div class="yr"><span>the town, since 1966</span><b id="byear">1966</b></div><div class="pil" id="bpil"></div><p class="news" id="bnews"></p></div>
     <div class="bwait"><div class="bbar"><i id="bootbar"></i></div><p class="bmsg"><span id="bootmsg"></span><span id="bootpc">0%</span></p></div>
     <div class="bgo">
       <button id="enter" disabled>enter the room →</button>
@@ -436,7 +445,17 @@ window.boot = (() => {
   addEventListener('error', e => { if (!cb && !el.hidden && e.message) fail(); });
   addEventListener('unhandledrejection', () => { if (!cb && !el.hidden) fail(); });
   return {
-    step(p) { target = Math.max(target, p); },
+    step(p, text) { target = Math.max(target, p); if (text) msg.textContent = text + '…'; },
+    // the town's history replaying (society/live.js warm): year, fraction, summary with instability per pillar
+    history(year, f, sm) {
+      const h = document.getElementById('bhist'), pil = document.getElementById('bpil'); h.hidden = false;
+      document.getElementById('byear').textContent = year;
+      const I = sm?.instability || {}, names = { climate: 'sky', economy: 'money', trade: 'trade', social: 'people', politics: 'power', fortune: 'luck', mind: 'mood' };
+      if (!pil.children.length) pil.innerHTML = Object.keys(names).map(k => `<span data-k="${k}"><i></i>${names[k]}</span>`).join('');
+      for (const sp of pil.children) sp.querySelector('i').style.background = `linear-gradient(to top, var(--pink) ${Math.round(Math.min(1, I[sp.dataset.k] || 0) * 100)}%, var(--paper) 0)`;
+      const ev = sm?.events?.at?.(-1); if (ev) document.getElementById('bnews').textContent = `${year}: ${ev.text || ev.kind || ev}`;
+    },
+    news(text) { const n = document.getElementById('bnews'); if (n && text) n.textContent = 'today: ' + text; },
     ready(f) { cb = f; target = 1; btn.disabled = false; el.classList.add('ready'); },   // no auto-focus: its ring would single out one choice
   };
 })();

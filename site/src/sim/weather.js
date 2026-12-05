@@ -21,13 +21,17 @@ function hashDay(seed, day) {
   return ((x ^ (x >>> 16)) >>> 0) / 4294967296;
 }
 
-export function makeWeather({ seed = 2026 } = {}) {
+export function makeWeather({ seed = 2026, society = null } = {}) {
+  // with a society, the season's wetness and its disasters lean the sky: a wet-season day rains more, a cyclone storms
+  const soc = day => { if (!society) return null; const s = society.at(day * 1440); return s.climate; };
   function rawKind(day, block) {
+    const c = soc(day);
+    if (c?.disaster && (c.disaster.kind === 'cyclone' || c.disaster.kind === 'flood')) return 'storm';
     // 2-day synoptic front + daily shift + 6-hour micro-variation -> realistic multi-day weather arcs
     const uFront = hashDay(seed + 13, Math.floor(day / 2));
     const uDay = hashDay(seed, day);
     const uBlock = hashDay(seed + 97, block);
-    const u = 0.42 * uFront + 0.35 * uDay + 0.23 * uBlock;
+    const u = 0.42 * uFront + 0.35 * uDay + 0.23 * uBlock + (c ? 0.55 * (c.wet - 0.3) - 0.25 * c.drought : 0);
     if (u > 0.84) return 'storm';
     if (u > 0.66) return 'rain';
     if (u > 0.46) return 'overcast';
@@ -70,6 +74,7 @@ export function makeWeather({ seed = 2026 } = {}) {
       // Only fire heavy_monsoon if it's actually overcast/rainy; otherwise pick quiet_holiday
       worldEvent = (ev.id === 'heavy_monsoon' && isClear) ? WORLD_EVENTS[3] : ev;
     }
+    { const c = soc(day); if (c?.disaster?.kind === 'heatwave') worldEvent = WORLD_EVENTS[4]; }
 
     const temp = clamp(
       0.50 + 0.28 * Math.sin(((hour - 9) / 24) * Math.PI * 2) - (isRain ? 0.14 : 0) + (worldEvent?.id === 'heatwave' ? 0.18 : 0),

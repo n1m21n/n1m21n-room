@@ -42,6 +42,9 @@ import { makeErrands } from './errands/playback.js';
 import { makeFeed } from './errands/feed.js';
 import { makeBeats, moodClass, withBreaks, TABLE as BEAT_TABLE } from './beats.js';
 import { PAL, skyTex } from './textures.js';
+import { settings, mountSettings } from './settings.js';
+import { society, warmSociety } from './society/live.js';
+import { headline as socHeadline } from './society/society.js';
 
 const sfx = makeSfx();
 const boot = window.boot || { step() {}, ready() {} };            // loading screen (index.html)
@@ -49,8 +52,9 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
 // phones: the four-pass toon render is fill-rate bound; start sharp and only trade resolution when it buys frames
 const TOUCH = matchMedia('(pointer: coarse)').matches;
-const DPR_MAX = Math.min(devicePixelRatio, 2);
-let DPR_MIN = Math.min(DPR_MAX, TOUCH ? 1.5 : 1);
+const QDPR = { fast: [1, 1], auto: [2, TOUCH ? 1.5 : 1], sharp: [2, 2] }[settings.get('look.quality')] || [2, TOUCH ? 1.5 : 1];   // settings: quality (reload)
+const DPR_MAX = Math.min(devicePixelRatio, QDPR[0]);
+let DPR_MIN = Math.min(DPR_MAX, QDPR[1]);
 let dpr = DPR_MAX;
 renderer.setPixelRatio(dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -58,6 +62,9 @@ const comp = makeCompositor(renderer, { samples: TOUCH ? 2 : 4 });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0A0618');
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
+// settings: look applies live (style = print or painted pass, film grain)
+const applyLook = st => { const on = st.look.style === 'paint' ? 1 : 0; comp.mat.uniforms.uPaint.value = on; shared.uSoft.value = on; comp.mat.uniforms.uGrain.value = st.look.grain; };
+applyLook(settings.all()); settings.on((path, v, st) => applyLook(st));
 
 // ---------- world
 const solids = [];                                             // [x0, z0, x1, z1] boxes on the floor plan
@@ -117,10 +124,15 @@ const utility = makeUtilityAI();
 const simCore = makeSimCore({ seed: 2026, storage: makeStorage(), instability: { enabled: false }, gridBounds: { minX: -6, maxX: 46, minZ: -21, maxZ: 9 } });
 let simAway = null, simDoing = null, simSaved = 0;
 // THE SHARED CHARACTER: one canonical life, a pure function of (seed, real clock), identical for every visitor.
-let lifeImpl = makeLife();                                         // swapped for a checkpointed one once life.json loads
+// THE TOWN: sixty years of history replayed before the life is made (the loader draws the years); his mind reads it
+boot.step(0.55, 'replaying the town since 1966');
+let histSeen = 0;
+await warmSociety((y, f, sm) => { const H = society().history, big = H.slice(histSeen).filter(h => h.sev >= 0.3 || ['war', 'crash', 'peace'].includes(h.kind)).at(-1); histSeen = H.length; boot.history?.(y, f, { ...sm, events: big ? [big] : [] }); });
+boot.news?.(socHeadline(society().summary()));
+let lifeImpl = makeLife({ society: society() });                                         // swapped for a checkpointed one once life.json loads
 const simLife = { at: ms => lifeImpl.at(ms), since: (a, b) => lifeImpl.since(a, b), setEvents: l => lifeImpl.setEvents(l), get core() { return lifeImpl.core; } };
 const nudges = makeNudges({ onChange: list => simLife.setEvents(list) });          // visitors' pushes join the one shared life
-fetch(import.meta.env.BASE_URL + 'sim/life.json').then(r => r.ok ? r.json() : null).then(cp => { if (cp) { lifeImpl = makeLife({ checkpoints: cp }); lifeImpl.setEvents(nudges.events); } }).catch(() => {});
+fetch(import.meta.env.BASE_URL + 'sim/life.json').then(r => r.ok ? r.json() : null).then(cp => { if (cp) { lifeImpl = makeLife({ checkpoints: cp, society: society() }); lifeImpl.setEvents(nudges.events); } }).catch(() => {});
 try {
   const last = +localStorage.getItem('n1m21n.lastVisit') || 0;
   simAway = last ? simLife.since(last) : null;
@@ -678,6 +690,9 @@ addEventListener('keydown', ev => {
 });
 $('prompt').onclick = interact;
 $('view').onclick = () => { const v = player.cycleView(); setView(v); toast('view · ' + VIEW_LABEL[v], 1400); };
+// settings gear (look / sound / the town); the World tab reads his mind through the shared life's sim core
+mountSettings({ host: document.querySelector('.chrome .right'), society: society(), mind: () => { try { return simLife.core?.debug().society; } catch { return null; } } });
+{ const g = document.getElementById('setgear'); g?.parentNode.insertBefore(g, g.parentNode.firstChild); }   // first in the row: the view button stays the bar's right edge
 function setView(v) { const l = 'camera view: ' + VIEW_LABEL[v]; $('view').setAttribute('aria-label', l); $('view').title = l; }
 // "?" reopens the loading screen's controls guide (the one for this device: keys or thumbs)
 const guide = [...document.querySelectorAll('#boot .guide')].map(g => g.outerHTML).join('');
@@ -870,7 +885,7 @@ renderer.setAnimationLoop(() => {
   adapt(raw);
   shared.uTime.value = t;
   const k = Math.floor(t * 12);                                 // boil on twos
-  if (k !== tick) { tick = k; boilNow = true; shared.uBoil.value = (k % 3) + 1; comp.mat.uniforms.uSeed.value = (k % 3) * 7.31; }
+  if (k !== tick && !settings.get('look.still')) { tick = k; boilNow = true; shared.uBoil.value = (k % 3) + 1; comp.mat.uniforms.uSeed.value = (k % 3) * 7.31; }
   if (!audio.paused) shelf.userData.spin.rotation.y = t * 3.5;     // 33⅓-ish; stops where it was when paused
   const arm = shelf.userData.arm; arm.rotation.y += ((audio.paused ? 0 : ARM_PLAY) - arm.rotation.y) * (1 - Math.exp(-2.5 * dt));   // tonearm swings onto the record
   const piece = playedPiece(); if (player.st.seated) player.st.seated.song = piece?.song || null;   // the hands read the notes (acts.js)
