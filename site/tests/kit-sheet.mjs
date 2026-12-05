@@ -1,7 +1,7 @@
 // Homes (1c-6): close-ups of furniture kits, one cell per kit x seed, against a floor and a back wall under daylight, so
 // a single piece (a stove, a bucket, a quilt) can be judged at the size it is seen up close. Same seeds every run.
 //   node tests/kit-sheet.mjs [--kits=bed,counter,bucket] [--seeds=1-4] [--tag=now]  -> build-cache/review/sheets/kits-<tag>.png
-//   kit 'counter' builds a run with a stove and a sink; 'fan' the ceiling fan
+//   kit 'counter' builds a run with a stove and a sink; 'fan' the ceiling fan; 'v:<kind>' a vehicle (v:bicycle, v:scooter, v:van)
 import { start, run, arg } from './lib/harness.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -17,6 +17,7 @@ run(async () => {
     const src = await (await fetch('/src/look.js')).text(), THREE = await import(src.match(/from\s*['"]([^'"]*three[^'"]*)['"]/)[1]);
     const { makeCompositor, shared } = await import('/src/look.js');
     const { FURN, makeItem, counterRun, ceilingFan } = await import('/src/world/kits/furniture.js');
+    const { planVehicle, buildVehicle } = await import('/src/world/kits/vehicles.js');
     const { scheme } = await import('/src/world/palette.js'), { rng } = await import('/src/world/seed.js');
     const W = 300, H = 260, cv = document.createElement('canvas'); document.body.appendChild(cv);
     const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
@@ -31,6 +32,7 @@ run(async () => {
       const floor = new THREE.Mesh(new THREE.BoxGeometry(8, 0.1, 8), new THREE.MeshBasicMaterial({ color: '#C9B79A' })); floor.position.y = -0.05; scene.add(floor);
       let g, size, y = 0, hang = false;
       if (kit === 'counter') { size = { w: 1.8, d: 0.6, h: 0.9 }; g = counterRun(r, size, c, ['stove', 'sink']); }
+      else if (kit.startsWith('v:')) { g = buildVehicle(planVehicle(1000 * s + 7, { kind: kit.slice(2) })).g; g.rotation.y = -0.5; size = { w: 2, d: 6, h: 1.5 }; }
       else if (kit === 'fan') { size = { w: 1.2, d: 1.2, h: 0.6 }; g = ceilingFan(r, c, 0.4); y = 2.6; }
       else { const it = makeItem(kit, r, c); g = it.group; size = it.size; if (FURN[kit].place === 'hang') { hang = true; y = FURN[kit].at[0]; } }
       const wall = new THREE.Mesh(new THREE.BoxGeometry(8, 3, 0.1), new THREE.MeshBasicMaterial({ color: '#E6DCC8' })); wall.position.set(0, 1.5, -size.d / 2 - 0.05); scene.add(wall);

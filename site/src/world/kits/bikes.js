@@ -44,15 +44,15 @@ export function planBike(seed, opts = {}) {
 }
 
 // ---------------------------------------------------------------------------------------------- helpers
-const sgn = Math.sign, pw = (v, e) => sgn(v) * Math.abs(v) ** e, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
+const sgn = Math.sign; export const pw = (v, e) => sgn(v) * Math.abs(v) ** e, clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v));
 // superellipse ring at z (outward when the loft runs toward +z)
-const ring = (z, cx, cy, a, b, e = 3, M = 16) => Array.from({ length: M }, (_, j) => { const t = -(j / M) * Math.PI * 2; return [cx + a * pw(Math.cos(t), 2 / e), cy + b * pw(Math.sin(t), 2 / e), z]; });
-const zs = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
-const tube = (F, pts, r, seg = 24) => F.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, 6, false));
+export const ring = (z, cx, cy, a, b, e = 3, M = 16) => Array.from({ length: M }, (_, j) => { const t = -(j / M) * Math.PI * 2; return [cx + a * pw(Math.cos(t), 2 / e), cy + b * pw(Math.sin(t), 2 / e), z]; });
+export const zs = (a, b, n) => Array.from({ length: n + 1 }, (_, i) => a + (b - a) * i / n);
+export const tube = (F, pts, r, seg = 24) => F.add(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))), seg, r, 6, false));
 // either face of a thin part reads (the toon materials cull back faces)
 const both = (F, geo) => { const b = geo.clone(); b.setIndex(geo.index ? Array.from(geo.index.array).reverse() : null); F.add(geo); F.add(b); };
 // a fender: a curved band on a circle of radius r about (y0, z0), from angle a0 to a1 (0 = +z, PI/2 = up), w wide
-function fender(F, y0, z0, r, a0, a1, w, n = 14) {
+export function fender(F, y0, z0, r, a0, a1, w, n = 14) {
   const rings = zs(a0, a1, n).map(a => {
     const cy = y0 + Math.sin(a) * r, cz = z0 + Math.cos(a) * r, ny = Math.sin(a), nz = Math.cos(a);
     return Array.from({ length: 10 }, (_, j) => { const t = (j / 10) * Math.PI * 2, x = w / 2 * pw(Math.cos(t), 0.4), d = 0.012 * pw(Math.sin(t), 0.6) - 0.025 * (1 - Math.abs(Math.cos(t)) ** 2) * 0; return [x, cy + ny * d - ny * 0.03 * (x / (w / 2)) ** 2, cz + nz * d - nz * 0.03 * (x / (w / 2)) ** 2]; });
@@ -60,7 +60,7 @@ function fender(F, y0, z0, r, a0, a1, w, n = 14) {
   F.add(loft(rings, true, true));
 }
 
-function bikeWheel(R, w, style, rim, disc) {
+export function bikeWheel(R, w, style, rim, disc) {
   const g = new THREE.Group(), T = fuse(), M = fuse(), rr = R - 0.075;
   const prof = [[rr, -w * 0.3], [R - w * 0.32, -w / 2], [R - 0.012, -w * 0.32], [R, 0], [R - 0.012, w * 0.32], [R - w * 0.32, w / 2], [rr, w * 0.3]].map(([a, b]) => new THREE.Vector2(a, b));
   T.add(new THREE.LatheGeometry(prof, 24), [0, 0, 0], [0, 0, -Math.PI / 2]);

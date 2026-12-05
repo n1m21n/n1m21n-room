@@ -78,7 +78,7 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
 sky.frustumCulled = false; sky.renderOrder = -1; sky.layers.set(NOCAST_LAYER); scene.add(sky);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#CFC8B8' }));
 ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
-const sea = makeSea(); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
+const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],

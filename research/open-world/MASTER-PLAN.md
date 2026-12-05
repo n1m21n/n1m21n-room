@@ -25,12 +25,12 @@ It follows the 12-section research format:
 | 1c-4 Shops | ✅ fronts + interiors; your pick pending | 9de3f99 |
 | 1c-5 Facades | ✅ brutalist, 7 colour schemes, tower + slab (passed) | 59d9532, 8add98c |
 | 1c-6 Homes | ✅ 12-05 | his room's quilt print, arm lamp, succulent ported; Indian home kit: ceiling fan, tube light, clock, calendar, steel almirah, gas stove + cylinder + cooker, steel rack, water filter, bucket + mug, geyser, slippers, clothes on chairs; tests/kit-sheet.mjs close-ups |
-| 1c-7 Nature | 🟡 plants, trees, rocks, fields done; sea, sand, forest floor, paths left | 57bda1f, 9e5aad0 |
-| 1c-8 Vehicles | 🟡 cars, motorbike done; bicycle, scooter, van at close range left | 49f7519, afda2da |
+| 1c-7 Nature | ✅ 12-05: sea (shallows, breakers, lace, haze), sand (grains, footprints, wrack, wet edge), worn jungle path, country track ruts, logs + stones on the floor (floor still dark under canopy) | 57bda1f, 9e5aad0 |
+| 1c-8 Vehicles | ✅ 12-05: scooter rebuilt (lofted body, leg shield, seat), bicycle mudguards, chain guard, stand, bell, reflector; van as is | 49f7519, afda2da |
 | 1c-9 Sky and light | 🟡 Block D (day) and Block N (night) done 12-05: real sun and sun shadows; moon with phase and soft shadows, 16 nearest lamps (sodium, LED, tube, shop, bulb strings, lit windows) with pools; your pick on `mat-ab-blockD.png` and `mat-ab-blockN.png` pending | design/materials-light-PLAN.md |
 | 1d UI/UX | ⬜ | |
 
-Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); plan 08 §8–12 written from it 12-05 (staged build E1–E3 after Block 1; §1–7 + metric amendments in §8h wait for your yes). Next: nature + vehicle leftovers (people, homes done 12-05).
+Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); plan 08 §8–12 written from it 12-05 (staged build E1–E3 after Block 1; §1–7 + metric amendments in §8h wait for your yes). Next: UI (1d) (people, homes, nature, vehicles done 12-05).
 
 ---
 
@@ -50,7 +50,7 @@ Order to finish Block 1: M materials → D day light → N night light → peopl
 | 8 | Poses and expressions right (12-03) | 🟡 | Block 1 · characters |
 | 9 | Sound effects and music right for every room, shop and thing, made with Infinite (12-03) | 🟡 sound toggle; no per-place music in the open world | Block 3 · sound |
 | 10 | Seeding standard for everything: kit + seed, from room to city (12-03) | ✅ seed.js, kits for room → unit → building → street | kept; Block 1 raises the quality of each kit |
-| 11 | Beach looks like a beach, jungle like a jungle (12-03) | 🔁 photo-noted tree kit, but leaves are flat cards and the jungle path is a flat stripe | Block 1 · nature |
+| 11 | Beach looks like a beach, jungle like a jungle (12-03) | 🔁 photo-noted tree kit; path, sea and sand fixed 12-05, leaves still flat cards | Block 1 · nature |
 | 12 | Pedestrians' own thoughts within the Cloudflare limit; fix "workers expiring" (12-03) | ⬜ cause found (free tier of 10k neurons/day); thought bank not built | Block 2 · minds |
 | 13 | Enter buildings, flats, rooms (12-03, 12-04) | 🟡 shops + flats enterable; home interiors filled 12-05 (1c-6) | Block 1 · homes from room furniture |
 | 14 | Don't keep the world black; stream it (12-03) | ✅ | done |
@@ -106,7 +106,7 @@ The world reaches the **room's quality**, and its people live by **systems they 
 | Objects | Each piece has real proportions, layered parts and small details (book spines, frames, an easel, a rug pattern, a lamp) | Boxes with one colour: awnings are flat slabs, facades are flat planes, stalls are few parts |
 | Materials | Patterned and textured, with wear | Flat fills; the same brick and paving everywhere |
 | Density | A full set of objects, placed with intent | Sparse streets; empty corners |
-| Nature | n/a | Leaves are flat cards, trunks are grey poles, the jungle path is a flat orange stripe, the sea is bands |
+| Nature | n/a | Leaves are flat cards, trunks are grey poles, the jungle path is a flat orange stripe, the sea is bands (path, sea, sand fixed 12-05) |
 | Light | Lamps, a warm and cool mix, shading | Flat sun; little bounce or atmosphere |
 | People | The hero has a designed look | Sphere-like heads, painted faces, stiff proportions at street distance |
 | UI | Cream cards, pink drop shadow, pill buttons, icons: a designed system | The world HUD is a debug text box; the shop panel is plain |
