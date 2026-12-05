@@ -90,13 +90,13 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D3.01 | Vault over low obstacles (~0.5–1.2 m) with jump, with an animation | G | | miss | `vault` |
-| D3.02 | Climb walls and ledges up to ~2 m: grab, pull up | G | | new | `climb` |
-| D3.03 | Ladders: E to mount, climb, get off at the top | G | | new | `ladder` |
+| D3.02 | Climb walls and ledges up to ~2 m: grab, pull up | G | | new (owner yes, R3 2026-12-05) | `climb` |
+| D3.03 | Ladders: E to mount, climb, get off at the top | G | | new (owner yes, R3 2026-12-05) | `ladder` |
 | D3.04 | Jump height ~0.5 m, length matches speed; no air control beyond a little steering | G~ | | part | `jump` |
-| D3.05 | Fall damage from high drops; fatal only from very high | G | Health is the body sim's | new | `fall-damage` |
-| D3.06 | Ragdoll on big falls and hits; get-up animation after | G | | new | `ragdoll` |
+| D3.05 | Fall damage from high drops; fatal only from very high | G | Health is the body sim's | new (owner yes, R3 2026-12-05) | `fall-damage` |
+| D3.06 | Ragdoll on big falls and hits; get-up animation after | G | | new (owner yes, R3 2026-12-05) | `ragdoll` |
 | D3.07 | Swim: surface swim, sprint swim, climb out at edges and steps | G | | part | `swim` |
-| D3.08 | Dive underwater with a breath meter | G | Breath is a body need | new | `dive` |
+| D3.08 | Dive underwater with a breath meter | G | Breath is a body need | new (owner yes, R3 2026-12-05) | `dive` |
 | D3.09 | Getting out of water at a ghat, beach or ladder plays a climb-out | G | | miss | `water-exit` |
 
 ### D4 Animation and IK · `parity/anim.mjs`
@@ -118,7 +118,7 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D4.13 | Emotes (dance, wave, box, kick) start and stop cleanly, blocked where they make no sense | G | | part (keys 1-6 start and stop an emote, moving or jumping ends it, blocked on a ride; not blocked in water or mid-air, and no blend in or out) | `emotes` |
 | D4.14 | Clothes and hair don't pass through the body visibly in normal motion | G | | part (unmeasured: the body probe checks him against the world, not his clothes against him) | `cloth-clip` |
 | D4.15 | Emotional body language: posture shows mood (slumped, energetic) | G, S | Driven by his emotion model | part | `posture` |
-| D4.16 | Wet, tired and injured states visibly change the walk | G | From body needs | new | `state-walk` |
+| D4.16 | Wet, tired and injured states visibly change the walk | G | From body needs | new (owner yes, R3 2026-12-05) | `state-walk` |
 
 ### D5 On-foot camera · `parity/camera.mjs`
 
@@ -136,8 +136,8 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D5.10 | Indoors the camera pulls closer and lower; never a forced top-down dollhouse | G, O | | bug (shot 1) | `indoor-cam` |
 | D5.11 | No camera snaps on state changes (doors, floors, mount, dismount); GTA V glides ~1 s into the vehicle camera (footage.md) | N, G | | bug (R0: camera jumps over 1 m on 101/101 doors, 67/67 floors) | `no-snap` |
 | D5.12 | Camera shake only for real impacts, with a reduce option | A | | miss (no camera shake at all, so crashes have no jolt; nothing to reduce yet) | `shake` |
-| D5.13 | First-person view toggle | G | | new | `first-person` |
-| D5.14 | Look-behind button | G | | new | `look-back` |
+| D5.13 | First-person view toggle | G | | new (owner yes, R3 2026-12-05) | `first-person` |
+| D5.14 | Look-behind button | G | | new (owner yes, R3 2026-12-05) | `look-back` |
 
 ---
 
@@ -155,19 +155,19 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D6.06 | Indoor light, sound and temperature feel differ from outside | G | | part | `indoor-feel` |
 | D6.07 | Windows show the real street outside at the right height | G | | part (R2 pictures: the cutaway shows the real street at the right height, but through missing walls, not through windows) | `windows` |
 | D6.08 | Locked doors say why: private home, closed shop, hours | G | Access comes from ownership and relationships | part | `locked` |
-| D6.09 | Entering someone's home uninvited has consequences | G | Owners react; trespass is remembered | new | `trespass` |
+| D6.09 | Entering someone's home uninvited has consequences | G | Owners react; trespass is remembered | new (owner yes, R3 2026-12-05) | `trespass` |
 | D6.10 | Roofs and terraces reachable by stairs where the building has them | G | | bug | `roof-access` |
 | D6.11 | No void or black band visible from any interior | C | | part (no void in the R2 noon and night pictures; only 2 views checked, R0 lens-inside spells indoors are the risk) | `no-void` |
-| D6.12 | Lifts in tall buildings | G | | new | `lift` |
+| D6.12 | Lifts in tall buildings | G | | new (owner yes, R3 2026-12-05) | `lift` |
 
 ### D7 Furniture and objects · `parity/objects.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D7.01 | All furniture is solid; he can't stand inside or on it unless it's meant to be climbed | G | | bug (shot 2) | `furniture-solid` |
-| D7.02 | Sit on chairs, sofas, benches, kerbs with a prompt; get up cleanly | G | Sitting rests the energy need | new | `sit` |
-| D7.03 | Sleep in his own bed; time skips with a fade | G | Sleep is a need | new | `sleep` |
-| D7.04 | Use objects: tap, stove, TV, radio, with an animation | G | Each satisfies a need | new | `use` |
+| D7.02 | Sit on chairs, sofas, benches, kerbs with a prompt; get up cleanly | G | Sitting rests the energy need | new (owner yes, R3 2026-12-05) | `sit` |
+| D7.03 | Sleep in his own bed; time skips with a fade | G | Sleep is a need | new (owner yes, R3 2026-12-05) | `sleep` |
+| D7.04 | Use objects: tap, stove, TV, radio, with an animation | G | Each satisfies a need | new (owner yes, R3 2026-12-05) | `use` |
 | D7.05 | Pick up and carry small items; they show in hand | G | Items are economy goods | part (bag) | `carry` |
 | D7.06 | Prompt shows only for the object he faces and is near | G | | part | `prompt-target` |
 
@@ -200,9 +200,9 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D10.01 | Light props (bins, crates, cones, chairs) can be knocked over and settle | G | Owners react to damage | new | `knock` |
+| D10.01 | Light props (bins, crates, cones, chairs) can be knocked over and settle | G | Owners react to damage | new (owner yes, R3 2026-12-05) | `knock` |
 | D10.02 | Heavy props (lamps, walls, stalls) stop vehicles | G | | part (ridden vehicles bounce off street furniture's footprint circles; heavy versus light props are not told apart) | `heavy` |
-| D10.03 | Knocked props reset when out of view and time passes | G | Someone tidies them | new | `reset` |
+| D10.03 | Knocked props reset when out of view and time passes | G | Someone tidies them | new (owner yes, R3 2026-12-05) | `reset` |
 | D10.04 | Hanging things (laundry, bunting, wires) sway in wind | G | | miss (nothing sways: laundry, bunting and wires are still meshes) | `sway` |
 
 ---
@@ -217,10 +217,10 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D11.02 | Bikes: swing a leg over; cars: open door, get in, close door (door to seated ~1.5 s, footage.md) | G (car measured), G~ (bike) | | miss | `get-on-anim` |
 | D11.03 | Getting off is the reverse, onto free ground | G | | part (free side check) | `get-off` |
 | D11.04 | Prompt only when near and roughly facing the vehicle | G | | part (near only) | `mount-prompt` |
-| D11.05 | Locked or owned vehicles say so; taking one is theft | G | Owners exist; theft is witnessed | new | `ownership` |
-| D11.06 | Jumping off a moving bike: roll or ragdoll | G | | new | `bail` |
-| D11.07 | Passenger seats; other people can ride with him | G | Friends ride along | new | `passenger` |
-| D11.08 | Helmet on bikes, put on and off with the animation | G | | new | `helmet` |
+| D11.05 | Locked or owned vehicles say so; taking one is theft | G | Owners exist; theft is witnessed | new (owner yes, R3 2026-12-05) | `ownership` |
+| D11.06 | Jumping off a moving bike: roll or ragdoll | G | | new (owner yes, R3 2026-12-05) | `bail` |
+| D11.07 | Passenger seats; other people can ride with him | G | Friends ride along | new (owner yes, R3 2026-12-05) | `passenger` |
+| D11.08 | Helmet on bikes, put on and off with the animation | G | | new (owner yes, R3 2026-12-05) | `helmet` |
 
 ### D12 Handling · `parity/drive.mjs`
 
@@ -248,16 +248,16 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D13.03 | FOV widens slightly with speed | G | | miss | `speed-fov` |
 | D13.04 | Looks into turns a little | G | | miss | `look-in` |
 | D13.05 | Camera collision as on foot | N | | part | `vcam-collide` |
-| D13.06 | Cinematic camera button | G | | new | `cinematic` |
+| D13.06 | Cinematic camera button | G | | new (owner yes, R3 2026-12-05) | `cinematic` |
 
 ### D14 Damage and crashes · `parity/crash.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D14.01 | Crashes make a sound and a visible jolt scaled by speed | G | | part (bump sound on a hit above 3 m/s; no visible jolt, nothing scales with speed) | `crash-feel` |
-| D14.02 | Visible damage: dents, broken lights | G | Repairs cost money at a garage | new | `damage` |
-| D14.03 | Hard crash on a bike throws the rider | G | | new | `throw` |
-| D14.04 | Hitting people: they dodge, fall and get up, react | G | Witnesses and the victim remember | new | `hit-person` |
+| D14.02 | Visible damage: dents, broken lights | G | Repairs cost money at a garage | new (owner yes, R3 2026-12-05) | `damage` |
+| D14.03 | Hard crash on a bike throws the rider | G | | new (owner yes, R3 2026-12-05) | `throw` |
+| D14.04 | Hitting people: they dodge, fall and get up, react | G | Witnesses and the victim remember | new (owner yes, R3 2026-12-05) | `hit-person` |
 | D14.05 | Flipped vehicle can be righted or abandoned | G | | n/a (rides have no roll physics, so they can't flip) | `flip` |
 
 ### D15 Ownership and parking · `parity/own.mjs`
@@ -265,17 +265,17 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D15.01 | Vehicles he leaves stay where he left them for a while | G | | part (6 kept) | `persist` |
-| D15.02 | Buy a vehicle at a dealer or from a person | G | Bought from someone in the economy | new | `buy-vehicle` |
-| D15.03 | His own vehicle is marked on the map and is never despawned | G | | new | `own-vehicle` |
+| D15.02 | Buy a vehicle at a dealer or from a person | G | Bought from someone in the economy | new (owner yes, R3 2026-12-05) | `buy-vehicle` |
+| D15.03 | His own vehicle is marked on the map and is never despawned | G | | new (owner yes, R3 2026-12-05) | `own-vehicle` |
 | D15.04 | Parked vehicles are parked properly (kerb, angle) | G | | ok (plan 10) | `parked` |
 
 ### D16 Public transport · `parity/transit.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D16.01 | Taxis and autos can be hailed; ride to a waypoint; skip with a fade | G | Driver is a townsperson earning a fare | new | `taxi` |
-| D16.02 | Buses on routes with stops | G | Routes from plan 02 | new | `bus` |
-| D16.03 | Trains or metro between districts | G | | new | `train` |
+| D16.01 | Taxis and autos can be hailed; ride to a waypoint; skip with a fade | G | Driver is a townsperson earning a fare | new (owner yes, R3 2026-12-05) | `taxi` |
+| D16.02 | Buses on routes with stops | G | Routes from plan 02 | new (owner yes, R3 2026-12-05) | `bus` |
+| D16.03 | Trains or metro between districts | G | | new (owner yes, R3 2026-12-05) | `train` |
 
 ---
 
@@ -292,8 +292,8 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D17.05 | Crowds match place and time: busy markets at evening, empty at night | G | Density from the town's schedules | part | `density` |
 | D17.06 | Variety: ages, clothes, gait, height; no clones side by side | G | Bodies from the town's people | part | `variety` |
 | D17.07 | People cross roads at crossings, wait for traffic | G | | part | `cross` |
-| D17.08 | Ambient speech: greetings, small talk, reactions (subtitled) | G | From relationships and current thoughts | new | `barks` |
-| D17.09 | People remember him: a friend greets, a wronged person avoids | S | Memory and reputation | new | `remember` |
+| D17.08 | Ambient speech: greetings, small talk, reactions (subtitled) | G | From relationships and current thoughts | new (owner yes, R3 2026-12-05) | `barks` |
+| D17.09 | People remember him: a friend greets, a wronged person avoids | S | Memory and reputation | new (owner yes, R3 2026-12-05) | `remember` |
 | D17.10 | Activities: sellers sell, kids play, people sit, smoke, chat in groups | G | | part | `activities` |
 
 ### D18 Traffic · `parity/traffic.mjs`
@@ -306,47 +306,47 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | D18.04 | Blocked traffic goes round or waits; never stuck forever | G | | part (lanes are rings that wait behind him or a walker; they never go round, but the wait ends when he moves) | `unstick` |
 | D18.05 | Traffic density by street and time of day | G | Trips come from people's plans | part | `traffic-density` |
 | D18.06 | Every street type has believable traffic (bikes in galis, cars on main roads) | G | | part | `traffic-mix` |
-| D18.07 | Drivers react to crashes: stop, get out, argue | G | | new | `driver-react` |
+| D18.07 | Drivers react to crashes: stop, get out, argue | G | | new (owner yes, R3 2026-12-05) | `driver-react` |
 
 ### D19 Conversation and social · `parity/social.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D19.01 | Look at a person: their card (name, age, job, home) | S | | ok | `card` |
-| D19.02 | Talk: greet, chat, ask, compliment, insult | G | Each line moves the relationship | new | `talk` |
-| D19.03 | Relationships he builds persist and show (friend, rival) | S | Plan 09 C2 | new | `relationship` |
-| D19.04 | People phone or meet him with requests | G | Requests come from their needs | new | `requests` |
+| D19.02 | Talk: greet, chat, ask, compliment, insult | G | Each line moves the relationship | new (owner yes, R3 2026-12-05) | `talk` |
+| D19.03 | Relationships he builds persist and show (friend, rival) | S | Plan 09 C2 | new (owner yes, R3 2026-12-05) | `relationship` |
+| D19.04 | People phone or meet him with requests | G | Requests come from their needs | new (owner yes, R3 2026-12-05) | `requests` |
 | D19.05 | Group events: weddings, festivals, cricket in the street | G | From the town's calendar and customs | part (holidays) | `events` |
 
 ### D20 Law, witnesses and police · `parity/law.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D20.01 | Crimes need witnesses; unseen acts aren't reported | G | Witnesses are minds that saw it | new | `witness` |
-| D20.02 | Reported crimes bring a response that scales with severity (wanted level 1–5) | G | Response from the town's police institution | new | `response` |
-| D20.03 | The wanted level shows on the HUD with the search area | G | | new | `wanted-hud` |
-| D20.04 | Losing the police: break line of sight, hide, wait | G | Officers search where they last saw him | new | `evade` |
-| D20.05 | Arrest: fine and time skip, never a lost save | G | Fine goes to the town's books | new | `arrest` |
-| D20.06 | Reputation lasts: known troublemakers watched more | S | Memory of the town | new | `reputation` |
-| D20.07 | Laws differ by what the society has made law | S | Plan 08 E2 institutions | new | `laws` |
+| D20.01 | Crimes need witnesses; unseen acts aren't reported | G | Witnesses are minds that saw it | new (owner yes, R3 2026-12-05) | `witness` |
+| D20.02 | Reported crimes bring a response that scales with severity (wanted level 1–5) | G | Response from the town's police institution | new (owner yes, R3 2026-12-05) | `response` |
+| D20.03 | The wanted level shows on the HUD with the search area | G | | new (owner yes, R3 2026-12-05) | `wanted-hud` |
+| D20.04 | Losing the police: break line of sight, hide, wait | G | Officers search where they last saw him | new (owner yes, R3 2026-12-05) | `evade` |
+| D20.05 | Arrest: fine and time skip, never a lost save | G | Fine goes to the town's books | new (owner yes, R3 2026-12-05) | `arrest` |
+| D20.06 | Reputation lasts: known troublemakers watched more | S | Memory of the town | new (owner yes, R3 2026-12-05) | `reputation` |
+| D20.07 | Laws differ by what the society has made law | S | Plan 08 E2 institutions | new (owner yes, R3 2026-12-05) | `laws` |
 
 ### D21 Conflict · `parity/conflict.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D21.01 | Melee: punch, kick, block, dodge, with hit reactions | G | | part (box and kick emotes) | `melee` |
-| D21.02 | People fight back, flee or call for help by temperament | G | From personality and mood | new | `fight-or-flee` |
-| D21.03 | Fights have causes and consequences (grudges) | S | Conflict from causes (plan 09 C4) | new | `grudge` |
+| D21.02 | People fight back, flee or call for help by temperament | G | From personality and mood | new (owner yes, R3 2026-12-05) | `fight-or-flee` |
+| D21.03 | Fights have causes and consequences (grudges) | S | Conflict from causes (plan 09 C4) | new (owner yes, R3 2026-12-05) | `grudge` |
 | D21.04 | Weapons and guns | G | | n/a (owner style: no guns) | — |
 
 ### D22 Health and death · `parity/health.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D22.01 | Health shows when it changes; recovers slowly | G | Body sim health | new | `health` |
-| D22.02 | Knocked out: wake in hospital, pay the bill, keep the save | G | Hospital is a business | new | `wasted` |
+| D22.01 | Health shows when it changes; recovers slowly | G | Body sim health | new (owner yes, R3 2026-12-05) | `health` |
+| D22.02 | Knocked out: wake in hospital, pay the bill, keep the save | G | Hospital is a business | new (owner yes, R3 2026-12-05) | `wasted` |
 | D22.03 | Food and rest restore health | G | Needs | part | `restore` |
-| D22.04 | Illness spreads among people | S | Plan 09 SEIR | new | `illness` |
+| D22.04 | Illness spreads among people | S | Plan 09 SEIR | new (owner yes, R3 2026-12-05) | `illness` |
 
 ---
 
@@ -358,7 +358,7 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | --- | --- | --- | --- | --- | --- |
 | D23.01 | Needs are visible but quiet: shown when changing or low | G (RDR2 cores) | His needs model | part (always shown, clipped) | `needs-ui` |
 | D23.02 | Low needs change play: tired = slower, hungry = less stamina | G (RDR2) | | miss | `needs-effect` |
-| D23.03 | Skills improve with use: stamina, riding, driving | G | | new | `skills` |
+| D23.03 | Skills improve with use: stamina, riding, driving | G | | new (owner yes, R3 2026-12-05) | `skills` |
 | D23.04 | His mood shows in what he says and how he moves | S | Emotion model | part | `mood` |
 
 ### D24 Money, shops, jobs, property · `parity/economy.mjs`
@@ -367,9 +367,9 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | --- | --- | --- | --- | --- | --- |
 | D24.01 | Shops: walk in, browse, buy; prices visible; money changes visibly | G | Prices from the shop's costs | ok | `buy` |
 | D24.02 | Stalls and street sellers sell too | G | | miss | `stalls` |
-| D24.03 | Earn money from jobs: shifts at real businesses | G | Hired by an owner in the town | new | `job` |
-| D24.04 | Buy or rent a home; it becomes his save point | G | The home market | new | `home` |
-| D24.05 | Prices change with the economy and the player sees why | S | Plan 08 economy | new | `prices` |
+| D24.03 | Earn money from jobs: shifts at real businesses | G | Hired by an owner in the town | new (owner yes, R3 2026-12-05) | `job` |
+| D24.04 | Buy or rent a home; it becomes his save point | G | The home market | new (owner yes, R3 2026-12-05) | `home` |
+| D24.05 | Prices change with the economy and the player sees why | S | Plan 08 economy | new (owner yes, R3 2026-12-05) | `prices` |
 | D24.06 | Bank, wallet and cash are clear; no money leaks | S | One ledger | ok | `ledger` |
 | D24.07 | Clothes, haircuts, food, vehicles all buyable | G | | part (food) | `goods` |
 
@@ -378,26 +378,26 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D25.01 | There is always something to do, shown softly (no empty world) | G | Requests from people, needs, events | miss | `always-goal` |
-| D25.02 | Missions have a clear start, objective marker, fail and retry | G | A request becomes a tracked goal | new | `mission-flow` |
-| D25.03 | Side activities: races, deliveries, games, music | G | Jobs and hobbies in the town | new | `activities` |
-| D25.04 | Story beats from people he knows | G | From relationships and memories | new | `story` |
-| D25.05 | Retry from a checkpoint, never from the start | G, C | | new | `checkpoint` |
-| D25.06 | Rewards feel earned: money, relationships, access | G | | new | `reward` |
+| D25.02 | Missions have a clear start, objective marker, fail and retry | G | A request becomes a tracked goal | new (owner yes, R3 2026-12-05) | `mission-flow` |
+| D25.03 | Side activities: races, deliveries, games, music | G | Jobs and hobbies in the town | new (owner yes, R3 2026-12-05) | `activities` |
+| D25.04 | Story beats from people he knows | G | From relationships and memories | new (owner yes, R3 2026-12-05) | `story` |
+| D25.05 | Retry from a checkpoint, never from the start | G, C | | new (owner yes, R3 2026-12-05) | `checkpoint` |
+| D25.06 | Rewards feel earned: money, relationships, access | G | | new (owner yes, R3 2026-12-05) | `reward` |
 
 ### D26 Phone · `parity/phone.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D26.01 | Phone: contacts, messages, map, camera | G | Contacts are people he knows | new | `phone` |
-| D26.02 | People text and call with real reasons | G | From their needs and plans | new | `calls` |
+| D26.01 | Phone: contacts, messages, map, camera | G | Contacts are people he knows | new (owner yes, R3 2026-12-05) | `phone` |
+| D26.02 | People text and call with real reasons | G | From their needs and plans | new (owner yes, R3 2026-12-05) | `calls` |
 
 ### D27 Appearance · `parity/look.mjs`
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D27.01 | Change clothes at home or buy at shops | G | | new | `wardrobe` |
-| D27.02 | Haircut and barber | G | Barber is a business | new | `barber` |
-| D27.03 | People react to how he looks | S | | new | `look-react` |
+| D27.01 | Change clothes at home or buy at shops | G | | new (owner yes, R3 2026-12-05) | `wardrobe` |
+| D27.02 | Haircut and barber | G | Barber is a business | new (owner yes, R3 2026-12-05) | `barber` |
+| D27.03 | People react to how he looks | S | | new (owner yes, R3 2026-12-05) | `look-react` |
 
 ---
 
@@ -419,12 +419,12 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D29.01 | Minimap in a corner with his heading and north | G | | new | `minimap` |
+| D29.01 | Minimap in a corner with his heading and north | G | | new (owner yes, R3 2026-12-05) | `minimap` |
 | D29.02 | Full map: pan, zoom, legend | G | | part (Tab map, fixed zoom) | `full-map` |
-| D29.03 | Set a waypoint; a route shows on the map and minimap | G | | new | `waypoint` |
+| D29.03 | Set a waypoint; a route shows on the map and minimap | G | | new (owner yes, R3 2026-12-05) | `waypoint` |
 | D29.04 | Street and place names from the town | G | Names are the town's | bug (R0: a café is labelled "a house") | `names` |
 | D29.05 | Icons: shops, his home, his vehicle, people he knows | G | | part (shops) | `icons` |
-| D29.06 | GPS route in vehicles follows roads | G | | new | `gps` |
+| D29.06 | GPS route in vehicles follows roads | G | | new (owner yes, R3 2026-12-05) | `gps` |
 
 ### D30 Pause and settings · `parity/menu.mjs`
 
@@ -440,9 +440,9 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D31.01 | Autosave at safe moments; shows an icon | G, C | The town's state is saved too | new | `autosave` |
-| D31.02 | Continue puts him where he was, with his money, items and relationships | G | | new | `continue` |
-| D31.03 | A save never corrupts; a broken save falls back to the last good one | C | | new | `save-safe` |
+| D31.01 | Autosave at safe moments; shows an icon | G, C | The town's state is saved too | new (owner yes, R3 2026-12-05) | `autosave` |
+| D31.02 | Continue puts him where he was, with his money, items and relationships | G | | new (owner yes, R3 2026-12-05) | `continue` |
+| D31.03 | A save never corrupts; a broken save falls back to the last good one | C | | new (owner yes, R3 2026-12-05) | `save-safe` |
 
 ### D32 Onboarding · `parity/onboard.mjs`
 
@@ -469,9 +469,9 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D34.01 | Keyboard and mouse layout matches GTA PC defaults where sensible | G | | part | `kbm` |
-| D34.02 | Gamepad with GTA-style layout | G | | new | `gamepad` |
-| D34.03 | Touch controls on phones: move stick, drag to look | O | | new (pending yes) | `touch` |
-| D34.04 | Rebind every key | A | | new | `rebind` |
+| D34.02 | Gamepad with GTA-style layout | G | | new (owner yes, R3 2026-12-05) | `gamepad` |
+| D34.03 | Touch controls on phones: move stick, drag to look | O | | new (owner yes, R3 2026-12-05) | `touch` |
+| D34.04 | Rebind every key | A | | new (owner yes, R3 2026-12-05) | `rebind` |
 | D34.05 | Hold or toggle for sprint and crouch | A | | miss | `toggle` |
 | D34.06 | No key does something unexpected in the current context | C | | bug (C crawl anywhere) | `context-keys` |
 
@@ -479,7 +479,7 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D35.01 | Subtitles for all speech, with size and background options | A | | new | `subtitles` |
+| D35.01 | Subtitles for all speech, with size and background options | A | | new (owner yes, R3 2026-12-05) | `subtitles` |
 | D35.02 | Colour-blind-safe UI and map | A | | part (map zones: pink, yellow, blue, teal, green; teal and green clash for red-green blindness; not checked with a simulator) | `colour` |
 | D35.03 | Reduce motion: camera shake, head bob, FOV changes | A | | miss | `motion` |
 | D35.04 | Text size option | A | | miss | `text-scale` |
@@ -499,7 +499,7 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D37.01 | Pause and fly the camera, frame, hide HUD, save a picture | G | | new | `photo` |
+| D37.01 | Pause and fly the camera, frame, hide HUD, save a picture | G | | new (owner yes, R3 2026-12-05) | `photo` |
 
 ---
 
@@ -530,3 +530,5 @@ R0 changed D28.06 (? to ok), D28.04 (? to bug) and D29.04 (part to bug), and add
 R1 measured what public footage can show (`footage.md`: walk cadence, car entry, camera glide, day length); the rest of the ~ numbers stay as targets until a better clip. The second pass to grow the rule count (towards 300–400) is not done yet.
 
 R2 mapped all 40 ? rows: 34 by reading the code, 6 with the R2 probe (`baseline.mjs --only=r2`: errors, heap, standing drift, indoor pictures at noon and night). New bugs: HUD text size (D28.07), heap growth (D36.04), a NaN mesh (D36.05).
+
+**R3 (2026-12-05):** the owner signed off the ledger and said yes to all 71 new rows. They are built inside the P blocks where their area falls.
