@@ -18,7 +18,8 @@ import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNature, makeSea, buildLaneLand, laneSolids } from './nature.js';
-import { makeTown, pay, ageOf } from '../social/town.js';
+import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
+import { makeUI, ZONE_COL } from './ui.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
@@ -37,7 +38,8 @@ const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 setPlots(WORLD, TOWN.map.plots);
-const canvas = document.getElementById('c'), hudL = document.getElementById('hudL'), hudR = document.getElementById('hudR'), hint = document.getElementById('hint'), toast = document.getElementById('toast');
+const canvas = document.getElementById('c');
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps') });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -385,7 +387,7 @@ const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, 
 let ride = null;                                       // { live, v, steer, h, crank }
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
 const keys = new Set();
-addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; keys.add(ev.code); onKey(ev.code); });
+addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev.code === 'Tab') ev.preventDefault(); keys.add(ev.code); onKey(ev.code); });
 addEventListener('keyup', ev => keys.delete(ev.code));
 addEventListener('blur', () => keys.clear());
 // camera: drag to orbit, wheel to zoom
@@ -400,6 +402,8 @@ function onKey(code) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return buy(+n[1] - 1);
     if (code === 'KeyE' || code === 'Escape') return closeShop();
   }
+  if (code === 'Tab') return ui.map();
+  if (code === 'Escape' && ui.mapOpen) return ui.map(false);
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
   if (code === 'KeyQ' && inside) stairs(-1);
@@ -409,8 +413,7 @@ function onKey(code) {
   const mv = MOVES.find(m => 'Digit' + m.key === code);
   if (mv && !ride) { H.move = H.move === mv.id ? null : mv.id; H.moveT = 0; H.crawl = mv.id === 'crawl' ? !H.crawl : false; if (mv.id === 'crawl') H.move = null; }
 }
-let toastT = 0;
-function say(t) { toast.textContent = t; toast.style.opacity = 1; toastT = 2.2; }
+function say(t) { ui.toast(t); }
 
 // what E does here: get on / off a vehicle, go in / out of a building, climb the stairs
 function nearestVehicle() {
@@ -582,7 +585,6 @@ function shopDoorOf(lot, sh) {                          // the shopfront's door 
   const w = sh.x1 - sh.x0 + 0.1, inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), dx = (sh.plan.doorAt || 1) * (inner - doorW) / 2;
   return { bx: (sh.x0 + sh.x1) / 2 + dx, doorW, front: lot.b.z1 + 0.17 };
 }
-const shopPanel = document.getElementById('shop');
 function setupShop(d, y0) {
   const { c, lot, shop: sh } = d, b = lot.b, cx = (sh.x0 + sh.x1) / 2, cz = (b.z0 + b.z1) / 2;
   const site = TOWN.map.siteByKey.get(`${prefixOf(c, lot)}:${sh.ci}`), bz = site?.biz != null ? TOWN.biz[site.biz] : null, biz = bz?.open ? bz : null;
@@ -607,23 +609,21 @@ const nearCounter = () => inside?.shop && Math.hypot(inside.shop.talk.x - H.pos.
 function openShop() {
   const S = inside.shop;
   if (!S.biz) return say('nobody at the till: this shop is to let');
-  S.open = true; H.move = null; drawShop(`${S.who.given}: "Hello! What can I get you?"`);
+  S.open = true; H.move = null; drawShop('Hello! What can I get you?');
 }
 function drawShop(line = '') {
   const S = inside.shop, b = S.biz;
-  shopPanel.innerHTML = `<b>${S.name}</b><div class="by">${S.who.given} ${S.who.family} · ${b.kind} since ${b.opened}</div>` +
-    S.prices.map((g, k) => `<div class="row"><span class="k">${k + 1}</span>${g.label}<em>${money(g.price)}</em></div>`).join('') +
-    `<div class="by">${line}</div><div class="by">purse ${money(H.money)}${H.bag.length ? ' · bag ' + H.bag.length : ''}  ·  <span class="k">E</span> done</div>`;
-  shopPanel.style.display = 'block';
+  ui.shop({ name: S.name, who: `${S.who.given} ${S.who.family}`, kind: b.kind, since: b.opened, speaker: S.who.given, line,
+    items: S.prices.map(g => ({ label: g.label, price: money(g.price), short: H.money < g.price })), purse: money(H.money), bag: H.bag.length });
 }
-function closeShop() { if (inside?.shop) inside.shop.open = false; shopPanel.style.display = 'none'; }
+function closeShop() { if (inside?.shop) inside.shop.open = false; ui.shop(null); }
 function buy(k) {
   const S = inside.shop, g = S.prices[k]; if (!g) return;
-  if (H.money < g.price) return drawShop(`${S.who.given}: "That's ${money(g.price)}. Short today?"`);
+  if (H.money < g.price) return drawShop(`That's ${money(g.price)}. Short today?`);
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
   for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
   if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
-  audio.fx('reward'); drawShop(`${S.who.given}: "${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}."`);
+  audio.fx('reward'); drawShop(`${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}.`);
 }
 function tickShop(dt) {
   const S = inside?.shop; if (!S) return;
@@ -748,17 +748,101 @@ function nearShop() {
 
 // ------------------------------------------------------------------------------------------------ the loop
 const clock = new THREE.Clock(); let fps = 60, frames = 0, hudT = 0;
+const PLACE = { beach: 'the beach', sea: 'the sea', jungle: 'the jungle', country: 'the fields' };
+const floorName = f => (+f === 0 ? 'ground floor' : `floor ${f}`);
 function hud() {
-  const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j), zn = inside ? (inside.shop ? `in ${inside.shop.name}` : `${homeHere() || 'inside a ' + inside.lot.b.kind}, floor ${inside.f}`) : p.zone === 'city' ? `${p.st.kind} street ${i},${j}` : p.zone;
-  const hh = Math.floor(hour), mm = Math.floor((hour % 1) * 60);
-  const wd = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7], kd = kindOfDay(TOWN, day);
-  hudL.innerHTML = `<b>${zn}</b>  ${wd}${kd === 'holiday' ? ' (holiday)' : ''}  ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}  ${fps | 0} fps<br><span class="k">WASD</span> move <span class="k">shift</span> run <span class="k">space</span> jump <span class="k">E</span> use <span class="k">C</span> crawl <span class="k">1-6</span> dance · step · box · kick · crawl · wave <span class="k">M</span> sound`;
-  const m = life.m, bar = k => `<div class="b"><i style="width:${(m[k] * 100) | 0}%"></i><span>${k}</span></div>`;
-  hudR.innerHTML = (life.act ? `<b>${life.label(life.act)}</b>` : '<b>idle</b>') + ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'].map(bar).join('');
+  const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j);
+  const zn = inside ? (inside.shop ? inside.shop.name : `${homeHere() || 'a ' + inside.lot.b.kind}, ${floorName(inside.f)}`) : p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
+  ui.place(inside ? 'city' : p.zone, zn);
+  const kd = kindOfDay(TOWN, day);
+  ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
+  ui.wallet(money(H.money), H.bag.length);
+  ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
+  ui.fps(fps);
   const v = !ride && !inside && nearestVehicle(), d = !ride && !inside && !v && nearestDoor();
-  const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null;
-  hint.textContent = v ? `E  ${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' + kind : 'ride the ' + kind}` : d ? (d.shop ? `E  go into ${d.shop.plan.name}` : `E  go into the ${d.lot.b.kind}`) : inside?.shop && !inside.shop.open && nearCounter() ? 'E  buy something' : inside && coreRect(inside) && (() => { const cr = coreRect(inside); return H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3]; })() ? 'E  upstairs   Q  downstairs' : '';
-  hint.style.opacity = hint.textContent ? 1 : 0;
+  const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null, cr = inside && coreRect(inside);
+  ui.prompt(ui.mapOpen ? [] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
+    : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
+    : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
+    : cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
+    : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']] : []);
+  lookN = lookTarget();
+  if (ui.mapOpen) ui.drawMap();
+}
+// ------------------------------------------------------------------------------------------------ person card
+// who he looks at: the nearest townsperson ahead of the camera, within a few steps
+let lookN = null;
+const _v = new THREE.Vector3(), _f = new THREE.Vector3();
+function lookTarget() {
+  if (inside || ride || ui.mapOpen) return null;
+  camera.getWorldDirection(_f); _f.y = 0; _f.normalize();
+  let best = null, bs = -Infinity;
+  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    if (n.pid == null) continue;
+    n.p.g.getWorldPosition(_v); const dx = _v.x - H.pos.x, dz = _v.z - H.pos.z, dd = Math.hypot(dx, dz);
+    if (dd > 6.5 || dd < 0.4) continue;
+    const dot = (dx * _f.x + dz * _f.z) / dd; if (dot < 0.55) continue;
+    const sc = dot - dd / 6.5; if (sc > bs) { bs = sc; best = n; }
+  }
+  return best;
+}
+const FACE = ['#E0368F', '#2E3BDB', '#2FB59A', '#F2643A', '#F6E27A'];
+function personInfo(pid) {
+  const q = TOWN.people[pid], a = ageOf(TOWN, q), h = q.hh != null ? TOWN.hh.get(q.hh) : null;
+  const shop = id => TOWN.biz[id]?.name || TOWN.biz[id]?.kind;
+  const job = q.occ === 'owner' ? 'shopkeeper' : q.occ === 'staff' ? 'shop staff' : q.occ ? q.occ : a < 5 ? 'little one' : a < 18 ? 'at school' : 'looking for work';
+  const work = q.biz != null && TOWN.biz[q.biz]?.open ? `runs ${shop(q.biz)}` : q.job != null ? `works at ${shop(q.job)}` : null;
+  let home = null;
+  if (h?.home) {
+    const k = h.home.split(':'), f = k[k.length - 2], ij = k[0].includes(',') ? k[0].split(',').map(Number) : null;
+    const where = ij ? `${planChunk(WORLD, ij[0], ij[1]).st?.kind || 'a'} street` : 'the outskirts';
+    home = `${h.owns ? 'owns' : 'rents'} a flat, ${where}, ${floorName(f)}`;
+  }
+  const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, col: FACE[pid % FACE.length] };
+}
+function personStep() {
+  if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
+  const b = lookN.p.bones?.head || lookN.p.g; b.getWorldPosition(_v); _v.y += 0.38; _v.project(camera);
+  const r = canvas.getBoundingClientRect();
+  ui.person(personInfo(lookN.pid), _v.z < 1 ? [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height] : null);
+}
+// ------------------------------------------------------------------------------------------------ map (Tab)
+// the planned chunks round him, drawn from the same plans the world is built from: zones, roads, buildings, shop doors
+function mapDraw(ctx, W, Hh) {
+  const f = ride ? ride.live.g.position : H.pos, s = 2.4, X = x => W / 2 + (x - f.x) * s, Z = z => Hh / 2 + (z - f.z) * s;
+  const BASE = { city: '#DCCFAE', beach: '#EDD68F', sea: '#8E9CF0', jungle: '#46A982', country: '#B7D88A' };
+  ctx.fillStyle = '#E6DCBD'; ctx.fillRect(0, 0, W, Hh);
+  const [ci, cj] = chunkOf(f.x, f.z), ni = Math.ceil(W / s / PX / 2) + 1, nj = Math.ceil(Hh / s / PZ / 2) + 1, shops = [];
+  for (let i = ci - ni; i <= ci + ni; i++) for (let j = cj - nj; j <= cj + nj; j++) {
+    const z = zoneOf(i, j); ctx.fillStyle = BASE[z]; ctx.fillRect(X(i * PX - PX / 2) - 0.5, Z(j * PZ - PZ / 2) - 0.5, PX * s + 1, PZ * s + 1);
+  }
+  ctx.fillStyle = BASE.sea; ctx.fillRect(0, Z(SHORE_Z), W, Hh);
+  for (let i = ci - ni; i <= ci + ni; i++) for (let j = cj - nj; j <= cj + nj; j++) {
+    if (zoneOf(i, j) !== 'city') continue;
+    const p = planChunk(WORLD, i, j), st = p.st; if (!st) continue;
+    const rw = st.road || 3;
+    ctx.fillStyle = '#4A4466';
+    ctx.fillRect(X(p.x - PX / 2), Z(p.z - rw), PX * s, rw * 2 * s);                                     // the street
+    if (zoneOf(i + 1, j) === 'city') ctx.fillRect(X(p.x + PX / 2 - CW / 2), Z(p.z - PZ / 2), CW * s, PZ * s);   // the cross road east
+    ctx.fillStyle = '#F1E9D2'; ctx.strokeStyle = '#0A0618'; ctx.lineWidth = 2;
+    for (const lot of st.lots) {
+      const w = lot.w || lot.b.x1 - lot.b.x0, dd = lot.d || lot.b.z1 - lot.b.z0;
+      ctx.fillRect(X(p.x + lot.x - w / 2), Z(p.z + lot.z - dd / 2), w * s, dd * s); ctx.strokeRect(X(p.x + lot.x - w / 2), Z(p.z + lot.z - dd / 2), w * s, dd * s);
+      for (const sh of lot.shops) { const sd = shopDoorOf(lot, sh); shops.push(toW({ p }, lot, sd.bx, sd.front)); }
+    }
+  }
+  ctx.fillStyle = '#E0368F'; ctx.strokeStyle = '#0A0618'; ctx.lineWidth = 1.5;
+  for (const w of shops) { ctx.beginPath(); ctx.arc(X(w.x), Z(w.z), 6.5, 0, 7); ctx.fill(); ctx.stroke(); }
+  // you: a blue dot with a heading
+  const yaw = ride ? ride.live.g.rotation.y : H.yaw, hx = Math.sin(yaw), hz = Math.cos(yaw), px = W / 2, pz = Hh / 2;
+  ctx.fillStyle = '#2E3BDB'; ctx.strokeStyle = '#F1E9D2'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(px + hx * 22, pz + hz * 22); ctx.lineTo(px - hz * 9, pz + hx * 9); ctx.lineTo(px + hz * 9, pz - hx * 9); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.arc(px, pz, 10, 0, 7); ctx.stroke(); ctx.fill(); ctx.strokeStyle = '#0A0618'; ctx.lineWidth = 2; ctx.stroke();
+  // scale bar
+  ctx.fillStyle = '#0A0618'; ctx.fillRect(24, Hh - 30, 100 * s, 5); ctx.font = '500 22px "DM Mono", monospace'; ctx.fillText('100 m', 24, Hh - 40);
+  const p = planChunk(WORLD, ci, cj);
+  return p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
 }
 let drawFrame = true;                                  // world.step(n, dt, false) runs the sim without drawing
 function frame() {
@@ -791,7 +875,7 @@ function frame() {
   const near = nearOf(focus.x, focus.z);
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside });
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
-  if ((toastT -= dt) < 0) toast.style.opacity = 0;
+  ui.tick(dt); personStep();
   if (BUG) plantBugs();
   const tf1 = performance.now();
   world.preRender?.();
@@ -841,6 +925,28 @@ const world = window.world = {
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
+  // tests/ui-sheet.mjs: stand at the nearest shop door or block door; step up to the counter and open the till
+  trip(kind) {
+    let best = null, bd = 1e9;
+    for (const c of chunks.values()) {
+      if (c.lod !== 'full' || c.p.zone !== 'city') continue;
+      for (const lot of c.p.st.lots) {
+        const ws = kind === 'shop' ? lot.shops.map(sh => { const sd = shopDoorOf(lot, sh); return toW(c, lot, sd.bx, sd.front + 0.6); }) : doorOf(lot).core ? [{ x: c.p.x + doorOf(lot).x, z: c.p.z + doorOf(lot).z }] : [];
+        for (const w of ws) { const e = Math.hypot(w.x - H.pos.x, w.z - H.pos.z); if (e < bd) { bd = e; best = w; } }
+      }
+    }
+    if (best) this.teleport(best.x, best.z); return best;
+  },
+  counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },
+  buy: k => buy(k), ui,
+  lookAtSomeone() {                                    // tests: stand a few steps from a townsperson, facing them
+    for (const c of chunks.values()) for (const n of c.people?.people || []) {
+      if (n.pid == null || n.kind !== 'walk') continue;
+      n.p.g.getWorldPosition(_v); const x = _v.x, z = _v.z - 2.6;
+      this.teleport(x, z, Math.atan2(0, 2.6) + Math.PI); H.yaw = 0; cam.yaw = Math.PI; return true;
+    }
+    return false;
+  },
   // run the loop n frames at a fixed step (headless renders are slow; the sim must not skip)
   step(n = 1, dt = 1 / 30, draw = true) { drawFrame = draw; for (let k = 0; k < n; k++) { clock.getDelta = () => dt; frame(); } clock.getDelta = THREE.Clock.prototype.getDelta; drawFrame = true; },
   K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf, town: TOWN,

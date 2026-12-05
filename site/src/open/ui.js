@@ -1,0 +1,88 @@
+// Block 1d: the open world's screens in the room's design system (index.html): paper and ink, DM Mono with Bricolage
+// headings, pill chips with an ink border, cards with a hard ink or pink shadow. main.js owns the state and calls these;
+// this file owns only the DOM. Pieces: the place sign + clock (top left), the wallet + needs card (top right), the
+// action prompt (bottom), toasts, the keys card, a shop's till, the map (Tab) and a person card for who he looks at.
+const $ = (h, cls, html = '') => { const e = document.createElement(h); if (cls) e.className = cls; e.innerHTML = html; return e; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+export const ZONE_COL = { city: '#E0368F', beach: '#F6E27A', sea: '#2E3BDB', jungle: '#2FB59A', country: '#9BCB5E' };
+const NEEDS = ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'];
+
+export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
+  const root = document.body;
+  // top left: where he is, and the clock
+  const chrome = $('div', 'chrome');
+  const sign = $('span', 'sign', '<i class="dot"></i><span class="lbl"></span>');
+  const clock = $('span', 'pill clock', '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.2"/><line class="hh" x1="10" y1="10" x2="10" y2="5.6"/><line class="mh" x1="10" y1="10" x2="10" y2="3.4"/><circle class="pin" cx="10" cy="10" r="1.3"/></svg><span></span>');
+  const left = $('div', 'lt'); left.append(sign, clock);
+  // top right: the purse
+  const wallet = $('span', 'pill wallet', '<i class="coin"></i><b></b><small></small>');
+  const right = $('div', 'rt'); right.append(wallet);
+  chrome.append(left, right);
+  const needs = $('div', 'card needs', '<h3></h3><div class="meters"></div>');
+  const meters = needs.querySelector('.meters');
+  for (const k of NEEDS) meters.append($('div', 'mrow', `<span>${k}</span><span class="mbar"><i></i></span>`));
+  const prompt = $('div', 'prompt'), toast = $('div', 'toast');
+  const keysBtn = $('button', 'pill keysbtn', '<kbd>?</kbd>keys'), keys = $('div', 'card keys');
+  keys.hidden = true;
+  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
+    .map(([k, t]) => `<div class="krow"><kbd>${k}</kbd><span>${t}</span></div>`).join('');
+  keysBtn.onclick = () => { keys.hidden = !keys.hidden; };
+  const shop = $('div', 'card shop'); shop.hidden = true;
+  shop.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) onBuy(+b.dataset.k); else if (e.target.closest('.done')) onClose(); });
+  const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
+  map.hidden = true;
+  const mcv = map.querySelector('canvas'), mctx = mcv.getContext('2d');
+  map.querySelector('.legend').innerHTML = [['city', 'town'], ['beach', 'beach'], ['sea', 'sea'], ['jungle', 'jungle'], ['country', 'fields']].map(([z, t]) => `<span><i style="background:${ZONE_COL[z]}"></i>${t}</span>`).join('') + '<span><i class="shopdot"></i>shop</span><span><i class="you"></i>you</span>';
+  map.querySelector('.x').onclick = () => ui.map(false);
+  const tag = $('div', 'tag'), person = $('div', 'card person'); person.hidden = true; tag.hidden = true;
+  const fps = $('div', 'fps'); fps.hidden = !debug;
+  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps);
+
+  let toastT = 0, mapOn = false, last = {};
+  const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
+  const ui = {
+    place(zone, text) { set('place', zone + text, () => { sign.style.setProperty('--dot', ZONE_COL[zone] || ZONE_COL.city); sign.querySelector('.lbl').textContent = text; }); },
+    clock(wd, h, night) {
+      const hh = Math.floor(h), mm = Math.floor((h % 1) * 60);
+      set('clock', `${wd} ${hh}:${mm}${night}`, () => {
+        clock.lastChild.textContent = `${wd} ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+        clock.querySelector('.hh').setAttribute('transform', `rotate(${(h % 12) * 30} 10 10)`); clock.querySelector('.mh').setAttribute('transform', `rotate(${mm * 6} 10 10)`);
+        clock.classList.toggle('night', night);
+      });
+    },
+    wallet(text, bag) { set('wallet', text + bag, () => { wallet.querySelector('b').textContent = text; wallet.querySelector('small').textContent = bag ? `bag ${bag}` : ''; }); },
+    needs(label, m) {
+      set('doing', label, v => { needs.querySelector('h3').textContent = v; });
+      NEEDS.forEach((k, i) => { const v = Math.max(0, Math.min(1, m[k] ?? 0)), bad = k === 'stress' ? v > 0.6 : v < 0.25, row = meters.children[i]; row.querySelector('i').style.width = `${(v * 100) | 0}%`; row.classList.toggle('bad', bad); });
+    },
+    // list: [[key, text], ...]; empty hides it
+    prompt(list) { set('prompt', JSON.stringify(list), () => { prompt.innerHTML = list.map(([k, t]) => `<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join(''); prompt.classList.toggle('on', list.length > 0); }); },
+    toast(t) { toast.textContent = t; toast.classList.add('on'); toastT = 2.2; },
+    tick(dt) { if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on'); },
+    fps(v) { if (debug) fps.textContent = `${v | 0} fps`; },
+    // s: { name, who, since, kind, line, items: [{ label, price }], purse, bag } | null
+    shop(s) {
+      if (!s) { shop.hidden = true; return; }
+      shop.innerHTML = `<div class="shead"><b>${esc(s.name)}</b><span>${esc(s.who)} · ${esc(s.kind)} since ${s.since}</span></div>` +
+        (s.line ? `<p class="say"><b>${esc(s.speaker)}</b>${esc(s.line)}</p>` : '') +
+        `<div class="items">${s.items.map((g, k) => `<button data-k="${k}"${g.short ? ' class="short"' : ''}><kbd>${k + 1}</kbd><span>${esc(g.label)}</span><em>${esc(g.price)}</em></button>`).join('')}</div>` +
+        `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;
+      shop.hidden = false;
+    },
+    get mapOpen() { return mapOn; },
+    map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) ui.drawMap(); },
+    drawMap() { if (!mapOn) return; const w = mapDraw(mctx, mcv.width, mcv.height); if (w) map.querySelector('.mwhere').textContent = w; },
+    // p: { name, age, job, home, work, family } | null; at: [x, y] screen point over the head
+    person(p, at) {
+      if (!p) { person.hidden = true; tag.hidden = true; last.person = null; return; }
+      set('person', p.id, () => {
+        person.innerHTML = `<div class="phead"><i class="face" style="background:${p.col}"></i><div><b>${esc(p.name)}</b><span>${esc(p.age)} · ${esc(p.job)}</span></div></div>` +
+          `<div class="pgrid">${[['home', p.home], ['work', p.work], ['family', p.family]].filter(r => r[1]).map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div>`;
+        tag.textContent = p.name.split(' ')[0];
+      });
+      person.hidden = false;
+      if (at) { tag.hidden = false; tag.style.transform = `translate(${at[0] | 0}px, ${at[1] | 0}px) translate(-50%, -100%)`; } else tag.hidden = true;
+    },
+  };
+  return ui;
+}

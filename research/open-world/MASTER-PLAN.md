@@ -28,9 +28,9 @@ It follows the 12-section research format:
 | 1c-7 Nature | ✅ 12-05: sea (shallows, breakers, lace, haze), sand (grains, footprints, wrack, wet edge), worn jungle path, country track ruts, logs + stones on the floor (floor still dark under canopy) | 57bda1f, 9e5aad0 |
 | 1c-8 Vehicles | ✅ 12-05: scooter rebuilt (lofted body, leg shield, seat), bicycle mudguards, chain guard, stand, bell, reflector; van as is | 49f7519, afda2da |
 | 1c-9 Sky and light | 🟡 Block D (day) and Block N (night) done 12-05: real sun and sun shadows; moon with phase and soft shadows, 16 nearest lamps (sodium, LED, tube, shop, bulb strings, lit windows) with pools; your pick on `mat-ab-blockD.png` and `mat-ab-blockN.png` pending | design/materials-light-PLAN.md |
-| 1d UI/UX | ⬜ | |
+| 1d UI/UX | ✅ 12-05: place sign + clock, wallet, needs card, key prompts, toasts, keys card, shop till (click or 1-6), map (Tab), person card + name tag; sheets `ui-before.png` / `ui-after.png` (tests/ui-sheet.mjs) | site/src/open/ui.js |
 
-Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); plan 08 §8–12 written from it 12-05 (staged build E1–E3 after Block 1; §1–7 + metric amendments in §8h wait for your yes). Next: UI (1d) (people, homes, nature, vehicles done 12-05).
+Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); plan 08 §8–12 written from it 12-05 (staged build E1–E3 after Block 1; §1–7 + metric amendments in §8h wait for your yes). Block 1 build done 12-05 (UI last); left: your picks on Block D/N sheets, then Block 2.
 
 ---
 
