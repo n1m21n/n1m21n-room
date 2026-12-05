@@ -300,12 +300,14 @@ function shaped(g, names, p) {
 
 // build one person in the scene from a genPerson() description
 export function makePerson(baseScene, P) {
-  const t0 = performance.now(), out = makePerson0(baseScene, P), dt = performance.now() - t0;
+  const t0 = performance.now(), it = makePersonSteps(baseScene, P); let r; while (!(r = it.next()).done); const dt = performance.now() - t0;
   shapeStats.people++; shapeStats.peopleMs += dt; shapeStats.worst = Math.max(shapeStats.worst, dt);
-  return out;
+  return r.value;
 }
-function makePerson0(baseScene, P) {
+// in steps (a few yields between the costly parts), so the open world can build one person over several frames
+export function* makePersonSteps(baseScene, P) {
   const root = skClone(baseScene);
+  yield 'person';                                                    // plan 10 A1: clone, cloth, merge each a step
   const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true;   // lift: longer legs stand taller
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);
   const LOOK = {
@@ -322,13 +324,16 @@ function makePerson0(baseScene, P) {
     hair_hi: [P.hair.hi, { ink: false, unlit: true, onTop: true }],
   };
   const tee = teeTex(C, P.seed), legs = C.pantsPat ? teeTex({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
+  yield 'person';
   const faces = {}, faceOf = n => faces[n] || (faces[n] = paintFace(P, n));
   let head = null;
   const meshes = mergeByMaterial(root);
+  yield 'person';
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
   const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk, P.mouth.w);
   for (const o of meshes) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}]; o.userData.part = name;
+    if (name === 'face') yield 'person';                              // the face's refine and paint are steps of their own
     // the head shape is real geometry: face, ears and his hair all ride the same field
     if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
     let hull = null;
@@ -338,6 +343,7 @@ function makePerson0(baseScene, P) {
       o.geometry = shaped(o.geometry, names, bp);
     }
     if (name === 'ear') o.geometry = morphEar(o.geometry.clone(), morph, P.ears);
+    if (name === 'face' || hull) yield 'person';
     if ((name === 'hair' || name === 'hair_hi') && !hisHair) { o.removeFromParent(); continue; }
     const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : name === 'pants' ? legs : null;
     o.material = toon(color, { mat: BODY_MAT[name], ...opts, map });
@@ -346,6 +352,7 @@ function makePerson0(baseScene, P) {
     o.frustumCulled = false;
     if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); setTimeout(() => { lid.value = faceOf('sleep'); }, 200 + Math.random() * 3000); }   // the closed-eye face for blinks comes a moment later: painting it at once doubled the cost of a person
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
+    if (hull || name === 'face') yield 'person';
   }
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
@@ -379,7 +386,9 @@ function makePerson0(baseScene, P) {
   const hc = P.hair.col, hs = P.hair.style;
   const SKY = 0.215, SKR = 0.135;                  // skull centre above the head joint, skull radius (model space, metres)
   // the hairstyle: one shell mesh built for this head (creator.js), riding the head
+  yield 'person';
   const hg = hairGeometry(P.hair, P.seed, morph);
+  yield 'person';
   if (hg) { const m = new THREE.Mesh(hg, toon(hc, { mat: 'hair', shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m);
     if (hg.userData.streaks) { const st = new THREE.Mesh(hg.userData.streaks, toon(P.hair.hi, { unlit: true })); Object.assign(st.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); st.frustumCulled = false; m.add(st); } }
   const cv = P.hair.cover;
@@ -458,6 +467,7 @@ function makePerson0(baseScene, P) {
   if (P.carry === 'paper') prop = add(HR, new THREE.BoxGeometry(0.01, 0.26, 0.36), '#F4F1E8', 0.02, -0.08, 0.12, { ink: 0.003 });
   if (P.carry === 'phone') { prop = add(HR, new THREE.BoxGeometry(0.045, 0.09, 0.012), '#141026', 0, -0.07, 0.03, { ink: 0.003 }); }
 
+  yield 'person';
   // ---- motion
   const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };

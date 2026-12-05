@@ -96,6 +96,19 @@ export function footprint(g) {
 // line width. Same picture, a few dozen draw calls instead of thousands. Parts with their own material (o.own, walls
 // that fade) or flagged userData.live stay as they are.
 const HULLS = new Map();
+// the build clock: a stepped build yields once its current step has run STEP.ms; the open world sets STEP.t before
+// each step, so a slow CPU gets more, smaller steps instead of longer frames (a full build at once just never pauses)
+export const STEP = { t: 0, ms: 2 };
+export const due = () => performance.now() - STEP.t > STEP.ms;
+// merge many geometries as a few meshes of at most MERGE_V vertices, one merge per step (one huge merge is one long frame)
+const MERGE_V = 40000;
+function* mergeSteps(geos, add) {
+  let i = 0;
+  while (i < geos.length) {
+    let n = 0, j = i; while (j < geos.length && (j === i || n + geos[j].attributes.position.count <= MERGE_V)) n += geos[j++].attributes.position.count;
+    yield 'merge'; const part = geos.slice(i, j), g = mergeGeometries(part); part.forEach(x => x.dispose()); add(g); i = j;
+  }
+}
 export function bake(group) { const it = bakeSteps(group); let r; while (!(r = it.next()).done); return r.value; }
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
 export function* bakeSteps(group) {
@@ -111,7 +124,7 @@ export function* bakeSteps(group) {
   const list = []; group.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) list.push(o); });
   let k = 0;
   for (const o of list) {
-    if (++k % 150 === 0) yield 'bake';
+    if (due()) yield 'bake';
     let vis = true; for (let p = o; p && p !== group; p = p.parent) if (!p.visible || p.userData.live) vis = false;
     if (!vis) continue;
     if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
@@ -130,13 +143,12 @@ export function* bakeSteps(group) {
     (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [] }).get(key)).geos.push(g);
   }
   const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData;
-  for (const { mat, geos } of solids.values()) { yield 'merge'; const g = mergeGeometries(geos); geos.forEach(x => x.dispose()); out.add(new THREE.Mesh(g, mat)); }
+  for (const { mat, geos } of solids.values()) yield* mergeSteps(geos, g => out.add(new THREE.Mesh(g, mat)));
   for (const [k, { mat, geos }] of hulls) {
-    yield 'merge'; const g = mergeGeometries(geos); geos.forEach(x => x.dispose());
     const [w, mask] = k.split('|').map(Number);
     let hm = HULLS.get(k);
     if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 } }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
-    const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h);
+    yield* mergeSteps(geos, g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
   for (const o of keep) { const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
   return out;

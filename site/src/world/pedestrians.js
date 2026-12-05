@@ -7,19 +7,20 @@
 // Everyone moves in the street's straight plan (n.L); each frame that is mapped onto the bent, sloped ground (st.shape).
 import * as THREE from 'three';
 import { rng, childSeed } from './seed.js';
-import { genPerson, makePerson } from '../crowd.js';
+import { itemBox } from './footprint.js';
+import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 
 const Y = 0.15;                                                              // sidewalk top
-const band = st => st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + 0.85, st.front - 0.9];   // the walkable band (a gali: the whole lane)
+const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
-  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(-st.L / 2, st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
+  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(-st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
 }
 export function planPeople(st, opts = {}) {
   const r = rng(childSeed(st.seed, 'people')), out = [];
   if (opts.who) opts.who.forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
-  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'gali' ? 4 : st.kind === 'market' ? 5 : 7.5)); for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
+  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'gali' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
   for (const it of st.items) {
     if (it.id === 'stall' && r.chance(0.8)) {                               // a seller behind, sometimes a shopper in front
       const s = Math.sign(it.z);                                            // the cart's front faces the road
@@ -55,11 +56,14 @@ export function planPeople(st, opts = {}) {
 
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
+  const boxes = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                    // plan 10 C3: the footprints walkers keep out of
   const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3, chai: 1.6, chabutra: (it.size || 3.2) / 2 + 0.8 }[it.id] }));
-  const make = d => {
+  const lookOf = d => {
     const lane = !d.pid && opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;   // opts.mix: share in lane dress
-    const look = { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}) };
-    const p = makePerson(base, genPerson(d.seed, look));
+    return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}) };
+  };
+  const make = (d, made = null) => {
+    const p = made || makePerson(base, genPerson(d.seed, lookOf(d)));
     if (d.kind === 'walk') for (let k = 0; k < 12 && blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4); k++) d.x += 0.8;   // never start inside a stall / bench
     p.g.position.set(d.x, Y, d.z); g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
@@ -70,7 +74,17 @@ export function spawnPeople(st, base, opts = {}) {
   // opts.lazy: people are made a few at a time by grow() (the open world calls it every frame within a budget), so a
   // street filling up never stalls a frame; otherwise all at once
   const queue = planPeople(st, opts);
-  const grow = (ms = 3) => { const end = performance.now() + ms; do { if (queue.length) make(queue.shift()); } while (queue.length && performance.now() < end); return queue.length; };
+  // one person at a time is built in steps (makePersonSteps), so even one person never takes a whole frame
+  let cur = null;
+  const grow = (ms = 3) => {
+    const end = performance.now() + ms;
+    while ((cur || queue.length) && performance.now() < end) {
+      if (!cur) { const d = queue.shift(); cur = { d, it: makePersonSteps(base, genPerson(d.seed, lookOf(d))) }; }
+      const r = cur.it.next();
+      if (r.done) { make(cur.d, r.value); cur = null; }
+    }
+    return queue.length + (cur ? 1 : 0);
+  };
   if (!opts.lazy) grow(Infinity);
   const walkersOf = () => P.filter(n => n.kind === 'walk');
   const remove = n => { g.remove(n.p.g); P.splice(P.indexOf(n), 1); };
@@ -88,10 +102,15 @@ export function spawnPeople(st, base, opts = {}) {
       const m = mapPt(sh, pos.x, pos.z); pos.set(m.x, Y + m.y, m.z); n.p.g.rotation.y += m.ry;
     }
   }
+  // Plan 10 A4: people the camera can't see (lod 2, set by the open world) keep walking but strike no poses; far ones
+  // (lod 1, past 18 m) pose every other frame. Poses are set from absolute phases, so a skipped frame just holds the last
+  let tick = 0;
+  const NOPOSE = { blink() {}, idle() {}, set() {}, more() {}, walk() {}, sit() {} };
+  const still = p => p.still ??= Object.assign(Object.create(p), NOPOSE);
   function step(dt, ctx) {
-    const phase = ctx.phase || 'none', W = walkersOf();
+    const phase = ctx.phase || 'none', W = walkersOf(); tick++;
     for (const n of [...P]) {
-      const q = n.p; n.t += dt; q.blink(dt);
+      const lod = n.p.g.userData.lod || 0, q = lod >= 2 || (lod === 1 && (tick + (n.seed | 0)) & 1) ? still(n.p) : n.p; n.t += dt; q.blink(dt);
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
         q.idle(n.t, n.pose ??= q.pose === 'phone' ? 'hang' : q.pose); const talk = Math.max(0, Math.sin(n.t * 0.5 + n.ph)) ** 3;
         if (talk > 0.02 || n.pose === 'hang') { q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9); }   // a talker's hand leaves their hold
@@ -115,26 +134,63 @@ export function spawnPeople(st, base, opts = {}) {
       }
       if (st.crossing != null && n.passed !== st.crossing && (st.crossing - pos.x) * n.dir > 0 && (st.crossing - pos.x) * n.dir < 0.4) {
         n.passed = st.crossing;                                             // one decision per pass
-        if (rng(childSeed(n.seed, 'x' + Math.floor(n.t))).f() < n.crossP) { n.state = 'wait'; pos.z = n.side * n.z0;
-          const clear = x => blocks.every(b => Math.hypot(b.x - x, b.z - pos.z) > b.r + 0.35);   // a kerb spot clear of bollards / lamps
-          pos.x = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map(o => st.crossing + o + (rng(n.seed).f() - 0.5) * 0.3).find(clear) ?? pos.x; continue; }
+        if (rng(childSeed(n.seed, 'x' + Math.floor(n.t))).f() < n.crossP) {
+          const kz = n.side * n.z0, clear = x => blocks.every(b => Math.hypot(b.x - x, b.z - kz) > b.r + 0.35)   // a kerb spot clear of bollards / lamps
+            && W.every(o => o === n || (o.state !== 'wait' && o.state !== 'cross') || Math.hypot(o.p.g.position.x - x, o.p.g.position.z - kz) > 0.55);   // and of the others waiting
+          const x = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map(o => st.crossing + o + (rng(n.seed).f() - 0.5) * 0.3).find(clear);
+          if (x != null) { n.state = 'wait'; pos.z = kz; pos.x = x; continue; } }
       }
       if (n.passed != null && Math.abs(pos.x - st.crossing) > 4) n.passed = null;
       // walkers: along x, sidestep stalls / trees / benches / oncoming people, wrap round past the street's ends
       let want = 0;
-      for (const b of blocks) if (Math.sign(b.z) === n.side && (b.x - pos.x) * n.dir > -(b.r + 0.4) && Math.abs(b.x - pos.x) < b.r + 1.2 && Math.abs(b.z - pos.z) < b.r + 0.35) want += (pos.z - b.z >= 0 ? 1 : -1) * 0.9;
-      for (const o of W) if (o !== n && o.state === 'walk' && o.side === n.side && o.dir !== n.dir && (o.p.g.position.x - pos.x) * n.dir > 0 && Math.abs(o.p.g.position.x - pos.x) < 2 && Math.abs(o.p.g.position.z - pos.z) < 0.6) want += n.dir * n.side * 0.7;
-      n.off += (want - n.off) * Math.min(1, dt * 2);
-      pos.x += n.dir * n.speed * dt;
-      const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane) + n.off;
-      pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, st.road < 6 ? 0.4 : n.z0, n.z1);   // a lane with no cars: step off the kerb to pass a stall
-      if (st.x1 != null && pos.x > st.x1 - 0.8 && n.dir > 0) { n.dir = -1; pos.x = st.x1 - 0.8; }   // a street that stops: turn round
+      // a dodge holds until the thing is passed (no letting go the moment it worked: that twitches)
+      if (n.dodge && !((n.dodge.x - pos.x) * n.dir > -(n.dodge.r + 0.4) && Math.abs(n.dodge.x - pos.x) < n.dodge.r + 1.2)) n.dodge = null;
+      for (const b of blocks) if (Math.sign(b.z) === n.side && (b.x - pos.x) * n.dir > -(b.r + 0.4) && Math.abs(b.x - pos.x) < b.r + 1.2 && (n.dodge === b || Math.abs(b.z - pos.z) < b.r + 0.35)) {
+        if (n.dodge !== b) { n.dodge = b; n.dodgeS = null; }
+        const out = pos.z - b.z >= 0 ? 1 : -1, fits = s => { const zz = (b.z + s * (b.r + 0.35)) * n.side; return zz >= (st.road < 6 ? 0.4 : n.z0) && zz <= n.z1; };
+        n.dodgeS ??= fits(out) || !fits(-out) ? out : -out; want += n.dodgeS * 0.9;   // round the side there is room on
+      }
+      if (n.pass && !(n.pass.state === 'walk' && (n.pass.p.g.position.x - pos.x) * n.dir > -0.6 && Math.abs(n.pass.p.g.position.x - pos.x) < 2.4)) n.pass = null;
+      for (const o of W) if (o.state === 'wait' && o.side === n.side && (o.p.g.position.x - pos.x) * n.dir > -0.5 && Math.abs(o.p.g.position.x - pos.x) < 1.4 && Math.abs(o.p.g.position.z - pos.z) < 0.6) want += (pos.z >= o.p.g.position.z ? 1 : -1) * 0.6;   // round those waiting at the kerb
+      for (const o of W) if (o !== n && o.state === 'walk' && o.side === n.side && o.dir !== n.dir && (o.p.g.position.x - pos.x) * n.dir > -0.6 && Math.abs(o.p.g.position.x - pos.x) < 2 && (n.pass === o || Math.abs(o.p.g.position.z - pos.z) < 0.6)) { n.pass ??= o; want += n.dir * n.side * 0.7; }
+      if (n.slipT > 0) n.slipT -= dt; else n.off += (want - n.off) * Math.min(1, dt * 2);   // mid-sidestep round a thing: hold the line
+      let v = n.speed;                                                    // plan 10 C3: caught up with someone slower: fall in behind
+      for (const o of W) if (o !== n && o.state === 'walk' && o.dir === n.dir && o.side === n.side) { const d = (o.p.g.position.x - pos.x) * n.dir; if (d > 0 && d < 1.1 && Math.abs(o.p.g.position.z - pos.z) < 0.5) v = Math.min(v, o.speed * (d < 0.6 ? 0.5 : 0.95)); }
+      const px = pos.x, pz = pos.z; pos.x += n.dir * v * dt;
+      const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane) + n.off, lo = st.road < 6 ? 0.4 : n.z0;
+      pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, lo, n.z1);   // a lane with no cars: step off the kerb to pass a stall
+      // plan 10 C3: never inside a thing. Stepping into one: slip round its nearer free side (within the walk), or
+      // wait behind it; held up too long, turn back
+      const hit = B => B.find(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15);
+      let b = hit(boxes); if (b && (b.x - px) * n.dir < 0) b = null;     // behind: walking away from it is always free
+      if (b) {
+        const zs = [b.z - b.hz - 0.17, b.z + b.hz + 0.17].filter(z => z * n.side >= lo && z * n.side <= n.z1).sort((a, c) => Math.abs(a - pz) - Math.abs(c - pz));
+        const z = zs.find(z => { const o = pos.z; pos.z = z; const h = hit(boxes); pos.z = o; return !h; });
+        if (z != null && Math.abs(z - pz) < 1.2 * dt * 4 + 0.05) { n.off += z - pos.z; pos.z = z; b = null; n.slipT = 0.5; }
+        else if (z != null) {                                             // too far to hop: stop and sidestep toward it at walking pace
+          const zz = pz + THREE.MathUtils.clamp(z - pz, -1.2 * dt, 1.2 * dt); pos.x = px; const o = pos.z; pos.z = zz;
+          if (!hit(boxes.filter(q => q !== b))) { n.off += zz - o; n.slipT = 0.5; b = null; n.held = 0; } else pos.z = o;
+        }
+      }
+      if (b) {
+        pos.x = px; pos.z = pz; n.held = (n.held || 0) + dt;
+        if (Math.abs(pos.x - b.x) < b.hx && Math.abs(pos.z - b.z) < b.hz) { pos.z = n.side * THREE.MathUtils.clamp((b.z + Math.sign(pz - b.z || n.side) * (b.hz + 0.17)) * n.side, lo, n.z1); }   // made inside one (it grew in): step out
+        if (n.held > 1.5) { n.dir = -n.dir; n.held = 0; }
+      } else n.held = 0;
+      // and never inside another person: a step that closes on someone already within arm's reach waits (both may;
+      // the one held longest turns back)
+      let yielded = false;
+      if (!b) for (const o of W) { if (o === n || (o.state !== 'walk' && o.state !== 'wait')) continue; const q = o.p.g.position, d = Math.hypot(pos.x - q.x, pos.z - q.z);
+        if (d < 0.45 && d < Math.hypot(px - q.x, pz - q.z)) { pos.x = px; pos.z = pz; yielded = true; break; } }
+      n.yieldT = yielded ? (n.yieldT || 0) + dt : 0;
+      if (n.yieldT > 1.5 + (n.seed % 7) * 0.1) { n.dir = -n.dir; n.yieldT = 0; }   // staggered, so two face to face don't both turn
+      if (st.x1 != null && pos.x > st.x1 - 0.8) { n.dir = -1; pos.x = st.x1 - 0.8; }   // a street that stops: turn round
       if (Math.abs(pos.x) > st.L / 2 + 3) {                                 // the street's end: gone home, or round again
         if (n.pid != null && ctx.stay && !ctx.stay(n.pid)) { remove(n); continue; }
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
-      n.ph += dt * (2.4 + n.speed * 1.6);
-      q.walk(n.ph, Math.min(1, n.speed / 1.1));
+      n.ph += dt * (2.4 + v * 1.6);
+      q.walk(n.ph, Math.min(1, v / 1.1));
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }

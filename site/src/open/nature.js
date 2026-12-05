@@ -3,7 +3,7 @@
 // city: plan = pure data from the chunk seed (positions also give the solids), build = baked meshes.
 import * as THREE from 'three';
 import { rng } from '../world/seed.js';
-import { box, cyl, ball, at, bake, canvasTex, tiledBox, tmat } from '../world/parts.js';
+import { box, cyl, ball, at, bake, bakeSteps, due, canvasTex, tiledBox, tmat } from '../world/parts.js';
 import { L, CW, PX, PZ, SEA_Y, BEACH_J, JUNGLE_I, jungleHeight, beachHeight, countryHeight } from './citygen.js';
 import { streetAsset } from '../world/assets/street.js';
 import { natureAsset } from '../world/assets/nature.js';
@@ -257,13 +257,14 @@ export function* buildNatureSteps(p, items, lod = 'full') {
   const g = new THREE.Group(), parts = new THREE.Group(); FAR = lod === 'far';
   if (FAR) items = items.filter(it => !['fern', 'flowers', 'rock', 'towel', 'lamp', 'bench', 'log', 'stones'].includes(it.id) && !(SPECIES[it.id] && it.h < 2.5));
   if (p.zone === 'jungle') {
-    g.add(heightPatch(p, jungleHeight, litter(), 7));
+    g.add(heightPatch(p, jungleHeight, litter(), 7)); yield 'ground'; FAR = lod === 'far';
     g.add(pathRibbon(p, jungleHeight, jPath(), 7));                    // the path, worn into the litter
   } else if (p.zone === 'country') {
-    g.add(heightPatch(p, countryHeight, grass(), 6, 24));
+    g.add(heightPatch(p, countryHeight, grass(), 6, 24)); yield 'ground'; FAR = lod === 'far';
     g.add(pathRibbon(p, countryHeight, cTrack(), 5));                  // the farm track: two ruts, grass between
   } else if (p.zone === 'beach') {
     const z0 = -PZ / 2;
+    yield 'ground'; FAR = lod === 'far';
     parts.add(at(box(PX, 0.15, 4.5, '#C9C2B0', { mat: 'paving', ink: 0.008 }), 0, 0.075, z0 + 2.25));             // the city-side walk
     parts.add(at(box(PX, 0.1, 7, '#4A4458', { mat: 'asphalt', ink: 0.01 }), 0, -0.05, z0 + 8));                      // the coast road
     for (let x = -PX / 2 + 1.5; x < PX / 2; x += 3) parts.add(at(box(1.6, 0.012, 0.12, '#FBF8E8', { mat: 'paint', ink: false }), x, 0.006, z0 + 8));
@@ -271,27 +272,30 @@ export function* buildNatureSteps(p, items, lod = 'full') {
     parts.add(at(box(PX, 0.5, 0.2, '#FBF8E8', { mat: 'plaster', ink: 0.008 }), 0, 0.25, z0 + 13.95));               // its rail wall
     const s0 = BEACH_J * PZ - PZ / 2 + 14, sandM = heightPatch(p, (x, z) => (z < s0 ? -0.2 : beachHeight(z)), beachSand(), 5, 24, (x, z) => [x / SAND_X, 1 - (z - s0) / SAND_Z]); g.add(sandM);
   }
-  const shadows = []; let nIt = 0;
+  const shadows = [];
+  yield 'plants'; FAR = lod === 'far';
   for (const it of items) {
-    if (++nIt % 3 === 0) { yield; FAR = lod === 'far'; }
+    if (due()) { yield 'plants'; FAR = lod === 'far'; }
     const y = it.y ?? (p.zone === 'beach' ? beachHeight(p.z + it.z) : p.zone === 'country' ? countryHeight(p.x + it.x, p.z + it.z) : 0);
     const made = MAKE[it.id](rng(it.seed), it), o = made.g || made; o.position.set(it.x, y, it.z); o.rotation.y = it.ry ?? rng(it.seed + 1).range(0, 6.28); parts.add(o);
     if (made.g && made.h > 1.2) { const t = made.top; shadows.push({ x: it.x + (t ? t.x : 0), y, z: it.z + (t ? t.z : 0), r: made.r * 0.95, lift: made.crown }); }
   }
-  yield; FAR = lod === 'far';
+  yield 'naturebake'; FAR = lod === 'far';
   if (shadows.length) { const sm = new THREE.Mesh(shadowGeo(shadows), shadowMat()); sm.renderOrder = 1; sm.layers.set(4); sm.frustumCulled = false; g.add(sm); }   // layer 4 = NOCAST_LAYER: a drawn shadow, never a caster
-  g.add(bake(parts)); parts.traverse(o => o.geometry?.dispose());
+  g.add(yield* bakeSteps(parts)); parts.traverse(o => o.geometry?.dispose());
   return g;
 }
 
 // ------------------------------------------------------------------------------------------------ outskirts land
 // the land of an outskirts lane: grass between the verges, open plots staked out (some with a sale board), built
 // plots behind a low hedge or fence with a garden tree. Plot outlines come from the lane plan, so it matches the town.
-export function buildLaneLand(p) {
+export function buildLaneLand(p) { const it = buildLaneLandSteps(p); let r; while (!(r = it.next()).done); return r.value; }
+export function* buildLaneLandSteps(p) {
   const st = p.st, g = new THREE.Group(), parts = new THREE.Group(), r = rng(p.seed + 11);
   const z0 = st.road / 2 + st.walk;
   for (const sz of [-1, 1]) g.add(at(tiledBox(PX, 0.12, PZ / 2 - z0, grass(), 6, { mat: 'leaf', ink: false }), -CW / 2 + 0.0, 0.06, sz * (z0 + (PZ / 2 - z0) / 2)));
   for (const pl of st.plots) {
+    if (due()) yield 'lane';
     const sz = pl.side === 'N' ? -1 : 1, zc = pl.zc, rr = rng(pl.seed);
     const built = pl.lot != null;
     if (!built) {                                                     // open land: corner stakes, a string line, wild grass
@@ -319,7 +323,7 @@ export function buildLaneLand(p) {
       for (let k = 0, n = rr.int(2, 5); k < n; k++) parts.add(at(ball(0.35, rr.pick(FLOWER), { mat: 'leaf', ink: 0.003 }, 1, 0.6, 1), pl.x + rr.range(-0.4, 0.4) * pl.w, 0.2, front + sz * rr.range(0.6, 1.4)));
     }
   }
-  g.add(bake(parts)); parts.traverse(o => o.geometry?.dispose());
+  g.add(yield* bakeSteps(parts)); parts.traverse(o => o.geometry?.dispose());
   return g;
 }
 export function laneSolids(p) {

@@ -12,6 +12,7 @@ import { planStreet, buildStreet, buildStreetSteps, runSteps, planLane } from '.
 import { planBuilding } from '../world/kits/buildings.js';
 import { planShop } from '../world/kits/shops.js';
 import { planVehicle } from '../world/kits/vehicles.js';
+import { itemBox, lotBox, vehicleBox, hitsAny, parksCars, PARK, flatBox } from '../world/footprint.js';
 import { mapPt, unmapZ, liftAt, riseAt, warpGroup } from '../world/kits/streetshape.js';
 
 export const L = 60, CW = 14, PX = L + CW, PZ = 52, ZW = 3;         // street length, cross-road corridor, walk on it
@@ -82,16 +83,20 @@ export function planChunk(world, i, j) {
 // parked along both kerbs: cars on the carriageway edge, two-wheelers on the walk by the kerb; nothing at the crossing,
 // a lamp, a tree or a stall. Right-hand traffic: south-side vehicles face +x, north-side ones face -x
 function parkVehicles(p, r) {
-  const st = p.st, out = [];
+  const st = p.st, out = [], parked = []; let solid = null; st.parkedTwo = [];
   for (const sz of [-1, 1]) {
-    for (let x = -L / 2 + r.range(2, 6); x < L / 2 - 3; x += r.range(5.5, 13)) {
+    for (let x = -L / 2 + r.range(2, 6); x < L / 2 - 3; x += r.range(3.2, 8)) {   // B3: kerbs packed with bikes and cars
       if (st.crossing != null && Math.abs(x - st.crossing) < 3.5) continue;
-      const vs = childSeed(p.seed, `v${sz}${Math.round(x)}`), v = planVehicle(vs, st.kind === 'market' && r.chance(0.7) ? { kind: r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) } : {});
+      const vs = childSeed(p.seed, `v${sz}${Math.round(x)}`), v = planVehicle(vs, r.chance(st.kind === 'market' ? 0.7 : 0.45) ? { kind: r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) } : {});
       const two = ['bicycle', 'scooter', 'motorbike'].includes(v.kind);
       if (two && st.items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < 1.6)) continue;
-      if (!two && st.road < 6) continue;                                   // market lanes are too narrow to park a car
+      if (!two && !parksCars(st, sz)) continue;                             // market lanes are too narrow to park a car; a main road parks one kerb
       if (st.kind === 'gali' && (!two || r.chance(0.55) || (st.x1 != null && x > st.x1 - 2))) continue;   // a gali: a scooter here and there
-      const z = two ? sz * (st.road / 2 + 0.75) : sz * (st.road / 2 - 1.05);
+      const z = two ? sz * (st.road / 2 + 0.75) : sz * (st.road / 2 - PARK / 2);
+      // plan 10 C1: it must fit between the buildings, the furniture and the vehicles already parked
+      const ry0 = (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0), vb = vehicleBox(v, x, z, ry0);
+      if (hitsAny(vb, solid ||= [...st.lots.map(lotBox), ...st.items.map(itemBox)]) || hitsAny(vb, parked)) continue;
+      parked.push(vb); if (two) (st.parkedTwo ||= []).push(flatBox(vb));   // on the walk: walkers keep out of it
       if (two && st.shape && riseAt(st.shape, x) > 0.04) continue;          // no room on the walk beside a retaining wall
       const m = st.shape ? mapPt(st.shape, x, z) : { x, z, y: 0, ry: 0 };
       out.push({ id: `${p.key}:${out.length}`, plan: v, x: p.x + m.x, z: p.z + m.z, ry: (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0) + m.ry, y: two ? 0.15 : 0 });
@@ -180,11 +185,11 @@ function crossRoad(g, p, next) {
   }
 }
 // yards behind the rows (between the walks and the next street's yards)
-function yards(g, p) {
+function* yards(g, p) {
   const st = p.st, z0 = st.road / 2 + st.walk + 4, len = PZ / 2 - z0, yf = finish('concrete', '#B7C49A', '#D8D2C4', p.seed % 997 + 3);
   const yg = new THREE.Group();
   for (const sz of [-1, 1]) yg.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { mat: 'concrete', ink: false, seg: [Math.ceil((L + 2 * ZW) / 2), 1, Math.max(1, Math.ceil(len / 3))] }), 0, 0.07, sz * (z0 + len / 2)));
-  const o = bake(yg); yg.traverse(m => m.geometry?.dispose());
+  const o = yield* bakeSteps(yg); yg.traverse(m => m.geometry?.dispose());
   if (st.shape) warpGroup(st.shape, o, 'walk');                              // yards follow the street's bend and slope
   g.add(o);
 }
@@ -196,7 +201,7 @@ export function* buildCityFullSteps(p, world, { night = false } = {}) {
   const extra = new THREE.Group();
   crossRoad(extra, p, planChunk(world, p.i + 1, p.j).zone === 'city' ? planChunk(world, p.i + 1, p.j) : null);
   yield 'yards';
-  if (!p.edge) yards(extra, p);
+  if (!p.edge) yield* yards(extra, p);
   yield 'extrabake';
   g.add(yield* bakeSteps(extra)); extra.traverse(o => o.geometry?.dispose());
   return g;
@@ -225,8 +230,7 @@ export function citySolids(p) {
   for (const lot of st.lots) out.push([p.x + lot.x - lot.w / 2, p.z + lot.z - lot.d / 2, p.x + lot.x + lot.w / 2, p.z + lot.z + lot.d / 2, lot]);
   const sh = st.shape;
   for (const it of st.items) {
-    const rad = { lamp: 0.16, tree: it.state === 'empty' || it.state === 'stump' ? 0.2 : it.pit === 'ring' || it.pit === 'guard' ? 0.62 : 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0, chai: 0.68, chabutra: (it.size || 3.2) / 2 }[it.id] || 0.3;
-    const rz = it.id === 'bench' || it.id === 'stall' || it.id === 'chai' ? 0.45 : rad, m = sh ? mapPt(sh, it.x, it.z) : it;
+    const { hx: rad, hz: rz } = itemBox(it), m = sh ? mapPt(sh, it.x, it.z) : it;
     out.push([p.x + m.x - rad, p.z + m.z - rz, p.x + m.x + rad, p.z + m.z + rz]);
   }
   if (sh?.rise) for (let x = -L / 2; x < L / 2; x += 1) {                     // the retaining walls of a raised carriageway

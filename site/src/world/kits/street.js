@@ -4,23 +4,24 @@
 // Buildings are baked (facade only); the furniture is baked into one group too. solids = [x0, z0, x1, z1] footprints.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, ball, at, tiledBox, bake, bakeSteps, canvasTex, geoPart } from '../parts.js';
+import { box, cyl, ball, at, tiledBox, bake, bakeSteps, canvasTex, geoPart, due } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planBuilding, buildBuilding } from './buildings.js';
-import { planShop, buildShop } from './shops.js';
+import { planShop, buildShopSteps } from './shops.js';
 import { PAL } from '../../textures.js';
-import { streetAsset } from '../assets/street.js';
+import { streetAsset, streetAssetSteps } from '../assets/street.js';
 import { plant, plantHeight, SPECIES } from './trees.js';
+import { itemBox, lotBox, depth, hitsAny } from '../footprint.js';
 import { planShape, dispAt, gradeAt, riseAt, fadeZ, mapPt, warpGroup } from './streetshape.js';
 
 const EDGE = 0.17;                                     // wall + skin outside the building's room footprint
 export const STREET_KINDS = {
-  main: { road: [7.0, 8.4], walk: [2.8, 3.4], kinds: { walkup: 3, block: 2, house: 1, tower: 0.8, slab: 0.6 }, gap: 0.25, trees: 0.7, stalls: 0, awnings: 0.15, shops: 0.4 },
-  market: { road: [4.2, 5.2], walk: [2.2, 2.8], kinds: { house: 3, walkup: 3, bungalow: 1 }, gap: 0.12, trees: 0.15, stalls: 0.75, awnings: 0.7, shops: 0.85 },
+  main: { road: [6.4, 7.4], walk: [2.3, 2.9], kinds: { shophouse: 6, walkup: 1, block: 0.7, house: 0.4, tower: 0.2, slab: 0.1 }, gap: 0.08, trees: 0.7, stalls: 0.25, awnings: 0.15, shops: 0.4 },
+  market: { road: [3.8, 4.6], walk: [1.8, 2.4], kinds: { shophouse: 4, house: 2, walkup: 1 }, gap: 0.05, trees: 0.15, stalls: 0.9, awnings: 0.7, shops: 0.85 },
   // a gali: a shared lane (no cars; people walk in the middle), an otla strip and a drain each side, shops on nearly every
   // ground floor, carts in the lane, a chai adda or two, now and then a peepal on its chabutra in a small chowk, and
   // wires, bunting and laundry strung across overhead. [ref] research/open-world/design/refs/streets.md (gali)
-  gali: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { house: 4, walkup: 2.5 }, gap: 0.05, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
+  gali: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { shophouse: 3, house: 3 }, gap: 0.03, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
 };
 const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];
 
@@ -51,7 +52,7 @@ export function planStreet(seed, opts = {}) {
       // the front follows the real kerb: no lot stands on a narrower walk than the street's, some stand further back
       const sz = s === 'N' ? -1 : 1, xs = [0, 0.25, 0.5, 0.75, 1].map(t => x + t * w);
       const kerb = xs.map(xx => sz * road / 2 + dispAt(shape, xx, sz * road / 2));
-      const back = rr.chance(gali ? 0.8 : kind === 'market' ? 0.7 : 0.5) ? 0 : +rr.range(0.1, gali ? 0.4 : kind === 'market' ? 0.7 : 1.4).toFixed(2);
+      const back = rr.chance(gali ? 0.9 : kind === 'market' ? 0.85 : 0.75) ? 0 : +rr.range(0.1, gali ? 0.3 : kind === 'market' ? 0.5 : 0.8).toFixed(2);   // B2: less setback
       const zf = sz < 0 ? Math.min(...kerb) - walk - back : Math.max(...kerb) + walk + back;
       const ys = xs.map(xx => gradeAt(shape, xx) * fadeZ(shape, zf));
       const lotY = Math.max(...ys), lotLow = Math.min(...ys);
@@ -59,7 +60,7 @@ export function planStreet(seed, opts = {}) {
       const shops = [];
       b.cols.forEach((c, ci) => { if (c.type === 'unit' && c.W > 2.4 && rr.chance(K.shops)) shops.push({ ci, x0: c.x0, x1: c.x1, plan: planShop(childSeed(ls, 'shop' + ci)) }); });
       lots.push({ side: s, i, seed: ls, b, shops, x: x + w / 2, z: zf + sz * (b.z1 + EDGE), zf, back, y: +(lotY + (back > 0.3 && lotY - lotLow < 0.03 ? 0.12 : 0)).toFixed(3), low: +lotLow.toFixed(3), ry: s === 'N' ? 0 : Math.PI, w, d: b.D + 2 * EDGE });
-      x += w + (gapR ? rr.range(1.6, 4.5) : 0); gapL = gapR; i++;
+      x += w + (gapR ? rr.range(1.2, 2.6) : 0); gapL = gapR; i++;
     }
   }
   // furniture on the sidewalks: lamps on a rhythm, trees / benches / bins / stalls between, nothing in front of a door
@@ -88,9 +89,28 @@ export function planStreet(seed, opts = {}) {
   };
   if (x1 != null) { for (let k = items.length - 1; k >= 0; k--) if (items[k].x > x1 - 1.5 - (items[k].id === 'chabutra' ? 2 : 0)) items.splice(k, 1); for (const key of ['road', 'walk', 'kerb', 'dash']) details[key] = details[key].filter(q => q.x < x1 - 0.6); }
   if (gali) { details.dash = []; look.road = fr.pick(['#6E6A78', '#7A7366', '#5A5466']); look.walk = fr.pick(['#B9B4A8', '#C9B79A', '#A9A398']); }
-  const spans = gali ? overhead(fr.child('overhead'), { L, front }) : [];
+  reserve(items, lots, road, gali, shape, L);
+  const spans = overhead(fr.child('overhead'), { L, front, kind });   // B3: wires over every street, washing and bunting where it is narrow
   if (x1 != null) { const e = spans.edge; spans.splice(0, spans.length, ...spans.filter(q => q.x < x1 - 1)); spans.edge = e; }
   return { seed, kind, L, road, walk, front, lots, items, crossing, look, shape, details, spans, x1 };
+}
+
+// plan 10 C1: every item reserves its footprint in the order planned (lamps, trees, then the rest). One that would
+// stand in a building steps out toward the road (as far as the kerb, or into a gali's shared lane); one that still
+// meets a building or an earlier item is dropped
+function reserve(items, lots, road, gali, shape, L) {
+  const walls = lots.map(lotBox), kept = [], ret = [];
+  if (shape?.rise) for (let x = -L / 2; x < L / 2; x += 1)                 // the retaining walls of a raised carriageway (as citySolids)
+    if (Math.max(riseAt(shape, x), riseAt(shape, x + 1)) > 0.04) for (const sz of [-1, 1]) ret.push({ x: x + 0.5, z: sz * (road / 2 + 0.12), hx: 0.52, hz: 0.16, ry: 0 });
+  for (const it of items) {
+    let b = itemBox(it);
+    for (const w of ret) { const d = depth(b, w, 0.02); if (d > 0.02) { it.z += Math.sign(it.z) * (d + 0.05); b = itemBox(it); } }   // off the wall, onto the walk
+    for (const w of walls) { const d = depth(b, w, 0.02); if (d > 0.02) { const s = Math.sign(it.z); it.z -= s * (d + 0.05); b = itemBox(it);
+      if (!gali && Math.abs(it.z) - b.hz < road / 2 + 0.05) { b = null; break; } } }
+    if (b && (gali && Math.abs(it.z) < road / 2 - 0.6 || hitsAny(b, walls) || hitsAny(b, ret) || hitsAny(b, kept.map(itemBox)))) b = null;
+    if (b) kept.push(it);
+  }
+  items.splice(0, items.length, ...kept);
 }
 
 // what makes a gali a place to stay: one or two chai addas (a cart, a bench, stools, people round it) and the chowk's
@@ -112,11 +132,12 @@ function galiLife(r, items, { L, road, walk, chowk }) {
 }
 // things strung across a gali from face to face, every few metres, never at one height: sagging cables, bunting,
 // a washing line, a string of bulbs. Pure data (x, kind, heights at each end, sag)
-function overhead(r, { L, front }) {
-  const out = [];
-  for (let x = -L / 2 + r.range(1, 3); x < L / 2 - 1; x += r.range(2.2, 5.5)) {
-    const kind = r.weighted({ wires: 3, bunting: 1.6, laundry: 1.2, bulbs: 1 });
-    out.push({ kind, x, dx: r.range(-1.2, 1.2), yN: r.range(3.6, 6.4), yS: r.range(3.6, 6.4), sag: r.range(0.25, 0.8), n: kind === 'wires' ? r.int(2, 5) : 1,
+function overhead(r, { L, front, kind: sk = 'gali' }) {
+  const out = [], main = sk === 'main', W = main ? { wires: 1 } : sk === 'market' ? { wires: 3, bunting: 1.2, laundry: 0.5, bulbs: 0.8 } : { wires: 3, bunting: 1.6, laundry: 1.2, bulbs: 1 };
+  const step = main ? [6, 12] : sk === 'market' ? [3, 7] : [2.2, 5.5], y0 = main ? 5.2 : 3.6, y1 = main ? 7.2 : 6.4;
+  for (let x = -L / 2 + r.range(1, 3); x < L / 2 - 1; x += r.range(...step)) {
+    const kind = r.weighted(W);
+    out.push({ kind, x, dx: r.range(-1.2, 1.2), yN: r.range(y0, y1), yS: r.range(y0, y1), sag: r.range(0.25, 0.8), n: kind === 'wires' ? r.int(2, 5) : 1,
       cols: Array.from({ length: 14 }, () => r.pick(['#E0368F', '#F4D35E', '#3FC1B0', '#F2643A', '#2E3BDB', '#FBF8E8', '#2E9E5B', '#C8203A'])), seed: r.int(1, 1e6) });
   }
   out.edge = front;
@@ -267,7 +288,7 @@ function chabutra(r, look, it = {}) {
   for (let k = 0; k < 5; k++) g.add(at(ball(0.04, '#F4A11E', { mat: 'fruit', ink: false }), 0.4 + k * 0.07, top + 0.08, 0.6));
   return g;
 }
-const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => streetAsset('bench', r), bin, bollard, stall: r => streetAsset('stall', r), chai, chabutra };
+const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => streetAsset('bench', r), bin, bollard, stall: r => streetAssetSteps('stall', r), chai, chabutra };
 // every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
 export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3), chai, chabutra };
 
@@ -359,10 +380,12 @@ export function* buildStreetSteps(st, opts = {}) {
   const tone = (hex, k) => '#' + new THREE.Color(hex).lerp(new THREE.Color(k < 0 ? '#1A1626' : '#FFFFFF'), Math.abs(k)).getHexString();
   const raised = x => sh && riseAt(sh, x) > 0.04;
   for (const k of D.kerb) {                                             // kerb stones: one by one, worn unevenly
+    if (due()) yield 'kerbs';
     if (raised(k.x)) continue;
     const top = k.h < 0.08 ? 0.04 : 0.15 + (k.h - 0.15) * 0.6, s2 = box(k.len, top + 0.04, 0.18, tone(look.kerb, k.tone), { mat: 'stone', ink: 0.005 });
     s2.position.set(k.x, (top - 0.04) / 2, k.sz * (road / 2 + 0.09)); s2.rotation.x = k.tilt; WG.add(s2);
   }
+  if (due()) yield 'kerbs';
   if (sh?.rise) for (let x = -L / 2; x < L / 2; x += 1) {                // retaining walls where the carriageway climbs
     const rv = Math.max(riseAt(sh, x), riseAt(sh, x + 1)); if (rv <= 0.04) continue;
     for (const sz of [-1, 1]) { const h = rv + 0.85; WG.add(at(box(1.02, h, 0.24, '#9A958A', { mat: 'concrete', ink: 0.006 }), x + 0.5, 0.05 + h / 2 - 0.05, sz * (road / 2 + 0.12))); WG.add(at(box(1.02, 0.06, 0.3, '#B7B2A6', { mat: 'concrete', ink: 0.004 }), x + 0.5, 0.05 + h - 0.05, sz * (road / 2 + 0.12))); }
@@ -372,14 +395,18 @@ export function* buildStreetSteps(st, opts = {}) {
     const dr = rng(childSeed(st.seed, 'drain' + sz));
     for (let x = -L / 2; x < Math.min(L / 2, X1) - 0.6; x += 0.62) if (dr.chance(0.6)) RG.add(at(box(0.56, 0.05, 0.44, tone('#A9A3B0', dr.range(-0.1, 0.1)), { mat: 'stone', ink: 0.004 }), x + 0.3, 0.025, sz * (road / 2 - 0.2)));
   }
+  if (due()) yield 'walls';
   for (const d of D.dash) RG.add(at(box(d.len, 0.012, 0.12, tone('#FBF8E8', -(1 - d.fade) * 0.7), { mat: 'paint', ink: false }), d.x, 0.006, 0));   // centre dashes, faded
   if (st.crossing != null) for (let k = -road / 2 + 0.4; k < road / 2 - 0.3; k += 0.8) RG.add(at(box(2.6, 0.014, 0.45, '#FBF8E8', { mat: 'paint', ink: false }), st.crossing, 0.007, k + 0.22));
   for (const q of D.road) {
+    if (due()) yield 'roaddetail';
     if (Math.abs(q.z) > road / 2 - 0.3) continue;
     const m = q.kind === 'patch' ? box(q.w, 0.012, q.d, tone(look.road, -0.18), { mat: 'asphalt', ink: false }) : q.kind === 'pothole' ? cyl(q.d * 0.35, q.d * 0.3, 0.012, '#24212E', { mat: 'asphalt', ink: false }, 9) : cyl(0.32, 0.32, 0.016, '#6E6A78', { mat: 'steel', ink: 0.004 }, 14);
     m.position.set(q.x, 0.004, q.kind === 'patch' ? q.z : q.z * 0.7); m.rotation.y = q.ry; if (q.kind === 'pothole') m.scale.set(1.4, 1, 0.8); RG.add(m);
   }
+  if (due()) yield 'roaddetail';
   for (const q of D.walk) {
+    if (due()) yield 'walkdetail';
     const m = q.kind === 'crack' ? box(q.w, 0.006, 0.025, '#4A4458', { mat: 'paving', ink: false }) : box(q.w, 0.006, q.d, tone(look.walk, q.kind === 'stain' ? -0.22 : (q.w > 1.2 ? 0.12 : -0.1)), { mat: 'paving', ink: false });
     m.position.set(q.x, 0.152, q.z); m.rotation.y = q.ry; WG.add(m);
   }
@@ -395,10 +422,10 @@ export function* buildStreetSteps(st, opts = {}) {
     ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
   }
   const fr = rng(childSeed(st.seed, 'make')), lights = ground.userData.lights = [];   // Block N: night light sources, street-local
-  let nIt = 0;
   for (const it of st.items) {
-    if (++nIt % 2 === 0) yield 'items';
-    const g = MAKE[it.id](rng(it.seed), look, it), m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
+    if (due()) yield 'items';
+    let g = MAKE[it.id](rng(it.seed), look, it); if (typeof g.next === 'function') g = yield* g;   // some items build in steps
+    const m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
     g.position.set(m.x, 0.15 + m.y, m.z); g.rotation.y = (it.ry || 0) + m.ry; if (it.id === 'lamp' && it.lean) g.rotation.z = it.lean; ground.add(g);
     if (it.id === 'lamp') {                                             // the light sits at the lamp's glowing part, if it is on
       g.updateMatrixWorld(true); let q = null;
@@ -414,7 +441,8 @@ export function* buildStreetSteps(st, opts = {}) {
     yield 'shops';
     const sz = lot.side === 'N' ? -1 : 1, ry = lot.side === 'N' ? 0 : Math.PI, wx = bx => lot.x + (lot.side === 'N' ? bx : -bx);
     for (const sh of lot.shops) {                                       // shopfronts, each with a chance of an awning under its sign
-      const w = sh.x1 - sh.x0 + 0.1, g = buildShop(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
+      if (due()) yield 'shop';
+      const w = sh.x1 - sh.x0 + 0.1, g = yield* buildShopSteps(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
       const zf = lot.zf ?? sz * st.front, y = 0.15 + (lot.y || 0);
       g.position.set(cx, y, zf - sz * 0.02); g.rotation.y = ry; ground.add(g);
       lights.push({ x: cx, y: y + 2.3, z: zf - sz * 0.7, kind: (lot.i + sh.ci) % 3 ? 'shop' : 'tube' });   // the shop's own light spilling out
@@ -431,7 +459,9 @@ export function* buildStreetSteps(st, opts = {}) {
   // buildings, each baked on its own (a far one can be swapped for interiors when someone walks in)
   yield 'streetbake';
   for (const lot of st.lots) {
-    const bg = buildBuilding(lot.b, { interiors: 'none', night: opts.night, shopCols: lot.shops.map(s => s.ci) });
+    const raw = buildBuilding(lot.b, { interiors: 'none', bake: false, night: opts.night, shopCols: lot.shops.map(s => s.ci) });
+    yield 'building';
+    const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
     bg.position.set(lot.x, 0.15 + (lot.y || 0), lot.z); bg.rotation.y = lot.ry; bg.userData.lot = lot; grp.add(bg);
     solids.push([lot.x - lot.w / 2, lot.z - lot.d / 2, lot.x + lot.w / 2, lot.z + lot.d / 2]);
     yield 'building';

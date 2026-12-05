@@ -81,8 +81,8 @@ export function glassOf(geo, o = {}) { const m = glass(0.01, 0.01, 0.01, o); m.g
 // (welding a merged pile of fruit or leaves was the slowest step of building a street). Boxes, balls and cylinders
 // share one welded unit shape per kind, scaled; other shapes are welded once per distinct shape (hullGeometry's cache).
 const UHULL = new Map();
-const unitHull = (k, make) => { let h = UHULL.get(k); if (!h) { const g = make(); h = hullGeometry(g); g.dispose(); UHULL.set(k, h); } return h; };
-const cylHull = (rt, rb, h, seg) => { const m = Math.max(rt, rb) || 1e-4, a = Math.round(rt / m * 20) / 20, b = Math.round(rb / m * 20) / 20; return { g: unitHull(`c${a}|${b}|${seg}`, () => new THREE.CylinderGeometry(a, b, 1, seg)), s: [m, h, m] }; };
+export const unitHull = (k, make) => { let h = UHULL.get(k); if (!h) { const g = make(); h = hullGeometry(g); g.dispose(); UHULL.set(k, h); } return h; };
+export const cylHull = (rt, rb, h, seg) => { const m = Math.max(rt, rb) || 1e-4, a = Math.round(rt / m * 20) / 20, b = Math.round(rb / m * 20) / 20; return { g: unitHull(`c${a}|${b}|${seg}`, () => new THREE.CylinderGeometry(a, b, 1, seg)), s: [m, h, m] }; };
 export function fuse() {
   const geos = [], hulls = [], o3 = new THREE.Object3D(), S = new THREE.Matrix4();
   const add = (geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1], hh = null) => {
@@ -92,6 +92,14 @@ export function fuse() {
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
     g.clearGroups(); xform(g, o3.matrix); geos.push(g); return api;
+  };
+  // a piece already placed by a full matrix (kits that keep their own frame stack), with an optional shared unit hull
+  const addM = (geo, M, hh = null) => {
+    hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m: M.clone(), weld: !hh });
+    let g = geo.index ? geo.toNonIndexed() : geo.clone();
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    g.clearGroups(); xform(g, M); geos.push(g); return api;
   };
   // the merged hull: each piece's welded shape, placed (normals ride the same transform), non-indexed, merged
   const hullGeo = () => {
@@ -105,7 +113,7 @@ export function fuse() {
     const m = mergeGeometries(out); out.forEach(x => x.dispose()); return m;
   };
   const api = {
-    add,
+    add, addM,
     box: (w, h, d, p, rot) => add(new THREE.BoxGeometry(w, h, d), p, rot, undefined, { g: unitHull('box', () => new THREE.BoxGeometry(1, 1, 1)), s: [w, h, d] }),
     cyl: (rt, rb, h, p, rot, seg = 10) => add(new THREE.CylinderGeometry(rt, rb, h, seg), p, rot, undefined, cylHull(rt, rb, h, seg)),
     ball: (r, p, sc = [1, 1, 1], seg = 10) => { const sh = Math.max(6, seg * 0.7 | 0); return add(new THREE.SphereGeometry(r, seg, sh), p, [0, 0, 0], sc, { g: unitHull(`b${seg}|${sh}`, () => new THREE.SphereGeometry(1, seg, sh)), s: [r, r, r] }); },

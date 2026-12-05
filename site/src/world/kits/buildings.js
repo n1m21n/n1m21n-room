@@ -23,6 +23,7 @@ const q = v => Math.round(v * 10) / 10;
 export const BUILDING_KINDS = {
   bungalow: { floors: [1, 1], units: 1, core: false, roof: 'gable', kinds: ['1bhk', '2bhk', 'study'] },
   house: { floors: [2, 2], units: 1, core: 'side', roof: 'gable', kinds: ['1bhk', '2bhk', 'study'] },
+  shophouse: { floors: [3, 5], units: 1, core: 'side', roof: 'flat', kinds: ['1bhk', '2bhk', 'study'] },               // plan 10 B2: one flat wide, flats over a shop
   walkup: { floors: [3, 5], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', 'study'] },
   block: { floors: [6, 9], units: 2, core: 'mid', roof: 'flat', kinds: ['2bhk', '3bhk', 'study', '2bhk'] },
   tower: { floors: [10, 15], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', 'study'] },              // Punkthochhaus

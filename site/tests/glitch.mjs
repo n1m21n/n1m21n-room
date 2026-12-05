@@ -23,9 +23,6 @@ export const BUGS = {
 // real glitches found by this tester that belong to a later block of the plan (00-PLAN.md): reported as warnings
 // with their owner until that block lands, then removed from here so they fail again if they come back
 const KNOWN = [
-  { det: 'car-overlap', re: /overlap at/, block: 'S', why: 'no car-following and the two-wheeler strip shares the car lane (IDM + strip model in S)' },
-  { det: 'person-overlap', re: /two walkers inside each other/, block: 'S', why: 'walkers only dodge oncoming people, not ones they catch up with (ORCA in S)' },
-  { det: 'jitter', re: /a walker shakes/, block: 'S', why: 'bang-bang sidestep: the dodge check drops out once dodged, so they twitch back (social force in S)' },
 ];
 
 // ------------------------------------------------------------------------------------------------ in-page probe
@@ -64,7 +61,11 @@ function installProbe() {
         if (Math.abs(pa.x - pb.x) < (a.len + b.len) / 2 - 0.15 && Math.abs(pa.z - pb.z) < (a.wid + b.wid) / 2 - 0.1) add('car-overlap', `${a.ride} and ${b.ride} overlap at x ${pa.x.toFixed(1)} z ${pa.z.toFixed(1)}`);
       }
       if (!W.ride && !W.inside && Math.abs(pa.x - H.pos.x) < a.len / 2 - 0.1 && Math.abs(pa.z - H.pos.z) < a.wid / 2 + 0.1) add('car-overlap', `a ${a.ride} drove through him at x ${pa.x.toFixed(1)}`);
-      if (f % 5 === 0) for (const s of W.solidsNear(pa.x, pa.z)) if (s[4] && inRect(pa.x, pa.z, s, 0.2)) add('car-overlap', `a ${a.ride} is inside a building at x ${pa.x.toFixed(1)} z ${pa.z.toFixed(1)}`);
+      if (f % 5 === 0) for (const s of W.solidsNear(pa.x, pa.z)) if (inRect(pa.x, pa.z, s, 0.2)) add('car-overlap', `a ${a.ride} is inside ${s[4] ? 'a building' : 'street furniture'} at x ${pa.x.toFixed(1)} z ${pa.z.toFixed(1)}`);
+      if (f % 5 === 0) for (const c of W.chunks.values()) {                  // plan 10 C2: never through a parked vehicle or a person
+        for (const v of c.p.vehicles || []) if (Math.abs(v.x - pa.x) < a.len / 2 + 0.3 && Math.abs(v.z - pa.z) < a.wid / 2 + 0.05) add('car-overlap', `a ${a.ride} drove into a parked ${v.plan.id || 'vehicle'} at x ${pa.x.toFixed(1)} z ${pa.z.toFixed(1)}`);
+        if (c.people) { const gp = c.people.group.position; for (const n of c.people.people) { const q = n.p.g.position; if (Math.abs(q.x + gp.x - pa.x) < a.len / 2 - 0.1 && Math.abs(q.z + gp.z - pa.z) < a.wid / 2 - 0.05) add('car-overlap', `a ${a.ride} drove through a person (${n.kind}, ${n.state}) at x ${pa.x.toFixed(1)} z ${pa.z.toFixed(1)}`); } }
+      }
       a.m.updateMatrixWorld(); const up = a.m.matrixWorld.elements[5] / Math.max(1e-6, Math.hypot(a.m.matrixWorld.elements[4], a.m.matrixWorld.elements[5], a.m.matrixWorld.elements[6]));
       if (!(up > 0.2)) add('flipped', `a ${a.ride} is on its side or roof (up ${up.toFixed(2)})`);
       if ((a.cur ?? a.v) > 25) add('speed', `a ${a.ride} doing ${(a.cur ?? a.v).toFixed(0)} m/s`);
@@ -85,7 +86,7 @@ function installProbe() {
         for (const s of W.solidsNear(x, z)) if (inRect(x, z, s, 0.08)) add('person-overlap', `a walker is inside ${s[4] ? 'a building' : 'street furniture'} at x ${x.toFixed(1)} z ${z.toFixed(1)}`);
         const h = hist(ws[i].p.g.uuid, x, z, 100);
         if (ws[i].state === 'wait') h.length = 0;                         // waiting at the kerb for the walk light
-        if (h.length >= 90 && G.t - h[0][0] > 2.9 && Math.hypot(x - h[0][1], z - h[0][2]) < 0.2) { add('stuck', `a walker has not moved for 3 s`); h.length = 0; }
+        if (h.length >= 90 && G.t - h[0][0] > 2.9 && h.every(e => Math.hypot(e[1] - h[0][1], e[2] - h[0][2]) < 0.2)) { add('stuck', `a walker has not moved for 3 s at x ${x.toFixed(1)} z ${z.toFixed(1)} (${ws[i].dir > 0 ? "+" : "-"}x, ${ws[i].state}${ws[i].held ? " held " + ws[i].held.toFixed(1) : ""}; L ${ws[i].L ? ws[i].L.x.toFixed(2) + "," + ws[i].L.z.toFixed(2) : "-"} off ${(+ws[i].off).toFixed(2)} lane ${(+ws[i].lane).toFixed(2)} z0 ${(+ws[i].z0).toFixed(2)} z1 ${(+ws[i].z1).toFixed(2)} v ${(+ws[i].speed).toFixed(2)} hist ${h.filter((_, k) => k % 15 === 0).map(e => e[1].toFixed(1)).join(" ")})`); h.length = 0; }
         if (h.length > 20 && flips(h, 2, 0.02) > 4) add('jitter', `a walker shakes side to side (${flips(h, 2, 0.02)} reversals / s)`);
       }
     }
@@ -125,7 +126,7 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)); });
   page.on('response', r => { if (r.status() >= 400 && !/sfx|favicon/.test(r.url())) errors.push(`http ${r.status()}: ${r.url().slice(0, 120)}`); });
   await page.setViewport({ width: 640, height: 400, deviceScaleFactor: 1 });
-  await page.goto(ctx.url + `/world.html?test=1&manual=1&hour=10&dpr=1${bug ? '&bug=' + bug : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(ctx.url + `/world.html?test=1&manual=1&hour=10&dpr=1${bug ? '&bug=' + bug : ''}${arg('seed') ? '&seed=' + arg('seed') : ''}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.world?.ready && window.world.crowdReady, { timeout: 180000 });
   const W = (fn, ...a) => page.evaluate(fn, ...a);
   await W(installProbe);
@@ -182,6 +183,12 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
     await phase('wall', () => { const p = world.plan(0, 0), lot = p.st.lots.find(l => l.ry === 0) || p.st.lots[0], s = lot.ry ? -1 : 1;
       const zf = p.z + lot.z + s * lot.d / 2; world.teleport(p.x + lot.x + 0.7, zf + s * 3, s > 0 ? 0 : Math.PI); G.teleported = 3;
       world.keys.add('KeyW'); world.step(120, 1 / 30, false); world.keys.add('KeyA'); world.step(40, 1 / 30, false); world.keys.clear(); world.step(30, 1 / 30, false); });
+    // plan 10 C2: two minutes on the nearest street with traffic; cars, bikes and people must never meet
+    const tr = await phase('traffic', () => { let best = null;
+      for (let i = -8; i <= 8; i++) for (let j = -3; j <= 3; j++) { const p = world.plan(i, j); if (p.zone === 'city' && p.st?.road >= 6 && (!best || Math.hypot(p.x, p.z) < Math.hypot(best.x, best.z))) best = p; }
+      if (!best) return false; world.teleport(best.x, best.z + best.st.road / 2 + best.st.walk - 0.5, -Math.PI / 2); G.teleported = 3;
+      world.step(3600, 1 / 30, false); return [...world.chunks.values()].reduce((n, c) => n + (c.traffic?.cars.length || 0), 0); });
+    console.log(`traffic: ${tr === false ? 'no main street near the start' : tr + ' moving vehicles over 2 min'}`);
     // inside: through the nearest door, walk about, upstairs
     await phase('inside', () => { for (let i = -1; i <= 1; i++) { const p = world.plan(i, 0); for (const lot of p.st.lots) { const d = world.doorOf(lot); world.teleport(p.x + d.x, p.z + d.z); G.teleported = 6; world.step(3, 1 / 30, false); if (world.enter()) { world.step(30, 1 / 30, false);
       for (const k of ['KeyW', 'KeyA', 'KeyS', 'KeyD']) { world.keys.add(k); world.step(40, 1 / 30, false); world.keys.clear(); } world.stairs?.(1); world.step(40, 1 / 30, false); world.keys.add('KeyW'); world.step(40, 1 / 30, false); world.keys.clear(); return true; } } } return false; });

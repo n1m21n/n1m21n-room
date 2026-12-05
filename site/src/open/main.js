@@ -5,10 +5,11 @@
 // Chunks stream in two levels of detail around him (boxes far away, the full kit near), so it is never black and
 // never waits. Everything he does feeds the sim's motive table (life.js).
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
+import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
-import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER } from '../look.js';
+import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
-import { bake } from '../world/parts.js';
+import { bake, STEP } from '../world/parts.js';
 import { buildBuilding } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
@@ -19,7 +20,7 @@ setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
-import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLand, laneSolids } from './nature.js';
+import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
@@ -38,7 +39,7 @@ const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performa
 const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
 // tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
-const TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
+const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
@@ -199,11 +200,11 @@ function makeTraffic(c) {
   for (let k = 0; k < n; k++) {
     const dir = k % 2 ? -1 : 1, live = buildVehicle(planVehicle(childSeed(c.p.seed, 't' + k), { kind: r.pick(['hatch', 'sedan', 'taxi', 'van', 'scooter', 'motorbike']) }));
     const baked = bake(live.g); live.g.traverse(m => m.geometry?.dispose());
-    const lane = dir * (live.ride === 'car' ? st.road / 4 : st.road / 2 - 0.9);
+    const lane = laneZ(st, dir, live.ride !== 'car');                    // plan 10 C2: clear of the parked strip
     baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : (k + r.range(0, 0.6)) / n - 0.5) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);
     if (BUG === 'flip') baked.rotation.z = Math.PI;
     const d = driverOf(childSeed(c.p.seed, 't' + k), live.ride); if (BUG === 'speed') d.v0 = 60;
-    cars.push({ m: baked, dir, lz: lane, v: BUG === 'speed' ? 60 : d.v0 * 0.7, d, len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride, lane: (dir > 0 ? 'e' : 'w') + (live.ride === 'car' ? 'c' : 't') });
+    cars.push({ m: baked, dir, lz: lane, v: BUG === 'speed' ? 60 : d.v0 * 0.7, d, len: live.len || 2, wid: live.wid || 0.8, x0: c.p.x - L / 2 - CW / 2, x1: c.p.x + L / 2 + CW / 2, ride: live.ride, lane: dir > 0 ? 'e' : 'w' });   // one queue per direction: bikes follow cars, never ride through them
     placeCar(c, cars[cars.length - 1]);
   }
   if (BUG === 'caroverlap') { const m2 = cars[0].m.clone(); g.add(m2); cars.push({ ...cars[0], m: m2, v: cars[0].v * 0.8, d: { ...cars[0].d, v0: 60 } }); }
@@ -295,8 +296,11 @@ function streamChunks(x, z, ms = 6) {
       if (w.lod === 'far') { buildChunk(w.p, 'far'); building++; continue; }   // dropping detail is cheap
       job = { p: w.p, lod: 'full', night: isNight, gen: chunkSteps(w.p, 'full'), ms: 0, n: 0 };
     }
-    const t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
-    if (dt > (job.big?.[1] || 0)) job.big = [r.done ? 'end:' + job.last : r.value, Math.round(dt)]; if (!r.done) job.last = r.value;
+    const t = STEP.t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
+    // a step is named by the label yielded before it ran (the work after `yield 'x'` is step x)
+    const name = job.last || 'start:' + job.p.zone; if (dt > (job.big?.[1] || 0)) job.big = [name, Math.round(dt)];
+    if (STEPS && dt > 8) (window.__slowSteps ||= []).push([name, Math.round(dt)]);   // ?steps=1 (tests/walk-perf.mjs): the slow build steps
+    if (!r.done) job.last = r.value;
     if (r.done) { placeChunk(job.p, job.lod, r.value, job.night, job.ms); BUILT.at(-1).push('max step ' + job.big); building++; job = null; }
   }
 }
@@ -316,7 +320,7 @@ function* chunkSteps(p, lod) {
   if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
   if (lod !== 'full') return buildCityFar(p, WORLD);
   const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });
-  if (p.edge) { yield; g.add(buildLaneLand(p)); }
+  if (p.edge) { yield 'laneland'; g.add(yield* buildLaneLandSteps(p)); }
   return g;
 }
 function buildChunk(p, lod) {
@@ -978,8 +982,39 @@ function lodOf(g) {
   const d = SPH.center.distanceTo(camera.position);
   return d > 75 || (d > 8 && !FR.intersectsSphere(SPH)) ? 2 : d > 18 ? 1 : 0;
 }
+// Plan 10 A3, auto quality (look.quality 'auto' only): when frames stay slow, step down one thing at a time: first the
+// resolution (1 pixel per CSS pixel), then the sun shadow, then outlines on chunks more than INK_FAR m away; step back up
+// once there is room. Averages over 30 frames; down after two slow windows (over 36 ms a frame), up after eight quick ones
+// (under 20 ms). A level that went slow again within 15 s of stepping up is held for a minute, so it never see-saws.
+const AQ = { level: 0, last: 0, n: 0, sum: 0, slow: 0, fast: 0, upAt: -1e9, hold: 0, shadow: 1 }, INK_FAR = 45;
+function setQuality(lv) {
+  AQ.level = lv;
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));
+  AQ.shadow = lv >= 2 ? 0 : 1;
+  farInk();
+}
+function farInk() {                                    // level 3: chunks past INK_FAR lose their ink hulls (fills stay)
+  const off = AQ.level >= 3;
+  for (const c of chunks.values()) {
+    const far = off && Math.hypot(c.p.x - camera.position.x, c.p.z - camera.position.z) > INK_FAR;
+    if (c.inkOff === far) continue; c.inkOff = far;
+    c.hulls ??= (() => { const h = []; c.g.traverse(o => { if (o.isMesh && o.layers.mask === 1 << INK_LAYER) h.push(o); }); return h; })();
+    for (const o of c.hulls) o.visible = !far;
+  }
+}
+function autoQuality(now) {
+  const ft = AQ.last ? now - AQ.last : 16.7; AQ.last = now;
+  if (settings.get('look.quality') !== 'auto' || Q.get('dpr') || TEST || document.hidden || ft > 500) return;   // a tab switch or a load pause is not slowness
+  if (AQ.level >= 3 && frames % 30 === 0) farInk();
+  AQ.sum += ft; if (++AQ.n < 30) return;
+  const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
+  AQ.slow = avg > 36 ? AQ.slow + 1 : 0; AQ.fast = avg < 20 ? AQ.fast + 1 : 0;
+  if (AQ.slow >= 2 && AQ.level < 3) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
+  else if (AQ.fast >= 8 && AQ.level > 0 && now > AQ.hold) { setQuality(AQ.level - 1); AQ.fast = 0; AQ.upAt = now; }
+}
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
+  autoQuality(tf0);
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
@@ -1020,7 +1055,7 @@ function frame() {
     lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
-  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
+  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1, chunks: tb - ta, people: tc - tb };
   world.onFrame?.(dt);
 }
@@ -1099,6 +1134,7 @@ const world = window.world = {
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
+  get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },

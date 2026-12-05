@@ -2,10 +2,10 @@
 // as cafe.js: { label, size(s), spec(r, L), make(s, L) }; spec(null, L) is the hero, spec(rng, L) a seeded variant.
 // L is the street's look (iron colour, bench wood), shared by one street's furniture.
 import * as THREE from 'three';
-import { box, cyl, ball, at, geoPart } from '../parts.js';
+import { box, cyl, ball, at, geoPart, due } from '../parts.js';
 import { rng } from '../seed.js';
 import { PAL } from '../../textures.js';
-import { rod, tube, lathe, slab, ring, glassOf, fuse, inkFor, letterTex, stripeTex } from './kit.js';
+import { rod, tube, lathe, slab, ring, glassOf, fuse, inkFor, letterTex, stripeTex, unitHull } from './kit.js';
 
 const MET = { mat: 'metal', matAxis: 'y' }, WOOD = { mat: 'wood' }, FAB = { mat: 'fabric' };
 const H = (r, hero, f) => (r ? f(r) : hero);
@@ -46,16 +46,17 @@ function grapeBunch(r, f, p = [0, 0, 0]) {
   for (let k = 0; k < 26; k++) { const t = k / 26, rad = 0.045 * (1 - t * 0.75), a = k * 2.4; f.ball(0.012, [p[0] + Math.cos(a) * rad * r.range(0.5, 1), p[1] + 0.012 + r.range(0, 0.02), p[2] + Math.sin(a) * rad + t * 0.1 - 0.04], [1, 1, 1], 7); }
 }
 // a heap of one fruit filling w x d: a packed bottom layer, a smaller layer on top, a few on the peak
+const FGEO = new Map();
 export function fruitHeap(kind, w, d, r, layers = 3) {
   const g = new THREE.Group(), F = FRUIT[kind], cols = F.col, fs = cols.map(() => fuse());
-  const s = F.r * 2.05;
+  const s = F.r * 2.05, geo = FGEO.get(kind) || FGEO.set(kind, F.geo()).get(kind), hh = { g: unitHull('fruit' + kind, F.geo), s: [1, 1, 1] };   // one shape and one welded hull per kind, shared
   for (let L = 0; L < layers; L++) {
     const iw = w - L * s, id = d - L * s; if (iw < s * 0.9 || id < s * 0.9) break;
     const nx = Math.max(1, Math.floor(iw / s)), nz = Math.max(1, Math.floor(id / s));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
       if (L > 0 && r.chance(0.2)) continue;
       const x = -((nx - 1) * s) / 2 + i * s + r.jitter(F.r * 0.15), z = -((nz - 1) * s) / 2 + j * s + r.jitter(F.r * 0.15), y = L * F.r * 1.55;
-      fs[r.int(0, cols.length - 1)].add(F.geo(r), [x, y, z], [r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3)]);
+      fs[r.int(0, cols.length - 1)].add(geo, [x, y, z], [r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3)], undefined, hh);
     }
   }
   fs.forEach((f, i) => f.count && g.add(f.mesh(F.map ? '#ffffff' : cols[i], { mat: 'fruit', ink: inkFor(F.r * 2), ...(F.map ? { mat: 'fruit', map: F.map() } : {}) })));
@@ -203,7 +204,8 @@ export const STREET = {
       fruit: H(r, ['apple', 'orange', 'lemon', 'mango', 'tomato', 'pepper'], r => r.shuffle(Object.keys(FRUIT).filter(k => k !== 'melon')).slice(0, 6)),
       melons: H(r, true, r => r.chance(0.6)), bananas: H(r, true, r => r.chance(0.7)), grapes: H(r, true, r => r.chance(0.5)), seed: H(r, 7, r => r.int(1, 999)),
     }),
-    make(s, L) {
+    make(s, L) { const it = STREET.stall.makeSteps(s, L); let x; while (!(x = it.next()).done); return x.value; },
+    *makeSteps(s, L) {                                                // in steps: six crates of fruit were one long frame
       const g = new THREE.Group(), r = rng(s.seed), w = s.w, d = s.d, bed = 0.78;
       // the cart: a box body on a frame, two spoked wheels at the sides, handles out the back
       g.add(at(box(w, 0.32, d, s.body, { mat: 'paint', ink: 0.008 }), 0, bed - 0.16, 0));
@@ -216,6 +218,7 @@ export const STREET = {
       // crates: a low front row, a raised back row tilted to the buyer
       const fr = s.fruit, cw = (w - 0.08) / 3, cd = d / 2 - 0.04;
       for (let k = 0; k < 6; k++) {
+        if (due()) yield 'stall';
         const back = k >= 3, cg = new THREE.Group();
         cg.add(crate(cw - 0.02, cd, 0.14, s.crate));
         const heap = fruitHeap(fr[k], cw - 0.07, cd - 0.05, r.child('h' + k), 3); heap.position.y = 0.06; cg.add(heap);
@@ -268,4 +271,5 @@ function slabGeo(w, d, t) {
 }
 
 // one seeded street asset, as the world kits use it: kind of thing, its seed source, look overrides, fixed spec fields
+export function* streetAssetSteps(k, r, over = {}, fix = {}) { const L = { ...streetLook(r.child('look')), ...over }, a = STREET[k], sp = { ...a.spec(r.child('spec'), L), ...fix }; return a.makeSteps ? yield* a.makeSteps(sp, L) : a.make(sp, L); }
 export function streetAsset(k, r, over = {}, fix = {}) { const L = { ...streetLook(r.child('look')), ...over }, a = STREET[k]; return a.make({ ...a.spec(r.child('spec'), L), ...fix }, L); }

@@ -23,6 +23,9 @@ export function planShape(seed, { L = 60, road = 7, kind = 'main', span = 26 } =
     grade: r.chance(kind === 'gali' ? 0.8 : 0.65) ? { A: r.range(0.2, kind === 'gali' ? 0.9 : 0.75) * (r.chance(0.6) ? 1 : -1), c: r.range(-0.2, 0.2) * L, w: r.range(0.35, 0.5) * L } : null,
     rise: null,
   };
+  // plan 10 B1: every street runs straight (the old bends stay drawn above so seeds keep their other draws);
+  // only the kerbs keep a few cm of hand-laid wobble
+  sh.form = 'straight'; sh.A = 0; for (const w of sh.wander) w.a = 0; for (const w of [...sh.kerbN, ...sh.kerbS]) w.a *= 0.3;
   if (kind === 'main' && r.chance(0.16)) {                          // a raised carriageway: ramps no steeper than 6 %
     const A2 = r.range(0.7, 1.25), ramp = A2 / 0.055, half = L / 2 - 5;
     const plateau = Math.max(3, 2 * (half - ramp) - 2), c = r.range(-1, 1) * Math.max(0, half - ramp - plateau / 2);

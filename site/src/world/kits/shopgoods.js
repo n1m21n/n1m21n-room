@@ -9,8 +9,8 @@
 // quads on one drawn atlas, fused into one unlit mesh.
 import * as THREE from 'three';
 import { rng } from '../seed.js';
-import { box, at, canvasTex, flatPic, geoPart } from '../parts.js';
-import { fuse, glass, glassOf, letterTex, inkFor } from '../assets/kit.js';
+import { box, at, canvasTex, flatPic, geoPart, due } from '../parts.js';
+import { fuse, glass, glassOf, letterTex, inkFor, unitHull, cylHull } from '../assets/kit.js';
 
 export const GOODS_COL = ['#E8263F', '#2E3BDB', '#F2643A', '#2E9E5B', '#FBF8E8', '#E0368F', '#F4D35E', '#3FC1B0', '#5A22B8', '#141026'];
 const CHROME = '#C9CCD6', IRON = '#2A2A35', KRAFT = '#C8A27A';
@@ -120,22 +120,23 @@ export function bucket(ink = 0.0035) {
   if (!ATLAS.tex) drawAtlas();
   const F = new Map(), o3 = new THREE.Object3D(), tmp = new THREE.Matrix4();
   let frame = new THREE.Matrix4(), cur = null;                            // cur: the material B.as() is drawing in
-  const put = (col, geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => {
+  // boxes, balls and cylinders carry a shared unit hull (welding each fruit's own sphere was half a grocery front's cost)
+  const put = (col, geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1], hh = null) => {
     o3.position.set(...p); o3.rotation.set(...rot); o3.scale.set(...sc); o3.updateMatrix();
-    geo.applyMatrix4(tmp.multiplyMatrices(frame, o3.matrix));
+    tmp.multiplyMatrices(frame, o3.matrix);
     const key = col === '@print' ? col : `${col}|${cur || matOf(col)}`;
-    (F.get(key) || (F.set(key, fuse()), F.get(key))).add(geo);
+    (F.get(key) || (F.set(key, fuse()), F.get(key))).addM(geo, tmp, hh);
     return B;
   };
   const B = {
     geo: (col, geo, p, rot, sc) => put(col, geo, p, rot, sc),
-    box: (col, w, h, d, p, rot) => put(col, new THREE.BoxGeometry(w, h, d), p, rot),
-    cyl: (col, rt, rb, h, p, rot, seg = 10) => put(col, new THREE.CylinderGeometry(rt, rb, h, seg), p, rot),
-    ball: (col, rad, p, sc = [1, 1, 1], seg = 8) => put(col, new THREE.SphereGeometry(rad, seg, 6), p, [0, 0, 0], sc),
+    box: (col, w, h, d, p, rot) => put(col, new THREE.BoxGeometry(w, h, d), p, rot, undefined, { g: unitHull('box', () => new THREE.BoxGeometry(1, 1, 1)), s: [w, h, d] }),
+    cyl: (col, rt, rb, h, p, rot, seg = 10) => put(col, new THREE.CylinderGeometry(rt, rb, h, seg), p, rot, undefined, cylHull(rt, rb, h, seg)),
+    ball: (col, rad, p, sc = [1, 1, 1], seg = 8) => put(col, new THREE.SphereGeometry(rad, seg, 6), p, [0, 0, 0], sc, { g: unitHull(`b${seg}|6`, () => new THREE.SphereGeometry(1, seg, 6)), s: [rad, rad, rad] }),
     lathe: (col, prof, p, seg = 10, sc) => put(col, new THREE.LatheGeometry(prof.map(([x, y]) => new THREE.Vector2(Math.max(0.0005, x), y)), seg), p, [0, 0, 0], sc),
     rod(col, a, b, rad, seg = 6) {
       const A = new THREE.Vector3(...a), D = new THREE.Vector3(...b).sub(A), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), D.clone().normalize());
-      const e = new THREE.Euler().setFromQuaternion(q); return put(col, new THREE.CylinderGeometry(rad, rad, D.length(), seg), A.addScaledVector(D, 0.5).toArray(), [e.x, e.y, e.z]);
+      const e = new THREE.Euler().setFromQuaternion(q); const len = D.length(); return put(col, new THREE.CylinderGeometry(rad, rad, len, seg), A.addScaledVector(D, 0.5).toArray(), [e.x, e.y, e.z], undefined, cylHull(rad, rad, len, seg));
     },
     print: (cell, w, h, p, rot) => put('@print', cellQuad(cell, w, h), p, rot),
     as(mat, fn) { const prev = cur; cur = mat; fn(); cur = prev; return B; },   // everything fn draws is made of mat
@@ -143,9 +144,14 @@ export function bucket(ink = 0.0035) {
       const prev = frame; o3.position.set(x, y, z); o3.rotation.set(rx, ry, 0, 'YXZ'); o3.scale.set(1, 1, 1); o3.updateMatrix();
       frame = prev.clone().multiply(o3.matrix); fn(); frame = prev; return B;
     },
-    into(g) {
+    // a frame to draw in, for generators (B.in takes a callback, which cannot yield): const f = B.enter(...); ...; B.leave(f)
+    enter(x, y, z, ry, rx = 0) { const prev = frame; o3.position.set(x, y, z); o3.rotation.set(rx, ry, 0, 'YXZ'); o3.scale.set(1, 1, 1); o3.updateMatrix(); frame = prev.clone().multiply(o3.matrix); return prev; },
+    leave(prev) { frame = prev; return B; },
+    into(g) { const it = B.intoSteps(g); while (!it.next().done); return g; },
+    *intoSteps(g) {
       for (const [k, f] of F) {
         if (!f.count) continue;
+        if (due()) yield 'into';
         if (k === '@print') { const m = new THREE.Mesh(f.geometry(), flatPic(1, 1, ATLAS.tex).material); m.material.side = THREE.DoubleSide; g.add(m); }
         else { const [col, mat] = k.split('|'); g.add(f.mesh(col, { ink, mat })); }
       }
@@ -239,12 +245,14 @@ export function priceCard(g, text, x, y, z, ry = 0) {
 
 // ---------------------------------------------------------------- fixtures
 // produce trestle: rows of crates tilted to the street, stepping up to the back
-export function produceStand(B, r, len, tiers = 2, col = KRAFT) {
+export function produceStand(B, r, len, tiers = 2, col = KRAFT) { const it = produceStandSteps(B, r, len, tiers, col); let x; while (!(x = it.next()).done); return x.value; }
+export function* produceStandSteps(B, r, len, tiers = 2, col = KRAFT) {
   const legH = 0.55, cw = 0.5, cd = 0.34, ch = 0.22, n = Math.max(1, Math.floor(len / (cw + 0.04)));
   for (const sx of [-1, 1]) for (const z of [0.3, -0.3]) B.rod(IRON, [sx * (len / 2 - 0.05), 0, z], [sx * (len / 2 - 0.05), legH + (z < 0 ? 0.25 : 0), z], 0.014);
   B.box('#8C5A3C', len, 0.03, 0.4, [0, legH, 0.18]); if (tiers > 1) B.box('#8C5A3C', len, 0.03, 0.4, [0, legH + 0.25, -0.22]);
   const kinds = [];
   for (let t = 0; t < tiers; t++) for (let i = 0; i < n; i++) {
+    if (due()) yield 'crate';
     const x = -len / 2 + (len - n * (cw + 0.04)) / 2 + (i + 0.5) * (cw + 0.04), y = legH + 0.015 + t * 0.25, z = t ? -0.22 : 0.18, kind = r.pick(PRODUCE_KINDS);
     B.in(x, y + 0.06, z, 0, () => { crate(B, cw, cd, ch, col); heap(B, r, kind, cw - 0.04, cd - 0.04, 0.012 + ch * 0.45); }, 0.3);
     kinds.push({ x, y: y + ch * 0.8, z: z + 0.05, kind });

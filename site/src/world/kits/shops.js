@@ -7,12 +7,12 @@
 // the pavement gets the kind's spill (a produce trestle, a news rack, a bargain crate, a café table).
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, at, canvasTex, flatPic, tiledBox, geoPart } from '../parts.js';
+import { box, at, canvasTex, flatPic, tiledBox, geoPart, due } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { glass, letterTex, rod, tube, lathe } from '../assets/kit.js';
 import { CAFE } from '../assets/cafe.js';
 import { cafeLookOf } from './shopfit.js';
-import { bucket, can, bottle, pack, jar, faceRow, produceStand, priceCard, newsRack, packWall, sweetJars, clothesRail, mannequin, pickCell, ATLAS, GOODS_COL, poster } from './shopgoods.js';
+import { bucket, can, bottle, pack, jar, faceRow, produceStandSteps, priceCard, newsRack, packWall, sweetJars, clothesRail, mannequin, pickCell, ATLAS, GOODS_COL, poster } from './shopgoods.js';
 
 export const SHOP_KINDS = {
   grocery: { names: ['Fresh Mart', 'Corner Grocer', 'Daily Greens', 'Good Food', 'Market 24', 'Green Basket'], w: 4 },
@@ -104,7 +104,9 @@ function consoleGeo() {
 
 // w: frontage width (m). Returns a group at the face. The door maths (inner, doorW, dx) is read by open/main.js
 // (shopDoorOf): keep it in step.
-export function buildShop(s, w) {
+export function buildShop(s, w) { const it = buildShopSteps(s, w); let x; while (!(x = it.next()).done); return x.value; }
+// in steps, so a street of shops spreads over frames (a grocery front with its produce was the longest single step)
+export function* buildShopSteps(s, w) {
   const g = new THREE.Group(), r = rng(s.seed + 3), q = rng(childSeed(s.seed, 'display')), L = frontLook(s), F = s.frame;
   const B = bucket(), Bf = bucket(0.006);
   const hGlass = 2.25, fy0 = 2.44, fh = 0.62, fy = fy0 + fh / 2, rH = L.riserH;
@@ -152,10 +154,12 @@ export function buildShop(s, w) {
     B.cyl('#141026', 0.02, 0.09, 0.1, [x, fy0 + fh + 0.09, 0.52]);
   }
 
+  if (due()) yield 'shop';
   // ---- transom band: shutter box, or a plain rail
   if (L.shutterKit) Bf.box('#8C8577', inner, 0.19, 0.22, [0, (hGlass + fy0) / 2, 0.11]);
   else Bf.box(F, inner, fy0 - hGlass, 0.1, [0, (hGlass + fy0) / 2, 0.05]);
 
+  if (due()) yield 'shop';
   // ---- the window section
   const wx0 = gx - glassW / 2, wx1 = gx + glassW / 2, bedTop = kiosk ? 1.0 : rH;
   if (L.riser === 'tile') g.add(at(tiledBox(glassW, bedTop, 0.12, tilesOf(L.tile), 0.3, { mat: 'glaze', ink: 0.006 }), gx, bedTop / 2, 0.06));
@@ -174,6 +178,7 @@ export function buildShop(s, w) {
     B.in(gx + s.doorAt * glassW * 0.22, bedTop + 0.09, 0.22, 0, () => sweetJars(B, g, q, Math.max(1, Math.min(3, Math.floor(glassW / 0.4))), 0.15));
   } else { const gl = glass(glassW, hGlass - bedTop - 0.04, 0.01); gl.position.set(gx, (hGlass + bedTop) / 2, 0.05); g.add(gl); }
 
+  if (due()) yield 'shop';
   // the window box: bed, cheeks, ceiling with spots, the back screen with the painted shop beyond it
   const deep = kiosk ? 1.0 : 0.62;
   Bf.box(L.bed, glassW, bedTop, deep, [gx, bedTop / 2, -deep / 2]);
@@ -189,6 +194,7 @@ export function buildShop(s, w) {
     windowDisplay(g, B, Bf, q, s, wx0 + 0.08, wx1 - 0.08, bedTop, -deep + 0.08, -0.06);
   }
 
+  if (due()) yield 'shop';
   // ---- the door: frame, glass leaf (the painted shop through it), kick plate, pull, an open sign, a step
   for (const [bw, bh, x, y] of [[0.07, hGlass, dx - doorW / 2 + 0.035, hGlass / 2], [0.07, hGlass, dx + doorW / 2 - 0.035, hGlass / 2], [doorW, 0.1, dx, hGlass - 0.05], [doorW, 0.28, dx, 0.14]]) Bf.box(F, bw, bh, 0.06, [x, y, 0.04]);
   const dg = flatPic(doorW - 0.14, hGlass - 0.38, interiorTex({ ...s, seed: s.seed + 1 }, doorW - 0.14, hGlass - 0.38)); dg.position.set(dx, 0.28 + (hGlass - 0.38) / 2, 0.03); g.add(dg);
@@ -201,6 +207,7 @@ export function buildShop(s, w) {
   const os = flatPic(0.22, 0.1, letterTex(r.chance(0.85) ? 'open' : 'closed', '#FBF8E8', '#E8263F', 256, 112)); os.position.set(dx, 1.55, 0.065); g.add(os);
   Bf.box('#8E8A80', doorW + 0.1, 0.04, 0.3, [dx, 0.02, 0.15]);                                         // threshold step
 
+  if (due()) yield 'shop';
   // ---- roller shutter over the window: guide rails, ribbed slats, a heavy bottom bar with a handle
   if (L.shutterKit) {
     for (const x of [wx0, wx1]) Bf.box('#8C8577', 0.05, hGlass, 0.06, [x, hGlass / 2, 0.15]);
@@ -212,6 +219,7 @@ export function buildShop(s, w) {
     }
   }
 
+  if (due()) yield 'shop';
   // ---- a blade sign on the door side pilaster
   if (L.blade) {
     const px = s.doorAt * (w / 2 - 0.09), y = 2.95;
@@ -223,10 +231,12 @@ export function buildShop(s, w) {
     for (const sd of [-1, 1]) { const f = flatPic(0.56, 0.5, tex); f.position.set(px + sd * 0.026, y - 0.42, 0.55); f.rotation.y = sd * Math.PI / 2; g.add(f); }
   }
 
+  if (due()) yield 'shop';
   // ---- the pavement: what this kind puts out front
   if (s.kind === 'grocery' && s.crates) {                                                             // the produce trestle, price cards in the heaps
     const len = Math.max(0.9, glassW - 0.2), h = new THREE.Group(); h.position.set(gx, 0, 0.62); g.add(h);
-    B.in(gx, 0, 0.62, 0, () => { for (const k of produceStand(B, q, len, len > 1.4 ? 2 : 1)) if (q.chance(0.6)) priceCard(h, `${q.int(1, 6)}.${q.pick(['00', '50', '99'])}`, k.x, k.y, k.z); });
+    const fr = B.enter(gx, 0, 0.62, 0), ks = yield* produceStandSteps(B, q, len, len > 1.4 ? 2 : 1); B.leave(fr);
+    for (const k of ks) if (q.chance(0.6)) priceCard(h, `${q.int(1, 6)}.${q.pick(['00', '50', '99'])}`, k.x, k.y, k.z);
   }
   if (kiosk) B.in(gx, 0, 0.45, 0, () => newsRack(B, q, Math.min(0.9, glassW - 0.1)));
   if (s.kind === 'records' || (kiosk && q.chance(0.4))) aBoard(g, B, q, -dx * 0.3 + (kiosk ? -s.doorAt * 0.2 : 0), 1.05, s);
@@ -244,7 +254,7 @@ export function buildShop(s, w) {
   }
   if (s.kind === 'clothes' && q.chance(0.35) && glassW > 1.4) B.in(gx, 0, 0.6, 0, () => clothesRail(B, Bf, q, Math.min(1.2, glassW - 0.3), { h: 1.45 }));
 
-  B.into(g); Bf.into(g);
+  yield* B.intoSteps(g); yield* Bf.intoSteps(g);
   g.userData.shop = s; g.userData.front = L;
   return g;
 }
