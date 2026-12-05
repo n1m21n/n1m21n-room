@@ -3,14 +3,15 @@
 //   engines (pitch follows speed; scooter buzz, motorbike thump, car hum), bicycle freewheel ticks + bell, horn,
 //   footsteps on the surface he is on, door, jump / land, punches, a little beat while he dances.
 // Over that, recorded CC0 places (Freesound, tools/ambience.py -> /media/amb): each place (street kind, shop, home,
-// beach, jungle, fields, rain) has looping bed layers and timed one-shots listed in /media/amb/places.json. Outside
+// beach, jungle, fields, rain) has looping bed layers, a micro texture (brown noise, vinyl crackle, dust, wind gusts,
+// a rare scratch; levels in places.json texture) for warmth, and timed one-shots listed in /media/amb/places.json. Outside
 // beds run on one bus, inside beds on another; indoors the street drops and dulls through the wall. Buffers load when a
 // place first needs them and the least recently used ones are let go. The synth beds stay as a quiet floor under them.
 // main.js calls tick(state) every frame and fx(name) for one-offs. Starts on the first gesture (browser rule).
 const KEY = 'n1m21n-sound';
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, out = null, white = null, muted = false, beds = null, eng = null, takes = {};
+  let ctx = null, out = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {};
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -23,7 +24,7 @@ export function makeAudio() {
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5), leaves: noiseBed('highpass', 3500, 0.6) };
     eng = engine();
-    rec.init();
+    rec.init(); tex = texture();
     for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
   }
   function load(n, i) {
@@ -66,6 +67,35 @@ export function makeAudio() {
     return { o1, o2, fl, g, lfo };
   }
   const set = (p, v, k = 0.08) => p.setTargetAtTime(v, now(), k);
+
+  // micro texture: buffers made once, levels set per place in tick (places.json texture)
+  function texture() {
+    const sr = ctx.sampleRate, buf = (sec, fill) => { const b = ctx.createBuffer(2, sr * sec, sr); for (let c = 0; c < 2; c++) fill(b.getChannelData(c)); return b; };
+    const brown = buf(6, d => { let v = 0; for (let i = 0; i < d.length; i++) { v = (v + 0.02 * (Math.random() * 2 - 1)) / 1.02; d[i] = v * 3.5; } });
+    // crackle: sparse clicks of random size, each a few samples with a fast decay, over a faint surface hiss
+    const crackle = buf(7, d => { for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * 0.015; for (let k = 0; k < 7 * 38; k++) { const at = (Math.random() * (d.length - 200)) | 0, a = (Math.random() ** 3) * 0.9 * (Math.random() < 0.5 ? -1 : 1), n = 4 + ((Math.random() * 40) | 0); for (let j = 0; j < n; j++) d[at + j] += a * Math.exp(-j / (n * 0.25)) * (j % 2 ? -0.6 : 1); } });
+    // dust: rarer, tiny, bright grains (grit under feet, things settling)
+    const dust = buf(9, d => { for (let k = 0; k < 9 * 6; k++) { const at = (Math.random() * (d.length - 400)) | 0, a = 0.2 + Math.random() * 0.4; for (let j = 0; j < 300; j++) d[at + j] += a * (Math.random() * 2 - 1) * Math.exp(-j / 40); } });
+    const loop = (b, fl) => { const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; const g = ctx.createGain(); g.gain.value = 0; let n = s; if (fl) { n = fl; s.connect(fl); } n.connect(g).connect(out); s.start(0, Math.random() * b.duration); return { g, s }; };
+    const lp = f => { const x = ctx.createBiquadFilter(); x.type = 'lowpass'; x.frequency.value = f; return x; };
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 500; bp.Q.value = 0.7;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 900;
+    return { brown: loop(brown, lp(320)), crackle: loop(crackle, hp), dust: loop(dust, lp(9000)), wind: { ...loop(brown, bp), f: bp }, gust: 0, gustT: 0, scratchT: 6 };
+  }
+  function tickTexture(s, dt) {
+    const T = rec.pl?.texture; if (!T || !tex) return;
+    const key = s.shop ? (T[`shop_${s.shop}`] ? `shop_${s.shop}` : 'shop') : s.inside ? 'home' : s.near.sea > 0.6 ? (s.zone === 'sea' ? 'sea' : 'beach') : s.near.jungle > 0.5 ? 'jungle' : s.zone === 'country' ? 'country' : s.street;
+    const L = { ...T.default, ...(T[key] || {}) };
+    // gusts: a slow random walk toward a new target every few seconds
+    if ((tex.gustT -= dt) < 0) { tex.gustT = rnd(2, 7); tex.gw = Math.random() ** 1.5; }
+    tex.gust += ((tex.gw ?? 0.3) - tex.gust) * Math.min(1, dt * 0.6);
+    const wind = L.wind * (s.night ? T.night_wind : 1) * (s.inside ? 0.15 : 1) * (0.35 + 0.65 * tex.gust) * (1 + 0.5 * (s.rain || 0));
+    set(tex.brown.g.gain, 0.2 * L.brown, 0.5); set(tex.crackle.g.gain, 0.2 * L.crackle, 0.5); set(tex.dust.g.gain, 0.12 * L.dust * (s.moving ? 1.4 : 1), 0.4);
+    set(tex.wind.g.gain, 0.28 * wind, 0.6); set(tex.wind.f.frequency, 300 + 900 * tex.gust, 0.6);
+    // a rare vinyl scratch: a short pitch swept, filtered noise (the record shop)
+    if (L.scratch > 0 && (tex.scratchT -= dt) < 0) { tex.scratchT = rnd(9, 25) / L.scratch; const t = now(); hiss({ t, f: 900, f2: 2600, q: 3, gain: 0.035 * L.scratch, a: 0.01, d: 0.09 }); hiss({ t: t + 0.11, f: 2600, f2: 700, q: 3, gain: 0.03 * L.scratch, a: 0.01, d: 0.12 }); }
+  }
+
 
 
   // ---------------------------------------------------------------------------------------------- recorded places
@@ -158,14 +188,14 @@ export function makeAudio() {
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   return {
     get muted() { return muted; },
-    report() { return ctx ? { state: ctx.state, ...rec.report() } : { state: 'off' }; },
+    report() { return ctx ? { state: ctx.state, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
     //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
       const dt = s.dt, inside = s.inside ? 0.25 : 1;
-      rec.tick(s); const syn = rec.playing ? 0.3 : 1;
+      rec.tick(s); tickTexture(s, dt); const syn = rec.playing ? 0.3 : 1;
       set(beds.city.g.gain, syn * 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));
       set(beds.chatter.g.gain, syn * 0.012 * s.near.city * inside * (s.night ? 0.3 : 1));
       swellT += dt; const swell = 0.5 + 0.5 * Math.sin(swellT * 0.55) ** 2;

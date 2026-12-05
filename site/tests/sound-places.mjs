@@ -33,7 +33,7 @@ run(async () => {
     else { const at = await find(pl); if (!at) { rows.push([pl, 'none in this world']); continue; } await go(at => world.teleport(at[0], at[1]), at); ex = pl; }
     const s = await listen(), beds = s.beds.map(b => `${b.slot}=${b.name}@${b.g}`);
     const ok = s.beds.some(b => b.slot.includes(ex));
-    rows.push([pl, ok ? 'ok' : 'MISSING ' + ex, beds.join('  '), `${s.state} loaded ${s.loaded}/${s.cached}`]);
+    rows.push([pl, ok ? 'ok' : 'MISSING ' + ex, beds.join('  '), `${s.state} loaded ${s.loaded}/${s.cached}`, 'tex ' + JSON.stringify(s.texture)]);
   }
   for (const r of rows) console.log(r.join(' | '));
   console.log('page errors', errs.length, errs.slice(0, 3).join(' | '), '| failed loads', bad.length, bad.slice(0, 5).join(' '));

@@ -51,5 +51,20 @@
   "fx": {
     "horn_car": ["horn_a"], "horn_bike": ["horn_b", "horn_c"], "bell": ["bike_bell_a", "bike_bell_b"], "shop_door": ["door_bell"], "till": ["till"]
   },
+  "texture": {
+    "_": "Micro texture under every place, synthesised in audio.js (no files): brown noise warmth, vinyl crackle, dust ticks, wind gusts, the odd vinyl scratch. Levels 0..1; a place not listed uses default; night multiplies wind by night_wind.",
+    "default": { "brown": 0.35, "crackle": 0.12, "dust": 0.25, "wind": 0.3, "scratch": 0 },
+    "night_wind": 1.4,
+    "gali": { "brown": 0.4, "crackle": 0.15, "dust": 0.45, "wind": 0.2 },
+    "market": { "brown": 0.35, "crackle": 0.12, "dust": 0.35, "wind": 0.25 },
+    "beach": { "brown": 0.3, "crackle": 0.06, "dust": 0.15, "wind": 0.75 },
+    "sea": { "brown": 0.3, "crackle": 0.04, "dust": 0.05, "wind": 0.9 },
+    "jungle": { "brown": 0.3, "crackle": 0.08, "dust": 0.2, "wind": 0.35 },
+    "country": { "brown": 0.3, "crackle": 0.1, "dust": 0.35, "wind": 0.65 },
+    "home": { "brown": 0.5, "crackle": 0.2, "dust": 0.1, "wind": 0.05 },
+    "shop_records": { "brown": 0.5, "crackle": 0.6, "dust": 0.1, "wind": 0, "scratch": 0.5 },
+    "shop_cafe": { "brown": 0.45, "crackle": 0.25, "dust": 0.1, "wind": 0.05 },
+    "shop": { "brown": 0.45, "crackle": 0.15, "dust": 0.1, "wind": 0.05 }
+  },
   "tour": ["main", "market", "lane", "gali", "main_night", "gali_night", "shop_cafe", "shop_records", "home", "beach", "jungle", "jungle_night", "country", "rain_out"]
 }

@@ -162,8 +162,43 @@ def build(only=None):
     return index
 
 
+def texture(T, key, n, night=False, rng=np.random.default_rng(7)):
+    """The micro texture audio.js synthesises (brown, crackle, dust, wind gusts), same levels, for the tour."""
+    L = {**T['default'], **T.get(key, {})}
+    def pole(x, a):                        # y[i] = a*y[i-1] + x[i], per channel
+        y = np.empty_like(x); v = np.zeros(x.shape[1])
+        for i in range(len(x)): v = a * v + x[i]; y[i] = v
+        return y
+    def lp(x, f): a = np.exp(-2 * np.pi * f / SR); return pole(x * (1 - a), a)
+    def brown(): return pole(rng.uniform(-1, 1, (n, 2)) * 0.02 / 1.02, 1 / 1.02) * 3.5
+    def filt(x, kind, f, f2=None):
+        if kind == 'low': return lp(lp(x, f), f)
+        if kind == 'high': return x - lp(x, f)
+        return lp(x - lp(x, f), f2)
+    out = filt(brown(), 'low', 320) * 0.2 * L['brown']
+    c = rng.uniform(-1, 1, (n, 2)) * 0.015
+    for _ in range(int(n / SR * 38)):
+        at, k = rng.integers(0, n - 50), rng.integers(4, 44); a = rng.random() ** 3 * 0.9 * rng.choice([-1, 1]); ch = rng.integers(0, 2)
+        c[at:at + k, ch] += a * np.exp(-np.arange(k) / (k * 0.25)) * np.where(np.arange(k) % 2, -0.6, 1)
+    out += filt(c, 'high', 900) * 0.2 * L['crackle']
+    d = np.zeros((n, 2))
+    for _ in range(int(n / SR * 6)):
+        at = rng.integers(0, n - 300); d[at:at + 300, rng.integers(0, 2)] += (0.2 + 0.4 * rng.random()) * rng.uniform(-1, 1, 300) * np.exp(-np.arange(300) / 40)
+    out += d * 0.12 * L['dust']
+    t = np.arange(n) / SR; gust = 0.5 + 0.5 * np.sin(t * 0.9 + rng.random() * 6) * np.sin(t * 0.37)
+    wind = filt(brown(), 'band', 300, 1200) * (0.35 + 0.65 * gust)[:, None]
+    out += wind * 0.28 * L['wind'] * (T['night_wind'] if night else 1)
+    return out.astype(np.float32)
+
+
+TEX_KEY = {'shop_cafe': 'shop_cafe', 'shop_records': 'shop_records', 'home': 'home', 'beach': 'beach', 'jungle': 'jungle', 'jungle_night': 'jungle', 'country': 'country', 'main_night': 'main', 'gali_night': 'gali', 'rain_out': 'market'}
+
+
+TEX_GAIN = 1.0
+
+
 def tour():
-    """Eight seconds of each place's bed mix as places.json sets it: a listening sheet."""
+    """Eight seconds of each place's bed mix as places.json sets it, with the micro texture under it: a listening sheet."""
     P = json.load(open(f'{OUT}/places.json')); parts = []
     for key in P['tour']:
         mix = np.zeros((8 * SR, 2), np.float32)
@@ -173,9 +208,10 @@ def tour():
         for s in P['shots'].get(key, [])[:2]:
             nm = s['pool'][0]; y = decode(f'{OUT}/{nm}_0.mp3'); at = int(2.5 * SR) if not parts else int(3 * SR)
             mix[at:at + len(y)] += y[:8 * SR - at] * s['g']
+        if '--no-texture' not in sys.argv: mix += texture(P['texture'], TEX_KEY.get(key, key), 8 * SR, night='night' in key) * TEX_GAIN
         parts.append(fade(mix, 0.3, 0.6))
         print('tour', key)
-    out = os.path.join(SITE, '..', 'build-cache', 'review', 'sound-tour.mp3'); os.makedirs(os.path.dirname(out), exist_ok=True)
+    out = os.path.join(SITE, '..', 'build-cache', 'review', 'sound-tour' + ('-raw' if '--no-texture' in sys.argv else '') + '.mp3'); os.makedirs(os.path.dirname(out), exist_ok=True)
     encode(np.concatenate(parts), out); print(out)
 
 
