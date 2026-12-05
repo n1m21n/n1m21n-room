@@ -45,6 +45,24 @@ export function makeSolids() {
         ex += Math.abs(ax); ey += Math.abs(ay); ez += Math.abs(az);
       }
       if (bad || !Number.isFinite(b[o] + b[o + 1] + b[o + 2])) continue;
+      // a flat piece (a sign, a pane, a sheet) has a zero axis: give it the normal of the other two and 1 cm, else that
+      // axis tests nothing and the box acts as a slab as deep as its grid cells (plan 12: it pulled the camera in)
+      const zero = [0, 1, 2].filter(a => b[o + 12 + a] <= 1e-6);
+      if (zero.length === 3) continue;
+      if (zero.length === 2) {                                           // a stick: any two normals square to it
+        const a = 3 - zero[0] - zero[1], ux = b[o + 3 + a * 3], uy = b[o + 4 + a * 3], uz = b[o + 5 + a * 3];
+        let px = -uy, py = ux, pz = 0; if (Math.abs(uz) > 0.9) { px = 0; py = -uz; pz = uy; }
+        const L = Math.hypot(px, py, pz); px /= L; py /= L; pz /= L;
+        const z0a = zero[0], z1a = zero[1];
+        b[o + 3 + z0a * 3] = px; b[o + 4 + z0a * 3] = py; b[o + 5 + z0a * 3] = pz;
+        b[o + 3 + z1a * 3] = uy * pz - uz * py; b[o + 4 + z1a * 3] = uz * px - ux * pz; b[o + 5 + z1a * 3] = ux * py - uy * px;
+      } else if (zero.length === 1) {
+        const a = zero[0], p = (a + 1) % 3, q = (a + 2) % 3;
+        const px = b[o + 3 + p * 3], py = b[o + 4 + p * 3], pz = b[o + 5 + p * 3], qx = b[o + 3 + q * 3], qy = b[o + 4 + q * 3], qz = b[o + 5 + q * 3];
+        let nx = py * qz - pz * qy, ny = pz * qx - px * qz, nz = px * qy - py * qx; const L = Math.hypot(nx, ny, nz) || 1;
+        b[o + 3 + a * 3] = nx / L; b[o + 4 + a * 3] = ny / L; b[o + 5 + a * 3] = nz / L;
+      }
+      for (const a of zero) { b[o + 12 + a] = 0.01; ex += 0.01; ey += 0.01; ez += 0.01; }
       b[o + 15] = raw[s + 12]; if (names.length) (nm ||= [])[k] = names[i];
       const q = k * 6; bb[q] = b[o] - ex; bb[q + 1] = b[o + 1] - ey; bb[q + 2] = b[o + 2] - ez; bb[q + 3] = b[o] + ex; bb[q + 4] = b[o + 1] + ey; bb[q + 5] = b[o + 2] + ez;
       x0 = Math.min(x0, bb[q]); z0 = Math.min(z0, bb[q + 2]); x1 = Math.max(x1, bb[q + 3]); z1 = Math.max(z1, bb[q + 5]);

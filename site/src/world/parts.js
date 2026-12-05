@@ -247,11 +247,13 @@ export function* bakeSteps(group, { ground = false } = {}) {
     const mt = o.material, plain = !mt.uniforms.uMap.value && !mt.transparent && !NOVCOL;
     const g = clean(o.geometry, ['position', 'normal', 'uv']);
     if (plain) xform(batchAttrs(g, mt), m); else xform(g, m);     // plain colours share one per-vertex-colour material
-    const key = plain ? 'v' + batchKey(mt) : mt;
-    (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [] }).get(key)).geos.push(g);
+    // parts he walks through (foliage, cloth: phys 'none') merge apart and keep the mark, so the body probes can tell a
+    // bush he walks into by design from a wall he must not (plan 12: the batch material had lost it)
+    const thru = boxFlags(o, group) < 0, key = (plain ? 'v' + batchKey(mt) : mt.uuid) + (thru ? '|thru' : '');
+    (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [], thru }).get(key)).geos.push(g);
   }
   const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names; if (seats.length) out.seats = seats;
-  for (const { mat, geos } of solids.values()) yield* mergeSteps(geos, g => out.add(new THREE.Mesh(g, mat)));
+  for (const { mat, geos, thru } of solids.values()) yield* mergeSteps(geos, g => { const me = new THREE.Mesh(g, mat); if (thru) me.userData.phys = 'none'; out.add(me); });
   for (const [k, { mat, geos }] of hulls) {
     const [w, mask] = k.split('|').map(Number);
     let hm = HULLS.get(k);

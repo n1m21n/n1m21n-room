@@ -11,6 +11,7 @@ import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, IN
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
 import { makeSolids } from './solids3d.js';
+import { makeCamRig } from './camrig.js';
 import { buildBuilding } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
@@ -478,7 +479,8 @@ addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev
 addEventListener('keyup', ev => keys.delete(ev.code));
 addEventListener('blur', () => keys.clear());
 // camera: drag to orbit, wheel to zoom
-const cam = { yaw: Math.PI, pitch: 0.32, dist: 5.2, want: 5.2, target: new THREE.Vector3(), drag: null };
+const cam = { yaw: Math.PI, pitch: 0.14, dist: 4.3, want: 4.3, target: new THREE.Vector3(), drag: null };
+const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD, x, z), seaY: SEA_Y });   // plan 12: one camera for street, rooms, vehicles
 canvas.addEventListener('pointerdown', ev => { cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId); });
 canvas.addEventListener('pointerup', () => { cam.drag = null; });
 canvas.addEventListener('pointermove', ev => { if (!cam.drag) return; cam.yaw -= (ev.clientX - cam.drag[0]) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (ev.clientY - cam.drag[1]) * 0.004, -0.1, 1.35); cam.drag = [ev.clientX, ev.clientY]; });
@@ -624,7 +626,7 @@ function mount(n) {
   H.move = null; H.crawl = false; H.swim = false;
   live.g.add(hero); hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0.62 : 0.86; hero.rotation.set(0, 0, 0);
   hero.visible = live.ride !== 'car';
-  cam.want = live.camDist; audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
+  audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
   say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + '   H horn  E get off');
 }
 function dismount() {
@@ -643,7 +645,7 @@ function dismount() {
   scene.add(hero); hero.visible = true; hero.position.copy(wp); hero.position.y = groundAt(WORLD, wp.x, wp.z); hero.rotation.set(0, ride.h, 0); H.yaw = ride.h;
   if (live.lean) g.rotation.z = 0.12;                    // stood on its stand
   loose.push({ live }); if (loose.length > 6) { const o = loose.shift(); scene.remove(o.live.g); }
-  ride = null; cam.want = 5.2; R.rest(); audio.fx('mount');
+  ride = null; R.rest(); audio.fx('mount');
 }
 function driveStep(dt) {
   const L0 = ride.live, g = L0.g;
@@ -706,9 +708,8 @@ function enter(d, f) {
   inside = { c, lot, f, g: baked, solids, rect, y0, yg: 0.15 + (lot.y || 0), facade, door: d };
   const door = doorOf(lot);
   if (f === 0 && !H.inFromStairs) { H.pos.set(c.p.x + door.x, y0, c.p.z + door.z - s * 1.7); H.yaw = s > 0 ? Math.PI : 0; }
-  if (f === 0 && d.shop && !H.inFromStairs) { const sd = shopDoorOf(lot, d.shop), w = toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); setupShop(d, y0); }
+  if (f === 0 && d.shop && !H.inFromStairs) { const sd = shopDoorOf(lot, d.shop), w = toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
   if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
-  cam.want = 9; cam.pitch = Math.max(cam.pitch, 0.95);
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
   else say(`${b.kind} - floor ${f}   E in the stairwell: up   Q: down`);
@@ -730,7 +731,7 @@ function leave() {
   scene.remove(inside.g); inside.g.traverse(m => m.geometry?.dispose());
   S3.remove('inside'); S3.only(null);
   if (inside.facade) inside.facade.visible = true;
-  inside = null; cam.want = 5.2; cam.pitch = 0.32; audio.fx('door'); say('outside');
+  inside = null; audio.fx('door'); say('outside');
 }
 
 // ------------------------------------------------------------------------------------------------ shops and homes
@@ -863,27 +864,22 @@ let idleT = 0;
 function idle(dt) { idleT += dt; R.set('head', Math.sin(idleT * 0.4) * 0.05, Math.sin(idleT * 0.23) * 0.35, 0); R.set('chest', Math.sin(idleT * 1.6) * 0.015); }
 
 // ------------------------------------------------------------------------------------------------ camera
-const camRay = new THREE.Vector3();
-function cameraStep(dt) {
-  const focus = ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.45 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
+const _room = { x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0 };
+function roomOf(I) {                                   // the floor he is on as a volume, 0.3 m in from its walls, floor and ceiling
+  const b = I.lot.b, e = 0.3; let x0 = Infinity, x1 = -Infinity;
+  for (const k of b.cols) { x0 = Math.min(x0, k.x0); x1 = Math.max(x1, k.x1); }
+  const p = toW(I.c, I.lot, x0, b.z0), q = toW(I.c, I.lot, x1, b.z1);  // the building's footprint (its walls), not the lot
+  _room.x0 = Math.min(p.x, q.x) + e; _room.x1 = Math.max(p.x, q.x) - e; _room.z0 = Math.min(p.z, q.z) + e; _room.z1 = Math.max(p.z, q.z) - e;
+  _room.y0 = I.y0 + e; _room.y1 = I.y0 + b.FH - e; return _room;
+}
+function cameraStep(dt, m) {
+  const focus = ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.55 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
   if (ride) {                                          // swing in behind the vehicle as it moves
     const behind = ride.h + Math.PI; let d = behind - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!cam.drag && Math.abs(ride.v) > 1) cam.yaw += d * Math.min(1, dt * 1.6);
     cam.pitch += ((ride.live.ride === 'car' ? 0.26 : 0.22) - cam.pitch) * Math.min(1, dt * (cam.drag ? 0 : 0.8));
   }
-  cam.dist += (cam.want - cam.dist) * Math.min(1, dt * 4);
-  cam.target.lerp(focus, Math.min(1, dt * 10));
-  const off = new THREE.Vector3(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
-  let dist = cam.dist;
-  // pull in in front of walls (outdoors): march the ray against the boxes near him
-  if (!inside) {
-    const sol = solidsNear(cam.target.x, cam.target.z);
-    for (let k = 0.6; k < dist; k += 0.3) { camRay.copy(cam.target).addScaledVector(off, k); if (camRay.y < 9 && sol.some(s => camRay.x > s[0] && camRay.x < s[2] && camRay.z > s[1] && camRay.z < s[3] && !(s[4] && camRay.y > s[4].b.height + 0.2))) { dist = Math.max(1.2, k - 0.3); break; } }
-  }
-  camera.position.copy(cam.target).addScaledVector(off, dist);
-  const gy = groundAt(WORLD, camera.position.x, camera.position.z); if (camera.position.y < gy + 0.4 && !inside) camera.position.y = gy + 0.4;
-  if (camera.position.y < SEA_Y + 0.3) camera.position.y = SEA_Y + 0.3;
-  camera.lookAt(cam.target);
+  camRig.step(cam, dt, { pivot: focus, ctx: ride ? 'vehicle' : inside ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : null });
 }
 
 // ------------------------------------------------------------------------------------------------ what he is doing
@@ -1154,7 +1150,7 @@ function frame() {
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
-  cameraStep(dt); shared.uCam.value.copy(camera.position);
+  cameraStep(dt, m); shared.uCam.value.copy(camera.position);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
   tickShop(dt);
@@ -1252,7 +1248,7 @@ const world = window.world = {
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, THREE, H, life, chunks, solids3d: S3, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
-  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
+  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)

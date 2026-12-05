@@ -1,6 +1,6 @@
 # Plan 12: fundamentals first (shared systems, from GTA V references)
 
-Status: sections 1-7 signed off by the owner 2026-12-06; step 1 (camera rig) in progress. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
+Status: sections 1-7 signed off by the owner 2026-12-06; step 1 (camera rig) done 2026-12-06, step 2 (interior cells) next. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
 
 ## 1. Goal
 Make the world read as a AAA open world (GTA V level) by getting a small set of fundamentals right once, as shared systems. When one interior is right, every interior is right; when walking one flight is right, every flight is right; the same for streets, fields, camera and animation.
@@ -62,5 +62,33 @@ Out: art style (ours stays), guns/gore/online (plan 11), new sim features. Plan 
 ## 8. Methodology (after sign-off)
 One fundamental at a time, in this order, each on its own branch: camera rig -> interior cells -> which lots open -> density table + country layout -> locomotion graph. For each: reference sheet first, then the shared system, then apply to every user of it, then the side-by-side sheet and its test. Video references for animation: YouTube frames grabbed in the browser at set times (stills only, nothing downloaded).
 
-## 9-12
-Solution options with pros/cons, benchmarks, critique and next steps are written after 1-7 are signed off.
+## 9. Step results
+
+### Step 1: camera rig (2026-12-06, branch world/fundamentals)
+One module, `site/src/open/camrig.js`, used for every context; `main.js cameraStep` only picks the pivot and the context. Framing measured from GTA V on-foot stills (parity/footage.md: he fills ~40% of the frame height, a little left of centre, lens just above his head looking ~0.13 rad down).
+
+| Part | What it does |
+|---|---|
+| Presets | street 4.3 m / 0.14 rad / shoulder 0.42 m / 55 deg; interior 2.8 m / 0.2 rad / 0.34 m / 60 deg; vehicle its own distance, 0.24 rad; sprint +0.6 m, +5 deg. Applied on a context change; drag and zoom still work after |
+| Collision | 5-ray lens cast (centre + 4 at 0.22 m) from his head through the shoulder against the box world, indoors and out; pulls in at once, eases out ~0.5 s. Replaces the outdoor-only 2D march |
+| Room bound | inside, the lens stays in the building footprint, floor to ceiling (glass and doorways have no boxes) |
+| Lift | pulled in close, the lens rises up to 0.45 m and aims a little higher, so it looks over his shoulder |
+| Near plane | any box the cast slipped past pushes the lens out |
+| Glide | a pivot jump over 0.8 m (door, floor, mount) glides over 1 s; on a door the lens swings behind him; teleports cut |
+| Dollhouse | `enter()` no longer sets 9 m / 0.95 rad |
+
+Found on the way (shared fixes): flat pieces (signs, panes) baked with a zero box axis became slabs up to 2 m deep; `solids3d.add` now gives them their normal and 1 cm. Walk-through parts (foliage) lost their mark in the colour batch; the bake now merges them apart, tagged `phys: 'none'`, so the body probe skips bushes as it skips wheat.
+
+| Measure (plan 11 course, `baseline.mjs --only=body,shots,landing`) | Before (p1b) | After |
+|---|---|---|
+| Lens inside geometry | 10.7% (203 of 1889) | 0.1% (6 of 6010) |
+| Spells where the world hides him | 11 | 3 |
+| Camera cut over 1 m: doors / floors / mount / dismount | all | 16/99, 1/73, 0/28, 0/28 |
+| Shot 1 (dollhouse) | fails (9 m, 0.95 rad) | passes (2.8 m, 0.2 rad) |
+| Body probes inside | 0.7% | 0.6% |
+| Landings (`landing.mjs`) | 93/97 | 93/97 (shop entries still 0.4 m high) |
+
+Left: the 16 door cuts are where the door frame blocks the lens' path in (the cast pulls in at once); the home entries land him against the front wall, so the lens sits close; both belong to step 2 (entry spots and cell portals). Auto-follow (D5.06), look-behind (D5.14) and first person (D5.13) are not built yet. Sheet: `build-cache/review/camrig/before-after.jpg`.
+
+## 10-12
+Benchmarks, critique and next steps are written as the remaining steps land.
