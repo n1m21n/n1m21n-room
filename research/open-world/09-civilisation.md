@@ -145,7 +145,7 @@ What's missing outright:
 
 ## 6 · Baseline (recorded once, now; not re-measured later)
 
-From world/society and world/economy on 2026-12-05. Society numbers come from 5 seeds (n1m21n, a, b, c, d) warmed to day 0.
+From world/society at commit 7e05cdb and world/economy on 2026-12-05. Society numbers come from `node site/tests/society.mjs --lab` (10 seeds lab0–lab9, 1966 → day 50). An earlier draft quoted 5 seeds from before that day's tuning; those rows are replaced.
 
 | Measure | Today |
 |---|---|
@@ -157,13 +157,15 @@ From world/society and world/economy on 2026-12-05. Society numbers come from 5 
 | People with health / contagion between people | 0 / none |
 | Epidemics | hazard ~3 per century, hits everyone at once |
 | Society quantities set by equation that the town could produce instead | food, jobs, wage, homes, wealth, crime, unrest, war (8) |
-| Wealth Gini (society engine) | 0.52–0.82 across 5 seeds (0.40–0.55 in E1's town) |
-| Wars in 60 years | 1 across 5 seeds; onset by rate, not by cause |
+| Wealth Gini (society engine) | 0.38–0.48 at vol 0.2–1 (lab), 0.52–0.82 in the earlier 5-seed run (0.40–0.55 in E1's town) |
+| Talent vs luck (lab) | correlation with log wealth: talent 0.35–0.41, net luck 0.42–0.61; the most talented citizen is in the top 10% in 5 of 10 towns |
+| Disaster solidarity (lab) | cohesion 0.51 the day before, 0.61 thirty days after (390 disasters) |
+| Wars in 60 years | 7 across 10 seeds (about half the towns see one); onset by rate, not by cause; median peace 3.7 years, longest 30 |
 | History length | 60 years (1966→2026) |
 | Warm-up time (society only) | ~0.5 s for 60 years |
 | Citizens with a mind model | 240 in `society/` with 7 worldview numbers (hope, trust, agency, meaning, allostatic load, expectation, wellbeing); none with neurochemistry, emotions, memory or routines |
 | Collective mind | none: town mood is an average; no shared memory, attention, routines or identity |
-| Stylised facts passing (S1–S7 below) | 0 measured; the lab doesn't exist |
+| Stylised facts passing (S1–S7 below) | 0 measured; `tests/society.mjs --lab` asks related questions, but it is not the S1–S7 lab |
 
 ## 7 · Success metrics (fixed before the build)
 
@@ -229,6 +231,10 @@ Filled per block after the build, each row linked to §6 and §7.
 | Conflict theories disagree | over-claiming in S7 | test timing and tail shape only, not a theory |
 | Many new systems | the "too many parts" problem | 4 blocks below, one branch each, one tracker |
 | 240–3,000 lite minds cost run time | the browser warm-up | the man's modules at a daily step, typed arrays, only the prologue's last 60 years at citizen level |
+| The society engine's rates were tuned on 2026-12-05 toward plausible bands (wars, debt, Gini) | that is tuning toward a target, which this plan forbids from here on | frozen at 7e05cdb as the baseline; from C1 on those rates are replaced by readings from the town, never re-tuned |
+| S10 (under 3 s) against S12 (the man's own modules for every citizen, daily) | 240–3,000 citizens × 365 days × 60 years of full mind steps will not fit in 3 s in a browser | bake the canonical seed's history at build time (as `life.json` already is); compute live only for other seeds and the lab |
+| S7's tail test needs many wars | 30 seeds × 60 years gives ~20 wars, too few to test a tail | pool wars from the deep prologue (centuries per seed), or run the tail test over 200 seeds in the lab only |
+| Numbering | H6 sits between H4 and H5; S12/S13 come before S11 | renumber at sign-off; ids in tests follow the new numbers |
 | A collective mind can become a metaphor | "the town feels" with nothing under it | every collective quantity is computed from citizens and contacts; S12 forbids separate equations |
 
 ## 12 · Next steps
