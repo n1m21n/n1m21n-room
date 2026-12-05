@@ -93,7 +93,7 @@ function join(T, p, h) {
 }
 function leaveTown(T, p, why) {
   const h = T.hh.get(p.hh);
-  if (h) { h.members.delete(p.id); if (!h.members.size) closeHousehold(T, h, null); }
+  if (h) { h.members.delete(p.id); if (!h.members.size) { T.leaving = true; closeHousehold(T, h, null); T.leaving = false; } }
   p.hh = null;
   if (p.biz != null) closeBiz(T, T.biz[p.biz], why);
   if (p.job != null) { T.biz[p.job].staff = T.biz[p.job].staff.filter(x => x !== p.id); p.job = null; }
@@ -109,6 +109,7 @@ function sellHome(T, h, home, to = h) {
 }
 // an emptied household: its purse and its owned home go to its heirs' household (or out of town)
 function closeHousehold(T, h, heir) {
+  T.onClose?.(T, h, heir);                                    // the economy moves the household's goods first (econ/econ.js)
   const home = h.home ? T.map.byKey.get(h.home) : null;
   if (home) { if (h.owns) sellHome(T, h, home); home.hh = null; }
   if (h.money > 0) pay(T, h, heir || 'ext:estate', h.money, 'household closed');

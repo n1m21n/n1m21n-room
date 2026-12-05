@@ -272,8 +272,8 @@ Filled per stage after the build. Each row links to §6 (baseline) and §7 (bar,
 
 | Stage | Metrics checked | Result |
 |---|---|---|
-| 1 · Goods, recipes, minds, houses | M1, M4, M8 | not built |
-| 2 · Trade and prices | M2, M3, M5 | not built |
+| 1 · Goods, recipes, minds, houses | M1, M4, M8 | **E1 built 2026-12-05** (`node tests/econ.mjs`, 10 seeds). M1 PASS: mass closes every year, exact to the gram. M4 PASS: 9/10 seeds have a median house build of 0.5–3 years. M8 PASS: 1.8–2.3 s per 60-year run, the same seed gives the same economy. Sheets: `node tests/econ-sheet.mjs` (goods flow, five people's weeks). |
+| 2 · Trade and prices | M2, M3, M5 | M5 PASS: Gini 0.40–0.55 in 10/10; firm tails unsupported (almost no firms yet, < 15). **M2 FAIL**: ≥ 6 trade types in 10/10, but no medium in 0/10. The goods paid most often (brick, straw, salt) each carry 10–18 % of deals, and only 10–30 % of what is taken in payment is passed on. Barter stays barter; not tuned (plan rule: never tune to M2–M7). **M3 FAIL**: drought raises grain in 10/10; the clay pit lowers brick in 8/10 (econ-7 +0.91, econ-9 +0.04). Deviation: M3 compares 3-year means on each side instead of 1 year, because a good has only a few dozen deals a year. |
 | 3 · Ideas | M7 | not built |
 | 4 · Regimes and sheets | M6, M9 | not built |
 
