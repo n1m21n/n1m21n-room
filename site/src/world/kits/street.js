@@ -272,6 +272,9 @@ function chai(r, look, it = {}) {
     else if (kind === 'plastic') g.add(at(cyl(0.16, 0.19, 0.42, r.pick(['#C8203A', '#2E9E5B', '#2E3BDB']), { mat: 'plastic', ink: 0.004 }, 10), a, 0.21, z));
     else for (let b = 0; b < 3; b++) g.add(at(box(0.22, 0.07, 0.11, '#A8543A', { mat: 'brick', ink: 0.003 }), a + r.range(-0.02, 0.02), 0.035 + b * 0.07, z, b % 2 ? 1.57 : 0));
   }
+  // where people sit: the bench (facing the lane, +z) and each stool (facing the cart)
+  g.userData.use = [[-0.35, 0], [0.35, 0]].map(([x]) => ({ kind: 'sit', x: bx + x, z: bz + 0.04, face: 0 }))
+    .concat((it.stools || [[-0.5, 1.1, 'crate'], [0.4, 1.0, 'plastic']]).map(([a, z]) => ({ kind: 'sit', x: a, z, face: Math.atan2(-a, -z) })));
   return g;
 }
 // a peepal on its chabutra: a square plastered platform with a step, the trunk out of the middle tied with red thread,
@@ -285,10 +288,11 @@ function chabutra(r, look, it = {}) {
   const t = plant('broadleaf', it.seed || r.int(1, 1e6), r.range(9, 12)).g; t.position.y = top + 0.06; t.scale.setScalar(1.25); g.add(t);
   for (let k = 0; k < 4; k++) g.add(at(cyl(0.3, 0.3, 0.025, '#C8203A', { mat: 'fabric', ink: false }, 14), 0, top + 0.7 + k * 0.08, 0));   // red thread
   g.add(at(box(0.3, 0.4, 0.22, '#E2552C', { mat: 'clay', ink: 0.004 }), 0.55, top + 0.26, 0.4));
+  g.userData.use = [-0.6, 0.6].map(x => ({ kind: 'sit', x, z: s / 2 - 0.2, face: 0 }));   // on the worn edge, legs over the step
   for (let k = 0; k < 5; k++) g.add(at(ball(0.04, '#F4A11E', { mat: 'fruit', ink: false }), 0.4 + k * 0.07, top + 0.08, 0.6));
   return g;
 }
-const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => streetAsset('bench', r), bin, bollard, stall: r => streetAssetSteps('stall', r), chai, chabutra };
+const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => { const g = streetAsset('bench', r); g.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); return g; }, bin, bollard, stall: r => streetAssetSteps('stall', r), chai, chabutra };
 // every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
 export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3), chai, chabutra };
 

@@ -7,10 +7,12 @@
 //   remove(key)
 //   only(key | null)       queries see just that set (inside a building: its own walls, not the street's shell)
 //   ray(o, d, far)         first box face along a ray: { t, n, flags } or null
-//   down(x, z, y0, y1)     the highest box top under (x, z) between y1 and y0: { y, n, flags } or null
+//   down(x, z, y0, y1, skip)   the highest box top under (x, z) between y1 and y0 (flags & skip left out): { y, n, flags } or null
 //   push(p, r, out)        how far a sphere at p must move to leave every box: out (x, y, z), returns the hit count
 //   pushFlat(x, z, y0, y1, r, out)   an upright capsule out of every box, sideways only (the body against walls)
+//   seat(x, z, y, r)       the nearest sit spot (chairs, sofas, benches, stools): { x, y, z, yaw } or null
 //   count()                boxes held (tests)
+import * as THREE from 'three';
 import { BOX_N, moveBoxes } from '../world/parts.js';
 
 const CELL = 2, F = 16;     // per box: centre 3, unit axes 9, half sizes 3, flags 1
@@ -21,7 +23,14 @@ export function makeSolids() {
   function add(key, obj) {
     remove(key);
     obj.updateMatrixWorld(true);
-    const raw = [], names = []; obj.traverse(o => { if (o.boxes?.length) { moveBoxes(raw, o.boxes, o.matrixWorld); if (o.boxNames) names.push(...o.boxNames); } });
+    const raw = [], names = [], seats = [], v = new THREE.Vector3(), d = new THREE.Vector3();
+    obj.traverse(o => {
+      if (o.boxes?.length) { moveBoxes(raw, o.boxes, o.matrixWorld); if (o.boxNames) names.push(...o.boxNames); }
+      if (o.seats) for (let i = 0; i < o.seats.length; i += 5) {
+        v.set(o.seats[i], o.seats[i + 1], o.seats[i + 2]).applyMatrix4(o.matrixWorld); d.set(o.seats[i + 3], 0, o.seats[i + 4]).transformDirection(o.matrixWorld);
+        seats.push(v.x, v.y, v.z, Math.atan2(d.x, d.z));
+      }
+    });
     const n = raw.length / BOX_N, b = new Float32Array(n * F), bb = new Float32Array(n * 6), grid = new Map();
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity, k = 0, nm = null;
     for (let i = 0; i < n; i++) {
@@ -44,7 +53,7 @@ export function makeSolids() {
       }
       k++;
     }
-    sets.set(key, { b, bb, grid, n: k, seen: new Uint32Array(k), x0, z0, x1, z1, names: nm });
+    sets.set(key, { b, bb, grid, n: k, seen: new Uint32Array(k), x0, z0, x1, z1, names: nm, seats });
   }
   function remove(key) { sets.delete(key); }
 
@@ -95,9 +104,10 @@ export function makeSolids() {
     return best;
   }
   // the highest upward-facing box top under (x, z) between y1 (low) and y0 (high)
-  function down(x, z, y0, y1) {
+  function down(x, z, y0, y1, skip = 0) {
     let best = null;
     each(x, y1, z, x, y0, z, (b, i) => {
+      if (b[i + 15] & skip) return;
       const t = rayBox(b, i, x, y0, z, 0, -1, 0, y0 - y1);
       if (t >= 0 && hitN[1] > 0.2 && (!best || y0 - t > best.y)) best = { y: y0 - t, n: [hitN[0], hitN[1], hitN[2]], flags: b[i + 15] };
     });
@@ -152,6 +162,16 @@ export function makeSolids() {
     });
     return hits;
   }
+  // the nearest sit spot within r of (x, z) whose floor is near y: { x, y (its floor), z, yaw (the way he faces) }
+  function seat(x, z, y, r) {
+    let best = null, bd = r * r;
+    for (const [key, S] of sets) {
+      if (only && key !== only) continue;
+      const q = S.seats; if (!q.length || x + r < S.x0 || x - r > S.x1 || z + r < S.z0 || z - r > S.z1) continue;
+      for (let i = 0; i < q.length; i += 4) { const dd = (q[i] - x) ** 2 + (q[i + 2] - z) ** 2; if (dd < bd && Math.abs(q[i + 1] - y) < 0.6) { bd = dd; best = { x: q[i], y: q[i + 1], z: q[i + 2], yaw: q[i + 3] }; } }
+    }
+    return best;
+  }
   const count = () => { let n = 0; for (const S of sets.values()) n += S.n; return n; };
-  return { add, remove, only: k => { only = k; }, ray, down, push, pushFlat, count, sets };
+  return { add, remove, only: k => { only = k; }, ray, down, push, pushFlat, seat, count, sets };
 }

@@ -531,13 +531,84 @@ function nearestDoor() {
 }
 function use() {
   if (ride) return dismount();
+  if (H.sit) return standUp();
   if (inside) {
     if (inside.shop && nearCounter()) return openShop();
+    const st = nearestSeat(); if (st) return sitDown(st);
     const cr = coreRect(inside); if (cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3]) return stairs(+1);
     return;
   }
   const v = nearestVehicle(); if (v) return mount(v);
   const d = nearestDoor(); if (d) return enter(d, 0);
+  const st = nearestSeat(); if (st) return sitDown(st);
+}
+
+// ------------------------------------------------------------------------------------------------ sitting (plan 11 P1.5)
+// Chairs, sofas, benches, stools and the chabutra's edge carry sit spots from their kits (solids3d seat); a kerb or any
+// ledge 8-40 cm high is a seat too when he stands still at its edge. Sitting: he steps to the free floor in front of the
+// seat, turns, lowers onto it (hips on the seat top, feet on their own ground); getting up reverses it and ends on that
+// free floor. Never through a wall, never a jump of more than a few cm a frame.
+const SIT_R = 1.3, FRONT = 0.55;
+function nearestSeat() {
+  if (ride || H.swim || H.crawl || !H.onGround || H.sit || H.move) return null;
+  const s = S3.seat(H.pos.x, H.pos.z, H.pos.y, SIT_R);
+  if (s) { const h = S3.down(s.x, s.z, s.y + 0.75, s.y + 0.1); if (h) return { ...s, top: h.y, kind: 'seat' }; }
+  return !inside && H.speed < 0.1 ? kerbSeat() : null;
+}
+function kerbSeat() {
+  const x = H.pos.x, z = H.pos.z, y = H.pos.y; let best = null;
+  for (let a = 0; a < 8; a++) {
+    const dx = Math.sin(a * Math.PI / 4), dz = Math.cos(a * Math.PI / 4), lo = groundAt(WORLD, x + dx * 0.7, z + dz * 0.7);
+    if (y - lo < 0.08 || y - lo > 0.4) continue;
+    let e = -1; for (let t = 0; t <= 0.7; t += 0.05) { if (groundAt(WORLD, x + dx * t, z + dz * t) < y - 0.04) break; e = t; }
+    if (e < 0.1 || e > 0.45) continue;
+    const sx = x + dx * (e - 0.1), sz = z + dz * (e - 0.1);
+    if (S3.pushFlat(x + dx * (e + 0.35), z + dz * (e + 0.35), lo + 0.05, y + 0.6, 0.2, _push)) continue;    // something where his feet go
+    if (!best || e < best.e) best = { x: sx, y, z: sz, yaw: Math.atan2(dx, dz), top: y, kind: 'kerb', e };
+  }
+  return best;
+}
+const freeAt = (x, z, feet) => !S3.pushFlat(x, z, feet + 0.08, feet + HEAD_Y, BODY_R * 0.8, _push) && Math.abs(standY(x, z) - feet) < 0.2;
+function standY(x, z) { const base = inside ? inside.yg : groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, H.pos.y, H.pos.y + STEP_UP, base)); }
+// the free floor beside a seat he stands on to sit down and gets up onto: in front of it, else either side, else where he was
+function seatFront(s, from) {
+  if (s.kind === 'kerb') return { x: from.x, z: from.z };
+  // a ring round the seat, nearest the way it faces first (a coffee table in front sends him out to the side)
+  for (const a of [FRONT, FRONT + 0.2, FRONT + 0.45]) for (const t of [0, 0.5, -0.5, 1.0, -1.0, 1.45, -1.45]) {
+    const x = s.x + Math.sin(s.yaw + t) * a, z = s.z + Math.cos(s.yaw + t) * a; if (freeAt(x, z, H.pos.y)) return { x, z };
+  }
+  return { x: from.x, z: from.z };
+}
+function sitDown(s) {
+  const from = { x: H.pos.x, z: H.pos.z, y: H.pos.y, yaw: H.yaw };
+  H.sit = { ...s, from, front: seatFront(s, from), k: 0, dir: 1, y0: H.pos.y }; H.move = null; H.speed = 0;
+  say(s.kind === 'kerb' ? 'sitting on the kerb   E get up' : 'sitting   E get up');
+}
+function standUp() { if (!H.sit) return; H.sit.dir = -1; H.sit.front = seatFront(H.sit, H.sit.front); }
+const _sm = t => t * t * (3 - 2 * t);
+function sitStep(dt) {
+  const S = H.sit, moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys.has(k));
+  if (moving && S.dir > 0 && S.k > 0.5) standUp();
+  // k: 0 standing where he was, 0.5 on the free floor in front facing away from the seat, 1 seated
+  S.k = THREE.MathUtils.clamp(S.k + S.dir * dt / (S.k < 0.5 ? 0.9 : 0.7), 0, 1);
+  const a = _sm(Math.min(1, S.k * 2)), b = _sm(Math.max(0, S.k * 2 - 1));
+  const p0 = S.dir > 0 ? S.from : S.front;
+  const fx = THREE.MathUtils.lerp(p0.x, S.front.x, S.dir > 0 ? a : 1), fz = THREE.MathUtils.lerp(p0.z, S.front.z, S.dir > 0 ? a : 1);
+  H.pos.x = THREE.MathUtils.lerp(fx, S.x, b); H.pos.z = THREE.MathUtils.lerp(fz, S.z, b);
+  H.pos.y += (THREE.MathUtils.lerp(standY(fx, fz), S.y, b) - H.pos.y) * Math.min(1, dt * 14);
+  // turn: toward the front spot while walking there, then to the seat's way
+  const walkYaw = Math.hypot(S.front.x - S.from.x, S.front.z - S.from.z) > 0.1 ? Math.atan2(S.front.x - S.from.x, S.front.z - S.from.z) : S.yaw;
+  const want = S.dir > 0 && S.k < 0.3 ? walkYaw : S.yaw;
+  let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 8); hero.rotation.y = H.yaw;
+  H.ph += dt * 4; H.vy = 0; H.onGround = true;
+  if (S.k <= 0.5 && S.dir > 0 && a < 1) { R.walk(H.ph, 0.6); hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }
+  else { R.rest(); hero.updateWorldMatrix(true, true); R.seated(S.top, seatGround, b); }
+  if (S.dir < 0 && S.k <= 0.5) { H.pos.x = S.front.x; H.pos.z = S.front.z; H.sit = null; R.rest(); }
+  return { moving: false, run: false };
+}
+function seatGround(x, z, from) {                        // feet of a seated body: the floor, never the seat's own top
+  const base = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3, 1);
+  return h && h.n[1] >= WALK_NY ? Math.max(base, h.y) : base;
 }
 
 // ------------------------------------------------------------------------------------------------ riding
@@ -793,7 +864,7 @@ function idle(dt) { idleT += dt; R.set('head', Math.sin(idleT * 0.4) * 0.05, Mat
 // ------------------------------------------------------------------------------------------------ camera
 const camRay = new THREE.Vector3();
 function cameraStep(dt) {
-  const focus = ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.45, 0));
+  const focus = ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.45 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
   if (ride) {                                          // swing in behind the vehicle as it moves
     const behind = ride.h + Math.PI; let d = behind - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!cam.drag && Math.abs(ride.v) > 1) cam.yaw += d * Math.min(1, dt * 1.6);
@@ -882,6 +953,7 @@ function surfaceAt(x, z) { if (inside) return 'floor'; const zn = zoneOf(...chun
 function activity(m) {
   if (ride) return Math.abs(ride.v) < 0.3 ? null : ride.live.ride === 'bicycle' ? 'cycle' : ride.live.ride === 'car' ? 'drive' : 'motor_ride';
   if (H.swim) return 'swim';
+  if (H.sit) return H.sit.k > 0.9 ? 'sit' : null;
   if (H.move === 'dance' || H.move === 'dance2') return 'dance';
   if (H.move === 'box' || H.move === 'kick') return 'boxing';
   if (H.move === 'wave') return 'greet';
@@ -916,13 +988,15 @@ function hud() {
   ui.wallet(money(H.money), H.bag.length);
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
-  const v = !ride && !inside && nearestVehicle(), d = !ride && !inside && !v && nearestDoor();
-  const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null, cr = inside && coreRect(inside);
+  const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
+  const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null, cr = inside && coreRect(inside); let st = null;
   ui.prompt(ui.mapOpen ? [] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
-    : cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
-    : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']] : []);
+    : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
+    : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']]
+    : H.sit ? [['E', 'get up']]
+    : (st = nearestSeat()) ? [['E', st.kind === 'kerb' ? 'sit on the kerb' : 'sit']] : []);
   lookN = lookTarget();
   if (ui.mapOpen) ui.drawMap();
 }
@@ -1065,7 +1139,7 @@ function frame() {
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
-  const m = ride ? driveStep(dt) : walkStep(dt);
+  const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
   const ta = performance.now(); streamChunks(focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
@@ -1177,13 +1251,14 @@ const world = window.world = {
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, THREE, H, life, chunks, solids3d: S3, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
-  teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
+  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
   stairs, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
+  seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests
   // tests/ui-sheet.mjs: stand at the nearest shop door or block door; step up to the counter and open the till
   trip(kind) {
     let best = null, bd = 1e9;

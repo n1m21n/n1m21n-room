@@ -289,6 +289,11 @@
    "energy": -15,
    "curiosity": 30
   },
+  "sit": {
+   "energy": 40,
+   "comfort": 30,
+   "stress": -20
+  },
   "greet": {
    "social": 45,
    "fun": 10

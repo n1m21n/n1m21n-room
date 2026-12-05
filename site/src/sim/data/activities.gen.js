@@ -1314,6 +1314,34 @@ export const ACTIVITIES = {
   },
   "world": "open"
  },
+ "sit": {
+  "kind": "normal",
+  "trivial": false,
+  "category": "rest",
+  "label": "Sit and rest",
+  "rewards": {
+   "energy": 0.4,
+   "comfort": 0.3
+  },
+  "drain": {
+   "stress": 0.0024
+  },
+  "rate": 0.03,
+  "minDur": 5,
+  "cooldown": 20,
+  "baseMinutes": 10,
+  "spread": 0.5,
+  "intensity": null,
+  "station": false,
+  "requires": [
+   "open"
+  ],
+  "emotionPull": {
+   "calm": 1.2,
+   "drowsy": 0.6
+  },
+  "world": "open"
+ },
  "greet": {
   "kind": "normal",
   "trivial": false,

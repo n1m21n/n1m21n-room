@@ -147,8 +147,8 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D6.01 | Stairs are walked, floor to floor, no teleport | G | | bug (R0: 67/67 floor changes jump him, median 3.1 m; shot 3 sunk 0.07 m in a step) | `walk-stairs` |
-| D6.02 | Any floor change or entry ends on free floor, never inside furniture | C | | bug (owner's shot 2; R0 did not reproduce it in 320 tries) | `free-landing` |
+| D6.01 | Stairs are walked, floor to floor, no teleport | G | | fixed (P1.4: flights walked, floor changes at half a floor; `stairs.mjs` 6/6 up and down, max 0.11 m a frame) | `walk-stairs` (`stairs.mjs`) |
+| D6.02 | Any floor change or entry ends on free floor, never inside furniture | C | | part (P1.5: getting up from a seat ends on free floor 11/11 in `sit.mjs`; door and floor landings still need their own test) | `free-landing` |
 | D6.03 | Doors open with an animation (push, swing); a short fade only where loading is needed | G | | miss | `door-open` |
 | D6.04 | Walking out leaves through the door used, on the street side | G | | ok | `exit-door` |
 | D6.05 | Cutaway only above his floor; his own floor's walls shown at full height | G | | bug (shot 1) | `cutaway` |
@@ -164,8 +164,8 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
-| D7.01 | All furniture is solid; he can't stand inside or on it unless it's meant to be climbed | G | | bug (shot 2) | `furniture-solid` |
-| D7.02 | Sit on chairs, sofas, benches, kerbs with a prompt; get up cleanly | G | Sitting rests the energy need | new (owner yes, R3 2026-12-05) | `sit` |
+| D7.01 | All furniture is solid; he can't stand inside or on it unless it's meant to be climbed | G | | fixed (P1.5: furniture boxes push the body sideways and can't be stepped onto; `furniture.mjs` 242/242 walk-ins over 13 buildings, worst depth 0) | `furniture-solid` (`furniture.mjs`) |
+| D7.02 | Sit on chairs, sofas, benches, kerbs with a prompt; get up cleanly | G | Sitting rests the energy need | fixed (P1.5: E to sit on chairs, sofas, benches, chai adda stools, chabutra edges, kerbs; walks to the front, lowers, gets up to free floor; sim act `sit` rests energy; `sit.mjs` 11/11. World gen: some street benches have no free floor in front, logged for D10) | `sit` (`sit.mjs`) |
 | D7.03 | Sleep in his own bed; time skips with a fade | G | Sleep is a need | new (owner yes, R3 2026-12-05) | `sleep` |
 | D7.04 | Use objects: tap, stove, TV, radio, with an animation | G | Each satisfies a need | new (owner yes, R3 2026-12-05) | `use` |
 | D7.05 | Pick up and carry small items; they show in hand | G | Items are economy goods | part (bag) | `carry` |

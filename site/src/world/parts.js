@@ -213,6 +213,22 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
     c.clearGroups(); return c;
   };
+  // sit spots (plan 11 P1.5): a kit's userData.use 'sit' entries, as [x, y, z, dx, dz] in this group's frame (dx, dz: the
+  // way he faces when seated); a baked group inside hands its own on
+  const seats = [], sv = new THREE.Vector3(), sd = new THREE.Vector3();
+  group.traverse(o => {
+    if (o === group) return;
+    for (let p = o.parent; p && p !== group; p = p.parent) if (p.seats) return;
+    const src = o.seats ? null : o.userData?.use; mi.multiplyMatrices(inv, o.matrixWorld);
+    if (o.seats) for (let i = 0; i < o.seats.length; i += 5) {
+      sv.set(o.seats[i], o.seats[i + 1], o.seats[i + 2]).applyMatrix4(mi); sd.set(o.seats[i + 3], 0, o.seats[i + 4]).transformDirection(mi);
+      seats.push(sv.x, sv.y, sv.z, sd.x, sd.z);
+    }
+    if (Array.isArray(src) && o.userData.kit !== 'toilet') for (const u of src) if (u.kind === 'sit') {   // the loo is the room sim's, not a seat to rest on
+      sv.set(u.x || 0, 0, u.z || 0).applyMatrix4(mi); sd.set(Math.sin(u.face || 0), 0, Math.cos(u.face || 0)).transformDirection(mi);
+      seats.push(sv.x, sv.y, sv.z, sd.x, sd.z);
+    }
+  });
   const list = []; group.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) list.push(o); });
   let k = 0;
   for (const o of list) {
@@ -234,7 +250,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
     const key = plain ? 'v' + batchKey(mt) : mt;
     (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [] }).get(key)).geos.push(g);
   }
-  const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names;
+  const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names; if (seats.length) out.seats = seats;
   for (const { mat, geos } of solids.values()) yield* mergeSteps(geos, g => out.add(new THREE.Mesh(g, mat)));
   for (const [k, { mat, geos }] of hulls) {
     const [w, mask] = k.split('|').map(Number);

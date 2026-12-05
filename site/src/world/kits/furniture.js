@@ -480,7 +480,7 @@ export const FURN = {
       g.add(at(box(s.w, 0.045, s.d, col, wood(col)), 0, s.h - 0.022, 0)); legs(g, s.w, s.d, s.h - 0.045, col, r);
       const cs = { w: 0.44, d: 0.46, h: 0.86 }, cr = r.child('chairs'), style = cr.child('style').seed;   // one chair design, a set
       const seats = s.w > 1.35 ? [-0.32, 0.32] : [0];
-      for (const z of [-1, 1]) for (const x of seats) { const ch = FURN.chair.make(rng(style), cs, c); ch.rotation.y = z > 0 ? Math.PI : 0; ch.position.set(x * s.w + cr.jitter(0.04), 0, z * (s.d / 2 + 0.1) + cr.jitter(0.05)); g.add(ch); }
+      for (const z of [-1, 1]) for (const x of seats) { const ch = FURN.chair.make(rng(style), cs, c); ch.userData.use = [{ kind: 'sit', x: 0, z: 0.05, face: 0 }]; ch.rotation.y = z > 0 ? Math.PI : 0; ch.position.set(x * s.w + cr.jitter(0.04), 0, z * (s.d / 2 + 0.1) + cr.jitter(0.05)); g.add(ch); }
       if (r.chance(0.6)) g.add(at(cyl(0.06, 0.05, 0.16, c.pot, glaze, 12), 0, s.h + 0.08, 0));
       if (r.chance(0.6)) g.add(at(cyl(0.12, 0.1, 0.02, PAL.white, glaze, 16), -s.w * 0.25, s.h + 0.01, 0.1));
       return g;

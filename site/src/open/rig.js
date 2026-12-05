@@ -22,6 +22,7 @@ function reach2(b1, b2, end, t) {
   b1.updateWorldMatrix(true, true);
 }
 export function rig(bones, root, h = 1) {
+  let ankle = null;                                        // foot bone height over the ground at rest (measured once)
   const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
   const rest = () => { for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest); root.position.y = 0; };
@@ -164,6 +165,23 @@ export function rig(bones, root, h = 1) {
     sit() {
       both((sd) => { set('thigh' + sd, 1.5); set('shin' + sd, -1.45); set('foot' + sd, -0.1); set('upperarm' + sd, -0.2); set('forearm' + sd, 0.6); });
       set('spine', 0.06); set('chest', 0.06); set('neck', -0.05); set('head', -0.04);
+    },
+    // seated on a real seat (plan 11 P1.5): the sit pose blended in by k (0 standing .. 1 seated), the hips lowered onto
+    // the seat top (world y), each foot set on its own ground (probe(x, z, yFrom) -> y): a chair puts them flat, a high
+    // chabutra edge lets them hang, a kerb folds the knees up. Returns the hip height reached.
+    seated(top, probe, k = 1) {
+      const t0 = bones.thighL, fL = bones.footL; if (!t0 || !fL) { R.sit(); return 0; }
+      if (ankle == null) { R.rest(); root.updateWorldMatrix(true, true); fL.getWorldPosition(_b); root.parent.getWorldPosition(_a); ankle = _b.y - _a.y; }
+      both((sd) => { set('thigh' + sd, 1.5 * k); set('shin' + sd, -1.45 * k); set('foot' + sd, -0.1 * k); set('upperarm' + sd, -0.2 * k, 0, 0.06); set('forearm' + sd, 0.15 + 0.45 * k); set('hand' + sd, -0.1); });
+      set('hips', 0, 0, 0); set('spine', 0.06 * k); set('chest', 0.06 * k); set('neck', -0.05 * k); set('head', -0.04 * k);
+      root.position.y = 0; root.updateWorldMatrix(true, true);
+      root.parent.getWorldPosition(_a); t0.getWorldPosition(_b);
+      const hip = THREE.MathUtils.lerp(_b.y, top + 0.1, k); root.position.y = hip - _b.y; root.updateWorldMatrix(true, true);
+      if (k > 0.3) both(sd => {
+        const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !s2 || !f) return;
+        f.getWorldPosition(_b); const g = probe(_b.x, _b.z, _b.y + 0.3); _b.y = THREE.MathUtils.lerp(_b.y, g + ankle, k); reach2(t, s2, f, _b);
+      });
+      return hip;
     },
   };
   return R;

@@ -233,7 +233,7 @@ Closes D1, D2, D4, D5 and D6. Fixes all five screenshots.
 | P1.2 | Capsule controller: step-up, slopes, snap, coyote time, landing; speeds from the footage sheet | D1 rules pass |
 | P1.3 | Foot and hand IK, hip drop; riding, sitting and crawl poses on IK targets | Penetration 0 frames over 3 cm |
 | P1.4 | Real stairs and free-spot landings; door transitions; cutaway above his floor only | Landing inside 0 of 200; teleports 0 |
-| P1.5 | Furniture solid; sit (new, if approved) | D6 passes |
+| P1.5 | Furniture solid; sit (approved in R3). **Done 2026-12-05:** `furniture.mjs` 242/242, `sit.mjs` 11/11, `stairs.mjs` 6/6 | D6 passes (D6.02 door landings still need a test) |
 | P1.6 | Shots 1–5 re-shot, plus recordings | Owner signs off the pictures |
 
 ### Block P2: camera, vehicles, people (branch `world/parity-motion`)
