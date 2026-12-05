@@ -89,17 +89,17 @@ export function spawnPeople(st, base, opts = {}) {
     for (const n of [...P]) {
       const q = n.p; n.t += dt; q.blink(dt);
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
-        q.walk(0, 0); const talk = Math.max(0, Math.sin(n.t * 0.5 + n.ph)) ** 3;
-        q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9);
+        q.idle(n.t, n.pose ??= q.pose === 'phone' ? 'hang' : q.pose); const talk = Math.max(0, Math.sin(n.t * 0.5 + n.ph)) ** 3;
+        if (talk > 0.02 || n.pose === 'hang') { q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9); }   // a talker's hand leaves their hold
         q.set('head', 0.08 + Math.sin(n.t * 0.7 + n.ph) * 0.05, Math.sin(n.t * 0.21 + n.ph) * 0.5); continue;
       }
       if (n.kind === 'sit') { q.set('head', 0.15 + Math.sin(n.t * 0.3) * 0.05, Math.sin(n.t * 0.17) * 0.4); continue; }
-      if (n.kind === 'sell') { q.walk(0, 0); q.set('upperarmR', 0.6 + Math.sin(n.t * 1.3) * 0.2, 0, -0.1); q.set('forearmR', 0.9); q.set('head', 0.3, Math.sin(n.t * 0.4) * 0.3); continue; }
-      if (n.kind === 'shop') { q.walk(0, 0); q.set('head', 0.45, Math.sin(n.t * 0.25) * 0.25); q.set('upperarmL', 0.4, 0, 0.1); q.set('forearmL', 1.1); continue; }
+      if (n.kind === 'sell') { q.idle(n.t, 'hang'); q.set('upperarmR', 0.6 + Math.sin(n.t * 1.3) * 0.2, 0, -0.1); q.set('forearmR', 0.9); q.set('head', 0.3, Math.sin(n.t * 0.4) * 0.3); continue; }
+      if (n.kind === 'shop') { q.idle(n.t, 'hang'); q.set('head', 0.45, Math.sin(n.t * 0.25) * 0.25); q.set('upperarmL', 0.4, 0, 0.1); q.set('forearmL', 1.1); continue; }
       const pos = q.g.position;
       // at the zebra: wait at the kerb for the walk phase, then cross
       if (n.state === 'wait') {
-        q.walk(0, 0); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4);
+        q.idle(n.t); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4);
         n.waitT = (n.waitT || 0) + dt;                                    // no signal (a street without cars): a look both ways, then go
         if ((phase === 'walk' && (ctx.walkLeft ?? 9) > st.road / 1.2) || (phase === 'none' && n.waitT > 1 + rng(n.seed + 7).range(0, 1.5))) { n.waitT = 0; n.state = 'cross'; n.crossV = 1.2 + rng(n.seed + 5).range(0, 0.25); }
         continue;

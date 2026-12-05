@@ -629,7 +629,7 @@ function tickShop(dt) {
   const S = inside?.shop; if (!S) return;
   if (S.open && !nearCounter()) closeShop();
   const q = S.keeper; if (!q) return;
-  S.t += dt; q.blink(dt); q.walk(0, 0);
+  S.t += dt; q.blink(dt); q.idle(S.t, 'hang');
   const near = Math.hypot(H.pos.x - q.g.position.x, H.pos.z - q.g.position.z) < 3;
   q.set('head', near ? 0.15 : 0.35 + Math.sin(S.t * 0.3) * 0.1, Math.sin(S.t * 0.4) * (near ? 0.15 : 0.35));
   if (S.open) { q.set('upperarmR', 0.5 + Math.sin(S.t * 2) * 0.1, 0, -0.1); q.set('forearmR', 0.8); }

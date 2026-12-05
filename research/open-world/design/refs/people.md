@@ -71,3 +71,10 @@ Cost: +2.8k vertices per person over the old head (+11 %), because the second sp
 - Garments: tee, kurta, fringe vest, poncho (its own print over the tee, fringe hem), maxi dress, jacket (printed sleeves), saree (lane only). Flares on about 65 % of adults; printed pants on about 30 %; headband 35 %, beads 45 %, a flower in the hair for some women.
 - Fringe and beads are merged into one mesh each.
 - Sheets: people-faces-funky.png, people-faces-funky2.png (`node tests/people-faces.mjs --body`).
+
+## Hair kit and idle poses (12-05)
+
+- Hair: short styles now reach the nape (the back hairline sits near mouth height). Every style carries 3 to 5 thin streaks in the person's highlight colour, the way his hair does. Hair shrinks under a cap or topi, so it no longer pokes through. Skin roughness went from 0.55 to 0.68, which takes the pale sheen off foreheads.
+- Idle: a standing person shifts weight from foot to foot every several seconds, with the free knee eased, and breathes in the chest. Each person holds one arm pose, picked by seed: hang (2 in 6), hands on hips, arms crossed, hands behind back, hand at the hip, or phone (anyone carrying a phone). Chatting, waiting, shopping and selling people all build on this; a talker's hand leaves its hold while they talk.
+- Cost: at 18:00, 23 people (about 31 meshes each) hold 60 fps on the test GPU (`node tests/crowd-time.mjs --hour=18`).
+- Sheets: people-faces-hair-before / hair-after, people-faces-idle.

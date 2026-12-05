@@ -486,6 +486,24 @@ function makePerson0(baseScene, P) {
       set('head', -ST * 0.6, s * 0.12 * a, -c * 0.04 * a);
       root.position.y = -Math.abs(s) * 0.025 * a * G.bounce * P.h;
     },
+    // standing still: weight moves from foot to foot every several seconds (the free knee eases), breath in the chest,
+    // and one of a few idle holds for the arms, picked per person (IDLES); t in seconds
+    idle(t, pose = this.pose) {
+      this.walk(0, 0);
+      const w = Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), br = Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.abs(w);
+      more('hips', 0, 0, 0.05 * w); more('spine', 0, 0, -0.035 * w); more('chest', br, 0, -0.02 * w); more('neck', -br * 0.6);
+      more('thigh' + free, 0.06 * fs, 0, 0); more('shin' + free, -0.14 * fs); more('foot' + free, 0.06 * fs);
+      root.position.y -= 0.006 * fs * P.h;
+      const arm = (sd, ux, uy, uz, fx, fy = 0, hx = 0) => { set('upperarm' + sd, ux, uy, uz); set('forearm' + sd, fx, fy); set('hand' + sd, hx); };
+      const o = sd => sd === 'L' ? 1 : -1;
+      // axes (probed): upperarm x+ forward, z outward by o(); forearm x+ bends the elbow forward, z by -o() turns the hand in
+      if (pose === 'hips') for (const sd of ['L', 'R']) arm(sd, -0.3, 0, o(sd) * 0.62, 0.25, 0, 0), more('forearm' + sd, 0, 0, -o(sd) * 1.5);
+      else if (pose === 'cross') for (const sd of ['L', 'R']) arm(sd, 0.35, 0, -o(sd) * 0.05, 0.5, 0, 0), more('forearm' + sd, 0, 0, -o(sd) * (sd === 'L' ? 1.75 : 1.6));
+      else if (pose === 'back') for (const sd of ['L', 'R']) arm(sd, -0.35, 0, o(sd) * 0.1, 0.1, 0, 0), more('forearm' + sd, 0, 0, -o(sd) * 1.25);
+      else if (pose === 'pocket') { arm('R', -0.12, 0, o('R') * 0.22, 0.15, 0, 0); more('forearmR', 0, 0, -o('R') * 0.8); }
+      else if (pose === 'phone') { arm('R', 0.15, 0, -o('R') * 0.1, 1.5, 0, 0); more('forearmR', 0, 0, -o('R') * 0.35); more('head', 0.35); more('neck', 0.15); }
+    },
+    pose: P.carry === 'phone' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // his seated pose: the seat (m above ground) carries the hips
     sit(seat = 0.45) {
       const p = POSES.seated;
@@ -506,6 +524,8 @@ function makePerson0(baseScene, P) {
   return person;
 }
 
+// the idle holds a standing person keeps their arms in (person.idle); hang is the plain one, so it is weighted up
+export const IDLES = ['hang', 'hang', 'hips', 'cross', 'back', 'pocket'];
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }
 export const __shape = { shapeAt, shaped, P0 };   // tests: the basis against the exact field
