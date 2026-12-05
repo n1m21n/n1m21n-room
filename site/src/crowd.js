@@ -72,7 +72,7 @@ export function genPerson(seed, o = {}) {
   eyes.iris = rr.pick(IRIS);
   if (age === 'kid') { eyes.gap = (eyes.gap || 0) - 8; }
   mouth.col = mouth.shape === 'spiral' ? rr.pick(['#F6E27A', '#F6E27A', '#E0368F', '#7FA6FF', '#9AD0C2', '#F29A2E']) : rr.pick(['#B03A5B', '#8E2C48', '#C0568E', '#7A3B4F']);
-  const ears = { size: o.ears?.size ?? rr.range(0.85, 1.3), stick: o.ears?.stick ?? (rr.chance(0.3) ? rr.range(0.1, 0.35) : rr.range(0, 0.08)) };
+  const ears = { size: o.ears?.size ?? rr.range(0.78, 1.02), stick: o.ears?.stick ?? (rr.chance(0.3) ? rr.range(0.1, 0.35) : rr.range(0, 0.08)) };
   const baseH = age === 'kid' ? rr.range(0.66, 0.76) : (fem ? rr.range(0.88, 0.97) : rr.range(0.94, 1.06)) * (age === 'old' ? 0.97 : 1);
   return {
     seed, fem, age, h: o.h ?? (age === 'kid' ? baseH : B.ratio.stature * (age === 'old' ? 0.98 : 1)),

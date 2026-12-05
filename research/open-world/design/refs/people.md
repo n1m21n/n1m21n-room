@@ -86,5 +86,5 @@ Cost: +2.8k vertices per person over the old head (+11 %), because the second sp
   - The face narrows to 0.8 of its width; the skull above the brows narrows to 0.9, since a real skull is wider than the cheekbones.
   - The face below the brow line is lengthened ×1.22, so the thirds stay equal.
   - The mean index is now 0.86.
-- Ears: one geometry holds both ears. They were scaled about x = 0, so they never followed the head. Each side now follows its own centre and stands about 1.2 cm off the skull.
+- Ears: one geometry holds both ears, and they were scaled about x = 0. A big ear (size 1.3) was pushed about 4 cm off the head and floated. Each side now scales about its own centre, which follows the head; the size range is 0.78-1.02, so ears stand 6.8-8.8 cm tall, near real for this head. `node tests/ear-gap.mjs`: 0 of 80 people have a gap.
 - Check: `node tests/face-ratios.mjs` prints the index, the thirds and the jaw width for each seed. Sheet: people-faces-ratio-ab.
