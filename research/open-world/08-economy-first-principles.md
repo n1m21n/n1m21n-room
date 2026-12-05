@@ -291,10 +291,15 @@ Filled per stage after the build. Each row links to §6 (baseline) and §7 (bar,
 
 ## 12 · Next steps
 
-- Owner sign-off on §1–7 with the 8h amendments. Nothing is built before that.
+- ✅ **Signed off 2026-12-05** (owner): goal approved, §1–7 with the 8h amendments. Owner's words, paraphrased: people gather materials from the land and make goods; mimic the actual human economy closely so the experiments mean something.
+- **Wider ask, same day:** everything social that is still a table becomes an algorithm: minds, economy, social interaction, social clustering, the family tree, nationalities, human interaction. Added below as E4.
 - Then three blocks on their own branches (fewer, bigger chunks):
   - **E1** stages 1 + 2: goods, recipes, minds, houses, trade, prices. Gate: M1, M2, M3, M4, M5, M8 on 10 seeds, and a sheet of a goods-flow diagram plus 5 people's weeks.
   - **E2** stage 3: ideas, invention, sanctions, naming. Gate: M7 and an idea life-story sheet.
   - **E3** stage 4: regimes R1–R8 and the per-regime sheets. Gate: M6 (pre-registered triple) and M9.
+  - **E4** the rest of the social layer off tables, after E3:
+    - an allowlist scanner first (`tests/social-literals.mjs`): it lists every literal in `src/social/` and passes only physics (body, land, time, recipe numbers) and test fixtures. Everything else is a target.
+    - targets known today: fixed occupations and firm kinds (E1 replaces), the currency name (E1/E2), marriage age, name-taking and `careNorm` (E2 customs), the one fixed nationality and name pools (groups that split, mix and name themselves through E2 ideas and contact), contacts and clusters drawn from tables (from meetings and trades, E1 8c), family ties kept as structure only (from courtship and encounters).
+    - gate: the scanner's target list is empty, and town.mjs still passes M1 and M8.
 - Ship / iterate / abandon is decided per block from §10, against the bars in §7.
 - Block 1 of the world (people, homes, nature, vehicles, UI) finishes first; E1 starts after it.
