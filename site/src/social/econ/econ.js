@@ -66,7 +66,7 @@ function ensureH(E, T, h, founder = false) {
   let H = E.H.get(h.id);
   if (H) return H;
   const r = E.r0;
-  H = { id: h.id, s: new Int32Array(NG), b: new Float64Array(NG), a: new Float32Array(NG), t: new Int32Array(NG), recvU: new Int32Array(NG), sold: new Float32Array(NG), paidM: new Float32Array(NG), ord: new Float32Array(NG), recvW: new Int32Array(NG).fill(-99),
+  H = { id: h.id, s: new Int32Array(NG), b: new Float64Array(NG), a: new Float32Array(NG), t: new Int32Array(NG), u: new Float64Array(NG).fill(1), recvU: new Int32Array(NG), sold: new Float32Array(NG), paidM: new Float32Array(NG), ord: new Float32Array(NG), recvW: new Int32Array(NG).fill(-99),
     hunger: 0, cold: 0, house: false, proj: null, roofAt: 0, m: 0, kcal: 0, workers: [], built: 0, since: T.year };
   for (let g = 0; g < NG; g++) { H.b[g] = E.cost[g] * Math.exp(0.2 * (r.f() * 2 - 1)); H.a[g] = acc0(g); }
   E.H.set(h.id, H);
@@ -211,10 +211,14 @@ function land(E) {
 function targets(E, H) {
   const t = H.t;
   t.fill(0);
+  setUrg(H);
   // the household's price level: geometric mean of belief over labour cost, over the goods that are made
   let lg = 0; for (const g of LVL) lg += Math.log(H.b[g] / E.cost[g]);
   H.lvl = Math.exp(lg / LVL.length);
-  t[gid.grain] = Math.ceil((FOOD_WEEKS * H.kcal) / G[gid.grain].kcal);
+  // grain is held for FOOD_WEEKS, and for what is left of the lean half of the year ahead (the field gives
+  // less than the town eats from midsummer to midwinter; every farmer knows the seasons)
+  const wk = E.w % 52, foodWeeks = Math.max(FOOD_WEEKS, wk < 26 ? 26 : 52 - wk);
+  t[gid.grain] = Math.ceil((foodWeeks * H.kcal) / G[gid.grain].kcal);
   t[gid.fish] = Math.ceil((H.kcal * 0.2) / G[gid.fish].kcal);
   t[gid.fruit] = Math.ceil((H.kcal * 0.1) / G[gid.fruit].kcal);
   t[gid.dried_fish] = 2;
@@ -238,7 +242,10 @@ function targets(E, H) {
   }
 }
 const topCraft = P => { let b = 0; for (let c = 1; c < NC; c++) if (P.pr[c] > P.pr[b]) b = c; return b; };
-const urgOf = (H, g) => G[g].kcal ? 1 + 4 * H.hunger : g === gid.firewood ? 1 + 2 * H.cold : 1;
+// how badly a missing unit hurts: food more the hungrier the family, firewood more the colder. Hunger and cold change
+// only when the week's food and fuel are used (consume), so this is set once a week in targets()
+const urgOf = (H, g) => H.u[g];
+function setUrg(H) { for (const g of FOOD) H.u[g] = 1 + 4 * (H.hunger || 0); H.u[gid.firewood] = 1 + 2 * (H.cold || 0); }
 // what one more unit is worth to this household, in tenth-days: belief times how badly it is wanted; above the target
 // a good is worth only what it would fetch (belief times acceptance)
 function val(H, g) {
@@ -393,14 +400,32 @@ function needRecipe(E, H) {
   return null;
 }
 function topWants(H) {
-  let a = -1, b = -1, c = -1, sa = 0, sb = 0, sc = 0;
+  let a = -1, b = -1, c = -1, sa = 0, sb = 0, sc = 0, food = 0;
   for (let g = 0; g < NG; g++) {
     const tg = H.t[g]; if (!tg || H.s[g] >= tg) continue;
     const s = ((tg - H.s[g]) / tg) * urgOf(H, g) * H.b[g];
+    // foods are one need (calories): the most-wanted food sets how much food matters; which food is sought is below
+    if (G[g].kcal) { if (s > food) food = s; continue; }
     if (s > sa) { c = b; sc = sb; b = a; sb = sa; a = g; sa = s; } else if (s > sb) { c = b; sc = sb; b = g; sb = s; } else if (s > sc) { c = g; sc = s; }
   }
-  return [a, b, c].filter(g => g >= 0);
+  const out = WANTS; out.length = 0;
+  const put = (g, sg) => { if (g >= 0 && sg >= food) out.push(g); };
+  put(a, sa); put(b, sb); put(c, sc);
+  if (food) {
+    // the foods it is short of, cheapest calories first (by its own beliefs): a hungry family farms grain before it
+    // goes after dried fish
+    const at = out.length;
+    for (const g of FOOD) if (H.s[g] < H.t[g]) {
+      const k = H.b[g] / G[g].kcal; let i = out.length;
+      out.push(g);
+      while (i > at && H.b[out[i - 1]] / G[out[i - 1]].kcal > k) { out[i] = out[i - 1]; i--; }
+      out[i] = g;
+    }
+  }
+  if (a >= 0 && sa < food) out.push(a); if (b >= 0 && sb < food) out.push(b); if (c >= 0 && sc < food) out.push(c);
+  return out;
 }
+const WANTS = [];
 function chainRecipe(E, H, g) {
   for (let k = 0; g >= 0 && k < 4; k++) {
     // the cheapest maker he could use: one whose tool (a kiln) he has, else the next
@@ -664,6 +689,9 @@ export function gini(xs) {
 }
 // the five tracked people's weeks, in the log year
 function logWeek(E, T) {
+  // the town's week: food held, how hungry households are, how much of the field was left unused
+  let grain = 0, hun = 0, n = 0; for (const H of E.H.values()) { grain += H.s[gid.grain]; hun += H.hunger * H.m; n += H.m; }
+  (E.town ||= []).push({ w: E.w % 52, grain, hunger: n ? hun / n : 0, fieldLeft: E.cap.field });
   for (const id of E.track) {
     const P = E.P.get(id), p = T.people[id];
     if (!P) continue;
