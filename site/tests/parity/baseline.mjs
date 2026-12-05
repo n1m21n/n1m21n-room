@@ -304,11 +304,38 @@ async function shots(ctx, R) {
   await page.close();
 }
 
+
+// R2 probes (plan 11 Block R2): console errors and JS heap over a long walk, drift while standing still, and indoor
+// pictures at noon and at night looking at a window (windows, void, indoor light are judged from the pictures)
+async function r2(ctx, R) {
+  const { page, errors } = await boot(ctx); const cons = [];
+  page.on('console', m => { if (m.type() === 'error') cons.push(m.text().slice(0, 200)); });
+  const heap = () => page.evaluate(() => (performance.memory?.usedJSHeapSize || 0) / 1e6);
+  const out = { heapMB: [] }; out.heapMB.push(+(await heap()).toFixed(1));
+  let k = 0;
+  while (await page.evaluate(m => P.t < m * 60, MINUTES)) {
+    await page.evaluate(k => { const leg = C.order[k % C.order.length]; C.legs[leg](Math.floor(k / C.order.length) * 3 + k); world.step(30, 1 / 30, true); }, k); k++;
+    if (k % 7 === 0) { await page.evaluate(() => window.gc?.()); out.heapMB.push(+(await heap()).toFixed(1)); console.log(`  r2: ${k} legs, heap ${out.heapMB.at(-1)} MB`); }
+  }
+  out.still = await page.evaluate(() => { const W = world, res = [];
+    for (const [name, put] of [['street', () => { const p = C.city[0]; W.teleport(p.x, p.z + p.st.road / 2 + 1.4); }], ['hill', () => { const p = C.wild[0]; if (p) W.teleport(p.x + 3, p.z); }]]) {
+      put(); W.keys.clear(); W.step(60, 1 / 30, false); const a = W.H.pos.clone(), y0 = W.H.yaw; let m = 0;
+      for (let i = 0; i < 300; i++) { W.step(1, 1 / 30, false); m = Math.max(m, W.H.pos.distanceTo(a)); }
+      res.push({ where: name, driftMm: +(m * 1000).toFixed(1), yawDrift: +Math.abs(W.H.yaw - y0).toFixed(4) }); }
+    return res; });
+  for (const [h, name] of [[12, 'r2-indoor-noon'], [21.5, 'r2-indoor-night']]) {
+    await page.evaluate(h => { const W = world; W.setHour(h); const L = C.lots.find(l => l.lot.b.floors >= 3) || C.lots[0]; C.enterLot(L); W.stairs(1); W.step(30, 1 / 30, false); W.cam.yaw = L.lot.ry ? 0 : Math.PI; W.cam.want = 3.5; W.cam.pitch = 0.35; }, h);
+    await shot(page, name);
+  }
+  out.errors = [...new Set([...errors, ...cons])].slice(0, 20); out.legs = k; out.simS = await page.evaluate(() => Math.round(P.t));
+  R.r2 = out; await page.close();
+}
+
 // ------------------------------------------------------------------------------------------------ main
 const JSONF = path.join(DIR, `baseline${SEED ? '-' + SEED : ''}.json`), OLD = ONLY.length && fs.existsSync(JSONF) ? JSON.parse(fs.readFileSync(JSONF, 'utf8')) : {};   // --only keeps the other sections
 const ctx = await start(), T = reporter('parity-baseline'), R = { ...OLD, when: new Date().toISOString(), seed: SEED || 'default', minutes: MINUTES };
 try {
-  for (const [k, fn] of [['far', far], ['hud', hud], ['shots', shots], ['landing', landing], ['body', body]]) {
+  for (const [k, fn] of [['far', far], ['hud', hud], ['shots', shots], ['landing', landing], ['body', body], ['r2', r2]]) {
     if (!on(k)) continue; const t0 = Date.now(); T.section(k); await fn(ctx, R); console.log(`${k}: ${Math.round((Date.now() - t0) / 1000)} s`);
     fs.mkdirSync(DIR, { recursive: true }); fs.writeFileSync(path.join(DIR, `baseline${SEED ? '-' + SEED : ''}.json`), JSON.stringify(R, null, 1));
     console.log(JSON.stringify(R[k] ?? (k === 'landing' ? { landing: R.landing, teleports: R.teleports } : k === 'body' ? { body: R.body, camera: R.camera } : null), null, 1).slice(0, 3000));
