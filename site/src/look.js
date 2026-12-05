@@ -364,10 +364,46 @@ export function hullGeometry(src) {
   return (src._hull = g);
 }
 function weld(src, keep) {
+  if (!keep.some(k => src.attributes[k]?.isInterleavedBufferAttribute)) return smoothHull(src);
   let g = src.clone();
   for (const k of Object.keys(g.attributes)) if (!keep.includes(k)) g.deleteAttribute(k);
   g = mergeVertices(g, 1e-4);
   g.computeVertexNormals();                             // smooth normals so hulls don't crack at box corners
+  return g;
+}
+// the same hull as weld + computeVertexNormals, without rebuilding the mesh: vertices that share a position (to 0.1 mm)
+// get one normal, the area-weighted sum of their faces' normals. An integer hash table instead of mergeVertices'
+// per-vertex string keys: several times faster, and the slowest step of building a street was this.
+function smoothHull(src) {
+  const P = src.attributes.position.array, n = src.attributes.position.count, I = src.index ? src.index.array : null;
+  let cap = 1; while (cap < n * 2) cap <<= 1;
+  const table = new Int32Array(cap).fill(-1), qx = new Int32Array(n), qy = new Int32Array(n), qz = new Int32Array(n), id = new Int32Array(n);
+  let u = 0;
+  for (let v = 0; v < n; v++) {
+    const x = Math.round(P[v * 3] * 1e4), y = Math.round(P[v * 3 + 1] * 1e4), z = Math.round(P[v * 3 + 2] * 1e4);
+    let h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663) ^ Math.imul(z, 83492791)) & (cap - 1);
+    for (;;) {
+      const e = table[h];
+      if (e < 0) { table[h] = u; qx[u] = x; qy[u] = y; qz[u] = z; id[v] = u++; break; }
+      if (qx[e] === x && qy[e] === y && qz[e] === z) { id[v] = e; break; }
+      h = (h + 1) & (cap - 1);
+    }
+  }
+  const acc = new Float32Array(u * 3), tri = I ? I.length : n;
+  for (let t = 0; t < tri; t += 3) {
+    const a = I ? I[t] : t, b = I ? I[t + 1] : t + 1, c = I ? I[t + 2] : t + 2;
+    const ax = P[a * 3], ay = P[a * 3 + 1], az = P[a * 3 + 2];
+    const ux = P[b * 3] - ax, uy = P[b * 3 + 1] - ay, uz = P[b * 3 + 2] - az, vx = P[c * 3] - ax, vy = P[c * 3 + 1] - ay, vz = P[c * 3 + 2] - az;
+    const nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+    for (const w of [id[a], id[b], id[c]]) { acc[w * 3] += nx; acc[w * 3 + 1] += ny; acc[w * 3 + 2] += nz; }
+  }
+  const N = new Float32Array(n * 3);
+  for (let v = 0; v < n; v++) { const w = id[v] * 3, l = Math.hypot(acc[w], acc[w + 1], acc[w + 2]) || 1; N[v * 3] = acc[w] / l; N[v * 3 + 1] = acc[w + 1] / l; N[v * 3 + 2] = acc[w + 2] / l; }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(P), 3));
+  g.setAttribute('normal', new THREE.BufferAttribute(N, 3));
+  if (I) g.setIndex(new THREE.BufferAttribute(I.slice(), 1));
+  for (const k of ['skinIndex', 'skinWeight']) { const a = src.attributes[k]; if (a) g.setAttribute(k, new THREE.BufferAttribute(a.array.slice(), a.itemSize, a.normalized)); }   // same vertices, so the skin carries over as is
   return g;
 }
 // live: share the mesh's own geometry (it must already be seamless with smooth normals), for meshes deformed on the CPU

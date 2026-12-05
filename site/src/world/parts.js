@@ -4,8 +4,27 @@
 import * as THREE from 'three';
 import { toon, addInk, hullGeometry } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { batchAttrs, batchMat, batchKey } from '../batch.js';
 
+// geometry.applyMatrix4 without three's per-vertex Vector3 work: positions by m, normals by m's inverse transpose,
+// renormalised (bake and fuse move every piece of a street through this; it was a large share of building one)
+const NM = new THREE.Matrix3();
+export function xform(g, m) {
+  const e = m.elements, P = g.attributes.position, N = g.attributes.normal;
+  if (P.isInterleavedBufferAttribute || (N && N.isInterleavedBufferAttribute)) return g.applyMatrix4(m);
+  const p = P.array;
+  for (let i = 0; i < p.length; i += 3) { const x = p[i], y = p[i + 1], z = p[i + 2]; p[i] = e[0] * x + e[4] * y + e[8] * z + e[12]; p[i + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; p[i + 2] = e[2] * x + e[6] * y + e[10] * z + e[14]; }
+  P.needsUpdate = true;
+  if (N) {
+    const n = N.array, f = NM.getNormalMatrix(m).elements;
+    for (let i = 0; i < n.length; i += 3) { const x = n[i], y = n[i + 1], z = n[i + 2], a = f[0] * x + f[3] * y + f[6] * z, b = f[1] * x + f[4] * y + f[7] * z, c = f[2] * x + f[5] * y + f[8] * z, l = Math.hypot(a, b, c) || 1; n[i] = a / l; n[i + 1] = b / l; n[i + 2] = c / l; }
+    N.needsUpdate = true;
+  }
+  if (g.boundingBox) g.computeBoundingBox(); if (g.boundingSphere) g.computeBoundingSphere();
+  return g;
+}
 const MATS = new Map(), MATS_SET = new Set();
+const NOVCOL = typeof location !== 'undefined' && /[?&]nobatch/.test(location.search);   // ?nobatch: A/B the bake against one material per colour
 // a shared toon material: same colour + finish = same program and uniforms (don't use for walls that cut away)
 export function tmat(color, o = {}) {
   const k = `${color}|${o.mat || ''}|${o.matAxis || 'x'}|${o.matScale || 1}|${o.unlit ? 1 : 0}|${o.map ? o.map.uuid : ''}|${o.shade ?? 0.5}`;
@@ -77,7 +96,9 @@ export function footprint(g) {
 // line width. Same picture, a few dozen draw calls instead of thousands. Parts with their own material (o.own, walls
 // that fade) or flagged userData.live stay as they are.
 const HULLS = new Map();
-export function bake(group) {
+export function bake(group) { const it = bakeSteps(group); let r; while (!(r = it.next()).done); return r.value; }
+// in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
+export function* bakeSteps(group) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m = new THREE.Matrix4();
   const solids = new Map(), hulls = new Map(), keep = [];
@@ -87,26 +108,31 @@ export function bake(group) {
     if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
     c.clearGroups(); return c;
   };
-  group.traverse(o => {
-    if (!o.isMesh || o.isSkinnedMesh) return;
+  const list = []; group.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) list.push(o); });
+  let k = 0;
+  for (const o of list) {
+    if (++k % 150 === 0) yield 'bake';
     let vis = true; for (let p = o; p && p !== group; p = p.parent) if (!p.visible || p.userData.live) vis = false;
-    if (!vis) return;
+    if (!vis) continue;
     if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
-      const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) return;   // kept parts keep their hulls
+      const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) continue;   // kept parts keep their hulls
       const k = w.toFixed(4) + '|' + o.layers.mask; m.multiplyMatrices(inv, o.matrixWorld);
-      const g = clean(o.geometry, ['position', 'normal']).applyMatrix4(m);
+      const g = xform(clean(o.geometry, ['position', 'normal']), m);
       (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(g);
-      return;
+      continue;
     }
-    if (!MATS_SET.has(o.material)) { keep.push(o); return; }
+    if (!MATS_SET.has(o.material)) { keep.push(o); continue; }
     m.multiplyMatrices(inv, o.matrixWorld);
-    const g = clean(o.geometry, ['position', 'normal', 'uv']).applyMatrix4(m);
-    (solids.get(o.material) || solids.set(o.material, []).get(o.material)).push(g);
-  });
+    const mt = o.material, plain = !mt.uniforms.uMap.value && !mt.transparent && !NOVCOL;
+    const g = clean(o.geometry, ['position', 'normal', 'uv']);
+    if (plain) xform(batchAttrs(g, mt), m); else xform(g, m);     // plain colours share one per-vertex-colour material
+    const key = plain ? 'v' + batchKey(mt) : mt;
+    (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [] }).get(key)).geos.push(g);
+  }
   const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData;
-  for (const [mat, geos] of solids) { const g = mergeGeometries(geos); geos.forEach(x => x.dispose()); out.add(new THREE.Mesh(g, mat)); }
+  for (const { mat, geos } of solids.values()) { yield 'merge'; const g = mergeGeometries(geos); geos.forEach(x => x.dispose()); out.add(new THREE.Mesh(g, mat)); }
   for (const [k, { mat, geos }] of hulls) {
-    const g = mergeGeometries(geos); geos.forEach(x => x.dispose());
+    yield 'merge'; const g = mergeGeometries(geos); geos.forEach(x => x.dispose());
     const [w, mask] = k.split('|').map(Number);
     let hm = HULLS.get(k);
     if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 } }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }

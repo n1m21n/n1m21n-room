@@ -2,9 +2,9 @@
 // turned (lathe) forms, rounded slabs, glass panes, and the drawn textures (cane weave, marble, chalk). Same frame as
 // every kit: metres, origin at the footprint centre on the floor, front +z. Ink follows DESIGN-SYSTEM.md: by part size.
 import * as THREE from 'three';
-import { geoPart, canvasTex } from '../parts.js';
+import { geoPart, canvasTex, xform } from '../parts.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { GLASS_LAYER } from '../../look.js';
+import { GLASS_LAYER, hullGeometry } from '../../look.js';
 
 // ink width by the smallest side of a part (design system table)
 export const inkFor = s => (s >= 0.3 ? 0.01 : s >= 0.08 ? 0.006 : s >= 0.02 ? 0.0035 : false);
@@ -77,24 +77,42 @@ export function glassOf(geo, o = {}) { const m = glass(0.01, 0.01, 0.01, o); m.g
 // Fuse: many small parts of one colour (slats, spokes, a heap of fruit) built as one mesh, so a detailed asset stays in
 // its mesh budget. Each piece is welded on its own, so the ink hull still outlines every piece.
 //   const f = fuse(); f.box(w, h, d, [x, y, z], [rx, ry, rz]); f.add(geo, [x, y, z], [rx, ry, rz], [sx, sy, sz]); f.mesh(color, o)
+// Ink: each piece's hull is a welded copy of its own shape placed like the piece, never a weld of the merged whole
+// (welding a merged pile of fruit or leaves was the slowest step of building a street). Boxes, balls and cylinders
+// share one welded unit shape per kind, scaled; other shapes are welded once per distinct shape (hullGeometry's cache).
+const UHULL = new Map();
+const unitHull = (k, make) => { let h = UHULL.get(k); if (!h) { const g = make(); h = hullGeometry(g); g.dispose(); UHULL.set(k, h); } return h; };
+const cylHull = (rt, rb, h, seg) => { const m = Math.max(rt, rb) || 1e-4, a = Math.round(rt / m * 20) / 20, b = Math.round(rb / m * 20) / 20; return { g: unitHull(`c${a}|${b}|${seg}`, () => new THREE.CylinderGeometry(a, b, 1, seg)), s: [m, h, m] }; };
 export function fuse() {
-  const geos = [], o3 = new THREE.Object3D();
-  const add = (geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1]) => {
+  const geos = [], hulls = [], o3 = new THREE.Object3D(), S = new THREE.Matrix4();
+  const add = (geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1], hh = null) => {
     o3.position.set(...p); o3.rotation.set(...rot); o3.scale.set(...sc); o3.updateMatrix();
+    hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m: o3.matrix.clone(), weld: !hh });
     let g = geo.index ? geo.toNonIndexed() : geo.clone();
     for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
     if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.clearGroups(); g.applyMatrix4(o3.matrix); geos.push(g); geo.dispose?.(); return api;
+    g.clearGroups(); xform(g, o3.matrix); geos.push(g); return api;
+  };
+  // the merged hull: each piece's welded shape, placed (normals ride the same transform), non-indexed, merged
+  const hullGeo = () => {
+    const out = [];
+    for (const h of hulls) {
+      const src = h.weld ? hullGeometry(h.g) : h.g;
+      const g = src.index ? src.toNonIndexed() : src.clone();
+      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
+      xform(g, h.s ? S.copy(h.m).multiply(new THREE.Matrix4().makeScale(...h.s)) : h.m); out.push(g);
+    }
+    const m = mergeGeometries(out); out.forEach(x => x.dispose()); return m;
   };
   const api = {
     add,
-    box: (w, h, d, p, rot) => add(new THREE.BoxGeometry(w, h, d), p, rot),
-    cyl: (rt, rb, h, p, rot, seg = 10) => add(new THREE.CylinderGeometry(rt, rb, h, seg), p, rot),
-    ball: (r, p, sc = [1, 1, 1], seg = 10) => add(new THREE.SphereGeometry(r, seg, Math.max(6, seg * 0.7 | 0)), p, [0, 0, 0], sc),
-    rod(a, b, r0, r1 = r0, seg = 8) { const A = V(a), B = V(b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), e = new THREE.Euler().setFromQuaternion(q); return add(new THREE.CylinderGeometry(r1, r0, d.length(), seg), A.addScaledVector(d, 0.5).toArray(), [e.x, e.y, e.z]); },
+    box: (w, h, d, p, rot) => add(new THREE.BoxGeometry(w, h, d), p, rot, undefined, { g: unitHull('box', () => new THREE.BoxGeometry(1, 1, 1)), s: [w, h, d] }),
+    cyl: (rt, rb, h, p, rot, seg = 10) => add(new THREE.CylinderGeometry(rt, rb, h, seg), p, rot, undefined, cylHull(rt, rb, h, seg)),
+    ball: (r, p, sc = [1, 1, 1], seg = 10) => { const sh = Math.max(6, seg * 0.7 | 0); return add(new THREE.SphereGeometry(r, seg, sh), p, [0, 0, 0], sc, { g: unitHull(`b${seg}|${sh}`, () => new THREE.SphereGeometry(1, seg, sh)), s: [r, r, r] }); },
+    rod(a, b, r0, r1 = r0, seg = 8) { const A = V(a), B = V(b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), e = new THREE.Euler().setFromQuaternion(q), L = d.length(); return add(new THREE.CylinderGeometry(r1, r0, L, seg), A.addScaledVector(d, 0.5).toArray(), [e.x, e.y, e.z], undefined, cylHull(r1, r0, L, seg)); },
     get count() { return geos.length; },
     geometry() { return geos.length ? mergeGeometries(geos) : null; },
-    mesh(color, o = {}) { const g = api.geometry(); return g ? geoPart(g, color, { ink: 0.004, ...o }) : new THREE.Group(); },
+    mesh(color, o = {}) { const g = api.geometry(); if (!g) return new THREE.Group(); const ink = { ink: 0.004, ...o }.ink; return geoPart(g, color, { ink: 0.004, ...o }, ink === false ? null : hullGeo); },
   };
   return api;
 }

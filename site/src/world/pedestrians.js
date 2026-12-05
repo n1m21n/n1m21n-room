@@ -67,7 +67,11 @@ export function spawnPeople(st, base, opts = {}) {
     const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
     P.push(n); return n;
   };
-  planPeople(st, opts).forEach(make);
+  // opts.lazy: people are made a few at a time by grow() (the open world calls it every frame within a budget), so a
+  // street filling up never stalls a frame; otherwise all at once
+  const queue = planPeople(st, opts);
+  const grow = (ms = 3) => { const end = performance.now() + ms; do { if (queue.length) make(queue.shift()); } while (queue.length && performance.now() < end); return queue.length; };
+  if (!opts.lazy) grow(Infinity);
   const walkersOf = () => P.filter(n => n.kind === 'walk');
   const remove = n => { g.remove(n.p.g); P.splice(P.indexOf(n), 1); };
   // a townsperson setting out: they come in at one end of the street
@@ -138,5 +142,5 @@ export function spawnPeople(st, base, opts = {}) {
   update(0);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, onRoad, has: pid => P.some(n => n.pid === pid) };
+  return { group: g, people: P, update, add, onRoad, grow, get pending() { return queue.length; }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) };
 }

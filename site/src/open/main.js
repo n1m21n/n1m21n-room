@@ -14,10 +14,12 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
+import { setFacePx } from '../creator.js';
+setFacePx(256);
 import { buildCity } from '../city.js';
-import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFull, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
+import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
-import { planNature, natureSolids, buildNature, makeSea, buildLaneLand, laneSolids } from './nature.js';
+import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLand, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
@@ -32,6 +34,7 @@ import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
 import { society, warmSociety } from '../society/live.js';
 
+const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
 // tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
@@ -39,7 +42,7 @@ const TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
-setPlots(WORLD, TOWN.map.plots);
+setPlots(WORLD, TOWN.map.plots); mark('town');
 const canvas = document.getElementById('c');
 const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps') });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
@@ -256,7 +259,15 @@ function stepTraffic(c, dt) {
   T.phase = ph; return ph;
 }
 let building = 0, isNight = false;                     // full chunks are built lit (windows on) after dark
-function streamChunks(x, z) {
+// Chunks: every chunk in range exists at once at far detail (cheap); full detail is built in steps (generators that yield
+// between pieces) within a per-frame budget and swapped in only when complete, so walking never freezes for a street.
+let job = null;                                         // { p, lod, night, gen, ms } the full chunk being built in steps
+const needs = w => {
+  const c = chunks.get(w.p.key);
+  if (inside && inside.c.p.key === w.p.key && c) return false;      // never rebuild the building he is in
+  return !(c && (c.lod === w.lod || (c.lod === 'full' && w.d < FULL_D + 14)) && (c.lod !== 'full' || c.p.zone !== 'city' || c.night === isNight));   // a little hysteresis before dropping detail
+};
+function streamChunks(x, z, ms = 6) {
   const [ci, cj] = chunkOf(x, z), want = [];
   for (let i = ci - RF.i; i <= ci + RF.i; i++) for (let j = cj - RF.j; j <= cj + RF.j; j++) {
     if (zoneOf(i, j) === 'sea') continue;
@@ -265,33 +276,64 @@ function streamChunks(x, z) {
   }
   const keep = new Set(want.map(w => w.p.key));
   for (const [k, c] of chunks) if (!keep.has(k)) { dispose(c); chunks.delete(k); }
-  // build one chunk per frame, nearest first; full detail before far
   want.sort((a, b) => (a.lod === b.lod ? a.d - b.d : a.lod === 'full' ? -1 : 1));
-  let budget = performance.now() + 10, nb = 0;
-  for (const w of want) {
-    const c = chunks.get(w.p.key);
-    if (c && (c.lod === w.lod || (c.lod === 'full' && w.d < FULL_D + 14)) && (c.lod !== 'full' || c.p.zone !== 'city' || c.night === isNight)) continue;      // a little hysteresis before dropping detail
-    if (TEST ? nb >= 3 : performance.now() > budget) break;
-    if (inside && inside.c.p.key === w.p.key && c) continue;   // never rebuild the building he is in
-    buildChunk(w.p, w.lod); building++; nb++;
-    if (w.lod === 'full') break;                        // a full chunk is the whole frame's budget
+  if (TEST) {                                           // tests: whole chunks, a few a call (repeatable runs)
+    let nb = 0;
+    for (const w of want) { if (!needs(w)) continue; if (nb >= 3) break; buildChunk(w.p, w.lod); building++; nb++; if (w.lod === 'full') break; }
+    return;
+  }
+  if (job && (!keep.has(job.p.key) || job.night !== isNight || want.find(w => w.p.key === job.p.key).lod !== 'full')) job = null;   // walked off, or night fell: drop it
+  const end = performance.now() + ms;
+  for (const w of [...want].sort((a, b) => a.d - b.d)) {          // no holes: anything missing appears at far detail first
+    if (chunks.has(w.p.key)) continue;
+    if (performance.now() > end && chunks.size) return;
+    buildChunk(w.p, 'far'); building++;
+  }
+  while (performance.now() < end) {
+    if (!job) {
+      const w = want.find(needs); if (!w) return;
+      if (w.lod === 'far') { buildChunk(w.p, 'far'); building++; continue; }   // dropping detail is cheap
+      job = { p: w.p, lod: 'full', night: isNight, gen: chunkSteps(w.p, 'full'), ms: 0, n: 0 };
+    }
+    const t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
+    if (dt > (job.big?.[1] || 0)) job.big = [r.done ? 'end:' + job.last : r.value, Math.round(dt)]; if (!r.done) job.last = r.value;
+    if (r.done) { placeChunk(job.p, job.lod, r.value, job.night, job.ms); BUILT.at(-1).push('max step ' + job.big); building++; job = null; }
   }
 }
+// what is left to build around (x, z): chunks missing, and full chunks still to come (the loading screen's measure)
+function pendingAround(x, z) {
+  const [ci, cj] = chunkOf(x, z); let miss = 0, full = 0;
+  for (let i = ci - RF.i; i <= ci + RF.i; i++) for (let j = cj - RF.j; j <= cj + RF.j; j++) {
+    if (zoneOf(i, j) === 'sea') continue;
+    const p = planChunk(WORLD, i, j), c = chunks.get(p.key);
+    if (!c) miss++; else if (distToChunk(p, x, z) < FULL_D && c.lod !== 'full') full++;
+  }
+  return { miss, full };
+}
+const BUILT = [];
+function* chunkSteps(p, lod) {
+  solidsOf(p);
+  if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
+  if (lod !== 'full') return buildCityFar(p, WORLD);
+  const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });
+  if (p.edge) { yield; g.add(buildLaneLand(p)); }
+  return g;
+}
 function buildChunk(p, lod) {
+  const t0 = performance.now(), it = chunkSteps(p, lod); let r;
+  while (!(r = it.next()).done);
+  placeChunk(p, lod, r.value, isNight, performance.now() - t0);
+}
+function placeChunk(p, lod, g, night, ms) {
   const old = chunks.get(p.key), keep = old?.people || null;
   if (old) { old.people = null; dispose(old); }        // a relit street keeps its people
-  const c = { p, lod, g: null, parked: null, traffic: null, people: keep, night: isNight };
-  solidsOf(p);
+  const c = { p, lod, g, parked: null, traffic: null, people: keep, night };
+  g.position.set(p.x, 0, p.z);
   if (p.zone === 'city') {
-    c.g = lod === 'full' ? buildCityFull(p, WORLD, { night: isNight }) : buildCityFar(p, WORLD);
-    if (p.edge && lod === 'full') c.g.add(buildLaneLand(p));
     if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
-    c.g.position.set(p.x, 0, p.z);
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
-  } else {
-    c.g = buildNature(p, p.items, lod); c.g.position.set(p.x, 0, p.z);
   }
-  scene.add(c.g); chunks.set(p.key, c);
+  scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
 }
 // the town's whereabouts, worked out once per quarter hour
@@ -310,13 +352,14 @@ function rosterOf(c) {                                  // who of the town is on
 // people: only on the street he is on and its neighbours, built one street at a time
 function streamPeople(x, z) {
   if (!crowdBase) return;
-  let n = 0;
+  let n = 0, grew = false;
   for (const c of chunks.values()) {
+    if (!grew && c.people?.pending) { c.people.grow(TEST ? Infinity : 3); grew = true; }  // one street fills up a little each frame
     const d = distToChunk(c.p, x, z);
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { who: rosterOf(c).map(lookPid) } : { walkers: c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(lookPid) } : { lazy: true, walkers: c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
@@ -909,6 +952,32 @@ function mapDraw(ctx, W, Hh) {
   return p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
 }
 let drawFrame = true;                                  // world.step(n, dt, false) runs the sim without drawing
+// people level of detail. Their skinned parts can't be frustum-culled by three (frustumCulled is off: the bones move
+// them), so every person was drawn every frame, behind the camera too: ~30 draws a head over the passes. Now: out of
+// view or past the haze, hidden (unless close enough to throw a shadow into view); past 18 m, the small parts (collar,
+// ears, laces, hair shine) and the fine ink go, the body keeps its outline
+const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), SPH = new THREE.Sphere();
+const SMALL = new Set(['collar', 'ear', 'lace', 'hair_hi']), INKED = new Set(['skin', 'tee', 'pants', 'hair', 'boot', 'face']);
+function setLOD(g, lv) {
+  if (g.userData.lod === lv) return; g.userData.lod = lv; g.visible = lv < 2;
+  const L = g.userData.lodP ??= (() => { const h = [], s = []; g.traverse(o => { if (!o.isMesh) return; const part = (o.layers.mask !== 1 ? o.parent : o).userData.part; if (o.layers.mask !== 1) { if (!INKED.has(part)) h.push(o); } else if (SMALL.has(part)) s.push(o); }); return { h, s }; })();
+  for (const o of L.h) o.visible = lv === 0; for (const o of L.s) o.visible = lv === 0;
+}
+function peopleLOD() {
+  camera.updateMatrixWorld(); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
+  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    setLOD(n.p.g, lodOf(n.p.g));
+  }
+  if (oldGali?.city.group.parent) {                    // the old gali's own cast (city.js), found again now and then as it fills
+    if (!oldGali.crowd || frames % 120 === 0) { oldGali.crowd = []; oldGali.city.group.traverse(o => { if (o.userData.crowd) oldGali.crowd.push(o); }); }
+    for (const g of oldGali.crowd) setLOD(g, lodOf(g));
+  }
+}
+function lodOf(g) {
+  g.getWorldPosition(SPH.center); SPH.center.y += 0.9; SPH.radius = 1.4;
+  const d = SPH.center.distanceTo(camera.position);
+  return d > 75 || (d > 8 && !FR.intersectsSphere(SPH)) ? 2 : d > 18 ? 1 : 0;
+}
 function frame() {
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
@@ -918,7 +987,7 @@ function frame() {
   const m = ride ? driveStep(dt) : walkStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
-  streamChunks(focus.x, focus.z); streamPeople(focus.x, focus.z);
+  const ta = performance.now(); streamChunks(focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
     c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
@@ -941,6 +1010,7 @@ function frame() {
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   if (BUG) plantBugs();
+  peopleLOD();
   const tf1 = performance.now();
   world.preRender?.();
   // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
@@ -951,7 +1021,7 @@ function frame() {
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
   if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
-  world.timing = { update: tf1 - tf0, render: performance.now() - tf1 };
+  world.timing = { update: tf1 - tf0, render: performance.now() - tf1, chunks: tb - ta, people: tc - tb };
   world.onFrame?.(dt);
 }
 // the planted glitches that live in the frame (the rest sit where their kind of bug would)
@@ -984,21 +1054,46 @@ async function boot() {
   const x0 = sp.x, z0 = sp.z; cam.yaw = sp.yaw;
   H.pos.set(x0, groundAt(WORLD, x0, z0), z0);
   setSky();
-  await warmSociety((y) => { const el = document.getElementById('curtain'); if (el) el.dataset.year = y; });
+  const manP = loadMan();                                              // download + decode while the town replays and the streets build
+  mark('boot');
+  // the loading card: step, bar, where he wakes up. Each step yields to the browser, so the bar moves on a slow phone too
+  const $l = id => document.getElementById(id), paint = () => new Promise(r => setTimeout(r, 0));
+  const show = (step, f) => { $l('lstep').textContent = step; const k = Math.round(Math.min(1, f) * 100); $l('lbar').style.width = Math.max(3, k) + '%'; $l('lpct').textContent = k + '%'; };
+  { const [i, j] = chunkOf(x0, z0), p = planChunk(WORLD, i, j), w = $l('lwhere');
+    w.lastChild.textContent = 'waking up in ' + (p.zone === 'city' ? `a ${p.st.kind} street` : PLACE[p.zone] || p.zone); w.hidden = false; }
+  show('replaying the town', 0.02); await paint();
+  const y0 = 1966, y1 = new Date().getFullYear();
+  await warmSociety((y) => show(`replaying the town · ${y}`, 0.02 + 0.2 * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)))));
+  mark('society');
   mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill' });
-  // the first ring before the first frame, so the world is there when the curtain lifts
-  for (let k = 0; k < 40; k++) streamChunks(x0, z0);
+  // the streets: everything in range at far detail, then the street he stands in at full detail; the rest come in
+  // while he walks (streamChunks builds them in steps)
+  show('laying the streets', 0.24); await paint();
+  const tEnd = performance.now() + 60000, here = () => { const [i, j] = chunkOf(x0, z0); if (zoneOf(i, j) === 'sea' || performance.now() > tEnd) return true; const c = chunks.get(planChunk(WORLD, i, j).key); return !!c && (c.lod === 'full' || distToChunk(c.p, x0, z0) >= FULL_D); };
+  let est = 0;
+  while (!here()) {
+    streamChunks(x0, z0, 40);
+    const n = job ? job.p.st ? job.p.st.items.length / 4 + job.p.st.lots.length * 2 + 4 : (job.p.items?.length || 30) / 3 + 2 : 0;
+    est = Math.max(est, n);
+    show('laying the streets', 0.24 + 0.66 * (job ? Math.min(0.98, job.n / (est || 1)) : 0.1));
+    await paint();
+  }
+  mark('chunks');
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
-  man = await loadMan(); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
+  show('waking him up', 0.93); await paint();
+  man = await manP; mark('man'); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
   R.walk(0, 0);
   loadCrowdBase().then(b => { crowdBase = b; });
+  show('here we go', 1);
   document.getElementById('curtain').classList.add('gone');
   if (!(TEST && Q.get('manual'))) renderer.setAnimationLoop(frame);    // manual: only world.step advances time (repeatable runs)
-  world.ready = true;
+  world.ready = true; mark('ready');
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
   sound: () => audio.report(),
+  get built() { return BUILT; },
+  get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, H, life, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },

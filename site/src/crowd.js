@@ -344,7 +344,7 @@ function makePerson0(baseScene, P) {
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;
-    if (name === 'face') { head = o; Object.assign(o.material.uniforms, { uLid: { value: faceOf('sleep') }, uBlink: { value: 0 } }); }
+    if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); setTimeout(() => { lid.value = faceOf('sleep'); }, 200 + Math.random() * 3000); }   // the closed-eye face for blinks comes a moment later: painting it at once doubled the cost of a person
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
   }
   const bones = {};

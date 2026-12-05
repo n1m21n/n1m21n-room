@@ -69,6 +69,25 @@ const merge = gs => {
   return mergeGeometries(gs, false);
 };
 
+// the open world's bake (world/parts.js bakeSteps) uses the same per-vertex look: one material per side|unlit|restUV
+// kind, shared by every street, so a street's ground of 300 colours is a handful of draw calls instead of 300
+const BMATS = new Map();
+export function batchKey(mt) { const u = mt.uniforms; return [mt.side, u.uUnlit.value, u.uRestUV.value, u.uRestScale.value.x, u.uRestScale.value.y].join('|'); }
+export function batchMat(mt) {
+  const k = batchKey(mt); let m = BMATS.get(k);
+  if (!m) { const u = mt.uniforms; m = new THREE.ShaderMaterial({ uniforms: { ...shared, uMap: { value: null }, uHasMap: { value: 0 }, uUnlit: { value: u.uUnlit.value }, uRestUV: { value: u.uRestUV.value }, uRestScale: { value: u.uRestScale.value.clone() }, uCut: { value: 0 } }, vertexShader: batchVert, fragmentShader: batchFrag, side: mt.side }); BMATS.set(k, m); }
+  return m;
+}
+// a plain geometry (position, normal, uv) -> the batch layout for material mt: rest position and normal kept, colour and
+// mark parameters as attributes. Call before moving the geometry into place
+export function batchAttrs(g, mt) {
+  const u = mt.uniforms;
+  g.setAttribute('aRest', g.attributes.position.clone()); g.setAttribute('aON', g.attributes.normal.clone());
+  fill(g, 'aCol', 3, u.uColor.value.toArray()); fill(g, 'aShadeCol', 3, u.uShadeCol.value.toArray());
+  fill(g, 'aMatP', 4, [u.uMat.value, u.uMatAxis.value, u.uMatScale.value, u.uMatAmt.value]); fill(g, 'aShadeAmt', 1, [u.uShadeAmt.value]);
+  return g;
+}
+
 export function batch(root, { cell = 4 } = {}) {
   if (typeof location !== 'undefined' && /[?&]nobatch/.test(location.search)) return { meshes: 0, batches: 0 };   // ?nobatch: A/B against the unbatched look
   const items = new Map();                                      // material kind -> [{ fg, hg, cx, cz, src, hull }]

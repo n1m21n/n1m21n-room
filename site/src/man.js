@@ -23,7 +23,9 @@ const faces = {};
 const texLoader = new THREE.TextureLoader();
 export function faceTex(name = 'neutral') {
   if (!faces[name]) {
-    faces[name] = texLoader.load(`/media/man/face-${name}.webp`, t => { t.userData.ready = true; });
+    let done; const ready = new Promise(r => { done = r; });
+    faces[name] = texLoader.load(`/media/man/face-${name}.webp`, t => { t.userData.ready = true; done(); }, undefined, () => done());
+    faces[name].userData.loaded = ready;
     faces[name].colorSpace = THREE.SRGBColorSpace;
     faces[name].anisotropy = 4;
     faces[name].flipY = false;                   // glTF UV convention
@@ -34,8 +36,10 @@ export function faceTex(name = 'neutral') {
 import { FACE_TEXTURES } from './sim/data/emotions.gen.js';
 export const FACES = [...new Set([...FACE_TEXTURES, 'alarm'])];     // generated: every texture that exists on disk
 export async function loadMan() {
-  // every expression up front: a face loaded on first use draws black until it arrives
-  const ready = Promise.all(FACES.map(n => new Promise(res => { const t = faceTex(n); if (t.userData.ready) res(); else { const k = setInterval(() => { if (t.userData.ready || t.image?.complete) { clearInterval(k); res(); } }, 30); setTimeout(() => { clearInterval(k); res(); }, 8000); } })));
+  // every expression starts loading now (a face loaded on first use draws black until it arrives); boot waits only for
+  // the two the first frame can show, each capped, so one slow image never holds the curtain
+  FACES.forEach(n => faceTex(n));
+  const ready = Promise.all(['neutral', 'sleep'].map(n => Promise.race([faceTex(n).userData.loaded, new Promise(r => setTimeout(r, 4000))])));
   const gltf = await new GLTFLoader().loadAsync('/media/man/man.glb');
   const root = gltf.scene;
   const tee = T.teeTex(); tee.wrapS = tee.wrapT = THREE.RepeatWrapping;

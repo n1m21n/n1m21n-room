@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mesh, toon, shared } from './look.js';
+import { batch } from './batch.js';
 import { PAL, skyTex } from './textures.js';
 import { istNow } from './routine.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
@@ -597,6 +598,7 @@ export function buildCity({ solid, embed = null }) {
   const sky = new THREE.Mesh(new THREE.SphereGeometry(52, 24, 14), skyMat);
   sky.material.side = THREE.BackSide; sky.position.set(LX, 0, CITY.z); sky.userData.phys = 'none'; if (!embed) g.add(sky);
 
+  const statics = new THREE.Group();
   for (const b of buckets.values()) {
     const list = b.list.some(x => !x.index) ? b.list.map(x => (x.index ? x.toNonIndexed() : x)) : b.list;
     for (const x of list) { if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.normal) x.computeVertexNormals(); }
@@ -604,8 +606,11 @@ export function buildCity({ solid, embed = null }) {
     if (!geo) continue;
     const opts = { mat: b.mat, matAxis: b.matAxis, shade: b.shade, unlit: b.unlit, ink: b.inkW === false || b.inkW === 'false' ? false : b.inkW };
     const m = opts.ink ? mesh(geo, b.col, opts) : new THREE.Mesh(geo, toon(b.col, opts));
-    m.userData.phys = 'none'; g.add(m);
+    statics.add(m);
   }
+  // every colour bucket into a few per-vertex-colour meshes (batch.js): ~200 draw calls (x3 with ink) down to a handful
+  batch(statics, { cell: 1000 });
+  for (const m of [...statics.children]) { m.userData.phys = 'none'; g.add(m); }
 
   // ---- laundry (live)
   for (const L of laundryLines) {
@@ -633,23 +638,25 @@ export function buildCity({ solid, embed = null }) {
     { seed: 79, o: { age: 'kid', carry: 'none', dress: 'tee' }, speed: 1.3 },
   ];
   const LANES = [-0.9, 1.0, -0.3, 1.4, 0.4, -1.3, 0.9];
-  loadCrowdBase().then(base => {
-    CAST.forEach((c, i) => {
+  // the lane's people arrive one per frame-ish, so building the old gali never stalls a frame for all of them
+  const pause = () => new Promise(r => setTimeout(r, 16));
+  loadCrowdBase().then(async base => {
+    for (const [i, c] of CAST.entries()) { await pause();
       const p = makePerson(base, genPerson(c.seed, c.o)); g.add(p.g);
       const z = 30 + i * 3.1, lane = LANES[i];
       p.g.position.set(LX + lane, 0, z);
       P.push({ p, kind: 'walk', speed: c.speed * (p.P.gait.speed / 1.1), dir: i % 2 ? 1 : -1, lane, off: 0, ph: i * 1.3, pause: 0, nod: 0, nodded: false, z0: 29.6, z1: 50.6, phone: p.P.carry === 'phone' });
-    });
-    const wallah = makePerson(base, genPerson(101, { fem: false, age: 'mid', dress: 'kurta', top: '#F4F1E8', carry: 'none', hair: 'crop' }));
+    }
+    await pause(); const wallah = makePerson(base, genPerson(101, { fem: false, age: 'mid', dress: 'kurta', top: '#F4F1E8', carry: 'none', hair: 'crop' }));
     wallah.g.position.set(WX + 0.35, 0, cz - 0.3); wallah.g.rotation.y = Math.PI / 2; g.add(wallah.g);
     P.push({ p: wallah, kind: 'stir' });
-    const sipper = makePerson(base, genPerson(202, { carry: 'cup', dress: 'tee', age: 'young' }));
+    await pause(); const sipper = makePerson(base, genPerson(202, { carry: 'cup', dress: 'tee', age: 'young' }));
     sipper.sit(0.42); sipper.g.position.set(stools[1][0], 0, stools[1][1]); sipper.g.rotation.y = -Math.PI / 2 - 0.3; g.add(sipper.g);
     P.push({ p: sipper, kind: 'sip', ph: 0 });
-    const reader = makePerson(base, genPerson(303, { fem: false, age: 'old', carry: 'paper', dress: 'kurta' }));
+    await pause(); const reader = makePerson(base, genPerson(303, { fem: false, age: 'old', carry: 'paper', dress: 'kurta' }));
     reader.sit(0.42); reader.g.position.set(EX - 1.2, 0, rec.z + 0.2); reader.g.rotation.y = -Math.PI / 2; g.add(reader.g);
     P.push({ p: reader, kind: 'read', ph: 0 });
-    const rider = makePerson(base, genPerson(404, { fem: false, age: 'young', hair: 'cap', carry: 'none', dress: 'tee' }));
+    await pause(); const rider = makePerson(base, genPerson(404, { fem: false, age: 'young', hair: 'cap', carry: 'none', dress: 'tee' }));
     rider.sit(0.62); rider.g.position.z = -0.1;
     rider.set('upperarmL', 0.9, 0, 0.1); rider.set('upperarmR', 0.9, 0, -0.1); rider.set('forearmL', 0.3); rider.set('forearmR', 0.3);
     traffic.find(t => !t.auto)?.v.add(rider.g);

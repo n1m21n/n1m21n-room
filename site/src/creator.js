@@ -396,7 +396,9 @@ const EXPR = {
 };
 
 // ================================================================ the face painter
-export const FACE_PX = 512;
+export let FACE_PX = 512;
+// the open world paints faces at 256 px: people are small there, and painting (the warps above all) costs by the pixel
+export const setFacePx = n => { FACE_PX = n; };
 const C = { cream: '#FBF6F1', lid: '#E4DCE8', ink: '#0A0A0A', white: '#FFFFFF', navy: '#1E1A6E' };
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const css = (a, al) => al == null ? `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))})` : `rgba(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))},${al})`;

@@ -6,9 +6,9 @@
 //   world x = i * PX + local x, world z = j * PZ + local z;  street centre line at local z = 0
 import * as THREE from 'three';
 import { rng, childSeed } from '../world/seed.js';
-import { box, at, tiledBox, bake, canvasTex, tmat } from '../world/parts.js';
+import { box, at, tiledBox, bake, bakeSteps, canvasTex, tmat } from '../world/parts.js';
 import { finish } from '../world/finishes.js';
-import { planStreet, buildStreet, planLane } from '../world/kits/street.js';
+import { planStreet, buildStreet, buildStreetSteps, runSteps, planLane } from '../world/kits/street.js';
 import { planBuilding } from '../world/kits/buildings.js';
 import { planShop } from '../world/kits/shops.js';
 import { planVehicle } from '../world/kits/vehicles.js';
@@ -189,12 +189,16 @@ function yards(g, p) {
   g.add(o);
 }
 
-export function buildCityFull(p, world, { night = false } = {}) {
-  const g = buildStreet(p.st, { skyline: false, ext: CW / 2, walkExt: ZW, night });
+export function buildCityFull(p, world, o) { return runSteps(buildCityFullSteps(p, world, o)); }
+export function* buildCityFullSteps(p, world, { night = false } = {}) {
+  const g = yield* buildStreetSteps(p.st, { skyline: false, ext: CW / 2, walkExt: ZW, night });
+  yield 'cross';
   const extra = new THREE.Group();
   crossRoad(extra, p, planChunk(world, p.i + 1, p.j).zone === 'city' ? planChunk(world, p.i + 1, p.j) : null);
+  yield 'yards';
   if (!p.edge) yards(extra, p);
-  g.add(bake(extra)); extra.traverse(o => o.geometry?.dispose());
+  yield 'extrabake';
+  g.add(yield* bakeSteps(extra)); extra.traverse(o => o.geometry?.dispose());
   return g;
 }
 

@@ -4,7 +4,7 @@
 // Buildings are baked (facade only); the furniture is baked into one group too. solids = [x0, z0, x1, z1] footprints.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, ball, at, tiledBox, bake, canvasTex, geoPart } from '../parts.js';
+import { box, cyl, ball, at, tiledBox, bake, bakeSteps, canvasTex, geoPart } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planBuilding, buildBuilding } from './buildings.js';
 import { planShop, buildShop } from './shops.js';
@@ -272,12 +272,12 @@ const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (
 export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3), chai, chabutra };
 
 // the overhead spans of a gali, built between the two faces on the real (bent) ground
-function buildSpans(st, ground, lights = []) {
+function* buildSpans(st, ground, lights = []) {
   const sh = st.shape, E = st.spans.edge, P = (x, z, y) => { const m = sh ? mapPt(sh, x, z) : { x, z, y: 0 }; return new THREE.Vector3(m.x, y + m.y + 0.15, m.z); };
   for (const q of st.spans) {
-    const r = rng(q.seed);
+    yield 'span'; const r = rng(q.seed);
     for (let w = 0; w < q.n; w++) {
-      const a = P(q.x + w * 0.12, -E, q.yN - w * 0.1), b = P(q.x + q.dx + w * 0.1, E, q.yS - w * 0.12), mid = a.clone().lerp(b, 0.5); mid.y -= q.sag * 2;
+      if (w) yield 'wire'; const a = P(q.x + w * 0.12, -E, q.yN - w * 0.1), b = P(q.x + q.dx + w * 0.1, E, q.yS - w * 0.12), mid = a.clone().lerp(b, 0.5); mid.y -= q.sag * 2;
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       ground.add(geoPart(new THREE.TubeGeometry(curve, 14, q.kind === 'wires' ? 0.012 : 0.008, 5), q.kind === 'wires' ? '#1A1626' : '#3A3646', { mat: 'rubber', ink: false }));
       if (q.kind === 'wires') continue;
@@ -341,7 +341,11 @@ function skyline(st, ground, E, night) {
     }
 }
 
-export function buildStreet(st, opts = {}) {
+// built in steps (a generator yielding between pieces), so the open world can spread one street over many frames instead
+// of freezing for the whole street; buildStreet runs every step at once
+export const runSteps = gen => { let r; while (!(r = gen.next()).done); return r.value; };
+export function buildStreet(st, opts = {}) { return runSteps(buildStreetSteps(st, opts)); }
+export function* buildStreetSteps(st, opts = {}) {
   const grp = new THREE.Group(); grp.name = `street:${st.kind}:${st.seed}`;
   const { L, road, walk, look } = st, solids = [];
   const ground = new THREE.Group(), E = opts.ext ?? (opts.skyline === false ? 4 : 26), EW = opts.walkExt ?? E;   // how far road (E) and walks (EW) run past the ends
@@ -379,7 +383,9 @@ export function buildStreet(st, opts = {}) {
     const m = q.kind === 'crack' ? box(q.w, 0.006, 0.025, '#4A4458', { mat: 'paving', ink: false }) : box(q.w, 0.006, q.d, tone(look.walk, q.kind === 'stain' ? -0.22 : (q.w > 1.2 ? 0.12 : -0.1)), { mat: 'paving', ink: false });
     m.position.set(q.x, 0.152, q.z); m.rotation.y = q.ry; WG.add(m);
   }
-  for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = bake(G); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
+  yield 'details';
+  for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = yield* bakeSteps(G); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
+  yield 'groundbake';
   // plinths: a lot on a slope stands level on its high side; the low side shows a plinth, a set-back lot gets a raised
   // forecourt (an otla) the width of its front, the way shops lift their floor off the street
   for (const lot of st.lots) {
@@ -389,7 +395,9 @@ export function buildStreet(st, opts = {}) {
     ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
   }
   const fr = rng(childSeed(st.seed, 'make')), lights = ground.userData.lights = [];   // Block N: night light sources, street-local
+  let nIt = 0;
   for (const it of st.items) {
+    if (++nIt % 2 === 0) yield 'items';
     const g = MAKE[it.id](rng(it.seed), look, it), m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
     g.position.set(m.x, 0.15 + m.y, m.z); g.rotation.y = (it.ry || 0) + m.ry; if (it.id === 'lamp' && it.lean) g.rotation.z = it.lean; ground.add(g);
     if (it.id === 'lamp') {                                             // the light sits at the lamp's glowing part, if it is on
@@ -403,6 +411,7 @@ export function buildStreet(st, opts = {}) {
   }
   // awnings on ground-floor fronts
   for (const lot of st.lots) {
+    yield 'shops';
     const sz = lot.side === 'N' ? -1 : 1, ry = lot.side === 'N' ? 0 : Math.PI, wx = bx => lot.x + (lot.side === 'N' ? bx : -bx);
     for (const sh of lot.shops) {                                       // shopfronts, each with a chance of an awning under its sign
       const w = sh.x1 - sh.x0 + 0.1, g = buildShop(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
@@ -415,14 +424,17 @@ export function buildStreet(st, opts = {}) {
     const aw = awning(fr.child('aw' + lot.side + lot.i), Math.min(lot.w - 0.6, fr.range(2.4, 4.5)));
     aw.position.set(lot.x + fr.range(-0.2, 0.2) * (lot.w - 4), 0.15 + (lot.y || 0), lot.zf ?? sz * st.front); aw.rotation.y = ry; ground.add(aw);
   }
-  if (st.spans?.length) buildSpans(st, ground, lights);
+  if (st.spans?.length) yield* buildSpans(st, ground, lights);
   if (opts.skyline !== false) skyline(st, ground, E, !!opts.night);
-  grp.add(bake(ground)); ground.traverse(o => o.geometry?.dispose());
+  yield 'spans';
+  grp.add(yield* bakeSteps(ground)); ground.traverse(o => o.geometry?.dispose());
   // buildings, each baked on its own (a far one can be swapped for interiors when someone walks in)
+  yield 'streetbake';
   for (const lot of st.lots) {
     const bg = buildBuilding(lot.b, { interiors: 'none', night: opts.night, shopCols: lot.shops.map(s => s.ci) });
     bg.position.set(lot.x, 0.15 + (lot.y || 0), lot.z); bg.rotation.y = lot.ry; bg.userData.lot = lot; grp.add(bg);
     solids.push([lot.x - lot.w / 2, lot.z - lot.d / 2, lot.x + lot.w / 2, lot.z + lot.d / 2]);
+    yield 'building';
   }
   const H = Math.max(...st.lots.map(l => l.b.height));
   grp.userData = { street: st, solids, W: L, D: 2 * (st.front + 11), H };
