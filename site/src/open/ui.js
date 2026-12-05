@@ -13,7 +13,8 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
   const chrome = $('div', 'chrome');
   const sign = $('span', 'sign', '<i class="dot"></i><span class="lbl"></span>');
   const clock = $('span', 'pill clock', '<svg viewBox="0 0 20 20"><circle cx="10" cy="10" r="8.2"/><line class="hh" x1="10" y1="10" x2="10" y2="5.6"/><line class="mh" x1="10" y1="10" x2="10" y2="3.4"/><circle class="pin" cx="10" cy="10" r="1.3"/></svg><span></span>');
-  const left = $('div', 'lt'); left.append(sign, clock);
+  const home = $('a', 'pill home', 'the room'); home.href = '/'; home.style.textDecoration = 'none'; home.style.pointerEvents = 'auto';
+  const left = $('div', 'lt'); left.append(home, sign, clock);
   // top right: the purse
   const wallet = $('span', 'pill wallet', '<i class="coin"></i><b></b><small></small>');
   const right = $('div', 'rt'); right.append(wallet);

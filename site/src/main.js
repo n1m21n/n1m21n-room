@@ -805,12 +805,15 @@ function hudPlace(w) {
 function placesMenu(open = $('places').hidden) {
   const m = $('places'), b = $('where'); m.hidden = !open; b.setAttribute('aria-expanded', open);
   if (!open) return;
-  const here = whereAmI(player.pos);
-  m.replaceChildren(...PLACES().map(p => {
+  const home = PLACES()[0];
+  // two places only: the room (the house, its halls, nature and the lane all count as the room) and the open world
+  const MENU = [{ name: 'the room', dot: home.dot, at: home.at, heading: home.heading }, { name: 'the world', dot: PAL.orange, href: '/world' }];
+  const here = 'the room';
+  m.replaceChildren(...MENU.map(p => {
     const e = document.createElement('button'); e.setAttribute('role', 'menuitem'); if (p.name === here) e.className = 'here';
     e.innerHTML = `<i class="dot" style="background:${p.dot}"></i><span></span>${p.name === here ? '<small>you are here</small>' : ''}`;
     e.querySelector('span').textContent = p.short || p.name;
-    e.onclick = () => { placesMenu(false); if (p.name === here) return; portals.jump(p.at[0], p.at[1], p.heading ?? player.st.heading); };   // picked rooms are jumped to, never walked to
+    e.onclick = () => { placesMenu(false); if (p.href) { location.href = p.href; return; } if (whereAmI(player.pos) === home.name) return; portals.jump(p.at[0], p.at[1], p.heading ?? player.st.heading); };   // picked rooms are jumped to, never walked to
     return e;
   }));
   m.querySelector('button')?.focus({ preventScroll: true });
