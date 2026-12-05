@@ -14,7 +14,7 @@ import { toon, addInk, mesh, hullGeometry } from './look.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
-  pickPart, headMorph, morphGeometry, morphEar, hairGeometry, paintFace } from './creator.js';
+  pickPart, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
 import { relaxHands } from './acts.js';
 
 // ---------------------------------------------------------------- seeded random
@@ -57,10 +57,12 @@ export function genPerson(seed, o = {}) {
   // the body: its own sub-seed, a factor model over ANSUR measures (body.js); pin with o.body = { type: 'heavy', fat: 1 }
   const B = genBody(rng(seed * 31 + 10), fem, age, o.body || {}), hb = headFromBody(B);
   const body = part('body', BODY, 1), head0 = part('head', HEAD_SHAPES, 2), eyes = part('eyes', EYE_SHAPES, 3);
-  const brows = part('brows', BROW_SHAPES, 4), nose = part('nose', NOSE_SHAPES, 5), mouth = part('mouth', MOUTH_SHAPES, 6);
+  const brows = part('brows', BROW_SHAPES, 4), nose = part('nose', NOSE_SHAPES, 5);
+  let mouth = part('mouth', MOUTH_SHAPES, 6);
   let hair = part('hair', HAIR_STYLES, 7);
   if (everyday && !o.hair && (hair.cover === 'turban' || hair.cover === 'topi')) hair = pickPart(rng(seed * 31 + 7), 'hair', HAIR_STYLES, fem, age, rng(seed * 31 + 9).pick(fem ? ['bob', 'long', 'ponytail', 'wavy', 'bun'] : ['crop', 'sidepart', 'buzz', 'curly', 'cap']));
   const rr = rng(seed * 31 + 8);
+  if (everyday && !o.mouth && mouth.shape === 'spiral') mouth = pickPart(rng(seed * 31 + 6), 'mouth', MOUTH_SHAPES, fem, age, rng(seed * 31 + 11).pick(fem ? ['lips', 'line', 'small'] : ['line', 'small', 'wide']));   // the coil is his alone
   const head = { ...head0 }; if (!o.head || typeof o.head === 'string') for (const k in hb) head[k] = (head[k] || 0) + hb[k];
   eyes.iris = rr.pick(IRIS);
   if (age === 'kid') { eyes.gap = (eyes.gap || 0) - 8; }
@@ -285,7 +287,7 @@ function makePerson0(baseScene, P) {
   for (const o of meshes) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}];
     // the head shape is real geometry: face, ears and his hair all ride the same field
-    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
+    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
     let hull = null;
     if (bp && BODY_MESHES.has(name) && o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
       const names = o.skeleton.bones.map(b => b.name);

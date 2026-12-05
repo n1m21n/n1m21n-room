@@ -180,6 +180,73 @@ export function morphGeometry(geo, fn) {
   return geo;
 }
 
+// the front of his head is a coarse sphere (about 2.6 cm between vertices): too coarse to carry a nose or lips. Split the
+// face's triangles twice (red-green, so no cracks), new points on the curved surface (Phong: the edge midpoint pulled onto
+// both ends' tangent planes). Done once per shared geometry, cloned per person.
+const _refined = new WeakMap();
+// first split: the face; second: only the nose, lips and chin, where the relief bends fastest
+const LEVELS = [(x, y, z) => z > 0.06 && y > 1.48 && y < 1.72 && Math.abs(x) < 0.12, (x, y, z) => z > 0.1 && y > 1.49 && y < 1.69 && Math.abs(x) < 0.045];
+export function refineFront(geo) {
+  let g = _refined.get(geo);
+  if (!g) { g = geo; for (const sel of LEVELS) g = splitOnce(g, sel); _refined.set(geo, g); }
+  return g.clone();
+}
+function splitOnce(geo, sel) {
+  const P = geo.attributes.position, N = geo.attributes.normal, n0 = P.count;
+  const idx = geo.index ? Array.from(geo.index.array) : Array.from({ length: n0 }, (_, i) => i), nT = idx.length / 3;
+  // one key per point in space: seams duplicate vertices, but a split must agree on both sides
+  const pk = new Array(n0), sn = new Map();
+  for (let i = 0; i < n0; i++) {
+    pk[i] = `${P.getX(i).toFixed(5)},${P.getY(i).toFixed(5)},${P.getZ(i).toFixed(5)}`;
+    const a = sn.get(pk[i]) || [0, 0, 0]; if (N) { a[0] += N.getX(i); a[1] += N.getY(i); a[2] += N.getZ(i); } sn.set(pk[i], a);
+  }
+  const ek = (a, b) => pk[a] < pk[b] ? pk[a] + '|' + pk[b] : pk[b] + '|' + pk[a];
+  const split = new Set();
+  for (let t = 0; t < nT; t++) {
+    const [a, b, c] = idx.slice(t * 3, t * 3 + 3);
+    const cx = (P.getX(a) + P.getX(b) + P.getX(c)) / 3, cy = (P.getY(a) + P.getY(b) + P.getY(c)) / 3, cz = (P.getZ(a) + P.getZ(b) + P.getZ(c)) / 3;
+    if (sel(cx, cy, cz)) { split.add(ek(a, b)); split.add(ek(b, c)); split.add(ek(c, a)); }
+  }
+  for (let changed = true; changed;) {                         // a triangle with two split edges splits all three
+    changed = false;
+    for (let t = 0; t < nT; t++) {
+      const [a, b, c] = idx.slice(t * 3, t * 3 + 3), e = [ek(a, b), ek(b, c), ek(c, a)], s = e.filter(k => split.has(k)).length;
+      if (s === 2) { e.forEach(k => split.add(k)); changed = true; }
+    }
+  }
+  const names = Object.keys(geo.attributes), data = names.map(n => Array.from(geo.attributes[n].array));
+  const size = names.map(n => geo.attributes[n].itemSize), copyA = names.map(n => /skin/.test(n));
+  const mids = new Map(), q = new THREE.Vector3(), pa = new THREE.Vector3(), pb = new THREE.Vector3(), na = new THREE.Vector3(), nb = new THREE.Vector3();
+  const smooth = (i, v) => { const s = sn.get(pk[i]); return v.set(s[0], s[1], s[2]).normalize(); };
+  const mid = (a, b) => {
+    const k = a < b ? a + '_' + b : b + '_' + a; if (mids.has(k)) return mids.get(k);
+    const jp = names.indexOf('position'), id = data[jp].length / 3;
+    names.forEach((n, j) => { const s = size[j], D = data[j]; for (let c = 0; c < s; c++) D.push(copyA[j] ? D[a * s + c] : (D[a * s + c] + D[b * s + c]) / 2); });
+    pa.fromBufferAttribute(P, a); pb.fromBufferAttribute(P, b); q.addVectors(pa, pb).multiplyScalar(0.5);
+    if (N) {                                                    // Phong: project onto each end's tangent plane, average
+      smooth(a, na); smooth(b, nb);
+      const da = q.clone().sub(pa).dot(na), db = q.clone().sub(pb).dot(nb);
+      q.sub(na.clone().multiplyScalar(da * 0.5)).sub(nb.clone().multiplyScalar(db * 0.5));
+      const jn = names.indexOf('normal'); na.add(nb).normalize(); data[jn].splice(id * 3, 3, na.x, na.y, na.z);
+    }
+    data[jp].splice(id * 3, 3, q.x, q.y, q.z);
+    mids.set(k, id); return id;
+  };
+  const out = [];
+  for (let t = 0; t < nT; t++) {
+    const [a, b, c] = idx.slice(t * 3, t * 3 + 3), sab = split.has(ek(a, b)), sbc = split.has(ek(b, c)), sca = split.has(ek(c, a));
+    if (sab && sbc && sca) { const ab = mid(a, b), bc = mid(b, c), ca = mid(c, a); out.push(a, ab, ca, ab, b, bc, ca, bc, c, ab, bc, ca); }
+    else if (sab) { const m = mid(a, b); out.push(a, m, c, m, b, c); }
+    else if (sbc) { const m = mid(b, c); out.push(a, b, m, a, m, c); }
+    else if (sca) { const m = mid(c, a); out.push(a, b, m, m, b, c); }
+    else out.push(a, b, c);
+  }
+  const g = new THREE.BufferGeometry();
+  names.forEach((n, j) => { const A = geo.attributes[n]; g.setAttribute(n, new THREE.BufferAttribute(new A.array.constructor(data[j]), A.itemSize, A.normalized)); });
+  g.setIndex(out); g.userData = { ...geo.userData }; g.computeBoundingBox(); g.computeBoundingSphere();
+  return g;
+}
+
 // ears: ride the field at their centre, then size / stick out about it
 export function morphEar(geo, fn, E) {
   geo.computeBoundingBox(); const c = geo.boundingBox.getCenter(new THREE.Vector3()), c2 = c.clone(); fn(c2);
@@ -302,7 +369,7 @@ const EXPR = {
 export const FACE_PX = 512;
 const C = { cream: '#FBF6F1', lid: '#E4DCE8', ink: '#0A0A0A', white: '#FFFFFF', navy: '#1E1A6E' };
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
-const css = a => `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))})`;
+const css = (a, al) => al == null ? `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))})` : `rgba(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))},${al})`;
 
 export function paintFace(P, expr) {
   const X = EXPR[expr] || EXPR.neutral, cv = document.createElement('canvas'); cv.width = cv.height = FACE_PX;
@@ -402,6 +469,7 @@ function brows(g, P, X) {
 
 // his nose: a pink wedge from the brow to the tip, inked down one side and hooked round the wing, a nostril blob
 function nose(g, P, sk) {
+  if (P.body?.B) return noseSoft(g, P, sk);
   const N = P.nose, W = N.w, L = N.len, By = 700, Tx = 545, Ty = By - L, hk = N.hook;
   g.fillStyle = css(sk.map((v, k) => v * [0.97, 0.8, 0.84][k]));
   g.beginPath(); g.moveTo(Tx - 12, Ty);
@@ -415,6 +483,15 @@ function nose(g, P, sk) {
   g.quadraticCurveTo(Tx + W * 0.62 * hk, By + 4, Tx + W * 0.05, By + 6); g.stroke();
   g.lineWidth = 8; g.beginPath(); g.moveTo(Tx - W * 0.55, By - 48); g.quadraticCurveTo(Tx - W * 0.3, By - 18, Tx - W * 0.1, By - 22); g.stroke();
   g.fillStyle = C.ink; g.beginPath(); g.ellipse(Tx - W * 0.08, By - 24, 15, 10, 0, 0, Math.PI * 2); g.fill();
+}
+
+// a nose in relief (body.js faceField) only needs a warm tip and two nostrils under it; the light draws the rest
+function noseSoft(g, P, sk) {
+  const W = P.nose.w || 60, gr = g.createRadialGradient(512, 664, 4, 512, 664, 46);
+  gr.addColorStop(0, css(sk.map((v, k) => v * [1, 0.86, 0.88][k]), 0.55)); gr.addColorStop(1, css(sk, 0));
+  g.fillStyle = gr; g.beginPath(); g.arc(512, 664, 46, 0, Math.PI * 2); g.fill();
+  g.fillStyle = css(sk.map(v => v * 0.42));
+  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(512 + sd * (10 + W * 0.08), 699, 8, 4.5, sd * 0.35, 0, Math.PI * 2); g.fill(); }
 }
 
 function mouth(g, P, X) {

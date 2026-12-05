@@ -191,13 +191,27 @@ export function fieldFrom(p) {
 }
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// the face: nose and lips stand out of his flat face by the ANSUR protrusion, jaw and cheeks follow width
+// the face in relief (people group hero, research/open-world/design/refs/people.md): a nose that grows out from between the
+// eyes to a rounded tip with a wing each side, a brow ridge over shallow sockets, cheekbones, two lips and a chin, all
+// placed on the painted features (eyes y 1.671, nose base 1.571, mouth 1.544 in his model space). Sizes from the ANSUR face
+// measures; his head is about 1.4 times a real one, so the nose stands out about 2.5 cm.
 export function faceField(B) {
-  const z = B.z, nose = 0.006 + 0.0035 * z.noseProtrusion, nl = 1 + z.noseLength * 0.08, nw = 1 + z.noseBreadth * 0.1, lip = 0.0035 + 0.0012 * z.lipLength;
+  const z = B.z, np = 1 + 0.22 * z.noseProtrusion, nl = 1 + z.noseLength * 0.08, nw = 1 + z.noseBreadth * 0.1, lp = 1 + 0.25 * z.lipLength;
+  const tipY = 1.668 - 0.084 * nl;
   return v => {
-    if (v.z < 0.1) return;
-    const fr = sm(v.z, 0.1, 0.14);
-    v.z += nose * gau(v.x / nw, v.y - 1.582, 0.018, 0.026 * nl) * fr + lip * gau(v.x, v.y - 1.543, 0.03, 0.01) * fr;
+    if (v.z < 0.07) return;
+    const fr = sm(v.z, 0.07, 0.12), x = v.x, ax = Math.abs(x), y = v.y;
+    const t = clamp((1.668 - y) / (1.668 - tipY), 0, 1), sx = (0.0075 + 0.0065 * t) * nw;
+    const ridge = (0.003 + 0.017 * t ** 1.3) * np * Math.exp(-((x / sx) ** 2)) * sm(y, tipY - 0.006, tipY + 0.01) * (1 - sm(y, 1.665, 1.682));
+    const tip = 0.021 * np * gau(x / nw, y - (tipY - 0.001), 0.0135, 0.0115);
+    const wings = 0.008 * gau(ax - 0.0175 * nw, y - (tipY - 0.007), 0.0085, 0.0085);
+    const face = 0.007 * gau(ax - 0.058, y - 1.697, 0.042, 0.011)        // brow ridge
+      - 0.006 * gau(ax - 0.074, y - 1.667, 0.026, 0.018)                   // eye sockets
+      + 0.008 * gau(ax - 0.088, y - 1.622, 0.03, 0.022)                   // cheekbones
+      + lp * (0.0085 * gau(x, y - 1.551, 0.03, 0.0085) + 0.0075 * gau(x, y - 1.537, 0.026, 0.0075))   // upper, lower lip
+      - 0.004 * gau(x, y - 1.521, 0.03, 0.007)                             // the dent under the lip
+      + 0.011 * gau(x, y - 1.501, 0.032, 0.015);                          // chin
+    v.z += ((ridge + tip + Math.sqrt((ridge - tip) ** 2 + 9e-6)) / 2 + wings + face) * fr;   // a soft max: no crease where ridge meets tip
   };
 }
 // head-shape nudges from the face measures, added to the creator's head preset
