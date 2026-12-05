@@ -4,6 +4,23 @@
 import * as THREE from 'three';
 
 const e = new THREE.Euler(), q = new THREE.Quaternion();
+const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Vector3(), _f = new THREE.Vector3(), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion();
+// two bones (thigh, shin) turned so the end (foot) reaches t, world space; a few CCD passes, knee kept bending forward
+function reach2(b1, b2, end, t) {
+  for (let it = 0; it < 6; it++) {
+    for (const b of [b2, b1]) {
+      b.updateWorldMatrix(true, true);
+      b.getWorldPosition(_a); end.getWorldPosition(_f);
+      _f.sub(_a); _t.copy(t).sub(_a);
+      if (_f.lengthSq() < 1e-8 || _t.lengthSq() < 1e-8) continue;
+      _qw.setFromUnitVectors(_f.normalize(), _t.normalize());
+      b.parent.getWorldQuaternion(_qp); b.getWorldQuaternion(q);
+      b.quaternion.copy(_qp.invert().multiply(_qw.multiply(q)));
+    }
+    end.getWorldPosition(_f); if (_f.distanceToSquared(t) < 1e-6) break;
+  }
+  b1.updateWorldMatrix(true, true);
+}
 export function rig(bones, root, h = 1) {
   const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
@@ -28,6 +45,25 @@ export function rig(bones, root, h = 1) {
       set('chest', 0.02 + run * 0.06, -s * 0.08 * a, 0);
       set('neck', -run * 0.12); set('head', -run * 0.08, s * 0.1 * a, 0);
       root.position.y = -Math.abs(s) * (0.025 + run * 0.03) * a * h;
+    },
+    // feet on uneven ground (plan 11 P1.3): after the pose, each foot's own ground (probe(x, z, yFrom) -> y) against the
+    // ground under his body (base); the hips drop to the lower foot (up to 0.3 m) and each leg bends to its own ground.
+    // Flat ground: nothing changes. Returns the hip drop.
+    feet(probe, base) {
+      const off = {}; let lo = 0;
+      both(sd => {
+        const f = bones['foot' + sd]; if (!f) return;
+        f.updateWorldMatrix(true, false); f.getWorldPosition(_b);
+        const g = probe(_b.x, _b.z, base + 0.5); off[sd] = THREE.MathUtils.clamp((g ?? base) - base, -0.3, 0.45); lo = Math.min(lo, off[sd]);
+      });
+      const drop = -lo;
+      if (drop > 0.005) { root.position.y -= drop; root.updateWorldMatrix(true, true); }
+      both(sd => {
+        const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !s2 || !f || off[sd] == null) return;
+        const dy = off[sd] + drop; if (Math.abs(dy) < 0.01) return;
+        f.getWorldPosition(_b); _b.y += dy; reach2(t, s2, f, _b);
+      });
+      return drop;
     },
     // in the air: knees up, arms out
     jump(k) {

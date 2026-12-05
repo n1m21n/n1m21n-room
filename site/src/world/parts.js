@@ -29,13 +29,14 @@ const NOVCOL = typeof location !== 'undefined' && /[?&]nobatch/.test(location.se
 export function tmat(color, o = {}) {
   const k = `${color}|${o.mat || ''}|${o.matAxis || 'x'}|${o.matScale || 1}|${o.unlit ? 1 : 0}|${o.map ? o.map.uuid : ''}|${o.shade ?? 0.5}`;
   let m = MATS.get(k);
-  if (!m) { m = toon(color, o); MATS.set(k, m); MATS_SET.add(m); }
+  if (!m) { m = toon(color, o); m.userData.key = k; MATS.set(k, m); MATS_SET.add(m); }
   return m;
 }
 export const materialCount = () => MATS.size;
 
 function part(geo, color, o = {}, hull = null) {
   const m = new THREE.Mesh(geo, o.own ? toon(color, o) : tmat(color, o));
+  if (o.mat === 'leaf') m.userData.phys = 'none';                       // foliage: walked through, no collision box
   if (o.ink !== false) addInk(m, o.ink || 0.01, { hull: hull?.() });
   if (globalThis.__matScan) m.userData.site = new Error().stack;
   return m;
@@ -109,12 +110,103 @@ function* mergeSteps(geos, add) {
     yield 'merge'; const part = geos.slice(i, j), g = mergeGeometries(part); part.forEach(x => x.dispose()); add(g); i = j;
   }
 }
-export function bake(group) { const it = bakeSteps(group); let r; while (!(r = it.next()).done); return r.value; }
+export function bake(group, o) { const it = bakeSteps(group, o); let r; while (!(r = it.next()).done); return r.value; }
+// Collision boxes (plan 11 P1.1): every solid part leaves its bounding box, turned and scaled with it, in the baked
+// group's frame: out.boxes = [cx, cy, cz, ax, ay, az, bx, by, bz, cx2, cy2, cz2, flags, ...] (a centre and the three
+// half-axis vectors, BOX_N floats a box). The drawn mesh merges into a few big ones; the boxes keep the parts apart, so
+// what he stands on and bumps into is the part he sees. A baked group baked again hands its boxes on (a merged mesh's
+// own box would be the whole street). Ground layers ({ ground: true }) leave none: groundAt is the ground there.
+// flags: 1 = not a step (furniture, street furniture: he bumps into a bench, he doesn't walk up it)
+export const BOX_N = 13;
+// a geometry's boxes in its own frame, worked out once per geometry: a primitive or a small piece is its bounding box; a
+// built or merged one (a row of shutters, a banner run, a fruit pile) is split into its connected pieces, each a box
+// turned along its own long axes (PCA), so a sloped awning is a thin tilted slab, not a block of air under it
+const GEO_BOXES = new WeakMap(), PRIM = /^(Box|Cylinder|Sphere|Cone|Capsule|Circle|Plane|Ring|Octahedron|Icosahedron|Dodecahedron|Tetrahedron)Geometry$/;
+function geoBoxes(geo) {
+  let r = GEO_BOXES.get(geo); if (r) return r;
+  if (!geo.boundingBox) geo.computeBoundingBox();
+  const b = geo.boundingBox; r = [];
+  if (b.isEmpty()) { GEO_BOXES.set(geo, r); return r; }
+  const aabb = (x0, y0, z0, x1, y1, z1) => r.push((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, 0, 0, 0, (y1 - y0) / 2, 0, 0, 0, (z1 - z0) / 2);
+  const P = geo.attributes.position, big = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+  if (PRIM.test(geo.type) || big < 0.8 || !P || P.count > 60000) { aabb(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); GEO_BOXES.set(geo, r); return r; }
+  // weld by position, union the corners of every triangle
+  const n = P.count, id = new Int32Array(n), weld = new Map(), up = [];
+  const find = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
+  for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 500) + ',' + Math.round(P.getY(i) * 500) + ',' + Math.round(P.getZ(i) * 500); let w = weld.get(k); if (w === undefined) { w = up.length; up.push(w); weld.set(k, w); } id[i] = w; }
+  const I = geo.index, tri = I ? I.count : n;
+  for (let t = 0; t + 2 < tri; t += 3) { const a = find(id[I ? I.getX(t) : t]); for (let c = 1; c < 3; c++) { const e = find(id[I ? I.getX(t + c) : t + c]); if (e !== a) up[e] = a; } }
+  // per piece: mean and covariance over its welded corners
+  const comp = new Map(), seen = new Uint8Array(up.length), V = [];
+  for (let i = 0; i < n; i++) {
+    const w = id[i]; if (seen[w]) continue; seen[w] = 1;
+    const root = find(w); let c = comp.get(root); if (!c) comp.set(root, c = { s: new Float64Array(9), k: 0, v: [] });
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), S = c.s; c.k++; c.v.push(x, y, z);
+    S[0] += x; S[1] += y; S[2] += z; S[3] += x * x; S[4] += y * y; S[5] += z * z; S[6] += x * y; S[7] += x * z; S[8] += y * z;
+  }
+  if (comp.size > 400) { aabb(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); GEO_BOXES.set(geo, r); return r; }   // a heap of grains: one box
+  for (const c of comp.values()) {
+    const S = c.s, k = c.k, mx = S[0] / k, my = S[1] / k, mz = S[2] / k;
+    const C = [S[3] / k - mx * mx, S[6] / k - mx * my, S[7] / k - mx * mz, S[6] / k - mx * my, S[4] / k - my * my, S[8] / k - my * mz, S[7] / k - mx * mz, S[8] / k - my * mz, S[5] / k - mz * mz];
+    const E = eigen3(C), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < c.v.length; i += 3) for (let a = 0; a < 3; a++) { const d = (c.v[i] - mx) * E[a * 3] + (c.v[i + 1] - my) * E[a * 3 + 1] + (c.v[i + 2] - mz) * E[a * 3 + 2]; if (d < lo[a]) lo[a] = d; if (d > hi[a]) hi[a] = d; }
+    let cx = mx, cy = my, cz = mz; const ax = [];
+    for (let a = 0; a < 3; a++) { const mid = (lo[a] + hi[a]) / 2, h = (hi[a] - lo[a]) / 2; cx += E[a * 3] * mid; cy += E[a * 3 + 1] * mid; cz += E[a * 3 + 2] * mid; ax.push(E[a * 3] * h, E[a * 3 + 1] * h, E[a * 3 + 2] * h); }
+    r.push(cx, cy, cz, ...ax);
+  }
+  GEO_BOXES.set(geo, r); return r;
+}
+// unit eigenvectors of a symmetric 3x3 (Jacobi), as rows; axis-snapped when the piece is already square to its frame
+function eigen3(A) {
+  const a = A.slice(), v = [1, 0, 0, 0, 1, 0, 0, 0, 1];
+  for (let it = 0; it < 24; it++) {
+    let p = 0, q = 1, mx = Math.abs(a[1]);
+    if (Math.abs(a[2]) > mx) { p = 0; q = 2; mx = Math.abs(a[2]); }
+    if (Math.abs(a[5]) > mx) { p = 1; q = 2; mx = Math.abs(a[5]); }
+    if (mx < 1e-10) break;
+    const app = a[p * 4], aqq = a[q * 4], apq = a[p * 3 + q], th = 0.5 * Math.atan2(2 * apq, aqq - app), c = Math.cos(th), s = Math.sin(th);
+    for (let k = 0; k < 3; k++) { const akp = a[k * 3 + p], akq = a[k * 3 + q]; a[k * 3 + p] = c * akp - s * akq; a[k * 3 + q] = s * akp + c * akq; }
+    for (let k = 0; k < 3; k++) { const apk = a[p * 3 + k], aqk = a[q * 3 + k]; a[p * 3 + k] = c * apk - s * aqk; a[q * 3 + k] = s * apk + c * aqk; }
+    for (let k = 0; k < 3; k++) { const vkp = v[k * 3 + p], vkq = v[k * 3 + q]; v[k * 3 + p] = c * vkp - s * vkq; v[k * 3 + q] = s * vkp + c * vkq; }
+  }
+  return [v[0], v[3], v[6], v[1], v[4], v[7], v[2], v[5], v[8]];   // columns of v are the eigenvectors
+}
+function pushBox(out, geo, m, flags) {
+  const L = geoBoxes(geo), e = m.elements;
+  for (let i = 0; i < L.length; i += 12) {
+    const x = L[i], y = L[i + 1], z = L[i + 2], at = out.length;
+    out.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+    let big = 0;
+    for (let k = 3; k < 12; k += 3) { const a = L[i + k], b = L[i + k + 1], c = L[i + k + 2], X = e[0] * a + e[4] * b + e[8] * c, Y = e[1] * a + e[5] * b + e[9] * c, Z = e[2] * a + e[6] * b + e[10] * c; big = Math.max(big, Math.hypot(X, Y, Z)); out.push(X, Y, Z); }
+    if (big < 0.02) { out.length = at; continue; }           // a speck: nothing to bump into
+    out.push(flags);
+  }
+}
+export function moveBoxes(out, src, m) {                      // append src boxes turned by m
+  const e = m.elements;
+  for (let i = 0; i < src.length; i += BOX_N) {
+    const x = src[i], y = src[i + 1], z = src[i + 2];
+    out.push(e[0] * x + e[4] * y + e[8] * z + e[12], e[1] * x + e[5] * y + e[9] * z + e[13], e[2] * x + e[6] * y + e[10] * z + e[14]);
+    for (let k = 3; k < 12; k += 3) { const a = src[i + k], b = src[i + k + 1], c = src[i + k + 2]; out.push(e[0] * a + e[4] * b + e[8] * c, e[1] * a + e[5] * b + e[9] * c, e[2] * a + e[6] * b + e[10] * c); }
+    out.push(src[i + 12]);
+  }
+}
+function boxFlags(o, group) {
+  for (let p = o; p && p !== group; p = p.parent) { const u = p.userData; if (u.phys === 'none') return -1; if (u.kit && !u.flatKit || u.noStep) return 1; }
+  return 0;
+}
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
-export function* bakeSteps(group) {
+export function* bakeSteps(group, { ground = false } = {}) {
   group.updateMatrixWorld(true);
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m = new THREE.Matrix4();
-  const solids = new Map(), hulls = new Map(), keep = [];
+  const solids = new Map(), hulls = new Map(), keep = [], boxes = [], inner = new Set(), mi = new THREE.Matrix4(), names = globalThis.__boxNames ? [] : null;
+  const addBoxes = o => {                                     // o's box, or its baked group's boxes once
+    if (ground) return;
+    for (let p = o.parent; p && p !== group; p = p.parent) if (p.boxes) { if (!inner.has(p)) { inner.add(p); moveBoxes(boxes, p.boxes, mi.multiplyMatrices(inv, p.matrixWorld)); if (names) for (const n of p.boxNames || p.boxes.filter((_, i) => i % BOX_N === 0).map(() => '?')) names.push(n); } return; }
+    const f = boxFlags(o, group); if (f < 0) return;
+    const at = boxes.length; pushBox(boxes, o.geometry, m, f);
+    if (names && boxes.length > at) { const n = [], add = (boxes.length - at) / BOX_N; for (let p = o; p && p !== group; p = p.parent) if (p.name || p.userData.id) n.push(p.name || p.userData.id); const nm = (n.join('<') || '') + '|' + o.geometry.type.replace('Geometry', '') + '|' + (o.material?.userData?.key || o.material?.name || ''); for (let q = 0; q < add; q++) names.push(nm); }   // ?boxes debug
+  };
   const clean = (g, attrs) => {
     let c = g.index ? g.toNonIndexed() : g.clone();
     for (const k of Object.keys(c.attributes)) if (!attrs.includes(k)) c.deleteAttribute(k);
@@ -134,15 +226,15 @@ export function* bakeSteps(group) {
       (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(g);
       continue;
     }
+    m.multiplyMatrices(inv, o.matrixWorld); addBoxes(o);
     if (!MATS_SET.has(o.material)) { keep.push(o); continue; }
-    m.multiplyMatrices(inv, o.matrixWorld);
     const mt = o.material, plain = !mt.uniforms.uMap.value && !mt.transparent && !NOVCOL;
     const g = clean(o.geometry, ['position', 'normal', 'uv']);
     if (plain) xform(batchAttrs(g, mt), m); else xform(g, m);     // plain colours share one per-vertex-colour material
     const key = plain ? 'v' + batchKey(mt) : mt;
     (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [] }).get(key)).geos.push(g);
   }
-  const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData;
+  const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names;
   for (const { mat, geos } of solids.values()) yield* mergeSteps(geos, g => out.add(new THREE.Mesh(g, mat)));
   for (const [k, { mat, geos }] of hulls) {
     const [w, mask] = k.split('|').map(Number);

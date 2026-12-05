@@ -655,6 +655,6 @@ export function makeItem(id, r, c, fixed = {}) {
   const s = { w: fixed.w ?? q(r.span(k.size.w)), d: fixed.d ?? q(r.span(k.size.d)), h: fixed.h ?? q(r.span(k.size.h)) };
   if (k.flat) s.h = k.size.h;
   const g = k.make(r, s, c);
-  g.name = id; g.userData.kit = id; g.userData.size = s; g.userData.use = k.use ? k.use(s) : [];
+  g.name = id; g.userData.kit = id; if (k.flat) g.userData.flatKit = true; g.userData.size = s; g.userData.use = k.use ? k.use(s) : [];
   return { group: g, size: s, kit: k };
 }

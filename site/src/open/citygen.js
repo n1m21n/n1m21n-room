@@ -189,7 +189,7 @@ function* yards(g, p) {
   const st = p.st, z0 = st.road / 2 + st.walk + 4, len = PZ / 2 - z0, yf = finish('concrete', '#B7C49A', '#D8D2C4', p.seed % 997 + 3);
   const yg = new THREE.Group();
   for (const sz of [-1, 1]) yg.add(at(tiledBox(L + 2 * ZW, 0.14, len, yf.tex, yf.tile, { mat: 'concrete', ink: false, seg: [Math.ceil((L + 2 * ZW) / 2), 1, Math.max(1, Math.ceil(len / 3))] }), 0, 0.07, sz * (z0 + len / 2)));
-  const o = yield* bakeSteps(yg); yg.traverse(m => m.geometry?.dispose());
+  const o = yield* bakeSteps(yg, { ground: true }); yg.traverse(m => m.geometry?.dispose());
   if (st.shape) warpGroup(st.shape, o, 'walk');                              // yards follow the street's bend and slope
   g.add(o);
 }

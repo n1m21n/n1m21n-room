@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
+import { makeSolids } from './solids3d.js';
 import { buildBuilding } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
@@ -40,6 +41,7 @@ const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
 // tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
 const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
+if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: name every collision box by its part
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
@@ -179,6 +181,7 @@ function solidsOf(p) {
   return p.solids;
 }
 function dispose(c) {
+  S3.remove(c.p.key); S3.remove(c.p.key + ':parked');
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null;
@@ -191,6 +194,7 @@ function bakeParked(c) {
   const g = new THREE.Group();
   for (const v of list) { const live = buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
   c.parked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.add(c.parked);
+  c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
@@ -337,6 +341,7 @@ function placeChunk(p, lod, g, night, ms) {
     if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   }
+  if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
 }
@@ -387,6 +392,35 @@ function streamPeople(x, z) {
 }
 
 // ------------------------------------------------------------------------------------------------ collision
+const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
+// the body against the boxes (plan 11 P1.2): an upright capsule from a step's height to his head, pushed out sideways;
+// low furniture (flag 1) also stops his shins; the ground is the highest walkable box top within a step, or groundAt
+const STEP_UP = 0.45, BODY_R = 0.3, HEAD_Y = 1.75, WALK_NY = 0.7, _push = { x: 0, z: 0 };
+function bodyPush(p, feet) {
+  for (let it = 0; it < 3; it++) {
+    let n = S3.pushFlat(p.x, p.z, feet + STEP_UP, feet + HEAD_Y, BODY_R, _push);
+    if (n) { p.x += _push.x; p.z += _push.z; }
+    const m = S3.pushFlat(p.x, p.z, feet + 0.08, feet + STEP_UP, BODY_R * 0.85, _push, f => f === 1);
+    if (m) { p.x += _push.x; p.z += _push.z; }
+    if (!n && !m) return it > 0;
+  }
+  return true;
+}
+function footGround(x, z, from) {                      // the ground under one foot: groundAt or his floor, or a box top
+  const base = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3);
+  return h && h.n[1] >= WALK_NY ? Math.max(base, h.y) : base;
+}
+const PROBE = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]];
+function boxFloor(x, z, feet, reach, base) {           // the highest box top he can stand on under (x, z), or -Infinity
+  let top = -Infinity;
+  for (const [ox, oz] of PROBE) {
+    const h = S3.down(x + ox, z + oz, reach, base - 0.3);
+    if (!h || h.n[1] < WALK_NY) continue;
+    if (h.flags === 1 && h.y > feet + 0.06) continue;      // furniture: not stepped onto, only stood on if he is already up there
+    if (h.y > top) top = h.y;
+  }
+  return top;
+}
 const loose = [];                                      // vehicles he left lying about: { live, x, z, h }
 function solidsNear(x, z) {
   if (inside) return inside.solids;
@@ -596,12 +630,13 @@ function enter(d, f) {
   });
   const baked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.remove(g);
   baked.position.copy(g.position); baked.rotation.copy(g.rotation); scene.add(baked);
+  baked.updateMatrixWorld(true); S3.add('inside', baked); S3.only('inside');   // inside: his floor's walls, furniture, slabs
   const s = lot.ry ? -1 : 1, rect = [c.p.x + lot.x - lot.w / 2, c.p.z + lot.z - lot.d / 2, c.p.x + lot.x + lot.w / 2, c.p.z + lot.z + lot.d / 2];
-  inside = { c, lot, f, g: baked, solids, rect, y0, facade, door: d };
+  inside = { c, lot, f, g: baked, solids, rect, y0, yg: 0.15 + (lot.y || 0), facade, door: d };
   const door = doorOf(lot);
   if (f === 0 && !H.inFromStairs) { H.pos.set(c.p.x + door.x, y0, c.p.z + door.z - s * 1.7); H.yaw = s > 0 ? Math.PI : 0; }
   if (f === 0 && d.shop && !H.inFromStairs) { const sd = shopDoorOf(lot, d.shop), w = toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); setupShop(d, y0); }
-  H.pos.y = y0; H.onGround = true; H.vy = 0;
+  if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
   cam.want = 9; cam.pitch = Math.max(cam.pitch, 0.95);
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
@@ -622,6 +657,7 @@ function stairs(dir) {
 function leave() {
   dropShop();
   scene.remove(inside.g); inside.g.traverse(m => m.geometry?.dispose());
+  S3.remove('inside'); S3.only(null);
   if (inside.facade) inside.facade.visible = true;
   inside = null; cam.want = 5.2; cam.pitch = 0.32; audio.fx('door'); say('outside');
 }
@@ -709,16 +745,23 @@ function walkStep(dt) {
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   const p = H.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw)), H.speed * dt);
-  if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z));
+  if (BUG !== 'wall') { collide(p, 0.3, solidsNear(p.x, p.z)); bodyPush(p, H.pos.y); }
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
     const [x0, z0, x1, z1] = inside.rect;
     if (inside.f === 0 && (p.x < x0 - 0.2 || p.x > x1 + 0.2 || p.z < z0 - 0.2 || p.z > z1 + 0.2)) { H.pos.x = p.x; H.pos.z = p.z; leave(); return { moving, run }; }
     if (inside.f > 0) { p.x = THREE.MathUtils.clamp(p.x, x0 + 0.3, x1 - 0.3); p.z = THREE.MathUtils.clamp(p.z, z0 + 0.3, z1 - 0.3); }
+    // plan 11 P1.4: the flights are real steps; past half a floor up or down he is on the next floor, which is built
+    // around him where he stands (the floor above his own is cut away, the ones below stay)
+    const FH = inside.lot.b.FH, nf = H.pos.y > inside.y0 + FH * 0.5 + 0.05 ? inside.f + 1 : H.pos.y < inside.y0 - FH * 0.5 + 0.05 ? inside.f - 1 : inside.f;
+    if (nf !== inside.f && nf >= 0 && nf < inside.lot.b.floors) { H.onFlight = true; H.inFromStairs = true; const k = { x: p.x, z: p.z }; enter(inside.door, nf); H.onFlight = false; p.x = k.x; p.z = k.z; }
   }
   H.pos.x = p.x; H.pos.z = p.z;
   // height: the ground (or this floor), gravity, the sea
-  const gy = inside ? inside.y0 : groundAt(WORLD, H.pos.x, H.pos.z);
+  const base = inside ? inside.yg : groundAt(WORLD, H.pos.x, H.pos.z), feet = H.pos.y;   // indoors the slabs and steps are boxes; yg is the ground floor
+  const reach = H.onGround ? feet + STEP_UP : feet + Math.max(0, H.vy * dt) + 0.05;
+  const gy = Math.max(base, boxFloor(H.pos.x, H.pos.z, feet, reach, base));
+  if (!H.onGround && H.vy > 0 && S3.ray({ x: H.pos.x, y: feet + 1.2, z: H.pos.z }, { x: 0, y: 1, z: 0 }, HEAD_Y - 1.2 + H.vy * dt)) H.vy = 0;   // head on a ceiling
   const wasSwim = H.swim; H.swim = !inside && gy < SEA_Y - 0.6;
   if (H.swim && !wasSwim) { audio.fx('splash'); H.move = null; H.crawl = false; }
   const floorY = H.swim ? SEA_Y : gy;
@@ -738,7 +781,10 @@ function walkStep(dt) {
     else if (H.move === 'box') { const before = Math.floor(H.moveT * 1.2); R.box(H.moveT * 1.2 * Math.PI * 2); if (Math.floor((H.moveT + dt) * 1.2 * 3) !== Math.floor(H.moveT * 1.2 * 3) && before % 1 === 0 && Math.random() < 0.5) audio.fx('punch'); }
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
-  } else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
+  } else {
+    R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt);
+    if (BUG !== 'sink') { hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }   // plan 11 P1.3: each foot on its own ground (walk sets every leg bone and the root height each frame)
+  }
   return { moving, run };
 }
 let idleT = 0;
@@ -1129,7 +1175,7 @@ const world = window.world = {
   sound: () => audio.report(),
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, THREE, H, life, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, THREE, H, life, chunks, solids3d: S3, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },

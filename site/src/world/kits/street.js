@@ -411,7 +411,7 @@ export function* buildStreetSteps(st, opts = {}) {
     m.position.set(q.x, 0.152, q.z); m.rotation.y = q.ry; WG.add(m);
   }
   yield 'details';
-  for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = yield* bakeSteps(G); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
+  for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = yield* bakeSteps(G, { ground: true }); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
   yield 'groundbake';
   // plinths: a lot on a slope stands level on its high side; the low side shows a plinth, a set-back lot gets a raised
   // forecourt (an otla) the width of its front, the way shops lift their floor off the street
@@ -426,6 +426,7 @@ export function* buildStreetSteps(st, opts = {}) {
     if (due()) yield 'items';
     let g = MAKE[it.id](rng(it.seed), look, it); if (typeof g.next === 'function') g = yield* g;   // some items build in steps
     const m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
+    if (['bench', 'bin', 'stall', 'bollard', 'chai'].includes(it.id)) g.userData.noStep = true;   // bumped into, not walked up
     g.position.set(m.x, 0.15 + m.y, m.z); g.rotation.y = (it.ry || 0) + m.ry; if (it.id === 'lamp' && it.lean) g.rotation.z = it.lean; ground.add(g);
     if (it.id === 'lamp') {                                             // the light sits at the lamp's glowing part, if it is on
       g.updateMatrixWorld(true); let q = null;

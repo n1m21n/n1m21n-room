@@ -202,6 +202,8 @@ The first audit fills these out. The seed rules show the grain.
 | B. three-mesh-bvh capsule controller | Capsule against BVHs of the real render meshes (the library's character-movement example) | <ul><li>Small.</li><li>The real geometry is the collider: what you see is what you stand on.</li></ul> | <ul><li>Every mesh needs a BVH, which costs build time.</li><li>We write step-up, slopes and snapping ourselves.</li></ul> | If render meshes are too detailed, build simple collider meshes per kit |
 | C. Extend today's 2D boxes + `groundAt` | Add stair and kerb heights to `groundAt` and box heights to the solids | <ul><li>No dependency.</li><li>Smallest change.</li></ul> | <ul><li>Every new prop needs a hand-made rule.</li><li>Furniture and roofs stay special cases.</li><li>Exactly how we got here.</li></ul> | Only if A and B both fail the frame budget |
 
+**Chosen in P1.1 (2026-12-05): D, our own box world, not A.** Measured before choosing: a full city chunk draws about 2.2 million triangles, too many for Rapier trimesh colliders or BVHs on every chunk, and a Rapier heightfield can't hold the exact kerb step. Instead, every solid part keeps its bounding box at bake time (a primitive's own box; a merged mesh split into its connected pieces, each turned to its own axes), and `groundAt` stays the exact ground. The controller is ours: an upright capsule pushed out sideways, step-up 0.45 m, walkable up to 45°, the highest box top within a step as the floor. Measured: about 11,800 boxes per full chunk, 2,000 queries in 5 ms. No dependency, deterministic, and what he stands on is the part he sees. Code: `site/src/open/solids3d.js`, `site/src/world/parts.js` (`geoBoxes`). A remains the fallback if box shapes prove too coarse.
+
 **IK:** our own two-bone solver on the existing rig (`open/rig.js`), driven by raycasts into the collider world. No library needed.
 
 **Interiors:** stairs become real geometry with colliders. Floor changes become walking. The cutaway hides only floors above his own. The camera stays the normal follow camera indoors and pulls in on walls.
@@ -227,7 +229,7 @@ Closes D1, D2, D4, D5 and D6. Fixes all five screenshots.
 
 | Step | What | Done when |
 | --- | --- | --- |
-| P1.1 | Collider world (option A): ground, kerbs, stairs, ramps, roofs, furniture, vehicles; streamed per chunk | Bone probe finds no walkable surface without a collider |
+| P1.1 | Collider world (chosen: our own box world, see §9): ground, kerbs, stairs, ramps, roofs, furniture, vehicles; streamed per chunk | Bone probe finds no walkable surface without a collider |
 | P1.2 | Capsule controller: step-up, slopes, snap, coyote time, landing; speeds from the footage sheet | D1 rules pass |
 | P1.3 | Foot and hand IK, hip drop; riding, sitting and crawl poses on IK targets | Penetration 0 frames over 3 cm |
 | P1.4 | Real stairs and free-spot landings; door transitions; cutaway above his floor only | Landing inside 0 of 200; teleports 0 |
