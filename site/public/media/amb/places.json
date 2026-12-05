@@ -1,0 +1,55 @@
+{
+  "_": "Which recordings each place plays (site/src/open/audio.js). beds: looping layers, one name picked per place from pool (same street, same loop); g: level. shots: one-shots every [a, b] seconds, panned. steps: footstep sets per surface. Files: tools/ambience.py. Indian recordings are on the gali only.",
+  "beds": {
+    "main": [{ "pool": ["main_a", "main_b", "main_c", "main_d"], "g": 0.7 }, { "pool": ["crowd"], "g": 0.18 }],
+    "market": [{ "pool": ["market_a", "market_b", "market_c", "market_d"], "g": 0.7 }, { "pool": ["main_d", "main_a"], "g": 0.2 }],
+    "lane": [{ "pool": ["side_a", "side_b", "side_c"], "g": 0.75 }, { "pool": ["park_a", "park_b"], "g": 0.25 }, { "pool": ["kids"], "g": 0.1 }],
+    "gali": [{ "pool": ["gali_a", "gali_b", "gali_c", "gali_d", "gali_e"], "g": 0.6 }, { "pool": ["gali_mkt_a", "gali_mkt_b", "gali_mkt_c", "gali_mkt_d"], "g": 0.45 }, { "pool": ["crows"], "g": 0.15 }],
+    "morning": [{ "pool": ["morning_a", "morning_b"], "g": 0.45 }],
+    "main_night": [{ "pool": ["night_a", "night_b"], "g": 0.7 }],
+    "market_night": [{ "pool": ["night_a", "night_c"], "g": 0.65 }, { "pool": ["crowd"], "g": 0.1 }],
+    "lane_night": [{ "pool": ["night_c"], "g": 0.5 }, { "pool": ["crickets_city"], "g": 0.45 }],
+    "gali_night": [{ "pool": ["gali_night"], "g": 0.7 }],
+    "beach": [{ "pool": ["waves_a", "waves_b"], "g": 0.75 }, { "pool": ["wind_beach"], "g": 0.3 }],
+    "sea": [{ "pool": ["waves_rough"], "g": 0.6 }, { "pool": ["wind_beach"], "g": 0.35 }],
+    "jungle": [{ "pool": ["jungle_a", "forest"], "g": 0.7 }, { "pool": ["cicadas"], "g": 0.25 }],
+    "jungle_night": [{ "pool": ["jungle_night", "jungle_dark"], "g": 0.75 }, { "pool": ["crickets"], "g": 0.3 }],
+    "country": [{ "pool": ["meadow", "country", "wheat"], "g": 0.7 }, { "pool": ["wind_trees"], "g": 0.3 }],
+    "country_night": [{ "pool": ["crickets"], "g": 0.6 }, { "pool": ["wind_trees"], "g": 0.2 }],
+    "shop_cafe": [{ "pool": ["cafe_a", "cafe_b"], "g": 0.6 }, { "pool": ["cafe_kitchen"], "g": 0.3 }],
+    "shop_cafe_night": [{ "pool": ["bar"], "g": 0.6 }, { "pool": ["cafe_kitchen"], "g": 0.2 }],
+    "shop_grocery": [{ "pool": ["grocery_a", "grocery_b"], "g": 0.6 }],
+    "shop_kiosk": [{ "pool": ["grocery_a"], "g": 0.45 }],
+    "shop_clothes": [{ "pool": ["clothes_a", "clothes_b"], "g": 0.5 }, { "pool": ["room"], "g": 0.3 }],
+    "shop_records": [{ "pool": ["vinyl_a", "vinyl_b"], "g": 0.45 }, { "pool": ["room"], "g": 0.3 }],
+    "home": [{ "pool": ["fan_a", "fan_b"], "g": 0.45 }, { "pool": ["room"], "g": 0.4 }, { "pool": ["kitchen"], "g": 0.15 }],
+    "rain_out": [{ "pool": ["rain_city", "rain_light"], "g": 0.8 }],
+    "rain_heavy": [{ "pool": ["rain_heavy", "rain_thunder"], "g": 0.85 }],
+    "rain_in": [{ "pool": ["rain_roof", "rain_inside"], "g": 0.6 }]
+  },
+  "shots": {
+    "main": [{ "pool": ["pass_car", "pass_cars", "pass_bus", "pass_truck", "pass_moto", "pass_scooter"], "every": [4, 11], "g": 0.35 }, { "pool": ["horn_a", "horn_b", "horn_c"], "every": [10, 30], "g": 0.12 }],
+    "market": [{ "pool": ["pass_scooter", "pass_car", "pass_moto"], "every": [8, 20], "g": 0.28 }, { "pool": ["bike_bell_a", "bike_bell_b"], "every": [12, 30], "g": 0.15 }],
+    "lane": [{ "pool": ["pass_car", "pass_scooter"], "every": [15, 40], "g": 0.22 }, { "pool": ["dogs"], "every": [25, 70], "g": 0.12 }],
+    "gali": [{ "pool": ["pass_auto", "pass_scooter", "pass_moto"], "every": [6, 16], "g": 0.32 }, { "pool": ["horn_b", "horn_c"], "every": [6, 18], "g": 0.14 }, { "pool": ["bike_bell_a"], "every": [15, 35], "g": 0.15 }, { "pool": ["koel"], "every": [30, 80], "g": 0.12 }],
+    "main_night": [{ "pool": ["pass_car", "pass_moto"], "every": [10, 30], "g": 0.25 }, { "pool": ["dogs"], "every": [30, 80], "g": 0.1 }],
+    "market_night": [{ "pool": ["pass_car", "pass_scooter"], "every": [15, 40], "g": 0.22 }],
+    "lane_night": [{ "pool": ["dogs"], "every": [20, 60], "g": 0.12 }],
+    "gali_night": [{ "pool": ["pass_auto", "pass_scooter"], "every": [15, 40], "g": 0.22 }, { "pool": ["dogs"], "every": [20, 50], "g": 0.12 }],
+    "beach": [{ "pool": ["gull"], "every": [8, 25], "g": 0.18 }],
+    "country": [{ "pool": ["cow", "cows"], "every": [20, 60], "g": 0.18 }],
+    "home_gali": [{ "pool": ["cooker"], "every": [60, 180], "g": 0.15 }],
+    "rain_heavy": [{ "pool": ["thunder"], "every": [20, 60], "g": 0.3 }]
+  },
+  "steps": {
+    "stone": ["step_concrete", "step_pave"],
+    "sand": ["step_sand", "step_sand2"],
+    "grass": ["step_grass"],
+    "wood": ["step_wood"],
+    "tile": ["step_tile"]
+  },
+  "fx": {
+    "horn_car": ["horn_a"], "horn_bike": ["horn_b", "horn_c"], "bell": ["bike_bell_a", "bike_bell_b"], "shop_door": ["door_bell"], "till": ["till"]
+  },
+  "tour": ["main", "market", "lane", "gali", "main_night", "gali_night", "shop_cafe", "shop_records", "home", "beach", "jungle", "jungle_night", "country", "rain_out"]
+}

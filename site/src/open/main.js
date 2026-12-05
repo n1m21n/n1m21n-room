@@ -407,7 +407,7 @@ function onKey(code) {
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
   if (code === 'KeyQ' && inside) stairs(-1);
-  if (code === 'KeyH' && ride) audio.fx(ride.live.ride === 'bicycle' ? 'bell' : 'horn');
+  if (code === 'KeyH' && ride) audio.fx(ride.live.ride === 'bicycle' ? 'bell' : 'horn', { ride: ride.live.ride });
   if (code === 'KeyC' && !ride && !inside?.busy) { H.crawl = !H.crawl; H.move = null; }
   if (code === 'Space' && !ride && H.onGround && !H.swim && !H.crawl) { H.vy = 4.6; H.onGround = false; H.move = null; audio.fx('jump'); }
   const mv = MOVES.find(m => 'Digit' + m.key === code);
@@ -598,7 +598,7 @@ function setupShop(d, y0) {
     const age = ageOf(TOWN, who), k = makePerson(crowdBase, genPerson(hash32(`keeper:${who.id}`), { style: 'everyday', carry: 'none', fem: who.sex === 'f', age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
     const w = at2(P.keeper.x, P.keeper.z); k.g.position.set(w.x, y0, w.z); k.g.rotation.y = lot.ry + P.keeper.ry; scene.add(k.g); k.walk(0, 0); S.keeper = k; S.t = 0;
   }
-  inside.shop = S;
+  inside.shop = S; audio.fx('shop_door');
 }
 function dropShop() {
   const S = inside?.shop; if (!S) return;
@@ -623,7 +623,7 @@ function buy(k) {
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
   for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
   if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
-  audio.fx('reward'); drawShop(`${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}.`);
+  audio.fx('till'); audio.fx('reward'); drawShop(`${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}.`);
 }
 function tickShop(dt) {
   const S = inside?.shop; if (!S) return;
@@ -720,6 +720,15 @@ function nearOf(x, z) {
   const city = Math.max(0, Math.min(1, 1 - Math.max(0, (BEACH_Z0 - 6) < z ? (z - BEACH_Z0 + 6) / 20 : 0))) * (x > (-3.5) * PX ? 1 : Math.max(0, 1 + (x + 3.5 * PX) / 40));
   const sea = THREE.MathUtils.clamp(1 - (SHORE_Z - z) / 45, 0, 1), jungle = THREE.MathUtils.clamp((-3.5 * PX - x) / 30 + 0.5, 0, 1);
   return { city: city * (1 - jungle), sea, jungle };
+}
+// where he is, for the recorded places in audio.js (street kind, chunk, shop or flat); cached per chunk
+let sndAt = { k: null };
+function soundPlace(x, z) {
+  const [i, j] = chunkOf(x, z), k = `${i},${j}`;
+  if (sndAt.k !== k) { const p = planChunk(WORLD, i, j), st = p.oldGali ? 'gali' : p.st?.kind; sndAt = { k, zone: p.zone, street: ['main', 'market', 'gali'].includes(st) ? st : 'lane' }; }
+  const c = inside?.c?.p, ist = c ? (c.oldGali ? 'gali' : c.st?.kind) : null;
+  return { zone: sndAt.zone, key: k, street: inside ? (['main', 'market', 'gali'].includes(ist) ? ist : 'lane') : sndAt.street,
+    shop: inside?.shop ? inside.shop.sh.plan.kind : null, place: inside ? (inside.shop ? inside.shop.name : `${c?.key}:${inside.lot.x}:${inside.f}`) : k };
 }
 function surfaceAt(x, z) { if (inside) return 'floor'; const zn = zoneOf(...chunkOf(x, z)); if (H.swim) return 'water'; if (zn === 'beach' && z > BEACH_Z0 + 14) return groundAt(WORLD, x, z) < SEA_Y ? 'water' : 'sand'; if (zn === 'jungle' || zn === 'country') return 'grass'; return 'stone'; }
 function activity(m) {
@@ -873,7 +882,7 @@ function frame() {
   if (res.started) { say(life.label(res.started)); }
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
   const near = nearOf(focus.x, focus.z);
-  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside });
+  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: +(Q.get('rain') ?? 0), ...soundPlace(focus.x, focus.z) });
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   if (BUG) plantBugs();
@@ -917,6 +926,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
+  sound: () => audio.report(),
   ready: false, H, life, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },

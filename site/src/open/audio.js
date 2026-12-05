@@ -2,6 +2,10 @@
 //   city bed (traffic rumble + far horns + chatter hiss), sea (surf swells), jungle (birds, insects, leaves),
 //   engines (pitch follows speed; scooter buzz, motorbike thump, car hum), bicycle freewheel ticks + bell, horn,
 //   footsteps on the surface he is on, door, jump / land, punches, a little beat while he dances.
+// Over that, recorded CC0 places (Freesound, tools/ambience.py -> /media/amb): each place (street kind, shop, home,
+// beach, jungle, fields, rain) has looping bed layers and timed one-shots listed in /media/amb/places.json. Outside
+// beds run on one bus, inside beds on another; indoors the street drops and dulls through the wall. Buffers load when a
+// place first needs them and the least recently used ones are let go. The synth beds stay as a quiet floor under them.
 // main.js calls tick(state) every frame and fx(name) for one-offs. Starts on the first gesture (browser rule).
 const KEY = 'n1m21n-sound';
 export function makeAudio() {
@@ -19,6 +23,7 @@ export function makeAudio() {
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5), leaves: noiseBed('highpass', 3500, 0.6) };
     eng = engine();
+    rec.init();
     for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
   }
   function load(n, i) {
@@ -62,28 +67,120 @@ export function makeAudio() {
   }
   const set = (p, v, k = 0.08) => p.setTargetAtTime(v, now(), k);
 
+
+  // ---------------------------------------------------------------------------------------------- recorded places
+  const AMB = '/media/amb/', KEEP = 18;
+  const hash = t => { let h = 2166136261; for (let i = 0; i < t.length; i++) h = Math.imul(h ^ t.charCodeAt(i), 16777619); return h >>> 0; };
+  const rec = {
+    idx: null, pl: null, cache: new Map(), live: new Map(), shotT: {}, planT: 0, bus: null,
+    init() {
+      const mk = () => { const g = ctx.createGain(), f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 20000; g.connect(f).connect(out); return { g, f }; };
+      this.bus = { out: mk(), in: mk() };
+      Promise.all([fetch(AMB + 'index.json').then(r => r.json()), fetch(AMB + 'places.json').then(r => r.json())])
+        .then(([i, p]) => { this.idx = i; this.pl = p; for (const l of Object.values(p.fx)) for (const n of l) this.get(n); for (const l of Object.values(p.steps)) for (const n of l) this.get(n); })
+        .catch(() => {});
+    },
+    // one name -> its decoded buffers (one for a loop, k for an event set); null until loaded
+    get(n) {
+      const e = this.idx?.[n]; if (!e) return null;
+      let c = this.cache.get(n);
+      if (!c) {
+        c = { bufs: null, t: 0 }; this.cache.set(n, c);
+        const urls = e.loop ? [`${AMB}${n}.mp3`] : Array.from({ length: e.n }, (_, k) => `${AMB}${n}_${k}.mp3`);
+        Promise.all(urls.map(u => fetch(u).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)))).then(b => { c.bufs = b; this.trim(); }).catch(() => this.cache.delete(n));
+      }
+      c.t = now(); return c.bufs;
+    },
+    // let go of the least recently used loops that are not playing (event sets for steps / fx are small, kept)
+    trim() {
+      const loops = [...this.cache].filter(([n, c]) => c.bufs && this.idx[n].loop && ![...this.live.values()].some(l => l.name === n));
+      const over = [...this.cache].filter(([n, c]) => c.bufs && this.idx[n].loop).length - KEEP;
+      loops.sort((a, b) => a[1].t - b[1].t).slice(0, Math.max(0, over)).forEach(([n]) => this.cache.delete(n));
+    },
+    // the places that should sound now, each with a weight and a bus; key seeds which recording a place gets
+    want(s) {
+      const W = [], night = s.night, add = (c, w, bus, key) => { if (w > 0.02 && (this.pl.beds[c] || this.pl.shots[c])) W.push({ c, w, bus, key }); };
+      const st = s.street || 'lane';
+      const town = s.near.city * (s.zone === 'city' || s.inside ? 1 : 0.25);   // fields and beach: the town is far off
+      add(night ? `${st}_night` : st, town, 'out', s.key);
+      if (!night && s.hour >= 5 && s.hour < 9 && st !== 'gali') add('morning', town, 'out', s.key);
+      add(s.zone === 'sea' ? 'sea' : 'beach', s.near.sea, 'out', 'sea');
+      add(night ? 'jungle_night' : 'jungle', s.near.jungle, 'out', 'jungle');
+      add(night ? 'country_night' : 'country', s.zone === 'country' ? 1 - s.near.jungle : 0, 'out', 'country');
+      if (s.rain > 0.02) { add(s.rain > 0.7 ? 'rain_heavy' : 'rain_out', s.rain, 'out', 'rain'); if (s.inside) add('rain_in', s.rain, 'in', 'rain'); }
+      if (s.shop) add(night && this.pl.beds[`shop_${s.shop}_night`] ? `shop_${s.shop}_night` : `shop_${s.shop}`, 1, 'in', s.place);
+      else if (s.inside) { add('home', 1, 'in', s.place); if (s.street === 'gali') add('home_gali', 1, 'in', s.place); }
+      return W.filter(x => x.w > 0.02);
+    },
+    tick(s) {
+      if (!this.pl) return;
+      const k = s.inside ? 1 : 0;
+      set(this.bus.out.g.gain, 1 - 0.8 * k, 0.4); set(this.bus.out.f.frequency, s.inside ? 650 : 20000, 0.3); set(this.bus.in.g.gain, k, 0.4);
+      const W = this.want(s);
+      if ((this.planT -= s.dt) < 0) { this.planT = 0.25; this.plan(W); }
+      for (const x of W) (this.pl.shots[x.c] || []).forEach((sh, i) => {
+        const id = `${x.c}:${i}`; if (this.shotT[id] == null) this.shotT[id] = rnd(0.3, 1) * sh.every[0];
+        if ((this.shotT[id] -= s.dt) > 0) return;
+        this.shotT[id] = rnd(sh.every[0], sh.every[1]);
+        this.play(sh.pool[(Math.random() * sh.pool.length) | 0], sh.g * x.w, this.bus[x.bus].g, rnd(-0.7, 0.7));
+      });
+    },
+    plan(W) {
+      const seen = new Set();
+      for (const x of W) (this.pl.beds[x.c] || []).forEach((l, i) => {
+        const slot = `${x.c}:${i}`, name = l.pool[hash(`${x.key}|${slot}`) % l.pool.length], g = l.g * x.w;
+        seen.add(slot);
+        let v = this.live.get(slot);
+        if (v && v.name !== name) { this.fade(slot, v); v = null; }
+        if (!v) {
+          const b = this.get(name); if (!b) return;
+          const src = ctx.createBufferSource(); src.buffer = b[0]; src.loop = true; src.loopStart = 0; src.loopEnd = Math.min(this.idx[name].loop, b[0].duration);
+          const gn = ctx.createGain(); gn.gain.value = 0; src.connect(gn).connect(this.bus[x.bus].g); src.start(now(), Math.random() * src.loopEnd * 0.9);
+          v = { name, src, gn, g }; this.live.set(slot, v);
+        }
+        this.get(name); v.g = g; set(v.gn.gain, g, 0.8);
+      });
+      for (const [slot, v] of this.live) if (!seen.has(slot)) this.fade(slot, v);
+    },
+    fade(slot, v) { set(v.gn.gain, 0, 0.8); try { v.src.stop(now() + 3.5); } catch { /* */ } this.live.delete(slot); },
+    // one recorded shot (an event set picks one take); false if it is not loaded yet
+    play(n, gain, to = out, pan = 0, rate = 1) {
+      const b = this.get(n); if (!b?.length) return false;
+      const src = ctx.createBufferSource(); src.buffer = b[(Math.random() * b.length) | 0]; src.playbackRate.value = rate * rnd(0.96, 1.04);
+      const g = ctx.createGain(); g.gain.value = gain; const p = ctx.createStereoPanner(); p.pan.value = pan;
+      src.connect(g).connect(p).connect(to); src.start(); return true;
+    },
+    pick(at) { const l = this.pl?.[at[0]]?.[at[1]]; return l ? l[(Math.random() * l.length) | 0] : null; },
+    get playing() { return this.live.size > 0; },
+    report() { return { beds: [...this.live].map(([slot, v]) => ({ slot, name: v.name, g: +v.g.toFixed(2) })), loaded: [...this.cache.values()].filter(c => c.bufs).length, cached: this.cache.size }; },
+  };
+
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   return {
     get muted() { return muted; },
+    report() { return ctx ? { state: ctx.state, ...rec.report() } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85); },
-    // s: { dt, zone, near: {city, sea, jungle} 0..1, night, mode: 'walk'|'ride'|'inside', speed, ride, gas, onGround, surface, moving, dancing, inside }
+    // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
+    //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
       const dt = s.dt, inside = s.inside ? 0.25 : 1;
-      set(beds.city.g.gain, 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));
-      set(beds.chatter.g.gain, 0.012 * s.near.city * inside * (s.night ? 0.3 : 1));
+      rec.tick(s); const syn = rec.playing ? 0.3 : 1;
+      set(beds.city.g.gain, syn * 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));
+      set(beds.chatter.g.gain, syn * 0.012 * s.near.city * inside * (s.night ? 0.3 : 1));
       swellT += dt; const swell = 0.5 + 0.5 * Math.sin(swellT * 0.55) ** 2;
-      set(beds.sea.g.gain, 0.09 * s.near.sea * swell * inside, 0.3); set(beds.sea.fl.frequency, 500 + swell * 900, 0.3);
-      set(beds.leaves.g.gain, 0.012 * s.near.jungle * (0.6 + 0.4 * Math.sin(swellT * 0.3)));
+      set(beds.sea.g.gain, syn * 0.09 * s.near.sea * swell * inside, 0.3); set(beds.sea.fl.frequency, 500 + swell * 900, 0.3);
+      set(beds.leaves.g.gain, syn * 0.012 * s.near.jungle * (0.6 + 0.4 * Math.sin(swellT * 0.3)));
       // birds and insects in the jungle (and a few gulls by the sea, by day)
       if ((birdT -= dt) < 0) {
         birdT = rnd(0.4, 2.2) / Math.max(0.15, s.near.jungle + s.near.sea * 0.3);
-        if (!s.night && s.near.jungle > 0.2) { const f = rnd(1800, 3400), n = 2 + (Math.random() * 4 | 0); for (let k = 0; k < n; k++) tone({ t: now() + k * 0.09, f, f2: f * rnd(0.7, 1.4), gain: 0.025 * s.near.jungle, d: 0.07 }); }
+        if (rec.playing) { /* recorded birds and insects */ }
+        else if (!s.night && s.near.jungle > 0.2) { const f = rnd(1800, 3400), n = 2 + (Math.random() * 4 | 0); for (let k = 0; k < n; k++) tone({ t: now() + k * 0.09, f, f2: f * rnd(0.7, 1.4), gain: 0.025 * s.near.jungle, d: 0.07 }); }
         else if (!s.night && s.near.sea > 0.4 && Math.random() < 0.3) tone({ f: rnd(900, 1200), f2: 700, type: 'triangle', gain: 0.02, d: 0.35 });
         else if (s.night && s.near.jungle > 0.2) for (let k = 0; k < 8; k++) tone({ t: now() + k * 0.035, f: 4200, gain: 0.008, d: 0.02 });
       }
       // far horns in the city
-      if ((hornT -= dt) < 0) { hornT = rnd(5, 14); if (s.near.city > 0.4 && !s.inside) { const f = rnd(330, 440); tone({ f, type: 'square', gain: 0.012, d: rnd(0.15, 0.4) }); } }
+      if ((hornT -= dt) < 0) { hornT = rnd(5, 14); if (s.near.city > 0.4 && !s.inside && !rec.playing) { const f = rnd(330, 440); tone({ f, type: 'square', gain: 0.012, d: rnd(0.15, 0.4) }); } }
       // engine
       const motor = s.mode === 'ride' && s.ride !== 'bicycle';
       if (motor) {
@@ -99,7 +196,9 @@ export function makeAudio() {
         stepT -= dt * (1.6 + s.speed * 0.55);
         if (stepT < 0) {
           stepT = 1;
-          if (s.surface === 'sand') hiss({ f: 900, f2: 500, gain: 0.05, d: 0.09, q: 0.5 });
+          const sf = s.surface === 'floor' ? (s.shop ? 'tile' : 'wood') : s.surface, rs = rec.pl?.steps[sf];
+          if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, out, rnd(-0.15, 0.15))) { /* recorded step */ }
+          else if (s.surface === 'sand') hiss({ f: 900, f2: 500, gain: 0.05, d: 0.09, q: 0.5 });
           else if (s.surface === 'grass') hiss({ f: 2400, f2: 1200, gain: 0.03, d: 0.07, type: 'highpass' });
           else if (s.surface === 'water') hiss({ f: 700, f2: 300, gain: 0.07, d: 0.2, q: 0.4 });
           else if (!take('step', 0.35)) hiss({ f: 1300, gain: 0.05, d: 0.05 });
@@ -114,8 +213,13 @@ export function makeAudio() {
         }
       } else beatN = 0;
     },
-    fx(n) {
+    fx(n, s0 = {}) {
       if (!ctx || ctx.state !== 'running') return;
+      const R = k => { const n2 = rec.pick(['fx', k]); return n2 && rec.play(n2, 0.6); };
+      if (n === 'shop_door') R('shop_door');
+      if (n === 'till') R('till');
+      if (n === 'bell' && R('bell')) return;
+      if (n === 'horn' && R(s0.ride === 'car' ? 'horn_car' : 'horn_bike')) return;
       if (n === 'bell') { tone({ f: 2100, type: 'triangle', gain: 0.07, d: 0.5 }); tone({ t: now() + 0.12, f: 2100, type: 'triangle', gain: 0.06, d: 0.6 }); }
       if (n === 'horn') { tone({ f: 392, type: 'square', gain: 0.05, d: 0.35 }); tone({ f: 494, type: 'square', gain: 0.04, d: 0.35 }); }
       if (n === 'mount') { take('cloth', 0.4) || hiss({ f: 1500, gain: 0.04, d: 0.1 }); }

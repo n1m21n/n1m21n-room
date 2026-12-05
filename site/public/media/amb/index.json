@@ -1,0 +1,287 @@
+{
+"main_a": {
+"loop": 24.0
+},
+"main_b": {
+"loop": 24.0
+},
+"main_c": {
+"loop": 24.0
+},
+"main_d": {
+"loop": 24.0
+},
+"market_a": {
+"loop": 24.0
+},
+"market_b": {
+"loop": 24.0
+},
+"market_c": {
+"loop": 24.0
+},
+"market_d": {
+"loop": 24.0
+},
+"side_a": {
+"loop": 24.0
+},
+"side_b": {
+"loop": 24.0
+},
+"side_c": {
+"loop": 24.0
+},
+"morning_a": {
+"loop": 24.0
+},
+"morning_b": {
+"loop": 24.0
+},
+"night_a": {
+"loop": 24.0
+},
+"night_b": {
+"loop": 24.0
+},
+"night_c": {
+"loop": 24.0
+},
+"crickets_city": {
+"loop": 24.0
+},
+"dogs": {
+"n": 3
+},
+"park_a": {
+"loop": 24.0
+},
+"park_b": {
+"loop": 24.0
+},
+"kids": {
+"loop": 24.0
+},
+"crowd": {
+"loop": 24.0
+},
+"cafe_a": {
+"loop": 24.0
+},
+"cafe_b": {
+"loop": 24.0
+},
+"cafe_kitchen": {
+"loop": 24.0
+},
+"bar": {
+"loop": 24.0
+},
+"grocery_a": {
+"loop": 24.0
+},
+"grocery_b": {
+"loop": 24.0
+},
+"clothes_a": {
+"loop": 24.0
+},
+"clothes_b": {
+"loop": 24.0
+},
+"vinyl_a": {
+"loop": 12.0
+},
+"vinyl_b": {
+"loop": 8.0
+},
+"door_bell": {
+"n": 1
+},
+"till": {
+"n": 1
+},
+"fan_a": {
+"loop": 24.0
+},
+"fan_b": {
+"loop": 10.0
+},
+"kitchen": {
+"loop": 20.0
+},
+"room": {
+"loop": 12.0
+},
+"rain_city": {
+"loop": 24.0
+},
+"rain_heavy": {
+"loop": 24.0
+},
+"rain_light": {
+"loop": 24.0
+},
+"rain_roof": {
+"loop": 24.0
+},
+"rain_inside": {
+"loop": 24.0
+},
+"rain_thunder": {
+"loop": 24.0
+},
+"thunder": {
+"n": 1
+},
+"step_concrete": {
+"n": 8
+},
+"step_pave": {
+"n": 8
+},
+"step_sand": {
+"n": 8
+},
+"step_sand2": {
+"n": 6
+},
+"step_wood": {
+"n": 8
+},
+"step_tile": {
+"n": 8
+},
+"step_grass": {
+"n": 8
+},
+"scooter_loop": {
+"loop": 8.0
+},
+"pass_scooter": {
+"n": 4
+},
+"pass_moto": {
+"n": 1
+},
+"pass_car": {
+"n": 1
+},
+"pass_cars": {
+"n": 3
+},
+"pass_bus": {
+"n": 1
+},
+"pass_truck": {
+"n": 1
+},
+"bike_bell_a": {
+"n": 3
+},
+"bike_bell_b": {
+"n": 2
+},
+"horn_a": {
+"n": 1
+},
+"horn_b": {
+"n": 1
+},
+"horn_c": {
+"n": 2
+},
+"jungle_a": {
+"loop": 24.0
+},
+"jungle_dark": {
+"loop": 24.0
+},
+"jungle_night": {
+"loop": 24.0
+},
+"forest": {
+"loop": 24.0
+},
+"cicadas": {
+"loop": 24.0
+},
+"crickets": {
+"loop": 24.0
+},
+"waves_a": {
+"loop": 24.0
+},
+"waves_b": {
+"loop": 24.0
+},
+"waves_rough": {
+"loop": 24.0
+},
+"wind_beach": {
+"loop": 24.0
+},
+"gull": {
+"n": 4
+},
+"meadow": {
+"loop": 24.0
+},
+"country": {
+"loop": 24.0
+},
+"wheat": {
+"loop": 24.0
+},
+"wind_trees": {
+"loop": 20.0
+},
+"cow": {
+"n": 1
+},
+"cows": {
+"n": 3
+},
+"gali_a": {
+"loop": 24.0
+},
+"gali_b": {
+"loop": 24.0
+},
+"gali_c": {
+"loop": 24.0
+},
+"gali_d": {
+"loop": 24.0
+},
+"gali_e": {
+"loop": 24.0
+},
+"gali_mkt_a": {
+"loop": 24.0
+},
+"gali_mkt_b": {
+"loop": 24.0
+},
+"gali_mkt_c": {
+"loop": 24.0
+},
+"gali_mkt_d": {
+"loop": 24.0
+},
+"pass_auto": {
+"n": 3
+},
+"gali_night": {
+"loop": 24.0
+},
+"cooker": {
+"n": 1
+},
+"koel": {
+"n": 1
+},
+"crows": {
+"loop": 24.0
+}
+}
