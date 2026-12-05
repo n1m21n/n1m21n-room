@@ -30,7 +30,7 @@ It follows the 12-section research format:
 | 1c-9 Sky and light | 🟡 Block D (day) and Block N (night) done 12-05: real sun and sun shadows; moon with phase and soft shadows, 16 nearest lamps (sodium, LED, tube, shop, bulb strings, lit windows) with pools; your pick on `mat-ab-blockD.png` and `mat-ab-blockN.png` pending | design/materials-light-PLAN.md |
 | 1d UI/UX | ⬜ | |
 
-Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); next write plan 08 §8–12 from it.
+Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); plan 08 §8–12 written from it 12-05 (staged build E1–E3 after Block 1; §1–7 + metric amendments in §8h wait for your yes). Next: 1c-1 people.
 
 ---
 
@@ -75,11 +75,11 @@ Order to finish Block 1: M materials → D day light → N night light → peopl
 | 33 | Trees all the same size; light not like sunlight; design from real photos (12-04) | 🔁 sizes vary now; the look is still basic | Block 1 · nature + light |
 | 34 | People visit nature on holidays (12-04) | ✅ outings by day kind, season and household | Block 3 · more activities there |
 | 35 | Enter houses and rooms; shop interiors designed (12-04) | 🟡 | Block 1 |
-| 36 | First principles: people invent currency, beliefs, festivals, marriage, politics; free will (12-04) | ⬜ plan 08 §1–7 | Block 2 |
+| 36 | First principles: people invent currency, beliefs, festivals, marriage, politics; free will (12-04) | ⬜ plan 08 §1–12 written; your yes on §1–7 + §8h pending | Block 2 |
 | 37 | Manufacturing, raw materials on farmland, goods, trade, collections, expiry, waste: a circular economy (12-04) | ⬜ | Block 2 |
 | 38 | Houses built from materials and labour (12-04) | ⬜ | Block 2 + Block 3 (visible sites) |
 | 39 | Test several economic systems; read the effect on everything (12-04) | ⬜ | Block 2 · regimes |
-| 40 | Ground it in research: economics, sociology, evolution, humanities (12-04) | ⬜ research pass proposed | Block 2 · R1–R5 |
+| 40 | Ground it in research: economics, sociology, evolution, humanities (12-04) | ✅ research pass done (R1–R5), plan 08 §8–12 written from it | Block 2 · R1–R5 |
 | 41 | Design is childish, not at the room's level: design each asset one by one from real references, then seed (12-04) | ⬜ | **Block 1, the core** |
 | 42 | Polish UI/UX, assets, elements, characters, inner mind, economy, finance, society, politics, café indoors/outdoors (12-04) | ⬜ | Blocks 1–3 |
 | 43 | Real-world imperfection: curvy, uneven, dead-end, raised roads; uneven pavements and trees; asymmetric buildings and shops; refs from outside (12-04) | ✅ streetshape.js, refs/streets.md | Block 1 · street kit |

@@ -143,7 +143,7 @@ From `node tests/town.mjs --mc=2` on world/street today:
 
 ---
 
-## Research pass (proposed, needs a yes): 5 Sonnet agents in parallel, each writing one file here
+## Research pass (done 2026-12-05): 5 Sonnet agents, one file each in research/R1–R5
 
 | Agent | Question | Fields |
 |---|---|---|
@@ -159,4 +159,142 @@ Each file holds:
 - what to avoid
 - the cheapest version that fits our 300-person, 3-second budget
 
-Sections 8–12 are then written from those files.
+Sections 8–12 below are written from those files.
+
+---
+
+## 8 · Method
+
+### 8a · Physics we write (the only hand-made layer)
+
+| Part | What it is | Source |
+|---|---|---|
+| Goods | about 14 to start: grain, fruit, fish, dried fish, fibre, cloth, clay, brick, timber, stone, lime, pot, tool, fuel. Each has kg per unit, decay per tick, wear class | R1 T6, R2 2b |
+| Recipes | inputs + labour-days + calendar wait + tool → outputs + waste + dissipated kg. Checked at load: input kg = output kg + waste kg + dissipated kg, or the sim throws | R2 2b, 4a |
+| Land | fields, groves, clay pit, quarry, shore: integer stock per patch with regrowth; hauling costs labour per kg per distance step | R2 2c |
+| Bodies | 7 needs (food, shelter, warmth, rest, belonging, status, curiosity) that decay per tick; per-person spread drawn once from the seed | R5 2.1 |
+| Skill | grows with practice (learning by doing), so specialists beat generalists | R1 §3 |
+| Houses | a list of part jobs: foundation, wall lifts (cure wait between lifts), roof, door. Each part waits for delivered materials and a worker | R2 4b, M4 table |
+| Waste | a heap per street. Waste is a good; a recipe that reuses it (shards → grog, rubble → fill, rags → cloth scrap) is recycling. If nobody wants it, the heap grows and can be seen | R2 2c |
+
+Nothing names a currency, trade, price, firm, festival or custom. Those come from people.
+
+### 8b · The mind (identical in every regime)
+
+Three clocks:
+
+| Clock | What runs |
+|---|---|
+| Week | needs decay → urgency (convex, panic below 0.15) → score 6–10 feasible options → take the first in habit order that clears the aspiration, else best + noise; 3 % random exploration → learn from the result (delta rule) |
+| Year | role choice (Roth-Erev on need-utility, not money); copy from 3–5 visible models (kin, neighbours, one prestige-weighted stranger), seeing only houses, clothes, stalls, never ledgers; bonds update |
+| Event | hunger crisis, birth, death, move: rescore at once |
+
+Parameters are the R5 starting values; fit order: need decay (people just survive), then option costs, then aspiration and copy rates. At most 3–5 tuned knobs, never tuned to M2–M7.
+
+### 8c · Exchange: one layer, one settle hook
+
+- Each week a person meets 2 weighted contacts + 1 random (partner list K = 5–8, loyalty +10 % on a trade, −2 % decay).
+- Trade only if both gain. Price = midpoint of the two reservation values in labour-days. Asks and bids move ±3 % on sold-out / unsold, bounded to 0.2×–5× of labour cost.
+- Acceptance weight per good per person (Kiyotaki–Wright): up when a good taken in payment was passed on within 4 ticks, down when it rotted or sat. The starting weight comes from durability and bulk only, never from a named good.
+- `settle(a, b, offerA, offerB)` is the one place a regime changes the rules (section 8e).
+
+### 8d · Ideas (institutions)
+
+- Every institution is one small idea record: kind (convention, price, rite, belief, custom, rule), subject slot (a good, a day, a role, a pair type), action, cost, sanction.
+- Invention: rare mutation, need-driven tries, repeated one-off acts. Target dozens per run, not thousands.
+- Adoption: conformity + prestige + own payoff − cost/wealth, with per-person thresholds. Costly ideas need 2 holders among contacts (complex contagion). Contacts are clustered; no global lookup.
+- Dropping with hysteresis; strength decays without reinforcement. Sanction ladder: gossip → shun → fine → expel, each with a cost to the enforcer.
+- Caps: about 6 active ideas per person, 64 slots in the town. Names come last, from the naming layer, once an idea has followers.
+
+### 8e · Regimes (rule swaps, not separate economies)
+
+| Id | Regime | What changes |
+|---|---|---|
+| R0 | Self-chosen (default) | nothing: the H1 run. Compared as a result, not an arm |
+| R1 | Barter | settle = goods only, double coincidence needed |
+| R2 | Commodity money | one durable good accepted by all (a starting condition; tests money without waiting for it to emerge) |
+| R3 | Ledger currency | integer balances, conserved; credit limit and interest are two numbers (r = 0 covers interest-free) |
+| R3b | Mutual credit | R3 with zero-sum balances, no interest, a credit limit per person |
+| R4 | Gift | no price; give to those in need in the circle; 8-entry gift memory, shame = takes − gives |
+| R5 | Commons | raw patches shared; a yearly quota per source, a monitor chance, a fine |
+| R6 | Plan | a yearly planner with stale, noisy reports sets quotas and rations; firms never close (soft budget) |
+| R7 | Transfer overlay | flat yearly payment from a flat tax on visible wealth; on top of R2 or R3 |
+| R8 | Co-op | a firm flag: output split by hours worked |
+
+Build R1, R2, R3, R7 first (they share the trade code), then R4, R5, R6, R8. Land reform and wealth tax are starting-condition knobs, not regimes. Regimes are named by rule, never by ideology.
+
+### 8f · Time and cost
+
+| Layer | Tick | Estimated cost, 300 people × 60 years |
+|---|---|---|
+| Mind | week | 0.25–0.35 s (R5) |
+| Production and jobs | job events on a day wheel; ageing monthly | 0.4–0.8 s (R2) |
+| Trade | week | about 1 s (R1) |
+| Ideas | year | under 50 ms (R3) |
+| Metrics | year, on snapshots, in the harness only | about 0.1 s |
+| Existing town | | 0.47 s |
+| Total | | about 2.3–2.8 s against the 3 s bar (estimates; measure trade and goods first) |
+
+At 3,000 people: monthly ticks or only people whose needs cross a threshold get scored. The tick length is a parameter from day one.
+
+### 8g · Determinism and conservation
+
+- Typed arrays, integers for goods and money, seeded RNG with one stream per subsystem (common random numbers for paired runs), people shuffled each tick by a seeded Fisher–Yates.
+- Estates: stocks of the dead go to heirs or the heap.
+- Mass balance asserted every simulated year in tests; money balance as today.
+
+### 8h · Changes to section 7 that the research asks for (owner's sign-off, with §1–7)
+
+| Metric | Change | Why |
+|---|---|---|
+| M1 | add a dissipated term (burnt fuel, eaten food, evaporated water) and a "left town" term; recycled is a flow from waste to stock, counted once | without it the first fired brick breaks the balance (R2 §3) |
+| M2 | trade type = a pair of goods with ≥ 20 deals a year by ≥ 5 sellers; medium = ≥ 25 % of deals paid in it, ≥ 50 % of units passed on within 4 ticks, stable 3 years | an operational test fixed before the build (R1 §5) |
+| M3 | price = exchange ratio against a basket, 1 year after minus 1 year before, shock run minus paired control | does not depend on a medium emerging (R1 §5) |
+| M5 | report "unsupported" for firm tails with fewer than 15 firms; add a warning that a 300-person farm town may sit at Gini 0.3–0.5 | small-N honesty (R5 §5) |
+| M6 | paired seeds (30 per regime), paired-difference intervals; pre-registered triple R3 / R4 / R6 on Gini, build time, waste; results set by our own parameters marked "by construction" and not counted; a null regime run twice must overlap everywhere | R4 §5, R5 §5 |
+| M7 | rule = agent-invented idea with a cost, sanction or alternative; spread = > 30 % of living people for ≥ 3 years; variants of the same kind and subject count as one | R3 §5 |
+
+## 9 · Trajectories
+
+| | A · Full physics in one go | B · Staged: goods + minds, then trade, then ideas, then regimes | C · Goods bolted onto today's rulebook |
+|---|---|---|---|
+| What | build 8a–8e together, then test | four stages, each with its own sheet and gate | keep the 22 occupations and 8 firm kinds; add materials and a house queue |
+| Pros | one integration; fastest to a full picture | each stage proves itself (mass balance, then trade, then money, then ideas); failures are local | smallest change; the town keeps working |
+| Cons | when M2 fails, no way to tell which layer broke it | four gates take longer | fails H1 by design: jobs and money stay hand-made |
+| What if trade never starts | debugging everything at once | stage 2 gate catches it; fix acceptance weights and search cost first (R1 §3) | n/a |
+| What if 3 s is blown | late surprise | measured after stage 1 and 2, tick length moved early | n/a |
+| What if no medium emerges | M2 fails, regimes still run | R2 regime tests money as a starting condition; M2 is reported honestly | n/a |
+| Pick | | **B** | |
+
+## 10 · Benchmarking against the baseline
+
+Filled per stage after the build. Each row links to §6 (baseline) and §7 (bar, as amended in 8h).
+
+| Stage | Metrics checked | Result |
+|---|---|---|
+| 1 · Goods, recipes, minds, houses | M1, M4, M8 | not built |
+| 2 · Trade and prices | M2, M3, M5 | not built |
+| 3 · Ideas | M7 | not built |
+| 4 · Regimes and sheets | M6, M9 | not built |
+
+## 11 · Critique
+
+| Weak point | Risk | Answer |
+|---|---|---|
+| Recipe numbers are mostly estimates (R2 marks them est.) | build times and prices reflect our guesses | test signs and orders of magnitude only; M4 comes from the queue, not a tuned constant; replace numbers as sources come |
+| Effect sizes in regime results come from our recipes and decay rates | M6 can pass for reasons the literature doesn't support | literature gives sign and mechanism only; the "by construction" rule and a null regime |
+| 300 people is small | wide bands on mobility, clustering, firm tails | bootstrap bands; "unsupported" below count thresholds |
+| The mind's parameters come from a tradition, not a fit | robotic or starving people | fit in the stated order; read days of 5 people before any metric |
+| Emergence can be fragile (findings on money emergence) | M2 fails in some seeds | log why each failure fails; R2 still lets regime tests run |
+| Gift, plan and family results have the weakest evidence | over-claiming in sheets | each sheet says which effects are strong (cash transfers, microcredit, money in lab) and which are weak (gift, family) |
+| Section 7 is amended after research | moving goalposts | the changes in 8h are measurement fixes, all made before any build, and need the owner's yes with §1–7 |
+
+## 12 · Next steps
+
+- Owner sign-off on §1–7 with the 8h amendments. Nothing is built before that.
+- Then three blocks on their own branches (fewer, bigger chunks):
+  - **E1** stages 1 + 2: goods, recipes, minds, houses, trade, prices. Gate: M1, M2, M3, M4, M5, M8 on 10 seeds, and a sheet of a goods-flow diagram plus 5 people's weeks.
+  - **E2** stage 3: ideas, invention, sanctions, naming. Gate: M7 and an idea life-story sheet.
+  - **E3** stage 4: regimes R1–R8 and the per-regime sheets. Gate: M6 (pre-registered triple) and M9.
+- Ship / iterate / abandon is decided per block from §10, against the bars in §7.
+- Block 1 of the world (people, homes, nature, vehicles, UI) finishes first; E1 starts after it.
