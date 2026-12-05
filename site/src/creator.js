@@ -63,12 +63,14 @@ export const NOSE = {     // len px (bridge to tip), w px at the wings, hook: ho
   roman:    { len: 240, w: 140, hook: 1.45, tip: 0.8 },
   snub:     { len: 140, w: 130, hook: 0.75, tip: 1.4 },
 };
+// w: half width, canvas px. A real mouth is about 0.37 of the cheekbone width (766 px here), so 142 px half; the presets sit
+// around that (small to wide). Eyes stay above real size: his house style, and big eyes read at a distance.
 export const MOUTH = {
   spiral: { w: 100 },          // his: a yellow coil
-  line:   { w: 82 },
-  lips:   { w: 72 },
-  small:  { w: 44 },
-  wide:   { w: 118 },
+  line:   { w: 140 },
+  lips:   { w: 125 },
+  small:  { w: 95 },
+  wide:   { w: 165 },
 };
 export const HAIR = {      // front / side / back: lowest height the hair reaches (-1 chin .. 1 crown); lock: pointed lock length (m)
   his:       { mesh: 'his' },
@@ -392,7 +394,7 @@ export function paintFace(P, expr) {
   }
   if (M.wrinkles) {                                 // smile lines, crow's feet
     g.strokeStyle = css(sk.map(v => v * 0.72)); g.lineWidth = 7;
-    for (const s of [-1, 1]) { g.beginPath(); g.moveTo(512 + s * 120, 640); g.quadraticCurveTo(512 + s * 175, 720, 512 + s * 150, 805); g.stroke();
+    for (const s of [-1, 1]) { g.beginPath(); const mw = P.mouth.w; g.moveTo(512 + s * (mw - 15), 640); g.quadraticCurveTo(512 + s * (mw + 45), 720, 512 + s * (mw + 25), 805); g.stroke();
       const ex = 512 + s * (172 + P.eyes.gap + P.eyes.w + 18); for (const dy of [-14, 6, 26]) { g.beginPath(); g.moveTo(ex, 446 + dy); g.lineTo(ex + s * 30, 446 + dy * 1.6); g.stroke(); } }
   }
   const Q = P.quirk;                                // the one strange part (see strange() below)
@@ -401,10 +403,11 @@ export function paintFace(P, expr) {
   { const E = P.eyes, B = P.brows, sd = Q?.side || 1; strange(g, P, Q?.part === 'brow' && Q, 512 + sd * (172 + E.gap), (E._top ?? 400) - B.lift - 6, E.w * B.len * 1.1 + 60, h => brows(h, P, X, Q?.part === 'brow' && Q.fx === 'bolt' ? sd : 0)); }
   strange(g, P, Q?.part === 'mouth' && Q, 505, 764 + (P.mouth.y || 0), P.mouth.w * 1.35 + 60, h => mouth(h, P, X));
   if (M.tache) {
-    g.fillStyle = g.strokeStyle = hc; const my = 735 + (P.mouth.y || 0);
+    g.fillStyle = g.strokeStyle = hc; const my = 735 + (P.mouth.y || 0), tk = (P.mouth.w + 30) / 112; g.save(); g.translate(505, 0); g.scale(tk, 1); g.translate(-505, 0);
     if (M.tache === 'thin') { g.lineWidth = 12; g.beginPath(); g.moveTo(420, my); g.quadraticCurveTo(505, my - 23, 590, my); g.stroke(); }
     else { g.beginPath(); g.moveTo(400, my + 17); g.quadraticCurveTo(450, my - 35, 505, my - 13); g.quadraticCurveTo(560, my - 35, 610, my + 17); g.quadraticCurveTo(505, my + 7, 400, my + 17); g.fill();
       if (M.tache === 'curl') { g.lineWidth = 12; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(505 + s * 100, my + 15); g.quadraticCurveTo(505 + s * 140, my + 25, 505 + s * 132, my - 13); g.stroke(); } } }
+    g.restore();
   }
   if (M.bindi) { g.fillStyle = M.bindi; g.beginPath(); g.arc(512, 350 + (P.eyes.y || 0), 15, 0, Math.PI * 2); g.fill(); }
   if (M.mole) { g.fillStyle = '#3A1E2A'; g.beginPath(); g.arc(M.mole[0], M.mole[1], 9, 0, Math.PI * 2); g.fill(); }
@@ -494,16 +497,16 @@ function nose(g, P, sk) {
 function noseSoft(g, P, sk) {
   const Q = P.quirk?.part === 'nose' ? P.quirk : null, ox = Q?.fx === 'bent' ? Q.side * Q.amt * 90 : 0, oy = Q?.fx === 'long' ? Q.amt * 22 : 0;
   g.save(); g.translate(ox, oy);
-  const W = P.nose.w || 60, gr = g.createRadialGradient(512, 664, 4, 512, 664, 46);
+  const W = P.nose.w || 60, gr = g.createRadialGradient(512, 664, 4, 512, 664, 58);
   gr.addColorStop(0, css(sk.map((v, k) => v * [1, 0.86, 0.88][k]), 0.55)); gr.addColorStop(1, css(sk, 0));
-  g.fillStyle = gr; g.beginPath(); g.arc(512, 664, 46, 0, Math.PI * 2); g.fill();
+  g.fillStyle = gr; g.beginPath(); g.arc(512, 664, 58, 0, Math.PI * 2); g.fill();
   if (Q?.fx === 'bent') {                            // the bridge drawn along its bend, so a front view reads it
     g.restore(); g.save(); g.strokeStyle = css(sk.map(v => v * 0.55)); g.lineWidth = 10;
     g.beginPath(); g.moveTo(512 - Q.side * 6, 470); g.bezierCurveTo(512, 560, 512 + ox * 0.4, 620, 512 + ox * 0.9, 650); g.stroke(); g.translate(ox, oy);
   }
   if (Q?.fx === 'long') { g.fillStyle = Q.col; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(512, 668, 40, 34, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
   g.fillStyle = css(sk.map(v => v * 0.42));
-  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(512 + sd * (10 + W * 0.08), 699, 8, 4.5, sd * 0.35, 0, Math.PI * 2); g.fill(); }
+  for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(512 + sd * (20 + W * 0.12), 699, 10, 5.5, sd * 0.35, 0, Math.PI * 2); g.fill(); }
   g.restore();
 }
 
@@ -531,7 +534,7 @@ function strange(g, P, Q, cx, cy, R, draw) {
   const L = document.createElement('canvas'); L.width = L.height = g.canvas.width;
   const h = L.getContext('2d'); h.setTransform(g.getTransform()); h.lineCap = 'round'; h.lineJoin = 'round';
   draw(h);
-  if (Q.part === 'mouth') grow(L, cx, cy, 1.7);                                   // a strange mouth is a loud one, like his coil
+  if (Q.part === 'mouth') grow(L, cx, cy, 1.3);                                   // a strange mouth is a loud one, like his coil
   if (Q.part === 'brow' && (Q.fx === 'bolt' || Q.fx === 'coil')) { const at = P.brows._at[Q.side]; mark(h, Q, (at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2 - 18, Math.abs(at[1][0] - at[0][0]) / 2 + 10, P); }
   else if (MARKS.has(Q.fx)) mark(h, Q, cx, cy - 18, 62, P);                           // a mark on the nose tip
   else if (Q.fx === 'echo') echo(L, Q, cx, cy);

@@ -196,23 +196,23 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // placed on the painted features (eyes y 1.671, nose base 1.571, mouth 1.544 in his model space). Sizes from the ANSUR face
 // measures; his head is about 1.4 times a real one, so the nose stands out about 2.5 cm.
 // Q: the person's strange part (creator.js pickQuirk); a 'bent' nose swings to one side, a 'long' one is a beak
-export function faceField(B, Q = null) {
+export function faceField(B, Q = null, mw = 82) {   // mw: painted mouth half width (canvas px), the lips follow it
   const z = B.z, nq = Q?.part === 'nose' ? Q : null, beak = nq?.fx === 'long' ? nq.amt : 0, bend = nq?.fx === 'bent' ? nq.side * nq.amt * 0.052 : 0;
   const np = (1 + 0.22 * z.noseProtrusion) * (1 + 1.6 * beak), nl = (1 + z.noseLength * 0.08) * (1 + 0.2 * beak), nw = 1 + z.noseBreadth * 0.1, lp = 1 + 0.25 * z.lipLength;
-  const tipY = 1.668 - 0.084 * nl;
+  const tipY = 1.668 - 0.084 * nl, lx = Math.max(0.026, mw * 0.452 / 1024 * 0.8);   // lip spread, m
   return v => {
     if (v.z < 0.07) return;
     const fr = sm(v.z, 0.07, 0.12), y = v.y, t = clamp((1.668 - y) / (1.668 - tipY), 0, 1), x = v.x - bend * Math.min(1.2, t * t * 1.1), ax = Math.abs(x);
-    const sx = (0.0075 + 0.0065 * t) * nw;
+    const sx = (0.0095 + 0.0085 * t) * nw;          // nose about a quarter of the face wide at the wings (ANSUR alar / bizygomatic)
     const ridge = (0.003 + 0.017 * t ** 1.3) * np * Math.exp(-((x / sx) ** 2)) * sm(y, tipY - 0.006, tipY + 0.01) * (1 - sm(y, 1.665, 1.682));
-    const tip = 0.021 * np * gau(x / nw, y - (tipY - 0.001), 0.0135, 0.0115);
-    const wings = 0.008 * gau(ax - 0.0175 * nw, y - (tipY - 0.007), 0.0085, 0.0085);
+    const tip = 0.021 * np * gau(x / nw, y - (tipY - 0.001), 0.017, 0.0115);
+    const wings = 0.009 * gau(ax - 0.025 * nw, y - (tipY - 0.007), 0.011, 0.009);
     const X = v.x, AX = Math.abs(X);
     const face = 0.007 * gau(AX - 0.058, y - 1.697, 0.042, 0.011)        // brow ridge
       - 0.006 * gau(AX - 0.074, y - 1.667, 0.026, 0.018)                   // eye sockets
       + 0.008 * gau(AX - 0.088, y - 1.622, 0.03, 0.022)                   // cheekbones
-      + lp * (0.0085 * gau(X, y - 1.551, 0.03, 0.0085) + 0.0075 * gau(X, y - 1.537, 0.026, 0.0075))   // upper, lower lip
-      - 0.004 * gau(X, y - 1.521, 0.03, 0.007)                             // the dent under the lip
+      + lp * (0.0085 * gau(X, y - 1.551, lx, 0.0085) + 0.0075 * gau(X, y - 1.537, lx * 0.87, 0.0075))   // upper, lower lip
+      - 0.004 * gau(X, y - 1.521, lx, 0.007)                             // the dent under the lip
       + 0.011 * gau(X, y - 1.501, 0.032, 0.015);                          // chin
     v.z += ((ridge + tip + Math.sqrt((ridge - tip) ** 2 + 9e-6)) / 2 + wings + face) * fr;   // a soft max: no crease where ridge meets tip
   };

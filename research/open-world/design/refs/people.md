@@ -57,3 +57,17 @@ Cost: +2.8k vertices per person over the old head (+11 %), because the second sp
 - Fix (creator.js headMorph, every crowd head, ears and hair follow): width × (1 − 0.31·t^1.3), t from 0 at y 1.625 to 1 at the chin (1.48). About 0.93 at the cheeks, 0.85 at the mouth, 0.69 under the chin. Depth is left alone so the chin keeps its reach. The neck (4.7 cm half-width) stays inside the chin (5.0 cm).
 - Preset `point` eased from 0.45 to 0.3 so heart, diamond and oval chins don't stack into a spike.
 - Sheet: build-cache/review/sheets/people-faces-jaw-ab.png (before over after, 9 people, 3 angles).
+
+## Face parts in proportion (2026-12-05)
+- Owner: size every face part relative to the face.
+- Measured against cheekbone width (766 canvas px): the eyes were already above real size (his house style, kept), the mouth was about half the real 0.37, and the nose (alar width) about two thirds of the real 0.25.
+- Mouth presets now line 140, lips 125, small 95, wide 165 (half width, px); the relief lips spread with the painted mouth (faceField mw); a strange mouth grows 1.3× (was 1.7×). Tache and smile lines follow the mouth width.
+- Nose relief wings at ±2.5 cm (was 1.75); the painted tip glow and nostrils widened to match.
+- Sheet: people-faces-parts-ab.png.
+
+## Hippie and funky wardrobe, everyone (2026-12-05)
+- Owner: give everyone hippie, funky clothes.
+- Prints (crowd.js teeTex, tileable round the body): tie-dye spiral, paisley, wavy rainbow, daisies, patchwork with stitches, sunburst, liquid; stripe, dots and check kept rare.
+- Garments: tee, kurta, fringe vest, poncho (its own print over the tee, fringe hem), maxi dress, jacket (printed sleeves), saree (lane only). Flares on about 65 % of adults; printed pants on about 30 %; headband 35 %, beads 45 %, a flower in the hair for some women.
+- Fringe and beads are merged into one mesh each.
+- Sheets: people-faces-funky.png, people-faces-funky2.png (`node tests/people-faces.mjs --body`).

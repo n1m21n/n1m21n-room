@@ -1,22 +1,22 @@
 // People group (Block 1c-1): head close-ups of seeded townspeople under the open world's daylight, front and three-quarter,
 // so faces, hair and the head's form can be judged the way a hero still is. Same seeds every run: a before / after sheet.
-//   node tests/people-faces.mjs [--tag=before] [--seeds=1-8] [--angles=0,0.75,1.45] [--quirks=all: one person per strange part]  -> build-cache/review/sheets/people-faces-<tag>.png
+//   node tests/people-faces.mjs [--tag=before] [--seeds=1-8] [--angles=0,0.75,1.45] [--quirks=all: one person per strange part] [--body: whole person, clothes]  -> build-cache/review/sheets/people-faces-<tag>.png
 import { start, run, arg } from './lib/harness.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const OUT = decodeURIComponent(new URL('../../build-cache/review/', import.meta.url).pathname);
-const TAG = arg('tag') || 'now';
+const TAG = arg('tag') || 'now', BODY = process.argv.includes('--body');
 const [s0, s1] = (arg('seeds') || '1-8').split('-').map(Number), ANG = (arg('angles') || '0,0.75').split(',').map(Number), ALLQ = arg('quirks') === 'all';
 run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   page.on('console', m => { if (m.type() === 'error') errs.push(m.text().slice(0, 200)); });
   await page.goto(`${ctx.url}/bench.html?mode=none`);
-  const res = await page.evaluate(async (s0, s1, ANG, ALLQ) => {
+  const res = await page.evaluate(async (s0, s1, ANG, ALLQ, BODY) => {
     const src = await (await fetch('/src/look.js')).text(), THREE = await import(src.match(/from\s*['"]([^'"]*three[^'"]*)['"]/)[1]);
     const { makeCompositor, shared } = await import('/src/look.js');
     const { spawn } = await import('/src/crowd.js');
-    const W = 260, H = 300, cv = document.createElement('canvas'); document.body.appendChild(cv);
+    const W = BODY ? 240 : 260, H = BODY ? 420 : 300, cv = document.createElement('canvas'); document.body.appendChild(cv);
     const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: false, preserveDrawingBuffer: true });
     renderer.setPixelRatio(1); renderer.setSize(W, H); renderer.outputColorSpace = THREE.SRGBColorSpace;
     const comp = makeCompositor(renderer, { samples: 4 });
@@ -29,16 +29,16 @@ run(async () => {
     for (const { s, q } of jobs) {
       const p = await spawn(s, { style: 'everyday', mood: 'neutral', ...(q ? { quirk: q } : {}) }), scene = new THREE.Scene();
       scene.background = new THREE.Color('#8C88AE'); scene.add(p.g); p.walk?.(0, 0); p.g.updateMatrixWorld(true);
-      const hb = p.bones.head; hb.getWorldPosition(v); const c = v.clone().add(new THREE.Vector3(0, 0.06 * (p.S || 1), 0));
-      const row = { seed: s, age: p.P.age, fem: p.P.fem, hair: p.P.hair.style, q: p.P.quirk ? p.P.quirk.part + ' ' + p.P.quirk.fx : '-', img: [] };
+      const hb = p.bones.head; hb.getWorldPosition(v); const c = BODY ? new THREE.Vector3(0, v.y * 0.53, 0) : v.clone().add(new THREE.Vector3(0, 0.06 * (p.S || 1), 0));
+      const C = p.P.clothes, row = { seed: s, age: p.P.age, fem: p.P.fem, hair: p.P.hair.style, q: BODY ? `${C.dress} ${C.pattern}${C.flare ? ' flares' : ''}` : p.P.quirk ? p.P.quirk.part + ' ' + p.P.quirk.fx : '-', img: [] };
       for (const a of ANG) {
-        const d = 1.7 * (p.S || 1); cam.position.set(c.x + Math.sin(a) * d, c.y + 0.03, c.z + Math.cos(a) * d); cam.lookAt(c);
+        const d = (BODY ? 6.2 : 1.7) * (p.S || 1); cam.position.set(c.x + Math.sin(a) * d, c.y + 0.03, c.z + Math.cos(a) * d); cam.lookAt(c);
         comp.render(scene, cam); row.img.push(cv.toDataURL('image/png'));
       }
       out.push(row);
     }
     return out;
-  }, s0, s1, ANG, ALLQ);
+  }, s0, s1, ANG, ALLQ, BODY);
   const dir = OUT + 'people-faces/'; fs.mkdirSync(dir, { recursive: true });
   for (const r of res) r.img.forEach((d, k) => fs.writeFileSync(`${dir}${TAG}-${r.seed}-${k}.png`, Buffer.from(d.split(',')[1], 'base64')));
   fs.writeFileSync(`${dir}${TAG}.json`, JSON.stringify(res.map(({ img, ...r }) => r)));

@@ -3,7 +3,8 @@
 //   face    his expression textures, re-skinned and re-drawn: eye size / spacing / tilt / iris, brows, mouth style,
 //           moustache, beard, bindi, glasses, blush, mole
 //   hair    colour + style (his crop, bald, bun, long, ponytail, cap, turban, topi)
-//   clothes tee pattern + colours, pants, shoes; kurta / saree / dupatta overlays
+//   clothes hippie and funky for everyone: prints (tie-dye, paisley, rainbow, flower, patchwork, sun), tee / kurta / vest /
+//           poncho / maxi / jacket / saree, flares, headband, beads, a flower; shoes
 //   motion  his walk gait (player.js) and his seated pose, on their own bones; blink from face-sleep
 // genPerson(seed, overrides) is deterministic: the same seed is the same person.
 import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
@@ -33,7 +34,8 @@ const SKIN = ['#F7A39F', '#F5B8A8', '#F2B49A', '#EDA486', '#E3967A', '#D98B70', 
 const HAIR = { black: '#1A1438', brown: '#3E2A3A', grey: '#8D8FB8', white: '#E8E6F4', henna: '#B0432E', blue: '#2E3BDB' };
 const CLOTH = ['#E0368F', '#3B2BB0', '#2E3BDB', '#1E1A6E', '#6A4BE0', '#B8B5F0', '#F4F1E8', '#E8263F', '#F29A2E', '#F6E27A',
   '#2AA198', '#1F7A5C', '#7FA6FF', '#C0568E', '#141026', '#E9B23C', '#9AD0C2'];
-const PANTS = ['#3A49C9', '#232A8F', '#141026', '#5A5480', '#B9BCD6', '#1E1A6E', '#6B4E3A', '#2A2440'];
+const PANTS = ['#3A49C9', '#232A8F', '#5A5480', '#B9BCD6', '#6B4E3A', '#C0568E', '#E9B23C', '#2AA198', '#6A4BE0', '#8C5A3C'];
+const FUNK = ['#E0368F', '#F29A2E', '#F6E27A', '#9AD0C2', '#7FA6FF', '#6A4BE0', '#B8B5F0', '#E8263F', '#2AA198', '#C0568E', '#1F7A5C', '#E9B23C', '#3B2BB0', '#F4F1E8'];
 const SHOE = [['#141026', '#E8263F'], ['#F4F1E8', '#3B2BB0'], ['#6B4E3A', '#141026'], ['#E0368F', '#141026'], ['#141026', '#141026'], ['#B8B5F0', '#E0368F']];
 const shadeOf = (hex, k = 0.72) => { const c = new THREE.Color(hex), h = {}; c.getHSL(h); return '#' + new THREE.Color().setHSL((h.h + 0.93) % 1, Math.min(1, h.s * 1.1 + 0.1), h.l * k).getHexString(); };
 
@@ -47,11 +49,13 @@ export function genPerson(seed, o = {}) {
   const hairCol = o.hairCol ?? (age === 'old' ? r.pick([HAIR.grey, HAIR.white, HAIR.henna]) : r.wpick({ [HAIR.black]: 6, [HAIR.brown]: 3, [HAIR.henna]: 0.6, [HAIR.blue]: 0.4 }));
   // style 'everyday': city clothes (tee, jacket, hoodie, coat, dress), no lane dress, no bindi / turban / topi
   const everyday = o.style === 'everyday';
-  const dress = o.dress ?? (everyday
-    ? (fem ? r.wpick({ tee: 3, jacket: 2, hoodie: age === 'old' ? 0.3 : 1.5, dress: 1.6, coat: age === 'old' ? 2 : 0.6 }) : r.wpick({ tee: 4, jacket: 2, hoodie: age === 'old' ? 0.3 : 2, coat: age === 'old' ? 2 : 0.5 }))
-    : (fem ? r.wpick({ saree: age === 'young' ? 1 : 3, kurta: 2.5, dupatta: 2, tee: 1.5 }) : r.wpick({ tee: 4, kurta: age === 'young' ? 1 : 2.5 })));
-  const top = o.top ?? r.pick(CLOTH);
-  let accent = r.pick(CLOTH); if (accent === top) accent = CLOTH[(CLOTH.indexOf(top) + 5) % CLOTH.length];
+  // the town dresses hippie and funky, everyone (owner, 2026-12-05): prints, fringe, ponchos, maxi dresses, flares, beads
+  const dress = o.dress ?? (fem
+    ? r.wpick({ tee: 2, kurta: 2, maxi: 2.2, vest: 1.4, poncho: 1, jacket: 0.8, ...(everyday ? {} : { saree: age === 'young' ? 0.6 : 1.6 }) })
+    : r.wpick({ tee: 3, kurta: 2.4, vest: 2, poncho: 1.2, jacket: 1 }));
+  const top = o.top ?? r.pick(FUNK);
+  let accent = r.pick(FUNK); if (accent === top) accent = FUNK[(FUNK.indexOf(top) + 5) % FUNK.length];
+  let third = r.pick(FUNK); if (third === top || third === accent) third = FUNK[(FUNK.indexOf(third) + 3) % FUNK.length];
   // the creator's parts (each its own sub-seed, so pinning one part never reshuffles the others)
   const part = (k, menu, i) => pickPart(rng(seed * 31 + i), k, menu, fem, age, o[k]);
   // the body: its own sub-seed, a factor model over ANSUR measures (body.js); pin with o.body = { type: 'heavy', fat: 1 }
@@ -93,9 +97,15 @@ export function genPerson(seed, o = {}) {
     },
     face: { mood: o.mood ?? r.pick(['neutral', 'calm', 'content', 'neutral', 'bored', 'curious', 'absorbed']) },
     clothes: {
-      dress, top, accent,
-      pattern: o.pattern ?? r.wpick({ solid: 3, stripe: 2, check: 1, liquid: 1.2, dots: 1, block: 1 }),
-      pants: dress === 'saree' ? accent : dress === 'dress' ? r.pick(['#141026', '#1E1A6E', '#2A2440']) : r.pick(PANTS),
+      dress, top, accent, third,
+      pattern: o.pattern ?? r.wpick({ tiedye: 3, paisley: 2, rainbow: 2, flower: 1.5, patch: 1.4, liquid: 1.4, sun: 1, stripe: 0.8, dots: 0.6, check: 0.4 }),
+      pants: dress === 'saree' ? accent : r.pick(PANTS),
+      flare: dress !== 'saree' && dress !== 'maxi' && age !== 'kid' && r.chance(0.65),                // bell bottoms
+      pantsPat: dress !== 'saree' && dress !== 'maxi' && r.chance(0.3) ? r.pick(['patch', 'rainbow', 'flower']) : null,
+      vest: r.pick(['#8C5A3C', '#B67D4C', '#6B4A5E', accent]),                                      // suede, or the accent
+      headband: age !== 'kid' && r.chance(0.35) ? r.pick(FUNK) : null,
+      beads: r.chance(0.45) ? [r.pick(FUNK), r.pick(FUNK)] : null,
+      flower: fem && r.chance(0.3) ? r.pick(['#F6E27A', '#E0368F', '#F4F1E8', '#F29A2E']) : null,
       inner: r.pick(['#F4F1E8', '#141026', '#F6E27A', '#B8B5F0', '#E8263F', '#9AD0C2']),
       shoe: r.pick(SHOE),
       collar: r.chance(0.5) ? accent : top,
@@ -105,18 +115,50 @@ export function genPerson(seed, o = {}) {
   };
 }
 
-// ---------------------------------------------------------------- tee patterns
-function teeTex(C, seed) {
+// ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
+function teeTex(C, seed, p = C.pattern) {
   const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const g = cv.getContext('2d'), a = C.top, b = C.accent;
+  const g = cv.getContext('2d'), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];
   g.fillStyle = a; g.fillRect(0, 0, 256, 256);
-  const p = ['kurta', 'saree', 'jacket', 'coat', 'hoodie'].includes(C.dress) ? 'solid' : C.pattern;
   g.fillStyle = b;
+  if (p === 'tiedye') {                            // a spiral of soft bands from a crumpled centre
+    const im = g.getImageData(0, 0, 256, 256), rgbs = [a, b, c3, b].map(h => { const k = new THREE.Color(h); return [k.r, k.g, k.b].map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)); });
+    const turns = r.range(2.5, 4.5), wob = r.range(0.06, 0.14);
+    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
+      const dx = (x - 128) / 128, dy = (y - 128) / 128, rad = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+      let f = (rad * turns + ang / (Math.PI * 2) + Math.sin(ang * 5 + rad * 9) * wob) % 1; if (f < 0) f += 1;
+      const i = Math.floor(f * 4), j = (i + 1) % 4, t = Math.max(0, (f * 4 - i - 0.75) * 4), o = (y * 256 + x) * 4;
+      for (let k = 0; k < 3; k++) im.data[o + k] = rgbs[i][k] + (rgbs[j][k] - rgbs[i][k]) * t;
+    }
+    g.putImageData(im, 0, 0);
+  }
+  if (p === 'paisley') for (let k = 0; k < 14; k++) {    // teardrops, a curled tail, a dot inside
+    const x = (k % 4) * 64 + 32 + ((k >> 2) % 2) * 32, y = Math.floor(k / 4) * 70 + 34, s = r.range(0.8, 1.15), rot = r.range(-0.8, 0.8);
+    for (const dxw of [0, -256, 256]) {
+      g.save(); g.translate(x + dxw, y); g.rotate(rot); g.scale(s, s);
+      g.fillStyle = cols[1 + (k % 2)]; g.beginPath(); g.arc(0, 8, 16, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.moveTo(-15, 4); g.quadraticCurveTo(-8, -26, 14, -24); g.quadraticCurveTo(4, -14, 15, 6); g.fill();
+      g.fillStyle = a; g.beginPath(); g.arc(1, 8, 7, 0, Math.PI * 2); g.fill(); g.fillStyle = cols[2 - (k % 2)]; g.beginPath(); g.arc(1, 8, 3.5, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+  }
+  if (p === 'rainbow') { const band = [a, b, c3, '#F6E27A', '#E0368F', '#7FA6FF'], w = 256 / band.length;
+    band.forEach((col, k) => { g.fillStyle = col; g.beginPath(); g.moveTo(0, k * w); for (let x = 0; x <= 256; x += 8) g.lineTo(x, k * w + Math.sin(x / 256 * Math.PI * 4) * 9); g.lineTo(256, 256); g.lineTo(0, 256); g.fill(); }); }
+  if (p === 'flower') for (let k = 0; k < 9; k++) {      // daisies
+    const x = (k % 3) * 85 + 42 + (Math.floor(k / 3) % 2) * 42, y = Math.floor(k / 3) * 85 + 42, R = r.range(16, 26);
+    for (const dxw of [0, -256, 256]) { g.fillStyle = cols[1 + (k % 2)];
+      for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2; g.beginPath(); g.ellipse(x + dxw + Math.cos(t) * R * 0.75, y + Math.sin(t) * R * 0.75, R * 0.5, R * 0.3, t, 0, Math.PI * 2); g.fill(); }
+      g.fillStyle = '#F6E27A'; g.beginPath(); g.arc(x + dxw, y, R * 0.3, 0, Math.PI * 2); g.fill(); }
+  }
+  if (p === 'patch') { const pal = [a, b, c3, '#F6E27A', '#9AD0C2', '#C0568E', '#E9B23C'];   // squares sewn together, stitches showing
+    for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = r.pick(pal); g.fillRect(x, y, 64, 64); }
+    g.strokeStyle = '#F4F1E8'; g.lineWidth = 3; g.setLineDash([7, 6]); for (let k = 0; k <= 256; k += 64) { g.beginPath(); g.moveTo(k + 4, 0); g.lineTo(k + 4, 256); g.moveTo(0, k + 4); g.lineTo(256, k + 4); g.stroke(); } g.setLineDash([]); }
+  if (p === 'sun') for (let i = 0; i < 16; i++) { g.fillStyle = cols[1 + (i % 2)]; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 200, i / 16 * Math.PI * 2, (i + 0.5) / 16 * Math.PI * 2); g.fill(); }
   if (p === 'stripe') { const w = r.range(10, 28), gap = r.range(18, 46); for (let y = 0; y < 256; y += w + gap) g.fillRect(0, y, 256, w); }
   if (p === 'check') { g.globalAlpha = 0.55; for (let x = 0; x < 256; x += 48) g.fillRect(x, 0, 18, 256); for (let y = 0; y < 256; y += 48) g.fillRect(0, y, 256, 18); g.globalAlpha = 1; }
   if (p === 'dots') for (let y = 12; y < 256; y += 32) for (let x = (y / 32 % 2) * 16 + 8; x < 256; x += 32) { g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); }
   if (p === 'block') { g.fillRect(0, 128, 256, 128); }
-  if (p === 'liquid') for (let k = 0; k < 6; k++) { g.fillStyle = k % 2 ? b : a; g.beginPath(); const y0 = k * 48 - 20; g.moveTo(0, y0); for (let x = 0; x <= 256; x += 8) g.lineTo(x, y0 + Math.sin(x / 35 + k * 1.7) * 14); g.lineTo(256, y0 + 50); g.lineTo(0, y0 + 50); g.fill(); }
+  if (p === 'liquid') for (let k = 0; k < 6; k++) { g.fillStyle = cols[k % 3]; g.beginPath(); const y0 = k * 48 - 20; g.moveTo(0, y0); for (let x = 0; x <= 256; x += 8) g.lineTo(x, y0 + Math.sin(x / 35 + k * 1.7) * 14); g.lineTo(256, y0 + 50); g.lineTo(0, y0 + 50); g.fill(); }
   const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
@@ -272,19 +314,19 @@ function makePerson0(baseScene, P) {
     ear: [sk, { shadeCol: skSh, shade: 1, ink: 0.008 }],
     tee: [null, { shadeCol: shadeOf(C.top, 0.45), shade: 0.42, ink: 0.013, restUV: [1.5, 1.6] }],
     collar: [C.collar, { shadeCol: shadeOf(C.collar, 0.55), shade: 0.5, ink: 0.006 }],
-    pants: [C.pants, { shadeCol: shadeOf(C.pants, 0.6), shade: 1, ink: 0.012 }],
+    pants: [C.pants, { shadeCol: shadeOf(C.pants, 0.6), shade: 1, ink: 0.012, ...(C.pantsPat ? { restUV: [2, 1.4] } : {}) }],
     boot: [C.shoe[0], { shadeCol: shadeOf(C.shoe[0], 0.5), shade: 0.5, ink: 0.012 }],
     sole: [C.shoe[1], { shadeCol: shadeOf(C.shoe[1], 0.6), shade: 1, ink: 0.008 }],
     lace: [C.shoe[1], { shadeCol: shadeOf(C.shoe[1], 0.6), shade: 0.4, ink: 0.003 }],
     hair: [P.hair.col, { shadeCol: shadeOf(P.hair.col, 0.5), shade: 0.6, ink: 0.014, twoSided: true }],
     hair_hi: [P.hair.hi, { ink: false, unlit: true, onTop: true }],
   };
-  const tee = teeTex(C, P.seed);
+  const tee = teeTex(C, P.seed), legs = C.pantsPat ? teeTex({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
   const faces = {}, faceOf = n => faces[n] || (faces[n] = paintFace(P, n));
   let head = null;
   const meshes = mergeByMaterial(root);
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
-  const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk);
+  const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk, P.mouth.w);
   for (const o of meshes) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}];
     // the head shape is real geometry: face, ears and his hair all ride the same field
@@ -297,7 +339,7 @@ function makePerson0(baseScene, P) {
     }
     if (name === 'ear') o.geometry = morphEar(o.geometry.clone(), morph, P.ears);
     if ((name === 'hair' || name === 'hair_hi') && !hisHair) { o.removeFromParent(); continue; }
-    const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : null;
+    const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : name === 'pants' ? legs : null;
     o.material = toon(color, { mat: BODY_MAT[name], ...opts, map });
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
@@ -333,7 +375,7 @@ function makePerson0(baseScene, P) {
   }
 
   // ---- rigid add-ons (hair styles, dress overlays, carried things)
-  const add = (f, geo, col, x, y, z, o = {}) => { const m = mesh(geo, col, { mat: o.mat ?? 'fabric', ink: o.ink ?? 0.008, shadeCol: shadeOf(col, 0.55), shade: o.shade ?? 0.6 }); m.position.set(x, y, z); if (o.rot) m.rotation.set(...o.rot); if (o.s) m.scale.set(...o.s); f.add(m); return m; };
+  const add = (f, geo, col, x, y, z, o = {}) => { const m = mesh(geo, col, { mat: o.mat ?? 'fabric', ink: o.ink ?? 0.008, shadeCol: shadeOf(col, 0.55), shade: o.shade ?? 0.6, map: o.map ?? null }); m.position.set(x, y, z); if (o.rot) m.rotation.set(...o.rot); if (o.s) m.scale.set(...o.s); f.add(m); return m; };
   const hc = P.hair.col, hs = P.hair.style;
   const SKY = 0.215, SKR = 0.135;                  // skull centre above the head joint, skull radius (model space, metres)
   // the hairstyle: one shell mesh built for this head (creator.js), riding the head
@@ -348,21 +390,49 @@ function makePerson0(baseScene, P) {
   }
   if (cv === 'topi') add(HF, new THREE.CylinderGeometry(SKR * 0.95, SKR * 1.04, 0.08, 16), '#F4F1E8', 0, SKY + 0.095, -0.01, { s: [1, 1, 1.15], ink: 0.006 });
 
-  if (C.dress === 'kurta') add(HP, new THREE.CylinderGeometry(0.17, 0.23, 0.46, 14, 1, true), C.top, 0, -0.12, 0, { s: [1, 1, 0.78], ink: 0.009 });
+  if (C.dress === 'kurta') add(HP, new THREE.CylinderGeometry(0.17, 0.23, 0.46, 14, 1, true), C.top, 0, -0.12, 0, { s: [1, 1, 0.78], ink: 0.009, map: tee });
+  // ---- the hippie kit: fringe, ponchos, maxi dresses, flares, headbands, beads, a flower
+  const fringe = (f, rx, rz, y, len, a0, a1, col, n = 26) => {   // strands round an ellipse, merged: one draw
+    const gs = []; for (let i = 0; i < n; i++) { const t = a0 + (a1 - a0) * (i + 0.5) / n; gs.push(new THREE.BoxGeometry(0.009, len, 0.005).rotateY(t).translate(Math.sin(t) * rx, y - len / 2, Math.cos(t) * rz)); }
+    add(f, mergeGeometries(gs), col, 0, 0, 0, { ink: 0.003 });
+  };
+  if (C.dress === 'vest') {                        // open at the front, fringe along the hem
+    add(CH, new THREE.CylinderGeometry(0.15, 0.17, 0.34, 16, 1, true, 0.5, Math.PI * 2 - 1), C.vest, 0, -0.06, -0.005, { s: [1.08, 1, 0.86], ink: 0.008 }).material.side = THREE.DoubleSide;
+    fringe(CH, 0.18, 0.155, -0.225, 0.09, 0.55, Math.PI * 2 - 0.55, C.vest, 30);
+  }
+  if (C.dress === 'poncho') {                      // a diamond of cloth over the shoulders, its print running round
+    const pt = teeTex({ ...C, top: C.accent, accent: C.third, third: C.top }, P.seed + 9, C.pattern === 'tiedye' ? 'rainbow' : 'tiedye');   // its own print over the tee
+    const m = add(CH, new THREE.CylinderGeometry(0.09, 0.36, 0.5, 4, 1, true), C.accent, 0, -0.09, 0, { rot: [0, Math.PI / 4, 0], s: [1, 1, 0.74], ink: 0.01, map: pt }); m.material.side = THREE.DoubleSide;
+    fringe(CH, 0.3, 0.23, -0.335, 0.08, 0, Math.PI * 2, C.third, 44);
+  }
+  if (C.dress === 'maxi') add(HP, new THREE.CylinderGeometry(0.17, 0.33, 0.96, 18, 1, true), C.top, 0, -0.4, 0, { s: [1, 1, 0.85], ink: 0.009, map: tee });
+  if (C.flare) for (const sd of 'LR') if (bones['shin' + sd] && bones['foot' + sd]) {   // bell bottoms: a cone from mid shin over the boot
+    const fs = frame(root, bones['shin' + sd]), ff2 = frame(root, bones['foot' + sd]), d = ff2.userData.at.clone().sub(fs.userData.at); ff2.removeFromParent();
+    const len = d.length(), geo = new THREE.CylinderGeometry(0.135, 0.058, len * 0.66, 12, 1, true).translate(0, -len * 0.31, 0);
+    geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), d.normalize())).translate(d.x * len * 0.48, d.y * len * 0.48, d.z * len * 0.48);
+    add(fs, geo, C.pants, 0, 0, 0, { ink: 0.007, map: legs }).material.side = THREE.DoubleSide;
+  }
+  if (C.headband) add(HF, new THREE.TorusGeometry(SKR * 1.03, 0.011, 6, 28), C.headband, 0, SKY - 0.005, 0.0, { rot: [Math.PI / 2 - 0.2, 0, 0], s: [1.04, 1.12, 1], ink: 0.004 });
+  if (C.beads) { const gs = []; for (let i = 0; i < 18; i++) { const t = (i / 18 - 0.5) * Math.PI * 1.3; gs.push(new THREE.IcosahedronGeometry(0.0125, 0).translate(Math.sin(t) * 0.085, 0.12 - Math.cos(t) * 0.11 * (Math.abs(t) < 1.2 ? 1 : 0.6), 0.115 + Math.cos(t) * 0.02)); }
+    add(CH, mergeGeometries(gs), C.beads[0], 0, 0, 0, { ink: 0.003, mat: 'plastic' });
+    add(CH, new THREE.CircleGeometry(0.026, 12), C.beads[1], 0, 0.0, 0.135, { ink: 0.004, mat: 'plastic' }); }
+  if (C.flower) { const gs = []; for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2; gs.push(new THREE.SphereGeometry(0.022, 6, 4).scale(1, 0.5, 1).translate(Math.cos(t) * 0.024, 0, Math.sin(t) * 0.024)); }
+    const fl = add(HF, mergeGeometries(gs), C.flower, 0.12, SKY + 0.02, 0.06, { rot: [0.4, 0, -0.9], ink: 0.004 });
+    add(fl, new THREE.SphereGeometry(0.012, 6, 4), '#F29A2E', 0, 0.008, 0, { ink: 0.003 }); }
   if (C.dress === 'saree') {
-    add(HP, new THREE.CylinderGeometry(0.17, 0.3, 0.92, 16, 1, true), C.accent, 0, -0.38, 0, { s: [1, 1, 0.85], ink: 0.009 });
+    add(HP, new THREE.CylinderGeometry(0.17, 0.3, 0.92, 16, 1, true), C.accent, 0, -0.38, 0, { s: [1, 1, 0.85], ink: 0.009, map: tee });
     add(CH, new THREE.BoxGeometry(0.06, 0.5, 0.26), C.accent, -0.02, 0.02, 0.02, { rot: [0, 0, 0.62], ink: 0.007 });
   }
   // city clothes: the tee mesh wears the outer colour; an inner panel shows down the open front
   // long sleeves: a tapered tube from one arm joint to the next, riding the upper bone
-  const sleeve = (a, b, r0, r1, col) => {
+  const sleeve = (a, b, r0, r1, col, map = null) => {
     if (!bones[a] || !bones[b]) return;
     const fa = frame(root, bones[a]), fb = frame(root, bones[b]), d = fb.userData.at.clone().sub(fa.userData.at); fb.removeFromParent();
     const len = d.length(), geo = new THREE.CylinderGeometry(r1, r0, len * 1.04, 10, 1, true).translate(0, len * 0.5, 0);
     geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()));
-    const m = add(fa, geo, col, 0, 0, 0, { ink: 0.007 }); m.material.side = THREE.DoubleSide;
+    const m = add(fa, geo, col, 0, 0, 0, { ink: 0.007, map }); m.material.side = THREE.DoubleSide;
   };
-  if (['jacket', 'coat', 'hoodie'].includes(C.dress)) for (const sd of 'LR') { sleeve('upperarm' + sd, 'forearm' + sd, 0.058, 0.05, C.top); sleeve('forearm' + sd, 'hand' + sd, 0.05, 0.044, C.top); }
+  if (['jacket', 'coat', 'hoodie'].includes(C.dress)) for (const sd of 'LR') { sleeve('upperarm' + sd, 'forearm' + sd, 0.058, 0.05, C.top, tee); sleeve('forearm' + sd, 'hand' + sd, 0.05, 0.044, C.top, tee); }
   if (C.dress === 'jacket' || C.dress === 'coat') {
     const lap = shadeOf(C.top, 0.8);
     add(CH, new THREE.BoxGeometry(0.1, 0.32, 0.02), C.inner, 0, -0.05, 0.125, { ink: 0.004 });
@@ -396,7 +466,7 @@ function makePerson0(baseScene, P) {
     P, g: outer, root, bones, head, S: P.h, set, more,
     // his gait (player.js), per bone: phase in radians, amp 0..1
     walk(ph, amp = 1) {
-      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'saree' ? 0.6 : 1;
+      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'saree' ? 0.6 : C.dress === 'maxi' ? 0.7 : 1;
       for (const [side, sg] of [['L', 1], ['R', -1]]) {
         const ss = s * sg;
         set('thigh' + side, ss * A * 0.9 * short);
