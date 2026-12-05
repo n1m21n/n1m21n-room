@@ -6,6 +6,7 @@
 <title>how n1m21n lives · about the simulation</title>
 <meta name="description" content="How the man in the room works: drives, motives, chemistry, emotions, a ledger of events, chains of actions, and how it was tuned.">
 <meta name="theme-color" content="#0A0618">
+<link rel="canonical" href="https://naman.infinitedevices.org/about/">
 <link rel="icon" href="/favicon.ico" sizes="48x48">
 <link rel="icon" type="image/svg+xml" href="/favicon.svg">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
@@ -76,9 +77,9 @@
 <div class="wrap">
 
 <h1>he is not an animation.<br>he is a living cognitive loop.</h1>
-<p class="lede">Nothing the man in the room does is scripted. His choices emerge from a <b>Prefrontal GRU + Dual-Horizon Actor-Critic neural brain</b> trained with reinforcement learning, paired with short-term and sticky long-term memory, a Global Workspace thinking loop, societal constraints, and three spatial worlds (his home, an endless nature expanse, and an external city). This page explains each layer in plain words, drawn directly from the simulation's own files.</p>
+<p class="lede">Nothing the man in the room does is scripted. His choices emerge from a <b>Prefrontal GRU + Dual-Horizon Actor-Critic neural brain</b> trained with reinforcement learning, paired with short-term and sticky long-term memory, a Global Workspace thinking loop, three spatial worlds (his home, an endless nature expanse, and an external city), and <b>a whole town that has been living since 1966</b>: its weather, money, trade, politics, luck and mood reach into his head every day. This page explains each layer in plain words, drawn directly from the simulation's own files.</p>
 
-<div class="card"><h4>getting around</h4><p style="margin:0"><b>computer:</b> arrow keys or WASD to walk, <code>E</code> or Enter to use what is near you, <code>V</code> to change the camera, <code>M</code> for music, Esc to close things. <b>phone:</b> drag the round stick at the bottom left to walk, tap the big pill at the bottom right to use what is near you, the camera icon at the top changes the view.</p></div>
+<div class="card"><h4>getting around</h4><p style="margin:0"><b>computer:</b> arrow keys or WASD to walk, <code>E</code> or Enter to use what is near you, <code>V</code> to change the camera, <code>M</code> for music, Esc to close things. <b>phone:</b> drag the round stick at the bottom left to walk, tap the big pill at the bottom right to use what is near you, the camera icon at the top changes the view. <b>settings:</b> the gear at the top holds the look (paint, grain, still lines, quality), the sound (headphones, speakers, flat) and the town's chaos dials.</p></div>
 <div class="kpis" id="kpis"></div>
 
 <nav class="toc" id="toc"></nav>
@@ -196,13 +197,52 @@ walkSpeed  = 1.7 * (.6 + .6 arousal) * (1 - .3 fatigue)      slower in clutter</
 <h2 id="music"><i>15</i>mind-to-midi &amp; music as reward</h2>
 <p>Each of the <b id="nmidi"></b> piano and guitar pieces is only a starting point. At runtime, an instrument-agnostic <b>Mind-to-MIDI engine</b> maps his live conscious focus, subconscious GRU working memory, sticky memory recalls, and unconscious neurochemistry directly into musical expression: modal scale coloring (Dorian when nostalgic, Lydian when curious or in nature, Phrygian when tense), emotion-mapped tempo and note length (calm emotions stretch time into slower, spacious chords), 4-bar breathing phrase arcs, harmonic color voicings (maj7/add9/m9), and spontaneous improvisational passing notes.</p>
 
-<h2 id="made"><i>16</i>how it was made</h2>
+<h2 id="town"><i>16</i>the town since 1966</h2>
+<p>He does not live in a vacuum. Around the room runs a <b>society engine</b>: 240 citizens and seven pillars that push on each other every day, from 1966 to now. When the page opens, the loader replays all sixty years in about half a second, so the town you walk into has a past.</p>
+<div class="card scroll"><table><thead><tr><th>pillar</th><th>what moves in it</th><th>what can break</th></tr></thead><tbody>
+<tr><td class="n">sky</td><td>seasons, monsoon, heat; in the open world you see and hear its rain</td><td>floods, cyclones, heatwaves, quakes, epidemics</td></tr>
+<tr><td class="n">money</td><td>wages, prices, debt, jobs, booms and busts</td><td>crashes, inflation spikes, layoffs</td></tr>
+<tr><td class="n">trade</td><td>what the port and the shops can buy and sell</td><td>embargoes, shortages</td></tr>
+<tr><td class="n">people</td><td>wealth gaps, trust, who clusters with whom</td><td>cohesion falls, groups pull apart</td></tr>
+<tr><td class="n">power</td><td>peace, tension, unrest, war, recovery, with memory of past wars</td><td>riots, wars</td></tr>
+<tr><td class="n">luck</td><td>windfalls and misfortunes that land on single citizens</td><td>a run of bad luck that compounds</td></tr>
+<tr><td class="n">mood</td><td>each citizen's hope, trust, agency, meaning, stress load and wellbeing</td><td>despair spreads; so does hope</td></tr>
+</tbody></table></div>
+<p>Every pillar carries its own <b>instability</b>: random shocks plus a volume dial (in settings) that turns the town from calm to chaotic. The town reaches him through his mind (<code>society/mind.js</code>): threats he cannot cope with raise his stress (Lazarus), years of hard times lift his cortisol baseline itself (McEwen), good and bad fortune fade as he gets used to them (Brickman), a loss weighs about twice a gain (Kahneman), fast change erodes meaning (Durkheim), a shared disaster brings closeness for weeks (Solnit), money worry narrows what he wants to do to the urgent (Mullainathan), and big days become flashbulb memories. The town's season and storms also lean his weather. The loader shows the town's headline when you arrive.</p>
+
+<h2 id="lab"><i>17</i>asking the town the big questions</h2>
+<p>The same engine can be run as a lab: ten towns with different seeds, each lived from 1966 to today, then asked what happened. These are answers the towns gave, not numbers we typed in (run <code>node tests/society.mjs --lab</code> to repeat them).</p>
+<div class="card scroll"><table><thead><tr><th>question</th><th>what ten towns did</th></tr></thead><tbody>
+<tr><td class="n">what is fortune?</td><td>luck predicted who got rich better than talent did (correlation with wealth about 0.55 for luck, 0.38 for talent). The most talented citizen ended in the top tenth in only half the towns.</td></tr>
+<tr><td class="n">how long does peace last?</td><td>median peace was 3.7 years; the longest ran 30. About half the towns saw a war in sixty years.</td></tr>
+<tr><td class="n">why does war come back?</td><td>wars broke out when the memory of the last one had faded: war memory was lower when war came (0.33) than on an average day (0.41).</td></tr>
+<tr><td class="n">does suffering make you stronger?</td><td>not here. Citizens who lived through war ended with less sense of agency (0.55 against 0.63) and a heavier stress load.</td></tr>
+<tr><td class="n">does money buy happiness?</td><td>wellbeing rises with wealth, then flattens in the richest fifth.</td></tr>
+<tr><td class="n">does disaster bring people together?</td><td>yes, for a while: cohesion went from 0.51 the day before a disaster to 0.61 a month after, across 390 disasters.</td></tr>
+<tr><td class="n">what does chaos do?</td><td>at triple volatility the same four towns saw 29 wars and average hope fell to 0.27.</td></tr>
+</tbody></table></div>
+<div class="note">Honest status: these rates were tuned once toward plausible ranges (how often wars, how much debt, how unequal) and are now frozen. The next step is to let food, jobs, wages, crime and war come out of what the citizens actually do, instead of from equations. The answers above are a first draft of a philosophy lab, not findings.</div>
+
+<h2 id="sound"><i>18</i>spatial sound &amp; the caf&eacute; radio</h2>
+<p>Sound comes from where it is. Every source (each car and bike, the sea, the jungle, the rain, each shop speaker) goes through a port of <b>Infinite's binaural kernel</b>: time difference between the ears, head shadow, a darker sound from behind, air absorption with distance, and Doppler as a car passes. On speakers it falls back to plain stereo panning.</p>
+<p>The caf&eacute;s, the record shop and the clothes shop share one <b>town radio</b>: Debussy's <i>Clair de Lune</i> and Satie's <i>Gymnop&eacute;die No. 1</i>, played live by Infinite's piano from public-domain scores. The radio follows the wall clock, so every visitor hears the same bar, and walking from one caf&eacute; to the next does not restart the piece. From the street the music leaks out muffled through the door; inside you can tell which corner each speaker is in.</p>
+
+<h2 id="settings"><i>19</i>settings</h2>
+<div class="card scroll"><table><thead><tr><th>tab</th><th>what you can change</th></tr></thead><tbody>
+<tr><td class="n">look</td><td>quality (fast, auto, sharp), style (print or paint), paper grain, still lines (stops the hand-drawn boil)</td></tr>
+<tr><td class="n">sound</td><td>volume; space: headphones (binaural), speakers (stereo) or flat; caf&eacute; music on or off and its level; street and sea level</td></tr>
+<tr><td class="n">world</td><td>a live readout of the town and what it is doing to his mind; how unstable each pillar is (0 rigid, 1 normal, 3 chaos); buttons that make something happen today (a crash, a flood, a war). Events change only your copy of the town; other visitors keep the shared one.</td></tr>
+</tbody></table></div>
+
+<h2 id="made"><i>20</i>how it was made</h2>
 <div class="card scroll"><table><thead><tr><th>layer</th><th>made with</th></tr></thead><tbody>
 <tr><td class="n">the man</td><td>a 3D toon figure built in Blender, faces drawn per emotion, posture &amp; hand tempo driven by live affect</td></tr>
 <tr><td class="n">the worlds</td><td>three.js, hand-built studio &amp; annex, endless procedural GLSL nature world, procedural riso city</td></tr>
 <tr><td class="n">the brain</td><td>zero-dependency Float32Array Prefrontal GRU + Dual-Horizon Actor-Critic trained via PPO + Dual-GAE in Node</td></tr>
 <tr><td class="n">inner voice</td><td>Cloudflare Workers AI small LLM (/api/thought with 20s shared edge cache) + compositional anti-repeat fallback</td></tr>
-<tr><td class="n">checks</td><td>54 simulation tests (determinism, bounds, neural obs, reward, spatial, hysteresis), 40/40 resume probe, Monte Carlo runs</td></tr>
+<tr><td class="n">the town</td><td>a deterministic society engine in plain JavaScript: 240 citizens, 7 pillars, 60 years replayed at load in about half a second</td></tr>
+<tr><td class="n">sound</td><td>Web Audio port of Infinite's BinauralKernel; Infinite's piano voices play the caf&eacute; radio from MIDI</td></tr>
+<tr><td class="n">checks</td><td>54 simulation tests (determinism, bounds, neural obs, reward, spatial, hysteresis), 40/40 resume probe, Monte Carlo runs, 11 society invariants and the 7-question lab</td></tr>
 <tr><td class="n">hosting</td><td>Cloudflare Pages, Workers AI, and D1 database for the shared canonical life</td></tr>
 </tbody></table></div>
 
