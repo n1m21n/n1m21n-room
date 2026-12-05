@@ -8,7 +8,7 @@
 //   use: points people use, in item space: { kind: 'sit'|'lie'|'stand'|'open'|'wash'|'cook'|'watch', x, z, face }
 //   make(r, s, c) -> THREE.Group, origin = footprint centre on the floor, back at z = -s.d/2, front facing +z
 import * as THREE from 'three'; import { MAT_IDS } from '../materials.js';
-import { box, cyl, ball, capsule, at, flatPic, canvasTex } from '../parts.js';
+import { box, cyl, ball, capsule, torus, at, flatPic, canvasTex, tmat } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { rng } from '../seed.js';
 
@@ -59,7 +59,169 @@ export function artTex(r, c, w = 256, h = 320) {
   }, false);
 }
 
+// a quilt / bedsheet print: waves (his bed), checks, stripes, block-print buttis, plain border. One texture per look
+const QUILTS = new Map();
+export function quiltTex(r, c) {
+  const kind = r.pick(['waves', 'checks', 'stripes', 'butti', 'border']), a = r.pick([c.fabric, c.fabric2, c.accent, c.wall2, PAL.mag, PAL.blue]), b = r.pick([PAL.spiral, PAL.white, c.accent2, PAL.cream, PAL.orange]);
+  const key = `${kind}|${a}|${b}`; if (QUILTS.has(key)) return QUILTS.get(key);
+  const t = canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = a; g.fillRect(0, 0, w, h); g.fillStyle = b; g.strokeStyle = b;
+    if (kind === 'waves') { g.lineWidth = 10; for (let i = -h; i < w + h; i += 36) { g.beginPath(); g.moveTo(i, 0); g.quadraticCurveTo(i + 30, h / 2, i - 10, h); g.stroke(); } }
+    if (kind === 'checks') { g.globalAlpha = 0.55; for (let i = 0; i < w; i += 64) { g.fillRect(i, 0, 22, h); g.fillRect(0, i, w, 22); } g.globalAlpha = 1; }
+    if (kind === 'stripes') for (let i = 0; i < w; i += 32) g.fillRect(i, 0, 10, h);
+    if (kind === 'butti') for (let y = 16; y < h; y += 42) for (let x = (y / 42 % 2) * 21 + 10; x < w; x += 42) { g.beginPath(); g.ellipse(x, y, 7, 11, 0.5, 0, 7); g.fill(); }
+    if (kind === 'border') { g.lineWidth = 14; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 4; g.strokeRect(34, 34, w - 68, h - 68); }
+  });
+  QUILTS.set(key, t); return t;
+}
+// one clock dial for every clock: a white disc with twelve ticks (transparent outside)
+let DIAL = null;
+const clockFace = () => DIAL ||= canvasTex(128, 128, (g, w) => {
+  g.fillStyle = PAL.white; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill(); g.fillStyle = PAL.ink;
+  for (let i = 0; i < 12; i++) { g.save(); g.translate(64, 64); g.rotate(i / 12 * 6.283); g.fillRect(-2.5, -56, 5, i % 3 ? 8 : 15); g.restore(); }
+}, false);
+// a pair of slippers (chappals) on the floor, toes along +z
+function slippers(g, x, z, ry, col) {
+  const p = new THREE.Group();
+  for (const sx of [-1, 1]) { p.add(at(box(0.09, 0.02, 0.25, col, { ...F, mat: 'rubber' }), sx * 0.06, 0.01, sx * 0.02)); p.add(at(box(0.08, 0.025, 0.03, PAL.ink, { ink: 0.002, mat: 'rubber' }), sx * 0.06, 0.03, sx * 0.02 + 0.04)); }
+  g.add(at(p, x, 0, z, ry));
+}
+
+// steel almirah (the Godrej cupboard): grey steel, two doors, a long handle and a lock, a ridge on top
+const STEEL = '#A9AEBE';
+function almirah(r, s, c) {
+  const g = new THREE.Group(), col = r.pick([STEEL, STEEL, '#8FA39A', '#B9A98E']), m = met('y'), w = Math.min(s.w, 1.0), h = Math.min(s.h, 1.95);
+  g.add(at(box(w, h - 0.08, s.d, col, m), 0, (h - 0.08) / 2 + 0.08, 0));
+  for (const x of [-1, 1]) g.add(at(box(0.04, 0.08, 0.04, PAL.ink, met()), x * (w / 2 - 0.05), 0.04, 0));
+  g.add(at(box(w + 0.02, 0.03, s.d + 0.02, col, m), 0, h + 0.015, 0));
+  g.add(at(box(0.01, h - 0.2, 0.01, PAL.ink, { mat: 'metal', ink: false }), 0, h / 2 + 0.05, s.d / 2 + 0.002));
+  for (const x of [-1, 1]) for (let i = 0; i < 3; i++) g.add(at(box(w * 0.3, 0.008, 0.008, '#8A8FA0', { mat: 'metal', ink: false }), x * w * 0.25, h * (0.3 + i * 0.03), s.d / 2 + 0.003));   // vents
+  g.add(at(box(0.025, 0.3, 0.03, '#D8DCE6', { mat: 'metal', ink: 0.003 }), 0.06, h * 0.55, s.d / 2 + 0.02));
+  g.add(at(box(0.04, 0.05, 0.02, '#E8C66A', { mat: 'metal', ink: 0.003 }), 0.06, h * 0.45, s.d / 2 + 0.015));   // the lock
+  if (r.chance(0.5)) g.add(at(box(0.45, 0.25, 0.4, r.pick([c.accent, PAL.blue, '#8C5A3C']), { ...F, mat: 'plastic' }), r.jitter(0.15), h + 0.155, 0));   // a suitcase on top
+  return g;
+}
+// his desk lamp: weighted base, two-part arm, cone shade tipped down toward +x
+function armLamp(col) {
+  const dl = new THREE.Group();
+  dl.add(at(cyl(0.065, 0.075, 0.025, col, met(), 20), 0, 0.0125, 0));
+  const a1 = box(0.018, 0.24, 0.018, PAL.ink, { ink: false, mat: 'metal', matAxis: 'y' }); a1.position.set(0.03, 0.135, 0); a1.rotation.z = -0.25; dl.add(a1);
+  const a2 = box(0.018, 0.2, 0.018, PAL.ink, { ink: false, mat: 'metal', matAxis: 'y' }); a2.position.set(-0.03, 0.31, 0); a2.rotation.z = 0.9; dl.add(a2);
+  const sh = cyl(0.025, 0.075, 0.1, col, { ...F, mat: 'metal' }, 18); sh.position.set(-0.13, 0.33, 0); sh.rotation.z = 0.7; dl.add(sh);
+  return dl;
+}
+// his succulent: a clay pot and a rosette of fat leaves
+function succulent(r) {
+  const g = new THREE.Group();
+  g.add(at(cyl(0.05, 0.04, 0.07, r.pick([PAL.orange, PAL.white, '#C8553D']), { ...F, mat: 'clay' }, 14), 0, 0.035, 0));
+  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, lf = ball(0.03, i % 2 ? PAL.green : '#5FBF7A', { ink: 0.004, mat: 'leaf' }, 1, 0.4, 0.55); lf.position.set(Math.cos(a) * 0.028, 0.08 + (i % 2) * 0.008, Math.sin(a) * 0.028); lf.rotation.set(0, -a, 0.45); g.add(lf); }
+  return g;
+}
+// ceiling fan: origin at the ceiling, it hangs down. Built by the room shell (not planned: nothing stands up there)
+export function ceilingFan(r, c, drop = 0.4) {
+  const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, '#8C5A3C', STEEL, c.accent2]), m = { ...F, mat: 'metal' };
+  g.add(at(cyl(0.06, 0.06, 0.05, col, m, 14), 0, -0.025, 0));
+  g.add(at(cyl(0.012, 0.012, drop, col, met(), 8), 0, -drop / 2, 0));
+  g.add(at(cyl(0.11, 0.09, 0.09, col, m, 18), 0, -drop - 0.03, 0));
+  const blades = new THREE.Group(); blades.rotation.y = r.f() * 2;
+  for (let i = 0; i < 3; i++) { const b = at(box(0.55, 0.012, 0.11, col, m), 0, 0, 0); b.position.set(Math.cos(i * 2.094) * 0.38, -drop - 0.05, -Math.sin(i * 2.094) * 0.38); b.rotation.set(0.08, i * 2.094, 0); blades.add(b); }
+  g.add(blades); g.userData.blades = blades;                              // spin it when the room is lived in
+  return g;
+}
+
 export const FURN = {
+  // ------------------------------------------------------------------ every room: light, time
+  tube_light: {
+    size: { w: [0.65, 1.25], d: 0.07, h: 0.06 }, place: 'hang', at: [2.2, 2.3], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group();
+      g.add(at(box(s.w, 0.035, 0.05, PAL.white, plas), 0, 0.03, -0.005));
+      g.add(rot(at(cyl(0.016, 0.016, s.w - 0.08, '#F2F7FA', { ink: 0.003, mat: 'glaze' }, 10), 0, 0.02, 0.025), 'z', Math.PI / 2));
+      g.userData.lamp = 'tube';                                             // a night interior can light it
+      return g;
+    },
+  },
+  wall_clock: {
+    size: { w: [0.26, 0.36], d: 0.04, h: [0.26, 0.36] }, place: 'hang', at: [1.9, 2.15], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), R = s.w / 2, rim = r.pick([PAL.ink, c.accent, PAL.white, c.wood]);
+      g.add(rot(at(cyl(R, R, 0.035, rim, { ...F, mat: 'plastic' }, 28), 0, R, 0), 'x', Math.PI / 2));
+      const face = new THREE.Mesh(new THREE.CircleGeometry(R * 0.86, 28), tmat('#ffffff', { map: clockFace(), unlit: true })); face.position.set(0, R, 0.019); g.add(face);
+      const hh = r.f() * 6.283, mm = r.f() * 6.283;
+      for (const [a, l, t] of [[hh, 0.5, 0.012], [mm, 0.72, 0.008]]) { const hand = box(t, R * l, 0.003, PAL.ink, { ink: false }); hand.geometry.translate(0, R * l / 2, 0); hand.position.set(0, R, 0.026); hand.rotation.z = -a; g.add(hand); }
+      return g;
+    },
+  },
+  calendar: {
+    size: { w: [0.3, 0.38], d: 0.01, h: [0.45, 0.55] }, place: 'hang', at: [1.4, 1.65], clear: 0,
+    make(r, s, c) {
+      const pic = r.pick([PAL.blue, PAL.orange, c.accent, PAL.mag, PAL.teal]);
+      const tex = canvasTex(128, 192, (g, w, h) => {
+        g.fillStyle = PAL.white; g.fillRect(0, 0, w, h);
+        g.fillStyle = pic; g.fillRect(6, 6, w - 12, h * 0.48);                                 // the picture (a god, a mountain, a brand)
+        g.fillStyle = r.pick([PAL.spiral, PAL.white, PAL.cream]); g.beginPath(); g.arc(w / 2, h * 0.27, 22, 0, 7); g.fill();
+        g.fillStyle = PAL.red; g.fillRect(6, h * 0.52, w - 12, 12);
+        g.fillStyle = PAL.ink; for (let i = 0; i < 35; i++) g.fillRect(10 + (i % 7) * 16, h * 0.62 + Math.floor(i / 7) * 13, 9, 6);
+      }, false);
+      const g = new THREE.Group(), p = flatPic(s.w, s.h, tex); p.position.set(0, s.h / 2, 0.004); g.add(p);
+      g.add(at(box(0.012, 0.012, 0.012, PAL.ink, { ink: false }), 0, s.h + 0.01, 0));
+      return g;
+    },
+  },
+  // ------------------------------------------------------------------ kitchen extras
+  steel_rack: {
+    size: { w: [0.6, 1.0], d: 0.26, h: 0.55 }, place: 'hang', at: [1.55, 1.6], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), m = { ink: 0.003, mat: 'metal' }, st = '#C9CCD6';
+      for (const y of [0, 0.3]) { g.add(at(box(s.w, 0.015, s.d, st, met('x')), 0, y, 0)); g.add(at(box(s.w, 0.06, 0.008, st, met('x')), 0, y + 0.04, s.d / 2)); }
+      for (const x of [-1, 1]) g.add(at(box(0.015, 0.45, s.d, st, met()), x * s.w / 2, 0.2, 0));
+      let x = -s.w / 2 + 0.06;                                                     // plates standing on the bottom shelf
+      while (x < -s.w / 2 + s.w * 0.45) { g.add(rot(at(cyl(0.11, 0.11, 0.012, st, m, 20), x, 0.12, 0.02), 'z', Math.PI / 2)); x += 0.025; }
+      for (let i = 0; i < r.int(2, 4); i++) g.add(at(cyl(0.035, 0.03, 0.11, st, m, 12), s.w * 0.1 + i * 0.09, 0.07, 0));   // tumblers
+      for (let i = 0; i < r.int(3, 6); i++) g.add(at(cyl(0.04, 0.04, r.range(0.1, 0.16), r.pick([st, PAL.white, '#E8C66A', PAL.red]), r.chance(0.5) ? m : glaze, 12), -s.w / 2 + 0.08 + i * 0.11, 0.37, r.jitter(0.03)));   // dabbas
+      return g;
+    },
+  },
+  water_filter: {
+    size: { w: 0.3, d: 0.22, h: 0.48 }, place: 'hang', at: [1.25, 1.35], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, '#7FA6FF', PAL.ink]);
+      g.add(at(box(s.w, s.h, s.d, col, plas), 0, s.h / 2, 0));
+      g.add(at(box(s.w * 0.7, s.h * 0.35, 0.01, r.pick([PAL.blue, '#9AD6FA', PAL.teal]), { mat: 'glass', ink: 0.003 }), 0, s.h * 0.62, s.d / 2 + 0.004));
+      g.add(at(ball(0.012, PAL.teal, { ink: false, unlit: true }), s.w * 0.3, s.h * 0.2, s.d / 2 + 0.005));
+      g.add(at(box(0.03, 0.03, 0.07, PAL.ink, plas), 0, 0.04, s.d / 2 + 0.03));
+      return g;
+    },
+  },
+  // ------------------------------------------------------------------ bathroom extras
+  bucket: {
+    size: { w: 0.5, d: 0.4, h: 0.4 }, place: 'wall', clear: 0.3,
+    make(r, s, c) {
+      const g = new THREE.Group(), col = r.pick([PAL.red, PAL.blue, '#7FA6FF', PAL.teal, PAL.orange, PAL.mag]), po = { ...F, mat: 'plastic' };
+      g.add(at(cyl(0.16, 0.13, 0.34, col, po, 20), -0.06, 0.17, 0.02));
+      g.add(at(cyl(0.15, 0.15, 0.01, '#9AD6FA', { mat: 'water', ink: false }, 20), -0.06, 0.3, 0.02));
+      g.add(rot(at(torus(0.16, 0.006, PAL.ink, { ink: false, mat: 'metal' }, Math.PI), -0.06, 0.34, 0.02), 'x', r.range(-0.4, 0.4)));
+      const mc = r.pick([PAL.red, PAL.blue, PAL.white, PAL.spiral, PAL.teal]);                  // the mug
+      g.add(at(cyl(0.05, 0.045, 0.11, mc, po, 14), 0.17, 0.055, 0.08));
+      g.add(rot(at(torus(0.03, 0.007, mc, { ink: 0.002, mat: 'plastic' }, Math.PI), 0.225, 0.06, 0.08), 'z', -Math.PI / 2));
+      if (r.chance(0.6)) g.add(at(box(0.18, 0.03, 0.1, PAL.white, glaze), 0.15, 0.015, -0.1));   // a low stool / patla
+      const tap = new THREE.Group(); tap.userData.onWall = true; g.add(tap);                    // the low wall tap it fills from
+      tap.add(at(box(0.03, 0.03, 0.1, c.metal, met('z')), -0.06, 0.6, -s.d / 2 + 0.05)); tap.add(at(cyl(0.012, 0.012, 0.05, c.metal, met(), 8), -0.06, 0.57, -s.d / 2 + 0.1));
+      return g;
+    },
+  },
+  geyser: {
+    size: { w: [0.35, 0.45], d: 0.3, h: [0.45, 0.6] }, place: 'hang', at: [1.75, 1.95], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, PAL.cream]);
+      g.add(at(cyl(s.w / 2, s.w / 2, s.h, col, plas, 20), 0, s.h / 2, 0));
+      g.add(at(ball(s.w / 2, col, plas, 1, 0.25, 1), 0, s.h, 0));
+      g.add(at(box(0.1, 0.04, 0.01, PAL.ink, { ink: false }), 0, s.h * 0.6, s.w / 2 + 0.003));
+      g.add(at(ball(0.01, PAL.red, { ink: false, unlit: true }), 0.03, s.h * 0.6, s.w / 2 + 0.01));
+      for (const x of [-0.06, 0.06]) g.add(at(cyl(0.01, 0.01, 0.3, c.metal, met(), 6), x, -0.13, 0));
+      return g;
+    },
+  },
   // ------------------------------------------------------------------ bedroom
   bed: {
     size: { w: [0.95, 1.85], d: [1.95, 2.1], h: [0.42, 0.55] }, place: 'wall', clear: 0.6, sideClear: 0.45,
@@ -70,8 +232,11 @@ export const FURN = {
       legs(g, s.w, s.d, 0.08, col, r, 'post');
       g.add(at(box(s.w - 0.06, 0.18, s.d - 0.06, PAL.white, fab), 0, fh + 0.06 + 0.09, 0));               // mattress
       const dz = s.d * r.range(0.6, 0.72), duv = r.pick([c.fabric, c.fabric2, c.accent, PAL.white, c.wall2]);
-      g.add(at(box(s.w + 0.04, 0.07, dz, duv, fab), 0, s.h + 0.02, s.d / 2 - dz / 2 + 0.02));              // duvet
-      g.add(at(box(s.w + 0.05, 0.25, 0.03, duv, fab), 0, s.h - 0.1, s.d / 2 + 0.03));                       // its fall at the foot
+      const qo = r.chance(0.75) ? { ...fab, map: quiltTex(r.child('quilt'), c) } : fab, qc = qo.map ? '#ffffff' : duv;
+      g.add(at(box(s.w + 0.04, 0.07, dz, qc, qo), 0, s.h + 0.02, s.d / 2 - dz / 2 + 0.02));                // duvet
+      g.add(at(box(s.w + 0.05, 0.25, 0.03, qc, qo), 0, s.h - 0.1, s.d / 2 + 0.03));                         // its fall at the foot
+      if (r.chance(0.4)) g.add(at(box(s.w * 0.6, 0.09, 0.32, r.pick([c.accent2, PAL.cream, c.fabric2]), fab), r.jitter(0.1), s.h + 0.1, s.d / 2 - 0.28, r.jitter(0.08)));   // folded blanket
+      if (r.chance(0.6)) slippers(g, r.pick([-1, 1]) * (s.w / 2 + 0.2), s.d * 0.15, r.jitter(0.6), r.pick([PAL.blue, PAL.ink, PAL.red, '#8C5A3C']));
       const np = s.w > 1.3 ? 2 : 1;
       for (let i = 0; i < np; i++) g.add(at(ball(0.3, r.pick([PAL.white, c.fabric2, c.wall2]), fab, s.w / np / 0.75, 0.32, 0.55), (i - (np - 1) / 2) * s.w / np, s.h + 0.06, -s.d / 2 + 0.28));
       const hb = r.pick(['panel', 'slats', 'soft', 'none']), hh = r.range(0.9, 1.25);
@@ -100,6 +265,7 @@ export const FURN = {
     size: { w: [0.9, 2.0], d: [0.55, 0.62], h: [1.9, 2.2] }, place: 'wall', clear: 0.75, tall: true,
     use: s => [{ kind: 'open', x: 0, z: s.d / 2 + 0.45, face: Math.PI }],
     make(r, s, c) {
+      if (r.chance(0.35)) return almirah(r, s, c);
       const g = new THREE.Group(), col = r.pick([c.wood, PAL.white, c.wall2, c.accent2]), o = col === c.wood ? wood(col, 'y') : paint('y');
       g.add(at(box(s.w, s.h - 0.06, s.d, col, o), 0, (s.h - 0.06) / 2 + 0.06, 0));
       g.add(at(box(s.w - 0.04, 0.06, s.d - 0.04, PAL.ink, { mat: 'wood', ink: false }), 0, 0.03, 0));
@@ -276,6 +442,10 @@ export const FURN = {
       if (r.chance(0.5)) { g.add(at(box(0.38, 0.42, s.d - 0.06, col, wood(col)), s.w / 2 - 0.22, s.h - 0.25, 0)); g.add(at(handle(), s.w / 2 - 0.22, s.h - 0.15, s.d / 2 - 0.02)); }
       if (r.chance(0.6)) { g.add(at(box(0.6, 0.36, 0.03, PAL.ink, plas), -0.05, s.h + 0.3, -s.d / 2 + 0.15)); g.add(at(box(0.56, 0.32, 0.005, '#2A1A9E', { ink: false, unlit: true }), -0.05, s.h + 0.3, -s.d / 2 + 0.168)); g.add(at(box(0.04, 0.12, 0.04, PAL.ink, plas), -0.05, s.h + 0.06, -s.d / 2 + 0.13)); g.add(at(box(0.4, 0.02, 0.13, PAL.lav, plas), -0.05, s.h + 0.01, 0.05)); }
       else { const lp = new THREE.Group(); lp.add(at(box(0.34, 0.015, 0.24, PAL.metal || '#C9CCD6', met('x')), 0, 0.008, 0)); const sc = at(box(0.34, 0.22, 0.012, '#C9CCD6', met('x')), 0, 0.11, -0.12); sc.rotation.x = -0.25; lp.add(sc); g.add(at(lp, -0.05, s.h, 0.02)); }
+      if (r.chance(0.7)) g.add(at(box(0.07, 0.025, 0.1, PAL.lav, plas), 0.28, s.h + 0.012, 0.06));                              // mouse
+      if (r.chance(0.7)) g.add(at(cyl(0.045, 0.04, 0.1, r.pick([PAL.spiral, PAL.white, c.accent, PAL.teal]), glaze, 14), s.w / 2 - 0.2, s.h + 0.05, 0.08));   // mug
+      if (r.chance(0.55)) g.add(at(armLamp(r.pick([PAL.teal, c.accent, PAL.ink, PAL.red])), s.w / 2 - 0.15, s.h, -s.d / 2 + 0.14, -0.35 + Math.PI));
+      if (r.chance(0.5)) g.add(at(succulent(r), -s.w / 2 + 0.1, s.h, -s.d / 2 + 0.12));
       // chair in front, pushed in a little
       const ch = FURN.chair.make(r.child('chair'), { w: 0.46, d: 0.48, h: 0.86 }, c); ch.rotation.y = Math.PI; ch.position.set(r.jitter(0.1), 0, s.d / 2 + 0.12 + r.range(0, 0.15)); g.add(ch);
       return g;
@@ -293,6 +463,12 @@ export const FURN = {
       if (back === 'bar') { g.add(at(box(s.w, 0.06, 0.03, col, o), 0, s.h - 0.04, -s.d / 2 + 0.02)); g.add(at(box(s.w, 0.04, 0.03, col, o), 0, s.h - 0.2, -s.d / 2 + 0.02)); }
       if (back === 'slats') for (let i = -1; i <= 1; i++) g.add(at(box(0.04, s.h - 0.5, 0.02, col, o), i * s.w * 0.25, (s.h + 0.5) / 2, -s.d / 2 + 0.02));
       if (r.chance(0.3)) g.add(at(box(s.w - 0.06, 0.04, s.d - 0.06, c.fabric, fab), 0, 0.49, 0));
+      if (r.chance(0.22)) {                                                     // a shirt / dupatta thrown over the back
+        const cc = r.pick([c.fabric2, c.accent, PAL.white, PAL.blue, PAL.mag]);
+        g.add(at(box(s.w * 0.8, 0.03, 0.22, cc, fab), r.jitter(0.04), s.h + 0.005, -s.d / 2 + 0.02, r.jitter(0.15)));
+        g.add(at(box(s.w * 0.7, 0.4, 0.03, cc, fab), r.jitter(0.04), s.h - 0.2, -s.d / 2 - 0.02));
+        g.add(at(box(s.w * 0.6, 0.25, 0.03, cc, fab), 0, s.h - 0.13, -s.d / 2 + 0.06));
+      }
       return g;
     },
   },
@@ -432,7 +608,23 @@ export function counterRun(r, s, c, extras) {
   for (let i = 0; i < n; i++) {
     const x = -s.w / 2 + mw * (i + 0.5);
     g.add(at(box(0.008, s.h - 0.16, 0.01, PAL.ink, { mat: 'metal', ink: false }), -s.w / 2 + mw * i, (s.h - 0.06) / 2 + 0.07, s.d / 2 - 0.045));
-    if (used.stove === i) {
+    if (used.stove === i && r.chance(0.65)) {
+      const st = '#C9CCD6';
+      g.add(at(box(mw - 0.04, 0.09, 0.4, r.pick([st, PAL.ink, st]), met('x')), x, s.h + 0.045, -0.02));
+      for (const dx of [-0.14, 0.14]) { g.add(at(cyl(0.075, 0.075, 0.012, PAL.ink, { ink: 0.003, mat: 'metal' }, 16), x + dx, s.h + 0.096, -0.04)); g.add(at(cyl(0.035, 0.035, 0.015, '#3A3445', { ink: false, mat: 'metal' }, 12), x + dx, s.h + 0.1, -0.04)); }
+      for (const dx of [-0.06, 0.06]) g.add(rot(at(cyl(0.018, 0.018, 0.02, PAL.ink, { ink: 0.002, mat: 'plastic' }, 10), x + dx, s.h + 0.05, 0.19), 'x', Math.PI / 2));
+      if (r.chance(0.65)) {                                                  // pressure cooker on a burner
+        const cx = x + r.pick([-0.14, 0.14]);
+        g.add(at(cyl(0.1, 0.1, 0.16, st, met(), 18), cx, s.h + 0.18, -0.04)); g.add(at(ball(0.1, st, met(), 1, 0.25, 1), cx, s.h + 0.26, -0.04));
+        g.add(at(cyl(0.012, 0.016, 0.06, PAL.ink, { ink: 0.002 }, 8), cx, s.h + 0.3, -0.04)); g.add(at(box(0.25, 0.025, 0.03, PAL.ink, plas), cx + 0.2, s.h + 0.25, -0.04));
+      } else if (r.chance(0.6)) g.add(at(cyl(0.12, 0.1, 0.05, PAL.ink, met(), 18), x - 0.14, s.h + 0.125, -0.04));   // a tawa / kadhai
+      g.add(at(box(mw - 0.06, s.h - 0.22, 0.01, '#1A1438', { mat: 'wood', ink: false }), x, (s.h - 0.12) / 2 + 0.06, s.d / 2 - 0.044));   // the open cupboard below (its dark inside)
+      const cy = new THREE.Group();                                         // the gas cylinder, standing in it
+      cy.add(at(cyl(0.15, 0.15, 0.5, PAL.red, { ...F, mat: 'paint', matAxis: 'y' }, 20), 0, 0.27, 0)); cy.add(at(ball(0.15, PAL.red, { ...F, mat: 'paint' }, 1, 0.3, 1), 0, 0.52, 0));
+      cy.add(at(cyl(0.1, 0.1, 0.1, PAL.red, { ...F, mat: 'paint' }, 16), 0, 0.6, 0)); cy.add(at(cyl(0.025, 0.025, 0.06, '#E8C66A', met(), 8), 0, 0.66, 0));
+      cy.add(at(cyl(0.15, 0.15, 0.03, PAL.ink, met(), 20), 0, 0.015, 0));
+      g.add(at(cy, x + r.jitter(0.05), 0, s.d / 2 - 0.1));
+    } else if (used.stove === i) {
       for (const [dx, dz] of [[-0.13, -0.12], [0.13, -0.12], [-0.13, 0.12], [0.13, 0.12]]) g.add(at(cyl(0.07, 0.07, 0.01, PAL.ink, { mat: 'metal', ink: 0.003 }, 16), x + dx, s.h + 0.005, dz));
       g.add(at(box(mw - 0.08, s.h * 0.45, 0.01, PAL.ink, { mat: 'glass', ink: false }), x, s.h * 0.45, s.d / 2 - 0.045));
       g.add(at(box(mw - 0.16, s.h * 0.3, 0.005, '#2A1A9E', { mat: 'glass', ink: false }), x, s.h * 0.45, s.d / 2 - 0.038));

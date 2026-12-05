@@ -31,6 +31,13 @@ function dress(p, r, ids) {
   }
 }
 
+// every dry room: a tube light high on a wall, often a clock and a calendar (the ceiling fan is the shell's: build.js)
+function fixtures(p, r0, extra = []) {
+  const r = r0.child('fixtures'), it = req('tube_light', r.child('tube'));
+  p.placeHang(r, { ...it, y: r.range(...FURN.tube_light.at) }, r.shuffle(WALLS), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) / 2) });
+  dress(p, r.child('fx'), [...(r.chance(0.55) ? ['wall_clock'] : []), ...(r.chance(0.4) ? ['calendar'] : []), ...extra]);
+}
+
 export const ROOMS = {
   bedroom: {
     size: { W: [3.0, 4.6], D: [3.0, 4.2] }, floors: ['planks', 'carpet', 'terrazzo', 'planks', 'lino'], walls: ['plaster', 'plaster', 'stripe', 'pattern'],
@@ -46,6 +53,7 @@ export const ROOMS = {
       if (r.chance(0.85)) p.placeOnWall(r, req('wardrobe', r.child('wr')), r.shuffle(WALLS), { pref: (t, w) => (w === b.wall ? -1 : 0) });
       if (r.chance(0.5)) p.placeOnWall(r, req('dresser', r.child('dr')), r.shuffle(WALLS));
       if (r.chance(0.35)) p.placeOnWall(r, req('desk', r.child('dk')), r.shuffle(WALLS), { pref: (t, w) => (p.under(w, t) ? 2 : 0) });
+      fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'floor_lamp', 'painting', 'painting', 'wall_shelf', 'rug', 'bookshelf']).slice(0, r.int(2, 5)));
       return true;
     },
@@ -73,6 +81,7 @@ export const ROOMS = {
       if (r.chance(0.85)) { const L = wallLen(p.room, s.wall); p.placeOnWall(r, req('tv_unit', r.child('tv')), [opposite[s.wall]], { pref: t => -Math.abs(t - (L - s.t)) * 2 }); }
       if (p.room.W * p.room.D > 19 && r.chance(0.6)) p.placeFree(r, req('dining', r.child('dn'), {}), { score: (x, z) => p.distFrom(x, z, s) });
       if (r.chance(0.6)) p.placeOnWall(r, req('bookshelf', r.child('bk')), r.shuffle(WALLS));
+      fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'plant', 'floor_lamp', 'painting', 'painting', 'wall_shelf']).slice(0, r.int(2, 5)));
       return true;
     },
@@ -99,8 +108,10 @@ export const ROOMS = {
         const leg = q(r.range(1.0, 1.8)), lt = atStart ? wallLen(p.room, nb) - 0.6 - leg / 2 : 0.6 + leg / 2, lp = wallToRoom(p.room, nb, lt, 0.3);
         p.commit({ ...req('counter', r.child('leg')), overKeep: true, w: leg, bw: leg, d: 0.6, h: 0.9, x: lp.x, z: lp.z, ry: lp.ry, wall: nb, t: lt, extras: [] });
       }
-      const up = req('upper_cabinets', r.child('up'));
-      p.placeHang(r, { ...up, w: q(Math.min(L, up.w)), bw: q(Math.min(L, up.w)), y: 1.5 }, [best.w], { pref: tt => -Math.abs(tt - t) * 3 });
+      if (r.chance(0.55)) { const up = req('upper_cabinets', r.child('up')); p.placeHang(r, { ...up, w: q(Math.min(L, up.w)), bw: q(Math.min(L, up.w)), y: 1.5 }, [best.w], { pref: tt => -Math.abs(tt - t) * 3 }); }
+      const rk = req('steel_rack', r.child('rack')); p.placeHang(r, { ...rk, y: r.range(...FURN.steel_rack.at) }, [best.w, ...r.shuffle(WALLS)], { pref: (tt, w) => (w === best.w ? 2 - Math.abs(tt - t) : 0) });
+      if (r.chance(0.7)) { const wf = req('water_filter', r.child('wf')); p.placeHang(r, { ...wf, y: r.range(...FURN.water_filter.at) }, [best.w, ...r.shuffle(WALLS)], { pref: (tt, w) => (w === best.w ? 2 : 0) }); }
+      fixtures(p, r);
       if (p.room.W * p.room.D > 9 && r.chance(0.6)) p.placeFree(r, req('dining', r.child('dn'), { w: 1.0, bw: 1.0 }), { score: (x, z) => p.distFrom(x, z, run) });
       dress(p, r, r.shuffle(['plant', 'painting', 'wall_shelf']).slice(0, r.int(1, 2)));
       return true;
@@ -115,6 +126,9 @@ export const ROOMS = {
       if (!p.items.some(i => i.id === 'shower' || i.id === 'bathtub') && !p.placeOnWall(r, req('shower', r.child('sh2')), r.shuffle(WALLS))) return false;
       if (!p.placeOnWall(r, req('toilet', r.child('wc')), r.shuffle(WALLS))) return false;
       if (!p.placeOnWall(r, req('basin', r.child('bs')), r.shuffle(WALLS), { pref: (t, w) => (onWall(p, w, ['toilet']) ? 0.5 : 0) })) return false;
+      const wz = p.items.find(i => i.id === 'shower' || i.id === 'bathtub');
+      if (r.chance(0.85)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -Math.hypot(pt.x - wz.x, pt.z - wz.z); } });
+      if (r.chance(0.7)) { const gy = req('geyser', r.child('gy')); p.placeHang(r, { ...gy, y: r.range(...FURN.geyser.at) }, r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -Math.hypot(pt.x - wz.x, pt.z - wz.z); } }); }
       if (r.chance(0.4)) p.placeOnWall(r, req('washing_machine', r.child('wm')), r.shuffle(WALLS));
       dress(p, r, r.shuffle(['towel_rail', 'towel_rail', 'plant']).slice(0, r.int(1, 2)));
       return true;
@@ -127,6 +141,7 @@ export const ROOMS = {
       p.placeOnWall(r, req('bookshelf', r.child('bk')), r.shuffle(WALLS));
       if (r.chance(0.5)) p.placeOnWall(r, req('bookshelf', r.child('bk2')), r.shuffle(WALLS));
       if (r.chance(0.6)) p.placeFree(r, req('armchair', r.child('ac')), { rys: [0, Math.PI / 2, Math.PI, -Math.PI / 2], score: (x, z) => Math.hypot(x, z) });
+      fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'floor_lamp', 'painting', 'wall_shelf', 'rug']).slice(0, r.int(2, 4)));
       return true;
     },
@@ -136,6 +151,7 @@ export const ROOMS = {
     plan(p, r) {
       p.placeOnWall(r, req('dresser', r.child('cons'), { d: 0.35, bd: 0.35 }), r.shuffle(WALLS));
       if (r.chance(0.4)) p.placeOnWall(r, req('bookshelf', r.child('bk'), { d: 0.28, bd: 0.28 }), r.shuffle(WALLS));
+      fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'painting', 'painting', 'wall_shelf', 'rug']).slice(0, r.int(2, 4)));
       return true;
     },

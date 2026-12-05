@@ -6,7 +6,7 @@ import { rng, childSeed } from '../seed.js';
 import { box, at, tiledBox } from '../parts.js';
 import { finish } from '../finishes.js';
 import { wallLen, wallToRoom } from '../layout.js';
-import { makeItem, counterRun } from './furniture.js';
+import { makeItem, counterRun, ceilingFan } from './furniture.js';
 import { PAL } from '../../textures.js';
 
 const T = 0.12;                                       // wall thickness
@@ -110,6 +110,9 @@ export function buildRoom(plan, opts = {}) {
     g.position.set(it.x, y, it.z); g.rotation.y = it.ry;
     g.userData.plan = it; grp.add(g);
   });
+  if (plan.type !== 'bathroom' && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
+    const fan = ceilingFan(r.child('fan'), c, room.H > 2.85 ? 0.45 : 0.32); fan.position.set(0, room.H, 0); fan.name = 'ceiling fan'; grp.add(fan);
+  }
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };
   return grp;
 }
