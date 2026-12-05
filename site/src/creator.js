@@ -150,11 +150,14 @@ export function headMorph(F) {
   const g = k => F[k] || 0;
   return v => {
     const t = (v.y - HC.y) / HR, below = -t;
-    const w = 1 + g('width') + g('forehead') * S(t, 0.15, 0.7) + g('skull') * S(t, 0.45, 1)
-      + g('cheek') * bump(t, -0.2, 0.45) + g('jaw') * S(below, 0.25, 0.75) - g('point') * 0.45 * S(below, 0.45, 1.05);
+    // every head: the lower face narrows toward the chin the way a real one does (jaw angle about 76 % of cheekbone width,
+    // ANSUR bigonial / bizygomatic; his sphere-like head held 85 % at the mouth), so the jaw sits in scale with the features
+    const jt = Math.min(1, Math.max(0, (1.625 - v.y) / 0.145)), taper = 1 - 0.31 * Math.pow(jt, 1.3);
+    const w = taper + g('width') + g('forehead') * S(t, 0.15, 0.7) + g('skull') * S(t, 0.45, 1)
+      + g('cheek') * bump(t, -0.2, 0.45) + g('jaw') * S(below, 0.25, 0.75) - g('point') * 0.3 * S(below, 0.45, 1.05);   // 0.45 before the base taper
     const dx = v.x, dz = v.z - HC.z;
     v.x = dx * w;
-    v.z = HC.z + dz * (1 + g('depth') + (w - 1) * 0.4);
+    v.z = HC.z + dz * (1 + g('depth') + (w - taper) * 0.4);   // the taper narrows, it does not pull the chin back
     let dy = (v.y - HC.y) * (1 + g('length'));
     if (t < 0) { const k = S(below, 0.35, 1.05); dy -= g('chin') * 0.07 * k + g('point') * 0.018 * k * Math.max(0, 1 - Math.abs(dx) / 0.12); }
     if (t > 0) dy += g('skull') * 0.03 * S(t, 0.5, 1);

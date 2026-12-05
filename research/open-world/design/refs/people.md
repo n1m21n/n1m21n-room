@@ -50,3 +50,10 @@ Rule kept: one part only, loud enough to read at street distance (a first pass w
 Sheets: `people-faces-quirks.png` (every strange part once), `people-faces-crowd.png` (12 random people).
 `node site/tests/people-faces.mjs --tag=quirks --quirks=all`.
 Cost: +2.8k vertices per person over the old head (+11 %), because the second split widened to fit a bent nose.
+
+## Jaw in scale (2026-12-05)
+- Owner: jaws read too round and too big for the eyes, nose and mouth.
+- Measured: his head is an ellipsoid; at mouth level it held 85 % of cheekbone width, a real face about 76 % (ANSUR bigonial / bizygomatic: men 0.76, women 0.73), and the chin was round and wide.
+- Fix (creator.js headMorph, every crowd head, ears and hair follow): width × (1 − 0.31·t^1.3), t from 0 at y 1.625 to 1 at the chin (1.48). About 0.93 at the cheeks, 0.85 at the mouth, 0.69 under the chin. Depth is left alone so the chin keeps its reach. The neck (4.7 cm half-width) stays inside the chin (5.0 cm).
+- Preset `point` eased from 0.45 to 0.3 so heart, diamond and oval chins don't stack into a spike.
+- Sheet: build-cache/review/sheets/people-faces-jaw-ab.png (before over after, 9 people, 3 angles).
