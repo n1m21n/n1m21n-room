@@ -272,7 +272,7 @@ const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (
 export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3), chai, chabutra };
 
 // the overhead spans of a gali, built between the two faces on the real (bent) ground
-function buildSpans(st, ground) {
+function buildSpans(st, ground, lights = []) {
   const sh = st.shape, E = st.spans.edge, P = (x, z, y) => { const m = sh ? mapPt(sh, x, z) : { x, z, y: 0 }; return new THREE.Vector3(m.x, y + m.y + 0.15, m.z); };
   for (const q of st.spans) {
     const r = rng(q.seed);
@@ -281,6 +281,7 @@ function buildSpans(st, ground) {
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
       ground.add(geoPart(new THREE.TubeGeometry(curve, 14, q.kind === 'wires' ? 0.012 : 0.008, 5), q.kind === 'wires' ? '#1A1626' : '#3A3646', { mat: 'rubber', ink: false }));
       if (q.kind === 'wires') continue;
+      if (q.kind === 'bulbs' && w === 0) { const p = curve.getPoint(0.5); lights.push({ x: p.x, y: p.y - 0.1, z: p.z, kind: 'bulbs' }); }
       const n = q.kind === 'bulbs' ? 12 : q.kind === 'laundry' ? r.int(4, 8) : 14;
       for (let k = 0; k < n; k++) {
         const t = (k + 0.5) / n + (q.kind === 'laundry' ? r.range(-0.03, 0.03) : 0), p = curve.getPoint(t), c = q.cols[k % q.cols.length];
@@ -387,10 +388,16 @@ export function buildStreet(st, opts = {}) {
     const top = 0.15 + (lot.y || 0), bot = 0.15 + (lot.low || 0) - 0.15, h = top - bot, dep = lot.d + otla;
     ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
   }
-  const fr = rng(childSeed(st.seed, 'make'));
+  const fr = rng(childSeed(st.seed, 'make')), lights = ground.userData.lights = [];   // Block N: night light sources, street-local
   for (const it of st.items) {
     const g = MAKE[it.id](rng(it.seed), look, it), m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
     g.position.set(m.x, 0.15 + m.y, m.z); g.rotation.y = (it.ry || 0) + m.ry; if (it.id === 'lamp' && it.lean) g.rotation.z = it.lean; ground.add(g);
+    if (it.id === 'lamp') {                                             // the light sits at the lamp's glowing part, if it is on
+      g.updateMatrixWorld(true); let q = null;
+      g.traverse(o => { if (!q && o.isMesh && o.material?.uniforms?.uUnlit?.value > 0.5) q = o; });
+      if (q) { q.geometry.computeBoundingSphere(); const v = q.geometry.boundingSphere.center.clone().applyMatrix4(q.matrixWorld);
+        lights.push({ x: v.x, y: v.y, z: v.z, kind: v.y - 0.15 - m.y > 5 ? 'led' : 'sodium' }); }   // tall modern masts carry LED heads
+    }
     const rad = { lamp: 0.2, tree: 0.5, bench: 0.9, bin: 0.3, bollard: 0.9, stall: 1.1, chai: 0.8, chabutra: (it.size || 3.2) / 2 }[it.id];
     solids.push([m.x - rad, m.z - Math.min(rad, 0.6), m.x + rad, m.z + Math.min(rad, 0.6)]);
   }
@@ -401,13 +408,14 @@ export function buildStreet(st, opts = {}) {
       const w = sh.x1 - sh.x0 + 0.1, g = buildShop(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
       const zf = lot.zf ?? sz * st.front, y = 0.15 + (lot.y || 0);
       g.position.set(cx, y, zf - sz * 0.02); g.rotation.y = ry; ground.add(g);
+      lights.push({ x: cx, y: y + 2.3, z: zf - sz * 0.7, kind: (lot.i + sh.ci) % 3 ? 'shop' : 'tube' });   // the shop's own light spilling out
       if (fr.chance(0.5)) { const aw = awning(fr.child('saw' + lot.side + lot.i + sh.ci), w - 0.3, 2.4); aw.position.set(cx, y, zf - sz * 0.18); aw.rotation.y = ry; ground.add(aw); }
     }
     if (lot.shops.length || !fr.chance(look.awnings)) continue;
     const aw = awning(fr.child('aw' + lot.side + lot.i), Math.min(lot.w - 0.6, fr.range(2.4, 4.5)));
     aw.position.set(lot.x + fr.range(-0.2, 0.2) * (lot.w - 4), 0.15 + (lot.y || 0), lot.zf ?? sz * st.front); aw.rotation.y = ry; ground.add(aw);
   }
-  if (st.spans?.length) buildSpans(st, ground);
+  if (st.spans?.length) buildSpans(st, ground, lights);
   if (opts.skyline !== false) skyline(st, ground, E, !!opts.night);
   grp.add(bake(ground)); ground.traverse(o => o.geometry?.dispose());
   // buildings, each baked on its own (a far one can be swapped for interiors when someone walks in)

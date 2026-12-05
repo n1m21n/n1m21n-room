@@ -12,7 +12,7 @@ It follows the 12-section research format:
 
 ---
 
-## Tracker · Block 1 (updated 2026-12-05, Block D)
+## Tracker · Block 1 (updated 2026-12-05, Block N)
 
 | Item | Status | Where |
 |---|---|---|
@@ -27,7 +27,7 @@ It follows the 12-section research format:
 | 1c-6 Homes | ⬜ | |
 | 1c-7 Nature | 🟡 plants, trees, rocks, fields done; sea, sand, forest floor, paths left | 57bda1f, 9e5aad0 |
 | 1c-8 Vehicles | 🟡 cars, motorbike done; bicycle, scooter, van at close range left | 49f7519, afda2da |
-| 1c-9 Sky and light | 🟡 Block D (day) done 12-05: real sun, sun shadows, sky fill, bounce, contact darkening, exposure; your pick on `mat-ab-blockD.png` pending · next: Block N (night) | design/materials-light-PLAN.md |
+| 1c-9 Sky and light | 🟡 Block D (day) and Block N (night) done 12-05: real sun and sun shadows; moon with phase and soft shadows, 16 nearest lamps (sodium, LED, tube, shop, bulb strings, lit windows) with pools; your pick on `mat-ab-blockD.png` and `mat-ab-blockN.png` pending | design/materials-light-PLAN.md |
 | 1d UI/UX | ⬜ | |
 
 Order to finish Block 1: M materials → D day light → N night light → people → homes → nature + vehicle leftovers → UI. Research pass for Blocks 2 and 3 done 12-05 (research/R1–R5); next write plan 08 §8–12 from it.
@@ -84,7 +84,7 @@ Order to finish Block 1: M materials → D day light → N night light → peopl
 | 42 | Polish UI/UX, assets, elements, characters, inner mind, economy, finance, society, politics, café indoors/outdoors (12-04) | ⬜ | Blocks 1–3 |
 | 43 | Real-world imperfection: curvy, uneven, dead-end, raised roads; uneven pavements and trees; asymmetric buildings and shops; refs from outside (12-04) | ✅ streetshape.js, refs/streets.md | Block 1 · street kit |
 | 44 | Keep the original gali in one area; more gali streets for social clustering (12-04) | ✅ gali kind (chai adda, chowk, overhead), core districts gali-heavy, original at chunk (-1, 0) | Block 1 · street kit |
-| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | 🟡 materials (Block M, 8a4cf79) and day light (Block D) done; night light (N) next | Block 1 · 1a material library + 1c-9 sky and light |
+| 45 | Materials with roughness, normals, wear on every asset; real sun and shadows by day; lamps, moon and shadows by night (12-05) | ✅ materials (Block M), day light (Block D) and night light (Block N) built; owner picks on the sheets pending | Block 1 · 1a material library + 1c-9 sky and light |
 
 ---
 

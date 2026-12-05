@@ -445,7 +445,7 @@ export function buildCity({ solid, embed = null }) {
     const dir = px < LX ? 1 : -1;                                                   // bracket lamp reaching over the lane
     put(cyl(0.025, 0.025, 1.3, 6), '#6C6890', px + dir * 0.6, 5.2, pz, { mat: 'steel', rz: Math.PI / 2 - dir * 0.15, ink: 0.005 });
     put(new THREE.ConeGeometry(0.22, 0.18, 10, 1, true), '#3A3458', px + dir * 1.2, 5.25, pz, { mat: 'metal', ink: 0.008 });
-    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), toon('#D8D2C0', { unlit: true })); bulb.position.set(px + dir * 1.2, 5.12, pz); bulb.userData.phys = 'none'; g.add(bulb); lampBulbs.push(bulb);
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), toon('#D8D2C0', { unlit: true })); bulb.position.set(px + dir * 1.2, 5.12, pz); bulb.userData.phys = 'none'; bulb.userData.light = 'sodium'; g.add(bulb); lampBulbs.push(bulb);
     const pool = new THREE.Mesh(new THREE.CircleGeometry(2.1, 24), new THREE.MeshBasicMaterial({ color: '#FFB347', transparent: true, opacity: 0.22, depthWrite: false }));
     pool.rotation.x = -Math.PI / 2; pool.position.set(px + dir * 1.4, 0.015, pz); pool.visible = false; pool.userData.phys = 'none'; g.add(pool); lampPools.push(pool);
   });
@@ -719,7 +719,7 @@ export function buildCity({ solid, embed = null }) {
     const dark = NIGHT[ph] >= 0.5;
     for (const f of facades) f.visible = dark;
     for (const b of lampBulbs) b.material.uniforms.uColor.value.set(dark ? '#FFB347' : '#D8D2C0');
-    for (const p of lampPools) p.visible = dark;
+    for (const p of lampPools) p.visible = dark && !embed;          // in the open world the lamps light for real (Block N)
     for (const b of stringBulbs) b.material.uniforms.uColor.value.set(dark || ph === 'dawn' ? b.userData.on : '#CFC9B8');
   }
   const phaseNow = () => { const h = istNow().h; return h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night'; };

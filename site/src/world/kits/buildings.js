@@ -468,6 +468,7 @@ export function buildBuilding(b, opts = {}) {
   const night = !!opts.night;
   // plinth
   grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { mat: 'concrete', ink: 0.01 }), 0, -0.3, 0));
+  const wl = {};                                                         // Block N: lit windows of the low floors, one soft light per side
   for (let f = 0; f <= top; f++) {
     const y = f * b.FH, cut = f === cutAt, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
     // slab under the floor (not over the stair zone)
@@ -481,6 +482,10 @@ export function buildBuilding(b, opts = {}) {
     if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, finish(F.kind, F.trim, F.trim, F.seed + 1));
     for (const s of ['N', 'E', 'S', 'W']) {
       const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      if (f <= 2 && !cut) for (const h of hs) if (h.lit && h.kind !== 'shop') {
+        const p = sd.P((h.t0 + h.t1) / 2, 1.2), a = wl[s] ||= { x: 0, y: 0, z: 0, n: 0 };
+        a.x += p.x; a.z += p.z; a.y += y + (h.y0 + h.y1) / 2; a.n++;
+      }
       const skin = f === 0 && F.base ? bfin : fin;
       strip(grp, sd, sd.len, y, y + wallTop, hs, skin, SKIN, 0);
       if (f > 0 && F.style !== 'brutalist') strip(grp, sd, sd.len, y - SLAB, y, [], F.band ? finish('plaster', F.band, F.band, 7) : skin, SKIN + (F.band ? 0.03 : 0), 0);
@@ -503,7 +508,8 @@ export function buildBuilding(b, opts = {}) {
   if (cutAt == null) { if ((b.roof || BUILDING_KINDS[b.kind].roof) === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
   if (F.style === 'brutalist' && cutAt == null) brutFront(grp, b, F, fin);
   if (cutAt == null) buildQuirks(grp, b, F, opts);
-  grp.userData = { building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height };
+  grp.userData = { building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height,
+    lights: Object.values(wl).map(a => ({ x: a.x / a.n, y: a.y / a.n, z: a.z / a.n, kind: 'window', n: a.n })) };
   // facade-only buildings bake into a few meshes (a street of them stays cheap); interiors stay live parts
   if (opts.bake ?? inter === 'none') { const out = bake(grp); grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); return out; }
   return grp;

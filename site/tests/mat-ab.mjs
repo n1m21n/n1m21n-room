@@ -23,6 +23,13 @@ const VIEWS = {
   d1200: 'world.setHour(12); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
   d1730: 'world.setHour(17.5); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
   lane1200: 'world.setHour(12); world.teleport(-66.2, 0, -Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
+  // Block N (night): 21:00 and 02:00 on the main street, a market and a lane; day 180 is a full moon, day 190 a thin
+  // waning one (below the horizon at 21:00, up by 02:00)
+  n21main: 'world.setDay(190); world.setHour(21); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
+  n21full: 'world.setDay(180); world.setHour(21); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
+  n02main: 'world.setDay(190); world.setHour(2); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
+  n21market: 'world.setDay(190); world.setHour(21); { const p = world.plan(-1, -1); world.teleport(p.x - 6, p.z + p.st.road / 2 + 1, -Math.PI / 2); } world.cam.want = 5; world.cam.pitch = 0.28;',
+  n02lane: 'world.setDay(180); world.setHour(2); world.teleport(-66.2, 0, -Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
 };
 const A = arg('a') || 'before', B = arg('b') || 'after';
 const views = Object.keys(VIEWS).filter(v => !ONLY.length || ONLY.includes(v));

@@ -29,6 +29,9 @@ export const shared = {
   // Block D sun shadow (makeSunShadow): depth from the sun over the near ring; 0 = off (the room)
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowP: { value: new THREE.Vector4(1 / 2048, 40, 0, 0) },
   uBounce: { value: new THREE.Color(0, 0, 0) },
+  // Block N: the nearest night lights (open/lights.js picks them each frame). uLP xyz = position, w = reach (0 = off);
+  // uLC rgb = colour times strength, w = cone (cos of the pool's edge below a street head; 0 = all round). uNL = how many
+  uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
@@ -184,6 +187,22 @@ export const toonFrag = /* glsl */`
   uniform float uReal; uniform float uGroundY; uniform float uTime;
   uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
+  uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
+  // Block N lamps: inverse-square from a 2 m core, windowed to zero at the reach; a street head only lights the cone
+  // below it, so it leaves a pool on the ground and lit faces near it. No lamp shadows (the plan's limit)
+  vec3 lamps(vec3 w, vec3 n){
+    vec3 acc = vec3(0.0);
+    for (int i = 0; i < 16; i++) {
+      if (i >= uNL) break;
+      vec4 P = uLP[i], C = uLC[i];
+      vec3 L = P.xyz - w; float d2 = max(dot(L, L), 1e-4); L *= inversesqrt(d2);
+      float q = d2 / (P.w * P.w), win = clamp(1.0 - q * q, 0.0, 1.0);
+      float ndl = clamp((dot(n, L) + 0.2) / 1.2, 0.0, 1.0);
+      float cone = C.w > 0.0 ? smoothstep(C.w - 0.35, C.w, L.y) : 1.0;
+      acc += C.rgb * (win * win / (1.0 + d2 * 0.25)) * ndl * cone;
+    }
+    return acc;
+  }
   // contact: how much of the near hemisphere is filled by things standing taller than this point (top-down height map),
   // sampled on a small ring pushed out along the normal, so a face never darkens itself. 1 = open, down to ~0.45 at a foot
   float contact(vec3 w, vec3 n){
@@ -207,7 +226,7 @@ export const toonFrag = /* glsl */`
     vec3 q = s.xyz * 0.5 + 0.5;
     float e = max(abs(q.x - 0.5), abs(q.y - 0.5)) * 2.0, fade = 1.0 - smoothstep(0.75, 0.98, e);
     if (fade <= 0.0 || q.z >= 1.0) return 1.0;
-    float r = tx * mix(0.9, 2.2, smoothstep(4.0, 45.0, dc)), sh = 0.0, z = q.z - 0.0004;
+    float r = tx * mix(0.9, 2.2, smoothstep(4.0, 45.0, dc)) * (1.0 + uShadowP.z), sh = 0.0, z = q.z - 0.0004;
     for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += step(z, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * r).r);
     return mix(1.0, smoothstep(0.1, 0.9, sh / 9.0), fade * uShadowOn);
   }
@@ -272,6 +291,7 @@ export const toonFrag = /* glsl */`
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
+    if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
     c = mix(c, uHazeCol, hz);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>

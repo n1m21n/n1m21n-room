@@ -166,6 +166,20 @@ Real sun (latitude 19°N, day of year, hour angle) drives a sun shadow map (2048
 
 Notes: with the real July sun low in the WNW, golden hour and 17:30 put this street in building shade. The old warm glow on the paving is gone, which is real but changes the mood. The hair sheen band is fixed (hair roughness 0.8). Contact darkening is subtle.
 
+### Block N (2026-12-05)
+Night light. The 16 nearest lights reach the toon shader each frame (`open/lights.js`, look.js `uLP / uLC / uNL`): inverse-square from a 2 m core, windowed to zero at the reach, wrapped N·L. Street heads light only a cone below them, so each makes a pool. Lamp light is added after the night tint, so a sodium pool stays orange. Lights fade out near the 17th light's distance, so none pop. Kinds by colour temperature: sodium (~2000 K, low heads), LED (~4000 K, tall heads), tube (~6500 K) and warm shop spill, bulb strings (one light per span), lit windows on floors 0 to 2 (one light per facade, strength √n). The moon has a phase from the day of year (29.53 days), a position from the hour, a sky disc lit by phase with earthshine, and it keys the night light and casts soft shadows through the sun map when it is up and bright. No lamp shadows.
+
+| Gate | Result |
+|---|---|
+| Frame | Block D → Block N ms: night 22.0 → 21.3, galiNight 29.8 → 29.0, n21main 24.2 → 22.3, n21full 25.0 → 23.8, n02main 23.8 → 26.8, n21market 34.3 → 34.6, n02lane 37.4 → 31.2. Within ×1.13 ✅ |
+| Pass cost | same page, lamps + moon shadows on vs off (`--price`): ms ×1.02 to ×1.04, mean calls ×1.03 to ×1.17 ✅ |
+| Lamps picked | day 180: 0 at 12:00; 16 from 18:30 to 05:00. Moon k 0 → 0.46 (19:30, rising) → 0.99 (21:00 to 05:00, full moon) ✅ |
+| Shadows stay put | glitch `shadow-swim` and `shadow-detach` each still catch their planted bug ✅. Clean run: only the old `[flicker]` 0.89 % |
+| Correctness | 0 page errors, `vite build` clean |
+| Owner pick | pending: sheet `build-cache/review/sheets/mat-ab-blockN.png` |
+
+Tuned from the sheet: tube light 1.5 → 1.0 (it whitened a white box), full moon colour ×1.15 → ×0.92 (it washed lane paving lavender).
+
 ## 11. Critique
 - Real values pull toward photo realism. The bar is "reads as real", judged on sheets, not "measures as real".
 - 16 lamps may still be too few in a dense gali at night. Fallback: bake lamp pools into the ground tint per chunk.

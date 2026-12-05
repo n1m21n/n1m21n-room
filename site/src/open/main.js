@@ -26,6 +26,7 @@ import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
+import { lightsOf, pickLights } from './lights.js';
 import { makeLife } from './life.js';
 
 const Q = new URLSearchParams(location.search);
@@ -45,7 +46,7 @@ const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)')
 comp.mat.uniforms.uTone.value = 1;                     // Block D: filmic shoulder + eye adaptation (exposure eased in frame())
 let exposure = 1, lastCalls = 0;
 const contactMap = Q.has('noshadow') ? null : makeContactMap(renderer);
-let passesOn = 1;   // tests switch the shadow + contact passes off in the same page (world.passes = false) to price them
+let passesOn = 1, lampN = 0; const lightLists = [];   // tests switch the shadow + contact passes off in the same page (world.passes = false) to price them
 const sunShadow = Q.has('noshadow') ? null : makeSunShadow(renderer, { size: matchMedia('(pointer: coarse)').matches ? 1024 : 2048, half: 40, snap: BUG !== 'shadowswim' });   // Block D
 // block L A/B: ?look=paint draws the painted pass (soft ramp + paper wobble, bleed, broken ink); default stays print until picked
 const setLook = k => { const on = k === 'paint' ? 1 : 0; comp.mat.uniforms.uPaint.value = on; shared.uSoft.value = on; };
@@ -59,14 +60,18 @@ const audio = makeAudio(), life = makeLife();
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
-  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#FFE9A8') }, uNight: { value: 0 } },
+  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#FFE9A8') }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) } },
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }',
-  fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol; uniform float uNight; varying vec3 vD;
+  fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uMoon; uniform float uNight; varying vec3 vD;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
     void main(){ float y = clamp(vD.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, smoothstep(0.0, 0.55, y));
       float s = dot(vD, normalize(uSun)); c = mix(c, uSunCol, smoothstep(0.9975, 0.9985, s) * (1.0 - uNight));       // the sun: a flat disc
       c += uSunCol * (pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s, 0.0), 6.0) * 0.12) * (1.0 - uNight);                // its glow, wide and warm near the horizon
-      c = mix(c, vec3(0.96,0.94,0.86), smoothstep(0.9988, 0.9992, dot(vD, -normalize(uSun))) * uNight);              // the moon
+      // the moon where it really is (Block N), its lit part facing the sun: a sphere's normal under the disc, lit or earthshine
+      vec3 m = normalize(uMoon), q = (vD - m * dot(vD, m)) / 0.042; float qq = dot(q, q);
+      vec3 mn = normalize(q + m * sqrt(max(1.0 - qq, 0.0)));
+      vec3 mc = mix(c * 1.25 + vec3(0.02, 0.02, 0.04), vec3(0.96, 0.95, 0.9), smoothstep(-0.06, 0.06, dot(mn, normalize(uSun))));
+      c = mix(c, mc, (1.0 - smoothstep(0.85, 1.0, qq)) * step(0.0, dot(vD, m)) * uNight);
       vec2 g = floor(vD.xz / (vD.y + 0.3) * 90.0); c += step(0.997, h(g)) * uNight * smoothstep(0.1, 0.4, y) * 0.8;  // stars
       gl_FragColor = vec4(c, 1.0); }`,
 }));
@@ -91,6 +96,9 @@ function sunDir(h, d) {
   const az = Math.atan2(-Math.sin(H) * Math.cos(dec), Math.sin(dec) * Math.cos(LAT) - Math.cos(dec) * Math.sin(LAT) * Math.cos(H));
   return new THREE.Vector3(Math.sin(az) * Math.cos(el), Math.sin(el), -Math.cos(az) * Math.cos(el));
 }
+// the moon's phase, 0 new .. 0.5 full; new moon on day 17 (18 Jan 2026), 29.53 days a month
+const moonPhase = () => (((day - 17 + hour / 24) / 29.53) % 1 + 1) % 1;
+const moonState = { dir: new THREE.Vector3(), illum: 0, k: 0 };
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -110,8 +118,17 @@ function setSky() {
   shared.uShadeCol.value.copy(top).multiplyScalar(0.42).lerp(C('#140B52'), 0.25 + night * 0.6);
   // Block D: the key is the real sun (kept a little above the horizon so it never grazes), and the shadow map uses the
   // same direction, so a lit face and its cast shadow always agree. After dark the moon keys, its shadows wait for Block N
-  shared.uKeyDir.value.copy(night > 0.5 ? new THREE.Vector3(0.3, 0.8, -0.4).normalize() : sun.clone().setY(Math.max(0.12, sun.y)).normalize());
-  shadowOn = THREE.MathUtils.clamp(1 - night / 0.5, 0, 1) * THREE.MathUtils.smoothstep(sun.y, 0.02, 0.12) * 0.92;
+  // Block N: after dark the moon keys, from where it is (it trails the sun by its phase), as bright as its lit part; a
+  // moonless night keys from a high sky glow, flat, with no shadows. Moon shadows are the sun's map, softer
+  const nk = night / 0.72, ph = moonPhase(), moon = sunDir(hour - ph * 24.84, day), illum = (1 - Math.cos(2 * Math.PI * ph)) / 2;
+  const moonUp = THREE.MathUtils.smoothstep(moon.y, 0.02, 0.2), moonK = illum * moonUp;
+  sky.material.uniforms.uMoon.value.copy(moon); moonState.dir.copy(moon); moonState.illum = illum; moonState.k = moonK;
+  const nightKey = new THREE.Vector3(0.3, 0.8, -0.4).normalize().lerp(moon.clone().setY(Math.max(0.15, moon.y)).normalize(), moonUp).normalize();
+  shared.uKeyDir.value.copy(night > 0.5 ? nightKey : sun.clone().setY(Math.max(0.12, sun.y)).normalize());
+  shared.uSunCol.value.lerp(new THREE.Color(0.62, 0.62, 0.68).lerp(C('#C4D3FF').multiplyScalar(0.92), moonK), THREE.MathUtils.smoothstep(nk, 0.4, 0.75));
+  shadowOn = night > 0.5 ? moonK * 0.8 * THREE.MathUtils.smoothstep(nk, 0.75, 0.9)
+    : THREE.MathUtils.clamp(1 - night / 0.5, 0, 1) * THREE.MathUtils.smoothstep(sun.y, 0.02, 0.12) * 0.92;
+  shared.uShadowP.value.z = nk * 1.5;
   shared.uBounce.value.set('#E8C9A0').multiply(sunCol).multiplyScalar(0.22 * Math.max(0, sun.y) * (1 - night));
   shared.uHazeCol.value.copy(hor); ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
@@ -152,7 +169,7 @@ function solidsOf(p) {
 function dispose(c) {
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
-  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null;
+  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 function bakeParked(c) {
@@ -267,6 +284,7 @@ function buildChunk(p, lod) {
     c.g = buildNature(p, p.items, lod); c.g.position.set(p.x, 0, p.z);
   }
   scene.add(c.g); chunks.set(p.key, c);
+  c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
 }
 // the town's whereabouts, worked out once per quarter hour
 let crowdKey = '', crowd = null;
@@ -780,6 +798,10 @@ function frame() {
   // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
   const expWant = (inside ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
   exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;
+  if (drawFrame) {                                     // Block N: the nearest night lights for this frame
+    lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);
+    lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
+  }
   if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1 };
   world.onFrame?.(dt);
@@ -826,6 +848,7 @@ const world = window.world = {
   look: setLook,
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
-  stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls }; },
+  stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
+  get moon() { return moonState; },
 };
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });
