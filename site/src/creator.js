@@ -185,7 +185,7 @@ export function morphGeometry(geo, fn) {
 // both ends' tangent planes). Done once per shared geometry, cloned per person.
 const _refined = new WeakMap();
 // first split: the face; second: only the nose, lips and chin, where the relief bends fastest
-const LEVELS = [(x, y, z) => z > 0.06 && y > 1.48 && y < 1.72 && Math.abs(x) < 0.12, (x, y, z) => z > 0.1 && y > 1.49 && y < 1.69 && Math.abs(x) < 0.045];
+const LEVELS = [(x, y, z) => z > 0.06 && y > 1.48 && y < 1.72 && Math.abs(x) < 0.12, (x, y, z) => z > 0.1 && y > 1.49 && y < 1.69 && Math.abs(x) < 0.07];
 export function refineFront(geo) {
   let g = _refined.get(geo);
   if (!g) { g = geo; for (const sel of LEVELS) g = splitOnce(g, sel); _refined.set(geo, g); }
@@ -392,10 +392,11 @@ export function paintFace(P, expr) {
     for (const s of [-1, 1]) { g.beginPath(); g.moveTo(512 + s * 120, 640); g.quadraticCurveTo(512 + s * 175, 720, 512 + s * 150, 805); g.stroke();
       const ex = 512 + s * (172 + P.eyes.gap + P.eyes.w + 18); for (const dy of [-14, 6, 26]) { g.beginPath(); g.moveTo(ex, 446 + dy); g.lineTo(ex + s * 30, 446 + dy * 1.6); g.stroke(); } }
   }
-  nose(g, P, sk);
-  for (const sd of [-1, 1]) eye(g, P, sd, X);
-  brows(g, P, X);
-  mouth(g, P, X);
+  const Q = P.quirk;                                // the one strange part (see strange() below)
+  strange(g, P, Q?.part === 'nose' && Q, 512, 676, 95, h => nose(h, P, sk));
+  for (const sd of [-1, 1]) { const E = P.eyes; strange(g, P, Q?.part === 'eye' && Q.side === sd && Q, 512 + sd * (172 + E.gap), 446 + E.y, E.w * 1.9 + 40, h => eye(h, P, sd, X)); }
+  { const E = P.eyes, B = P.brows, sd = Q?.side || 1; strange(g, P, Q?.part === 'brow' && Q, 512 + sd * (172 + E.gap), (E._top ?? 400) - B.lift - 6, E.w * B.len * 1.1 + 60, h => brows(h, P, X, Q?.part === 'brow' && Q.fx === 'bolt' ? sd : 0)); }
+  strange(g, P, Q?.part === 'mouth' && Q, 505, 764 + (P.mouth.y || 0), P.mouth.w * 1.35 + 60, h => mouth(h, P, X));
   if (M.tache) {
     g.fillStyle = g.strokeStyle = hc; const my = 735 + (P.mouth.y || 0);
     if (M.tache === 'thin') { g.lineWidth = 12; g.beginPath(); g.moveTo(420, my); g.quadraticCurveTo(505, my - 23, 590, my); g.stroke(); }
@@ -450,21 +451,22 @@ function eye(g, P, sd, X) {
   if (P.age === 'old') { g.strokeStyle = css(rgb(P.skin).map(v => v * 0.75)); g.lineWidth = 6; g.beginPath(); g.moveTo(cx - w * 0.6, cy + dn + 24); g.quadraticCurveTo(cx, cy + dn + 40, cx + w * 0.6, cy + dn + 24); g.stroke(); }
 }
 
-function brows(g, P, X) {
-  const B = P.brows, E = P.eyes;
+function brows(g, P, X, skip = 0) {
+  const B = P.brows, E = P.eyes; B._at = {};
   g.strokeStyle = P.age === 'old' && P.hair.col !== '#1A1438' ? P.hair.col : C.ink; g.lineWidth = B.w;
   const ends = [];
   for (const sd of [-1, 1]) {
     const cx = 512 + sd * (172 + E.gap), half = E.w * B.len * 1.1, y0 = (E._top ?? 400) + 2 - B.lift - (X.brow || 0) - (sd > 0 ? X.raise || 0 : 0);
     const inner = [cx - sd * half, y0 + B.tilt - (X.browIn || 0)], outer = [cx + sd * half, y0 - B.tilt * 0.2];
-    ends.push(inner);
+    ends.push(inner); B._at[sd] = [inner, outer];
+    if (sd === skip) continue;
     if (B.bushy) {
       g.lineWidth = 8; const r = mulberry(P.seed + sd + 50);
       for (let i = 0; i < 26; i++) { const t = i / 25, x = lerp(inner[0], outer[0], t), y = lerp(inner[1], outer[1], t) - Math.sin(t * Math.PI) * B.arch; g.beginPath(); g.moveTo(x, y + B.w * 0.4); g.lineTo(x + sd * 14 * r(), y - B.w * 0.5 - r() * 6); g.stroke(); }
       g.lineWidth = B.w;
     } else { g.beginPath(); g.moveTo(...inner); g.quadraticCurveTo(cx, Math.min(inner[1], outer[1]) - B.arch * 2, ...outer); g.stroke(); }
   }
-  if (B.uni) { g.beginPath(); g.moveTo(...ends[0]); g.quadraticCurveTo(512, ends[0][1] + 6, ...ends[1]); g.stroke(); }
+  if (B.uni && !skip) { g.beginPath(); g.moveTo(...ends[0]); g.quadraticCurveTo(512, ends[0][1] + 6, ...ends[1]); g.stroke(); }
 }
 
 // his nose: a pink wedge from the brow to the tip, inked down one side and hooked round the wing, a nostril blob
@@ -487,11 +489,117 @@ function nose(g, P, sk) {
 
 // a nose in relief (body.js faceField) only needs a warm tip and two nostrils under it; the light draws the rest
 function noseSoft(g, P, sk) {
+  const Q = P.quirk?.part === 'nose' ? P.quirk : null, ox = Q?.fx === 'bent' ? Q.side * Q.amt * 90 : 0, oy = Q?.fx === 'long' ? Q.amt * 22 : 0;
+  g.save(); g.translate(ox, oy);
   const W = P.nose.w || 60, gr = g.createRadialGradient(512, 664, 4, 512, 664, 46);
   gr.addColorStop(0, css(sk.map((v, k) => v * [1, 0.86, 0.88][k]), 0.55)); gr.addColorStop(1, css(sk, 0));
   g.fillStyle = gr; g.beginPath(); g.arc(512, 664, 46, 0, Math.PI * 2); g.fill();
+  if (Q?.fx === 'bent') {                            // the bridge drawn along its bend, so a front view reads it
+    g.restore(); g.save(); g.strokeStyle = css(sk.map(v => v * 0.55)); g.lineWidth = 10;
+    g.beginPath(); g.moveTo(512 - Q.side * 6, 470); g.bezierCurveTo(512, 560, 512 + ox * 0.4, 620, 512 + ox * 0.9, 650); g.stroke(); g.translate(ox, oy);
+  }
+  if (Q?.fx === 'long') { g.fillStyle = Q.col; g.globalAlpha = 0.85; g.beginPath(); g.ellipse(512, 668, 40, 34, 0, 0, Math.PI * 2); g.fill(); g.globalAlpha = 1; }
   g.fillStyle = css(sk.map(v => v * 0.42));
   for (const sd of [-1, 1]) { g.beginPath(); g.ellipse(512 + sd * (10 + W * 0.08), 699, 8, 4.5, sd * 0.35, 0, Math.PI * 2); g.fill(); }
+  g.restore();
+}
+
+// ================================================================ the strange part
+// The world's rule: everyone has exactly one face part that is wrong, the way his mouth is a coil (the coil stays his).
+// One eye, one brow, the nose or the mouth; twisted (a warp of the painted part), swapped for a mark, or bent in relief.
+export const QUIRK_PARTS = { eye: 4, mouth: 3, nose: 2, brow: 1.5 };
+export const QUIRKS = {
+  eye:   { twirl: 3, bulge: 2, coil: 2, rings: 2, melt: 2, flip: 1, echo: 2 },
+  mouth: { zip: 2, vertical: 2, wave: 2, melt: 1, echo: 2, slide: 2, twirl: 1 },
+  nose:  { bent: 3, long: 2, coil: 1, rings: 1 },        // bent and long are relief (body.js faceField)
+  brow:  { bolt: 2, coil: 1.5, twirl: 2 },
+};
+const PSY = ['#E0368F', '#7FA6FF', '#F6E27A', '#9AD0C2', '#F29A2E', '#B8B5F0'];
+export function pickQuirk(r, pin) {
+  if (pin === false) return null;
+  const part = pin?.part ?? r.wpick(QUIRK_PARTS), fx = pin?.fx ?? r.wpick(QUIRKS[part]);
+  return { part, fx, side: r() < 0.5 ? -1 : 1, amt: 0.75 + r() * 0.5, col: r.pick(PSY), col2: r.pick(PSY), ph: r() * 6.28, ...(pin || {}) };
+}
+const MARKS = new Set(['coil', 'rings', 'zip']);
+// draw one part; if it is the strange one, draw it on its own layer and bend that, or put the mark in its place
+function strange(g, P, Q, cx, cy, R, draw) {
+  if (!Q || Q.fx === 'bent' || Q.fx === 'long') return draw(g);
+  if (MARKS.has(Q.fx) && Q.part !== 'nose' && Q.part !== 'brow') return mark(g, Q, cx, cy, Q.part === 'eye' ? P.eyes.w * 1.1 : R, P);
+  const L = document.createElement('canvas'); L.width = L.height = g.canvas.width;
+  const h = L.getContext('2d'); h.setTransform(g.getTransform()); h.lineCap = 'round'; h.lineJoin = 'round';
+  draw(h);
+  if (Q.part === 'mouth') grow(L, cx, cy, 1.7);                                   // a strange mouth is a loud one, like his coil
+  if (Q.part === 'brow' && (Q.fx === 'bolt' || Q.fx === 'coil')) { const at = P.brows._at[Q.side]; mark(h, Q, (at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2 - 18, Math.abs(at[1][0] - at[0][0]) / 2 + 10, P); }
+  else if (MARKS.has(Q.fx)) mark(h, Q, cx, cy - 18, 62, P);                           // a mark on the nose tip
+  else if (Q.fx === 'echo') echo(L, Q, cx, cy);
+  else if (Q.fx === 'slide') { const T = document.createElement('canvas'); T.width = T.height = L.width; const t = T.getContext('2d'), f = L.width / 1024;
+    t.translate((cx + Q.side * 150 * Q.amt) * f, (cy - 40) * f); t.rotate(Q.side * 0.5); t.translate(-cx * f, -cy * f); t.drawImage(L, 0, 0); return blit(g, T); }
+  else warp(L, cx, cy, Q.fx === 'bulge' ? R * 1.3 : Q.fx === 'melt' ? R * 2 : R, Q);
+  blit(g, L);
+}
+function grow(L, cx, cy, k) {
+  const T = document.createElement('canvas'); T.width = T.height = L.width; T.getContext('2d').drawImage(L, 0, 0);
+  const h = L.getContext('2d'), f = L.width / 1024; h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, L.width, L.height);
+  h.translate(cx * f, cy * f); h.scale(k, k); h.translate(-cx * f, -cy * f); h.drawImage(T, 0, 0); h.restore();
+}
+function blit(g, L) { g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(L, 0, 0); g.restore(); }
+// marks: his coil, target rings, a stitched zip, a lightning brow
+function mark(g, Q, cx, cy, R, P) {
+  g.save(); g.lineCap = 'round'; g.lineJoin = 'round';
+  if (Q.fx === 'coil') {
+    const turns = 2.4, path = () => { g.beginPath(); for (let a = 0; a <= Math.PI * 2 * turns; a += 0.08) { const r = R * a / (Math.PI * 2 * turns), x = cx + Math.cos(a + Q.ph) * r, y = cy + Math.sin(a + Q.ph) * r * 0.9; a ? g.lineTo(x, y) : g.moveTo(x, y); } };
+    g.strokeStyle = C.ink; g.lineWidth = R * 0.32; path(); g.stroke(); g.strokeStyle = Q.col; g.lineWidth = R * 0.2; path(); g.stroke();
+  } else if (Q.fx === 'rings') {
+    const cols = [C.ink, Q.col, C.cream, Q.col2, C.ink];
+    cols.forEach((c, i) => { g.fillStyle = c; g.beginPath(); g.ellipse(cx, cy, R * (1 - i * 0.19), R * 0.82 * (1 - i * 0.19), 0, 0, Math.PI * 2); g.fill(); });
+  } else if (Q.fx === 'zip') {
+    const w = R + 10, n = 9; g.strokeStyle = C.ink; g.lineWidth = 16; g.beginPath();
+    for (let i = 0; i <= n; i++) { const x = cx - w + 2 * w * i / n, y = cy + (i % 2 ? 22 : -22); i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke();
+    g.strokeStyle = Q.col; g.lineWidth = 11; for (let i = 1; i < n; i += 2) { const x = cx - w + 2 * w * i / n; g.beginPath(); g.moveTo(x - 14, cy - 40); g.lineTo(x + 14, cy + 40); g.stroke(); }
+  } else if (Q.fx === 'bolt') {                                  // one brow is a lightning bolt
+    const s = Q.side, w = R * 1.5; g.globalCompositeOperation = 'destination-out'; g.fillStyle = '#000'; g.beginPath(); g.ellipse(cx, cy + 18, w * 0.8, 30, 0, 0, 7); g.fill(); g.globalCompositeOperation = 'source-over';
+    const pts = [[-1, 0.2], [-0.2, -0.5], [-0.1, 0.05], [0.5, -0.65], [0.35, -0.05], [1, -0.55]];
+    g.fillStyle = Q.col; g.strokeStyle = C.ink; g.lineWidth = 8; g.beginPath();
+    pts.forEach(([u, v], i) => { const x = cx + s * u * w, y = cy + v * 70; i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    [...pts].reverse().forEach(([u, v]) => g.lineTo(cx + s * u * w, cy + v * 70 + 34)); g.closePath(); g.fill(); g.stroke();
+  }
+  g.restore();
+}
+// the colour echo: the part twice more behind itself, larger each time and nudged sideways, in two loud colours: an aura
+function echo(L, Q, cx, cy) {
+  const f = L.width / 1024, base = document.createElement('canvas'); base.width = base.height = L.width; base.getContext('2d').drawImage(L, 0, 0);
+  const h = L.getContext('2d'); h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, L.width, L.height);
+  for (const [k, col] of [[2, Q.col2], [1, Q.col]]) {
+    const T = document.createElement('canvas'); T.width = T.height = L.width; const t = T.getContext('2d');
+    t.drawImage(base, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, T.width, T.height);
+    if (Q.part === 'mouth') { for (const sd of [-1, 1]) h.drawImage(T, Q.side * 10 * k * f, sd * 30 * k * f * Q.amt); continue; }   // a thin mouth echoes as a stack
+    const sc = 1 + 0.28 * k * Q.amt; h.save(); h.translate((cx + Q.side * 18 * k) * f, (cy - 6 * k) * f); h.scale(sc, sc * (1 + 0.15 * k)); h.translate(-cx * f, -cy * f); h.drawImage(T, 0, 0); h.restore();
+  }
+  h.globalAlpha = 1; h.drawImage(base, 0, 0); h.restore();
+}
+// bend the pixels of a layer inside a circle: each pixel reads from where the warp says (1024 face units), bilinear
+function warp(L, cx, cy, R, Q) {
+  const f = L.width / 1024, ctx = L.getContext('2d'), W = L.width;
+  const x0 = Math.max(0, Math.floor((cx - R) * f)), y0 = Math.max(0, Math.floor((cy - R) * f)), x1 = Math.min(W, Math.ceil((cx + R) * f)), y1 = Math.min(W, Math.ceil((cy + R) * f));
+  const w = x1 - x0, hh = y1 - y0, src = ctx.getImageData(x0, y0, w, hh), dst = ctx.createImageData(w, hh), S = src.data, D = dst.data, a = Q.amt;
+  const ss = (x, e0, e1) => { const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0))); return t * t * (3 - 2 * t); };
+  for (let j = 0; j < hh; j++) for (let i = 0; i < w; i++) {
+    const dx = (x0 + i + 0.5) / f - cx, dy = (y0 + j + 0.5) / f - cy, r = Math.hypot(dx, dy), o = (j * w + i) * 4;
+    if (r >= R) { for (let c = 0; c < 4; c++) D[o + c] = S[o + c]; continue; }
+    const fall = 1 - ss(r, R * 0.6, R); let sx = dx, sy = dy;
+    if (Q.fx === 'twirl') { const t = a * 3.4 * (1 - r / R) ** 2, c = Math.cos(-t), s = Math.sin(-t); sx = dx * c - dy * s; sy = dx * s + dy * c; }
+    else if (Q.fx === 'bulge') { const k = (r / R) ** (0.55 * a); sx = dx * k; sy = dy * k; }
+    else if (Q.fx === 'wave') sy = dy + 44 * a * Math.sin(dx / 20 + Q.ph) * fall;
+    else if (Q.fx === 'melt') sy = dy - a * 150 * (0.3 + 0.7 * Math.abs(Math.sin(dx * 0.06 + Q.ph))) * ss(dy, -R * 0.15, R * 0.7) * (1 - ss(Math.abs(dx), R * 0.45, R * 0.8));
+    else if (Q.fx === 'flip') sy = dy * (1 - 2 * fall);                    // upside down inside, eased at the rim
+    else if (Q.fx === 'vertical') { const t = (Math.PI / 2) * fall * Q.side, c = Math.cos(t), s = Math.sin(t); sx = dx * c - dy * s; sy = dx * s + dy * c; }
+    const px = (cx + sx) * f - x0 - 0.5, py = (cy + sy) * f - y0 - 0.5, ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
+    for (let c = 0; c < 4; c++) {
+      const at = (u, v) => (u < 0 || v < 0 || u >= w || v >= hh) ? 0 : S[(v * w + u) * 4 + c];
+      D[o + c] = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
+    }
+  }
+  ctx.putImageData(dst, x0, y0);
 }
 
 function mouth(g, P, X) {

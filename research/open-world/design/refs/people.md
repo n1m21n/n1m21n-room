@@ -35,3 +35,18 @@ Nose length, breadth and protrusion and lip length scale these from each person'
 - A soft painted nose (warm tip, two nostrils) replaces the wedge on relief faces.
 - Everyday townspeople no longer get the spiral mouth.
 - Sheet: build-cache/review/sheets/people-faces-ab.png (`node site/tests/people-faces.mjs --tag=hero --angles=0,0.75,1.45`).
+
+## The strange part (owner rule, 2026-12-05)
+Every character has exactly one face part that is wrong: twisted, distorted, psychedelic. It is the world's version of his coil mouth, and the coil mouth stays his alone. Seeded per person (creator.js `pickQuirk`, sub-seed 12); pin it with `o.quirk = { part, fx }`, or `false` for none.
+
+| Part (weight) | Strange ways (weight) |
+|---|---|
+| one eye (4) | twirl 3, bulge 2, coil 2, target rings 2, melt 2, upside-down 1, colour aura 2 |
+| mouth (3), drawn 1.7x first | zip 2, vertical 2, wave 2, melt 1, colour stack 2, slid to the cheek 2, twirl 1 |
+| nose (2) | bent in relief 3, beak in relief with a loud tip 2, coil 1, rings 1 |
+| one brow (1.5) | lightning bolt 2, coil 1.5, twirl 2 |
+
+Rule kept: one part only, loud enough to read at street distance (a first pass was too quiet and was scaled up).
+Sheets: `people-faces-quirks.png` (every strange part once), `people-faces-crowd.png` (12 random people).
+`node site/tests/people-faces.mjs --tag=quirks --quirks=all`.
+Cost: +2.8k vertices per person over the old head (+11 %), because the second split widened to fit a bent nose.

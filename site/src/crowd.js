@@ -14,7 +14,7 @@ import { toon, addInk, mesh, hullGeometry } from './look.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
-  pickPart, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
+  pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
 import { relaxHands } from './acts.js';
 
 // ---------------------------------------------------------------- seeded random
@@ -62,7 +62,8 @@ export function genPerson(seed, o = {}) {
   let hair = part('hair', HAIR_STYLES, 7);
   if (everyday && !o.hair && (hair.cover === 'turban' || hair.cover === 'topi')) hair = pickPart(rng(seed * 31 + 7), 'hair', HAIR_STYLES, fem, age, rng(seed * 31 + 9).pick(fem ? ['bob', 'long', 'ponytail', 'wavy', 'bun'] : ['crop', 'sidepart', 'buzz', 'curly', 'cap']));
   const rr = rng(seed * 31 + 8);
-  if (everyday && !o.mouth && mouth.shape === 'spiral') mouth = pickPart(rng(seed * 31 + 6), 'mouth', MOUTH_SHAPES, fem, age, rng(seed * 31 + 11).pick(fem ? ['lips', 'line', 'small'] : ['line', 'small', 'wide']));   // the coil is his alone
+  if (!o.mouth && mouth.shape === 'spiral') mouth = pickPart(rng(seed * 31 + 6), 'mouth', MOUTH_SHAPES, fem, age, rng(seed * 31 + 11).pick(fem ? ['lips', 'line', 'small'] : ['line', 'small', 'wide']));   // the coil is his alone
+  const quirk = pickQuirk(rng(seed * 31 + 12), o.quirk);     // everyone else gets one strange face part of their own (creator.js)
   const head = { ...head0 }; if (!o.head || typeof o.head === 'string') for (const k in hb) head[k] = (head[k] || 0) + hb[k];
   eyes.iris = rr.pick(IRIS);
   if (age === 'kid') { eyes.gap = (eyes.gap || 0) - 8; }
@@ -77,7 +78,7 @@ export function genPerson(seed, o = {}) {
       shoulders: o.shoulders ?? B.ratio.biacromial, headSize: age === 'kid' ? 1.12 : 1,
       stoop: age === 'old' ? rr.range(0.06, 0.18) : rr.range(0, 0.04),
     },
-    head, eyes, brows, nose, mouth, ears,
+    head, eyes, brows, nose, mouth, ears, quirk,
     hair: { ...hair, style: hair.shape, col: hairCol, hi: rr.pick(['#7FA6FF', '#B8B5F0', '#E0368F', '#9AD0C2']) },
     marks: {
       tache: !fem && age !== 'kid' && mouth.shape !== 'spiral' && rr.chance(age === 'young' ? 0.3 : 0.6) ? rr.pick(['bar', 'curl', 'thin']) : null,
@@ -283,7 +284,7 @@ function makePerson0(baseScene, P) {
   let head = null;
   const meshes = mergeByMaterial(root);
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
-  const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB);
+  const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk);
   for (const o of meshes) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}];
     // the head shape is real geometry: face, ears and his hair all ride the same field

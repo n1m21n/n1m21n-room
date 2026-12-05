@@ -19,7 +19,7 @@ It follows the 12-section research format:
 | 1a Look pick: print vs paint | 🟡 your pick pending (materials and light work under both) | `?look=paint` |
 | 1a Design system | ✅ design system + asset bench + catalog | 6806167 |
 | 1a Material library | ✅ Block M done 12-05 (8a4cf79): 30 materials, every part tagged; your pick on the sheets pending | design/materials-light-PLAN.md |
-| 1c-1 People: 3D face, hair, clothes kits, idle poses | 🟡 hero face built 12-05 (relief nose, brow, cheeks, lips, chin; design/refs/people.md); waits for your pick on people-faces-ab, then hair, clothes, poses | |
+| 1c-1 People: 3D face, hair, clothes kits, idle poses | 🟡 hero face built 12-05 (relief nose, brow, cheeks, lips, chin) + one strange face part per person (your rule, 21 kinds); design/refs/people.md; then hair, clothes, poses | |
 | 1c-2 Street kit | ✅ props 977418d; imperfection (curves, grades, raised roads, kerbs, trees) + galis + original gali kept | this commit |
 | 1c-3 Café in and out | ✅ heroes + interior; your pick pending | 6806167, 9de3f99 |
 | 1c-4 Shops | ✅ fronts + interiors; your pick pending | 9de3f99 |
