@@ -48,6 +48,7 @@ import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
 import { mountHours } from './hoursfx.js';
+import { mountInteriors } from '../world/interiors.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -1481,6 +1482,7 @@ async function boot() {
   await warmSociety((y) => show(`replaying the town · ${y}`, 0.02 + 0.2 * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)))));
   mark('society');
   mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill', rooms: true });
+  mountInteriors(world);                                // S1: building insides near their doors (world/interiors.js)
   // the streets: everything in range at far detail, then the street he stands in at full detail; the rest come in
   // while he walks (streamChunks builds them in steps)
   show('laying the streets', 0.24); await paint();

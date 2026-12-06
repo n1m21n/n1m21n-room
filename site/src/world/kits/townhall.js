@@ -9,7 +9,7 @@
 // buildTownHall returns { solid, glow, seats }: solid is baked with collision. glow holds the warm panes that show only
 // after dark (the caller toggles it), and seats are sit spots on the front steps, as [x, y, z, face].
 import * as THREE from 'three';
-import { box, cyl, ball, at, tiledBox, canvasTex, flatPic } from '../parts.js';
+import { box, cyl, ball, at, tiledBox, canvasTex, flatPic, due, bakeSteps } from '../parts.js';
 import { finish } from '../finishes.js';
 import { rng, childSeed } from '../seed.js';
 
@@ -118,7 +118,12 @@ function chalkTex() {
   }, false);
 }
 
-export function buildTownHall(seed, { lod = 'full' } = {}) {
+// buildTownHall builds it all at once (the gate, tests). townHallSteps is the same build as a generator that yields
+// whenever the build clock (parts.js STEP) runs out, so the world can spread it over frames. part: 'all' (everything),
+// 'shell' (all but the furnishings: what the chunk carries, with every declaration: rooms, portals, doors, stairs,
+// lights) or 'inside' (only the furnishings, for the interiors runtime, world/interiors.js: { inside, seats, pics })
+export function buildTownHall(seed, o = {}) { const it = townHallSteps(seed, o); let r; while (!(r = it.next()).done); return r.value; }
+export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [], rooms = [];
   let tgt = solid;                                                      // where the builders put parts: the shell, then (near) the furnishings
   const tone = r.pick(['#BDB8AE', '#C4BEB2', '#B6B2AA']), conc = memo(seed + 'c', () => concreteTex(rng(childSeed(seed, 'thconc')), tone)), CT = 2;
@@ -138,6 +143,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // worn treads: a darker band down the middle where the town walks
   S(10, 0.012, 1.4, '#9F9688', 0, PL + 0.006, -18.6, { mat: 'paving', ink: false });
 
+  if (due()) yield 'hall';
   // the foyer: a glass wall set 0.6 m behind a brick jali; 3 pairs of doors. The glass is dark by day; a warm pane in
   // the same place shows after dark
   const fz = -17, fw = 22, fh = HALL.foyerH, doorsX = [-5, 0, 5], DW = 1.8, DH = 2.4;
@@ -161,10 +167,12 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // the jali: brick fins 0.115 wide every 0.3 m, held by brick courses every 0.45 m; the door bays stay open
   const jz = fz, jali = new THREE.Group();
   for (let x = -fw / 2 + 0.15; x < fw / 2; x += 0.3) {
+    if (due()) yield 'hall';
     if (doorsX.some(d => Math.abs(x - d) < DW / 2 + 0.1)) { jali.add(at(tiledBox(0.115, fh - 0.4 - DH - 0.2, 0.23, brick.tex, brick.tile, { mat: 'brick', ink: 0.004 }), x, PL + DH + 0.2 + (fh - 0.4 - DH - 0.2) / 2, jz)); continue; }
     jali.add(at(tiledBox(0.115, fh - 0.4, 0.23, brick.tex, brick.tile, { mat: 'brick', ink: 0.004 }), x, PL + (fh - 0.4) / 2, jz));
   }
   for (let y = PL + 0.45; y < PL + fh - 0.4; y += 0.45) {
+    if (due()) yield 'hall';
     const segs = y < PL + DH + 0.1 ? cuts.reduce((s, _, k) => k % 2 ? s : [...s, [cuts[k], cuts[k + 1]]], []) : [[-fw / 2, fw / 2]];
     for (const [a, b] of segs) jali.add(at(tiledBox(b - a, 0.075, 0.23, brick.tex, brick.tile, { mat: 'brick', ink: 0.004 }), (a + b) / 2, y, jz));
   }
@@ -184,6 +192,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // the foyer roof
   C(fw + 0.6, 0.45, 6.4, 0, PL + fh + 0.22, -14);
 
+  if (due()) yield 'hall';
   // the house: plain inner walls, and outside them the folds (the Tagore Hall move): panels that zigzag in plan, 2.4 m a
   // fold, 1.1 m deep, all the way along both sides from the foyer to the tower; the roof's edge follows the walls
   const hx = 11, H1 = HALL.houseTop;
@@ -191,6 +200,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   for (const sd of [-1, 1]) {
     const z0 = sd < 0 ? -11 : -17, z1 = 9, n = Math.round((z1 - z0) / 2.4), step = (z1 - z0) / n;
     for (let k = 0; k < n; k++) for (const half of [0, 1]) {
+    if (due()) yield 'hall';
       const za = z0 + k * step + half * step / 2, zb = za + step / 2, xa = sd * (hx + (half ? 1.1 : 0)), xb = sd * (hx + (half ? 0 : 1.1));
       const len = Math.hypot(xb - xa, zb - za), a = Math.atan2(zb - za, xb - xa), top = za < -11 ? PL + fh + 0.45 : H1;
       C(len + 0.05, top, 0.28, (xa + xb) / 2, top / 2, (za + zb) / 2, -a);
@@ -200,6 +210,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   S(2 * hx + 0.4, 0.9, 20, '#A39E94', 0, H1 + 0.95, -1, { mat: 'concrete', ink: 0.008 });   // the parapet over it
   C(2 * hx - 0.6, 0.6, 1.2, 0, PL + fh + 0.75, -11.6);                    // the step from the foyer roof up to the house
 
+  if (due()) yield 'hall';
   // the stage house: the fly tower, plain and tall, and the stage door at the back
   const tw = 24, tz0 = 9, tz1 = 21;
   // hollow: two side walls, the back wall, and the proscenium wall at the front with the stage opening (12 x 7) in it
@@ -217,6 +228,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   S(2.4, 3.2, 0.1, '#5E6B6A', 4, 1.6, tz1 + 0.02, { mat: 'metal' }); S(1.2, 2.1, 0.1, '#6B4A2E', -6, 1.05, tz1 + 0.02, { mat: 'wood' });   // scenery dock, stage door
   S(1.6, 0.15, 1, '#B3AB9C', -6, 0.075, tz1 + 0.55);
 
+  if (due()) yield 'hall';
   // the school wing: two floors of brick, 3.6 m each, a row of tall windows a floor, the mural on its front
   const sx0 = -23, sx1 = -11.3, sz0 = -15, sz1 = 9, sh = 7.2, scx = (sx0 + sx1) / 2, scz = (sz0 + sz1) / 2;
   // hollow brick walls from the ground (the plinth's height is the floor inside), the ground-floor windows cut through
@@ -238,6 +250,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     if (lit) glow.add(at(box(1.1, 1.9, 0.02, '#FFF2C8', { ink: false, unlit: true }), x - Math.sin(ry) * 0.05, y, z - Math.cos(ry) * 0.05, ry));
   };
   for (const fl of [0, 1]) {
+    if (due()) yield 'hall';
     const y = PL + fl * 3.6 + 1.9;
     for (let z = sz0 + 2.5; z < sz1 - 1; z += 3) win(sx0 - 0.03, y, z, Math.PI / 2, r.chance(0.6));        // the west side
     for (let x = sx0 + 2; x < sx1 - 1; x += 3) win(x, y, sz1 + 0.03, Math.PI, r.chance(0.5));              // the back
@@ -251,6 +264,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // moss at the plinth's foot and a monsoon stain band low on the concrete
   if (near) S(46, 0.25, 0.04, '#6F7A54', -3, 0.125, -17.02, { mat: 'concrete', ink: false });
 
+  if (due()) yield 'hall';
   // ---- inside: walked into through the open doors, built only near (the far view sees the foyer's floor through the glass)
   const PLAST = '#E6DCC6', FY = PL + 0.01, XI = hx - 0.15, XLAND = 2.31;   // XLAND: the back cross aisle's level
   const terr = finish('terrazzo', '#D8D0C0', '#8A7F70', childSeed(seed, 'thterr') % 1000);
@@ -276,6 +290,13 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   solid.add(at(tiledBox(2 * PX, PY0, 1.3, planks.tex, planks.tile, { ink: 0.006 }), 0, PY0 / 2, tz0 + 0.3 - 0.65));
   solid.add(at(tiledBox(tw - 0.6, PY0, tz1 - tz0 - 0.6, planks.tex, planks.tile, { ink: false }), 0, PY0 / 2, (tz0 + 0.3 + tz1 - 0.3) / 2));
   S(2 * PX + 0.04, 0.08, 0.04, '#3A2E26', 0, PY0 - 0.04, tz0 - 1.02, { ink: false });                                         // the apron's nosing
+  // stage steps: a short flight up each side of the apron, from the front row's tread to the stage (6 risers of 1/6 m),
+  // tucked between the front row and the proscenium wall so the stage is reached on foot
+  const SSN = 6, SSR = (PY0 - rowY(0)) / SSN, SSG = 0.28, SSZ0 = tz0 - 1.05, SSZ1 = tz0 - 0.02;
+  for (const sd of [-1, 1]) for (let k = 0; k < SSN - 1; k++) {
+    const h = rowY(0) + SSR * (k + 1);
+    solid.add(at(tiledBox(SSG, h, SSZ1 - SSZ0, planks.tex, planks.tile, { ink: 0.006 }), sd * (PX + SSG * (SSN - 1 - k) - SSG / 2), h / 2, (SSZ0 + SSZ1) / 2));
+  }
   for (const sd of [-1, 1]) S(0.5, PY1 - PY0 + 0.5, 0.06, '#C9A45C', sd * (PX + 0.25), (PY0 + PY1 + 0.5) / 2, tz0 - 0.03, { mat: 'paint' });
   S(2 * PX + 1, 0.5, 0.06, '#C9A45C', 0, PY1 + 0.25, tz0 - 0.03, { mat: 'paint' });
   // house walls: teak panelling to 3.2 m, a rail over it, plaster above (the board-marked concrete is the outside's),
@@ -292,18 +313,23 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
       S(0.16, 0.36, 0.2, '#FFE2A0', sd * (XI - 0.1), 5.25, z, { ink: false, unlit: true }); lights.push({ x: sd * (XI - 0.4), y: 5.2, z, kind: 'bulbs' });
     }
   }
-  if (near) {
+  // the furnishings' lamps are declared by the shell too (data, lit at night whether or not the inside is built)
+  const GLOBES = [-6, -3, 0, 3, 6], TUBES = [[-18, -7.5], [-18, -0.5], [-18, 5.8], [-14.3, -13.5], [-20, -13.2], [-12.5, -6], [-12.5, 2]], s0 = seats.length;
+  if (near && part !== 'shell') {
     tgt = inside;                                                       // drawn only while the camera is at the hall (open/main.js)
     // the seats: 30 a row in blocks of 8 | 14 | 8, two 1.2 m aisles and the side aisles. A seat: red back and cushion on
     // a dark pedestal, teak arms, a teak shell behind. Every seat by an aisle (and the whole front row) is a sit spot
     const SECT = [[-8.7, 8], [-3.5, 14], [4.7, 8]], SW = 0.5;
     for (let k = 0; k < NR; k++) {
+      if (due()) yield 'hall';
       const y = rowY(k), B0 = rowZ(k) - RP / 2;
       for (const [x0, n] of SECT) {
+    if (due()) yield 'hall';
         const w = n * SW, xm = x0 + w / 2;
         S(w, 0.6, 0.05, '#6E2224', xm, y + 0.6, B0 + 0.025, { mat: 'fabric', ink: 0.004 });                   // the shell, upholstered
         S(w - 0.1, 0.3, 0.3, '#2B2622', xm, y + 0.17, B0 + 0.26, { ink: false }).userData.noStep = true;      // the pedestal
         for (let i = 0; i < n; i++) {
+    if (due()) yield 'hall';
           const x = x0 + SW * (i + 0.5);
           S(0.44, 0.5, 0.07, '#9E2B2E', x, y + 0.68, B0 + 0.085, { mat: 'fabric', ink: 0.003 });               // the back
           S(0.44, 0.12, 0.44, '#A8302F', x, y + 0.38, B0 + 0.34, { mat: 'fabric', ink: 0.003 }).userData.noStep = true;   // the cushion
@@ -316,6 +342,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
         }
       }
     }
+    if (due()) yield 'hall';
     // the stage, set for tonight's recital: a red durrie, a white gaddi, tabla and harmonium; the curtains drawn back
     // in folds, the pelmet, and a deep blue cyclorama
     const sy = PY0;
@@ -336,6 +363,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     S(14, 0.25, 0.25, '#2B2622', 0, PY1 + 1.2, tz0 + 1.5, { mat: 'metal', ink: false });                   // the lighting bar
     for (let x = -6; x <= 6; x += 2) S(0.2, 0.3, 0.25, '#2B2622', x, PY1 + 0.9, tz0 + 1.5, { mat: 'metal', ink: false });
 
+    if (due()) yield 'hall';
     // the foyer: stairs up both ends to the house doors, a ticket window at the west end, the trophy case at the east,
     // the notice board between the stairs and two benches against the glass
     const STEPS = 10, SX = 5.4, SDZ = 1.6, sz = -11.15 - SDZ / 2;
@@ -350,6 +378,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
       S(lw, XLAND + 0.9, 0.1, PLAST, sd * (lx0 + lw / 2), (XLAND + 0.9) / 2, sz - SDZ / 2 - 0.05, { mat: 'plaster', ink: 0.004 });
       S(lw, 0.06, 0.14, '#5A3A24', sd * (lx0 + lw / 2), XLAND + 0.93, sz - SDZ / 2 - 0.05, { mat: 'wood', ink: false });   // the rail's cap
     }
+    if (due()) yield 'hall';
     // ticket window: a teak booth with a counter, glass over it and the board on its head
     { const bx0 = -XI, bx1 = -8.5, bz0 = -16.2, bz1 = -13.6, bm = (bx0 + bx1) / 2, zm = (bz0 + bz1) / 2;
       for (const z of [bz0, bz1]) S(bx1 - bx0, 2.6, 0.1, '#D9C9A8', bm, FY + 1.3, z, { mat: 'paint' });
@@ -371,6 +400,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
         if (tr.chance(0.7)) { tgt.add(at(cyl(0.07, 0.03, h, '#D4AF37', { mat: 'metal', ink: 0.003 }), cx - 0.2, sy2 + h / 2, z)); tgt.add(at(cyl(0.06, 0.06, 0.05, '#3A2E26', { ink: false }), cx - 0.2, sy2 + 0.025, z)); }
         else S(0.03, h + 0.1, 0.22, '#C0C0C0', cx + 0.3, sy2 + (h + 0.1) / 2, z, { mat: 'metal', ink: 0.003 });
       } }
+    if (due()) yield 'hall';
     // the notice board: cork in a teak frame, the season's papers pinned up, a programme poster in the middle
     { const nz = -11.15 - 0.03, nr = rng(childSeed(seed, 'notices'));
       S(4.2, 1.6, 0.04, '#5A3A24', 0, FY + 1.9, nz, { mat: 'wood', ink: 0.004 }); S(4, 1.4, 0.05, '#B98A55', 0, FY + 1.9, nz - 0.005, { ink: false });
@@ -383,8 +413,9 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
       for (const dx of [-0.85, 0.85]) S(0.06, 0.39, 0.4, '#3A2E26', bx + dx, FY + 0.195, -15.85, { mat: 'metal', ink: false }).userData.noStep = true;
       for (const dx of [-0.5, 0.5]) seats.push([bx + dx, FY, -15.85, 0]);
     }
-    for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); lights.push({ x, y: PL + fh - 1.1, z: -14, kind: 'bulbs' }); }
+    for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); }
 
+    if (due()) yield 'hall';
     // the school: a lobby and the office at the front, a corridor down the east side, the tabla, vocal and dance rooms
     // off it, plaster partitions to the upper floor's slab
     const FL = PL, CEIL = PL + 3.475, ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4;
@@ -398,6 +429,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     S(0.03, 2.2, 5, '#CFE0E6', ix0 + 0.02, FL + 1.4, 5.85, { mat: 'glass', ink: 0.004 });
     S(0.05, 0.05, 5, '#8A6440', ix0 + 0.3, FL + 1.0, 5.85, { mat: 'wood', ink: false });
     S(0.4, 0.6, 0.35, '#2B2622', cx0 - 0.4, FL + 0.3, 8.2, { mat: 'metal', ink: 0.004 });                     // a speaker
+    if (due()) yield 'hall';
     // tabla room: a durrie, three practice pairs on gaddis; vocal room: durrie, harmonium, two tanpuras and the blackboard
     const sr = rng(childSeed(seed, 'school'));
     for (const [zc, col] of [[-7.5, '#B8452E'], [-0.5, '#2F5DA8']]) { S(5, 0.015, 3.6, col, -18, FL + 0.008, zc, { mat: 'fabric', ink: false }); S(4.4, 0.018, 3, '#E0A84A', -18, FL + 0.009, zc, { mat: 'fabric', ink: false }); S(4.2, 0.02, 2.8, col, -18, FL + 0.01, zc, { mat: 'fabric', ink: false }); }
@@ -418,16 +450,18 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     for (const [w, h, d, y] of [[1.8, 0.06, 0.4, 0.42], [1.8, 0.4, 0.05, 0.7]]) S(w, h, d, '#6B4A2E', -18.8, FL + y, sz0 + WT + 0.25 + (h > 0.1 ? -0.17 : 0), { mat: 'wood', ink: 0.004 }).userData.noStep = true;
     for (const dx of [-0.75, 0.75]) S(0.06, 0.39, 0.36, '#3A2E26', -18.8 + dx, FL + 0.195, sz0 + WT + 0.25, { ink: false }).userData.noStep = true;
     for (const dx of [-0.45, 0.45]) seats.push([-18.8 + dx, FL, sz0 + WT + 0.25, 0]);
+    if (due()) yield 'hall';
     // soft-board ceilings, hung just under the slab, in the three rooms and the office (school_* in spaces.js)
     const sb = memo('softboard', () => softboardTex(rng(childSeed(seed, 'softboard'))));
     for (const [x0, x1, z0, z1] of [[ix0, cx0, -11, -4], [ix0, cx0, -4, 3], [ix0, cx0, 3, sz1 - WT], [-17, ix1, sz0 + WT, -12.2]])
       tgt.add(at(tiledBox(x1 - x0 - 0.15, 0.02, z1 - z0 - 0.15, sb, 0.6, { mat: 'plaster', ink: false }), (x0 + x1) / 2, CEIL - 0.015, (z0 + z1) / 2));   // above the tube lights' fittings
     // tube lights, on while the school is open
-    for (const [x, z] of [[-18, -7.5], [-18, -0.5], [-18, 5.8], [-14.3, -13.5], [-20, -13.2], [-12.5, -6], [-12.5, 2]]) {
-      S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); lights.push({ x, y: CEIL - 0.2, z, kind: 'tube' }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });
+    for (const [x, z] of TUBES) {
+      S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });
     }
   }
   tgt = solid;
+  if (near) { for (const x of GLOBES) lights.push({ x, y: PL + fh - 1.1, z: -14, kind: 'bulbs' }); for (const [x, z] of TUBES) lights.push({ x, y: PL + 3.475 - 0.2, z, kind: 'tube' }); }
   // the rooms it makes, for the room-sound engine (src/world/spaces.js; the boxes in this frame: x0 y0 z0 x1 y1 z1)
   rooms.push({ space: 'hall_house', box: [-XI, 0, -11, XI, H1, tz0] }, { space: 'hall_stage', box: [-tw / 2 + 0.3, 0, tz0, tw / 2 - 0.3, TT, tz1 - 0.3] },
     { space: 'hall_foyer', box: [-XI, 0, fz + 0.6, XI, PL + fh, -11] },
@@ -447,11 +481,31 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     { a: 'school_office', b: 'school_corridor', at: [-15, PL + 1.05, -12.2], w: 1.6 },
     { a: 'school_lobby', b: 'school_corridor', at: [-13.4, PL + 1.05, -11.6], w: 1.8 },
   ];
-  solid.userData.rooms = rooms; solid.userData.portals = portals;
+  // the door and stair data (S1, research/open-world/19 section 1): every doorway's clear opening and every flight's rise
+  // and going, for the gate's dimensions pillar and the walk bot (tests/lib/walkbot.mjs measures them against the
+  // collision). A door: a, b the spaces it joins, at [x, y, z] the middle of its sill, n the way from a to b in plan,
+  // w the clear width and h the clear height (m), entry: a way in from outdoors. A flight: at its foot, top its head,
+  // n steps of rise x going (m)
+  const doors = [
+    ...doorsX.map(x => ({ a: 'square', b: 'hall_foyer', at: [x, PL, fz + 0.6], n: [0, 1], w: +(DW - 0.1 - 0.07).toFixed(2), h: DH, entry: true })),   // between the leaves hooked open
+    ...[-1, 1].map(sx => ({ a: 'hall_foyer', b: 'hall_house', at: [sx * (DX0 + DX1) / 2, XLAND, -11], n: [0, 1], w: +(DX1 - DX0).toFixed(2), h: +(DTOP - XLAND).toFixed(2) })),
+    { a: 'square', b: 'school_lobby', at: [sx0 + 2, PL, sz0 + WT / 2], n: [0, 1], w: 1.18, h: 2.1, entry: true },              // the leaf hooked open at its west jamb, clear of the frame
+    { a: 'school_lobby', b: 'school_corridor', at: [-13.4, PL, -11.6], n: [1, 0], w: 1.03, h: 3.475 },
+    { a: 'school_corridor', b: 'school_office', at: [-15, PL, -12.2], n: [0, -1], w: 1, h: 2.1 },
+    ...[-8, -1, 5].map(z => ({ a: 'school_corridor', b: z < 3 ? 'school_practice' : 'school_dance', at: [-13.4, PL, z], n: [-1, 0], w: 1, h: 2.1 })),
+  ];
+  const stairs = [
+    { name: 'forecourt', at: [0, 0, -21.1], top: [0, PL, -19.6], n: 5, rise: 0.15, going: 0.3 },
+    ...[-1, 1].map(sd => ({ name: sd < 0 ? 'foyer west' : 'foyer east', at: [sd * 5.3, FY, -11.95], top: [sd * 8.3, XLAND, -11.95], n: 10, rise: +((XLAND - FY) / 10).toFixed(3), going: 0.3 })),
+    { name: 'house aisle', at: [-4.1, XLAND, -10.7], top: [-4.1, rowY(0), Z0], n: NR - 1, rise: RR, going: RP },                 // down the west aisle to the front row: the rows are its steps
+    ...[-1, 1].map(sd => ({ name: sd < 0 ? 'stage steps west' : 'stage steps east', at: [sd * (PX + SSG * SSN + 0.1), rowY(0), (SSZ0 + SSZ1) / 2], top: [sd * (PX - 0.3), PY0, (SSZ0 + SSZ1) / 2], n: SSN, rise: +SSR.toFixed(3), going: SSG })),
+  ];
+  solid.userData.rooms = rooms; solid.userData.portals = portals; solid.userData.doors = doors; solid.userData.stairs = stairs;
   // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and
   // the parts below are shown by the hall's state
   for (const l of lights) l.gate = l.x < sx1 ? 'town hall:school' : 'town hall:hall';
   const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);
+  if (part === 'inside') return { inside, seats: seats.slice(s0), pics };
   return { solid, inside, glow, seats, states };
 }
 
@@ -524,4 +578,16 @@ export function hallPictures(solid) {
   if (u.mural) pic(u.mural.tex, u.mural.w, u.mural.h, u.mural.x, u.mural.y, u.mural.z);
   for (const p of u.pics || []) { const m = flatPic(p.w, p.h, p.tex); m.position.set(p.x, p.y, p.z); m.rotation.y = p.ry; g.add(m); }   // the ones inside
   return g;
+}
+
+// the hall's inside for the interiors runtime (world/interiors.js): built, its sit spots marked, baked and its pictures
+// hung, in steps (a step stops once parts.js STEP.ms has run). One baked group in the hall's own frame
+export function* hallInsideSteps(seed) {
+  const T = yield* townHallSteps(seed, { part: 'inside' });
+  for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.inside.add(o); }
+  if (due()) yield 'hall';
+  const ib = yield* bakeSteps(T.inside);
+  ib.add(hallPictures({ userData: { pics: T.pics } }));
+  T.inside.traverse(o => o.geometry?.dispose());
+  return ib;
 }

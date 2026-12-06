@@ -238,6 +238,7 @@ function swayAttr(g, o, group, inv) {
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
 export function* bakeSteps(group, { ground = false } = {}) {
   group.updateMatrixWorld(true);
+  if (due()) yield 'bake';                                    // a building's inside is thousands of parts: each walk over them is a step
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m = new THREE.Matrix4();
   const solids = new Map(), hulls = new Map(), keep = [], boxes = [], inner = new Set(), mi = new THREE.Matrix4(), names = globalThis.__boxNames ? [] : null;
   const addBoxes = o => {                                     // o's box, or its baked group's boxes once
@@ -256,6 +257,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
   // sit spots (plan 11 P1.5): a kit's userData.use 'sit' entries, as [x, y, z, dx, dz] in this group's frame (dx, dz: the
   // way he faces when seated); a baked group inside hands its own on
   const seats = [], sv = new THREE.Vector3(), sd = new THREE.Vector3();
+  if (due()) yield 'bake';
   group.traverse(o => {
     if (o === group) return;
     for (let p = o.parent; p && p !== group; p = p.parent) if (p.seats) return;
@@ -269,6 +271,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
       seats.push(sv.x, sv.y, sv.z, sd.x, sd.z);
     }
   });
+  if (due()) yield 'bake';
   const list = []; group.traverse(o => { if (o.isMesh && !o.isSkinnedMesh) list.push(o); });
   let k = 0;
   for (const o of list) {
