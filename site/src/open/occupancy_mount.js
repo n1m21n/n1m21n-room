@@ -1,0 +1,71 @@
+// S5 in the open world: one call from main.js. mountOccupancy(world, o) makes the town's occupancy (world/occupancy.js),
+// finds the live buildings in the scene (any group with userData.facility and rooms: the town hall kit so far), and
+// when the hero is inside one (or near one with a house) runs it live: staff and visitors as bodies, the seated crowd
+// as merged meshes (world/occupancy_view.js). Everywhere else the town is counts (occ.counts, tier 2).
+// It ticks itself: world.onFrame is wrapped so main.js needs no tick line, and anyone else setting onFrame still runs.
+//   ?occ=0 turns it off (frame-time A/B)
+import * as THREE from 'three';
+import { makeOccupancy, frameOf } from '../world/occupancy.js';
+import { makeHouseCrowd, makeWalkers } from '../world/occupancy_view.js';
+
+const OUTDOOR = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
+
+export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0 } = {}) {
+  if (!plan || (typeof location !== 'undefined' && /[?&]occ=0/.test(location.search))) return null;
+  const occ = makeOccupancy({ plan, seed, mindLOD });
+  const simMin = () => { const c = clock(); return (c.day || 0) * 1440 + c.hour * 60; };
+  const S = { occ, buildings: [], b: null, live: null, crowd: null, walkers: null, scanT: 0, ms: 0, msMax: 0, frames: 0 };
+  const v = new THREE.Vector3(), eye = new THREE.Vector3();
+
+  function scan() {                                 // groups carrying a facility and rooms; never descends into meshes
+    const out = [], walk = o => { if (o.userData?.facility && o.userData.rooms) { out.push(o); return; } if (!o.isMesh) for (const c of o.children) walk(c); };
+    walk(world.scene); S.buildings = out;
+  }
+  const insideOf = (b, p) => { v.copy(p); b.worldToLocal(v); return b.userData.rooms.some(r => !OUTDOOR.has(r.space) && v.x >= r.box[0] && v.x <= r.box[3] && v.z >= r.box[2] && v.z <= r.box[5] && v.y >= r.box[1] - 1.5 && v.y <= r.box[4] + 1); };
+  const near = (b, p, d) => { b.getWorldPosition(v); return Math.hypot(v.x - p.x, v.z - p.z) < d; };
+
+  function open(b) {
+    b.getWorldPosition(v);
+    const type = b.userData.facility, px = v.x, pz = v.z - dz;
+    let f = null, bd = Infinity; for (const q of occ.facs) if (q.type === type) { const d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; f = q; } }
+    if (!f) return;
+    const frame = frameOf(b.userData);
+    S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed });
+    if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }
+    S.walkers = makeWalkers({ body, seed, near: low ? 8 : 12 }); b.add(S.walkers.group);
+  }
+  function close() {
+    if (!S.b) return;
+    if (S.crowd) { S.b.remove(S.crowd.group); S.crowd.dispose(); }
+    S.b.remove(S.walkers.group); S.walkers.dispose();
+    S.b = S.live = S.crowd = S.walkers = null;
+  }
+  function tick(dt) {
+    const t0 = performance.now();
+    if ((S.scanT -= dt) <= 0) { S.scanT = 2; scan(); }
+    const p = hero();
+    const want = S.buildings.find(b => insideOf(b, p)) || S.buildings.find(b => b.userData.house?.length && near(b, p, 30)) || null;
+    const keep = S.b && (insideOf(S.b, p) || (S.b.userData.house?.length && near(S.b, p, 40)));   // a little hysteresis
+    if (S.b && !keep && want !== S.b) close();
+    if (!S.b && want) open(want);
+    if (S.live) {
+      S.live.step(dt, simMin());
+      S.crowd?.update(S.live.house.sat);
+      world.camera.getWorldPosition(eye); S.b.worldToLocal(eye);
+      S.walkers.update(S.live.agents, S.live.uses, eye, dt);
+    }
+    const ms = performance.now() - t0; S.ms = S.ms * 0.95 + ms * 0.05; S.msMax = Math.max(S.msMax, ms); S.frames++;
+  }
+
+  let other = world.onFrame || null;                // compose with whatever else sets onFrame
+  const mine = dt => { tick(dt); other?.(dt); };
+  Object.defineProperty(world, 'onFrame', { configurable: true, enumerable: true, get: () => mine, set: f => { other = f === mine ? other : f; } });
+  world.occupancy = {
+    occ, tick,
+    get building() { return S.b?.userData.facility || null; }, get live() { return S.live; }, get crowd() { return S.crowd; }, get walkers() { return S.walkers; },
+    get ms() { return +S.ms.toFixed(3); }, get msMax() { return +S.msMax.toFixed(2); }, resetMs() { S.msMax = 0; },
+    counts(t = simMin()) { let staff = 0, visitors = 0, seated = 0; for (const f of occ.facs) { const c = occ.counts(f, t, f.type === 'town hall' ? 570 : 0); staff += c.staff; visitors += c.visitors; seated += c.seated; } return { staff, visitors, seated }; },
+    rescan: scan,
+  };
+  return world.occupancy;
+}
