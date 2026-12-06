@@ -176,7 +176,9 @@ let mounted = false;
 export function mountUse() {
   if (mounted || typeof document === 'undefined') return; mounted = true;
   const st = document.createElement('style');
-  st.textContent = '.prompt.on [data-code]{pointer-events:auto;cursor:pointer}.prompt.on span[data-code]:hover kbd{background:var(--paper)}';
+  // on a phone the prompt rises over the stick and the moves button (a refusal's words are longer than "go in")
+  st.textContent = '.prompt.on [data-code]{pointer-events:auto;cursor:pointer}.prompt.on span[data-code]:hover kbd{background:var(--paper)}' +
+    '@media (max-width:640px){body.touch .prompt{bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 148px)}body.touch .prompt button{white-space:normal;text-align:center}}';
   document.head.append(st);
 }
 // pillar evidence: what tests/gate.mjs can measure from a building's declarations (pillars 4 and 17)

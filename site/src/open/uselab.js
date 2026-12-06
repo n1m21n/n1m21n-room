@@ -68,7 +68,7 @@ const staff = Q.get('staff') === '1';
 mountUse();
 const css = document.createElement('style');
 css.textContent = `.bubble{position:fixed;left:0;top:0;z-index:6;pointer-events:none;font:500 13px 'DM Mono',monospace;background:#fff;border:2px solid var(--ink,#111);border-radius:12px;padding:5px 10px;box-shadow:3px 3px 0 var(--pink,#e0368f);white-space:nowrap;transition:opacity .2s}
-.bubble[hidden]{display:block;opacity:0}.labtag{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;font:500 11px 'DM Mono',monospace;opacity:.7;pointer-events:none}`;
+.bubble[hidden]{display:block;opacity:0}.card.needs{display:none}.labtag{position:fixed;left:50%;transform:translateX(-50%);top:58px;z-index:5;font:500 11px 'DM Mono',monospace;opacity:.7;pointer-events:none}`;
 document.head.append(css);
 const bubble = document.createElement('div'); bubble.className = 'bubble'; bubble.hidden = true; document.body.append(bubble);
 const tag = document.createElement('div'); tag.className = 'labtag'; tag.textContent = 'grey box · post office · S2/S3 lab'; document.body.append(tag);
@@ -173,7 +173,9 @@ canvas.addEventListener('wheel', e => { cam.want = Math.min(12, Math.max(2.5, ca
 tpad = makeTouch({ canvas, cam, keys, onKey, onTap: () => {}, clamp: THREE.MathUtils.clamp });
 
 // ------------------------------------------------------------------------------------------------ the loop
-function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
+  camera.fov = w >= h ? 50 : Math.min(88, 2 * Math.atan(Math.tan(32 * Math.PI / 180) / camera.aspect) * 180 / Math.PI);   // a phone held upright keeps a 64° width
+  camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const clock = new THREE.Clock();
 const _p = new THREE.Vector3();

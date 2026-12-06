@@ -37,7 +37,7 @@ async function flow(ctx, dev) {
   const g = dev.name;
   R.section(`${g}: queue, buy a stamp, next`);
   const { page, errors } = await open(ctx, dev, dev.touch ? '?touch=1' : '');
-  await page.evaluate(() => window.lab.goto(0, 1.6, Math.PI));
+  await page.evaluate(() => { const t = window.lab.q.tail(); window.lab.goto(t.x + 0.3, t.z + 0.8, Math.PI); });
   await sleep(400);
   let s = await st(page);
   R.expect(/join the line/.test(s.prompt), g, 'near the line the prompt offers to join', s.prompt);
@@ -45,6 +45,9 @@ async function flow(ctx, dev) {
     const b = await page.$$eval('.prompt button', bs => bs.map(b => { const r = b.getBoundingClientRect(); return [r.width, r.height]; }));
     R.expect(b.length && b.every(([w, h]) => w >= 44 && h >= 44), g, `prompt tap targets >= 44 px (${b.map(x => x.map(Math.round).join('x')).join(', ')})`);
     R.expect(!(await page.$('.prompt kbd')), g, 'no key hints on touch');
+    const clash = await page.evaluate(() => { const p = document.querySelector('.prompt button').getBoundingClientRect();
+      return ['.joy', '.keysbtn', '.tpad .jump', '.tmap'].filter(s => { const e = document.querySelector(s); if (!e) return false; const r = e.getBoundingClientRect(); return r.width && !(r.right <= p.left || r.left >= p.right || r.bottom <= p.top || r.top >= p.bottom); }); });
+    R.expect(!clash.length, g, 'the prompt overlaps no touch control', clash.join(', '));
   } else R.expect(!!(await page.$('.prompt span[data-code="KeyE"] kbd')), g, 'laptop prompt shows the E key (and is clickable)');
   await shot(page, `${g}-1-join`);
   await press(page, dev, 'KeyE');
@@ -102,7 +105,7 @@ async function refusals(ctx, dev) {
   const g = `${dev.name} refusals`;
   R.section(g);
   let { page, errors } = await open(ctx, dev, `?hour=8${dev.touch ? '&touch=1' : ''}`);
-  await page.evaluate(() => window.lab.goto(0, 1.6, Math.PI)); await sleep(300);
+  await page.evaluate(() => { const t = window.lab.q.tail(); window.lab.goto(t.x + 0.3, t.z + 0.8, Math.PI); }); await sleep(300);
   let s = await st(page);
   R.expect(/closed · opens 10:00/.test(s.prompt), g, 'at 08:00 the counter says closed, opens 10:00', s.prompt);
   await press(page, dev, 'KeyE'); await sleep(200);
