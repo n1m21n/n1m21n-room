@@ -257,5 +257,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   }
   // where to wake up: beside the core square, looking down the first bazaar (radial 0)
   const spawn = () => ({ x: 26, z: dz + 6, yaw: -Math.PI / 2 });
-  return { plan: P, dz, zone, ground, fade, build, spawn, index: idx };
+  // the road he is on or beside (within its half width + 8 m: the walk and the front yards), for the room bus's street space
+  function streetAt(x, z) {
+    const e = idx.get(key(ci(x), cj(z))); if (!e) return null; let best = null, bd = Infinity;
+    for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
+    return best ? { kind: best.kind, w: best.w } : null;
+  }
+  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, index: idx };
 }

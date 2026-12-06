@@ -36,6 +36,7 @@ import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
+import { roomsOf, acousticSpace } from './rooms.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
 import { society, warmSociety } from '../society/live.js';
@@ -216,7 +217,7 @@ function dispose(c) {
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked');
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
-  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null;
+  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 function bakeParked(c) {
@@ -394,6 +395,7 @@ function placeChunk(p, lod, g, night, ms) {
   if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
+  c.rooms = roomsOf(c.g);                               // its declared acoustic rooms, world boxes (src/open/rooms.js)
 }
 // the town's whereabouts, worked out once per quarter hour
 let crowdKey = '', crowd = null;
@@ -1048,9 +1050,17 @@ function soundSpace() {
 }
 // where he is, for the recorded places in audio.js (street kind, chunk, shop or flat); cached per chunk
 let sndAt = { k: null };
+// the acoustic space he is in, for the room bus; ?rooms=0 keeps the old single reverb (the off half of the off/on)
+const ROOMS_ON = Q.get('rooms') !== '0'; let acAt = 0, acSpace = null;
+function acousticNow(sp) {
+  if (!ROOMS_ON) return null;
+  const t = performance.now(); if (t - acAt < 250 && acSpace) return acSpace; acAt = t;
+  const st = SPIRAL && sp.zone === 'town' ? SPIRAL.streetAt(H.pos.x, H.pos.z)?.kind : sndAt.kind;
+  return (acSpace = acousticSpace(H.pos, chunks.values(), inside, st || sp.street, sp.zone));
+}
 function soundPlace(x, z) {
   const [i, j] = chunkOf(x, z), k = `${i},${j}`;
-  if (sndAt.k !== k) { const p = planChunk(WORLD, i, j), st = p.oldGali ? 'gali' : p.st?.kind; sndAt = { k, zone: p.zone, street: ['main', 'market', 'gali'].includes(st) ? st : 'lane' }; }
+  if (sndAt.k !== k) { const p = planChunk(WORLD, i, j), st = p.oldGali ? 'gali' : p.st?.kind; sndAt = { k, zone: p.zone, kind: st, street: ['main', 'market', 'gali'].includes(st) ? st : 'lane' }; }
   const c = inside?.c?.p, ist = c ? (c.oldGali ? 'gali' : c.st?.kind) : null;
   return { zone: sndAt.zone, key: k, street: inside ? (['main', 'market', 'gali'].includes(ist) ? ist : 'lane') : sndAt.street,
     shop: inside?.shop ? inside.shop.sh.plan.kind : null, place: inside ? (inside.shop ? inside.shop.name : `${c?.key}:${inside.lot.x}:${inside.f}`) : k };
@@ -1269,8 +1279,8 @@ function frame() {
   const act = activity(m), res = life.tick(dt, act);
   if (res.started) { say(life.label(res.started)); }
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
-  const near = nearOf(focus.x, focus.z);
-  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...soundPlace(focus.x, focus.z), ...soundSpace() });
+  const near = nearOf(focus.x, focus.z); let sPl;
+  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   if (BUG) plantBugs();

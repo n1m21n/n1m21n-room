@@ -430,7 +430,8 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   tgt = solid;
   // the rooms it makes, for the room-sound engine (src/world/spaces.js; the boxes in this frame: x0 y0 z0 x1 y1 z1)
   rooms.push({ space: 'hall_house', box: [-XI, 0, -11, XI, H1, tz0] }, { space: 'hall_stage', box: [-tw / 2 + 0.3, 0, tz0, tw / 2 - 0.3, TT, tz1 - 0.3] },
-    { space: 'hall_foyer', box: [-XI, 0, fz + 0.6, XI, PL + fh, -11] });
+    { space: 'hall_foyer', box: [-XI, 0, fz + 0.6, XI, PL + fh, -11] },
+    { space: 'square', box: [-45, -1, -90, 45, 30, fz + 0.6] });   // the square it faces: its front throws the one echo
   { const ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4, FL = PL, CEIL = PL + 3.475;   // the school's rooms, as built in the near block
     rooms.push({ space: 'school_practice', box: [ix0, FL, -11, cx0, CEIL, -4] }, { space: 'school_practice', box: [ix0, FL, -4, cx0, CEIL, 3] },
       { space: 'school_dance', box: [ix0, FL, 3, cx0, CEIL, sz1 - WT] }, { space: 'school_office', box: [-17, FL, sz0 + WT, ix1, CEIL, -12.2] },

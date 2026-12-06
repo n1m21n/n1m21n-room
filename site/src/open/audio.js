@@ -11,13 +11,16 @@
 // Spatial (src/spatial.js, Infinite's binaural kernel): the sea sits at the nearest shore, the jungle at its edge, the
 // four nearest traffic engines are positioned voices with Doppler, and cafe / records / clothes shops have speakers
 // (back corners, 2.6 m up) playing the town's synced cafe program (src/cafe-music.js), muffled through the door outside.
+// Room sound (research/open-world/18-room-acoustics.md): main.js names the space he is in (src/open/rooms.js) and the
+// room bus loads it; the hero's own sounds (steps, doors, one-shots) go dry and into the room. Recorded beds carry
+// their own room and stay dry. ?rooms=0 is the old single reverb, for the off/on.
 import { makeSpatialMix } from '../spatial.js';
 import { makeCafeProgram } from '../cafe-music.js';
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
-  let ctx = null, out = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
+  let ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -29,6 +32,7 @@ export function makeAudio() {
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
+    fxOut = ctx.createGain(); fxOut.connect(out); fxOut.connect(sp.roomIn);   // his own sounds: dry, and into the room
     seaSrc = sp.source({ ref: 30, send: 0.08 }); jungleSrc = sp.source({ ref: 24, send: 0.1 });
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5, seaSrc.input), leaves: noiseBed('highpass', 3500, 0.6, jungleSrc.input) };
     cars = Array.from({ length: 4 }, () => carVoice());
@@ -51,16 +55,16 @@ export function makeAudio() {
   function hiss({ t = now(), f = 1000, f2 = f, q = 0.8, type = 'bandpass', gain = 0.1, a = 0.004, d = 0.1 } = {}) {
     const s = ctx.createBufferSource(); s.buffer = white;
     const fl = ctx.createBiquadFilter(); fl.type = type; fl.Q.value = q; fl.frequency.setValueAtTime(f, t); if (f2 !== f) fl.frequency.exponentialRampToValueAtTime(f2, t + a + d);
-    const g = ctx.createGain(); env(g, t, gain, a, d); s.connect(fl).connect(g).connect(out); s.start(t, Math.random() * 1.5, a + d + 0.05);
+    const g = ctx.createGain(); env(g, t, gain, a, d); s.connect(fl).connect(g).connect(fxOut); s.start(t, Math.random() * 1.5, a + d + 0.05);
   }
   function tone({ t = now(), f = 440, f2 = f, type = 'sine', gain = 0.1, a = 0.003, d = 0.2 } = {}) {
     const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, t + a + d);
-    const g = ctx.createGain(); env(g, t, gain, a, d); o.connect(g).connect(out); o.start(t); o.stop(t + a + d + 0.05);
+    const g = ctx.createGain(); env(g, t, gain, a, d); o.connect(g).connect(fxOut); o.start(t); o.stop(t + a + d + 0.05);
   }
   function take(n, gain = 0.5, rate = 1) {
     const l = takes[n]; if (!l?.length) return false;
     const s = ctx.createBufferSource(); s.buffer = l[(Math.random() * l.length) | 0]; s.playbackRate.value = rate * rnd(0.93, 1.07);
-    const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(out); s.start(); return true;
+    const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(fxOut); s.start(); return true;
   }
   // a looping filtered-noise bed whose level is set every frame
   function noiseBed(type, f, q, dest = out) {
@@ -75,7 +79,7 @@ export function makeAudio() {
     const fl = ctx.createBiquadFilter(); fl.type = 'lowpass'; fl.frequency.value = 400; fl.Q.value = 2;
     const g = ctx.createGain(); g.gain.value = 0;
     const am = ctx.createGain(); am.gain.value = 0.6; const lfo = ctx.createOscillator(); lfo.frequency.value = 12; const lg = ctx.createGain(); lg.gain.value = 0.4; lfo.connect(lg).connect(am.gain);
-    o1.connect(fl); o2.connect(fl); fl.connect(am).connect(g).connect(out); o1.start(); o2.start(); lfo.start();
+    o1.connect(fl); o2.connect(fl); fl.connect(am).connect(g).connect(fxOut); o1.start(); o2.start(); lfo.start();
     return { o1, o2, fl, g, lfo };
   }
   const set = (p, v, k = 0.08) => p.setTargetAtTime(v, now(), k);
@@ -200,7 +204,7 @@ export function makeAudio() {
     },
     fade(slot, v) { set(v.gn.gain, 0, 0.8); try { v.src.stop(now() + 3.5); } catch { /* */ } this.live.delete(slot); },
     // one recorded shot (an event set picks one take); false if it is not loaded yet
-    play(n, gain, to = out, pan = 0, rate = 1) {
+    play(n, gain, to = fxOut, pan = 0, rate = 1) {
       const b = this.get(n); if (!b?.length) return false;
       const src = ctx.createBufferSource(); src.buffer = b[(Math.random() * b.length) | 0]; src.playbackRate.value = rate * rnd(0.96, 1.04);
       const g = ctx.createGain(); g.gain.value = gain; const p = ctx.createStereoPanner(); p.pan.value = pan;
@@ -214,7 +218,7 @@ export function makeAudio() {
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   return {
     get muted() { return muted; },
-    report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
+    report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count, room: sp.room } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85 * settings.get('sound.master')); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
     //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
@@ -245,7 +249,11 @@ export function makeAudio() {
         const want = settings.get('sound.cafe') && (s.speakers?.length || 0) > 0;
         cafe.setOn(want, 0.55 * settings.get('sound.cafeVol')); if (want) cafe.tick();
         placeSpeakers(s.speakers || []);
-        sp.setReverb(s.inside ? 0.22 : 0.1);
+        // the room: point sources excite it fully when the room bus is on (its wet level is the room's own), the old
+        // sends when off
+        const on = !!s.acoustic;
+        if (on !== roomOn) { roomOn = on; for (const v of cars) v.src.setSend(on ? 1 : 0.12); for (const k of spk) k.setSend(on ? 1 : 0.3); }
+        if (on) sp.setRoom(s.acoustic); else { sp.setRoom(null); sp.setReverb(s.inside ? 0.22 : 0.1); }
         sp.update();
       }
       set(beds.city.g.gain, syn * 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));
@@ -279,7 +287,7 @@ export function makeAudio() {
         if (stepT < 0) {
           stepT = 1;
           const sf = s.surface === 'floor' ? (s.shop ? 'tile' : 'wood') : s.surface, rs = rec.pl?.steps[sf];
-          if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, out, rnd(-0.15, 0.15))) { /* recorded step */ }
+          if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, fxOut, rnd(-0.15, 0.15))) { /* recorded step */ }
           else if (s.surface === 'sand') hiss({ f: 900, f2: 500, gain: 0.05, d: 0.09, q: 0.5 });
           else if (s.surface === 'grass') hiss({ f: 2400, f2: 1200, gain: 0.03, d: 0.07, type: 'highpass' });
           else if (s.surface === 'water') hiss({ f: 700, f2: 300, gain: 0.07, d: 0.2, q: 0.4 });

@@ -8,6 +8,8 @@
 // school rooms got soft-board ceilings, the house a perforated panel back wall (its ceiling stays plaster: it
 // throws sound down to the back seats).
 
+import { designImpulse, designOpen, pinkScale, solveRoom, roomDesign, openRT } from './acoustics.js';
+
 const SEAT_AREA = 19 * 0.85 * (30 * 0.5 + 2 * 0.25);   // 19 rows x 0.85 m, 30 seats of 0.5 m + half an aisle each side
 
 export const SPACES = [
@@ -54,6 +56,7 @@ export const SPACES = [
       walls: [{ mat: 'open', area: 3 * 2.6 }], extra: [{ mat: 'shelves', area: 36, on: 'tile' }, { mat: 'jute', area: 6, on: 'tile' }] } },
   // ---- open spaces: the image series off the facades, the tail from the street's own Eyring estimate
   { name: 'gali', target: [0.3, 1.2], echoMs: 2 * 3 / 343 * 1000, ref: 'two walls 3 m apart: flutter every 17 ms', open: { left: 1.5, right: 1.5, height: 8, wall: 'plaster', ground: 'cement', length: 30 } },
+  { name: 'lane', target: [0.3, 1.4], echoMs: 2 * 6 / 343 * 1000, ref: 'houses 6 m apart: a flutter every 35 ms', open: { left: 3, right: 3, height: 7, wall: 'plaster', ground: 'asphalt', length: 30 } },
   { name: 'main_street', target: [0.4, 1.6], echoMs: 2 * 9 / 343 * 1000, ref: 'facades 18 m apart: a 52 ms slap', open: { left: 9, right: 9, height: 10, wall: 'plaster', ground: 'asphalt', length: 40 } },
   { name: 'square', target: [0.12, 0.5], echoMs: 2 * 60 / 343 * 1000, ref: 'the hall front 60 m off: an echo at 0.35 s', open: { left: Infinity, right: 60, height: 16, wall: 'concrete', ground: 'paving' } },
   { name: 'fields', target: [0.1, 0.2], echoMs: 0, ref: 'open ground: only the ground bounce', open: { left: Infinity, right: Infinity, height: 0, wall: 'plaster', ground: 'grass' } },
@@ -64,4 +67,23 @@ export const SPACE = Object.fromEntries(SPACES.map(s => [s.name, s]));
 export function roomFor(kind, w, d, h = 3) {
   const base = SPACE[kind === 'shop' ? 'shop' : 'home'].room, k = (w * d) / (base.w * base.d);
   return { ...base, w, d, h, walls: base.walls?.map(p => ({ ...p, area: p.area * Math.sqrt(k) })), extra: base.extra?.map(e => ({ ...e, area: e.area * k })) };
+}
+
+// ---- what the room bus loads (src/spatial.js setRoom): a space -> its impulse without the direct sound (the dry path
+// already carries that), and how loud its reverb sits under a source a metre off.
+// Rooms: Infinite's DesignImpulse from the solved room, pink-normalised (Infinite's BuildSet), then the wet level from
+// the critical distance rc = 0.057 sqrt(V / RT): the reverberant field equals the direct sound at rc, so at 1 m the
+// reverb stands 1 / rc to the direct. Perceived, not raw: (1 / rc)^0.6 x 0.5, so a small live room is clearly wetter
+// than the hall without drowning a voice. Open spaces: the facades' images at their own physical level.
+const stripDirect = (l, r) => { l[0] = l[1] = r[0] = r[1] = 0; };
+export function roomWet(V, rt) { const rc = 0.057 * Math.sqrt(V / Math.max(0.1, rt)); return Math.min(0.8, Math.max(0.1, 0.5 * Math.pow(1 / rc, 0.6))); }
+export function impulseFor(sp, sr) {
+  if (sp.open) {
+    const o = designOpen(sp.open, sr); stripDirect(o.left, o.right);
+    return { left: o.left, right: o.right, rt: Math.max(0.12, openRT(sp.open)), wet: 1 };
+  }
+  const s = solveRoom(sp.room), ir = designImpulse(roomDesign(sp.room, s), sr);
+  stripDirect(ir.left, ir.right);
+  const k = pinkScale(ir.left, ir.right, sr); for (let i = 0; i < ir.left.length; i++) { ir.left[i] *= k; ir.right[i] *= k; }
+  return { left: ir.left, right: ir.right, rt: s.rtMid, wet: roomWet(s.V, s.rtMid) };
 }
