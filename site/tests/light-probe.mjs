@@ -6,6 +6,8 @@
 //   lit / shade    median light on lit up faces over shaded ones (how deep shadows are)
 //   near wall      shaded ground within 1 m of a wall over shaded ground > 2.5 m from walls (bounce bar >= 1.15)
 //   room edge      in a room, floor within 0.3 m of a wall over floor > 1 m from walls (1.0 = no corner darkening; bar < 1)
+//   soft           plan 13 step 3: of the shadowed ground pixels within 6 px of sunlit ground, the share in the soft edge, where the caster is
+//                  under 1 m away vs over 4 m (the sun ray from the ground pixel); bar: far clearly softer than near
 //   air            mean colour distance to the horizon sky by depth band (0-20, 20-60, 60-120, 120-250, 250+ m); bar: falls with depth
 //   node tests/light-probe.mjs --tag=base [--only=spawn,room] [--hours=8,12] [--q=look=paint]
 //   node tests/light-probe.mjs --sheet [--a=base --b=x]   -> build-cache/review/sheets/light-<b>.png (or the one tag when no --b)
@@ -79,6 +81,7 @@ run(async () => {
       const G = [0, 1, 2, 3, 4].map(m => W.grab(m)), { w, h } = G[0], P = G.map(g => g.px);
       const lin = v => Math.pow(v / 255, 2.2), lum = (a, i) => 0.3 * lin(a[i]) + 0.59 * lin(a[i + 1]) + 0.11 * lin(a[i + 2]);
       const q = (a, f) => { if (a.length < 50) return null; a.sort((x, y) => x - y); return a[Math.floor(f * (a.length - 1))]; };
+      const soft = { nN: 0, nS: 0, fN: 0, fS: 0 }, key = new T.Vector3(...W.light().key), on = W.light().on;
       const shUp = [], shWall = [], litUp = [], sunUp = [], nearW = [], nearLit = [], openW = [];
       const dist = i => { const c = P[4][i] / 255 * 400, g = P[4][i + 1] / 255 * 4; return 4 * Math.round((c - g) / 4) + g; };
       // camera rays for world positions
@@ -104,6 +107,11 @@ run(async () => {
                 const hp = wp.clone().addScaledVector(hd, near).add(new T.Vector3(...hn).multiplyScalar(0.03)); if (!S3.ray(hp, new T.Vector3(...sn), 40)) nearLit.push(ratio); } }
             else if (near > 2.5) openW.push(ratio); }
         }
+        const litNear = () => { for (const [dx, dy] of [[6, 0], [-6, 0], [0, 6], [0, -6], [4, 4], [-4, -4], [4, -4], [-4, 4]]) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h && P[2][(yy * w + xx) * 4] / 255 > 0.9) return true; } return false; };
+        if (on > 0 && ny > 0.8 && sun < 0.9 && x % 2 === 0 && y % 2 === 0 && litNear()) {     // ground at a cast shadow's edge (sunlit ground within 6 px)
+          const d0 = dist(i); if (d0 < 40) { wp.copy(o).addScaledVector(ray(x, y), d0); wp.y += 0.03; const hit = S3.ray(wp, key, 60);
+            if (hit) { const pen = sun > 0.1 ? 1 : 0; if (hit.t < 1) { soft.nN++; soft.nS += pen; } else if (hit.t > 4) { soft.fN++; soft.fS += pen; } } }
+        }
         if (sc === 'room' && ny > 0.8 && x % 6 === 0 && y % 6 === 0) {        // floor: how far to the nearest wall
           wp.copy(o).addScaledVector(ray(x, y), d); wp.y += 0.3; let near = 9;
           for (const dv of dirs) { const hit = S3.ray(wp, dv, 3); if (hit) near = Math.min(near, hit.t); }
@@ -117,7 +125,7 @@ run(async () => {
       const name = `light-${window.__lpTag}-${sc}-${hr}`; await W.still(name);
       return { ms: +ms.toFixed(1), calls: Math.round(calls.reduce((a, b) => a + b, 0) / calls.length), shadeSpread: sp(shUp), wallSpread: sp(shWall),
         litOverShade: med(litUp) && med(shUp) ? r3(med(litUp) / med(shUp)) : null, nearWall: med(nearW) && med(openW) ? r3(med(nearW) / med(openW)) : null, nearLit: nearLit.length >= 20 && med(openW) ? r3(med(nearLit) / med(openW)) : null, roomEdge: med(edge) && med(mid) ? r3(med(edge) / med(mid)) : null,
-        sunUp: r3(sunUp.reduce((a, b) => a + b, 0) / Math.max(1, sunUp.length)), n: { shUp: shUp.length, shWall: shWall.length, litUp: litUp.length, edge: edge.length, mid: mid.length, nearW: nearW.length, nearLit: nearLit.length, openW: openW.length }, air };
+        sunUp: r3(sunUp.reduce((a, b) => a + b, 0) / Math.max(1, sunUp.length)), soft: [soft.nN >= 30 ? r3(soft.nS / soft.nN) : null, soft.fN >= 30 ? r3(soft.fS / soft.fN) : null], n: { soft: [soft.nN, soft.fN], shUp: shUp.length, shWall: shWall.length, litUp: litUp.length, edge: edge.length, mid: mid.length, nearW: nearW.length, nearLit: nearLit.length, openW: openW.length }, air };
     }, sc, hr).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
     out[`${sc}@${hr}`] = r; console.log(sc, hr, JSON.stringify(r));
   }

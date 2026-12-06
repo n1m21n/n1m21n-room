@@ -158,6 +158,9 @@ function setSky() {
 shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 // plan 13 air (look.js air()) does the near layers; the far wall only hides the edge of the built ring. ?noair: the old haze
 const AIR_ON = Q.has('noair') ? 0 : 1;
+// plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
+const SUN_SPREAD = Q.has('nopcss') ? 0 : 0.04;
+if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
 shared.uHaze.value = 1; shared.uHazeNear.value = AIR_ON ? 100 : 55; shared.uHazeFar.value = AIR_ON ? 215 : 200;
 
 // ------------------------------------------------------------------------------------------------ chunks

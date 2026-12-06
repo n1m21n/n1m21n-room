@@ -256,8 +256,12 @@ export const toonFrag = /* glsl */`
     float hs = uPrP.x * 0.5, f = (1.0 - smoothstep(uPrC.w - 6.0, uPrC.w, distance(p.xz, uPrC.xz))) * smoothstep(uPrY.x - hs, uPrY.x + hs, p.y) * (1.0 - smoothstep(uPrY.y - hs, uPrY.y + hs, p.y));
     return mix(vec3(1.0), g, f * smoothstep(0.15, 0.5, V) * uPrP.w);
   }
-  // 1 = in the sun, 0 = in a cast shadow. Normal offset against acne; a wider 3x3 filter further from the eye, so
-  // shadows soften with distance; fades out toward the map's edge (no hard line where the near ring ends)
+  const vec2 SPIRAL[16] = vec2[16](vec2(0.1768, 0.0000), vec2(-0.2258, 0.2068), vec2(0.0346, -0.3938), vec2(0.2846, 0.3712), vec2(-0.5222, -0.0924), vec2(0.4947, -0.3147), vec2(-0.1655, 0.6155), vec2(-0.3156, -0.6076), vec2(0.6846, 0.2500), vec2(-0.7122, 0.2940), vec2(0.3433, -0.7337), vec2(0.2538, 0.8089), vec2(-0.7648, -0.4432), vec2(0.8971, -0.1973), vec2(-0.5475, 0.7788), vec2(-0.1265, -0.9761));   // golden-angle disc, radius 1
+  // 1 = in the sun, 0 = in a cast shadow. Normal offset against acne; fades out toward the map's edge (no hard line where
+  // the near ring ends). Plan 13 step 3, contact hardening (PCSS): a blocker search finds how far above the ground the
+  // caster is, and the edge widens with that gap as under a real sun (sharp at a foot, soft at a roof's edge); the taps
+  // spin by the shadow texel (stable in the world, so it never crawls as the camera moves). uShadowP.w = map depth x
+  // the sun's spread (0: the old fixed 3x3 filter, wider with distance)
   float sunShadow(vec3 w, vec3 n, float key){
     if (uShadowOn <= 0.0 || key <= 0.0) return 1.0;
     float dc = distance(w, uCam), tx = uShadowP.x;
@@ -265,9 +269,25 @@ export const toonFrag = /* glsl */`
     vec3 q = s.xyz * 0.5 + 0.5;
     float e = max(abs(q.x - 0.5), abs(q.y - 0.5)) * 2.0, fade = 1.0 - smoothstep(0.75, 0.98, e);
     if (fade <= 0.0 || q.z >= 1.0) return 1.0;
-    float r = tx * mix(0.9, 2.2, smoothstep(4.0, 45.0, dc)) * (1.0 + uShadowP.z), sh = 0.0, z = q.z - 0.0004;
-    for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += step(z, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * r).r);
-    return mix(1.0, smoothstep(0.1, 0.9, sh / 9.0), fade * uShadowOn);
+    float z = q.z - 0.0004, sh = 0.0, far = smoothstep(4.0, 45.0, dc);
+    if (uShadowP.w <= 0.0) {
+      float r = tx * mix(0.9, 2.2, far) * (1.0 + uShadowP.z);
+      for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) sh += step(z, texture2D(uShadow, q.xy + vec2(float(i), float(j)) * r).r);
+      return mix(1.0, smoothstep(0.1, 0.9, sh / 9.0), fade * uShadowOn);
+    }
+    vec2 tc = floor(q.xy / tx);
+    float a0 = 6.2832 * fract(52.9829 * fract(dot(tc, vec2(0.06711, 0.00584)))), bz = 0.0, bn = 0.0;
+    mat2 R = mat2(cos(a0), sin(a0), -sin(a0), cos(a0));
+    for (int i = 0; i < 8; i++) {                  // blocker search, 12 texels round
+      float dz = texture2D(uShadow, q.xy + R * SPIRAL[i * 2 + 1] * (12.0 * tx)).r;
+      if (dz < z) { bz += dz; bn += 1.0; }
+    }
+    if (bn < 0.5) return 1.0;
+    float pen = (z - bz / bn) * uShadowP.w * tx / uShadowP.y;          // the edge's half-width on the map: gap x spread
+    if (bn > 7.5 && pen < 10.0 * tx) return mix(1.0, 0.0, fade * uShadowOn);   // deep in the shadow: every tap blocked
+    float r = clamp(pen, tx * mix(0.7, 2.0, far), tx * 16.0) * (1.0 + uShadowP.z);
+    for (int i = 0; i < 16; i++) sh += step(z, texture2D(uShadow, q.xy + R * SPIRAL[i] * r).r);
+    return mix(1.0, smoothstep(0.1, 0.9, sh / 16.0), fade * uShadowOn);
   }
   ${cutGLSL}
   void main(){
