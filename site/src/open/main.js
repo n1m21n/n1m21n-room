@@ -146,11 +146,19 @@ function setSky() {
     : THREE.MathUtils.clamp(1 - night / 0.5, 0, 1) * THREE.MathUtils.smoothstep(sun.y, 0.02, 0.12) * 0.92;
   shared.uShadowP.value.z = nk * 1.5;
   shared.uBounce.value.set('#E8C9A0').multiply(sunCol).multiplyScalar(0.22 * Math.max(0, sun.y) * (1 - night));
-  shared.uHazeCol.value.copy(hor); ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
+  shared.uHazeCol.value.copy(hor);
+  // plan 13 air: clear at noon, thicker at the low sun, a ground mist that lies in the morning and lifts by ~9:30, a thin
+  // one at dusk; the sun's glow through it is the sky's (same colour), so far faces toward the sun meet the sky
+  const low = 1 - THREE.MathUtils.smoothstep(elev, 0.08, 0.5), dawn = Math.exp(-(((hour - 6.8) / 1.6) ** 2)), dusk = Math.exp(-(((hour - 19) / 1.8) ** 2));
+  shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn + 0.014 * dusk), 0.32, shared.uAir.value.w);
+  shared.uAirSun.value.copy(sky.material.uniforms.uSunCol.value).multiplyScalar(1 - night / 0.72);
+  ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
 }
 shared.uReal.value = 1;   // Block M: materials act on light (look.js)
-shared.uHaze.value = 1; shared.uHazeNear.value = 55; shared.uHazeFar.value = 200;
+// plan 13 air (look.js air()) does the near layers; the far wall only hides the edge of the built ring. ?noair: the old haze
+const AIR_ON = Q.has('noair') ? 0 : 1;
+shared.uHaze.value = 1; shared.uHazeNear.value = AIR_ON ? 100 : 55; shared.uHazeFar.value = AIR_ON ? 215 : 200;
 
 // ------------------------------------------------------------------------------------------------ chunks
 const RF = { i: 2, j: 3 }, FULL_D = 30;                // far ring (chunks), and how near a chunk's edge must be for full detail
@@ -1159,7 +1167,7 @@ function frame() {
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
-  cameraStep(dt, m); shared.uCam.value.copy(camera.position);
+  cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound

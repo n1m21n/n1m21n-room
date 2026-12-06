@@ -41,7 +41,10 @@ export const shared = {
   // P x spacing, y 1/(spacing*32), z 1/(spacing*8), w on (0 = off, the room scene and every other page); C centre + radius
   uPrA: { value: null }, uPrB: { value: null }, uPrP: { value: new THREE.Vector4(2, 1 / 64, 1 / 16, 0) }, uPrC: { value: new THREE.Vector4(0, 0, 0, 24) },
   uPrY: { value: new THREE.Vector2(-1e4, 1e4) }, uPrRef: { value: new THREE.Vector4(1, 0, 0, 0) }, uPrRefT: { value: new THREE.Vector3(1, 1, 1) },
-  uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
+  uHaze: { value: 0 },
+  // plan 13 air: x extinction per metre (blue; red and green scatter less), y height-fog density at uAirY, z its falloff per
+  // metre up, w on (0 indoors); uAirSun the sun's colour seen through the air (the sky's glow, so far faces meet the sky)
+  uAir: { value: new THREE.Vector4(0, 0, 0.2, 0) }, uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -189,6 +192,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
   uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uHemi;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
+  uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
@@ -228,6 +232,19 @@ export const toonFrag = /* glsl */`
   ${matGLSL}
   // plan 13 bounce: light here (from the probe grid, sampled half a cell out along the normal so a face reads the air in
   // front of it) over light on open ground at this hour. 1 = as before; above 1 near sunlit walls, below in corners
+  // plan 13 air (one function for every face, and the sky's own glow): light from the face dies along the ray per channel
+  // (blue first: far things go blue-grey before they go pale), the air adds the horizon colour plus the sun's glow when
+  // looking toward it; height fog is denser low down (valleys, the sea front, mornings) and is integrated along the ray.
+  // The old far wall stays on top: by uHazeFar everything is the horizon, so the edge of the built ring never shows
+  vec3 air(vec3 c, vec3 w){
+    vec3 v = w - uCam; float d = length(v), dy = v.y;
+    float k = uAir.z, h0 = uCam.y - uAirY;
+    float fog = uAir.y * exp(-k * h0) * (abs(k * dy) > 1e-3 ? (1.0 - exp(-k * dy)) / (k * dy) : 1.0) * d;
+    vec3 T = exp(-(d * uAir.x * vec3(0.5, 0.72, 1.0) + fog) * uAir.w);
+    float s = max(dot(v / max(d, 1e-3), normalize(uSun)), 0.0);
+    vec3 inC = uHazeCol + uAirSun * (pow(s, 24.0) * 0.35 + pow(s, 6.0) * 0.12);
+    return mix(c * T + inC * (1.0 - T), uHazeCol, uHaze * smoothstep(uHazeNear, uHazeFar, d));
+  }
   vec3 probeGain(vec3 w, vec3 n){
     if (uPrP.w <= 0.0) return vec3(1.0);
     vec3 p = w + n * uPrP.x * 0.5;
@@ -260,8 +277,7 @@ export const toonFrag = /* glsl */`
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
-    float hz = uHaze * smoothstep(uHazeNear, uHazeFar, distance(vW, uCam));
-    if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : mix(base, uHazeCol, hz), 1.0); return; }
+    if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base, vW), 1.0); return; }
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
     // a mapped brick / paving face already draws its own bond: the marks would lay a second grid over it
     int mi = int(uMat + 0.5);
@@ -317,7 +333,7 @@ export const toonFrag = /* glsl */`
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
     if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
-    c = mix(c, uHazeCol, hz);
+    c = air(c, vW);
     if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : uDbg > 4.5 ? pg * 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
@@ -367,9 +383,9 @@ export const hullFrag = /* glsl */`${cutGLSL}
   void main(){ if (cut()) discard; gl_FragColor = vec4(1.0); }`;
 // addInk's hulls (hullVert) also thin out into the open world's haze, dithered, so far lines don't stay black on the sky
 const hullHazeFrag = /* glsl */`${cutGLSL}
-  uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; varying vec3 vHW;
+  uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; uniform vec4 uAir; varying vec3 vHW;
   void main(){ if (cut()) discard;
-    float hz = uHaze * smoothstep(uHazeNear, uHazeFar * 0.8, distance(vHW, uCam));
+    float dh = distance(vHW, uCam), hz = max(uHaze * smoothstep(uHazeNear, uHazeFar * 0.8, dh), 1.0 - exp(-dh * uAir.x * 0.85 * uAir.w));
     if (hz > 0.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.37)) < hz) discard;
     gl_FragColor = vec4(1.0); }`;
 
@@ -438,7 +454,7 @@ export function addInk(mesh, width = 0.012, { live = false, hull: given = null }
   let g = mesh.geometry;
   if (given) g = given; else if (!live) g = hullGeometry(g);
   const m = new THREE.ShaderMaterial({
-    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam },
+    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam, uAir: shared.uAir },
     vertexShader: hullVert, fragmentShader: hullHazeFrag, side: THREE.BackSide,
   });
   let hull;

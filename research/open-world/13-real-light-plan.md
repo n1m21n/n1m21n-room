@@ -1,6 +1,6 @@
 # Plan 13: real light, drawn world
 
-Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Baseline recorded 2026-12-06 (section 6). Step 1 (probes) done 2026-12-06: kept in rooms, failed the bounce bar outdoors after two rounds (section 10). Next: step 2, air.
+Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Baseline recorded 2026-12-06 (section 6). Step 1 (probes) done 2026-12-06: kept in rooms, failed the bounce bar outdoors after two rounds (section 10). Step 2 (air) done the same day. Next: step 3, PCSS.
 
 Owner's ask (2026-12-06): GTA makes the world look like a photo of the real world. We want an artistic world that does not lack realism: shadows, lighting, forms of ray tracing, textures, grain, dust. As much realism as we can, in an artistic sense.
 
@@ -146,8 +146,12 @@ Filled per system as it lands: each row links back to section 6 (baseline value)
 | Step 1 probes: shade beside a wall over open shade | >= 1.15 | spawn 0.57, market 0.97, field 0.65/1.02/0.50 | round 1: 0.25-0.60; round 2 (sun ray x4): spawn 0.32, market 0.45, field 0.33/0.48/0.25 | spawn -1 to -4 ms (noise) | no: off outdoors |
 | Step 1: shade beside a sunlit wall | >= 1.15 | not measurable | not measurable (under 20 samples beside open shade at every spot) | - | - |
 | Step 1: correctness | 0 errors, glitch clean, no new leaks | glitch: flicker 0.79%, 21 hitch frames | 0 errors; glitch the same two fails (flicker 0.77%, 24 hitch frames, all chunk builds); cells.mjs 20 rooms, 0 gaps | - | yes |
+| Step 2 air: colour distance to the horizon falls band after band | monotonic | 3 of 12 scene-hours (air off, same build) | 6 of 12 (market 8, 17.5, 21; gali 8, 12; field 17.5); round 2 (noon x1.4) the same within 0.01, not kept | within noise (field 12: 18.4 -> 18.2 ms) | yes |
+| Step 2 air: correctness | 0 errors, glitch clean | flicker 0.77%, chunk-build stalls | 0 errors; flicker 0.77%, same stalls | - | yes |
 
 Step 1 notes (2026-12-06, branch world/light). `src/open/probes.js`: a 32x8x32 toroidal grid (street 2 m within 24 m, rooms at their own spacing), 26 rays to 10 m against the box world plus a sun ray from each hit, box colour packed in the solids flags; L1 luminance + mean colour; validity-weighted so probes inside walls drop out; gain against the baked volume's own mean near the ground; budget 1.5 ms a frame, 0 ms once settled. Indoors it gives darker corners and the window light reads (sheet `build-cache/review/sheets/light-s1b.png`, 17.5h room). Outdoors it failed twice: at 2 m spacing each probe beside a wall loses half its sky, and the bounce off a 0.4-0.5 albedo wall never pays that back, so the probe acts as ambient occlusion and darkens shade by walls 30-50%. Kept on in rooms only; `?probes=street` turns it back on for work.
+
+Step 2 notes (2026-12-06, branch world/light). `look.js air()`, one function for every toon face, its unlit faces and (as a dither) the ink hulls: light from a face dies along the ray per channel (blue 2x red, so far things go blue-grey before they go pale), the air adds the horizon colour plus the sky's own sun glow toward the sun, and a height fog integrated along the ray (densest low down: a morning mist that lifts by ~9:30, a thin one at dusk). The old far wall stays, moved out to 100-215 m, only to hide the edge of the built ring. Off indoors. `?noair` gives the old haze. The misses: noon street and field within 0.01 of flat (the near band is road and figures, not air), field at 08:00 (the warm ground already matches the warm horizon), the gali at 17:30 (the far band is the lit street end), and nights, where every band is near black. On the sheet (`build-cache/review/sheets/light-air1.png`) the morning mist and the layered depth down the market and gali are the visible gain; noon changes little.
 
 ## 11. Critique
 - **The style can lose.** Real bounce and soft shadows push toward a render; the toon terminator and the ink keep it drawn. Every sheet shows both looks, and the owner's pick decides, not the numbers.
@@ -163,7 +167,7 @@ Step 1 notes (2026-12-06, branch world/light). `src/open/probes.js`: a 32x8x32 t
 |---|---|---|
 | 0 | Baseline: sheets (spawn, market, old gali, field, a room) at 08:00, 12:00, 17:30, 21:00, priced, and a shade probe script (`tests/light-probe.mjs`) | Section 6 has numbers |
 | 1 | Bounce probes + interior light (H1): done 2026-12-06, kept in rooms, bounce bar failed outdoors (section 10) | Bounce bar + no new indoor leaks |
-| 2 | Air: aerial perspective, height fog, mist (H2, in shader) | Air bar |
+| 2 | Air: aerial perspective, height fog, mist (H2, in shader): done 2026-12-06, 6 of 12 monotonic against 3 (section 10) | Air bar |
 | 3 | Contact-hardening shadows (PCSS) | Glitch tester clean, owner sheet |
 | 4 | Surfaces: dust, edge wear, crease dirt, wet (H3) | Weather bar |
 | 5 | Depth texture, then sun shafts + bloom + halation + motes (H5) | ≤ 2 ms each |
