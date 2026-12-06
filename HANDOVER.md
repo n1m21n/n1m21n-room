@@ -63,6 +63,17 @@ score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5
   6. iPad/laptop UI (pillar 17), then score the built pillars (pass: all >= 2, average >= 2.5), fill the register row.
   7. Rerun `node tests/townplan.mjs` (the apron changed lot counts), then the regressions listed above.
 - Not merged: the pillar 17 doc commits also sit on `world/music-player` (that session's branch, leave them).
+- After the town hall passes, the owner's agreed order for the spawn square, one at a time, each card first (scored
+  before building, owner's yes, build, proof sheet, built score): **library → municipal council → temple → weekly
+  market (haat)**. Same pattern as the hall: a kit in `site/src/world/kits/`, a branch in `towngen.js`, an apron in
+  `townplan.js` if it faces the square, a register row in `17-quality-pillars.md`.
+- Also open under the pillars:
+  - Pillar 17 (iPad touch) depends on the touch controls on branch `world/touch`, which is not merged yet. Merge or
+    rebase onto it before scoring pillar 17 on anything.
+  - Redo the cafe inventory and eating under the pillars (the owner called the first try "terrible": you could buy a
+    sandwich but not hold or eat it). Card first, then build it end to end.
+  - The town-wide steps (fill the arms, capacity, citygen swap, maps, regressions) are under "Next steps, in order" above,
+    and the Block 1/2 items in `research/open-world/MASTER-PLAN.md` (look pick, materials pick, economy E1) still stand.
 
 **Rules added since October**
 - Keep a change only if an off/on comparison on the same build shows it is better. After 2 failed rounds, stop and report.
