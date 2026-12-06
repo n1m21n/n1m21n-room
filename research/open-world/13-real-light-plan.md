@@ -1,6 +1,6 @@
 # Plan 13: real light, drawn world
 
-Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Baseline recorded 2026-12-06 (section 6). Next: step 1, bounce probes + interior light.
+Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Baseline recorded 2026-12-06 (section 6). Step 1 (probes) done 2026-12-06: kept in rooms, failed the bounce bar outdoors after two rounds (section 10). Next: step 2, air.
 
 Owner's ask (2026-12-06): GTA makes the world look like a photo of the real world. We want an artistic world that does not lack realism: shadows, lighting, forms of ray tracing, textures, grain, dust. As much realism as we can, in an artistic sense.
 
@@ -141,7 +141,13 @@ What-if:
 Filled per system as it lands: each row links back to section 6 (baseline value) and section 7 (bar).
 | System | Bar (section 7) | Baseline | Result | Cost (ms) | Kept |
 |---|---|---|---|---|---|
-| (none yet) | | | | | |
+| Step 1 probes: room edge over centre | < 1 (corners darker) | 0.96-1.004 | 0.78-0.97 | room +3 ms median (one 58 ms outlier at 21h) | yes, rooms |
+| Step 1: sun on a room floor through its windows | ~0 from walls (full shadow indoors) | 0.54 (shadow halved inside) | 0.078 | 0 | yes |
+| Step 1 probes: shade beside a wall over open shade | >= 1.15 | spawn 0.57, market 0.97, field 0.65/1.02/0.50 | round 1: 0.25-0.60; round 2 (sun ray x4): spawn 0.32, market 0.45, field 0.33/0.48/0.25 | spawn -1 to -4 ms (noise) | no: off outdoors |
+| Step 1: shade beside a sunlit wall | >= 1.15 | not measurable | not measurable (under 20 samples beside open shade at every spot) | - | - |
+| Step 1: correctness | 0 errors, glitch clean, no new leaks | glitch: flicker 0.79%, 21 hitch frames | 0 errors; glitch the same two fails (flicker 0.77%, 24 hitch frames, all chunk builds); cells.mjs 20 rooms, 0 gaps | - | yes |
+
+Step 1 notes (2026-12-06, branch world/light). `src/open/probes.js`: a 32x8x32 toroidal grid (street 2 m within 24 m, rooms at their own spacing), 26 rays to 10 m against the box world plus a sun ray from each hit, box colour packed in the solids flags; L1 luminance + mean colour; validity-weighted so probes inside walls drop out; gain against the baked volume's own mean near the ground; budget 1.5 ms a frame, 0 ms once settled. Indoors it gives darker corners and the window light reads (sheet `build-cache/review/sheets/light-s1b.png`, 17.5h room). Outdoors it failed twice: at 2 m spacing each probe beside a wall loses half its sky, and the bounce off a 0.4-0.5 albedo wall never pays that back, so the probe acts as ambient occlusion and darkens shade by walls 30-50%. Kept on in rooms only; `?probes=street` turns it back on for work.
 
 ## 11. Critique
 - **The style can lose.** Real bounce and soft shadows push toward a render; the toon terminator and the ink keep it drawn. Every sheet shows both looks, and the owner's pick decides, not the numbers.
@@ -149,13 +155,14 @@ Filled per system as it lands: each row links back to section 6 (baseline value)
 - **The metrics can be gamed.** "Shade varies ≥ 15%" passes with noise; the probe script reads it at fixed spots beside a lit wall vs open shade, not anywhere.
 - **Cost is the real limit.** The frame is already 20-35 ms on the M2. If the total budget (×1.3) fails, lens and wind are the first to go, light and air the last.
 - **Order risk.** Rooms look flattest right now, so probes come first, but they are also the biggest piece. If probes stall twice, air and surfaces (cheap, visible) go next so the work still shows.
+- **Bounce at street scale needs a different source (learned in step 1).** With box walls of albedo 0.4-0.5 and sky as the main fill, a probe grid mostly measures lost sky. Outdoor lift beside lit walls needs either a one-bounce from the sunlit face itself (a per-wall term in the shader, not a grid) or a brighter wall albedo; a third probe round would only retune the same physics.
 - **Open picks pile up.** Blocks M, D, N sheets are still waiting on the owner; plan 13 sheets go in the same review, not a separate one.
 
 ## 12. Next steps
 | # | Step | Done when |
 |---|---|---|
 | 0 | Baseline: sheets (spawn, market, old gali, field, a room) at 08:00, 12:00, 17:30, 21:00, priced, and a shade probe script (`tests/light-probe.mjs`) | Section 6 has numbers |
-| 1 | Bounce probes + interior light (H1) | Bounce bar + no new indoor leaks |
+| 1 | Bounce probes + interior light (H1): done 2026-12-06, kept in rooms, bounce bar failed outdoors (section 10) | Bounce bar + no new indoor leaks |
 | 2 | Air: aerial perspective, height fog, mist (H2, in shader) | Air bar |
 | 3 | Contact-hardening shadows (PCSS) | Glitch tester clean, owner sheet |
 | 4 | Surfaces: dust, edge wear, crease dirt, wet (H3) | Weather bar |

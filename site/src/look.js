@@ -35,8 +35,12 @@ export const shared = {
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility
-  // (terminator x cast shadow), 3 = normal, 4 = distance to the eye (r: / 400 m, g: the fraction of 4 m, for cm steps). Measures only, never set in play
+  // (terminator x cast shadow), 3 = normal, 4 = distance to the eye (r: / 400 m, g: the fraction of 4 m, for cm steps), 5 = probe gain / 2. Measures only, never set in play
   uDbg: { value: 0 },
+  // plan 13 step 1 bounce probes (open/probes.js fills them): A = L1 luminance x valid, B = colour x valid, valid in B.a;
+  // P x spacing, y 1/(spacing*32), z 1/(spacing*8), w on (0 = off, the room scene and every other page); C centre + radius
+  uPrA: { value: null }, uPrB: { value: null }, uPrP: { value: new THREE.Vector4(2, 1 / 64, 1 / 16, 0) }, uPrC: { value: new THREE.Vector4(0, 0, 0, 24) },
+  uPrY: { value: new THREE.Vector2(-1e4, 1e4) }, uPrRef: { value: new THREE.Vector4(1, 0, 0, 0) }, uPrRefT: { value: new THREE.Vector3(1, 1, 1) },
   uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
@@ -189,6 +193,7 @@ export const toonFrag = /* glsl */`
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
   uniform float uDbg;
+  uniform highp sampler3D uPrA; uniform highp sampler3D uPrB; uniform vec4 uPrP; uniform vec4 uPrC; uniform vec2 uPrY; uniform vec4 uPrRef; uniform vec3 uPrRefT;
   uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
   uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
@@ -221,6 +226,19 @@ export const toonFrag = /* glsl */`
   }
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
+  // plan 13 bounce: light here (from the probe grid, sampled half a cell out along the normal so a face reads the air in
+  // front of it) over light on open ground at this hour. 1 = as before; above 1 near sunlit walls, below in corners
+  vec3 probeGain(vec3 w, vec3 n){
+    if (uPrP.w <= 0.0) return vec3(1.0);
+    vec3 p = w + n * uPrP.x * 0.5;
+    vec3 uvw = vec3(p.x * uPrP.y, p.y * uPrP.z, p.z * uPrP.y);
+    vec4 a = texture(uPrA, uvw), b = texture(uPrB, uvw);
+    float V = b.a; if (V < 0.03) return vec3(1.0);
+    float E = max(a.x + 0.6667 * dot(a.yzw, n), 0.0) / V, Er = max(uPrRef.x + 0.6667 * dot(uPrRef.yzw, n), 1e-3);
+    vec3 g = clamp(pow(max(E / Er * (b.rgb / V) / uPrRefT, vec3(0.01)), vec3(0.8)), 0.3, 1.8);   // a little compressed: drawn, not metered
+    float hs = uPrP.x * 0.5, f = (1.0 - smoothstep(uPrC.w - 6.0, uPrC.w, distance(p.xz, uPrC.xz))) * smoothstep(uPrY.x - hs, uPrY.x + hs, p.y) * (1.0 - smoothstep(uPrY.y - hs, uPrY.y + hs, p.y));
+    return mix(vec3(1.0), g, f * smoothstep(0.15, 0.5, V) * uPrP.w);
+  }
   // 1 = in the sun, 0 = in a cast shadow. Normal offset against acne; a wider 3x3 filter further from the eye, so
   // shadows soften with distance; fades out toward the map's edge (no hard line where the near ring ends)
   float sunShadow(vec3 w, vec3 n, float key){
@@ -275,7 +293,9 @@ export const toonFrag = /* glsl */`
     vec3 shade = mix(base, uShadeCol, uShadeAmt) * vec3(0.92, 0.9, 1.08);   // hue-shifted toward indigo
     // sky fill: upward shadow faces take the sky's blue, held back so a cast shadow on paving reads cool, not blue paint
     shade = mix(shade, mix(shade * 0.8 + uSkyCol * base * 0.55, base * mix(vec3(0.6), uSkyCol, 0.45), uShadowOn), uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
-    vec3 c = mix(shade, base * uSunCol, lit);
+    vec3 pg = probeGain(vW, n);                                    // plan 13: bounce and enclosure, mostly in the shade
+    shade *= pg;
+    vec3 c = mix(shade, base * uSunCol * mix(vec3(1.0), pg, 0.3), lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
     c += uBounce * base * clamp(0.35 - n.y * 0.45, 0.0, 1.0) * (1.0 - lit);
     c *= contact(vW, n);                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
@@ -298,7 +318,7 @@ export const toonFrag = /* glsl */`
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
     if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
     c = mix(c, uHazeCol, hz);
-    if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);
+    if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : uDbg > 4.5 ? pg * 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;

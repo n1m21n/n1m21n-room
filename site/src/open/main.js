@@ -12,6 +12,7 @@ import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
 import { makeSolids } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
+import { makeProbes } from './probes.js';
 import { buildBuilding } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
@@ -401,7 +402,7 @@ function bodyPush(p, feet) {
   for (let it = 0; it < 3; it++) {
     let n = S3.pushFlat(p.x, p.z, feet + STEP_UP, feet + HEAD_Y, BODY_R, _push);
     if (n) { p.x += _push.x; p.z += _push.z; }
-    const m = S3.pushFlat(p.x, p.z, feet + 0.08, feet + STEP_UP, BODY_R * 0.85, _push, f => f === 1);
+    const m = S3.pushFlat(p.x, p.z, feet + 0.08, feet + STEP_UP, BODY_R * 0.85, _push, f => (f & 1) === 1);
     if (m) { p.x += _push.x; p.z += _push.z; }
     if (!n && !m) return it > 0;
   }
@@ -417,7 +418,7 @@ function boxFloor(x, z, feet, reach, base) {           // the highest box top he
   for (const [ox, oz] of PROBE) {
     const h = S3.down(x + ox, z + oz, reach, base - 0.3);
     if (!h || h.n[1] < WALK_NY) continue;
-    if (h.flags === 1 && h.y > feet + 0.06) continue;      // furniture: not stepped onto, only stood on if he is already up there
+    if ((h.flags & 1) && h.y > feet + 0.06) continue;      // furniture: not stepped onto, only stood on if he is already up there
     if (h.y > top) top = h.y;
   }
   return top;
@@ -481,6 +482,9 @@ addEventListener('blur', () => keys.clear());
 // camera: drag to orbit, wheel to zoom
 const cam = { yaw: Math.PI, pitch: 0.14, dist: 4.3, want: 4.3, target: new THREE.Vector3(), drag: null };
 const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD, x, z), seaY: SEA_Y });   // plan 12: one camera for street, rooms, vehicles
+const probes = makeProbes({ THREE, S3, ground: (x, z) => groundAt(WORLD, x, z), shared });   // plan 13 step 1: bounce light (probes.js)
+// rooms only: on the street the probes darkened shade by walls 30-50% and never lifted it (plan 13 section 10, two rounds); ?probes=street brings them back for work
+const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') === 'street';
 canvas.addEventListener('pointerdown', ev => { cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId); });
 canvas.addEventListener('pointerup', () => { cam.drag = null; });
 canvas.addEventListener('pointermove', ev => { if (!cam.drag) return; cam.yaw -= (ev.clientX - cam.drag[0]) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (ev.clientY - cam.drag[1]) * 0.004, -0.1, 1.35); cam.drag = [ev.clientX, ev.clientY]; });
@@ -1156,6 +1160,7 @@ function frame() {
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
   cameraStep(dt, m); shared.uCam.value.copy(camera.position);
+  probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
   tickShop(dt);
@@ -1177,7 +1182,7 @@ function frame() {
     lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
-  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * (inside ? shadowOn * 0.5 : shadowOn)); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
+  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * shadowOn); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1, chunks: tb - ta, people: tc - tb };
   world.onFrame?.(dt);
 }
@@ -1256,6 +1261,7 @@ const world = window.world = {
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
+  probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },

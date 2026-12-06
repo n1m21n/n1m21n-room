@@ -71,6 +71,7 @@ run(async () => {
         if (!ok) return { skip: 'no room' };
         W.step(60, 1 / 30, false);
       }
+      W.flushProbes?.();                                   // plan 13 step 1: the probe grid whole before the price and the grabs
       // the price: GPU-synced frames (a 1-pixel read each), as mat-ab.mjs
       const gl = W.renderer.getContext(), px1 = new Uint8Array(4); let calls = [], t = 0;
       for (let pass = 0; pass < 2; pass++) { calls = []; t = performance.now(); for (let i = 0; i < 16; i++) { W.step(1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); calls.push(W.stats().calls); } }   // the second pass: the first carries shader compiles
@@ -78,7 +79,7 @@ run(async () => {
       const G = [0, 1, 2, 3, 4].map(m => W.grab(m)), { w, h } = G[0], P = G.map(g => g.px);
       const lin = v => Math.pow(v / 255, 2.2), lum = (a, i) => 0.3 * lin(a[i]) + 0.59 * lin(a[i + 1]) + 0.11 * lin(a[i + 2]);
       const q = (a, f) => { if (a.length < 50) return null; a.sort((x, y) => x - y); return a[Math.floor(f * (a.length - 1))]; };
-      const shUp = [], shWall = [], litUp = [], sunUp = [], nearW = [], openW = [];
+      const shUp = [], shWall = [], litUp = [], sunUp = [], nearW = [], nearLit = [], openW = [];
       const dist = i => { const c = P[4][i] / 255 * 400, g = P[4][i + 1] / 255 * 4; return 4 * Math.round((c - g) / 4) + g; };
       // camera rays for world positions
       const cam = W.camera; cam.updateMatrixWorld(); const v = new T.Vector3(), o = cam.position.clone();
@@ -97,8 +98,11 @@ run(async () => {
         if (ny > 0.8) { sunUp.push(sun); if (sun < 0.5) shUp.push(ratio); else litUp.push(ratio); } else if (sun < 0.5 && Math.abs(ny) < 0.3) shWall.push(ratio);
         if (sc !== 'room' && ny > 0.8 && sun < 0.5 && x % 6 === 0 && y % 6 === 0) {   // ground in shade: beside a wall (< 1 m) or open (> 2.5 m)
           const d0 = dist(i); if (d0 < 40) { wp.copy(o).addScaledVector(ray(x, y), d0); wp.y += 0.3; let near = 9;
-            for (const dv of dirs) { const hit = S3.ray(wp, dv, 6); if (hit) near = Math.min(near, hit.t); }
-            if (near < 1.0) nearW.push(ratio); else if (near > 2.5) openW.push(ratio); }
+            let hn = null, hd = null; for (const dv of dirs) { const hit = S3.ray(wp, dv, 6); if (hit && hit.t < near) { near = hit.t; hn = hit.n; hd = dv; } }
+            if (near < 1.0) { nearW.push(ratio);                // plan 13 section 11: the bar is shade beside a *lit* wall
+              const sn = W.probes?.stats.sun; if (sn && sn[1] > 0 && hn[0] * sn[0] + hn[1] * sn[1] + hn[2] * sn[2] > 0.1) {
+                const hp = wp.clone().addScaledVector(hd, near).add(new T.Vector3(...hn).multiplyScalar(0.03)); if (!S3.ray(hp, new T.Vector3(...sn), 40)) nearLit.push(ratio); } }
+            else if (near > 2.5) openW.push(ratio); }
         }
         if (sc === 'room' && ny > 0.8 && x % 6 === 0 && y % 6 === 0) {        // floor: how far to the nearest wall
           wp.copy(o).addScaledVector(ray(x, y), d); wp.y += 0.3; let near = 9;
@@ -112,8 +116,8 @@ run(async () => {
       const air = bands.map(B => B.n < 200 || !sk ? null : r3(Math.hypot(B.r / B.n - sk[0], B.g / B.n - sk[1], B.b / B.n - sk[2])));
       const name = `light-${window.__lpTag}-${sc}-${hr}`; await W.still(name);
       return { ms: +ms.toFixed(1), calls: Math.round(calls.reduce((a, b) => a + b, 0) / calls.length), shadeSpread: sp(shUp), wallSpread: sp(shWall),
-        litOverShade: med(litUp) && med(shUp) ? r3(med(litUp) / med(shUp)) : null, nearWall: med(nearW) && med(openW) ? r3(med(nearW) / med(openW)) : null, roomEdge: med(edge) && med(mid) ? r3(med(edge) / med(mid)) : null,
-        sunUp: r3(sunUp.reduce((a, b) => a + b, 0) / Math.max(1, sunUp.length)), n: { shUp: shUp.length, shWall: shWall.length, litUp: litUp.length, edge: edge.length, mid: mid.length, nearW: nearW.length, openW: openW.length }, air };
+        litOverShade: med(litUp) && med(shUp) ? r3(med(litUp) / med(shUp)) : null, nearWall: med(nearW) && med(openW) ? r3(med(nearW) / med(openW)) : null, nearLit: nearLit.length >= 20 && med(openW) ? r3(med(nearLit) / med(openW)) : null, roomEdge: med(edge) && med(mid) ? r3(med(edge) / med(mid)) : null,
+        sunUp: r3(sunUp.reduce((a, b) => a + b, 0) / Math.max(1, sunUp.length)), n: { shUp: shUp.length, shWall: shWall.length, litUp: litUp.length, edge: edge.length, mid: mid.length, nearW: nearW.length, nearLit: nearLit.length, openW: openW.length }, air };
     }, sc, hr).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
     out[`${sc}@${hr}`] = r; console.log(sc, hr, JSON.stringify(r));
   }

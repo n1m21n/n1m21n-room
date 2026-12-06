@@ -191,6 +191,13 @@ export function moveBoxes(out, src, m) {                      // append src boxe
     out.push(src[i + 12]);
   }
 }
+// plan 13 step 1: the part's own colour rides in the flags above bit 8 (rgb565, exact in a float32 up to 2^24), so the
+// light probes bounce coloured light off what they hit. Bit 0 stays 'not a step'; read it as (flags & 1)
+function boxCol(mt) {
+  const c = mt?.uniforms?.uColor?.value || mt?.color; if (!c) return 0x8410;
+  return (Math.round(Math.min(1, c.r) * 31) << 11) | (Math.round(Math.min(1, c.g) * 63) << 5) | Math.round(Math.min(1, c.b) * 31);
+}
+export const boxRGB = (f, out) => { const c = f >>> 8; out[0] = (c >> 11 & 31) / 31; out[1] = (c >> 5 & 63) / 63; out[2] = (c & 31) / 31; return out; };
 function boxFlags(o, group) {
   for (let p = o; p && p !== group; p = p.parent) { const u = p.userData; if (u.phys === 'none') return -1; if (u.kit && !u.flatKit || u.noStep) return 1; }
   return 0;
@@ -204,7 +211,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (ground) return;
     for (let p = o.parent; p && p !== group; p = p.parent) if (p.boxes) { if (!inner.has(p)) { inner.add(p); moveBoxes(boxes, p.boxes, mi.multiplyMatrices(inv, p.matrixWorld)); if (names) for (const n of p.boxNames || p.boxes.filter((_, i) => i % BOX_N === 0).map(() => '?')) names.push(n); } return; }
     const f = boxFlags(o, group); if (f < 0) return;
-    const at = boxes.length; pushBox(boxes, o.geometry, m, f);
+    const at = boxes.length; pushBox(boxes, o.geometry, m, f + boxCol(o.material) * 256);
     if (names && boxes.length > at) { const n = [], add = (boxes.length - at) / BOX_N; for (let p = o; p && p !== group; p = p.parent) if (p.name || p.userData.id) n.push(p.name || p.userData.id); const nm = (n.join('<') || '') + '|' + o.geometry.type.replace('Geometry', '') + '|' + (o.material?.userData?.key || o.material?.name || ''); for (let q = 0; q < add; q++) names.push(nm); }   // ?boxes debug
   };
   const clean = (g, attrs) => {
