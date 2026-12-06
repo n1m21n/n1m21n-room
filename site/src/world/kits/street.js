@@ -450,7 +450,8 @@ export function* buildStreetSteps(st, opts = {}) {
       const w = sh.x1 - sh.x0 + 0.1, g = yield* buildShopSteps(sh.plan, w), cx = wx((sh.x0 + sh.x1) / 2);
       const zf = lot.zf ?? sz * st.front, y = 0.15 + (lot.y || 0);
       g.position.set(cx, y, zf - sz * 0.02); g.rotation.y = ry; ground.add(g);
-      lights.push({ x: cx, y: y + 2.3, z: zf - sz * 0.7, kind: (lot.i + sh.ci) % 3 ? 'shop' : 'tube' });   // the shop's own light spilling out
+      sh.front = { x: cx, y, z: zf - sz * 0.02, ry };                 // where the front stands (street frame): tests/parity/opens.mjs
+      if (!sh.plan.shut) lights.push({ x: cx, y: y + 2.3, z: zf - sz * 0.7, kind: (lot.i + sh.ci) % 3 ? 'shop' : 'tube' });   // the shop's own light spilling out (none when shut)
       if (fr.chance(0.5)) { const aw = awning(fr.child('saw' + lot.side + lot.i + sh.ci), w - 0.3, 2.4); aw.position.set(cx, y, zf - sz * 0.18); aw.rotation.y = ry; ground.add(aw); }
     }
     if (lot.shops.length || !fr.chance(look.awnings)) continue;

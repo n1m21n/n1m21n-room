@@ -352,7 +352,7 @@ function markOpen(p) {
     lot.open = k === p.openLot;
     for (const sh of lot.shops) {
       const site = TOWN.map.siteByKey.get(`${lot.plot || `${p.i},${p.j}:${k}`}:${sh.ci}`), bz = site?.biz != null ? TOWN.biz[site.biz] : null;
-      sh.open = !!bz?.open; if (!sh.open && !OPEN_ALL) sh.plan.shutter = 1;
+      sh.open = !!bz?.open; if (!sh.open && !OPEN_ALL) sh.plan.shut = true;
     }
   });
 }
@@ -582,7 +582,7 @@ function use() {
     return;
   }
   const v = nearestVehicle(); if (v) return mount(v);
-  const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut` : 'locked') : enter(d, 0);
+  const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
   const st = nearestSeat(); if (st) return sitDown(st);
 }
 
@@ -1320,13 +1320,14 @@ const world = window.world = {
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d && !d.shut) enter(d, 0); return !!d && !d.shut; },
   stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests
-  // tests/ui-sheet.mjs: stand at the nearest shop door or block door; step up to the counter and open the till
+  opens,                                               // plan 12 step 3: does this lot (or shop) open; tests/parity/opens.mjs
+  // tests/ui-sheet.mjs: stand at the nearest open shop door or open block door; step up to the counter and open the till
   trip(kind) {
     let best = null, bd = 1e9;
     for (const c of chunks.values()) {
       if (c.lod !== 'full' || c.p.zone !== 'city') continue;
       for (const lot of c.p.st.lots) {
-        const ws = kind === 'shop' ? lot.shops.map(sh => { const sd = shopDoorOf(lot, sh); return toW(c, lot, sd.bx, sd.front + 0.6); }) : doorOf(lot).core ? [{ x: c.p.x + doorOf(lot).x, z: c.p.z + doorOf(lot).z }] : [];
+        const ws = kind === 'shop' ? lot.shops.filter(sh => opens(lot, sh)).map(sh => { const sd = shopDoorOf(lot, sh); return toW(c, lot, sd.bx, sd.front + 0.6); }) : doorOf(lot).core && opens(lot) ? [{ x: c.p.x + doorOf(lot).x, z: c.p.z + doorOf(lot).z }] : [];
         for (const w of ws) { const e = Math.hypot(w.x - H.pos.x, w.z - H.pos.z); if (e < bd) { bd = e; best = w; } }
       }
     }

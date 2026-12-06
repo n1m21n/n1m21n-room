@@ -108,6 +108,7 @@ export function buildShop(s, w) { const it = buildShopSteps(s, w); let x; while 
 // in steps, so a street of shops spreads over frames (a grocery front with its produce was the longest single step)
 export function* buildShopSteps(s, w) {
   const g = new THREE.Group(), r = rng(s.seed + 3), q = rng(childSeed(s.seed, 'display')), L = frontLook(s), F = s.frame;
+  if (s.shut) L.shutterKit = true;                                         // shut: always a shutter (the look's other draws stay as they were)
   const B = bucket(), Bf = bucket(0.006);
   const hGlass = 2.25, fy0 = 2.44, fh = 0.62, fy = fy0 + fh / 2, rH = L.riserH;
   const inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), glassW = inner - doorW - 0.08, gx = -s.doorAt * (doorW + 0.08) / 2, dx = s.doorAt * (inner - doorW) / 2;
@@ -144,7 +145,7 @@ export function* buildShopSteps(s, w) {
   const xr = rng(childSeed(s.seed, 'flex'));
   if (xr.chance(0.3)) {                                                     // a printed flex banner tied over part of the front, crooked
     const bw2 = Math.min(w - 0.3, xr.range(1.2, 2.6)), bh2 = xr.range(0.45, 0.7), bx2 = xr.range(-1, 1) * (w - 0.3 - bw2) / 2, by2 = xr.chance(0.5) ? fy : hGlass - bh2 / 2 + 0.1;
-    const [bg2, fg2] = xr.pick(SIGN), word = xr.pick(['SALE', 'NEW STOCK', 'OFFER', 'OPEN', '50% OFF', 'FRESH', 'BEST PRICE']), rz = xr.range(-0.05, 0.05);
+    const [bg2, fg2] = xr.pick(SIGN), word0 = xr.pick(['SALE', 'NEW STOCK', 'OFFER', 'OPEN', '50% OFF', 'FRESH', 'BEST PRICE']), word = s.shut ? 'TO LET' : word0, rz = xr.range(-0.05, 0.05);
     const fl = flatPic(bw2, bh2, letterTex(word, bg2, fg2, 512, 160, 'board')); fl.position.set(bx2, by2, 0.26); fl.rotation.z = rz; g.add(fl);
     for (const sx of [-1, 1]) B.box('#F1E4C0', 0.012, 0.18, 0.012, [bx2 + sx * (bw2 / 2 - 0.02), by2 + bh2 / 2 + 0.06, 0.24]);   // the ties
   }
@@ -191,7 +192,7 @@ export function* buildShopSteps(s, w) {
   } else {
     Bf.box(L.screen, glassW, hGlass - bedTop, 0.04, [gx, (hGlass + bedTop) / 2, -deep + 0.02]);
     const it = flatPic(glassW - 0.1, hGlass - bedTop - 0.1, interiorTex(s, glassW - 0.1, hGlass - bedTop - 0.1)); it.position.set(gx, (hGlass + bedTop) / 2, -deep + 0.042); g.add(it);
-    windowDisplay(g, B, Bf, q, s, wx0 + 0.08, wx1 - 0.08, bedTop, -deep + 0.08, -0.06);
+    if (!s.shut) windowDisplay(g, B, Bf, q, s, wx0 + 0.08, wx1 - 0.08, bedTop, -deep + 0.08, -0.06);   // a shut shop: nothing behind the shutter
   }
 
   if (due()) yield 'shop';
@@ -211,7 +212,14 @@ export function* buildShopSteps(s, w) {
   // ---- roller shutter over the window: guide rails, ribbed slats, a heavy bottom bar with a handle
   if (L.shutterKit) {
     for (const x of [wx0, wx1]) Bf.box('#8C8577', 0.05, hGlass, 0.06, [x, hGlass / 2, 0.15]);
-    if (s.shutter > 0) {
+    if (s.shut) {                                                                                       // plan 12 step 3: shut, the shutter is right down over window and door to the step
+      const n = Math.round(hGlass / 0.075);
+      for (let k = 0; k < n; k++) B.box(k % 2 ? '#B9B4A8' : '#C9C2B0', inner, hGlass / n - 0.01, 0.025, [0, hGlass - (k + 0.5) * hGlass / n, 0.16]);
+      Bf.box('#5E5A52', inner, hGlass, 0.01, [0, hGlass / 2, 0.142]);                                    // the slats' back: nothing shows through the gaps
+      for (const x of [-inner / 2, inner / 2]) Bf.box('#8C8577', 0.05, hGlass, 0.06, [x, hGlass / 2, 0.15]);
+      Bf.box('#6E6A60', inner, 0.06, 0.05, [0, 0.03, 0.17]);
+      for (const x of [-inner / 4, inner / 4]) { B.box('#141026', 0.06, 0.07, 0.03, [x, 0.12, 0.19]); B.box('#C9A65A', 0.045, 0.05, 0.02, [x, 0.06, 0.2]); }   // floor hasps, padlocked
+    } else if (s.shutter > 0) {
       const sh = (hGlass - bedTop) * s.shutter, n = Math.max(3, Math.round(sh / 0.075));
       for (let k = 0; k < n; k++) B.box(k % 2 ? '#B9B4A8' : '#C9C2B0', glassW, sh / n - 0.01, 0.025, [gx, hGlass - (k + 0.5) * sh / n, 0.15]);
       Bf.box('#6E6A60', glassW, 0.06, 0.05, [gx, hGlass - sh - 0.03, 0.15]);
@@ -232,7 +240,8 @@ export function* buildShopSteps(s, w) {
   }
 
   if (due()) yield 'shop';
-  // ---- the pavement: what this kind puts out front
+  // ---- the pavement: what this kind puts out front (nothing when shut)
+  if (!s.shut) {
   if (s.kind === 'grocery' && s.crates) {                                                             // the produce trestle, price cards in the heaps
     const len = Math.max(0.9, glassW - 0.2), h = new THREE.Group(); h.position.set(gx, 0, 0.62); g.add(h);
     const fr = B.enter(gx, 0, 0.62, 0), ks = yield* produceStandSteps(B, q, len, len > 1.4 ? 2 : 1); B.leave(fr);
@@ -253,6 +262,7 @@ export function* buildShopSteps(s, w) {
     mk('table-bistro', gx, 0.85, 0); mk(chair, gx - 0.5, 0.85, Math.PI / 2 + 0.2); mk(chair, gx + 0.5, 0.85, -Math.PI / 2 - 0.15);
   }
   if (s.kind === 'clothes' && q.chance(0.35) && glassW > 1.4) B.in(gx, 0, 0.6, 0, () => clothesRail(B, Bf, q, Math.min(1.2, glassW - 0.3), { h: 1.45 }));
+  }
 
   yield* B.intoSteps(g); yield* Bf.intoSteps(g);
   g.userData.shop = s; g.userData.front = L;

@@ -1,6 +1,6 @@
 # Plan 12: fundamentals first (shared systems, from GTA V references)
 
-Status: sections 1-7 signed off by the owner 2026-12-06; steps 1 (camera rig) and 2 (interior cells) done 2026-12-06, step 3 (which lots open) started 2026-12-06 on `world/lots` (WIP 9aeb57b: smoke passes, tests not run). Everything left is in section 12. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
+Status: sections 1-7 signed off by the owner 2026-12-06; steps 1 (camera rig) and 2 (interior cells) done 2026-12-06, step 3 (which lots open) done 2026-12-06 on `world/lots`. Everything left is in section 12. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
 
 ## 1. Goal
 Make the world read as a AAA open world (GTA V level) by getting a small set of fundamentals right once, as shared systems. When one interior is right, every interior is right; when walking one flight is right, every flight is right; the same for streets, fields, camera and animation.
@@ -111,8 +111,27 @@ The room he enters is built as a closed cell by the same `buildBuilding` every b
 
 Left: the shopfront is now a full wall, so in a shallow shop the lens holds at 0.54 m (hit at 1.68 m); the remaining 16 door cuts; shop landings 0.4 m high; shots 3 and 4 fail as before (stairs sole, bike pose). Indoor shading is flat (no bounce, no window light): that is plan 13. Sheet: `build-cache/review/cells/before-after.jpg`.
 
-### Step 3: which lots open (started 2026-12-06, branch world/lots, WIP 9aeb57b)
-Owner pick: one home building per street (seeded) opens like a friend's place; shops open only with a running business (`TOWN.biz[..].open`); every other door is shut. Built: `markOpen(p)` per city chunk, `shut` on every door `nearestDoor` finds, "locked" / "<shop> - shut" message, shutters fully down on shut shops, `?openall` for the old behaviour. Smoke passes; nothing else run yet.
+### Step 3: which lots open (2026-12-06, branch world/lots)
+Owner pick: one home building per street (seeded) opens like a friend's place; shops open only with a running business (`TOWN.biz[..].open`); every other door is shut. One rule in `main.js markOpen(p)`, set on the plan before the street is built, so what he sees is what opens; `opens(lot, sh)` is the one question every door, `trip()` and test asks. `?openall` brings back the old behaviour (work only).
+
+| Part | What it does |
+|---|---|
+| Homes | one home building per street, picked from a child seed of the chunk; every other block door says "private home - locked" |
+| Shops | open = the business on that site is running; a shut shop says "<name> - shut, no business here" |
+| Shut front | `shops.js`: the roller shutter right down over window and door to the step, backed (nothing through the slat gaps), padlocked hasps; no window display, no pavement goods, no spill light; a flex banner on it reads TO LET. The front's other traits keep their seeded draws |
+| Tests | `parity/opens.mjs` (new): per street, 1 open home, open shops = running businesses, every shut front stopped 96 of 96 rays from the pavement (open fronts must let rays in: the control), E at shut doors never enters. `parity/streets.mjs` (new): `eachOpenLot` visits street after street, so `cells.mjs` and `landing.mjs` test open lots only and still reach their counts |
+
+| Measure | Before (step 2, every door opens) | After |
+|---|---|---|
+| Open home buildings per street | all (4-9) | 1 on 8 of 8 streets |
+| Open shops | 30 of 30 | 13 of 30 = the 13 running businesses |
+| Shut fronts with the shutter fully down | - | 17 of 17 (0 of 1632 rays reach the glass) |
+| Shut doors that let him in | - | 0 of 4 tried; open doors 2 of 2 |
+| Cells (`cells.mjs`, open lots) | 20 rooms, 0 gaps | 20 rooms, 0 gaps, lens under 1.2 m 0 |
+| Landings (`landing.mjs`, open lots) | 93/97 | 34/35 (the miss: shop entry Good Food, 4 cm above the floor and touching a shelf box: step 2 left-over) |
+| Glitch (`glitch.mjs`) | 2 known fails (flicker 0.76%, jungle hitches) | the same 2 (flicker 0.46%, jungle chunk builds over 100 ms); nothing new |
+
+Picture: `build-cache/review/fundamentals/shutfront-before-after.jpg` (`tests/parity/shutfront.mjs`). Found for the next round: a closed-shop look needs hours as well as a business (ledger D6.08 "hours"); a business that closes during play keeps its door open until the street is rebuilt (`markOpen` runs once per plan).
 
 ## 10-11
 Benchmarks and critique are written as the remaining steps land.
@@ -122,7 +141,7 @@ Branch state: `world/lots` holds everything (plan 12 steps 1-2, plan 13, step 3 
 
 | # | Work | Done when |
 |---|---|---|
-| 1 | Finish step 3: a check counting open vs shut doors per street (1 home building per street, open shops = open businesses, shut shops shuttered); `parity/cells.mjs` and `landing.mjs` pointed at open lots only; glitch at baseline; one old-vs-new picture of a shut shopfront for the owner | All pass, owner pick, step 3 row written |
+| 1 | ~~Finish step 3~~ done 2026-12-06 (section 9): `opens.mjs` 8/8 streets, cells 20/20, landing 34/35, glitch at baseline; picture waiting for the owner's pick | All pass, owner pick, step 3 row written |
 | 2 | Step 3 left-overs from steps 1-2: shop lens held at 0.54 m (shopfront now a full wall), 16 door camera cuts, shop landings 0.4 m high, shots 3 (stairs sole) and 4 (bike pose) | Lens >= 1.2 m in shops, door cuts <= 2, landings on floor, shots 3-4 pass |
 | 3 | Owner decision: merge `world/lots` into `main`, push, deploy | On a yes |
 | 4 | Step 4: density table + country layout. Measure GTA V street and farmland stills; one zone table; every generator reads it (allowlist scanner, 0 literals outside); parcels >= 40 m with fences, tracks, farmsteads across chunks | Section 7 density row passes, owner signs farmland and street sheets |

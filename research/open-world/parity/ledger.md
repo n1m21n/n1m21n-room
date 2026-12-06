@@ -148,13 +148,13 @@ Each row is one thing a player expects. A rule is closed when it is **ok**, **fi
 | ID | Rule | Src | Sim way | State | Test |
 | --- | --- | --- | --- | --- | --- |
 | D6.01 | Stairs are walked, floor to floor, no teleport | G | | fixed (P1.4: flights walked, floor changes at half a floor; `stairs.mjs` 6/6 up and down, max 0.11 m a frame) | `walk-stairs` (`stairs.mjs`) |
-| D6.02 | Any floor change or entry ends on free floor, never inside furniture | C | | part (P1.5: getting up from a seat ends on free floor 11/11 in `sit.mjs`; door and floor landings still need their own test) | `free-landing` |
+| D6.02 | Any floor change or entry ends on free floor, never inside furniture | C | | part (P1.5: seats 11/11 in `sit.mjs`; plan 12 step 3, open lots only: `landing.mjs` 34/35, the miss a shop entry touching a shelf, 4 cm high) | `free-landing` (`landing.mjs`) |
 | D6.03 | Doors open with an animation (push, swing); a short fade only where loading is needed | G | | miss | `door-open` |
 | D6.04 | Walking out leaves through the door used, on the street side | G | | ok | `exit-door` |
 | D6.05 | Cutaway only above his floor; his own floor's walls shown at full height | G | | bug (shot 1) | `cutaway` |
 | D6.06 | Indoor light, sound and temperature feel differ from outside | G | | part | `indoor-feel` |
 | D6.07 | Windows show the real street outside at the right height | G | | part (R2 pictures: the cutaway shows the real street at the right height, but through missing walls, not through windows) | `windows` |
-| D6.08 | Locked doors say why: private home, closed shop, hours | G | Access comes from ownership and relationships | part | `locked` |
+| D6.08 | Locked doors say why: private home, closed shop, hours | G | Access comes from ownership and relationships: one home a street opens (a friend's place), a shop only with a running business | part (plan 12 step 3: "private home - locked", "<shop> - shut, no business here", shut fronts shuttered and TO LET; opening hours not modelled yet) | `locked` (`opens.mjs`) |
 | D6.09 | Entering someone's home uninvited has consequences | G | Owners react; trespass is remembered | new (owner yes, R3 2026-12-05) | `trespass` |
 | D6.10 | Roofs and terraces reachable by stairs where the building has them | G | | bug | `roof-access` |
 | D6.11 | No void or black band visible from any interior | C | | part (no void in the R2 noon and night pictures; only 2 views checked, R0 lens-inside spells indoors are the risk) | `no-void` |

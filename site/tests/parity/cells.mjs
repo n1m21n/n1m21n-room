@@ -5,12 +5,14 @@
 //   lens   where the camera settles after 2 s: distance from the pivot (indoor bar 2-3.5 m, or the room's room)
 //   node tests/parity/cells.mjs [--rooms=20]
 import { start } from '../lib/harness.mjs';
+import { installStreets } from './streets.mjs';
 const N = +(process.argv.find(a => a.startsWith('--rooms='))?.slice(8) || 20);
 const ctx = await start(); const page = await ctx.browser.newPage(), errors = [];
 page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
 await page.setViewport({ width: 960, height: 540, deviceScaleFactor: 1 });
 await page.goto(ctx.url + '/world.html?test=1&manual=1&hour=11&dpr=1&x=0&z=4.2', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
+await page.evaluate(installStreets);
 const rows = await page.evaluate(N => {
   const W = world, V = W.THREE.Vector3, S3 = W.solids3d, out = [];
   for (let i = 0; i < 900; i++) { W.step(1, 1 / 30, false); let n = 0; for (const c of W.chunks.values()) if (c.lod === 'full' && c.g) n++; if (n >= 9) break; }
@@ -40,17 +42,16 @@ const rows = await page.evaluate(N => {
     const lens = W.camera.position.distanceTo(W.cam.target);
     out.push({ room: name, f: W.inside?.f, H: W.inside?.lot.b.H, upLeak: up, leakAt: Object.fromEntries(Object.entries(leakAt).map(([k, v]) => [k, v.slice(0, 3)])), sideOpen: +(side / 72).toFixed(2), lens: +lens.toFixed(2) });
   };
-  const lots = [];
-  for (const c of W.chunks.values()) if (c.lod === 'full' && c.p.zone === 'city') for (const lot of c.p.st.lots) lots.push({ c, lot });
-  for (const { c, lot } of lots) {
-    if (out.length >= N) break;
+  W.eachOpenLot((c, lot) => {                           // plan 12 step 3: open lots only, street after street until N rooms
     const d = W.doorOf(lot); W.teleport(c.p.x + d.x, c.p.z + d.z); W.step(3, 1 / 30, false);
-    if (!W.enter()) continue;
+    if (!W.enter()) return false;
     W.step(60, 1 / 30, false); probe(`${lot.b.kind}@${Math.round(c.p.x + lot.x)},${Math.round(c.p.z + lot.z)}`);
-    for (let f = 1; f < lot.b.floors && out.length < N; f++) { W.stairs(1); W.step(60, 1 / 30, false); probe(`${lot.b.kind}@${Math.round(c.p.x + lot.x)},${Math.round(c.p.z + lot.z)}`); }
-    W.leave?.(); W.step(3, 1 / 30, false);
-  }
-  if (out.length < N) { const ok = W.trip('shop'); W.step(3, 1 / 30, false); if (W.enter()) { W.step(60, 1 / 30, false); probe('shop:' + (W.inside?.shop?.name || '?')); } }
+    for (let f = 1; f < lot.b.floors && out.length < N - 1; f++) { W.stairs(1); W.step(60, 1 / 30, false); probe(`${lot.b.kind}@${Math.round(c.p.x + lot.x)},${Math.round(c.p.z + lot.z)}`); }
+    W.teleport(c.p.x + d.x, c.p.z + d.z + 3); W.step(3, 1 / 30, false);
+    return out.length >= N - 1;
+  });
+  W.teleport(0, 4.2); for (let i = 0; i < 300; i++) W.step(1, 1 / 30, false);
+  { const ok = W.trip('shop'); W.step(3, 1 / 30, false); if (ok && W.enter()) { W.step(60, 1 / 30, false); probe('shop:' + (W.inside?.shop?.name || '?')); } }
   return out;
 }, N);
 for (const r of rows) console.log(JSON.stringify(r));
