@@ -79,7 +79,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
-makeJukebox();                                                     // owner's playlist, local builds only (needs local-music/list.json)
+makeJukebox();                                                     // owner's playlist (needs public/media/playlist/list.json)
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({

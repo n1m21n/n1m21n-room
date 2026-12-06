@@ -1,7 +1,6 @@
 // Background music for the open world: the owner's own playlist ("she was mine"), played in shuffle, in a loop.
-// LOCAL ONLY. The files live in site/local-music/ (git-ignored, not in public/, so never in the deployed build);
-// /local-music/list.json is written by local-music/fetch.py. If that list is absent (the public site) this does
-// nothing and adds no UI. It is separate from audio.js (city beds, cafe Clair de Lune): it plays through its own
+// Files: public/media/playlist/*.m4a (git-ignored, big; fetched by tools/playlist/fetch.py; shipped by direct upload) and list.json.
+// Credits page: public/playlist/index.html. If the list is absent this does nothing and adds no UI. It is separate from audio.js (city beds, cafe Clair de Lune): it plays through its own
 // <audio> element, so it never touches the Mac's system volume; only this element's own volume.
 // Browsers (Safari) need a gesture to start audio: the first pointer / key / touch starts the first track.
 const KEY = 'n1m21n-jukebox';
@@ -11,7 +10,7 @@ export function makeJukebox() {
   let list = [], order = [], at = -1, muted = false, started = false, el = null, ui = null;
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
-  fetch('/local-music/list.json').then(r => (r.ok ? r.json() : null)).then(j => {
+  fetch('/media/playlist/list.json').then(r => (r.ok ? r.json() : null)).then(j => {
     if (!Array.isArray(j) || !j.length) return;
     list = j; build(); shuffle();
   }).catch(() => {});
@@ -25,7 +24,7 @@ export function makeJukebox() {
     if (!list.length) return;
     at++; if (at >= order.length) shuffle(), at = 0;
     const t = list[order[at]];
-    el.src = `/local-music/${t.file}`;
+    el.src = `/media/playlist/${t.file}`;
     el.play().catch(() => {});
     label(t);
   }
@@ -47,7 +46,8 @@ export function makeJukebox() {
     const title = document.createElement('span'); title.style.cssText = 'overflow:hidden;text-overflow:ellipsis;white-space:nowrap;opacity:.7;min-width:0';
     mute.addEventListener('click', () => { muted = !muted; start(); apply(); });
     nxt.addEventListener('click', () => { if (started) next(); else start(); });
-    root.append(mute, nxt, title); document.body.append(root);
+    const cr = document.createElement('a'); cr.href = '/playlist/'; cr.target = '_blank'; cr.rel = 'noopener'; cr.textContent = 'credits'; cr.style.cssText = 'color:inherit;opacity:.7;text-decoration:underline;white-space:nowrap';
+    root.append(mute, nxt, cr, title); document.body.append(root);
     ui = { mute, title }; apply();
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, start, { capture: true, passive: true, once: false });
     document.addEventListener('visibilitychange', () => { if (!el || !started) return; if (document.hidden) el.pause(); else if (!muted) el.play().catch(() => {}); });

@@ -27,4 +27,4 @@ handover/
 # third-party packs (large; see assets/third_party/README.md)
 assets/third_party/*
 !assets/third_party/README.md
-local-music/
+site/public/media/playlist/*.m4a
