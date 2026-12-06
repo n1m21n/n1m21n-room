@@ -17,7 +17,7 @@ import { start, run } from './lib/harness.mjs';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 const arg = k => (process.argv.find(a => a.startsWith(`--${k}=`)) || '').split('=').slice(1).join('=');
-const TAG = arg('tag'),   // --ab=shafts|surf|bloom|motes adds { off, on, cost } ms from world.priceAB
+const TAG = arg('tag'), MOTION = process.argv.includes('--motion'),   // --motion: share of the picture the wind moves in 0.5 s (wind clock only)   // --ab=shafts|surf|bloom|motes adds { off, on, cost } ms from world.priceAB
       ONLY = arg('only').split(',').filter(Boolean);
 const HOURS = (arg('hours') || '8,12,17.5,21').split(',').map(Number);
 const OUT = decodeURIComponent(new URL('../../build-cache/review/', import.meta.url).pathname);
@@ -56,7 +56,7 @@ run(async () => {
   await page.evaluate(t => { window.__lpTag = t; }, TAG);
   const file = `${OUT}light-${TAG}.json`, prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, out = {};
   for (const sc of SCENES) for (const hr of HOURS) {
-    const r = await page.evaluate(async (sc, hr, AB) => {
+    const r = await page.evaluate(async (sc, hr, AB, MOTION) => {
       const W = world, T = W.THREE;
       const settle = n => { for (let i = 0; i < 900; i++) { W.step(1, 1 / 30, false); let k = 0; for (const c of W.chunks.values()) if (c.lod === 'full' && c.g) k++; if (k >= 9 && i >= n) break; } };
       if (W.inside) W.leave?.();
@@ -82,6 +82,10 @@ run(async () => {
       for (let pass = 0; pass < 2; pass++) { calls = []; t = performance.now(); for (let i = 0; i < 16; i++) { W.step(1); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px1); calls.push(W.stats().calls); } }   // the second pass: the first carries shader compiles
       const ms = (performance.now() - t) / 16;
       const ab = AB ? W.priceAB(AB) : null;               // --ab=shafts|surf|bloom|motes: that system's own cost on this frame
+      let motion = null;
+      if (MOTION) { const a = W.grab(0).px; W.windShift(0.5); const b = W.grab(0).px; W.windShift(-0.5); let n = 0, N = 0;
+        for (let i = 0; i < a.length; i += 8) { N++; if (Math.max(Math.abs(a[i] - b[i]), Math.abs(a[i + 1] - b[i + 1]), Math.abs(a[i + 2] - b[i + 2])) > 8) n++; }
+        motion = +(n / N).toFixed(4); }
       const G = [0, 1, 2, 3, 4].map(m => W.grab(m)), { w, h } = G[0], P = G.map(g => g.px);
       const lin = v => Math.pow(v / 255, 2.2), lum = (a, i) => 0.3 * lin(a[i]) + 0.59 * lin(a[i + 1]) + 0.11 * lin(a[i + 2]);
       const q = (a, f) => { if (a.length < 50) return null; a.sort((x, y) => x - y); return a[Math.floor(f * (a.length - 1))]; };
@@ -129,10 +133,10 @@ run(async () => {
       const sk = sky.n ? [sky.r / sky.n, sky.g / sky.n, sky.b / sky.n] : null;
       const air = bands.map(B => B.n < 200 || !sk ? null : r3(Math.hypot(B.r / B.n - sk[0], B.g / B.n - sk[1], B.b / B.n - sk[2])));
       const name = `light-${window.__lpTag}-${sc}-${hr}`; await W.still(name);
-      return { ms: +ms.toFixed(1), ab, calls: Math.round(calls.reduce((a, b) => a + b, 0) / calls.length), shadeSpread: sp(shUp), wallSpread: sp(shWall),
+      return { ms: +ms.toFixed(1), ab, motion, calls: Math.round(calls.reduce((a, b) => a + b, 0) / calls.length), shadeSpread: sp(shUp), wallSpread: sp(shWall),
         litOverShade: med(litUp) && med(shUp) ? r3(med(litUp) / med(shUp)) : null, nearWall: med(nearW) && med(openW) ? r3(med(nearW) / med(openW)) : null, nearLit: nearLit.length >= 20 && med(openW) ? r3(med(nearLit) / med(openW)) : null, roomEdge: med(edge) && med(mid) ? r3(med(edge) / med(mid)) : null,
         sunUp: r3(sunUp.reduce((a, b) => a + b, 0) / Math.max(1, sunUp.length)), ground: { alb: r3(med(upAlb)), hi: (() => { const p50 = q(upPic.slice(), 0.5), p98 = q(upPic.slice(), 0.98); return p50 && p98 ? r3(p98 / p50) : null; })() }, soft: [soft.nN >= 30 ? r3(soft.nS / soft.nN) : null, soft.fN >= 30 ? r3(soft.fS / soft.fN) : null], n: { soft: [soft.nN, soft.fN], shUp: shUp.length, shWall: shWall.length, litUp: litUp.length, edge: edge.length, mid: mid.length, nearW: nearW.length, nearLit: nearLit.length, openW: openW.length }, air };
-    }, sc, hr, arg('ab') || null).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
+    }, sc, hr, arg('ab') || null, MOTION).catch(e => ({ error: String(e.message || e).slice(0, 200) }));
     out[`${sc}@${hr}`] = r; console.log(sc, hr, JSON.stringify(r));
   }
   fs.writeFileSync(file, JSON.stringify({ ...prev, ...out }, null, 1));

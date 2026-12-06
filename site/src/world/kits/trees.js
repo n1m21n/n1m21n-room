@@ -348,7 +348,7 @@ export function plantHeight(sp, seed) { const S = SPECIES[sp], r = rng(seed); re
 // build-side: the plant itself
 export function plant(sp, seed, h = plantHeight(sp, seed), extra = {}, lite = false) {
   const r = rng(seed + 7); LITE = lite;
-  try { return sp === 'palm' ? palm(r, h, extra.lean, extra.leanDir) : SPECIES[sp].make(r, h); } finally { LITE = false; }
+  try { const o = sp === 'palm' ? palm(r, h, extra.lean, extra.leanDir) : SPECIES[sp].make(r, h); o.g.userData.sway = h; o.g.userData.swayK = sp === 'grass' || sp === 'fern' ? 1.6 : 1; return o; } finally { LITE = false; }   // sway: plan 13 wind (parts.js swayAttr)
 }
 
 // ------------------------------------------------------------------------------------------------ sun shadows

@@ -197,7 +197,7 @@ export const NATURE = {
           (k % 2 ? A : B).add(fringeGeo(L, lo, hi, Math.max(crop === 'wheat' ? 0.05 : 0.06, d / 120), r, wave), [xs(k) - 0.05, 0.1, 0]);
           (k % 2 ? B : A).add(fringeGeo(L, lo * 0.9, hi * 0.95, Math.max(0.06, d / 120), r, wave), [xs(k) + 0.05, 0.1, 0]);
         }
-        const tex = cropTex(crop);
+        const tex = cropTex(crop); g.userData.sway = hi; g.userData.swayK = crop === 'stubble' ? 0 : 1.8;   // plan 13 wind: the crop leans and waves (parts.js swayAttr)
         g.add(sheet(A.geometry(), '#ffffff', { map: tex, mat: 'leaf', ink: 0.002 }));
         g.add(sheet(B.geometry(), '#ffffff', { map: tex, mat: 'leaf', ink: false, shade: 0.7 }));
         if (crop === 'stubble') {                                                    // round hay bales

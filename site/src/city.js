@@ -9,7 +9,7 @@
 // night). Static pieces are merged per colour so the whole lane is a few dozen draws. People, dogs, a cat and pigeons live.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mesh, toon, shared } from './look.js';
+import { mesh, toon, shared, WIND } from './look.js';
 import { batch } from './batch.js';
 import { PAL, skyTex } from './textures.js';
 import { istNow } from './routine.js';
@@ -461,7 +461,7 @@ export function buildCity({ solid, embed = null }) {
   }
 
   // ---- bunting and string lights (live: they sway)
-  const sway = [];
+  const sway = [], swayV = new THREE.Vector3();
   for (const [z0, z1, y] of [[35.6, 36.8, 5.2], [42.2, 40.8, 5.5]]) {
     const a = new THREE.Vector3(WX + 0.05, y, z0), b = new THREE.Vector3(EX - 0.05, y, z1);
     wire(a, b, 0.45, 0.008);
@@ -745,7 +745,13 @@ export function buildCity({ solid, embed = null }) {
     }
     dt = Math.min(dt, 0.1); T += dt;
     const gust = 0.6 + 0.4 * Math.sin(T * 0.37) * Math.sin(T * 0.23);
-    for (const s of sway) s.o.rotation[s.ax] = Math.sin(T * 2.1 + s.ph) * s.amp * (s.gust ? gust : 1);
+    // plan 13 wind: in the open world (WIND.live) the cloth reads the shared field, so it lifts with the same gust as the
+    // trees around it; elsewhere it keeps its own breeze
+    if (WIND.live) for (const s of sway) {
+      if (s.x == null) { s.o.getWorldPosition(swayV); s.x = swayV.x; s.z = swayV.z; }
+      s.o.rotation[s.ax] = WIND.s * (WIND.at(s.x, s.z) * 1.4 + 0.35 * Math.sin(WIND.t * 2.1 + s.ph)) * s.amp * 1.3;
+    }
+    else for (const s of sway) s.o.rotation[s.ax] = Math.sin(T * 2.1 + s.ph) * s.amp * (s.gust ? gust : 1);
     for (const c of crowns) c.m.position.y = c.y + Math.sin(T * 0.8 + c.ph) * 0.03;
     flame.scale.y = 0.8 + 0.3 * Math.abs(Math.sin(T * 13));
     // people

@@ -10,6 +10,7 @@ export const GLASS_LAYER = 3;                            // see-through panes: d
 export const NOCAST_LAYER = 4;                           // drawn like layer 0 but never casts a sun shadow (sky, sea, ground, decals)
 export const shared = {
   uTime: { value: 0 },
+  uWind: { value: new THREE.Vector4(0.8, 0.6, 0, 0) },   // plan 13 step 7: x, y the wind's direction on the ground (x, z), z its strength 0..1, w its clock (s)
   uBoil: { value: 0 },                                   // re-seeded on twos (12 fps)
   uKeyDir: { value: new THREE.Vector3(-0.55, 0.75, 0.45).normalize() },
   uLampPos: { value: new THREE.Vector3(3.5, 1.8, -1.0) },  // lamp shade
@@ -50,10 +51,43 @@ export const shared = {
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
+// plan 13 step 7, one wind field: everything that sways reads it (leaves and crops in their vertex shaders through the
+// per-vertex aSway the bake writes, their ink and shadow passes the same way, cloth and bunting on the CPU through
+// WIND.at), so a gust front crosses a field, a tree and the laundry line at the same moment. Gusts are long waves that
+// travel downwind; a faster flutter rides on top. aSway is metres per unit of wind (0 = does not move)
+export const WIND = { dir: [0.8, 0.6], s: 0, t: 0,
+  at(x, z) { const a = x * this.dir[0] + z * this.dir[1], t = this.t; return 0.55 + 0.45 * Math.sin(a * 0.12 - t * 1.1) * Math.sin(a * 0.05 - t * 0.43 + 1.7); } };
+export const windGLSL = /* glsl */`
+  uniform vec4 uWind;
+  vec3 windOffset(vec3 w){
+    if (uWind.z <= 0.0) return vec3(0.0);
+    vec2 d = uWind.xy; float t = uWind.w, a = dot(w.xz, d);
+    float g = 0.55 + 0.45 * sin(a * 0.12 - t * 1.1) * sin(a * 0.05 - t * 0.43 + 1.7);
+    float f = sin(t * 2.3 + w.x * 0.9 + w.z * 0.7) * 0.22 + sin(t * 4.7 + w.y * 2.1 + w.x * 1.3) * 0.08;
+    float k = (g + f * (0.5 + g)) * uWind.z;
+    return vec3(d.x * k - d.y * f * 0.4 * uWind.z, -0.12 * abs(k), d.y * k + d.x * f * 0.4 * uWind.z);
+  }`;
+// a depth-only material (ink plate, sun shadow) that moves with the wind like the fills it stands in for
+function windy(m) {
+  m.onBeforeCompile = sh => {
+    sh.uniforms.uWind = shared.uWind;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aSway;\n' + windGLSL)
+      .replace('#include <project_vertex>', `vec4 mvPosition = vec4(transformed, 1.0);
+      #ifdef USE_INSTANCING
+        mvPosition = instanceMatrix * mvPosition;
+      #endif
+      vec4 wq = modelMatrix * mvPosition; wq.xyz += windOffset(wq.xyz) * aSway;
+      mvPosition = viewMatrix * wq; gl_Position = projectionMatrix * mvPosition;`);
+  };
+  m.customProgramCacheKey = () => 'windy';
+  return m;
+}
 export const toonVert = /* glsl */`
   #include <common>
   #include <skinning_pars_vertex>
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON; varying float vCy;
+  attribute float aSway;
+  ${windGLSL}
   void main(){
     vUv = uv; vRest = position; vON = normal;          // rest-pose position: cloth patterns stick to the body
     #include <beginnormal_vertex>
@@ -62,6 +96,7 @@ export const toonVert = /* glsl */`
     #include <begin_vertex>
     #include <skinning_vertex>
     vec4 w = modelMatrix * vec4(transformed,1.0);
+    w.xyz += windOffset(w.xyz) * aSway;
     vW = w.xyz; vCy = w.y; vN = normalize(mat3(modelMatrix) * objectNormal);
     gl_Position = projectionMatrix * viewMatrix * w;
   }`;
@@ -436,6 +471,8 @@ export const hullVert = /* glsl */`
   #include <common>
   #include <skinning_pars_vertex>
   uniform float uW; uniform float uBoil; varying float vCy; varying vec3 vHW;
+  attribute float aSway;
+  ${windGLSL}
   float h(vec3 p){ return fract(sin(dot(p, vec3(12.9898,78.233,37.719)) + uBoil*17.13) * 43758.5453); }
   void main(){
     #include <beginnormal_vertex>
@@ -444,6 +481,7 @@ export const hullVert = /* glsl */`
     #include <begin_vertex>
     #include <skinning_vertex>
     vec4 w = modelMatrix * vec4(transformed,1.0);
+    w.xyz += windOffset(w.xyz) * aSway;
     vCy = w.y; vHW = w.xyz;
     vec3 n = normalize(mat3(modelMatrix) * objectNormal);
     float j = 0.65 + 0.7 * h(floor(position * 9.0));               // seeded in rest space so the boil doesn't crawl as he moves
@@ -713,7 +751,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
   const quadScene = new THREE.Scene(); quadScene.add(quad);
   const shaftScene = new THREE.Scene(); shaftScene.add(new THREE.Mesh(quad.geometry, shaftMat));
   const passMesh = new THREE.Mesh(quad.geometry, downMat), passScene = new THREE.Scene(); passScene.add(passMesh);
-  const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });   // both sides: a curtain seen from behind still hides the ink beyond it
+  const depthOnly = windy(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));   // both sides: a curtain seen from behind still hides the ink beyond it
   const black = new THREE.Color(0, 0, 0);
   let inked = null, age = 0; const skipped = [];
 
@@ -795,7 +833,7 @@ export function makeSunShadow(renderer, { size = 2048, half = 40, depth = 260, e
   const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
   rt.depthTexture = new THREE.DepthTexture(size, size); rt.depthTexture.type = THREE.UnsignedIntType;
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0, depth);
-  const caster = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });
+  const caster = windy(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
   const tx = 2 * half / size, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), c = new THREE.Vector3(), cl = new THREE.Vector3();
   shared.uShadow.value = rt.depthTexture; shared.uShadowP.value.set(1 / size, tx, 0, 0);
   let n = 0;

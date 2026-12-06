@@ -7,7 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
-import { makeCompositor, makeMotes, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
+import { makeCompositor, makeMotes, WIND, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
 import { makeSolids } from './solids3d.js';
@@ -917,6 +917,15 @@ function nearOf(x, z) {
 const WET = { v: 0, hold: Q.has('wet') ? +Q.get('wet') : null, IN: 40, DRY: 240,
   tick(dt, rain) { if (this.hold != null) { this.v = this.hold; return this.v; }
     this.v = rain > this.v ? this.v + (rain - this.v) * Math.min(1, dt / this.IN) : Math.max(rain, this.v - dt / this.DRY); return this.v; } };
+// plan 13 step 7, the wind (look.js WIND): a calm day breathes, rain and storms blow; the direction swings over minutes.
+// Clocked by uTime, so a calm test holds it still. ?wind=0..1 holds the strength, ?nowind stills everything
+WIND.live = true; WIND.hold = Q.has('nowind') ? 0 : Q.has('wind') ? +Q.get('wind') : null;
+function windTick(dt, inside) {
+  const t = shared.uTime.value, want = WIND.hold ?? THREE.MathUtils.clamp(0.3 + 0.55 * (WET.rain || 0) + 0.12 * Math.sin(t / 70), 0, 1);
+  WIND.s += (want - WIND.s) * (WIND.hold != null ? 1 : Math.min(1, dt / 20));
+  const a = 0.65 + 0.5 * Math.sin(t / 400); WIND.dir[0] = Math.cos(a); WIND.dir[1] = Math.sin(a); WIND.t = t % 3600;
+  shared.uWind.value.set(WIND.dir[0], WIND.dir[1], inside ? 0 : WIND.s, WIND.t);
+}
 // the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
 function liveRain() {
   const c = society().summary().climate; if (!c) return 0;
@@ -1164,7 +1173,7 @@ function frame() {
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
-  shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain);
+  shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside);
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
@@ -1328,12 +1337,13 @@ const world = window.world = {
     return { w, h, px };
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
-  wet: WET,
+  wet: WET, wind: WIND,
+  windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
-    const set = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; } }[name];
+    const set = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; } }[name];
     if (!set) return null;
-    const gl = renderer.getContext(), px = new Uint8Array(4), keep = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes, refl: shared.uRefl.value }[name], T = [[], []];
+    const gl = renderer.getContext(), px = new Uint8Array(4), keep = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes, refl: shared.uRefl.value, wind: 1 }[name], T = [[], []];
     const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
     set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];

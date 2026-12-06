@@ -2,7 +2,7 @@
 // street of seeded rooms costs a few dozen materials, not thousands. Kits build in metres, origin at the footprint
 // centre on the floor, front facing +z.
 import * as THREE from 'three';
-import { toon, addInk, hullGeometry } from '../look.js';
+import { toon, addInk, hullGeometry, shared } from '../look.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { batchAttrs, batchMat, batchKey } from '../batch.js';
 
@@ -202,6 +202,20 @@ function boxFlags(o, group) {
   for (let p = o; p && p !== group; p = p.parent) { const u = p.userData; if (u.phys === 'none') return -1; if (u.kit && !u.flatKit || u.noStep) return 1; }
   return 0;
 }
+// plan 13 step 7: how far each vertex of a walk-through part moves per unit of wind (look.js windOffset), from the
+// nearest ancestor that says it sways (userData.sway = its height in metres, swayK a stiffness multiplier: plants, crop
+// fields). Squared height above that ancestor's foot, so trunks and stems stay planted and the tops move most
+const swayRoot = (o, group) => { for (let p = o; p && p !== group; p = p.parent) if (p.userData.sway) return p; return null; };
+function swayAttr(g, o, group, inv) {
+  const n = g.attributes.position.count, a = new Float32Array(n), root = swayRoot(o, group);
+  if (root) {
+    const H = Math.max(root.userData.sway, 0.3), amp = (0.06 + 0.025 * H) * (root.userData.swayK ?? 1), P = g.attributes.position.array;
+    const foot = new THREE.Matrix4().multiplyMatrices(inv, root.matrixWorld).elements[13];
+    for (let i = 0; i < n; i++) { const t = Math.min(Math.max((P[i * 3 + 1] - foot) / H, 0), 1); a[i] = t * t * amp; }
+  }
+  g.setAttribute('aSway', new THREE.BufferAttribute(a, 1));
+  return g;
+}
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
 export function* bakeSteps(group, { ground = false } = {}) {
   group.updateMatrixWorld(true);
@@ -244,8 +258,9 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (!vis) continue;
     if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
       const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) continue;   // kept parts keep their hulls
-      const k = w.toFixed(4) + '|' + o.layers.mask; m.multiplyMatrices(inv, o.matrixWorld);
+      const thru = o.parent && boxFlags(o.parent, group) < 0, k = w.toFixed(4) + '|' + o.layers.mask + (thru ? '|thru' : ''); m.multiplyMatrices(inv, o.matrixWorld);
       const g = xform(clean(o.geometry, ['position', 'normal']), m);
+      if (thru) swayAttr(g, o.parent, group, inv);                // the hull sways with its part
       (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(g);
       continue;
     }
@@ -257,14 +272,15 @@ export function* bakeSteps(group, { ground = false } = {}) {
     // parts he walks through (foliage, cloth: phys 'none') merge apart and keep the mark, so the body probes can tell a
     // bush he walks into by design from a wall he must not (plan 12: the batch material had lost it)
     const thru = boxFlags(o, group) < 0, key = (plain ? 'v' + batchKey(mt) : mt.uuid) + (thru ? '|thru' : '');
+    if (thru) swayAttr(g, o, group, inv);
     (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [], thru }).get(key)).geos.push(g);
   }
   const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names; if (seats.length) out.seats = seats;
   for (const { mat, geos, thru } of solids.values()) yield* mergeSteps(geos, g => { const me = new THREE.Mesh(g, mat); if (thru) me.userData.phys = 'none'; out.add(me); });
   for (const [k, { mat, geos }] of hulls) {
-    const [w, mask] = k.split('|').map(Number);
+    const [w, mask] = k.split('|').map(Number), thru = k.endsWith('|thru');
     let hm = HULLS.get(k);
-    if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 } }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
+    if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 }, ...(thru ? { uWind: shared.uWind } : {}) }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
     yield* mergeSteps(geos, g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
   for (const o of keep) { const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
