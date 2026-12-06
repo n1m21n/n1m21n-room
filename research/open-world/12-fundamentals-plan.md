@@ -1,6 +1,6 @@
 # Plan 12: fundamentals first (shared systems, from GTA V references)
 
-Status: sections 1-7 signed off by the owner 2026-12-06; steps 1 (camera rig) and 2 (interior cells) done 2026-12-06, step 3 (which lots open) next. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
+Status: sections 1-7 signed off by the owner 2026-12-06; steps 1 (camera rig) and 2 (interior cells) done 2026-12-06, step 3 (which lots open) started 2026-12-06 on `world/lots` (WIP 9aeb57b: smoke passes, tests not run). Everything left is in section 12. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
 
 ## 1. Goal
 Make the world read as a AAA open world (GTA V level) by getting a small set of fundamentals right once, as shared systems. When one interior is right, every interior is right; when walking one flight is right, every flight is right; the same for streets, fields, camera and animation.
@@ -111,5 +111,24 @@ The room he enters is built as a closed cell by the same `buildBuilding` every b
 
 Left: the shopfront is now a full wall, so in a shallow shop the lens holds at 0.54 m (hit at 1.68 m); the remaining 16 door cuts; shop landings 0.4 m high; shots 3 and 4 fail as before (stairs sole, bike pose). Indoor shading is flat (no bounce, no window light): that is plan 13. Sheet: `build-cache/review/cells/before-after.jpg`.
 
-## 10-12
-Benchmarks, critique and next steps are written as the remaining steps land.
+### Step 3: which lots open (started 2026-12-06, branch world/lots, WIP 9aeb57b)
+Owner pick: one home building per street (seeded) opens like a friend's place; shops open only with a running business (`TOWN.biz[..].open`); every other door is shut. Built: `markOpen(p)` per city chunk, `shut` on every door `nearestDoor` finds, "locked" / "<shop> - shut" message, shutters fully down on shut shops, `?openall` for the old behaviour. Smoke passes; nothing else run yet.
+
+## 10-11
+Benchmarks and critique are written as the remaining steps land.
+
+## 12. Everything left (written 2026-12-06)
+Branch state: `world/lots` holds everything (plan 12 steps 1-2, plan 13, step 3 WIP), 92 commits ahead of `main`, not merged, not pushed, not deployed.
+
+| # | Work | Done when |
+|---|---|---|
+| 1 | Finish step 3: a check counting open vs shut doors per street (1 home building per street, open shops = open businesses, shut shops shuttered); `parity/cells.mjs` and `landing.mjs` pointed at open lots only; glitch at baseline; one old-vs-new picture of a shut shopfront for the owner | All pass, owner pick, step 3 row written |
+| 2 | Step 3 left-overs from steps 1-2: shop lens held at 0.54 m (shopfront now a full wall), 16 door camera cuts, shop landings 0.4 m high, shots 3 (stairs sole) and 4 (bike pose) | Lens >= 1.2 m in shops, door cuts <= 2, landings on floor, shots 3-4 pass |
+| 3 | Owner decision: merge `world/lots` into `main`, push, deploy | On a yes |
+| 4 | Step 4: density table + country layout. Measure GTA V street and farmland stills; one zone table; every generator reads it (allowlist scanner, 0 literals outside); parcels >= 40 m with fences, tracks, farmsteads across chunks | Section 7 density row passes, owner signs farmland and street sheets |
+| 5 | Step 5: locomotion graph. YouTube frames for walk/run/stairs/sit/crawl/ride/drive; one graph with 0.15-0.3 s blends on the P1 IK | Every state change blends; body probes <= 0.7%; foot slide <= 10% |
+| 6 | Plan 12 close: plan 11 shots 1-5 re-shot, reference-vs-ours sheets | Owner signs off |
+| 7 | Plan 11 Block P2 (motion): get-on/off animations, vehicle feel, people and traffic react, surface sounds and indoor reverb (camera P2.1 is done by step 1) | D7, D8, D9, D14 pass |
+| 8 | Plan 11 Block P3 (shell): HUD, pause/settings, map, save, streaming pop-in, onboarding/gamepad; new items wait for the owner's yes | D10-D16 pass, owner's 20-minute play test, deploy on a yes |
+
+Small open items kept on the side: plan 13 outdoor bounce (needs a per-wall sunlit term, not a probe grid); the wind probe can't see JS-moved laundry; dense woods cost ~100 ms more jungle chunk build (owner kept them); camera auto-follow, look-behind and first person not built.
