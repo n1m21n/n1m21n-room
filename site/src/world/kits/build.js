@@ -7,6 +7,7 @@ import { box, at, tiledBox } from '../parts.js';
 import { finish } from '../finishes.js';
 import { wallLen, wallToRoom } from '../layout.js';
 import { makeItem, counterRun, ceilingFan } from './furniture.js';
+import './furniture_public.js';                         // room pack P1's pieces join FURN
 import { PAL } from '../../textures.js';
 
 const T = 0.12;                                       // wall thickness
@@ -21,7 +22,7 @@ function buildWall(room, w, H, plan, opts, grp) {
   const ops = room.openings.filter(o => o.wall === w).sort((a, b) => a.t0 - b.t0);
   const stub = opts.cut?.includes(w) ? (opts.stub ?? 0.18) : 0;
   const fin = finish(plan.wall.kind, plan.wall.a, plan.wall.b, plan.wall.seed);
-  const band = plan.band && (plan.type === 'bathroom' || plan.items.some(i => i.wall === w && i.id === 'counter')) ? plan.band : null;
+  const band = plan.band && (plan.type === 'bathroom' || plan.band.all || plan.items.some(i => i.wall === w && i.id === 'counter')) ? plan.band : null;
   const bfin = band && finish(band.kind, band.a, band.b, band.seed);
   const top = stub || H;
   // a rectangle of wall [a, b] x [y0, y1] in wall coords, split into band / paint
@@ -61,7 +62,7 @@ function buildWindow(room, o, plan, r, grp, stubbed) {
   for (const [x, y, bw, bh] of [[0, o.y0 + 0.03, w, 0.06], [0, o.y1 - 0.03, w, 0.06], [-w / 2 + 0.03, o.y0 + h / 2, 0.06, h], [w / 2 - 0.03, o.y0 + h / 2, 0.06, h], [0, o.y0 + h / 2, 0.04, h], ...(h > 1 ? [[0, o.y0 + h * 0.62, w, 0.04]] : [])])
     g.add(at(box(bw, bh, T + 0.02, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));
   g.add(at(box(w + 0.1, 0.04, T / 2 + 0.12, frame, { mat: 'paint', ink: 0.005 }), 0, o.y0 - 0.02, T / 2 + 0.04));                 // sill
-  if (plan.type !== 'bathroom' && plan.type !== 'kitchen' && r.chance(0.7)) {                                    // curtains, bunched at the sides
+  if (plan.type !== 'bathroom' && plan.type !== 'kitchen' && !plan.public && r.chance(0.7)) {                                    // curtains, bunched at the sides
     const cc = r.pick([c.fabric, c.fabric2, c.accent2, PAL.cream]), ch = Math.min(room.H - 0.1, o.y1 + 0.15) - Math.max(0.05, o.y0 - 0.3);
     g.add(at(box(w + 0.5, 0.025, 0.025, PAL.ink, { mat: 'metal', ink: false }), 0, o.y1 + 0.17, T / 2 + 0.08));
     for (const sx of [-1, 1]) for (let k = 0; k < 3; k++)
@@ -103,14 +104,15 @@ export function buildRoom(plan, opts = {}) {
     const ir = rng(childSeed(it.seed, 'make' + i));
     let g;
     if (it.id === 'counter') { g = counterRun(ir, { w: it.bw, d: 0.6, h: 0.9 }, c, it.extras || []); g.userData.kit = 'counter'; }
-    else g = makeItem(it.id, ir, c, { w: it.bw, d: it.bd, h: it.h }).group;
+    else g = makeItem(it.id, ir, c, { w: it.bw, d: it.bd, h: it.h, flap: it.flap }).group;
     if (opts.cut?.includes(it.wall)) g.traverse(o => { if (o.userData.onWall) o.visible = false; });   // mirrors etc. above a cut wall
     let y = 0;
     if (it.hung) y = HANG_Y[it.id] === 'centre' ? it.y + it.h / 2 : it.y + (HANG_Y[it.id] || 0);
     g.position.set(it.x, y, it.z); g.rotation.y = it.ry;
+    for (const u of g.userData.use || []) if (u.queue) u.queue = `${plan.type}:${plan.seed}:${i}:${u.queue}`;   // queues are global ids: one line per window per room
     g.userData.plan = it; grp.add(g);
   });
-  if (plan.type !== 'bathroom' && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
+  if (plan.type !== 'bathroom' && !plan.noFan && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
     const fan = ceilingFan(r.child('fan'), c, room.H > 2.85 ? 0.45 : 0.32); fan.position.set(0, room.H, 0); fan.name = 'ceiling fan'; grp.add(fan);
   }
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };

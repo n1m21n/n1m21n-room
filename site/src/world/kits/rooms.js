@@ -5,6 +5,7 @@ import { rng, childSeed } from '../seed.js';
 import { scheme as makeScheme } from '../palette.js';
 import { Plan, makeOpenings, wallToRoom, itemPoint, wallLen, WALLS } from '../layout.js';
 import { FURN } from './furniture.js';
+import { publicRooms } from './rooms_public.js';
 
 const q = v => Math.round(v * 20) / 20;
 // a furniture request: sampled size + the kit's rules
@@ -157,6 +158,7 @@ export const ROOMS = {
     },
   },
 };
+Object.assign(ROOMS, publicRooms({ req, dress, fixtures }));   // room pack P1, public (counter hall, office, cabin, records, waiting, toilet, store)
 export const ROOM_TYPES = Object.keys(ROOMS);
 
 // free-standing score helper: far from an anchor item, and from the walls
@@ -171,13 +173,14 @@ export function planRoom(type, seed, opts = {}) {
   const kit = ROOMS[type]; if (!kit) throw new Error('no room kit ' + type);
   for (let attempt = 0; attempt < 8; attempt++) {
     const r = rng(childSeed(seed, `${type}#${attempt}`));
-    const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(2.7, 3.0));
+    const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };
     room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath });
     if (kit.sill) for (const o of room.openings) if (o.kind === 'window') o.y0 = Math.max(o.y0, kit.sill);
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;
     let c = makeScheme(r.child('scheme'));
+    if (kit.look) { c = { ...c }; return { type, seed, attempt, room, scheme: c, ...kit.look(r.child('look'), c, kit), items: p.items, plan: p, public: !!kit.public, noFan: !!kit.noFan }; }   // a pack's own look (P1: distemper over a dado)
     const fr = r.child('finish');
     const home = opts.home;                                     // a unit's shared look: one scheme, one main floor, one paint
     if (home) { c = { ...home.scheme }; if (type === 'bedroom' || type === 'study') { const hr = r.child('own'); c.fabric = hr.pick([c.fabric, c.fabric2, c.accent2]); c.accent2 = hr.pick([c.accent2, c.accent, c.fabric2]); } }

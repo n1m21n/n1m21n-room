@@ -92,7 +92,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
         openTill(p); return true;
       }
       if (p.till) { openTill(p); return true; }
-      user?.start(p); say(p.label && p.label.startsWith(p.kind + ' ') ? `You ${p.label}.` : (SAYS[p.kind] || (() => 'You do it.'))(p));
+      user?.start(p); say(p.say ? p.say : p.label && p.label.startsWith(p.kind + ' ') ? `You ${p.label}.` : (SAYS[p.kind] || (() => 'You do it.'))(p));
       return true;
     },
     leave() { for (const q of Object.values(queues)) if (q.placeOf(HERO) >= 0) { q.leave(HERO); say('You step out of the line.'); return true; } return false; },

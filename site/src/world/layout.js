@@ -100,6 +100,7 @@ export class Plan {
       if (!it.approach) continue;
       if (!it.approach.some(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;
     }
+    for (const it of this.items) if (it.mustReach && !it.mustReach.every(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;   // every one of these (a counter's staff side)
     for (const o of this.openings) if (o.kind === 'door') {                // every doorway (a unit room can have several)
       const p = wallToRoom(this.room, o.wall, (o.t0 + o.t1) / 2, 0.15), k = this.cellAt(p.x, p.z);
       if (k < 0 || !seen[k]) return false;

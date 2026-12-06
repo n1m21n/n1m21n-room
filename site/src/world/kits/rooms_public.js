@@ -1,0 +1,179 @@
+// Room pack P1, public (research/open-world/objects/pack-p1-public.md): counter hall, office, officer's cabin, records
+// room, waiting room, toilet block, store. Written like the home rooms in rooms.js and merged into ROOMS there, so
+// planRoom / buildRoom / the lab take them as they are. A factory (it is handed rooms.js's helpers) so the two files
+// do not import each other.
+//   publicRooms({ req, dress, fixtures }) -> { counter_hall: kit, office: kit, ... }
+import { WALLS, wallLen, wallToRoom, itemPoint } from '../layout.js';
+import { FURN } from './furniture.js';
+import { windowsOf } from './furniture_public.js';
+
+const q = v => Math.round(v * 20) / 20;
+const opposite = { N: 'S', S: 'N', E: 'W', W: 'E' };
+const doorOf = p => p.openings.find(o => o.kind === 'door');
+const depthFrom = (room, w) => (w === 'N' || w === 'S' ? room.D : room.W);      // how far the room runs away from wall w
+const sides = w => (w === 'N' || w === 'S' ? ['E', 'W'] : ['N', 'S']);
+
+// the look of a government room: pale distemper over an oil-paint dado (or glazed tile to 1.5 m where it is wet)
+const DISTEMPER = ['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2', '#E6E0D0'];
+const DADO = ['#5E8C6A', '#6F8494', '#8C6A4E', '#4F7A7A', '#7A8C5E', '#5A6E8C'];
+const FLOORS = { terrazzo: ['#C9BFA6', '#8E857A'], concrete: ['#9E4A35', '#B5533C'], tiles: ['#A9B59A', '#8E9A80'], checker: ['#E8E0CC', '#6A6A60'], lino: ['#8E857A', '#6A6A60'] };
+function look(fr, c, kit) {
+  const wallA = fr.pick(DISTEMPER), dado = fr.pick(DADO), fk = fr.pick(kit.floors), [fa, fb] = FLOORS[fk] || FLOORS.terrazzo;
+  c.wall = wallA; c.trim = dado;
+  return {
+    floor: { kind: fk, a: fa, b: fb, seed: fr.int(1, 1e6) },
+    wall: { kind: 'plaster', a: wallA, b: wallA, seed: fr.int(1, 1e6) },
+    band: kit.wet ? { kind: 'tile', a: fr.pick(['#FBF8E8', '#DCE6EA', '#E8E0CC']), b: '#FBF8E8', y0: 0, y1: 1.5, seed: fr.int(1, 1e6), all: true }
+      : { kind: 'plaster', a: dado, b: dado, y0: 0, y1: q(fr.range(1.1, 1.3)), seed: fr.int(1, 1e6), all: true },
+  };
+}
+const base = { H: [3.2, 3.6], look, public: true };
+
+export function publicRooms({ req, dress, fixtures }) {
+  const P = {
+    counter_hall: {
+      ...base, size: { W: [7, 12], D: [6, 9] }, floors: ['terrazzo', 'terrazzo', 'concrete', 'tiles'], windows: [1, 3],
+      plan(p, r) {
+        // the counter runs across the room, wall to wall, facing the door; one end is the staff's gap
+        const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
+        const staff = q(r.range(1.9, 2.3)), gap = q(r.range(0.95, 1.2)), Lc = q(L - gap);
+        if (ext - staff - 0.6 < 3.0 || Lc < 3.0) return false;
+        const atStart = r.chance(0.5), t = atStart ? gap + Lc / 2 : Lc / 2, pt = wallToRoom(p.room, back, t, staff + 0.3);
+        const ci = req('counter_grille', r.child('counter'), { w: Lc, bw: Lc });
+        const n = windowsOf(Lc), wx = i => -Lc / 2 + Lc * (i + 0.5) / n;
+        const probe = { x: pt.x, z: pt.z, ry: pt.ry };
+        const mustReach = Array.from({ length: n }, (_, i) => { const a = itemPoint(probe, wx(i), -0.3 - 0.45); return [a.x, a.z]; });
+        const gp = wallToRoom(p.room, back, atStart ? gap / 2 : Lc + gap / 2, staff + 0.3);   // the gap's side, in the counter's own x
+        const flap = (gp.x - pt.x) * Math.cos(pt.ry) - (gp.z - pt.z) * Math.sin(pt.ry) < 0 ? -1 : 1;
+        const counter = p.commit({ ...ci, x: pt.x, z: pt.z, ry: pt.ry, mustReach, flap });
+        if (!counter) return false;
+        // the staff side: almirahs against the back wall, the token board over the counter
+        for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('alm' + k), req('almirah', r.child('al' + k)), [back]);
+        const tb = req('token_board', r.child('token'));
+        p.placeHang(r, { ...tb, y: r.range(...FURN.token_board.at) }, [back], { pref: tt => -Math.abs(tt - t) });
+        // the lanes: a rail at each window edge, running back from the counter
+        const rl = q(Math.min(2.8, ext - staff - 0.6 - 1.6)), rails = [];
+        if (rl >= 1.6) for (let i = 0; i <= n; i++) {
+          const rp = itemPoint(counter, -Lc / 2 + Lc * i / n + (i === 0 ? 0.05 : i === n ? -0.05 : 0), 0.3 + 0.15 + rl / 2);
+          const got = p.commit({ ...req('queue_rail', r.child('rail' + i)), w: 0.06, bw: 0.06, d: rl, bd: rl, x: rp.x, z: rp.z, ry: counter.ry, overKeep: true });
+          if (got) rails.push(got);
+        }
+        // the public side: benches on the door wall and the sides, a notice board
+        const pub = [door.wall, ...sides(back)];
+        for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('bn' + k), req('bench_steel', r.child('b' + k)), r.shuffle(pub), { pref: (tt, w) => (w === door.wall ? 1 : 0) });
+        p.placeHang(r, { ...req('notice_board', r.child('nb')), y: r.range(...FURN.notice_board.at) }, r.shuffle(pub));
+        fixtures(p, r);
+        return rails.length >= 2;
+      },
+    },
+    office: {
+      ...base, size: { W: [5, 9], D: [4, 7] }, floors: ['terrazzo', 'concrete', 'lino', 'tiles'],
+      plan(p, r) {
+        // tables in rows facing the door (the clerk looks at whoever comes in), almirahs on the walls
+        const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
+        const want = r.int(2, 6), dk = req('office_desk', r.child('desk'));
+        const cols = Math.max(1, Math.floor((L - 0.6) / (dk.w + 0.9))), rows = Math.max(1, Math.floor((ext - 1.6 - 0.5) / (dk.d + 0.8 + 0.7)));
+        let placed = 0;
+        for (let j = 0; j < rows && placed < want; j++) for (let i = 0; i < cols && placed < want; i++) {
+          const tt = (L - cols * (dk.w + 0.9)) / 2 + (dk.w + 0.9) * (i + 0.5) + r.jitter(0.1), o = 1.7 + dk.d / 2 + j * (dk.d + 1.5);
+          const pt = wallToRoom(p.room, dw, tt, o);
+          if (p.commit({ ...req('office_desk', r.child('d' + i + '_' + j)), x: pt.x, z: pt.z, ry })) placed++;
+        }
+        if (placed < 2) return false;
+        let alm = 0;
+        for (let k = 0; k < r.int(1, 3); k++) if (p.placeOnWall(r.child('al' + k), req('almirah', r.child('a' + k)), r.shuffle(WALLS), { pref: (tt, w) => (w === dw ? -1 : 0) })) alm++;
+        if (!alm) return false;
+        if (r.chance(0.4)) p.placeOnWall(r, req('records_rack', r.child('rr')), r.shuffle(WALLS));
+        if (r.chance(0.6)) { const wf = req('water_filter', r.child('wf')); p.placeHang(r, { ...wf, y: r.range(...FURN.water_filter.at) }, r.shuffle(WALLS)); }
+        if (r.chance(0.6)) p.placeHang(r, { ...req('notice_board', r.child('nb')), y: r.range(...FURN.notice_board.at) }, r.shuffle(WALLS));
+        fixtures(p, r);
+        return true;
+      },
+    },
+    cabin: {
+      ...base, H: [3.0, 3.4], size: { W: [3, 4.2], D: [3, 4] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
+      plan(p, r) {
+        // the officer's table across the room, his back to the far wall, two visitor chairs in front of it
+        const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
+        const dk = req('officer_desk', r.child('desk'));
+        const o = ext - 0.9 - dk.d / 2 - 0.05, tt = L / 2 + r.jitter(0.25), pt = wallToRoom(p.room, dw, tt, o);
+        const desk = p.commit({ ...dk, x: pt.x, z: pt.z, ry });
+        if (!desk) return false;
+        let seats = 0;
+        for (const side of [-1, 1]) {
+          const cp = itemPoint(desk, side * 0.38, -desk.d / 2 - 0.4);
+          if (p.commit({ ...req('steel_chair', r.child('vc' + side)), clear: 0, needsReach: true, x: cp.x, z: cp.z, ry })) seats++;
+        }
+        if (seats < 2) return false;                                      // the card: two visitor chairs
+        if (r.chance(0.7)) p.placeOnWall(r, req('almirah', r.child('al')), r.shuffle(WALLS), { pref: (t2, w) => (w === dw ? -1 : 0) });
+        const far = opposite[dw];
+        p.placeHang(r, { ...req('painting', r.child('photo')), y: 1.75 }, [far], { pref: t2 => -Math.abs(t2 - (wallLen(p.room, far) - tt)) });   // the photograph over his chair
+        fixtures(p, r, ['calendar']);
+        return true;
+      },
+    },
+    records: {
+      ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [4, 6] }, floors: ['concrete', 'terrazzo'], windows: [0, 1],
+      plan(p, r) {
+        let n = 0; const want = Math.max(3, Math.min(8, Math.round(p.room.W * p.room.D / 5) + r.int(0, 2)));   // a rack per 5 m² or so: a records room is full
+        for (let k = 0; k < want + 4 && n < want; k++) if (p.placeOnWall(r.child('w' + k), req('records_rack', r.child('r' + k)), r.shuffle(WALLS), { step: 0.05 })) n++;
+        for (let k = 0; k < 6 && n < want; k++) if (p.placeFree(r.child('f' + k), req('records_rack', r.child('rf' + k)), { rys: [0, Math.PI / 2, Math.PI, -Math.PI / 2] })) n++;   // a free-standing row
+        if (n < 3) return false;
+        if (r.chance(0.4)) p.placeOnWall(r, req('office_desk', r.child('desk')), r.shuffle(WALLS));
+        fixtures(p, r);
+        return true;
+      },
+    },
+    waiting: {
+      ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 6] }, floors: ['terrazzo', 'concrete', 'tiles'],
+      plan(p, r) {
+        const door = doorOf(p);
+        let n = 0; const want = r.int(2, 4);
+        for (let k = 0; k < want + 3 && n < want; k++) if (p.placeOnWall(r.child('b' + k), req('bench_steel', r.child('bn' + k)), r.shuffle(WALLS), { pref: (t, w) => (w === door.wall ? -0.5 : 0) })) n++;
+        if (n < 2) return false;
+        if (!p.placeOnWall(r, req('water_cooler', r.child('wc')), r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) * 0.2 })) return false;
+        if (r.chance(0.7)) p.placeHang(r, { ...req('notice_board', r.child('nb')), y: r.range(...FURN.notice_board.at) }, r.shuffle(WALLS));
+        fixtures(p, r);
+        dress(p, r, r.chance(0.5) ? ['plant'] : []);
+        return true;
+      },
+    },
+    toilet: {
+      ...base, H: [3.0, 3.4], size: { W: [3, 5], D: [3, 4.5] }, floors: ['tiles', 'checker', 'terrazzo'], windows: [1, 1], bath: true, wet: true, noFan: true,
+      plan(p, r) {
+        // the stalls in a row along the longest clear wall, the basins on another
+        const door = doorOf(p);
+        let best = null;
+        for (const w of WALLS) if (w !== door.wall) for (const [a, b] of p.wallSpans(w, 9)) if (!best || b - a > best.b - best.a) best = { w, a, b };
+        if (!best) return false;
+        const st = req('wc_stall', r.child('stall')), n = Math.min(4, Math.floor((best.b - best.a) / st.w));
+        let got = 0;
+        for (let i = 0; i < n; i++) {
+          const t = best.a + st.w * (i + 0.5), pt = wallToRoom(p.room, best.w, t, st.d / 2);
+          if (p.commit({ ...st, seed: st.seed + i, x: pt.x, z: pt.z, ry: pt.ry, wall: best.w, t })) got++;
+        }
+        if (got < 2) return false;
+        let bs = 0;
+        for (let k = 0; k < 3; k++) if (p.placeOnWall(r.child('bs' + k), req('basin', r.child('b' + k)), r.shuffle(WALLS.filter(w => w !== best.w)), { pref: (t, w) => (p.items.some(f => f.id === 'basin' && f.wall === w) ? 1 : 0) })) bs++;
+        if (bs < 2) return false;
+        if (r.chance(0.6)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS));
+        const tl = req('tube_light', r.child('tube')); p.placeHang(r, { ...tl, y: 2.4 }, r.shuffle(WALLS));
+        return true;
+      },
+    },
+    store: {
+      ...base, H: [3.0, 3.4], size: { W: [2.5, 4.5], D: [2.5, 4] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
+      plan(p, r) {
+        let n = 0;
+        for (let k = 0; k < 5 && n < r.int(2, 4); k++) if (p.placeOnWall(r.child('s' + k), req('store_rack', r.child('r' + k)), r.shuffle(WALLS))) n++;
+        if (n < 1) return false;
+        for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('c' + k), req('cartons', r.child('ct' + k)), r.shuffle(WALLS));
+        if (r.chance(0.6)) p.placeOnWall(r, req('sacks', r.child('sk')), r.shuffle(WALLS));
+        const tl = req('tube_light', r.child('tube')); p.placeHang(r, { ...tl, y: 2.4 }, r.shuffle(WALLS));
+        return true;
+      },
+    },
+  };
+  return P;
+}
+export const PUBLIC_TYPES = ['counter_hall', 'office', 'cabin', 'records', 'waiting', 'toilet', 'store'];

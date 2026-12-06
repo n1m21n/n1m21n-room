@@ -18,7 +18,7 @@ const paint = (axis = 'y') => ({ ...W, mat: 'paint', matAxis: axis });
 const fab = { ...W, mat: 'fabric' }, met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), plas = { ...F, mat: 'plastic' }, glaze = { ...F, mat: 'glaze' };
 
 // legs under a rectangle top: 4 posts inset
-function legs(g, w, d, h, col, r, style = r.pick(['post', 'taper', 'metal'])) {
+export function legs(g, w, d, h, col, r, style = r.pick(['post', 'taper', 'metal'])) {
   const ins = 0.05;
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
     const lx = x * (w / 2 - ins), lz = z * (d / 2 - ins);
@@ -27,7 +27,7 @@ function legs(g, w, d, h, col, r, style = r.pick(['post', 'taper', 'metal'])) {
     else g.add(at(box(0.045, h, 0.045, col, wood(col, 'y')), lx, h / 2, lz));
   }
 }
-const handle = (col = PAL.ink) => box(0.1, 0.018, 0.02, col, { ink: 0.003, mat: 'metal', matAxis: 'x' });
+export const handle = (col = PAL.ink) => box(0.1, 0.018, 0.02, col, { ink: 0.003, mat: 'metal', matAxis: 'x' });
 const knob = (col = PAL.ink) => ball(0.016, col, { mat: 'metal', ink: 0.003 });
 const rot = (o, ax, a) => { o.rotation[ax] = a; return o; };
 
@@ -88,8 +88,8 @@ function slippers(g, x, z, ry, col) {
 }
 
 // steel almirah (the Godrej cupboard): grey steel, two doors, a long handle and a lock, a ridge on top
-const STEEL = '#A9AEBE';
-function almirah(r, s, c) {
+export const STEEL = '#A9AEBE';
+export function almirah(r, s, c) {
   const g = new THREE.Group(), col = r.pick([STEEL, STEEL, '#8FA39A', '#B9A98E']), m = met('y'), w = Math.min(s.w, 1.0), h = Math.min(s.h, 1.95);
   g.add(at(box(w, h - 0.08, s.d, col, m), 0, (h - 0.08) / 2 + 0.08, 0));
   for (const x of [-1, 1]) g.add(at(box(0.04, 0.08, 0.04, PAL.ink, met()), x * (w / 2 - 0.05), 0.04, 0));
@@ -654,6 +654,7 @@ export function makeItem(id, r, c, fixed = {}) {
   const q = v => Math.round(v * 20) / 20;
   const s = { w: fixed.w ?? q(r.span(k.size.w)), d: fixed.d ?? q(r.span(k.size.d)), h: fixed.h ?? q(r.span(k.size.h)) };
   if (k.flat) s.h = k.size.h;
+  if (fixed.flap) s.flap = fixed.flap;                               // a counter's staff gap: which end (-1 or +1)
   const g = k.make(r, s, c);
   g.name = id; g.userData.kit = id; if (k.flat) g.userData.flatKit = true; g.userData.size = s; g.userData.use = k.use ? k.use(s) : [];
   return { group: g, size: s, kit: k };

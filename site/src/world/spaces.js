@@ -44,6 +44,34 @@ export const SPACES = [
   { name: 'school_corridor', target: [0.8, 2.2], ref: 'a long hard corridor: lively, the music rooms heard through doors',
     room: { w: 21.2, d: 1.8, h: 3.475, floor: 'cement', ceiling: 'concrete', walls0: 'plaster',
       walls: [{ mat: 'open', area: 4 * 1 * 2.1 }] } },
+  // ---- room pack P1, public (research/open-world/objects/pack-p1-public.md): one space per kind at its middle size;
+  // terrazzo or red-oxide floors, distemper on plaster, a slab ceiling, the dado oil paint (hard, as plaster)
+  { name: 'counter_hall', target: [0.8, 2.0], ref: 'a hard public hall between a furnished office and the hall foyer (1.5-3 s): terrazzo, plaster, glass, the lines of people',
+    room: { w: 9.5, d: 7.5, h: 3.4, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2 * 1.5 * 1.4 + 0.9 * 8 }, { mat: 'open', area: 1.2 * 2.1 }],
+      extra: [{ mat: 'furniture', area: 5, on: 'terrazzo' }, { mat: 'people', area: 22, on: 'terrazzo' }, { mat: 'shelves', area: 8, on: 'terrazzo' }] } },   // a working morning: the lines, the files behind the counter
+  { name: 'office', target: [0.4, 0.8], ref: 'furnished offices about 0.5-0.8 s; files and cupboards absorb (CBD-92, absorption tables)',
+    room: { w: 7, d: 5.5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2 * 1.5 * 1.4 }, { mat: 'cloth_light', area: 4 }],
+      extra: [{ mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'shelves', area: 10, on: 'terrazzo' }] } },
+  { name: 'cabin', target: [0.4, 0.8], ref: 'small offices: furnished rooms about 0.5 s',
+    room: { w: 3.6, d: 3.5, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'curtain', area: 1.5 * 1.6 }],
+      extra: [{ mat: 'upholstered', area: 1.6, on: 'terrazzo' }, { mat: 'furniture', area: 4, on: 'terrazzo' }, { mat: 'shelves', area: 2, on: 'terrazzo' }] } },
+  { name: 'records', target: [0.4, 0.9], ref: 'a room of paper: racks of files and cloth bundles absorb (shelved goods, absorption tables)',
+    room: { w: 5.5, d: 5, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      extra: [{ mat: 'shelves', area: 40, on: 'cement' }, { mat: 'jute', area: 10, on: 'cement' }] } },
+  { name: 'waiting', target: [0.8, 1.6], ref: 'a bare waiting room: steel benches, terrazzo, plaster, the benches full (absorption tables)',
+    room: { w: 5.5, d: 4.5, h: 3.2, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.4 }, { mat: 'open', area: 1.2 * 2.1 }],
+      extra: [{ mat: 'people', area: 8, on: 'terrazzo' }, { mat: 'furniture', area: 1, on: 'terrazzo' }] } },   // the benches full
+  { name: 'toilet', target: [0.8, 2.0], ref: 'a tiled toilet block: tile to 1.5 m, plaster over, painted ply stalls: hard and lively',
+    room: { w: 4, d: 3.5, h: 3.2, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'tile', area: 2 * (4 + 3.5) * 1.5 }, { mat: 'open', area: 0.6 * 0.5 }, { mat: 'wood_panel', area: 3 * 2 * 1.5 * 1.85 }],   // the stall partitions, both faces
+      extra: [{ mat: 'furniture', area: 1.5, on: 'tile' }] } },
+  { name: 'store', target: [0.4, 0.9], ref: 'a store room: cartons and sacks on racks absorb (shelved goods, absorption tables)',
+    room: { w: 3.5, d: 3, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      extra: [{ mat: 'shelves', area: 14, on: 'cement' }, { mat: 'jute', area: 5, on: 'cement' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
