@@ -341,8 +341,25 @@ function pendingAround(x, z) {
   return { miss, full };
 }
 const BUILT = [];
+// plan 12 step 3 (owner pick 2026-12-06): only chosen places open. Each street opens one building (seeded: its stairwell
+// and flats, like a friend's place) and every shop with a running business; the rest are closed frontages (shutter
+// down on a shop with no business). Set once per plan, before the street is built, so what he sees is what opens
+function markOpen(p) {
+  if (p.openMarked || p.zone !== 'city' || !p.st?.lots) return; p.openMarked = true;
+  const lots = p.st.lots, homes = lots.map((l, k) => l.b.cols.some((c, ci) => c.type === 'unit' && !l.shops.some(s => s.ci === ci)) || l.b.floors > 1 ? k : -1).filter(k => k >= 0);
+  p.openLot = homes.length ? homes[rng(childSeed(p.seed ?? hash32(p.key), 'openLot')).int(0, homes.length - 1)] : -1;
+  lots.forEach((lot, k) => {
+    lot.open = k === p.openLot;
+    for (const sh of lot.shops) {
+      const site = TOWN.map.siteByKey.get(`${lot.plot || `${p.i},${p.j}:${k}`}:${sh.ci}`), bz = site?.biz != null ? TOWN.biz[site.biz] : null;
+      sh.open = !!bz?.open; if (!sh.open && !OPEN_ALL) sh.plan.shutter = 1;
+    }
+  });
+}
+const OPEN_ALL = Q.has('openall');   // work only: every door opens, as before step 3
+const opens = (lot, sh) => OPEN_ALL || (sh ? sh.open : lot.open);
 function* chunkSteps(p, lod) {
-  solidsOf(p);
+  solidsOf(p); markOpen(p);
   if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
   if (lod !== 'full') return buildCityFar(p, WORLD);
   const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });
@@ -549,8 +566,8 @@ function nearestDoor() {
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full' || c.p.zone !== 'city') continue;
     for (const lot of c.p.st.lots) {
-      const d0 = doorOf(lot), wx = c.p.x + d0.x, wz = c.p.z + d0.z, d = Math.hypot(wx - H.pos.x, wz - H.pos.z); if (d < bd) { bd = d; best = { c, lot, x: wx, z: wz }; }
-      for (const sh of lot.shops) { const sd = shopDoorOf(lot, sh), w = toW(c, lot, sd.bx, sd.front + 0.6), e = Math.hypot(w.x - H.pos.x, w.z - H.pos.z); if (e < bd) { bd = e; best = { c, lot, shop: sh, x: w.x, z: w.z }; } }
+      const d0 = doorOf(lot), wx = c.p.x + d0.x, wz = c.p.z + d0.z, d = Math.hypot(wx - H.pos.x, wz - H.pos.z); if (d < bd) { bd = d; best = { c, lot, x: wx, z: wz, shut: !opens(lot) }; }
+      for (const sh of lot.shops) { const sd = shopDoorOf(lot, sh), w = toW(c, lot, sd.bx, sd.front + 0.6), e = Math.hypot(w.x - H.pos.x, w.z - H.pos.z); if (e < bd) { bd = e; best = { c, lot, shop: sh, x: w.x, z: w.z, shut: !opens(lot, sh) }; } }
     }
   }
   return best;
@@ -565,7 +582,7 @@ function use() {
     return;
   }
   const v = nearestVehicle(); if (v) return mount(v);
-  const d = nearestDoor(); if (d) return enter(d, 0);
+  const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut` : 'locked') : enter(d, 0);
   const st = nearestSeat(); if (st) return sitDown(st);
 }
 
@@ -1300,7 +1317,7 @@ const world = window.world = {
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
-  cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d) enter(d, 0); return !!d; },
+  cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d && !d.shut) enter(d, 0); return !!d && !d.shut; },
   stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests
   // tests/ui-sheet.mjs: stand at the nearest shop door or block door; step up to the counter and open the till
