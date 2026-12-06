@@ -12,7 +12,20 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 5. Owner rules: commits authored by n1m21n with no Claude lines; no push, merge to main or deploy without the owner's OK;
    one headless Chrome at a time; no downloads without OK; never touch ~/Infinite/repo.
 
-## Now (2026-12-06, one session working the waves in order)
+## Now (2026-12-07): Wave 3, room packs
+- **P1 public: DONE** (9ff9069). Kinds counter_hall, office, cabin, records, waiting, toilet, store.
+  - Card `research/open-world/objects/pack-p1-public.md`; code `site/src/world/kits/rooms_public.js` (kinds),
+    `furniture_public.js` (pieces), hooks in rooms.js (`kit.look`), build.js (`public`, `noFan`, `flap`, queue ids),
+    layout.js (`mustReach`).
+  - Proof: `node tests/pack-p1.mjs` 60 seeds x 7 kinds ALL OK (must-haves, reach, staff side only via the gap, use
+    points, unique queue ids, meshes max 1371 < 1600). Acoustics ALL OK. Sheet `build-cache/review/sheets/pack-p1.jpg`.
+  - layout.mjs L3 fail and interiors.mjs 4 ms frame fail were there before P1 (checked on a stash).
+- **Next: P2 Learning** (classroom, staff room, lab, workshop, reading room, book stacks, creche), same recipe:
+  card in objects/pack-p2-learning.md -> rooms_learning.js + furniture_learning.js -> spaces + room tone ->
+  tests/pack-p2.mjs -> lab-stills sheet -> commit. Then P3 Care, P4 Order, P5 Trade, P6 Faith, P7 Works, P8 Play.
+- Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
+
+## Earlier (2026-12-06, one session working the waves in order)
 - Wave 1 is merged into world/integrate (all 5 systems). Parallel sessions are stopped; the work goes on here, one step at a time.
 - Poses 12/12 again (575601e): walk plants the lower sole, run takes a longer stride (the economy stride formula spun 26 rad/s).
 - Gate v1 (550ad28), wave 2 steps 1-4 and 6 done: **town hall 39/51, FAIL only on review** (every measured pillar 3; 4 need review). PASS needs
@@ -106,6 +119,6 @@ Gate pillars each system lifts: S1 → walk/doors (P1, P2, P11 frame time); S2+S
 ## Waves still to do
 - Wave 1 merge: done (above). Owner review: queue-and-buy clip.
 - Wave 2: town hall vertical slice to gate PASS (every pillar ≥2, avg ≥2.5).
-- Wave 3: room packs P1–P8 (~50 room kinds, section 7).
+- Wave 3: room packs P1–P8 (~50 room kinds, section 7). P1 done; P2–P8 to do.
 - Wave 4: kits A–G and every type's program (74 types, section 8).
 - Wave 5: whole-town pass (all ~461 buildings).
