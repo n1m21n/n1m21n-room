@@ -41,6 +41,9 @@ import { roomsOf, acousticSpace } from './rooms.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
 import { society, warmSociety } from '../society/live.js';
+import { makeSatchel, EAT } from './satchel.js';
+import { makeConsumer } from './consume.js';
+import { ITEMS } from './items.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -541,6 +544,10 @@ function collideTurned(pos, r, [ox, oz, sn, cs, hu, hw]) {
 const hero = new THREE.Group(); scene.add(hero);
 let man = null, R = null;
 const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, move: null, moveT: 0, mode: 'walk', swim: false, crawl: false, money: 150, bag: [] };
+// the satchel (satchel.js) holds what the café sold him; consume.js plays eating and drinking over whatever the legs do
+const satchel = makeSatchel({ onUse: id => startEat(id), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
+let eater = null;                                      // makeConsumer, once the body is loaded
+addEventListener('pagehide', () => satchel.save());
 let ride = null;                                       // { live, v, steer, h, crank }
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
 const keys = new Set();
@@ -565,6 +572,7 @@ function onKey(code) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return buy(+n[1] - 1);
     if (code === 'KeyE' || code === 'Escape') return closeShop();
   }
+  if (satchel.key(code)) return;
   if (code === 'Tab') return ui.map();
   if (code === 'Escape' && ui.mapOpen) return ui.map(false);
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
@@ -936,9 +944,13 @@ function buy(k) {
   const S = inside.shop, g = S.prices[k]; if (!g) return;
   if (H.money < g.price) return drawShop(`That's ${money(g.price)}. Short today?`);
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
-  for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
+  const cafe = S.sh.plan.kind === 'cafe' && ITEMS[g.id];
+  if (cafe) satchel.add(g.id);                         // a real thing now: it goes in the satchel and moves his needs when he eats it
+  else for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
   if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
-  audio.fx('till'); audio.fx('reward'); drawShop(`${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}.`);
+  satchel.save();
+  audio.fx('till'); audio.fx('reward'); drawShop(cafe ? `Enjoy, that's ${money(g.price)}. F to have it now, or take a seat.` : `Here you go, that's ${money(g.price)}.`);
+  if (cafe) satchel.offer(g.id);
 }
 function tickShop(dt) {
   const S = inside?.shop; if (!S) return;
@@ -960,6 +972,30 @@ function homeHere() {
   return `the ${fams.slice(0, 2).join(' & ')} home: ${ms.slice(0, 4).map(p => p.given).join(', ')}${ms.length > 4 ? ` +${ms.length - 4}` : ''}`;
 }
 
+// ------------------------------------------------------------------------------------------------ eating and drinking
+// satchel -> startEat -> consume.js (reach, raise, bite, chew, ... put the wrapper away). Each bite moves the needs by its share
+// of the item's eat table. Stopping early (run, jump, ride, swim, crawl, a dance) puts the rest back in the satchel.
+function startEat(id) {
+  if (!eater || eater.active || ride || H.swim || H.crawl || !H.onGround || H.move || (H.sit && H.sit.k < 0.95) || H.speed > 2.2) { say(ride ? 'get off first' : 'not now'); return false; }
+  if (inside?.shop?.open) closeShop();
+  const left = satchel.take(id); if (left == null) return false;
+  eater.start(id, left || undefined); satchel.busy = true; say(`${ITEMS[id].verb === 'drink' ? 'drinking' : 'eating'} ${ITEMS[id].label}`);
+  return true;
+}
+function eatFx(kind, c) {
+  if (kind === 'bite') {                                // this bite's share of what the item gives
+    for (const [mo, v] of Object.entries(EAT[c.id] || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v / c.bites);
+    audio.fx('bite', { drink: c.def.verb === 'drink' });
+  }
+  if (kind === 'done') { audio.fx('reward'); say(c.def.verb === 'drink' ? 'empty cup in your pocket' : 'wrapper in your pocket'); }
+}
+function eatStep(dt) {
+  if (!eater?.active) return;
+  const c = eater.active, bad = ride || H.swim || H.crawl || !H.onGround || H.move || H.speed > 2.4 || (H.sit && H.sit.k < 0.9 && H.sit.dir < 0);
+  if (bad) { const r = eater.drop(); if (r && r.left > 0) { satchel.giveBack(r.id, r.left < ITEMS[r.id].bites ? r.left : 0); say('put it back in the satchel'); } satchel.busy = false; return; }
+  const done = eater.tick(dt, { seated: !!H.sit });
+  if (done || !eater.active) satchel.busy = false;
+}
 // ------------------------------------------------------------------------------------------------ on foot
 function walkStep(dt) {
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -1161,7 +1197,7 @@ function hud() {
   ui.place(inside ? 'city' : p.zone, zn);
   const kd = kindOfDay(TOWN, day);
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
-  ui.wallet(money(H.money), H.bag.length);
+  ui.wallet(money(H.money), H.bag.length + satchel.total());
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
   const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
@@ -1171,7 +1207,7 @@ function hud() {
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
     : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']]
-    : H.sit ? [['E', 'get up']]
+    : H.sit ? [['E', 'get up'], ...(satchel.total() && !eater?.active ? [['F', 'eat or drink']] : [])]
     : (st = nearestSeat()) ? [['E', st.kind === 'kerb' ? 'sit on the kerb' : 'sit']] : []);
   lookN = lookTarget();
   tpad.mode(!!ride);
@@ -1319,6 +1355,7 @@ function frame() {
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
+  eatStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
   const ta = performance.now(); streamChunks(focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
@@ -1418,6 +1455,7 @@ async function boot() {
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   show('waking him up', 0.93); await paint();
   man = await manP; mark('man'); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
+  eater = makeConsumer({ hero, man, R, life, fx: eatFx });
   R.walk(0, 0);
   loadCrowdBase().then(b => { crowdBase = b; });
   show('here we go', 1);
@@ -1455,7 +1493,7 @@ const world = window.world = {
     if (best) this.teleport(best.x, best.z); return best;
   },
   counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },
-  buy: k => buy(k), ui,
+  buy: k => buy(k), ui, satchel, get eater() { return eater; }, eat: id => startEat(id),
   lookAtSomeone() {                                    // tests: stand a few steps from a townsperson, facing them
     for (const c of chunks.values()) for (const n of c.people?.people || []) {
       if (n.pid == null || n.kind !== 'walk') continue;
