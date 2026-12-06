@@ -85,6 +85,25 @@ Every use has its control and its pose.
 - **Foley**: door, footsteps on terrazzo inside, the seat's tip-up creak, applause, the ticket coins.
 - **Falloff**: the stage is audible outside only through the open doors. Everything uses the existing positional
   audio path (`audio.fx`).
+- **Acoustics** (pillar 5, `18-room-acoustics.md`): every room is declared in `src/world/spaces.js`, solved there
+  from its size and surfaces, and checked by `node tests/acoustics.mjs`. The kit lists their boxes in
+  `solid.userData.rooms`. The materials were chosen for the look and the sound together: the bare rooms came out
+  2–5 s, so the school rooms got soft-board ceilings and the house a perforated panel back wall.
+
+  | Space | W × D × H m | Surfaces | RT60 mid | Reference range |
+  |---|---|---|---|---|
+  | house, empty | 21.7 × 20 × 10 | carpet, red upholstered seats, teak dado 3.2 m, plaster above, plaster ceiling, perforated back wall 21.7 × 6, the stage opening | 1.26 s | 1.0–1.5 s (NRC CBD-92: chamber and solo music) |
+  | house, full | same | the seats full | 1.20 s | 1.0–1.4 s |
+  | stage house | 23.4 × 11.4 × 16 | planks, legs and borders, cyclorama, fly grid | 1.36 s | 0.8–1.6 s |
+  | foyer | 21.7 × 5.4 × 5 | terrazzo, concrete slab, glass front, three open doors | 2.16 s | 1.5–3.0 s (a hard lobby) |
+  | tabla and vocal rooms | 9.3 × 7 × 3.475 | red oxide cement, brick with windows, plaster, soft-board ceiling, durrie 18 m² | 0.77 s | 0.6–0.9 s (ANSI S12.60: classrooms ≤ 0.6 s; music practice a touch livelier) |
+  | dance room | 9.3 × 5.6 × 3.475 | sprung teak, mirror wall, soft-board ceiling | 0.72 s | 0.6–0.9 s |
+  | office | 5.4 × 2.5 × 3.475 | cement, plaster, soft-board ceiling, desk, almirah | 0.65 s | 0.4–0.8 s |
+  | school lobby | 5.4 × 3.7 × 3.475 | cement, plaster, bare slab, door open | 1.56 s | 0.8–2.0 s |
+  | corridor | 21.2 × 1.8 × 3.475 | cement, plaster, bare slab, four doors | 1.55 s | 0.8–2.2 s |
+
+  Portals: the three foyer doors (to the square), the two house doors (foyer ↔ house), the stage opening
+  (house ↔ stage), the school door, and the music-room doors onto the corridor.
 
 ## 6 · Society
 - **Needs**: fun and social (+, strong on show nights), belief/belonging (+ at festivals), education (school).

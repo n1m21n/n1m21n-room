@@ -34,8 +34,14 @@ export const SPACES = [
     room: { w: 9.3, d: 5.6, h: 3.475, floor: 'wood_floor', ceiling: 'softboard',
       walls: [{ mat: 'glass', area: 5 * 2.2 + 2 * 2.4 }], walls0: 'plaster' } },
   { name: 'school_office', target: [0.4, 0.8], ref: 'small offices: furnished rooms about 0.5 s',
-    room: { w: 5.7, d: 2.8, h: 3.475, floor: 'cement', ceiling: 'softboard', walls0: 'plaster',
+    room: { w: 5.4, d: 2.5, h: 3.475, floor: 'cement', ceiling: 'softboard', walls0: 'plaster',
       extra: [{ mat: 'furniture', area: 4, on: 'cement' }, { mat: 'shelves', area: 3, on: 'cement' }] } },
+  { name: 'school_lobby', target: [0.8, 2.0], ref: 'a bare plaster lobby, slab ceiling: hard, lively (absorption tables)',
+    room: { w: 5.4, d: 3.7, h: 3.475, floor: 'cement', ceiling: 'concrete', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 1.2 * 2.1 + 1 * 2.1 }], extra: [{ mat: 'furniture', area: 0.8, on: 'cement' }] } },
+  { name: 'school_corridor', target: [0.8, 2.2], ref: 'a long hard corridor: lively, the music rooms heard through doors',
+    room: { w: 21.2, d: 1.8, h: 3.475, floor: 'cement', ceiling: 'concrete', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 4 * 1 * 2.1 }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.

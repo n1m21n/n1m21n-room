@@ -35,6 +35,25 @@ function concreteTex(r, tone) {
     }
   });
 }
+// the materials its rooms are chosen for (src/world/spaces.js: look and sound together). Soft-board: 0.6 m tiles of
+// off-white fibre board, pin-holed, on dark T-runners, the school rooms' ceiling of the 1960s-70s
+function softboardTex(r) {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#E8E2D2'; g.fillRect(0, 0, w, h);
+    for (let k = 0; k < 1400; k++) { g.fillStyle = `rgba(90,84,72,${0.25 + r.f() * 0.25})`; g.fillRect(Math.floor(r.f() * w), Math.floor(r.f() * h), 1, 1); }
+    for (let k = 0; k < 3; k++) { const x = r.f() * w, y = r.f() * h, gr = g.createRadialGradient(x, y, 0, x, y, 30 + r.f() * 40); gr.addColorStop(0, 'rgba(150,120,70,0.10)'); gr.addColorStop(1, 'rgba(150,120,70,0)'); g.fillStyle = gr; g.fillRect(0, 0, w, h); }   // old water marks
+    g.fillStyle = '#4A443C'; g.fillRect(0, 0, w, 4); g.fillRect(0, 0, 4, h);   // the T-runners
+  });
+}
+// perforated panels: cream hardboard holed on a 25 mm grid over mineral wool, 1.2 m panels in teak cover strips
+function perfTex() {
+  return canvasTex(256, 256, (g, w, h) => {
+    g.fillStyle = '#D9CDB2'; g.fillRect(0, 0, w, h);
+    g.fillStyle = 'rgba(70,58,44,0.22)';   // faint: from the seats the holes read as a texture, not a grid (a strong grid shimmers)
+    for (let y = 12; y < h - 6; y += 11) for (let x = 12; x < w - 6; x += 11) { g.beginPath(); g.arc(x, y, 1.8, 0, 7); g.fill(); }
+    g.fillStyle = '#6B4A2E'; g.fillRect(0, 0, w, 6); g.fillRect(0, 0, 6, h);
+  });
+}
 // the sign over the doors: Devanagari and Latin on a cream board
 function signTex() {
   return canvasTex(1024, 160, (g, w, h) => {
@@ -100,7 +119,7 @@ function chalkTex() {
 }
 
 export function buildTownHall(seed, { lod = 'full' } = {}) {
-  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [];
+  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [], rooms = [];
   let tgt = solid;                                                      // where the builders put parts: the shell, then (near) the furnishings
   const tone = r.pick(['#BDB8AE', '#C4BEB2', '#B6B2AA']), conc = memo(seed + 'c', () => concreteTex(rng(childSeed(seed, 'thconc')), tone)), CT = 2;
   const brickA = r.pick(['#A9573A', '#B5643F', '#9E5236']), brick = finish('brick', brickA, '#D9CBB4', childSeed(seed, 'thbrick') % 1000);
@@ -240,6 +259,9 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // the wall between foyer and house, its two doors at the top of the foyer stairs, onto the back cross aisle
   const DX0 = 8.8, DX1 = 10.4, DTOP = XLAND + 2.4;
   holed('z', -11, -XI, XI, 0, H1, 0.3, [[-DX1, -DX0, XLAND, DTOP], [DX0, DX1, XLAND, DTOP]], (w, h, d, x, y, z) => S(w, h, d, PLAST, x, y, z, { mat: 'plaster' }));
+  // the house's back wall above the doors is perforated panelling: it takes the echo off the back so the stage does
+  // not hear itself late (hall_house in spaces.js: 21.7 x 6 m)
+  solid.add(at(tiledBox(2 * XI, H1 - DTOP - 0.2, 0.03, memo('perf', perfTex), 1.2, { mat: 'wood', ink: 0.004 }), 0, (DTOP + 0.2 + H1) / 2, -11 + 0.165));
   // the house floor: 19 rows at 0.85, each 0.12 above the one before, the front row 1.0 below the stage. A row's tread
   // is one box from the ground; the back cross aisle at the top meets the doors
   const NR = 19, RP = 0.85, RR = 0.12, Z0 = 6.8, rowY = k => 0.15 + RR * k, rowZ = k => Z0 - RP * k;
@@ -396,13 +418,25 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     for (const [w, h, d, y] of [[1.8, 0.06, 0.4, 0.42], [1.8, 0.4, 0.05, 0.7]]) S(w, h, d, '#6B4A2E', -18.8, FL + y, sz0 + WT + 0.25 + (h > 0.1 ? -0.17 : 0), { mat: 'wood', ink: 0.004 }).userData.noStep = true;
     for (const dx of [-0.75, 0.75]) S(0.06, 0.39, 0.36, '#3A2E26', -18.8 + dx, FL + 0.195, sz0 + WT + 0.25, { ink: false }).userData.noStep = true;
     for (const dx of [-0.45, 0.45]) seats.push([-18.8 + dx, FL, sz0 + WT + 0.25, 0]);
+    // soft-board ceilings, hung just under the slab, in the three rooms and the office (school_* in spaces.js)
+    const sb = memo('softboard', () => softboardTex(rng(childSeed(seed, 'softboard'))));
+    for (const [x0, x1, z0, z1] of [[ix0, cx0, -11, -4], [ix0, cx0, -4, 3], [ix0, cx0, 3, sz1 - WT], [-17, ix1, sz0 + WT, -12.2]])
+      tgt.add(at(tiledBox(x1 - x0 - 0.15, 0.02, z1 - z0 - 0.15, sb, 0.6, { mat: 'plaster', ink: false }), (x0 + x1) / 2, CEIL - 0.015, (z0 + z1) / 2));   // above the tube lights' fittings
     // tube lights, on while the school is open
     for (const [x, z] of [[-18, -7.5], [-18, -0.5], [-18, 5.8], [-14.3, -13.5], [-20, -13.2], [-12.5, -6], [-12.5, 2]]) {
       S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); lights.push({ x, y: CEIL - 0.2, z, kind: 'tube' }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });
     }
   }
   tgt = solid;
+  // the rooms it makes, for the room-sound engine (src/world/spaces.js; the boxes in this frame: x0 y0 z0 x1 y1 z1)
+  rooms.push({ space: 'hall_house', box: [-XI, 0, -11, XI, H1, tz0] }, { space: 'hall_stage', box: [-tw / 2 + 0.3, 0, tz0, tw / 2 - 0.3, TT, tz1 - 0.3] },
+    { space: 'hall_foyer', box: [-XI, 0, fz + 0.6, XI, PL + fh, -11] });
+  { const ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4, FL = PL, CEIL = PL + 3.475;   // the school's rooms, as built in the near block
+    rooms.push({ space: 'school_practice', box: [ix0, FL, -11, cx0, CEIL, -4] }, { space: 'school_practice', box: [ix0, FL, -4, cx0, CEIL, 3] },
+      { space: 'school_dance', box: [ix0, FL, 3, cx0, CEIL, sz1 - WT] }, { space: 'school_office', box: [-17, FL, sz0 + WT, ix1, CEIL, -12.2] },
+      { space: 'school_lobby', box: [ix0, FL, sz0 + WT, -17, CEIL, -11] }, { space: 'school_corridor', box: [cx0, FL, -12.2, ix1, CEIL, sz1 - WT] }); }
   solid.userData.pics = pics; solid.userData.lights = lights;            // the lamps' light after dark (open/lights.js)
+  solid.userData.rooms = rooms;
   return { solid, inside, glow, seats };
 }
 
