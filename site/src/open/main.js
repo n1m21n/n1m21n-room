@@ -908,6 +908,11 @@ function nearOf(x, z) {
   const sea = THREE.MathUtils.clamp(1 - (SHORE_Z - z) / 45, 0, 1), jungle = THREE.MathUtils.clamp((-3.5 * PX - x) / 30 + 0.5, 0, 1);
   return { city: city * (1 - jungle), sea, jungle };
 }
+// plan 13 step 4: how wet the ground is follows the rain, wetting in ~40 s and drying over 4 min after it stops.
+// ?wet=0..1 holds it (tests and sheets)
+const WET = { v: 0, hold: Q.has('wet') ? +Q.get('wet') : null, IN: 40, DRY: 240,
+  tick(dt, rain) { if (this.hold != null) { this.v = this.hold; return this.v; }
+    this.v = rain > this.v ? this.v + (rain - this.v) * Math.min(1, dt / this.IN) : Math.max(rain, this.v - dt / this.DRY); return this.v; } };
 // the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
 function liveRain() {
   const c = society().summary().climate; if (!c) return 0;
@@ -1154,6 +1159,9 @@ function frame() {
   autoQuality(tf0);
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
+  if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
+  shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain);
+  shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
@@ -1317,6 +1325,7 @@ const world = window.world = {
     return { w, h, px };
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
+  wet: WET,
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },

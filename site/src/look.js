@@ -44,7 +44,9 @@ export const shared = {
   uHaze: { value: 0 },
   // plan 13 air: x extinction per metre (blue; red and green scatter less), y height-fog density at uAirY, z its falloff per
   // metre up, w on (0 indoors); uAirSun the sun's colour seen through the air (the sky's glow, so far faces meet the sky)
-  uAir: { value: new THREE.Vector4(0, 0, 0.2, 0) }, uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
+  uAir: { value: new THREE.Vector4(0, 0, 0.2, 0) },
+  uWet: { value: 0 }, uSurf: { value: 1 },   // plan 13 step 4: how wet the open world is (main.js weather: rain wets in ~40 s, dries in 4 min)
+  uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -192,7 +194,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
   uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uHemi;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
-  uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
+  uniform float uWet; uniform float uSurf; uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
@@ -218,6 +220,13 @@ export const toonFrag = /* glsl */`
   }
   // contact: how much of the near hemisphere is filled by things standing taller than this point (top-down height map),
   // sampled on a small ring pushed out along the normal, so a face never darkens itself. 1 = open, down to ~0.45 at a foot
+  // metres of something standing over this point on the height map (0 = open sky: rain falls here, dust is walked off)
+  float coverAbove(vec3 w){
+    if (uHeightP.w <= 0.0) return 0.0;
+    vec2 uv = (w.xz - uHeightP.xy) / (2.0 * uHeightP.z) + 0.5; uv.y = 1.0 - uv.y;
+    if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+    return max(uHeightY.x - texture2D(uHeight, uv).r * uHeightY.y - w.y - 0.05, 0.0);
+  }
   float contact(vec3 w, vec3 n){
     if (uHeightP.w <= 0.0) return 1.0;
     vec2 c = w.xz + n.xz * 0.28; float o = 0.0;
@@ -305,6 +314,7 @@ export const toonFrag = /* glsl */`
     float lumM = dot(base, vec3(0.3, 0.59, 0.11)) - lum0 + uHasMap * lum0 * 0.6;   // relief height: marks, and a map's own tones
     vec3 n = normalize(vN), nb = n;
     vec4 mp = matProps(mi);                          // rough, metal, bump, wear (world/materials.js)
+    float ct = contact(vW, normalize(vN));           // Block D contact term, also the crease dirt below
     if (uReal > 0.0) {
       // wear, in world space so it lines up across parts: grime rising from the ground, rain runs down walls, sun-fade mottle
       float wr = mp.w * uReal, pix = length(fwidth(vW)), wall = 1.0 - smoothstep(0.45, 0.7, abs(n.y));
@@ -314,6 +324,25 @@ export const toonFrag = /* glsl */`
       base = mix(base, base * vec3(0.66, 0.62, 0.58), grime * 0.75 * wr);
       base = mix(base, base * 0.78, run * 0.5 * wr);
       base = mix(base * (1.0 + mott * 0.24 * wr), vec3(dot(base, vec3(0.333))), max(mott, 0.0) * 0.35 * wr);
+      // plan 13 step 4, what lands on a surface and soaks into it, from data every part already has (normal, height above
+      // the ground, the height map's cover, the material's roughness and wear), no textures:
+      //   dust      on faces that look up and stand off the ground (sills, ledges, crate tops, roofs), more under cover,
+      //             washed off by rain; the walked ground stays clean
+      //   chips     paint gone from the raised relief (wear materials only)
+      //   crease    where things meet, the contact term stains the colour too, not only the light
+      //   wet       open faces darken (rough, porous ones most) and turn glossy; puddles lie in the paving's low spots
+      if (uSurf > 0.5) {
+      float cov = coverAbove(vW), up = smoothstep(0.55, 0.9, n.y), hgt = vW.y - uGroundY;
+      float wetK = uWet * (1.0 - smoothstep(0.1, 0.6, cov)) * mix(0.5, 1.0, up);
+      float dust = up * smoothstep(0.25, 0.9, hgt) * smoothstep(0.45, 0.8, n3(vW * 1.3) * 0.7 + 0.3 * smoothstep(0.1, 0.8, cov) + 0.15) * (1.0 - wetK);
+      base = mix(base, mix(base, vec3(0.76, 0.7, 0.6), 0.55), dust * 0.6 * uReal);
+      float chip = smoothstep(0.64, 0.8, n3(vW * 4.0)) * smoothstep(0.0, 0.04, lumM) * mp.w;
+      base = mix(base, base * 1.15 + 0.04, chip * 0.5 * uReal);
+      base = mix(base, base * vec3(0.76, 0.7, 0.62), clamp((1.0 - ct) / 0.55, 0.0, 1.0) * 0.55 * uReal);
+      float pud = wetK * up * (1.0 - smoothstep(0.05, 0.3, hgt)) * smoothstep(0.66 - 0.14 * uWet, 0.72 - 0.12 * uWet, n3(vec3(vW.xz * 0.45, 0.7)));
+      base *= mix(1.0, mix(0.85, 0.55, mp.x), wetK) * (1.0 - pud * 0.25);
+      mp.x = mix(mix(mp.x, 0.14, wetK * 0.85), 0.03, pud);
+      }
       // relief: the marks are the height (dark mortar, pores and furrows sink), plus a slow swell; bumped normal from derivatives
       float h = lumM * 0.03 + n3(vRest * uMatScale * 1.7) * 0.004;
       h *= mp.z * uReal * (1.0 - smoothstep(0.02, 0.08, pix));
@@ -334,7 +363,7 @@ export const toonFrag = /* glsl */`
     vec3 c = mix(shade, base * uSunCol * mix(vec3(1.0), pg, 0.3), lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
     c += uBounce * base * clamp(0.35 - n.y * 0.45, 0.0, 1.0) * (1.0 - lit);
-    c *= contact(vW, n);                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
+    c *= ct;                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
     if (uReal > 0.0) {
       vec3 V = normalize(cameraPosition - vW);
       float rough = mp.x, metal = mp.y, ndv = max(dot(nb, V), 0.0), day = 1.0 - uNight;
