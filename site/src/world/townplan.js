@@ -302,7 +302,7 @@ export function makeTownPlan(seed, opts = {}) {
           G.mark(cx, cz, p.a, F - 0.2, D - 0.2, OCC.lot);
           const tower = Z.towers && rl.chance(Z.towers), site = !village && Z.sites && rl.chance(Z.sites);
           lots.push({ x: cx, z: cz, a: p.a, w: F - 0.2, d: D - 0.2, road: kind, band: b, era: Z.year, ward: village ? 0 : wardOf(cx, cz), floors: site ? 0 : tower ? rl.int(8, 14) : village ? rl.int(1, 2) : rl.int(...Z.floors),
-            use: village ? 'village' : site ? 'site' : tower ? 'tower' : 'home', main: kind === 'spiral' || kind === 'radial' });
+            use: village ? 'village' : site ? 'site' : tower ? 'tower' : 'home', main: kind === 'spiral' || kind === 'radial', side });   // side: the road is at -side * normal (its front faces it)
         }
         i += Math.max(2, Math.round(ok ? F : 3));
       }

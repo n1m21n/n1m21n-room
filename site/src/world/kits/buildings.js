@@ -27,6 +27,7 @@ export const BUILDING_KINDS = {
   walkup: { floors: [3, 5], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', 'study'] },
   block: { floors: [6, 9], units: 2, core: 'mid', roof: 'flat', kinds: ['2bhk', '3bhk', 'study', '2bhk'] },
   tower: { floors: [10, 15], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', 'study'] },              // Punkthochhaus
+  row: { floors: [2, 4], units: 1, core: false, roof: 'flat', kinds: ['1rk'] },                                  // a narrow row house on an old-city lot (one 1RK a floor)
   slab: { floors: [4, 7], units: 2, core: 'mid', sections: [2, 3], roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', '3bhk'] },   // Zeilenbau: stair sections in a row
 };
 // German brutalist: concrete greys (warm to cool), one signal accent at most, dark or anodised frames
@@ -81,8 +82,8 @@ export function planBuilding(seed, opts = {}) {
   const floors = opts.floors ?? r.int(K.floors[0], K.floors[1]);
   const H = q(r.range(2.7, 3.0)), FH = H + SLAB;
   const unitKind = opts.unitKind || r.pick(K.kinds);
-  const hall = unitKind !== '1bhk';
-  const D = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6));
+  const hall = unitKind !== '1bhk' && unitKind !== '1rk';
+  const D0 = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6)), D = opts.D ? q(Math.min(D0, opts.D)) : D0;   // opts.D: a lot's depth caps it
   const party = opts.party || [];                                  // sides built against a neighbour: no windows there
   const coreW = K.core ? q(r.range(2.6, 3.0)) : 0;
   // columns left to right: [unit] / [unit core] / [unit core unit]
@@ -102,7 +103,8 @@ export function planBuilding(seed, opts = {}) {
   cols.forEach((c, i) => {
     if (c.type === 'unit') {
       c.layoutSeed = childSeed(seed, 'col' + i);
-      const u0 = planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed });
+      c.uW = opts.unitW;                                             // a lot's width: the unit is laid out to it
+      const u0 = planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW });
       c.layoutAttempt = u0.attempt; c.W = u0.bbox.x1 - u0.bbox.x0; c.unit0 = u0;
       c.ox = x - u0.bbox.x0; c.oz = -D / 2 - u0.bbox.z0;              // unit coords -> building coords
     } else c.W = coreW;
@@ -161,7 +163,7 @@ function classicFacade(fr, kind, want) {
 export function unitAt(b, f, ci) {
   const c = b.cols[ci];
   if (f === 0) return c.unit0;
-  return planUnit(childSeed(b.seed, `f${f}c${ci}`), { kind: c.unit0.kind, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt });
+  return planUnit(childSeed(b.seed, `f${f}c${ci}`), { kind: c.unit0.kind, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt, W: c.uW });
 }
 
 // ---------------------------------------------------------------------------------------------------------- facade

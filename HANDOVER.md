@@ -12,7 +12,10 @@ open world (`site/world.html`, `site/src/world/`). Everything about it is in `re
 4. `research/open-world/14-town-form.md`: why the town changes (owner: "galis too cluttered, outside too spacious, no squares").
 5a. `research/open-world/16-town-in-world.md`: **the town in the world.** Stage 1 is done (b953b69, `world.html?town=spiral`):
    the town streams into chunks with a painted ground and plain blocks. Off/on picture: `build-cache/review/fundamentals/town-ab.jpg`.
-   It is better from the air and poorer at street level. Next is stage 2 (kit buildings with doors, kerbs, river channels), after the owner's yes.
+   It is better from the air and poorer at street level. Stage 2 is done (owner said yes): kit buildings on town lots (new `row` kind,
+   1RK units), raised walks with kerbs, lamps, street trees, cut river / canal / nalla channels with bridges and river walls.
+   Picture: `build-cache/review/fundamentals/town-ab-stage2.jpg`. Still behind the flag: no people or traffic yet, facility pieces are boxes.
+   Next is 2b (facility kits, enterable doors in rotated lots, far LOD fronts), then stage 3 (life). Regressions not rerun yet.
 5. `research/open-world/15-spiral-town-plan.md`: **the approved design.** Section 10 is the full facility catalogue
    (Mapusa, Chandigarh and Census references, with URDPFI thresholds).
 

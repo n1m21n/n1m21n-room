@@ -9,11 +9,37 @@
 //
 //   world x = plan x;  world z = plan z + dz, so the plan's beach line sits on the old world's beach (BEACH_Z0)
 import * as THREE from 'three';
-import { makeTownPlan, LAND, R_OUT } from '../world/townplan.js';
+import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
 import { rng, childSeed } from '../world/seed.js';
-import { box, at, tiledBox, bake, canvasTex } from '../world/parts.js';
+import { box, at, tiledBox, bake, bakeSteps, canvasTex } from '../world/parts.js';
+import { planBuilding, buildBuilding } from '../world/kits/buildings.js';
+import { STREET_PROPS } from '../world/kits/street.js';
+import { streetAsset } from '../world/assets/street.js';
 
 const FH = 3.1;                                                          // floor to floor (m)
+const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
+// stage 2: a raised walk each side of every road but a gali: a kerb stone at the road's edge, then paving, 0.15 m up
+// (the old street's walk). A lot whose setback is narrower than the walk has its building stepped back to clear it
+const WALK = 1.8, KERB = 0.25, WALK_Y = 0.15, PIECE = 6;
+const inset = L => L.road === 'gali' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
+
+// stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
+// footprint fits the lot, at the plan's floors; a lot too narrow for any is a row house laid out to its width (a 1RK a
+// floor, the old-city pol / row house). Null if not even that fits (the caller puts up a plain block)
+export function lotBuilding(L, seed) {
+  const s = childSeed(seed, 'kit'), fits = b => b.W + 2 * EDGE <= L.w - GAP && b.D + 2 * EDGE <= L.d - 0.1 - inset(L);
+  const D = L.d - 2 * EDGE - 0.2 - inset(L), fl = Math.max(1, L.floors || 1);
+  const tries = fl >= 8 ? ['tower', 'block'] : L.w >= 20.5 ? ['walkup', 'shophouse'] : L.w >= 11.8 ? (fl >= 3 ? ['shophouse', 'house'] : ['house', 'bungalow']) : L.w >= 9 && fl <= 1 ? ['bungalow'] : [];
+  for (const kind of tries) for (let k = 0; k < 3; k++) {
+    try { const b = planBuilding(childSeed(s, kind + k), { kind, floors: kind === 'bungalow' ? 1 : kind === 'house' ? 2 : fl, D }); if (fits(b)) return b; } catch (e) { /* next */ }
+  }
+  const W = Math.floor(Math.min(7.5, L.w - GAP - 2 * EDGE - 0.1) * 10) / 10;            // rooms snap up to 0.1 m: leave that
+  if (W < 3.4) return null;
+  for (let k = 0; k < 8; k++) {
+    try { const b = planBuilding(childSeed(s, 'row' + k), { kind: 'row', floors: Math.min(4, fl), unitW: W, D }); if (fits(b)) return b; } catch (e) { /* next */ }
+  }
+  return null;
+}
 const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
@@ -49,9 +75,31 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (let a = 0, b = J.length - 1; a < J.length; b = a++) if ((J[a][1] > pz) !== (J[b][1] > pz) && x < (J[b][0] - J[a][0]) * (pz - J[a][1]) / (J[b][1] - J[a][1]) + J[a][0]) inside = !inside;
     return inside ? 'jungle' : 'country';
   }
-  // stage 1: the town ground is flat and the river, canal and nalla are only painted (walked over). Cut channels with
-  // banks and bridges are stage 2
-  const ground = () => 0;
+  // stage 2: the river, canal and nalla run in cut channels: the bank slopes from BANK metres outside the water's edge
+  // down to the bed 2 m inside it. Roads cross on bridge decks at street level, so on a road the ground stays 0
+  const DEPTH = { river: 2.4, canal: 1.8, nalla: 1.5 }, BANK = 2.5, waterY = Wt => -0.55;                     // near the top: the low mist (uAir) greys anything deeper
+  function channel(x, z) {
+    const e = idx.get(key(ci(x), cj(z))); if (!e || !e.water.size) return 0;
+    if (e.bank) for (const [ax, az, bx, bz, hw] of e.bank) if (segD2(x, z, ax, az, bx, bz) < hw) return 0;
+    let y = 0;
+    for (const k of e.water) { const Wt = water[k], d = lineD(x, z, Wt.pts) - Wt.w / 2; if (d < BANK) y = Math.min(y, -DEPTH[Wt.kind] * (1 - THREE.MathUtils.smoothstep(d, -2, BANK))); }
+    return y;
+  }
+  // a road that runs along the water (not across it) is on an embankment: the channel stops at its walk's edge and a
+  // parapet runs on the water side. Only a road that crosses it gets a bridge
+  const segD2 = (x, z, ax, az, bx, bz) => { const dx = bx - ax, dz2 = bz - az, l = dx * dx + dz2 * dz2, t = l ? Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz2) / l)) : 0; return Math.hypot(x - ax - dx * t, z - az - dz2 * t); };
+  const embanked = new Set();
+  roads.forEach((R, k) => { for (let m = 1; m < R.pts.length; m++) {
+    const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], mx = (ax + bx) / 2, mz = (az + bz) / 2, len = Math.hypot(bx - ax, bz - az);
+    for (const Wt of water) {
+      if (lineD(mx, mz, Wt.pts) > Wt.w / 2 + R.w / 2 + WALK + BANK + len / 2) continue;
+      let best = Infinity, wt = null; for (let q = 1; q < Wt.pts.length; q++) { const d = segD2(mx, mz, ...Wt.pts[q - 1], ...Wt.pts[q]); if (d < best) { best = d; wt = [Wt.pts[q][0] - Wt.pts[q - 1][0], Wt.pts[q][1] - Wt.pts[q - 1][1]]; } }
+      const wl = Math.hypot(...wt), sin = Math.abs(((bx - ax) * wt[1] - (bz - az) * wt[0]) / (len * wl));
+      if (sin < 0.5 && !embanked.has(k + ',' + m)) { embanked.add(k + ',' + m); const bk = [ax, az, bx, bz, R.w / 2 + WALK];
+        index([[ax, az], [bx, bz]], bk[4] + 1, e2 => (e2.bank ||= []).push(bk)); }
+    } } });
+  const onDeck = (x, z) => { const e = idx.get(key(ci(x), cj(z))); for (const k of e.roads) { const R = roads[k]; if (lineD(x, z, R.pts) < R.w / 2 + (R.kind === 'gali' ? 0.3 : WALK + 0.3)) return true; } return false; };
+  const ground = (x, z) => { const y = channel(x, z); return y < 0 && onDeck(x, z) ? 0 : y; };
   // country and jungle swell only away from the town's villages
   const fade = (x, z) => THREE.MathUtils.smoothstep(fromCentre(x, z) - OUT, 0, 50);
 
@@ -71,7 +119,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
       const rs = [...e.roads].map(k => roads[k]);
-      for (const R of rs) if (R.kind !== 'gali') line(R.pts, R.w + 4.5, '#BDB6A6');              // walks
+      for (const R of rs) if (R.kind !== 'gali') line(R.pts, R.w + 2 * WALK + 0.6, '#B4AC9A');        // walks (the slabs sit on this)
       for (const R of rs) line(R.pts, R.w, R.kind === 'gali' ? '#9C9282' : R.kind === 'lane' ? '#6E6A70' : '#4A4652');
       for (const R of rs) if (['spiral', 'radial', 'highway'].includes(R.kind)) line(R.pts, 0.3, '#F1EEE2', [3, 4]);
     }, false);
@@ -86,6 +134,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     const tex = groundTex(p.i, p.j, lod === 'full' ? 4 : 1.5);
     const gm = tiledBox(PX, 0.1, PZ, tex, 1, { own: true, mat: 'concrete', ink: false }); at(gm, 0, -0.05, 0);
     { const uv = gm.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / PX, uv.getY(k) / PZ); uv.needsUpdate = true; } gm.userData.ownTex = true; gm.userData.phys = 'none'; g.add(gm);   // the floor is groundAt, not a box
+    if (e && e.water.size) {                                  // a chunk with water: the ground is a grid cut down into the channel
+      const step = lod === 'full' ? 1 : 4, pg = new THREE.PlaneGeometry(PX, PZ, Math.round(PX / step), Math.round(PZ / step)); pg.rotateX(-Math.PI / 2);
+      const pos = pg.attributes.position; for (let k = 0; k < pos.count; k++) pos.setY(k, channel(pos.getX(k) + ox, pos.getZ(k) + oz));
+      pg.computeVertexNormals(); gm.geometry.dispose(); gm.geometry = pg; gm.position.y = 0;
+    }
     yield 'townground';
     if (!e) return g;
     for (const L of e.lots) {
@@ -95,6 +148,17 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         for (const [u, v, ww, dd] of [[0, -L.d / 2, L.w, 0.2], [0, L.d / 2, L.w, 0.2], [-L.w / 2, 0, 0.2, L.d], [L.w / 2, 0, 0.2, L.d]]) {
           const cs = Math.cos(L.a), sn = Math.sin(L.a); solid.add(at(box(ww, 0.9, dd, '#B8AE98', { mat: 'concrete', ink: 0.006 }), lx + cs * u - sn * v, 0.45, lz + sn * u + cs * v, ry)); }
         continue;
+      }
+      if (lod === 'full') {                                                             // stage 2: the kit building, its front on the lot's road edge
+        if (!('b' in L)) L.b = lotBuilding(L, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
+        if (L.b) {
+          const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
+          const raw = buildBuilding(b, { interiors: 'none', bake: false });
+          yield 'townkit';
+          const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+          bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
+          continue;
+        }
       }
       const hgt = L.floors * FH, bw = Math.max(2, L.w - 0.4), bd = Math.max(2, L.d - 1.2), col = L.group ? '#E9D9B4' : ERA_WALL[L.band] || '#E4E1D8';
       solid.add(at(tiledBox(bw, hgt, bd, farMat(col), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
@@ -107,7 +171,69 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
       solid.add(at(tiledBox(bw, hgt, bd, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
     }
     yield 'townblocks';
-    if (solid.children.length) { g.add(bake(solid)); solid.traverse(o => o.geometry?.dispose()); }
+    // the walks: pieces at fixed arc length along each road (the same in every chunk), each built by the chunk holding
+    // its middle. A piece inside another road's carriageway is left out, so junctions stay open
+    const props = new THREE.Group();
+    for (const k of e.roads) {
+      const R = roads[k]; if (R.kind === 'gali') continue;
+      const near = [...e.roads].filter(q => q !== k).map(q => roads[q]), lit = R.kind !== 'lane', green = ['spiral', 'radial', 'local'].includes(R.kind);
+      // pieces at fixed arc length: each a chord from the point at n*PIECE to the point at (n+1)*PIECE (a 6 m chord on
+      // the tightest arm sags under 7 cm)
+      const cum = [0]; for (let m = 1; m < R.pts.length; m++) cum.push(cum[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]));
+      const total = cum[cum.length - 1];
+      const ptAt = sv => { let lo = 1, hi = cum.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < sv) lo = md + 1; else hi = md; } const m = lo; const t = (sv - cum[m - 1]) / ((cum[m] - cum[m - 1]) || 1); return [R.pts[m - 1][0] + (R.pts[m][0] - R.pts[m - 1][0]) * t, R.pts[m - 1][1] + (R.pts[m][1] - R.pts[m - 1][1]) * t, m]; };
+      for (let n = 0; n * PIECE < total; n++) {
+        const [ax, az] = ptAt(n * PIECE), [bx, bz] = ptAt(Math.min(total, (n + 1) * PIECE)), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
+        const tx = (bx - ax) / len, tz = (bz - az) / len, a = Math.atan2(tz, tx), pl = len + 0.12, mx = (ax + bx) / 2, mz = (az + bz) / 2, m = ptAt((n + 0.5) * PIECE)[2];
+        if (ci(mx) !== p.i || cj(mz) !== p.j) continue;
+        {
+          for (const side of [1, -1]) {
+            const nx = -tz * side, nz = tx * side, off = o => [mx + nx * (R.w / 2 + o), mz + nz * (R.w / 2 + o)];
+            const [wx, wz] = off(WALK / 2);
+            if (near.some(q => lineD(wx, wz, q.pts) < q.w / 2 + WALK * 0.5)) continue;
+            const wetSide = water.some(Wt => lineD(...off(WALK + 0.5), Wt.pts) < Wt.w / 2 + BANK + 0.5);
+            if (wetSide && !embanked.has(k + ',' + m)) continue;                              // a bridge: no walk
+            const [kx, kz] = off(KERB / 2), [px, pz] = off(KERB + (WALK - KERB) / 2);
+            if (wetSide) { const [qx, qz] = off(WALK - 0.15); solid.add(at(box(pl, 0.8, 0.3, '#D8D2C4', { mat: 'concrete', ink: 0.006 }), qx - ox, WALK_Y + 0.4, qz - oz, -a)); }   // the river wall
+            solid.add(at(box(pl, WALK_Y + 0.03, KERB, '#9A948A', { mat: 'concrete', ink: 0.006 }), kx - ox, (WALK_Y + 0.03) / 2, kz - oz, -a));
+            solid.add(at(box(pl, WALK_Y, WALK - KERB, '#C9B992', { mat: 'paving', ink: 0.004 }), px - ox, WALK_Y / 2, pz - oz, -a));
+            if (lod !== 'full') continue;
+            const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4;
+            if (lit && slot === 0) { const [lx, lz] = off(KERB + 0.35); const L = streetAsset('lamp', r); L.position.set(lx - ox, WALK_Y, lz - oz); L.rotation.y = -a + (side > 0 ? Math.PI : 0); props.add(L); }
+            else if (green && slot === 2 && r.chance(0.8)) { const [tx2, tz2] = off(WALK - 0.7); const T = STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }); T.position.set(tx2 - ox, WALK_Y, tz2 - oz); props.add(T); }
+          }
+        }
+      }
+    }
+    // the water surface (a ground layer: no box, he wades), and a bridge deck with parapets where a road crosses it
+    const wet = new THREE.Group();
+    for (const k of e.water) {
+      const Wt = water[k];
+      for (let m = 1; m < Wt.pts.length; m++) {
+        const [ax, az] = Wt.pts[m - 1], [bx, bz] = Wt.pts[m], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 8);
+        for (let q = 0; q < n; q++) {
+          const mx = ax + (bx - ax) * (q + 0.5) / n, mz = az + (bz - az) * (q + 0.5) / n; if (ci(mx) !== p.i || cj(mz) !== p.j) continue;
+          wet.add(at(box(len / n + 1.5, 0.04, Wt.w + 1.2, Wt.kind === 'nalla' ? '#4E6A5A' : '#3F7590', { mat: 'paint', ink: false }), mx - ox, waterY(Wt), mz - oz, -Math.atan2(bz - az, bx - ax)));
+        }
+      }
+    }
+    for (const k of e.roads) {
+      const R = roads[k], ww = R.w / 2 + (R.kind === 'gali' ? 0.3 : WALK);
+      for (let m = 1; m < R.pts.length; m++) {
+        const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 2), a = Math.atan2(bz - az, bx - ax), tx = (bx - ax) / len, tz = (bz - az) / len;
+        for (let q = 0; q < n; q++) {
+          const mx = ax + (bx - ax) * (q + 0.5) / n, mz = az + (bz - az) * (q + 0.5) / n; if (ci(mx) !== p.i || cj(mz) !== p.j) continue;
+          if (embanked.has(k + ',' + m) || ![...e.water].some(w => lineD(mx, mz, water[w].pts) < water[w].w / 2 + BANK)) continue;
+          const pl = len / n + 0.05;
+          solid.add(at(box(pl, 0.4, 2 * ww, '#6E6A70', { mat: 'concrete', ink: 0.004 }), mx - ox, -0.2, mz - oz, -a));
+          for (const sd of [1, -1]) { const px = mx - tz * sd * (ww - 0.15), pz = mz + tx * sd * (ww - 0.15);
+            solid.add(at(box(pl, 0.95, 0.3, '#D8D2C4', { mat: 'concrete', ink: 0.006 }), px - ox, 0.47, pz - oz, -a)); }
+        }
+      }
+    }
+    if (wet.children.length) { g.add(yield* bakeSteps(wet, { ground: true })); wet.traverse(o => o.isMesh && o.geometry.dispose()); }
+    if (props.children.length) { yield 'townprops'; g.add(yield* bakeSteps(props)); props.traverse(o => o.isMesh && o.geometry.dispose()); }
+    if (solid.children.length) { g.add(yield* bakeSteps(solid)); solid.traverse(o => o.geometry?.dispose()); }
     return g;
   }
   // where to wake up: beside the core square, looking down the first bazaar (radial 0)

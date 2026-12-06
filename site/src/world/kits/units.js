@@ -16,12 +16,15 @@ const q = v => Math.round(v * 10) / 10;
 
 // unit programs by size: back-band rooms left to right get shuffled, the front band is living (+ kitchen)
 const PROGRAMS = {
+  // a 1RK: one room kitchen, the narrow old-city home (pol / row house: slender front, rooms one behind another, kitchen
+  // and bath at the back). [ref] research/open-world/16-town-in-world.md (narrow lots)
+  '1rk': { back: ['kitchen', 'bathroom'], front: ['living'], hall: false },
   '1bhk': { back: ['kitchen', 'bathroom', 'bedroom'], front: ['living'], hall: false },
   '2bhk': { back: ['bedroom', 'bathroom', 'bedroom'], front: ['living', 'kitchen'], hall: true },
   '3bhk': { back: ['bedroom', 'bathroom', 'bedroom', 'bedroom'], front: ['living', 'kitchen'], hall: true },
   'study': { back: ['bedroom', 'bathroom', 'study'], front: ['living', 'kitchen'], hall: true },
 };
-export const UNIT_KINDS = Object.keys(PROGRAMS);
+export const UNIT_KINDS = Object.keys(PROGRAMS).filter(k => k !== '1rk');   // 1rk only when a building asks for it
 const WIDTH = { bedroom: [3.0, 4.0], bathroom: [1.8, 2.5], kitchen: [2.4, 3.2], study: [2.5, 3.1], living: [3.8, 5.6] };
 
 // which wall of rectangle a faces rectangle b across a wall gap, and the shared stretch along it (unit coords)
