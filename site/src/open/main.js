@@ -163,7 +163,7 @@ const SUN_SPREAD = Q.has('nopcss') ? 0 : 0.04;
 const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)
 comp.shafts = SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
 comp.motesObj = makeMotes(); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') ? 0 : 1;   // plan 13 step 5: dust in the sun
-comp.bloom = Q.has('nobloom') ? 0 : 0.35;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
+comp.bloom = Q.has('nobloom') ? 0 : 0.35; shared.uRefl.value = Q.has('norefl') ? 0 : 1;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
 if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
 shared.uHaze.value = 1; shared.uHazeNear.value = AIR_ON ? 100 : 55; shared.uHazeFar.value = AIR_ON ? 215 : 200;
 
@@ -1331,9 +1331,9 @@ const world = window.world = {
   wet: WET,
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
-    const set = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; } }[name];
+    const set = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; } }[name];
     if (!set) return null;
-    const gl = renderer.getContext(), px = new Uint8Array(4), keep = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes }[name], T = [[], []];
+    const gl = renderer.getContext(), px = new Uint8Array(4), keep = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes, refl: shared.uRefl.value }[name], T = [[], []];
     const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
     set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];

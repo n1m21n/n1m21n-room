@@ -45,7 +45,7 @@ export const shared = {
   // plan 13 air: x extinction per metre (blue; red and green scatter less), y height-fog density at uAirY, z its falloff per
   // metre up, w on (0 indoors); uAirSun the sun's colour seen through the air (the sky's glow, so far faces meet the sky)
   uAir: { value: new THREE.Vector4(0, 0, 0.2, 0) },
-  uWet: { value: 0 }, uSurf: { value: 1 },   // plan 13 step 4: how wet the open world is (main.js weather: rain wets in ~40 s, dries in 4 min)
+  uWet: { value: 0 }, uSurf: { value: 1 }, uRefl: { value: 1 },   // plan 13 step 4: how wet the open world is (main.js weather: rain wets in ~40 s, dries in 4 min); step 6 reflections (?norefl)
   uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
@@ -194,7 +194,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
   uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uHemi;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
-  uniform float uWet; uniform float uSurf; uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
+  uniform float uWet; uniform float uSurf; uniform float uRefl; uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
@@ -215,6 +215,21 @@ export const toonFrag = /* glsl */`
       float ndl = clamp((dot(n, L) + 0.2) / 1.2, 0.0, 1.0);
       float cone = C.w > 0.0 ? smoothstep(C.w - 0.35, C.w, L.y) : 1.0;
       acc += C.rgb * (win * win / (1.0 + d2 * 0.25)) * ndl * cone;
+    }
+    return acc;
+  }
+  // plan 13 step 6, reflections A: each lamp mirrored in a smooth face as a lobe around the mirror ray R. On wet ground the
+  // lobe is long in elevation and narrow across (the vertical streak of a lamp on a wet road: ripples tilt the mirror up and
+  // down far more than sideways); on glass (stretch 0) it stays a small round glint
+  vec3 lampRefl(vec3 w, vec3 n, vec3 R, float rough, float stretch){
+    vec3 acc = vec3(0.0), b = cross(n, R); float bl = length(b); b = bl > 1e-4 ? b / bl : vec3(1.0, 0.0, 0.0);
+    float sw = 0.012 + rough * 0.08, sh = mix(sw, 0.12 + rough * 0.5, stretch);
+    for (int i = 0; i < 16; i++) {
+      if (i >= uNL) break;
+      vec4 P = uLP[i], C = uLC[i];
+      vec3 L = P.xyz - w; float d2 = max(dot(L, L), 1e-4); L *= inversesqrt(d2);
+      float da = dot(L, b) / sw, de = (dot(L, n) - dot(R, n)) / sh;
+      acc += C.rgb * 1.6 * exp(-da * da - de * de) * clamp(1.0 - d2 / (9.0 * P.w * P.w), 0.0, 1.0);
     }
     return acc;
   }
@@ -313,6 +328,7 @@ export const toonFrag = /* glsl */`
     if (uMat > 0.5 && !(uHasMap > 0.5 && (mi == 16 || mi == 17))) base = material(base, vRest * uMatScale, normalize(vON));
     float lumM = dot(base, vec3(0.3, 0.59, 0.11)) - lum0 + uHasMap * lum0 * 0.6;   // relief height: marks, and a map's own tones
     vec3 n = normalize(vN), nb = n;
+    float wetR = 0.0;                                // how much of this face is a wet mirror (wet open ground, puddles)
     vec4 mp = matProps(mi);                          // rough, metal, bump, wear (world/materials.js)
     float ct = contact(vW, normalize(vN));           // Block D contact term, also the crease dirt below
     if (uReal > 0.0) {
@@ -342,6 +358,7 @@ export const toonFrag = /* glsl */`
       float pud = wetK * up * (1.0 - smoothstep(0.05, 0.3, hgt)) * smoothstep(0.66 - 0.14 * uWet, 0.72 - 0.12 * uWet, n3(vec3(vW.xz * 0.45, 0.7)));
       base *= mix(1.0, mix(0.85, 0.55, mp.x), wetK) * (1.0 - pud * 0.25);
       mp.x = mix(mix(mp.x, 0.14, wetK * 0.85), 0.03, pud);
+      wetR = max(wetK * up, pud);
       }
       // relief: the marks are the height (dark mortar, pores and furrows sink), plus a slow swell; bumped normal from derivatives
       float h = lumM * 0.03 + n3(vRest * uMatScale * 1.7) * 0.004;
@@ -375,7 +392,14 @@ export const toonFrag = /* glsl */`
       c += mix(uSunCol, uSunCol * base * 1.4, metal) * hl * lit * day * uReal;
       // sky in the surface: Schlick fresnel, stronger on smooth faces (glass, metal, water, glaze)
       float fr = mix(0.04, 0.7, metal) + (1.0 - mix(0.04, 0.7, metal)) * pow(1.0 - ndv, 5.0);
-      c = mix(c, mix(uSkyCol, uSkyCol * base * 2.0, metal) * day + c * 0.3 * uNight, clamp(fr * pow(1.0 - rough, 2.0) * 0.8, 0.0, 0.85) * uReal * uHemi);
+      // plan 13 step 6: the sky by the mirror ray's height (horizon colour low, sky colour high, the sun's glow toward the sun)
+      vec3 skyR = uSkyCol, R = reflect(-V, nb);
+      if (uRefl > 0.5) { float sr = max(dot(R, normalize(uSun)), 0.0);
+        skyR = mix(uHazeCol, uSkyCol, smoothstep(0.0, 0.45, R.y)) + uAirSun * (pow(sr, 24.0) * 0.6 + pow(sr, 6.0) * 0.18); }
+      float frK = clamp(fr * pow(1.0 - rough, 2.0) * 0.8, 0.0, 0.85) * uReal * uHemi;
+      c = mix(c, mix(skyR, skyR * base * 2.0, metal) * day + c * 0.3 * uNight, frK);
+      // lamps in wet ground and glass (they are only sent at night); the streak needs a face that looks up
+      if (uRefl > 0.5 && uNL > 0 && rough < 0.45) c += lampRefl(vW, nb, R, rough, wetR) * (0.05 + fr) * pow(1.0 - rough, 2.0) * mix(0.6, 1.4, wetR) * uReal;
     }
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
