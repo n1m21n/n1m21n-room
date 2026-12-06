@@ -164,7 +164,7 @@ shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 const AIR_ON = Q.has('noair') ? 0 : 1;
 shared.uAirKeep.value = Q.has('nokeep') ? 0 : 0.4;   // far things keep a faint shape through the haze (look.js air)
 // plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
-const SUN_SPREAD = Q.has('nopcss') ? 0 : 0.04;
+const SUN_SPREAD = Q.has('pcss') ? 0.04 : 0;   // owner pick 2026-12-06: the old filter; ?pcss turns contact hardening back on
 const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)
 comp.shafts = SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
 comp.motesObj = makeMotes(); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') ? 0 : 1;   // plan 13 step 5: dust in the sun
