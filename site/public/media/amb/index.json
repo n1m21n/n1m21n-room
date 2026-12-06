@@ -289,5 +289,47 @@
 },
 "room_school": {
 "loop": 11.0
+},
+"room_cell": {
+"loop": 11.0
+},
+"room_clinic": {
+"loop": 11.0
+},
+"room_fans": {
+"loop": 11.0
+},
+"room_glasshouse": {
+"loop": 11.0
+},
+"room_gym": {
+"loop": 11.0
+},
+"room_hush": {
+"loop": 11.0
+},
+"room_kitchen": {
+"loop": 11.0
+},
+"room_machine": {
+"loop": 11.0
+},
+"room_office": {
+"loop": 11.0
+},
+"room_pool": {
+"loop": 11.0
+},
+"room_projector": {
+"loop": 11.0
+},
+"room_relay": {
+"loop": 11.0
+},
+"room_shed": {
+"loop": 11.0
+},
+"room_wet": {
+"loop": 11.0
 }
 }
