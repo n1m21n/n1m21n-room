@@ -13,7 +13,7 @@ import { bake, STEP } from '../world/parts.js';
 import { makeSolids } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
-import { buildBuilding } from '../world/kits/buildings.js';
+import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
@@ -40,6 +40,8 @@ import { society, warmSociety } from '../society/live.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
+if (Q.has('oldbox')) globalThis.__oldBoxes = 1;
+if (Q.has('oldgrip')) globalThis.__oldGrip = 1;                 // A/B: ride arms swung back, no hands on the bars                 // A/B: one box over a heap or a wide welded piece (before plan 12 step 2)
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
 // tests/glitch.mjs can prove each detector catches its kind (see BUGS there)
 const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
@@ -518,7 +520,7 @@ addEventListener('keyup', ev => keys.delete(ev.code));
 addEventListener('blur', () => keys.clear());
 // camera: drag to orbit, wheel to zoom
 const cam = { yaw: Math.PI, pitch: 0.14, dist: 4.3, want: 4.3, target: new THREE.Vector3(), drag: null };
-const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD, x, z), seaY: SEA_Y });   // plan 12: one camera for street, rooms, vehicles
+const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD, x, z), seaY: SEA_Y, oldGlide: Q.has('oldcam') });   // plan 12: one camera for street, rooms, vehicles
 const probes = makeProbes({ THREE, S3, ground: (x, z) => groundAt(WORLD, x, z), shared });   // plan 13 step 1: bounce light (probes.js)
 // rooms only: on the street the probes darkened shade by walls 30-50% and never lifted it (plan 13 section 10, two rounds); ?probes=street brings them back for work
 const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') === 'street';
@@ -557,7 +559,8 @@ function nearestVehicle() {
   return best;
 }
 function doorOf(lot) {                                  // the street door of a building, world coords (core door, or the middle)
-  const b = lot.b, core = b.cols.find(c => c.type === 'core'), cx = core ? (core.x0 + core.x1) / 2 : 0, s = lot.ry ? -1 : 1;
+  const b = lot.b, core = b.cols.find(c => c.type === 'core'), s = lot.ry ? -1 : 1;
+  const cx = core ? (core.x0 + core.x1) / 2 : (lot.doorX ??= streetDoorX(b, lot.shops.map(sh => sh.ci)) ?? 0);   // a home's own entrance, where it really is
   return { x: lot.x + s * cx, z: lot.z + s * (b.z1 + 0.6), core };
 }
 function nearestDoor() {
@@ -688,6 +691,7 @@ function dismount() {
   loose.push({ live }); if (loose.length > 6) { const o = loose.shift(); scene.remove(o.live.g); }
   ride = null; R.rest(); audio.fx('mount');
 }
+const _gripL = new THREE.Vector3(), _gripR = new THREE.Vector3(), _footL = new THREE.Vector3(), _footR = new THREE.Vector3();
 function driveStep(dt) {
   const L0 = ride.live, g = L0.g;
   const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
@@ -720,6 +724,20 @@ function driveStep(dt) {
   if (L0.wheelMesh) L0.wheelMesh.rotation.z = -ride.steer * 2.5;
   if (L0.crank) { if (ride.gas > 0 || Math.abs(ride.v) > 0.3 && thr > 0) ride.crank += ride.v / 0.9 * dt * 1.2; L0.crank.rotation.x = ride.crank; }
   R.ride(L0.ride === 'car' ? 'car' : L0.ride, L0.crank ? ride.crank : 0, ride.steer);
+  if (L0.bars && hero.visible && !Q.has('oldgrip')) {      // hands on the grips: the kit's bar points, turned with the bars
+    const st = L0.steer?.[0] || g;
+    if (!L0.grips) {                                       // once: each bar point in the steered group's frame, bars straight
+      const keep = st.rotation.y; if (st !== g) st.rotation.y = 0; g.updateWorldMatrix(true, true);
+      L0.grips = L0.bars.map(p => st.worldToLocal(g.localToWorld(new THREE.Vector3(...p)))).sort((a, b) => b.x - a.x);   // +x first: his left (he faces +z)
+      st.rotation.y = keep;
+    }
+    g.updateWorldMatrix(true, true);
+    R.grip(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])));
+    // feet: the bicycle's pedals (the crank's second arm is the +x one: his left), else the pegs / floorboard either side
+    if (L0.crank) { const arms = L0.crank.children.filter(o => o.isGroup); if (arms.length === 2) R.plant(arms[1].localToWorld(_footL.set(0.13, -0.17, 0)), arms[0].localToWorld(_footR.set(-0.13, -0.17, 0))); }
+    else if (L0.pegs) { const [, py, pz] = L0.pegs, w = L0.ride === 'scooter' ? 0.12 : 0.2; R.plant(g.localToWorld(_footL.set(w, py, pz)), g.localToWorld(_footR.set(-w, py, pz))); }
+    hero.updateMatrixWorld(true);
+  }
   return { speed: ride.v };
 }
 
@@ -750,11 +768,22 @@ function enter(d, f) {
   const door = doorOf(lot);
   // entry spot: well inside the door (the lobby's middle, short of the stairs), so the camera behind him has room
   const inward = Math.max(1.1, Math.min(2.6, (door.core ? Math.min(4.2, b.D * 0.42) : b.D * 0.5) - 1.0));
-  if (f === 0 && !H.inFromStairs) { H.pos.set(c.p.x + door.x, y0, c.p.z + door.z - s * (0.6 + inward)); H.yaw = s > 0 ? Math.PI : 0; }
+  // the spot: as deep as wanted, stepping back toward the door until his whole body is clear (S3 and the floor's solids)
+  // and the doorway sees him (no partition between: the lens follows him in along that line)
+  const spot = (at, k0, k1) => {
+    const _o = { x: 0, y: 0, z: 0 }, e = at(-0.3), eye = new THREE.Vector3(e.x, y0 + 1.55, e.z), dir = new THREE.Vector3();
+    const clear = q => !S3.pushFlat(q.x, q.z, y0 + 0.08, y0 + 1.7, 0.28, _o) && !solids.some(r => q.x > r[0] - 0.26 && q.x < r[2] + 0.26 && q.z > r[1] - 0.26 && q.z < r[3] + 0.26);
+    const seen = q => { dir.set(q.x - eye.x, 0, q.z - eye.z); const L = dir.length(); dir.divideScalar(L); return !S3.ray(eye, dir, L); };
+    // deep enough that the lens behind him has room (1.5 m), to either side of the door's line if furniture stands on it
+    const deep = Math.min(k0, 1.6);
+    for (const [lo, side] of [[deep, [0, 0.25, -0.25, 0.5, -0.5, 0.75, -0.75, 1, -1, 1.25, -1.25, 1.5, -1.5]], [k1, [0]]]) for (let k = k0; k >= lo; k -= 0.2) for (const l of side) { const q = at(k, l); if (clear(q) && seen(q)) return q; }
+    for (let k = k0; k >= k1; k -= 0.2) { const q = at(k, 0); if (clear(q)) return q; }
+    return at(k1, 0);
+  };
+  if (f === 0 && !H.inFromStairs && !d.shop) { const q = spot((k, l = 0) => ({ x: c.p.x + door.x + s * l, z: c.p.z + door.z - s * (0.6 + k) }), inward, 0.5); H.pos.set(q.x, y0, q.z); H.yaw = s > 0 ? Math.PI : 0; }
   if (f === 0 && d.shop && !H.inFromStairs) {          // as deep as 2.6 m in, stepping back toward the door until he is clear of shelves
-    const sd = shopDoorOf(lot, d.shop), _p = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0 }; let w = null;
-    for (let k = Math.min(2.6, b.D * 0.5); k >= 1.1 && !w; k -= 0.25) { const q = toW(c, lot, sd.bx, sd.front - 0.17 - k); _p.set(q.x, y0 + 0.9, q.z); if (!S3.push(_p, 0.4, _o)) w = q; }
-    w ||= toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
+    const sd = shopDoorOf(lot, d.shop), w = spot((k, l = 0) => toW(c, lot, sd.bx + l, sd.front - 0.17 - k), Math.min(2.6, b.D * 0.5), 0.9);
+    H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
   if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
@@ -900,6 +929,7 @@ function walkStep(dt) {
     else if (H.move === 'box') { const before = Math.floor(H.moveT * 1.2); R.box(H.moveT * 1.2 * Math.PI * 2); if (Math.floor((H.moveT + dt) * 1.2 * 3) !== Math.floor(H.moveT * 1.2 * 3) && before % 1 === 0 && Math.random() < 0.5) audio.fx('punch'); }
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
+    if (BUG !== 'sink' && !Q.has('oldgrip')) { hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }   // pose sheet: a dance foot sank 4 cm (the moves had no ground fit)
   } else {
     R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt);
     if (BUG !== 'sink') { hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }   // plan 11 P1.3: each foot on its own ground (walk sets every leg bone and the root height each frame)
@@ -1345,7 +1375,7 @@ const world = window.world = {
   },
   // run the loop n frames at a fixed step (headless renders are slow; the sim must not skip)
   step(n = 1, dt = 1 / 30, draw = true) { drawFrame = draw; for (let k = 0; k < n; k++) { clock.getDelta = () => dt; frame(); } clock.getDelta = THREE.Clock.prototype.getDelta; drawFrame = true; },
-  K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf, town: TOWN,
+  K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => { const p = planChunk(WORLD, i, j); markOpen(p); return p; }, doorOf,   // marked: tests can ask opens() before a street is built town: TOWN,
   nearestVehicle, nearestDoor, solidsNear, homeHere, groundAt: (x, z) => groundAt(WORLD, x, z),
   look: setLook,
   // plan 13 light probe (tests/light-probe.mjs): this frame drawn in a debug mode (look.js uDbg: 0 picture, 1 albedo, 2 sun

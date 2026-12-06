@@ -11,8 +11,10 @@
 //                        boxes say (glass panes and doorways have none)
 //   lift                 pulled in close, the lens rises (up to the ceiling) so it looks over his shoulder, not at his hair
 //   near plane           whatever is left (a box the cast slipped past) pushes the lens out
-//   glide                on a new context the lens swings behind him (as walking through a door); when the pivot jumps (a door, a floor, getting on or off), the pivot glides there over ~1 s
-//                        instead of cutting; a teleport is a cut
+//   glide                on a new context the lens swings behind him (as walking through a door); when the pivot jumps
+//                        (a door, a floor, getting on or off) the pivot snaps and the drawn lens travels over ~1 s from
+//                        where it was, past his old head and his new one (the way he went), to its new place; a teleport
+//                        is a cut. ?oldcam: the old pivot glide (for the off/on check)
 //   sprint               running on foot adds a little distance and lens width
 //
 //   const rig = makeCamRig({ THREE, camera, S3, ground, seaY });   rig.step(cam, dt, { pivot, ctx, run, ride })
@@ -27,14 +29,24 @@ export const CAM = {
   OUT: 2.2,         // ease-out rate after a pull-in (1/s: ~0.5 s to settle)
   LIFT: 0.25, LIFT_MAX: 0.45,  // rise per metre pulled in, and the most it rises (the aim rises 60% of it: a level look)
   GLIDE: 1.0,       // seconds for the pivot to glide after a jump
+  SWING: 0.3,       // of the glide, the seconds spent swinging onto the line he went along
   JUMP: 0.8,        // a pivot move larger than this in one frame is a jump (door, floor, mount)
 };
 const smooth = t => t * t * (3 - 2 * t);
 
-export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
+export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }) {
   const off = new THREE.Vector3(), rt = new THREE.Vector3(), up = new THREE.Vector3(), piv = new THREE.Vector3(), sh = new THREE.Vector3();
-  const o = new THREE.Vector3(), d = new THREE.Vector3(), push = { x: 0, y: 0, z: 0 }, last = new THREE.Vector3(), from = new THREE.Vector3();
+  const sv = new THREE.Vector3(), o = new THREE.Vector3(), d = new THREE.Vector3(), push = { x: 0, y: 0, z: 0 }, last = new THREE.Vector3(), from = new THREE.Vector3();
   let glide = 0, snap = true, ctx0 = null;
+  // the lens path on a jump: old lens -> old head -> new head -> the lens worked out from the new pivot. The heads are
+  // where he was and is, so the line between them is the way he went (through the doorway, onto the saddle): free space
+  const way = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], aim0 = new THREE.Vector3(), lens = new THREE.Vector3(), aim = new THREE.Vector3();
+  let path = 0, swing = false;
+  function along(pts, s, outv) {                       // the point a share s of the way along a polyline
+    let L = 0; for (let i = 1; i < pts.length; i++) L += pts[i].distanceTo(pts[i - 1]);
+    let u = s * L; for (let i = 1; i < pts.length; i++) { const l = pts[i].distanceTo(pts[i - 1]); if (u <= l || i === pts.length - 1) return outv.copy(pts[i - 1]).lerp(pts[i], l > 1e-6 ? Math.min(1, u / l) : 1); u -= l; }
+    return outv.copy(pts[pts.length - 1]);
+  }
 
   // the first hit along o + d * t (t < far) of the lens-sized cast: the centre ray and four at the lens' edge
   function cast(org, dir, far, r, side, upv) {
@@ -70,8 +82,22 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
       if (cam.pitchT > CAM.GLIDE) cam.pitchT = cam.yawWant = null;
     }
     // the pivot: snaps on a cut, glides on a jump, follows tightly otherwise
-    if (snap) { cam.target.copy(pivot); last.copy(pivot); glide = 0; snap = false; cam.hold = Infinity; }
-    else if (pivot.distanceTo(last) > CAM.JUMP) { from.copy(cam.target); glide = 1e-6; }
+    if (snap) { cam.target.copy(pivot); last.copy(pivot); glide = 0; path = 0; snap = false; cam.hold = Infinity; }
+    else if (!oldGlide && Math.abs(pivot.y - last.y) > 1.5 && Math.hypot(pivot.x - last.x, pivot.z - last.z) < 1) { cam.target.copy(pivot); glide = path = 0; cam.hold = Infinity; }   // a floor by key: a cut, as a lift (walking the stairs never jumps)
+    else if (pivot.distanceTo(last) > CAM.JUMP) {
+      if (oldGlide) { from.copy(cam.target); glide = 1e-6; }
+      else {                                              // the pivot snaps; the drawn lens travels the way he went
+        // on the line he went along, a step back from where he was: the lens swings onto that line first (from the side
+        // a wall would hide him), then follows him through
+        way[0].copy(camera.position); way[2].copy(last); way[3].copy(pivot);
+        way[1].copy(last).sub(pivot).setY(0).normalize().multiplyScalar(Math.min(1.5, camera.position.distanceTo(last))).add(last); way[1].y = Math.max(last.y, camera.position.y);
+        if (S3.ray(last, o.copy(way[1]).sub(last).normalize(), way[1].distanceTo(last))) way[1].copy(last);   // no room behind him: skip it
+        swing = blocks(way[0], pivot);                    // only when a wall stands between the lens and where he is now
+        if (!swing) way[1].copy(way[0]);
+        camera.getWorldDirection(aim0).multiplyScalar(Math.max(0.5, camera.position.distanceTo(last))).add(camera.position);
+        cam.target.copy(pivot); cam.hold = Infinity; path = 1e-6;
+      }
+    }
     last.copy(pivot);
     if (glide > 0) { glide += dt; const s = smooth(Math.min(1, glide / CAM.GLIDE)); cam.target.copy(from).lerp(pivot, s); if (glide >= CAM.GLIDE) glide = 0; }
     else cam.target.lerp(pivot, Math.min(1, dt * 12));
@@ -79,7 +105,8 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
     const sprint = run && ctx === 'street' ? 1 : 0;
     cam.sprint = (cam.sprint || 0) + (sprint - (cam.sprint || 0)) * Math.min(1, dt * 2);
     cam.dist += (cam.want + CAM.sprint.dist * cam.sprint - cam.dist) * Math.min(1, dt * 4);
-    cam.side = (cam.side ?? P.side) + (P.side - (cam.side ?? P.side)) * Math.min(1, dt * 3);
+    const sideGoal = cam.centre ? 0 : P.side;            // a narrow place (an aisle, a corridor): the lens comes in behind him
+    cam.side = (cam.side ?? P.side) + (sideGoal - (cam.side ?? P.side)) * Math.min(1, dt * 3);
     const fov = P.fov + CAM.sprint.fov * cam.sprint;
     if (Math.abs(camera.fov - fov) > 0.05) { camera.fov += (fov - camera.fov) * Math.min(1, dt * 3); camera.updateProjectionMatrix(); }
 
@@ -95,6 +122,13 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
     sh.copy(piv).addScaledVector(rt, side); cam.sideNow = side;
     // the lens: back along off, pulled in by the first hit, easing out again
     let t = cast(sh, off, cam.dist + CAM.R, CAM.R, rt, up);
+    // over the shoulder pulled in hard, but straight behind him there is room: ease the shoulder in (and back out once the
+    // shoulder line has room again)
+    if (P.side > 0.01) {
+      const tc = cast(piv, off, cam.dist + CAM.R, CAM.R, rt, up);
+      if (!cam.centre && t < cam.dist && tc > t + 0.4) cam.centre = true;
+      else if (cam.centre && t >= Math.min(cam.dist, tc) - 0.05 && side < 0.05) { const ts = cast(sv.copy(piv).addScaledVector(rt, P.side), off, cam.dist + CAM.R, CAM.R, rt, up); if (ts >= tc - 0.2) cam.centre = false; }
+    }
     // inside, the lens never leaves the room (glass and doorways have no boxes); while the pivot still glides in through
     // the door it is outside the room, and the lens follows it through the doorway instead of cutting inside
     if (room && sh.x > room.x0 && sh.x < room.x1 && sh.z > room.z0 && sh.z < room.z1) t = Math.min(t, inRoom(sh, off, t, room));
@@ -123,7 +157,16 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
       if (k <= CAM.MIN) camera.position.copy(sh).addScaledVector(off, CAM.MIN);
       cam.hold = Math.max(CAM.MIN, k);
     }
-    d.copy(sh); d.y += aimUp; camera.lookAt(d);
+    d.copy(sh); d.y += aimUp;
+    if (path > 0) {                                       // on the way: along old lens, old head, new head, this lens
+      path += dt; const u = Math.min(1, path / CAM.GLIDE), s = smooth(u), A = swing ? CAM.SWING / CAM.GLIDE : 0;
+      lens.copy(camera.position);
+      if (A > 0 && u < A) along([way[0], way[1]], smooth(u / A), camera.position);                  // first: onto the line he went along
+      else along([way[1], way[2], way[3], lens], smooth((u - A) / (1 - A)), camera.position);   // then through after him
+      aim.copy(aim0).lerp(d, s); d.copy(aim);
+      if (path >= CAM.GLIDE) { path = 0; camera.position.copy(lens); }
+    }
+    camera.lookAt(d);
   }
-  return { step, cut() { snap = true; }, get gliding() { return glide > 0; } };
+  return { step, cut() { snap = true; }, get gliding() { return glide > 0 || path > 0; } };
 }

@@ -21,7 +21,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const DIR = path.resolve(OUT, '../parity/' + arg('out', 'r0')), ONLY = want('only'), on = k => !ONLY.length || ONLY.includes(k);
-const MINUTES = +arg('minutes', '10'), EVENTS = +arg('events', '200'), SEED = arg('seed');
+const MINUTES = +arg('minutes', '10'), EVENTS = +arg('events', '200'), SEED = arg('seed'), EXTRA = arg('q', '');   // --q=oldcam&x: extra page flags (off/on checks on one build)
 
 // ------------------------------------------------------------------------------------------------ courses (in page)
 function installCourses() {
@@ -33,7 +33,7 @@ function installCourses() {
   const city = [], wild = [];
   for (let i = -3; i <= 3; i++) for (let j = -2; j <= 1; j++) { const p = W.plan(i, j); if (p.zone === 'city' && p.st?.lots?.length) city.push(p); else if (p.zone === 'jungle' || p.zone === 'country') wild.push(p); }
   city.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-  const lots = []; for (const p of city) for (const lot of p.st.lots) if (W.doorOf(lot)) lots.push({ p, lot });
+  const lots = []; for (const p of city) for (const lot of p.st.lots) if (W.doorOf(lot) && W.opens(lot)) lots.push({ p, lot });   // plan 12 step 3: open lots only
   const bikes = []; for (const p of city) for (const v of p.vehicles || []) if (['bicycle', 'scooter', 'motorbike'].includes(v.plan.kind)) bikes.push(v);
   const cars = []; for (const p of city) for (const v of p.vehicles || []) if (['hatch', 'sedan', 'taxi', 'van'].includes(v.plan.kind)) cars.push(v);
   const C = window.C = { city, lots, bikes, cars, wild };
@@ -75,7 +75,7 @@ async function boot(ctx, w = 960, h = 600) {
   const page = await ctx.browser.newPage(), errors = [];
   page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
-  await page.goto(ctx.url + `/world.html?test=1&manual=1&hour=10&dpr=1&x=0&z=4.2${SEED ? '&seed=' + SEED : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(ctx.url + `/world.html?test=1&manual=1&hour=10&dpr=1&x=0&z=4.2${SEED ? '&seed=' + SEED : ''}${EXTRA ? '&' + EXTRA : ''}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.world?.ready && window.world.crowdReady, { timeout: 180000 });
   await page.evaluate(installParity); await page.evaluate(installCourses);
   await page.evaluate(() => { world.teleport(0, 4.2, 0); world.step(120, 1 / 30, false); P.calibrate(); });
@@ -112,7 +112,12 @@ async function landing(ctx, R) {
       const box = !W.ride && W.solidsNear(W.H.pos.x, W.H.pos.z).some(s => inRect(W.H.pos.x, W.H.pos.z, s, 0.05));
       let mesh = 0; for (const k of ['soleL', 'soleR', 'hips']) mesh = Math.max(mesh, P.depth(ps[k], list));
       W.step(2, 1 / 30, false);
-      out[kind].push({ bad: box || mesh > 0.03, box, mesh: +mesh.toFixed(3), jump: +before.distanceTo(p).toFixed(2), cam: +camBefore.distanceTo(W.camera.position).toFixed(2), x: +p.x.toFixed(1), z: +p.z.toFixed(1), f: W.inside?.f ?? null });
+      const cam = +camBefore.distanceTo(W.camera.position).toFixed(2);
+      // the second after: each frame, is the lens inside a drawn mesh, and do the walls hide him (chest and head)
+      let lensIn = 0, hidden = 0; const c0 = P.camIn; P.leg = 'trip:' + kind;
+      for (let f = 0; f < 30; f++) { W.step(1, 1 / 30, false); const h0 = P.hidRun; P.probeNow(); if (P.hidRun > h0) hidden++; }
+      lensIn = P.camIn - c0; P.hidRun = 0; const shop = W.inside?.shop?.name || '';
+      out[kind].push({ bad: box || mesh > 0.03, box, mesh: +mesh.toFixed(3), jump: +before.distanceTo(p).toFixed(2), cam, lensIn, hidden, shop, x: +p.x.toFixed(1), z: +p.z.toFixed(1), f: W.inside?.f ?? null });
     };
     const camAt = () => W.camera.position.clone();
 
@@ -133,7 +138,7 @@ async function landing(ctx, R) {
   const res = await page.evaluate(() => LAND.out);
   await page.close();
   const all = [...res.door, ...res.floor, ...res.dismount], bad = all.filter(r => r.bad);
-  const tele = rows => ({ n: rows.length, jumpOver05: rows.filter(r => r.jump > 0.5).length, medJump: rows.map(r => r.jump).sort((a, b) => a - b)[rows.length >> 1] ?? 0, camOver1: rows.filter(r => r.cam > 1).length, medCam: rows.map(r => r.cam).sort((a, b) => a - b)[rows.length >> 1] ?? 0 });
+  const tele = rows => ({ n: rows.length, jumpOver05: rows.filter(r => r.jump > 0.5).length, medJump: rows.map(r => r.jump).sort((a, b) => a - b)[rows.length >> 1] ?? 0, camOver1: rows.filter(r => r.cam > 1).length, lensInFrames: rows.reduce((m, r) => m + (r.lensIn || 0), 0), hiddenFrames: rows.reduce((m, r) => m + (r.hidden || 0), 0), tripsBad: rows.filter(r => r.lensIn || r.hidden > 3).length, badTrips: rows.filter(r => r.lensIn || r.hidden > 3).slice(0, 6).map(r => [r.x, r.z, r.f, r.lensIn, r.hidden, r.shop || '']), medCam: rows.map(r => r.cam).sort((a, b) => a - b)[rows.length >> 1] ?? 0 });
   R.landing = { events: all.length, inside: bad.length, door: res.door.filter(r => r.bad).length + '/' + res.door.length, floor: res.floor.filter(r => r.bad).length + '/' + res.floor.length, dismount: res.dismount.filter(r => r.bad).length + '/' + res.dismount.length, examples: bad.slice(0, 6) };
   R.teleports = { door: tele(res.door), floor: tele(res.floor), mount: tele(res.mount), dismount: tele(res.dismount) };
 }

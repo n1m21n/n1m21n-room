@@ -74,7 +74,7 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
   const col = r.pick([c.accent, c.wood, PAL.white, c.accent2]);
   const hinge = wallToRoom(room, o.wall, o.t0 + 0.02, 0.02);
   if (o.leaf === false) return;                                              // the other side of a unit door: its room owns leaf and frame
-  const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); leaf.rotation.y = hinge.ry - r.range(0.9, 1.4);                            // swings into the room
+  const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); const swing = r.range(0.9, 1.4); leaf.rotation.y = hinge.ry - (o.entrance ? 1.5 : swing);   // swings into the room; the way in (he just came through it) stands wide open, so the lens can follow him
   leaf.add(at(box(w - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (w - 0.04) / 2, 1.025, 0));
   leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { mat: 'metal', ink: 0.003 }), w - 0.14, 1.0, 0.04));
   if (stubbed) return;                                                       // dollhouse: an open gap, no leaf in the way

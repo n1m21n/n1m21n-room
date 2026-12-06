@@ -1,6 +1,7 @@
 // Room layout solver. Pure maths (no three.js) so it can run in tests: given a room size, door, windows and a list of
 // furniture requests, it places each item with seeded choices and hard rules:
-//   - wall items stand with their back to a wall, never across the door or its swing, tall items never block a window
+//   - wall items stand with their back to a wall, never across the door or its swing, tall items never block a window;
+//     inside the way in from outside a foyer stays clear (where you stand on arriving)
 //   - every item keeps its clear zone (the floor you stand on to use it) free of other furniture
 //   - anchored items sit relative to another (coffee table in front of the sofa, nightstands at the bed head ...)
 //   - after each placement every item must still be reachable from the door (grid flood fill); if not, try the next
@@ -49,6 +50,8 @@ export class Plan {
     for (const op of this.openings) if (op.kind === 'door') {     // doorway + swing zone stay clear
       const sw = op.t1 - op.t0;
       this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), DOOR);
+      // the way in from outside: a clear foyer (door + 0.3 m each side, up to 1.8 m deep) where you stand on arriving
+      if (op.entrance) this.mark(wallRect(room, op.wall, op.t0 - 0.3, op.t1 + 0.3, 0, Math.min(1.8, (op.wall === 'N' || op.wall === 'S' ? room.D : room.W) * 0.4)), DOOR);
     }
   }
   cells([x0, z0, x1, z1]) {

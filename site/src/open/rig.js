@@ -188,25 +188,48 @@ export function rig(bones, root, h = 1) {
     },
     // riding: kind = bicycle | scooter | motorbike | car; crank = pedal angle (bicycle), steer in radians
     ride(kind, crank = 0, steer = 0) {
+      const AF = globalThis.__oldGrip ? -1 : 1;              // A/B: the old poses had the arms swung back
       if (kind === 'bicycle') {
         both((sd, sg) => {
           const a = crank + (sg > 0 ? 0 : Math.PI), up = Math.sin(a);                         // pedal height
           set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
-          set('upperarm' + sd, -0.95 + sg * steer * 0.4, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2);
+          set('upperarm' + sd, AF * 0.95 + sg * steer * 0.4, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2);
         });
         set('hips', 0.0, 0, 0); set('spine', 0.35, -steer * 0.2, 0); set('chest', 0.12); set('neck', -0.3); set('head', -0.15, steer * 0.5, 0);
       } else if (kind === 'car') {
-        both((sd, sg) => { set('thigh' + sd, 1.45); set('shin' + sd, -1.1); set('foot' + sd, 0.1); set('upperarm' + sd, -1.0 + sg * steer * 0.5, 0, sg * 0.25); set('forearm' + sd, 0.9); set('hand' + sd, 0); });
+        both((sd, sg) => { set('thigh' + sd, 1.45); set('shin' + sd, -1.1); set('foot' + sd, 0.1); set('upperarm' + sd, AF * 1.0 + sg * steer * 0.5, 0, sg * 0.25); set('forearm' + sd, 0.9); set('hand' + sd, 0); });
         set('spine', -0.05); set('chest', 0); set('neck', 0); set('head', 0, steer * 0.6, 0);
       } else {
         const sc = kind === 'scooter';
         both((sd, sg) => {
-          set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * 0.12); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
-          set('upperarm' + sd, -1.0 + sg * steer * 0.4, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2);
+          set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * (sc || globalThis.__oldGrip ? 0.12 : 0.24)); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
+          set('upperarm' + sd, AF * 1.0 + sg * steer * 0.4, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2);
         });
         set('spine', sc ? 0.05 : 0.3, -steer * 0.2, 0); set('chest', sc ? 0 : 0.1); set('neck', sc ? 0 : -0.25); set('head', sc ? 0 : -0.1, steer * 0.5, 0);
       }
       root.position.y = 0;
+    },
+    // hands on the bars (plan 11 shot 4): world targets for the left and right hand; the back leans forward first while a
+    // bar is out of the arm's reach (shoulder to target over 0.95 of the arm), then each arm reaches with the 2-bone IK
+    grip(tL, tR) {
+      const arm = sd => { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd) return null;
+        u.getWorldPosition(_a); f.getWorldPosition(_b); hd.getWorldPosition(_f); return { u, f, hd, L: _a.distanceTo(_b) + _b.distanceTo(_f) }; };
+      root.updateWorldMatrix(true, true);
+      for (let i = 0; i < 8; i++) {
+        let far = 0;
+        both(sd => { const a = arm(sd), t = sd === 'L' ? tL : tR; if (!a || !t) return; a.u.getWorldPosition(_a); far = Math.max(far, _a.distanceTo(t) - a.L * 0.95); });
+        if (far <= 0) break; more('spine', 0.08); more('chest', 0.04); root.updateWorldMatrix(true, true);
+      }
+      both(sd => { const a = arm(sd), t = sd === 'L' ? tL : tR; if (a && t) reach2(a.u, a.f, a.hd, t); });
+    },
+    // feet on the pegs or pedals: world targets for each sole; the ankle goes that high above it (2-bone IK, knee forward)
+    plant(tL, tR) {
+      const k = ankleH(); root.updateWorldMatrix(true, true);
+      both(sd => { const t = sd === 'L' ? tL : tR, th = bones['thigh' + sd], sh = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !th || !sh || !f) return;
+        _t.copy(t); _t.y += k; const aim = _t.clone(); reach2(th, sh, f, aim);
+        if (soleOff[sd]) for (let i = 0; i < 3; i++) {             // the foot is turned: aim the sole (not the ankle) at the target
+          f.updateWorldMatrix(true, false); f.localToWorld(_f.copy(soleOff[sd])); _f.subVectors(t, _f); if (_f.lengthSq() < 1e-4) break;
+          aim.add(_f); reach2(th, sh, f, aim); } });
     },
     sit() {
       both((sd) => { set('thigh' + sd, 1.5); set('shin' + sd, -1.45); set('foot' + sd, -0.1); set('upperarm' + sd, -0.2); set('forearm' + sd, 0.6); });

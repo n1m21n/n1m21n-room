@@ -180,6 +180,10 @@ function openingOnSide(b, sd, c, rect, o) {
   const a = sd.T(...pt(o.t0)), e = sd.T(...pt(o.t1));
   return { t0: Math.min(a, e), t1: Math.max(a, e), y0: o.y0, y1: o.y1, kind: o.kind };
 }
+// the street door's x (building frame): the core's door, or the street-side entrance of a home without one; null if none
+export function streetDoorX(b, shopCols = []) {
+  const h = holes(b, 'S', 0, shopCols).find(o => o.kind === 'door'); return h ? side(b, 'S').P((h.t0 + h.t1) / 2, 0).x : null;
+}
 // every hole in side s on a floor: unit windows (same every floor) and the core's door / stair windows
 function holes(b, s, f, shopCols = []) {
   const sd = side(b, s), out = [];
@@ -219,6 +223,13 @@ function strip(grp, sd, len, y0, y1, hs, fin, depth, o, opt = {}) {
   piece(s, len, y0, y1);
 }
 
+// the street door's leaf: shut from the street; built for the inside (he just came through it) it stands open into the
+// lobby, so the lens can follow him in through the doorway
+function streetLeaf(g, w, h, F, inner, pull) {
+  const lf = new THREE.Group(); lf.position.set(-w / 2 + 0.03, 0, -T / 2); lf.rotation.y = inner ? 1.45 : 0; g.add(lf);
+  lf.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), (w - 0.06) / 2, h.y1 / 2, 0));
+  if (pull) lf.add(at(box(0.08, 0.3, 0.03, PAL.ink, { mat: 'metal', ink: 0.003 }), w * 0.8 - 0.03, 1.05, 0.05));
+}
 function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;
   const g = new THREE.Group(), p = sd.P(mid, 0); g.position.set(p.x, y, p.z); g.rotation.y = sd.ry; grp.add(g);
@@ -226,8 +237,9 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   if (F.style === 'brutalist') return brutWindow(g, b, h, F, f, inner);
   if (h.kind === 'door') {                                              // the street door of the stair core, with a canopy
     if (!inner || h.core) {                                            // a flat's own door: its room builds the leaf
-      g.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), 0, h.y1 / 2, -T / 2));
-      g.add(at(box(0.08, 0.3, 0.03, PAL.ink, { mat: 'metal', ink: 0.003 }), w * 0.3, 1.05, -T / 2 + 0.05));
+      // from the street it is shut; built for the inside (he just came through it) it stands open into the lobby, so the
+      // lens can follow him in through the doorway
+      streetLeaf(g, w, h, F, inner, true);
     }
     for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y1 / 2, 0.08, h.y1], [w / 2 + 0.04, h.y1 / 2, 0.08, h.y1]])
       g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
@@ -275,7 +287,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
 function brutWindow(g, b, h, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, o = SKIN, R = F.reveal, k = 0.16, C = F.trim;
   if (h.kind === 'door') {
-    if (!inner || h.core) g.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), 0, h.y1 / 2, -T / 2));
+    if (!inner || h.core) streetLeaf(g, w, h, F, inner, false);
     for (const sx of [-1, 1]) g.add(at(box(k, h.y1, R, C, { mat: 'concrete', ink: 0.006 }), sx * (w / 2 + k / 2), h.y1 / 2, o + R / 2));
     g.add(at(box(w + 1.8, 0.28, 1.5, C, { mat: 'concrete', ink: 0.01 }), 0, h.y1 + 0.14, o + 0.75));
     g.add(at(box(w + 0.6, 0.15, 0.9, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.45));

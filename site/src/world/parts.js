@@ -129,12 +129,28 @@ function geoBoxes(geo) {
   if (b.isEmpty()) { GEO_BOXES.set(geo, r); return r; }
   const aabb = (x0, y0, z0, x1, y1, z1) => r.push((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2, (x1 - x0) / 2, 0, 0, 0, (y1 - y0) / 2, 0, 0, 0, (z1 - z0) / 2);
   const P = geo.attributes.position, big = Math.max(b.max.x - b.min.x, b.max.y - b.min.y, b.max.z - b.min.z);
+  // a heap of grains (a shop's goods, a fruit pile) or one wide piece (a shelf frame welded through a whole shop): boxed
+  // per 0.75 m cell, the triangles' bounds in each, so the aisles between stay open (one box over all of it filled the shop)
+  const I = geo.index, tri = I ? I.count : (P ? P.count : 0);
+  const cells = (keep) => {
+    const G = 0.75, cell = new Map(), v = [0, 0, 0];
+    for (let t = 0; t + 2 < tri; t += 3) {
+      if (keep && !keep.has(keep.f(keep.id[I ? I.getX(t) : t]))) continue;
+      let lx = Infinity, ly = Infinity, lz = Infinity, hx = -Infinity, hy = -Infinity, hz = -Infinity;
+      for (let c = 0; c < 3; c++) { const i = I ? I.getX(t + c) : t + c; v[0] = P.getX(i); v[1] = P.getY(i); v[2] = P.getZ(i);
+        lx = Math.min(lx, v[0]); ly = Math.min(ly, v[1]); lz = Math.min(lz, v[2]); hx = Math.max(hx, v[0]); hy = Math.max(hy, v[1]); hz = Math.max(hz, v[2]); }
+      const k = Math.floor((lx + hx) / 2 / G) + ',' + Math.floor((lz + hz) / 2 / G) + ',' + Math.floor((ly + hy) / 2 / G);
+      const q = cell.get(k); if (!q) cell.set(k, [lx, ly, lz, hx, hy, hz]);
+      else { q[0] = Math.min(q[0], lx); q[1] = Math.min(q[1], ly); q[2] = Math.min(q[2], lz); q[3] = Math.max(q[3], hx); q[4] = Math.max(q[4], hy); q[5] = Math.max(q[5], hz); }
+    }
+    for (const q of cell.values()) aabb(...q);
+  };
+  if (P && P.count > 60000 && !PRIM.test(geo.type) && big >= 0.8 && !globalThis.__oldBoxes) { cells(null); GEO_BOXES.set(geo, r); return r; }
   if (PRIM.test(geo.type) || big < 0.8 || !P || P.count > 60000) { aabb(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); GEO_BOXES.set(geo, r); return r; }
   // weld by position, union the corners of every triangle
   const n = P.count, id = new Int32Array(n), weld = new Map(), up = [];
   const find = a => { while (up[a] !== a) a = up[a] = up[up[a]]; return a; };
   for (let i = 0; i < n; i++) { const k = Math.round(P.getX(i) * 500) + ',' + Math.round(P.getY(i) * 500) + ',' + Math.round(P.getZ(i) * 500); let w = weld.get(k); if (w === undefined) { w = up.length; up.push(w); weld.set(k, w); } id[i] = w; }
-  const I = geo.index, tri = I ? I.count : n;
   for (let t = 0; t + 2 < tri; t += 3) { const a = find(id[I ? I.getX(t) : t]); for (let c = 1; c < 3; c++) { const e = find(id[I ? I.getX(t + c) : t + c]); if (e !== a) up[e] = a; } }
   // per piece: mean and covariance over its welded corners
   const comp = new Map(), seen = new Uint8Array(up.length), V = [];
@@ -144,16 +160,19 @@ function geoBoxes(geo) {
     const x = P.getX(i), y = P.getY(i), z = P.getZ(i), S = c.s; c.k++; c.v.push(x, y, z);
     S[0] += x; S[1] += y; S[2] += z; S[3] += x * x; S[4] += y * y; S[5] += z * z; S[6] += x * y; S[7] += x * z; S[8] += y * z;
   }
-  if (comp.size > 400) { aabb(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); GEO_BOXES.set(geo, r); return r; }   // a heap of grains: one box
-  for (const c of comp.values()) {
+  if (comp.size > 400) { if (globalThis.__oldBoxes) aabb(b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z); else cells(null); GEO_BOXES.set(geo, r); return r; }
+  const wide = new Set();
+  for (const [root, c] of comp) {
     const S = c.s, k = c.k, mx = S[0] / k, my = S[1] / k, mz = S[2] / k;
     const C = [S[3] / k - mx * mx, S[6] / k - mx * my, S[7] / k - mx * mz, S[6] / k - mx * my, S[4] / k - my * my, S[8] / k - my * mz, S[7] / k - mx * mz, S[8] / k - my * mz, S[5] / k - mz * mz];
     const E = eigen3(C), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
     for (let i = 0; i < c.v.length; i += 3) for (let a = 0; a < 3; a++) { const d = (c.v[i] - mx) * E[a * 3] + (c.v[i + 1] - my) * E[a * 3 + 1] + (c.v[i + 2] - mz) * E[a * 3 + 2]; if (d < lo[a]) lo[a] = d; if (d > hi[a]) hi[a] = d; }
+    if (!globalThis.__oldBoxes && [0, 1, 2].filter(a => hi[a] - lo[a] > 1.5).length >= 2 && c.k > 24) { wide.add(root); continue; }   // wide and built (not a slab): cells
     let cx = mx, cy = my, cz = mz; const ax = [];
     for (let a = 0; a < 3; a++) { const mid = (lo[a] + hi[a]) / 2, h = (hi[a] - lo[a]) / 2; cx += E[a * 3] * mid; cy += E[a * 3 + 1] * mid; cz += E[a * 3 + 2] * mid; ax.push(E[a * 3] * h, E[a * 3 + 1] * h, E[a * 3 + 2] * h); }
     r.push(cx, cy, cz, ...ax);
   }
+  if (wide.size) { wide.f = find; wide.id = id; cells(wide); }
   GEO_BOXES.set(geo, r); return r;
 }
 // unit eigenvectors of a symmetric 3x3 (Jacobi), as rows; axis-snapped when the piece is already square to its frame
