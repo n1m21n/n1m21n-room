@@ -471,9 +471,11 @@ export function makeMindLOD({
   }
 
   let stepIdx = 0;
+  let moved = false;
   function step(dtSec = 1, { px = 0, pz = 0, stepEncountersFlag = true } = {}) {
     stepIdx++;
     simSec += dtSec;
+    if (moved) { rebuildCoarseIndex(); moved = false; }   // setPosition moved someone: the index must see it before updateLOD
     const dtMin = dtSec; // 1 real second = 1 sim minute in open world (open/life.js)
     simMin += dtMin;
 
@@ -507,6 +509,7 @@ export function makeMindLOD({
     if (id < 0 || id >= N) return;
     x[id] = nx;
     z[id] = nz;
+    moved = true;
     const p = liteMap.get(id);
     if (p) { p.x = nx; p.z = nz; }
   }
@@ -525,8 +528,25 @@ export function makeMindLOD({
     }
   }
 
+  // one citizen's state for the UI (person card, thoughts): from the live lite mind if near, else the typed arrays
+  function getState(id) {
+    if (!(id >= 0 && id < N)) return null;
+    const off = id * NUM_MOTIVES, m = {};
+    for (let k = 0; k < NUM_MOTIVES; k++) m[MOTIVE_KEYS[k]] = motives[off + k];
+    let worst = MOTIVE_KEYS[0];
+    for (const k of MOTIVE_KEYS) if (m[k] < m[worst]) worst = k;
+    const p = liteMap.get(id);
+    return {
+      tier: tier[id], emotion: p?.emotion || EMOTION_NAMES_27[emotion[id]] || 'neutral', motives: m, worstMotive: worst,
+      mood: { valence: mood[id * 3], arousal: mood[id * 3 + 1], stress: mood[id * 3 + 2] },
+      econ: { stress: econ[id * 3], hunger: econ[id * 3 + 1], cold: econ[id * 3 + 2] },
+      mem: p?.memory || memStore.get(id) || [],
+    };
+  }
+
   return {
     count: N,
+    getState,
     tier,
     x,
     z,

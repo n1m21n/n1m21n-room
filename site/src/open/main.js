@@ -95,8 +95,9 @@ addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
 makeJukebox();                                                     // owner's playlist (needs public/media/playlist/list.json)
 const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
-const mindLOD = makeMindLOD({ seed: WORLD, pop: Math.max(300, TOWN.people.length) });
+const mindLOD = makeMindLOD({ townSeed: WORLD, count: Math.max(300, TOWN.people.length) });   // ids are TOWN.people indices
 const thoughtBank = makeThoughtBank({ seed: WORLD });
+let mindT = 0;
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -1266,7 +1267,7 @@ function personInfo(pid) {
     home = `${h.owns ? 'owns' : 'rents'} a flat, ${where}, ${floorName(f)}`;
   }
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
-  const st = mindLOD.getState?.(pid % mindLOD.pop);
+  const st = mindLOD.getState(pid % mindLOD.count);
   const emotion = st?.emotion || null;
   const thought = st ? thoughtBank.say({ id: pid, archetype: q.occ || 'resident', emotion: emotion || 'calm', worstMotive: st.worstMotive || 'social', place: 'street', recentMem: st.mem?.[0]?.kind || null, econStress: st.econ?.stress || 0 }) : null;
   return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
@@ -1391,11 +1392,12 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
-  const activeAgents = [];
-  for (const c of chunks.values()) for (const n of c.people?.people || []) {
-    if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); activeAgents.push({ id: n.pid % mindLOD.pop, x: _v.x, z: _v.z, place: c.p.zone || 'street' }); }
+  // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
+  mindT += dt;
+  if (mindT >= 0.25) {
+    for (const c of chunks.values()) for (const n of c.people?.people || []) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
+    mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
-  if (activeAgents.length) mindLOD.step({ x: focus.x, z: focus.z, simMin: day * 1440 + hour * 60, dt, agents: activeAgents });
   if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
