@@ -103,6 +103,7 @@ not started. Status today: homes have kit buildings (stage 2) but no card; every
 | water works, hill / ward water tanks, sewage pumping station, sewage treatment plant, public toilet, substation, petrol pump, waste collection point, dump and recycling yard | utility | | | | | | | | | | | | | | | | | | |
 | weekly market (haat), covered market, kirana, mandi and cold storage, slaughterhouse, fish landing, hotel, industrial estate | market | | | | | | | | | | | | | | | | | | |
 | tot lot, ward park, playing field, stadium, pool / gym / hall, maidan, botanical garden | play | | | | | | | | | | | | | | | | | | |
+| town hall (auditorium, music and dance school) | culture | [card](objects/town-hall.md), plan 2.76 | | | | | | | | | | | | | | | | | |
 | hill temple, place of worship, community hall, cinema, town hall, old age home, orphanage, women's hostel, cremation ground, cemetery, dhobi ghat | culture | | | | | | | | | | | | | | | | | | |
 | bus stand, interstate bus stand, auto stand, parking, railway station, goods yard, bus depot, tram depot, jetty and boatyard | transport | | | | | | | | | | | | | | | | | | |
 | streets: roads, walks, kerbs, lamps, trees, river channel, bridges, river walls | ground | | ~ | ✓ | ~ | | | | ✓ | | | | ✓ | | | | | | |
