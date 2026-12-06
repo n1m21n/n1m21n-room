@@ -126,7 +126,9 @@ P[3] = { s: null, ev: 'needs review' };
 { // 9 life: S5 people in the building: staff and visitors come and go without sticking, a seated house for shows
   const O = fresh(path.join(REV, 'occupancy', 'occupancy.json'))?.greybox, house = (U.house || []).length;
   const ok = O && O.arrived > 0 && O.arrived === O.left && !O.stuck && !O.ghosted && !O.outAtClose;
-  P[9] = { s: ok && house ? 2 : ok ? 1 : 0, ev: O ? `grey box day: ${O.arrived} arrived, ${O.left} left, stuck ${O.stuck}, ghosted ${O.ghosted}, left inside at close ${O.outAtClose}, staff up to ${O.staffMax}; house seats ${house}` : 'no fresh occupancy run', cap: 'the town hall itself peopled in the world (occupancy-browser on the hall, wave 2)' };
+  const Bw = fresh(path.join(REV, 'occupancy', 'browser.json'))?.hall || [], show = Bw.filter(x => x.event), seated = Math.max(0, ...show.map(x => x.seated || 0)), bstuck = Bw.some(x => x.stats?.stuck);
+  const inGame = show.length && seated >= 100 && !bstuck && Bw.some(x => x.staff > 0);
+  P[9] = { s: ok && house && inGame ? 3 : ok && house ? 2 : ok ? 1 : 0, ev2: Bw.length ? `in the game on a show night: up to ${seated} seated, staff ${Math.max(0, ...Bw.map(x => x.staff || 0))}, stuck ${bstuck ? 'yes' : 0}` : 'no fresh hall run in the game', ev: O ? `grey box day: ${O.arrived} arrived, ${O.left} left, stuck ${O.stuck}, ghosted ${O.ghosted}, left inside at close ${O.outAtClose}, staff up to ${O.staffMax}; house seats ${house}` : 'no fresh occupancy run', cap: 'the town hall itself peopled in the world (occupancy-browser on the hall, wave 2)' };
 }
 { // 10 systems: one declaration gives collision, light, acoustics, sign (map icon and uses wait on S2/S7)
   const has = { rooms: rooms.length > 0, portals: portals.length > 0, lights: (U.lights || []).length > 0, sign: !!U.sign, hours: H.TYPES.includes(T.facility), people: (U.house || []).length > 0 || !!U.facility, uses: (U.use || []).length > 0 };
@@ -142,8 +144,10 @@ P[3] = { s: null, ev: 'needs review' };
 }
 { // 12 performance: section 10 budget per interior on the low tier: <= 150 draws, <= 150k triangles
   const r = runs[0], ok = r.draws <= 150 && r.tris <= 150000;
-  const I = fresh(path.join(REV, 'interiors', 'interiors.json'))?.[T.interiors], sliced = I && I.p99 <= 4;
-  P[12] = { s: ok ? (sliced ? 3 : 2) : r.tris <= 150000 ? 1 : 0, ev2: I ? `time-sliced inside build: p99 frame ${I.p99} ms (budget 4), worst ${I.maxFrameMs} ms, builds ${I.buildMs?.join('/')} ms over frames` : 'no fresh interiors run', ev: `draws ${r.draws} (budget 150), triangles ${r.tris} (budget 150k), build ${Math.max(...runs.map(x => x.ms))} ms in one go`, cap: 'S1 time-sliced build (<= 4 ms a frame) and frame time inside on the low tier' };
+  // the real game on the low tier (interiors-browser) rules; the node replay's p99 (interiors.mjs) is noisy under load
+  const G = fresh(path.join(REV, 'interiors', 'interiors-browser-low.json')), I = fresh(path.join(REV, 'interiors', 'interiors.json'))?.[T.interiors];
+  const sliced = G ? G.ok && G.slices?.over4 === 0 && G.away?.freed >= 1 : I && I.p99 <= 4;
+  P[12] = { s: ok ? (sliced ? 3 : 2) : r.tris <= 150000 ? 1 : 0, ev2: G ? `in the game (low tier): inside built in ${G.slices.n} slices, worst ${G.slices.max} ms, ${G.slices.over4} over 4 ms, freed past 60 m ${G.away.freed ? 'yes' : 'no'}` : I ? `node replay: p99 frame ${I.p99} ms (budget 4)` : 'no fresh interiors run', ev: `draws ${r.draws} (budget 150), triangles ${r.tris} (budget 150k), build ${Math.max(...runs.map(x => x.ms))} ms in one go`, cap: 'S1 time-sliced build (<= 4 ms a frame) and frame time inside on the low tier' };
 }
 P[13] = { s: null, ev: 'needs review' };
 P[14] = { s: null, ev: 'needs review' };
