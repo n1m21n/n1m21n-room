@@ -526,6 +526,8 @@ const compFrag = /* glsl */`
   uniform sampler2D tFill; uniform sampler2D tInk; uniform vec2 uRes; uniform float uSeed; uniform vec2 uOff;
   uniform vec3 uPaper; uniform vec3 uInk; uniform float uCoverage; uniform float uGrain;
   uniform float uExposure; uniform float uTone; uniform float uInkOn;
+  uniform sampler2D tShaft; uniform float uShaftK; uniform vec3 uShaftCol;   // plan 13 step 5: sun in the dust (half-res pass)
+  uniform sampler2D tBloom; uniform float uBloomK;   // plan 13 step 5: bloom with halation (warm, red-weighted), from the mip chain
   varying vec2 vUv;
   // Block D (part E): exposure, then a gentle filmic shoulder: everything under 0.9 stays as drawn (white walls lose < 2%),
   // brighter values (sun highlights, glaze, an opened-up exposure) roll off smoothly with slope 1 at the knee, and the
@@ -546,6 +548,14 @@ const compFrag = /* glsl */`
     vec2 wob = (vec2(vnoise(g / 23.0), vnoise(g / 23.0 + 17.3)) - 0.5) * 5.0 * uPaint * px * (uRes.y / 900.0);
     vec2 fuv = vUv - uOff * px + wob;
     vec4 F = texture2D(tFill, fuv);                          // misregistered colour plate
+    if (uShaftK > 0.0) {                                     // the half-res march, softened by a 5-tap tent
+      // lit air glows, air in shadow loses the glow the haze already gave it: beams by contrast, not a wash
+      vec2 hp = 2.0 * px; vec2 sh = texture2D(tShaft, fuv).rg * 0.4;
+      sh += (texture2D(tShaft, fuv + vec2(hp.x, hp.y)).rg + texture2D(tShaft, fuv + vec2(-hp.x, hp.y)).rg + texture2D(tShaft, fuv + vec2(hp.x, -hp.y)).rg + texture2D(tShaft, fuv - hp).rg) * 0.15;
+      float b = (sh.x - 0.55 * sh.y) * uShaftK;
+      F.rgb = max(F.rgb + uShaftCol * clamp(b, -0.12, 0.22) * F.a, F.rgb * 0.8);
+    }
+    if (uBloomK > 0.0) F.rgb += texture2D(tBloom, vUv).rgb * vec3(1.0, 0.62, 0.45) * uBloomK;   // film: red spreads furthest
     F.rgb = tone(F.rgb);
     float K = texture2D(tInk, vUv + wob * 0.6).r;
     float mott = vnoise(g / 7.0) * 0.6 + vnoise(g / 31.0) * 0.4;   // fine tooth + soft ink coverage
@@ -569,10 +579,99 @@ const compFrag = /* glsl */`
     gl_FragColor = vec4(c, 1.0);
   }`;
 
+// plan 13 step 5: sun shafts. Each half-res pixel marches its view ray (to the depth behind it, at most 40 m: the shadow
+// map's reach) in 12 dithered steps through the sun shadow map; sunlit air adds dust in-scatter and shadowed air takes some back, thickest near the ground and in
+// front of the sun (Henyey-Greenstein, g 0.45). The compositor softens it and adds it in sun colour before the tone curve.
+const shaftFrag = /* glsl */`
+  uniform sampler2D tDepth; uniform mat4 uInvVP; uniform vec3 uCam; uniform vec2 uRes;
+  uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec3 uKeyDir; uniform float uGroundY;
+  varying vec2 vUv;
+  void main(){
+    float d = texture2D(tDepth, vUv).r;
+    vec4 h = uInvVP * vec4(vUv * 2.0 - 1.0, d * 2.0 - 1.0, 1.0); vec3 w = h.xyz / h.w;
+    vec3 dir = w - uCam; float L = length(dir); dir /= L; L = min(L, 40.0);
+    if (uShadowOn <= 0.0 || uKeyDir.y <= 0.0) { gl_FragColor = vec4(0.0); return; }
+    float j = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));   // IGN, fixed per pixel (no crawl)
+    float ds = L / 12.0, acc = 0.0, all = 0.0;
+    for (int i = 0; i < 12; i++) {
+      vec3 p = uCam + dir * ((float(i) + j) * ds);
+      vec3 q = (uShadowM * vec4(p, 1.0)).xyz * 0.5 + 0.5;
+      float lit = (q.x < 0.0 || q.y < 0.0 || q.x > 1.0 || q.y > 1.0 || q.z >= 1.0) ? 1.0 : step(q.z - 0.002, texture2D(uShadow, q.xy).r);
+      float dw = exp(-max(p.y - uGroundY, 0.0) / 7.0);                  // dust hangs low
+      acc += lit * dw; all += dw;
+    }
+    float c = dot(dir, uKeyDir), g = 0.45, ph = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+    gl_FragColor = vec4(acc * ds * ph * 0.01, all * ds * ph * 0.01, 0.0, 1.0);   // lit dust, all dust
+  }`;
+
+// plan 13 step 5: bloom. Down a 5-level chain (half to 1/32 size): the first step keeps only what is brighter than the
+// paper (over 0.9 on the brightest channel after exposure, soft knee 0.75-1.05) and weighs each tap by 1/(1+luma) so one hot pixel
+// cannot flash (Karis); the way back up adds each level into the next bigger one through a 3x3 tent.
+const bloomDown = /* glsl */`
+  uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst; uniform float uExp; varying vec2 vUv;
+  vec3 pick(vec2 uv){ vec3 c = texture2D(tSrc, uv).rgb;
+    if (uFirst > 0.5) { c *= uExp; float m = max(max(c.r, c.g), c.b), k = clamp(m - 0.75, 0.0, 0.3); k = k * k / 0.6; c *= max(k, m - 0.9) / max(m, 1e-4); c /= 1.0 + dot(c, vec3(0.3, 0.59, 0.11)); }
+    return c; }
+  void main(){ vec2 d = uTexel; gl_FragColor = vec4((pick(vUv + vec2(-d.x, -d.y)) + pick(vUv + vec2(d.x, -d.y)) + pick(vUv + vec2(-d.x, d.y)) + pick(vUv + d)) * 0.25, 1.0); }`;
+const bloomUp = /* glsl */`
+  uniform sampler2D tSrc; uniform vec2 uTexel; varying vec2 vUv;
+  void main(){ vec2 d = uTexel; vec3 c = texture2D(tSrc, vUv).rgb * 4.0;
+    c += (texture2D(tSrc, vUv + vec2(d.x, 0.0)).rgb + texture2D(tSrc, vUv - vec2(d.x, 0.0)).rgb + texture2D(tSrc, vUv + vec2(0.0, d.y)).rgb + texture2D(tSrc, vUv - vec2(0.0, d.y)).rgb) * 2.0;
+    c += texture2D(tSrc, vUv + d).rgb + texture2D(tSrc, vUv - d).rgb + texture2D(tSrc, vUv + vec2(d.x, -d.y)).rgb + texture2D(tSrc, vUv + vec2(-d.x, d.y)).rgb;
+    gl_FragColor = vec4(c / 16.0, 1.0); }`;
+
+// plan 13 step 5: dust motes. Points in a 16 x 5 x 16 m box that wraps round the camera (no CPU work per frame), drifting
+// slowly; each takes one sun-shadow tap, so only motes in sunlit air show, brightest looking toward the sun (forward
+// scatter), and they fade in near the lens and out at the box's edge. Drawn in the fill pass only (GLASS_LAYER), additive.
+export function makeMotes(n = 1600) {
+  const g = new THREE.BufferGeometry(), p = new Float32Array(n * 3);
+  let r = 12345; const rnd = () => ((r = (r * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  for (let i = 0; i < p.length; i++) p[i] = rnd();
+  g.setAttribute('position', new THREE.BufferAttribute(p, 3));
+  const m = new THREE.ShaderMaterial({
+    uniforms: { uCam: shared.uCam, uGroundY: shared.uGroundY, uTime: shared.uTime, uShadow: shared.uShadow, uShadowM: shared.uShadowM, uShadowOn: shared.uShadowOn,
+      uKeyDir: shared.uKeyDir, uSunCol: shared.uAirSun, uPx: { value: 1 } },
+    vertexShader: `
+      uniform vec3 uCam; uniform float uGroundY; uniform float uTime; uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec3 uKeyDir; uniform float uPx;
+      varying float vA;
+      void main(){
+        vec3 B = vec3(16.0, 5.0, 16.0), q = position;
+        q += vec3(sin(uTime * 0.13 + q.y * 40.0), sin(uTime * 0.09 + q.x * 30.0) * 0.6, cos(uTime * 0.11 + q.z * 50.0)) * 0.03 + vec3(0.004, 0.002, 0.003) * uTime;
+        vec3 w = vec3(uCam.x, uGroundY, uCam.z) + (fract(q - vec3(uCam.x, 0.0, uCam.z) / B) - vec3(0.5, 0.0, 0.5)) * B;
+        vec4 s = uShadowM * vec4(w, 1.0); vec3 sq = s.xyz * 0.5 + 0.5;
+        float lit = uShadowOn > 0.0 && uKeyDir.y > 0.0 ? step(sq.z - 0.002, texture2D(uShadow, sq.xy).r) : 0.0;
+        vec3 v = w - uCam; float d = length(v), c = dot(v / d, uKeyDir), g = 0.6, ph = (1.0 - g * g) / pow(1.0 + g * g - 2.0 * g * c, 1.5);
+        vec2 e = abs(fract(q.xz - uCam.xz / B.xz) - 0.5) * 2.0;
+        vA = lit * min(ph, 6.0) * smoothstep(0.6, 2.0, d) * (1.0 - smoothstep(0.7, 1.0, max(e.x, e.y)));
+        vec4 mv = modelViewMatrix * vec4(w, 1.0);
+        gl_PointSize = clamp(14.0 / max(d, 0.1), 1.5, 4.0) * uPx; gl_Position = projectionMatrix * mv;
+      }`,
+    fragmentShader: `
+      uniform vec3 uSunCol; varying float vA;
+      void main(){ float r = length(gl_PointCoord - 0.5) * 2.0; if (vA <= 0.0 || r > 1.0) discard; gl_FragColor = vec4(uSunCol * min(vA * 0.3, 1.2) * (1.0 - r * r), 1.0); }`,
+    transparent: true, depthWrite: false, blending: THREE.CustomBlending,   // add colour, keep the plate's alpha (the compositor reads it as coverage)
+    blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
+  });
+  const pts = new THREE.Points(g, m); pts.frustumCulled = false; pts.layers.set(GLASS_LAYER); pts.renderOrder = 5;
+  return pts;
+}
+
 export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 samples (the ink hulls still read clean)
   const size = new THREE.Vector2();
   const mk = () => new THREE.WebGLRenderTarget(1, 1, { samples, type: THREE.HalfFloatType });
   const rtF = mk(), rtK = mk();
+  rtF.depthTexture = new THREE.DepthTexture(1, 1); rtF.depthTexture.type = THREE.UnsignedIntType;   // step 5: screen-space passes read it
+  const rtS = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  const vtx = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }';
+  const rtB = [0, 1, 2, 3, 4].map(() => new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false }));
+  const downMat = new THREE.ShaderMaterial({ uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() }, uFirst: { value: 0 }, uExp: { value: 1 } }, vertexShader: vtx, fragmentShader: bloomDown, depthTest: false, depthWrite: false });
+  const upMat = new THREE.ShaderMaterial({ uniforms: { tSrc: { value: null }, uTexel: { value: new THREE.Vector2() } }, vertexShader: vtx, fragmentShader: bloomUp, depthTest: false, depthWrite: false, blending: THREE.AdditiveBlending, transparent: true });
+  const shaftMat = new THREE.ShaderMaterial({
+    uniforms: { tDepth: { value: rtF.depthTexture }, uInvVP: { value: new THREE.Matrix4() }, uRes: { value: new THREE.Vector2() },
+      uCam: shared.uCam, uShadow: shared.uShadow, uShadowM: shared.uShadowM, uShadowOn: shared.uShadowOn, uKeyDir: shared.uKeyDir, uGroundY: shared.uGroundY },
+    vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
+    fragmentShader: shaftFrag, depthTest: false, depthWrite: false,
+  });
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -580,12 +679,16 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       uSeed: { value: 0 }, uOff: { value: new THREE.Vector2(3, -2) },
       uPaper: { value: new THREE.Color('#F1E9D2') }, uInk: { value: new THREE.Color('#0B0B0B') },
       uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 }, uExposure: { value: 1 }, uTone: { value: 0 }, uInkOn: { value: 1 },
+      tShaft: { value: rtS.texture }, uShaftK: { value: 0 }, uShaftCol: shared.uAirSun,
+      tBloom: { value: rtB[0].texture }, uBloomK: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,
   });
   const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat);
   const quadScene = new THREE.Scene(); quadScene.add(quad);
+  const shaftScene = new THREE.Scene(); shaftScene.add(new THREE.Mesh(quad.geometry, shaftMat));
+  const passMesh = new THREE.Mesh(quad.geometry, downMat), passScene = new THREE.Scene(); passScene.add(passMesh);
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });   // both sides: a curtain seen from behind still hides the ink beyond it
   const black = new THREE.Color(0, 0, 0);
   let inked = null, age = 0; const skipped = [];
@@ -594,13 +697,34 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
     mat,
     render(scene, camera) {
       renderer.getDrawingBufferSize(size);
-      if (rtF.width !== size.x || rtF.height !== size.y) { rtF.setSize(size.x, size.y); rtK.setSize(size.x, size.y); }
+      if (rtF.width !== size.x || rtF.height !== size.y) { rtF.setSize(size.x, size.y); rtK.setSize(size.x, size.y); rtS.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2)); rtB.forEach((r, i) => r.setSize(Math.max(1, Math.ceil(size.x / 2 ** (i + 1))), Math.max(1, Math.ceil(size.y / 2 ** (i + 1))))); }
       mat.uniforms.uRes.value.copy(size);
       const dpr = renderer.getPixelRatio();
       mat.uniforms.uOff.value.set(3 * dpr / 2, -2 * dpr / 2);
+      if (this.motesObj) { this.motesObj.visible = (this.motes || 0) > 0 && shared.uDbg.value < 0.5; this.motesObj.material.uniforms.uPx.value = renderer.getPixelRatio(); }
       // fill plate
       camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER); camera.layers.enable(NOCAST_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
+      mat.uniforms.uShaftK.value = shared.uDbg.value > 0.5 ? 0 : this.shafts || 0;   // never in a debug view
+      if (mat.uniforms.uShaftK.value > 0) {             // shafts: half-res march against the fill plate's depth
+        shaftMat.uniforms.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
+        renderer.setRenderTarget(rtS); renderer.render(shaftScene, quadCam);
+      }
+      mat.uniforms.uBloomK.value = shared.uDbg.value > 0.5 ? 0 : this.bloom || 0;
+      if (mat.uniforms.uBloomK.value > 0) {             // bloom: down the chain, then back up adding each level
+        passMesh.material = downMat; let src = rtF.texture, w = size.x, h = size.y;
+        downMat.uniforms.uExp.value = mat.uniforms.uTone.value > 0 ? mat.uniforms.uExposure.value : 1;
+        for (let i = 0; i < rtB.length; i++) {
+          downMat.uniforms.tSrc.value = src; downMat.uniforms.uTexel.value.set(0.5 / w, 0.5 / h); downMat.uniforms.uFirst.value = i === 0 ? 1 : 0;
+          renderer.setRenderTarget(rtB[i]); renderer.render(passScene, quadCam); src = rtB[i].texture; w = rtB[i].width; h = rtB[i].height;
+        }
+        passMesh.material = upMat; const ac0 = renderer.autoClear; renderer.autoClear = false;
+        for (let i = rtB.length - 1; i > 0; i--) {
+          upMat.uniforms.tSrc.value = rtB[i].texture; upMat.uniforms.uTexel.value.set(1 / rtB[i].width, 1 / rtB[i].height);
+          renderer.setRenderTarget(rtB[i - 1]); renderer.render(passScene, quadCam);
+        }
+        renderer.autoClear = ac0;
+      }
       // ink plate: fills write depth only, then hulls in white
       renderer.setRenderTarget(rtK); renderer.setClearColor(black, 1); renderer.clear();
       camera.layers.set(0); camera.layers.enable(NOCAST_LAYER);

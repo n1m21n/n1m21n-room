@@ -7,7 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
-import { makeCompositor, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
+import { makeCompositor, makeMotes, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
 import { makeSolids } from './solids3d.js';
@@ -160,6 +160,10 @@ shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 const AIR_ON = Q.has('noair') ? 0 : 1;
 // plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
 const SUN_SPREAD = Q.has('nopcss') ? 0 : 0.04;
+const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)
+comp.shafts = SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
+comp.motesObj = makeMotes(); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') ? 0 : 1;   // plan 13 step 5: dust in the sun
+comp.bloom = Q.has('nobloom') ? 0 : 0.35;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
 if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
 shared.uHaze.value = 1; shared.uHazeNear.value = AIR_ON ? 100 : 55; shared.uHazeFar.value = AIR_ON ? 215 : 200;
 
@@ -1161,7 +1165,6 @@ function frame() {
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain);
-  shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
@@ -1326,6 +1329,16 @@ const world = window.world = {
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
   wet: WET,
+  // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
+  priceAB(name, rounds = 7, n = 8) {
+    const set = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; } }[name];
+    if (!set) return null;
+    const gl = renderer.getContext(), px = new Uint8Array(4), keep = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes }[name], T = [[], []];
+    const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
+    for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
+    set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];
+    return { off: +med(T[0]).toFixed(2), on: +med(T[1]).toFixed(2), cost: +(med(T[1]) - med(T[0])).toFixed(2) };
+  },
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
