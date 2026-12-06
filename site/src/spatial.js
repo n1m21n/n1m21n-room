@@ -31,6 +31,25 @@ export function makeSpatialMix(ctx, dest, { mode = 'binaural', reverb = 0.18 } =
   const legacy = ctx.createGain(); legacy.gain.value = 1;
   bus.connect(verb); verb.connect(legacy).connect(wet); roomOut.connect(wet); wet.connect(dest);
   const FADE = 0.4;
+  let lvl = 1, nearKey = null;
+  // a fresh convolver each load (Safari will not take a second buffer)
+  const load = (q, key, v) => { if (q.key === key) return; const c = ctx.createConvolver(); c.normalize = false; c.buffer = v.buffer; bus.connect(c).connect(q.g);
+    try { bus.disconnect(q.c); q.c.disconnect(); } catch { /* */ } q.c = c; q.key = key; q.wet = v.wet; };
+  // a portal (research/open-world/18-room-acoustics.md): near a doorway the room through it sounds in the other
+  // convolver, equal power, k from 0 (away) to 0.5 (in the doorway: both rooms alike). near = { space | key, room, k }
+  function blend(near) {
+    if (live < 0) return;
+    const other = rooms[1 - live], here = rooms[live], now = ctx.currentTime, k = near ? Math.min(0.5, Math.max(0, near.k)) : 0;
+    const key = k > 0.01 ? (near.key || near.space) : null;
+    const apply = () => { const a = Math.cos(k * Math.PI / 2), b = Math.sin(k * Math.PI / 2);
+      here.g.gain.setTargetAtTime(a, now, 0.08); other.g.gain.setTargetAtTime(key ? b : 0, now, 0.08);
+      wet.gain.setTargetAtTime(((here.wet ?? 0.3) * (1 - k) + (key ? (other.wet ?? 0.3) * k : (here.wet ?? 0.3) * k)) * lvl, now, 0.08); };
+    if (!key) { if (nearKey) { nearKey = null; apply(); } return; }
+    if (key === roomKey) return;
+    nearKey = key;
+    if (other.key === key) return apply();
+    design(key, near.room ? { room: near.room } : { space: near.space }).then(v => { if (nearKey !== key || live < 0 || rooms[1 - live] !== other) return; load(other, key, v); other.g.gain.setValueAtTime(0, ctx.currentTime); blend(near); }).catch(() => {});
+  }
   let live = -1, roomKey = null, roomLevel = reverb, legacyOn = true;
   const legacyLink = on => { if (on === legacyOn) return; legacyOn = on; if (on) bus.connect(verb); else setTimeout(() => { if (!legacyOn) try { bus.disconnect(verb); } catch { /* */ } }, FADE * 2000); };   // a room live: the old tail stops costing
   const cache = new Map(), pending = new Map(); let worker = null, seq = 0;
@@ -123,25 +142,24 @@ export function makeSpatialMix(ctx, dest, { mode = 'binaural', reverb = 0.18 } =
     // the listener's room: { space: 'hall_house' } or { key, room } (a lot interior from roomFor). Designs it once
     // (cached, 8 kept), then crossfades the bus to it over 0.4 s; the room's own wet level replaces setReverb's.
     // null goes back to the old noise tail (the off half of the off/on)
-    setRoom(r, { level = 1 } = {}) {
-      const key = r ? (r.key || r.space) : null; if (key === roomKey) return Promise.resolve();
+    setRoom(r, { level = 1, near = null } = {}) {
+      const key = r ? (r.key || r.space) : null; lvl = level;
+      if (key === roomKey) { blend(near); return Promise.resolve(); }
       roomKey = key; const t = ctx.currentTime;
-      if (!key) { legacyLink(true); for (const q of rooms) q.g.gain.setTargetAtTime(0, t, FADE / 3); legacy.gain.setTargetAtTime(1, t, FADE / 3); wet.gain.setTargetAtTime(roomLevel, t, FADE / 3); live = -1; return Promise.resolve(); }
+      if (!key) { nearKey = null; legacyLink(true); for (const q of rooms) q.g.gain.setTargetAtTime(0, t, FADE / 3); legacy.gain.setTargetAtTime(1, t, FADE / 3); wet.gain.setTargetAtTime(roomLevel, t, FADE / 3); live = -1; return Promise.resolve(); }
       return design(key, r.room ? { room: r.room } : { space: r.space }).then(v => {
         if (roomKey !== key) return;                              // he walked on before it was ready
-        const nx = live < 0 ? 0 : 1 - live, q = rooms[nx], now = ctx.currentTime;
-        if (q.key !== key) {                                      // a fresh convolver each load (Safari will not take a second buffer)
-          const c = ctx.createConvolver(); c.normalize = false; c.buffer = v.buffer; bus.connect(c).connect(q.g);
-          try { bus.disconnect(q.c); q.c.disconnect(); } catch { /* */ } q.c = c; q.key = key;
-        }
+        const nx = live < 0 ? 0 : rooms[1 - live].key === key ? 1 - live : rooms[live].key === key ? live : 1 - live, q = rooms[nx], now = ctx.currentTime;
+        load(q, key, v);
         q.g.gain.cancelScheduledValues(now); q.g.gain.setTargetAtTime(1, now, FADE / 3);
-        if (live >= 0) rooms[live].g.gain.setTargetAtTime(0, now, FADE / 3);
-        legacy.gain.setTargetAtTime(0, now, FADE / 3); legacyLink(false); wet.gain.setTargetAtTime(v.wet * level, now, FADE / 3);
-        live = nx;
+        if (live >= 0 && live !== nx) rooms[live].g.gain.setTargetAtTime(0, now, FADE / 3);
+        legacy.gain.setTargetAtTime(0, now, FADE / 3); legacyLink(false); wet.gain.setTargetAtTime(v.wet * lvl, now, FADE / 3);
+        live = nx; nearKey = null; blend(near);
       }).catch(err => console.warn('room', key, err));
     },
     prewarm(r) { const key = r.key || r.space; return design(key, r.room ? { room: r.room } : { space: r.space }).catch(() => {}); },
     get room() { return roomKey; },
+    get portal() { return nearKey && live >= 0 ? { space: nearKey, gain: +rooms[1 - live].g.gain.value.toFixed(2) } : null; },
     roomIn: bus,
     // camera position + forward (+ up); call once a frame, then update() moves every source
     listener(p, f, u = { x: 0, y: 1, z: 0 }) {

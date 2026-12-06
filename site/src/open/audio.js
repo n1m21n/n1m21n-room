@@ -218,7 +218,7 @@ export function makeAudio() {
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   return {
     get muted() { return muted; },
-    report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count, room: sp.room } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
+    report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count, room: sp.room, portal: sp.portal } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85 * settings.get('sound.master')); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
     //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
@@ -253,7 +253,7 @@ export function makeAudio() {
         // sends when off
         const on = !!s.acoustic;
         if (on !== roomOn) { roomOn = on; for (const v of cars) v.src.setSend(on ? 1 : 0.12); for (const k of spk) k.setSend(on ? 1 : 0.3); }
-        if (on) sp.setRoom(s.acoustic); else { sp.setRoom(null); sp.setReverb(s.inside ? 0.22 : 0.1); }
+        if (on) sp.setRoom(s.acoustic, { near: s.acoustic.near }); else { sp.setRoom(null); sp.setReverb(s.inside ? 0.22 : 0.1); }
         sp.update();
       }
       set(beds.city.g.gain, syn * 0.05 * s.near.city * inside * (s.night ? 0.6 : 1));

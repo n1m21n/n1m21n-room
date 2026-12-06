@@ -432,12 +432,22 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   rooms.push({ space: 'hall_house', box: [-XI, 0, -11, XI, H1, tz0] }, { space: 'hall_stage', box: [-tw / 2 + 0.3, 0, tz0, tw / 2 - 0.3, TT, tz1 - 0.3] },
     { space: 'hall_foyer', box: [-XI, 0, fz + 0.6, XI, PL + fh, -11] },
     { space: 'square', box: [-45, -1, -90, 45, 30, fz + 0.6] });   // the square it faces: its front throws the one echo
-  { const ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4, FL = PL, CEIL = PL + 3.475;   // the school's rooms, as built in the near block
+  { const ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4, FL = PL, CEIL = PL + 3.475;   // the school's rooms, as built in the near block (the lobby is L-shaped: round the office to the corridor)
     rooms.push({ space: 'school_practice', box: [ix0, FL, -11, cx0, CEIL, -4] }, { space: 'school_practice', box: [ix0, FL, -4, cx0, CEIL, 3] },
       { space: 'school_dance', box: [ix0, FL, 3, cx0, CEIL, sz1 - WT] }, { space: 'school_office', box: [-17, FL, sz0 + WT, ix1, CEIL, -12.2] },
-      { space: 'school_lobby', box: [ix0, FL, sz0 + WT, -17, CEIL, -11] }, { space: 'school_corridor', box: [cx0, FL, -12.2, ix1, CEIL, sz1 - WT] }); }
+      { space: 'school_lobby', box: [ix0, FL, sz0 + WT, -17, CEIL, -11] }, { space: 'school_lobby', box: [-17, FL, -12.2, cx0, CEIL, -11] }, { space: 'school_corridor', box: [cx0, FL, -12.2, ix1, CEIL, sz1 - WT] }); }
   solid.userData.pics = pics; solid.userData.lights = lights;            // the lamps' light after dark (open/lights.js)
-  solid.userData.rooms = rooms;
+  // the doorways between them (portals): near one, the room through it is heard too ([x, y, z] its middle, w its half reach)
+  const portals = [
+    ...[-1, 1].map(sx => ({ a: 'hall_house', b: 'hall_foyer', at: [sx * (DX0 + DX1) / 2, XLAND + 1.2, -11], w: 2 })),
+    ...doorsX.map(x => ({ a: 'hall_foyer', b: 'square', at: [x, PL + 1.2, fz + 0.6], w: 2.2 })),
+    { a: 'hall_house', b: 'hall_stage', at: [0, 3.5, tz0], w: 6 },                                     // the proscenium
+    { a: 'school_lobby', b: 'square', at: [sx0 + 2, PL + 1.05, sz0 + WT], w: 1.8 },                    // the school door
+    ...[-8, -1, 5].map(z => ({ a: z < 3 ? 'school_practice' : 'school_dance', b: 'school_corridor', at: [-13.4, PL + 1.05, z], w: 1.6 })),
+    { a: 'school_office', b: 'school_corridor', at: [-15, PL + 1.05, -12.2], w: 1.6 },
+    { a: 'school_lobby', b: 'school_corridor', at: [-13.4, PL + 1.05, -11.6], w: 1.8 },
+  ];
+  solid.userData.rooms = rooms; solid.userData.portals = portals;
   return { solid, inside, glow, seats };
 }
 
