@@ -3,6 +3,7 @@
 //   Signals at a mid-block zebra: a two-phase pelican crossing, cycle from Webster (1958) C0 = (1.5 Lost + 5) / (1 - Y)
 // Cars on one lane run on a ring (the chunk's street wraps round), so the frontmost follows the rearmost.
 import { rng, childSeed } from './seed.js';
+import { idmAccel } from './traffic_graph.js';
 
 // [lit] urban IDM ranges (Treiber & Kesting, Traffic Flow Dynamics, table 11.2), per driver; two-wheelers keep less gap
 export const DRIVER = {
@@ -16,8 +17,7 @@ export function driverOf(seed, ride, wet = false) {
   return d;
 }
 export function idm(d, v, gap, dv) {
-  const s = Math.max(0.1, gap), ss = d.s0 + Math.max(0, v * d.T + v * dv / (2 * Math.sqrt(d.a * d.b)));
-  return d.a * (1 - (v / d.v0) ** 4 - (ss / s) ** 2);
+  return idmAccel(d, v, gap, dv);
 }
 
 // [lit] Webster: lost time per phase ~4 s, flow ratio y = q / s (saturation flow ~1800 veh/h/lane); the walk phase

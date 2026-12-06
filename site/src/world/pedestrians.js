@@ -7,6 +7,7 @@
 // Everyone moves in the street's straight plan (n.L); each frame that is mapped onto the bent, sloped ground (st.shape).
 import * as THREE from 'three';
 import { rng, childSeed } from './seed.js';
+import { stepCrowdORCA } from './crowd_flow.js';
 import { genPerson, makePerson } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 
@@ -86,6 +87,16 @@ export function spawnPeople(st, base, opts = {}) {
   }
   function step(dt, ctx) {
     const phase = ctx.phase || 'none', W = walkersOf();
+    const orcaMap = new Map();
+    if (dt > 0 && W.length > 1) {
+      const agents = W.map(n => {
+        const pos = n.L || n.p.g.position;
+        const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane);
+        return { x: pos.x, z: pos.z, vx: n.vx ?? n.dir * n.speed, vz: n.vz ?? 0, prefVx: n.dir * n.speed, prefVz: (zc - pos.z) * 1.5, r: 0.28, maxSpeed: Math.max(0.5, n.speed * 1.15) };
+      });
+      stepCrowdORCA(agents, { dt, tau: 1.8, neighborDist: 3.5, sfWeight: 0.15 });
+      W.forEach((n, idx) => orcaMap.set(n, agents[idx]));
+    }
     for (const n of [...P]) {
       const q = n.p; n.t += dt; q.blink(dt);
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
@@ -116,14 +127,21 @@ export function spawnPeople(st, base, opts = {}) {
           pos.x = [0, 0.6, -0.6, 1.2, -1.2, 1.8, -1.8].map(o => st.crossing + o + (rng(n.seed).f() - 0.5) * 0.3).find(clear) ?? pos.x; continue; }
       }
       if (n.passed != null && Math.abs(pos.x - st.crossing) > 4) n.passed = null;
-      // walkers: along x, sidestep stalls / trees / benches / oncoming people, wrap round past the street's ends
+      // walkers: ORCA + Social Force steering around people, plus sidestepping stalls / trees / benches
       let want = 0;
       for (const b of blocks) if (Math.sign(b.z) === n.side && (b.x - pos.x) * n.dir > -(b.r + 0.4) && Math.abs(b.x - pos.x) < b.r + 1.2 && Math.abs(b.z - pos.z) < b.r + 0.35) want += (pos.z - b.z >= 0 ? 1 : -1) * 0.9;
-      for (const o of W) if (o !== n && o.state === 'walk' && o.side === n.side && o.dir !== n.dir && (o.p.g.position.x - pos.x) * n.dir > 0 && Math.abs(o.p.g.position.x - pos.x) < 2 && Math.abs(o.p.g.position.z - pos.z) < 0.6) want += n.dir * n.side * 0.7;
-      n.off += (want - n.off) * Math.min(1, dt * 2);
-      pos.x += n.dir * n.speed * dt;
-      const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane) + n.off;
-      pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, st.road < 6 ? 0.4 : n.z0, n.z1);   // a lane with no cars: step off the kerb to pass a stall
+      const oa = orcaMap.get(n);
+      if (oa) {
+        n.vx = oa.vx; n.vz = oa.vz;
+        pos.x += oa.vx * dt;
+        const zc = pos.z + (oa.vz + want * 1.5) * dt;
+        pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, st.road < 6 ? 0.4 : n.z0, n.z1);
+      } else {
+        n.off += (want - n.off) * Math.min(1, dt * 2);
+        pos.x += n.dir * n.speed * dt;
+        const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane) + n.off;
+        pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, st.road < 6 ? 0.4 : n.z0, n.z1);   // a lane with no cars: step off the kerb to pass a stall
+      }
       if (st.x1 != null && pos.x > st.x1 - 0.8 && n.dir > 0) { n.dir = -1; pos.x = st.x1 - 0.8; }   // a street that stops: turn round
       if (Math.abs(pos.x) > st.L / 2 + 3) {                                 // the street's end: gone home, or round again
         if (n.pid != null && ctx.stay && !ctx.stay(n.pid)) { remove(n); continue; }
