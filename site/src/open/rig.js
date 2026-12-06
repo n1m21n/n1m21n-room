@@ -73,7 +73,7 @@ export function rig(bones, root, h = 1) {
     // feet on uneven ground (plan 11 P1.3): after the pose, each foot's own ground (probe(x, z, yFrom) -> y) against the
     // ground under his body (base); the hips drop to the lower foot (up to 0.3 m) and each leg bends to its own ground.
     // Flat ground: nothing changes. Returns the hip drop.
-    feet(probe, base) {
+    feet(probe, base, plant = false) {
       const off = {}; let lo = 0; ankleH();
       both(sd => {
         const f = bones['foot' + sd]; if (!f) return;
@@ -99,6 +99,9 @@ export function rig(bones, root, h = 1) {
         root.position.y += short; root.updateWorldMatrix(true, true);
         both(sd => { const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !s2 || !f || want[sd] == null) return; f.getWorldPosition(_b); _b.y = want[sd]; reach2(t, s2, f, _b); });
       }
+      // walk and run: the lower sole stands on its ground (the walk's second half lifted both feet up to 8 cm; poses 2026-12-06)
+      if (plant) { let lift = 9; both(sd => { const f = bones['foot' + sd]; if (f && off[sd] != null) { f.getWorldPosition(_b); lift = Math.min(lift, _b.y - ak - (base + off[sd])); } });
+        if (lift > 0.004 && lift < 0.5) { root.position.y -= lift; root.updateWorldMatrix(true, true); } }
       return drop - Math.max(0, short);
     },
     // in the air: knees up, arms out

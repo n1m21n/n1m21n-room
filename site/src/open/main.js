@@ -1064,7 +1064,7 @@ function walkStep(dt) {
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
-  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : H.speed > 0.05 ? H.speed / 0.55 * Math.PI : 1.2); H.moveT += dt;
+  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : H.speed > 0.05 ? H.speed / (0.55 + 0.2 * Math.max(0, H.speed - 1.2)) * Math.PI : 1.2); H.moveT += dt;
   const prevPose = R.snap();
   if (!H.onGround) R.jump(THREE.MathUtils.clamp(0.5 + H.vy * 0.15, 0, 1));
   else if (H.swim) R.swim(H.ph);
@@ -1082,7 +1082,7 @@ function walkStep(dt) {
   if (BUG !== 'sink' && H.onGround && !H.swim) {
     hero.updateWorldMatrix(true, true);
     if (H.crawl) R.crawlGround(footGround);
-    else if (!(H.move && !moving && Q.has('oldgrip'))) R.feet(footGround, H.pos.y);   // plan 11 P1.3 each foot on its own ground; pose sheet: dance feet too
+    else if (!(H.move && !moving && Q.has('oldgrip'))) R.feet(footGround, H.pos.y, !(H.move && !moving));   // plan 11 P1.3 each foot on its own ground; pose sheet: dance feet too
   }
   return { moving, run };
 }
