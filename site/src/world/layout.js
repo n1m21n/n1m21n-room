@@ -196,7 +196,7 @@ export class Plan {
 }
 
 // openings for a room: one door, 0..n windows, all seeded. kind: 'room' | 'bath' (small high window)
-export function makeOpenings(r, room, { door = null, windows = [1, 2], bath = false } = {}) {
+export function makeOpenings(r, room, { door = null, windows = [1, 2], bath = false, tall = false } = {}) {
   const ops = [];
   const dw = r.pick([0.8, 0.85, 0.9]);
   const dwall = door?.wall || r.pick(WALLS), dL = wallLen(room, dwall);
@@ -209,7 +209,10 @@ export function makeOpenings(r, room, { door = null, windows = [1, 2], bath = fa
     const ww = bath ? r.range(0.5, 0.8) : Math.min(L - 0.8, r.pick([0.9, 1.2, 1.5, 1.8]));
     if (ww < 0.5) continue;
     const t = r.range(0.4 + ww / 2, L - 0.4 - ww / 2);
-    const y0 = bath ? 1.55 : r.pick([0.9, 0.9, 1.0, 0.6]), y1 = bath ? 2.1 : Math.min(2.4, y0 + r.pick([1.2, 1.4, 1.5]));
+    // tall: a public room (3.2 m and up) has the tall windows of its age, sill about 1 m, head about half a metre under
+    // the ceiling; a home's stop at 2.4. The same draws either way, so the home rooms keep their seeds.
+    const y0 = bath ? (tall ? Math.max(1.55, room.H - 1.3) : 1.55) : tall ? r.pick([0.9, 1.0, 1.0, 1.05]) : r.pick([0.9, 0.9, 1.0, 0.6]);
+    const y1 = bath ? (tall ? room.H - 0.45 : 2.1) : tall ? Math.min(room.H - 0.45, y0 + r.pick([1.7, 1.9, 2.1])) : Math.min(2.4, y0 + r.pick([1.2, 1.4, 1.5]));
     ops.push({ kind: 'window', wall: w, t0: t - ww / 2, t1: t + ww / 2, y0, y1 });
   }
   return ops;

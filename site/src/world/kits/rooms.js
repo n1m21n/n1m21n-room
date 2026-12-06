@@ -177,7 +177,7 @@ export function planRoom(type, seed, opts = {}) {
     const r = rng(childSeed(seed, `${type}#${attempt}`));
     const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };
-    room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath });
+    room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath, tall: !!kit.public });
     if (kit.sill) for (const o of room.openings) if (o.kind === 'window') o.y0 = Math.max(o.y0, kit.sill);
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;
