@@ -39,9 +39,18 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
     rooms, curtains in the ward, open windows in the mess and kitchen.
   - Proof: `node tests/pack-p3.mjs` 60 seeds x 8 kinds ALL OK (every work point staff only, every buy has a queue,
     meshes max 467). P1, P2 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p3.jpg`.
-- **Next: P4 Order** (police station, court, jail...: doc 19 section 7), same recipe:
-  card in objects/pack-p4-order.md -> rooms_order.js + furniture_order.js -> spaces -> tests/pack-p4.mjs -> sheet -> commit.
-  Then P5 Trade, P6 Faith, P7 Works, P8 Play.
+- **P4 Order DONE**: lock-up, courtroom, judge's chamber, armoury, guard room.
+  - Card `objects/pack-p4-order.md`; `kits/furniture_order.js` (cell bars with an open gate, cement platform, sentry post,
+    judge's bench on a dais, scales board, witness box, dock, bar table with chairs, gallery bench, rifle rack, safe,
+    ammunition boxes, charpai, key board, law shelf); `kits/rooms_order.js` (the bars across the room with the cell behind,
+    the court laid out from the dais to the door with a middle aisle, the chamber = P1's cabin plus law shelves, no
+    armoury window). 5 spaces (lockup 1.40 s, courtroom 1.22, chamber 0.50, armoury 1.12, guard room 0.94).
+  - Proof: `node tests/pack-p4.mjs` 60 seeds x 5 kinds ALL OK (the platform behind the bars, no armoury window, work
+    points staff only, meshes max 876). P1-P3 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p4.jpg`.
+  - Sheet notes: the charpai reads as a plain table at sheet scale (weave too fine); rifle racks read a bit like gates.
+- **Next: P5 Trade** (stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant: doc 19 section 7), same
+  recipe: card objects/pack-p5-trade.md -> rooms_trade.js + furniture_trade.js -> spaces -> tests/pack-p5.mjs -> sheet.
+  Then P6 Faith, P7 Works, P8 Play.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

@@ -134,6 +134,27 @@ export const SPACES = [
     room: { w: 7, d: 5.5, h: 3.4, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'tile', area: 4 * 6 * 1.5 }, { mat: 'open', area: 1.5 * 1.9 * 2 + 1.5 }],   // the windows and the serving hatch open
       extra: [{ mat: 'furniture', area: 6, on: 'cement' }, { mat: 'jute', area: 5, on: 'cement' }, { mat: 'shelves', area: 4, on: 'cement' }, { mat: 'people', area: 5, on: 'cement' }] } },
+  // ---- room pack P4, order (research/open-world/objects/pack-p4-order.md): one space per kind at its middle size
+  { name: 'lockup', target: [0.8, 1.8], ref: 'a small bare cell: cement, plaster and steel bars, almost nothing soft (absorption tables)',
+    room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 1.2 }, { mat: 'cloth_light', area: 2 }],   // the high barred vent, blankets on the bars
+      extra: [{ mat: 'durrie', area: 3, on: 'cement' }, { mat: 'furniture', area: 1.5, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+  { name: 'courtroom', target: [0.8, 1.4], ref: 'courtrooms about 0.8-1.2 s for speech: wood benches, a public gallery (Neufert; absorption tables)',
+    room: { w: 11, d: 10.5, h: 3.9, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2.5 * 1.5 * 1.9 }, { mat: 'wood_panel', area: 12 }, { mat: 'curtain', area: 14 }],   // the panelled dais wall, curtained windows
+      extra: [{ mat: 'seats_full', area: 34, on: 'terrazzo' }, { mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'people', area: 12, on: 'terrazzo' }] } },   // the gallery sitting, the bar and the staff
+  { name: 'judge_chamber', target: [0.4, 0.8], ref: 'a small furnished office lined with books about 0.5 s (absorption tables)',
+    room: { w: 4.2, d: 4.2, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 }, { mat: 'curtain', area: 2.5 }],
+      extra: [{ mat: 'shelves', area: 8, on: 'terrazzo' }, { mat: 'upholstered', area: 1.5, on: 'terrazzo' }, { mat: 'furniture', area: 4, on: 'terrazzo' }, { mat: 'people', area: 2, on: 'terrazzo' }] } },
+  { name: 'armoury', target: [0.6, 1.4], ref: 'a small closed store of steel racks and boxes, no window (absorption tables)',
+    room: { w: 4, d: 3.8, h: 3.2, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
+      walls: [],
+      extra: [{ mat: 'furniture', area: 8, on: 'concrete' }, { mat: 'jute', area: 5, on: 'concrete' }, { mat: 'cloth_light', area: 3, on: 'concrete' }, { mat: 'people', area: 1, on: 'concrete' }] } },   // the racks, ammunition in jute, slings and covers
+  { name: 'guard_room', target: [0.5, 1.0], ref: 'a small duty room: a charpai, an almirah, a few men (furnished rooms, absorption tables)',
+    room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'curtain', area: 1.5 * 1.4 }, { mat: 'cloth_light', area: 4 }],   // a curtained window, uniforms on hooks
+      extra: [{ mat: 'upholstered', area: 1.9, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 3, on: 'cement' }, { mat: 'jute', area: 2, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
