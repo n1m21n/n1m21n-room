@@ -29,9 +29,13 @@ export function districtOf(i, j) {
   const di = Math.max(CORE.i[0] - i, i - CORE.i[1], 0), dj = Math.max(CORE.j[0] - j, j - CORE.j[1], 0), d = Math.max(di, dj);
   return d === 0 ? 'core' : d <= EDGE_R ? 'edge' : 'country';
 }
+// ?town=spiral (towngen.js): the spiral town plan is the town; set once at boot, before any chunk is planned
+export let TOWNW = null;
+export const setTownWorld = T => { TOWNW = T; plans.clear(); };
 export function zoneOf(i, j) {
   if (j > BEACH_J) return 'sea';
   if (j === BEACH_J) return 'beach';
+  if (TOWNW) return TOWNW.zone(i, j);
   if (i <= JUNGLE_I) return 'jungle';
   return districtOf(i, j) === 'country' ? 'country' : 'city';
 }
@@ -58,8 +62,9 @@ export function planChunk(world, i, j) {
   const key = i + ',' + j, ck = world + '|' + key;
   if (plans.has(ck)) return plans.get(ck);
   const zone = zoneOf(i, j), seed = childSeed(world, 'c' + key), r = rng(seed);
-  const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ, district: districtOf(i, j) };
-  if (zone === 'city' && p.district === 'edge') {
+  const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ, district: TOWNW ? zone : districtOf(i, j) };
+  if (TOWNW) { /* the town plan holds what stands here (towngen.js) */ }
+  else if (zone === 'city' && p.district === 'edge') {
     p.edge = true;
     p.st = planLane(seed, { length: L, key, built: k => PLOTS.get(world + '|' + k), building: plotBuilding });
     p.plots = p.st.plots;
@@ -120,6 +125,7 @@ export function groundAt(world, x, z) {
     if (cx > 0 && cx < CW - 2 * ZW) return 0;
     return 0.15;
   }
+  if (p.zone === 'town') return TOWNW.ground(x, z);
   if (p.zone === 'jungle') return jungleHeight(x, z);
   if (p.zone === 'country') return countryHeight(x, z);
   if (p.zone === 'beach' || p.zone === 'sea') return beachHeight(z);
@@ -127,6 +133,7 @@ export function groundAt(world, x, z) {
 }
 // open country: flat where it meets the outskirts, then long low swells; the tracks stay level
 export function countryHeight(x, z) {
+  if (TOWNW) { const h = Math.sin(x * 0.021 + 1.3) * 0.9 + Math.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8; return 0.12 + Math.max(0, h) * TOWNW.fade(x, z); }
   const x0 = (CORE.i[0] - EDGE_R - 0.5) * PX, x1 = (CORE.i[1] + EDGE_R + 0.5) * PX, z0 = (CORE.j[0] - EDGE_R - 0.5) * PZ, z1 = (CORE.j[1] + EDGE_R + 0.5) * PZ;
   const out = Math.max(x0 - x, x - x1, z0 - z, z - z1, 0), rise = THREE.MathUtils.smoothstep(out, 4, 45);
   const h = Math.sin(x * 0.021 + 1.3) * 0.9 + Math.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8;
@@ -134,7 +141,7 @@ export function countryHeight(x, z) {
   return 0.12 + Math.max(0, h) * rise * (1 - track * 0.9);
 }
 export function jungleHeight(x, z) {
-  const edge = THREE.MathUtils.smoothstep(-(x - (JUNGLE_I + 0.5) * PX), 0, 30);          // flat where it meets the city
+  const edge = TOWNW ? TOWNW.fade(x, z) : THREE.MathUtils.smoothstep(-(x - (JUNGLE_I + 0.5) * PX), 0, 30);          // flat where it meets the city
   const h = Math.sin(x * 0.045) * 0.9 + Math.cos(z * 0.05 + x * 0.02) * 0.8 + Math.sin((x + z) * 0.11) * 0.25 + 0.6;
   const path = Math.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 8);                      // the dirt paths carry on the streets
   return 0.15 + Math.max(0, h) * edge * (1 - path * 0.85);
@@ -148,7 +155,7 @@ export function beachHeight(z) {
 // ------------------------------------------------------------------------------------------------ builders
 // window-grid texture for far boxes, one per wall colour (white-ish walls, dark or lit windows)
 const farTex = new Map();
-function farMat(col) {
+export function farMat(col) {
   if (!farTex.has(col)) {
     const r = rng(childSeed(7, col));
     farTex.set(col, canvasTex(64, 64, (c, w, h) => {                  // one tile = 3 m x 3 m (a floor, a bay)

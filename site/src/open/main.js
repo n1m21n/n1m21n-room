@@ -21,7 +21,8 @@ import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
-import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight } from './citygen.js';
+import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
+import { makeTownWorld } from './towngen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
@@ -47,6 +48,9 @@ if (Q.has('oldgrip')) globalThis.__oldGrip = 1;                 // A/B: ride arm
 const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: name every collision box by its part
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
+// ?town=spiral: the spiral town plan (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
+const SPIRAL = Q.get('town') === 'spiral' ? makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat }) : null;
+if (SPIRAL) setTownWorld(SPIRAL);
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 setPlots(WORLD, TOWN.map.plots); mark('town');
@@ -207,7 +211,7 @@ function solidsOf(p) {
 function dispose(c) {
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked');
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
-  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => m.geometry?.dispose()); }   // people share the crowd base's geometry: never dispose it
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
@@ -362,6 +366,7 @@ const OPEN_ALL = Q.has('openall');   // work only: every door opens, as before s
 const opens = (lot, sh) => OPEN_ALL || (sh ? sh.open : lot.open);
 function* chunkSteps(p, lod) {
   solidsOf(p); markOpen(p);
+  if (p.zone === 'town') return yield* SPIRAL.build(p, lod);
   if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
   if (lod !== 'full') return buildCityFar(p, WORLD);
   const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });
@@ -1064,7 +1069,7 @@ function nearShop() {
 
 // ------------------------------------------------------------------------------------------------ the loop
 const clock = new THREE.Clock(); let fps = 60, frames = 0, hudT = 0;
-const PLACE = { beach: 'the beach', sea: 'the sea', jungle: 'the jungle', country: 'the fields' };
+const PLACE = { town: 'the spiral town', beach: 'the beach', sea: 'the sea', jungle: 'the jungle', country: 'the fields' };
 const floorName = f => (+f === 0 ? 'ground floor' : `floor ${f}`);
 function hud() {
   const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j);
@@ -1129,7 +1134,7 @@ function personStep() {
 // the planned chunks round him, drawn from the same plans the world is built from: zones, roads, buildings, shop doors
 function mapDraw(ctx, W, Hh) {
   const f = ride ? ride.live.g.position : H.pos, s = 2.4, X = x => W / 2 + (x - f.x) * s, Z = z => Hh / 2 + (z - f.z) * s;
-  const BASE = { city: '#DCCFAE', beach: '#EDD68F', sea: '#8E9CF0', jungle: '#46A982', country: '#B7D88A' };
+  const BASE = { town: '#DCCFAE', city: '#DCCFAE', beach: '#EDD68F', sea: '#8E9CF0', jungle: '#46A982', country: '#B7D88A' };
   ctx.fillStyle = '#E6DCBD'; ctx.fillRect(0, 0, W, Hh);
   const [ci, cj] = chunkOf(f.x, f.z), ni = Math.ceil(W / s / PX / 2) + 1, nj = Math.ceil(Hh / s / PZ / 2) + 1, shops = [];
   for (let i = ci - ni; i <= ci + ni; i++) for (let j = cj - nj; j <= cj + nj; j++) {
@@ -1295,7 +1300,7 @@ function spawnPoint() {
   return { x: 0, z: 0, yaw: Math.PI / 2 };
 }
 async function boot() {
-  const sp = Q.has('x') ? { x: +Q.get('x'), z: +(Q.get('z') ?? 4.2), yaw: cam.yaw } : TEST ? { x: 0, z: 4.2, yaw: cam.yaw } : spawnPoint();
+  const sp = Q.has('x') ? { x: +Q.get('x'), z: +(Q.get('z') ?? 4.2), yaw: cam.yaw } : SPIRAL ? SPIRAL.spawn() : TEST ? { x: 0, z: 4.2, yaw: cam.yaw } : spawnPoint();
   const x0 = sp.x, z0 = sp.z; cam.yaw = sp.yaw;
   H.pos.set(x0, groundAt(WORLD, x0, z0), z0);
   setSky();
