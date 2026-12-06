@@ -12,6 +12,39 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 5. Owner rules: commits authored by n1m21n with no Claude lines; no push, merge to main or deploy without the owner's OK;
    one headless Chrome at a time; no downloads without OK; never touch ~/Infinite/repo.
 
+## Now (2026-12-06, one session working the waves in order)
+- Wave 1 is merged into world/integrate (all 5 systems). Parallel sessions are stopped; the work goes on here, one step at a time.
+- Poses 12/12 again (575601e): walk plants the lower sole, run takes a longer stride (the economy stride formula spun 26 rad/s).
+- Gate v1 (550ad28): every pillar reads its system's evidence. **Town hall 29/51, FAIL** (avg 1.71 over 17, 4 need review).
+  | P | score | what holds it |
+  |---|---|---|
+  | 1 dimensions | 3 | |
+  | 2 location | 3 | |
+  | 4 interaction | 1 | no use points in the hall (S2 counters, queue, canteen till) |
+  | 5 sound | 3 | |
+  | 6 society | 1 | no till or prices in the hall |
+  | 7 seeds | 3 | |
+  | 8 time/state | 3 | |
+  | 9 life | 2 | hall itself peopled in the world (occupancy-browser on the hall) |
+  | 10 systems | 2 | use points |
+  | 11 collision | 3 | |
+  | 12 performance | 2 | time-sliced inside build p99 4.2-4.6 ms vs 4 ms (a bake step: the merge per material) |
+  | 15 edge cases | 2 | staff-only office, blocked-door re-route |
+  | 17 UI/UX | 1 | prompts need use points; then laptop/iPad/phone check |
+  | 3, 13, 14, 16 | ? | reviewer file build-cache/review/buildings/town-hall.review.json |
+- Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24.
+  Still to run: interiors-browser (needs a dev server: `node <scratch>/serve.mjs` on port 5181, then pass http://localhost:5181),
+  occupancy-browser, use-lab, roomsense stills. Before the merge already failing: stairs, physics (P6 boot collar), econ M4/M8.
+- Owed: S6's `research/open-world/sound-list.md`. Owner OK pending: S1 stage side steps (small look change).
+
+## Wave 2 plan (town hall to PASS: every pillar >= 2, avg >= 2.5, so >= 43/51 with review pillars)
+1. Use points in the hall (S2 contract): ticket window + queue in the foyer, canteen till, office counter (staffOnly room),
+   practice-room piano/instruments, stage. Lifts P4, P6, P10, P15 (staff only), P17.
+2. Blocked door: S1 door state + re-route (P15).
+3. Hall peopled in the world: occupancy-browser at the hall on a show night (P9 -> 3).
+4. Inside-build p99 under 4 ms: slice the bake's merge (P12 -> 3).
+5. Reviewer pass on 3/13/14/16 (stills + review.json).
+
 ## Wave 0: done (world/integrate, HEAD 18f3412)
 - Merged touch (3feb21f), eat (eb94572), economy (69c2484).
 - townplan: band/town facilities fall back to the nearest band; 0 of 40 seeds miss a facility (f3085cf).
@@ -34,7 +67,7 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 - S1, S2+S3, S5, S6+S7: no commits yet. Check their worktree for uncommitted work and WAVE1-STATUS.md, then restart each with its brief.
 - Next for the integrator: merge S4 first (others stub stateAt), then the rest as they land; fix the 2 pose tiles.
 
-## Wave 1: running (started 2026-12-06), all cut from world/integrate 18f3412
+## Wave 1: merged (sessions stopped), all were cut from world/integrate 18f3412
 | System | Session | Branch | Worktree |
 |---|---|---|---|
 | S1 interiors runtime + walk bot | local_4f996c73-a2e3-43da-98b3-4d49ab87e970 | claude/s1-interiors-58a4e3 | .claude/worktrees/s1-interiors-58a4e3 |
@@ -52,7 +85,7 @@ Done for each system = proof in a grey-box room, applied to the town hall, still
 Gate pillars each system lifts: S1 → walk/doors (P1, P2, P11 frame time); S2+S3 → P4, P6, P17; S4 → P8, P15; S5 → P6, P9; S6+S7 → P5, P13, P17.
 
 ## Waves still to do
-- Wave 1 merge: merge the 5 branches into world/integrate, wire their measures into gate.mjs, rerun all tests. Owner review: queue-and-buy clip.
+- Wave 1 merge: done (above). Owner review: queue-and-buy clip.
 - Wave 2: town hall vertical slice to gate PASS (every pillar ≥2, avg ≥2.5).
 - Wave 3: room packs P1–P8 (~50 room kinds, section 7).
 - Wave 4: kits A–G and every type's program (74 types, section 8).
