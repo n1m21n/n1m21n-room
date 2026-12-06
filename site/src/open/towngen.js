@@ -15,7 +15,8 @@ import { box, at, tiledBox, bake, bakeSteps, canvasTex } from '../world/parts.js
 import { planBuilding, buildBuilding } from '../world/kits/buildings.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
-import { buildTownHall, hallPictures } from '../world/kits/townhall.js';
+import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
+import { addSite } from '../world/interiors.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -175,12 +176,15 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (const f of e.fac) {
       if (!own(f, p.i, p.j) || f.group === 'play') continue;                            // parks and fields stay open ground
       if (f.name === 'town hall' && HALL_KIT) {                       // its own kit (objects/town-hall.md): front to the square
-        const T = buildTownHall(childSeed(world, 'townhall'), { lod }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
+        const hs = childSeed(world, 'townhall'), T = yield* townHallSteps(hs, { lod, part: 'shell' }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
         yield 'townhall';
         const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb);
         { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
-        if (T.inside.children.length) { const ib = yield* bakeSteps(T.inside); ib.position.copy(hb.position); ib.rotation.y = ry; ib.visible = false; INSIDES.add(ib); g.add(ib); }
+        if (lod === 'full') {                                         // the inside: built near a door by the interiors runtime (S1)
+          const anchor = new THREE.Object3D(); anchor.name = 'townhall:site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
+          addSite({ id: 'townhall', anchor, doors: T.solid.userData.doors.map(d => d.at), box: [-23.5, -1, -21.5, 12.5, 18, 21.5], floors: [{ y0: -1, y1: 18, steps: () => hallInsideSteps(hs) }] });
+        }
         if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); }
         T.solid.traverse(o => o.geometry?.dispose()); T.inside.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
         continue;
