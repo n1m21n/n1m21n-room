@@ -34,6 +34,9 @@ export const shared = {
   uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
+  // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility
+  // (terminator x cast shadow), 3 = normal, 4 = distance to the eye (r: / 400 m, g: the fraction of 4 m, for cm steps). Measures only, never set in play
+  uDbg: { value: 0 },
   uHaze: { value: 0 }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
@@ -185,6 +188,7 @@ export const toonFrag = /* glsl */`
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
+  uniform float uDbg;
   uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
   uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
@@ -239,7 +243,7 @@ export const toonFrag = /* glsl */`
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
     float hz = uHaze * smoothstep(uHazeNear, uHazeFar, distance(vW, uCam));
-    if (uUnlit > 0.5) { gl_FragColor = vec4(mix(base, uHazeCol, hz),1.0); return; }
+    if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : mix(base, uHazeCol, hz), 1.0); return; }
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
     // a mapped brick / paving face already draws its own bond: the marks would lay a second grid over it
     int mi = int(uMat + 0.5);
@@ -262,6 +266,7 @@ export const toonFrag = /* glsl */`
       vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
       nb = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
     }
+    vec3 albedo = base;
     float key = dot(n, uKeyDir);
     float lit = smoothstep(0.02, 0.08, key);                       // one hard terminator: light plane / shadow plane
     // soft: shadow, a half-tone band at the turn, light; each step brushed in over a short ramp, not a hard cut
@@ -293,6 +298,7 @@ export const toonFrag = /* glsl */`
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
     if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
     c = mix(c, uHazeCol, hz);
+    if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
@@ -434,7 +440,7 @@ export function mesh(geo, color, opts = {}) {
 const compFrag = /* glsl */`
   uniform sampler2D tFill; uniform sampler2D tInk; uniform vec2 uRes; uniform float uSeed; uniform vec2 uOff;
   uniform vec3 uPaper; uniform vec3 uInk; uniform float uCoverage; uniform float uGrain;
-  uniform float uExposure; uniform float uTone;
+  uniform float uExposure; uniform float uTone; uniform float uInkOn;
   varying vec2 vUv;
   // Block D (part E): exposure, then a gentle filmic shoulder: everything under 0.9 stays as drawn (white walls lose < 2%),
   // brighter values (sun highlights, glaze, an opened-up exposure) roll off smoothly with slope 1 at the knee, and the
@@ -472,7 +478,7 @@ const compFrag = /* glsl */`
       // ink: lighter where the pen ran dry, with small breaks along the line
       K *= mix(1.0, (0.82 + 0.18 * mott) * (1.0 - 0.9 * step(0.7, vnoise(g / 4.0))), uPaint);
     }
-    c = mix(c, uInk, K * (1.0 - 0.2 * speck));
+    c = mix(c, uInk, K * (1.0 - 0.2 * speck) * uInkOn);
     float gr = hash(floor(g)) - 0.5;
     c += gr * 0.03 * uGrain * (1.0 - 0.45 * uPaint);
     gl_FragColor = vec4(c, 1.0);
@@ -488,7 +494,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       tFill: { value: rtF.texture }, tInk: { value: rtK.texture }, uRes: { value: new THREE.Vector2() },
       uSeed: { value: 0 }, uOff: { value: new THREE.Vector2(3, -2) },
       uPaper: { value: new THREE.Color('#F1E9D2') }, uInk: { value: new THREE.Color('#0B0B0B') },
-      uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 }, uExposure: { value: 1 }, uTone: { value: 0 },
+      uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 }, uExposure: { value: 1 }, uTone: { value: 0 }, uInkOn: { value: 1 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,

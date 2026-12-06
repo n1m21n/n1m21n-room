@@ -1288,6 +1288,17 @@ const world = window.world = {
   K: { PX, PZ, L, CW, SEA_Y, SHORE_Z, BEACH_Z0 }, plan: (i, j) => planChunk(WORLD, i, j), doorOf, town: TOWN,
   nearestVehicle, nearestDoor, solidsNear, homeHere, groundAt: (x, z) => groundAt(WORLD, x, z),
   look: setLook,
+  // plan 13 light probe (tests/light-probe.mjs): this frame drawn in a debug mode (look.js uDbg: 0 picture, 1 albedo, 2 sun
+  // visibility, 3 normal, 4 distance), with no ink, grain, paper mottle or paint, read back as RGBA bytes (bottom row first)
+  grab(mode = 0) {
+    const U = comp.mat.uniforms, keep = [U.uInkOn.value, U.uGrain.value, U.uCoverage.value, U.uPaint.value, U.uTone.value, shared.uSoft.value];
+    U.uInkOn.value = 0; U.uGrain.value = 0; U.uCoverage.value = 0; U.uPaint.value = 0; if (mode) U.uTone.value = 0; shared.uDbg.value = mode;
+    comp.render(scene, camera);
+    const gl = renderer.getContext(), w = gl.drawingBufferWidth, h = gl.drawingBufferHeight, px = new Uint8Array(w * h * 4);
+    gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+    [U.uInkOn.value, U.uGrain.value, U.uCoverage.value, U.uPaint.value, U.uTone.value, shared.uSoft.value] = keep; shared.uDbg.value = 0;
+    return { w, h, px };
+  },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },

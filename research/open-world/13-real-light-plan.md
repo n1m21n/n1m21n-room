@@ -1,6 +1,6 @@
 # Plan 13: real light, drawn world
 
-Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Next: record the baseline (section 6).
+Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Baseline recorded 2026-12-06 (section 6). Next: step 1, bounce probes + interior light.
 
 Owner's ask (2026-12-06): GTA makes the world look like a photo of the real world. We want an artistic world that does not lack realism: shadows, lighting, forms of ray tracing, textures, grain, dust. As much realism as we can, in an artistic sense.
 
@@ -57,6 +57,28 @@ Out: hardware ray tracing (none in WebGL), photo textures, a switch to three.js 
 - Sheets from fixed spots and hours (spawn, market, old gali, a field, a room after plan 12 step 2) at 08:00, 12:00, 17:30, 21:00, beside the reference stills for the same kind of scene.
 - Frame ms and draw calls per view (`mat-ab.mjs --price` style, passes on vs off on the same page).
 - Shade measures from a probe script: luminance in shade vs lit on the same material (today one flat ratio), corner darkening at wall-floor joints (today 1.0 = none indoors), far-hill colour distance to the sky colour by depth.
+
+### Recorded 2026-12-06 (`site/tests/light-probe.mjs --tag=base`, print look, day 190, 1100x680, M2 Metal GPU)
+Measures are read from the drawn frame: the same frame in look.js debug modes (`uDbg`: albedo, sun visibility, normal, distance) through `world.grab`, with ink, grain and paper mottle off. Light = picture / albedo luminance (linear). Raw numbers: `build-cache/review/light-base.json`; sheet `build-cache/review/sheets/light-base.png`.
+
+| Scene | Frame ms (8 / 12 / 17:30 / 21 h) | Lit over shade, up faces (8 / 12 / 17:30) |
+|---|---|---|
+| spawn | 18.5 / 20.1 / 19.8 / 19.8 | 3.6 / 5.5 / 2.5 |
+| market | 29.9 / 27.2 / 28.0 / 27.3 | 3.3 / 6.1 / - |
+| old gali | 24.6 / 23.1 / 25.4 / 25.4 | 2.0 / 5.1 / 4.7 |
+| field | 15.6 / 15.2 / 15.5 / 13.8 | 3.6 / 5.3 / 2.3 |
+| room | 24.8 / 22.0 / 24.8 / 22.5 | 1.06 / 1.02 / 1.02 |
+
+| Measure | Baseline | Bar (section 7) |
+|---|---|---|
+| Shade beside a wall (< 1 m) over open shade (> 2.5 m) | 0.50-1.02 where both are seen (spawn 17:30 0.57, market 17:30 0.97, field 0.65 / 1.02 / 0.50): shade beside walls is darker (contact term), never lifted by a lit wall | ≥ 1.15 |
+| Room floor edge (< 0.3 m from a wall) over room centre (> 1 m) | 0.99 / 1.00 / 1.00 / 0.96: no corner darkening | < 1 (corners darker) |
+| Sun reaching a room floor | 0.54 at every hour: indoors the sun shadow runs at half strength (`main.js` frame: `inside ? shadowOn * 0.5`), so half the sun comes through the ceiling, the same at 08:00 and 17:30 | 0 under a ceiling; sun only in window patches |
+| Room light contrast (lit over shade) | 1.02-1.06: lit by nothing in particular | (part of the owner pick) |
+| Air: colour distance to the horizon sky by depth band (0-20, 20-60, 60-120, 120-250, 250+ m) | Flat to 120 m, falls only past it (haze starts at 55 m, full at 200 m); falls band after band in 3 of 12 scene-hours (market 8, 17:30, 21) | Falls with depth (monotonic) |
+| Page errors | 0 | 0 |
+
+Not measurable here: spawn has no sky in frame (air n/a); at 21:00 sun visibility reads 1 everywhere (the moon keys without a shadow at day 190), so night shade is judged on the sheet.
 
 ## 7. Success metric
 | Gate | Bar |
