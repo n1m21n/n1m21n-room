@@ -22,8 +22,7 @@ open world (`site/world.html`, `site/src/world/`). Everything about it is in `re
 | Owner approved | the spiral town at option B (~50k people: ~5k full citizens, the rest statistical households); the minimap and full map |
 | New code | `site/src/world/townplan.js`: a pure module (no three.js), `makeTownPlan(seed)` + `catchments(plan)`. Spiral arms (one era a turn, 1966 core in the middle, building sites at the open end), 8 radials, river NW to the sea, canal, storm nalla, rail, highway, beach, 16 wards, ~75 facility types placed by threshold, lots by era, bus stops every 350 m |
 | Test | `cd site && node tests/townplan.mjs` prints counts and 400 m catchments and draws `build-cache/review/fundamentals/townplan-map.jpg` (via `tests/townplan-draw.py`). Exit 1 while anything is short |
-| Result now | SPIRAL GAP 120, TURNS 6.2: **26,045 people of 50,000**, 3,899 lots, 163 facilities, 105 stops, 0.27 s. Catchments: park, clinic, kirana, anganwadi and bus 100%, primary school 92%, **place of worship 69% (target 90%)** |
-| No room yet | bus stand, secondary schools, some ward parks and primary schools, parking, community halls, cinema |
+| Result now (2026-12-06, `ac4350a`+) | **49,085 people**, 3,687 lots, 182 facilities, 97 stops, 0.33 s, test exit 0. Every catchment 100%, NO ROOM empty. How: floors by era (t2 3-4, t3 3-5, t4 3-6, t5 3-5, sites 20%), worship as small lot sites (1 per 1,800), big facilities moved out a turn, ward facilities fall back to the whole spiral. Map sent to the owner, waiting for a yes before step 4b (replace citygen chunk planning) |
 
 **Why it falls short (measured).** Land census at a smaller size: roads 35%, facilities ~32%, lots ~19%, free ~11%.
 Facilities and the 2 m grid eat the spiral-arm frontage, so lots end up mostly on the radials and cross streets.
