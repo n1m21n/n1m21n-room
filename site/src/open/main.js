@@ -104,6 +104,7 @@ let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 // Block D: the real sun for the town's latitude (~19 N) on this day of the year. x east, z south, y up; local solar time
 const LAT = 19 * Math.PI / 180;
+const GLOOM = Q.has('nogloom') ? 0 : 1;
 let shadowOn = 0;
 function sunDir(h, d) {
   const dec = -23.44 * Math.PI / 180 * Math.cos(2 * Math.PI * (d + 10) / 365), H = (h - 12) * 15 * Math.PI / 180;
@@ -120,6 +121,9 @@ function setSky() {
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
   const t = (hour - a[0]) / Math.max(0.001, b[0] - a[0]);
   const top = a[1].clone().lerp(b[1], t), hor = a[2].clone().lerp(b[2], t);
+  // owner pick 2026-12-06: mornings cool and gloomy (blue-grey sky and haze, a pale tired sun, thicker mist), gone by ~10:00. ?nogloom: the old warm dawn
+  const gloom = GLOOM * Math.exp(-(((hour - 7.5) / 1.6) ** 2));
+  top.lerp(C('#7D8FA6'), 0.6 * gloom); hor.lerp(C('#A7B1BE'), 0.7 * gloom);
   sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uHor.value.copy(hor);
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
@@ -127,7 +131,7 @@ function setSky() {
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
-  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm);
+  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm).lerp(C('#DCE2EA'), 0.6 * gloom).multiplyScalar(1 - 0.3 * gloom);
   sky.material.uniforms.uSunCol.value.copy(sunCol).lerp(C('#FFFFFF'), 0.25);
   shared.uSun.value.copy(sun); shared.uSunCol.value.copy(sunCol).multiplyScalar(1.03); shared.uHemi.value = 1;
   shared.uSkyCol.value.copy(top).lerp(hor, 0.3);
@@ -150,7 +154,7 @@ function setSky() {
   // plan 13 air: clear at noon, thicker at the low sun, a ground mist that lies in the morning and lifts by ~9:30, a thin
   // one at dusk; the sun's glow through it is the sky's (same colour), so far faces toward the sun meet the sky
   const low = 1 - THREE.MathUtils.smoothstep(elev, 0.08, 0.5), dawn = Math.exp(-(((hour - 6.8) / 1.6) ** 2)), dusk = Math.exp(-(((hour - 19) / 1.8) ** 2));
-  shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn + 0.014 * dusk), 0.32, shared.uAir.value.w);
+  shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn * (1 + 0.8 * gloom) + 0.014 * dusk), 0.32, shared.uAir.value.w);
   shared.uAirSun.value.copy(sky.material.uniforms.uSunCol.value).multiplyScalar(1 - night / 0.72);
   ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
