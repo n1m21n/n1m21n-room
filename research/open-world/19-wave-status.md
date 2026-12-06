@@ -20,8 +20,15 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 - Node tests pass: townplan, sim 54/54, society 11/11, acoustics, city-services, econ-ideas/politics/spatial, mind-lod 21/21, traffic-graph 30/30, crowd-flow.
 - Known before the merge: econ.mjs M4 and M8 fail (M8 slowest ~5.4 s), same on the base branch.
 - Browser tests on the merged build: landing 35/35, sit 6/6, cells ok, furniture 3/3, poses 10/12, stairs 1/6.
-  Still to check: are poses and stairs also failing on the base (world/acoustics)? If not, the merge caused them.
+  Base (world/acoustics) run: poses 12/12, stairs FAIL, physics FAIL (P6 boot collar clips bean bag). So stairs and physics
+  failed before the merge; the merge broke 2 pose tiles: fix that in the wave-1 merge (likely the rig.js snap/smooth or crawl-ground change).
+  Base logs: /private/tmp/claude-501/s/407930770272/scratchpad/base2.txt (scratch, may be wiped).
 - Open: heroCore in main.js is created but never ticked (S5 may take it).
+
+## Snapshot when tokens ran out (2026-12-06)
+- S4 done and committed: c999562 on claude/s4-hours-38de35 (hoursFor all 74 types, stateAt, events; tests/hours.mjs 937/937).
+- S1, S2+S3, S5, S6+S7: no commits yet. Check their worktree for uncommitted work and WAVE1-STATUS.md, then restart each with its brief.
+- Next for the integrator: merge S4 first (others stub stateAt), then the rest as they land; fix the 2 pose tiles.
 
 ## Wave 1: running (started 2026-12-06), all cut from world/integrate 18f3412
 | System | Session | Branch | Worktree |
