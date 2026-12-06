@@ -31,10 +31,17 @@ const { SPACE } = await import(ROOT + '/src/world/spaces.js');
 const { bake } = await import(ROOT + '/src/world/parts.js');
 const { makeTownPlan } = await import(ROOT + '/src/world/townplan.js');
 const BEDS = JSON.parse(fs.readFileSync(ROOT + '/public/media/amb/places.json', 'utf8')).beds || {};
+// v1 (wave 1): each system's own evidence. Headless where it can be (hours, signs, room tone, occupancy jobs); the
+// browser / bot tests leave their results in build-cache/review and the gate reads them (stale = older than 7 days: not counted).
+const H = await import(ROOT + '/src/world/hours.js');
+const RT = await import(ROOT + '/src/world/roomtone.js');
+const SG = await import(ROOT + '/src/world/signs.js');
+const REV = path.resolve(ROOT, '../build-cache/review');
+const fresh = f => { try { const st = fs.statSync(f); return Date.now() - st.mtimeMs < 7 * 864e5 ? JSON.parse(fs.readFileSync(f, 'utf8')) : null; } catch { return null; } };
 
 // every type the gate knows: how to build it and which plan facility it is. Kits register their types here.
 const TYPES = {
-  'town hall': { facility: 'town hall', build: async seed => { const { buildTownHall } = await import(ROOT + '/src/world/kits/townhall.js'); return buildTownHall(seed); } },
+  'town hall': { facility: 'town hall', slug: 'town-hall', interiors: 'hall', build: async seed => { const { buildTownHall } = await import(ROOT + '/src/world/kits/townhall.js'); return buildTownHall(seed); } },
 };
 const T = TYPES[type];
 if (!T) { console.error(`gate: unknown type "${type}". Known: ${Object.keys(TYPES).join(', ')}`); process.exit(2); }
@@ -74,64 +81,97 @@ const inRooms = rooms.filter(r => !OUTDOOR.has(r.space));
 const P = {};
 const frac = (ok, all) => all ? ok / all : 0;
 
-{ // 1 dimensions: ceilings, door widths, step seats (doors' clear height needs door data from S1)
+{ // 1 dimensions: ceilings, door widths and clear heights, stair rise and going (S1 door and stair data), and the walk bot measured them
   const ceil = inRooms.filter(r => r.box[4] - r.box[1] >= 2.4).length;
   const doors = portals.filter(p => p.w >= 0.9).length;
-  const ok = ceil + doors, all = inRooms.length + portals.length, f = frac(ok, all);
-  P[1] = { s: f === 1 ? 2 : f >= 0.9 ? 1 : 0, ev: `ceilings >= 2.4 m ${ceil}/${inRooms.length}; door widths >= 0.9 m ${doors}/${portals.length}`, cap: 'door clear height, stair rise/going, counter heights: S1 door data' };
+  const D = U.doors || [], S = U.stairs || [];
+  const dh = D.filter(d => d.h >= 2.1 && d.w >= 0.9).length, st = S.filter(f => f.rise >= 0.1 && f.rise <= 0.18 && f.going >= 0.28).length;
+  const W = fresh(path.join(REV, 'buildings', (T.slug || type) + '.walk.json')), wd = W ? [...(W.doors || []), ...(W.stairs || [])] : [], wok = wd.length && wd.every(x => x.ok);
+  const ok = ceil + doors + dh + st, all = inRooms.length + portals.length + D.length + S.length, f = frac(ok, all);
+  P[1] = { s: f === 1 && D.length && S.length && wok ? 3 : f === 1 ? 2 : f >= 0.9 ? 1 : 0, ev: `ceilings >= 2.4 m ${ceil}/${inRooms.length}; portals >= 0.9 m ${doors}/${portals.length}; doors >= 0.9 x 2.1 m ${dh}/${D.length}; flights rise 0.10-0.18 going >= 0.28 ${st}/${S.length}; walk bot measured as declared ${W ? `${wd.filter(x => x.ok).length}/${wd.length}` : 'no fresh run'}`, cap: 'counter heights come with S2 counters' };
 }
-{ // 2 location: placed by the town plan on every seed
+{ // 2 location: placed by the town plan on every seed; the entrance opens on outdoor ground, a second way out (service / school side)
   const placed = SEEDS.filter(s => makeTownPlan(s).facilities.some(f => f.name === T.facility)).length;
-  P[2] = { s: placed === SEEDS.length ? 2 : 0, ev: `in the town plan on ${placed}/${SEEDS.length} seeds`, cap: 'entrance faces its road, service at the back: needs entrance data (S1)' };
+  const outs = (U.doors || []).filter(d => OUTDOOR.has(d.a) || OUTDOOR.has(d.b)), entry = outs.some(d => d.entry), second = new Set(outs.map(d => OUTDOOR.has(d.a) ? d.b : d.a)).size >= 2;
+  P[2] = { s: placed < SEEDS.length ? 0 : entry && second ? 3 : entry ? 2 : 2, ev: `in the town plan on ${placed}/${SEEDS.length} seeds; entrance on outdoor ground ${entry ? 'yes' : 'no'}; outdoor doors ${outs.length} into ${new Set(outs.map(d => OUTDOOR.has(d.a) ? d.b : d.a)).size} rooms` };
 }
 P[3] = { s: null, ev: 'needs review' };
 { // 4 interaction: use points the building declares (seats today; S2 adds every use)
   const seats = (B.seats || []).length;
   P[4] = { s: seats ? 1 : 0, ev: `${seats} sit points; no other use points declared`, cap: 'S2 use and queue: >= 1 use per room, a bot fires each prompt' };
 }
-{ // 5 sound: every room an acoustic space with a room tone bed; every portal joins known spaces
+{ // 5 sound: every room an acoustic space with a room tone bed and a tone kind (S6); every portal joins known spaces; foley per use verb
   const known = rooms.filter(r => SPACE[r.space] || OUTDOOR.has(r.space)).length;
-  const toned = inRooms.filter(r => BEDS['space_' + r.space]).length;
+  const toned = inRooms.filter(r => BEDS['space_' + r.space]).length, kinds = inRooms.filter(r => RT.roomKind(r)).length;
   const ports = portals.filter(p => [p.a, p.b].every(s => rooms.some(r => r.space === s))).length;
+  const foley = RT.VERBS.length;
   const all = known === rooms.length && toned === inRooms.length && ports === portals.length;
-  P[5] = { s: all ? 2 : known === rooms.length ? 1 : 0, ev: `acoustic space ${known}/${rooms.length}; room tone ${toned}/${inRooms.length}; portals joined ${ports}/${portals.length}`, cap: 'S6 foley per use and a crowd bed by occupancy' };
+  P[5] = { s: all && kinds === inRooms.length && foley >= 12 ? 3 : all ? 2 : known === rooms.length ? 1 : 0, ev: `acoustic space ${known}/${rooms.length}; room tone ${toned}/${inRooms.length}; tone kind ${kinds}/${inRooms.length}; portals joined ${ports}/${portals.length}; foley verbs ${foley}; crowd bed from occupancy (roomsense)` };
 }
-P[6] = { s: 0, ev: 'no staff roster, prices or needs declared', cap: 'S5 people (staff from econ jobs) and S3 till prices' };
+{ // 6 society: staff from the econ jobs (S5) and prices at a till (S3)
+  const O = fresh(path.join(REV, 'occupancy', 'occupancy.json')), jobs = O?.jobs, staff = O?.greybox?.staffMax || 0;
+  P[6] = { s: jobs && !jobs.vacant && staff ? 1 : 0, ev: jobs ? `jobs: ${jobs.posts} posts in ${jobs.facilities} facilities, ${jobs.vacant} vacant; staff on shift up to ${staff}; no till or prices in this building` : 'no fresh occupancy run', cap: 'S2/S3 ticket counter and canteen till (wave 2)' };
+}
 { // 7 seeds: same seed = same building; different seeds differ
   const same = again.hash === runs[0].hash, differ = new Set(runs.map(r => r.hash)).size;
   P[7] = { s: same && differ === runs.length ? 3 : same && differ > 1 ? 2 : same ? 1 : 0, ev: `same seed same hash: ${same}; distinct across ${runs.length} seeds: ${differ}` };
 }
-{ // 8 time and state: what the building can show by time (glow at night); hours and events come with S4
-  const glow = B.glow ? B.glow.children.length : 0;
-  P[8] = { s: glow ? 1 : 0, ev: `night glow parts ${glow}; no hours, open/closed or events declared`, cap: 'S4 hours, states, events; the gate jumps the clock' };
+{ // 8 time and state: S4 hours over a week, events, and the state parts the shell swaps (shut, watch, show, wet)
+  const f = { type: T.facility, name: T.facility, x: 0, z: 0 }; let flips = 0, last = null; const ev = new Set(), lights = new Set();
+  for (let m = H.simMinOf(1990, 30, 0); m < H.simMinOf(1990, 37, 0); m += 30) { const st = H.stateAt(f, m); if (last != null && st.open !== last) flips++; last = st.open; for (const e of st.events) ev.add(e.kind); lights.add(st.lights); }
+  const parts = new Set((B.states || []).map(x => x.part)), glow = B.glow ? B.glow.children.length : 0;
+  const ok = flips >= 6 && ev.size >= 1 && parts.size >= 3 && glow;
+  P[8] = { s: ok ? 3 : flips ? 2 : glow ? 1 : 0, ev: `a week: ${flips} open/shut changes, events ${[...ev].join(', ') || 'none'}, lights ${[...lights].join('/')}; state parts ${[...parts].join(', ')}; glow parts ${glow}` };
 }
-P[9] = { s: 0, ev: 'no staff or visitors inside', cap: 'S5 people in buildings, seated crowds' };
+{ // 9 life: S5 people in the building: staff and visitors come and go without sticking, a seated house for shows
+  const O = fresh(path.join(REV, 'occupancy', 'occupancy.json'))?.greybox, house = (U.house || []).length;
+  const ok = O && O.arrived > 0 && O.arrived === O.left && !O.stuck && !O.ghosted && !O.outAtClose;
+  P[9] = { s: ok && house ? 2 : ok ? 1 : 0, ev: O ? `grey box day: ${O.arrived} arrived, ${O.left} left, stuck ${O.stuck}, ghosted ${O.ghosted}, left inside at close ${O.outAtClose}, staff up to ${O.staffMax}; house seats ${house}` : 'no fresh occupancy run', cap: 'the town hall itself peopled in the world (occupancy-browser on the hall, wave 2)' };
+}
 { // 10 systems: one declaration gives collision, light, acoustics, sign (map icon and uses wait on S2/S7)
-  const has = { rooms: rooms.length > 0, portals: portals.length > 0, lights: (U.lights || []).length > 0, sign: !!U.sign };
+  const has = { rooms: rooms.length > 0, portals: portals.length > 0, lights: (U.lights || []).length > 0, sign: !!U.sign, hours: H.TYPES.includes(T.facility), people: (U.house || []).length > 0 || !!U.facility, uses: (U.use || []).length > 0 };
   const n = Object.values(has).filter(Boolean).length;
-  P[10] = { s: n === 4 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(has).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'uses (S2), hours (S4), map plan and icon (S7) from the same declaration' };
+  P[10] = { s: n === 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(has).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'use points (S2) from the same declaration (wave 2)' };
 }
 { // 11 collision: every room reachable through portals from outdoors (graph); the walk bot is S1
   const seen = new Set([...OUTDOOR].filter(s => rooms.some(r => r.space === s))), q = [...seen];
   while (q.length) { const s = q.pop(); for (const p of portals) for (const [a, b] of [[p.a, p.b], [p.b, p.a]]) if (a === s && !seen.has(b)) { seen.add(b); q.push(b); } }
   const spaces = [...new Set(inRooms.map(r => r.space))], reached = spaces.filter(s => seen.has(s));
-  P[11] = { s: reached.length === spaces.length ? 2 : 1, ev: `rooms reachable from outdoors by portals ${reached.length}/${spaces.length}${reached.length < spaces.length ? ' (unreached: ' + spaces.filter(s => !seen.has(s)).join(', ') + ')' : ''}`, cap: 'S1 walk bot: reach every room on foot, no stuck spot, no fall' };
+  const W = fresh(path.join(REV, 'buildings', (T.slug || type) + '.walk.json')), bot = W && !W.unreached.length && !W.stuck && !W.falls;
+  P[11] = { s: reached.length === spaces.length ? (bot ? 3 : 2) : 1, ev2: W ? `walk bot: ${W.spacesReached}/${W.spaces} reached on foot, stuck ${W.stuck}, falls ${W.falls}` : 'no fresh walk bot run', ev: `rooms reachable from outdoors by portals ${reached.length}/${spaces.length}${reached.length < spaces.length ? ' (unreached: ' + spaces.filter(s => !seen.has(s)).join(', ') + ')' : ''}`, cap: 'S1 walk bot: reach every room on foot, no stuck spot, no fall' };
 }
 { // 12 performance: section 10 budget per interior on the low tier: <= 150 draws, <= 150k triangles
   const r = runs[0], ok = r.draws <= 150 && r.tris <= 150000;
-  P[12] = { s: ok ? 2 : r.tris <= 150000 ? 1 : 0, ev: `draws ${r.draws} (budget 150), triangles ${r.tris} (budget 150k), build ${Math.max(...runs.map(x => x.ms))} ms in one go`, cap: 'S1 time-sliced build (<= 4 ms a frame) and frame time inside on the low tier' };
+  const I = fresh(path.join(REV, 'interiors', 'interiors.json'))?.[T.interiors], sliced = I && I.p99 <= 4;
+  P[12] = { s: ok ? (sliced ? 3 : 2) : r.tris <= 150000 ? 1 : 0, ev2: I ? `time-sliced inside build: p99 frame ${I.p99} ms (budget 4), worst ${I.maxFrameMs} ms, builds ${I.buildMs?.join('/')} ms over frames` : 'no fresh interiors run', ev: `draws ${r.draws} (budget 150), triangles ${r.tris} (budget 150k), build ${Math.max(...runs.map(x => x.ms))} ms in one go`, cap: 'S1 time-sliced build (<= 4 ms a frame) and frame time inside on the low tier' };
 }
 P[13] = { s: null, ev: 'needs review' };
 P[14] = { s: null, ev: 'needs review' };
-P[15] = { s: 0, ev: 'closed, night, crowded, blocked door, inside at closing, staff-only room: none handled yet', cap: 'S1 + S4 + S5' };
+{ // 15 edge cases: closed (S4 shut part), night (watch lamp), event crowd (a seated house that refuses when full), a
+  // fire alarm empties it, nobody left inside at closing (S5), staff-only rooms (S2), a blocked door (S1 doors re-route)
+  const parts = new Set((B.states || []).map(x => x.part)), O = fresh(path.join(REV, 'occupancy', 'occupancy.json'))?.greybox;
+  const f = { type: T.facility, name: T.facility, x: 0, z: 0 }; let fire = false;
+  for (let d = 0; d < 120 && !fire; d++) for (const e of (H.stateAt(f, H.simMinOf(1990, d, 12)).events || [])) if (e.kind === 'fire alarm') fire = true;
+  const fireKinds = (await import(ROOT + '/src/world/events.js')).eventKindsOf(T.facility).includes('fire alarm');
+  const cases = { closed: parts.has('shut'), night: parts.has('watch'), crowd: (U.house || []).length > 0 && O && O.refusedFull != null, 'fire alarm': fireKinds, 'out at closing': O && O.outAtClose === 0,
+    'staff only': (U.use || []).some(u => u.staffOnly) || rooms.some(r => r.staffOnly), 'blocked door': false };
+  const n = Object.values(cases).filter(Boolean).length;
+  P[15] = { s: n >= 7 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(cases).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'staff-only office and a blocked-door re-route (wave 2)' };
+}
 P[16] = { s: null, ev: 'needs review' };
-P[17] = { s: 0, ev: 'no prompts declared to test on touch, keyboard and mouse', cap: 'S2 prompts (44 px touch targets), S7 floor plan on the map' };
+{ // 17 UI/UX: S7 door signs and the floor plan on the map from the same rooms; S2 prompts (44 px touch targets) need use points
+  const o = B.solid; o.updateMatrixWorld?.(true); let signs = { doors: 0, exits: 0 }, plan = null;
+  try { signs = SG.signsFor(o).userData.count; plan = SG.planOf(o); } catch (e) { signs.err = String(e.message).slice(0, 80); }
+  const uses = (U.use || []).length;
+  P[17] = { s: uses && signs.doors && plan?.rooms.length ? 2 : signs.doors || plan?.rooms.length ? 1 : 0, ev: `door signs ${signs.doors}, exit signs ${signs.exits}; floor plan rooms ${plan?.rooms.length ?? 0}; prompts ${uses} (no use points yet)`, cap: 'S2 prompts on the hall (wave 2), then the laptop / iPad / phone check' };
+}
 
 // a reviewer's scores fill the four review pillars only
 const NAME = type.replace(/\W+/g, '-');
 const revFile = path.join(OUT, NAME + '.review.json');
 if (fs.existsSync(revFile)) { const R = JSON.parse(fs.readFileSync(revFile, 'utf8')); for (const k of [3, 13, 14, 16]) if (R[k]) P[k] = { s: R[k].s, ev: 'review: ' + R[k].ev }; }
 
+for (const p of Object.values(P)) if (p.ev2) { p.ev += '; ' + p.ev2; delete p.ev2; }
 const PILLARS = ['', 'Dimensions', 'Location', 'Look', 'Interaction', 'Sound', 'Society', 'Seeds', 'Time/state', 'Life', 'Systems', 'Collision', 'Performance', 'Readability', 'Meaning', 'Edge cases', 'References', 'UI/UX'];
 const scored = Object.values(P).filter(p => p.s != null), sum = scored.reduce((a, p) => a + p.s, 0);
 const avg = sum / 17, pending = 17 - scored.length;

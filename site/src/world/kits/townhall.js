@@ -506,8 +506,8 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and
   // the parts below are shown by the hall's state
   for (const l of lights) l.gate = l.x < sx1 ? 'town hall:school' : 'town hall:hall';
-  const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);
   if (part === 'inside') return { inside, seats: seats.slice(s0), pics, house };
+  const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);   // the shell's state parts only: the inside build skips them (a 6 ms slice)
   return { solid, inside, glow, seats, states };
 }
 
