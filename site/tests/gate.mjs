@@ -96,9 +96,17 @@ const frac = (ok, all) => all ? ok / all : 0;
   P[2] = { s: placed < SEEDS.length ? 0 : entry && second ? 3 : entry ? 2 : 2, ev: `in the town plan on ${placed}/${SEEDS.length} seeds; entrance on outdoor ground ${entry ? 'yes' : 'no'}; outdoor doors ${outs.length} into ${new Set(outs.map(d => OUTDOOR.has(d.a) ? d.b : d.a)).size} rooms` };
 }
 P[3] = { s: null, ev: 'needs review' };
-{ // 4 interaction: use points the building declares (seats today; S2 adds every use)
-  const seats = (B.seats || []).length;
-  P[4] = { s: seats ? 1 : 0, ev: `${seats} sit points; no other use points declared`, cap: 'S2 use and queue: >= 1 use per room, a bot fires each prompt' };
+{ // 4 interaction: >= 1 use per room (seats count; a passage such as a corridor or a stair needs none), every S2 verb a known
+  // one, and the hero uses them in the game (tests/use-world.mjs: the line, the card, a sale, a refusal, a closed counter)
+  const pts = [...(U.use || []).map(u => [u.x, u.y, u.z, u.kind]), ...(B.seats || []).map(s => [s[0], s[1], s[2], 'sit'])];
+  const PASSAGE = /corridor|stair|lift|passage/;
+  const inBox = (b, q) => q[0] >= b[0] - 0.3 && q[0] <= b[3] + 0.3 && q[2] >= b[2] - 0.3 && q[2] <= b[5] + 0.3 && q[1] >= b[1] - 0.6 && q[1] <= b[4];
+  const need = inRooms.filter(r => !PASSAGE.test(r.space) && r.box), served = need.filter(r => pts.some(q => inBox(r.box, q)));
+  const verbs = new Set((U.use || []).map(u => u.kind)), Wg = fresh(path.join(REV, 'use', 'world.json'));
+  const inGame = Wg?.ok && Wg.steps.length >= 10;
+  P[4] = { s: served.length === need.length && verbs.size >= 3 && inGame ? 3 : (U.use || []).length && inGame ? 2 : pts.length ? 1 : 0,
+    ev: `uses in ${served.length}/${need.length} rooms (passages excluded${served.length < need.length ? '; none in ' + need.filter(r => !served.includes(r)).map(r => r.space).join(', ') : ''}); ${(U.use || []).length} use points (${[...verbs].join(', ')}) + ${(B.seats || []).length} seats`,
+    ev2: Wg ? `in the game: ${Wg.steps.filter(x => x.ok).length}/${Wg.steps.length} use steps ok (line, counter card, sale, staff refusal, shut at night)` : 'no fresh use-world run', cap: 'S2 use and queue: >= 1 use per room, a bot fires each prompt' };
 }
 { // 5 sound: every room an acoustic space with a room tone bed and a tone kind (S6); every portal joins known spaces; foley per use verb
   const known = rooms.filter(r => SPACE[r.space] || OUTDOOR.has(r.space)).length;
@@ -108,9 +116,12 @@ P[3] = { s: null, ev: 'needs review' };
   const all = known === rooms.length && toned === inRooms.length && ports === portals.length;
   P[5] = { s: all && kinds === inRooms.length && foley >= 12 ? 3 : all ? 2 : known === rooms.length ? 1 : 0, ev: `acoustic space ${known}/${rooms.length}; room tone ${toned}/${inRooms.length}; tone kind ${kinds}/${inRooms.length}; portals joined ${ports}/${portals.length}; foley verbs ${foley}; crowd bed from occupancy (roomsense)` };
 }
-{ // 6 society: staff from the econ jobs (S5) and prices at a till (S3)
+{ // 6 society: staff from the econ jobs (S5) and prices at a till (S3), a sale rung in the game
   const O = fresh(path.join(REV, 'occupancy', 'occupancy.json')), jobs = O?.jobs, staff = O?.greybox?.staffMax || 0;
-  P[6] = { s: jobs && !jobs.vacant && staff ? 1 : 0, ev: jobs ? `jobs: ${jobs.posts} posts in ${jobs.facilities} facilities, ${jobs.vacant} vacant; staff on shift up to ${staff}; no till or prices in this building` : 'no fresh occupancy run', cap: 'S2/S3 ticket counter and canteen till (wave 2)' };
+  const tills = new Set((U.use || []).filter(u => u.till).map(u => u.till)), Wg = fresh(path.join(REV, 'use', 'world.json'));
+  const sold = Wg?.steps?.some(x => /^buy a ticket/.test(x.name) && x.ok);
+  const base = jobs && !jobs.vacant && staff;
+  P[6] = { s: base && tills.size >= 2 && sold ? 3 : base && tills.size ? 2 : base ? 1 : 0, ev: jobs ? `jobs: ${jobs.posts} posts in ${jobs.facilities} facilities, ${jobs.vacant} vacant; staff on shift up to ${staff}; tills ${[...tills].join(', ') || 'none'}${sold ? '; a ticket sold in the game (wallet down, paper in the satchel, the town\'s books)' : ''}` : 'no fresh occupancy run', cap: 'S2/S3 ticket counter and office till (wave 2)' };
 }
 { // 7 seeds: same seed = same building; different seeds differ
   const same = again.hash === runs[0].hash, differ = new Set(runs.map(r => r.hash)).size;
@@ -133,7 +144,7 @@ P[3] = { s: null, ev: 'needs review' };
 { // 10 systems: one declaration gives collision, light, acoustics, sign (map icon and uses wait on S2/S7)
   const has = { rooms: rooms.length > 0, portals: portals.length > 0, lights: (U.lights || []).length > 0, sign: !!U.sign, hours: H.TYPES.includes(T.facility), people: (U.house || []).length > 0 || !!U.facility, uses: (U.use || []).length > 0 };
   const n = Object.values(has).filter(Boolean).length;
-  P[10] = { s: n === 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(has).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'use points (S2) from the same declaration (wave 2)' };
+  P[10] = { s: n === 7 ? 3 : n >= 4 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(has).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: '' };
 }
 { // 11 collision: every room reachable through portals from outdoors (graph); the walk bot is S1
   const seen = new Set([...OUTDOOR].filter(s => rooms.some(r => r.space === s))), q = [...seen];
@@ -160,14 +171,14 @@ P[14] = { s: null, ev: 'needs review' };
   const cases = { closed: parts.has('shut'), night: parts.has('watch'), crowd: (U.house || []).length > 0 && O && O.refusedFull != null, 'fire alarm': fireKinds, 'out at closing': O && O.outAtClose === 0,
     'staff only': (U.use || []).some(u => u.staffOnly) || rooms.some(r => r.staffOnly), 'blocked door': false };
   const n = Object.values(cases).filter(Boolean).length;
-  P[15] = { s: n >= 7 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(cases).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'staff-only office and a blocked-door re-route (wave 2)' };
+  P[15] = { s: n >= 7 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(cases).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'a blocked-door re-route (wave 2)' };
 }
 P[16] = { s: null, ev: 'needs review' };
 { // 17 UI/UX: S7 door signs and the floor plan on the map from the same rooms; S2 prompts (44 px touch targets) need use points
   const o = B.solid; o.updateMatrixWorld?.(true); let signs = { doors: 0, exits: 0 }, plan = null;
   try { signs = SG.signsFor(o).userData.count; plan = SG.planOf(o); } catch (e) { signs.err = String(e.message).slice(0, 80); }
   const uses = (U.use || []).length;
-  P[17] = { s: uses && signs.doors && plan?.rooms.length ? 2 : signs.doors || plan?.rooms.length ? 1 : 0, ev: `door signs ${signs.doors}, exit signs ${signs.exits}; floor plan rooms ${plan?.rooms.length ?? 0}; prompts ${uses} (no use points yet)`, cap: 'S2 prompts on the hall (wave 2), then the laptop / iPad / phone check' };
+  P[17] = { s: uses && signs.doors && plan?.rooms.length ? 2 : signs.doors || plan?.rooms.length ? 1 : 0, ev: `door signs ${signs.doors}, exit signs ${signs.exits}; floor plan rooms ${plan?.rooms.length ?? 0}; prompts ${uses}${fresh(path.join(REV, 'use', 'world.json'))?.ok ? ' (shown in the game)' : ''}`, cap: 'S2 prompts on the hall (wave 2), then the laptop / iPad / phone check' };
 }
 
 // a reviewer's scores fill the four review pillars only

@@ -82,7 +82,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
     // s: { name, who, since, kind, line, items: [{ label, price }], purse, bag } | null
     shop(s) {
       if (!s) { shop.hidden = true; return; }
-      shop.innerHTML = `<div class="shead"><b>${esc(s.name)}</b><span>${esc(s.who)} · ${esc(s.kind)} since ${s.since}</span></div>` +
+      shop.innerHTML = `<div class="shead"><b>${esc(s.name)}</b><span>${esc(s.who)} · ${esc(s.kind)}${s.since ? ` since ${s.since}` : ""}</span></div>` +
         (s.line ? `<p class="say"><b>${esc(s.speaker)}</b>${esc(s.line)}</p>` : '') +
         `<div class="items">${s.items.map((g, k) => `<button data-k="${k}"${g.short ? ' class="short"' : ''}><kbd>${k + 1}</kbd><span>${esc(g.label)}</span><em>${esc(g.price)}</em></button>`).join('')}</div>` +
         `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;

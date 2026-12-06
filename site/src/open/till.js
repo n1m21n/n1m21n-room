@@ -34,6 +34,8 @@ export const FEES = {
   bank: [G('token', 'a token for the counter', 0, { gives: ['token'], why: 'bank' })],
 };
 FEES['town hall'] = FEES['municipal council'];
+// the town hall's ticket window: tonight's show, and a pass for the term's recitals
+FEES['town hall tickets'] = [G('ticket', "a ticket for tonight's show", 4, { gives: ['ticket'], why: 'tickets' }), G('pass', "a season pass", 20, { gives: ['ticket'], why: 'tickets' })];
 
 export function priceList(type, seed = 0) {
   const r = rng(childSeed(seed >>> 0, `till/${type}`));

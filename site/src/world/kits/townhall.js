@@ -436,6 +436,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     for (const [zc, col] of [[-7.5, '#B8452E'], [-0.5, '#2F5DA8']]) { S(5, 0.015, 3.6, col, -18, FL + 0.008, zc, { mat: 'fabric', ink: false }); S(4.4, 0.018, 3, '#E0A84A', -18, FL + 0.009, zc, { mat: 'fabric', ink: false }); S(4.2, 0.02, 2.8, col, -18, FL + 0.01, zc, { mat: 'fabric', ink: false }); }
     for (const x of [-19.6, -18, -16.4]) {
       S(0.7, 0.08, 0.7, '#EDE6D6', x, FL + 0.06, -7.2, { mat: 'fabric', ink: 0.003 });
+      seats.push([x, FL, -7.2, Math.PI]);   // sit at the tabla
       tgt.add(at(cyl(0.085, 0.095, 0.26, '#4A2E1E', { mat: 'wood', ink: 0.004 }), x - 0.13, FL + 0.23, -7.6));
       tgt.add(at(cyl(0.13, 0.1, 0.22, sr.pick(['#9C6B3E', '#7C7C7C']), { mat: 'metal', ink: 0.004 }), x + 0.17, FL + 0.21, -7.6));
     }
@@ -501,6 +502,20 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     { name: 'house aisle', at: [-4.1, XLAND, -10.7], top: [-4.1, rowY(0), Z0], n: NR - 1, rise: RR, going: RP },                 // down the west aisle to the front row: the rows are its steps
     ...[-1, 1].map(sd => ({ name: sd < 0 ? 'stage steps west' : 'stage steps east', at: [sd * (PX + SSG * SSN + 0.1), rowY(0), (SSZ0 + SSZ1) / 2], top: [sd * (PX - 0.3), PY0, (SSZ0 + SSZ1) / 2], n: SSN, rise: +SSR.toFixed(3), going: SSG })),
   ];
+  // S2 use points (open/use.js contract; the world reads them with open/useworld.js): the ticket window and the office
+  // window with their lines and tills (open/till.js), the clerks' sides staff only, the notice board, the vocal room's
+  // board, the dance class from its door, the harmonium on stage. Seats are the seat list's, not here.
+  { const ix0 = sx0 + WT, H2 = Math.PI / 2;
+    solid.userData.use = [
+      { kind: 'buy', x: -7.95, y: FY, z: -14.9, face: -H2, h: 1.07, room: 'hall_foyer', queue: 'townhall/tickets', till: 'town hall tickets', label: 'buy at the ticket window' },
+      { kind: 'work', x: -9.3, y: FY, z: -14.9, face: H2, h: 1.07, room: 'hall_foyer', staffOnly: true, label: 'work the ticket window' },
+      { kind: 'read', x: 0, y: FY, z: -11.95, face: 0, room: 'hall_foyer', label: 'read the notices' },
+      { kind: 'buy', x: -15, y: PL, z: -11.55, face: Math.PI, h: 1.0, room: 'school_lobby', queue: 'townhall/office', till: 'town hall', part: 'office', label: 'ask at the office' },
+      { kind: 'work', x: -14.6, y: PL, z: -14.25, face: 0, h: 0.77, room: 'school_office', staffOnly: true, label: 'work at the desk' },
+      { kind: 'read', x: ix0 + 0.95, y: PL, z: 0.6, face: -H2, room: 'school_practice', label: 'read the sargam on the board' },
+      { kind: 'watch', x: -14.1, y: PL, z: 5, face: -H2, room: 'school_dance', label: 'watch the dance class' },
+      { kind: 'work', x: 0.1, y: PY0, z: 11.25, face: 0, h: 0.4, room: 'hall_stage', staffOnly: true, label: 'play the harmonium' },
+    ]; }
   solid.userData.rooms = rooms; solid.userData.portals = portals; solid.userData.doors = doors; solid.userData.stairs = stairs;
   solid.userData.facility = 'town hall'; solid.userData.house = house;   // S5 people: which plan facility, and the house's seats (world/occupancy.js)
   // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and

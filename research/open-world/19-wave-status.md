@@ -15,34 +15,33 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 ## Now (2026-12-06, one session working the waves in order)
 - Wave 1 is merged into world/integrate (all 5 systems). Parallel sessions are stopped; the work goes on here, one step at a time.
 - Poses 12/12 again (575601e): walk plants the lower sole, run takes a longer stride (the economy stride formula spun 26 rad/s).
-- Gate v1 (550ad28): every pillar reads its system's evidence. **Town hall 29/51, FAIL** (avg 1.71 over 17, 4 need review).
+- Gate v1 (550ad28), wave 2 step 1 done: **town hall 37/51, FAIL** (avg 2.18 over 17, 4 need review). PASS needs
+  every pillar >= 2 and avg >= 2.5 (>= 43/51) once the reviewer scores 3/13/14/16.
   | P | score | what holds it |
   |---|---|---|
-  | 1 dimensions | 3 | |
-  | 2 location | 3 | |
-  | 4 interaction | 1 | no use points in the hall (S2 counters, queue, canteen till) |
-  | 5 sound | 3 | |
-  | 6 society | 1 | no till or prices in the hall |
-  | 7 seeds | 3 | |
-  | 8 time/state | 3 | |
-  | 9 life | 2 | hall itself peopled in the world (occupancy-browser on the hall) |
-  | 10 systems | 2 | use points |
-  | 11 collision | 3 | |
-  | 12 performance | 2 | time-sliced inside build p99 4.2-4.6 ms vs 4 ms (a bake step: the merge per material) |
-  | 15 edge cases | 2 | staff-only office, blocked-door re-route |
-  | 17 UI/UX | 1 | prompts need use points; then laptop/iPad/phone check |
+  | 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 | 3 | |
+  | 15 edge cases | 2 | blocked-door re-route (S1 door state) |
+  | 17 UI/UX | 2 | laptop / iPad / phone check of the hall prompts |
   | 3, 13, 14, 16 | ? | reviewer file build-cache/review/buildings/town-hall.review.json |
-- Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24.
-  Still to run: interiors-browser (needs a dev server: `node <scratch>/serve.mjs` on port 5181, then pass http://localhost:5181),
-  occupancy-browser, use-lab, roomsense stills. Before the merge already failing: stairs, physics (P6 boot collar), econ M4/M8.
+- Wave 2 step 1 (use points in the world): `site/src/open/useworld.js` (registerUse + makeUseWorld: prompt, E, Q leave
+  line, counter card, S4 part check). towngen registers the hall shell; main.js asks it first. Hall points: ticket window
+  + line (till 'town hall tickets': ticket 4, season pass 20), office counter + line (till 'town hall'), notices, vocal-room
+  board, dance class watch, three staff-only work spots; tabla seats. Proof: `node tests/use-world.mjs http://localhost:5181`
+  14/14 (line, card, sale, staff refusal, shut at 03:00), stills build-cache/review/stills/use-world-*.jpg.
+- Also: jukebox row moved under the satchel button (they sat on the same spot); shop card drops an empty "since";
+  use-lab test reads S4 hours (post office opens 09:00), 47/47.
+- Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24,
+  interiors-browser low ok, occupancy-browser ok (500 seated), use-lab 47/47, use-world 14/14. Dev server for browser
+  tests: `node <scratch>/serve.mjs` from site/ (port 5181). Still to run: roomsense stills.
+  Before the merge already failing: stairs, physics (P6 boot collar), econ M4/M8.
 - Owed: S6's `research/open-world/sound-list.md`. Owner OK pending: S1 stage side steps (small look change).
 
 ## Wave 2 plan (town hall to PASS: every pillar >= 2, avg >= 2.5, so >= 43/51 with review pillars)
-1. Use points in the hall (S2 contract): ticket window + queue in the foyer, canteen till, office counter (staffOnly room),
-   practice-room piano/instruments, stage. Lifts P4, P6, P10, P15 (staff only), P17.
+1. DONE: use points in the hall (S2 contract) in the open world. P4, P6, P10 -> 3; P15 staff only; P17 -> 2.
 2. Blocked door: S1 door state + re-route (P15).
-3. Hall peopled in the world: occupancy-browser at the hall on a show night (P9 -> 3).
-4. Inside-build p99 under 4 ms: slice the bake's merge (P12 -> 3).
+3. DONE: hall peopled in the world (P9 3).
+4. DONE: in-game inside build 0 slices over 4 ms (P12 3).
+6. Laptop / iPad / phone check of the hall prompts (P17 -> 3).
 5. Reviewer pass on 3/13/14/16 (stills + review.json).
 
 ## Wave 0: done (world/integrate, HEAD 18f3412)

@@ -17,6 +17,7 @@ import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
 import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
 import { registerHours } from './hoursfx.js';
+import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
@@ -180,7 +181,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         const hs = childSeed(world, 'townhall'), T = yield* townHallSteps(hs, { lod, part: 'shell' }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
         yield 'townhall';
-        const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb);
+        const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb); registerUse(hb);   // S2: its use points (ticket window, office counter, notices) in the open world (useworld.js)
         { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
         if (lod === 'full') {                                         // the inside: built near a door by the interiors runtime (S1)
           const anchor = new THREE.Object3D(); anchor.name = 'townhall:site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);

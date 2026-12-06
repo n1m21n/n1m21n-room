@@ -107,7 +107,7 @@ async function refusals(ctx, dev) {
   let { page, errors } = await open(ctx, dev, `?hour=8${dev.touch ? '&touch=1' : ''}`);
   await page.evaluate(() => { const t = window.lab.q.tail(); window.lab.goto(t.x + 0.3, t.z + 0.8, Math.PI); }); await sleep(300);
   let s = await st(page);
-  R.expect(/closed · opens 10:00/.test(s.prompt), g, 'at 08:00 the counter says closed, opens 10:00', s.prompt);
+  R.expect(/closed · opens \d\d:\d\d/.test(s.prompt), g, 'at 08:00 the counter says closed and when it opens (S4 hours)', s.prompt);
   await press(page, dev, 'KeyE'); await sleep(200);
   s = await st(page);
   R.expect(s.place < 0 && /closed/i.test(s.bubble), g, 'pressing it: not joined, the clerk says closed', s.bubble);

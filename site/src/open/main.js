@@ -52,6 +52,7 @@ import { mountHours } from './hoursfx.js';
 import { mountInteriors } from '../world/interiors.js';
 import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
+import { makeUseWorld } from './useworld.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -70,6 +71,7 @@ const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 setPlots(WORLD, TOWN.map.plots); mark('town');
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
+let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
 const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code) });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
@@ -584,6 +586,11 @@ canvas.addEventListener('wheel', ev => { cam.want = THREE.MathUtils.clamp(cam.wa
 
 tpad = makeTouch({ canvas, cam, keys, onKey: code => onKey(code), onTap: (x, y) => tapAt(x, y), clamp: THREE.MathUtils.clamp });
 function onKey(code) {
+  if (UW?.shopOpen) {
+    const n = /^Digit([1-9])$/.exec(code); if (n) return UW.buy(+n[1] - 1);
+    if (code === 'KeyE' || code === 'Escape') return UW.close();
+    return;
+  }
   if (inside?.shop?.open) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return buy(+n[1] - 1);
     if (code === 'KeyE' || code === 'Escape') return closeShop();
@@ -593,6 +600,7 @@ function onKey(code) {
   if (code === 'Escape' && ui.mapOpen) return ui.map(false);
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
+  if (code === 'KeyQ' && !inside && UW?.leave()) return;
   if (code === 'KeyQ' && inside) stairs(-1);
   if (code === 'KeyH' && ride) audio.fx(ride.live.ride === 'bicycle' ? 'bell' : 'horn', { ride: ride.live.ride });
   if (code === 'KeyC' && !ride && !inside?.busy) { H.crawl = !H.crawl; H.move = null; }
@@ -633,6 +641,7 @@ function nearestDoor() {
 function use() {
   if (ride) return dismount();
   if (H.sit) return standUp();
+  if (!inside && UW?.use(H.pos, H.yaw)) return;
   if (inside) {
     if (inside.shop && nearCounter()) return openShop();
     const st = nearestSeat(); if (st) return sitDown(st);
@@ -920,6 +929,9 @@ const toW = (c, lot, bx, bz) => ({ x: c.p.x + lot.x + SGN(lot) * bx, z: c.p.z + 
 const prefixOf = (c, lot) => lot.plot || `${c.p.i},${c.p.j}:${c.p.st.lots.indexOf(lot)}`;
 const CUR = TOWN.lex.currency;
 const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
+// S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
+UW = makeUseWorld({ T: TOWN, pay, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
+  staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60) });
 function shopDoorOf(lot, sh) {                          // the shopfront's door (shops.js buildShop), building frame
   const w = sh.x1 - sh.x0 + 0.1, inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), dx = (sh.plan.doorAt || 1) * (inner - doorW) / 2;
   return { bx: (sh.x0 + sh.x1) / 2 + dx, doorW, front: lot.b.z1 + 0.17 };
@@ -955,8 +967,9 @@ function drawShop(line = '') {
   ui.shop({ name: S.name, who: `${S.who.given} ${S.who.family}`, kind: b.kind, since: b.opened, speaker: S.who.given, line,
     items: S.prices.map(g => ({ label: g.label, price: money(g.price), short: H.money < g.price })), purse: money(H.money), bag: H.bag.length });
 }
-function closeShop() { if (inside?.shop) inside.shop.open = false; ui.shop(null); }
+function closeShop() { if (UW?.shopOpen) return UW.close(); if (inside?.shop) inside.shop.open = false; ui.shop(null); }
 function buy(k) {
+  if (UW?.shopOpen) return UW.buy(k);
   const S = inside.shop, g = S.prices[k]; if (!g) return;
   if (H.money < g.price) return drawShop(`That's ${money(g.price)}. Short today?`);
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
@@ -1235,8 +1248,10 @@ function hud() {
   ui.fps(fps);
   const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
   const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null, cr = inside && coreRect(inside); let st = null;
+  const up = !v && !d && !ride && !inside && !H.sit && UW?.prompt(H.pos, H.yaw);
   ui.prompt(ui.mapOpen ? [] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
+    : up ? up
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
     : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']]
@@ -1422,6 +1437,7 @@ function frame() {
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
   tickShop(dt);
+  UW?.step(dt, H.pos);
   const act = activity(m), res = life.tick(dt, act);
   if (res.started) { say(life.label(res.started)); }
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
@@ -1541,6 +1557,10 @@ const world = window.world = {
     }
     if (best) this.teleport(best.x, best.z); return best;
   },
+  // S2 in the town (tests/use-world.mjs): the use points here, stand at one, press a key, read the prompt
+  get uw() { return UW; }, get money() { return H.money; }, get satchel() { return satchel; },
+  place(x, y, z, yaw) { H.sit = null; H.go = null; H.pos.set(x, y, z); H.yaw = yaw; hero.rotation.y = yaw; cam.yaw = yaw; cam.target.set(x, y + 1.4, z); camRig.cut(); },
+  key(code) { onKey(code); }, promptHere() { return UW?.prompt(H.pos, H.yaw); },
   counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },
   buy: k => buy(k), ui, satchel, get eater() { return eater; }, eat: id => startEat(id),
   lookAtSomeone() {                                    // tests: stand a few steps from a townsperson, facing them
