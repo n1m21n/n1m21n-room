@@ -79,6 +79,27 @@ ok(occ.jobOf(occ.roster(po.id)[0].id) === po.id, `jobOf(citizen) names the facil
   ok(!mon.event, 'no show on a Monday night');
 }
 
+// 3b. a blocked door (pillar 15): the hall on a show night, a foyer door shut at 21:20 as the house is about to empty.
+// Nobody walks through it after, whoever meant to leave by it takes another, and the hall still empties
+{
+  const { buildTownHall } = await import(ROOT + '/src/world/kits/townhall.js');
+  const T = buildTownHall(7), ud = T.solid.userData, hall = occ.facs.find(f => f.type === 'town hall');
+  const G = frameOf(ud, { seats: T.seats });
+  const live = occ.live(hall, G, { cap: 40, t0: 3 * 1440 + 18 * 60, seed: 1 });
+  const dt = 0.25, gi = G.doors[0].portal, at = G.portals[gi].at, onIt = p => Math.hypot(p.x - at[0], p.z - at[2]) < 0.3;
+  let maxStill = 0, through = 0, meant = 0;
+  for (let t = 3 * 1440 + 18 * 60; t < 3 * 1440 + 22.75 * 60; t += dt) {    // to 22:45: the last of the house walks out
+    if (!process.env.NOBLOCK && Math.abs(t - (3 * 1440 + 21 * 60 + 20)) < dt / 2) { meant = live.agents.filter(a => a.door.portal === gi && a.state !== 'out').length; live.block(gi); }
+    live.step(dt, t);
+    if (live.shut.length) for (const a of live.agents) if (a.state === 'walk' && a.path.some(onIt)) through++;
+    maxStill = Math.max(maxStill, ...live.agents.map(a => a.still));
+  }
+  const left = live.agents.filter(a => a.role === 'audience' && a.state !== 'out').length;
+  R.blocked = { portal: gi, between: [G.portals[gi].a, G.portals[gi].b], meant, rerouted: live.stats.rerouted, through, maxStill: +maxStill.toFixed(2), end: live.house.filled, audienceLeft: left, openDoors: G.doors.length - 1 };
+  ok(live.stats.rerouted > 0 && through === 0, `blocked door: ${live.stats.rerouted} re-routed, ${through} paths through it after`);
+  ok(live.house.filled === 0 && left === 0 && maxStill < 5, `blocked door: the hall still empties (seated ${live.house.filled}, walking ${left}, longest still ${maxStill.toFixed(2)} sim-min)`);
+}
+
 // 4. tier 2: every building's counts at three times
 {
   const at = { '10:00': 1440 + 600, '19:30 Thu': 3 * 1440 + 1170, '03:00': 1440 + 180 }, out = {};

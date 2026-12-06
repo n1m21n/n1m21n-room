@@ -15,12 +15,11 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 ## Now (2026-12-06, one session working the waves in order)
 - Wave 1 is merged into world/integrate (all 5 systems). Parallel sessions are stopped; the work goes on here, one step at a time.
 - Poses 12/12 again (575601e): walk plants the lower sole, run takes a longer stride (the economy stride formula spun 26 rad/s).
-- Gate v1 (550ad28), wave 2 step 1 done: **town hall 37/51, FAIL** (avg 2.18 over 17, 4 need review). PASS needs
+- Gate v1 (550ad28), wave 2 steps 1-2 done: **town hall 38/51, FAIL** (avg 2.24 over 17, 4 need review). PASS needs
   every pillar >= 2 and avg >= 2.5 (>= 43/51) once the reviewer scores 3/13/14/16.
   | P | score | what holds it |
   |---|---|---|
-  | 1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12 | 3 | |
-  | 15 edge cases | 2 | blocked-door re-route (S1 door state) |
+  | 1, 2, 4-12, 15 | 3 | |
   | 17 UI/UX | 2 | laptop / iPad / phone check of the hall prompts |
   | 3, 13, 14, 16 | ? | reviewer file build-cache/review/buildings/town-hall.review.json |
 - Wave 2 step 1 (use points in the world): `site/src/open/useworld.js` (registerUse + makeUseWorld: prompt, E, Q leave
@@ -28,6 +27,10 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   + line (till 'town hall tickets': ticket 4, season pass 20), office counter + line (till 'town hall'), notices, vocal-room
   board, dance class watch, three staff-only work spots; tabla seats. Proof: `node tests/use-world.mjs http://localhost:5181`
   14/14 (line, card, sale, staff refusal, shut at 03:00), stills build-cache/review/stills/use-world-*.jpg.
+- Wave 2 step 2 (blocked door): occupancy.js makeLive `block(portal)`: routes go round a shut doorway, anyone leaving by
+  it takes another door of the same room. Fixed on the way: a door whose outside spot is in no room (the school wing's)
+  sent people through walls in a straight line; now routed by its portal. tests/occupancy.mjs case 3b (`NOBLOCK=1` for the
+  A/B): foyer door shut 21:20 on a show night, 0 paths through it, the hall empties by 22:45.
 - Also: jukebox row moved under the satchel button (they sat on the same spot); shop card drops an empty "since";
   use-lab test reads S4 hours (post office opens 09:00), 47/47.
 - Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24,
@@ -38,7 +41,7 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 
 ## Wave 2 plan (town hall to PASS: every pillar >= 2, avg >= 2.5, so >= 43/51 with review pillars)
 1. DONE: use points in the hall (S2 contract) in the open world. P4, P6, P10 -> 3; P15 staff only; P17 -> 2.
-2. Blocked door: S1 door state + re-route (P15).
+2. DONE: blocked door re-route (P15 3).
 3. DONE: hall peopled in the world (P9 3).
 4. DONE: in-game inside build 0 slices over 4 ms (P12 3).
 6. Laptop / iPad / phone check of the hall prompts (P17 -> 3).

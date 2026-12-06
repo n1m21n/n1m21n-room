@@ -231,13 +231,13 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
 const OUTDOOR = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
 export function frameOf(ud, { uses = [], seats = [] } = {}) {
   const rooms = ud.rooms || [], portals = ud.portals || [], doors = [];
-  for (const g of portals) {
-    const out = OUTDOOR.has(g.a) ? g.a : OUTDOOR.has(g.b) ? g.b : null; if (!out) continue;
-    const inn = out === g.a ? g.b : g.a, r = rooms.find(q => q.space === inn); if (!r) continue;
+  portals.forEach((g, pi) => {
+    const out = OUTDOOR.has(g.a) ? g.a : OUTDOOR.has(g.b) ? g.b : null; if (!out) return;
+    const inn = out === g.a ? g.b : g.a, r = rooms.find(q => q.space === inn); if (!r) return;
     const b = r.box, cx = (b[0] + b[3]) / 2, cz = (b[2] + b[5]) / 2, [x, y, z] = g.at;
     const ax = Math.abs(x - b[0]) < 0.8 || Math.abs(x - b[3]) < 0.8, sx = ax ? Math.sign(x - cx) : 0, sz = ax ? 0 : Math.sign(z - cz);
-    doors.push({ x: x + sx * 1.5, y: Math.max(0, y - 1.2), z: z + sz * 1.5 });
-  }
+    doors.push({ x: x + sx * 1.5, y: Math.max(0, y - 1.2), z: z + sz * 1.5, portal: pi });
+  });
   const all = [...uses, ...seats.map(([x, y, z, face]) => ({ kind: 'sit', x, y, z, face }))];
   return { rooms, portals, doors, uses: all, house: ud.house || [] };
 }
@@ -250,12 +250,15 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   const uses = frame.uses.map((u, i) => ({ ...u, i, by: -1 })), doors = frame.doors.length ? frame.doors : [{ x: 0, y: 0, z: 0 }];
   const rooms = frame.rooms || [], portals = frame.portals || [], house = frame.house || [];
   const roomAt = (x, y, z) => { let best = null, bv = Infinity; for (const r of rooms) { const b = r.box; if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && y >= b[1] - 1.2 && y <= b[4]) { const v = (b[3] - b[0]) * (b[5] - b[2]); if (v < bv) { bv = v; best = r.space; } } } return best; };
-  // a route from point p to point q: the rooms' portal graph (BFS), each doorway's middle a waypoint
+  // blocked doorways (S1 door state: a door locked, a jammed shutter, a cordon): portal indices the routes go round
+  const shut = new Set();
+  // a route from point p to point q: the rooms' portal graph (BFS) round the blocked doorways, each doorway's middle a waypoint
   function route(p, q) {
-    const a = roomAt(p.x, p.y, p.z), b = roomAt(q.x, q.y, q.z), pts = [];
+    // a door's outside spot may lie past every declared room: its portal's outdoor side is where it is (else a straight line)
+    const a = roomAt(p.x, p.y, p.z), g = q.portal != null ? portals[q.portal] : null, b = roomAt(q.x, q.y, q.z) ?? (g ? (OUTDOOR.has(g.a) ? g.a : g.b) : null), pts = [];
     if (a && b && a !== b) {
       const prev = new Map([[a, null]]), Q = [a];
-      while (Q.length) { const s = Q.shift(); if (s === b) break; for (const g of portals) for (const [u, v] of [[g.a, g.b], [g.b, g.a]]) if (u === s && !prev.has(v)) { prev.set(v, { s, g }); Q.push(v); } }
+      while (Q.length) { const s = Q.shift(); if (s === b) break; for (const [gi, g] of portals.entries()) if (!shut.has(gi)) for (const [u, v] of [[g.a, g.b], [g.b, g.a]]) if (u === s && !prev.has(v)) { prev.set(v, { s, g }); Q.push(v); } }
       const chain = []; for (let s = b; prev.get(s); s = prev.get(s).s) chain.unshift(prev.get(s).g);
       for (const g of chain) pts.push({ x: g.at[0], y: Math.max(0, g.at[1] - 1.2), z: g.at[2] });
     }
@@ -263,15 +266,16 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     pts.push({ x: q.x, y: q.y, z: q.z });
     return pts;
   }
-  const agents = [], stats = { arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, ghosted: 0 };
+  const agents = [], stats = { arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, ghosted: 0, rerouted: 0 };
+  const openDoors = () => { const o = doors.filter(d => !shut.has(d.portal)); return o.length ? o : doors; };
   let t = t0, k = 0, acc = 0, nextId = 1;
   // house: seats claimed in a fixed order (front rows first, seeded within bands of 3 m), released in reverse. sat[i]
   // says who is drawn sitting (occupancy_view.js keeps one slot a sat seat, so any set of seats draws in a few meshes)
   const order = house.map((s, i) => i).sort((i, j) => (Math.floor(Math.abs(house[i][2] - 6.8) / 3) - Math.floor(Math.abs(house[j][2] - 6.8) / 3)) || (h01(seed, 'seat', i) - h01(seed, 'seat', j)));
   const topY = house.reduce((m, s) => Math.max(m, s[1]), 0);
   const H$ = { order, claimed: 0, filled: 0, want: 0, sat: new Uint8Array(house.length) };
-  const mk = (role, mind, at, extra = {}) => { const d = doors[k++ % doors.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, ghost: false, door: d, ...extra }; agents.push(a); return a; };
-  const goTo = (a, q, then) => { a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
+  const mk = (role, mind, at, extra = {}) => { const od = openDoors(), d = od[k++ % od.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, ghost: false, door: d, ...extra }; agents.push(a); return a; };
+  const goTo = (a, q, then) => { a.goal = q; a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
   const freeUse = (kinds, staff) => { const c = uses.filter(u => u.by < 0 && !!u.staffOnly === !!staff && (!kinds || kinds.includes(u.kind))); return c.length ? c[Math.floor(h01(seed, 'pick', t, c.length, nextId) * c.length)] : null; };
   const leave = a => { if (a.use >= 0) uses[a.use].by = -1; a.use = -1; goTo(a, { ...a.door }, 'gone'); };
 
@@ -367,5 +371,20 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     stats.stuck = agents.filter(a => a.still >= 5).length;
     return s;
   }
-  return { agents, uses, stats, house: H$, step, get t() { return t; }, route, roomAt };
+  // block(i) / block(i, false): a doorway shut or open again. Anyone leaving by it takes the nearest open door; everyone
+  // walking is re-routed from where they stand (a blocked door never strands anybody: the gate's pillar 15 case)
+  function block(i, on = true) {
+    if (on) shut.add(i); else shut.delete(i);
+    for (const a of agents) {
+      if (a.state === 'out') continue;
+      if (shut.has(a.door.portal)) {                       // another door out of the same room if it has one, else the nearest open door
+        const g0 = portals[a.door.portal], inn = OUTDOOR.has(g0.a) ? g0.b : g0.a, od = openDoors(), same = od.filter(d => [portals[d.portal].a, portals[d.portal].b].includes(inn));
+        let best = a.door, bd = Infinity; for (const d of same.length ? same : od) { const e = Math.hypot(d.x - a.x, d.z - a.z); if (e < bd) { bd = e; best = d; } } a.door = best;
+      }
+      if (a.state !== 'walk' || !a.goal) continue;
+      const goal = a.then === 'gone' ? { ...a.door } : a.goal, then = a.then;
+      goTo(a, goal, then); stats.rerouted++;
+    }
+  }
+  return { agents, uses, stats, house: H$, step, get t() { return t; }, route, roomAt, block, get shut() { return [...shut]; } };
 }

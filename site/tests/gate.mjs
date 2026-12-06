@@ -169,9 +169,9 @@ P[14] = { s: null, ev: 'needs review' };
   for (let d = 0; d < 120 && !fire; d++) for (const e of (H.stateAt(f, H.simMinOf(1990, d, 12)).events || [])) if (e.kind === 'fire alarm') fire = true;
   const fireKinds = (await import(ROOT + '/src/world/events.js')).eventKindsOf(T.facility).includes('fire alarm');
   const cases = { closed: parts.has('shut'), night: parts.has('watch'), crowd: (U.house || []).length > 0 && O && O.refusedFull != null, 'fire alarm': fireKinds, 'out at closing': O && O.outAtClose === 0,
-    'staff only': (U.use || []).some(u => u.staffOnly) || rooms.some(r => r.staffOnly), 'blocked door': false };
+    'staff only': (U.use || []).some(u => u.staffOnly) || rooms.some(r => r.staffOnly), 'blocked door': (b => !!b && b.rerouted > 0 && b.through === 0 && b.audienceLeft === 0 && b.end === 0)(fresh(path.join(REV, 'occupancy', 'occupancy.json'))?.blocked) };
   const n = Object.values(cases).filter(Boolean).length;
-  P[15] = { s: n >= 7 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(cases).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: 'a blocked-door re-route (wave 2)' };
+  P[15] = { s: n >= 7 ? 3 : n >= 5 ? 2 : n >= 2 ? 1 : 0, ev: Object.entries(cases).map(([k, v]) => `${k} ${v ? 'yes' : 'no'}`).join(', '), cap: '' };
 }
 P[16] = { s: null, ev: 'needs review' };
 { // 17 UI/UX: S7 door signs and the floor plan on the map from the same rooms; S2 prompts (44 px touch targets) need use points
