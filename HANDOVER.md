@@ -1,4 +1,60 @@
-# Handover: n1m21n room + character sim (written 2026-10-18)
+# Handover: n1m21n room + open world
+
+## CURRENT THREAD (2026-12-06): the open world, spiral town. Read this first.
+
+The October handover below still holds for the room, the sim, the folders and the rules. Most work since then has gone into the
+open world (`site/world.html`, `site/src/world/`). Everything about it is in `research/open-world/`.
+
+**Read in this order**
+1. `research/open-world/MASTER-PLAN.md`: the tracker (blocks, the owner's picks, what is pending).
+2. `research/open-world/parity/ledger.md`: the GTA V / RDR2 parity ledger (rules, ok/miss/bug, rounds R0-R3).
+3. `research/open-world/12-fundamentals-plan.md`, `13-real-light-plan.md`: the last two finished plans.
+4. `research/open-world/14-town-form.md`: why the town changes (owner: "galis too cluttered, outside too spacious, no squares").
+5. `research/open-world/15-spiral-town-plan.md`: **the approved design.** Section 10 is the full facility catalogue
+   (Mapusa, Chandigarh and Census references, with URDPFI thresholds).
+
+**Where it stands**
+
+| | |
+|---|---|
+| Branch | `world/spiral` (from `world/lots`). Not merged, not pushed, not deployed. |
+| Last commits | `5d2c30a` rider grip and plant IK, pose sheet 12/12, research 14 + 15; `fae6215` WIP spiral town plan |
+| Owner approved | the spiral town at option B (~50k people: ~5k full citizens, the rest statistical households); the minimap and full map |
+| New code | `site/src/world/townplan.js`: a pure module (no three.js), `makeTownPlan(seed)` + `catchments(plan)`. Spiral arms (one era a turn, 1966 core in the middle, building sites at the open end), 8 radials, river NW to the sea, canal, storm nalla, rail, highway, beach, 16 wards, ~75 facility types placed by threshold, lots by era, bus stops every 350 m |
+| Test | `cd site && node tests/townplan.mjs` prints counts and 400 m catchments and draws `build-cache/review/fundamentals/townplan-map.jpg` (via `tests/townplan-draw.py`). Exit 1 while anything is short |
+| Result now | SPIRAL GAP 120, TURNS 6.2: **26,045 people of 50,000**, 3,899 lots, 163 facilities, 105 stops, 0.27 s. Catchments: park, clinic, kirana, anganwadi and bus 100%, primary school 92%, **place of worship 69% (target 90%)** |
+| No room yet | bus stand, secondary schools, some ward parks and primary schools, parking, community halls, cinema |
+
+**Why it falls short (measured).** Land census at a smaller size: roads 35%, facilities ~32%, lots ~19%, free ~11%.
+Facilities and the 2 m grid eat the spiral-arm frontage, so lots end up mostly on the radials and cross streets.
+The last change (quiet facilities face the local street mid-turn, the arm kept for shops and civic) helped only a little.
+
+**Next steps, in order**
+1. Fill the arms: lots first on the arm frontage (shophouses), facilities behind or on the local and cross streets.
+2. Fewer duplicates: primary schools per ~5,000 people, not per ward, if the catchment still passes; more small worship sites.
+3. Capacity: taller or deeper lots in turns 2-4 and/or more turns, until people = 50,000 ±10% with every catchment >= 90% and no NO ROOM.
+4. Show the owner ONE map picture, then replace the citygen chunk planning with the town plan (chunks only stream it).
+5. Kits for the new facility types; population B (statistical households, instanced far crowd, price with `world.priceAB` in `tests/light-probe.mjs --ab=NAME`, no frame over ~50 ms on the M2 8 GB).
+6. Minimap + full map with door icons and a waypoint.
+7. Rerun the regressions: physics, glitch, `parity/baseline.mjs` (shots 2 and 3 still to fix), landing, cells, opens, furniture, poses (the bicycle tile picture still shows a wall, though its numbers pass). Update the ledger.
+
+**Rules added since October**
+- Keep a change only if an off/on comparison on the same build shows it is better. After 2 failed rounds, stop and report.
+- RAM: one headless Chrome at a time. Check `memory_pressure` first and wait if free memory is under ~20%. Afterwards run `pkill -f "Chrome for Testing"`. Don't edit src/ while a test runs.
+- Never change the Mac's volume. No git stash. One branch per block. No local Infinite app builds.
+- Before building, collect references, quoted from text sources only (don't download images). Each step ends with a picture of ours beside the reference, saved in `build-cache/review/fundamentals/`.
+- The owner gets ONE image and at most one question per message, as plain short text (phone). Every new feature needs the owner's yes.
+- Production deploy only with an explicit OK. Preview: `cd site && npm run build && npx wrangler@4 pages deploy dist --project-name naman-room --branch world-lots`.
+- Don't touch:
+  - another session's TV work (`site/index.html`, `site/seo.js`, `site/src/telly.js`, `site/public/data/tv.json`, `site/public/media/tv/`, `site/public/tv/`);
+  - `site/catalog/albums/naraka.json`, `site/music/build.mjs`, `site/public/feed.json`;
+  - `.claude/`, `fwa-submission/`, `site/promo/`, `site/tests/_net.mjs`, `site/tests/_stats*.mjs`;
+  - the python server on port 5197 and the `world/econ-review` worktree.
+- Never update `docs/STATE.md`.
+
+---
+
+# Older handover (written 2026-10-18)
 
 Paste the prompt below into the first message of the new Claude account. Open the session with
 `/Users/namansoni/music videos/n1m21n-room` as the working folder, and add `/Users/namansoni/music videos`

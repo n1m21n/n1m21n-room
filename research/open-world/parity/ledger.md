@@ -532,3 +532,5 @@ R1 measured what public footage can show (`footage.md`: walk cadence, car entry,
 R2 mapped all 40 ? rows: 34 by reading the code, 6 with the R2 probe (`baseline.mjs --only=r2`: errors, heap, standing drift, indoor pictures at noon and night). New bugs: HUD text size (D28.07), heap growth (D36.04), a NaN mesh (D36.05).
 
 **R3 (2026-12-05):** the owner signed off the ledger and said yes to all 71 new rows. They are built inside the P blocks where their area falls.
+
+**2026-12-06, spiral town (`world/spiral`, fae6215, WIP):** the town plan module and its map test are in. It holds 26k of the 50k target, the worship catchment is at 69%, and some facilities find no room. No ledger rows change until it is wired into the game. Plan 12 and the pose sheet landed in 5d2c30a. See HANDOVER.md, "CURRENT THREAD".
