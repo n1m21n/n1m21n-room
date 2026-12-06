@@ -1,0 +1,149 @@
+// The interiors runtime (S1, research/open-world/19 section 5). A building's inside is data until he comes within
+// `near` (30 m) of one of its doors; then it is built in slices of at most `budget` ms a frame (a generator, stepped
+// like parts.js bakeSteps), collision and all, and freed again past `far` (60 m). At most `max` (3) are live at once,
+// the nearest kept. A big building streams one floor at a time: the floor he is on and the ones next to it when he is
+// inside, the entry floor when he is not. Lit windows after dark are the caller's (the shell's glow, from the plan),
+// so they show whether or not the inside is built.
+//
+//   addSite({ id, anchor, doors, box, floors, entry })   a kit's chunk job registers its building (see towngen.js)
+//     anchor   an Object3D in the chunk (the building's frame); the inside is placed by its world matrix. When the
+//              chunk leaves the scene the site goes and its inside is freed
+//     doors    [[x, y, z], ...] in the building's frame: distance is measured on plan to the nearest one
+//     box      [x0, y0, z0, x1, y1, z1] in the building's frame: inside it, the distance is 0
+//     floors   [{ y0, y1, steps: () => generator returning an Object3D (baked: its boxes and sit spots go to the
+//              collision) }]; entry: the floor index built first (default 0)
+//   makeInteriors({ solids, scene, near, far, max, budget, show })  -> rt: rt.tick(heroPos, camPos), rt.stats
+//   mountInteriors(world)   world.interiors = rt, ticked every frame once world.ready
+import * as THREE from 'three';
+import { STEP, BOX_N } from './parts.js';
+
+export const SITES = new Set();
+export function addSite(site) { site.live = new Map(); site.seen = false; SITES.add(site); return site; }
+
+const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inv = new THREE.Matrix4(), _bb = new THREE.Box3();
+const rootOf = o => { while (o.parent) o = o.parent; return o; };
+
+export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, budget = 4, show = 8, sites = SITES } = {}) {
+  const stats = { slices: 0, maxSlice: 0, sliceMs: [], built: 0, freed: 0, live: 0, peakLive: 0, buildMs: [], attachMs: 0, aborted: 0 };
+  let job = null;                                       // { site, k, gen, t0, ms, out }
+
+  const key = (site, k) => 'int:' + site.id + ':' + k;
+  // his distance to a site on plan (m) and the floor he is on (null: not inside the box)
+  function where(site, p) {
+    site.anchor.updateWorldMatrix(true, false);
+    _v.copy(p).applyMatrix4(_inv.copy(site.anchor.matrixWorld).invert());
+    const [x0, y0, z0, x1, y1, z1] = site.box;
+    if (_v.x >= x0 && _v.x <= x1 && _v.z >= z0 && _v.z <= z1 && _v.y >= y0 - 1 && _v.y <= y1) {
+      const f = site.floors.findIndex(f => _v.y >= f.y0 - 0.5 && _v.y < f.y1);
+      return { d: 0, floor: f < 0 ? site.entry || 0 : f };
+    }
+    let d = Infinity; for (const [x, , z] of site.doors) d = Math.min(d, Math.hypot(_v.x - x, _v.z - z));
+    return { d, floor: null };
+  }
+  function free(site, k) {
+    const g = site.live.get(k); if (!g) return;
+    site.live.delete(k); g.parent?.remove(g); for (let i = 0; i < (g.userData.nparts || 0); i++) solids?.remove(key(site, k) + ':' + i);
+    g.traverse(o => o.geometry?.dispose());              // the shared materials and memo textures stay (parts.js owns them)
+    stats.freed++;
+  }
+  function abort() {                                   // a job no longer wanted: stop it, take back what it had put in
+    job.gen.return?.();
+    if (job.attach) for (let i = 0; i < job.attach.i; i++) solids?.remove(key(job.site, job.k) + ':' + i);
+    job.out?.traverse(o => o.geometry?.dispose());
+    job = null; stats.aborted++;
+  }
+  function freeSite(site) {
+    if (job?.site === site) abort();
+    for (const k of [...site.live.keys()]) free(site, k);
+  }
+  // a built floor goes in over a few frames: its collision in parts of `PART` boxes (solids3d add walks every box),
+  // then it is shown. The parts are stand-ins holding a slice of the baked group's boxes in its world frame
+  const PART = 500;
+  function attachStart(site, k, g) {
+    site.anchor.updateWorldMatrix(true, false);
+    g.matrixAutoUpdate = false; g.matrix.copy(site.anchor.matrixWorld); g.updateMatrixWorld(true);
+    const parts = [];
+    g.traverse(o => {
+      if (o.seats) { const p = new THREE.Object3D(); p.seats = o.seats; parts.push([p, o]); }
+      const b = o.boxes; if (!b?.length) return;
+      for (let i = 0; i < b.length; i += PART * BOX_N) { const p = new THREE.Object3D(); p.boxes = b.slice(i, i + PART * BOX_N); parts.push([p, o]); }
+    });
+    return { site, k, g, parts, i: 0 };
+  }
+  function attachStep(a) {
+    const t = performance.now(), { site, k, g } = a;
+    if (a.i < a.parts.length) {
+      const [p, o] = a.parts[a.i]; p.matrixAutoUpdate = false; p.matrix.copy(o.matrixWorld);
+      solids?.add(key(site, k) + ':' + a.i, p); a.i++;
+    }
+    stats.attachMs = Math.max(stats.attachMs, performance.now() - t);
+    if (a.i < a.parts.length) return false;
+    const [x0, y0, z0, x1, y1, z1] = site.box;                   // the site's box in the world (not the merged meshes': cheap)
+    g.userData.bb = _bb.set(_v.set(x0, y0, z0), _v2.set(x1, y1, z1)).applyMatrix4(site.anchor.matrixWorld).expandByScalar(show).clone();
+    g.userData.nparts = a.parts.length;
+    scene.add(g); site.live.set(k, g); stats.built++;
+    return true;
+  }
+
+  function tick(hero, cam) {
+    const t0 = performance.now();
+    // the sites still in the world, and how near he is to each
+    const cand = [];
+    for (const site of sites) {
+      if (rootOf(site.anchor) !== scene) { if (site.seen) { freeSite(site); sites.delete(site); } continue; }
+      site.seen = true;
+      const w = where(site, hero); site.d = w.d; site.floor = w.floor;
+      if (w.d <= near || (site.live.size || job?.site === site) && w.d < far) cand.push(site);
+      else freeSite(site);
+    }
+    cand.sort((a, b) => a.d - b.d);
+    for (const site of cand.slice(max)) freeSite(site);
+    const keep = cand.slice(0, max);
+    // the floors each wants: his and the ones next to it when he is in, else the entry floor
+    const want = new Map();
+    for (const site of keep) {
+      const f = site.floor, n = site.floors.length, w = new Set();
+      if (f == null) w.add(site.entry || 0); else for (const k of [f, f - 1, f + 1]) if (k >= 0 && k < n) w.add(k);
+      want.set(site, w);
+      for (const k of [...site.live.keys()]) if (!w.has(k)) free(site, k);
+    }
+    if (job && !want.get(job.site)?.has(job.k)) abort();
+    // one job at a time: a finished one is attached on its own frame; else the next wanted floor starts
+    if (job?.attach) { stats.phase = 'attach'; if (attachStep(job.attach)) { stats.buildMs.push(Math.round(performance.now() - job.t0)); job = null; } }
+    else if (job?.out) { stats.phase = 'place'; job.attach = attachStart(job.site, job.k, job.out); }
+    else {
+      if (!job) for (const site of keep) {
+        const w = [...want.get(site)].sort((a, b) => (a === site.floor ? -1 : 0) - (b === site.floor ? -1 : 0));
+        const k = w.find(k => !site.live.has(k));
+        if (k != null) { job = { site, k, gen: site.floors[k].steps(), t0: performance.now(), out: null }; break; }
+      }
+      if (job) {
+        const st = STEP.t, sm = STEP.ms;
+        STEP.t = performance.now(); STEP.ms = budget * 0.25; // a step yields after a quarter of the slice: one more unit of work must still fit
+        try {
+          let r; do { r = job.gen.next(); stats.phase = r.done ? 'done' : r.value; } while (!r.done && performance.now() - t0 < budget * 0.25);
+          if (r.done) job.out = r.value;
+        } finally { STEP.t = st; STEP.ms = sm; }
+      }
+    }
+    // a live inside draws while the camera is within `show` m of it (as open/main.js showInsides did)
+    let live = 0;
+    for (const site of sites) for (const g of site.live.values()) { live++; g.visible = !cam || g.userData.bb.containsPoint(cam); }
+    stats.live = new Set([...sites].filter(s => s.live.size)).size; stats.peakLive = Math.max(stats.peakLive, stats.live);
+    const ms = performance.now() - t0; stats.slices++; stats.maxSlice = Math.max(stats.maxSlice, ms);
+    if (ms > budget && (stats.over ||= []).length < 100) stats.over.push([+ms.toFixed(2), stats.phase]);   // over budget: when, and in which step
+    if (ms > 0.05) { stats.sliceMs.push(+ms.toFixed(2)); if (stats.sliceMs.length > 600) stats.sliceMs.shift(); }
+    return live;
+  }
+  return { tick, stats, sites, get job() { return job && { id: job.site.id, floor: job.k }; },
+    live: () => [...sites].filter(s => s.live.size).map(s => ({ id: s.id, floors: [...s.live.keys()], d: +s.d.toFixed(1) })) };
+}
+
+// the open world's: ticks every frame with his feet and the camera once the world is up
+export function mountInteriors(world) {
+  const rt = makeInteriors({ solids: world.solids3d, scene: world.scene });
+  world.interiors = rt;
+  const loop = () => { if (world.ready && world.H?.pos) rt.tick(world.H.pos, world.camera.position); requestAnimationFrame(loop); };
+  requestAnimationFrame(loop);
+  return rt;
+}
