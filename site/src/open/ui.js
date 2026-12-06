@@ -7,7 +7,11 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export const ZONE_COL = { city: '#E0368F', beach: '#F6E27A', sea: '#2E3BDB', jungle: '#2FB59A', country: '#9BCB5E' };
 const NEEDS = ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'];
 
-export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
+const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
+// touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
+const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
+
+export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => false, onKey = () => {} }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -27,7 +31,13 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
   keys.hidden = true;
   keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
     .map(([k, t]) => `<div class="krow"><kbd>${k}</kbd><span>${t}</span></div>`).join('');
-  keysBtn.onclick = () => { keys.hidden = !keys.hidden; };
+  const deskKeys = keys.innerHTML;
+  const touchKeys = '<h3>moves</h3><div class="tgrid">' + TOUCH_KEYS.map(([c, t]) => `<button class="pill" data-code="${c}">${t}</button>`).join('') + '</div>';
+  const keysFor = () => { const t = touch(); if (keysBtn.dataset.t === String(t)) return; keysBtn.dataset.t = t; keysBtn.innerHTML = t ? 'moves' : '<kbd>?</kbd>keys'; keys.innerHTML = t ? touchKeys : deskKeys; };
+  keysFor();
+  keysBtn.onclick = () => { keysFor(); keys.hidden = !keys.hidden; };
+  keys.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) { keys.hidden = true; onKey(b.dataset.code); } });
+  prompt.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) onKey(b.dataset.code); });
   const shop = $('div', 'card shop'); shop.hidden = true;
   shop.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) onBuy(+b.dataset.k); else if (e.target.closest('.done')) onClose(); });
   const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
@@ -57,7 +67,15 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
       NEEDS.forEach((k, i) => { const v = Math.max(0, Math.min(1, m[k] ?? 0)), bad = k === 'stress' ? v > 0.6 : v < 0.25, row = meters.children[i]; row.querySelector('i').style.width = `${(v * 100) | 0}%`; row.classList.toggle('bad', bad); });
     },
     // list: [[key, text], ...]; empty hides it
-    prompt(list) { set('prompt', JSON.stringify(list), () => { prompt.innerHTML = list.map(([k, t]) => `<span><kbd>${esc(k)}</kbd>${esc(t)}</span>`).join(''); prompt.classList.toggle('on', list.length > 0); }); },
+    // touch: each is a button that presses its key
+    prompt(list) {
+      const t = touch();
+      set('prompt', t + JSON.stringify(list), () => {
+        prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span><kbd>${esc(k)}</kbd>${esc(x)}</span>`).join('');
+        prompt.classList.toggle('on', list.length > 0);
+      });
+      keysFor();
+    },
     toast(t) { toast.textContent = t; toast.classList.add('on'); toastT = 2.2; },
     tick(dt) { if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on'); },
     fps(v) { if (debug) fps.textContent = `${v | 0} fps`; },
@@ -71,7 +89,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false }) {
       shop.hidden = false;
     },
     get mapOpen() { return mapOn; },
-    map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) ui.drawMap(); },
+    map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) { map.querySelector('.x').textContent = touch() ? 'close' : 'Tab'; ui.drawMap(); } },
     drawMap() { if (!mapOn) return; const w = mapDraw(mctx, mcv.width, mcv.height); if (w) map.querySelector('.mwhere').textContent = w; },
     // p: { name, age, job, home, work, family } | null; at: [x, y] screen point over the head
     person(p, at) {

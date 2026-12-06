@@ -27,6 +27,7 @@ import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { makeUI, ZONE_COL } from './ui.js';
+import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
@@ -55,18 +56,24 @@ if (SPIRAL) setTownWorld(SPIRAL);
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 setPlots(WORLD, TOWN.map.plots); mark('town');
 const canvas = document.getElementById('c');
-const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps') });
+let tpad = null;                                        // touch play (touch.js): made once the camera exists
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code) });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
-const QDPR = { fast: 1, auto: 1.5, sharp: 2 };
+// the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
+// Fewer pixels (1 per CSS pixel), no bloom / sun shafts / dust motes, smaller and slower-updating shadow maps, a
+// nearer far ring with the haze pulled in to hide its edge, fewer street walkers
+const mobileGPU = () => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return /Mali|Adreno|PowerVR|Immortalis|Xclipse|Tegra|SGX/i.test(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); } catch { return false; } };
+const LOW = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && !TEST && settings.get('look.quality') !== 'sharp' && (touchDevice() || mobileGPU()));
+const QDPR = LOW ? { fast: 1, auto: 1, sharp: 2 } : { fast: 1, auto: 1.5, sharp: 2 };
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[settings.get('look.quality')] || 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.info.autoReset = false;   // counted per frame over every pass (shadow, contact, fill, ink, composite); reset in frame()
 const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
 comp.mat.uniforms.uTone.value = 1;                     // Block D: filmic shoulder + eye adaptation (exposure eased in frame())
 let exposure = 1, lastCalls = 0;
-const contactMap = Q.has('noshadow') ? null : makeContactMap(renderer);
+const contactMap = Q.has('noshadow') ? null : makeContactMap(renderer, LOW ? { size: 512, every: 12 } : {});
 let passesOn = 1, lampN = 0; const lightLists = [];   // tests switch the shadow + contact passes off in the same page (world.passes = false) to price them
-const sunShadow = Q.has('noshadow') ? null : makeSunShadow(renderer, { size: matchMedia('(pointer: coarse)').matches ? 1024 : 2048, half: 40, snap: BUG !== 'shadowswim' });   // Block D
+const sunShadow = Q.has('noshadow') ? null : makeSunShadow(renderer, { size: LOW || matchMedia('(pointer: coarse)').matches ? 1024 : 2048, half: 40, snap: BUG !== 'shadowswim', ...(LOW ? { every: 3 } : {}) });   // Block D
 // block L A/B: ?look=paint draws the painted pass (soft ramp + paper wobble, bleed, broken ink); default stays print until picked
 const setLook = k => { const on = k === 'paint' ? 1 : 0; comp.mat.uniforms.uPaint.value = on; shared.uSoft.value = on; };
 setLook(Q.get('look') || settings.get('look.style'));
@@ -172,14 +179,15 @@ shared.uAirKeep.value = Q.has('nokeep') ? 0 : 0.4;   // far things keep a faint 
 // plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
 const SUN_SPREAD = Q.has('pcss') ? 0.04 : 0;   // owner pick 2026-12-06: the old filter; ?pcss turns contact hardening back on
 const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)
-comp.shafts = SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
-comp.motesObj = makeMotes(); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') ? 0 : 1;   // plan 13 step 5: dust in the sun
-comp.bloom = Q.has('nobloom') ? 0 : 0.35; shared.uRefl.value = Q.has('norefl') ? 0 : 1;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
+comp.shafts = LOW ? 0 : SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
+comp.motesObj = makeMotes(LOW ? 400 : 1600); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') || LOW ? 0 : 1;   // plan 13 step 5: dust in the sun
+comp.bloom = Q.has('nobloom') || LOW ? 0 : 0.35; shared.uRefl.value = Q.has('norefl') ? 0 : 1;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
 if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
-shared.uHaze.value = 1; shared.uHazeNear.value = AIR_ON ? 100 : 55; shared.uHazeFar.value = AIR_ON ? 215 : 200;
+shared.uHaze.value = 1; shared.uHazeNear.value = LOW ? 70 : AIR_ON ? 100 : 55; shared.uHazeFar.value = LOW ? 150 : AIR_ON ? 215 : 200;
+if (LOW) { camera.far = 240; camera.updateProjectionMatrix(); }
 
 // ------------------------------------------------------------------------------------------------ chunks
-const RF = { i: 2, j: 3 }, FULL_D = 30;                // far ring (chunks), and how near a chunk's edge must be for full detail
+const RF = LOW ? { i: 2, j: 2 } : { i: 2, j: 3 }, FULL_D = LOW ? 24 : 30;   // LOW: a nearer ring (the haze hides its edge)                // far ring (chunks), and how near a chunk's edge must be for full detail
 const chunks = new Map();                               // key -> { p, lod, g, parked, traffic, people }
 const taken = new Set();                                // parked vehicle ids he has moved (they leave the parked bake)
 let crowdBase = null;
@@ -414,7 +422,7 @@ function streamPeople(x, z) {
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(lookPid) } : { lazy: true, walkers: c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6, mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(lookPid) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
@@ -529,11 +537,13 @@ const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD,
 const probes = makeProbes({ THREE, S3, ground: (x, z) => groundAt(WORLD, x, z), shared });   // plan 13 step 1: bounce light (probes.js)
 // rooms only: on the street the probes darkened shade by walls 30-50% and never lifted it (plan 13 section 10, two rounds); ?probes=street brings them back for work
 const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') === 'street';
-canvas.addEventListener('pointerdown', ev => { cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId); });
-canvas.addEventListener('pointerup', () => { cam.drag = null; });
-canvas.addEventListener('pointermove', ev => { if (!cam.drag) return; cam.yaw -= (ev.clientX - cam.drag[0]) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (ev.clientY - cam.drag[1]) * 0.004, -0.1, 1.35); cam.drag = [ev.clientX, ev.clientY]; });
+// touch and pen pointers are touch.js's (stick, look, pinch, tap); the mouse keeps drag-to-orbit as it was
+canvas.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse') return; cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId); });
+canvas.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse') cam.drag = null; });
+canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse' || !cam.drag) return; cam.yaw -= (ev.clientX - cam.drag[0]) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (ev.clientY - cam.drag[1]) * 0.004, -0.1, 1.35); cam.drag = [ev.clientX, ev.clientY]; });
 canvas.addEventListener('wheel', ev => { cam.want = THREE.MathUtils.clamp(cam.want * (1 + Math.sign(ev.deltaY) * 0.1), 2.5, 30); ev.preventDefault(); }, { passive: false });
 
+tpad = makeTouch({ canvas, cam, keys, onKey: code => onKey(code), onTap: (x, y) => tapAt(x, y), clamp: THREE.MathUtils.clamp });
 function onKey(code) {
   if (inside?.shop?.open) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return buy(+n[1] - 1);
@@ -594,6 +604,52 @@ function use() {
   const st = nearestSeat(); if (st) return sitDown(st);
 }
 
+// ------------------------------------------------------------------------------------------------ touch: tap to use
+// touch.js hands a short tap here. A tap on a vehicle or a door (on its screen spot, within 90 px) uses it, walking him
+// there first when it is out of reach (H.go; the stick cancels it). A tap on him does what E does here (get off, stairs,
+// the till, get up). Mouse clicks never come here: desktop play is unchanged.
+const _tp = new THREE.Vector3();
+function screenOf(x, y, z) { _tp.set(x, y, z).project(camera); return _tp.z > 1 ? null : [(_tp.x + 1) / 2 * innerWidth, (1 - _tp.y) / 2 * innerHeight]; }
+function tapTargets(r = 18) {
+  const out = [], [ci, cj] = chunkOf(H.pos.x, H.pos.z), near = (x, z) => Math.hypot(x - H.pos.x, z - H.pos.z) < r;
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
+    const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full') continue;
+    for (const v of c.p.vehicles || []) if (!taken.has(v.id) && near(v.x, v.z)) out.push({ kind: 'ride', x: v.x, z: v.z, y: 0.8, reach: 2.4, t: { v, c } });
+    if (c.p.zone !== 'city') continue;
+    for (const lot of c.p.st.lots) {
+      const d0 = doorOf(lot), wx = c.p.x + d0.x, wz = c.p.z + d0.z;
+      if (near(wx, wz)) out.push({ kind: 'door', x: wx, z: wz, y: 1.1, reach: 1.9, t: { c, lot, x: wx, z: wz, shut: !opens(lot) } });
+      for (const sh of lot.shops) { const sd = shopDoorOf(lot, sh), w = toW(c, lot, sd.bx, sd.front + 0.6); if (near(w.x, w.z)) out.push({ kind: 'door', x: w.x, z: w.z, y: 1.1, reach: 1.9, t: { c, lot, shop: sh, x: w.x, z: w.z, shut: !opens(lot, sh) } }); }
+    }
+  }
+  for (const l of loose) { const p = l.live.g.position; if (near(p.x, p.z)) out.push({ kind: 'ride', x: p.x, z: p.z, y: 0.8, reach: 2.4, t: { l } }); }
+  return out;
+}
+function tapAct(t) {
+  H.go = null;
+  if (t.kind === 'ride') return mount(t.t);
+  const d = t.t; return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
+}
+function tapAt(px, py) {
+  if (!R || inside?.shop?.open) return;
+  if (ui.mapOpen) return ui.map(false);
+  const f = ride ? ride.live.g.position : H.pos, me = screenOf(f.x, f.y + 1, f.z), onMe = me && Math.hypot(me[0] - px, me[1] - py) < 110;
+  if (ride || inside || H.sit) { if (onMe) use(); return; }
+  let best = null, bd = 90;
+  for (const t of tapTargets()) { const s = screenOf(t.x, groundAt(WORLD, t.x, t.z) + t.y, t.z); if (!s) continue; const d = Math.hypot(s[0] - px, s[1] - py); if (d < bd) { bd = d; best = t; } }
+  if (!best) { if (onMe) use(); return; }
+  const d = Math.hypot(best.x - H.pos.x, best.z - H.pos.z);
+  if (d < best.reach) return tapAct(best);
+  H.go = { ...best, t0: simT, best: d, at: simT, run: d > 10 };
+}
+function goStep(dt, dir) {                              // steer toward the tapped target; use it on arrival, give up when stuck
+  const g = H.go, dx = g.x - H.pos.x, dz = g.z - H.pos.z, d = Math.hypot(dx, dz);
+  if (d < g.reach) return tapAct(g);
+  if (d < g.best - 0.05) { g.best = d; g.at = simT; }
+  if (simT - g.at > 1.2 || simT - g.t0 > 15) { if (d < g.reach + 1) return tapAct(g); H.go = null; say("can't get there from here"); return; }
+  dir.set(dx / d, 0, dz / d);
+}
+
 // ------------------------------------------------------------------------------------------------ sitting (plan 11 P1.5)
 // Chairs, sofas, benches, stools and the chabutra's edge carry sit spots from their kits (solids3d seat); a kerb or any
 // ledge 8-40 cm high is a seat too when he stands still at its edge. Sitting: he steps to the free floor in front of the
@@ -633,7 +689,7 @@ function seatFront(s, from) {
 function sitDown(s) {
   const from = { x: H.pos.x, z: H.pos.z, y: H.pos.y, yaw: H.yaw };
   H.sit = { ...s, from, front: seatFront(s, from), k: 0, dir: 1, y0: H.pos.y }; H.move = null; H.speed = 0;
-  say(s.kind === 'kerb' ? 'sitting on the kerb   E get up' : 'sitting   E get up');
+  say((s.kind === 'kerb' ? 'sitting on the kerb' : 'sitting') + (tpad.on ? '' : '   E get up'));
 }
 function standUp() { if (!H.sit) return; H.sit.dir = -1; H.sit.front = seatFront(H.sit, H.sit.front); }
 const _sm = t => t * t * (3 - 2 * t);
@@ -676,7 +732,7 @@ function mount(n) {
   live.g.add(hero); hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0.62 : 0.86; hero.rotation.set(0, 0, 0);
   hero.visible = live.ride !== 'car';
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
-  say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + '   H horn  E get off');
+  say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : '   H horn  E get off'));
 }
 function dismount() {
   if (Math.abs(ride.v) > 2.5) return say('slow down first');
@@ -699,7 +755,9 @@ function dismount() {
 const _gripL = new THREE.Vector3(), _gripR = new THREE.Vector3(), _footL = new THREE.Vector3(), _footR = new THREE.Vector3();
 function driveStep(dt) {
   const L0 = ride.live, g = L0.g;
-  const thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+  let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
+  const sk = tpad.stick; thr += sk.y; st -= sk.x;              // touch: the stick is throttle and steering
+  thr = THREE.MathUtils.clamp(thr, -1, 1); st = THREE.MathUtils.clamp(st, -1, 1);
   const brake = keys.has('Space');
   ride.gas = Math.max(0, thr);
   if (brake) ride.v -= Math.sign(ride.v) * Math.min(Math.abs(ride.v), L0.brake * dt);
@@ -792,7 +850,7 @@ function enter(d, f) {
   if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
-  else say(`${b.kind} - floor ${f}   E in the stairwell: up   Q: down`);
+  else say(`${b.kind} - floor ${f}` + (tpad.on ? '' : '   E in the stairwell: up   Q: down'));
 }
 function coreRect(I) {
   const core = I.lot.b.cols.find(c => c.type === 'core'); if (!core) return null;
@@ -889,9 +947,11 @@ function homeHere() {
 // ------------------------------------------------------------------------------------------------ on foot
 function walkStep(dt) {
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  const run = keys.has('ShiftLeft') || keys.has('ShiftRight');
+  const sk = tpad.stick, run = keys.has('ShiftLeft') || keys.has('ShiftRight') || sk.run || !!H.go?.run;
   const fw = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x);
-  const dir = fw.multiplyScalar(f).addScaledVector(rt, s); const moving = dir.lengthSq() > 0.01;
+  const dir = fw.multiplyScalar(f + sk.y).addScaledVector(rt, s + sk.x);
+  if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
+  const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   const vmax = H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6;
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
@@ -1090,6 +1150,7 @@ function hud() {
     : H.sit ? [['E', 'get up']]
     : (st = nearestSeat()) ? [['E', st.kind === 'kerb' ? 'sit on the kerb' : 'sit']] : []);
   lookN = lookTarget();
+  tpad.mode(!!ride);
   if (ui.mapOpen) ui.drawMap();
 }
 // ------------------------------------------------------------------------------------------------ person card
@@ -1201,7 +1262,7 @@ function lodOf(g) {
 const AQ = { level: 0, last: 0, n: 0, sum: 0, slow: 0, fast: 0, upAt: -1e9, hold: 0, shadow: 1 }, INK_FAR = 45;
 function setQuality(lv) {
   AQ.level = lv;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));   // QDPR is the LOW table on the tablet tier
   AQ.shadow = lv >= 2 ? 0 : 1;
   farInk();
 }
