@@ -360,3 +360,8 @@ world outside the town. Each is its own plan.
 | 17 | UI/UX | 2 | touch is still on its own branch until wave 0 |
 
 Plan average 2.71 (46 / 17) over 17 pillars, none under 2. Wave 0 may start once the owner says yes.
+
+## Open items from the glitch tester (2026-12-06)
+
+- **One slow build step.** Street and jungle chunks now build a few generator steps a frame in test mode, like the live game. The `[hitch]` check passes, but the worst single step is still about 470 ms (a street or jungle piece that cannot be split further). Wave 0 should find it with `?steps=1` and split it. Needs frame-time numbers for pillar 12.
+- **No 6 m street.** The town has no road of 6 m or more, so traffic never spawns in the normal world and the car detectors (overlap, stuck, flipped, speed) only run in planted-bug mode, where cars are allowed on 4.4 m streets. If real traffic returns, remove that override in `makeTraffic` and the matching one in `tests/glitch.mjs`.
