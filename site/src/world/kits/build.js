@@ -3,7 +3,7 @@
 // and for building cutaways); own: walls get their own materials so a game camera can fade them one by one.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, at, tiledBox } from '../parts.js';
+import { box, cyl, at, tiledBox } from '../parts.js';
 import { finish } from '../finishes.js';
 import { wallLen, wallToRoom } from '../layout.js';
 import { makeItem, counterRun, ceilingFan, FURN } from './furniture.js';
@@ -76,6 +76,15 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
   const col = r.pick([c.accent, c.wood, PAL.white, c.accent2]);
   const hinge = wallToRoom(room, o.wall, o.t0 + 0.02, 0.02);
   if (o.leaf === false) return;                                              // the other side of a unit door: its room owns leaf and frame
+  if (o.shutter) {                                                            // a rolling shutter, drawn up: the drum over the opening, its guides
+    if (stubbed) return;
+    const p = wallToRoom(room, o.wall, (o.t0 + o.t1) / 2, -T / 2), g = new THREE.Group(), sc = r.pick(['#7A8088', '#5E7C6A', '#8A8478', '#4A6A8A']);
+    g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; grp.add(g);
+    const drum = at(cyl(0.17, 0.17, w + 0.1, sc, { ink: 0.006, mat: 'metal' }, 12), 0, o.y1 + 0.18, -T / 2 - 0.12); drum.rotation.z = Math.PI / 2; g.add(drum);
+    g.add(at(box(w + 0.1, 0.22, 0.03, sc, { ink: 0.005, mat: 'metal', matAxis: 'x' }), 0, o.y1 - 0.1, -T / 2 - 0.05));   // the last slats hanging below the drum
+    for (const x of [-1, 1]) g.add(at(box(0.06, o.y1, 0.08, sc, { ink: 0.005, mat: 'metal' }), x * (w / 2 + 0.03), o.y1 / 2, -T / 2 - 0.04));
+    return;
+  }
   const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); const swing = r.range(0.9, 1.4); leaf.rotation.y = hinge.ry - (o.entrance ? 1.5 : swing);   // swings into the room; the way in (he just came through it) stands wide open, so the lens can follow him
   leaf.add(at(box(w - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (w - 0.04) / 2, 1.025, 0));
   leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { mat: 'metal', ink: 0.003 }), w - 0.14, 1.0, 0.04));

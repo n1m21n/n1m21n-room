@@ -9,6 +9,7 @@ import { publicRooms } from './rooms_public.js';
 import { learningRooms } from './rooms_learning.js';
 import { careRooms } from './rooms_care.js';
 import { orderRooms } from './rooms_order.js';
+import { tradeRooms } from './rooms_trade.js';
 
 const q = v => Math.round(v * 20) / 20;
 // a furniture request: sampled size + the kit's rules
@@ -164,7 +165,8 @@ export const ROOMS = {
 Object.assign(ROOMS, publicRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, learningRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, careRooms({ req, dress, fixtures }));
-Object.assign(ROOMS, orderRooms({ req, dress, fixtures }));        // room pack P4, order (lock-up, courtroom, judge's chamber, armoury, guard room)
+Object.assign(ROOMS, orderRooms({ req, dress, fixtures }));
+Object.assign(ROOMS, tradeRooms({ req, dress, fixtures }));        // room pack P5, trade (stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant)        // room pack P4, order (lock-up, courtroom, judge's chamber, armoury, guard room)
         // room pack P3, care (consult room, ward, pharmacy, theatre, sample lab, dormitory, mess, kitchen)   // room pack P2, learning (classroom, staff room, lab, workshop, reading room, stacks, creche)   // room pack P1, public (counter hall, office, cabin, records, waiting, toilet, store)
 export const ROOM_TYPES = Object.keys(ROOMS);
 
@@ -183,6 +185,10 @@ export function planRoom(type, seed, opts = {}) {
     const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };
     room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath, tall: !!kit.public });
+    if (kit.shutter && !opts.openings) {                         // a shop front: the door becomes a rolling shutter across the wall
+      const d = room.openings.find(o => o.kind === 'door'), L = wallLen(room, d.wall);
+      Object.assign(d, { t0: 0.2, t1: q(L - 0.2), y1: Math.min(2.7, q(H - 0.4)), shutter: true });
+    }
     if (kit.sill) for (const o of room.openings) if (o.kind === 'window') o.y0 = Math.max(o.y0, kit.sill);
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;

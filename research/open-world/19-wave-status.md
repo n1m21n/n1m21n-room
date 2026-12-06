@@ -48,9 +48,19 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   - Proof: `node tests/pack-p4.mjs` 60 seeds x 5 kinds ALL OK (the platform behind the bars, no armoury window, work
     points staff only, meshes max 876). P1-P3 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p4.jpg`.
   - Sheet notes: the charpai reads as a plain table at sheet scale (weave too fine); rifle racks read a bit like gates.
-- **Next: P5 Trade** (stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant: doc 19 section 7), same
-  recipe: card objects/pack-p5-trade.md -> rooms_trade.js + furniture_trade.js -> spaces -> tests/pack-p5.mjs -> sheet.
-  Then P6 Faith, P7 Works, P8 Play.
+- **P5 Trade DONE**: stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant.
+  - Card `objects/pack-p5-trade.md`; `kits/furniture_trade.js` (stall counter with a tarazu, stepped goods plinth, sack
+    and crate stacks, platform scale, produce heaps on jute, auctioneer's stand, cold racks, cooling unit, reception desk,
+    cash counter, key rack, luggage rack, cafe table of four, menu board, guest bed); `kits/rooms_trade.js`.
+  - New: a kit's `shutter: true` turns the door into a rolling shutter across the front wall (rooms.js widens it,
+    build.js draws drum, slats and guides, layout.js gives it a 0.7 m swing zone). auction_floor -> auction room tone.
+  - 7 spaces (stall 0.43 s, shed 0.91, cold room 1.08, auction 1.24, lobby 0.95, guest room 0.48, restaurant 1.07).
+  - Proof: `node tests/pack-p5.mjs` 60 seeds x 7 kinds ALL OK (no cold-room window, shutters span the wall, work points
+    staff only, meshes max 697). P1-P4 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p5.jpg`.
+  - Sheet notes: the shed's sacks read pale like cartons; the shutter front is cut away by the sheet camera.
+- **Next: P6 Faith** (sanctum, prayer hall, ablution, langar, pyre shelter, chapel, washing pens: doc 19 section 7),
+  same recipe: card objects/pack-p6-faith.md -> rooms_faith.js + furniture_faith.js -> spaces -> tests/pack-p6.mjs ->
+  sheet. Then P7 Works, P8 Play.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

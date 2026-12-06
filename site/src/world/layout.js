@@ -48,7 +48,7 @@ export class Plan {
     this.items = []; this.hang = { N: [], E: [], S: [], W: [] };
     this.openings = room.openings || [];                          // { wall, t0, t1, y0, y1, kind: 'door'|'window' }
     for (const op of this.openings) if (op.kind === 'door') {     // doorway + swing zone stay clear
-      const sw = op.t1 - op.t0;
+      const sw = op.shutter ? 0.7 : op.t1 - op.t0;                // a rolling shutter has no swing: a strip in front of it
       this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), DOOR);
       // the way in from outside: a clear foyer (door + 0.3 m each side, up to 1.8 m deep) where you stand on arriving
       if (op.entrance) this.mark(wallRect(room, op.wall, op.t0 - 0.3, op.t1 + 0.3, 0, Math.min(1.8, (op.wall === 'N' || op.wall === 'S' ? room.D : room.W) * 0.4)), DOOR);

@@ -155,6 +155,35 @@ export const SPACES = [
     room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'curtain', area: 1.5 * 1.4 }, { mat: 'cloth_light', area: 4 }],   // a curtained window, uniforms on hooks
       extra: [{ mat: 'upholstered', area: 1.9, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 3, on: 'cement' }, { mat: 'jute', area: 2, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+  // ---- room pack P5, trade (research/open-world/objects/pack-p5-trade.md): one space per kind at its middle size
+  { name: 'stall', target: [0.3, 0.8], ref: 'a small stall open on its whole front: goods and jute absorb, the open shutter lets the sound out',
+    room: { w: 3.1, d: 3.1, h: 3.1, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 2.7 * 2.6 }],
+      extra: [{ mat: 'jute', area: 3, on: 'concrete' }, { mat: 'shelves', area: 4, on: 'concrete' }, { mat: 'people', area: 2, on: 'concrete' }] } },
+  { name: 'shed', target: [0.8, 1.8], ref: 'a godown: a tall bare shell, but sacks stacked high absorb (NABARD godown norms; absorption tables)',
+    room: { w: 8, d: 6.5, h: 4.2, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 7.6 * 2.6 }],
+      extra: [{ mat: 'jute', area: 30, on: 'concrete' }, { mat: 'people', area: 3, on: 'concrete' }] } },   // the sack stacks' faces, the porters
+  { name: 'cold_room', target: [0.6, 1.4], ref: 'a small sealed store: insulated panels, steel racks and plastic crates (absorption tables)',
+    room: { w: 4, d: 3.5, h: 3.1, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
+      walls: [],
+      extra: [{ mat: 'shelves', area: 12, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 1, on: 'tile' }] } },
+  { name: 'auction_floor', target: [0.8, 1.8], ref: 'a mandi auction hall: a tall open-fronted shed, heaps on jute and a crowd of traders',
+    room: { w: 10, d: 8.5, h: 4.4, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 9.6 * 2.7 }, { mat: 'glass', area: 1.5 * 1.9 * 1.5 }],
+      extra: [{ mat: 'jute', area: 16, on: 'concrete' }, { mat: 'people', area: 16, on: 'concrete' }] } },
+  { name: 'hotel_lobby', target: [0.6, 1.2], ref: 'a hotel lobby about 0.8-1 s: terrazzo, a panelled reception wall, a sofa set, curtains (absorption tables)',
+    room: { w: 7.5, d: 6, h: 3.6, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 }, { mat: 'curtain', area: 10 }, { mat: 'wood_panel', area: 8 }, { mat: 'perforated', area: 10 }],
+      extra: [{ mat: 'upholstered', area: 6, on: 'terrazzo' }, { mat: 'durrie', area: 4, on: 'terrazzo' }, { mat: 'furniture', area: 5, on: 'terrazzo' }, { mat: 'people', area: 4, on: 'terrazzo' }] } },
+  { name: 'guest_room', target: [0.3, 0.7], ref: 'a furnished bedroom about 0.45 s (Korean apartments, 2015)',
+    room: { w: 4, d: 4, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'curtain', area: 1.5 * 1.9 + 1 }],
+      extra: [{ mat: 'upholstered', area: 1.4 * 2 + 1, on: 'terrazzo' }, { mat: 'furniture', area: 3, on: 'terrazzo' }, { mat: 'durrie', area: 3, on: 'terrazzo' }, { mat: 'cloth_light', area: 2, on: 'terrazzo' }] } },
+  { name: 'restaurant', target: [0.6, 1.2], ref: 'restaurants about 0.8-1.2 s: hard floors, perforated panels over the kitchen hatch and the fans, steel tables, a sitting of diners (absorption tables)',
+    room: { w: 9, d: 7.5, h: 3.6, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 1.5 }, { mat: 'curtain', area: 4 }, { mat: 'perforated', area: 16 }],
+      extra: [{ mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'people', area: 24, on: 'terrazzo' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
