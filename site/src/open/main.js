@@ -628,6 +628,7 @@ function buy(k) {
   if (H.money < g.price) return drawShop(`That's ${money(g.price)}. Short today?`);
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
   for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
+  heroCore.cue?.({ act: S.sh.plan.kind === 'cafe' ? 'eat' : 'shop', secs: 30 });
   if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
   audio.fx('till'); audio.fx('reward'); drawShop(`${S.sh.plan.kind === 'cafe' ? 'Enjoy' : 'Here you go'}, that's ${money(g.price)}.`);
 }
@@ -832,7 +833,10 @@ function personInfo(pid) {
     home = `${h.owns ? 'owns' : 'rents'} a flat, ${where}, ${floorName(f)}`;
   }
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, col: FACE[pid % FACE.length] };
+  const st = mindLOD.getState?.(pid % mindLOD.pop);
+  const emotion = st?.emotion || null;
+  const thought = st ? thoughtBank.say({ id: pid, archetype: q.occ || 'resident', emotion: emotion || 'calm', worstMotive: st.worstMotive || 'social', place: 'street', recentMem: st.mem?.[0]?.kind || null, econStress: st.econ?.stress || 0 }) : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
