@@ -17,7 +17,7 @@ open world (`site/world.html`, `site/src/world/`). Everything about it is in `re
    Picture: `build-cache/review/fundamentals/town-ab-stage2.jpg`. Still behind the flag: no people or traffic yet, facility pieces are boxes.
    Next is 2b (facility kits, enterable doors in rotated lots, far LOD fronts), then stage 3 (life). Regressions not rerun yet.
 5b. `research/open-world/17-quality-pillars.md`: **the quality gate** (owner, 2026-12-06). Every building, prop, item or action gets a
-   spec card on 16 pillars first. The register there tracks every facility type. City architecture continues one building at a time, card first.
+   spec card on 17 pillars first, scored before and after (strict: no moving on until it passes). The register there tracks every facility type. City architecture continues one building at a time, card first.
 5. `research/open-world/15-spiral-town-plan.md`: **the approved design.** Section 10 is the full facility catalogue
    (Mapusa, Chandigarh and Census references, with URDPFI thresholds).
 
@@ -159,7 +159,7 @@ by the owner. Live sim check: open `http://localhost:5181/?sim=life`. In the con
 
 ## Rules (owner's standing instructions)
 
-- **Quality pillars gate everything new** (`research/open-world/17-quality-pillars.md`): a spec card answering all 16 pillars (dimensions, location, look, interaction, sound, society, seeds, time/state, life, systems, collision, performance, readability, meaning, edge cases, references) before building, and a proof sheet before calling it done. Fill the register there.
+- **Quality pillars gate everything new** (`research/open-world/17-quality-pillars.md`): a spec card answering all 17 pillars (dimensions, location, look, interaction, sound, society, seeds, time/state, life, systems, collision, performance, readability, meaning, edge cases, references, UI/UX on laptop and iPad) before building, scored 0–3 by Claude before and after. It passes only with every pillar ≥ 2 and average ≥ 2.5; a failing thing is fixed before any other task starts (2 failed rounds: stop and report). Fill the register there.
 - **Do not deploy without the owner's explicit OK.** Round 2 and round 3 are both waiting for that OK.
 - Commits are authored as **n1m21n**, with no Claude attribution or co-author lines. The GitHub user is `n1m21n`.
 - Gates that must pass before calling any sim work done: build OK, `tests/sim.mjs` all pass, physics P1/P4/P6 with 0 fail, Monte Carlo PASS, then regenerate `life.json`.

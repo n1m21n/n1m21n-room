@@ -1,7 +1,7 @@
 # 17 · Quality pillars: the gate for anything that enters the game
 
 Owner, 2026-12-06: "the inventory cafe work is terrible but before doing that we need to have proper rules and
-structure". The first seven pillars are the owner's; 8–16 extend them. Nothing goes into the world (a building, a
+structure". The first seven pillars and pillar 17 are the owner's; 8–16 extend them. Nothing goes into the world (a building, a
 room, a prop, an item, a vehicle, a person, an action) until it has a **spec card** that answers every pillar, and
 it is not done until the **proof sheet** shows it passes. A pillar that does not apply says so and why, in one line.
 
@@ -28,21 +28,34 @@ hold, eat or see is worse than no sandwich.
 | 14 | **Meaning** | Why does the town have it? | It fits the town's philosophy and story (15-spiral-town-plan.md, 14-town-form.md): what it says about the place and the people. References may come from any city in the world; the town is fictional | one paragraph |
 | 15 | **Edge cases** | What breaks it? | Can't afford, closed, crowded, blocked door, night, rain, the hero in a vehicle, two people at one seat, save mid-action | edge list, each handled |
 | 16 | **References** | What real thing is it measured against? | Text sources quoted (under 15 words each, no image downloads) for size, layout, use and look, plus the AA+ game reference for how it plays. Every step ends with ours beside the reference | `build-cache/review/fundamentals/<thing>-*.jpg` |
+| 17 | **UI/UX on every platform** | Does it work and feel right on a laptop and on an iPad? | Every control and prompt has a keyboard/mouse form and a touch form (tap targets ≥ 44 pt, nothing hidden under thumbs, no key hints on touch); menus, prompts and HUD readable at both screen sizes; feedback for every action (sound, motion, text); no dead taps; it holds frame rate on both | the feature shot on laptop and on iPad (tablet emulation), side by side |
+
+## Scoring: the strict rule (owner, 2026-12-06)
+
+Each pillar is scored 0–3: **0** missing · **1** present but poor · **2** good · **3** matches the AA+ reference.
+
+- **Before implementing**, Claude scores the spec card (is each pillar's plan complete and backed by a reference?).
+  Every pillar must plan for 3. A card with any pillar under 2 is not built: fix the card first.
+- **After implementing**, Claude scores the thing itself from the proof sheet, honestly, with the evidence named.
+  **It passes only with every pillar ≥ 2 and an average ≥ 2.5** (n/a pillars are left out, each with a reason).
+- **No moving on.** A thing that fails the check is not left behind for another task: it is fixed until it passes.
+  After 2 failed rounds on one pillar, stop and report to the owner with the scores; the owner decides.
+- Scores are written on the card and in the register, with one line of evidence each. Never round up.
 
 ## The gate (order of work)
 
-1. **Spec card** (`research/open-world/objects/<thing>.md`, from the template below). All 16 answered.
+1. **Spec card** (`research/open-world/objects/<thing>.md`, from the template below). All 17 answered and scored (plan).
 2. **References** collected and quoted (pillar 16).
 3. **Owner's yes** on the card's one-line summary and one picture. One image, one question.
 4. **Build** in this order: dimensions and location → model, materials and light → collision → interaction poses →
    sound → society, life and systems hooks → seeds and states → performance pass.
-5. **Proof sheet**: one picture per pillar that has a proof, ours beside the reference. Off/on on the same build
+5. **Proof sheet and score**: one picture per pillar that has a proof, ours beside the reference. Off/on on the same build
    for anything that replaces something.
 6. **Regressions** rerun (physics, glitch, parity/baseline, landing, cells, opens, furniture, poses) and the
    ledger updated.
 7. **Register** row (below) filled in. Two failed rounds on a pillar: stop and report.
 
-A thing is **done** only when every pillar on its card is ✓ or marked n/a with a reason. "Looks ok" is not ✓.
+A thing is **done** only when it passes the scoring rule above. "Looks ok" is not a 2.
 
 ## Spec card template
 
@@ -65,8 +78,10 @@ one line: what it is, for whom
 14 meaning:     why the town has it
 15 edge cases:  list, each with what happens
 16 references:  quoted sources + game reference
+17 ui/ux:       laptop (keys, mouse) and iPad (touch): controls, prompts, HUD, feedback
 proof:          files in build-cache/review/fundamentals/
-status:         per pillar ✓ / ✗ / n/a(reason)
+score (plan):   per pillar 0–3, one line of evidence each
+score (built):  per pillar 0–3 from the proof sheet; pass = all ≥ 2, average ≥ 2.5
 ```
 
 An **item** (anything you can buy, carry or use) also needs: hand grip and hold pose, use animation (steps and
@@ -75,25 +90,25 @@ One shared item system serves every shop; a shop only lists its stock.
 
 ## Register: the town's buildings
 
-Every facility type in the plan (`FACILITIES` in townplan.js), plus homes. Columns are pillars 1–16. Blank means
+Every facility type in the plan (`FACILITIES` in townplan.js), plus homes. Columns are pillars 1–17, holding the built score 0–3. Blank means
 not started. Status today: homes have kit buildings (stage 2) but no card; every facility is a plain box.
 
-| Thing | Group | Card | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 |
-|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| homes (row, house, bungalow, shophouse, walkup, tower) | home | | | ~ | ~ | | | | ~ | | | | ~ | | | | | ~ |
-| anganwadi, nursery, primary school, secondary school, college, ITI, library, ward reading room, coaching centre | education | | | | | | | | | | | | | | | | | |
-| dispensary, health centre, nursing home, hospital, clinic, chemist, vet clinic | health | | | | | | | | | | | | | | | | | |
-| police outpost, police station, fire station, court and sub-jail | safety | | | | | | | | | | | | | | | | | |
-| municipal council, taluka office, utility offices, post office, bank, co-op society, offices, office block, telephone exchange | civic | | | | | | | | | | | | | | | | | |
-| water works, hill / ward water tanks, sewage pumping station, sewage treatment plant, public toilet, substation, petrol pump, waste collection point, dump and recycling yard | utility | | | | | | | | | | | | | | | | | |
-| weekly market (haat), covered market, kirana, mandi and cold storage, slaughterhouse, fish landing, hotel, industrial estate | market | | | | | | | | | | | | | | | | | |
-| tot lot, ward park, playing field, stadium, pool / gym / hall, maidan, botanical garden | play | | | | | | | | | | | | | | | | | |
-| hill temple, place of worship, community hall, cinema, town hall, old age home, orphanage, women's hostel, cremation ground, cemetery, dhobi ghat | culture | | | | | | | | | | | | | | | | | |
-| bus stand, interstate bus stand, auto stand, parking, railway station, goods yard, bus depot, tram depot, jetty and boatyard | transport | | | | | | | | | | | | | | | | | |
-| streets: roads, walks, kerbs, lamps, trees, river channel, bridges, river walls | ground | | ~ | ✓ | ~ | | | | ✓ | | | | ✓ | | | | | |
-| cafe items and eating (world/eat, fb72d27) | item | | | | ✗ | ~ | | | | | | | | | | | | |
+| Thing | Group | Card | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 | 16 | 17 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| homes (row, house, bungalow, shophouse, walkup, tower) | home | | | ~ | ~ | | | | ~ | | | | ~ | | | | | ~ | |
+| anganwadi, nursery, primary school, secondary school, college, ITI, library, ward reading room, coaching centre | education | | | | | | | | | | | | | | | | | | |
+| dispensary, health centre, nursing home, hospital, clinic, chemist, vet clinic | health | | | | | | | | | | | | | | | | | | |
+| police outpost, police station, fire station, court and sub-jail | safety | | | | | | | | | | | | | | | | | | |
+| municipal council, taluka office, utility offices, post office, bank, co-op society, offices, office block, telephone exchange | civic | | | | | | | | | | | | | | | | | | |
+| water works, hill / ward water tanks, sewage pumping station, sewage treatment plant, public toilet, substation, petrol pump, waste collection point, dump and recycling yard | utility | | | | | | | | | | | | | | | | | | |
+| weekly market (haat), covered market, kirana, mandi and cold storage, slaughterhouse, fish landing, hotel, industrial estate | market | | | | | | | | | | | | | | | | | | |
+| tot lot, ward park, playing field, stadium, pool / gym / hall, maidan, botanical garden | play | | | | | | | | | | | | | | | | | | |
+| hill temple, place of worship, community hall, cinema, town hall, old age home, orphanage, women's hostel, cremation ground, cemetery, dhobi ghat | culture | | | | | | | | | | | | | | | | | | |
+| bus stand, interstate bus stand, auto stand, parking, railway station, goods yard, bus depot, tram depot, jetty and boatyard | transport | | | | | | | | | | | | | | | | | | |
+| streets: roads, walks, kerbs, lamps, trees, river channel, bridges, river walls | ground | | ~ | ✓ | ~ | | | | ✓ | | | | ✓ | | | | | | |
+| cafe items and eating (world/eat, fb72d27) | item | | | | ✗ | ~ | | | | | | | | | | | | | |
 
-~ = partly there, not proven against its pillar. Each group splits into one row per thing as its card is written.
+~ = partly there, not yet scored; ✗ = judged failing. Each group splits into one row per thing as its card is written.
 
 ## Applying it
 
