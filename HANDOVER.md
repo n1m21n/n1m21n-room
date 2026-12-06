@@ -45,6 +45,47 @@ The last change (quiet facilities face the local street mid-turn, the arm kept f
 6. Minimap + full map with door icons and a waypoint.
 7. Rerun the regressions: physics, glitch, `parity/baseline.mjs` (shots 2 and 3 still to fix), landing, cells, opens, furniture, poses (the bicycle tile picture still shows a wall, though its numbers pass). Update the ledger.
 
+**Town hall (branch `world/town-hall`, worktree `n1m21n-room-hall`, 2026-12-06): IN PROGRESS, exterior + inside done**
+The first building of the spawn square under the 17-pillar gate. Card: `research/open-world/objects/town-hall.md` (plan
+score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5193, `world.html?town=spiral`.
+- Done: `site/src/world/kits/townhall.js` (forecourt steps, foyer glass + 3 door pairs, brick jali, canopy with the
+  Devanagari/Latin sign on its front edge, posters, house with Tagore-style folds, fly tower, 2-floor brick school wing,
+  mural, night glow panes). Wired in `site/src/open/towngen.js` (rotated to face the square, sit spots on the steps,
+  `NIGHT_GLOWS` set) and `site/src/open/main.js` (glows on when night > 0.3). `townplan.js`: `apron` option keeps a
+  16 m forecourt clear of lots (`G.open` / `G.fill`). Day and night shots from spawn look right.
+- Proof: `node tests/hall-ab.mjs http://localhost:5193` (off = `&hall=0`, the plain box) → `build-cache/review/fundamentals/hall-ab-sheet.jpg`
+  (spawn, night, front, folds, air). Kit better in all 5. Spawn view: off 323 calls / 384k tris, on 282 / 289k; frame
+  33.3 ms both (headless caps at 30 fps, so no difference shows).
+- Checked in the browser with `world.step`: he climbs all 5 steps, stops at the jali face (now collidable), the glass
+  doors, the canopy columns, the school and the folds; sits on the steps facing the square (E, "Sit and rest").
+  Concrete at the sheet's distances reads fine, left as is.
+- Inside done (step 4): foyer (terrazzo, ticket booth, trophy case, notice board, benches, globe lamps, stairs up to
+  the house doors at 2.31 m), house (19 rows x 30 = 570 red seats, 0.85 m pitch, 0.12 m rake: 20 rows at 0.9 did not
+  fit the 20 m house with the apron; teak dado, sconces, gold proscenium, curtains, stage dressing), school (tabla,
+  vocal, dance rooms, office, lobby bench, tube lights). Fly tower and school are hollow; glass above 1 m is
+  `phys:'none'`. Sit: the whole front row, every aisle seat, the foyer benches, the lobby bench.
+  Furnishings bake into a separate group (`INSIDES` in towngen.js) that `showInsides()` in main.js draws only while the
+  camera is within 8 m of the hall; it is only dropped after it has been in the scene once (chunks build across frames).
+  Night view cost vs the plain box: +35 calls / +14k tris; inside the house the frame is 226 calls / 271k tris.
+  Proof: `build-cache/review/fundamentals/town-hall-inside-sheet.jpg` (step pillars avg 2.71, all >= 2).
+  Open: by day the inside is dim (lamps are night-only in lights.js); asked the owner whether to light it by day.
+- Next, in order (each step ends with ours beside the reference in `build-cache/review/fundamentals/`):
+  5. Ticket (₹20-50), show sound 19:00-21:30 on 2 seeded nights, school hours 9-13 / 16-20, sit in the house.
+  6. iPad/laptop UI (pillar 17), then score the built pillars (pass: all >= 2, average >= 2.5), fill the register row.
+  7. Rerun `node tests/townplan.mjs` (the apron changed lot counts), then the regressions listed above.
+- Not merged: the pillar 17 doc commits also sit on `world/music-player` (that session's branch, leave them).
+- After the town hall passes, the owner's agreed order for the spawn square, one at a time, each card first (scored
+  before building, owner's yes, build, proof sheet, built score): **library → municipal council → temple → weekly
+  market (haat)**. Same pattern as the hall: a kit in `site/src/world/kits/`, a branch in `towngen.js`, an apron in
+  `townplan.js` if it faces the square, a register row in `17-quality-pillars.md`.
+- Also open under the pillars:
+  - Pillar 17 (iPad touch) depends on the touch controls on branch `world/touch`, which is not merged yet. Merge or
+    rebase onto it before scoring pillar 17 on anything.
+  - Redo the cafe inventory and eating under the pillars (the owner called the first try "terrible": you could buy a
+    sandwich but not hold or eat it). Card first, then build it end to end.
+  - The town-wide steps (fill the arms, capacity, citygen swap, maps, regressions) are under "Next steps, in order" above,
+    and the Block 1/2 items in `research/open-world/MASTER-PLAN.md` (look pick, materials pick, economy E1) still stand.
+
 **Rules added since October**
 - Keep a change only if an off/on comparison on the same build shows it is better. After 2 failed rounds, stop and report.
 - RAM: one headless Chrome at a time. Check `memory_pressure` first and wait if free memory is under ~20%. Afterwards run `pkill -f "Chrome for Testing"`. Don't edit src/ while a test runs.

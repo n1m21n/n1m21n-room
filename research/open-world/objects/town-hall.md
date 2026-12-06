@@ -8,7 +8,9 @@ Plan record: `town hall`, culture, `at: 'square'`, area 2500 m², footprint 60 �
 front to the square (south). 15-spiral-town-plan.md: "town hall / auditorium, music and dance school", 1 per 100,000.
 
 ## 1 · Dimensions
-- Footprint 60 × 42 m on the plan's lot. Built mass about 46 × 34 m, leaving a 12 m forecourt to the square.
+- Footprint 60 × 42 m on the plan's lot. Built mass 46 × 42 m (school wing x −23..−11, hall x −12..12, z −21..21):
+  4 m of steps and landing inside the lot, plus a 16 m open apron in front of it (townplan `apron: 16`, kept clear of
+  lots; costs 8 lots / 82 people of 48,405).
 - **Auditorium**: 600 seats. Floor at 0.7 m² a seat = 420 m² (source range 0.6–0.9). 20 rows at 0.9 m pitch on a
   rake of 0.15 m a row (3 m total), 30 seats of 0.5 m a row, split by two 1.2 m aisles. House 22 m wide × 20 m deep.
 - **Stage**: proscenium 12 m wide × 7 m high; stage 12 m deep (source: depth about the proscenium width), apron 2 m,
@@ -47,9 +49,10 @@ front to the square (south). 15-spiral-town-plan.md: "town hall / auditorium, mu
 - Silhouette: a stepped mass (forecourt → foyer → house roof rising → fly tower) unlike any house or block. It
   reads from the far side of the square (60–120 m).
 - LOD:
-  - Near: full detail.
-  - Mid (> 80 m): folds and jali become textured planes.
-  - Far (> 250 m): 3 boxes in the right colours with the tower.
+  - As built: the chunk's 'full' and 'far' both build the whole exterior (it is the spawn square's landmark, and from
+    spawn its chunk is 'far'). 'far' leaves out the step seats, door handles and moss. Sign, posters, mural and night
+    glow show in both. Textures are drawn once a seed (no leak on chunk reload).
+  - Planned, not built: a cheaper far level (> 250 m) if the frame budget asks for it.
   - All LODs cast shadows; they are baked.
 
 ## 4 · Interaction
@@ -227,4 +230,14 @@ square, not a road. Its steps are where the old men sit, the students practise a
 Each of these must reach 2 or more after building, or the hall does not pass.
 
 ## Score (built)
-Not built yet.
+Exterior and inside are built; ticket, show sound, hours, life and touch UI are still to come, so the full built score
+waits for them. Inside step (2026-12-06), pillars it touches: Dimensions 3, Look 2 (dim by day: lamps are night-only),
+Interaction 2 (no ticket yet), Collision 3, Performance 3, Readability 3, References 3: average 2.71.
+Proof: `build-cache/review/fundamentals/town-hall-inside-sheet.jpg`.
+
+**Built against the plan:**
+- House: 19 rows x 30 = 570 seats at 0.85 m pitch and 0.12 m rake (plan: 20 rows, 600, 0.9 m, 0.15 m). 20 rows at
+  0.9 m did not fit the 20 m house in front of the 2 m apron; 0.85 m is inside the WBDG 760-915 mm range.
+- Rows are not walkable (about 0.3 m legroom): sitting is offered on the whole front row and every aisle seat.
+- Seats are baked, not instanced. The furnishings are drawn only while the camera is within 8 m of the hall (the
+  plan's "interior built only when entered"). Night view: +35 calls / +14k tris over the plain box.

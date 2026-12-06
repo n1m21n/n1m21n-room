@@ -22,7 +22,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
@@ -136,6 +136,8 @@ function setSky() {
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
+  if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
+  for (const gl of NIGHT_GLOWS) gl.visible = night > 0.3;
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
@@ -440,6 +442,16 @@ function streamPeople(x, z) {
 }
 
 // ------------------------------------------------------------------------------------------------ collision
+// a building's furnishings (towngen INSIDES) draw only while the camera is within 8 m of the building's box
+const _ib = new THREE.Box3();
+function showInsides() {
+  for (const ig of INSIDES) {
+    let t = ig; while (t.parent) t = t.parent; if (t !== scene) { if (ig.userData.seen) INSIDES.delete(ig); continue; }   // its chunk is gone (or still building)
+    ig.userData.seen = true;
+    if (!ig.userData.bb) { const v = ig.visible; ig.visible = true; ig.updateWorldMatrix(true, true); ig.userData.bb = _ib.setFromObject(ig).expandByScalar(8).clone(); ig.visible = v; }
+    ig.visible = ig.userData.bb.containsPoint(camera.position);
+  }
+}
 const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
 // the body against the boxes (plan 11 P1.2): an upright capsule from a step's height to his head, pushed out sideways;
 // low furniture (flag 1) also stops his shins; the ground is the highest walkable box top within a step, or groundAt
@@ -1265,6 +1277,7 @@ function frame() {
   peopleLOD();
   const tf1 = performance.now();
   world.preRender?.();
+  showInsides();
   // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
   const expWant = (inside ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
   exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;

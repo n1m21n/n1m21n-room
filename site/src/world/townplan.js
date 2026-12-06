@@ -114,7 +114,7 @@ export const FACILITIES = [
   ['place of worship', 'culture', 'lot', { per: 1800 }],
   ['community hall', 'culture', 'band', { area: 2000, bands: [1, 2, 3, 4] }],
   ['cinema', 'culture', 'town', { n: 2, area: 2000, bands: [2, 3] }],
-  ['town hall', 'culture', 'town', { n: 1, area: 2500, at: 'square' }],
+  ['town hall', 'culture', 'town', { n: 1, area: 2500, at: 'square', apron: 16 }],   // apron: an open forecourt (m) kept clear between its front and the square
   ['old age home', 'culture', 'town', { n: 1, area: 1500, bands: [2] }], ['orphanage', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
   ['women\'s hostel', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
   ['cremation ground', 'culture', 'out', { area: 10000, at: [300 * K, 455 * K] }], ['cemetery', 'culture', 'out', { area: 10000, at: [170 * K, 460 * K] }],
@@ -166,6 +166,9 @@ function grid(half, cell = 2) {
     free: (cx, cz, a0, w, d) => each(cx, cz, a0, Math.max(0.5, w - 2.4), Math.max(0.5, d - 2.4), k => k >= 0 && !a[k]),
     mark: (cx, cz, a0, w, d, code) => each(cx, cz, a0, w, d, k => { if (k >= 0) a[k] = code; }),
     at: (x, z) => { const k = idx(x, z); return k < 0 ? 255 : a[k]; },
+    // open ground: nothing built there (streets and green may cross it); fill: mark only the empty cells
+    open: (cx, cz, a0, w, d) => each(cx, cz, a0, w, d, k => k >= 0 && (!a[k] || a[k] === 1 || a[k] === 4)),
+    fill: (cx, cz, a0, w, d, code) => each(cx, cz, a0, w, d, k => { if (k >= 0 && !a[k]) a[k] = code; }),
     line: (L, w, code, only) => { for (const p of walk(L, 1)) { const c = Math.cos(p.a), s = Math.sin(p.a); for (let v = -w / 2; v <= w / 2; v += 1) { const k = idx(p.x - s * v, p.z + c * v); if (k >= 0 && (!only || !a[k])) a[k] = code; } } },
   };
 }
@@ -234,9 +237,11 @@ export function makeTownPlan(seed, opts = {}) {
   };
   // a footprint at an anchor: the nearest free spot on a widening search
   const atPoint = (f, area, ax, az, a0 = 0) => {
-    const F = Math.sqrt(area) * 1.2, D = area / F;
+    const F = Math.sqrt(area) * 1.2, D = area / F, ap = f.apron || 0;
+    // a front apron faces the anchor along z (the kit turns its front to it): open ground, so no street or lot takes it
+    const apz = (x, z) => z + (z >= az ? -1 : 1) * (D / 2 + ap / 2);
     for (let rr = 0; rr < 500; rr += 6) for (let k = 0, m = Math.max(1, Math.round(rr / 3)); k < m; k++) { const th = k / m * TAU, x = ax + Math.cos(th) * rr, z = az + Math.sin(th) * rr;
-      if (G.free(x, z, a0, F + 4, D + 4)) { G.mark(x, z, a0, F, D, OCC.facility); return place(f, x, z, a0, F, D); } }
+      if (G.free(x, z, a0, F + 4, D + 4) && (!ap || G.open(x, apz(x, z), a0, F, ap))) { G.mark(x, z, a0, F, D, OCC.facility); if (ap) G.fill(x, apz(x, z), a0, F, ap, OCC.green); return place(f, x, z, a0, F, D); } }
     return null;
   };
 
