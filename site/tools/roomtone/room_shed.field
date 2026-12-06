@@ -1,0 +1,12 @@
+# a big tin-roofed shed or garage bay: wind over the sheets in gusts, the sheets ticking as they warm, the far town
+state float c = 0
+state float ke = 0
+state float kp = 0
+c = c + 0.006 * (w - c)
+g = 0.55 + 0.3 * sin(6.283185 * tt * 2.0 / 11.0) + 0.15 * sin(6.283185 * tt * 5.0 / 11.0)
+wind = (a - b) * g * 0.35 + c * 1.2
+trig = if(u > 0.99995, 1.0, 0.0)
+ke = max(ke * 0.998, trig)
+kp = (kp + 1830.0 / sr) % 1.0
+ping = (sin(6.283185 * kp) + 0.6 * sin(6.283185 * kp * 2.76)) * ke * ke * 0.05
+out = wind + b * 0.3 + ping

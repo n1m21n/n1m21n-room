@@ -1,0 +1,12 @@
+# a tap turned on, water running into a basin with a gurgle, then turned off
+state float c = 0
+c = c + 0.45 * (w - c)
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+len = 0.9 + 0.15 * k
+up = clamp(lt / 0.06, 0.0, 1.0)
+dn = clamp((len - lt) / 0.12, 0.0, 1.0)
+env = up * dn
+gur = 0.6 + 0.4 * sin(6.283185 * (6.0 + k) * lt) * sin(6.283185 * 2.3 * lt)
+bub = sin(6.283185 * (600.0 + 300.0 * sin(6.283185 * 9.0 * lt)) * tt) * 0.08
+out = ((c - a) * 0.8 + a * 0.6) * gur * env + bub * env * gur

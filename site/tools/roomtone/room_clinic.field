@@ -1,0 +1,13 @@
+# a clinic or ward: a fridge compressor (49 Hz and harmonics, a slow wobble), a fan, tube buzz
+state float pc = 0
+state float p1 = 0
+state float ph = 0
+wob = 1.0 + 0.004 * sin(6.283185 * tt * 3.0 / 11.0)
+pc = (pc + 49.0 * wob / sr) % 1.0
+comp = sin(6.283185 * pc) * 0.03 + sin(12.56637 * pc) * 0.02 + sin(18.84956 * pc) * 0.012 + sin(25.13274 * pc) * 0.006
+p1 = (p1 + 15.0 / sr) % 1.0
+fan = (a - b) * (0.5 + 0.2 * sin(6.283185 * p1)) * 0.4
+ph = (ph + 50.0 / sr) % 1.0
+z = sin(12.56637 * ph)
+buzz = z * z * z * z * z * z * z * 0.005
+out = comp + fan + b * 0.15 + buzz

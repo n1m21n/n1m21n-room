@@ -72,6 +72,9 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     const ms = performance.now() - t0; S.ms = S.ms * 0.95 + ms * 0.05; S.msMax = Math.max(S.msMax, ms); S.frames++;
   }
 
+  // S6's crowd murmur follows the people inside: walkers in, plus the seated house
+  const people = () => S.live ? S.live.agents.filter(a => a.state !== 'out' && !a.ghost).length + (S.live.house?.filled || 0) : 0;
+  if (typeof window !== 'undefined') { const hook = () => window.__roomsense?.setCrowdSource(people); hook(); setTimeout(hook, 0); }
   let other = world.onFrame || null;                // compose with whatever else sets onFrame
   const mine = dt => { tick(dt); other?.(dt); };
   Object.defineProperty(world, 'onFrame', { configurable: true, enumerable: true, get: () => mine, set: f => { other = f === mine ? other : f; } });

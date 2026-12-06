@@ -1,0 +1,9 @@
+# a sports hall or gym: two big industrial fans (slow, deep blades), the ventilation's low roar
+state float p1 = 0
+state float p2 = 0
+state float c = 0
+c = c + 0.008 * (w - c)
+p1 = (p1 + 6.5 / sr) % 1.0
+p2 = (p2 + 7.2 / sr) % 1.0
+am = 0.6 + 0.2 * sin(6.283185 * p1) + 0.2 * sin(6.283185 * p2)
+out = (a - b) * am * 0.55 + b * 0.45 * am + c * 1.0

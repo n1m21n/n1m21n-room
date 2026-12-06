@@ -50,6 +50,7 @@ import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
 import { mountHours } from './hoursfx.js';
 import { mountInteriors } from '../world/interiors.js';
+import { mountRoomSense } from '../world/roomsense.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -560,6 +561,7 @@ const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, 
 const satchel = makeSatchel({ onUse: id => startEat(id), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
 let eater = null;                                      // makeConsumer, once the body is loaded
 addEventListener('pagehide', () => satchel.save());
+mountRoomSense({ audio, ui, chunks, hero: () => H.pos, yaw: () => H.yaw });   // S6 + S7: room tones, foley, crowd, signs, the floor plan on the map
 let ride = null;                                       // { live, v, steer, h, crank }
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
 const keys = new Set();

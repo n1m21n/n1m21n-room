@@ -1,0 +1,8 @@
+# a hushed room (reading room, stacks, sanctum, chapel, records, vault): low air, a far hum, a slow draught
+state float c = 0
+state float ph = 0
+c = c + 0.004 * (w - c)
+sw = 0.75 + 0.25 * sin(6.283185 * tt / 11.0)
+ph = (ph + 50.0 / sr) % 1.0
+hum = sin(6.283185 * ph) * 0.006 + sin(18.84956 * ph) * 0.002
+out = (c * 1.6 + b * 0.25 + (a - b) * 0.05) * sw + hum

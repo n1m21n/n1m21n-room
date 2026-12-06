@@ -1,0 +1,13 @@
+# a rotary dial: the finger winds it round (a soft whirr), lets go, and it ratchets back in clicks
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+nclk = 3.0 + 2.0 * k
+wind = if(lt < 0.25, 1.0, 0.0) * sin(lt * 12.56637)
+rt = lt - 0.32
+x = rt * 10.5
+j = floor(x)
+f = (x - j) / 10.5
+on = if(rt > 0.0, if(j < nclk, 1.0, 0.0), 0.0)
+clk = exp(0.0 - f * 700.0) * on
+whirr = on * (0.5 + 0.5 * sin(6.283185 * 10.5 * rt))
+out = (w - a) * wind * 0.12 + ((w - a) * 0.9 + sin(6.283185 * 2100.0 * tt) * 0.3) * clk + (a - b) * whirr * 0.25

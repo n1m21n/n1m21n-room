@@ -1,0 +1,11 @@
+# a plant room or workshop: a pump motor at 24.7 Hz with its harmonics, bearing noise, a transformer's 100 Hz
+state float pm = 0
+state float ph = 0
+state float c = 0
+pm = (pm + 24.7 / sr) % 1.0
+mot = sin(6.283185 * pm) * 0.05 + sin(12.56637 * pm) * 0.04 + sin(18.84956 * pm) * 0.03 + sin(25.13274 * pm) * 0.02 + sin(31.41593 * pm) * 0.012 + sin(37.69911 * pm) * 0.008
+c = c + 0.3 * (w - c)
+mech = (c - a) * (0.6 + 0.4 * sin(6.283185 * pm)) * 0.12
+ph = (ph + 50.0 / sr) % 1.0
+tr = sin(12.56637 * ph) * 0.03 + sin(25.13274 * ph) * 0.01
+out = mot + mech + b * 0.3 + tr

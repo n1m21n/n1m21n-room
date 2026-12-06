@@ -1,0 +1,15 @@
+# a big kitchen (langar, mess, hostel): the exhaust fan's roar (24 Hz blades), gas burners' roar and hiss, a ladle on steel now and then
+state float c = 0
+state float d = 0
+state float p1 = 0
+state float pk = 0
+c = c + 0.25 * (w - c)
+d = d + 0.04 * (w - d)
+p1 = (p1 + 24.0 / sr) % 1.0
+exh = c * (0.7 + 0.2 * sin(6.283185 * p1)) * 0.5
+burn = d * (0.8 + 0.2 * sin(6.283185 * tt * 7.0 / 11.0)) * 0.9
+hiss = (w - c) * 0.06
+kt = tt % 3.6667
+ke = exp(0.0 - kt * 9.0)
+clink = (sin(6.283185 * 2110.0 * kt) + 0.7 * sin(6.283185 * 3390.0 * kt) + 0.5 * sin(6.283185 * 5270.0 * kt)) * ke * 0.025
+out = (exh + burn + hiss + clink) * 0.45
