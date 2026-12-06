@@ -313,6 +313,7 @@ export function makeAudio() {
       if (n === 'bump') { take('bump', 0.5) || tone({ f: 70, f2: 40, gain: 0.15, d: 0.15 }); }
       if (n === 'splash') { hiss({ f: 1200, f2: 300, gain: 0.12, d: 0.4, q: 0.4 }); }
       if (n === 'stairs') { for (let k = 0; k < 4; k++) setTimeout(() => take('step', 0.4), k * 170); }
+      if (n === 'bite') { if (s0.drink) { hiss({ f: 900, f2: 400, gain: 0.025, d: 0.22, q: 0.6 }); tone({ t: now() + 0.25, f: 180, f2: 120, gain: 0.04, d: 0.12 }); } else { hiss({ f: 2400, f2: 1800, gain: 0.05, d: 0.05, q: 0.3 }); hiss({ t: now() + 0.07, f: 1800, f2: 1200, gain: 0.04, d: 0.05, q: 0.3 }); tone({ t: now() + 0.55, f: 150, f2: 100, gain: 0.04, d: 0.1 }); } }
       if (n === 'reward') { tone({ f: 660, type: 'triangle', gain: 0.05, d: 0.15 }); tone({ t: now() + 0.1, f: 990, type: 'triangle', gain: 0.05, d: 0.3 }); }
     },
   };
