@@ -213,6 +213,31 @@ export const SPACES = [
     room: { w: 8, d: 5.75, h: 3.7, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
       walls: [{ mat: 'open', area: 7.6 * 2.6 }, { mat: 'open', area: 5.75 * 1.0 }],   // the front, and the vents under the eaves
       extra: [{ mat: 'cloth_light', area: 16, on: 'concrete' }, { mat: 'water', area: 4, on: 'concrete' }, { mat: 'people', area: 4, on: 'concrete' }] } },
+  // ---- room pack P7, works (research/open-world/objects/pack-p7-works.md): one space per kind at its middle size
+  { name: 'garage_bay', target: [0.6, 1.5], ref: 'a depot bay open on its shutter front: bare concrete and steel, a vehicle or two filling it',
+    room: { w: 9.5, d: 10, h: 5.0, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 9.1 * 4.2 }, { mat: 'glass', area: 1.2 * 1.5 }, { mat: 'open', area: 10 * 0.6 }],   // the shutter, the vents under the eaves
+      extra: [{ mat: 'furniture', area: 30, on: 'concrete' }, { mat: 'people', area: 2, on: 'concrete' }] } },   // the vehicles' flanks and the bench
+  { name: 'control_room', target: [0.4, 0.9], ref: 'a small control room: panels down one wall, a desk, a softboard ceiling over a lino floor (absorption tables)',
+    room: { w: 5.5, d: 5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 1.5 }, { mat: 'open', area: 1.0 * 2.1 }],
+      extra: [{ mat: 'furniture', area: 8, on: 'terrazzo' }, { mat: 'shelves', area: 6, on: 'terrazzo' }, { mat: 'people', area: 2, on: 'terrazzo' }, { mat: 'curtain', area: 4, on: 'terrazzo' }] } },
+  { name: 'plant_room', target: [1.2, 3.0], ref: 'a pump house: concrete everywhere, pumps and pipes, nothing soft; untreated plant rooms ring for 2-3 s (absorption tables)',
+    room: { w: 7, d: 5.5, h: 4.0, floor: 'concrete', ceiling: 'concrete', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.2 * 1.2 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'open', area: 7 * 0.4 }],   // the louvres for the pumps' air
+      extra: [{ mat: 'furniture', area: 12, on: 'concrete' }] } },
+  { name: 'machine_hall', target: [0.6, 1.4], ref: 'a telephone exchange hall: rows of racks break the sound up, a hard floor (absorption tables)',
+    room: { w: 11, d: 8, h: 3.9, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 3 }, { mat: 'open', area: 1.2 * 2.1 }],
+      extra: [{ mat: 'shelves', area: 50, on: 'terrazzo' }, { mat: 'furniture', area: 4, on: 'terrazzo' }, { mat: 'perforated', area: 20, on: 'terrazzo' }] } },   // the racks, both faces; a strip of acoustic tile over the desk end
+  { name: 'platform', target: [0.3, 1.0], ref: 'a platform shed open to the track: the sound leaves through the open side and the ends',
+    room: { w: 13, d: 5.75, h: 4.5, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 12.6 * 3.0 }, { mat: 'open', area: 5.75 * 2.0 * 2 }],   // the track side, and both open ends
+      extra: [{ mat: 'furniture', area: 6, on: 'concrete' }, { mat: 'people', area: 10, on: 'concrete' }] } },
+  { name: 'weighbridge', target: [0.3, 0.8], ref: 'a small cabin by the weighbridge: a desk, a rack of slips, a window on the bridge',
+    room: { w: 3.75, d: 3.5, h: 3.2, floor: 'concrete', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.2 * 1.5 * 1.5 }, { mat: 'open', area: 0.9 * 2.1 }],
+      extra: [{ mat: 'furniture', area: 3, on: 'concrete' }, { mat: 'shelves', area: 2, on: 'concrete' }, { mat: 'people', area: 1, on: 'concrete' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.

@@ -66,8 +66,13 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   - Proof: `node tests/pack-p6.mjs` 60 seeds x 7 kinds ALL OK (variants 14 mandap / 32 mosque / 14 darbar). P1-P5 still
     ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p6.jpg`.
   - Sheet notes: the darbar hall's durries look small in a big hall; the sanctum keeps the shell's ceiling fan.
-- **Next: P7 Works** (garage bay, control room, plant room, machine hall, platform, weighbridge: doc 19 section 7),
-  same recipe. Then P8 Play.
+- **P7 Works DONE**: garage bay, control room, plant room, machine hall, platform, weighbridge cabin.
+  - Files: `kits/furniture_works.js`, `kits/rooms_works.js`, spaces in `spaces.js`, `tests/pack-p7.mjs`, card
+    `objects/pack-p7-works.md`.
+  - Proof: 60 seeds x 6 kinds ALL OK; P1-P6 still ALL OK; acoustics ALL OK. Sheet `build-cache/review/packs/pack-p7.jpg`.
+  - Also: the P6 drying lines now stand the right way up (sheet re-rendered).
+- **Next: P8 Play** (sports hall, gym, pool, changing room, auditorium, projection room, pavilion, kiosk, glasshouse,
+  bandstand), same recipe.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

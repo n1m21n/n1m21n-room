@@ -267,7 +267,7 @@ export const FURN_FAITH = {
     make(r, s, c) {
       const g = new THREE.Group();
       for (const x of [-1, 1]) g.add(at(cyl(0.035, 0.04, s.h, '#7A5A3A', wood('y'), 6), x * (s.w / 2 - 0.05), s.h / 2, 0));
-      g.add(at(cyl(0.004, 0.004, s.w - 0.1, '#E8E0D0', F, 3), 0, s.h - 0.1, 0)).rotation.z = Math.PI / 2;
+      { const o = at(cyl(0.004, 0.004, s.w - 0.1, '#E8E0D0', F, 3), 0, s.h - 0.1, 0); o.rotation.z = Math.PI / 2; g.add(o); }
       for (let x = -s.w / 2 + 0.25; x < s.w / 2 - 0.3; x += r.range(0.45, 0.75)) {
         const w = r.range(0.35, 0.6), h = r.range(0.5, 1.0);
         g.add(at(box(w, h, 0.01, r.pick(CLOTH), { ...fab, ink: 0.003 }), x + w / 2, s.h - 0.1 - h / 2, r.jitter(0.02)));
