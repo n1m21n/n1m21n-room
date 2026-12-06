@@ -446,3 +446,6 @@ export const FURN_LEARNING = {
   },
 };
 Object.assign(FURN, FURN_LEARNING);
+
+// shared with the later packs (P3 ...)
+export { woodChair, stool, chairsRound, seatsRound, books, BRIGHT, chartTex };

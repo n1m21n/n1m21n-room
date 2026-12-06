@@ -101,6 +101,39 @@ export const SPACES = [
     room: { w: 5, d: 4.5, h: 3.2, floor: 'tile', ceiling: 'softboard', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.5 * 1.4 }, { mat: 'curtain', area: 3 }],
       extra: [{ mat: 'durrie', area: 6, on: 'tile' }, { mat: 'cloth_light', area: 4, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 3, on: 'tile' }] } },   // the children and two ayahs
+  // ---- room pack P3, care (research/open-world/objects/pack-p3-care.md): one space per kind at its middle size
+  { name: 'consult_room', target: [0.4, 0.8], ref: 'a small furnished consulting room about 0.5 s; a soft-board false ceiling (furnished rooms, absorption tables)',
+    room: { w: 4.2, d: 3.8, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.4 }, { mat: 'cloth_light', area: 2 * 1.5 }, { mat: 'curtain', area: 2 }],   // the screen's cloth, a curtained window
+      extra: [{ mat: 'upholstered', area: 1.8, on: 'terrazzo' }, { mat: 'furniture', area: 4, on: 'terrazzo' }, { mat: 'shelves', area: 2, on: 'terrazzo' }, { mat: 'people', area: 2, on: 'terrazzo' }] } },
+  { name: 'ward', target: [0.6, 1.2], ref: 'hospital wards about 0.8-1.2 s: hard floors and walls, beds and curtains ; curtains between the beds (HTM 08-01)',
+    room: { w: 9.5, d: 7, h: 3.4, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2.5 * 1.5 * 1.9 }, { mat: 'curtain', area: 24 }],
+      extra: [{ mat: 'upholstered', area: 8 * 1.8, on: 'terrazzo' }, { mat: 'furniture', area: 6, on: 'terrazzo' }, { mat: 'people', area: 9, on: 'terrazzo' }] } },   // eight beds, half curtained; patients and visitors
+  { name: 'pharmacy', target: [0.5, 1.0], ref: 'a small shop: boxes on racks absorb, glass reflects (shelved goods, absorption tables)',
+    room: { w: 5.5, d: 4.2, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 + 2.5 }],
+      extra: [{ mat: 'shelves', area: 14, on: 'terrazzo' }, { mat: 'furniture', area: 3, on: 'terrazzo' }, { mat: 'people', area: 3, on: 'terrazzo' }] } },
+  { name: 'operating_theatre', target: [0.6, 1.2], ref: 'operating theatres about 0.8-1.2 s: tile, steel, a sealed plaster ceiling (HTM 08-01)',
+    room: { w: 6, d: 6, h: 3.4, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'tile', area: 4 * 6 * 1.5 }, { mat: 'perforated', area: 13 }],   // tiled to 1.5 m, the air grilles and the perforated panels above
+      extra: [{ mat: 'furniture', area: 5, on: 'tile' }, { mat: 'cloth_light', area: 6, on: 'tile' }, { mat: 'people', area: 5, on: 'tile' }] } },   // the drapes and gowns, the team
+  { name: 'sample_lab', target: [0.5, 1.0], ref: 'a small lab: bench tops and tile, a few people (absorption tables)',
+    room: { w: 4.2, d: 3.8, h: 3.2, floor: 'tile', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 }, { mat: 'tile', area: 4 * 4 * 1.5 * 0.5 }],
+      extra: [{ mat: 'furniture', area: 4, on: 'tile' }, { mat: 'shelves', area: 3, on: 'tile' }, { mat: 'people', area: 2, on: 'tile' }] } },
+  { name: 'dormitory', target: [0.5, 1.0], ref: 'a dormitory: bedding, trunks and clothes absorb; a bare cement floor (furnished rooms, absorption tables)',
+    room: { w: 8, d: 6.5, h: 3.2, floor: 'cement', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2.5 * 1.5 * 1.9 }, { mat: 'cloth_light', area: 2 }],   // clothes on the line and hooks
+      extra: [{ mat: 'upholstered', area: 10 * 1.1, on: 'cement' }, { mat: 'furniture', area: 5, on: 'cement' }, { mat: 'people', area: 3, on: 'cement' }] } },
+  { name: 'mess_hall', target: [0.8, 1.6], ref: 'dining halls about 1-1.5 s: hard floors, steel, a crowd at meals (canteens, absorption tables)',
+    room: { w: 11, d: 8, h: 3.4, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 2.5 * 1.5 * 1.9 }, { mat: 'open', area: 2 }],   // the windows open, the hatch
+      extra: [{ mat: 'furniture', area: 20, on: 'terrazzo' }, { mat: 'people', area: 28, on: 'terrazzo' }] } },   // a sitting at dinner
+  { name: 'big_kitchen', target: [0.8, 1.6], ref: 'commercial kitchens about 1-1.5 s: tile, steel and vessels, open windows for the heat',
+    room: { w: 7, d: 5.5, h: 3.4, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'tile', area: 4 * 6 * 1.5 }, { mat: 'open', area: 1.5 * 1.9 * 2 + 1.5 }],   // the windows and the serving hatch open
+      extra: [{ mat: 'furniture', area: 6, on: 'cement' }, { mat: 'jute', area: 5, on: 'cement' }, { mat: 'shelves', area: 4, on: 'cement' }, { mat: 'people', area: 5, on: 'cement' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.

@@ -7,6 +7,7 @@ import { Plan, makeOpenings, wallToRoom, itemPoint, wallLen, WALLS } from '../la
 import { FURN } from './furniture.js';
 import { publicRooms } from './rooms_public.js';
 import { learningRooms } from './rooms_learning.js';
+import { careRooms } from './rooms_care.js';
 
 const q = v => Math.round(v * 20) / 20;
 // a furniture request: sampled size + the kit's rules
@@ -160,7 +161,8 @@ export const ROOMS = {
   },
 };
 Object.assign(ROOMS, publicRooms({ req, dress, fixtures }));
-Object.assign(ROOMS, learningRooms({ req, dress, fixtures }));   // room pack P2, learning (classroom, staff room, lab, workshop, reading room, stacks, creche)   // room pack P1, public (counter hall, office, cabin, records, waiting, toilet, store)
+Object.assign(ROOMS, learningRooms({ req, dress, fixtures }));
+Object.assign(ROOMS, careRooms({ req, dress, fixtures }));        // room pack P3, care (consult room, ward, pharmacy, theatre, sample lab, dormitory, mess, kitchen)   // room pack P2, learning (classroom, staff room, lab, workshop, reading room, stacks, creche)   // room pack P1, public (counter hall, office, cabin, records, waiting, toilet, store)
 export const ROOM_TYPES = Object.keys(ROOMS);
 
 // free-standing score helper: far from an anchor item, and from the walls
