@@ -448,7 +448,72 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     { a: 'school_lobby', b: 'school_corridor', at: [-13.4, PL + 1.05, -11.6], w: 1.8 },
   ];
   solid.userData.rooms = rooms; solid.userData.portals = portals;
-  return { solid, inside, glow, seats };
+  // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and
+  // the parts below are shown by the hall's state
+  for (const l of lights) l.gate = l.x < sx1 ? 'town hall:school' : 'town hall:hall';
+  const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);
+  return { solid, inside, glow, seats, states };
+}
+
+// the hall's state parts, in the hall's frame, each { part, g, by? }: hoursfx shows a part while its state holds
+//   shut   the foyer's teak leaves closed across the 3 bays and a board on the middle pair (while neither the office nor
+//          a show has it open); the school's door closed (while the school and the office are shut)
+//   watch  the night watchman (chowkidar) on his stool by the middle doors, his lathi, a bulb over him
+//   show   a string of bulbs along the canopy's edge on show nights
+//   wet    the monsoon: standing water on the landing and the square, the treads dark with it
+const closedTex = () => memo('closed', () => canvasTex(256, 96, (g, w, h) => {
+  g.fillStyle = '#F1E6C8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8A2A1E'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
+  g.fillStyle = '#8A2A1E'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif'; g.fillText('बंद  CLOSED', w / 2, 46); g.font = '18px sans-serif'; g.fillText('10 - 5.45 · school 4 - 8', w / 2, 76);
+}, false));
+function hallStates(fz, doorsX, DW, DH, sx0, sz0, WT) {
+  const T = (col, o = {}) => ({ mat: 'wood', ink: 0.006, ...o }), out = [];
+  const shut = new THREE.Group(), school = new THREE.Group(), watch = new THREE.Group(), show = new THREE.Group(), wet = new THREE.Group();
+  // the foyer doors shut: two leaves a bay in the glass line, the pull handles meeting, a padlocked hasp
+  for (const x of doorsX) for (const sd of [-1, 1]) {
+    const lw = DW / 2 - 0.02;
+    shut.add(at(box(lw, DH, 0.07, '#6B4A2E', T()), x + sd * lw / 2, PL + DH / 2, fz + 0.6));
+    shut.add(at(box(lw - 0.3, DH - 0.5, 0.02, '#5A3D25', T(0, { ink: false })), x + sd * lw / 2, PL + DH / 2, fz + 0.555));   // the raised panel
+    shut.add(at(box(0.03, 0.4, 0.03, '#C9B27A', { mat: 'metal', ink: false }), x + sd * 0.08, PL + 1.05, fz + 0.54));
+  }
+  for (const x of doorsX) shut.add(at(box(0.12, 0.08, 0.05, '#3A3A3A', { mat: 'metal', ink: false }), x, PL + 1.3, fz + 0.53));
+  const board = flatPic(0.9, 0.34, closedTex()); board.position.set(0, PL + 1.65, fz + 0.52); board.rotation.y = Math.PI; shut.add(board);
+  out.push({ part: 'shut', g: shut, by: ['office', 'show'] });
+  // the school's door shut (its open leaf stays hooked back in the shell; this one fills the opening)
+  school.add(at(box(1.16, 2.08, 0.06, '#6B4A2E', T()), sx0 + 2, PL + 1.04, sz0 + WT / 2));
+  school.add(at(box(0.12, 0.08, 0.05, '#3A3A3A', { mat: 'metal', ink: false }), sx0 + 2.45, PL + 1.1, sz0 - 0.02));
+  out.push({ part: 'shut', g: school, by: ['school', 'office'] });
+  // the watchman: sat on a stool under the canopy facing the square (-z), khaki, a navy cap, his lathi against the pier
+  { const x = 2.5, z = fz - 1.1, y = PL, K = '#A08F62', skin = '#7A4E34', add = (m, px, py, pz, ry = 0) => watch.add(at(m, x + px, y + py, z + pz, ry));
+    add(box(0.38, 0.42, 0.34, '#5A4632', T()), 0, 0.21, 0.05);                                          // the stool
+    add(box(0.34, 0.14, 0.46, '#4A4A52', { mat: 'fabric', ink: 0.006 }), 0, 0.5, -0.12);                // thighs (dark trousers)
+    for (const sd of [-1, 1]) { add(box(0.12, 0.44, 0.13, '#4A4A52', { mat: 'fabric', ink: 0.006 }), sd * 0.09, 0.24, -0.33); add(box(0.12, 0.06, 0.24, '#2A2420', { ink: 0.004 }), sd * 0.09, 0.03, -0.4); }
+    add(box(0.4, 0.56, 0.24, K, { mat: 'fabric', ink: 0.008 }), 0, 0.84, 0.02);                          // shirt
+    for (const sd of [-1, 1]) { add(box(0.1, 0.42, 0.11, K, { mat: 'fabric', ink: 0.006 }), sd * 0.25, 0.86, -0.02); add(box(0.09, 0.09, 0.26, K, { mat: 'fabric', ink: 0.006 }), sd * 0.2, 0.62, -0.16); }
+    add(box(0.09, 0.08, 0.07, '#2B2E3A', { ink: false }), 0.2, 1.06, 0.02);                             // the shoulder badge
+    add(ball(0.115, skin, { mat: 'skin', ink: 0.006 }, 1, 1.12, 1), 0, 1.27, 0.0);                                   // head
+    add(box(0.05, 0.03, 0.02, '#1E1A18', { ink: false }), 0, 1.24, -0.115);                              // the moustache
+    add(cyl(0.12, 0.125, 0.09, '#2B2E3A', { ink: 0.004 }), 0, 1.38, 0.01);                              // cap
+    add(cyl(0.016, 0.016, 1.55, '#6B4A2E', T(0, { ink: false }), 6), 0.42, 0.76, -0.12);                // lathi, leaning
+    watch.children.at(-1).rotation.z = -0.12;
+    add(box(0.3, 0.05, 0.3, '#2B2622', { mat: 'metal' }), 0, 2.62, 0.75);                              // his bulb on the jali, and its glow
+    add(ball(0.07, '#FFE2A0', { ink: false, unlit: true }), 0, 2.55, 0.75);
+    add(box(0.9, 0.04, 0.5, '#5A4632', T()), -0.85, 0.02, 0.15);                                        // a mat folded by the stool
+    watch.userData.lights = [{ x, y: y + 2.5, z: z + 0.7, kind: 'bulbs', gate: 'town hall:watch' }];
+  }
+  out.push({ part: 'watch', g: watch });
+  // show night: bulbs along the canopy's front and sides, warm and pale by turns
+  for (let x = -11.8; x <= 11.8; x += 0.4) show.add(at(ball(0.05, Math.round(x / 0.4) % 2 ? '#FFD27A' : '#FFF1C8', { ink: false, unlit: true }), x, PL + 4.12 - 0.08 * Math.cos(x * 0.8), -21.06));
+  for (const sd of [-1, 1]) for (let z = -20.8; z <= -17.2; z += 0.4) show.add(at(ball(0.05, '#FFD27A', { ink: false, unlit: true }), sd * 12.06, PL + 4.12, z));
+  show.userData.lights = [-9, -3, 3, 9].map(x => ({ x, y: PL + 4, z: -21.3, kind: 'bulbs', gate: 'town hall:show' }));
+  out.push({ part: 'show', g: show, by: ['show'] });
+  // monsoon: puddles where the paving dips, the treads darkened
+  const pud = (w, d, x, y, z) => wet.add(at(box(w, 0.012, d, '#59626A', { mat: 'water', ink: false, shade: 0.8 }), x, y, z));
+  for (const [w, d, x, z] of [[3.2, 1.1, -4, -18.6], [1.8, 0.7, 6.5, -18.1], [2.4, 0.9, 10, -19.2]]) pud(w, d, x, PL + 0.007, z);
+  for (const [w, d, x, z] of [[4.5, 2.2, -2, -24], [2.6, 1.4, 7, -26.5], [3.4, 1.6, -11, -27], [1.6, 0.8, 13, -23]]) pud(w, d, x, 0.007, z);
+  for (let k = 0; k < 5; k++) wet.add(at(box(40, 0.006, 0.3, '#8A8376', { mat: 'paving', ink: false }), 0, 0.15 * (k + 1) + 0.003, -21 + 0.15 + k * 0.3));
+  out.push({ part: 'wet', g: wet });
+  for (const s of out) s.g.traverse(o => { o.userData.phys = 'none'; });   // a state is a look; the doors' blocking is S1's (doors.js)
+  return out;
 }
 
 // the flat pictures (sign, posters, mural) as unlit meshes, kept out of the bake so their canvas stays its own

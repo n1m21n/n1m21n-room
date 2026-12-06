@@ -16,6 +16,7 @@ import { planBuilding, buildBuilding } from '../world/kits/buildings.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
 import { buildTownHall, hallPictures } from '../world/kits/townhall.js';
+import { registerHours } from './hoursfx.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -181,7 +182,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb);
         { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
         if (T.inside.children.length) { const ib = yield* bakeSteps(T.inside); ib.position.copy(hb.position); ib.rotation.y = ry; ib.visible = false; INSIDES.add(ib); g.add(ib); }
-        if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); }
+        if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); registerHours(gb, f, 'glow'); g.add(gb); }
+        for (const st of T.states || []) { const sb = bake(st.g); sb.position.copy(hb.position); sb.rotation.y = ry; sb.visible = false; g.add(registerHours(sb, f, st.part, st.by)); }   // S4: shut doors, watchman, show bulbs, wet
         T.solid.traverse(o => o.geometry?.dispose()); T.inside.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
         continue;
       }

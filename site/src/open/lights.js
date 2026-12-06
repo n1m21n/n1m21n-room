@@ -5,6 +5,7 @@
 // Colours from colour temperature: sodium ~2000 K, LED ~4000 K, tube ~6500 K, incandescent bulbs ~2400 K.
 import * as THREE from 'three';
 import { shared } from '../look.js';
+import { LIGHT_GATES } from './hoursfx.js';
 
 // col: light colour; I: strength at the 2 m core; reach: metres to zero; cone: cos of a street head's pool edge (0 = all round)
 export const KINDS = {
@@ -25,7 +26,7 @@ export function lightsOf(root) {
   root.updateMatrixWorld(true);
   root.traverse(o => {
     if (o.userData.light && KINDS[o.userData.light]) { v.setFromMatrixPosition(o.matrixWorld); out.push({ x: v.x, y: v.y, z: v.z, kind: o.userData.light, n: 1 }); }
-    for (const l of o.userData.lights || []) { if (!KINDS[l.kind]) continue; v.set(l.x, l.y, l.z).applyMatrix4(o.matrixWorld); out.push({ x: v.x, y: v.y, z: v.z, kind: l.kind, n: l.n || 1 }); }
+    for (const l of o.userData.lights || []) { if (!KINDS[l.kind]) continue; v.set(l.x, l.y, l.z).applyMatrix4(o.matrixWorld); out.push({ x: v.x, y: v.y, z: v.z, kind: l.kind, n: l.n || 1, gate: l.gate }); }
   });
   return out;
 }
@@ -37,6 +38,7 @@ export function pickLights(sources, eye, on, R = 50) {
   const LP = shared.uLP.value, LC = shared.uLC.value;
   cand.length = 0;
   if (on > 0.001) for (const list of sources) for (const l of list) {
+    if (l.gate && LIGHT_GATES.get(l.gate) === false) continue;            // S4: a lamp whose part of the building is shut
     const d = Math.hypot(l.x - eye.x, l.z - eye.z);
     if (d < R + KINDS[l.kind].reach) cand.push({ l, d });
   }
