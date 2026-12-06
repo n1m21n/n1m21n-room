@@ -5,6 +5,9 @@ building is built: its shell, rooms, doors, stairs, collision, light and acousti
 per type) says what this one is: its rooms and sizes, who works there, its hours, its sign and its era. The town hall
 stays bespoke. Owner, 2026-12-06: yes to shared kits instead of one build per building.
 
+Owner, 2026-12-06: every type fully enterable. The whole programme (systems, room kinds, every type's rooms, waves,
+gate) is in [19-building-programme.md](../19-building-programme.md); this card stays the kit summary.
+
 ## The 7 kits and what each builds
 
 | Kit | Form | Types (count) |
