@@ -263,12 +263,15 @@ export function makeTownPlan(seed, opts = {}) {
       }
     } else {
       const reps = f.scope === 'band' ? f.bands.length : n;
-      for (let i = 0; i < reps; i++) { const b = f.bands[i % f.bands.length]; jobs.push({ f, area: f.area, run: () => onSpiral(f, f.area, ...bandT(b), f.at === 'radial', b) }); }
+      for (let i = 0; i < reps; i++) { const b = f.bands[i % f.bands.length];
+        // no room in its band: the nearest other band (inner first on a tie), so every facility asked for is built
+        const near = [...BANDS.keys()].filter(c => c !== b).sort((p, q) => Math.abs(p - b) - Math.abs(q - b) || p - q);
+        jobs.push({ f, area: f.area, run: () => onSpiral(f, f.area, ...bandT(b), f.at === 'radial', b), alt: () => near.some(c => onSpiral(f, f.area, ...bandT(c), f.at === 'radial', c)) }); }
     }
   }
   jobs.sort((p, q) => q.area - p.area);
-  // a ward-scoped facility with no room in its ward takes the nearest room along the whole spiral
-  for (const j of jobs) if (!j.run() && !(j.f.scope === 'ward' && onSpiral(j.f, j.area, 0.15, TMAX, false))) missing.push(j.f.name);
+  // a ward-scoped facility with no room in its ward takes the nearest room along the whole spiral; a band one the nearest band
+  for (const j of jobs) if (!j.run() && !(j.f.scope === 'ward' && onSpiral(j.f, j.area, 0.15, TMAX, false)) && !j.alt?.()) missing.push(j.f.name);
 
   // the local spiral street down the middle of each turn, and cross streets every ~80 m from arm to arm (a point on the
   // arm and the point one turn out lie on the same ray, so they are radial); both stop at facility walls
