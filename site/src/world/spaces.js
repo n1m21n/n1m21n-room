@@ -184,6 +184,35 @@ export const SPACES = [
     room: { w: 9, d: 7.5, h: 3.6, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 1.5 }, { mat: 'curtain', area: 4 }, { mat: 'perforated', area: 16 }],
       extra: [{ mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'people', area: 24, on: 'terrazzo' }] } },
+  // ---- room pack P6, faith (research/open-world/objects/pack-p6-faith.md): one space per kind at its middle size
+  { name: 'sanctum', target: [0.8, 2.0], ref: 'a small stone garbhagriha: hard stone all round, no window, cloth and flowers only (absorption tables)',
+    room: { w: 3.3, d: 3.3, h: 3.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 1.0 * 2.1 }],
+      extra: [{ mat: 'cloth_light', area: 2, on: 'terrazzo' }, { mat: 'furniture', area: 2, on: 'terrazzo' }, { mat: 'people', area: 2, on: 'terrazzo' }] } },
+  { name: 'prayer_hall', target: [1.0, 2.2], ref: 'a mandap, mosque or darbar hall: tall, hard walls, the floor under durries or mats and a seated congregation (absorption tables)',
+    room: { w: 10.5, d: 9, h: 4.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }],
+      extra: [{ mat: 'durrie', area: 50, on: 'terrazzo' }, { mat: 'people', area: 40, on: 'terrazzo' }, { mat: 'curtain', area: 10, on: 'terrazzo' }] } },   // a full hall at prayer; door curtains
+  { name: 'ablution', target: [0.6, 1.4], ref: 'a tiled wash room: tile and water everywhere, a few people (absorption tables)',
+    room: { w: 4.5, d: 4, h: 3.2, floor: 'tile', ceiling: 'plaster', walls0: 'tile',
+      walls: [{ mat: 'glass', area: 1.2 * 1.2 }, { mat: 'open', area: 1.0 * 2.1 }, { mat: 'perforated', area: 4 }],
+      extra: [{ mat: 'people', area: 3, on: 'tile' }] } },
+  { name: 'langar', target: [0.6, 1.4], ref: 'a langar hall: a hard floor under jute strips, rows of people eating, steel plates (absorption tables)',
+    room: { w: 10.5, d: 8, h: 4.0, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'perforated', area: 14 }],
+      extra: [{ mat: 'jute', area: 14, on: 'concrete' }, { mat: 'people', area: 40, on: 'concrete' }] } },
+  { name: 'pyre_shelter', target: [0.3, 0.9], ref: 'a roofed platform open to the ghat on its front: the sound leaves through the open side',
+    room: { w: 6.5, d: 5.5, h: 4.6, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 6.1 * 2.7 }, { mat: 'open', area: 5.5 * 1.2 }],
+      extra: [{ mat: 'furniture', area: 4, on: 'concrete' }, { mat: 'people', area: 6, on: 'concrete' }] } },
+  { name: 'chapel', target: [1.2, 2.4], ref: 'a small chapel: plaster and terrazzo, wooden pews, a congregation (absorption tables; small churches 1.5-2 s)',
+    room: { w: 7.5, d: 10.5, h: 4.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }],
+      extra: [{ mat: 'seats_full', area: 18, on: 'terrazzo' }, { mat: 'wood_panel', area: 6, on: 'terrazzo' }] } },   // the pews, filled; the altar's panelling
+  { name: 'washing_pens', target: [0.3, 0.9], ref: 'a dhobi ghat shed open on its front: wet stone and water, washing hung across it',
+    room: { w: 8, d: 5.75, h: 3.7, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 7.6 * 2.6 }, { mat: 'open', area: 5.75 * 1.0 }],   // the front, and the vents under the eaves
+      extra: [{ mat: 'cloth_light', area: 16, on: 'concrete' }, { mat: 'water', area: 4, on: 'concrete' }, { mat: 'people', area: 4, on: 'concrete' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.

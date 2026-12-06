@@ -58,9 +58,16 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   - Proof: `node tests/pack-p5.mjs` 60 seeds x 7 kinds ALL OK (no cold-room window, shutters span the wall, work points
     staff only, meshes max 697). P1-P4 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p5.jpg`.
   - Sheet notes: the shed's sacks read pale like cartons; the shutter front is cut away by the sheet camera.
-- **Next: P6 Faith** (sanctum, prayer hall, ablution, langar, pyre shelter, chapel, washing pens: doc 19 section 7),
-  same recipe: card objects/pack-p6-faith.md -> rooms_faith.js + furniture_faith.js -> spaces -> tests/pack-p6.mjs ->
-  sheet. Then P7 Works, P8 Play.
+- **P6 Faith DONE**: sanctum, prayer hall (mandap, mosque hall or darbar hall by seed), ablution, langar, pyre
+  shelter, chapel, washing pens.
+  - Card `objects/pack-p6-faith.md`; `kits/furniture_faith.js`; `kits/rooms_faith.js` (flat mats, durries and langar
+    strips laid last in a grid on free floor only; the hall's faith in `plan.variant`).
+  - 7 spaces (sanctum 1.14 s, prayer hall 1.68, ablution 1.12, langar 1.20, pyre shelter 0.84, chapel 2.04, pens 0.80).
+  - Proof: `node tests/pack-p6.mjs` 60 seeds x 7 kinds ALL OK (variants 14 mandap / 32 mosque / 14 darbar). P1-P5 still
+    ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p6.jpg`.
+  - Sheet notes: the darbar hall's durries look small in a big hall; the sanctum keeps the shell's ceiling fan.
+- **Next: P7 Works** (garage bay, control room, plant room, machine hall, platform, weighbridge: doc 19 section 7),
+  same recipe. Then P8 Play.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)
