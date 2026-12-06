@@ -55,3 +55,18 @@ Maintained log of observed quirks, emergent behaviors, bottlenecks, and test mea
 - **Crowd Flow (`crowd-flow.mjs`):** **ALL PASSED** at **`0.464 ms/step`** (200 ORCA + Social Force agents, `0` collisions, `0` deadlocks, `0.223%` reversal rate; 2,235-node spiral walk-graph).
 - **Traffic Graph (`traffic-graph.mjs`):** **`30/30` PASS** at **`0.041 ms/step`** for 120 mixed vehicles (`0` collisions).
 - **3D Open World (`world.mjs`):** `19 checks · 2 fail · 0 warn` (`city`, `moves`, `inside`, `nature`, `night`, `health` pass; `vehicles` failed finding `hatch/sedan/taxi/van` near test teleport).
+
+## 8. Multi-Seed Coupled Batch Trials (`site/tests/batch-trials.mjs`, 10 seeds × 4 scenarios = 40 runs)
+All 40 coupled 60-year runs (Spiral Town 48k + Economy + City Services + Politics + Ward Moods) completed in `120.0 s` with **`mass = OK` (40/40)**:
+
+| Scenario | Gini | Hunger | Deals | Protests | Turnovers | Legit | Tax | Peak Disease | Inner vs Outer Stress | M7 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `baseline` | 0.531 | 0.059 | 2,676 | 0.1 | 3.4 | 0.72 | 0.120 | 0.082 | `0.27` vs `0.70` | 9/10 |
+| `drought+epi(2000)` | 0.542 | 0.059 | 2,672 | 2.0 | 5.7 | 0.76 | 0.120 | 0.273 | `0.27` vs `0.71` | 10/10 |
+| `gift(R4)` | 0.311 | 0.044 | 835 | 0.0 | 0.0 | 0.80 | 0.000 | 0.065 | `0.22` vs `0.31` | 7/10 |
+| `mutual_credit(R3b)` | 0.344 | 0.071 | 1,747 | 0.1 | 2.8 | 0.70 | 0.026 | 0.076 | `0.31` vs `0.69` | 8/10 |
+
+- **Key Emergent Findings:**
+  1. **Crisis-Driven Institutional Resilience:** Under a simultaneous drought + epidemic in 2000, protests surge 20× (`0.1 → 2.0`), council turnovers jump (`3.4 → 5.7`), and disease triples (`0.082 → 0.273`), yet emergent norms (`10/10` M7) and redistribution bring 2026 hunger back to baseline (`0.059`).
+  2. **Gift Economy (`R4`) Erases the Frontier Stress Gap:** `R4` achieves zero protests, zero turnovers, zero taxes, lowest inequality (`0.311`), lowest hunger (`0.044`), and shrinks the inner–outer ward stress gap (`0.22` vs `0.31`).
+  3. **Credit (`R3b`) Solves Inequality, Not Geography:** Mutual credit drops Gini from `0.531` to `0.344` (keeping emergent taxes minimal at `0.026`), but outer-ward stress remains high (`0.69`) because zero-sum credit cannot eliminate physical hauling distance—confirming that frontier stress is a physical infrastructure/logistics problem.
