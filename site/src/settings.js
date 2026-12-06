@@ -56,6 +56,8 @@ const CSS = `
 #setpanel .seg button{flex:1;padding:5px 6px;border:0;background:none;font:500 11px 'DM Mono',monospace;cursor:pointer;color:var(--ink)}
 #setpanel .seg button+button{border-left:2px solid var(--ink)}
 #setpanel .seg button[aria-pressed=true]{background:var(--ink);color:var(--paper)}
+@media (pointer:coarse){#setpanel .seg button,#setpanel nav button{min-height:44px}#setpanel input[type=range]{min-height:44px}}
+@media (max-width:420px){#setpanel .row{grid-template-columns:92px 1fr auto;gap:6px}#setpanel .seg button{padding:5px 3px}}
 #setpanel .note{margin:0;opacity:.65;font-size:11px;line-height:1.45}
 #setpanel h3{margin:6px 0 0;font:700 13px 'DM Mono',monospace;text-transform:lowercase}
 #setpanel .ev{display:flex;flex-wrap:wrap;gap:6px}

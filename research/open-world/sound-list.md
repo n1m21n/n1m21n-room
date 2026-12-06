@@ -111,6 +111,13 @@ The town is neutral; Indian recordings are used on the gali only. Synth stays fo
 | kitchen at night | [Kitchen Ambience At Night](https://freesound.org/s/473718/) | Joao_Janz | 0:31 |
 | room tone | [Room Tone In An Apartment Living Room 2](https://freesound.org/s/329533/) | leonelmail | 0:17 |
 
+## Town hall and music school (room tones, made with Infinite)
+
+| Use | Recording | By | Length |
+|---|---|---|---|
+| hall room tone (auditorium, stage, foyer) | `room_hall.mp3`: air with 50/100 Hz mains hum, Field Synth | Infinite, by Naman Soni (n1m21n), https://infinitedevices.org | 0:11 loop |
+| school room tone (practice, dance, office, lobby, corridor) | `room_school.mp3`: ceiling fan whoosh, 16.5 Hz blade beat, 100 Hz tube-light buzz, Field Synth | Infinite, by Naman Soni (n1m21n), https://infinitedevices.org | 0:11 loop |
+
 ## Rain
 
 | Use | Recording | By | Length |

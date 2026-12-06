@@ -76,14 +76,24 @@ export function roomFor(kind, w, d, h = 3) {
 // reverb stands 1 / rc to the direct. Perceived, not raw: (1 / rc)^0.6 x 0.5, so a small live room is clearly wetter
 // than the hall without drowning a voice. Open spaces: the facades' images at their own physical level.
 const stripDirect = (l, r) => { l[0] = l[1] = r[0] = r[1] = 0; };
+// cut the tail where the decay is 60 dB down (inaudible under the dry sound), with a 20 ms fade: a shorter convolver
+// costs the audio thread less (pillar 12; tests/acoustics-perf.mjs)
+export function trimTail(l, r, sr) {
+  let tot = 0; for (let i = 0; i < l.length; i++) tot += l[i] * l[i] + r[i] * r[i];
+  let acc = 0, end = l.length; for (let i = l.length - 1; i >= 0; i--) { acc += l[i] * l[i] + r[i] * r[i]; if (acc > tot * 1e-6) { end = i + 1; break; } }
+  const f = Math.round(0.02 * sr), n = Math.min(l.length, end + f);
+  for (let i = end; i < n; i++) { const g = 1 - (i - end) / f; l[i] *= g; r[i] *= g; }
+  return [l.slice(0, n), r.slice(0, n)];
+}
 export function roomWet(V, rt) { const rc = 0.057 * Math.sqrt(V / Math.max(0.1, rt)); return Math.min(0.8, Math.max(0.1, 0.5 * Math.pow(1 / rc, 0.6))); }
 export function impulseFor(sp, sr) {
   if (sp.open) {
-    const o = designOpen(sp.open, sr); stripDirect(o.left, o.right);
+    const o = designOpen(sp.open, sr); stripDirect(o.left, o.right); [o.left, o.right] = trimTail(o.left, o.right, sr);
     return { left: o.left, right: o.right, rt: Math.max(0.12, openRT(sp.open)), wet: 1 };
   }
   const s = solveRoom(sp.room), ir = designImpulse(roomDesign(sp.room, s), sr);
   stripDirect(ir.left, ir.right);
   const k = pinkScale(ir.left, ir.right, sr); for (let i = 0; i < ir.left.length; i++) { ir.left[i] *= k; ir.right[i] *= k; }
+  [ir.left, ir.right] = trimTail(ir.left, ir.right, sr);
   return { left: ir.left, right: ir.right, rt: s.rtMid, wet: roomWet(s.V, s.rtMid) };
 }

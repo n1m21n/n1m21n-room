@@ -109,6 +109,7 @@ not started. Status today: homes have kit buildings (stage 2) but no card; every
 | hill temple, place of worship, community hall, cinema, town hall, old age home, orphanage, women's hostel, cremation ground, cemetery, dhobi ghat | culture | | | | | | | | | | | | | | | | | | |
 | bus stand, interstate bus stand, auto stand, parking, railway station, goods yard, bus depot, tram depot, jetty and boatyard | transport | | | | | | | | | | | | | | | | | | |
 | streets: roads, walks, kerbs, lamps, trees, river channel, bridges, river walls | ground | | ~ | ✓ | ~ | | | | ✓ | | | | ✓ | | | | | | |
+| room acoustics (system, [18](18-room-acoustics.md)) | sound | built 2.50 | 3 | 3 | n/a | 2 | 3 | n/a | 3 | 2 | 2 | 3 | n/a | 2 | 2 | 3 | 2 | 3 | 2 |
 | cafe items and eating (world/eat, fb72d27) | item | | | | ✗ | ~ | | | | | | | | | | | | | |
 
 ~ = partly there, not yet scored; ✗ = judged failing. Each group splits into one row per thing as its card is written.

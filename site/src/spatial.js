@@ -27,14 +27,17 @@ export function makeSpatialMix(ctx, dest, { mode = 'binaural', reverb = 0.18 } =
   }
   // two room convolvers crossfaded behind the same send: the bus input feeds all three, one sounds at a time
   const bus = ctx.createGain(), roomOut = ctx.createGain(); roomOut.gain.value = 1;
-  const rooms = [0, 1].map(() => { const c = ctx.createConvolver(), g = ctx.createGain(); c.normalize = false; g.gain.value = 0; bus.connect(c).connect(g).connect(roomOut); return { c, g, key: null }; });
+  const rooms = [0, 1].map(() => { const c = ctx.createConvolver(), g = ctx.createGain(); c.normalize = false; g.gain.value = 0; c.connect(g).connect(roomOut); return { c, g, key: null, on: false, off: 0 }; });
+  // a slot only takes the bus while it sounds: an idle convolver unplugged costs nothing (pillar 12)
+  const link = (q, on) => { clearTimeout(q.off); if (on) { if (!q.on) { bus.connect(q.c); q.on = true; } return; }
+    q.off = setTimeout(() => { if (q.on) { try { bus.disconnect(q.c); } catch { /* */ } q.on = false; } }, FADE * 2000); };
   const legacy = ctx.createGain(); legacy.gain.value = 1;
   bus.connect(verb); verb.connect(legacy).connect(wet); roomOut.connect(wet); wet.connect(dest);
   const FADE = 0.4;
   let lvl = 1, nearKey = null;
   // a fresh convolver each load (Safari will not take a second buffer)
-  const load = (q, key, v) => { if (q.key === key) return; const c = ctx.createConvolver(); c.normalize = false; c.buffer = v.buffer; bus.connect(c).connect(q.g);
-    try { bus.disconnect(q.c); q.c.disconnect(); } catch { /* */ } q.c = c; q.key = key; q.wet = v.wet; };
+  const load = (q, key, v) => { if (q.key === key) return; const c = ctx.createConvolver(); c.normalize = false; c.buffer = v.buffer; c.connect(q.g);
+    if (q.on) try { bus.disconnect(q.c); } catch { /* */ } try { q.c.disconnect(); } catch { /* */ } q.on = false; q.c = c; q.key = key; q.wet = v.wet; };
   // a portal (research/open-world/18-room-acoustics.md): near a doorway the room through it sounds in the other
   // convolver, equal power, k from 0 (away) to 0.5 (in the doorway: both rooms alike). near = { space | key, room, k }
   function blend(near) {
@@ -42,7 +45,7 @@ export function makeSpatialMix(ctx, dest, { mode = 'binaural', reverb = 0.18 } =
     const other = rooms[1 - live], here = rooms[live], now = ctx.currentTime, k = near ? Math.min(0.5, Math.max(0, near.k)) : 0;
     const key = k > 0.01 ? (near.key || near.space) : null;
     const apply = () => { const a = Math.cos(k * Math.PI / 2), b = Math.sin(k * Math.PI / 2);
-      here.g.gain.setTargetAtTime(a, now, 0.08); other.g.gain.setTargetAtTime(key ? b : 0, now, 0.08);
+      here.g.gain.setTargetAtTime(a, now, 0.08); other.g.gain.setTargetAtTime(key ? b : 0, now, 0.08); link(here, true); link(other, !!key);
       wet.gain.setTargetAtTime(((here.wet ?? 0.3) * (1 - k) + (key ? (other.wet ?? 0.3) * k : (here.wet ?? 0.3) * k)) * lvl, now, 0.08); };
     if (!key) { if (nearKey) { nearKey = null; apply(); } return; }
     if (key === roomKey) return;
@@ -146,13 +149,13 @@ export function makeSpatialMix(ctx, dest, { mode = 'binaural', reverb = 0.18 } =
       const key = r ? (r.key || r.space) : null; lvl = level;
       if (key === roomKey) { blend(near); return Promise.resolve(); }
       roomKey = key; const t = ctx.currentTime;
-      if (!key) { nearKey = null; legacyLink(true); for (const q of rooms) q.g.gain.setTargetAtTime(0, t, FADE / 3); legacy.gain.setTargetAtTime(1, t, FADE / 3); wet.gain.setTargetAtTime(roomLevel, t, FADE / 3); live = -1; return Promise.resolve(); }
+      if (!key) { nearKey = null; legacyLink(true); for (const q of rooms) { q.g.gain.setTargetAtTime(0, t, FADE / 3); link(q, false); } legacy.gain.setTargetAtTime(1, t, FADE / 3); wet.gain.setTargetAtTime(roomLevel, t, FADE / 3); live = -1; return Promise.resolve(); }
       return design(key, r.room ? { room: r.room } : { space: r.space }).then(v => {
         if (roomKey !== key) return;                              // he walked on before it was ready
         const nx = live < 0 ? 0 : rooms[1 - live].key === key ? 1 - live : rooms[live].key === key ? live : 1 - live, q = rooms[nx], now = ctx.currentTime;
         load(q, key, v);
-        q.g.gain.cancelScheduledValues(now); q.g.gain.setTargetAtTime(1, now, FADE / 3);
-        if (live >= 0 && live !== nx) rooms[live].g.gain.setTargetAtTime(0, now, FADE / 3);
+        q.g.gain.cancelScheduledValues(now); q.g.gain.setTargetAtTime(1, now, FADE / 3); link(q, true);
+        if (live >= 0 && live !== nx) { rooms[live].g.gain.setTargetAtTime(0, now, FADE / 3); link(rooms[live], false); }
         legacy.gain.setTargetAtTime(0, now, FADE / 3); legacyLink(false); wet.gain.setTargetAtTime(v.wet * lvl, now, FADE / 3);
         live = nx; nearKey = null; blend(near);
       }).catch(err => console.warn('room', key, err));

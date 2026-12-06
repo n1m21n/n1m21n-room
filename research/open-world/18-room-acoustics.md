@@ -143,19 +143,21 @@ and the walk off beside on) and `build-cache/acoustics/walk_ab.wav` (each space 
 | 1 | Dimensions | 3 | measured RT60 inside the target for all 8 walk spaces |
 | 2 | Location | 3 | hall, school, home, shop, gali, lane, main street, square, fields |
 | 4 | Interaction | 2 | portals blend rooms at doors; steps and bells take the room |
-| 5 | Sound | 3 | one model for room, dullness through walls and room tone |
+| 5 | Sound | 3 | one model for room, dullness through walls and room tone; room tones in `sound-list.md`; off/on clip `walk_ab.wav` |
 | 7 | Seeds | 3 | impulses deterministic per design key |
 | 8 | Time/state | 2 | rooms follow where he is live; show-night audience absorption waits for town-hall step 5 |
 | 9 | Life | 2 | as planned |
 | 10 | Systems | 3 | kits declare boxes and portals; interiors and streets resolve without new code per place |
-| 12 | Performance | 2 | off-frame worker, cache 8, 2 convolvers; Safari tablet still unmeasured |
+| 12 | Performance | 2 | `tests/acoustics-perf.mjs`, audio thread on this Mac: old reverb 3.0 %, one room 2.5 %, the worst doorway (foyer and house) 4.1 %; tails cut at −60 dB and the idle convolver unplugged. Impulse designed in 90 ms (390 ms at 4x throttle) in the worker. A tablet taken as 3x slower: 12 %. Not measured on a real iPad. Glitch run: the same 2 failures (jungle chunk hitches, 0.39 % pixel flicker) on the build before acoustics, so not ours |
 | 13 | Readability | 2 | decays differ by 0.4–2 s between spaces; the owner's blind listen is still to come |
 | 14 | Meaning | 3 | the square's 0.35 s echo off the hall front, the gali's flutter, the hush of a home |
-| 15 | Edge cases | 2 | hall foyer teleport snap noted; tone lingers ~3.5 s after leaving |
+| 15 | Edge cases | 2 | doorway, teleport, open land, the settings switch and a slow design are handled; the show-through-the-doors case waits for the show and door states (town-hall step 5); the tone lingers ~3.5 s after leaving |
 | 16 | References | 3 | as planned |
-| 17 | UI/UX | 2 | the switch, same on laptop and iPad |
+| 17 | UI/UX | 2 | `acoustics-ui.jpg`: the switch on laptop and on a 375 px touch screen; every settings switch is now 44 px tall on touch and the 3-way switch no longer clips on phones. Not tried on a real iPad |
 
-Built average 2.5 over 14 scored pillars, none under 2: passes.
+Built average 2.50 (35 / 14) over 14 scored pillars, none under 2: passes, with no margin. Reviewed a second time on
+2026-12-06 against each pillar's proof column; the gaps found then (no frame numbers, no laptop/touch shot, room tones
+missing from the sound list, touch targets 25 px) were fixed before this score.
 
 ## Edge cases
 
