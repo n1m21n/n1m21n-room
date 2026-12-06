@@ -10,6 +10,9 @@ open world (`site/world.html`, `site/src/world/`). Everything about it is in `re
 2. `research/open-world/parity/ledger.md`: the GTA V / RDR2 parity ledger (rules, ok/miss/bug, rounds R0-R3).
 3. `research/open-world/12-fundamentals-plan.md`, `13-real-light-plan.md`: the last two finished plans.
 4. `research/open-world/14-town-form.md`: why the town changes (owner: "galis too cluttered, outside too spacious, no squares").
+5a. `research/open-world/16-town-in-world.md`: **the town in the world.** Stage 1 is done (b953b69, `world.html?town=spiral`):
+   the town streams into chunks with a painted ground and plain blocks. Off/on picture: `build-cache/review/fundamentals/town-ab.jpg`.
+   It is better from the air and poorer at street level. Next is stage 2 (kit buildings with doors, kerbs, river channels), after the owner's yes.
 5. `research/open-world/15-spiral-town-plan.md`: **the approved design.** Section 10 is the full facility catalogue
    (Mapusa, Chandigarh and Census references, with URDPFI thresholds).
 
