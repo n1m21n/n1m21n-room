@@ -19,6 +19,8 @@ import { buildTownHall, hallPictures } from '../world/kits/townhall.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
+// furnishings drawn only while the camera is in or close to their building (the hall's 570 seats): main.js shows them
+export const INSIDES = new Set();
 // ?hall=0 builds the town hall as the plain facility box again: the 'off' side of its off/on proof (tests/hall-ab.mjs)
 const HALL_KIT = typeof location === 'undefined' || !/[?&]hall=0/.test(location.search);
 
@@ -178,8 +180,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         yield 'townhall';
         const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb);
         { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
+        if (T.inside.children.length) { const ib = yield* bakeSteps(T.inside); ib.position.copy(hb.position); ib.rotation.y = ry; ib.visible = false; INSIDES.add(ib); g.add(ib); }
         if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); }
-        T.solid.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
+        T.solid.traverse(o => o.geometry?.dispose()); T.inside.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
         continue;
       }
       const lx = f.x - ox, lz = f.z - oz, ry = -f.a, fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2;

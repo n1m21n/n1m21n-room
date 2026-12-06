@@ -230,4 +230,14 @@ square, not a road. Its steps are where the old men sit, the students practise a
 Each of these must reach 2 or more after building, or the hall does not pass.
 
 ## Score (built)
-Not built yet.
+Exterior and inside are built; ticket, show sound, hours, life and touch UI are still to come, so the full built score
+waits for them. Inside step (2026-12-06), pillars it touches: Dimensions 3, Look 2 (dim by day: lamps are night-only),
+Interaction 2 (no ticket yet), Collision 3, Performance 3, Readability 3, References 3: average 2.71.
+Proof: `build-cache/review/fundamentals/town-hall-inside-sheet.jpg`.
+
+**Built against the plan:**
+- House: 19 rows x 30 = 570 seats at 0.85 m pitch and 0.12 m rake (plan: 20 rows, 600, 0.9 m, 0.15 m). 20 rows at
+  0.9 m did not fit the 20 m house in front of the 2 m apron; 0.85 m is inside the WBDG 760-915 mm range.
+- Rows are not walkable (about 0.3 m legroom): sitting is offered on the whole front row and every aisle seat.
+- Seats are baked, not instanced. The furnishings are drawn only while the camera is within 8 m of the hall (the
+  plan's "interior built only when entered"). Night view: +35 calls / +14k tris over the plain box.

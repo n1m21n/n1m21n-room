@@ -9,7 +9,7 @@
 // buildTownHall returns { solid, glow, seats }: solid is baked with collision. glow holds the warm panes that show only
 // after dark (the caller toggles it), and seats are sit spots on the front steps, as [x, y, z, face].
 import * as THREE from 'three';
-import { box, at, tiledBox, canvasTex, flatPic } from '../parts.js';
+import { box, cyl, ball, at, tiledBox, canvasTex, flatPic } from '../parts.js';
 import { finish } from '../finishes.js';
 import { rng, childSeed } from '../seed.js';
 
@@ -72,13 +72,41 @@ function muralTex(r) {
   }, false);
 }
 
+// a straight wall with openings: along z at x = c (axis 'x') or along x at z = c (axis 'z'), from a0 to a1, y0 to y1,
+// t thick; holes are [from, to, bottom, top]. make(w, h, d, x, y, z) puts one piece
+function holed(axis, c, a0, a1, y0, y1, t, holes, make) {
+  const put = (a, b, ya, yb) => { if (b - a < 0.01 || yb - ya < 0.01) return; const m = (a + b) / 2, h = yb - ya, y = (ya + yb) / 2;
+    if (axis === 'x') make(t, h, b - a, c, y, m); else make(b - a, h, t, m, y, c); };
+  let a = a0;
+  for (const [ha, hb, ya, yb] of [...holes].sort((p, q) => p[0] - q[0])) { put(a, ha, y0, y1); put(ha, hb, y0, ya); put(ha, hb, yb, y1); a = hb; }
+  put(a, a1, y0, y1);
+}
+// the ticket window's board and the sargam on the vocal room's blackboard
+function ticketTex() {
+  return canvasTex(512, 96, (g, w, h) => {
+    g.fillStyle = '#2E5D4B'; g.fillRect(0, 0, w, h); g.fillStyle = '#F4EBD4'; g.textBaseline = 'middle'; g.textAlign = 'center';
+    g.font = '700 44px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif'; g.fillText('टिकट', w * 0.28, h * 0.55);
+    g.font = '900 40px "Arial Black", Arial, sans-serif'; g.fillText('TICKETS', w * 0.68, h * 0.55);
+  }, false);
+}
+function chalkTex() {
+  return canvasTex(512, 256, (g, w, h) => {
+    g.fillStyle = '#2E3B33'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(240,240,230,0.85)'; g.textAlign = 'left'; g.textBaseline = 'middle';
+    g.font = '600 40px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif';
+    g.fillText('सा रे ग म प ध नि सां', 30, h * 0.3); g.font = '600 30px "Kohinoor Devanagari", "Noto Sans Devanagari", sans-serif';
+    g.fillText('राग यमन · तीनताल', 30, h * 0.62);
+    const r = rng(7); g.fillStyle = 'rgba(240,240,230,0.12)'; for (let k = 0; k < 18; k++) g.fillRect(r.f() * w, r.f() * h, 20 + r.f() * 60, 6);   // old rubbings
+  }, false);
+}
+
 export function buildTownHall(seed, { lod = 'full' } = {}) {
-  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), glow = new THREE.Group(), seats = [];
+  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [];
+  let tgt = solid;                                                      // where the builders put parts: the shell, then (near) the furnishings
   const tone = r.pick(['#BDB8AE', '#C4BEB2', '#B6B2AA']), conc = memo(seed + 'c', () => concreteTex(rng(childSeed(seed, 'thconc')), tone)), CT = 2;
   const brickA = r.pick(['#A9573A', '#B5643F', '#9E5236']), brick = finish('brick', brickA, '#D9CBB4', childSeed(seed, 'thbrick') % 1000);
-  const C = (w, h, d, x, y, z, ry = 0) => solid.add(at(tiledBox(w, h, d, conc, CT, { mat: 'concrete', ink: 0.012 }), x, y, z, ry));
-  const B = (w, h, d, x, y, z, ry = 0) => solid.add(at(tiledBox(w, h, d, brick.tex, brick.tile, { mat: 'brick', ink: 0.01 }), x, y, z, ry));
-  const S = (w, h, d, col, x, y, z, o = {}) => { const m = at(box(w, h, d, col, { mat: 'concrete', ink: 0.006, ...o }), x, y, z, o.ry || 0); solid.add(m); return m; };
+  const C = (w, h, d, x, y, z, ry = 0) => tgt.add(at(tiledBox(w, h, d, conc, CT, { mat: 'concrete', ink: 0.012 }), x, y, z, ry));
+  const B = (w, h, d, x, y, z, ry = 0) => tgt.add(at(tiledBox(w, h, d, brick.tex, brick.tile, { mat: 'brick', ink: 0.01 }), x, y, z, ry));
+  const S = (w, h, d, col, x, y, z, o = {}) => { const m = at(box(w, h, d, col, { mat: 'concrete', ink: 0.006, ...o }), x, y, z, o.ry || 0); tgt.add(m); return m; };
 
   // far: the same exterior (it is the square's landmark, seen from the spawn), only the hand-sized details left out
   const near = lod === 'full';
@@ -98,12 +126,18 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   // the glass wall: panels between the doors
   const cuts = [-fw / 2, ...doorsX.flatMap(x => [x - DW / 2, x + DW / 2]), fw / 2];
   for (let k = 0; k < cuts.length; k += 2) { const a = cuts[k], b = cuts[k + 1], w = b - a, mx = (a + b) / 2;
-    S(w, fh - 0.4, 0.06, '#2F3A44', mx, PL + (fh - 0.4) / 2, fz + 0.6, { mat: 'glass', ink: 0.004 });
+    // the light comes through (phys none: the probes see past it); a 1 m strip low down is what stops him
+    S(w, 1.0, 0.06, '#2F3A44', mx, PL + 0.5, fz + 0.6, { mat: 'glass', ink: 0.004 });
+    S(w, fh - 1.4, 0.06, '#2F3A44', mx, PL + 1.0 + (fh - 1.4) / 2, fz + 0.6, { mat: 'glass', ink: false }).userData.phys = 'none';
     glow.add(at(box(w - 0.1, fh - 0.6, 0.02, '#F6CF7A', { ink: false, unlit: true }), mx, PL + (fh - 0.4) / 2, fz + 0.55)); }
   for (const x of doorsX) {
-    S(DW, fh - 0.4 - DH, 0.06, '#2F3A44', x, PL + DH + (fh - 0.4 - DH) / 2, fz + 0.6, { mat: 'glass', ink: 0.004 });          // the transom
-    for (const sd of [-1, 1]) S(DW / 2 - 0.04, DH, 0.07, '#6B4A2E', x + sd * DW / 4, PL + DH / 2, fz + 0.62, { mat: 'wood', ink: 0.006 });   // the leaves (teak)
-    if (near) for (const sd of [-1, 1]) S(0.03, 0.4, 0.06, '#C9B27A', x + sd * 0.08, PL + 1.05, fz + 0.56, { mat: 'metal', ink: false });   // pull handles
+    S(DW, fh - 0.4 - DH, 0.06, '#2F3A44', x, PL + DH + (fh - 0.4 - DH) / 2, fz + 0.6, { mat: 'glass', ink: 0.004 }).userData.phys = 'none';   // the transom
+    // the leaves (teak), hooked open against the reveals while the hall is open: hinged at the bay's edges, swung in
+    for (const sd of [-1, 1]) {
+      const lw = DW / 2 - 0.04, hx0 = x + sd * (DW / 2 - 0.05);
+      S(0.07, DH, lw, '#6B4A2E', hx0, PL + DH / 2, fz + 0.62 + 0.04 + lw / 2, { mat: 'wood', ink: 0.006 });
+      if (near) S(0.06, 0.4, 0.03, '#C9B27A', hx0 - sd * 0.06, PL + 1.05, fz + 0.62 + lw - 0.08, { mat: 'metal', ink: false });   // pull handle
+    }
   }
   // the jali: brick fins 0.115 wide every 0.3 m, held by brick courses every 0.45 m; the door bays stay open
   const jz = fz, jali = new THREE.Group();
@@ -149,19 +183,35 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
 
   // the stage house: the fly tower, plain and tall, and the stage door at the back
   const tw = 24, tz0 = 9, tz1 = 21;
-  C(tw, HALL.towerTop, tz1 - tz0, 0, HALL.towerTop / 2, (tz0 + tz1) / 2);
-  S(tw + 0.3, 0.6, tz1 - tz0 + 0.3, '#A39E94', 0, HALL.towerTop + 0.3, (tz0 + tz1) / 2);
-  for (const y of [5, 10, 14]) S(tw + 0.08, 0.06, tz1 - tz0 + 0.08, '#8F8A80', 0, y, (tz0 + tz1) / 2, { ink: false });   // the pour lines
+  // hollow: two side walls, the back wall, and the proscenium wall at the front with the stage opening (12 x 7) in it
+  const TT = HALL.towerTop, PX = 6, PY0 = 1.15, PY1 = 8.15;
+  for (const sd of [-1, 1]) C(0.3, TT, tz1 - tz0, sd * (tw / 2 - 0.15), TT / 2, (tz0 + tz1) / 2);
+  C(tw, TT, 0.3, 0, TT / 2, tz1 - 0.15);
+  for (const sd of [-1, 1]) C(tw / 2 - PX, TT, 0.3, sd * (tw / 2 + PX) / 2, TT / 2, tz0 + 0.15);
+  C(2 * PX, TT - PY1, 0.3, 0, (PY1 + TT) / 2, tz0 + 0.15);
+  S(tw + 0.3, 0.6, tz1 - tz0 + 0.3, '#A39E94', 0, TT + 0.3, (tz0 + tz1) / 2);
+  for (const y of [5, 10, 14]) {                                        // the pour lines, on the outside faces only
+    for (const sd of [-1, 1]) S(0.04, 0.06, tz1 - tz0 + 0.08, '#8F8A80', sd * (tw / 2 + 0.02), y, (tz0 + tz1) / 2, { ink: false });
+    S(tw + 0.08, 0.06, 0.04, '#8F8A80', 0, y, tz1 + 0.02, { ink: false });
+    if (y > H1) S(tw + 0.08, 0.06, 0.04, '#8F8A80', 0, y, tz0 - 0.02, { ink: false });
+  }
   S(2.4, 3.2, 0.1, '#5E6B6A', 4, 1.6, tz1 + 0.02, { mat: 'metal' }); S(1.2, 2.1, 0.1, '#6B4A2E', -6, 1.05, tz1 + 0.02, { mat: 'wood' });   // scenery dock, stage door
   S(1.6, 0.15, 1, '#B3AB9C', -6, 0.075, tz1 + 0.55);
 
   // the school wing: two floors of brick, 3.6 m each, a row of tall windows a floor, the mural on its front
   const sx0 = -23, sx1 = -11.3, sz0 = -15, sz1 = 9, sh = 7.2, scx = (sx0 + sx1) / 2, scz = (sz0 + sz1) / 2;
-  B(sx1 - sx0, sh, sz1 - sz0, scx, PL + sh / 2, scz);
+  // hollow brick walls from the ground (the plinth's height is the floor inside), the ground-floor windows cut through
+  const WT = 0.3, SH = PL + sh, wy0 = PL + 0.9, wy1 = PL + 2.9;
+  const wZ = [], wX = []; for (let z = sz0 + 2.5; z < sz1 - 1; z += 3) wZ.push(z); for (let x = sx0 + 2; x < sx1 - 1; x += 3) wX.push(x);
+  holed('x', sx0 + WT / 2, sz0, sz1, 0, SH, WT, wZ.map(z => [z - 0.6, z + 0.6, wy0, wy1]), B);             // west
+  holed('z', sz1 - WT / 2, sx0, sx1, 0, SH, WT, wX.map(x => [x - 0.6, x + 0.6, wy0, wy1]), B);             // back
+  holed('x', sx1 - WT / 2, sz0, sz1, 0, SH, WT, [], B);                                                     // east, against the house
+  holed('z', sz0 + WT / 2, sx0, sx1, 0, SH, WT, [[sx0 + 1.4, sx0 + 2.6, PL, PL + 2.1]], B);                // front, the school door
+  S(sx1 - sx0 - 2 * WT, PL, sz1 - sz0 - 2 * WT, '#9C4A36', scx, PL / 2, scz, { mat: 'paving', ink: false });   // red oxide floor
   S(sx1 - sx0 + 0.4, 0.35, sz1 - sz0 + 0.4, '#A39E94', scx, PL + sh + 0.17, scz);
   S(sx1 - sx0 + 0.1, 0.25, sz1 - sz0 + 0.1, '#A39E94', scx, PL + 3.6, scz, { ink: 0.004 });   // the floor band
   const win = (x, y, z, ry, lit) => { const g = new THREE.Group();
-    g.add(at(box(1.2, 2.0, 0.06, '#33404A', { mat: 'glass', ink: 0.004 }), 0, 0, 0));
+    const pane = g.add(at(box(1.2, 2.0, 0.06, '#33404A', { mat: 'glass', ink: 0.004 }), 0, 0, 0)).children.at(-1); pane.userData.phys = 'none';   // daylight in; the sill wall stops him
     g.add(at(box(1.4, 0.12, 0.3, '#A39E94', { mat: 'concrete', ink: 0.004 }), 0, -1.06, -0.1));      // the sill
     g.add(at(box(1.5, 0.12, 0.6, '#A39E94', { mat: 'concrete', ink: 0.004 }), 0, 1.2, -0.25));        // the sunshade
     g.add(at(box(0.04, 2.0, 0.07, '#2F5D50', { mat: 'paint', ink: false }), 0, 0, -0.02));
@@ -174,13 +224,186 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     for (let x = sx0 + 2; x < sx1 - 1; x += 3) win(x, y, sz1 + 0.03, Math.PI, r.chance(0.5));              // the back
   }
   for (let x = sx0 + 1.6; x < sx1 - 5; x += 2.6) win(x, PL + 3.6 + 1.9, sz0 - 0.03, 0, r.chance(0.6));      // the front, upstairs
-  S(1.2, 2.1, 0.1, '#6B4A2E', sx0 + 2, PL + 1.05, sz0 - 0.05, { mat: 'wood' });                            // the school's own door
+  S(0.06, 2.1, 1.1, '#6B4A2E', sx0 + 1.45, PL + 1.05, sz0 + WT + 0.56, { mat: 'wood' });                   // the school's own door, open
+  S(1.5, 0.12, 0.34, '#A39E94', sx0 + 2, PL + 2.16, sz0 - 0.1, { ink: 0.004 });                              // its lintel
   const mural = memo(seed + 'm', () => muralTex(rng(childSeed(seed, 'mural'))));
   solid.userData.mural = { x: sx1 - 4.2, y: PL + 1.9, z: sz0 - 0.06, w: 6.4, h: 3.2, tex: mural };
 
   // moss at the plinth's foot and a monsoon stain band low on the concrete
   if (near) S(46, 0.25, 0.04, '#6F7A54', -3, 0.125, -17.02, { mat: 'concrete', ink: false });
-  return { solid, glow, seats };
+
+  // ---- inside: walked into through the open doors, built only near (the far view sees the foyer's floor through the glass)
+  const PLAST = '#E6DCC6', FY = PL + 0.01, XI = hx - 0.15, XLAND = 2.31;   // XLAND: the back cross aisle's level
+  const terr = finish('terrazzo', '#D8D0C0', '#8A7F70', childSeed(seed, 'thterr') % 1000);
+  solid.add(at(tiledBox(2 * XI, FY, -11 - (fz + 0.6), terr.tex, terr.tile, { ink: false }), 0, FY / 2, (fz + 0.6 - 11) / 2));   // the foyer floor
+  S(0.3, PL + fh, -11 - (fz + 0.6), PLAST, -hx, (PL + fh) / 2, (fz + 0.6 - 11) / 2, { mat: 'plaster' });                       // its west end wall
+  // the wall between foyer and house, its two doors at the top of the foyer stairs, onto the back cross aisle
+  const DX0 = 8.8, DX1 = 10.4, DTOP = XLAND + 2.4;
+  holed('z', -11, -XI, XI, 0, H1, 0.3, [[-DX1, -DX0, XLAND, DTOP], [DX0, DX1, XLAND, DTOP]], (w, h, d, x, y, z) => S(w, h, d, PLAST, x, y, z, { mat: 'plaster' }));
+  // the house floor: 19 rows at 0.85, each 0.12 above the one before, the front row 1.0 below the stage. A row's tread
+  // is one box from the ground; the back cross aisle at the top meets the doors
+  const NR = 19, RP = 0.85, RR = 0.12, Z0 = 6.8, rowY = k => 0.15 + RR * k, rowZ = k => Z0 - RP * k;
+  const carpet = finish('carpet', '#6E2A2A', '#4E1C1E', childSeed(seed, 'thcarp') % 1000);
+  for (let k = 0; k < NR; k++) {
+    const za = rowZ(k) - RP / 2, zb = k === 0 ? tz0 : rowZ(k) + RP / 2;              // the front row's tread runs to the stage
+    solid.add(at(tiledBox(2 * XI, rowY(k), zb - za, carpet.tex, carpet.tile, { ink: 0.004 }), 0, rowY(k) / 2, (za + zb) / 2));
+  }
+  { const za = -11 + 0.15, zb = rowZ(NR - 1) - RP / 2; solid.add(at(tiledBox(2 * XI, XLAND, zb - za, carpet.tex, carpet.tile, { ink: 0.004 }), 0, XLAND / 2, (za + zb) / 2)); }
+  // the stage: 1.15 high from the ground, an apron 1.3 m into the house, plank floor; the proscenium's painted frame
+  const planks = finish('planks', '#8A6440', '#5E4128', childSeed(seed, 'thstage') % 1000);
+  solid.add(at(tiledBox(2 * PX, PY0, 1.3, planks.tex, planks.tile, { ink: 0.006 }), 0, PY0 / 2, tz0 + 0.3 - 0.65));
+  solid.add(at(tiledBox(tw - 0.6, PY0, tz1 - tz0 - 0.6, planks.tex, planks.tile, { ink: false }), 0, PY0 / 2, (tz0 + 0.3 + tz1 - 0.3) / 2));
+  S(2 * PX + 0.04, 0.08, 0.04, '#3A2E26', 0, PY0 - 0.04, tz0 - 1.02, { ink: false });                                         // the apron's nosing
+  for (const sd of [-1, 1]) S(0.5, PY1 - PY0 + 0.5, 0.06, '#C9A45C', sd * (PX + 0.25), (PY0 + PY1 + 0.5) / 2, tz0 - 0.03, { mat: 'paint' });
+  S(2 * PX + 1, 0.5, 0.06, '#C9A45C', 0, PY1 + 0.25, tz0 - 0.03, { mat: 'paint' });
+  // house walls: teak panelling to 3.2 m, a rail over it, plaster above (the board-marked concrete is the outside's),
+  // and brass sconces lit while the hall is open
+  const LIN = '#E2D6BE';
+  S(2 * PX + 1, H1 - PY1 - 0.5, 0.02, LIN, 0, (PY1 + 0.5 + H1) / 2, tz0 - 0.015, { mat: 'plaster', ink: false });
+  for (const sd of [-1, 1]) {
+    S(0.02, H1 - 3.28, 19.7, LIN, sd * (XI - 0.012), (3.28 + H1) / 2, -1.1, { mat: 'plaster', ink: false });
+    S(XI - PX - 0.5, H1, 0.02, LIN, sd * (PX + 0.5 + XI) / 2, H1 / 2, tz0 - 0.015, { mat: 'plaster', ink: false });
+    S(0.04, 3.2, 19.7, '#7B5434', sd * (XI - 0.02), 1.6, -1.1, { mat: 'wood', ink: 0.004 });
+    S(0.08, 0.08, 19.7, '#5A3A24', sd * (XI - 0.05), 3.24, -1.1, { mat: 'wood', ink: false });
+    for (let z = -9; z < 8; z += 3.4) {
+      S(0.04, 0.5, 0.3, '#A8874E', sd * (XI - 0.02), 5.2, z, { mat: 'metal', ink: false });
+      S(0.16, 0.36, 0.2, '#FFE2A0', sd * (XI - 0.1), 5.25, z, { ink: false, unlit: true }); lights.push({ x: sd * (XI - 0.4), y: 5.2, z, kind: 'bulbs' });
+    }
+  }
+  if (near) {
+    tgt = inside;                                                       // drawn only while the camera is at the hall (open/main.js)
+    // the seats: 30 a row in blocks of 8 | 14 | 8, two 1.2 m aisles and the side aisles. A seat: red back and cushion on
+    // a dark pedestal, teak arms, a teak shell behind. Every seat by an aisle (and the whole front row) is a sit spot
+    const SECT = [[-8.7, 8], [-3.5, 14], [4.7, 8]], SW = 0.5;
+    for (let k = 0; k < NR; k++) {
+      const y = rowY(k), B0 = rowZ(k) - RP / 2;
+      for (const [x0, n] of SECT) {
+        const w = n * SW, xm = x0 + w / 2;
+        S(w, 0.6, 0.05, '#6E2224', xm, y + 0.6, B0 + 0.025, { mat: 'fabric', ink: 0.004 });                   // the shell, upholstered
+        S(w - 0.1, 0.3, 0.3, '#2B2622', xm, y + 0.17, B0 + 0.26, { ink: false }).userData.noStep = true;      // the pedestal
+        for (let i = 0; i < n; i++) {
+          const x = x0 + SW * (i + 0.5);
+          S(0.44, 0.5, 0.07, '#9E2B2E', x, y + 0.68, B0 + 0.085, { mat: 'fabric', ink: 0.003 });               // the back
+          S(0.44, 0.12, 0.44, '#A8302F', x, y + 0.38, B0 + 0.34, { mat: 'fabric', ink: 0.003 }).userData.noStep = true;   // the cushion
+          if (k === 0 || i === 0 || i === n - 1) seats.push([x, y, B0 + 0.34, 0]);
+        }
+        for (let i = 0; i <= n; i++) {                                                                        // arms; the row ends are full standards
+          const end = i === 0 || i === n, m = end ? S(0.06, 0.7, 0.55, '#6B4A2E', x0 + SW * i, y + 0.35, B0 + 0.3, { mat: 'wood', ink: 0.004 })
+            : S(0.05, 0.05, 0.4, '#5A3A24', x0 + SW * i, y + 0.6, B0 + 0.33, { mat: 'wood', ink: false });
+          m.userData.noStep = true;
+        }
+      }
+    }
+    // the stage, set for tonight's recital: a red durrie, a white gaddi, tabla and harmonium; the curtains drawn back
+    // in folds, the pelmet, and a deep blue cyclorama
+    const sy = PY0;
+    S(6, 0.02, 4, '#B8452E', 0, sy + 0.01, 12.5, { mat: 'fabric', ink: false }); S(5.4, 0.022, 3.4, '#E0A84A', 0, sy + 0.012, 12.5, { mat: 'fabric', ink: false });
+    S(5, 0.024, 3, '#B8452E', 0, sy + 0.013, 12.5, { mat: 'fabric', ink: false });
+    S(2.4, 0.1, 1.4, '#EDE6D6', 0, sy + 0.07, 12.2, { mat: 'fabric', ink: 0.004 });
+    for (const [x, z] of [[-0.6, 12.6], [0.9, 12.5]]) {
+      tgt.add(at(cyl(0.085, 0.095, 0.26, '#4A2E1E', { mat: 'wood', ink: 0.004 }), x - 0.15, sy + 0.25, z));     // dayan
+      tgt.add(at(cyl(0.13, 0.1, 0.22, '#9C6B3E', { mat: 'metal', ink: 0.004 }), x + 0.15, sy + 0.24, z));        // bayan
+      for (const [dx, r0, top] of [[-0.15, 0.06, 0.385], [0.15, 0.07, 0.355]]) tgt.add(at(cyl(r0, r0, 0.01, '#1A1A1A', { ink: false }), x + dx, sy + top, z));
+    }
+    S(0.62, 0.26, 0.34, '#5A3A24', 0.1, sy + 0.25, 11.8, { mat: 'wood', ink: 0.004 }); S(0.6, 0.03, 0.12, '#EDE6D6', 0.1, sy + 0.39, 11.72, { ink: false });   // harmonium, its keys
+    for (const sd of [-1, 1]) {
+      for (let f = 0; f < 8; f++) S(0.32, PY1 - PY0 - 0.1, 0.1, f % 2 ? '#7A1A1F' : '#8E1F24', sd * (PX - 0.16 - f * 0.3), (PY0 + PY1) / 2, tz0 + 0.45 + (f % 2) * 0.08, { mat: 'fabric', ink: 0.003 });
+    }
+    S(2 * PX + 0.6, 0.9, 0.12, '#7A1A1F', 0, PY1 - 0.4, tz0 + 0.38, { mat: 'fabric', ink: 0.004 }); S(2 * PX + 0.6, 0.08, 0.13, '#C9A45C', 0, PY1 - 0.86, tz0 + 0.38, { ink: false });
+    S(16, 7, 0.1, '#2B3A66', 0, sy + 3.5, tz1 - 1.2, { mat: 'fabric', ink: 0.004 });
+    S(14, 0.25, 0.25, '#2B2622', 0, PY1 + 1.2, tz0 + 1.5, { mat: 'metal', ink: false });                   // the lighting bar
+    for (let x = -6; x <= 6; x += 2) S(0.2, 0.3, 0.25, '#2B2622', x, PY1 + 0.9, tz0 + 1.5, { mat: 'metal', ink: false });
+
+    // the foyer: stairs up both ends to the house doors, a ticket window at the west end, the trophy case at the east,
+    // the notice board between the stairs and two benches against the glass
+    const STEPS = 10, SX = 5.4, SDZ = 1.6, sz = -11.15 - SDZ / 2;
+    for (const sd of [-1, 1]) {
+      for (let i = 0; i < STEPS; i++) {
+        const top = FY + (XLAND - FY) * (i + 1) / STEPS, x = sd * (SX + 0.3 * i + 0.15);
+        S(0.3, top, SDZ, i % 2 ? '#CFC6B4' : '#C9C0AE', x, top / 2, sz, { mat: 'stone', ink: 0.004 });
+        S(0.3, top + 0.9, 0.1, PLAST, x, (top + 0.9) / 2, sz - SDZ / 2 - 0.05, { mat: 'plaster', ink: 0.004 });   // the solid balustrade
+      }
+      const lx0 = SX + 0.3 * STEPS, lw = XI - lx0;
+      S(lw, XLAND, SDZ, '#CFC6B4', sd * (lx0 + lw / 2), XLAND / 2, sz, { mat: 'stone', ink: 0.004 });
+      S(lw, XLAND + 0.9, 0.1, PLAST, sd * (lx0 + lw / 2), (XLAND + 0.9) / 2, sz - SDZ / 2 - 0.05, { mat: 'plaster', ink: 0.004 });
+      S(lw, 0.06, 0.14, '#5A3A24', sd * (lx0 + lw / 2), XLAND + 0.93, sz - SDZ / 2 - 0.05, { mat: 'wood', ink: false });   // the rail's cap
+    }
+    // ticket window: a teak booth with a counter, glass over it and the board on its head
+    { const bx0 = -XI, bx1 = -8.5, bz0 = -16.2, bz1 = -13.6, bm = (bx0 + bx1) / 2, zm = (bz0 + bz1) / 2;
+      for (const z of [bz0, bz1]) S(bx1 - bx0, 2.6, 0.1, '#D9C9A8', bm, FY + 1.3, z, { mat: 'paint' });
+      S(0.1, 1.05, bz1 - bz0, '#7B5434', bx1, FY + 0.525, zm, { mat: 'wood' });
+      S(0.36, 0.05, bz1 - bz0, '#5A3A24', bx1 + 0.1, FY + 1.075, zm, { mat: 'wood', ink: false });
+      S(0.04, 1.2, bz1 - bz0 - 0.1, '#9FB8C0', bx1, FY + 1.7, zm, { mat: 'glass', ink: 0.004 });
+      S(0.12, 0.32, bz1 - bz0 + 0.1, '#2E5D4B', bx1, FY + 2.46, zm); S(bx1 - bx0 + 0.1, 0.08, bz1 - bz0 + 0.1, '#7B5434', bm, FY + 2.64, zm, { mat: 'wood' });
+      S(0.5, 0.75, 0.5, '#5A3A24', bx1 - 0.8, FY + 0.375, zm, { mat: 'wood' });                           // the clerk's stool
+      pics.push({ tex: memo('ticket', ticketTex), w: 2.2, h: 0.28, x: bx1 + 0.065, y: FY + 2.46, z: zm, ry: Math.PI / 2 }); }
+    // the trophy case: a teak cabinet, glass sides, two shelves of cups and shields
+    { const cx = 10.05, cz = -14.6;
+      S(1.4, 0.9, 2.2, '#5A3A24', cx, FY + 0.45, cz, { mat: 'wood' }); S(1.5, 0.08, 2.3, '#5A3A24', cx, FY + 2.24, cz, { mat: 'wood' });
+      for (const dz of [-1.08, 1.08]) S(1.4, 1.3, 0.04, '#B8CCD2', cx, FY + 1.55, cz + dz, { mat: 'glass', ink: 0.003 });
+      for (const [dx, dz] of [[-0.68, -1.08], [-0.68, 1.08]]) S(0.05, 1.3, 0.05, '#5A3A24', cx + dx, FY + 1.55, cz + dz, { mat: 'wood', ink: false });
+      S(1.3, 0.04, 2.1, '#6B4A2E', cx, FY + 1.5, cz, { mat: 'wood', ink: false });
+      const tr = rng(childSeed(seed, 'trophies'));
+      for (const sy2 of [FY + 0.9, FY + 1.52]) for (let k = 0; k < 5; k++) {
+        const z = cz - 0.8 + k * 0.4, h = 0.18 + tr.f() * 0.22;
+        if (tr.chance(0.7)) { tgt.add(at(cyl(0.07, 0.03, h, '#D4AF37', { mat: 'metal', ink: 0.003 }), cx - 0.2, sy2 + h / 2, z)); tgt.add(at(cyl(0.06, 0.06, 0.05, '#3A2E26', { ink: false }), cx - 0.2, sy2 + 0.025, z)); }
+        else S(0.03, h + 0.1, 0.22, '#C0C0C0', cx + 0.3, sy2 + (h + 0.1) / 2, z, { mat: 'metal', ink: 0.003 });
+      } }
+    // the notice board: cork in a teak frame, the season's papers pinned up, a programme poster in the middle
+    { const nz = -11.15 - 0.03, nr = rng(childSeed(seed, 'notices'));
+      S(4.2, 1.6, 0.04, '#5A3A24', 0, FY + 1.9, nz, { mat: 'wood', ink: 0.004 }); S(4, 1.4, 0.05, '#B98A55', 0, FY + 1.9, nz - 0.005, { ink: false });
+      for (let k = 0; k < 11; k++) { const x = -1.8 + nr.f() * 3.6, y = FY + 1.35 + nr.f() * 1.1; if (Math.abs(x) < 0.6) continue;
+        S(0.26 + nr.f() * 0.12, 0.3 + nr.f() * 0.12, 0.01, nr.pick(['#F4EEDC', '#F4EEDC', '#F7E08A', '#BFD8E8', '#F2C2B0']), x, y, nz - 0.06, { ink: false }); }
+      pics.push({ tex: memo(seed + 'p2', () => posterTex(rng(childSeed(seed, 'poster2')))), w: 0.8, h: 1.2, x: 0, y: FY + 1.9, z: nz - 0.07, ry: Math.PI }); }
+    // benches against the glass, and the foyer's globe lamps
+    for (const bx of [-2.5, 2.5]) {
+      for (const [w, h, d, y, z] of [[2, 0.06, 0.45, 0.42, -15.85], [2, 0.36, 0.05, 0.72, -16.05]]) S(w, h, d, '#6B4A2E', bx, FY + y, z, { mat: 'wood', ink: 0.004 }).userData.noStep = true;
+      for (const dx of [-0.85, 0.85]) S(0.06, 0.39, 0.4, '#3A2E26', bx + dx, FY + 0.195, -15.85, { mat: 'metal', ink: false }).userData.noStep = true;
+      for (const dx of [-0.5, 0.5]) seats.push([bx + dx, FY, -15.85, 0]);
+    }
+    for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); lights.push({ x, y: PL + fh - 1.1, z: -14, kind: 'bulbs' }); }
+
+    // the school: a lobby and the office at the front, a corridor down the east side, the tabla, vocal and dance rooms
+    // off it, plaster partitions to the upper floor's slab
+    const FL = PL, CEIL = PL + 3.475, ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4;
+    const P = (w, h, d, x, y, z) => S(w, h, d, '#E9E1CF', x, y, z, { mat: 'plaster', ink: 0.004 });
+    holed('x', cx0, -11, sz1 - WT, FL, CEIL, 0.15, [[-8.5, -7.5, FL, FL + 2.1], [-1.5, -0.5, FL, FL + 2.1], [4.5, 5.5, FL, FL + 2.1]], P);
+    for (const z of [-11, -4, 3]) P(cx0 - ix0, CEIL - FL, 0.15, (ix0 + cx0) / 2, (FL + CEIL) / 2, z);
+    P(0.15, CEIL - FL, 2.5, -17, (FL + CEIL) / 2, sz0 + WT + 1.25);                                          // the office
+    holed('z', -12.2, -17, ix1, FL, CEIL, 0.15, [[-15.5, -14.5, FL, FL + 2.1]], P);
+    // the dance room's sprung teak floor, its mirror wall and barre
+    tgt.add(at(tiledBox(cx0 - ix0, 0.03, sz1 - WT - 3.08, planks.tex, planks.tile, { ink: false }), (ix0 + cx0) / 2, FL + 0.015, (3.08 + sz1 - WT) / 2));
+    S(0.03, 2.2, 5, '#CFE0E6', ix0 + 0.02, FL + 1.4, 5.85, { mat: 'glass', ink: 0.004 });
+    S(0.05, 0.05, 5, '#8A6440', ix0 + 0.3, FL + 1.0, 5.85, { mat: 'wood', ink: false });
+    S(0.4, 0.6, 0.35, '#2B2622', cx0 - 0.4, FL + 0.3, 8.2, { mat: 'metal', ink: 0.004 });                     // a speaker
+    // tabla room: a durrie, three practice pairs on gaddis; vocal room: durrie, harmonium, two tanpuras and the blackboard
+    const sr = rng(childSeed(seed, 'school'));
+    for (const [zc, col] of [[-7.5, '#B8452E'], [-0.5, '#2F5DA8']]) { S(5, 0.015, 3.6, col, -18, FL + 0.008, zc, { mat: 'fabric', ink: false }); S(4.4, 0.018, 3, '#E0A84A', -18, FL + 0.009, zc, { mat: 'fabric', ink: false }); S(4.2, 0.02, 2.8, col, -18, FL + 0.01, zc, { mat: 'fabric', ink: false }); }
+    for (const x of [-19.6, -18, -16.4]) {
+      S(0.7, 0.08, 0.7, '#EDE6D6', x, FL + 0.06, -7.2, { mat: 'fabric', ink: 0.003 });
+      tgt.add(at(cyl(0.085, 0.095, 0.26, '#4A2E1E', { mat: 'wood', ink: 0.004 }), x - 0.13, FL + 0.23, -7.6));
+      tgt.add(at(cyl(0.13, 0.1, 0.22, sr.pick(['#9C6B3E', '#7C7C7C']), { mat: 'metal', ink: 0.004 }), x + 0.17, FL + 0.21, -7.6));
+    }
+    S(0.62, 0.26, 0.34, '#5A3A24', -18, FL + 0.15, -0.2, { mat: 'wood', ink: 0.004 });
+    for (const z of [-2.6, -1.8]) { tgt.add(at(ball(0.24, '#B07A3C', { mat: 'wood', ink: 0.004 }, 1, 0.85, 1), ix0 + 0.35, FL + 0.22, z)); S(0.08, 1.15, 0.07, '#7A5230', ix0 + 0.25, FL + 0.95, z, { mat: 'wood', ink: 0.003 }); }
+    S(0.04, 1.2, 2.4, '#5A3A24', ix0 + 0.02, FL + 1.6, 0.6, { ink: 0.004 });
+    pics.push({ tex: memo('chalk', chalkTex), w: 2.2, h: 1.05, x: ix0 + 0.05, y: FL + 1.6, z: 0.6, ry: Math.PI / 2 });
+    // the office: a desk and chair, a grey steel almirah, files; the lobby's bench
+    S(1.4, 0.05, 0.7, '#6B4A2E', -14.6, FL + 0.75, -13.7, { mat: 'wood', ink: 0.004 }); S(1.3, 0.72, 0.05, '#5A3A24', -14.6, FL + 0.37, -13.4, { mat: 'wood', ink: false });
+    S(0.45, 0.45, 0.45, '#3A2E26', -14.6, FL + 0.23, -14.25, { ink: 0.003 }).userData.noStep = true;
+    S(0.9, 1.9, 0.5, '#7D8A8C', ix1 - 0.3, FL + 0.95, -14.2, { mat: 'metal', ink: 0.004 });
+    for (let k = 0; k < 4; k++) S(0.3, 0.06, 0.24, sr.pick(['#C9B27A', '#B05A3C', '#4F6E8C']), -15 + k * 0.32, FL + 0.81, -13.75, { ink: false });
+    for (const [w, h, d, y] of [[1.8, 0.06, 0.4, 0.42], [1.8, 0.4, 0.05, 0.7]]) S(w, h, d, '#6B4A2E', -18.8, FL + y, sz0 + WT + 0.25 + (h > 0.1 ? -0.17 : 0), { mat: 'wood', ink: 0.004 }).userData.noStep = true;
+    for (const dx of [-0.75, 0.75]) S(0.06, 0.39, 0.36, '#3A2E26', -18.8 + dx, FL + 0.195, sz0 + WT + 0.25, { ink: false }).userData.noStep = true;
+    for (const dx of [-0.45, 0.45]) seats.push([-18.8 + dx, FL, sz0 + WT + 0.25, 0]);
+    // tube lights, on while the school is open
+    for (const [x, z] of [[-18, -7.5], [-18, -0.5], [-18, 5.8], [-14.3, -13.5], [-20, -13.2], [-12.5, -6], [-12.5, 2]]) {
+      S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); lights.push({ x, y: CEIL - 0.2, z, kind: 'tube' }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });
+    }
+  }
+  tgt = solid;
+  solid.userData.pics = pics; solid.userData.lights = lights;            // the lamps' light after dark (open/lights.js)
+  return { solid, inside, glow, seats };
 }
 
 // the flat pictures (sign, posters, mural) as unlit meshes, kept out of the bake so their canvas stays its own
@@ -189,5 +412,6 @@ export function hallPictures(solid) {
   if (u.sign) pic(u.sign, 9, 1.4, 0, HALL.plinth + 5.25, -20.97);
   for (const k of [0, 1]) { const p = u['poster' + k]; if (p) pic(p.tex, 1.0, 1.5, p.x, p.y, p.z); }
   if (u.mural) pic(u.mural.tex, u.mural.w, u.mural.h, u.mural.x, u.mural.y, u.mural.z);
+  for (const p of u.pics || []) { const m = flatPic(p.w, p.h, p.tex); m.position.set(p.x, p.y, p.z); m.rotation.y = p.ry; g.add(m); }   // the ones inside
   return g;
 }

@@ -15,6 +15,11 @@ const SHOTS = [
   ['front', 4, 30, -4, 1.7, 30, 0, 5, 50, 16],
   ['folds', 26, 40, 24, 1.7, 30, 10, 6, 62, 9],
   ['air', 26, 6, 70, 70, -20, 0, 0, 55, 11],
+  // inside (the hero waits on the forecourt, so the hall's chunk is at full detail)
+  ['house', 4, 32, -9.5, 4.4, 50.0, 0, 1.6, 69, 11],
+  ['stage', 4, 32, 1.5, 2.9, 74, -1, 2.2, 50, 20.5],
+  ['foyer', 4, 32, 0.3, 2.3, 45.2, 10, 1.3, 47.6, 11],
+  ['school', 4, 32, -13.8, 2.5, 49.3, -20, 0.6, 52.6, 11],
 ];
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--mute-audio'] });
 const page = await browser.newPage(); await page.setViewport({ width: 1200, height: 800 });

@@ -45,7 +45,7 @@ The last change (quiet facilities face the local street mid-turn, the arm kept f
 6. Minimap + full map with door icons and a waypoint.
 7. Rerun the regressions: physics, glitch, `parity/baseline.mjs` (shots 2 and 3 still to fix), landing, cells, opens, furniture, poses (the bicycle tile picture still shows a wall, though its numbers pass). Update the ledger.
 
-**Town hall (branch `world/town-hall`, worktree `n1m21n-room-hall`, 2026-12-06): IN PROGRESS, exterior only**
+**Town hall (branch `world/town-hall`, worktree `n1m21n-room-hall`, 2026-12-06): IN PROGRESS, exterior + inside done**
 The first building of the spawn square under the 17-pillar gate. Card: `research/open-world/objects/town-hall.md` (plan
 score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5193, `world.html?town=spiral`.
 - Done: `site/src/world/kits/townhall.js` (forecourt steps, foyer glass + 3 door pairs, brick jali, canopy with the
@@ -59,8 +59,17 @@ score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5
 - Checked in the browser with `world.step`: he climbs all 5 steps, stops at the jali face (now collidable), the glass
   doors, the canopy columns, the school and the folds; sits on the steps facing the square (E, "Sit and rest").
   Concrete at the sheet's distances reads fine, left as is.
+- Inside done (step 4): foyer (terrazzo, ticket booth, trophy case, notice board, benches, globe lamps, stairs up to
+  the house doors at 2.31 m), house (19 rows x 30 = 570 red seats, 0.85 m pitch, 0.12 m rake: 20 rows at 0.9 did not
+  fit the 20 m house with the apron; teak dado, sconces, gold proscenium, curtains, stage dressing), school (tabla,
+  vocal, dance rooms, office, lobby bench, tube lights). Fly tower and school are hollow; glass above 1 m is
+  `phys:'none'`. Sit: the whole front row, every aisle seat, the foyer benches, the lobby bench.
+  Furnishings bake into a separate group (`INSIDES` in towngen.js) that `showInsides()` in main.js draws only while the
+  camera is within 8 m of the hall; it is only dropped after it has been in the scene once (chunks build across frames).
+  Night view cost vs the plain box: +35 calls / +14k tris; inside the house the frame is 226 calls / 271k tris.
+  Proof: `build-cache/review/fundamentals/town-hall-inside-sheet.jpg` (step pillars avg 2.71, all >= 2).
+  Open: by day the inside is dim (lamps are night-only in lights.js); asked the owner whether to light it by day.
 - Next, in order (each step ends with ours beside the reference in `build-cache/review/fundamentals/`):
-  4. Inside: foyer (ticket window, notice board, trophy case), the house (20 raked rows, 600 seats, stage), school rooms.
   5. Ticket (₹20-50), show sound 19:00-21:30 on 2 seeded nights, school hours 9-13 / 16-20, sit in the house.
   6. iPad/laptop UI (pillar 17), then score the built pillars (pass: all >= 2, average >= 2.5), fill the register row.
   7. Rerun `node tests/townplan.mjs` (the apron changed lot counts), then the regressions listed above.
