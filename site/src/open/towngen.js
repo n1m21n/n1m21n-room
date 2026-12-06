@@ -15,6 +15,10 @@ import { box, at, tiledBox, bake, bakeSteps, canvasTex } from '../world/parts.js
 import { planBuilding, buildBuilding } from '../world/kits/buildings.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
+import { buildTownHall, hallPictures } from '../world/kits/townhall.js';
+
+// panes that glow only after dark (main.js shows them when the night is deep enough)
+export const NIGHT_GLOWS = new Set();
 
 const FH = 3.1;                                                          // floor to floor (m)
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
@@ -166,6 +170,16 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     }
     for (const f of e.fac) {
       if (!own(f, p.i, p.j) || f.group === 'play') continue;                            // parks and fields stay open ground
+      if (f.name === 'town hall') {                       // its own kit (objects/town-hall.md): front to the square
+        const T = buildTownHall(childSeed(world, 'townhall'), { lod }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
+        for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
+        yield 'townhall';
+        const hb = yield* bakeSteps(T.solid); hb.position.set(hx, 0, hz); hb.rotation.y = ry; g.add(hb);
+        { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
+        if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); }
+        T.solid.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
+        continue;
+      }
       const lx = f.x - ox, lz = f.z - oz, ry = -f.a, fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2;
       const bw = Math.max(3, f.w - 3), bd = Math.max(3, Math.min(f.d - 4, 18)), hgt = fl * FH + 0.6;
       solid.add(at(tiledBox(bw, hgt, bd, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));

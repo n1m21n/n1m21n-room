@@ -22,7 +22,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS } from './towngen.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
@@ -134,6 +134,8 @@ function setSky() {
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
+  if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
+  for (const gl of NIGHT_GLOWS) gl.visible = night > 0.3;
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);

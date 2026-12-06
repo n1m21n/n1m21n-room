@@ -45,6 +45,25 @@ The last change (quiet facilities face the local street mid-turn, the arm kept f
 6. Minimap + full map with door icons and a waypoint.
 7. Rerun the regressions: physics, glitch, `parity/baseline.mjs` (shots 2 and 3 still to fix), landing, cells, opens, furniture, poses (the bicycle tile picture still shows a wall, though its numbers pass). Update the ledger.
 
+**Town hall (branch `world/town-hall`, worktree `n1m21n-room-hall`, 2026-12-06): IN PROGRESS, exterior only**
+The first building of the spawn square under the 17-pillar gate. Card: `research/open-world/objects/town-hall.md` (plan
+score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5193, `world.html?town=spiral`.
+- Done: `site/src/world/kits/townhall.js` (forecourt steps, foyer glass + 3 door pairs, brick jali, canopy with the
+  Devanagari/Latin sign on its front edge, posters, house with Tagore-style folds, fly tower, 2-floor brick school wing,
+  mural, night glow panes). Wired in `site/src/open/towngen.js` (rotated to face the square, sit spots on the steps,
+  `NIGHT_GLOWS` set) and `site/src/open/main.js` (glows on when night > 0.3). `townplan.js`: `apron` option keeps a
+  16 m forecourt clear of lots (`G.open` / `G.fill`). Day and night shots from spawn look right.
+- Numbers at spawn, 20:30: 236 draw calls, 273k triangles (whole view). Not yet priced against the hall off.
+- Next, in order (each step ends with ours beside the reference in `build-cache/review/fundamentals/`):
+  1. Off/on proof sheet: spawn view day + night, east folds close, the sign, the top view. Price the frame with the hall off/on.
+  2. Check collision (walk into glass, jali, columns, up the steps) and sitting on the steps (E near the 3rd riser).
+  3. Concrete still reads banded up close: compare against Tagore Hall board marks, adjust `concreteTex` once more if needed.
+  4. Inside: foyer (ticket window, notice board, trophy case), the house (20 raked rows, 600 seats, stage), school rooms.
+  5. Ticket (₹20-50), show sound 19:00-21:30 on 2 seeded nights, school hours 9-13 / 16-20, sit in the house.
+  6. iPad/laptop UI (pillar 17), then score the built pillars (pass: all >= 2, average >= 2.5), fill the register row.
+  7. Rerun `node tests/townplan.mjs` (the apron changed lot counts), then the regressions listed above.
+- Not merged: the pillar 17 doc commits also sit on `world/music-player` (that session's branch, leave them).
+
 **Rules added since October**
 - Keep a change only if an off/on comparison on the same build shows it is better. After 2 failed rounds, stop and report.
 - RAM: one headless Chrome at a time. Check `memory_pressure` first and wait if free memory is under ~20%. Afterwards run `pkill -f "Chrome for Testing"`. Don't edit src/ while a test runs.
