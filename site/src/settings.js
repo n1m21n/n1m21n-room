@@ -1,7 +1,7 @@
 // Settings: one small store (localStorage 'n1m21n.settings') and one panel behind a gear icon, shared by the room
 // (index.html) and the open world (world.html). Three tabs:
 //   look   quality (pixel ratio), print / paint, paper grain, still lines (reduced motion)
-//   sound  master, spatial mode (binaural / stereo / off), cafe music on/off + level, street ambience level
+//   sound  master, spatial mode (binaural / stereo / off), room sound (each space's own reverb, on/off), cafe music on/off + level, street ambience level
 //   world  how unstable each pillar of the town is (0 rigid .. 1 normal .. 3 chaos), events to fire today, a live readout
 // Pages subscribe with settings.on(fn) and read settings.get('sound.master'). The world tab needs a society instance.
 import { PILLARS } from './society/society.js';
@@ -9,7 +9,7 @@ import { PILLARS } from './society/society.js';
 const KEY = 'n1m21n.settings';
 export const DEFAULTS = {
   look: { quality: 'auto', style: 'print', grain: 1, still: false },
-  sound: { master: 1, spatial: 'binaural', cafe: true, cafeVol: 0.7, ambience: 1 },
+  sound: { master: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
   world: { vol: Object.fromEntries(PILLARS.map(k => [k, 1])) },
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -76,7 +76,7 @@ const EVENTS = [['festival', 'festival', ''], ['boom', 'boom', ''], ['peace', 'p
 
 // mount the gear into `host` (a button row) and the panel into <body>. society: the live town (optional);
 // mind: () => the man's society summary (optional, room only)
-export function mountSettings({ host, society = null, mind = null, buttonClass = 'round' } = {}) {
+export function mountSettings({ host, society = null, mind = null, buttonClass = 'round', rooms = false } = {}) {
   if (!document.getElementById('setcss')) { const st = document.createElement('style'); st.id = 'setcss'; st.textContent = CSS; document.head.appendChild(st); }
   const gear = document.createElement('button');
   gear.className = buttonClass + ' setgear'; gear.id = 'setgear'; gear.setAttribute('aria-label', 'settings'); gear.title = 'settings'; gear.innerHTML = GEAR;
@@ -105,10 +105,11 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
     else if (tab === 'sound') body.innerHTML = `
       <div class="row"><label>volume</label>${range('sound.master', 0, 1, 0.05)}</div>
       <div class="row"><label>space</label>${seg('sound.spatial', [['binaural', 'headphones'], ['stereo', 'speakers'], ['off', 'flat']])}<span></span></div>
+      ${rooms ? `<div class="row"><label>room sound</label>${seg('sound.rooms', [[true, 'real'], [false, 'plain']])}<span></span></div>` : ''}
       <div class="row"><label>cafe music</label>${seg('sound.cafe', [[true, 'on'], [false, 'off']])}<span></span></div>
       <div class="row"><label>cafe level</label>${range('sound.cafeVol', 0, 1, 0.05)}</div>
       <div class="row"><label>street + sea</label>${range('sound.ambience', 0, 1.5, 0.05)}</div>
-      <p class="note">headphones: each sound reaches your two ears at slightly different times and colours, so a car, the sea or a cafe speaker sits where it is. speakers: plain left-right panning.</p>`;
+      <p class="note">headphones: each sound reaches your two ears at slightly different times and colours, so a car, the sea or a cafe speaker sits where it is. speakers: plain left-right panning.${rooms ? ' room sound: every street, hall and home rings like its real size and walls; plain is one soft echo everywhere.' : ''}</p>`;
     else body.innerHTML = society ? `
       <div class="live" id="setlive"></div>
       <h3>how unstable is each part of the town</h3>

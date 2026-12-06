@@ -127,6 +127,36 @@ sheet: each space's impulse envelope and RT60 beside its reference range.
 
 Plan average 2.64 over 14 scored pillars, none under 2. It may be built once the owner says yes.
 
+## Built (2026-12-06, branch world/acoustics)
+
+What is in: the DesignImpulse port (parity −67 to −80 dB), the solver, the room bus (2 crossfading convolvers, a worker,
+8 cached), rooms for the hall, the school, homes, shops, every street kind and open land, portals at the hall's and
+school's doors, two Infinite room tones (hall air with mains hum, school fan with tube buzz) and how much each room's
+walls dull the street, and a "room sound: real / plain" switch in the world's sound settings.
+
+Proof: `build-cache/review/fundamentals/acoustics-proof.jpg` (each space's decay against its target, all 8 inside,
+and the walk off beside on) and `build-cache/acoustics/walk_ab.wav` (each space off then on).
+`node tests/acoustics-walk.mjs && python3 tools/acoustics_sheet.py` makes both.
+
+| # | Pillar | Built | Evidence |
+|---|---|---|---|
+| 1 | Dimensions | 3 | measured RT60 inside the target for all 8 walk spaces |
+| 2 | Location | 3 | hall, school, home, shop, gali, lane, main street, square, fields |
+| 4 | Interaction | 2 | portals blend rooms at doors; steps and bells take the room |
+| 5 | Sound | 3 | one model for room, dullness through walls and room tone |
+| 7 | Seeds | 3 | impulses deterministic per design key |
+| 8 | Time/state | 2 | rooms follow where he is live; show-night audience absorption waits for town-hall step 5 |
+| 9 | Life | 2 | as planned |
+| 10 | Systems | 3 | kits declare boxes and portals; interiors and streets resolve without new code per place |
+| 12 | Performance | 2 | off-frame worker, cache 8, 2 convolvers; Safari tablet still unmeasured |
+| 13 | Readability | 2 | decays differ by 0.4–2 s between spaces; the owner's blind listen is still to come |
+| 14 | Meaning | 3 | the square's 0.35 s echo off the hall front, the gali's flutter, the hush of a home |
+| 15 | Edge cases | 2 | hall foyer teleport snap noted; tone lingers ~3.5 s after leaving |
+| 16 | References | 3 | as planned |
+| 17 | UI/UX | 2 | the switch, same on laptop and iPad |
+
+Built average 2.5 over 14 scored pillars, none under 2: passes.
+
 ## Edge cases
 
 | Case | What happens |

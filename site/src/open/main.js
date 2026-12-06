@@ -1050,10 +1050,10 @@ function soundSpace() {
 }
 // where he is, for the recorded places in audio.js (street kind, chunk, shop or flat); cached per chunk
 let sndAt = { k: null };
-// the acoustic space he is in, for the room bus; ?rooms=0 keeps the old single reverb (the off half of the off/on)
+// the acoustic space he is in, for the room bus; settings 'room sound: plain' or ?rooms=0 keeps the old single reverb (the off half of the off/on)
 const ROOMS_ON = Q.get('rooms') !== '0'; let acAt = 0, acSpace = null;
 function acousticNow(sp) {
-  if (!ROOMS_ON) return null;
+  if (!ROOMS_ON || !settings.get('sound.rooms')) return null;
   const t = performance.now(); if (t - acAt < 250 && acSpace) return acSpace; acAt = t;
   const st = SPIRAL && sp.zone === 'town' ? SPIRAL.streetAt(H.pos.x, H.pos.z)?.kind : sndAt.kind;
   return (acSpace = acousticSpace(H.pos, chunks.values(), inside, st || sp.street, sp.zone));
@@ -1340,7 +1340,7 @@ async function boot() {
   const y0 = 1966, y1 = new Date().getFullYear();
   await warmSociety((y) => show(`replaying the town · ${y}`, 0.02 + 0.2 * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)))));
   mark('society');
-  mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill' });
+  mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill', rooms: true });
   // the streets: everything in range at far detail, then the street he stands in at full detail; the rest come in
   // while he walks (streamChunks builds them in steps)
   show('laying the streets', 0.24); await paint();
