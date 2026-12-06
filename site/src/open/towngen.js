@@ -19,6 +19,8 @@ import { buildTownHall, hallPictures } from '../world/kits/townhall.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
+// ?hall=0 builds the town hall as the plain facility box again: the 'off' side of its off/on proof (tests/hall-ab.mjs)
+const HALL_KIT = typeof location === 'undefined' || !/[?&]hall=0/.test(location.search);
 
 const FH = 3.1;                                                          // floor to floor (m)
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
@@ -170,7 +172,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     }
     for (const f of e.fac) {
       if (!own(f, p.i, p.j) || f.group === 'play') continue;                            // parks and fields stay open ground
-      if (f.name === 'town hall') {                       // its own kit (objects/town-hall.md): front to the square
+      if (f.name === 'town hall' && HALL_KIT) {                       // its own kit (objects/town-hall.md): front to the square
         const T = buildTownHall(childSeed(world, 'townhall'), { lod }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
         yield 'townhall';

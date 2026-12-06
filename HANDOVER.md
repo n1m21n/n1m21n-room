@@ -53,11 +53,13 @@ score 2.76, owner said yes to it). Dev server: launch config `room-hall`, port 5
   mural, night glow panes). Wired in `site/src/open/towngen.js` (rotated to face the square, sit spots on the steps,
   `NIGHT_GLOWS` set) and `site/src/open/main.js` (glows on when night > 0.3). `townplan.js`: `apron` option keeps a
   16 m forecourt clear of lots (`G.open` / `G.fill`). Day and night shots from spawn look right.
-- Numbers at spawn, 20:30: 236 draw calls, 273k triangles (whole view). Not yet priced against the hall off.
+- Proof: `node tests/hall-ab.mjs http://localhost:5193` (off = `&hall=0`, the plain box) → `build-cache/review/fundamentals/hall-ab-sheet.jpg`
+  (spawn, night, front, folds, air). Kit better in all 5. Spawn view: off 323 calls / 384k tris, on 282 / 289k; frame
+  33.3 ms both (headless caps at 30 fps, so no difference shows).
+- Checked in the browser with `world.step`: he climbs all 5 steps, stops at the jali face (now collidable), the glass
+  doors, the canopy columns, the school and the folds; sits on the steps facing the square (E, "Sit and rest").
+  Concrete at the sheet's distances reads fine, left as is.
 - Next, in order (each step ends with ours beside the reference in `build-cache/review/fundamentals/`):
-  1. Off/on proof sheet: spawn view day + night, east folds close, the sign, the top view. Price the frame with the hall off/on.
-  2. Check collision (walk into glass, jali, columns, up the steps) and sitting on the steps (E near the 3rd riser).
-  3. Concrete still reads banded up close: compare against Tagore Hall board marks, adjust `concreteTex` once more if needed.
   4. Inside: foyer (ticket window, notice board, trophy case), the house (20 raked rows, 600 seats, stage), school rooms.
   5. Ticket (₹20-50), show sound 19:00-21:30 on 2 seeded nights, school hours 9-13 / 16-20, sit in the house.
   6. iPad/laptop UI (pillar 17), then score the built pillars (pass: all >= 2, average >= 2.5), fill the register row.

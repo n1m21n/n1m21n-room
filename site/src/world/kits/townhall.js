@@ -87,7 +87,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
   for (let k = 0; k < 5; k++) S(40, 0.15 * (k + 1), 0.3, k % 2 ? '#B9B1A2' : '#B3AB9C', 0, 0.075 * (k + 1), -21 + 0.15 + k * 0.3);
   S(40, PL, 2.5, '#BDB5A6', 0, PL / 2, -18.25, { mat: 'paving' });
   S(46, PL, 2, '#BDB5A6', -3, PL / 2, -16);                             // the plinth under the foyer and the school
-  if (near) for (let k = 0; k < 9; k++) seats.push([-16 + k * 4, 0.6, -19.9, Math.PI]);   // the steps: sit facing the square (the 3rd riser)
+  if (near) for (let k = 0; k < 9; k++) seats.push([-16 + k * 4, 0.3, -19.95, Math.PI]);   // the steps: sit on the 4th tread (0.6) facing the square, feet on the 2nd (0.3); a seat's y is the floor before it
   // worn treads: a darker band down the middle where the town walks
   S(10, 0.012, 1.4, '#9F9688', 0, PL + 0.006, -18.6, { mat: 'paving', ink: false });
 
@@ -115,7 +115,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     const segs = y < PL + DH + 0.1 ? cuts.reduce((s, _, k) => k % 2 ? s : [...s, [cuts[k], cuts[k + 1]]], []) : [[-fw / 2, fw / 2]];
     for (const [a, b] of segs) jali.add(at(tiledBox(b - a, 0.075, 0.23, brick.tex, brick.tile, { mat: 'brick', ink: 0.004 }), (a + b) / 2, y, jz));
   }
-  jali.userData.phys = 'none'; solid.add(jali);                         // the glass wall behind is the wall he meets
+  solid.add(jali);                                                      // he meets the jali's face; its door bays stay open to the doors
   for (const x of [-fw / 2, fw / 2]) B(0.6, fh, 0.6, x, PL + fh / 2, jz + 0.3);   // the end piers
   // the canopy over the landing: a thin folded concrete slab on two pairs of columns, the sign on its fascia
   C(24, 0.3, 4, 0, PL + 4.35, -19, 0);
