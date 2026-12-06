@@ -26,6 +26,8 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 - Open: heroCore in main.js is created but never ticked (S5 may take it).
 
 ## Snapshot when tokens ran out (2026-12-06)
+- Final state at stop: S1 core committed (79771c2: runtime, hall on it, walk bot reaches all 8 rooms) plus a WIP commit;
+  S4 done (c999562 + 9880a6b in-world states, hours-world 24/24); S2+S3, S5, S6+S7 saved as "WIP at stop" commits (unfinished, untested).
 - S4 done and committed: c999562 on claude/s4-hours-38de35 (hoursFor all 74 types, stateAt, events; tests/hours.mjs 937/937).
 - S1, S2+S3, S5, S6+S7: no commits yet. Check their worktree for uncommitted work and WAVE1-STATUS.md, then restart each with its brief.
 - Next for the integrator: merge S4 first (others stub stateAt), then the rest as they land; fix the 2 pose tiles.
