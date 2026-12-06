@@ -47,6 +47,7 @@ import { ITEMS } from './items.js';
 import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
+import { mountHours } from './hoursfx.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -129,6 +130,7 @@ const SKY = [  // hour -> [top, horizon]
   [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
+mountHours({ scene, now: () => ({ year: TOWN.year, day, hour }), seed: Q.get('seed') || 'n1m21n' });   // S4: buildings shut, lit, watched by their hours (open/hoursfx.js)
 // Block D: the real sun for the town's latitude (~19 N) on this day of the year. x east, z south, y up; local solar time
 const LAT = 19 * Math.PI / 180;
 const GLOOM = Q.has('nogloom') ? 0 : 1;
