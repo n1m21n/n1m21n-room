@@ -184,7 +184,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         { const pics = hallPictures(T.solid); pics.position.copy(hb.position); pics.rotation.y = ry; g.add(pics); }
         if (lod === 'full') {                                         // the inside: built near a door by the interiors runtime (S1)
           const anchor = new THREE.Object3D(); anchor.name = 'townhall:site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
-          addSite({ id: 'townhall', anchor, doors: T.solid.userData.doors.map(d => d.at), box: [-23.5, -1, -21.5, 12.5, 18, 21.5], floors: [{ y0: -1, y1: 18, steps: () => hallInsideSteps(hs) }] });
+          addSite({ id: 'townhall', anchor, doors: T.solid.userData.doors.map(d => d.at), box: [-23.5, -1, -21.5, 12.5, 18, 21.5], floors: [{ y0: -1, y1: 18, steps: () => hallInsideSteps(hs, house => { hb.userData.house = house; }) }] });
         }
         if (T.glow.children.length) { const gb = yield* bakeSteps(T.glow, { ground: true }); gb.position.copy(hb.position); gb.rotation.y = ry; gb.visible = false; NIGHT_GLOWS.add(gb); registerHours(gb, f, 'glow'); g.add(gb); }
         for (const st of T.states || []) { const sb = bake(st.g); sb.position.copy(hb.position); sb.rotation.y = ry; sb.visible = false; g.add(registerHours(sb, f, st.part, st.by)); }   // S4: shut doors, watchman, show bulbs, wet

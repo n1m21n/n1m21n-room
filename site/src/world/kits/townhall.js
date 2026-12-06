@@ -124,7 +124,7 @@ function chalkTex() {
 // lights) or 'inside' (only the furnishings, for the interiors runtime, world/interiors.js: { inside, seats, pics })
 export function buildTownHall(seed, o = {}) { const it = townHallSteps(seed, o); let r; while (!(r = it.next()).done); return r.value; }
 export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
-  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [], rooms = [];
+  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], house = [], pics = [], lights = [], rooms = [];
   let tgt = solid;                                                      // where the builders put parts: the shell, then (near) the furnishings
   const tone = r.pick(['#BDB8AE', '#C4BEB2', '#B6B2AA']), conc = memo(seed + 'c', () => concreteTex(rng(childSeed(seed, 'thconc')), tone)), CT = 2;
   const brickA = r.pick(['#A9573A', '#B5643F', '#9E5236']), brick = finish('brick', brickA, '#D9CBB4', childSeed(seed, 'thbrick') % 1000);
@@ -334,6 +334,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
           S(0.44, 0.5, 0.07, '#9E2B2E', x, y + 0.68, B0 + 0.085, { mat: 'fabric', ink: 0.003 });               // the back
           S(0.44, 0.12, 0.44, '#A8302F', x, y + 0.38, B0 + 0.34, { mat: 'fabric', ink: 0.003 }).userData.noStep = true;   // the cushion
           if (k === 0 || i === 0 || i === n - 1) seats.push([x, y, B0 + 0.34, 0]);
+          house.push([x, y, B0 + 0.34, 0, x0 - 0.6 > -XI + 0.3 && (i < n / 2 || x0 + w + 0.6 > XI - 0.3) ? x0 - 0.6 : x0 + w + 0.6, -10.2]);   // every seat, for the audience (world/occupancy.js): [x, y, z, face, its aisle's x, the aisle's top z]
         }
         for (let i = 0; i <= n; i++) {                                                                        // arms; the row ends are full standards
           const end = i === 0 || i === n, m = end ? S(0.06, 0.7, 0.55, '#6B4A2E', x0 + SW * i, y + 0.35, B0 + 0.3, { mat: 'wood', ink: 0.004 })
@@ -501,11 +502,12 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     ...[-1, 1].map(sd => ({ name: sd < 0 ? 'stage steps west' : 'stage steps east', at: [sd * (PX + SSG * SSN + 0.1), rowY(0), (SSZ0 + SSZ1) / 2], top: [sd * (PX - 0.3), PY0, (SSZ0 + SSZ1) / 2], n: SSN, rise: +SSR.toFixed(3), going: SSG })),
   ];
   solid.userData.rooms = rooms; solid.userData.portals = portals; solid.userData.doors = doors; solid.userData.stairs = stairs;
+  solid.userData.facility = 'town hall'; solid.userData.house = house;   // S5 people: which plan facility, and the house's seats (world/occupancy.js)
   // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and
   // the parts below are shown by the hall's state
   for (const l of lights) l.gate = l.x < sx1 ? 'town hall:school' : 'town hall:hall';
   const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);
-  if (part === 'inside') return { inside, seats: seats.slice(s0), pics };
+  if (part === 'inside') return { inside, seats: seats.slice(s0), pics, house };
   return { solid, inside, glow, seats, states };
 }
 
@@ -582,8 +584,9 @@ export function hallPictures(solid) {
 
 // the hall's inside for the interiors runtime (world/interiors.js): built, its sit spots marked, baked and its pictures
 // hung, in steps (a step stops once parts.js STEP.ms has run). One baked group in the hall's own frame
-export function* hallInsideSteps(seed) {
+export function* hallInsideSteps(seed, onHouse) {
   const T = yield* townHallSteps(seed, { part: 'inside' });
+  onHouse?.(T.house);                                                   // S5: the house's seats go to the shell (world/occupancy.js)
   for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.inside.add(o); }
   if (due()) yield 'hall';
   const ib = yield* bakeSteps(T.inside);

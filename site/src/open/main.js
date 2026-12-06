@@ -18,6 +18,7 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
+import { mountOccupancy } from './occupancy_mount.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
@@ -1582,4 +1583,5 @@ const world = window.world = {
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
 };
+mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });
