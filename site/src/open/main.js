@@ -121,8 +121,8 @@ function setSky() {
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
   const t = (hour - a[0]) / Math.max(0.001, b[0] - a[0]);
   const top = a[1].clone().lerp(b[1], t), hor = a[2].clone().lerp(b[2], t);
-  // owner pick 2026-12-06: mornings cool and gloomy (blue-grey sky and haze, a pale tired sun, thicker mist), gone by ~10:00. ?nogloom: the old warm dawn
-  const gloom = GLOOM * Math.exp(-(((hour - 7.5) / 1.6) ** 2));
+  // owner pick 2026-12-06: mornings and dusk cool and gloomy (blue-grey sky and haze, a pale tired sun, thicker mist), gone by ~10:00. ?nogloom: the old warm dawn
+  const gloom = GLOOM * Math.max(Math.exp(-(((hour - 7.5) / 1.6) ** 2)), 0.9 * Math.exp(-(((hour - 17.8) / 1.4) ** 2)));   // and dusk (owner pick: gloomier too)
   top.lerp(C('#7D8FA6'), 0.6 * gloom); hor.lerp(C('#A7B1BE'), 0.7 * gloom);
   sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uHor.value.copy(hor);
   const sun = sunDir(hour, day);
@@ -154,7 +154,7 @@ function setSky() {
   // plan 13 air: clear at noon, thicker at the low sun, a ground mist that lies in the morning and lifts by ~9:30, a thin
   // one at dusk; the sun's glow through it is the sky's (same colour), so far faces toward the sun meet the sky
   const low = 1 - THREE.MathUtils.smoothstep(elev, 0.08, 0.5), dawn = Math.exp(-(((hour - 6.8) / 1.6) ** 2)), dusk = Math.exp(-(((hour - 19) / 1.8) ** 2));
-  shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn * (1 + 0.8 * gloom) + 0.014 * dusk), 0.32, shared.uAir.value.w);
+  shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn * (1 + 0.8 * gloom) + 0.014 * dusk * (1 + 3 * gloom)), 0.32, shared.uAir.value.w);
   shared.uAirSun.value.copy(sky.material.uniforms.uSunCol.value).multiplyScalar(1 - night / 0.72);
   ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
   return night;
