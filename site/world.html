@@ -71,12 +71,38 @@ button.pill{cursor:pointer}button.pill:active{transform:translate(1px,1px);box-s
 @media (prefers-reduced-motion:reduce){.lbar i{transition:none}}
 @media (max-width:640px){.needs{width:180px}.shop{left:var(--edge);right:var(--edge);width:auto;top:auto;bottom:70px;transform:none}.person{width:auto;right:calc(var(--edge) + 90px)}}
 @media (prefers-reduced-motion:reduce){.prompt,.toast{transition:none}}
+/* touch play (src/open/touch.js): shown only while body.touch; keyboard hints hidden there */
+.joy,.tpad,.lkeys.t{display:none}
+body.touch .joy{display:block;position:fixed;--r:62px;left:calc(var(--edge) + 6px + env(safe-area-inset-left));bottom:calc(var(--edge) + 6px + env(safe-area-inset-bottom));width:124px;height:124px;border-radius:50%;border:2px solid rgba(241,233,210,.6);background:radial-gradient(circle,rgba(10,6,24,.12),rgba(10,6,24,.42));pointer-events:none;z-index:4;opacity:.85;box-sizing:border-box}
+.joy i{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px 0 0 -27px;border-radius:50%;background:var(--paper);border:2px solid var(--ink);box-shadow:2px 2px 0 var(--pink);box-sizing:border-box}
+.joy::after{content:'move';position:absolute;left:0;right:0;top:50%;margin-top:33px;text-align:center;font:500 10px 'DM Mono',monospace;letter-spacing:.08em;color:var(--paper);opacity:.85}
+.joy.on{opacity:1}.joy.on::after{display:none}
+body.touch .tpad{display:flex;position:fixed;right:calc(var(--edge) + env(safe-area-inset-right));bottom:calc(var(--edge) + env(safe-area-inset-bottom));z-index:4;align-items:flex-end;gap:12px;-webkit-user-select:none;user-select:none}
+.tbtn{all:unset;box-sizing:border-box;width:76px;height:76px;border-radius:50%;background:var(--spiral);color:var(--ink);border:2px solid var(--ink);box-shadow:3px 3px 0 var(--ink);display:grid;place-items:center;font:500 13px 'DM Mono',monospace;cursor:pointer;touch-action:none;-webkit-tap-highlight-color:transparent}
+.tbtn.down{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--ink);background:var(--hi)}
+.tbtn[data-t=brake]{background:var(--pink);color:var(--paper)}
+.tmap{height:44px;padding:0 18px;cursor:pointer;-webkit-tap-highlight-color:transparent}
+body.touch .keysbtn{right:calc(var(--edge) + env(safe-area-inset-right));bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 92px);height:44px;padding:0 18px}
+body.touch .keys{bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 148px);width:min(320px,calc(100vw - 2*var(--edge)))}
+.keys .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.keys .tgrid button{height:44px;font-size:12.5px;justify-content:center;box-shadow:2px 2px 0 var(--ink)}
+body.touch .prompt{pointer-events:auto;padding:0 6px;gap:8px;bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 96px);max-width:calc(100vw - 2*var(--edge));flex-wrap:wrap;justify-content:center;background:transparent;border:0;box-shadow:none}
+body.touch .prompt:not(.on){pointer-events:none}
+.prompt button{all:unset;box-sizing:border-box;min-height:48px;padding:0 20px;display:inline-flex;align-items:center;background:var(--ink);color:var(--spiral);border:2px solid var(--ink);border-radius:999px;box-shadow:3px 3px 0 var(--pink);font:500 14px 'DM Mono',monospace;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+.prompt button:active{transform:translate(2px,2px);box-shadow:1px 1px 0 var(--pink)}
+body.touch .shop kbd,body.touch .lkeys.k{display:none}
+body.touch .lkeys.t{display:flex}
+body.touch .person{bottom:calc(var(--edge) + 150px)}
+body.touch .needs{transform-origin:top right}
+@media (max-width:640px){body.touch .tbtn{width:64px;height:64px}body.touch .joy{width:108px;height:108px}body.touch .prompt{bottom:calc(var(--edge) + 84px)}}
 </style></head><body>
+<script>/* before first paint: touch hints, not keys (same test as src/open/touch.js) */(function(){var q=new URLSearchParams(location.search).get('touch'),m=function(x){return matchMedia(x).matches};if(q==='1'||(q!=='0'&&(m('(pointer: coarse)')||(navigator.maxTouchPoints>0&&!m('(hover: hover)')))))document.body.classList.add('touch')})()</script>
 <canvas id="c"></canvas><div id="curtain" role="status" aria-live="polite"><div class="lcard">
 <h1>the world</h1><p class="lsub">a town replayed from 1966 to today</p>
 <div class="lstep"><span id="lstep">getting ready</span><b id="lpct">0%</b></div>
 <span class="lbar"><i id="lbar"></i></span>
 <p class="lwhere" id="lwhere" hidden><i class="dot"></i><span></span></p>
-<div class="lkeys"><span><kbd>WASD</kbd>walk</span><span><kbd>drag</kbd>look</span><span><kbd>E</kbd>use, go in, ride</span><span><kbd>Tab</kbd>map</span></div>
+<div class="lkeys k"><span><kbd>WASD</kbd>walk</span><span><kbd>drag</kbd>look</span><span><kbd>E</kbd>use, go in, ride</span><span><kbd>Tab</kbd>map</span></div>
+<div class="lkeys t"><span><kbd>stick</kbd>walk, push far to run</span><span><kbd>drag</kbd>look</span><span><kbd>pinch</kbd>zoom</span><span><kbd>tap</kbd>use, go in, ride</span></div>
 </div></div>
 <script type="module" src="/src/open/main.js"></script></body></html>
