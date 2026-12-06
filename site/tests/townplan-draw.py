@@ -2,7 +2,7 @@
 import sys, json, math
 from PIL import Image, ImageDraw, ImageFont
 P = json.load(open(sys.argv[1])); OUT = sys.argv[2]
-X0, Z0, X1, Z1 = -1000, -1000, 1300, 1250; S = 0.7
+X0, Z0, X1, Z1 = -1380, -1000, 1520, 1300; S = 0.62
 W, H = int((X1 - X0) * S), int((Z1 - Z0) * S)
 im = Image.new('RGB', (W, H), '#d6e6b8'); g = ImageDraw.Draw(im)
 FT = lambda n: ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', n); f, fs, fb = FT(15), FT(12), FT(24)
@@ -38,14 +38,17 @@ acc = {}
 for L2 in P['lots']:
     a = acc.setdefault(L2['ward'], [0, 0, 0]); a[0] += L2['x']; a[1] += L2['z']; a[2] += 1
 for n, (sx, sz, k) in acc.items():
+    if not n: continue
     x, y = p(sx / k, sz / k); g.text((x - 8, y - 12), str(n), fill='white', font=fb, stroke_width=3, stroke_fill='black')
 def lab(x, y, t, font=f): tw = g.textlength(t, font=font); g.rectangle([x - 3, y - 2, x + tw + 4, y + font.size + 4], fill='white'); g.text((x, y), t, fill='black', font=font)
-lab(10, 10, 'THE SPIRAL TOWN, from the code (townplan.js)  ·  50,000 people  ·  centre 1966, growing end 2026', fb)
+lab(10, 10, f"THE SPIRAL TOWN, from the code (townplan.js)  ·  {round(P['people'], -2):,.0f} people  ·  centre 1966, growing end 2026", fb)
 y = 48
+g.rectangle([4, 44, 200, 48 + 20 * (len(P['bands']) + len(GC) + 1) + 4], fill='white')
 for col, n in zip(ERA, [b['label'] for b in P['bands']]): g.rectangle([10, y, 26, y + 14], fill=col); g.text((32, y), n, fill='black', font=f); y += 20
 for k, col in GC.items(): g.rectangle([10, y, 26, y + 14], fill=col, outline='black'); g.text((32, y), k, fill='black', font=f); y += 20
 g.ellipse([12, y + 2, 22, y + 12], fill='white', outline='black'); g.text((32, y), 'bus stop', fill='black', font=f)
-for (x, z, t) in [(-640, -560, 'JUNGLE HILLS'), (-520, -470, 'river'), (300, -640 + 30, 'irrigation canal'), (620, 20, 'industry (downwind)'), (-200, 575, 'SEA'), (-650, 440, 'railway · coast highway')]:
+K = P['spiral']['R_OUT'] / 430
+for (x, z, t) in [(-760 * K, -700 * K, 'JUNGLE HILLS'), (-560 * K, -440 * K, 'river'), (560 * K, -470 * K, 'irrigation canal'), (600 * K, -40 * K, 'industry (downwind)'), (-200, L['sea'] + 40, 'SEA'), (-1300, L['rail'] - 40, 'railway · coast highway')]:
     lab(*p(x, z), t)
 g.rectangle([W - 250, H - 30, W - 250 + 200 * S, H - 24], fill='black'); g.text((W - 190, H - 22), '200 m', fill='black', font=fs)
 im.save(OUT, quality=88); print(OUT)
