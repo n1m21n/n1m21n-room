@@ -1,6 +1,10 @@
 {
   "_": "Which recordings each place plays (site/src/open/audio.js). beds: looping layers, one name picked per place from pool (same street, same loop); g: level. shots: one-shots every [a, b] seconds, panned. steps: footstep sets per surface. Files: tools/ambience.py. Indian recordings are on the gali only.",
+  "walls": { "hall_house": 1, "hall_stage": 1, "hall_foyer": 0.55, "school_practice": 0.9, "school_dance": 0.9, "school_office": 0.9, "school_lobby": 0.6, "school_corridor": 0.8 },
   "beds": {
+    "space_hall_house": [{ "pool": ["room_hall"], "g": 0.5 }], "space_hall_stage": [{ "pool": ["room_hall"], "g": 0.45 }], "space_hall_foyer": [{ "pool": ["room_hall"], "g": 0.3 }],
+    "space_school_practice": [{ "pool": ["room_school"], "g": 0.5 }], "space_school_dance": [{ "pool": ["room_school"], "g": 0.5 }], "space_school_office": [{ "pool": ["room_school"], "g": 0.5 }],
+    "space_school_lobby": [{ "pool": ["room_school"], "g": 0.3 }], "space_school_corridor": [{ "pool": ["room_school"], "g": 0.3 }],
     "main": [{ "pool": ["main_a", "main_b", "main_c", "main_d"], "g": 0.7 }, { "pool": ["crowd"], "g": 0.18 }],
     "market": [{ "pool": ["market_a", "market_b", "market_c", "market_d"], "g": 0.7 }, { "pool": ["main_d", "main_a"], "g": 0.2 }],
     "lane": [{ "pool": ["side_a", "side_b", "side_c"], "g": 0.75 }, { "pool": ["park_a", "park_b"], "g": 0.25 }, { "pool": ["kids"], "g": 0.1 }],

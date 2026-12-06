@@ -168,14 +168,16 @@ export function makeAudio() {
       add(night ? 'jungle_night' : 'jungle', s.near.jungle, 'out', 'jungle');
       add(night ? 'country_night' : 'country', s.zone === 'country' ? 1 - s.near.jungle : 0, 'out', 'country');
       if (s.rain > 0.02) { add(s.rain > 0.7 ? 'rain_heavy' : 'rain_out', s.rain, 'out', 'rain'); if (s.inside) add('rain_in', s.rain, 'in', 'rain'); }
+      const sp = s.acoustic?.space; if (sp && !s.inside) add(`space_${sp}`, 1, 'in', sp);   // a kit room's own tone (Infinite-made: room_hall, room_school)
       if (s.shop) add(night && this.pl.beds[`shop_${s.shop}_night`] ? `shop_${s.shop}_night` : `shop_${s.shop}`, 1, 'in', s.place);
       else if (s.inside) { add('home', 1, 'in', s.place); if (s.street === 'gali') add('home_gali', 1, 'in', s.place); }
       return W.filter(x => x.w > 0.02);
     },
     tick(s) {
       if (!this.pl) return;
-      const k = s.inside ? 1 : 0;
-      set(this.bus.out.g.gain, 1 - 0.8 * k, 0.4); set(this.bus.out.f.frequency, s.inside ? 650 : 20000, 0.3); set(this.bus.in.g.gain, k, 0.4);
+      // indoors: a lot interior, or a kit room with walls (places.json walls: how much of the street its walls keep out)
+      const k = s.inside ? 1 : (this.pl.walls?.[s.acoustic?.space] ?? 0);
+      set(this.bus.out.g.gain, 1 - 0.8 * k, 0.4); set(this.bus.out.f.frequency, k > 0 ? 650 / Math.max(0.3, k) : 20000, 0.3); set(this.bus.in.g.gain, k, 0.4);
       const W = this.want(s);
       if ((this.planT -= s.dt) < 0) { this.planT = 0.25; this.plan(W); }
       for (const x of W) (this.pl.shots[x.c] || []).forEach((sh, i) => {

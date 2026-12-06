@@ -96,3 +96,4 @@ gali_night: https://freesound.org/s/482687/
 cooker: https://freesound.org/s/462922/
 koel: https://freesound.org/s/460466/
 crows: https://freesound.org/s/386768/
+room_hall, room_school: synthesised room tones (air, ceiling fan, tube-light hum) made with Infinite, by Naman Soni (n1m21n), https://infinitedevices.org

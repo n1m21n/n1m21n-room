@@ -283,5 +283,11 @@
 },
 "crows": {
 "loop": 24.0
+},
+"room_hall": {
+"loop": 11.0
+},
+"room_school": {
+"loop": 11.0
 }
 }
