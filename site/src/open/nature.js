@@ -31,7 +31,7 @@ export function planNature(p) {
     for (let x = -W / 2 + 2; x < W / 2; x += 12) items.push({ id: 'lamp', x, z: z0 + 12.4, seed: r.int(1, 1e6) });
   } else if (p.zone === 'jungle') {
     // layered rainforest (the photos): a few emergents far above, a closed canopy, an understory, a dense floor
-    const LAYERS = [['emergent', r.int(2, 4)], ['rainCanopy', 34], ['understory', 36], ['palm', 5], ['bigleaf', 34], ['fern', 90], ['bush', 24], ['rock', 5], ['flowers', 4]];
+    const LAYERS = [['emergent', r.int(2, 4)], ['rainCanopy', 50], ['understory', 48], ['palm', 5], ['bigleaf', 34], ['fern', 90], ['bush', 24], ['rock', 5], ['flowers', 4]];
     for (const [id, n] of LAYERS) for (let k = 0; k < n; k++) {
       const x = r.range(-W / 2, W / 2), z = r.range(-D / 2, D / 2), seed = r.int(1, 1e6);
       if (Math.abs(z) < (SPECIES[id] && SPECIES[id].m > 4 ? 3.6 : 2.4)) continue;      // keep the path clear
@@ -50,11 +50,11 @@ export function planNature(p) {
     const strips = []; for (let u = -W / 2; u < W / 2;) { const w = r.range(9, 18); strips.push({ u0: u, u1: Math.min(W / 2, u + w), crop: r.pick(crops) }); u += w; }
     for (const s of strips) if (s.crop !== 'fallow' || r.chance(0.5)) items.push({ id: 'field', x: (s.u0 + s.u1) / 2, z: fieldDir ? -D / 4 - 1.5 : D / 4 + 1.5, w: s.u1 - s.u0 - 1.2, d: D / 2 - 6, crop: s.crop, ry: 0, seed: r.int(1, 1e6) });
     const ln = () => Math.exp(r.range(-1, 1) * 0.45 + r.range(-1, 1) * 0.3);     // a rough log-normal size factor
-    const groves = r.int(1, 3);
+    const groves = r.int(2, 4);   // owner ask 2026-12-06: denser woods
     for (let g = 0; g < groves; g++) {
-      const gx = r.range(-W / 2 + 6, W / 2 - 6), gz = (fieldDir ? 1 : -1) * r.range(8, D / 2 - 5), n = r.int(5, 14);
+      const gx = r.range(-W / 2 + 6, W / 2 - 6), gz = (fieldDir ? 1 : -1) * r.range(8, D / 2 - 5), n = r.int(14, 26);
       for (let k = 0; k < n; k++) {
-        const x = gx + r.range(-1, 1) * 7, z = gz + r.range(-1, 1) * 6; if (Math.abs(z) < 3.4) continue;
+        const x = gx + r.range(-1, 1) * 9, z = gz + r.range(-1, 1) * 7; if (Math.abs(z) < 3.4) continue;
         { const id = r.chance(0.8) ? 'broadleaf' : 'conifer', seed = r.int(1, 1e6); items.push({ id, x, z, h: plantHeight(id, seed), seed }); }
       }
       for (let k = 0; k < n; k++) { const x = gx + r.range(-9, 9), z = gz + r.range(-7, 7); if (Math.abs(z) > 3.4) { const id = r.chance(0.6) ? 'bush' : 'fern', seed = r.int(1, 1e6); items.push({ id, x, z, h: plantHeight(id, seed), seed }); } }
