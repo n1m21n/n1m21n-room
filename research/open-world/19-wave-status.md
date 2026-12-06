@@ -15,12 +15,11 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 ## Now (2026-12-06, one session working the waves in order)
 - Wave 1 is merged into world/integrate (all 5 systems). Parallel sessions are stopped; the work goes on here, one step at a time.
 - Poses 12/12 again (575601e): walk plants the lower sole, run takes a longer stride (the economy stride formula spun 26 rad/s).
-- Gate v1 (550ad28), wave 2 steps 1-2 done: **town hall 38/51, FAIL** (avg 2.24 over 17, 4 need review). PASS needs
+- Gate v1 (550ad28), wave 2 steps 1-4 and 6 done: **town hall 39/51, FAIL only on review** (every measured pillar 3; 4 need review). PASS needs
   every pillar >= 2 and avg >= 2.5 (>= 43/51) once the reviewer scores 3/13/14/16.
   | P | score | what holds it |
   |---|---|---|
-  | 1, 2, 4-12, 15 | 3 | |
-  | 17 UI/UX | 2 | laptop / iPad / phone check of the hall prompts |
+  | 1, 2, 4-12, 15, 17 | 3 | |
   | 3, 13, 14, 16 | ? | reviewer file build-cache/review/buildings/town-hall.review.json |
 - Wave 2 step 1 (use points in the world): `site/src/open/useworld.js` (registerUse + makeUseWorld: prompt, E, Q leave
   line, counter card, S4 part check). towngen registers the hall shell; main.js asks it first. Hall points: ticket window
@@ -31,6 +30,11 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   it takes another door of the same room. Fixed on the way: a door whose outside spot is in no room (the school wing's)
   sent people through walls in a straight line; now routed by its portal. tests/occupancy.mjs case 3b (`NOBLOCK=1` for the
   A/B): foyer door shut 21:20 on a show night, 0 paths through it, the hall empties by 22:45.
+- Wave 2 step 6 (P17): `node tests/use-devices.mjs http://localhost:5181`: laptop 1440x900 (mouse on the prompt), iPad
+  1024x1366 and phone 390x844 (taps): prompt on screen and clear, 44 px targets, no two HUD controls overlap, card whole on
+  screen, a ticket bought. Fixed: card rows 35 px on touch (now 44), the music row clipped by the needs panel on a phone
+  (now wraps). Stills build-cache/review/stills/use-dev-*.jpg. Not fixed (owner's HUD): on a phone the top row runs off the
+  right edge (the coins pill is cut).
 - Also: jukebox row moved under the satchel button (they sat on the same spot); shop card drops an empty "since";
   use-lab test reads S4 hours (post office opens 09:00), 47/47.
 - Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24,
@@ -44,7 +48,7 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 2. DONE: blocked door re-route (P15 3).
 3. DONE: hall peopled in the world (P9 3).
 4. DONE: in-game inside build 0 slices over 4 ms (P12 3).
-6. Laptop / iPad / phone check of the hall prompts (P17 -> 3).
+6. DONE: laptop / iPad / phone check of the hall prompts (P17 3).
 5. Reviewer pass on 3/13/14/16 (stills + review.json).
 
 ## Wave 0: done (world/integrate, HEAD 18f3412)

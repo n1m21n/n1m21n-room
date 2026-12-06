@@ -178,7 +178,10 @@ P[16] = { s: null, ev: 'needs review' };
   const o = B.solid; o.updateMatrixWorld?.(true); let signs = { doors: 0, exits: 0 }, plan = null;
   try { signs = SG.signsFor(o).userData.count; plan = SG.planOf(o); } catch (e) { signs.err = String(e.message).slice(0, 80); }
   const uses = (U.use || []).length;
-  P[17] = { s: uses && signs.doors && plan?.rooms.length ? 2 : signs.doors || plan?.rooms.length ? 1 : 0, ev: `door signs ${signs.doors}, exit signs ${signs.exits}; floor plan rooms ${plan?.rooms.length ?? 0}; prompts ${uses}${fresh(path.join(REV, 'use', 'world.json'))?.ok ? ' (shown in the game)' : ''}`, cap: 'S2 prompts on the hall (wave 2), then the laptop / iPad / phone check' };
+  const Dv = fresh(path.join(REV, 'use', 'devices.json')), devs = Dv ? Object.entries(Dv.devices).filter(([, d]) => d.steps.every(x => x.ok)).map(([k]) => k) : [];
+  const allDev = Dv?.ok && ['laptop', 'ipad', 'phone'].every(k => devs.includes(k)), shown = fresh(path.join(REV, 'use', 'world.json'))?.ok;
+  P[17] = { s: uses && signs.doors && plan?.rooms.length ? (allDev && shown ? 3 : 2) : signs.doors || plan?.rooms.length ? 1 : 0, ev: `door signs ${signs.doors}, exit signs ${signs.exits}; floor plan rooms ${plan?.rooms.length ?? 0}; prompts ${uses}${shown ? ' (shown in the game)' : ''}`,
+    ev2: Dv ? `devices clean: ${devs.join(', ') || 'none'} (prompt on screen and clear, 44 px touch targets, no HUD overlaps, card whole on screen, a ticket bought by click / tap)` : 'no fresh use-devices run', cap: 'the laptop / iPad / phone check (tests/use-devices.mjs)' };
 }
 
 // a reviewer's scores fill the four review pillars only

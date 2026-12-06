@@ -39,7 +39,7 @@ export function makeJukebox() {
   function build() {
     el = new Audio(); el.preload = 'auto'; el.addEventListener('ended', next); el.addEventListener('error', () => setTimeout(next, 500));
     const root = document.createElement('div'); // under the satchel button (satchel.js .satbtn has the row above)
-    root.style.cssText = 'position:fixed;left:var(--edge,12px);top:calc(var(--edge,12px) + var(--hud,34px) + 56px);z-index:4;display:flex;gap:6px;align-items:center;max-width:min(300px,60vw);font:500 11px "DM Mono",monospace;color:var(--ink,#0a0618)';
+    root.style.cssText = 'position:fixed;left:var(--edge,12px);top:calc(var(--edge,12px) + var(--hud,34px) + 56px);z-index:4;display:flex;flex-wrap:wrap;gap:6px;align-items:center;max-width:min(300px,60vw,calc(100vw - 220px));font:500 11px "DM Mono",monospace;color:var(--ink,#0a0618)';
     const btn = (t, label) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.setAttribute('aria-label', label);
       b.style.cssText = 'all:unset;cursor:pointer;touch-action:manipulation;padding:5px 10px;min-height:20px;background:var(--paper,#fff8e6);border:2px solid var(--ink,#0a0618);border-radius:999px;box-shadow:2px 2px 0 var(--pink,#e0408a);white-space:nowrap;flex:none'; return b; };   // flex:none: a shrunk pill's text ran under the next one
     const mute = btn('music on', 'mute or unmute the music'), nxt = btn('next', 'next song');
