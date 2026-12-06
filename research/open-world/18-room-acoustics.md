@@ -8,6 +8,13 @@ build it after the town hall. Infinite's sample generator, pad generator and aud
 Infinite's Convolution Reverb design ported to the web. Sounds pick up the room they are in and are heard through
 doors and walls from the rooms next door.
 
+**Part of the architecture, not added after** (owner, 2026-12-06): acoustics is now part of pillar 5 in
+`17-quality-pillars.md`. Every spec card lists each of its rooms and outdoor spaces with size, surface materials, the
+solver's RT60 and the reference range, and the kit declares those same rooms to the engine. Materials are picked for
+the look and the sound together: a terrazzo foyer is chosen knowing it will ring. The town plan does the same for
+the streets: each road kind's width, facade height and facing material are fixed in the plan, and the street's sound
+comes from them. The buildings already built (the town hall) get their acoustics rows added to their cards when their rooms are declared (step 3 below).
+
 ## What we have today (read 2026-12-06)
 
 - `site/src/spatial.js` ports Infinite's BinauralKernel: ITD, head shadow, air absorption, a per-source occlusion
