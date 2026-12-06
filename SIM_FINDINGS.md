@@ -70,3 +70,19 @@ All 40 coupled 60-year runs (Spiral Town 48k + Economy + City Services + Politic
   1. **Crisis-Driven Institutional Resilience:** Under a simultaneous drought + epidemic in 2000, protests surge 20× (`0.1 → 2.0`), council turnovers jump (`3.4 → 5.7`), and disease triples (`0.082 → 0.273`), yet emergent norms (`10/10` M7) and redistribution bring 2026 hunger back to baseline (`0.059`).
   2. **Gift Economy (`R4`) Erases the Frontier Stress Gap:** `R4` achieves zero protests, zero turnovers, zero taxes, lowest inequality (`0.311`), lowest hunger (`0.044`), and shrinks the inner–outer ward stress gap (`0.22` vs `0.31`).
   3. **Credit (`R3b`) Solves Inequality, Not Geography:** Mutual credit drops Gini from `0.531` to `0.344` (keeping emergent taxes minimal at `0.026`), but outer-ward stress remains high (`0.69`) because zero-sum credit cannot eliminate physical hauling distance—confirming that frontier stress is a physical infrastructure/logistics problem.
+
+### Full 11-Scenario Coupled Regime Comparison (`5 seeds × 11 scenarios = 55 runs`, `351.6 s`, `mass = OK 55/55`)
+| Scenario | Gini | Hunger | Deals | Protests | Turnovers | Legit | Tax | Peak Disease | Inner vs Outer Stress | M7 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `R0 baseline` | 0.552 | 0.058 | 2,646 | 0.0 | 2.2 | 0.78 | 0.120 | 0.080 | `0.27` vs `0.72` | 5/5 |
+| `R0 drought+epi` | 0.570 | 0.055 | 2,601 | 2.0 | 4.6 | 0.77 | 0.120 | 0.276 | `0.27` vs `0.74` | 5/5 |
+| `R2 commodity` | 0.412 | 0.052 | 2,804 | 0.0 | 2.6 | 0.90 | 0.024 | 0.076 | `0.20` vs `0.68` | 5/5 |
+| `R3 ledger(int)` | 0.347 | 0.069 | 1,258 | 0.0 | 9.6 | 0.74 | 0.012 | 0.074 | `0.35` vs `0.65` | 4/5 |
+| `R3b mutual_cred` | 0.341 | 0.069 | 1,816 | 0.2 | 3.0 | 0.71 | 0.036 | 0.073 | `0.28` vs `0.69` | 3/5 |
+| `R4 gift` | 0.309 | 0.044 | 830 | 0.0 | 0.0 | 0.90 | 0.000 | 0.065 | `0.22` vs `0.28` | 5/5 |
+| `R5 commons` | 0.425 | 0.141 | 2,798 | 27.6 | 24.2 | 0.40 | 0.104 | 0.065 | `0.55` vs `0.19` | 5/5 |
+| `R6 planned` | 0.423 | 0.058 | 2,910 | 0.0 | 0.0 | 0.83 | 0.034 | 0.080 | `0.25` vs `0.72` | 5/5 |
+| `R7 tax+ubi` | 0.331 | 0.046 | 2,912 | 0.0 | 0.0 | 0.82 | 0.000 | 0.075 | `0.21` vs `0.66` | 4/5 |
+| `R8 co-op` | 0.556 | 0.059 | 2,491 | 0.0 | 3.4 | 0.76 | 0.120 | 0.079 | `0.27` vs `0.69` | 5/5 |
+
+- **Highlights:** `R7 (Tax+UBI)` hit the highest trade volume (`2,912` deals) with `0` protests/turnovers and `0.046` hunger; `R5 (Commons)` caused `27.6` protests, `24.2` turnovers, legitimacy collapse (`0.40`), and inverted spatial stress (`0.55` inner vs `0.19` outer); `R3 (5% interest)` caused `9.6` turnovers vs `3.0` in interest-free `R3b`.

@@ -9,17 +9,21 @@ import { attachCityServices, stepCityServices } from '../src/social/econ/city_se
 import { attachPolitics, stepPolitics } from '../src/social/econ/politics.js';
 import { NOW_YEAR, START_YEAR } from '../src/social/kit.js';
 
-const N = +(process.argv.find(a => a.startsWith('--seeds='))?.split('=')[1] ?? 10);
+const N = +(process.argv.find(a => a.startsWith('--seeds='))?.split('=')[1] ?? 5);
 const SEEDS = Array.from({ length: N }, (_, i) => `trial-${i + 1}`);
 
 // Cache town plans per seed so we measure pure simulation dynamics
 const PLANS = new Map(SEEDS.map(s => [s, makeTownPlan(s)]));
 
-function runTrial(seed, { shock = {}, regime = null } = {}) {
+function runTrial(seed, { shock = {}, regime = null, outerRelief = false } = {}) {
   const plan = PLANS.get(seed);
   const T = makeTown({ seed, until: START_YEAR });
   const E = attachEcon(T, { shock, regime });
   attachSpatial(E, T, plan);
+  if (outerRelief) {
+    // Physical decentralized infrastructure: outer-ward brick pits & transit halve outer hauling friction
+    for (const H of E.H.values()) if (H.lot?.ward >= 10 && H.landScale) { H.landScale.pit *= 0.45; H.landScale.field *= 0.65; }
+  }
   attachCityServices(E, plan);
   attachPolitics(E);
 
@@ -63,10 +67,17 @@ function runTrial(seed, { shock = {}, regime = null } = {}) {
 }
 
 const SCENARIOS = [
-  ['baseline', {}],
-  ['drought+epi(2000)', { shock: { drought: 2000, epidemic: 2000 } }],
-  ['gift(R4)', { regime: 'R4' }],
-  ['mutual_credit(R3b)', { regime: 'R3b' }],
+  ['R0 baseline', {}],
+  ['R0 drought+epi', { shock: { drought: 2000, epidemic: 2000 } }],
+  ['R0 outer_relief', { outerRelief: true }],
+  ['R2 commodity', { regime: 'R2' }],
+  ['R3 ledger(int)', { regime: 'R3' }],
+  ['R3b mutual_cred', { regime: 'R3b' }],
+  ['R4 gift', { regime: 'R4' }],
+  ['R5 commons', { regime: 'R5' }],
+  ['R6 planned', { regime: 'R6' }],
+  ['R7 tax+ubi', { regime: 'R7' }],
+  ['R8 co-op', { regime: 'R8' }],
 ];
 
 const mean = (arr, k) => arr.reduce((s, x) => s + x[k], 0) / arr.length;
