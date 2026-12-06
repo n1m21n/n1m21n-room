@@ -32,12 +32,12 @@ try {
     await page.evaluate(n => lab.shot(n, [1.5, 4.2, 13.5], [-1, 1.2, -6], 55), 'occ-hall-' + tag);
     if (tag === '1930') await page.evaluate(() => lab.shot('occ-hall-1930-back', [-9.5, 4.4, -10], [0, 1.6, 9], 55));
   }
-  // the real town, low tier, hero on the hall's forecourt, Thursday 19:30; with and without the crowd
+  // the real town, low tier, hero on the hall's forecourt, day 193 19:30, a show night in S4 (after the game's start day: the live crowd's clock only runs forwards); with and without the crowd
   R.world = {};
   for (const [tag, q] of [['on', ''], ['off', '&occ=0']]) {
     await page.goto(`${base}/world.html?town=spiral&tier=low${q}`, { waitUntil: 'domcontentloaded' });
     await page.waitForFunction(() => window.world?.ready, { timeout: 240000, polling: 300 });
-    await page.evaluate(() => { const W = window.world, dz = W.town.dz; W.teleport(4, 32 + dz); W.setDay(3); W.setHour(19.5); W.camera.far = 3000; W.camera.updateProjectionMatrix();
+    await page.evaluate(() => { const W = window.world, dz = W.town.dz; W.teleport(4, 32 + dz); W.setDay(193); W.setHour(19.5); W.camera.far = 3000; W.camera.updateProjectionMatrix();
       W.preRender = () => { W.camera.position.set(-9.5, 4.4, 50 + dz); W.camera.lookAt(0, 1.6, 69 + dz); W.camera.updateMatrixWorld(); }; });
     await page.waitForFunction(() => ![...window.world.chunks.values()].some(c => c.building), { timeout: 30000, polling: 300 }).catch(() => {});
     await new Promise(r => setTimeout(r, 8000));

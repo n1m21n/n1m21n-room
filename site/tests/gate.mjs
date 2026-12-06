@@ -138,8 +138,9 @@ P[3] = { s: null, ev: 'needs review' };
   const O = fresh(path.join(REV, 'occupancy', 'occupancy.json'))?.greybox, house = (U.house || []).length;
   const ok = O && O.arrived > 0 && O.arrived === O.left && !O.stuck && !O.ghosted && !O.outAtClose;
   const Bw = fresh(path.join(REV, 'occupancy', 'browser.json'))?.hall || [], show = Bw.filter(x => x.event), seated = Math.max(0, ...show.map(x => x.seated || 0)), bstuck = Bw.some(x => x.stats?.stuck);
-  const inGame = show.length && seated >= 100 && !bstuck && Bw.some(x => x.staff > 0);
-  P[9] = { s: ok && house && inGame ? 3 : ok && house ? 2 : ok ? 1 : 0, ev2: Bw.length ? `in the game on a show night: up to ${seated} seated, staff ${Math.max(0, ...Bw.map(x => x.staff || 0))}, stuck ${bstuck ? 'yes' : 0}` : 'no fresh hall run in the game', ev: O ? `grey box day: ${O.arrived} arrived, ${O.left} left, stuck ${O.stuck}, ghosted ${O.ghosted}, left inside at close ${O.outAtClose}, staff up to ${O.staffMax}; house seats ${house}` : 'no fresh occupancy run', cap: 'the town hall itself peopled in the world (occupancy-browser on the hall, wave 2)' };
+  const Tw = fresh(path.join(REV, 'occupancy', 'browser.json'))?.world?.on?.occ, town = Tw?.building === 'town hall' ? Tw.seated || 0 : 0;   // the open world itself, not only the lab page
+  const inGame = show.length && seated >= 100 && !bstuck && Bw.some(x => x.staff > 0) && town >= 100;
+  P[9] = { s: ok && house && inGame ? 3 : ok && house ? 2 : ok ? 1 : 0, ev2: Bw.length ? `in the game on a show night: up to ${seated} seated (lab), ${town} seated in the town, staff ${Math.max(0, ...Bw.map(x => x.staff || 0))}, stuck ${bstuck ? 'yes' : 0}` : 'no fresh hall run in the game', ev: O ? `grey box day: ${O.arrived} arrived, ${O.left} left, stuck ${O.stuck}, ghosted ${O.ghosted}, left inside at close ${O.outAtClose}, staff up to ${O.staffMax}; house seats ${house}` : 'no fresh occupancy run', cap: 'the town hall itself peopled in the world (occupancy-browser on the hall, wave 2)' };
 }
 { // 10 systems: one declaration gives collision, light, acoustics, sign (map icon and uses wait on S2/S7)
   const has = { rooms: rooms.length > 0, portals: portals.length > 0, lights: (U.lights || []).length > 0, sign: !!U.sign, hours: H.TYPES.includes(T.facility), people: (U.house || []).length > 0 || !!U.facility, uses: (U.use || []).length > 0 };

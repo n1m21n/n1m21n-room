@@ -35,6 +35,19 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   screen, a ticket bought. Fixed: card rows 35 px on touch (now 44), the music row clipped by the needs panel on a phone
   (now wraps). Stills build-cache/review/stills/use-dev-*.jpg. Not fixed (owner's HUD): on a phone the top row runs off the
   right edge (the coins pill is cut).
+- Wave 2 step 5 (review pack): `research/open-world/wave2/town-hall-review-pack.md`. The sheet is
+  `node site/tests/hall-sheet.mjs http://localhost:5181` -> build-cache/review/sheets/town-hall.jpg (8 shots in the real
+  town). Found on the way:
+  - The show night was empty in the town; this was missed because the "500 seated" proof came from the lab page.
+    Causes:
+    - S1 hands the seats over after occupancy has opened the hall, so the hall was opened with 0 seats. Fixed in
+      occupancy_mount.js: the hall opens again when its seat count changes.
+    - The tests asked for a Thursday, but S4's show nights are Fri-Sun, around days 192-194.
+    - The tests also set a day before the game's start day (190), and the live crowd's clock only runs forwards.
+  - Now 484 seated and drawn in the town at 16.6 ms. Gate P9 now needs 100 or more seated in the town.
+  - The office counter was a blank wall: a कार्यालय OFFICE board now hangs over its door.
+  - Waiting on the reviewer: 3 / 13 / 14 / 16. A fresh reviewer, or the owner, writes
+    build-cache/review/buildings/town-hall.review.json.
 - Also: jukebox row moved under the satchel button (they sat on the same spot); shop card drops an empty "since";
   use-lab test reads S4 hours (post office opens 09:00), 47/47.
 - Browser proofs on the merge: landing 35/35, sit 6/6, furniture 3/3, poses 12/12, walkbot-hall 8/8 rooms, hours-world 24/24,
@@ -49,7 +62,7 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 3. DONE: hall peopled in the world (P9 3).
 4. DONE: in-game inside build 0 slices over 4 ms (P12 3).
 6. DONE: laptop / iPad / phone check of the hall prompts (P17 3).
-5. Reviewer pass on 3/13/14/16 (stills + review.json).
+5. PACK READY (wave2/town-hall-review-pack.md), waiting on the reviewer: reviewer pass on 3/13/14/16 (stills + review.json).
 
 ## Wave 0: done (world/integrate, HEAD 18f3412)
 - Merged touch (3feb21f), eat (eb94572), economy (69c2484).

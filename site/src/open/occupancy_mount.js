@@ -29,7 +29,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
   const s4 = s4StateAt(() => clock().year || 1990);
   const occ = makeOccupancy({ plan, seed, mindLOD, stateAt: (f, t) => s4(f, t) || stubFallback(f, t) });
   const simMin = () => { const c = clock(); return (c.day || 0) * 1440 + c.hour * 60; };
-  const S = { occ, buildings: [], b: null, live: null, crowd: null, walkers: null, scanT: 0, ms: 0, msMax: 0, frames: 0 };
+  const S = { occ, buildings: [], b: null, hn: 0, live: null, crowd: null, walkers: null, scanT: 0, ms: 0, msMax: 0, frames: 0 };
   const v = new THREE.Vector3(), eye = new THREE.Vector3();
 
   function scan() {                                 // groups carrying a facility and rooms; never descends into meshes
@@ -45,6 +45,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     let f = null, bd = Infinity; for (const q of occ.facs) if (q.type === type) { const d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; f = q; } }
     if (!f) return;
     const frame = frameOf(b.userData);
+    S.hn = b.userData.house?.length || 0;
     S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed });
     if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }
     S.walkers = makeWalkers({ body, seed, near: low ? 8 : 12 }); b.add(S.walkers.group);
@@ -62,6 +63,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     const want = S.buildings.find(b => insideOf(b, p)) || S.buildings.find(b => b.userData.house?.length && near(b, p, 30)) || null;
     const keep = S.b && (insideOf(S.b, p) || (S.b.userData.house?.length && near(S.b, p, 40)));   // a little hysteresis
     if (S.b && !keep && want !== S.b) close();
+    if (S.b && (S.b.userData.house?.length || 0) !== S.hn) close();   // S1 hands the seats over when it builds the inside (after we opened): open again with them
     if (!S.b && want) open(want);
     if (S.live) {
       S.live.step(dt, simMin());

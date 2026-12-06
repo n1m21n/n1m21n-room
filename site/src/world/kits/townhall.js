@@ -100,14 +100,15 @@ function holed(axis, c, a0, a1, y0, y1, t, holes, make) {
   for (const [ha, hb, ya, yb] of [...holes].sort((p, q) => p[0] - q[0])) { put(a, ha, y0, y1); put(ha, hb, y0, ya); put(ha, hb, yb, y1); a = hb; }
   put(a, a1, y0, y1);
 }
-// the ticket window's board and the sargam on the vocal room's blackboard
-function ticketTex() {
+// the ticket window's and the office's boards (Hindi left, English right) and the sargam on the vocal room's blackboard
+function boardTex(hi, en) {
   return canvasTex(512, 96, (g, w, h) => {
     g.fillStyle = '#2E5D4B'; g.fillRect(0, 0, w, h); g.fillStyle = '#F4EBD4'; g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.font = '700 44px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif'; g.fillText('टिकट', w * 0.28, h * 0.55);
-    g.font = '900 40px "Arial Black", Arial, sans-serif'; g.fillText('TICKETS', w * 0.68, h * 0.55);
+    g.font = '700 44px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif'; g.fillText(hi, w * 0.28, h * 0.55);
+    g.font = '900 40px "Arial Black", Arial, sans-serif'; g.fillText(en, w * 0.68, h * 0.55);
   }, false);
 }
+const ticketTex = () => boardTex('टिकट', 'TICKETS'), officeTex = () => boardTex('कार्यालय', 'OFFICE');
 function chalkTex() {
   return canvasTex(512, 256, (g, w, h) => {
     g.fillStyle = '#2E3B33'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(240,240,230,0.85)'; g.textAlign = 'left'; g.textBaseline = 'middle';
@@ -447,6 +448,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     // the office: a desk and chair, a grey steel almirah, files; the lobby's bench
     S(1.4, 0.05, 0.7, '#6B4A2E', -14.6, FL + 0.75, -13.7, { mat: 'wood', ink: 0.004 }); S(1.3, 0.72, 0.05, '#5A3A24', -14.6, FL + 0.37, -13.4, { mat: 'wood', ink: false });
     S(0.45, 0.45, 0.45, '#3A2E26', -14.6, FL + 0.23, -14.25, { ink: 0.003 }).userData.noStep = true;
+    pics.push({ tex: memo('office', officeTex), w: 1.7, h: 0.24, x: -15, y: FL + 2.36, z: -12.2 + 0.085, ry: 0 });   // over the office door, to the lobby: where 'ask at the office' is
     S(0.9, 1.9, 0.5, '#7D8A8C', ix1 - 0.3, FL + 0.95, -14.2, { mat: 'metal', ink: 0.004 });
     for (let k = 0; k < 4; k++) S(0.3, 0.06, 0.24, sr.pick(['#C9B27A', '#B05A3C', '#4F6E8C']), -15 + k * 0.32, FL + 0.81, -13.75, { ink: false });
     for (const [w, h, d, y] of [[1.8, 0.06, 0.4, 0.42], [1.8, 0.4, 0.05, 0.7]]) S(w, h, d, '#6B4A2E', -18.8, FL + y, sz0 + WT + 0.25 + (h > 0.1 ? -0.17 : 0), { mat: 'wood', ink: 0.004 }).userData.noStep = true;
