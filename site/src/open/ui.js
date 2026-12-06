@@ -7,7 +7,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export const ZONE_COL = { city: '#E0368F', beach: '#F6E27A', sea: '#2E3BDB', jungle: '#2FB59A', country: '#9BCB5E' };
 const NEEDS = ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'];
 
-const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
+const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
@@ -71,7 +71,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
     prompt(list) {
       const t = touch();
       set('prompt', t + JSON.stringify(list), () => {
-        prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span><kbd>${esc(k)}</kbd>${esc(x)}</span>`).join('');
+        prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span data-code="${CODE[k] || k}"><kbd>${esc(k)}</kbd>${esc(x)}</span>`).join('');
         prompt.classList.toggle('on', list.length > 0);
       });
       keysFor();

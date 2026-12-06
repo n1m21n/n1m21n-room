@@ -121,9 +121,44 @@ function juice() {
   return it;
 }
 
-const MAKE = { sandwich, pastry, coffee, tea, juice };
+// ---------------------------------------------------------------------------------------------------- documents (S3)
+// paper things a counter hands over: they go in the satchel, are shown or used at a use point, never eaten. Sizes are real
+// (metres): a postage stamp 0.025 x 0.03, an inland letter folded 0.14 x 0.09, a bus ticket 0.04 x 0.07, a library book
+// 0.15 x 0.22 x 0.025, an A5 prescription, a ration card booklet 0.1 x 0.15, a brass queue token 0.035 round, an A4 certificate.
+//   use: what the paper is for at a use point (use.js checks `needs` against these ids)
+export const DOCS = {
+  ticket:       { label: 'ticket', verb: 'show', size: [0.04, 0.0004, 0.07], col: '#F6E27A', band: '#E0368F', blurb: 'a ride or a seat' },
+  stamp:        { label: 'stamp', verb: 'stick', size: [0.025, 0.0003, 0.03], col: '#E8263F', band: '#FBF8E8', blurb: 'postage for one letter' },
+  letter:       { label: 'letter', verb: 'post', size: [0.14, 0.001, 0.09], col: '#9AD0C2', band: '#2E3BDB', blurb: 'an inland letter to send' },
+  receipt:      { label: 'receipt', verb: 'read', size: [0.058, 0.0003, 0.12], col: '#FBF8E8', band: '#3A3550', blurb: 'proof you paid' },
+  book:         { label: 'library book', verb: 'read', size: [0.15, 0.025, 0.22], col: '#2E9E5B', band: '#F1E9D2', blurb: 'due back in two weeks' },
+  prescription: { label: 'prescription', verb: 'show', size: [0.148, 0.0003, 0.21], col: '#FBF8E8', band: '#2E3BDB', blurb: 'for the chemist' },
+  ration_card:  { label: 'ration card', verb: 'show', size: [0.1, 0.004, 0.15], col: '#F2643A', band: '#FBF8E8', blurb: 'the household\'s monthly ration' },
+  token:        { label: 'token', verb: 'show', size: [0.035, 0.002, 0.035], col: '#C8A24A', band: '#6B4A1E', round: true, blurb: 'your number in the line' },
+  certificate:  { label: 'certificate', verb: 'read', size: [0.21, 0.0004, 0.297], col: '#FBF8E8', band: '#B8B5F0', blurb: 'stamped and signed' },
+};
+export const DOC_IDS = Object.keys(DOCS);
+export const isDoc = id => !!DOCS[id];
+export const ALL_IDS = [...ITEM_IDS, ...DOC_IDS];
+export const defOf = id => ITEMS[id] || DOCS[id];
+
+// one model for every paper: a sheet (or a coin for a token) with an ink hull, a printed band, pinched in the fingers at its
+// near edge (origin), the far edge at +z. Nothing is eaten: eaten() and tilt() do nothing.
+function doc(id) {
+  const d = DOCS[id], [w, h, l] = d.size, g = new THREE.Group();
+  if (d.round) {
+    g.add(at(cyl(w / 2, w / 2, h, d.col, { mat: 'metal', ink: 0.002 }, 16), 0, h / 2, w / 2));
+    g.add(at(cyl(w / 3.2, w / 3.2, h * 1.1, d.band, { mat: 'metal', ink: false }, 16), 0, h / 2, w / 2));
+  } else {
+    g.add(at(box(w, Math.max(h, 0.0006), l, d.col, { mat: 'paper', ink: 0.002 }), 0, h / 2, l / 2));
+    g.add(at(box(w * 0.92, 0.0004, l * 0.18, d.band, { mat: 'paper', ink: false }), 0, h + 0.0002, l * 0.78));
+  }
+  return { group: g, mouth: new THREE.Vector3(0, 0, l / 2), left: false, eaten() {}, tilt() {} };
+}
+
+const MAKE = { sandwich, pastry, coffee, tea, juice, ...Object.fromEntries(DOC_IDS.map(id => [id, () => doc(id)])) };
 export function makeItem(id) {
-  const it = MAKE[id](); it.id = id; it.def = ITEMS[id];
+  const it = MAKE[id](); it.id = id; it.def = defOf(id);
   it.group.traverse(o => { o.castShadow = false; });
   it.eaten(0); it.tilt(0); return it;
 }
