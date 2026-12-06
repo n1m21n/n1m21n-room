@@ -16,6 +16,8 @@
 //   E.rows                      one row a year (econ/measure.js reads them)
 import { rng, childSeed } from '../../world/seed.js';
 import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost } from './goods.js';
+import { initIdeas, ideasYear, hasIdea } from './ideas.js';
+import { createRegime } from './regimes.js';
 
 const FELL = rid.fell_timber, NC = CRAFTS.length, WEEK_L = 60, K_CONTACTS = 8;
 const FOOD = [gid.fish, gid.fruit, gid.dried_fish, gid.grain];               // eaten in this order (shortest life first)
@@ -51,6 +53,8 @@ export function attachEcon(T, opts = {}) {
   E.onClose = (T, h, heir) => closeH(E, T, h, heir);
   T.onClose = E.onClose;
   E.r0 = rng(childSeed(T.seed, 'econ/start'));
+  E.regime = createRegime(E, opts);
+  initIdeas(E);
   for (const h of T.hh.values()) { const H = ensureH(E, T, h, true); H.house = true; }
   return E;
 }
@@ -69,6 +73,8 @@ function ensureH(E, T, h, founder = false) {
   H = { id: h.id, s: new Int32Array(NG), b: new Float64Array(NG), a: new Float32Array(NG), t: new Int32Array(NG), u: new Float64Array(NG).fill(1), recvU: new Int32Array(NG), sold: new Float32Array(NG), paidM: new Float32Array(NG), ord: new Float32Array(NG), recvW: new Int32Array(NG).fill(-99),
     hunger: 0, cold: 0, house: false, proj: null, roofAt: 0, m: 0, kcal: 0, workers: [], built: 0, since: T.year };
   for (let g = 0; g < NG; g++) { H.b[g] = E.cost[g] * Math.exp(0.2 * (r.f() * 2 - 1)); H.a[g] = acc0(g); }
+  updateLvl(E, H);
+  if (E.spatial) E.spatial.assign(H, T.year);
   E.H.set(h.id, H);
   // founders and newcomers bring a little from where they came from (counted as brought in); new couples start empty
   const members = [...h.members].map(id => T.people[id]);
@@ -78,6 +84,7 @@ function ensureH(E, T, h, founder = false) {
     give(E, H, gid.tool, Math.max(1, adults - 1)); give(E, H, gid.salt, 2);
     if (r.chance(0.15)) give(E, H, gid.brick, r.int(200, 900));      // a cart of old bricks from a ruin
   }
+  if (E.regime?.onEnsureH) E.regime.onEnsureH(E, H, founder);
   return H;
 }
 function give(E, H, g, n) { H.s[g] += n; E.brought += n * G[g].g; }
@@ -100,6 +107,7 @@ function closeH(E, T, h, heir) {
   else if (T.leaving) { E.left += massOf(H.s); if (H.house) E.vacant++; }
   else { for (let g = 0; g < NG; g++) E.heap[g] += H.s[g]; if (H.house) E.vacant++; }
   if (H.proj) passProject(E, H, to);
+  if (E.regime?.onCloseH) E.regime.onCloseH(E, H, to, T.leaving);
   H.s.fill(0);
   E.H.delete(h.id);
 }
@@ -148,6 +156,7 @@ export function econYear(E, T) {
   }
   E.byId = new Map(workers.map(P => [P.id, P]));
   E.workers = workers;
+  if (E.regime?.onYearStart) E.regime.onYearStart(E, T);
   // the log year: five people whose weeks the sheet reads, adults 20-55 from five households, as many trades as can be
   if (E.logNow) {
     const seen = new Set(), crafts = new Set(), cand = workers.filter(P => { const a = T.year - T.people[P.id].born; return a >= 20 && a <= 55; });
@@ -164,6 +173,8 @@ export function econYear(E, T) {
     let tot = 0; for (let c = 0; c < NC; c++) tot += P.earned[c];
     for (let c = 0; c < NC; c++) { P.pr[c] = 0.8 * P.pr[c] + (tot > 0 ? P.earned[c] / tot : 0) * 2; P.earned[c] = 0; }
   }
+  E.yr.ideas = ideasYear(E, T);
+  if (E.regime?.onYearEnd) E.regime.onYearEnd(E, T);
   E.rows.push(yearRow(E, T));
 }
 
@@ -172,6 +183,7 @@ function week(E, T) {
   const r = rng(childSeed(T.seed, `econ/w${E.w}`)), W = E.workers;
   E.r = r;
   land(E);
+  if (E.regime?.onWeek) E.regime.onWeek(E, T);
   for (const H of E.H.values()) targets(E, H);
   r.shuffle(W);
   // meetings and trade (and hiring) first, so what was bought can be worked this week
@@ -208,13 +220,14 @@ function land(E) {
 }
 
 // what a household wants to hold this week
+function updateLvl(E, H) {
+  let lg = 0; for (const g of LVL) lg += Math.log(H.b[g] / E.cost[g]);
+  H.lvl = Math.exp(lg / LVL.length);
+}
 function targets(E, H) {
   const t = H.t;
   t.fill(0);
   setUrg(H);
-  // the household's price level: geometric mean of belief over labour cost, over the goods that are made
-  let lg = 0; for (const g of LVL) lg += Math.log(H.b[g] / E.cost[g]);
-  H.lvl = Math.exp(lg / LVL.length);
   // grain is held for FOOD_WEEKS, and for what is left of the lean half of the year ahead (the field gives
   // less than the town eats from midsummer to midwinter; every farmer knows the seasons)
   const wk = E.w % 52, foodWeeks = Math.max(FOOD_WEEKS, wk < 26 ? 26 : 52 - wk);
@@ -233,7 +246,11 @@ function targets(E, H) {
     if (CRAFTS[c] === 'fish') t[gid.salt] += 2;
   }
   for (let g = 0; g < NG; g++) if (H.ord[g] >= 1) t[g] += Math.floor(H.ord[g]);
-  if (H.proj) for (let k = H.proj.part + (H.proj.reserved ? 1 : 0); k < HOUSE.length; k++) for (const [g, q] of HOUSE[k].inL) t[g] += q;
+  if (H.proj) {
+    const startK = H.proj.part + (H.proj.reserved ? 1 : 0);
+    const endK = Math.min(HOUSE.length, startK + 2);
+    for (let k = startK; k < endK; k++) for (const [g, q] of HOUSE[k].inL) t[g] += q;
+  }
   // derived wants, two steps up the chain: to have bricks he needs green bricks and wood to fire them, to have green
   // bricks he needs clay (one batch of the cheapest recipe that makes what he lacks)
   for (let step = 0; step < 2; step++) for (let g = 0; g < NG; g++) {
@@ -253,18 +270,23 @@ function val(H, g) {
   if (have < tg) return H.b[g] * (1 + urgOf(H, g) * (tg - have) / tg);
   // spare: worth what it would fetch, less the more of it piles up; what piles up without loss is what he has been
   // selling or paying with lately (about 20 weeks of it), or a month's labour of it
-  const lot = Math.max(tg, 300 / H.b[g], H.sold[g], H.paidM[g]);
+  const lot = H._mGood === g ? Math.max(tg, 12000 / H.b[g]) : Math.max(tg, 300 / H.b[g], H.sold[g], H.paidM[g]);
   return (H.b[g] * Math.max(H.a[g], 0.05)) / (1 + (have - tg) / lot);
 }
 const spareOf = (H, g) => H.s[g] - H.t[g];
 
 // ------------------------------------------------------------------------------------------------ meetings and trade
 function seedContacts(E, P) {
-  const W = E.workers, r = E.r0;
+  const W = E.workers, r = E.r0, H = E.H.get(P.hh);
   for (let k = 0; k < K_CONTACTS; k++) {
     if (P.c[k] >= 0 && E.byId.has(P.c[k])) continue;
-    // a neighbour (households next to each other in the town's order) or anyone
-    const Q = W[r.int(0, W.length - 1)];
+    let Q = W[r.int(0, W.length - 1)];
+    if (E.spatial && H?.lot && r.f() < 0.65) {
+      for (let t = 0; t < 4; t++) {
+        const cand = W[r.int(0, W.length - 1)], HB = E.H.get(cand.hh);
+        if (cand.hh !== P.hh && HB?.lot && Math.abs(HB.lot.ward - H.lot.ward) <= 2) { Q = cand; break; }
+      }
+    }
     if (Q && Q.hh !== P.hh) { P.c[k] = Q.id; P.cw[k] = 1; } else { P.c[k] = -1; P.cw[k] = 0; }
   }
 }
@@ -297,15 +319,17 @@ function meet(E, T, P) {
   for (let k = 0; k < K_CONTACTS; k++) if (P.c[k] >= 0) P.cw[k] *= 0.98;
   // a want nobody could fill: bid it up
   const y = topWant(A);
-  if (y >= 0 && !bought) A.b[y] = Math.min(E.hi[y], A.b[y] * (1 + PRICE_STEP));
+  if (y >= 0 && !bought) { A.b[y] = Math.min(E.hi[y], A.b[y] * (1 + PRICE_STEP)); updateLvl(E, A); }
 }
 function topWant(H, from = null) {
   let best = -1, bs = 0;
   for (let g = 0; g < NG; g++) { const tg = H.t[g]; if (!tg || H.s[g] >= tg || (from && from.s[g] <= from.t[g])) continue; const s = ((tg - H.s[g]) / tg) * urgOf(H, g) * H.b[g]; if (s > bs) { bs = s; best = g; } }
   return best;
 }
+const TRADE_HELPERS = { topWant, spareOf, val, updateLvl, clamp, BELIEF_PULL, PRICE_STEP, REST_V, passOn, received, WEEK_L };
 // A buys from B the good A wants most that B holds spare, paying in the spare good of A's that B values most
 function trade(E, A, B, P, Q) {
+  if (E.regime?.trade) { const r = E.regime.trade(E, A, B, P, Q, TRADE_HELPERS); if (r !== null) return r; }
   // B hears what A lacks most: if B has none of it spare, he keeps it in mind as an order he could make (a third of it)
   const y0 = topWant(A);
   if (y0 >= 0 && spareOf(B, y0) <= 0 && !G[y0].kcal) B.ord[y0] = Math.max(B.ord[y0], (A.t[y0] - A.s[y0]) / 3);
@@ -315,10 +339,11 @@ function trade(E, A, B, P, Q) {
   if (sB <= 0) return false;
   const need = A.t[y] - A.s[y], ra = val(A, y), rb = Math.max(B.b[y] * Math.max(B.a[y], 0.05), E.cost[y] * REST_V * B.lvl);
   E.yr.tries++;
-  if (ra <= rb) { B.b[y] = Math.max(E.lo[y], E.cost[y] * REST_V * B.lvl, B.b[y] * (1 - PRICE_STEP)); return false; }
-  const p = (ra + rb) / 2;
-  // the payment: A's spare good with the best ratio of B's value to A's
-  let x = -1, best = 1;
+  if (ra <= rb) { B.b[y] = Math.max(E.lo[y], E.cost[y] * REST_V * B.lvl, B.b[y] * (1 - PRICE_STEP)); updateLvl(E, B); return false; }
+  let p = (ra + rb) / 2;
+  if (y === gid.grain && A.hunger > 0.1 && hasIdea(B, E, 'fair_grain')) p = Math.min(p, E.cost[gid.grain] * 2.5 * B.lvl);
+  // the payment: A's spare good with the best ratio of B's value to A's (mutual gain is checked below)
+  let x = -1, best = 0;
   for (let g = 0; g < NG; g++) {
     if (g === y || spareOf(A, g) <= 0) continue;
     const ratio = val(B, g) / val(A, g);
@@ -340,6 +365,7 @@ function trade(E, A, B, P, Q) {
   A.b[y] = clamp(A.b[y] + BELIEF_PULL * (p - A.b[y]), E.lo[y], E.hi[y]); B.b[y] = clamp(B.b[y] + BELIEF_PULL * (p - B.b[y]), E.lo[y], E.hi[y]);
   A.b[x] = clamp(A.b[x] + BELIEF_PULL * (unit - A.b[x]), E.lo[x], E.hi[x]); B.b[x] = clamp(B.b[x] + BELIEF_PULL * (unit - B.b[x]), E.lo[x], E.hi[x]);
   if (spareOf(B, y) <= 0) B.b[y] = Math.min(E.hi[y], B.b[y] * (1 + PRICE_STEP));     // sold out: ask more next time
+  updateLvl(E, A); updateLvl(E, B);
   A.paidM[x] += qx; B.sold[y] += qy; B.ord[y] = Math.max(0, B.ord[y] - qy);
   passOn(E, A, x, qx); received(E, B, x, qx, y);
   B.a[x] += 0.02 * (A.a[x] - B.a[x]);                                                  // seeing what others take
@@ -366,9 +392,11 @@ function passOn(E, H, x, q) {
 }
 // hiring: A has a big job open (a firing, a kiln, a house part); Q would rather work on it for pay than on his own
 function hire(E, A, P, Q, B) {
+  if (E.regime?.hire) { const r = E.regime.hire(E, A, P, Q, B, TRADE_HELPERS); if (r !== null) return r; }
   if (Q.pledge || Q.job) return false;
   const job = P.job && P.job.left > WEEK_L ? P.job : A.proj && A.proj.reserved && A.proj.left > 0 ? A.proj : null;
-  if (!job || !(job.vpt > Q.asp * 1.05)) return false;
+  const gate = A.proj && hasIdea(Q, E, 'house_aid') ? Q.asp * 0.9 : Q.asp * 1.05;
+  if (!job || !(job.vpt > gate)) return false;
   const d = 30, wage = ((job.vpt + Q.asp) / 2) * d * 0.5;          // half the value of the labour goes to the worker
   let x = -1, best = 0;
   for (let g = 0; g < NG; g++) { if (spareOf(A, g) <= 0) continue; const v = val(B, g); if (v > best) { best = v; x = g; } }
@@ -387,6 +415,7 @@ function hire(E, A, P, Q, B) {
 // ------------------------------------------------------------------------------------------------ work
 function feasible(E, H, x) {
   if (x.land && (E.cap[x.land] <= 0 || (x.id === FELL && E.trees < 50))) return false;
+  if (E.regime?.canHarvest && !E.regime.canHarvest(E, H, x)) return false;
   if (x.tool === gid.kiln && H.s[gid.kiln] < 1) return false;
   for (const [g, q] of x.in) if (H.s[g] < q && !(x.heap && E.heap[g] >= q)) return false;
   return true;
@@ -448,7 +477,8 @@ function optionValue(E, H, P, x) {
   for (const [g, q] of x.out) v += q * val(H, g);
   for (const [g, q] of x.in) v -= q * (x.heap && H.s[g] < q ? 0.05 : H.b[g]);
   const prod = P.sk[x.craft] * (x.tool === gid.tool && H.s[gid.tool] < 1 ? 0.5 : 1);
-  return (v / (x.L + E.haul[x.id])) * prod;
+  const haul = x.land && H.landScale ? Math.round(E.haul[x.id] * (H.landScale[x.land] ?? 1)) : E.haul[x.id];
+  return (v / (x.L + haul)) * prod;
 }
 function houseValue(E, H, P) {
   const p = H.proj;
@@ -457,7 +487,8 @@ function houseValue(E, H, P) {
   if (!p.reserved) for (const [g, q] of part.inL) if (H.s[g] < q) return -1;
   // a roof over his own family: worth the materials and the labour, more the longer they have waited
   let m = 0; for (const [g, q] of part.inL) m += q * H.b[g];
-  return ((m + part.L) / part.L) * 1.2 * P.sk[CRAFTS.indexOf('build')];
+  const waitBoost = 1 + Math.min(1, (E.w - p.start) / 104);
+  return ((m + part.L) / part.L) * 1.2 * waitBoost * P.sk[CRAFTS.indexOf('build')];
 }
 function work(E, P) {
   const H = E.H.get(P.hh);
@@ -465,10 +496,11 @@ function work(E, P) {
   let avail = WEEK_L * P.fac;
   P.last = E.logNow ? P.last || [] : null;
   // promised labour first
-  if (P.pledge) { const { job, d } = P.pledge, eff = Math.min(d, avail); job.left -= eff * P.sk[job.craft]; avail -= eff; E.yr.crafts[job.craft] += eff; checkDone(E, job); }
+  if (P.pledge) { const { job, d } = P.pledge, eff = Math.min(d, avail); if (P.pledge.coop && job.hours) job.hours.set(P.hh, (job.hours.get(P.hh) || 0) + eff); job.left -= eff * P.sk[job.craft]; avail -= eff; E.yr.crafts[job.craft] += eff; checkDone(E, job); }
   // a big job of his own carries on
   if (P.job && P.job.left > 0) {
     const j = P.job, use = avail;
+    if (j.hours) j.hours.set(P.hh, (j.hours.get(P.hh) || 0) + use);
     j.left -= use * P.sk[j.craft]; avail = 0; E.yr.crafts[j.craft] += use;
     if (P.last) P.last.push(`worked on ${R[j.r].name.replace('_', ' ')} (${Math.max(0, Math.round(j.left / 10))} days left)`);
     checkDone(E, j);
@@ -514,7 +546,9 @@ function work(E, P) {
 }
 // small recipes: as many whole batches as the labour, the inputs and the land allow; a big one becomes a job
 function doRecipe(E, H, P, x, avail) {
-  const prod = P.sk[x.craft] * (x.tool === gid.tool && H.s[gid.tool] < 1 ? 0.5 : 1), cost = x.L + E.haul[x.id];
+  const prod = P.sk[x.craft] * (x.tool === gid.tool && H.s[gid.tool] < 1 ? 0.5 : 1);
+  const haul = x.land && H.landScale ? Math.round(E.haul[x.id] * (H.landScale[x.land] ?? 1)) : E.haul[x.id];
+  const cost = x.L + haul;
   if (cost > WEEK_L) {
     // a job over weeks: take the inputs now (work in progress), the output when the labour and the wait are done
     reserve(E, H, x);
@@ -526,12 +560,13 @@ function doRecipe(E, H, P, x, avail) {
   }
   let lab = avail * prod + (P.carryR === x.id ? P.carry : 0), n = Math.floor(lab / cost);
   if (x.land) n = Math.min(n, E.cap[x.land]);
+  if (x.id === FELL && E.trees < 4000 && hasIdea(P, E, 'wood_quota')) n = Math.min(n, 2);
   for (const [g, q] of x.in) n = Math.min(n, Math.floor((H.s[g] + (x.heap ? E.heap[g] : 0)) / q));
   if (n <= 0) { P.carryR = x.id; P.carry = lab; E.yr.crafts[x.craft] += avail; return avail; }
   const usedLab = n * cost;
   P.carryR = x.id; P.carry = Math.max(0, lab - usedLab);
   for (const [g, q] of x.in) take(E, H, g, q * n, x.heap);
-  if (x.land) { E.cap[x.land] -= n; E.raw += x.raw * n; if (x.name === 'fell_timber') E.trees -= n; if (x.land === 'shore' && x.name === 'fish') E.fish -= n; }
+  if (x.land) { E.cap[x.land] -= n; E.raw += x.raw * n; if (x.name === 'fell_timber') E.trees -= n; if (x.land === 'shore' && x.name === 'fish') E.fish -= n; if (E.regime?.onHarvest) E.regime.onHarvest(E, H, P, x, n); }
   recipeFlow(E, x, n);
   for (const [g, q] of x.out) { H.s[g] += q * n; E.yr.made[g] += q * n; }
   for (const [g, q] of x.waste) { E.heap[g] += q * n; E.wasteOut += q * n * G[g].g; }
@@ -584,7 +619,9 @@ function finishJob(E, j) {
   let m = 0; for (const [g, q] of x.in) m += q * G[g].g;
   E.wipG -= m;
   recipeFlow(E, x, 1);
-  for (const [g, q] of x.out) { s[g] += q; E.yr.made[g] += q; }
+  if (!E.regime?.onOutput || !E.regime.onOutput(E, H || j.H, j.owner, x, 1, j)) {
+    for (const [g, q] of x.out) { s[g] += q; E.yr.made[g] += q; }
+  }
   for (const [g, q] of x.waste) { E.heap[g] += q; E.wasteOut += q * G[g].g; }
   E.air += x.air;
   if (H) wearTool(E, H, x, 1);
@@ -662,7 +699,7 @@ function median(a) { if (!a.length) return 0; const s = [...a].sort((x, y) => x 
 export function prices(E) { const out = {}; const Hs = [...E.H.values()], yr = E.yr; for (let g = 0; g < NG; g++) out[GN[g]] = yr && yr.pn[g] >= 5 ? yr.pv[g] / yr.pn[g] : median(Hs.map(H => H.b[g] / (H.lvl || 1))); return out; }
 function yearRow(E, T) {
   const yr = E.yr, price = prices(E), Hs = [...E.H.values()];
-  const wealth = Hs.map(H => { let w = 0; for (let g = 0; g < NG; g++) w += H.s[g] * price[GN[g]]; if (H.built) w += houseWorth(price); return w; });
+  const wealth = Hs.map(H => { let w = H.bal || 0; for (let g = 0; g < NG; g++) w += H.s[g] * price[GN[g]]; if (H.built) w += houseWorth(price); return w; });
   const types = [...yr.pair.entries()].filter(([, v]) => v.n >= 20 && v.sellers.size >= 5).map(([k, v]) => ({ y: GN[(k / NG) | 0], x: GN[k % NG], n: v.n, sellers: v.sellers.size }));
   const media = [];
   for (let g = 0; g < NG; g++) if (yr.deals && yr.paid[g] / yr.deals >= 0.25) media.push({ good: GN[g], share: yr.paid[g] / yr.deals, passed: yr.recv[g] ? yr.passed[g] / yr.recv[g] : 0 });
@@ -678,6 +715,8 @@ function yearRow(E, T) {
     builds: E.builds.filter(b => b.year === T.year), projects: Hs.filter(H => H.proj && !H.proj.roofOnly).length, houses: Hs.filter(H => H.house).length,
     made: Object.fromEntries([...yr.made].map((n, g) => [GN[g], n]).filter(([, n]) => n)), heap: Object.fromEntries([...E.heap].map((n, g) => [GN[g], n]).filter(([, n]) => n)),
     mass: massCheck(E), trees: Math.round(E.trees), fish: Math.round(E.fish),
+    ideas: yr.ideas,
+    ...(E.regime ? { regime: E.regime.id, ledgerSupply: E.regime.state.ledgerSupply, outsideBal: E.regime.state.outsideBal, fines: E.regime.state.fines, gifts: E.regime.state.gifts } : {}),
   };
 }
 export function houseWorth(price) { let w = 0; for (const p of HOUSE) { for (const [g, q] of p.inL) w += q * price[GN[g]]; w += p.L; } return w; }

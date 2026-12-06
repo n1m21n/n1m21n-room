@@ -44,6 +44,9 @@ import { society, warmSociety } from '../society/live.js';
 import { makeSatchel, EAT } from './satchel.js';
 import { makeConsumer } from './consume.js';
 import { ITEMS } from './items.js';
+import { makeMindLOD } from './lod.js';
+import { makeSimCore } from '../sim/core.js';
+import { makeThoughtBank } from '../sim/thought_bank.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -91,6 +94,9 @@ function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h
 addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
 makeJukebox();                                                     // owner's playlist (needs public/media/playlist/list.json)
+const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
+const mindLOD = makeMindLOD({ seed: WORLD, pop: Math.max(300, TOWN.people.length) });
+const thoughtBank = makeThoughtBank({ seed: WORLD });
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -947,6 +953,7 @@ function buy(k) {
   const cafe = S.sh.plan.kind === 'cafe' && ITEMS[g.id];
   if (cafe) satchel.add(g.id);                         // a real thing now: it goes in the satchel and moves his needs when he eats it
   else for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
+  heroCore.cue?.({ act: S.sh.plan.kind === 'cafe' ? 'eat' : 'shop', secs: 30 });
   if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
   satchel.save();
   audio.fx('till'); audio.fx('reward'); drawShop(cafe ? `Enjoy, that's ${money(g.price)}. F to have it now, or take a seat.` : `Here you go, that's ${money(g.price)}.`);
@@ -1008,8 +1015,19 @@ function walkStep(dt) {
   const vmax = H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6;
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
-  const p = H.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw)), H.speed * dt);
-  if (BUG !== 'wall') { collide(p, 0.3, solidsNear(p.x, p.z)); bodyPush(p, H.pos.y); }
+  // sub-steps of at most 15 cm, so a run never tunnels through a thin wall (world/economy)
+  const stepDist = H.speed * dt, nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
+  const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
+  for (let k = 0; k < nSteps; k++) { p.addScaledVector(dirVec, stepDist / nSteps); if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z)); }
+  if (BUG !== 'wall') bodyPush(p, H.pos.y);
+  if (!inside && !H.swim) {                             // no walking up ground steeper than 45 degrees
+    const g0 = groundAt(WORLD, H.pos.x, H.pos.z), g1 = groundAt(WORLD, p.x, p.z);
+    if (g1 > g0 + 0.05) {
+      const gx = (groundAt(WORLD, p.x + 0.25, p.z) - groundAt(WORLD, p.x - 0.25, p.z)) / 0.5;
+      const gz = (groundAt(WORLD, p.x, p.z + 0.25) - groundAt(WORLD, p.x, p.z - 0.25)) / 0.5;
+      if (1 / Math.sqrt(1 + gx * gx + gz * gz) < 0.707) { p.x = H.pos.x; p.z = H.pos.z; }
+    }
+  }
   if (moving && dt > 0) H.speed = Math.min(H.speed, Math.hypot(p.x - H.pos.x, p.z - H.pos.z) / dt + 0.15);   // against a wall the stride shortens to what he really moves (no feet through it)
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
@@ -1036,20 +1054,25 @@ function walkStep(dt) {
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
-  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : 2.4 + H.speed * 1.7); H.moveT += dt;
+  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : H.speed > 0.05 ? H.speed / 0.55 * Math.PI : 1.2); H.moveT += dt;
+  const prevPose = R.snap();
   if (!H.onGround) R.jump(THREE.MathUtils.clamp(0.5 + H.vy * 0.15, 0, 1));
   else if (H.swim) R.swim(H.ph);
-  else if (H.crawl) { R.crawl(H.ph, Math.min(1, H.speed / 0.5)); if (BUG !== 'sink') { hero.updateWorldMatrix(true, true); R.crawlGround(footGround); } }
+  else if (H.crawl) R.crawl(H.ph, Math.min(1, H.speed / 0.5));
   else if (H.move && !moving) {
     const t = H.moveT * Math.PI * 2;
     if (H.move === 'dance') R.dance(t * 1.67 / 2 * 2 / 2 * 2, 0); else if (H.move === 'dance2') R.dance(t * 1.67, 1);
     else if (H.move === 'box') { const before = Math.floor(H.moveT * 1.2); R.box(H.moveT * 1.2 * Math.PI * 2); if (Math.floor((H.moveT + dt) * 1.2 * 3) !== Math.floor(H.moveT * 1.2 * 3) && before % 1 === 0 && Math.random() < 0.5) audio.fx('punch'); }
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
-    if (BUG !== 'sink' && !Q.has('oldgrip')) { hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }   // pose sheet: a dance foot sank 4 cm (the moves had no ground fit)
-  } else {
-    R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt);
-    if (BUG !== 'sink') { hero.updateWorldMatrix(true, true); R.feet(footGround, H.pos.y); }   // plan 11 P1.3: each foot on its own ground (walk sets every leg bone and the root height each frame)
+  } else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
+  // blend 0.18 s between poses (world/economy), then fit the feet to the ground last, so the blend never lifts a foot
+  const poseId = !H.onGround ? 'jump' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move && !moving ? H.move : 'walk';
+  R.smooth(prevPose, poseId, dt);
+  if (BUG !== 'sink' && H.onGround && !H.swim) {
+    hero.updateWorldMatrix(true, true);
+    if (H.crawl) R.crawlGround(footGround);
+    else if (!(H.move && !moving && Q.has('oldgrip'))) R.feet(footGround, H.pos.y);   // plan 11 P1.3 each foot on its own ground; pose sheet: dance feet too
   }
   return { moving, run };
 }
@@ -1243,7 +1266,10 @@ function personInfo(pid) {
     home = `${h.owns ? 'owns' : 'rents'} a flat, ${where}, ${floorName(f)}`;
   }
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, col: FACE[pid % FACE.length] };
+  const st = mindLOD.getState?.(pid % mindLOD.pop);
+  const emotion = st?.emotion || null;
+  const thought = st ? thoughtBank.say({ id: pid, archetype: q.occ || 'resident', emotion: emotion || 'calm', worstMotive: st.worstMotive || 'social', place: 'street', recentMem: st.mem?.[0]?.kind || null, econStress: st.econ?.stress || 0 }) : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -1365,6 +1391,11 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  const activeAgents = [];
+  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); activeAgents.push({ id: n.pid % mindLOD.pop, x: _v.x, z: _v.z, place: c.p.zone || 'street' }); }
+  }
+  if (activeAgents.length) mindLOD.step({ x: focus.x, z: focus.z, simMin: day * 1440 + hour * 60, dt, agents: activeAgents });
   if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
@@ -1468,7 +1499,7 @@ const world = window.world = {
   sound: () => audio.report(),
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, THREE, H, life, chunks, solids3d: S3, town: SPIRAL, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },

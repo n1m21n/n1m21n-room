@@ -1,0 +1,57 @@
+# Simulation Findings & Emergent Behavior Log (`world/economy`)
+
+Maintained log of observed quirks, emergent behaviors, bottlenecks, and test measurements across the non-design simulation suites.
+
+---
+
+## 1. Character Inner Consciousness (`tools/sim/montecarlo.mjs`)
+- **Result:** `verdict: ["PASS"]` (`54/54` in `tests/sim.mjs`), `0` pinned days, `2.34` art pieces/day, `103.9` music min/day, `47.3` social min/day, `repeat_3h: 0.28`.
+- **Quirk / Finding — Day-Scale Intention Drop-off:**
+  - `cook_dinner` (`0.537` formed/day, only `0.076` kept, `0.459` missed) and `write_letter` (`0.135` formed, `0.016` kept, `0.122` missed) fail ~85–90% of the time, whereas `play_music` (`0.292` formed, `0.285` kept) and `finish_piece` (`0.496` formed, `0.395` kept) succeed reliably.
+  - **Root cause (`site/src/sim/intent.js`):** Morning intentions form once on waking with fixed hour windows (`t > h.to` → missed). Multi-step goals like `cook_dinner` (requiring `ingredients` → `cook`) time out when evening hunger or another activity intervenes.
+
+## 2. First-Principles Economy E1 (`site/tests/econ.mjs`, 10 seeds)
+- **Passing:** `M1` exact mass conservation (`10/10`), `M3` drought raises food & clay pit lowers brick (`10/10`), `M5` Gini `0.45–0.62` (`10/10`), `M8` runtime `< 3 s` (`2643 ms` slowest after caching `H.lvl`, down from `4441 ms`).
+- **Quirk / Finding 1 — Mutual-Gain Trade Blocker (`econ.js`):**
+  - Removing an artificial `val(B, x) / val(A, x) > 1` check in `trade()` and staging house targets to the next 2 parts (instead of all 9 at once) raised trade types from `6–14` to **`35–41`** and houses built from `23–31` to **`68–79`**.
+- **Quirk / Finding 2 — Money Emergence (`M2: 0/10`):**
+  - Even when expanding meetings to 5/week and lengthening the pass-on window to 8 weeks, bilateral barter in a 20-good economy clears `35–51` trade types so no single commodity tips past `25%` of all payments. Hoarding high-acceptance `brick` also masked its clay-pit price drop (`M3` dropped to `6/10` in that experiment, so those two tweaks were reverted).
+- **Quirk / Finding 3 — House Build Time (`M4: 0/10`, median `3.08–3.56 y` vs. `0.5–3.0 y`):**
+  - Households satisfy food/goods targets and rest (`0.43–0.49`), while hiring requires upfront spare goods.
+
+## 3. Emergent Institutions E2 (`site/tests/econ-ideas.mjs`, 10 seeds)
+- **Result:** **`M7 PASS (10/10)`**, `1884–2741 ms/seed`.
+- **Quirk / Finding — Household Seed Cluster for Complex Contagion:**
+  - Costly rules (`cost > 0.12`) require `>= 2` contact holders to spread (complex contagion). When an inventor didn't share at home, ideas died at 1 holder (`0/10` M7). Sharing within the inventor's household first created natural 2-holder seed clusters, allowing named emergent rules (`shako-rule`, `miva-rule`, `dada-rule`, etc.) to spread to `89–242` holders and persist `3–42` years above `30%`.
+
+## 4. Financial & Economic Regimes E3 (`site/tests/econ-regimes.mjs`, 10 paired seeds × 9 regimes)
+- **Result:** **`M1` (mass & ledger conservation) PASS**, **`M6` (regime separability) PASS** (`gini` 30 pairs, `buildY` 33 pairs, `wasteKg` 32 pairs).
+- **Emergent Regime Differences (same 10 seeds):**
+  - **Gift (`R4`):** Lowest inequality (`gini 0.276`), fastest house building (`2.25 y`), lowest hunger (`0.040`).
+  - **Tax + Transfer (`R7`):** `gini 0.292`, `2.92 y` builds, lowest waste (`4979.2 t`), `3,439` deals.
+  - **Ledger (`R3`) / Mutual Credit (`R3b`):** `gini 0.311–0.315`, fastest runtime (`1.8–1.9 s`).
+  - **Commodity Money (`R2`):** `gini 0.427`, `3,322` deals, `3.46 y` builds.
+  - **Ostrom Commons (`R5`):** Slowest builds (`5.18 y`), highest hunger (`0.134`), highest waste (`7202.1 t`).
+  - **Co-op (`R8`):** Highest inequality (`gini 0.558`), `3,344` deals.
+  - *(Runtime note: `R1, R2, R3, R3b, R4, R7` all run `< 3 s`; `R5, R6, R8` peak at `4.18–4.61 s`.)*
+
+## 5. Spiral Town Spatial Coupling (`site/tests/econ-spatial.mjs`, 48,289 citizens, 16 wards)
+- **Result:** **PASS** (`mass diff = 0`, plan `362 ms`, 60-year sim `2448 ms`, `3,030` deals, `gini = 0.50`).
+- **Quirk / Finding — Emergent Core–Periphery Gradient:**
+  - Without hardcoded ward rules, spatial hauling distance + era settlement naturally produced:
+    - **Inner/mid wards (2–4, 9–10):** `86–100%` housed, `0.00–0.14` hunger, brick `0.59–1.24`, mood valence `0.66–0.80`, stress `0.00–0.20`.
+    - **Outer frontier wards (12–14):** `0–33%` housed, `3×` brick prices (`3.08–3.09`), `0.67–1.00` hunger, valence `0.00–0.17`, stress `0.93–1.00`.
+  - **Bug caught & fixed:** Missing `beach` key in `H.landScale` caused `NaN` on salt hauling until fixed.
+
+## 6. City Services, Disease & Emergent Politics (`city-services.mjs`, `econ-politics.mjs`)
+- **City Services & Epidemic (`city-services.mjs`):** `mass diff = 0`. Year-2000 epidemic shock raised disease prevalence from `0.0518` to `0.2469` and last-rites load from `489` to `864`, cutting worker capacity `P.fac`.
+  - **Facility Audit Gaps:** Communications/media (beyond telephone exchange), public granary/seed reserve (separate from cold storage), and apprenticeship/guild halls.
+- **Emergent Politics (`econ-politics.mjs`):** `mass diff = 0`.
+  - **Baseline:** `0` protests, `1` council turnover, `legitimacy 0.824`.
+  - **Drought + Epidemic (2000):** `56%` of citizens protested (`grievance 0.73`), triggering an immediate council turnover in 2000 (`legitimacy 0.71`), and emergent legitimate redistribution (`taxRate 0.12`) held 2026 hunger at `0.072`.
+
+## 7. 3-Tier Minds, Crowds & Traffic (`mind-lod.mjs`, `crowd-flow.mjs`, `traffic-graph.mjs`, `world.mjs`)
+- **3-Tier Mind LOD (`mind-lod.mjs`):** **`21/21` PASS** at **`1.017 ms/step`** (50,000 Tier-2 + 150 Tier-1 + 12 Tier-0 + zero-LLM `thought_bank.js`).
+- **Crowd Flow (`crowd-flow.mjs`):** **ALL PASSED** at **`0.464 ms/step`** (200 ORCA + Social Force agents, `0` collisions, `0` deadlocks, `0.223%` reversal rate; 2,235-node spiral walk-graph).
+- **Traffic Graph (`traffic-graph.mjs`):** **`30/30` PASS** at **`0.041 ms/step`** for 120 mixed vehicles (`0` collisions).
+- **3D Open World (`world.mjs`):** `19 checks · 2 fail · 0 warn` (`city`, `moves`, `inside`, `nature`, `night`, `health` pass; `vehicles` failed finding `hatch/sedan/taxi/van` near test teleport).
