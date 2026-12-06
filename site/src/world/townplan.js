@@ -25,10 +25,10 @@ export const POP = 50000;                                            // townspeo
 export const BANDS = [
   { id: 'core', year: 1966, label: 'core 1966, galis', front: [4, 7], depth: [8, 10], set: 0, floors: [2, 4], cover: 0.92, flat: 40 },
   { id: 't1', year: 1975, label: 'turn 1, 1970s-80s', front: [5, 9], depth: [16, 20], set: 0, floors: [3, 5], cover: 0.85, flat: 55 },
-  { id: 't2', year: 1988, label: 'turn 2, 1980s-90s', front: [7.5, 10], depth: [17, 20], set: 1.5, floors: [2, 3], cover: 0.62, flat: 80 },
-  { id: 't3', year: 2000, label: 'turn 3, 1990s-2000s', front: [9, 12], depth: [18, 20], set: 3, floors: [2, 3], cover: 0.58, flat: 90 },
-  { id: 't4', year: 2012, label: 'turn 4, 2000s-10s', front: [10, 15], depth: [18, 20], set: 3, floors: [2, 3], cover: 0.55, flat: 90, towers: 0.06 },
-  { id: 't5', year: 2024, label: 'the growing end', front: [10, 16], depth: [18, 20], set: 3, floors: [1, 2], cover: 0.45, flat: 100, sites: 0.5 },
+  { id: 't2', year: 1988, label: 'turn 2, 1980s-90s', front: [7.5, 10], depth: [17, 20], set: 1.5, floors: [3, 4], cover: 0.62, flat: 80 },
+  { id: 't3', year: 2000, label: 'turn 3, 1990s-2000s', front: [9, 12], depth: [18, 20], set: 3, floors: [3, 5], cover: 0.58, flat: 90 },
+  { id: 't4', year: 2012, label: 'turn 4, 2000s-10s', front: [10, 15], depth: [18, 20], set: 3, floors: [3, 6], cover: 0.55, flat: 90, towers: 0.06 },
+  { id: 't5', year: 2024, label: 'the growing end', front: [10, 16], depth: [18, 20], set: 3, floors: [3, 5], cover: 0.45, flat: 100, sites: 0.2 },
 ];
 const NB = BANDS.length - 1;
 const ROAD = { arm: [12, 18, 18, 24, 24], local: 9, radial: 18, cross: 8, gali: 3, lane: 7, highway: 24 };
@@ -55,7 +55,7 @@ export const FACILITIES = [
   // education
   ['anganwadi', 'education', 'lot', { per: 1000 }], ['nursery', 'education', 'lot', { per: 2500 }],
   ['primary school', 'education', 'ward', { area: 4000 }],
-  ['secondary school', 'education', 'town', { n: 6, area: 9000, bands: [1, 2, 3] }],
+  ['secondary school', 'education', 'town', { n: 6, area: 9000, bands: [2, 3, 4] }],
   ['college', 'education', 'out', { area: 50000, at: [300 * K, -500 * K] }],
   ['ITI', 'education', 'out', { area: 20000, at: [560 * K, 40 * K] }],
   ['library', 'education', 'town', { n: 1, area: 1000, at: 'square' }], ['ward reading room', 'education', 'lot', { n: 3 }],
@@ -111,19 +111,19 @@ export const FACILITIES = [
   ['botanical garden', 'play', 'out', { area: 20000, at: [-330 * K, -150 * K] }],
   // culture and social
   ['hill temple', 'culture', 'town', { n: 1, area: 900, at: 'square' }],
-  ['place of worship', 'culture', 'town', { n: 11, area: 1200, bands: [0, 1, 2, 3] }],
-  ['community hall', 'culture', 'band', { area: 2000, bands: [0, 1, 2, 3] }],
-  ['cinema', 'culture', 'town', { n: 2, area: 2000, bands: [0, 2] }],
+  ['place of worship', 'culture', 'lot', { per: 1800 }],
+  ['community hall', 'culture', 'band', { area: 2000, bands: [1, 2, 3, 4] }],
+  ['cinema', 'culture', 'town', { n: 2, area: 2000, bands: [2, 3] }],
   ['town hall', 'culture', 'town', { n: 1, area: 2500, at: 'square' }],
-  ['old age home', 'culture', 'town', { n: 1, area: 1500, bands: [2] }], ['orphanage', 'culture', 'town', { n: 1, area: 1500, bands: [2] }],
-  ['women\'s hostel', 'culture', 'town', { n: 1, area: 1500, bands: [2] }],
+  ['old age home', 'culture', 'town', { n: 1, area: 1500, bands: [2] }], ['orphanage', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
+  ['women\'s hostel', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
   ['cremation ground', 'culture', 'out', { area: 10000, at: [300 * K, 455 * K] }], ['cemetery', 'culture', 'out', { area: 10000, at: [170 * K, 460 * K] }],
   ['dhobi ghat', 'culture', 'out', { area: 2000, at: [-300 * K, -230 * K] }],
   // transport
-  ['bus stand', 'transport', 'town', { n: 1, area: 10000, bands: [1], at: 'radial' }],
+  ['bus stand', 'transport', 'town', { n: 1, area: 10000, bands: [2, 3], at: 'radial' }],
   ['interstate bus stand', 'transport', 'out', { area: 6000, at: 'highway' }],
   ['auto stand', 'transport', 'lot', { n: 8, main: true }],
-  ['parking', 'transport', 'town', { n: 4, area: 2500, bands: [0, 1, 2] }],
+  ['parking', 'transport', 'town', { n: 4, area: 2500, bands: [1, 2, 3] }],
   ['railway station', 'transport', 'out', { area: 6000, at: [0 * K, 462 * K] }], ['goods yard', 'transport', 'out', { area: 15000, at: [470 * K, 455 * K] }],
   ['bus depot', 'transport', 'out', { area: 15000, at: [-470 * K, 380 * K] }],
   ['tram depot', 'transport', 'town', { n: 1, area: 8000, bands: [3], maybe: true }],
@@ -209,7 +209,7 @@ export function makeTownPlan(seed, opts = {}) {
   // the main street (the arm) is kept for shops and for what needs to be seen and reached (by a radial); schools,
   // parks, worship and the rest face the quieter local street
   const onSpiral = (f, area, t0, t1, prefRadial, band) => {
-    const cand = [], big = area >= 7000, onArm = band === 0 || big || prefRadial || f.group === 'civic' || f.group === 'market';
+    const cand = [], big = area >= 7000, openEnd = t1 > TMAX - TAU, onArm = band === 0 || openEnd || big || prefRadial || f.group === 'civic' || f.group === 'market';
     for (let t = Math.max(t0, 0.15); t < t1; t += 8 / spiralR(t)) {
       for (const side of band === 0 ? [-1] : [1, -1]) {
         let ta = t, o = 0, reach, k = Math.min(4, Math.floor(t / TAU));
@@ -262,7 +262,8 @@ export function makeTownPlan(seed, opts = {}) {
     }
   }
   jobs.sort((p, q) => q.area - p.area);
-  for (const j of jobs) if (!j.run()) missing.push(j.f.name);
+  // a ward-scoped facility with no room in its ward takes the nearest room along the whole spiral
+  for (const j of jobs) if (!j.run() && !(j.f.scope === 'ward' && onSpiral(j.f, j.area, 0.15, TMAX, false))) missing.push(j.f.name);
 
   // the local spiral street down the middle of each turn, and cross streets every ~80 m from arm to arm (a point on the
   // arm and the point one turn out lie on the same ray, so they are radial); both stop at facility walls

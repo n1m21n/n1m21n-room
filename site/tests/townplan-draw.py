@@ -2,7 +2,7 @@
 import sys, json, math
 from PIL import Image, ImageDraw, ImageFont
 P = json.load(open(sys.argv[1])); OUT = sys.argv[2]
-X0, Z0, X1, Z1 = -1000, -940, 1150, 900; S = 0.92
+X0, Z0, X1, Z1 = -1000, -1000, 1300, 1250; S = 0.7
 W, H = int((X1 - X0) * S), int((Z1 - Z0) * S)
 im = Image.new('RGB', (W, H), '#d6e6b8'); g = ImageDraw.Draw(im)
 FT = lambda n: ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', n); f, fs, fb = FT(15), FT(12), FT(24)
@@ -12,7 +12,7 @@ g.polygon([p(*q) for q in L['jungle']], fill='#86b27c')
 g.rectangle([p(X0, L['beach']), p(X1, L['sea'])], fill='#efe0a8'); g.rectangle([p(X0, L['sea']), p(X1, Z1)], fill='#8fc0e0')
 def line(pts, col, w): g.line([p(*q) for q in pts], fill=col, width=max(1, int(w * S)), joint='curve')
 line(L['river'], '#5f9fd4', L['riverW']); line(L['canal'], '#86bde6', 6); line(L['nalla'], '#5fb8c2', 8)
-ERA = ['#b84a48', '#c9774c', '#c9a27a', '#8f86b4', '#9fb0a0']
+ERA = ['#b84a48', '#c9774c', '#c9a27a', '#8f86b4', '#9fb0a0', '#b8c4a8']
 GC = {'education': '#2f9e44', 'health': '#e03131', 'safety': '#1c7ed6', 'civic': '#868e96', 'utility': '#7a5a3a', 'market': '#f59f00', 'play': '#74b816', 'culture': '#ae3ec9', 'transport': '#212529'}
 def rect(o, fill, outline=None):
     c, s = math.cos(o['a']), math.sin(o['a']); w, d = o['w'] / 2, o['d'] / 2
