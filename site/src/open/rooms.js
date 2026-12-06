@@ -3,7 +3,7 @@
 //   in front of it; the smallest box that holds him wins), else the lot interior he went into (its own size, solved
 //   by roomFor), else the street outside by its kind, else open ground.
 import * as THREE from 'three';
-import { roomFor } from '../world/spaces.js';
+import { roomFor, SPACE } from '../world/spaces.js';
 
 // every declared room under root, as world boxes (root must already sit where it stays; turns are 0 / 180 degrees or
 // the box is taken around its turned corners)
@@ -15,7 +15,7 @@ export function roomsOf(root) {
     for (const r of o.userData.rooms || []) {
       const [x0, y0, z0, x1, y1, z1] = r.box; bb.makeEmpty();
       for (const x of [x0, x1]) for (const y of [y0, y1]) for (const z of [z0, z1]) bb.expandByPoint(v.set(x, y, z).applyMatrix4(o.matrixWorld));
-      out.push({ space: r.space, min: bb.min.clone(), max: bb.max.clone(), vol: (x1 - x0) * (y1 - y0) * (z1 - z0) });
+      out.push({ space: r.space, kind: r.kind, min: bb.min.clone(), max: bb.max.clone(), vol: (x1 - x0) * (y1 - y0) * (z1 - z0) });
     }
     for (const q of o.userData.portals || []) out.push({ portal: true, a: q.a, b: q.b, at: new THREE.Vector3(...q.at).applyMatrix4(o.matrixWorld), w: q.w });
   });
@@ -48,7 +48,11 @@ export function acousticSpace(p, chunks, inside, street, zone) {
       const d = Math.hypot(p.x - q.at.x, (p.y + 1.2 - q.at.y) * 0.5, p.z - q.at.z), R = q.w * 1.5, k = 0.5 * Math.max(0, 1 - d / R);
       if (k > (near?.k ?? 0.01)) near = { space: q.a === best.space ? q.b : q.a, k };
     }
-    return near ? { space: best.space, near } : { space: best.space };
+    // a room whose space has no entry in spaces.js (a new kit's rooms): solved from its own box, by its kind
+    const base = SPACE[best.space] ? { space: best.space } : { space: best.space, key: `room:${best.space}:${(best.max.x - best.min.x).toFixed(1)}x${(best.max.z - best.min.z).toFixed(1)}`,
+      room: roomFor(best.kind === 'shop' ? 'shop' : 'home', best.max.x - best.min.x, best.max.z - best.min.z, Math.min(8, best.max.y - best.min.y)) };
+    if (best.kind) base.kind = best.kind;
+    return near ? { ...base, near } : base;
   }
   if (OPEN.has(zone)) return { space: 'fields' };
   return { space: STREET[street] || 'lane' };
