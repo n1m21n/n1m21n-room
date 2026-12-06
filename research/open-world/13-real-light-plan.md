@@ -1,6 +1,6 @@
 # Plan 13: real light, drawn world
 
-Status: sections 1-7 written 2026-12-06 for the owner's sign-off. Work starts after plan 12 step 2 (closed interior cells), because indoor light needs ceilings and walls first.
+Status: sections 1-7 signed off by the owner 2026-12-06; sections 8-12 written the same day. Plan 12 step 2 (closed interior cells) is done (d52e42b), so indoor light has ceilings and walls to work with. Next: record the baseline (section 6).
 
 Owner's ask (2026-12-06): GTA makes the world look like a photo of the real world. We want an artistic world that does not lack realism: shadows, lighting, forms of ray tracing, textures, grain, dust. As much realism as we can, in an artistic sense.
 
@@ -68,4 +68,78 @@ Out: hardware ray tracing (none in WebGL), photo textures, a switch to three.js 
 | Weather | Wet ground darker and sharper-highlighted than dry on the same material; dry back within the dry-out time |
 | Correctness | 0 page errors; the glitch tester's shadow-swim, shadow-detach and flicker stay clean; no new light leaks indoors (pixel probe on 20 rooms) |
 
-Sections 8-12 (method, options, benchmarks, critique, next steps) are written after 1-7 are signed off.
+## 8. Methodology
+One system at a time, each on `world/light`, in the order of section 12. For each:
+1. Reference stills for that layer beside our baseline sheet (same scene kind, same hour).
+2. Build it once in `look.js` (shader or compositor), behind one setting (`Q` flag + `shared` uniform) so it can be priced on vs off on the same page.
+3. Gate (keep only if better): its section 7 bar passes on the probe script, its cost is ≤ 2 ms at spawn (`mat-ab.mjs --price` style), and the glitch tester stays clean. Failing twice with nothing new: stop and write it up (no third round).
+4. Sheet: baseline vs now at the four hours, print and paint looks; the owner picks.
+
+What already exists and is reused, not rebuilt:
+| Piece | Where | Used by |
+|---|---|---|
+| Sun shadow map 2048, ±40 m, texel-snapped | `look.js makeSunShadow` | contact-hardening shadows, sun shafts, dust motes |
+| Top-down height map 1024, ±24 m | `look.js makeContactMap` | crease dirt, dust on ledges, puddles (low spots) |
+| Box world, ~11.8k boxes, ray queries | `src/open/solids3d.js` | light probes (bounce traced on the CPU) |
+| Material props (rough, metal, bump, wear) | `world/materials.js matProps` | wetness, edge wear, reflections |
+| Fill plate (HalfFloat, MSAA) + compositor | `look.js makeCompositor` | bloom, halation, motes; needs a depth texture for screen-space passes |
+
+Found while reading: the fill plate has no depth texture, so any screen-space pass (shafts, SSR, fog by depth) first needs one (`rtF.depthTexture`). Fog, aerial perspective and haze can instead be done per fragment in the toon shader, which already knows its distance to the camera.
+
+## 9. Solution options (per layer)
+| Layer | Option | Pros | Cons | Pick |
+|---|---|---|---|---|
+| Bounce | A. Probe grid per chunk (1 probe / 2 m outdoors near the ground, 1 / 0.75 m in a room), L1 spherical harmonics, sky + sun + one bounce traced against S3 boxes with the parts' colours, baked on chunk load / room entry, read from a 3D texture | Exact against our world; colour bleeding; costs ~0.3 ms to read; rooms get window light for free | Bake time per chunk; boxes are coarser than meshes; moving things (him, cars) not in it; leaks through 0.12 m walls if a probe lands in a wall | **A** |
+| | B. Screen-space GI / GTAO | No bake, sees everything on screen | Shimmers, misses off-screen light, 2-4 ms, fights flat toon fills | as a fallback for AO only |
+| | C. More hand ambient terms | Free | Not real light; the problem stays | no |
+| Interior light | Probes (A) see the sky through window/door boxes' gaps; ceiling lamps join the existing 16-lamp list when inside; a window "sun patch" from the sun shadow map already works once the lid casts | One system indoors and out | Needs the lid and walls on the caster layer (check) | **A + lamps** |
+| Sun shadows | A. PCSS: blocker search (16 taps) then filter width from caster distance | Sharp at the foot, soft at roof edges, like the references | ~0.8 ms; noise at grazing angles | **A** |
+| | B. Keep distance-widened PCF | Free | Looks stamped (today) | no |
+| Air | A. Per fragment in the toon shader: aerial perspective (blend toward the sky colour by distance, per channel), height fog (exponential in height), valley mist from the height map | Cheap, no depth texture, consistent everywhere | Sky itself must take the same function | **A** |
+| | B. Depth-texture post pass | One place for all air | Needs the depth texture; doubles work with A | later, only for shafts |
+| Sun shafts | A. Ray-march the sun shadow map along the view ray (8 dithered steps, half resolution) | Real shafts through windows, trees, gali gaps | Needs the depth texture + a half-res target, ~1.5 ms | **A** |
+| | B. Radial blur from the sun's screen position | Cheap | Only when the sun is on screen; fake indoors | no |
+| Surfaces | Shader terms from data we have: dust on up faces and ledges (normal.y, height map shelter), edge wear (bump derivatives), crease dirt (contact term), wetness from a weather uniform (darker albedo, lower roughness, puddles in height-map low spots) | No textures, every surface at once | Must stay readable under the print look's flat fills | **all** |
+| Reflections | A. Analytic: sky + lamp streaks (vertical, Arcane-style) on wet ground and glass, from the lamp list | Cheap, painterly, no depth | Doesn't reflect buildings | **A first** |
+| | B. Half-res SSR on wet/glass only | Reflects the street | Depth + normal targets, 2-3 ms, edge artefacts | only if the owner pick fails with A |
+| | C. Planar mirror at ground height | Exact | A whole extra scene render | no |
+| Lens | Bloom (threshold over 0.9, 5-mip blur), halation (red-weighted bloom near bright edges), dust motes (instanced points lit by the shadow map near the camera) | Standard, ~1 ms | Bloom can wash the print look's paper white | **all, gentle** |
+| Wind | One field (`uWind`, noise of position + time + gust) used by every vertex shader that sways (foliage, cloth, signs, wheat) | One system; trees and cloth agree | Vertex cost on dense foliage | **yes** |
+
+What-if:
+| If | Then |
+|---|---|
+| Probe bake per chunk > 50 ms | Spread it over frames on chunk load; rooms (small) bake at entry in one go |
+| Probes leak light through thin walls | Push probes out of boxes (S3.push) and weight each probe by visibility to the shaded point (one ray per corner) |
+| All of plan 13 > baseline × 1.3 | Drop to half-res for shafts and bloom; probes update less often; phones keep today's path |
+| The owner picks print and it flattens the new light | Keep the light in the fill plate; tune the print's coverage and paper tint rather than the light |
+| The glitch tester flags flicker from shafts or motes | Fix the seed per frame-pair (the paint look's "on twos") or blue-noise dither |
+
+## 10. Benchmarks against the baseline
+Filled per system as it lands: each row links back to section 6 (baseline value) and section 7 (bar).
+| System | Bar (section 7) | Baseline | Result | Cost (ms) | Kept |
+|---|---|---|---|---|---|
+| (none yet) | | | | | |
+
+## 11. Critique
+- **The style can lose.** Real bounce and soft shadows push toward a render; the toon terminator and the ink keep it drawn. Every sheet shows both looks, and the owner's pick decides, not the numbers.
+- **Boxes are not the world.** The probe trace sees ~11.8k boxes, not triangles; round things (trees, people) bounce as boxes. Fine for diffuse bounce at 2 m spacing; wrong for anything sharp, which is why reflections don't use it.
+- **The metrics can be gamed.** "Shade varies ≥ 15%" passes with noise; the probe script reads it at fixed spots beside a lit wall vs open shade, not anywhere.
+- **Cost is the real limit.** The frame is already 20-35 ms on the M2. If the total budget (×1.3) fails, lens and wind are the first to go, light and air the last.
+- **Order risk.** Rooms look flattest right now, so probes come first, but they are also the biggest piece. If probes stall twice, air and surfaces (cheap, visible) go next so the work still shows.
+- **Open picks pile up.** Blocks M, D, N sheets are still waiting on the owner; plan 13 sheets go in the same review, not a separate one.
+
+## 12. Next steps
+| # | Step | Done when |
+|---|---|---|
+| 0 | Baseline: sheets (spawn, market, old gali, field, a room) at 08:00, 12:00, 17:30, 21:00, priced, and a shade probe script (`tests/light-probe.mjs`) | Section 6 has numbers |
+| 1 | Bounce probes + interior light (H1) | Bounce bar + no new indoor leaks |
+| 2 | Air: aerial perspective, height fog, mist (H2, in shader) | Air bar |
+| 3 | Contact-hardening shadows (PCSS) | Glitch tester clean, owner sheet |
+| 4 | Surfaces: dust, edge wear, crease dirt, wet (H3) | Weather bar |
+| 5 | Depth texture, then sun shafts + bloom + halation + motes (H5) | ≤ 2 ms each |
+| 6 | Reflections A (H4); B only if the owner asks | Owner pick on rain |
+| 7 | Wind field | Foliage, cloth, signs move together |
+| 8 | Full sheet beside the references; ship / iterate / abandon per system | Owner pick |
+
+Plan 12 step 3 (which lots open) continues after plan 13 step 1, so the light that rooms get is built before more rooms open.
