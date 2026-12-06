@@ -34,6 +34,7 @@ import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
+import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
@@ -78,6 +79,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
+makeJukebox();                                                     // owner's playlist, local builds only (needs local-music/list.json)
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
