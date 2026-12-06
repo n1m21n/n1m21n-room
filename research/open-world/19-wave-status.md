@@ -30,9 +30,18 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
     reached cell, staff-only places, stack aisles >= 0.9 m, 1-3 machines, meshes max 1508 < 1600). pack-p1 still ALL OK.
     Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p2.jpg`.
   - Sheet note: the camera cuts the two front walls, so the blackboard is often on a cut wall and not seen.
-- **Next: P3 Care** (ward, OPD/consulting, operation theatre, pharmacy, ...: see doc 19 section 7), same recipe:
-  card in objects/pack-p3-care.md -> rooms_care.js + furniture_care.js -> spaces -> tests/pack-p3.mjs -> sheet -> commit.
-  Then P4 Order, P5 Trade, P6 Faith, P7 Works, P8 Play.
+- **P3 Care DONE (b315b85)**: consult room, ward, pharmacy, operating theatre, sample lab, dormitory, mess hall, big kitchen.
+  - Card `objects/pack-p3-care.md`; `kits/furniture_care.js` (doctor's desk, couch, screen, ward bed with locker and drip,
+    glass pharmacy counter, medicine rack, OT table with lamp, trolley, anaesthesia machine, scrub sink, path counter,
+    iron cot with trunk, mess table with benches, serving counter, wash trough, cooking range with degchis, prep table);
+    `kits/rooms_care.js` (beds and cots in rows at a pitch, the pharmacy counter like P1's with a staff gap, the theatre's
+    1.2 m ring kept clear, no theatre window). roomtone alias sample_lab -> lab. 8 spaces, soft-board ceilings in the small
+    rooms, curtains in the ward, open windows in the mess and kitchen.
+  - Proof: `node tests/pack-p3.mjs` 60 seeds x 8 kinds ALL OK (every work point staff only, every buy has a queue,
+    meshes max 467). P1, P2 still ALL OK. Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p3.jpg`.
+- **Next: P4 Order** (police station, court, jail...: doc 19 section 7), same recipe:
+  card in objects/pack-p4-order.md -> rooms_order.js + furniture_order.js -> spaces -> tests/pack-p4.mjs -> sheet -> commit.
+  Then P5 Trade, P6 Faith, P7 Works, P8 Play.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)
