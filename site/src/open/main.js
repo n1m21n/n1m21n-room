@@ -98,6 +98,7 @@ const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
 const mindLOD = makeMindLOD({ townSeed: WORLD, count: Math.max(300, TOWN.people.length) });   // ids are TOWN.people indices
 const thoughtBank = makeThoughtBank({ seed: WORLD });
 let mindT = 0;
+const thoughts = new Map();                                         // pid -> { emotion, until, text }
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -1269,7 +1270,13 @@ function personInfo(pid) {
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
   const st = mindLOD.getState(pid % mindLOD.count);
   const emotion = st?.emotion || null;
-  const thought = st ? thoughtBank.say({ id: pid, archetype: q.occ || 'resident', emotion: emotion || 'calm', worstMotive: st.worstMotive || 'social', place: 'street', recentMem: st.mem?.[0]?.kind || null, econStress: st.econ?.stress || 0 }) : null;
+  // a thought holds 8 s (personInfo runs every frame); a new one when it runs out or the mood changes
+  let th = thoughts.get(pid);
+  if (st && (!th || performance.now() > th.until || th.emotion !== emotion)) {
+    th = { emotion, until: performance.now() + 8000, text: thoughtBank.generate({ archetype: q.occ || 'worker', emotion_27: emotion || 'neutral', worst_motive: st.worstMotive, place: inside ? (inside.shop ? 'shop' : 'home') : 'street', recent_memory: st.mem?.[0] || null, econ_stress: st.econ.stress, seed: pid + 1, step: Math.floor(performance.now() / 8000) }) };
+    thoughts.set(pid, th); if (thoughts.size > 64) thoughts.delete(thoughts.keys().next().value);
+  }
+  const thought = th?.text || null;
   return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
