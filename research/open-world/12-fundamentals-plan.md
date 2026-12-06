@@ -1,6 +1,6 @@
 # Plan 12: fundamentals first (shared systems, from GTA V references)
 
-Status: sections 1-7 signed off by the owner 2026-12-06; step 1 (camera rig) done 2026-12-06, step 2 (interior cells) next. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
+Status: sections 1-7 signed off by the owner 2026-12-06; steps 1 (camera rig) and 2 (interior cells) done 2026-12-06, step 3 (which lots open) next. Plan 11 stays the ledger of *what* must match; this plan is *how*: a few shared systems, each built once and used by every building, street, zone and body. Pictures: `build-cache/review/fundamentals/` (ref-gtav-*.jpg beside ours-*.png, made by `site/tests/parity/views.mjs`).
 
 ## 1. Goal
 Make the world read as a AAA open world (GTA V level) by getting a small set of fundamentals right once, as shared systems. When one interior is right, every interior is right; when walking one flight is right, every flight is right; the same for streets, fields, camera and animation.
@@ -89,6 +89,27 @@ Found on the way (shared fixes): flat pieces (signs, panes) baked with a zero bo
 | Landings (`landing.mjs`) | 93/97 | 93/97 (shop entries still 0.4 m high) |
 
 Left: the 16 door cuts are where the door frame blocks the lens' path in (the cast pulls in at once); the home entries land him against the front wall, so the lens sits close; both belong to step 2 (entry spots and cell portals). Auto-follow (D5.06), look-behind (D5.14) and first person (D5.13) are not built yet. Sheet: `build-cache/review/camrig/before-after.jpg`.
+
+### Step 2: interior cells (2026-12-06, branch world/fundamentals)
+The room he enters is built as a closed cell by the same `buildBuilding` every building uses (`opts.cell`): his floor keeps full walls, and `cellLid` closes it with the skin's band at the slab line all round, a slab over every unit, and the stair shaft carried up through the slab (sides, lobby slab, the next flight or the roof hatch walls). Nothing is per-building.
+
+| Part | What it does |
+|---|---|
+| Cell | `buildBuilding(b, { interiors: f, cell: true })`: no cut walls, a lid over his floor, shaft sides extended down through the slab |
+| Entry spots | homes: well inside the lobby (1.1-2.6 m past the door, short of the stairs); shops: as deep as 2.6 m, stepping back toward the door until clear of shelves (S3.push) |
+| Camera | `CAM.MIN` 0.6 -> 0.3; a last line-of-sight check from lens to his head drops the lift and walks the lens in until he is in view |
+| Test | `tests/parity/cells.mjs`: 20 rooms (homes every floor + a shop), 240 rays up + 72 level from his head against the room's boxes; a leak is a ray out through the ceiling, the slab band or the shaft top |
+
+| Measure | Before (step 1) | After |
+|---|---|---|
+| Rooms with a ceiling and full walls | 0 | 20 of 20 (cells.mjs, 0 gaps) |
+| Lens under 1.2 m (cells.mjs) | - | 0 of 20 |
+| Lens inside geometry (plan 11 course) | 0.1% | 0.2% (10) |
+| Spells where the world hides him | 3 | 1 |
+| Body probes inside | 0.6% | 0.4% |
+| Shot 1 (dollhouse) | passes | passes |
+
+Left: the shopfront is now a full wall, so in a shallow shop the lens holds at 0.54 m (hit at 1.68 m); the remaining 16 door cuts; shop landings 0.4 m high; shots 3 and 4 fail as before (stairs sole, bike pose). Indoor shading is flat (no bounce, no window light): that is plan 13. Sheet: `build-cache/review/cells/before-after.jpg`.
 
 ## 10-12
 Benchmarks, critique and next steps are written as the remaining steps land.

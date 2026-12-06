@@ -65,9 +65,9 @@ export function installParity() {
     const cd = P.depth(cp, cl); if (cd > 0.02) { P.camIn++; P.camLegs[P.leg] = (P.camLegs[P.leg] || 0) + 1; }
     // hidden: the rays from the lens to his chest and his head both blocked by the world
     const chest = _a.copy(c).add(_b.set(0, W.H.crawl ? 0.1 : 0.35, 0)), head = ps.hips.clone().add(_b.set(0, W.H.crawl ? 0.25 : 0.75, 0));
-    const blocked = q => { const v = q.clone().sub(cp), L = v.length(); if (L < 0.5) return false; const all = P.meshes(cp.clone().addScaledVector(v, 0.5), L / 2 + 0.5), h = first(cp, v.normalize(), all, L - 0.3); return !!h; };
+    const blocked = q => { const v = q.clone().sub(cp), L = v.length(); if (L < 0.5) return false; const all = P.meshes(cp.clone().addScaledVector(v, 0.5), L / 2 + 0.5), h = first(cp, v.normalize(), all, L - 0.3); if (h) P.hidBy = (h.obj.name || h.obj.material?.name || h.obj.parent?.name || '?') + (h.obj.userData.phys ? ':' + h.obj.userData.phys : '') + '@' + h.d.toFixed(2) + '/' + L.toFixed(2); return !!h; };
     if (W.ride?.live.ride === 'car') { P.hidRun = 0; return; }        // in a car he is meant to be hidden (the car is drawn)
-    if (blocked(chest.clone()) && blocked(head)) P.hidRun += P.every / 30; else { if (P.hidRun > 0.5) P.hid.push([P.leg, +P.hidRun.toFixed(2), +c.x.toFixed(1), +c.z.toFixed(1), W.inside ? 'in' + W.inside.f : 'out']); P.hidRun = 0; }
+    if (blocked(chest.clone()) && blocked(head)) P.hidRun += P.every / 30; else { if (P.hidRun > 0.5) P.hid.push([P.leg, +P.hidRun.toFixed(2), +c.x.toFixed(1), +c.z.toFixed(1), W.inside ? 'in' + W.inside.f : 'out', P.hidBy]); P.hidRun = 0; }
   };
   P.camLegs = {};
   W.onFrame = dt => { P.t += dt; if (P.probe && W.frames % P.every === 0) P.probeNow(); };

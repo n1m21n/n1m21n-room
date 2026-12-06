@@ -23,7 +23,7 @@ export const CAM = {
   vehicle: { dist: 0, pitch: 0.24, side: 0, fov: 58 },    // dist: the vehicle's own (live.camDist)
   sprint: { dist: 0.6, fov: 5 },
   R: 0.22,          // lens radius for the cast (near plane 0.1 at fov 60 is a 0.12 x 0.21 box; this covers it)
-  MIN: 0.6,         // the closest the lens comes to the pivot
+  MIN: 0.3,         // the closest the lens comes to the pivot (a wall right behind him: closer than this the lens would sit in it)
   OUT: 2.2,         // ease-out rate after a pull-in (1/s: ~0.5 s to settle)
   LIFT: 0.25, LIFT_MAX: 0.45,  // rise per metre pulled in, and the most it rises (the aim rises 60% of it: a level look)
   GLIDE: 1.0,       // seconds for the pivot to glide after a jump
@@ -54,6 +54,9 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
     }
     return Math.max(0, t);
   }
+  // is the straight line from a to b (stopping 0.15 m short of b) blocked by a box
+  const los = new THREE.Vector3();
+  function blocks(a, b) { los.copy(b).sub(a); const L = los.length(); if (L < 0.3) return false; los.divideScalar(L); const h = S3.ray(a, los, L - 0.15); return !!h; }
   function step(cam, dt, { pivot, ctx, run, ride, heading = 0, room = null }) {
     const P = CAM[ctx] || CAM.street;
     if (ctx !== ctx0) {                                  // a new context: its framing (the player can drag and zoom after)
@@ -89,7 +92,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
     // shoulder: the lens shifts right; a wall at his side takes the shift in
     let side = cam.side;
     if (side > 0.01) { const t = cast(piv, rt, side + CAM.R, CAM.R * 0.6, up, off); side = Math.max(0, Math.min(side, t - CAM.R)); }
-    sh.copy(piv).addScaledVector(rt, side);
+    sh.copy(piv).addScaledVector(rt, side); cam.sideNow = side;
     // the lens: back along off, pulled in by the first hit, easing out again
     let t = cast(sh, off, cam.dist + CAM.R, CAM.R, rt, up);
     // inside, the lens never leaves the room (glass and doorways have no boxes); while the pivot still glides in through
@@ -112,6 +115,14 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY }) {
     if (camera.position.y < seaY + 0.3) camera.position.y = seaY + 0.3;
     // near plane: anything the cast slipped past pushes the lens out
     for (let k = 0; k < 2 && S3.push(camera.position, 0.14, push); k++) camera.position.set(camera.position.x + push.x, camera.position.y + push.y, camera.position.z + push.z);
+    // last word: he must stay in view. The lift (over a lintel) or the near-plane push (through a thin wall) can put the
+    // lens behind something; then drop the lift and walk the lens in along its line until his head is in sight
+    if (blocks(camera.position, pivot)) {
+      aimUp = 0; let k = cam.hold;
+      for (; k > CAM.MIN; k -= 0.2) { camera.position.copy(sh).addScaledVector(off, k); if (!blocks(camera.position, pivot)) break; }
+      if (k <= CAM.MIN) camera.position.copy(sh).addScaledVector(off, CAM.MIN);
+      cam.hold = Math.max(CAM.MIN, k);
+    }
     d.copy(sh); d.y += aimUp; camera.lookAt(d);
   }
   return { step, cut() { snap = true; }, get gliding() { return glide > 0; } };

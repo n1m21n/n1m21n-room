@@ -457,21 +457,41 @@ function flatRoof(grp, b, F, fin, r) {
   }
 }
 
+// the lid of a closed cell on floor f: the next floor's slab over every unit and the lobby (the ceiling), and over the
+// stair zone the stairwell one floor further up (its walls and flights, so the flight he climbs leads somewhere), capped
+function cellLid(grp, b, f, coreFin, fin) {
+  const y = (f + 1) * b.FH;
+  for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y - SLAB, y, [], fin, SKIN, 0); }   // the skin's band at the slab, all round
+  for (const c of b.cols) {
+    if (c.type === 'core') {
+      const lobby = Math.min(4.2, b.D * 0.42), up = f < b.floors - 1 || b.roofAccess, top = up ? y + b.FH : y;
+      grp.add(at(box(c.x1 - c.x0 + T, SLAB - 0.1, lobby + T, '#E2DCCD', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, b.z1 - lobby / 2 + T / 2));
+      if (up && f + 1 < b.floors) buildCore(grp, b, c, f + 1, false, coreFin);
+      else if (up) for (const s of ['S', 'N']) { const sd = side(b, s), t0 = sd.T(s === 'S' ? c.x0 - T / 2 : c.x1 + T / 2, 0); strip(grp, { ry: sd.ry, P: (t, o) => sd.P(t0 + t, o) }, c.x1 - c.x0 + T, y, top, [], coreFin, T, -T); }
+      if (up) for (const x of [c.x0, c.x1]) grp.add(at(box(T, b.FH + SLAB, b.D, '#E2DCCD', { mat: 'plaster', ink: 0.006 }), x, y + (b.FH - SLAB) / 2, 0));   // the shaft's sides above the units' walls, down through the slab
+      grp.add(at(box(c.x1 - c.x0 + 2 * T, SLAB, b.D - lobby + T, '#E2DCCD', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, top - 0.1 + SLAB / 2, b.z0 + (b.D - lobby) / 2));
+    } else grp.add(at(box(c.x1 - c.x0 + 2 * T, SLAB - 0.1, b.D + 2 * T, '#E2DCCD', { mat: 'concrete', ink: 0.006 }), (c.x0 + c.x1) / 2, y - 0.1 - (SLAB - 0.1) / 2, 0));
+  }
+}
+
 // ---------------------------------------------------------------------------------------------------------- build
 // opts.interiors: 'none' (facade only, for streets) | 'all' | n (floors 0..n with interiors, floor n cut low, nothing above)
+// opts.cell (with interiors: n): floor n is a closed room instead of a cutaway (plan 12 step 2): full walls, the slab
+// above as its ceiling, and the stairwell walled one floor further and capped, so nothing outside shows but through
+// windows and doors
 export function buildBuilding(b, opts = {}) {
   const grp = new THREE.Group(); grp.name = `building:${b.kind}:${b.seed}`;
   const r = rng(childSeed(b.seed, 'build')), F = b.facade;
   const fin = finish(F.kind, F.a, F.b, F.seed), bfin = F.base ? finish(F.base.kind, F.base.a, '#FBF8E8', F.base.seed) : fin;
   const inter = opts.interiors ?? 'none', cutAt = typeof inter === 'number' ? inter : null;
-  const top = cutAt != null ? cutAt : b.floors - 1;
+  const top = cutAt != null ? cutAt : b.floors - 1, cell = cutAt != null && !!opts.cell;
   const coreFin = finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1);
   const night = !!opts.night;
   // plinth
   grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { mat: 'concrete', ink: 0.01 }), 0, -0.3, 0));
   const wl = {};                                                         // Block N: lit windows of the low floors, one soft light per side
   for (let f = 0; f <= top; f++) {
-    const y = f * b.FH, cut = f === cutAt, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
+    const y = f * b.FH, cut = f === cutAt && !cell, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
     // slab under the floor (not over the stair zone)
     if (f > 0) {
       for (const c of b.cols) {
@@ -506,6 +526,7 @@ export function buildBuilding(b, opts = {}) {
       ug.position.set(c.ox, y, c.oz); grp.add(ug);
     }
   }
+  if (cell) cellLid(grp, b, cutAt, coreFin, fin);
   if (cutAt == null) { if ((b.roof || BUILDING_KINDS[b.kind].roof) === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
   if (F.style === 'brutalist' && cutAt == null) brutFront(grp, b, F, fin);
   if (cutAt == null) buildQuirks(grp, b, F, opts);

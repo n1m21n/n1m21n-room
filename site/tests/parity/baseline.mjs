@@ -95,7 +95,7 @@ async function body(ctx, R) {
   await page.close();
   const by = (rows, i) => rows.reduce((m, r) => (m[r[i]] = (m[r[i]] || 0) + 1, m), {});
   R.body = { probes: res.n, frames: res.pen.length, pct: +(100 * res.pen.length / res.n).toFixed(1), byLeg: by(res.pen, 0), byPoint: by(res.pen, 1), worst: res.pen.slice().sort((a, b) => b[2] - a[2]).slice(0, 8), simS: res.simS, wallS: res.wallS, legs: res.legs, ankle: +res.ankle.toFixed(3) };
-  R.camera = { probes: res.camN, lensInside: res.camIn, pct: +(100 * res.camIn / res.camN).toFixed(1), byLeg: res.camLegs, hiddenSpells: res.hid.length, hidden: res.hid.slice(0, 8), hiddenByLeg: by(res.hid, 0) };
+  R.camera = { probes: res.camN, lensInside: res.camIn, pct: +(100 * res.camIn / res.camN).toFixed(1), byLeg: res.camLegs, hiddenSpells: res.hid.length, hidden: res.hid.slice(0, 24), hiddenByLeg: by(res.hid, 0) };
 }
 
 async function landing(ctx, R) {

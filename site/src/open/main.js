@@ -691,7 +691,7 @@ function enter(d, f) {
   dropShop();
   const facade = c.g.children.find(o => o.userData?.lot === lot) || c.g.getObjectByProperty?.('name', `building:${b.kind}:${b.seed}`);
   if (facade) facade.visible = false;
-  const g = buildBuilding(b, { interiors: f, bake: false, shopCols: lot.shops.map(s => s.ci), shopFit: Object.fromEntries(lot.shops.map(s => [s.ci, s.plan])) });
+  const g = buildBuilding(b, { interiors: f, cell: true, bake: false, shopCols: lot.shops.map(s => s.ci), shopFit: Object.fromEntries(lot.shops.map(s => [s.ci, s.plan])) });
   g.position.set(c.p.x + lot.x, 0.15 + (lot.y || 0), c.p.z + lot.z); g.rotation.y = lot.ry; scene.add(g); g.updateMatrixWorld(true);
   // solids: every upright thing on this floor that he could walk into
   const y0 = 0.15 + (lot.y || 0) + f * b.FH, solids = [], bx = new THREE.Box3();
@@ -707,8 +707,13 @@ function enter(d, f) {
   const s = lot.ry ? -1 : 1, rect = [c.p.x + lot.x - lot.w / 2, c.p.z + lot.z - lot.d / 2, c.p.x + lot.x + lot.w / 2, c.p.z + lot.z + lot.d / 2];
   inside = { c, lot, f, g: baked, solids, rect, y0, yg: 0.15 + (lot.y || 0), facade, door: d };
   const door = doorOf(lot);
-  if (f === 0 && !H.inFromStairs) { H.pos.set(c.p.x + door.x, y0, c.p.z + door.z - s * 1.7); H.yaw = s > 0 ? Math.PI : 0; }
-  if (f === 0 && d.shop && !H.inFromStairs) { const sd = shopDoorOf(lot, d.shop), w = toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
+  // entry spot: well inside the door (the lobby's middle, short of the stairs), so the camera behind him has room
+  const inward = Math.max(1.1, Math.min(2.6, (door.core ? Math.min(4.2, b.D * 0.42) : b.D * 0.5) - 1.0));
+  if (f === 0 && !H.inFromStairs) { H.pos.set(c.p.x + door.x, y0, c.p.z + door.z - s * (0.6 + inward)); H.yaw = s > 0 ? Math.PI : 0; }
+  if (f === 0 && d.shop && !H.inFromStairs) {          // as deep as 2.6 m in, stepping back toward the door until he is clear of shelves
+    const sd = shopDoorOf(lot, d.shop), _p = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0 }; let w = null;
+    for (let k = Math.min(2.6, b.D * 0.5); k >= 1.1 && !w; k -= 0.25) { const q = toW(c, lot, sd.bx, sd.front - 0.17 - k); _p.set(q.x, y0 + 0.9, q.z); if (!S3.push(_p, 0.4, _o)) w = q; }
+    w ||= toW(c, lot, sd.bx, sd.front - 1.1); H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
   if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
