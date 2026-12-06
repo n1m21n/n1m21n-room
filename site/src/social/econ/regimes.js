@@ -14,16 +14,16 @@ import { G, GN, NG, gid, CRAFTS, LAND } from './goods.js';
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const LANDS = Object.keys(LAND);
 
-export const REGIME_IDS = ['R1', 'R2', 'R3', 'R3b', 'R4', 'R5', 'R6', 'R7', 'R8'];
+export const REGIME_IDS = ['R1', 'R2', 'R3', 'R3b', 'R4', 'R5', 'R6', 'R7', 'R8', 'R9'];
 
 export function createRegime(E, opts = {}) {
   const id = opts.regime;
   if (!id || id === 'R0') return null;
 
-  const baseId = id === 'R7' ? (opts.baseRegime || 'R2') : id;
+  const baseId = id === 'R7' ? (opts.baseRegime || 'R2') : id === 'R9' ? 'R3' : id;
   const moneyGood = opts.moneyGood ?? gid.salt;
   const creditLimit = opts.creditLimit ?? 120;
-  const interestRate = id === 'R3b' ? 0 : (opts.interestRate ?? 0.05);
+  const interestRate = id === 'R3b' ? 0 : id === 'R9' ? 0.02 : (opts.interestRate ?? 0.05);
   const initialBal = id === 'R3b' ? 0 : (opts.initialBal ?? 100);
   const taxRate = opts.taxRate ?? 0.08;
   const monitorP = opts.monitorP ?? 0.25;
@@ -43,6 +43,8 @@ export function createRegime(E, opts = {}) {
     noiseLevel,
     ledgerSupply: 0,
     outsideBal: 0,
+    defaults: 0,
+    lastYearDefaults: 0,
     fines: 0,
     gifts: 0,
     taxMoved: 0,
@@ -69,6 +71,7 @@ export function createRegime(E, opts = {}) {
       if (baseId === 'R3' || baseId === 'R3b') {
         const init = founder ? initialBal : 0;
         H.bal = init;
+        H.trust = 1.0;
         state.ledgerSupply += init;
       }
       if (id === 'R4') {
@@ -129,7 +132,9 @@ export function createRegime(E, opts = {}) {
     },
 
     onYearEnd(E, T) {
-      if (baseId === 'R3' && state.interestRate > 0) {
+      if (id === 'R9') {
+        applyEmergentBanking(E, state);
+      } else if (baseId === 'R3' && state.interestRate > 0) {
         applyInterest(E, state);
       }
       if (id === 'R7') {
@@ -323,15 +328,17 @@ function ledgerTrade(E, A, B, P, Q, state, { topWant, spareOf, val, updateLvl, c
   if (ra <= rb) { B.b[y] = Math.max(E.lo[y], E.cost[y] * REST_V * B.lvl, B.b[y] * (1 - PRICE_STEP)); updateLvl(E, B); return false; }
   const p = (ra + rb) / 2;
 
-  const creditAvail = (A.bal || 0) + state.creditLimit;
+  const limA = state.id === 'R9' ? Math.round(40 + (A.house ? 80 : 0) + (A.trust || 1) * 40) : state.creditLimit;
+  const creditAvail = (A.bal || 0) + limA;
   if (creditAvail < Math.max(1, Math.round(p))) return false;
   let qy = Math.min(sB, need, Math.floor(creditAvail / Math.max(1e-6, p)));
   if (qy < 1) return false;
   const pay = Math.max(1, Math.round(qy * p));
-  if ((A.bal || 0) - pay < -state.creditLimit) return false;
+  if ((A.bal || 0) - pay < -limA) return false;
 
   A.s[y] += qy; B.s[y] -= qy;
   A.bal -= pay; B.bal += pay;
+  if (state.id === 'R9') { A.trust = Math.min(2, (A.trust || 1) + 0.01); B.trust = Math.min(2, (B.trust || 1) + 0.01); }
   A.b[y] = clamp(A.b[y] + BELIEF_PULL * (p - A.b[y]), E.lo[y], E.hi[y]);
   B.b[y] = clamp(B.b[y] + BELIEF_PULL * (p - B.b[y]), E.lo[y], E.hi[y]);
   if (spareOf(B, y) <= 0) B.b[y] = Math.min(E.hi[y], B.b[y] * (1 + PRICE_STEP));
@@ -377,6 +384,48 @@ function applyInterest(E, state) {
   } else if (collected > 0) {
     state.ledgerSupply -= collected; // no creditors to receive it
   }
+}
+
+// R9: Endogenous interest rate from liquidity utilization + defaults, collateralized credit, and bank reserve stress
+function applyEmergentBanking(E, state) {
+  let deposits = 0, loans = 0, yearDefaults = 0;
+  for (const H of E.H.values()) {
+    if (H.bal > 0) deposits += H.bal;
+    else if (H.bal < 0) loans += -H.bal;
+  }
+  const util = loans / Math.max(1, deposits);
+  const defRate = (state.lastYearDefaults || 0) / Math.max(1, E.H.size);
+  state.interestRate = Math.max(0, Math.min(0.25, 0.01 + 0.14 * util + 0.5 * defRate));
+
+  applyInterest(E, state);
+
+  const creditors = [...E.H.values()].filter(H => H.bal > 0).sort((a, b) => b.bal - a.bal);
+  for (const H of E.H.values()) {
+    const lim = Math.round(40 + (H.house ? 80 : 0) + (H.trust || 1) * 40);
+    if (H.bal < -lim * 1.15) {
+      yearDefaults++;
+      state.defaults++;
+      const writeOff = Math.floor((-H.bal - lim) * 0.6);
+      if (writeOff > 0 && creditors.length) {
+        const c0 = creditors[0];
+        const absorb = Math.min(c0.bal, writeOff);
+        c0.bal -= absorb;
+        H.bal += absorb;
+      }
+      if (creditors.length) {
+        const c0 = creditors[0];
+        for (let g = 4; g < 20; g++) {
+          const sp = Math.max(0, H.s[g] - H.t[g]);
+          const seize = Math.floor(sp * 0.2);
+          if (seize > 0) { H.s[g] -= seize; c0.s[g] += seize; }
+        }
+      }
+      H.trust = Math.max(0.2, (H.trust || 1) * 0.5);
+    } else if (H.bal >= 0) {
+      H.trust = Math.min(2, (H.trust || 1) + 0.05);
+    }
+  }
+  state.lastYearDefaults = yearDefaults;
 }
 
 // ------------------------------------------------------------------------------------------------ R4: Gift Economy

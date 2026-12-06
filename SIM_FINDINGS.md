@@ -86,3 +86,13 @@ All 40 coupled 60-year runs (Spiral Town 48k + Economy + City Services + Politic
 | `R8 co-op` | 0.556 | 0.059 | 2,491 | 0.0 | 3.4 | 0.76 | 0.120 | 0.079 | `0.27` vs `0.69` | 5/5 |
 
 - **Highlights:** `R7 (Tax+UBI)` hit the highest trade volume (`2,912` deals) with `0` protests/turnovers and `0.046` hunger; `R5 (Commons)` caused `27.6` protests, `24.2` turnovers, legitimacy collapse (`0.40`), and inverted spatial stress (`0.55` inner vs `0.19` outer); `R3 (5% interest)` caused `9.6` turnovers vs `3.0` in interest-free `R3b`.
+
+## 9. Emergent Banking, Collateral & Endogenous Interest (`R9` vs `R3` vs `R3b`, 5 coupled seeds)
+| Regime | Mass | Gini | Hunger | Deals | Protests | Turnovers | Legitimacy | Inner vs Outer Stress |
+|---|---|---|---|---|---|---|---|---|
+| `R3` fixed (5%) | OK | 0.347 | 0.069 | 1,258 | 0.0 | 9.6 | 0.74 | `0.35` vs `0.65` |
+| `R3b` mutual credit (0%) | OK | 0.341 | 0.069 | 1,816 | 0.2 | 3.0 | 0.71 | `0.28` vs `0.69` |
+| `R9` emergent bank | OK | 0.548 | 0.068 | 642 | 0.0 | 15.4 | 0.56 | `0.36` vs `0.61` |
+| `R9` drought+epi (2000) | OK | 0.566 | 0.068 | 653 | 2.0 | 14.2 | 0.66 | `0.36` vs `0.64` |
+
+- **Emergent Banking Finding:** Replacing fixed 5% interest and flat credit limits with **collateralized credit (`house` + `trust`), endogenous supply/demand interest rates, and default/seizure** caused inequality (`gini`) to jump from `0.347` to `0.548`, cut market deals in half (`1,258 → 642`), and spiked leadership turnovers to `15.4` (dropping legitimacy to `0.56`), because property-owning households could borrow freely while un-housed frontier families hit tight credit ceilings.
