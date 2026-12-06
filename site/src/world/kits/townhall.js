@@ -119,7 +119,7 @@ function chalkTex() {
 }
 
 export function buildTownHall(seed, { lod = 'full' } = {}) {
-  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], pics = [], lights = [], rooms = [];
+  const r = rng(childSeed(seed, 'townhall')), solid = new THREE.Group(), inside = new THREE.Group(), glow = new THREE.Group(), seats = [], house = [], pics = [], lights = [], rooms = [];
   let tgt = solid;                                                      // where the builders put parts: the shell, then (near) the furnishings
   const tone = r.pick(['#BDB8AE', '#C4BEB2', '#B6B2AA']), conc = memo(seed + 'c', () => concreteTex(rng(childSeed(seed, 'thconc')), tone)), CT = 2;
   const brickA = r.pick(['#A9573A', '#B5643F', '#9E5236']), brick = finish('brick', brickA, '#D9CBB4', childSeed(seed, 'thbrick') % 1000);
@@ -308,6 +308,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
           S(0.44, 0.5, 0.07, '#9E2B2E', x, y + 0.68, B0 + 0.085, { mat: 'fabric', ink: 0.003 });               // the back
           S(0.44, 0.12, 0.44, '#A8302F', x, y + 0.38, B0 + 0.34, { mat: 'fabric', ink: 0.003 }).userData.noStep = true;   // the cushion
           if (k === 0 || i === 0 || i === n - 1) seats.push([x, y, B0 + 0.34, 0]);
+          house.push([x, y, B0 + 0.34, 0, x0 - 0.6 > -XI + 0.3 && (i < n / 2 || x0 + w + 0.6 > XI - 0.3) ? x0 - 0.6 : x0 + w + 0.6, -10.2]);   // every seat, for the audience (world/occupancy.js): [x, y, z, face, its aisle's x, the aisle's top z]
         }
         for (let i = 0; i <= n; i++) {                                                                        // arms; the row ends are full standards
           const end = i === 0 || i === n, m = end ? S(0.06, 0.7, 0.55, '#6B4A2E', x0 + SW * i, y + 0.35, B0 + 0.3, { mat: 'wood', ink: 0.004 })
@@ -448,6 +449,7 @@ export function buildTownHall(seed, { lod = 'full' } = {}) {
     { a: 'school_lobby', b: 'school_corridor', at: [-13.4, PL + 1.05, -11.6], w: 1.8 },
   ];
   solid.userData.rooms = rooms; solid.userData.portals = portals;
+  solid.userData.facility = 'town hall'; solid.userData.house = house;   // S5 people: which plan facility, and the house's seats (world/occupancy.js)
   return { solid, inside, glow, seats };
 }
 
