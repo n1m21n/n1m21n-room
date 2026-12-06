@@ -1,0 +1,61 @@
+// The town's acoustic spaces (research/open-world/18-room-acoustics.md, pillar 5): each one's real size and surfaces,
+// the reverb time the solver gives (src/world/acoustics.js), and the reference range it must land in. Kits declare
+// their rooms by these names (userData.rooms = [{ space, box }]); lot interiors and streets are made by the functions
+// below from their own sizes. tests/acoustics.mjs checks every entry.
+//
+// Sizes come from the kits (the town hall: src/world/kits/townhall.js) and the building cards. When a room came out
+// too live with the materials it had, the materials were changed in the kit too (look and sound together): the
+// school rooms got soft-board ceilings, the house a perforated panel back wall (its ceiling stays plaster: it
+// throws sound down to the back seats).
+
+const SEAT_AREA = 19 * 0.85 * (30 * 0.5 + 2 * 0.25);   // 19 rows x 0.85 m, 30 seats of 0.5 m + half an aisle each side
+
+export const SPACES = [
+  // ---- the town hall
+  { name: 'hall_house', target: [1.0, 1.5], ref: 'NRC CBD-92: chamber and solo music 1.0-1.5 s',
+    room: { w: 21.7, d: 20, h: 10, floor: 'carpet', ceiling: 'plaster',
+      walls: [{ mat: 'wood_panel', area: 2 * 19.7 * 3.2 }, { mat: 'perforated', area: 21.7 * 6 }, { mat: 'curtain', area: 12 * 7 }, { mat: 'open', area: 2 * 1.6 * 2.4 }], walls0: 'plaster',
+      extra: [{ mat: 'seats_empty', area: SEAT_AREA, on: 'carpet' }] } },
+  { name: 'hall_house_full', target: [1.0, 1.4], ref: 'CBD-92: speech about 1 s or less; music 1.0-1.5 s',
+    room: { w: 21.7, d: 20, h: 10, floor: 'carpet', ceiling: 'plaster',
+      walls: [{ mat: 'wood_panel', area: 2 * 19.7 * 3.2 }, { mat: 'perforated', area: 21.7 * 6 }, { mat: 'curtain', area: 12 * 7 }, { mat: 'open', area: 2 * 1.6 * 2.4 }], walls0: 'plaster',
+      extra: [{ mat: 'seats_full', area: SEAT_AREA, on: 'carpet' }] } },
+  { name: 'hall_stage', target: [0.8, 1.6], ref: 'a stage house hung with legs, borders and a cyclorama',
+    room: { w: 23.4, d: 11.4, h: 16, floor: 'wood_floor', ceiling: 'open_grid',
+      walls: [{ mat: 'curtain', area: 2 * 8 * 7 + 16 * 7 + 12 * 1 }, { mat: 'open', area: 12 * 7 }], walls0: 'concrete' } },
+  { name: 'hall_foyer', target: [1.5, 3.0], ref: 'a hard lobby: terrazzo, glass, plaster (absorption tables)',
+    room: { w: 21.7, d: 5.4, h: 5, floor: 'terrazzo', ceiling: 'concrete',
+      walls: [{ mat: 'glass', area: 21.7 * 5 - 3 * 1.8 * 2.4 }, { mat: 'open', area: 3 * 1.8 * 2.4 + 2 * 1.6 * 2.4 }], walls0: 'plaster' } },
+  { name: 'school_practice', target: [0.6, 0.9], ref: 'ANSI/ASA S12.60: classrooms under 283 m3 at most 0.6 s',
+    room: { w: 9.3, d: 7, h: 3.475, floor: 'cement', ceiling: 'softboard',
+      walls: [{ mat: 'brick', area: 7 * 3.475 - 2 * 2.4 }, { mat: 'glass', area: 2 * 2.4 }], walls0: 'plaster',
+      extra: [{ mat: 'durrie', area: 18, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+  { name: 'school_dance', target: [0.6, 0.9], ref: 'ANSI/ASA S12.60; a sprung teak floor and a mirror wall',
+    room: { w: 9.3, d: 5.6, h: 3.475, floor: 'wood_floor', ceiling: 'softboard',
+      walls: [{ mat: 'glass', area: 5 * 2.2 + 2 * 2.4 }], walls0: 'plaster' } },
+  { name: 'school_office', target: [0.4, 0.8], ref: 'small offices: furnished rooms about 0.5 s',
+    room: { w: 5.7, d: 2.8, h: 3.475, floor: 'cement', ceiling: 'softboard', walls0: 'plaster',
+      extra: [{ mat: 'furniture', area: 4, on: 'cement' }, { mat: 'shelves', area: 3, on: 'cement' }] } },
+  // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
+  // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
+  // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
+  { name: 'home', target: [0.4, 0.8], ref: 'furnished 0.44-0.48 s, unfurnished 1.11 s (Korean apartments, 2015)',
+    room: { w: 4, d: 4, h: 3, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'curtain', area: 2 * 2.2 }, { mat: 'glass', area: 0.6 }, { mat: 'cloth_light', area: 4 }],   // two curtained windows, clothes on hooks
+      extra: [{ mat: 'upholstered', area: 2 * 1.8 + 1.8 + 1.2, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 4, on: 'cement' }] } },
+  { name: 'shop', target: [0.5, 0.9], ref: 'small shops: goods on shelves absorb',
+    room: { w: 4.5, d: 8, h: 3.5, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 3 * 2.6 }], extra: [{ mat: 'shelves', area: 36, on: 'tile' }, { mat: 'jute', area: 6, on: 'tile' }] } },
+  // ---- open spaces: the image series off the facades, the tail from the street's own Eyring estimate
+  { name: 'gali', target: [0.3, 1.2], echoMs: 2 * 3 / 343 * 1000, ref: 'two walls 3 m apart: flutter every 17 ms', open: { left: 1.5, right: 1.5, height: 8, wall: 'plaster', ground: 'cement', length: 30 } },
+  { name: 'main_street', target: [0.4, 1.6], echoMs: 2 * 9 / 343 * 1000, ref: 'facades 18 m apart: a 52 ms slap', open: { left: 9, right: 9, height: 10, wall: 'plaster', ground: 'asphalt', length: 40 } },
+  { name: 'square', target: [0.12, 0.5], echoMs: 2 * 60 / 343 * 1000, ref: 'the hall front 60 m off: an echo at 0.35 s', open: { left: Infinity, right: 60, height: 16, wall: 'concrete', ground: 'paving' } },
+  { name: 'fields', target: [0.1, 0.2], echoMs: 0, ref: 'open ground: only the ground bounce', open: { left: Infinity, right: Infinity, height: 0, wall: 'plaster', ground: 'grass' } },
+];
+export const SPACE = Object.fromEntries(SPACES.map(s => [s.name, s]));
+
+// a lot's interior room, from its own size and what it holds (the interior builder knows both)
+export function roomFor(kind, w, d, h = 3) {
+  const base = SPACE[kind === 'shop' ? 'shop' : 'home'].room, k = (w * d) / (base.w * base.d);
+  return { ...base, w, d, h, walls: base.walls?.map(p => ({ ...p, area: p.area * Math.sqrt(k) })), extra: base.extra?.map(e => ({ ...e, area: e.area * k })) };
+}
