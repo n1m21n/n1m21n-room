@@ -29,6 +29,9 @@ import { rig, MOVES } from './rig.js';
 import { makeAudio } from './audio.js';
 import { lightsOf, pickLights } from './lights.js';
 import { makeLife } from './life.js';
+import { makeMindLOD } from './lod.js';
+import { makeSimCore } from '../sim/core.js';
+import { makeThoughtBank } from '../sim/thought_bank.js';
 
 const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
@@ -58,6 +61,9 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
+const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
+const mindLOD = makeMindLOD({ seed: WORLD, pop: Math.max(300, TOWN.people.length) });
+const thoughtBank = makeThoughtBank({ seed: WORLD });
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -655,8 +661,23 @@ function walkStep(dt) {
   const vmax = H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6;
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
-  const p = H.pos.clone().addScaledVector(new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw)), H.speed * dt);
-  if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z));
+  const stepDist = H.speed * dt;
+  const nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
+  const p = H.pos.clone();
+  const dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
+  for (let k = 0; k < nSteps; k++) {
+    p.addScaledVector(dirVec, stepDist / nSteps);
+    if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z));
+  }
+  if (!inside && !H.swim) {
+    const g0 = groundAt(WORLD, H.pos.x, H.pos.z), g1 = groundAt(WORLD, p.x, p.z);
+    if (g1 > g0 + 0.05) {
+      const gx = (groundAt(WORLD, p.x + 0.25, p.z) - groundAt(WORLD, p.x - 0.25, p.z)) / 0.5;
+      const gz = (groundAt(WORLD, p.x, p.z + 0.25) - groundAt(WORLD, p.x, p.z - 0.25)) / 0.5;
+      const ny = 1 / Math.sqrt(1 + gx * gx + gz * gz);
+      if (ny < 0.707) { p.x = H.pos.x; p.z = H.pos.z; }
+    }
+  }
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
     const [x0, z0, x1, z1] = inside.rect;
@@ -675,7 +696,8 @@ function walkStep(dt) {
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
-  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : 2.4 + H.speed * 1.7); H.moveT += dt;
+  H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : H.speed > 0.05 ? H.speed / 0.55 * Math.PI : 1.2); H.moveT += dt;
+  const prevPose = R.snap();
   if (!H.onGround) R.jump(THREE.MathUtils.clamp(0.5 + H.vy * 0.15, 0, 1));
   else if (H.swim) R.swim(H.ph);
   else if (H.crawl) R.crawl(H.ph, Math.min(1, H.speed / 0.5));
@@ -686,6 +708,8 @@ function walkStep(dt) {
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
   } else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
+  const poseId = !H.onGround ? 'jump' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move || 'walk';
+  R.smooth(prevPose, poseId, dt);
   return { moving, run };
 }
 let idleT = 0;
@@ -870,6 +894,11 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  const activeAgents = [];
+  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); activeAgents.push({ id: n.pid % mindLOD.pop, x: _v.x, z: _v.z, place: c.p.zone || 'street' }); }
+  }
+  if (activeAgents.length) mindLOD.step({ x: focus.x, z: focus.z, simMin: day * 1440 + hour * 60, dt, agents: activeAgents });
   if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
@@ -927,7 +956,7 @@ async function boot() {
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
   sound: () => audio.report(),
-  ready: false, H, life, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, H, life, heroCore, mindLOD, thoughtBank, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },

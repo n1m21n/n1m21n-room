@@ -9,8 +9,22 @@ export function rig(bones, root, h = 1) {
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
   const rest = () => { for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest); root.position.y = 0; };
   const both = (f) => { f('L', 1); f('R', -1); };
+  let lastPoseId = null, blendT = 1;
+  const prevQ = {};
+  const snap = () => {
+    for (const [k, b] of Object.entries(bones)) if (b) (prevQ[k] ||= new THREE.Quaternion()).copy(b.quaternion);
+    return prevQ;
+  };
+  const smooth = (fromQ, poseId, dt) => {
+    if (lastPoseId && lastPoseId !== poseId) blendT = 0;
+    lastPoseId = poseId;
+    if (blendT >= 1) return;
+    blendT = Math.min(1, blendT + dt / 0.18);
+    const a = blendT * blendT * (3 - 2 * blendT);
+    for (const [k, b] of Object.entries(bones)) if (b && fromQ[k]) b.quaternion.slerpQuaternions(fromQ[k], b.quaternion, a);
+  };
   const R = {
-    set, more, rest,
+    set, more, rest, snap, smooth,
     // walk (amp <= 1) and run (amp up to 1.8: longer stride, more arm, forward lean)
     walk(ph, amp = 1) {
       const s = Math.sin(ph), c = Math.cos(ph), run = Math.max(0, amp - 1), a = Math.min(1, amp), A = 0.5 * a + 0.25 * run;
