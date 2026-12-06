@@ -9,11 +9,11 @@
 - `node tests/hours-world.mjs` 24/24 (grey box: parts and lamp gates at 03, 10, 19, show night, monsoon, fire alarm)
 - `node tests/gate.mjs` still runs (town hall 17/51, unchanged)
 
-## In progress
-- Stills: `node tests/hours-stills.mjs http://localhost:5247` -> `build-cache/review/hours/` (waiting for the one Chrome slot).
+## Stills (done)
+- `node tests/hours-stills.mjs <url>` -> `build-cache/review/hours/` 7 stills + states.json: 03:00 shut + watchman, 10:00 open, 19:00 music school (foyer shut), Fri 20:30 show bulbs + lit foyer, July 10:00 wet. States match the tables.
 
 ## Next
-- Hand-over note in the shared notes folder; report.
+- Hand-over note: side-session-notes/.../s4-hours.md (done).
 - Gate (integrator, gate.mjs not touched here): pillar 8 can jump the clock with stateAt/nextEvent/eventKindsOf and check declared state parts; pillar 15 can test closed, night watch, closing (last 15 min), fire alarm evacuation.
 
 ## Caveats
