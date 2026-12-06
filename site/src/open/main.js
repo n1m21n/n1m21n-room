@@ -162,6 +162,7 @@ function setSky() {
 shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 // plan 13 air (look.js air()) does the near layers; the far wall only hides the edge of the built ring. ?noair: the old haze
 const AIR_ON = Q.has('noair') ? 0 : 1;
+shared.uAirKeep.value = Q.has('nokeep') ? 0 : 0.4;   // far things keep a faint shape through the haze (look.js air)
 // plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
 const SUN_SPREAD = Q.has('nopcss') ? 0 : 0.04;
 const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)

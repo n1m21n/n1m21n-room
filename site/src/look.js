@@ -47,7 +47,7 @@ export const shared = {
   // metre up, w on (0 indoors); uAirSun the sun's colour seen through the air (the sky's glow, so far faces meet the sky)
   uAir: { value: new THREE.Vector4(0, 0, 0.2, 0) },
   uWet: { value: 0 }, uSurf: { value: 1 }, uRefl: { value: 1 },   // plan 13 step 4: how wet the open world is (main.js weather: rain wets in ~40 s, dries in 4 min); step 6 reflections (?norefl)
-  uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
+  uAirKeep: { value: 0.25 }, uAirY: { value: 0 }, uAirSun: { value: new THREE.Color(0, 0, 0) }, uHazeCol: { value: new THREE.Color('#F7D3C8') }, uHazeNear: { value: 60 }, uHazeFar: { value: 220 }, uCam: { value: new THREE.Vector3() },            // defaults: a face (man.js, crowd.js) brings its own pair
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -229,7 +229,7 @@ export const toonFrag = /* glsl */`
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight; uniform float uSoft;
   uniform vec3 uSunCol; uniform vec3 uSkyCol; uniform float uHemi;
   uniform float uHaze; uniform vec3 uHazeCol; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam;
-  uniform float uWet; uniform float uSurf; uniform float uRefl; uniform vec4 uAir; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
+  uniform float uWet; uniform float uSurf; uniform float uRefl; uniform vec4 uAir; uniform float uAirKeep; uniform float uAirY; uniform vec3 uAirSun; uniform vec3 uSun;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uReal; uniform float uGroundY; uniform float uTime;
@@ -302,7 +302,11 @@ export const toonFrag = /* glsl */`
     vec3 T = exp(-(d * uAir.x * vec3(0.5, 0.72, 1.0) + fog) * uAir.w);
     float s = max(dot(v / max(d, 1e-3), normalize(uSun)), 0.0);
     vec3 inC = uHazeCol + uAirSun * (pow(s, 24.0) * 0.35 + pow(s, 6.0) * 0.12);
-    return mix(c * T + inC * (1.0 - T), uHazeCol, uHaze * smoothstep(uHazeNear, uHazeFar, d));
+    // owner pick 2026-12-06: far things never vanish into the haze; at least uAirKeep of their own light stays (a faint
+    // shape), handed back to the haze only near the edge of the built ring, which must still not show
+    float wall = uHaze * smoothstep(uHazeNear, uHazeFar, d), keep = uAirKeep * (1.0 - smoothstep(uHazeFar * 0.72, uHazeFar, d));
+    vec3 Tt = max(T * (1.0 - wall), vec3(keep));
+    return c * Tt + mix(inC, uHazeCol, wall) * (1.0 - Tt);
   }
   vec3 probeGain(vec3 w, vec3 n){
     if (uPrP.w <= 0.0) return vec3(1.0);
@@ -494,9 +498,10 @@ export const hullFrag = /* glsl */`${cutGLSL}
   void main(){ if (cut()) discard; gl_FragColor = vec4(1.0); }`;
 // addInk's hulls (hullVert) also thin out into the open world's haze, dithered, so far lines don't stay black on the sky
 const hullHazeFrag = /* glsl */`${cutGLSL}
-  uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; uniform vec4 uAir; varying vec3 vHW;
+  uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; uniform vec4 uAir; uniform float uAirKeep; varying vec3 vHW;
   void main(){ if (cut()) discard;
     float dh = distance(vHW, uCam), hz = max(uHaze * smoothstep(uHazeNear, uHazeFar * 0.8, dh), 1.0 - exp(-dh * uAir.x * 0.85 * uAir.w));
+    hz = min(hz, 1.0 - uAirKeep * (1.0 - smoothstep(uHazeFar * 0.6, uHazeFar * 0.8, dh)));   // far outlines stay faint, not gone
     if (hz > 0.0 && fract(dot(floor(gl_FragCoord.xy), vec2(0.5, 0.25)) + fract(gl_FragCoord.y * 0.37)) < hz) discard;
     gl_FragColor = vec4(1.0); }`;
 
@@ -565,7 +570,7 @@ export function addInk(mesh, width = 0.012, { live = false, hull: given = null }
   let g = mesh.geometry;
   if (given) g = given; else if (!live) g = hullGeometry(g);
   const m = new THREE.ShaderMaterial({
-    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam, uAir: shared.uAir },
+    uniforms: { uW: { value: width }, uBoil: shared.uBoil, uCut: { value: 0 }, uHaze: shared.uHaze, uHazeNear: shared.uHazeNear, uHazeFar: shared.uHazeFar, uCam: shared.uCam, uAir: shared.uAir, uAirKeep: shared.uAirKeep },
     vertexShader: hullVert, fragmentShader: hullHazeFrag, side: THREE.BackSide,
   });
   let hull;
