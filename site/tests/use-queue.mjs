@@ -66,7 +66,7 @@ const ctx = { who: HERO, simMin: at(MON, 11), have, queues: { 'po1/c1': q } };
 ok(checkUse(pBuy, ctx).ok, 'open on a Monday at 11:00');
 let r = checkUse(pWork, ctx); ok(!r.ok && r.why === 'staff', 'refusal: staff only');
 ok(checkUse(pWork, { ...ctx, staff: true }).ok, 'staff may use it');
-r = checkUse(pBuy, { ...ctx, simMin: at(MON, 8, 30) }); ok(!r.ok && r.why === 'closed' && /10:00/.test(r.short), `refusal: closed (${r.short})`);
+r = checkUse(pBuy, { ...ctx, simMin: at(MON, 8, 30) }); ok(!r.ok && r.why === 'closed' && /opens \d\d:\d\d/.test(r.short), `refusal: closed (${r.short})`);
 r = checkUse(pBuy, { ...ctx, simMin: at(6, 11) }); ok(!r.ok && r.why === 'closed', `closed on Sunday (${r.short})`);
 r = checkUse(pBuy, { ...ctx, simMin: at(MON, 18) }); ok(!r.ok && /tomorrow/.test(r.short), `after hours: ${r.short}`);
 q.join('x'); q.join('y'); r = checkUse(pBuy, ctx); ok(!r.ok && r.why === 'full', 'refusal: the line is full');

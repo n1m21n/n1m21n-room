@@ -24,6 +24,21 @@
 import * as THREE from 'three';
 import { DOCS } from './items.js';
 import { stateAt as stubState, hoursFor as stubHours } from './hours_stub.js';
+import { stateAt as s4At, nextChange as s4Next, simMinOf } from '../world/hours.js';
+
+// S4's hours (world/hours.js) in S2's terms: S2 counts minutes from day 0 (a Monday), S4 from 1966 on its own calendar.
+// The year is the town's (setUseYear); a type S4 doesn't know falls back to the stand-in
+let useYear = 1990;
+export function setUseYear(y) { if (y) useYear = y; }
+const toS4 = t => { const d = Math.floor(t / 1440); return simMinOf(useYear, ((d % 365) + 365) % 365, (t - d * 1440) / 60); };
+const fac = f => typeof f === 'string' ? f : f.type ? { ...f, name: f.type } : f;
+export function realState(f, t) { try { return s4At(fac(f), toS4(t)); } catch { return stubState(f, t); } }
+function reopens(f, t) {   // 'opens 10:00' / 'opens tomorrow 10:00' / 'closed today', from S4's next change
+  let m; try { m = s4Next(fac(f), toS4(t)); } catch { return null; }
+  if (m == null) return 'closed today';
+  const at = t + m, sameDay = Math.floor(at / 1440) === Math.floor(t / 1440);
+  return sameDay ? `opens ${hhmm(at % 1440)}` : Math.floor(at / 1440) === Math.floor(t / 1440) + 1 ? `opens tomorrow ${hhmm(at % 1440)}` : 'closed today';
+}
 
 // what each verb says on the prompt, the pose it borrows from acts.js (the room's act table: the same shapes, played on
 // the open world's rig), where the hands go in the point's frame (+z toward the thing, y up from the floor; null = free),
@@ -80,13 +95,13 @@ const needList = p => (p.needs ? (Array.isArray(p.needs) ? p.needs : [p.needs]) 
 // ctx: { who, staff, simMin, have(id) -> n, queues: { id: queue }, stateAt?, hoursFor? }
 // Refusals in the order a person meets them: the door is staff only, the place is shut, there is no room, he lacks a paper.
 export function checkUse(p, ctx = {}) {
-  const who = ctx.who ?? 'hero', stateAt = ctx.stateAt || stubState, hoursFor = ctx.hoursFor || stubHours;
+  const who = ctx.who ?? 'hero', stateAt = ctx.stateAt || realState, hoursFor = ctx.hoursFor || stubHours;
   if (p.staffOnly && !ctx.staff) return { ok: false, why: 'staff', short: 'staff only', say: 'Sorry, staff only back here.' };
   if (p.facility && ctx.simMin != null) {
     const st = stateAt(p.facility, ctx.simMin);
     if (!st.open) {
       const h = hoursFor(p.facility.type || p.facility), wd = Math.floor(ctx.simMin / 1440) % 7, m = ctx.simMin % 1440;
-      const later = h.days[wd] && m < h.open ? `opens ${hhmm(h.open)}` : h.days[(wd + 1) % 7] ? `opens tomorrow ${hhmm(h.open)}` : 'closed today';
+      const later = (!ctx.stateAt && reopens(p.facility, ctx.simMin)) || (h.days[wd] && m < h.open ? `opens ${hhmm(h.open)}` : h.days[(wd + 1) % 7] ? `opens tomorrow ${hhmm(h.open)}` : 'closed today');
       return { ok: false, why: 'closed', short: `closed · ${later}`, say: `We're closed. ${later[0].toUpperCase()}${later.slice(1)}.` };
     }
   }
@@ -130,7 +145,11 @@ export function makeUser({ R, hero, bones = null }) {
   };
   return {
     get active() { return cur; },
-    start(p) { cur = { p, t: 0, out: 0 }; return true; },
+    start(p) {
+      cur = { p, t: 0, out: 0 };
+      if (typeof dispatchEvent === 'function' && typeof CustomEvent === 'function') dispatchEvent(new CustomEvent('world:use', { detail: { verb: p.kind, x: p.pos?.x, y: p.pos?.y, z: p.pos?.z } }));   // S6 plays its foley
+      return true;
+    },
     stop() { if (cur) cur.out = cur.out || 0.001; },
     // dt seconds; call after the base pose (stand / walk / seated) is laid down
     tick(dt) {
@@ -173,7 +192,8 @@ export function makeUser({ R, hero, bones = null }) {
 // ui.js draws the desktop prompt as <span>s with a key; mountUse makes each one clickable (the touch form is ui.js's own
 // 48 px buttons). Also the evidence the gate reads: describeUse(points) -> one row per use point.
 let mounted = false;
-export function mountUse() {
+export function mountUse({ year } = {}) {
+  setUseYear(year);
   if (mounted || typeof document === 'undefined') return; mounted = true;
   const st = document.createElement('style');
   // on a phone the prompt rises over the stick and the moves button (a refusal's words are longer than "go in")
