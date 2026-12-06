@@ -1,0 +1,8 @@
+# a rubber stamp: onto the ink pad, then a firm thump onto paper on a wooden counter
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+t2 = 0.32 + 0.06 * k
+e1 = if(lt > 0.0, exp(0.0 - lt * 55.0), 0.0)
+e2 = if(lt > t2, exp(0.0 - (lt - t2) * 30.0), 0.0)
+body = sin(6.283185 * (95.0 + 10.0 * k) * tt) + 0.5 * sin(6.283185 * 210.0 * tt)
+out = (a * 1.2 + body * 0.25) * e1 * 0.45 + (a * 1.6 + body * 0.6) * e2

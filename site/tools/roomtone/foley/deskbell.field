@@ -1,0 +1,9 @@
+# a counter service bell: one ding (two in the last take)
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+e1 = if(lt > 0.0, exp(0.0 - lt * 3.5), 0.0)
+t2 = 0.22
+e2 = if(k > 1.5, if(lt > t2, exp(0.0 - (lt - t2) * 3.5), 0.0), 0.0)
+ring = sin(6.283185 * 2350.0 * tt) + 0.45 * sin(6.283185 * 5920.0 * tt) + 0.25 * sin(6.283185 * 7010.0 * tt) + 0.2 * sin(6.283185 * 4680.0 * tt)
+strike = (w - a) * if(lt < 0.01, 1.0, 0.0)
+out = ring * (e1 + e2 * 0.8) * 0.3 + strike * 0.3

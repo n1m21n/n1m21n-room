@@ -1,0 +1,14 @@
+# a small office: one slow fan, tube-light buzz, a wall clock ticking (tick, tock)
+state float p1 = 0
+state float ph = 0
+band = a - b
+p1 = (p1 + 12.5 / sr) % 1.0
+am = 0.6 + 0.3 * sin(6.283185 * p1)
+ph = (ph + 50.0 / sr) % 1.0
+z = sin(12.56637 * ph)
+buzz = z * z * z * z * z * z * z * 0.008
+ft = tt - floor(tt)
+k = floor(tt) % 2
+env = exp(0.0 - ft * 900.0)
+tick = (w - a) * env * if(k > 0.5, 0.22, 0.15)
+out = band * am * 0.5 + b * 0.15 + buzz + tick

@@ -1,0 +1,12 @@
+# a lock-up: a tube light buzzing and flickering, a slow drip, concrete quiet
+state float ph = 0
+state float de = 0
+state float dp = 0
+ph = (ph + 50.0 / sr) % 1.0
+z = sin(12.56637 * ph)
+fl = 0.85 + 0.15 * sin(6.283185 * tt * 17.0 / 11.0) * sin(6.283185 * tt * 3.0 / 11.0)
+buzz = z * z * z * z * z * z * z * 0.02 * fl + z * 0.008
+dt2 = tt % 2.75
+dp = (dp + 1250.0 / sr) % 1.0
+drip = sin(6.283185 * dp) * exp(0.0 - dt2 * 40.0) * 0.08
+out = buzz + drip + b * 0.15 + (a - b) * 0.03

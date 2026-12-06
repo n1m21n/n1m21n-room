@@ -1,0 +1,15 @@
+# several ceiling fans in a big room (counter hall, waiting room, court, mess hall): blade beats at 14.2/15.1/16.3 Hz, motor hum, tube buzz
+state float p1 = 0
+state float p2 = 0
+state float p3 = 0
+state float ph = 0
+band = a - b
+p1 = (p1 + 14.2 / sr) % 1.0
+p2 = (p2 + 15.1 / sr) % 1.0
+p3 = (p3 + 16.3 / sr) % 1.0
+am = 0.55 + 0.15 * sin(6.283185 * p1) + 0.12 * sin(6.283185 * p2) + 0.10 * sin(6.283185 * p3)
+ph = (ph + 50.0 / sr) % 1.0
+hum = sin(6.283185 * ph) * 0.015 + sin(12.56637 * ph) * 0.01
+z = sin(12.56637 * ph)
+buzz = z * z * z * z * z * z * z * 0.006
+out = band * am * 0.7 + b * 0.25 + hum + buzz

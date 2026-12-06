@@ -1,0 +1,14 @@
+# a wash room (toilets, ablution, changing): drips that plink, a pipe hissing, a cistern filling far off
+state float c = 0
+state float de = 0
+state float df = 900
+state float dp = 0
+trig = if(u > 0.99992, 1.0, 0.0)
+df = if(trig > 0.5, 700.0 + s2 / 30307 * 900.0, df * 1.00003)
+de = max(de * 0.9993, trig)
+dp = (dp + df / sr) % 1.0
+drip = sin(6.283185 * dp) * de * de * 0.12
+c = c + 0.45 * (w - c)
+hiss = (c - a) * 0.05 * (0.8 + 0.2 * sin(6.283185 * tt * 2.0 / 11.0))
+fill = (a - b) * 0.12
+out = drip + hiss + fill + b * 0.2

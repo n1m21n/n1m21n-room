@@ -1,0 +1,9 @@
+# a ringback tone heard down the line: 400 Hz on a 25 Hz flutter, two bursts (0.4 s on, 0.2 off, 0.4 on)
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+g1 = if(lt < 0.4, 1.0, 0.0)
+g2 = if(lt > 0.6, if(lt < 1.0, 1.0, 0.0), 0.0)
+gate1 = g1 + g2
+tone = sin(6.283185 * 400.0 * tt) * (0.5 + 0.5 * sin(6.283185 * 25.0 * tt))
+line = a * 0.04
+out = tone * gate1 * 0.3 + line

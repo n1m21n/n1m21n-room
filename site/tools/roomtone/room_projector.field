@@ -1,0 +1,8 @@
+# a projection room: the projector's claw clattering at 24 frames a second, its motor and lamp fan
+state float pm = 0
+pc = (tt * 24.0) - floor(tt * 24.0)
+claw = (w - a) * exp(0.0 - pc * 70.0) * 0.18 + (a - b) * exp(0.0 - pc * 25.0) * 0.12
+pm = (pm + 80.0 / sr) % 1.0
+mot = sin(6.283185 * pm) * 0.02 + sin(12.56637 * pm) * 0.012
+fan = (a - b) * 0.25
+out = claw + mot + fan + b * 0.15

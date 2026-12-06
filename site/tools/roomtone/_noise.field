@@ -1,0 +1,14 @@
+state float s1 = 1234
+state float s2 = 5678
+state float s3 = 9012
+state float a = 0
+state float b = 0
+s1 = (s1 * 171) % 30269
+s2 = (s2 * 172) % 30307
+s3 = (s3 * 170) % 30323
+u = s1 / 30269 + s2 / 30307 + s3 / 30323
+u = u - floor(u)
+w = u * 2.0 - 1.0
+a = a + 0.10 * (w - a)
+b = b + 0.02 * (w - b)
+tt = n / sr

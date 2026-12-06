@@ -1,0 +1,7 @@
+# palms brought softly together for a prayer: a cloth whisper, then a soft meeting of hands
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+sw = if(lt < 0.3, sin(lt * 10.47197), 0.0)
+t2 = 0.3 + 0.03 * k
+e2 = if(lt > t2, exp(0.0 - (lt - t2) * 70.0), 0.0)
+out = (a - b) * sw * sw * 0.35 + (b * 2.5 + a * 0.6) * e2

@@ -1,0 +1,10 @@
+# a letter pushed through a post box flap: a paper scuff, then the metal flap clacks shut and rattles once
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+sc = if(lt < 0.25, sin(lt * 12.56637) , 0.0)
+t2 = 0.3 + 0.05 * k
+t3 = t2 + 0.07
+e2 = if(lt > t2, exp(0.0 - (lt - t2) * 40.0), 0.0)
+e3 = if(lt > t3, exp(0.0 - (lt - t3) * 60.0), 0.0)
+ring = sin(6.283185 * 720.0 * tt) + 0.6 * sin(6.283185 * 1130.0 * tt) + 0.3 * sin(6.283185 * 2460.0 * tt)
+out = (w - a) * sc * sc * 0.08 + (ring * 0.35 + (w - a) * 0.5) * e2 + (ring * 0.15 + (w - a) * 0.2) * e3

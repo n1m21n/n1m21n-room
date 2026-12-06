@@ -1,0 +1,13 @@
+# a typewriter: a run of key strikes, the type bar slapping the platen; the last take ends on the margin bell
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+d1 = 0.13 + 0.02 * k
+x = lt / d1
+j = floor(x)
+f = (x - j) * d1
+on = if(j < 6.0 - k, 1.0, 0.0)
+env = exp(0.0 - f * 260.0) * on * (0.7 + 0.3 * sin(j * 2.7 + k))
+bar = sin(6.283185 * (1750.0 + 230.0 * sin(j * 1.9)) * tt)
+bt = lt - 1.0
+bell = if(k > 1.5, if(bt > 0.0, exp(0.0 - bt * 4.0), 0.0), 0.0) * sin(6.283185 * 2650.0 * tt)
+out = ((w - a) * 0.6 + bar * 0.35 + a * 0.8) * env + bell * 0.12

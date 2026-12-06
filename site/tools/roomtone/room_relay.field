@@ -1,0 +1,13 @@
+# a telephone exchange or control room: rack fans, 100 Hz hum, relays clicking, a selector stepping at 10 pulses a second
+state float ce = 0
+state float ph = 0
+ce = max(ce * 0.993, if(u > 0.99994, 1.0, 0.0))
+hp = w - a
+click = hp * ce * 0.35
+st = tt % 5.5
+on = if(st < 0.6, 1.0, 0.0)
+pt = (st * 10.0) - floor(st * 10.0)
+step = hp * exp(0.0 - pt * 60.0) * on * 0.3
+ph = (ph + 50.0 / sr) % 1.0
+hum = sin(12.56637 * ph) * 0.02
+out = (a - b) * 0.25 + b * 0.2 + hum + click + step

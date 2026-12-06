@@ -1,0 +1,12 @@
+# coins put down on a counter: three small clinks, each take spaced differently
+k = floor(tt / 1.5)
+lt = tt - k * 1.5
+t2 = 0.07 + 0.03 * k
+t3 = 0.16 + 0.05 * k
+e1 = exp(0.0 - lt * 38.0)
+e2 = if(lt > t2, exp(0.0 - (lt - t2) * 45.0), 0.0)
+e3 = if(lt > t3, exp(0.0 - (lt - t3) * 50.0), 0.0)
+ea = e1 + e3 * 0.4
+r1 = sin(6.283185 * 3150.0 * tt) + 0.5 * sin(6.283185 * 4730.0 * tt)
+r2 = sin(6.283185 * 3560.0 * tt)
+out = (r1 * ea + r2 * e2 * 0.7) * 0.25 + (w - a) * (ea + e2) * 0.15
