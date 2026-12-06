@@ -121,6 +121,7 @@ export class Plan {
     if (clear) { const a = itemPoint(it, 0, it.d / 2 + it.clear * 0.6), b = itemPoint(it, -it.w * 0.35, it.d / 2 + it.clear * 0.6), c = itemPoint(it, it.w * 0.35, it.d / 2 + it.clear * 0.6); it.approach = [[a.x, a.z], [b.x, b.z], [c.x, c.z]]; }
     else if (it.needsReach) { it.approach = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([u, v]) => { const p = itemPoint(it, u * (it.w / 2 + 0.2), v * (it.d / 2 + 0.2)); return [p.x, p.z]; }); }
     it.foot = foot;
+    if (it.reachLocal) it.mustReach = it.reachLocal.map(([u, v]) => { const p = itemPoint(it, u, v); return [p.x, p.z]; });   // points of its own that must stay reached (a chair's back, the librarian's place)
     this.items.push(it);
     if (!this.allReachable()) { this.restore(snap); return null; }
     return it;

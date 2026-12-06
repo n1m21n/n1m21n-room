@@ -20,11 +20,11 @@ import { box, cyl, ball, at, flatPic, canvasTex } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { FURN, STEEL, almirah, legs, handle } from './furniture.js';
 
-const F = { ink: 0.006 }, W = { ink: 0.008 };
-const met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), wood = (axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
-const paint = (axis = 'y') => ({ ...W, mat: 'paint', matAxis: axis }), paper = { ink: 0.003, mat: 'paper' }, fab = { ...W, mat: 'fabric' };
-const RED_CLOTH = ['#B3262E', '#C8402E', '#9E2A2B'], FILE = ['#E8D9A8', '#D9C48E', '#F0E6C4', '#C9B27A', '#B9C6D9'];
-const TEAK = ['#8C5A3C', '#7A4A2E', '#A0683F'], LAMINATE = ['#C9BFA6', '#D8CDB0', '#B8B09A'];
+export const F = { ink: 0.006 }, W = { ink: 0.008 };
+export const met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), wood = (axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
+export const paint = (axis = 'y') => ({ ...W, mat: 'paint', matAxis: axis }), paper = { ink: 0.003, mat: 'paper' }, fab = { ...W, mat: 'fabric' };
+export const RED_CLOTH = ['#B3262E', '#C8402E', '#9E2A2B'], FILE = ['#E8D9A8', '#D9C48E', '#F0E6C4', '#C9B27A', '#B9C6D9'];
+export const TEAK = ['#8C5A3C', '#7A4A2E', '#A0683F'], LAMINATE = ['#C9BFA6', '#D8CDB0', '#B8B09A'];
 
 // how many windows a counter of this length carries (plan and build agree on it)
 export const windowsOf = w => Math.max(2, Math.min(5, Math.floor(w / 1.7)));
@@ -32,7 +32,7 @@ export const windowX = (w, i) => -w / 2 + w * (i + 0.5) / windowsOf(w);    // wi
 
 // a short text board (canvas, cached per text)
 const BOARDS = new Map();
-function boardTex(lines, bg = '#1F3A5A', fg = '#FBF8E8', w = 256, h = 96) {
+export function boardTex(lines, bg = '#1F3A5A', fg = '#FBF8E8', w = 256, h = 96) {
   const k = lines.join('|') + bg + fg + w + h; if (BOARDS.has(k)) return BOARDS.get(k);
   const t = canvasTex(w, h, (g) => {
     g.fillStyle = bg; g.fillRect(0, 0, w, h); g.strokeStyle = fg; g.lineWidth = 4; g.strokeRect(5, 5, w - 10, h - 10);
@@ -42,16 +42,16 @@ function boardTex(lines, bg = '#1F3A5A', fg = '#FBF8E8', w = 256, h = 96) {
   BOARDS.set(k, t); return t;
 }
 // a stack of files tied with red cloth, or loose cardboard files
-function files(g, x, y, z, r, n = r.int(3, 8), wide = 0.34, deep = 0.25) {
+export function files(g, x, y, z, r, n = r.int(3, 8), wide = 0.34, deep = 0.25) {
   let yy = y;
   for (let i = 0; i < n; i++) { const t = r.range(0.015, 0.04); g.add(at(box(wide + r.jitter(0.02), t, deep + r.jitter(0.02), r.pick(FILE), paper), x + r.jitter(0.015), yy + t / 2, z + r.jitter(0.015), r.jitter(0.08))); yy += t; }
   if (r.chance(0.6)) g.add(at(box(0.02, yy - y + 0.004, deep + 0.03, r.pick(RED_CLOTH), fab), x, (y + yy) / 2, z));   // the red tape round it
   return yy;
 }
 // a bundle of papers wrapped in red cloth (a basta)
-const basta = (r, w, h, d) => box(w, h, d, r.pick(RED_CLOTH), { ...fab, ink: 0.004 });
+export const basta = (r, w, h, d) => box(w, h, d, r.pick(RED_CLOTH), { ...fab, ink: 0.004 });
 // a slotted-angle rack: four angle posts, n shelves; fill(level, y) adds what sits on each
-function angleRack(g, s, n, fill) {
+export function angleRack(g, s, n, fill) {
   const post = '#7E8A86';
   for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(box(0.035, s.h, 0.035, post, met()), x * (s.w / 2 - 0.018), s.h / 2, z * (s.d / 2 - 0.018)));
   for (let i = 0; i < n; i++) {
@@ -61,7 +61,7 @@ function angleRack(g, s, n, fill) {
   }
 }
 // tubular steel chair: a seat, a back, two bent tube frames
-function steelChair(r, s, col, cushion) {
+export function steelChair(r, s, col, cushion) {
   const g = new THREE.Group(), tube = { ink: false, mat: 'metal' }, frame = r.pick(['#3A3A40', STEEL, '#1E1E22']);
   for (const x of [-1, 1]) {
     g.add(at(cyl(0.011, 0.011, 0.45, frame, tube, 6), x * (s.w / 2 - 0.03), 0.225, s.d / 2 - 0.05));

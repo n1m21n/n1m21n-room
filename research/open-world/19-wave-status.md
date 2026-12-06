@@ -20,9 +20,19 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
   - Proof: `node tests/pack-p1.mjs` 60 seeds x 7 kinds ALL OK (must-haves, reach, staff side only via the gap, use
     points, unique queue ids, meshes max 1371 < 1600). Acoustics ALL OK. Sheet `build-cache/review/sheets/pack-p1.jpg`.
   - layout.mjs L3 fail and interiors.mjs 4 ms frame fail were there before P1 (checked on a stash).
-- **Next: P2 Learning** (classroom, staff room, lab, workshop, reading room, book stacks, creche), same recipe:
-  card in objects/pack-p2-learning.md -> rooms_learning.js + furniture_learning.js -> spaces + room tone ->
-  tests/pack-p2.mjs -> lab-stills sheet -> commit. Then P3 Care, P4 Order, P5 Trade, P6 Faith, P7 Works, P8 Play.
+- **P2 learning: DONE.** Kinds classroom, staff_room, lab, workshop, reading_room, stacks, creche.
+  - Card `objects/pack-p2-learning.md`; code `kits/rooms_learning.js` (kinds), `furniture_learning.js` (21 pieces:
+    desk-bench, blackboard, lab bench with sinks, lathe, book stack, cot ...), registered in rooms.js; 7 spaces in spaces.js
+    (soft-board ceilings in the classroom, lab, stacks and creche, as school_practice; the workshop's windows open).
+  - New in layout.js: `reachLocal` on an item (its own points that must stay reached: each chair behind a padded table,
+    the librarian's place behind the issue desk, which stands 0.65 m off the wall).
+  - Proof: `node tests/pack-p2.mjs` 60 seeds x 7 kinds ALL OK (must-haves, reach, every use point within 0.45 m of a
+    reached cell, staff-only places, stack aisles >= 0.9 m, 1-3 machines, meshes max 1508 < 1600). pack-p1 still ALL OK.
+    Acoustics ALL OK. Sheet `build-cache/review/packs/pack-p2.jpg`.
+  - Sheet note: the camera cuts the two front walls, so the blackboard is often on a cut wall and not seen.
+- **Next: P3 Care** (ward, OPD/consulting, operation theatre, pharmacy, ...: see doc 19 section 7), same recipe:
+  card in objects/pack-p3-care.md -> rooms_care.js + furniture_care.js -> spaces -> tests/pack-p3.mjs -> sheet -> commit.
+  Then P4 Order, P5 Trade, P6 Faith, P7 Works, P8 Play.
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

@@ -7,17 +7,17 @@ import { WALLS, wallLen, wallToRoom, itemPoint } from '../layout.js';
 import { FURN } from './furniture.js';
 import { windowsOf } from './furniture_public.js';
 
-const q = v => Math.round(v * 20) / 20;
-const opposite = { N: 'S', S: 'N', E: 'W', W: 'E' };
-const doorOf = p => p.openings.find(o => o.kind === 'door');
-const depthFrom = (room, w) => (w === 'N' || w === 'S' ? room.D : room.W);      // how far the room runs away from wall w
-const sides = w => (w === 'N' || w === 'S' ? ['E', 'W'] : ['N', 'S']);
+export const q = v => Math.round(v * 20) / 20;
+export const opposite = { N: 'S', S: 'N', E: 'W', W: 'E' };
+export const doorOf = p => p.openings.find(o => o.kind === 'door');
+export const depthFrom = (room, w) => (w === 'N' || w === 'S' ? room.D : room.W);      // how far the room runs away from wall w
+export const sides = w => (w === 'N' || w === 'S' ? ['E', 'W'] : ['N', 'S']);
 
 // the look of a government room: pale distemper over an oil-paint dado (or glazed tile to 1.5 m where it is wet)
 const DISTEMPER = ['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2', '#E6E0D0'];
 const DADO = ['#5E8C6A', '#6F8494', '#8C6A4E', '#4F7A7A', '#7A8C5E', '#5A6E8C'];
 const FLOORS = { terrazzo: ['#C9BFA6', '#8E857A'], concrete: ['#9E4A35', '#B5533C'], tiles: ['#A9B59A', '#8E9A80'], checker: ['#E8E0CC', '#6A6A60'], lino: ['#8E857A', '#6A6A60'] };
-function look(fr, c, kit) {
+export function look(fr, c, kit) {
   const wallA = fr.pick(DISTEMPER), dado = fr.pick(DADO), fk = fr.pick(kit.floors), [fa, fb] = FLOORS[fk] || FLOORS.terrazzo;
   c.wall = wallA; c.trim = dado;
   return {
@@ -27,7 +27,7 @@ function look(fr, c, kit) {
       : { kind: 'plaster', a: dado, b: dado, y0: 0, y1: q(fr.range(1.1, 1.3)), seed: fr.int(1, 1e6), all: true },
   };
 }
-const base = { H: [3.2, 3.6], look, public: true };
+export const base = { H: [3.2, 3.6], look, public: true };
 
 export function publicRooms({ req, dress, fixtures }) {
   const P = {

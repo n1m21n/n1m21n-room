@@ -6,8 +6,9 @@ import { rng, childSeed } from '../seed.js';
 import { box, at, tiledBox } from '../parts.js';
 import { finish } from '../finishes.js';
 import { wallLen, wallToRoom } from '../layout.js';
-import { makeItem, counterRun, ceilingFan } from './furniture.js';
+import { makeItem, counterRun, ceilingFan, FURN } from './furniture.js';
 import './furniture_public.js';                         // room pack P1's pieces join FURN
+import './furniture_learning.js';                       // room pack P2's pieces join FURN
 import { PAL } from '../../textures.js';
 
 const T = 0.12;                                       // wall thickness
@@ -107,7 +108,7 @@ export function buildRoom(plan, opts = {}) {
     else g = makeItem(it.id, ir, c, { w: it.bw, d: it.bd, h: it.h, flap: it.flap }).group;
     if (opts.cut?.includes(it.wall)) g.traverse(o => { if (o.userData.onWall) o.visible = false; });   // mirrors etc. above a cut wall
     let y = 0;
-    if (it.hung) y = HANG_Y[it.id] === 'centre' ? it.y + it.h / 2 : it.y + (HANG_Y[it.id] || 0);
+    if (it.hung) y = (HANG_Y[it.id] ?? (FURN[it.id]?.hangCentre ? 'centre' : 0)) === 'centre' ? it.y + it.h / 2 : it.y + (HANG_Y[it.id] || 0);
     g.position.set(it.x, y, it.z); g.rotation.y = it.ry;
     for (const u of g.userData.use || []) if (u.queue) u.queue = `${plan.type}:${plan.seed}:${i}:${u.queue}`;   // queues are global ids: one line per window per room
     g.userData.plan = it; grp.add(g);

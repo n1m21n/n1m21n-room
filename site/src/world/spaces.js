@@ -72,6 +72,35 @@ export const SPACES = [
   { name: 'store', target: [0.4, 0.9], ref: 'a store room: cartons and sacks on racks absorb (shelved goods, absorption tables)',
     room: { w: 3.5, d: 3, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       extra: [{ mat: 'shelves', area: 14, on: 'cement' }, { mat: 'jute', area: 5, on: 'cement' }] } },
+  // ---- room pack P2, learning (research/open-world/objects/pack-p2-learning.md): one space per kind at its middle size
+  { name: 'classroom', target: [0.5, 1.0], ref: 'ANSI/ASA S12.60: classrooms under 283 m3 at most 0.6 s; a soft-board ceiling (as school_practice) and a full class',
+    room: { w: 7.5, d: 6.5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 3 * 1.5 * 1.4 }, { mat: 'softboard', area: 3 }],
+      extra: [{ mat: 'furniture', area: 14, on: 'terrazzo' }, { mat: 'people', area: 8, on: 'terrazzo' }] } },   // the pupils at the desks (seated, less than a standing crowd)
+  { name: 'staff_room', target: [0.4, 0.8], ref: 'furnished offices about 0.5-0.8 s (CBD-92)',
+    room: { w: 5.8, d: 5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 2 * 1.5 * 1.4 }, { mat: 'softboard', area: 1.2 }, { mat: 'curtain', area: 3 }],
+      extra: [{ mat: 'furniture', area: 8, on: 'terrazzo' }, { mat: 'shelves', area: 6, on: 'terrazzo' }, { mat: 'people', area: 3, on: 'terrazzo' }] } },
+  { name: 'lab', target: [0.6, 1.2], ref: 'school labs: hard bench tops, tile and glass, livelier than a classroom; a soft-board ceiling (absorption tables)',
+    room: { w: 8.5, d: 7, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 3 * 1.5 * 1.4 + 4 }, { mat: 'tile', area: 6 }],
+      extra: [{ mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'people', area: 4, on: 'terrazzo' }, { mat: 'shelves', area: 4, on: 'terrazzo' }] } },
+  { name: 'workshop', target: [0.8, 1.8], ref: 'a workshop: concrete, steel machines, a tall slab ceiling, big windows open for the air (industrial rooms 1-2 s, absorption tables)',
+    room: { w: 9.5, d: 7.5, h: 3.9, floor: 'concrete', ceiling: 'concrete', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 3 * 1.5 * 1.4 }, { mat: 'open', area: 2.4 * 2.4 }, { mat: 'perforated', area: 2 }],
+      extra: [{ mat: 'furniture', area: 10, on: 'concrete' }, { mat: 'shelves', area: 6, on: 'concrete' }, { mat: 'people', area: 6, on: 'concrete' }] } },
+  { name: 'reading_room', target: [0.4, 0.8], ref: 'library reading rooms about 0.6-0.8 s; papers, books and readers absorb',
+    room: { w: 8, d: 6.5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 3 * 1.5 * 1.4 }, { mat: 'curtain', area: 5 }, { mat: 'softboard', area: 1 }],
+      extra: [{ mat: 'furniture', area: 10, on: 'terrazzo' }, { mat: 'shelves', area: 10, on: 'terrazzo' }, { mat: 'people', area: 8, on: 'terrazzo' }] } },
+  { name: 'stacks', target: [0.4, 0.8], ref: 'book stacks: shelved books are among the best absorbers in a building; a soft-board ceiling (absorption tables)',
+    room: { w: 7, d: 6.5, h: 3.4, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.5 * 1.4 }],
+      extra: [{ mat: 'shelves', area: 70, on: 'terrazzo' }] } },
+  { name: 'creche', target: [0.4, 0.9], ref: 'a small room with mats on the floor, cots and toys: furnished rooms about 0.5 s',
+    room: { w: 5, d: 4.5, h: 3.2, floor: 'tile', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.5 * 1.4 }, { mat: 'curtain', area: 3 }],
+      extra: [{ mat: 'durrie', area: 6, on: 'tile' }, { mat: 'cloth_light', area: 4, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 3, on: 'tile' }] } },   // the children and two ayahs
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
