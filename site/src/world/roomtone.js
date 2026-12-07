@@ -51,7 +51,7 @@ export const KINDS = {
 const ALIAS = { opd: 'counter_hall', counter: 'counter_hall', officer_cabin: 'cabin', records_room: 'records', waiting_room: 'waiting', toilet_block: 'toilet',
   book_stacks: 'stacks', sample_lab: 'lab', auction_floor: 'auction', consult_room: 'consult', operating_theatre: 'theatre', mess_hall: 'mess', big_kitchen: 'kitchen', lockup: 'cell',
   judge_chamber: 'chamber', armoury: 'vault', gatehouse: 'guard_room', garage_bay: 'garage', projection_room: 'projection', changing_room: 'changing',
-  wash: 'ablution', music_room: 'classroom', dance_room: 'classroom', exchange: 'machine_hall' };
+  hall: 'corridor', wash: 'ablution', music_room: 'classroom', dance_room: 'classroom', exchange: 'machine_hall' };
 export const kindOf = k => (k && (KINDS[k] !== undefined ? k : ALIAS[k])) || null;
 // the town hall's rooms, which name a space and no kind (src/world/kits/townhall.js)
 export const SPACE_KIND = { hall_house: 'auditorium', hall_stage: 'stage', hall_foyer: 'foyer', school_practice: 'music_room', school_dance: 'dance_room',

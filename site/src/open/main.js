@@ -52,7 +52,7 @@ import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
 import { mountHours, hoursSolids } from './hoursfx.js';
-import { mountInteriors } from '../world/interiors.js';
+import { mountInteriors, SITES } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
@@ -1207,11 +1207,16 @@ function soundSpace() {
 let sndAt = { k: null };
 // the acoustic space he is in, for the room bus; settings 'room sound: plain' or ?rooms=0 keeps the old single reverb (the off half of the off/on)
 const ROOMS_ON = Q.get('rooms') !== '0'; let acAt = 0, acSpace = null;
+// a site's rooms, named by the site (two post offices both have a counter_hall:0); the street stays the street
+const siteRooms = (site, g) => { const n = s => s === 'street' ? s : `${site.id}/${s}`;
+  return roomsOf(g).map(r => r.portal ? { ...r, a: n(r.a), b: n(r.b) } : { ...r, space: n(r.space) }); };
 function acousticNow(sp) {
   if (!ROOMS_ON || !settings.get('sound.rooms')) return null;
   const t = performance.now(); if (t - acAt < 250 && acSpace) return acSpace; acAt = t;
   const st = SPIRAL && sp.zone === 'town' ? SPIRAL.streetAt(H.pos.x, H.pos.z)?.kind : sndAt.kind;
-  return (acSpace = acousticSpace(H.pos, chunks.values(), inside, st || sp.street, sp.zone));
+  // plan 21 C4: the live insides' rooms too (kit A floors: towngen floorFrame), each read once per built floor
+  const live = []; for (const site of SITES) for (const g of site.live.values()) if (g.userData.rooms) live.push({ rooms: g.userData.acRooms ??= siteRooms(site, g) });
+  return (acSpace = acousticSpace(H.pos, live.length ? [...chunks.values(), ...live] : chunks.values(), inside, st || sp.street, sp.zone));
 }
 function soundPlace(x, z) {
   const [i, j] = chunkOf(x, z), k = `${i},${j}`;

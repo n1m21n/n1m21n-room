@@ -4,6 +4,7 @@
 //   by roomFor), else the street outside by its kind, else open ground.
 import * as THREE from 'three';
 import { roomFor, SPACE } from '../world/spaces.js';
+import { kindOf } from '../world/roomtone.js';
 
 // every declared room under root, as world boxes (root must already sit where it stays; turns are 0 / 180 degrees or
 // the box is taken around its turned corners)
@@ -22,6 +23,11 @@ export function roomsOf(root) {
   return out;
 }
 
+function solveBox(r, sp) {
+  if (!r) return null;
+  const w = r.max.x - r.min.x, d = r.max.z - r.min.z, h = Math.min(8, r.max.y - r.min.y), kind = r.kind === 'shop' ? 'shop' : r.kind || 'home';
+  return { space: sp, key: `room:${kind}:${w.toFixed(1)}x${d.toFixed(1)}x${h.toFixed(1)}`, room: roomFor(kind, w, d, h) };
+}
 const OPEN = new Set(['country', 'jungle', 'beach', 'sea']);   // open ground; 'city' and 'town' have streets
 const STREET = { gali: 'gali', lane: 'lane', local: 'lane', cross: 'lane', main: 'main_street', market: 'main_street', radial: 'main_street', spiral: 'main_street', highway: 'main_street' };
 // p: hero position; chunks: the live chunks (c.rooms); inside: main.js's interior (lot, shop, b.FH); street: street kind;
@@ -34,13 +40,17 @@ export function acousticSpace(p, chunks, inside, street, zone) {
     const w = Math.min(5, Math.max(3, (b?.W || lot.w) / 3)), d = Math.min(5, Math.max(3, (b?.D || lot.d) / 2));
     return { key: `home:${w.toFixed(1)}x${d.toFixed(1)}x${(+H).toFixed(1)}`, room: roomFor('home', w, d, H) };
   }
-  let best = null; const portals = [];
+  let best = null; const portals = [], rooms = new Map();
   for (const c of chunks) for (const r of c.rooms || []) {
     if (r.portal) { portals.push(r); continue; }
+    rooms.set(r.space, r);
     if (p.x < r.min.x || p.x > r.max.x || p.y < r.min.y - 1 || p.y > r.max.y || p.z < r.min.z || p.z > r.max.z) continue;
     if (!best || r.vol < best.vol) best = r;
   }
   if (best) {
+    // a room whose space has no entry in spaces.js (a kit's rooms, plan 21 C4): solved from its own box by its kind
+    // (roomFor: the kind's own room scaled to the box), keyed by kind and size so like rooms share one impulse
+    const byName = sp => sp === 'street' ? { space: STREET[street] || 'lane' } : SPACE[sp] ? { space: sp } : solveBox(rooms.get(sp), sp);
     // the nearest doorway out of this room: within 1.5 x its reach the room through it blends in, half and half in the door
     let near = null;
     for (const q of portals) {
@@ -48,10 +58,9 @@ export function acousticSpace(p, chunks, inside, street, zone) {
       const d = Math.hypot(p.x - q.at.x, (p.y + 1.2 - q.at.y) * 0.5, p.z - q.at.z), R = q.w * 1.5, k = 0.5 * Math.max(0, 1 - d / R);
       if (k > (near?.k ?? 0.01)) near = { space: q.a === best.space ? q.b : q.a, k };
     }
-    // a room whose space has no entry in spaces.js (a new kit's rooms): solved from its own box, by its kind
-    const base = SPACE[best.space] ? { space: best.space } : { space: best.space, key: `room:${best.space}:${(best.max.x - best.min.x).toFixed(1)}x${(best.max.z - best.min.z).toFixed(1)}`,
-      room: roomFor(best.kind === 'shop' ? 'shop' : 'home', best.max.x - best.min.x, best.max.z - best.min.z, Math.min(8, best.max.y - best.min.y)) };
-    if (best.kind) base.kind = best.kind;
+    if (near) { const o = byName(near.space); near = o ? { ...o, k: near.k } : null; }
+    const base = byName(best.space);
+    if (best.kind) base.kind = kindOf(best.kind) || best.kind;
     return near ? { ...base, near } : base;
   }
   if (OPEN.has(zone)) return { space: 'fields' };

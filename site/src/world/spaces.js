@@ -8,6 +8,7 @@
 // school rooms got soft-board ceilings, the house a perforated panel back wall (its ceiling stays plaster: it
 // throws sound down to the back seats).
 
+import { kindOf, SPACE_KIND } from './roomtone.js';
 import { designImpulse, designOpen, pinkScale, solveRoom, roomDesign, openRT } from './acoustics.js';
 
 const SEAT_AREA = 19 * 0.85 * (30 * 0.5 + 2 * 0.25);   // 19 rows x 0.85 m, 30 seats of 0.5 m + half an aisle each side
@@ -299,8 +300,16 @@ export const SPACES = [
 export const SPACE = Object.fromEntries(SPACES.map(s => [s.name, s]));
 
 // a lot's interior room, from its own size and what it holds (the interior builder knows both)
+// plan 21 C4: a kit room's kind picks its own room (counter_hall, ward, lockup ...; a kit's name for it through
+// roomtone.js's aliases, so consult and consult_room are one), else a home; the stair core sounds as a corridor
+const STAIR = 'school_corridor';
+export function roomBase(kind) {
+  if (kind === 'stair') return SPACE[STAIR];
+  if (SPACE[kind]?.room) return SPACE[kind];
+  const k = kindOf(kind); return k ? SPACES.find(s => s.room && (kindOf(s.name) || kindOf(SPACE_KIND[s.name])) === k) || null : null;
+}
 export function roomFor(kind, w, d, h = 3) {
-  const base = SPACE[kind === 'shop' ? 'shop' : 'home'].room, k = (w * d) / (base.w * base.d);
+  const base = (kind === 'shop' || kind === 'home' ? SPACE[kind] : roomBase(kind) || SPACE.home).room, k = (w * d) / (base.w * base.d);
   return { ...base, w, d, h, walls: base.walls?.map(p => ({ ...p, area: p.area * Math.sqrt(k) })), extra: base.extra?.map(e => ({ ...e, area: e.area * k })) };
 }
 

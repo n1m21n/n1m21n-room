@@ -209,3 +209,15 @@ The town is neutral; Indian recordings are used on the gali only. Synth stays fo
 | pressure cooker (homes) | [PRESSURE COOKER](https://freesound.org/s/462922/) | SamuelGremaud | 0:46 |
 | koel (bird) | [Koel](https://freesound.org/s/460466/) | ramblinglibrarian | 0:08 |
 | crows | [Crows](https://freesound.org/s/386768/) | ken788 | 1:49 |
+
+## Kit A public buildings (room tones, plan 21 C4)
+
+No new recordings. The 18 kit A types use the room tones already made with Infinite for S6 (src/world/roomtone.js,
+public/media/amb/places.json `space_<kind>`), picked by each room's kind. The inner hall maps to `space_corridor` and the
+stair core to `space_stair`. Each room's reverb is solved from its own box by its kind (spaces.js `roomFor`):
+- a counter hall comes out at 1.7-2.0 s;
+- a waiting room at 1.5-1.9 s;
+- an office at 0.6 s;
+- the corridor at about 1.8 s.
+
+The street blends in at the street door. Gate: `node tests/room-sound.mjs`.
