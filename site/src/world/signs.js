@@ -55,7 +55,7 @@ export function scriptsFor({ owner = 'municipal', year = 1975 } = {}) {
 }
 // the board colours: central offices white on blue, municipal and state cream with brown letters (the town hall's
 // own), private black on yellow; an exit sign green
-const LOOK = { central: ['#1F3F78', '#F4F1E8'], state: ['#EFE6D2', '#3A2E26'], municipal: ['#EFE6D2', '#3A2E26'], private: ['#F2C641', '#1E1A16'], exit: ['#1E7A46', '#F4F1E8'] };
+const LOOK = { central: ['#1F3F78', '#F4F1E8'], state: ['#EFE6D2', '#3A2E26'], municipal: ['#EFE6D2', '#3A2E26'], private: ['#F2C641', '#1E1A16'], exit: ['#1E7A46', '#F4F1E8'], bus: ['#C8322A', '#F4F1E8'] };
 const FONT = { en: '"Arial Black", Arial, sans-serif', hi: '"Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif' };
 FONT.mr = FONT.hi;
 

@@ -15,6 +15,7 @@ import { box, at, tiledBox, bake, bakeSteps, canvasTex, due } from '../world/par
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { buildFace } from '../world/civicface.js';
+import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
@@ -133,6 +134,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
   for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, whole }; const r = Math.hypot(q.w, q.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
+  // plan 21 C2: street-name posts at every junction, direction boards on the main roads, a post and shelter at every stop
+  const SIGNS = new Map();
+  for (const sg of planSigns(roads, P.facilities.map(f => ({ ...f, z: f.z + dz })), P.stops.map(q => ({ ...q, z: q.z + dz })), (x, z) => water.some(Wt => lineD(x, z, Wt.pts) < Wt.w / 2 + 1))) {
+    const k = key(ci(sg.x), cj(sg.z)); (SIGNS.get(k) || SIGNS.set(k, []).get(k)).push(sg);
+  }
   // a lot belongs to the chunk holding its centre (built once); the others only paint its plinth
   const own = (o, i, j) => ci(o.x) === i && cj(o.z) === j;
   const fromCentre = (x, z) => Math.hypot(x, z - dz);
@@ -394,6 +400,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
       }
     }
     if (wet.children.length) { g.add(yield* bakeSteps(wet, { ground: true })); wet.traverse(o => o.isMesh && o.geometry.dispose()); }
+    if (lod === 'full') for (const sg of SIGNS.get(key(p.i, p.j)) || []) { const o = buildSign(sg); o.position.set(sg.x - ox, WALK_Y, sg.z - oz); props.add(o); }
     if (props.children.length) { yield 'townprops'; g.add(yield* bakeSteps(props)); props.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (solid.children.length) { g.add(yield* bakeSteps(solid)); solid.traverse(o => o.geometry?.dispose()); }
     return g;
