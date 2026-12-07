@@ -235,11 +235,11 @@ export function rig(bones, root, h = 1) {
     },
     // hands on the bars (plan 11 shot 4): world targets for the left and right hand; the back leans forward first while a
     // bar is out of the arm's reach (shoulder to target over 0.95 of the arm), then each arm reaches with the 2-bone IK
-    grip(tL, tR) {
+    grip(tL, tR, lean = 8) {   // lean: how many 0.08 rad passes of back he may bend to reach (climbing keeps 8)
       const arm = sd => { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd) return null;
         u.getWorldPosition(_a); f.getWorldPosition(_b); hd.getWorldPosition(_f); return { u, f, hd, L: _a.distanceTo(_b) + _b.distanceTo(_f) }; };
       root.updateWorldMatrix(true, true);
-      for (let i = 0; i < 8; i++) {
+      for (let i = 0; i < lean; i++) {
         let far = 0;
         both(sd => { const a = arm(sd), t = sd === 'L' ? tL : tR; if (!a || !t) return; a.u.getWorldPosition(_a); far = Math.max(far, _a.distanceTo(t) - a.L * 0.95); });
         if (far <= 0) break; more('spine', 0.08); more('chest', 0.04); root.updateWorldMatrix(true, true);

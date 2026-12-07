@@ -23,6 +23,7 @@
 //   mountUse()                          the mouse form of the prompt: its keys become clickable (CSS only)
 import * as THREE from 'three';
 import { DOCS } from './items.js';
+import { sampleUse } from './clips.js';
 import { stateAt as stubState, hoursFor as stubHours } from './hours_stub.js';
 import { stateAt as s4At, nextChange as s4Next, simMinOf } from '../world/hours.js';
 
@@ -48,7 +49,7 @@ export const VERBS = {
   lie:   { say: 'lie down', act: 'bed', secs: null, hands: null },
   read:  { say: 'read', act: 'read', secs: null, hands: { L: [0.11, 1.12, 0.3], R: [-0.11, 1.12, 0.3] } },
   buy:   { say: 'buy', act: 'water', secs: null, hands: { L: [0.16, 'h', 0.36], R: [-0.14, 'h', 0.42] } },
-  pay:   { say: 'pay', act: 'water', secs: 2.2, hands: { L: [0.18, 'h', 0.34], R: [-0.08, 'h+0.04', 0.46] } },
+  pay:   { say: 'pay', act: 'water', secs: 2.2, hands: { L: [0.18, 'h', 0.34], R: [-0.08, 'h+0.04', 0.42] } },
   post:  { say: 'post a letter', act: 'pin', secs: 1.8, hands: { L: null, R: [0, 'h', 0.34] } },
   pray:  { say: 'pray', act: 'think', secs: 6, hands: { L: [0.025, 1.3, 0.24], R: [-0.025, 1.3, 0.24] } },
   wash:  { say: 'wash your hands', act: 'wash', secs: 4, hands: { L: [0.08, 'h', 0.34], R: [-0.08, 'h', 0.34] } },
@@ -56,10 +57,10 @@ export const VERBS = {
   work:  { say: 'work here', act: 'desk', secs: null, hands: { L: [0.2, 'h', 0.34], R: [-0.2, 'h', 0.34] } },
   ring:  { say: 'ring the bell', act: 'door', secs: 1.2, hands: { L: null, R: [-0.05, 'h', 0.36] } },
   call:  { say: 'make a call', act: 'phone', secs: 8, hands: { L: null, R: [-0.1, 1.62, 0.06] } },
-  open:  { say: 'open it', act: 'pin', secs: 1.6, hands: { L: null, R: [-0.1, 1.05, 0.38] } },   // plan 21 B1: a wardrobe, a fridge
+  open:  { say: 'open it', act: 'pin', secs: 1.6, hands: { L: null, R: [-0.1, 1.05, 0.44] } },   // plan 21 B1: a wardrobe, a fridge
 };
 export const VERB_IDS = Object.keys(VERBS);
-const H0 = { buy: 0.95, pay: 0.95, post: 1.05, wash: 0.85, work: 0.75, ring: 1.0 };   // contact heights when a point gives none (m)
+const H0 = { buy: 0.95, pay: 0.95, post: 1.05, wash: 0.85, work: 0.9, ring: 1.0 };   // contact heights when a point gives none (m)
 
 // ------------------------------------------------------------------------------------------------ finding points
 const _v = new THREE.Vector3(), _q = new THREE.Quaternion(), _e = new THREE.Euler();
@@ -152,37 +153,44 @@ export function makeUser({ R, hero, bones = null }) {
       return true;
     },
     stop() { if (cur) cur.out = cur.out || 0.001; },
-    // dt seconds; call after the base pose (stand / walk / seated) is laid down
+    // dt seconds; call after the base pose (stand / walk / seated) is laid down. The verb's clip (clips.js USE_CLIPS) gives
+    // the head and back over time and where each hand sits against its contact; k blends the whole use in and out.
     tick(dt) {
       if (!cur) return null;
       const c = cur, v = VERBS[c.p.kind]; c.t += dt;
-      if (v.secs && c.t >= v.secs && !c.out) c.out = 0.001;
+      const S = sampleUse(c.p.kind, c.t);
+      if (((S && S.end) || (!S && v.secs && c.t >= v.secs)) && !c.out) c.out = 0.001;
       if (c.out) c.out += dt;
       const k = sm(c.t / 0.35) * (1 - sm(c.out / 0.3));
       if (c.out >= 0.3) { cur = null; return 'done'; }
       if (!R) return null;
-      const t = c.t;
-      // head and back from the verb (the act's shape, a few degrees): bowed to pray, up to watch, down to read or write
-      if (c.p.kind === 'pray') { R.more('neck', 0.25 * k); R.more('head', 0.2 * k); }
-      else if (c.p.kind === 'watch') R.more('head', -0.12 * k, Math.sin(t * 0.4) * 0.05 * k, 0);
-      else if (c.p.kind === 'read' || c.p.kind === 'work') { R.more('neck', 0.18 * k); R.more('head', 0.15 * k); }
-      else if (c.p.kind === 'buy' || c.p.kind === 'pay' || c.p.kind === 'post') { R.more('neck', 0.08 * k); R.more('head', 0.06 * k + Math.sin(t * 1.3) * 0.02 * k); }
-      else if (c.p.kind === 'call') R.more('head', 0, 0, 0.12 * k);
+      if (S) for (const [n, x, y, z] of S.pose) R.more(n, x * k, y * k, z * k);
+      c.w = 0;
       if (!v.hands || !hero) return null;
-      // hands: from where the base pose left them toward the contact, by k (so blending in and out has no jump)
+      const w = k * (S ? S.hands : 1); c.w = w;
+      // hands: from where the base pose left them toward the contact (plus the clip's offset), by w (no jump in or out)
       hero.updateWorldMatrix(true, true);
       const from = (sd, out) => { const hb = bones?.['hand' + sd]; return hb ? hb.getWorldPosition(out) : out.copy(c.p.pos).setY(c.p.pos.y + 0.9); };
+      const co = Math.cos(c.p.yaw), si = Math.sin(c.p.yaw);
+      const at = (xyz, off, out) => { toWorld(c.p, xyz, out); if (off) out.add(_v.set(off[0] * co + off[2] * si, off[1], -off[0] * si + off[2] * co)); return out; };
       let L = null, Rr = null;
-      if (v.hands.L) { from('L', cur3); L = tL.copy(cur3).lerp(toWorld(c.p, v.hands.L, new THREE.Vector3()), k); }
+      if (v.hands.L) { from('L', cur3); c.tL = at(v.hands.L, S?.L, c.tL || new THREE.Vector3()); L = tL.copy(cur3).lerp(c.tL, w); }
       if (v.hands.R) {
-        let target = v.hands.R;
-        if (c.p.kind === 'pay') target = [target[0] + Math.sin(Math.min(1, t / 1.2) * Math.PI) * 0.06, target[1], target[2] + Math.sin(Math.min(1, t / 1.2) * Math.PI) * 0.06];   // hold the money out, then back
-        if (c.p.kind === 'ring') target = [target[0], target[1], target[2] - Math.max(0, Math.sin(t * 9)) * 0.03];                                                                // two taps on the bell
-        if (c.p.kind === 'call') { const hb = bones?.head; if (hb) { hb.getWorldPosition(cur3); from('R', tR); Rr = tR.lerp(cur3.add(_v.set(Math.cos(c.p.yaw) * -0.11, 0.02, -Math.sin(c.p.yaw) * -0.11)), k); } }
-        if (!Rr) { from('R', cur3); Rr = tR.copy(cur3).lerp(toWorld(c.p, target, new THREE.Vector3()), k); }
+        c.tR = c.tR || new THREE.Vector3();
+        // the phone goes to his ear: the head, a hand's width to his right
+        if (c.p.kind === 'call' && bones?.head) { bones.head.getWorldPosition(c.tR); c.tR.add(_v.set(co * -0.11, 0.02, -si * -0.11)); }
+        else at(v.hands.R, S?.R, c.tR);
+        from('R', cur3); Rr = tR.copy(cur3).lerp(c.tR, w);
       }
-      R.grip(L, Rr);
+      R.grip(L, Rr, 14);   // a low counter or a basin: he may bend further than a climb's reach
       return null;
+    },
+    // how far each hand is from its contact now (m), and the hands' weight: for the gate. Call after the pose is drawn.
+    gap() {
+      const c = cur; if (!c || !bones) return null;
+      hero?.updateWorldMatrix(true, true);
+      let g = 0; for (const sd of ['L', 'R']) { const t = c['t' + sd], hb = bones['hand' + sd]; if (t && hb && VERBS[c.p.kind].hands?.[sd]) g = Math.max(g, hb.getWorldPosition(cur3).distanceTo(t)); }
+      return { gap: g, w: c.w || 0, t: c.t };
     },
     // where the hands go for point p (world), for a pose sheet or a test: { L, R }
     contacts(p) { const v = VERBS[p.kind]; return v.hands ? { L: v.hands.L && toWorld(p, v.hands.L, new THREE.Vector3()), R: v.hands.R && toWorld(p, v.hands.R, new THREE.Vector3()) } : null; },

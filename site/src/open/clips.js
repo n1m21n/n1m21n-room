@@ -83,3 +83,67 @@ export function sample(id, t) {
   return { pose, r: lerp(a.r, b.r, k), f: lerp(a.f, b.f, k), dnA: a.dn, dnB: b.dn, k, land: lerp(a.land, b.land, k), hands };
 }
 export const clipDur = id => CLIPS[id].dur;
+
+// The use clips (plan 22 R2): what he does at a use point (use.js VERBS), over time. Same pose rows as above (euler on the
+// base pose, scaled by the blend in and out), plus where each hand goes: L / R are offsets in metres from the verb's
+// contact in the point's frame (+z toward the thing, y up), carried forward like f / dn. hands: [t0, t1] the window the
+// hands hold their contacts (blended over 0.08 of the clip); loop: [t0, t1] a held use (until he walks off) plays the
+// part in the window again and again; dur in seconds (a timed verb's own length).
+export const USE_CLIPS = {
+  read:  { dur: 3.0, loop: [0.3, 1], hands: [0.08, 1], keys: [
+    { t: 0, pose: {} }, { t: 0.3, pose: { spine: [0.04], neck: [0.18], head: [0.15] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.65, pose: { spine: [0.04], neck: [0.2], head: [0.12, 0.08] }, L: [0, 0.01, 0], R: [0, 0.01, 0] },
+    { t: 1, pose: { spine: [0.04], neck: [0.18], head: [0.15] }, L: [0, 0, 0], R: [0, 0, 0] } ] },
+  buy:   { dur: 3.0, loop: [0.3, 1], hands: [0.1, 1], keys: [
+    { t: 0, pose: {} }, { t: 0.3, pose: { neck: [0.08], head: [0.06] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.6, pose: { neck: [0.1], head: [0.1, -0.06] }, R: [0, 0.02, 0.04] }, { t: 1, pose: { neck: [0.08], head: [0.06] }, R: [0, 0, 0] } ] },
+  pay:   { dur: 2.2, hands: [0.12, 0.85], keys: [
+    { t: 0, pose: {} }, { t: 0.25, pose: { neck: [0.08], head: [0.06] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.5, pose: { neck: [0.1], head: [0.04] }, R: [0.05, 0.02, 0.05] }, { t: 0.78, pose: { neck: [0.08], head: [0.06] }, R: [0, 0, 0] }, { t: 1, pose: {} } ] },
+  post:  { dur: 1.8, hands: [0.15, 0.8], keys: [
+    { t: 0, pose: {} }, { t: 0.3, pose: { neck: [0.08] }, R: [0, 0.03, -0.05] }, { t: 0.55, pose: { neck: [0.1], spine: [0.04] }, R: [0, 0, 0.06] },
+    { t: 0.75, pose: { neck: [0.06] }, R: [0, 0, 0] }, { t: 1, pose: {} } ] },
+  pray:  { dur: 6.0, hands: [0.1, 0.9], keys: [
+    { t: 0, pose: {} }, { t: 0.15, pose: { neck: [0.25], head: [0.2] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.85, pose: { neck: [0.28], head: [0.22] }, L: [0, -0.01, 0], R: [0, -0.01, 0] }, { t: 1, pose: {} } ] },
+  wash:  { dur: 4.0, hands: [0.1, 0.9], keys: [
+    { t: 0, pose: {} }, { t: 0.2, pose: { neck: [0.15], spine: [0.08] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.32, L: [0.03, 0, 0.01], R: [-0.01, 0.01, 0] }, { t: 0.44, L: [-0.01, 0.01, 0], R: [-0.03, 0, 0.01] },
+    { t: 0.56, L: [0.03, 0, 0.01], R: [-0.01, 0.01, 0] }, { t: 0.68, L: [-0.01, 0.01, 0], R: [-0.03, 0, 0.01] },
+    { t: 0.85, pose: { neck: [0.15], spine: [0.08] }, L: [0, 0, 0], R: [0, 0, 0] }, { t: 1, pose: {} } ] },
+  watch: { dur: 6.0, loop: [0.2, 1], hands: null, keys: [
+    { t: 0, pose: {} }, { t: 0.2, pose: { head: [-0.12] } }, { t: 0.6, pose: { head: [-0.12, 0.05] } }, { t: 1, pose: { head: [-0.12] } } ] },
+  work:  { dur: 3.0, loop: [0.3, 1], hands: [0.1, 1], keys: [
+    { t: 0, pose: {} }, { t: 0.3, pose: { neck: [0.18], head: [0.15] }, L: [0, 0, 0], R: [0, 0, 0] },
+    { t: 0.5, R: [0.02, 0.015, 0.02] }, { t: 0.7, L: [-0.02, 0.01, 0.01], R: [0, 0, 0] }, { t: 1, pose: { neck: [0.18], head: [0.15] }, L: [0, 0, 0] } ] },
+  ring:  { dur: 1.2, hands: [0.18, 0.8], keys: [
+    { t: 0, pose: {} }, { t: 0.32, pose: { neck: [0.06] }, R: [0, 0.03, 0] }, { t: 0.42, R: [0, -0.02, 0] }, { t: 0.52, R: [0, 0.02, 0] },
+    { t: 0.62, R: [0, -0.02, 0] }, { t: 0.74, R: [0, 0.03, 0] }, { t: 1, pose: {} } ] },
+  call:  { dur: 8.0, hands: [0.08, 0.92], keys: [
+    { t: 0, pose: {} }, { t: 0.1, pose: { head: [0, 0, 0.12] }, R: [0, 0, 0] }, { t: 0.5, pose: { head: [0.05, 0.1, 0.12] } },
+    { t: 0.9, pose: { head: [0, 0, 0.12] } }, { t: 1, pose: {} } ] },
+  open:  { dur: 1.6, hands: [0.15, 0.75], keys: [
+    { t: 0, pose: {} }, { t: 0.32, pose: { spine: [0.06] }, R: [0, 0, 0] }, { t: 0.62, pose: { spine: [-0.04] }, R: [0.1, 0, -0.2] },
+    { t: 0.75, R: [0.12, 0, -0.24] }, { t: 1, pose: {} } ] },
+};
+const BUILT_USE = {};
+for (const [id, c] of Object.entries(USE_CLIPS)) {
+  let L = null, R = null;
+  BUILT_USE[id] = { ...c, keys: c.keys.map(k => { L = k.L ?? L; R = k.R ?? R; return { t: k.t, L, R, pose: k.pose ? expand(k.pose) : null }; }) };
+  // a key without a pose keeps the last one's
+  let last = new Map(); for (const k of BUILT_USE[id].keys) { k.pose = k.pose || last; last = k.pose; }
+}
+// sampleUse(id, sec) -> { pose: [[bone, x, y, z]], L, R ([x, y, z] or null), hands: 0..1, t: 0..1, end: bool }
+const lerp3 = (a, b, k) => a && b ? [lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)] : (a || b);
+export function sampleUse(id, sec) {
+  const c = BUILT_USE[id]; if (!c) return null;
+  let t = sec / c.dur, end = false;
+  if (c.loop) { const [a, b] = c.loop; if (t > b) t = a + ((t - b) % (b - a)); } else if (t >= 1) { t = 1; end = true; }
+  const K = c.keys; let i = 0; while (i < K.length - 2 && t > K[i + 1].t) i++;
+  const A = K[i], B = K[i + 1], k = sm(Math.max(0, Math.min(1, (t - A.t) / ((B.t - A.t) || 1))));
+  const pose = [], names = new Set([...A.pose.keys(), ...B.pose.keys()]);
+  for (const n of names) { const p = A.pose.get(n) || [0, 0, 0], q = B.pose.get(n) || [0, 0, 0]; pose.push([n, lerp(p[0], q[0], k), lerp(p[1], q[1], k), lerp(p[2], q[2], k)]); }
+  let hands = 0;
+  if (c.hands) { const [h0, h1] = c.hands, e = 0.08; hands = t < h0 - e || t > h1 + e ? 0 : t < h0 ? sm((t - h0 + e) / e) : t > h1 ? 1 - sm((t - h1) / e) : 1; if (c.loop && t >= c.loop[0]) hands = 1; }
+  return { pose, L: lerp3(A.L, B.L, k), R: lerp3(A.R, B.R, k), hands, t, end };
+}

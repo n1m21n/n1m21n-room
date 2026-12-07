@@ -62,8 +62,9 @@ import { mountHours, hoursSolids } from './hoursfx.js';
 import { mountInteriors, SITES } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
-import { mountUse } from './use.js';
-import { makeUseWorld } from './useworld.js';
+import { mountUse, makeUser } from './use.js';
+import { USE_CLIPS } from './clips.js';
+import { makeUseWorld, registerUse } from './useworld.js';
 import { makeErrands } from './errands.js';
 import { horizonData, makeHorizon } from '../world/horizon.js';
 import { makePlantInstancer } from '../world/plantinst.js';
@@ -588,7 +589,7 @@ function collideTurned(pos, r, [ox, oz, sn, cs, hu, hw]) {
 
 // ------------------------------------------------------------------------------------------------ him
 const hero = new THREE.Group(); scene.add(hero);
-let man = null, R = null;
+let man = null, R = null, USER = null;   // USER: the use player (use.js makeUser), made with the rig
 const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, move: null, moveT: 0, mode: 'walk', swim: false, crawl: false, money: 150, bag: [] };
 // the satchel (satchel.js) holds what the café sold him; consume.js plays eating and drinking over whatever the legs do
 const satchel = makeSatchel({ onUse: id => startEat(id), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
@@ -995,6 +996,7 @@ const CUR = TOWN.lex.currency;
 const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
 // S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
 UW = makeUseWorld({ T: TOWN, pay, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
+  user: { start: p => USER?.start(p), stop: () => USER?.stop() },
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => ERR.onSale(type, good) });
 // plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
 const ERR_PLACES = SPIRAL ? [...new Map([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)).map(f => [f, { name: f.name, x: f.x, z: f.z, id: f.id }])).values()] : [];
@@ -1212,6 +1214,18 @@ function walkStep(dt) {
   const fw = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x);
   const dir = fw.multiplyScalar(f + sk.y).addScaledVector(rt, s + sk.x);
   if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
+  // a use (plan 22 R2): he walks to where the point puts his feet, glides the last 30 cm, turns to face it, and only then
+  // does the clip play; a step of his own ends it
+  const U = USER?.active;
+  if (U && !U.out && USE_CLIPS[U.p.kind]) {
+    if (dir.lengthSq() > 0.01 || H.trav || H.sit) USER.stop();
+    else if (!U.there) {
+      const dx = U.p.pos.x - H.pos.x, dz = U.p.pos.z - H.pos.z, d = Math.hypot(dx, dz);
+      if (d > 0.3) dir.set(dx / d, 0, dz / d);
+      else { const g = Math.min(1, dt * 10); H.pos.x += dx * g; H.pos.z += dz * g; H.speed *= 0.5; let a = U.p.yaw - H.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); H.yaw += a * Math.min(1, dt * 9);
+        if (d < 0.01 && Math.abs(a) < 0.04) { H.pos.x = U.p.pos.x; H.pos.z = U.p.pos.z; H.yaw = U.p.yaw; H.speed = 0; U.there = true; } }
+    }
+  }
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
@@ -1284,6 +1298,8 @@ function walkStep(dt) {
     if (H.crawl) R.crawlGround(footGround);
     else if (!(H.move && !moving && Q.has('oldgrip'))) R.feet(footGround, H.pos.y, !(H.move && !moving));   // plan 11 P1.3 each foot on its own ground; pose sheet: dance feet too
   }
+  // the use's clip over the stand: head, back and hands to their contacts (the clock waits until he is at the spot)
+  { const U = USER?.active; if (U) USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0); }
   return { moving, run };
 }
 let idleT = 0;
@@ -1799,6 +1815,7 @@ async function boot() {
   show('waking him up', 0.93); await paint();
   man = await manP; mark('man'); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
   eater = makeConsumer({ hero, man, R, life, fx: eatFx });
+  USER = makeUser({ R, hero, bones: man.bones });
   R.walk(0, 0);
   loadCrowdBase().then(b => { crowdBase = b; });
   show('here we go', 1);
@@ -1822,7 +1839,10 @@ const world = window.world = {
     g.boxes = [0, 0, 0, w / 2, 0, 0, 0, h / 2, 0, 0, 0, d / 2, 0];
     const grp = new THREE.Group(); grp.add(g); scene.add(grp); S3.add('test:' + id, grp); (this._blocks ||= []).push([id, grp]); return { top: y0 + h };
   },
-  clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; },
+  // a use point for the gate: an empty object at x, z turned yaw, carrying userData.use (use.js's contract)
+  addUse(id, use, x, z, yaw = 0) { const o = new THREE.Group(); o.position.set(x, groundAt(WORLD, x, z), z); o.rotation.y = yaw; o.userData.use = use; scene.add(o); registerUse(o); (this._uses ||= []).push(o); return o; },
+  clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
+  get user() { return USER; }, useGap: () => USER?.gap(),
   boneOf: n => man?.bones?.[n], bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
