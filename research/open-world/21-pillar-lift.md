@@ -122,5 +122,16 @@ All 17 pillars are at 2 or more and the average is at least 2.5, measured, with 
 - Remaining hitches from the old chunk-build step (`townblocks`, up to 104 ms): split it in A2.
 - The `grow` step in pedestrians builds a person in one step of up to 76 ms the first time: split the face step.
 
-## 12 · Next steps
-Owner signs off, then A1 (road builder) starts.
+## 12 · Status
+Block A on `world/pillars-a` (each step checked in node, no browser):
+
+| Step | Commit | Check | Result |
+|---|---|---|---|
+| A1 Road builder | `2949cca` | `tests/road-check.mjs` | PASS; worst chunk-build step ~260 → ~60 ms |
+| A2 Density table | `ed0606d` | `tests/density-check.mjs` | PASS; far crowd in 3 draw calls, fill 5.4 ms in node |
+| A3 Horizon layer | `cca3342` | `tests/horizon-probe.mjs` | PASS; 17 tiles, ~670k vertices (low ~350k) |
+| A4 Jungle | `2d4f600` | `tests/jungle-check.mjs` (+ `--low`) | PASS; ring 10M → 2.0M triangles, 800 → 295 draw calls (low 1.0M, 217) |
+| A5 Empty pads | `8d6293d` | `tests/pad-check.mjs` | PASS; 365 pads, 9.5k parts, biggest bare patch 16 m (limit 20) |
+| A6 Look review | — | needs the game in a browser | waits for the owner's OK to run |
+
+Next: block B on `world/pillars-b`, then C on `world/pillars-c`.
