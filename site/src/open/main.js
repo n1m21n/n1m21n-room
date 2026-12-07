@@ -32,6 +32,7 @@ import { makeLife } from './life.js';
 import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
+import { createSimWorkerClient } from '../sim/worker_client.js';
 
 const Q = new URLSearchParams(location.search);
 // test only: ?test=1 makes streaming count-budgeted (deterministic); ?bug=<name> plants one known glitch so
@@ -64,6 +65,8 @@ const audio = makeAudio(), life = makeLife();
 const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
 const mindLOD = makeMindLOD({ seed: WORLD, pop: Math.max(300, TOWN.people.length) });
 const thoughtBank = makeThoughtBank({ seed: WORLD });
+const simWorker = typeof Worker !== 'undefined' ? createSimWorkerClient() : null;
+if (simWorker) simWorker.init({ seed: Q.get('seed') || 'n1m21n', withSpiral: true }).catch(() => {});
 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
@@ -833,7 +836,7 @@ function personInfo(pid) {
     home = `${h.owns ? 'owns' : 'rents'} a flat, ${where}, ${floorName(f)}`;
   }
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
-  const st = mindLOD.getState?.(pid % mindLOD.pop);
+  const st = mindLOD.liteMap?.get(pid % TOWN.people.length);
   const emotion = st?.emotion || null;
   const thought = st ? thoughtBank.say({ id: pid, archetype: q.occ || 'resident', emotion: emotion || 'calm', worstMotive: st.worstMotive || 'social', place: 'street', recentMem: st.mem?.[0]?.kind || null, econStress: st.econ?.stress || 0 }) : null;
   return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
@@ -898,11 +901,10 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
-  const activeAgents = [];
   for (const c of chunks.values()) for (const n of c.people?.people || []) {
-    if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); activeAgents.push({ id: n.pid % mindLOD.pop, x: _v.x, z: _v.z, place: c.p.zone || 'street' }); }
+    if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % TOWN.people.length, _v.x, _v.z); }
   }
-  if (activeAgents.length) mindLOD.step({ x: focus.x, z: focus.z, simMin: day * 1440 + hour * 60, dt, agents: activeAgents });
+  mindLOD.step(dt, { px: focus.x, pz: focus.z });
   if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
@@ -960,7 +962,7 @@ async function boot() {
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
   sound: () => audio.report(),
-  ready: false, H, life, heroCore, mindLOD, thoughtBank, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, H, life, heroCore, mindLOD, thoughtBank, simWorker, chunks, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },
   setHour(h) { hour = h; daySpeed = 0; },
