@@ -7,7 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
-import { makeCompositor, makeMotes, WIND, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
+import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree } from './solids3d.js';
@@ -42,6 +42,9 @@ import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
 import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
+import { sample as clipAt, clipDur } from './clips.js';
+import { ik2 } from '../acts.js';
+import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
@@ -629,7 +632,7 @@ function onKey(code) {
   if (code === 'KeyQ' && inside) stairs(-1);
   if (code === 'KeyH' && ride) audio.fx(ride.live.ride === 'bicycle' ? 'bell' : 'horn', { ride: ride.live.ride });
   if (code === 'KeyC' && !ride && !inside?.busy) { H.crawl = !H.crawl; H.move = null; }
-  if (code === 'Space' && !ride && H.onGround && !H.swim && !H.crawl) { H.vy = 4.6; H.onGround = false; H.move = null; audio.fx('jump'); }
+  if (code === 'Space' && !ride && H.onGround && !H.swim && !H.crawl && !H.trav && !H.sit) { if (!startTrav()) { H.vy = 4.6; H.onGround = false; H.move = null; audio.fx('jump'); } }
   const mv = MOVES.find(m => 'Digit' + m.key === code);
   if (mv && !ride) { H.move = H.move === mv.id ? null : mv.id; H.moveT = 0; H.crawl = mv.id === 'crawl' ? !H.crawl : false; if (mv.id === 'crawl') H.move = null; }
 }
@@ -1091,7 +1094,117 @@ function eatStep(dt) {
   if (done || !eater.active) satchel.busy = false;
 }
 // ------------------------------------------------------------------------------------------------ on foot
+// ------------------------------------------------------------------------------------------------ climb and vault (plan 22 R2)
+// Space in front of a ledge or a low wall climbs or vaults it instead of a jump (traverse.js finds it, clips.js moves it)
+const travFree = (x, z, feet) => { if (!bodyFree(S3, x, z, feet)) return false; const q = new THREE.Vector3(x, 0, z); return !collide(q, BODY_R * 0.8, solidsNear(x, z)); };
+const travGround = (x, z) => { const base = inside ? inside.yg : groundAt(WORLD, x, z), top = boxFloor(x, z, base + 2.5, base + 2.5, base); return Math.max(base, top); };
+function travProbe(yaw = H.yaw) { return findTraverse(S3, { x: H.pos.x, y: H.pos.y, z: H.pos.z, yaw }, travGround, travFree); }
+function startTrav(tv = travProbe()) {
+  if (!tv) return false;
+  const dur = clipDur(tv.kind) * (tv.kind === 'climb' ? 0.75 + 0.25 * tv.h / 1.5 : 1);
+  H.trav = { ...tv, t: 0, dur, from: { x: H.pos.x, y: H.pos.y, z: H.pos.z }, yaw: Math.atan2(tv.dir.x, tv.dir.z), gap: 0, hands: 0 };
+  H.move = null; H.speed = 0; H.onGround = false; H.vy = 0; H.go = null; audio.fx('jump');
+  return true;
+}
+const _tv = new THREE.Vector3(), _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _hc = new THREE.Vector3();
+// the head as a ball: 10 cm out from the head bone along its own axis (the bone runs up through the skull)
+const _hq = new THREE.Quaternion();
+function headBall(hb, out) { hb.getWorldPosition(out); hb.getWorldQuaternion(_hq); return out.add(_hbU.set(0, 0.1, 0).applyQuaternion(_hq)); }
+const _hbU = new THREE.Vector3();
+// the head (a 12 cm ball) out of any box: tip it back at the neck, which leaves the shoulders, and so the hands, where they are
+function headClear() {
+  for (let it = 0; it < 16; it++) { const hb = man.bones.head, nb = man.bones.neck; if (!hb || !nb) return; hero.updateWorldMatrix(true, true); headBall(hb, _tv);
+    if (!S3.push(_tv, 0.13, _push3)) return; nb.rotation.x -= 0.12; hb.rotation.x -= 0.06; }
+}
+function travStep(dt) {
+  const T = H.trav; T.t += dt / T.dur;
+  const done = T.t >= 1, s = clipAt(T.kind, Math.min(1, T.t));
+  // where he is: start -> at the wall (f 0.5) -> the end; feet from the ground up to under the top, then down to land
+  const wd = T.kind === 'vault' ? 0.45 : 0.44, wx = T.edge.x - T.dir.x * wd, wz = T.edge.z - T.dir.z * wd;
+  const P = f => f <= 0.5 ? [T.from.x + (wx - T.from.x) * f * 2, T.from.z + (wz - T.from.z) * f * 2] : [wx + (T.end.x - wx) * (f - 0.5) * 2, wz + (T.end.z - wz) * (f - 0.5) * 2];
+  const [px, pz] = P(s.f);
+  const yOf = dn => dn >= 9 ? T.from.y : Math.max(T.from.y, T.top - dn);
+  let y = yOf(s.dnA) + (yOf(s.dnB) - yOf(s.dnA)) * s.k;
+  y += (T.end.y - y) * s.land;
+  if (done) y = T.end.y;
+  T.off = T.kind === 'climb' ? (T.off || 0) : 0; const pathY = y;   // a vault's hold is felt frame by frame; a climb's carries over
+  H.pos.set(done ? T.end.x : px, done ? y : y + T.off, done ? T.end.z : pz);
+  H.yaw = T.yaw; hero.rotation.y = H.yaw;
+  const prevPose = R.snap();
+  R.clip(s);
+  R.smooth(prevPose, 'trav-' + T.kind, dt);
+  // hands on the edge (both for a climb, the lead hand on top for a vault), blended on and off
+  T.hands = s.hands; T.gap = 0;
+  if (s.hands <= 0 && T.off && !done) { const lim = dt * 4; T.off += Math.max(-lim, Math.min(lim, -T.off)); H.pos.y = pathY + T.off; }
+  let arms = null, tL = null, tR = null;
+  if (s.hands > 0) {
+    hero.updateWorldMatrix(true, true);
+    const at = (sd, out) => { const o = sd === 'L' ? 1 : -1, w = T.kind === 'vault' ? 0.12 : 0.24, back = T.kind === 'vault' ? Math.min(0.08, T.thick * 0.5) : 0.06;
+      return out.set(T.edge.x + T.dir.x * back + T.side.x * -o * w, T.top + 0.045, T.edge.z + T.dir.z * back + T.side.z * -o * w); };
+    const cur = sd => man.bones['hand' + sd]?.getWorldPosition(_hc) || _hc.set(H.pos.x, H.pos.y + 1, H.pos.z);
+    tL = at('L', _hL); tR = T.kind === 'vault' ? null : at('R', _hR);
+    const u0 = Math.min(1, Math.max(1 - s.hands, (T.lag || 0) * 6));   // still blending on, or the body still rising to the hold
+    if (u0 > 0) {                                        // on and off from above and in front of the edge, never through it
+      const u = u0, lift = (t) => t.set(t.x - T.dir.x * 0.14 * u, t.y + 0.28 * u, t.z - T.dir.z * 0.14 * u);
+      lift(tL); _tv.copy(cur('L')); tL.lerpVectors(_tv, tL, Math.min(1, s.hands * 1.6)); if (tR) { lift(tR); _tv.copy(cur('R')); tR.lerpVectors(_tv, tR, Math.min(1, s.hands * 1.6)); } }
+    // the body follows the hands: up (a hang) or down (a push) until both arms reach their holds, by how much they hold
+    {
+      const B = man.bones; if (!T.arm && B.upperarmL && B.forearmL && B.handL) { const a = B.upperarmL.getWorldPosition(new THREE.Vector3()), b = B.forearmL.getWorldPosition(new THREE.Vector3()), c = B.handL.getWorldPosition(new THREE.Vector3()); T.arm = a.distanceTo(b) + b.distanceTo(c); }
+      // a hold over his shoulder just out of reach across (the hang): in to the wall up to 5 cm (a climb; a vault's legs are already at the wall)
+      if (T.kind === 'climb') { let far = 0; const L0 = (T.arm || 0.55) * 0.95;
+        for (const [sd, t] of [['L', tL], ['R', tR]]) { if (!t || !B['upperarm' + sd]) continue; const sh = B['upperarm' + sd].getWorldPosition(_hc); if (T.t > 0.45) continue; far = Math.max(far, Math.hypot(sh.x - t.x, sh.z - t.z) - L0 * 0.9); }
+        const mv = Math.min(0.05, far) * Math.min(1, s.hands * 1.6); if (mv > 0) { H.pos.x += T.dir.x * mv; H.pos.z += T.dir.z * mv; hero.updateWorldMatrix(true, true); } }
+      let lo = -Infinity, hi = Infinity; const L = (T.arm || 0.55) * 0.95;
+      // against the holds themselves (not where the reaching hands are yet), so he is up by the time they get there
+      for (const [sd, t] of [['L', at('L', _hF)], ['R', tR ? at('R', _hG) : null]]) { if (!t || !B['upperarm' + sd]) continue; const sh = B['upperarm' + sd].getWorldPosition(_hc), hd = Math.hypot(sh.x - t.x, sh.z - t.z), v = Math.sqrt(Math.max(0, L * L - hd * hd));
+        lo = Math.max(lo, t.y - v - sh.y); hi = Math.min(hi, t.y + v - sh.y); }   // shoulder y + dy within [t - v, t + v]
+      const dy = lo > 0 ? lo : hi < 0 ? hi : 0;
+      // the hold sets where the body wants to be; it gets there at a jump's speed (8 m/s up, 4 down), never in one frame
+      const want = T.off + (Number.isFinite(dy) ? dy : 0) * Math.min(1, s.hands * 1.6), lim = T.kind === 'climb' ? dt * (want > T.off ? 8 : 4) : Infinity; T.lag = Math.max(0, want - T.off - lim);
+      T.off += Math.max(-lim, Math.min(lim, want - T.off)); H.pos.y = pathY + T.off; hero.updateWorldMatrix(true, true);
+    }
+    arms = () => {
+      R.grip(tL, tR);
+      // the grip leans him in: a head (a 12 cm ball) in a box tips back at the neck, which leaves the shoulders (and reach) where they are
+      headClear();
+      // exact two-bone solve on top (the grip's passes stop a few cm short at full reach): elbows out and back
+      hero.updateWorldMatrix(true, true);
+      for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) { const B = man.bones; if (!t || !B['upperarm' + sd]) continue; B['upperarm' + sd].getWorldPosition(_tv);
+        _tv.x += -T.side.x * o * 0.35 - T.dir.x * 0.25; _tv.z += -T.side.z * o * 0.35 - T.dir.z * 0.25; _tv.y -= 0.2; ik2(B['upperarm' + sd], B['forearm' + sd], B['hand' + sd], t, _tv); }
+    };
+    arms();
+    if (s.hands >= 1) { hero.updateWorldMatrix(true, true); for (const [sd, t] of [['L', tL], ['R', tR]]) if (t && man.bones['hand' + sd]) T.gap = Math.max(T.gap, man.bones['hand' + sd].getWorldPosition(_hc).distanceTo(t)); }
+  }
+  // all of it together (the clip's path, the hold, the knees below) rises no faster than a jump: 8 m/s
+  if (T.kind === 'climb' && !done && T.prevY != null && H.pos.y - T.prevY > dt * 8) { const over = H.pos.y - T.prevY - dt * 8; H.pos.y -= over; T.off -= over; }
+  // knees out of the edge: a knee in a box lifts (or backs) the whole body out of it; then the feet, each on its own
+  // a knee in the edge lifts (or backs) the body out of it, into the climb's offset so it holds next frame; past the speed
+  // limit the knee itself swings back off the edge
+  let liftLeft = T.kind === 'climb' && T.prevY != null ? Math.max(0, T.prevY + dt * 9 - H.pos.y) : Infinity;   // a climb rises no faster than 9 m/s in all
+  const kneeClear = () => { for (let it = 0; it < 8; it++) {
+    hero.updateWorldMatrix(true, true); let mx = 0, my = 0, legs = false;
+    for (const sd of ['L', 'R']) { const kb = man.bones['shin' + sd]; if (!kb) continue; kb.getWorldPosition(_tv); if (!S3.push(_tv, 0.07, _push3)) continue;
+      const hz = _push3.x * T.dir.x + _push3.z * T.dir.z;
+      if (_push3.y > 0 && liftLeft <= 0.002 && man.bones['thigh' + sd]) { man.bones['thigh' + sd].rotation.x -= 0.15; legs = true; continue; }
+      my = Math.max(my, _push3.y); if (hz < 0) mx = Math.min(mx, hz); }
+    if (!my && !mx && !legs) break;
+    const up = Math.min(my ? my + 0.005 : 0, liftLeft); liftLeft -= up;
+    H.pos.y += up; T.off += up; H.pos.x += T.dir.x * mx; H.pos.z += T.dir.z * mx;
+  } };
+  kneeClear();
+  headClear();                                        // the knees may have lifted him into the edge
+  // feet and shins out of the wall: a foot inside a box moves out along the push (2-bone IK)
+  hero.updateWorldMatrix(true, true);
+  const feetClear = () => { hero.updateWorldMatrix(true, true); for (const sd of ['L', 'R']) { const fb = man.bones['foot' + sd]; if (!fb) continue; fb.getWorldPosition(_tv); const n = S3.push(_tv, 0.07, _push3); if (n) { _tv.x += _push3.x; _tv.y += _push3.y; _tv.z += _push3.z; R.footTo(sd, _tv); } } };
+  feetClear(); kneeClear(); feetClear();               // the feet's IK can swing a knee back in, and a knee's swing a foot
+  liftLeft = Math.max(liftLeft, 0.1); kneeClear();     // last word to the knees: up to 10 cm more lift this frame
+  T.prevY = H.pos.y;
+  if (done) { H.trav = null; H.onGround = true; H.vy = 0; audio.fx('land'); }
+  return { moving: false, run: false };
+}
+const _push3 = { x: 0, y: 0, z: 0 }, _hF = new THREE.Vector3(), _hG = new THREE.Vector3();
 function walkStep(dt) {
+  if (H.trav) return travStep(dt);
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
   const sk = tpad.stick, run = keys.has('ShiftLeft') || keys.has('ShiftRight') || sk.run || !!H.go?.run;
   const fw = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x);
@@ -1099,7 +1212,8 @@ function walkStep(dt) {
   if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
-  const vmax = H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6;
+  if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
+  const vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   // sub-steps of at most 15 cm, so a run never tunnels through a thin wall (world/economy)
@@ -1141,7 +1255,7 @@ function walkStep(dt) {
   const wasSwim = H.swim; H.swim = !inside && gy < SEA_Y - 0.6;
   if (H.swim && !wasSwim) { audio.fx('splash'); H.move = null; H.crawl = false; }
   const floorY = H.swim ? SEA_Y : gy;
-  if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); } }
+  if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); if (H.fallTop - floorY > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, (H.fallTop - floorY) / 2.5) }; H.fallTop = null; } }
   else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
   else H.pos.y += (floorY - H.pos.y) * Math.min(1, dt * 14);
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
@@ -1158,9 +1272,10 @@ function walkStep(dt) {
     else if (H.move === 'box') { const before = Math.floor(H.moveT * 1.2); R.box(H.moveT * 1.2 * Math.PI * 2); if (Math.floor((H.moveT + dt) * 1.2 * 3) !== Math.floor(H.moveT * 1.2 * 3) && before % 1 === 0 && Math.random() < 0.5) audio.fx('punch'); }
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
-  } else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
+  } else if (H.land && !moving) R.clip(clipAt('land', H.land.t));
+  else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
   // blend 0.18 s between poses (world/economy), then fit the feet to the ground last, so the blend never lifts a foot
-  const poseId = !H.onGround ? 'jump' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move && !moving ? H.move : 'walk';
+  const poseId = !H.onGround ? 'jump' : H.land && !moving ? 'land' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move && !moving ? H.move : 'walk';
   R.smooth(prevPose, poseId, dt);
   if (BUG !== 'sink' && H.onGround && !H.swim) {
     hero.updateWorldMatrix(true, true);
@@ -1698,6 +1813,16 @@ const world = window.world = {
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
+  // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
+  addBlock(id, x, z, w, d, h, yaw = 0, y = null) {
+    const g = lookMesh(new THREE.BoxGeometry(w, h, d), '#C9B79C');
+    const y0 = y ?? groundAt(WORLD, x, z); g.position.set(x, y0 + h / 2, z); g.rotation.y = yaw; g.castShadow = g.receiveShadow = true;
+    g.boxes = [0, 0, 0, w / 2, 0, 0, 0, h / 2, 0, 0, 0, d / 2, 0];
+    const grp = new THREE.Group(); grp.add(g); scene.add(grp); S3.add('test:' + id, grp); (this._blocks ||= []).push([id, grp]); return { top: y0 + h };
+  },
+  clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; },
+  boneOf: n => man?.bones?.[n], bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
+  travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },

@@ -104,6 +104,13 @@ export function rig(bones, root, h = 1) {
         if (lift > 0.004 && lift < 0.5) { root.position.y -= lift; root.updateWorldMatrix(true, true); } }
       return drop - Math.max(0, short);
     },
+    // a sampled clip (clips.js sample): every bone from rest, the hips up or down by r metres
+    clip(s) {
+      rest(); for (const [n, x, y, z] of s.pose) set(n, x, y, z);
+      root.position.y = s.r * h;
+    },
+    // one leg's sole to a world point (2-bone IK); used to keep a foot out of what he climbs
+    footTo(sd, t) { const th = bones['thigh' + sd], sh = bones['shin' + sd], f = bones['foot' + sd]; if (th && sh && f) reach2(th, sh, f, t); },
     // in the air: knees up, arms out
     jump(k) {
       both((sd, sg) => { set('thigh' + sd, 0.5 * k + sg * 0.15 * k); set('shin' + sd, -0.9 * k); set('upperarm' + sd, -0.3 * k, 0, sg * 0.5 * k); set('forearm' + sd, 0.4 * k); });
