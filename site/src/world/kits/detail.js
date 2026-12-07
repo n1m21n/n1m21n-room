@@ -241,8 +241,9 @@ void main() {
   else if (vS < 1.5) f = pow(1.0 - vUv.y, 2.0) * (1.0 - smoothstep(0.8, 1.0, q.x));               // 1 strip off an edge (v = 0)
   else if (vS < 2.5) f = (1.0 - smoothstep(0.45, 1.0, q.x)) * pow(1.0 - vUv.y, 1.2) * smoothstep(0.0, 0.08, vUv.y)
                          * (0.45 + 0.55 * n2(vec2(vUv.x * 11.0, vUv.y * 1.3) + vW.xz));          // 2 damp run down from an edge
-  else f = (1.0 - smoothstep(0.55, 1.0, q.x)) * (1.0 - smoothstep(0.55, 1.0, q.y));                // 3 soft rectangle
-  float k = clamp(f * vT.a * mix(0.6, 1.25, nz), 0.0, 1.0);
+  else if (vS < 3.5) f = (1.0 - smoothstep(0.55, 1.0, q.x)) * (1.0 - smoothstep(0.55, 1.0, q.y));  // 3 soft rectangle
+  else f = pow(1.0 - smoothstep(0.0, 1.0, length(q)), 1.6);                                        // 4 a light's pool: smooth, no grain
+  float k = clamp(f * vT.a * (vS > 3.5 ? 1.0 : mix(0.6, 1.25, nz)), 0.0, 1.0);
   vec3 c = mix(vec3(0.5), 0.5 * vT.rgb, k);
   if (uDbg > 0.5) c = vec3(0.5);
   gl_FragColor = vec4(c, 1.0);
@@ -495,7 +496,7 @@ const mergeBoxes = parts => {
 const BASE = { wall: ['poster', 'calendar', 'frame', 'clock', 'notice'], n: [1, 3], track: [], damp: 0.35, grime: 0.8 };
 // sizes of wall things (w, h) in metres
 const WALL_SIZE = { silence: [0.5, 0.24], rod: [0.42, 0.62], notice: [0.3, 0.42], poster: [0.5, 0.7], calendar: [0.36, 0.5], clock: [0.32, 0.32], board: [0.45, 0.35], frame: [0.6, 0.45], cert: [0.42, 0.32], map: [0.8, 0.8], chart: [0.5, 0.5], switch: [0.22, 0.14], token: [0.5, 0.3] };
-const DARK = [0.38, 0.36, 0.5], GRIME = [0.52, 0.47, 0.46], DAMP = [0.66, 0.6, 0.42], TRACK = [0.78, 0.76, 0.82];
+const POOL_TUBE = [1.7, 1.72, 1.64], POOL_WARM = [1.9, 1.6, 1.12], DARK = [0.38, 0.36, 0.5], GRIME = [0.52, 0.47, 0.46], DAMP = [0.66, 0.6, 0.42], TRACK = [0.78, 0.76, 0.82];
 
 // a planned room's detail (kits/rooms.js planRoom -> kits/build.js buildRoom): o.cut the walls cut away (dollhouse)
 export function roomDetail(plan, o = {}) {
@@ -546,6 +547,15 @@ export function roomDetail(plan, o = {}) {
       const { al } = dirs(it.wall), y = Math.min(it.h, 0.95) - 0.04;
       dec.quad(wv(it.wall, it.t, 0.004, y), mul(al, (it.w || 1) / 2 + 0.05), [0, 0.06, 0], GRIME, 0.4 * gk, 0);
     }
+  }
+  // light pools (T6): a tint over 0.5 brightens in the 2x multiply, so a lamp's pool costs a decal, not a light. A tube on
+  // the wall washes the wall under it and the floor in front; a floor lamp pools on the floor round its foot
+  for (const it of plan.items) {
+    if (it.id === 'tube_light' && it.wall && it.t != null && !cut.has(it.wall)) {
+      const { al, inn } = dirs(it.wall), y = it.y ?? 2.3, hw = (it.w || 1) / 2 + 0.45;
+      dec.quad(wv(it.wall, it.t, 0.005, y - 0.55), mul(al, hw), [0, 0.75, 0], POOL_TUBE, 0.7, 4);
+      dec.quad(wv(it.wall, it.t, 1.1, 0.007), mul(al, hw + 0.3), mul(inn, 1.0), POOL_TUBE, 0.45, 4);
+    } else if (it.id === 'floor_lamp' && it.x != null) dec.quad([it.x, 0.007, it.z], [0.9, 0, 0], [0, 0, 0.9], POOL_WARM, 0.75, 4);
   }
   // worn tracks: from each door to where people go (T1b): a line of soft patches, off the furniture
   const goals = plan.items.filter(it => (K.track || []).includes(it.id));
