@@ -78,6 +78,27 @@ function orientHand(bone, c, F, N) {
   bone.quaternion.copy(qp.multiply(rq)); bone.updateMatrixWorld(true);
 }
 
+// plan 22 R2 (the open world's use verbs): the palm's surface on world point P, fingers along F, the palm facing N (world,
+// unit), the arm by 2-bone IK with the elbow toward pole, the fingers in grip. w blends from the pose already laid (0..1).
+// Returns the wrist target. calibrateHands(man) once at load, with him standing at rest (it resets the pose).
+export function calibrateHands(man) {   // leaves his pose as it found it
+  if (calib) return; const keep = Object.values(man.bones).map(b => b.quaternion.clone());
+  calibrate(man); Object.values(man.bones).forEach((b, i) => b.quaternion.copy(keep[i])); man.root.updateMatrixWorld(true);
+}
+export const wristFor = (P, F, N, out = new THREE.Vector3()) => out.copy(P).addScaledVector(N, -PALM_T).addScaledVector(F, -PALM_C);
+const _w0 = new THREE.Vector3(), _q0 = new THREE.Quaternion();
+export function palmTo(man, sd, P, F, N, pole, grip = 'flat', w = 1, wo = w) {   // wo: the hand's turn and grip weight (may lead w)
+  if (!calib) calibrate(man);
+  const B = man.bones, hd = B['hand' + sd];
+  const wrist = P.clone().addScaledVector(N, -PALM_T).addScaledVector(F, -PALM_C);
+  if (w <= 0.001) return wrist;
+  hd.getWorldPosition(_w0); const tgt = _w0.clone().lerp(wrist, w);
+  ik2(B['upperarm' + sd], B['forearm' + sd], hd, tgt, pole);
+  _q0.copy(hd.quaternion); orientHand(hd, calib['hand' + sd], F, N); hd.quaternion.slerpQuaternions(_q0, hd.quaternion.clone(), wo);
+  const G = typeof grip === 'string' ? GRIPS[grip] : grip;
+  if (B.idx1L && G) { resetFingers(B, sd); shapeHand(B, sd, { f: [G.f[0] * wo, G.f[1] * wo], t: [G.t[0] * wo, G.t[1] * wo] }); }
+  return wrist;
+}
 // a hand's palm in man-local space: centre, fingers direction F, palm normal N (props are placed against it)
 export function palmFrame(man, h) {
   if (!calib) calibrate(man);

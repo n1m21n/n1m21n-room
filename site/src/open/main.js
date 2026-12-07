@@ -43,7 +43,7 @@ import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { sample as clipAt, clipDur } from './clips.js';
-import { ik2 } from '../acts.js';
+import { ik2, calibrateHands } from '../acts.js';
 import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
@@ -1216,16 +1216,19 @@ function walkStep(dt) {
   if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
   // a use (plan 22 R2): he walks to where the point puts his feet, glides the last 30 cm, turns to face it, and only then
   // does the clip play; a step of his own ends it
-  const U = USER?.active;
+  // (use.js picked the spot from the thing's real face: active.at). In the last 30 cm and while there he is placed, not
+  // pushed: the spot stands him a hand off a counter, closer than the walking body's 30 cm keeps him
+  const U = USER?.active; let placed = false;
   if (U && !U.out && USE_CLIPS[U.p.kind]) {
     if (dir.lengthSq() > 0.01 || H.trav || H.sit) USER.stop();
     else if (!U.there) {
-      const dx = U.p.pos.x - H.pos.x, dz = U.p.pos.z - H.pos.z, d = Math.hypot(dx, dz);
+      const A = U.at || U.p.pos, dx = A.x - H.pos.x, dz = A.z - H.pos.z, d = Math.hypot(dx, dz);
       if (d > 0.3) dir.set(dx / d, 0, dz / d);
-      else { const g = Math.min(1, dt * 10); H.pos.x += dx * g; H.pos.z += dz * g; H.speed *= 0.5; let a = U.p.yaw - H.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); H.yaw += a * Math.min(1, dt * 9);
-        if (d < 0.01 && Math.abs(a) < 0.04) { H.pos.x = U.p.pos.x; H.pos.z = U.p.pos.z; H.yaw = U.p.yaw; H.speed = 0; U.there = true; } }
+      else { placed = true; const g = Math.min(1, dt * 10); H.pos.x += dx * g; H.pos.z += dz * g; H.speed *= 0.5; let a = U.p.yaw - H.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); H.yaw += a * Math.min(1, dt * 9);
+        if (d < 0.01 && Math.abs(a) < 0.04) { H.pos.x = A.x; H.pos.z = A.z; H.yaw = U.p.yaw; H.speed = 0; U.there = true; } }
     }
   }
+  if (U && U.there && dir.lengthSq() <= 0.01) placed = true;   // also while the use blends out
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
@@ -1238,7 +1241,7 @@ function walkStep(dt) {
   // each sub-step against the 2D solids and the box world; a step that leaves him in something (two boxes pushing
   // against each other) is not taken: he stops at the last free spot (tests/solid-walk.mjs, plan 21 B5)
   for (let k = 0, lx = p.x, lz = p.z; k < nSteps; k++) {
-    p.addScaledVector(dirVec, stepDist / nSteps); if (BUG === 'wall') continue;
+    p.addScaledVector(dirVec, stepDist / nSteps); if (BUG === 'wall' || placed || (H.snug && !moving)) continue;
     collide(p, 0.3, solidsNear(p.x, p.z));
     if (bodyPush(S3, p, H.pos.y) && bodyFree(S3, lx, lz, H.pos.y)) { p.x = lx; p.z = lz; break; }
     lx = p.x; lz = p.z;
@@ -1250,6 +1253,11 @@ function walkStep(dt) {
       const gz = (groundAt(WORLD, p.x, p.z + 0.25) - groundAt(WORLD, p.x, p.z - 0.25)) / 0.5;
       if (1 / Math.sqrt(1 + gx * gx + gz * gz) < 0.707) { p.x = H.pos.x; p.z = H.pos.z; }
     }
+  }
+  if (H.snug && moving) {                               // walking off a counter: the body's push-out comes at walking pace, not in one frame
+    const dx = p.x - H.pos.x, dz = p.z - H.pos.z, d = Math.hypot(dx, dz), cap = stepDist + 0.6 * dt;
+    if (d > cap) { p.x = H.pos.x + dx / d * cap; p.z = H.pos.z + dz / d * cap; }
+    if (bodyFree(S3, p.x, p.z, H.pos.y)) H.snug = false;
   }
   if (moving && dt > 0) H.speed = Math.min(H.speed, Math.hypot(p.x - H.pos.x, p.z - H.pos.z) / dt + 0.15);   // against a wall the stride shortens to what he really moves (no feet through it)
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
@@ -1299,7 +1307,8 @@ function walkStep(dt) {
     else if (!(H.move && !moving && Q.has('oldgrip'))) R.feet(footGround, H.pos.y, !(H.move && !moving));   // plan 11 P1.3 each foot on its own ground; pose sheet: dance feet too
   }
   // the use's clip over the stand: head, back and hands to their contacts (the clock waits until he is at the spot)
-  { const U = USER?.active; if (U) USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0); }
+  // when a use at a counter ends he stays where he stood (snug: closer than the walking body allows) until he walks off
+  { const U = USER?.active; if (U && USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0) === 'done' && U.geo) H.snug = true; }
   return { moving, run };
 }
 let idleT = 0;
@@ -1813,9 +1822,9 @@ async function boot() {
   mark('chunks');
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   show('waking him up', 0.93); await paint();
-  man = await manP; mark('man'); man.root.rotation.y = 0; hero.add(man.root); R = rig(man.bones, man.root, 1);
+  man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); hero.add(man.root); R = rig(man.bones, man.root, 1);
   eater = makeConsumer({ hero, man, R, life, fx: eatFx });
-  USER = makeUser({ R, hero, bones: man.bones });
+  USER = makeUser({ R, hero, bones: man.bones, man, S3 });
   R.walk(0, 0);
   loadCrowdBase().then(b => { crowdBase = b; });
   show('here we go', 1);

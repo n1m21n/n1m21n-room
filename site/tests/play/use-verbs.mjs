@@ -15,6 +15,23 @@ run(async () => {
   const { page, out, R, done } = await boot('use-verbs');
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
+  // the body against the box world, vertex by vertex: every skinned vertex of his mesh (skinning applied) pushed out of the
+  // boxes; the deepest one and the bone it hangs from. The wrist alone says nothing about the fingers.
+  await page.evaluate(() => {
+    const W = window.world, T = W.THREE, o = { x: 0, y: 0, z: 0 }, v = new T.Vector3(), meshes = [];
+    W.man.root.traverse(m => { if (m.isSkinnedMesh) {
+      const si = m.geometry.attributes.skinIndex, sw = m.geometry.attributes.skinWeight, ids = [], who = [];
+      for (let i = 0; i < si.count; i++) { let b = 0, w = -1; for (let k = 0; k < 4; k++) { const wk = sw.getComponent(i, k); if (wk > w) { w = wk; b = si.getComponent(i, k); } } ids.push(i); who.push(m.skeleton.bones[b]?.name || '?'); }
+      meshes.push({ m, ids, who }); } });
+    window.__clip = (only) => {
+      W.hero.updateWorldMatrix(true, true); let deep = 0, at = '', n = 0, pt = null;
+      for (const { m, ids, who } of meshes) { m.skeleton.update();
+        for (let j = 0; j < ids.length; j++) { if (only && !only.test(who[j])) continue;
+          m.getVertexPosition(ids[j], v); v.applyMatrix4(m.matrixWorld);
+          if (W.solids3d.push(v, 0.002, o)) { const d = Math.hypot(o.x, o.y, o.z); n++; if (d > deep) { deep = d; at = who[j]; pt = [v.x, v.y, v.z]; } } } }
+      return { deep, at, n, pt };
+    };
+  });
   const spot = await page.evaluate(() => {
     const W = window.world, h = W.H.pos, S3 = W.solids3d, o = { x: 0, z: 0 }, g = (x, z) => W.groundAt(x, z);
     for (let r = 4; r < 80; r += 2) for (let a = 0; a < 24; a++) {
@@ -47,27 +64,29 @@ run(async () => {
       const U0 = W.user.active; if (!U0) return { started: false, prompt: W.promptHere() };
       let f = 0; while (W.user.active && !W.user.active.there && f < 150) { W.step(1, 1 / 30, false); f++; }
       const arrive = f, there = !!W.user.active?.there;
-      const at = { x: W.H.pos.x - s.x, z: W.H.pos.z - s.z, yaw: W.H.yaw };
+      const A = U0.at || s, at = { x: W.H.pos.x - A.x, z: W.H.pos.z - A.z, yaw: W.H.yaw, off: U0.geo ? +(U0.geo.face - Math.hypot(A.x - s.x, A.z - s.z) * Math.sign(A.z - s.z || 1)).toFixed(3) : null };
       W.hero.updateWorldMatrix(true, true);
       const feet0 = ['footL', 'footR'].map(n => W.boneOf(n).getWorldPosition(new W.THREE.Vector3()));
-      let gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null;
+      let gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null; const clip = { deep: 0, at: '', t: 0 };
       const held4 = ['read', 'buy', 'watch', 'work'].includes(kind);
       while (frames < 400) {
         W.step(1, 1 / 30, false); frames++;
         if (!W.user.active) { ended = true; break; }
         if (held4 && frames === 120) W.user.stop();
+        if (frames % 2 === 0) { const c = window.__clip(); if (c.deep > clip.deep) { clip.deep = c.deep; clip.at = c.at; clip.t = W.user.active?.t; clip.w = W.useGap()?.w; clip.hz = +(W.H.pos.z - s.z).toFixed(3); clip.bz = ['hips', 'spine', 'chest', 'neck', 'head'].map(n => { const b = W.boneOf(n).getWorldPosition(new W.THREE.Vector3()); return n + ' ' + (b.z - W.H.pos.z).toFixed(2) + '/' + (b.y - W.H.pos.y).toFixed(2); }).join(' ') + ' rot ' + ['spine', 'chest', 'neck', 'head'].map(n => { const r = W.boneOf(n).rotation; return n + ' ' + [r.x, r.y, r.z].map(q => q.toFixed(2)).join(','); }).join(' '); clip.pt = c.pt && [c.pt[0] - s.x, c.pt[1] - W.H.pos.y, c.pt[2] - s.z].map(q => +q.toFixed(2)); } }
         const g = W.useGap();
         if (g && g.w > 0.999) { held++; if (g.gap > gap) { gap = g.gap; worst = `t ${g.t.toFixed(2)} s`; } }
         W.hero.updateWorldMatrix(true, true);
         ['footL', 'footR'].forEach((n, i) => { slide = Math.max(slide, W.boneOf(n).getWorldPosition(v).distanceTo(feet0[i])); });
       }
-      return { started: true, arrive, there, at, gap, worst, held, slide, frames, ended };
+      return { started: true, arrive, there, at, gap, worst, held, slide, frames, ended, clip };
     }, [kind, h, spot]);
     R.expect(res.started, kind + ':start', res.started ? 'E started the use' : 'E did nothing', JSON.stringify(res.prompt || null));
     if (!res.started) continue;
-    R.expect(res.there && Math.hypot(res.at.x, res.at.z) < 0.02, kind + ':arrive', `walked to the point in ${(res.arrive / 30).toFixed(2)} s, ${(Math.hypot(res.at.x, res.at.z) * 100).toFixed(1)} cm off, facing ${res.at.yaw.toFixed(2)}`);
+    R.expect(res.there && Math.hypot(res.at.x, res.at.z) < 0.02, kind + ':arrive', `walked to his spot in ${(res.arrive / 30).toFixed(2)} s, ${(Math.hypot(res.at.x, res.at.z) * 100).toFixed(1)} cm off, facing ${res.at.yaw.toFixed(2)}${res.at.off != null ? `, feet ${(res.at.off * 100).toFixed(0)} cm from the face` : ''}`);
     const hasHands = !['watch'].includes(kind);
     if (hasHands) R.expect(res.held > 5 && res.gap <= 0.03, kind + ':hands', `hands within ${(res.gap * 100).toFixed(1)} cm of the contact over ${res.held} held frames`, res.worst);
+    R.expect(res.clip.deep <= 0.005, kind + ':clip', `deepest vertex of his body inside the counter or wardrobe: ${(res.clip.deep * 100).toFixed(1)} cm${res.clip.deep > 0.005 ? ` (${res.clip.at}, at ${res.clip.t?.toFixed(2)} s, hand weight ${res.clip.w?.toFixed(2)}, he is at z ${res.clip.hz}, vertex ${res.clip.pt}; ${res.clip.bz})` : ''}`);
     R.expect(res.slide <= 0.03, kind + ':feet', `feet slid ${(res.slide * 100).toFixed(1)} cm from arrival to the end`);
     R.expect(res.ended, kind + ':end', `the use ended after ${(res.frames / 30).toFixed(1)} s`);
     // the still: again, stopped mid-use, three-quarter view
@@ -77,6 +96,9 @@ run(async () => {
       for (let k = 0; k < d * 30; k++) { W.cam.yaw = kind === 'open' ? -Math.PI * 0.5 : -Math.PI * 0.25; W.cam.pitch = kind === 'open' ? 0.1 : 0.22; W.cam.dist = 2.6; W.step(1, 1 / 30, k > d * 30 - 12); }
       const g = W.useGap(), U = W.user.active; return { g, there: !!U?.there, out: U?.out || 0, t: U?.t }; }, [kind, spot]);
     await page.screenshot({ path: `${out}/${kind}.png` });
+    // and from his right side, square on (the posture sheet: back, arms, palms against the top)
+    await page.evaluate(() => { const W = window.world; for (let k = 0; k < 3; k++) { W.cam.yaw = Math.PI / 2; W.cam.pitch = 0.06; W.cam.dist = 2.4; W.step(1, 0, true); } });
+    await page.screenshot({ path: `${out}/${kind}-side.png` });
     if (hasHands) R.expect(st.g && st.g.w > 0.99 && st.g.gap <= 0.03, kind + ':still', `in the still the hands are ${st.g ? (st.g.gap * 100).toFixed(1) + ' cm from the contact, weight ' + st.g.w.toFixed(2) : 'not in a use'}`, JSON.stringify(st));
     await page.evaluate(() => { const W = window.world; W.user.stop(); W.step(12, 1 / 30, false); });
   }
