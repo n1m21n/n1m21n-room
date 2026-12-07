@@ -89,11 +89,18 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
     for (const x of [-1, 1]) g.add(at(box(0.06, o.y1, 0.08, sc, { ink: 0.005, mat: 'metal' }), x * (w / 2 + 0.03), o.y1 / 2, -T / 2 - 0.04));
     return;
   }
-  const leaf = new THREE.Group(); leaf.position.set(hinge.x, 0, hinge.z); const swing = r.range(0.9, 1.4); leaf.rotation.y = hinge.ry - (o.entrance ? 1.5 : swing);   // swings into the room; the way in (he just came through it) stands wide open, so the lens can follow him
-  leaf.add(at(box(w - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (w - 0.04) / 2, 1.025, 0));
-  leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { mat: 'metal', ink: 0.003 }), w - 0.14, 1.0, 0.04));
+  // swings into the room and stands open near the wall (under 80 deg a 1 m door left him under his 0.6 m); the way in (he
+  // just came through it) stands wide open, so the lens can follow him. Over 1.3 m it is a pair of leaves, one per jamb: a
+  // single 1.8 m leaf stood out into the room like a wall and shut the post office's queue lanes off
+  const swing = r.range(1.42, 1.55), ang = o.entrance ? 1.5 : swing, two = w > 1.3, lw = two ? w / 2 : w;
   if (stubbed) return;                                                       // dollhouse: an open gap, no leaf in the way
-  grp.add(leaf);
+  for (const side of two ? [0, 1] : [0]) {
+    const h = side ? wallToRoom(room, o.wall, o.t1 - 0.02, 0.02) : hinge, leaf = new THREE.Group();
+    leaf.position.set(h.x, 0, h.z); leaf.rotation.y = side ? h.ry + Math.PI + ang : h.ry - ang;
+    leaf.add(at(box(lw - 0.04, 2.05, 0.04, col, { ink: 0.008, mat: 'paint', matAxis: 'y' }), (lw - 0.04) / 2, 1.025, 0));
+    leaf.add(at(box(0.12, 0.025, 0.04, PAL.ink, { mat: 'metal', ink: 0.003 }), lw - 0.14, 1.0, side ? -0.04 : 0.04));
+    grp.add(leaf);
+  }
   const p = wallToRoom(room, o.wall, (o.t0 + o.t1) / 2, -T / 2), frame = c.trim;
   const g = new THREE.Group(); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; grp.add(g);
   for (const [x, y, bw, bh] of [[-w / 2 - 0.03, 1.07, 0.07, 2.14], [w / 2 + 0.03, 1.07, 0.07, 2.14], [0, 2.13, w + 0.13, 0.07]]) g.add(at(box(bw, bh, T + 0.04, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));

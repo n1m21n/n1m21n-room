@@ -159,24 +159,36 @@ export function makeSolids() {
     out.x = out.z = 0; let hits = 0;
     each(x - r, y0, z - r, x + r, y1, z + r, (b, i) => {
       if (fn && !fn(b[i + 15])) return;
-      const py = Math.max(y0, Math.min(y1, b[i + 1])), px = x - b[i], pyy = py - b[i + 1], pz = z - b[i + 2];
-      let qx = b[i], qy = b[i + 1], qz = b[i + 2], inside = true, best = Infinity, bx = 0, bz = 0;
-      for (let a = 0; a < 3; a++) {
-        const ux = b[i + 3 + a * 3], uy = b[i + 4 + a * 3], uz = b[i + 5 + a * 3], e = b[i + 12 + a];
-        const u = px * ux + pyy * uy + pz * uz, c = Math.max(-e, Math.min(e, u));
-        if (u !== c) inside = false;
-        qx += ux * c; qy += uy * c; qz += uz * c;
-        const hz = Math.hypot(ux, uz);
-        if (Math.abs(uy) < 0.7 && hz > 1e-6) { const pen = (e - Math.abs(u) + r) / hz; if (pen < best) { best = pen; const sg = u < 0 ? -1 : 1; bx = ux / hz * sg; bz = uz / hz * sg; } }
+      // a level box is met at the one height nearest its centre; a tilted one (a newspaper stand's sloped board, a
+      // leaning plank) may pass him there and cut him higher or lower, so it is tried at five heights through him
+      let tilt = false; for (let a = 0; a < 3; a++) { const uy = Math.abs(b[i + 4 + a * 3]); if (uy > 0.02 && uy < 0.98) tilt = true; }
+      const ns = tilt ? Math.max(2, Math.ceil((y1 - y0) / (r * 0.5))) + 1 : 1;
+      for (let s = 0; s < ns; s++) {
+        const py = tilt ? y0 + (y1 - y0) * s / (ns - 1) : Math.max(y0, Math.min(y1, b[i + 1])), px = x - b[i], pyy = py - b[i + 1], pz = z - b[i + 2];
+        let qx = b[i], qy = b[i + 1], qz = b[i + 2], inside = true, best = Infinity, bx = 0, bz = 0;
+        for (let a = 0; a < 3; a++) {
+          const ux = b[i + 3 + a * 3], uy = b[i + 4 + a * 3], uz = b[i + 5 + a * 3], e = b[i + 12 + a];
+          const u = px * ux + pyy * uy + pz * uz, c = Math.max(-e, Math.min(e, u));
+          if (u !== c) inside = false;
+          qx += ux * c; qy += uy * c; qz += uz * c;
+          const hz = Math.hypot(ux, uz);
+          if (Math.abs(uy) < 0.7 && hz > 1e-6) { const pen = (e - Math.abs(u) + r) / hz; if (pen < best) { best = pen; const sg = u < 0 ? -1 : 1; bx = ux / hz * sg; bz = uz / hz * sg; } }
+        }
+        let dx, dz, d;
+        if (inside) { if (best === Infinity) continue; dx = bx * best; dz = bz * best; }
+        else {
+          if (tilt) {                                          // a ball of his radius at this height (balls r/2 apart: a capsule)
+            const dy = py - qy; dx = x - qx; dz = z - qz; d = Math.hypot(dx, dz);
+            const d3 = Math.hypot(d, dy); if (d3 >= r || d < 1e-9) continue;
+            const k = (r - d3) / d; dx *= k; dz *= k;
+          } else {                                             // level: its nearest point must be level with him, else above or below
+            if (Math.abs(py - qy) > 1e-3) continue;
+            dx = x - qx; dz = z - qz; d = Math.hypot(dx, dz); if (d >= r || d < 1e-9) continue;
+            const k = (r - d) / d; dx *= k; dz *= k;
+          }
+        }
+        out.x += dx; out.z += dz; hits++; break;
       }
-      let dx, dz, d;
-      if (inside) { if (best === Infinity) return; dx = bx * best; dz = bz * best; }
-      else {
-        if (Math.abs(py - qy) > 1e-3) return;                  // the box is wholly above or below this part of him
-        dx = x - qx; dz = z - qz; d = Math.hypot(dx, dz); if (d >= r || d < 1e-9) return;
-        const k = (r - d) / d; dx *= k; dz *= k;
-      }
-      out.x += dx; out.z += dz; hits++;
     });
     return hits;
   }

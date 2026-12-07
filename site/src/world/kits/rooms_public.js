@@ -47,6 +47,7 @@ export function publicRooms({ req, dress, fixtures }) {
         const flap = (gp.x - pt.x) * Math.cos(pt.ry) - (gp.z - pt.z) * Math.sin(pt.ry) < 0 ? -1 : 1;
         const counter = p.commit({ ...ci, x: pt.x, z: pt.z, ry: pt.ry, mustReach, flap });
         if (!counter) return false;
+        p.keepClear(back, atStart ? 0 : Lc, atStart ? gap : L, staff - 0.6, staff + 0.6 + 0.9);   // the staff's way through stays clear (a bench once sat in it)
         // the staff side: almirahs against the back wall, the token board over the counter
         for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('alm' + k), req('almirah', r.child('al' + k)), [back]);
         const tb = req('token_board', r.child('token'));

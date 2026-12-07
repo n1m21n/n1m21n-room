@@ -70,7 +70,8 @@ export function floorFrame(g, b, k) {
   const seen = new Set();
   for (const { m, ox, oz, space } of list) for (const o of m.openings || []) {
     if (o.kind !== 'door') continue; const r = m.rect, t = (o.t0 + o.t1) / 2;
-    const [x, z, nx, nz] = o.wall === 'S' ? [r.x0 + t, r.z1, 0, 1] : o.wall === 'N' ? [r.x0 + t, r.z0, 0, -1] : o.wall === 'E' ? [r.x1, r.z0 + t, 1, 0] : [r.x0, r.z0 + t, -1, 0];
+    // wall t runs clockwise from above (layout.js): N x0->x1, E z0->z1, S x1->x0, W z1->z0
+    const [x, z, nx, nz] = o.wall === 'S' ? [r.x1 - t, r.z1, 0, 1] : o.wall === 'N' ? [r.x0 + t, r.z0, 0, -1] : o.wall === 'E' ? [r.x1, r.z0 + t, 1, 0] : [r.x0, r.z1 - t, -1, 0];
     const wx = ox + x, wz = oz + z, other = inside(wx + nx * 0.45, wz + nz * 0.45);
     const to = other && other.space !== space ? other.space : (k === 0 && (o.street || (m.outside || []).includes(o.wall)) ? 'street' : null);
     if (!to) continue; const id = [space, to].sort().join('|') + '@' + wx.toFixed(1) + ',' + wz.toFixed(1); if (seen.has(id)) continue; seen.add(id);

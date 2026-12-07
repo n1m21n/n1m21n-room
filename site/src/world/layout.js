@@ -63,6 +63,8 @@ export class Plan {
   }
   inside([x0, z0, x1, z1]) { const { W, D } = this.room, e = 0.001; return x0 >= -W / 2 - e && z0 >= -D / 2 - e && x1 <= W / 2 + e && z1 <= D / 2 + e; }
   mark(rect, v) { for (const k of this.cells(rect)) if (v === SOLID || this.g[k] === FREE) this.g[k] = v; }
+  // a way through that nothing may be built on (a counter's staff gap): wall-local t0..t1, o0..o1 out from wall w
+  keepClear(w, t0, t1, o0, o1) { this.mark(wallRect(this.room, w, t0, t1, o0, o1), DOOR); }
   // can a solid footprint + its clear zone go here?
   // overKeep: the footprint may stand in other items' clear zones (an L counter leg in the run's corner, an armchair
   // pulled up to the coffee table); the reachability check still has the last word
