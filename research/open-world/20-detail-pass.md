@@ -352,18 +352,18 @@ An audit of sections 3–4 against the code found these gaps. Each row is closed
 | Era ranges per kit (old vs new stock in one room) | 4 | Open. Needs the owner's call on which eras each kit shows; the finish system can take it later as one more seed axis |
 | Lamp pools on floors under desk lamps | T6 | Open. Baked vertex light (T6) has no per-lamp pools yet; it needs a second bake pass, measured against the frame gate first |
 | Council chamber room kind | 4 · kit A | Open. A new room kind is a new feature: shown to the owner first |
-| Ladder (stacks), queue rope (counter hall), label strips (shelves) | 4 | Open. Small; next pass |
+| Ladder (records), step stool and label strips (stacks), "lunch 1–2" board (counter hall) | 4 · kit A | Closed. A ladder leant on a free wall span (records 7 of 12 seeds, stacks 4, store 2); a wooden step stool in a free corner; a paper label per bay along each shelf's top front; the hours board reads 10–5, LUNCH 1–2. The atlas is full (64 cells), so these reuse the wood and paper cells. The counter hall's queue rails were already furniture |
 
-Checks for the new pieces, in `detail-check.mjs`: a floor trace must not sit under furniture feet or in a door's
+Checks for the new pieces, in `detail-check.mjs` (a leaning piece's top must reach a wall and its foot be off furniture and use points; besides): a floor trace must not sit under furniture feet or in a door's
 approach; a standing trace (broom) must touch two walls and be on free floor. Result: 0 fails across all 63 kinds × 4 seeds.
 
 | Check | Budget | Result |
 |---|---|---|
 | Street at 10:00, 17:00, 21:00 console errors | 0 | 0 (17 pane meshes: day mode by day, lit mode at night) |
-| `detail-check.mjs` (63 kinds × 4 seeds) | 0 fails | 0; max 15 calls, 1620 tris per room |
+| `detail-check.mjs` (63 kinds × 4 seeds) | 0 fails | 0; max 15 calls, 1634 tris per room |
 | Pack tests P1–P8 | pass | all ALL OK |
 | Low tier, detail on vs off (`interiors-browser.mjs`, 5 runs, median) | ≤ +0.5 ms | foyer +0.03 ms, school −0.01 ms |
 | Low tier, worst build slice | ≤ 4 ms | 3.9 ms |
 
-Sheets: `build-cache/review/sheets/detail-gap-rooms.png` (six kinds × 4 seeds), `detail-gap-panes.png` (a day pane at
+Sheets: `build-cache/review/sheets/detail-gap-rooms.png` (six kinds × 4 seeds), `detail-gap-stacks.png` (records and stacks: ladders, stools), `detail-gap-panes.png` (a day pane at
 10:00, a lit pane at 21:00).

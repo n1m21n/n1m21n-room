@@ -64,6 +64,12 @@ function placement(name, gs, items, room) {
       else if (items && !floorFree([x0 + 0.06, y0, z0 + 0.06, x1 - 0.06, y1, z1 - 0.06], items)) fail(`${name}: a standing trace at ${b.join(',')} is under furniture or on a use point`);
       continue;
     }
+    if (room && y0 < 0.01 && y1 > 1.5) {                                                   // a ladder leant on a wall: its top at a wall, its foot off paths
+      const atWall = Math.max(Math.abs(x0), Math.abs(x1)) > room.W / 2 - 0.1 || Math.max(Math.abs(z0), Math.abs(z1)) > room.D / 2 - 0.1;
+      if (!atWall) fail(`${name}: a leaning piece at ${b.join(',')} does not reach a wall`);
+      else if (items && !floorFree([x0 + 0.1, y0, z0 + 0.1, x1 - 0.1, y1, z1 - 0.1], items)) fail(`${name}: a leaning piece at ${b.join(',')} stands on furniture or a use point`);
+      continue;
+    }
     const onTop = y0 >= 0.6 && y0 <= 1.1 || y0 >= 1.35 && y0 <= 1.65, hung = y0 >= 1.0 && thin <= 0.061;
     if (!onTop && !hung) fail(`${name}: a card at ${b.join(',')} is neither on a desk nor hung flat`);
     else if (items && !hung && y0 <= 1.1 && !restsOn(b, items)) fail(`${name}: a card at ${b.join(',')} rests on no table top`);

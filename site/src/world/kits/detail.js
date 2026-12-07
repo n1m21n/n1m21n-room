@@ -95,7 +95,8 @@ const DRAW = {
   },
   board(g) {                                        // a small hours board, chalk on black
     g.fillStyle = '#26302A'; g.fillRect(4, 18, 120, 92); g.strokeStyle = '#8C5A3C'; g.lineWidth = 6; g.strokeRect(4, 18, 120, 92);
-    g.fillStyle = '#EDEDE4'; g.fillRect(20, 36, 70, 6); g.fillRect(20, 54, 88, 5); g.fillRect(20, 70, 56, 5); g.fillRect(20, 86, 80, 5);
+    g.fillStyle = '#EDEDE4'; g.font = 'bold 15px sans-serif'; g.textBaseline = 'middle'; g.fillText('10 - 5', 20, 40); g.fillText('LUNCH 1-2', 20, 62);
+    g.fillRect(20, 80, 70, 4); g.fillRect(20, 94, 52, 4);
   },
   frame(g, r) {                                     // a framed picture: a landscape in a wooden frame
     g.fillStyle = r.pick(['#5E4128', '#8C5A3C', '#C9A24A', INKC]); g.fillRect(0, 12, 128, 104);
@@ -480,6 +481,17 @@ export const TRACE = {
   workshop: WORK_T, garage_bay: WORK_T, shed: WORK_T, stall: WORK_T, store: WORK_T, plant_room: WORK_T, machine_hall: WORK_T, big_kitchen: WORK_T, mess_hall: WORK_T,
   operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, chappals: 0, broom: 0.4 },
 };
+// kit A's story pieces (L5) that stand on the floor: a ladder leant on a free wall, a wooden step stool in a corner
+const STORY = { records: { ladder: 0.7, stool: 0.3 }, stacks: { ladder: 0.45, stool: 0.7 }, store: { ladder: 0.3, stool: 0 }, reading_room: { ladder: 0, stool: 0.25 } };
+// shelves that get a strip of paper labels along the top front edge, one per bay (stacks, records)
+const LABELLED = new Set(['records_rack', 'bookshelf', 'store_rack', 'steel_rack', 'medicine_rack', 'exchange_rack']);
+// boxes merged into one geometry (one piece for the checks, one geo call)
+const mergeBoxes = parts => {
+  const P = [], Nn = [], U = [];
+  for (const [w, h, d, x, y, z] of parts) { const g = new THREE.BoxGeometry(w, h, d).toNonIndexed(); g.translate(x, y, z); P.push(...g.attributes.position.array); Nn.push(...g.attributes.normal.array); U.push(...g.attributes.uv.array); g.dispose(); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
+  return g;
+};
 const BASE = { wall: ['poster', 'calendar', 'frame', 'clock', 'notice'], n: [1, 3], track: [], damp: 0.35, grime: 0.8 };
 // sizes of wall things (w, h) in metres
 const WALL_SIZE = { silence: [0.5, 0.24], rod: [0.42, 0.62], notice: [0.3, 0.42], poster: [0.5, 0.7], calendar: [0.36, 0.5], clock: [0.32, 0.32], board: [0.45, 0.35], frame: [0.6, 0.45], cert: [0.42, 0.32], map: [0.8, 0.8], chart: [0.5, 0.5], switch: [0.22, 0.14], token: [0.5, 0.3] };
@@ -578,6 +590,14 @@ export function roomDetail(plan, o = {}) {
         const q = spot(w, d); if (!q) continue; const p = P(...q); crd.card(pick(r, kind), w, d, t, p[0], it.h + t / 2, p[1], it.ry + r.jitter(0.2), true); }
     }
   }
+  // label strips (L5): a paper label per bay along a shelf's top front edge, the front the side away from its wall
+  for (const it of plan.items) {
+    if (!LABELLED.has(it.id) || !it.h || it.h < 1.2 || it.hung || (low && r.chance(0.5))) continue;
+    const c = Math.cos(it.ry), s = Math.sin(it.ry), w = it.bw ?? it.w ?? 1, d = it.bd ?? it.d ?? 0.4;
+    const P = (lx, lz) => [it.x + lx * c + lz * s, it.z - lx * s + lz * c], f = [1, -1].sort((a, b) => Math.hypot(...P(0, a * d)) - Math.hypot(...P(0, b * d)))[0];
+    const nb = Math.max(1, Math.round(w / 0.45));
+    for (let i = 0; i < nb; i++) { const p = P(-w / 2 + w * (i + 0.5) / nb, f * (d / 2 + 0.004)); crd.card(pick(r, 'papers'), 0.11, 0.04, 0.004, p[0], it.h - 0.07, p[1], it.ry); }
+  }
   // the walls (T2): notices, a calendar, a clock... on spans free of openings and of anything standing or hung there
   const nw0 = r.int(...(K.n || BASE.n)), nw = low ? Math.ceil(nw0 / 2) : nw0, walls = ['N', 'E', 'S', 'W'].filter(w => !cut.has(w));
   for (let k = 0, tries = 0; k < nw && tries < 40 && walls.length; tries++) {
@@ -621,9 +641,29 @@ export function roomDetail(plan, o = {}) {
       break;
     }
   }
+  const corners = m => [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * (room.W / 2 - m), sz * (room.D / 2 - m), sx, sz]).filter(([x, z]) => freeAt(x, z, 0.12)
+    && !room.openings.some(op => op.kind === 'door' && Math.hypot(...((p) => [p.x - x, p.z - z])(wallToRoom(room, op.wall, (op.t0 + op.t1) / 2, 0))) < (op.t1 - op.t0) / 2 + 0.7));
+  const S = STORY[plan.type] || {}, taken = [];
+  if (r.chance(S.stool ?? 0)) {                                                       // a wooden step stool in a free corner
+    const cs = corners(0.22);
+    if (cs.length) { const [x, z, sx, sz] = r.pick(cs); taken.push([sx, sz]); crd.geo(CELL.wood[0], mergeBoxes([[0.34, 0.03, 0.3, 0, 0.335, 0], [0.03, 0.32, 0.28, -0.15, 0.16, 0], [0.03, 0.32, 0.28, 0.15, 0.16, 0], [0.3, 0.03, 0.26, 0, 0.16, 0]]), x, 0, z, r.jitter(0.15)); }
+  }
+  if (r.chance(S.ladder ?? 0)) {                                                      // a ladder leant on a free span of wall, its foot off the floor's paths
+    for (let tr = 0; tr < 12; tr++) {
+      const w = r.pick(['N', 'E', 'S', 'W'].filter(w => !cut.has(w))); if (!w) break;
+      const L = wallLen(room, w), t = r.range(0.6, L - 0.6), top = Math.min(2.4, H - 0.3), out = 0.6;
+      if (t !== t || !wallOk(w, t, top / 2, 0.6, top + 0.1)) continue;
+      const [fx, , fz] = wv(w, t, out), [mx, , mz] = wv(w, t, out / 2); if (!freeAt(fx, fz, 0.15) || !freeAt(mx, mz, 0.1)) continue;
+      const { al, inn } = dirs(w), X = new THREE.Vector3(...al).normalize(), In = new THREE.Vector3(...inn).normalize(), len = Math.hypot(top, out - 0.03);
+      const Y = new THREE.Vector3(0, top / len, 0).addScaledVector(In, -(out - 0.03) / len), Z = new THREE.Vector3().crossVectors(X, Y);
+      const parts = [[0.05, len, 0.035, -0.2, len / 2, 0], [0.05, len, 0.035, 0.2, len / 2, 0]];
+      for (let y = 0.28; y < len - 0.1; y += 0.28) parts.push([0.36, 0.03, 0.03, 0, y, 0]);
+      const g = mergeBoxes(parts); g.applyMatrix4(new THREE.Matrix4().makeBasis(X, Y, Z)); crd.geo(CELL.wood[0], g, fx, 0, fz);
+      (walls.placed ||= []).push([w, t, top / 2, 0.6]); break;
+    }
+  }
   if (r.chance(T.broom ?? 0)) {                                                      // a grass broom stood in a free corner, leaning in
-    const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * (room.W / 2 - 0.14), sz * (room.D / 2 - 0.14), sx, sz]).filter(([x, z]) => freeAt(x, z, 0.12)
-      && !room.openings.some(op => op.kind === 'door' && Math.hypot(...((p) => [p.x - x, p.z - z])(wallToRoom(room, op.wall, (op.t0 + op.t1) / 2, 0))) < (op.t1 - op.t0) / 2 + 0.7));
+    const cs = corners(0.14).filter(([, , sx, sz]) => !taken.some(([a, b]) => a === sx && b === sz));
     if (cs.length) {
       const [x, z, sx, sz] = r.pick(cs), g = new THREE.ConeGeometry(0.075, 0.95, 7, 1, true); g.rotateZ(0.16); g.rotateY(Math.atan2(sz, -sx));
       crd.geo(CELL.broom[0], g, x, 0.475, z);
