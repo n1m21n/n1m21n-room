@@ -193,3 +193,22 @@ export function makeSolids() {
   const count = () => { let n = 0; for (const S of sets.values()) n += S.n; return n; };
   return { add, remove, only: k => { only = k; }, ray, down, push, pushFlat, seat, count, sets };
 }
+
+// the body against the boxes (plan 11 P1.2), shared by main.js and tests/solid-walk.mjs: an upright capsule from a step's
+// height to his head, pushed out sideways; low furniture (flag 1) also stops his shins. bodyPush moves p and says if he is
+// still in something after three rounds (two boxes that overlap can push against each other); bodyFree is the test.
+export const BODY = { STEP_UP: 0.45, R: 0.3, HEAD: 1.75 };
+const _bp = { x: 0, z: 0 };
+export function bodyPush(S, p, feet) {
+  for (let it = 0; it < 3; it++) {
+    const n = S.pushFlat(p.x, p.z, feet + BODY.STEP_UP, feet + BODY.HEAD, BODY.R, _bp);
+    if (n) { p.x += _bp.x; p.z += _bp.z; }
+    const m = S.pushFlat(p.x, p.z, feet + 0.08, feet + BODY.STEP_UP, BODY.R * 0.85, _bp, f => (f & 1) === 1);
+    if (m) { p.x += _bp.x; p.z += _bp.z; }
+    if (!n && !m) return false;
+  }
+  return !bodyFree(S, p.x, p.z, feet);
+}
+// free: nothing inside 80% of his radius (the push leaves him just touching, not overlapping)
+export const bodyFree = (S, x, z, feet) => !S.pushFlat(x, z, feet + BODY.STEP_UP, feet + BODY.HEAD, BODY.R * 0.8, _bp);
+

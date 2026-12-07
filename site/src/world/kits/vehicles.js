@@ -112,9 +112,9 @@ function scooter(v, L) {
   });
   F.paint.add(loft(body));
   F.trim.add(loft(zs(zT + 0.12, zN - 0.05, 8).map(z => ring(z, 0, 0.335, wMax * 1.02 + 0.004, 0.018, 2.6, 18))));   // a trim band along the skirt
-  // seat: long, rounded, a step for the pillion
+  // seat: long, rounded, a step for the pillion (u clamped: a float just past 1 gave a NaN seat on 1 scooter in 6)
   const zS0 = zT + 0.12, zS1 = zN + 0.06;
-  F.seat.add(loft(zs(zS0, zS1, 12).map(z => { const u = (z - zS0) / (zS1 - zS0), a = 0.155 * Math.max(0.35, (1 - Math.abs(2 * u - 1) ** 6) ** 0.35); return ring(z, 0, seatY + 0.045 + (u < 0.45 ? 0.02 : 0), a, 0.05, 3, 16); })));
+  F.seat.add(loft(zs(zS0, zS1, 12).map(z => { const u = Math.min(1, Math.max(0, (z - zS0) / (zS1 - zS0))), a = 0.155 * Math.max(0.35, (1 - Math.abs(2 * u - 1) ** 6) ** 0.35); return ring(z, 0, seatY + 0.045 + (u < 0.45 ? 0.02 : 0), a, 0.05, 3, 16); })));
   // floorboard and its side skirts
   F.dark.box(0.3, 0.035, 0.44, [0, 0.27, 0.15]);
   F.paint.add(loft(zs(-0.08, 0.38, 6).map(z => ring(z, 0, 0.21, 0.165, 0.055, 3.2, 14))));

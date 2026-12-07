@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { makeCompositor, makeMotes, WIND, shared, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP } from '../world/parts.js';
-import { makeSolids } from './solids3d.js';
+import { makeSolids, BODY, bodyPush, bodyFree } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
@@ -492,19 +492,8 @@ function showInsides() {
 }
 const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
 hoursSolids(S3, () => H.pos);                           // plan 21 B3: a shut building's doorway locks (hoursfx.js)
-// the body against the boxes (plan 11 P1.2): an upright capsule from a step's height to his head, pushed out sideways;
-// low furniture (flag 1) also stops his shins; the ground is the highest walkable box top within a step, or groundAt
-const STEP_UP = 0.45, BODY_R = 0.3, HEAD_Y = 1.75, WALK_NY = 0.7, _push = { x: 0, z: 0 };
-function bodyPush(p, feet) {
-  for (let it = 0; it < 3; it++) {
-    let n = S3.pushFlat(p.x, p.z, feet + STEP_UP, feet + HEAD_Y, BODY_R, _push);
-    if (n) { p.x += _push.x; p.z += _push.z; }
-    const m = S3.pushFlat(p.x, p.z, feet + 0.08, feet + STEP_UP, BODY_R * 0.85, _push, f => (f & 1) === 1);
-    if (m) { p.x += _push.x; p.z += _push.z; }
-    if (!n && !m) return it > 0;
-  }
-  return true;
-}
+// the body against the boxes (plan 11 P1.2): solids3d.js bodyPush, run at every sub-step of walkStep (plan 21 B5)
+const { STEP_UP, R: BODY_R, HEAD: HEAD_Y } = BODY, WALK_NY = 0.7, _push = { x: 0, z: 0 };
 function footGround(x, z, from) {                      // the ground under one foot: groundAt or his floor, or a box top
   const base = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3);
   return h && h.n[1] >= WALK_NY ? Math.max(base, h.y) : base;
@@ -1050,8 +1039,14 @@ function walkStep(dt) {
   // sub-steps of at most 15 cm, so a run never tunnels through a thin wall (world/economy)
   const stepDist = H.speed * dt, nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
   const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
-  for (let k = 0; k < nSteps; k++) { p.addScaledVector(dirVec, stepDist / nSteps); if (BUG !== 'wall') collide(p, 0.3, solidsNear(p.x, p.z)); }
-  if (BUG !== 'wall') bodyPush(p, H.pos.y);
+  // each sub-step against the 2D solids and the box world; a step that leaves him in something (two boxes pushing
+  // against each other) is not taken: he stops at the last free spot (tests/solid-walk.mjs, plan 21 B5)
+  for (let k = 0, lx = p.x, lz = p.z; k < nSteps; k++) {
+    p.addScaledVector(dirVec, stepDist / nSteps); if (BUG === 'wall') continue;
+    collide(p, 0.3, solidsNear(p.x, p.z));
+    if (bodyPush(S3, p, H.pos.y) && bodyFree(S3, lx, lz, H.pos.y)) { p.x = lx; p.z = lz; break; }
+    lx = p.x; lz = p.z;
+  }
   if (!inside && !H.swim) {                             // no walking up ground steeper than 45 degrees
     const g0 = groundAt(WORLD, H.pos.x, H.pos.z), g1 = groundAt(WORLD, p.x, p.z);
     if (g1 > g0 + 0.05) {
