@@ -2,7 +2,9 @@
 // plan (world/townplan.js) and the sign plan (world/streetsigns.js), not the old street chunks.
 //   drawTownMap(ctx, W, H, o)   o: { plan, roads (world coords), dz, you: { x, z, yaw }, scale (px a metre), names,
 //                                    stops, mini (the round minimap: north up, no labels but his road), places (facility
-//                                    name -> short label) }  -> the line under the map's title ("Station Road, ward 4")
+//                                    name -> short label), route ([[x, z], ...] the way to go), pin ({ x, z }), doors
+//                                    ([{ x, z, open, opens: 'HH:MM' | null }] the places he can walk into) }
+//   -> { where (the line under the map's title, "Station Road, ward 4"), labels, view: { cx, cz, s } }
 // Labels are short (SHORT below, at most 14 letters) and only where they fit; the minimap shows roads, water, the places
 // he can walk into and him. Pure canvas 2d: tests/town-map.mjs draws it into a recording context in node.
 import { LAND } from '../world/townplan.js';
@@ -22,7 +24,7 @@ export const MAX_LABEL = 14;
 const short = n => (SHORT[n] || n).slice(0, MAX_LABEL);
 
 export function drawTownMap(ctx, W, H, o) {
-  const { plan, roads, dz = 0, you, scale: s = 2.4, names = [], stops = [], mini = false } = o;
+  const { plan, roads, dz = 0, you, scale: s = 2.4, names = [], stops = [], mini = false, route = null, pin = null, doors = [] } = o;
   const cx = you.x, cz = you.z, X = x => W / 2 + (x - cx) * s, Z = z => H / 2 + (z - cz) * s;
   const inView = (x, z, pad = 40) => X(x) > -pad && X(x) < W + pad && Z(z) > -pad && Z(z) < H + pad;
   ctx.save();
@@ -47,6 +49,17 @@ export function drawTownMap(ctx, W, H, o) {
   // the roads, the small ones first
   const order = ['gali', 'lane', 'cross', 'local', 'radial', 'spiral', 'highway'];
   for (const k of order) roads.forEach(R => { if (R.kind === k && R.pts.some(([x, z]) => inView(x, z, 200))) line(R.pts, R.w, ROAD_COL[k]); });
+  // plan 22 R4: the way, along the roads (paper under ink-blue so it reads over any road colour)
+  if (route && route.length > 1) for (const [w, col] of [[mini ? 7 : 9, '#F1E9D2'], [mini ? 4 : 5, '#2E3BDB']]) {
+    ctx.strokeStyle = col; ctx.lineWidth = w; ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
+    route.forEach(([x, z], i) => i ? ctx.lineTo(X(x), Z(z)) : ctx.moveTo(X(x), Z(z))); ctx.stroke();
+  }
+  // plan 22 R4: the doors he can go in: green while open, grey while shut
+  for (const d of doors) if (inView(d.x, d.z, 10)) {
+    ctx.fillStyle = d.open ? '#2E9E5B' : '#8A8794'; ctx.strokeStyle = '#F1E9D2'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(X(d.x), Z(d.z), mini ? 4.5 : 7, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = '#0A0618'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
   // the bus stops
   if (!mini) { ctx.fillStyle = '#C8322A'; for (const q of stops) if (inView(q.x, q.z)) { ctx.beginPath(); ctx.arc(X(q.x), Z(q.z), 4, 0, 7); ctx.fill(); } }
   // labels: places (short, only if the plot is wide enough on screen or it is asked for), then main road names
@@ -61,11 +74,21 @@ export function drawTownMap(ctx, W, H, o) {
       taken.push(r); ctx.fillStyle = 'rgba(241,233,210,.85)'; ctx.fillRect(r[0], r[1], w, 18); ctx.fillStyle = col; ctx.fillText(t, x, y); labels.push(t); return true;
     };
     for (const f of places.sort((p, q) => (SHORT[q.name] ? 1 : 0) - (SHORT[p.name] ? 1 : 0) || q.w * q.d - p.w * p.d)) if (SHORT[f.name] || f.w * s > 60) put(short(f.name), X(f.x), Z(f.z + dz));
+    for (const d of doors) if (!d.open && d.opens && inView(d.x, d.z, -20)) put(`opens ${d.opens}`, X(d.x), Z(d.z) + 20, '#8A2A1E');
     roads.forEach((R, i) => {
       if (!['spiral', 'radial', 'highway', 'local'].includes(R.kind) || !names[i]) return;
       const mid = R.pts.filter(([x, z]) => inView(x, z, -30)); if (!mid.length) return;
       const [x, z] = mid[mid.length >> 1]; put(names[i].en.slice(0, MAX_LABEL + 4), X(x), Z(z), '#2E3BDB');
     });
+  }
+  // plan 22 R4: the pin, a drop; on the minimap a pin past the rim sits on the rim, pointing out to it
+  if (pin) {
+    let px = X(pin.x), pz = Z(pin.z), rim = false; const R = Math.min(W, H) / 2 - 12;
+    if (mini && Math.hypot(px - W / 2, pz - H / 2) > R) { const a = Math.atan2(pz - H / 2, px - W / 2); px = W / 2 + Math.cos(a) * R; pz = H / 2 + Math.sin(a) * R; rim = a; }
+    ctx.fillStyle = '#E0368F'; ctx.strokeStyle = '#0A0618'; ctx.lineWidth = 2;
+    if (rim !== false) { const a = rim, k = 9; ctx.beginPath(); ctx.moveTo(px + Math.cos(a) * k, pz + Math.sin(a) * k); ctx.lineTo(px + Math.cos(a + 2.4) * k, pz + Math.sin(a + 2.4) * k); ctx.lineTo(px + Math.cos(a - 2.4) * k, pz + Math.sin(a - 2.4) * k); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+    else { const r = mini ? 6 : 9; ctx.beginPath(); ctx.moveTo(px, pz); ctx.arc(px, pz - r * 1.9, r, Math.PI * 0.75, Math.PI * 2.25); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#F1E9D2'; ctx.beginPath(); ctx.arc(px, pz - r * 1.9, r * 0.38, 0, 7); ctx.fill(); }
   }
   // him: the arrow at the middle
   const hx = Math.sin(you.yaw), hz = Math.cos(you.yaw), px = W / 2, pz = H / 2, r = mini ? 6 : 10;
@@ -84,5 +107,5 @@ export function drawTownMap(ctx, W, H, o) {
     if (Math.abs(ax - cx) > 60 && Math.abs(bx - cx) > 60) continue;
     const dx = bx - ax, dzz = bz - az, l2 = dx * dx + dzz * dzz || 1, t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cz - az) * dzz) / l2)), d = Math.hypot(cx - ax - dx * t, cz - az - dzz * t);
     if (d < bd) { bd = d; best = i; } } });
-  return { where: best != null && bd < 40 && names[best] ? names[best].en : '', labels };
+  return { where: best != null && bd < 40 && names[best] ? names[best].en : '', labels, view: { cx, cz, s } };
 }

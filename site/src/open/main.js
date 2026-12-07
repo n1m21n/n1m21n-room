@@ -25,7 +25,9 @@ import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
-import { stateAt, simMinOf } from '../world/hours.js';
+import { stateAt, simMinOf, nextChange } from '../world/hours.js';
+import { makeRouter, remaining } from './route.js';
+import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
@@ -84,7 +86,8 @@ setPlots(WORLD, TOWN.map.plots); mark('town');
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
-const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code) });
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code),
+  onMapClick: (x, y) => mapClick(x, y), onZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); } });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
 // Fewer pixels (1 per CSS pixel), no bloom / sun shafts / dust motes, smaller and slower-updating shadow maps, a
@@ -673,6 +676,8 @@ function use() {
   const v = nearestVehicle(); if (v) return mount(v);
   const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
   const st = nearestSeat(); if (st) return sitDown(st);
+  const sh = shutHere(); if (sh) return say(shutSay(sh));                                        // plan 22 R4
+  if (SPIRAL && !walkinNear() && homeNear()) return say('A private home · the places you can go in are green on your map (Tab)');
 }
 
 // ------------------------------------------------------------------------------------------------ touch: tap to use
@@ -1316,14 +1321,17 @@ function hud() {
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
   if (performance.now() > errT) { errT = performance.now() + 500; ui.errand(ERR.line(H.pos)); }             // the way, twice a second (it looks at every place)
+  if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
   const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
   const kind = v ? (v.l ? v.l.live.ride : v.v.plan.kind) : null, cr = inside && coreRect(inside); let st = null;
   const up = !v && !d && !ride && !inside && !H.sit && UW?.prompt(H.pos, H.yaw);
+  const sh = !v && !d && !up && !ride && !inside && !H.sit && shutHere();
   ui.prompt(ui.mapOpen ? [] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
     : up ? up
+    : sh ? [['E', `${sh.name}: shut${sh.opens ? ' till ' + sh.opens : ''}`]]
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
     : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']]
@@ -1380,16 +1388,89 @@ function personStep() {
   const r = canvas.getBoundingClientRect();
   ui.person(personInfo(lookN.pid), _v.z < 1 ? [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height] : null);
 }
+// ------------------------------------------------------------------------------------------------ the way (plan 22 R4)
+// The places he can walk into (kit A public buildings and the town hall), marked on both maps: open or shut by their
+// hours, a shut one with the time it opens. A pin (a click on the big map, or the errand's place when he has no pin of his
+// own) gets a way along the roads (route.js) and the guide pill: an arrow to the road 12 m ahead, the metres left.
+const MAP_SCALES = [2.4, 1.2, 0.6, 0.3];
+let mapZoom = 0;
+const ROUTER = SPIRAL ? makeRouter(SPIRAL) : null;
+const WALKIN = SPIRAL ? [...new Set([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)))].filter(f => PUBLIC[f.name] || f.name === 'town hall') : [];
+const simNow = () => simMinOf(TOWN.year, day % 365, hour);
+const hhmm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
+let doorKey = -1; const doorCache = new Map();
+function doorState(f) {                                  // { open, opens: 'HH:MM' | null }, kept for the sim's 5 minutes
+  const m = simNow(); if ((m / 5 | 0) !== doorKey) { doorKey = m / 5 | 0; doorCache.clear(); }
+  let s = doorCache.get(f); if (s) return s;
+  const st = lotStateNow(f), open = st.open !== false; let opens = null;
+  if (!open) try { const k = nextChange(f, m, { seed: Q.get('seed') || 'n1m21n' }); if (k != null) opens = hhmm(m + k); } catch { /* an unknown type */ }
+  doorCache.set(f, s = { open, opens }); return s;
+}
+const doorMarks = () => WALKIN.map(f => ({ x: f.x, z: f.z, name: f.name, ...doorState(f) }));
+const WAY = { to: null, route: null, t: 0, said: false };   // to: { x, z, name, mine }
+function setPin(p) { WAY.to = p; WAY.route = null; WAY.t = 0; }
+function mapClick(X, Y) {
+  if (!mapView) return;
+  const { cx, cz, s, W, H: Hh } = mapView, x = cx + (X - W / 2) / s, z = cz + (Y - Hh / 2) / s;
+  if (WAY.to?.mine && Math.hypot(WAY.to.x - x, WAY.to.z - z) * s < 16) return setPin(null);           // on his pin: take it away
+  let f = null, bd = 16 / s; for (const q of WALKIN) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; f = q; } }
+  setPin(f ? { x: f.x, z: f.z, name: f.name, mine: true } : { x, z, name: 'your pin', mine: true });
+}
+function wayTick() {
+  if (!ROUTER) return ui.guide(null);
+  if (!WAY.to?.mine) {                                     // no pin of his own: the errand's place, if he has one
+    const w = ERR.state.errand && ERR.way(H.pos), p = w?.place;
+    if (!p) { if (WAY.to) setPin(null); return ui.guide(null); }
+    if (!WAY.to || WAY.to.x !== p.x || WAY.to.z !== p.z) setPin({ x: p.x, z: p.z, name: p.name, mine: false });
+  }
+  const at = ride ? ride.live.g.position : H.pos, to = WAY.to, crow = Math.hypot(to.x - at.x, to.z - at.z);
+  if (crow < 10) {                                         // there
+    if (to.mine) { say(`You're there: ${to.name}.`); setPin(null); return ui.guide(null); }
+    return ui.guide({ to: to.name, metres: crow, turn: turnTo(to.x, to.z) });
+  }
+  let r = WAY.route && remaining(WAY.route.pts, at.x, at.z);
+  if (!r || r.off > 12 || performance.now() - WAY.t > 1000) {
+    WAY.t = performance.now(); const rt = ROUTER.route(at.x, at.z, to.x, to.z);
+    if (rt) { WAY.route = rt; r = remaining(rt.pts, at.x, at.z); }
+  }
+  const ahead = r ? r.ahead : [to.x, to.z];
+  ui.guide({ to: to.name, metres: r ? r.left : crow, turn: turnTo(ahead[0], ahead[1]) });
+}
+function turnTo(x, z) {                                    // radians off the camera's straight ahead, + to the right
+  const at = ride ? ride.live.g.position : H.pos, dx = x - at.x, dz = z - at.z, fy = cam.yaw;
+  return Math.atan2(dx * Math.cos(fy) - dz * Math.sin(fy), -dx * Math.sin(fy) - dz * Math.cos(fy));
+}
+// at a place he can walk into that is shut: its name and when it opens; at a home: that it is a home
+const WALKIN_ID = new Map(WALKIN.map(f => [f.name === 'town hall' ? 'townhall' : `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, f]));
+const _wl = new THREE.Vector3(), _wm = new THREE.Matrix4();
+function walkinNear(r = 2.5) {                             // the walk-in site (interiors.js) whose box he stands by: { S, f }
+  for (const S of SITES) {
+    const f = WALKIN_ID.get(S.id); if (!f || Math.abs(f.x - H.pos.x) > 90 || Math.abs(f.z - H.pos.z) > 90) continue;
+    S.anchor.updateWorldMatrix(true, false); _wl.set(H.pos.x, 0, H.pos.z).applyMatrix4(_wm.copy(S.anchor.matrixWorld).invert());
+    const b = S.box; if (_wl.x > b[0] - r && _wl.x < b[3] + r && _wl.z > b[2] - r && _wl.z < b[5] + r) return { S, f };
+  }
+  return null;
+}
+function homeNear(r = 1.6) {
+  if (!SPIRAL) return null;
+  const e = SPIRAL.index.get(SPIRAL.ci(H.pos.x) + ',' + SPIRAL.cj(H.pos.z)); if (!e) return null;
+  for (const L of e.lots) { const dx = H.pos.x - L.x, dz = H.pos.z - L.z, a = L.a || 0, u = dx * Math.cos(a) + dz * Math.sin(a), v = -dx * Math.sin(a) + dz * Math.cos(a);
+    if (Math.abs(u) < L.w / 2 + r && Math.abs(v) < L.d / 2 + r) return L; }
+  return null;
+}
+function shutHere() { const w = SPIRAL && walkinNear(); if (!w) return null; const st = doorState(w.f); return st.open ? null : { name: w.f.name, opens: st.opens }; }
+const shutSay = q => `${q.name[0].toUpperCase() + q.name.slice(1)} · shut${q.opens ? ` · opens ${q.opens}` : ''}`;
 // ------------------------------------------------------------------------------------------------ map (Tab)
 // the planned chunks round him, drawn from the same plans the world is built from: zones, roads, buildings, shop doors
 // plan 21 C3: in the spiral town the map and the minimap are drawn from the town plan (townmap.js)
 const RNAMES = SPIRAL ? roadNames(SPIRAL.roads) : [], STOPS = SPIRAL ? SPIRAL.plan.stops.map(q => ({ ...q, z: q.z + SPIRAL.dz })) : [];
 const townMap = (ctx, W, Hh, mini) => { const f = ride ? ride.live.g.position : H.pos, yaw = ride ? ride.live.g.rotation.y : H.yaw;
-  return drawTownMap(ctx, W, Hh, { plan: SPIRAL.plan, roads: SPIRAL.roads, dz: SPIRAL.dz, you: { x: f.x, z: f.z, yaw }, scale: mini ? 1.1 : 2.4, names: RNAMES, stops: STOPS, mini }); };
-let roadHere = '', miniT = 0;
+  return drawTownMap(ctx, W, Hh, { plan: SPIRAL.plan, roads: SPIRAL.roads, dz: SPIRAL.dz, you: { x: f.x, z: f.z, yaw }, scale: mini ? 1.1 : MAP_SCALES[mapZoom], names: RNAMES, stops: STOPS, mini,
+    route: WAY.route?.pts, pin: WAY.to, doors: doorMarks(!mini) }); };
+let roadHere = '', miniT = 0, mapView = null;
 function miniDraw(ctx, W, Hh) { roadHere = townMap(ctx, W, Hh, true).where; }
 function mapDraw(ctx, W, Hh) {
-  if (SPIRAL) { const r = townMap(ctx, W, Hh, false); return r.where || 'the town'; }
+  if (SPIRAL) { const r = townMap(ctx, W, Hh, false); mapView = { ...r.view, W, H: Hh }; return r.where || 'the town'; }
   const f = ride ? ride.live.g.position : H.pos, s = 2.4, X = x => W / 2 + (x - f.x) * s, Z = z => Hh / 2 + (z - f.z) * s;
   const BASE = { town: '#DCCFAE', city: '#DCCFAE', beach: '#EDD68F', sea: '#8E9CF0', jungle: '#46A982', country: '#B7D88A' };
   ctx.fillStyle = '#E6DCBD'; ctx.fillRect(0, 0, W, Hh);
@@ -1630,6 +1711,10 @@ const world = window.world = {
     loose.push({ live }); mount({ l: loose.at(-1) }); return ride.live;
   },
   unride() { if (!ride) return; const g = ride.live.g; scene.remove(g); scene.add(hero); hero.visible = true; hero.position.copy(g.position); hero.rotation.set(0, ride.h, 0); ride = null; R.rest(); },
+  way: WAY, setPin, mapClick, sites: () => [...SITES].filter(S => WALKIN_ID.has(S.id)).map(S => { const f = WALKIN_ID.get(S.id), d = S.doors[0]; S.anchor.updateWorldMatrix(true, false);
+    const p = new THREE.Vector3(d[0], 0, d[2] + 1.2).applyMatrix4(S.anchor.matrixWorld), q = new THREE.Vector3(0, 0, -1).transformDirection(S.anchor.matrixWorld);
+    return { id: S.id, name: f.name, x: f.x, z: f.z, door: [p.x, p.z], yaw: Math.atan2(-q.x, -q.z), ...doorState(f) }; }), walkins: () => WALKIN.map(f => ({ name: f.name, x: f.x, z: f.z, ...doorState(f) })), router: ROUTER, shutHere, homeNear, walkinNear,
+  mapZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); return MAP_SCALES[mapZoom]; }, get mapView() { return mapView; }, ui,
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d && !d.shut) enter(d, 0); return !!d && !d.shut; },
   stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests

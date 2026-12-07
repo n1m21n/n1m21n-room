@@ -11,7 +11,7 @@ const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF' };      // prompt keys
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
-export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {} }) {
+export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -41,16 +41,24 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   prompt.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) onKey(b.dataset.code); });
   const shop = $('div', 'card shop'); shop.hidden = true;
   shop.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) onBuy(+b.dataset.k); else if (e.target.closest('.done')) onClose(); });
-  const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
+  // plan 22 R4: a click on the map drops a pin (on a pin: takes it away), + and - zoom
+  const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="z" data-z="1" aria-label="zoom in">+</button><button class="z" data-z="-1" aria-label="zoom out">−</button><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
   map.hidden = true;
   const mcv = map.querySelector('canvas'), mctx = mcv.getContext('2d');
-  map.querySelector('.legend').innerHTML = [['city', 'town'], ['beach', 'beach'], ['sea', 'sea'], ['jungle', 'jungle'], ['country', 'fields']].map(([z, t]) => `<span><i style="background:${ZONE_COL[z]}"></i>${t}</span>`).join('') + '<span><i class="shopdot"></i>shop</span><span><i class="you"></i>you</span>';
+  map.querySelector('.legend').innerHTML = [['city', 'town'], ['beach', 'beach'], ['sea', 'sea'], ['jungle', 'jungle'], ['country', 'fields']].map(([z, t]) => `<span><i style="background:${ZONE_COL[z]}"></i>${t}</span>`).join('') + '<span><i class="opendot"></i>open, go in</span><span><i class="shutdot"></i>shut now</span><span><i class="pindot"></i>your pin</span><span><i class="you"></i>you</span><span class="hint">click the map: drop a pin</span>';
   map.querySelector('.x').onclick = () => ui.map(false);
+  for (const b of map.querySelectorAll('.z')) b.onclick = () => { onZoom(+b.dataset.z); ui.drawMap(); };
+  mcv.addEventListener('click', e => { const r = mcv.getBoundingClientRect(); onMapClick((e.clientX - r.left) * mcv.width / r.width, (e.clientY - r.top) * mcv.height / r.height); ui.drawMap(); });
+  mcv.addEventListener('wheel', e => { e.preventDefault(); onZoom(e.deltaY < 0 ? 1 : -1); ui.drawMap(); }, { passive: false });
   const tag = $('div', 'tag'), person = $('div', 'card person'); person.hidden = true; tag.hidden = true;
   const fps = $('div', 'fps'); fps.hidden = !debug;
-  // plan 21 C3: the minimap, round, under the place sign (north up); hidden while the big map is open
+  // plan 21 C3: the minimap, round, north up; hidden while the big map is open. Plan 22 R4: in the bottom-left corner (over
+  // the stick on touch), clear of the satchel and the music row; a click or tap opens the big map
   const mini = $('canvas', 'mini'); mini.width = mini.height = 220; mini.hidden = !miniDraw; const nctx = mini.getContext('2d');
-  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps, mini);
+  mini.title = 'map'; mini.addEventListener('click', () => ui.map(true));
+  // plan 22 R4: the way to the pin (or the errand): an arrow turned to the road ahead as he sees it, the place, the metres left
+  const guide = $('div', 'pill guide', '<i class="arr">↑</i><span></span>'); guide.hidden = true;
+  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps, mini, guide);
 
   let toastT = 0, mapOn = false, last = {};
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
@@ -91,6 +99,14 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
         `<div class="items">${s.items.map((g, k) => `<button data-k="${k}"${g.short ? ' class="short"' : ''}><kbd>${k + 1}</kbd><span>${esc(g.label)}</span><em>${esc(g.price)}</em></button>`).join('')}</div>` +
         `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;
       shop.hidden = false;
+    },
+    // g: { to, metres, turn (radians, 0 = straight ahead as the camera looks) } | null
+    guide(g) {
+      if (!g || mapOn) { guide.hidden = true; last.guide = null; return; }
+      guide.hidden = false;
+      const m = g.metres < 1000 ? `${Math.round(g.metres / 10) * 10} m` : `${(g.metres / 1000).toFixed(1)} km`;
+      set('guide', g.to + m, () => { guide.lastChild.textContent = `${g.to} · ${m}`; });
+      guide.firstChild.style.transform = `rotate(${(g.turn * 180 / Math.PI).toFixed(0)}deg)`;
     },
     mini(show = true) { if (!miniDraw) return; mini.hidden = !show || mapOn; if (!mini.hidden) miniDraw(nctx, mini.width, mini.height); },
     get mapOpen() { return mapOn; },
