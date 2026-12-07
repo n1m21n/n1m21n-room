@@ -12,7 +12,19 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 5. Owner rules: commits authored by n1m21n with no Claude lines; no push, merge to main or deploy without the owner's OK;
    one headless Chrome at a time; no downloads without OK; never touch ~/Infinite/repo.
 
-## Now (2026-12-07): Wave 3, room packs
+## Now (2026-12-07): plan 20 detail pass, D0–D4 DONE
+- Plan `20-detail-pass.md`, section 10 has every step's write-up and numbers. Commits on `world/integrate`:
+  fa63de2 (D0 tools + town hall), 91c9022 (D1 near props, low tier), 19a2c9b (D2 detail kits for all 63 kinds),
+  710ec4d (D3 fake rooms behind lit windows, D4 coverage check).
+- Budgets held: worst interior 15 draw calls / 2,056 triangles (≤ 20 / ≤ 25k), one atlas, no new lights; fake rooms
+  no measurable frame change at night (16.53 vs 16.53 ms, vsync-bound).
+- Proof: `node tests/detail-check.mjs` (fails `[]`, 63 kinds), pack tests P1–P8 ALL OK.
+- Sheets: `build-cache/review/sheets/detail-*.png` (D0), `rooms-*-close.png` (D1), `detail-d2-kits.png`,
+  `detail-d3-night.png`.
+- Left: kit A's buildings (Wave 4a) need only their sheet; a council chamber kind if Wave 4a adds one; the "trace" layer.
+  Not pushed, not merged to main.
+
+## Earlier (2026-12-07): Wave 3, room packs
 - **P1 public: DONE** (9ff9069). Kinds counter_hall, office, cabin, records, waiting, toilet, store.
   - Card `research/open-world/objects/pack-p1-public.md`; code `site/src/world/kits/rooms_public.js` (kinds),
     `furniture_public.js` (pieces), hooks in rooms.js (`kit.look`), build.js (`public`, `noFan`, `flap`, queue ids),
