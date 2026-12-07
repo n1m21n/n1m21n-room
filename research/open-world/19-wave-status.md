@@ -82,9 +82,7 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 - **Next: Wave 4 kits** (doc 19 section 9: 4a kit A on library, council, post office; 4b kit F and kit E; 4c kits
   B, D, G, C). Each kit needs the owner's yes. Also owed: sound-list.md.
 - **Detail pass (owner, 2026-12-07)**: the owner wants AAA-level detail inside every building, using tricks so frame
-  rate does not drop. To plan before kits: see the reply in the session; candidates are baked texture detail instead of
-  meshes, instanced clutter, decal/atlas props, per-room LOD (full only for the room you are in), and the existing
-  interiors streaming (30 m build, 60 m free, max 3 live).
+  rate does not drop. Planned in `20-detail-pass.md` (D0 tools on the town hall, then kit A built with detail).
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

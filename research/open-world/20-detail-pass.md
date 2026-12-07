@@ -1,0 +1,206 @@
+# 20 · The detail pass: AAA detail inside every building, at no frame cost (2026-12-07)
+
+The owner's ask (2026-12-07): AAA+ games have detail in every building's interior. We need that too, and we must use
+tricks and shortcuts so it does not cost performance.
+
+This plan adds a **detail layer** on top of the 57 room kinds (Wave 3, P1–P8). The rooms already have the right
+furniture in the right places, but they are clean and new. Detail is what makes a room look lived in.
+
+It rides along with Wave 4: each kit ships with its rooms detailed. Pillar 3 (Look) and pillar 12 (Performance) are
+scored together, so neither one is traded away for the other.
+
+---
+
+## 1. What "detail" means here: five layers
+
+| Layer | What it is | Examples |
+|---|---|---|
+| **L1 Surface** | Wear and age on walls, floors and furniture | Scuffed skirting, a damp patch under the window, chipped paint at door height, worn paths in the floor tiles by the counter, sun-faded posters, water rings on desks |
+| **L2 Dressing** | Things on and in the furniture | Files tied in red tape, ledgers, books with drawn spines, steel tumblers, a phone, a rubber stamp and pad, jars, tins, bags under chairs |
+| **L3 Traces of people** | Signs that someone was just here | A half-drunk cup of tea, a coat on a chair back, chappals at a doorway, a newspaper left open, a broom against a wall |
+| **L4 Light** | Light and shadow that hold the room together | Dark corners and contact shadows under furniture, a sun patch through the window, a tube light pool, dust in the beam |
+| **L5 Story** | What tells you whose room it is and when | Name plates, a seeded calendar month, notices in the town's script, a framed photo, a token-number display, a "lunch 1–2" board |
+
+Every item is drawn in the world's riso/toon style: flat fills, ink edges and a little hand wobble. That style helps
+us. Most detail can be drawn on paper rather than built as geometry, and it still looks right.
+
+## 2. The budget (pillar 12, from doc 19 section 10)
+
+| Per interior, low tier (the iPad stand-in) | Whole interior | Of which the detail layer may use |
+|---|---|---|
+| Draw calls | ≤ 150 | ≤ 20 |
+| Triangles | ≤ 150k | ≤ 25k |
+| Build time per frame (time-sliced) | ≤ 4 ms | inside the same 4 ms |
+| New textures per kit | — | ≤ 1 clutter atlas (1024²) + ≤ 8 wear variants per surface finish, all cached |
+| Real-time lights | capped as today | 0 new: all detail light is baked |
+
+The rules that do not change: interiors are built only within 30 m of a door, at most 3 are live, big buildings
+stream one floor at a time, and an interior is freed past 60 m.
+
+## 3. The tricks
+
+Each trick lists how it works in our code, what it saves, and where it is used.
+
+### T1 · Paint it, don't model it (the biggest win)
+- **How:** extend `finishes.js` so each wall and floor finish can take a **wear pass**: grime at skirting height,
+  chips at door height, damp under windows, and worn tracks on the floor between the door and the counter.
+  - It is drawn into the same canvas tile, so there is no extra mesh and no extra draw call.
+  - The worn tracks follow the room's real paths, from the layout's reach cells.
+- **Cache:** textures are cached by (finish, colours, wear seed bucket). There are 8 buckets per finish, so 461
+  buildings share a few dozen textures, not hundreds.
+- **Saves:** wear that would otherwise take thousands of decal meshes costs nothing at draw time.
+- **Used by:** L1 in every room.
+
+### T2 · Clutter cards from one atlas
+- **How:** one 1024² atlas per pack of drawn clutter, drawn in canvas at load and seeded:
+  - book spines, file stacks, jar rows, tins, paper piles, posters, notices.
+  - They go on thin boxes or quads sitting on shelves and desks. A shelf of 40 books is one textured box, not 40
+    meshes.
+- **Merged:** cards are baked into the room's mesh with `bake()`, so they share one material and one draw call per
+  atlas.
+- **Saves:** about 95 % of the triangles and calls that modelled clutter would cost.
+- **Used by:** L2 and L5 (shelf fronts, filing racks, notice boards, posters, calendars, name plates).
+
+### T3 · Model only what you can touch, only when you're close
+- **How:** small props that people pick up or use (a cup, a stamp, a phone, a ledger) are real meshes only when the
+  hero is within **3 m** or the prop is a use point from S2 items. Otherwise they are part of the painted card
+  under them.
+- **Saves:** hundreds of tiny meshes per room; detail where the camera actually looks.
+- **Used by:** L2 and L3 hero props.
+
+### T4 · Instancing for repeats
+- **How:** a prop kind that repeats (auditorium seats, pots, lockers, files, chairs, bottles) becomes one
+  `InstancedMesh` per kind across all the live interiors.
+- **Saves:** 200 seats become 1 draw call instead of 200 (or 3–4 after baking).
+- **Used by:** P8 seat rows, glasshouse pots, P4 lockers, P2 desks, and the clutter variants in L2.
+
+### T5 · Merge everything that doesn't move
+- **How:** already in place. `bake()` merges a floor into a few meshes, one per material. The detail layer uses the
+  same materials (the finish texture and the atlas), so it merges into the same meshes.
+- **Rule:** no detail piece is allowed its own material.
+
+### T6 · Baked light in vertex colour
+- **How:** during the time-sliced build, every vertex gets a darkening value for:
+  - its corner and edge, a cheap ambient occlusion from the room box and the furniture footprints the layout already
+    has;
+  - its contact shadow under furniture;
+  - and a warm lift in the window's sun patch.
+
+  The value is stored in vertex colour, multiplied in the shader the materials already use, and costs no extra
+  lights.
+- **Lamp pools:** a soft floor decal under each tube light or bulb is drawn into the floor texture (T1).
+- **Saves:** room depth and mood with no real-time lights or shadow maps.
+- **Used by:** L4 in every room.
+
+### T7 · Detail LOD by room, using the portals
+- **How:** each interior already knows its rooms and portals (`userData.rooms`, `portals`), so detail is shown at
+  three levels:
+  - **D0, the room you're in:** everything.
+  - **D1, rooms you can see through an open door:** the furniture plus T1 and T6, with cards but no T3 props.
+  - **D2, all other rooms in the building:** the furniture only, or hidden when there is no portal line of sight.
+- **Saves:** a 20-room hospital costs about 1 room of full detail plus a few rooms of the cheap kind.
+
+### T8 · Fake rooms behind windows (interior mapping)
+- **How:** for buildings you can't enter, or that are more than 30 m away and not built yet, the lit window shows a
+  **parallax room**. A small shader projects a room box from a cubemap atlas, so the room shifts correctly as you walk
+  past.
+  - The atlas is rendered from **our own** P1–P8 rooms (a few per room kind, by night and day), so the fake matches
+    what you find when you go in.
+  - It uses no downloads and no outside art.
+- **Saves:** the town reads as full of real rooms from the street. It also hides the build at 30 m, because the window
+  already showed the room.
+- **Cost:** one atlas texture and one shader on the window glass that is already drawn.
+
+### T9 · Seeded, built in slices, cached
+- **How:** all detail is generated from the room's seed (the same seed gives the same clutter) inside the existing
+  generator. Each slice stays under 4 ms. Textures are made once and reused.
+- **Proof:** the determinism and budget checks in the pack tests (section 5).
+
+### T10 · Tablet tier
+- **How:** on the low tier, D0 clutter is halved, T3 meshes appear at 2 m instead of 3 m, the T1 wear tile is
+  half-size, and T8 uses the lower-resolution atlas.
+- **Proof:** frame time on the low tier inside each kit's biggest building (doc 19 section 10).
+
+## 4. A detail kit per room kind
+
+Each of the 57 room kinds gets a **detail kit**, a short data entry beside its plan in `rooms_*.js`:
+
+```
+detail: {
+  wear:  { grime: 0.4, chips: 0.3, damp: 0.2, track: ['door', 'counter'] },   // T1
+  cards: [ ['file_stack', 'records_rack', 0.9], ['notice', 'wall', 2] ],     // T2: what, where, how many / chance
+  props: [ ['tea_glass', 'desk', 0.6], ['stamp_pad', 'counter', 1] ],        // T3: touchable, near only
+  trace: [ ['coat', 'chair', 0.3], ['chappals', 'door', 0.4] ],              // L3
+  story: [ 'name_plate', 'calendar', 'token_display' ],                     // L5
+}
+```
+
+A shared `kits/detail.js` places these entries using the layout's own data: its surfaces, the furniture tops, the
+reach cells and the walls. Each room kind therefore needs only data, not new code.
+
+Kit A's rooms come first, because kit A opens Wave 4:
+
+| Room kind | Detail kit (short) |
+|---|---|
+| counter hall | worn track to each counter; token display; queue rope; "lunch 1–2" board; forms in a tray; a ceiling-fan shadow; tea glasses on the counter |
+| office | files in red tape on desks and racks; a steel almirah with a calendar; a phone; rubber stamps; a coat on a chair; an ashtray (era) |
+| cabin | name plate; glass-top desk with a photo under it; a bell; a flag; a framed portrait; a visitor chair worn shiny |
+| records | racks of bundles (cards); dust (wear); a ladder; a lamp pool in the gloom; damp in one corner |
+| reading room | newspapers on rods; a "silence" sign; spectacles left on a table; a lamp pool on each table |
+| stacks | book spines (cards, seeded by subject colour); a step stool; a returns trolley; a label strip per bay |
+| council chamber | name cards at each seat; water jugs and glasses; a mic stand; a portrait row; a carpet worn at the aisle |
+
+The other room kinds get their kits as their own kit lands (B, D, E, F, G, C).
+
+## 5. How it is checked (the gate)
+
+- **Pack tests:** `tests/pack-pN.mjs` gain detail checks:
+  - the same seed gives the same detail;
+  - detail stays within the budget in section 2 (calls, triangles, textures);
+  - no detail blocks a use point or a reach cell;
+  - no detail piece has its own material.
+- **In the game:** `tests/interiors-browser.mjs` measures, on the low tier, inside the biggest building of each kit:
+  - the frame time with detail off and on (the gate: no more than +0.5 ms);
+  - the slice time (≤ 4 ms);
+  - texture memory.
+- **Sheets:** each kit's sheet shows every room kind **before and after detail**, side by side, at the same camera,
+  plus the low-tier frame numbers.
+- **A real iPad check** before the Wave 5 town walk (doc 19).
+
+## 6. Order of work
+
+| Step | What | Ends with (owner sees) |
+|---|---|---|
+| **D0** | The tools: T1 wear pass, T2 atlas and cards, T6 baked light, T7 room LOD, the `detail` data and `detail.js`, the checks in section 5. Tried on the **town hall** (the vertical slice, already in the game) | One sheet: the town hall's rooms before and after, with the frame numbers. **Owner's yes on the look** |
+| **D1** | T3 near-only props and T4 instancing; the low tier (T10) | The same sheet on the low tier, plus a short walk-through clip |
+| **D2** | Kit A (Wave 4a) built with detail from the start: library, council, post office, then the other 21 types | The kit A sheet (before and after per room kind) |
+| **D3** | T8 fake rooms behind windows, for the whole town, with the atlas rendered from P1–P8 | A night street shot: every lit window has a room in it |
+| **D4** | Each later kit (F, E, B, D, G, C) ships with its rooms' detail kits | One sheet per kit, as doc 19 |
+
+D0 is small and contained: it touches finishes.js, parts.js (vertex colour in bake), a new kits/detail.js and the
+town hall. If the look is wrong, it is cheap to change before 461 buildings depend on it.
+
+## 7. Owner review points
+
+1. **D0 sheet:** is this level of detail right? (More or less wear, more or less clutter.)
+2. **D3 shot:** do the fake rooms read as real from the street?
+3. Each kit's sheet, as doc 19 already plans.
+
+## 8. Risks and what is done about each
+
+| Risk | What is done |
+|---|---|
+| Detail looks like noise and the room stops reading (pillar 13) | Detail stays below the furniture in contrast; the use points stay clear; checked with a no-labels shot |
+| Painted detail looks flat up close | T3 turns what you can touch into real meshes within 3 m; cards sit on real thickness (≥ 1 cm boxes, not floating quads) |
+| Texture memory grows with 461 buildings | Seed buckets (8 per finish); one atlas per pack; freed with the interior |
+| The build slice goes over 4 ms | Detail is placed in its own slices; the gate fails a kit that goes over |
+| The fake rooms don't match the real ones | The T8 atlas is rendered from our own rooms, so they match by construction |
+| Era is wrong (a 1970s office with a 2020s printer) | Detail items carry an era range; the building's era seed picks from it (pillar 8) |
+
+## 9. Pillars (plan score, 0–3, strict)
+
+Dimensions 2, Location 2, Look 3, Interaction 2, Sound 1 (no sound change; the clutter's foley comes with S2 items),
+Society 2, Seeds 3, Time 2, Life 2, Systems 2, Collision 3, Performance 3, Readability 2, Meaning 2, Edge cases 2,
+References 1 (the AAA reference stills are still to be named, in text only), UI/UX 2.
+
+Plan score: 2.12.
