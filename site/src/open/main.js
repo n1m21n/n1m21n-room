@@ -60,6 +60,8 @@ import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
 import { makeUseWorld } from './useworld.js';
 import { makeErrands } from './errands.js';
+import { horizonData, makeHorizon } from '../world/horizon.js';
+import { makePlantInstancer } from '../world/plantinst.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -140,6 +142,15 @@ sky.frustumCulled = false; sky.renderOrder = -1; sky.layers.set(NOCAST_LAYER); s
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#CFC8B8' }));
 ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
 const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
+// plan 21 A3: the horizon layer, the whole world past the chunk ring (world/horizon.js); ?nohorizon: the old haze wall
+const HORIZON = SPIRAL && !Q.has('nohorizon') ? (() => {
+  const t = performance.now(), zh = (x, z, zn) => zn === 'town' ? SPIRAL.ground(x, z) : zn === 'jungle' ? jungleHeight(x, z) : zn === 'country' ? countryHeight(x, z) : beachHeight(z);
+  const D = horizonData(SPIRAL, { PX, PZ, zoneOf, height: zh, shoreZ: SHORE_Z, seaY: SEA_Y, world: WORLD, low: LOW });
+  const hz = makeHorizon(THREE, shared, D, { PX, PZ }); for (const m of hz.meshes) m.layers.set(NOCAST_LAYER); scene.add(hz.group);
+  hz.stats = { ...D.stats, ms: Math.round(performance.now() - t) }; return hz;
+})() : null;
+mark('horizon');
+const PLANTS_I = makePlantInstancer({ low: LOW }); scene.add(PLANTS_I.group);   // plan 21 A4: every jungle plant in range, instanced by tier
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
@@ -221,6 +232,8 @@ comp.bloom = Q.has('nobloom') || LOW ? 0 : 0.35; shared.uRefl.value = Q.has('nor
 if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
 shared.uHaze.value = 1; shared.uHazeNear.value = LOW ? 70 : AIR_ON ? 100 : 55; shared.uHazeFar.value = LOW ? 150 : AIR_ON ? 215 : 200;
 if (LOW) { camera.far = 240; camera.updateProjectionMatrix(); }
+// with the horizon drawn, the far wall moves out to the far plane: the ring's edge no longer needs hiding
+if (HORIZON) { shared.uHazeNear.value = LOW ? 180 : 260; shared.uHazeFar.value = LOW ? 900 : 1500; camera.far = LOW ? 900 : 1500; camera.updateProjectionMatrix(); }
 
 // ------------------------------------------------------------------------------------------------ chunks
 const RF = LOW ? { i: 2, j: 2 } : { i: 2, j: 3 }, FULL_D = LOW ? 24 : 30;   // LOW: a nearer ring (the haze hides its edge)                // far ring (chunks), and how near a chunk's edge must be for full detail
@@ -1450,7 +1463,7 @@ function frame() {
   eatStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
-  const ta = performance.now(); streamChunks(focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
+  const ta = performance.now(); streamChunks(focus.x, focus.z); HORIZON?.sync(chunks, dt); PLANTS_I.update(chunks, focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
     c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
@@ -1567,6 +1580,8 @@ async function boot() {
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
   sound: () => audio.report(),
+  get plants() { return { ...PLANTS_I.stats, entries: PLANTS_I.entries.size }; },
+  get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,

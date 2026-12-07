@@ -1,0 +1,175 @@
+// Facility pads (plan 21 A5): a facility's whole plot, not one box on it. The industrial estate was a 379 x 264 m pad
+// with an 18 m deep block across its middle and nothing else; schools, depots and yards the same. Now every pad gets a
+// compound wall with its gate to the road, and the ground left round its main building is filled cell by cell from the
+// facility's own programme: an estate grows sheds, yards of containers and trucks; a depot buses under canopies; a
+// school wings, a playing field and trees; a dump heaps and skips; water works round tanks.
+//
+// Pure data, in the facility's own frame (u along its width w, v along its depth d, the gate side +v when front = 1):
+//   padKit(f, { core, front, seed }) -> { parts, plants, cells }
+//   parts   { t: 'box' | 'cyl' | 'cone' | 'block' | 'gable', u, v, y, w, h, d, r, rot, col, mat, small }
+//   plants  { id, u, v, h, seed }    trees (drawn by the plant instancer, world/plantinst.js)
+// small parts (vehicles, graves, gate leaves) are left out at far detail. tests/pad-check.mjs rasterises every pad and
+// checks no stretch of bare ground over PAD.bare m is left.
+import { rng } from '../seed.js';
+
+export const PAD = { wall: 2.2, inset: 3.2, gate: 7, apron: 3, bare: 20, seg: 18 };
+const SHED = ['#B8B2A6', '#9FA8A3', '#C9BFA8', '#A9B4BF', '#BFB3A0'], ROOF = ['#7E8A93', '#8F969A', '#A2573F', '#6F7F8C'];
+const BOXC = ['#C8553D', '#2F6E9E', '#E0A82E', '#3C7A55', '#8A5A9E', '#D97A3A', '#5C6670'];
+const WALLC = { education: '#D8CFB6', health: '#E4DED4', safety: '#C9CED6', civic: '#D4D0C6', utility: '#A9A090', market: '#D8C6A0', culture: '#D9CCB8', transport: '#B9B4AA' };
+
+// what fills a pad: [kind, weight] by facility name, then by group
+const BY_NAME = {
+  'industrial estate': [['shed', 5], ['containers', 2], ['trucks', 2], ['tanks', 1]],
+  'goods yard': [['containers', 4], ['shed', 2], ['trucks', 2]],
+  'dump and recycling yard': [['heaps', 5], ['skips', 2], ['shed', 1]],
+  'mandi and cold storage': [['canopy', 3], ['shed', 2], ['trucks', 2]],
+  'sewage treatment plant': [['tanks', 5], ['block', 1], ['trees', 1]],
+  'water works': [['tanks', 4], ['block', 1], ['trees', 2]],
+  'substation': [['gantry', 4], ['block', 1]],
+  'bus depot': [['buses', 4], ['canopy', 1], ['block', 1]], 'tram depot': [['buses', 3], ['shed', 2]],
+  'bus stand': [['buses', 3], ['canopy', 2]], 'interstate bus stand': [['buses', 3], ['canopy', 2], ['cars', 1]],
+  'railway station': [['canopy', 2], ['cars', 2], ['trees', 1]], 'parking': [['cars', 5]],
+  'ITI': [['shed', 2], ['block', 2], ['field', 1], ['trees', 1]],
+  'cemetery': [['graves', 4], ['trees', 2]], 'cremation ground': [['canopy', 1], ['trees', 3], ['graves', 1]],
+  'jetty and boatyard': [['shed', 2], ['containers', 1], ['trucks', 1]], 'petrol pump': [['canopy', 2], ['cars', 1]],
+  'slaughterhouse': [['shed', 2], ['trucks', 1]], 'fish landing': [['canopy', 2], ['trucks', 1]], 'dhobi ghat': [['canopy', 2], ['trees', 1]],
+};
+const BY_GROUP = {
+  education: [['block', 3], ['field', 2], ['trees', 2]], market: [['canopy', 3], ['trucks', 1], ['trees', 1]],
+  utility: [['tanks', 2], ['shed', 1], ['trees', 1]], transport: [['buses', 2], ['canopy', 1], ['cars', 1]],
+  health: [['trees', 2], ['cars', 2], ['block', 1]], safety: [['cars', 2], ['trees', 2], ['block', 1]],
+  civic: [['trees', 2], ['cars', 2], ['block', 1]], culture: [['trees', 3], ['cars', 1], ['canopy', 1]],
+};
+const CELL = { shed: 30, containers: 24, heaps: 26, tanks: 24, buses: 28, canopy: 22, block: 26, field: 34, trees: 20, graves: 20, cars: 20, gantry: 22, trucks: 20, skips: 20 };
+
+// --------------------------------------------------------------------------------------------- the generators
+// each fills a rect (cu, cv, rw x rd) and pushes parts and plants; along = the long side runs along u
+const G = {
+  shed(o, r, cu, cv, rw, rd) {
+    const yard = rw >= rd && rd >= 22 && r.chance(0.5);   // trucks at its door: the shed steps back to leave them the cell's front 10 m
+    const w = rw * 0.92, d = yard ? rd - 12 : rd * 0.8, sv = yard ? cv - 5.5 : cv, h = r.range(6, 9), along = w >= d, col = r.pick(SHED);
+    o.parts.push({ t: 'gable', u: cu, v: sv, y: 0, w, h, d, along, col, roof: r.pick(ROOF) });
+    const fw = Math.min(5, (along ? d : w) * 0.4);   // a roller door on its yard side
+    o.parts.push({ t: 'box', u: cu + (along ? 0 : w / 2 + 0.05), v: sv + (along ? d / 2 + 0.05 : 0), y: 2.4, w: along ? fw : 0.1, h: 4.8, d: along ? 0.1 : fw, col: '#5E6366', mat: 'metal' });
+    if (yard) G.trucks(o, r, cu, cv + rd / 2 - 4.6, w * 0.6, 9.2);
+  },
+  containers(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, L = 6.1, W = 2.45, n = Math.max(1, Math.floor((along ? rw : rd) * 0.85 / (L + 0.8))), rows = Math.max(1, Math.floor((along ? rd : rw) * 0.8 / (W + 0.6)));
+    for (let a = 0; a < n; a++) for (let b = 0; b < rows; b++) {
+      const s = (a - (n - 1) / 2) * (L + 0.8), t = (b - (rows - 1) / 2) * (W + 0.6), stack = r.int(1, 3);
+      for (let k = 0; k < stack; k++) o.parts.push({ t: 'box', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 1.3 + k * 2.6, w: along ? L : W, h: 2.55, d: along ? W : L, col: r.pick(BOXC), mat: 'metal' });
+    }
+  },
+  trucks(o, r, cu, cv, rw, rd) {   // parked side by side along the long side, each pointing across it: cargo box, cab
+    const along = rw >= rd, n = Math.max(1, Math.min(4, Math.floor((along ? rw : rd) / 4)));
+    if ((along ? rd : rw) < 8.6) return G.cars(o, r, cu, cv, rw, rd);   // no room for a truck's 8.3 m: cars
+    for (let k = 0; k < n; k++) { const s = (k - (n - 1) / 2) * 4, u = cu + (along ? s : 0), v = cv + (along ? 0 : s), col = r.pick(BOXC);
+      const P = (off, y, a, h, b, c) => o.parts.push({ t: 'box', u: u + (along ? 0 : off), v: v + (along ? off : 0), y, w: along ? a : b, h, d: along ? b : a, col: c, mat: 'metal', small: true });
+      P(-1.2, 1.9, 2.5, 2.9, 6, '#D9D2C2'); P(3.0, 1.4, 2.4, 2.4, 2.1, col); }
+  },
+  tanks(o, r, cu, cv, rw, rd) {
+    const n = rw > 30 || rd > 30 ? 2 : 1, R = Math.min(rw / n, rd) * 0.38, h = r.range(3, 7), col = r.pick(['#C9C2B4', '#B4B9BC', '#D6D0C2']);
+    for (let k = 0; k < n; k++) { const u = cu + (k - (n - 1) / 2) * (rw / n); o.parts.push({ t: 'cyl', u, v: cv, y: h / 2, r: R, h, col, mat: 'concrete' }); o.parts.push({ t: 'cyl', u, v: cv, y: h + 0.15, r: R * 0.98, h: 0.3, col: '#8C8F90', mat: 'steel' }); }
+  },
+  heaps(o, r, cu, cv, rw, rd) {
+    const n = r.int(2, 3);
+    for (let k = 0; k < n; k++) { const R = Math.min(rw, rd) * r.range(0.22, 0.32), h = R * r.range(0.4, 0.6); o.parts.push({ t: 'cone', u: cu + r.range(-0.25, 0.25) * rw, v: cv + r.range(-0.25, 0.25) * rd, y: h / 2, r: R, h, col: r.pick(['#8A7F6E', '#6F6A62', '#9C8E74', '#7A6F5A']), mat: 'soil' }); }
+  },
+  skips(o, r, cu, cv, rw, rd) {
+    for (let k = 0; k < 4; k++) o.parts.push({ t: 'box', u: cu + (k % 2 - 0.5) * rw * 0.45, v: cv + ((k >> 1) - 0.5) * rd * 0.45, y: 0.8, w: 3.4, h: 1.6, d: 2, col: r.pick(['#2F6E9E', '#E0A82E', '#3C7A55']), mat: 'metal', small: true });
+    o.parts.push({ t: 'cone', u: cu, v: cv, y: 1.2, r: Math.min(rw, rd) * 0.2, h: 2.4, col: '#7A6F5A', mat: 'soil' });
+  },
+  buses(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, n = Math.max(1, Math.floor((along ? rd : rw) * 0.8 / 4)), L = Math.min(11, (along ? rw : rd) * 0.8);
+    o.parts.push({ t: 'box', u: cu, v: cv, y: 5.6, w: rw * 0.9, h: 0.3, d: rd * 0.9, col: '#8F969A', mat: 'steel' });   // the canopy
+    for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) o.parts.push({ t: 'box', u: cu + a * rw * 0.43, v: cv + b * rd * 0.43, y: 2.8, w: 0.3, h: 5.6, d: 0.3, col: '#6F7478', mat: 'steel' });
+    for (let k = 0; k < n; k++) { if (r.chance(0.2)) continue; const t = (k - (n - 1) / 2) * 4;
+      o.parts.push({ t: 'box', u: cu + (along ? 0 : t), v: cv + (along ? t : 0), y: 1.7, w: along ? L : 2.5, h: 3.0, d: along ? 2.5 : L, col: r.pick(['#C8553D', '#2F6E9E', '#E0A82E', '#D9D2C2']), mat: 'metal', small: true }); }
+  },
+  canopy(o, r, cu, cv, rw, rd) {
+    const w = rw * 0.88, d = rd * 0.82, h = r.range(4.2, 5.5);
+    o.parts.push({ t: 'box', u: cu, v: cv, y: h, w, h: 0.25, d, col: r.pick(ROOF), mat: 'tin' });
+    for (const a of [-1, 0, 1]) for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu + a * w * 0.46, v: cv + b * d * 0.46, y: h / 2, w: 0.25, h, d: 0.25, col: '#5E5A52', mat: 'steel' });
+    for (let k = 0; k < 4; k++) o.parts.push({ t: 'box', u: cu + (k - 1.5) * w * 0.22, v: cv, y: 0.45, w: w * 0.16, h: 0.9, d: d * 0.4, col: r.pick(['#A9784E', '#8C6A4A', '#B99A6A']), mat: 'wood', small: true });
+  },
+  block(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, w = along ? rw * 0.9 : Math.min(rw * 0.9, 12), d = along ? Math.min(rd * 0.9, 12) : rd * 0.9;
+    o.parts.push({ t: 'block', u: cu, v: cv, y: 0, w, d, floors: r.int(2, 3), col: o.wallCol });
+  },
+  field(o, r, cu, cv, rw, rd) {
+    const w = rw * 0.9, d = rd * 0.86, along = w >= d;
+    o.parts.push({ t: 'box', u: cu, v: cv, y: 0.03, w, h: 0.06, d, col: '#B89A6E', mat: 'soil' });
+    for (const s of [-1, 1]) { const gu = cu + (along ? s * w * 0.45 : 0), gv = cv + (along ? 0 : s * d * 0.45);
+      o.parts.push({ t: 'box', u: gu, v: gv, y: 2.2, w: along ? 0.12 : 6, h: 0.12, d: along ? 6 : 0.12, col: '#F2EFE6', mat: 'paint', small: true });
+      for (const q of [-1, 1]) o.parts.push({ t: 'box', u: gu + (along ? 0 : q * 3), v: gv + (along ? q * 3 : 0), y: 1.1, w: 0.12, h: 2.2, d: 0.12, col: '#F2EFE6', mat: 'paint', small: true }); }
+  },
+  trees(o, r, cu, cv, rw, rd) {
+    const n = Math.max(2, Math.round(rw * rd / 70));
+    for (let k = 0; k < n; k++) { const id = r.chance(0.8) ? 'broadleaf' : 'conifer'; o.plants.push({ id, u: cu + r.range(-0.42, 0.42) * rw, v: cv + r.range(-0.42, 0.42) * rd, h: r.range(5, 11), seed: r.int(1, 1e6) }); }
+  },
+  graves(o, r, cu, cv, rw, rd) {
+    for (let a = -rw * 0.42; a <= rw * 0.42; a += 2.6) for (let b = -rd * 0.42; b <= rd * 0.42; b += 3.2) if (r.chance(0.8))
+      o.parts.push({ t: 'box', u: cu + a, v: cv + b, y: 0.25, w: 0.9, h: 0.5, d: 1.9, col: r.pick(['#D8D4CC', '#BDB8AE', '#E8E4DA']), mat: 'stone', small: true });
+    if (r.chance(0.5)) o.plants.push({ id: 'conifer', u: cu, v: cv, h: r.range(6, 9), seed: r.int(1, 1e6) });
+  },
+  cars(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, rows = Math.max(1, Math.floor((along ? rd : rw) / 6)), n = Math.max(1, Math.floor((along ? rw : rd) * 0.9 / 2.7));
+    if ((along ? rd : rw) < 4.4 || (along ? rw : rd) < 2) return;   // too narrow to park in
+    for (let b = 0; b < rows; b++) for (let k = 0; k < n; k++) { if (r.chance(0.3)) continue; const s = (k - (n - 1) / 2) * 2.7, t = (b - (rows - 1) / 2) * 6;
+      o.parts.push({ t: 'box', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 0.75, w: along ? 1.8 : 4.2, h: 1.4, d: along ? 4.2 : 1.8, col: r.pick(['#E8E4DA', '#B8B4AC', '#2B2D33', '#A3362E', '#2F5D8C', '#F0C23A']), mat: 'metal', small: true }); }
+  },
+  gantry(o, r, cu, cv, rw, rd) {
+    const w = rw * 0.8, d = rd * 0.7;
+    for (const a of [-1, 1]) for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu + a * w / 2, v: cv + b * d / 2, y: 4.5, w: 0.4, h: 9, d: 0.4, col: '#9AA0A4', mat: 'steel' });
+    for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu, v: cv + b * d / 2, y: 8.8, w: w + 0.4, h: 0.4, d: 0.4, col: '#9AA0A4', mat: 'steel' });
+    for (let k = 0; k < 3; k++) o.parts.push({ t: 'box', u: cu + (k - 1) * w * 0.3, v: cv, y: 1.4, w: 2.4, h: 2.8, d: 2, col: '#7E8A70', mat: 'metal' });
+  },
+};
+
+// --------------------------------------------------------------------------------------------- the pad
+const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
+// f: { name, group, w, d }; core: [u0, v0, u1, v1] the main building (left as it is); front: +1 / -1 (gate side), 0 both
+export function padKit(f, { core = null, front = 1, seed = 1, walls = true } = {}) {
+  const r = rng(seed), o = { parts: [], plants: [], cells: [], wallCol: WALLC[f.group] || '#D4D0C6' };
+  const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;
+  // the compound wall, in pieces (each built by the chunk it stands in), a gate gap on the road side
+  if (walls) {
+    const gates = front ? [front] : [1, -1];
+    const run = (u0, v0, u1, v1, gap) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(L / PAD.seg)), alongU = Math.abs(u1 - u0) > Math.abs(v1 - v0);
+      for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L; const mid0 = L / 2 - PAD.gate / 2, mid1 = L / 2 + PAD.gate / 2;
+        const segs = gap ? [[a, Math.min(b, mid0)], [Math.max(a, mid1), b]] : [[a, b]];
+        for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+          o.parts.push({ t: 'box', u, v, y: PAD.wall / 2, w: alongU ? s1 - s0 : 0.25, h: PAD.wall, d: alongU ? 0.25 : s1 - s0, col: o.wallCol, mat: 'plaster', wall: true }); } }
+      if (gap) { const c = L / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+        for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
+        o.parts.push({ t: 'box', u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 1.0, w: alongU ? PAD.gate / 2 - 0.2 : 0.08, h: 1.8, d: alongU ? 0.08 : PAD.gate / 2 - 0.2, col: '#3E4A52', mat: 'steel', small: true }); } };
+    run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));
+    run(-hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, gates.includes(-1));
+    run(-hw + 0.3, -hd + 0.3, -hw + 0.3, hd - 0.3, false);
+    run(hw - 0.3, -hd + 0.3, hw - 0.3, hd - 0.3, false);
+  }
+  // the cells: the ground inside the wall, in cells sized for the programme, skipping the core
+  const prog = BY_NAME[f.name] || BY_GROUP[f.group] || [['trees', 1]], tot = prog.reduce((a, p) => a + p[1], 0);
+  const S = prog.reduce((a, [k, w]) => a + CELL[k] * w, 0) / tot, W = f.w - 2 * m, D = f.d - 2 * m;
+  if (W < 4 || D < 4) return o;
+  const nu = Math.max(1, Math.round(W / S)), nv = Math.max(1, Math.round(D / S)), su = W / nu, sv = D / nv;
+  const C = core && [core[0] - 1.5, core[1] - 1.5, core[2] + 1.5, core[3] + 1.5];
+  for (let a = 0; a < nu; a++) for (let b = 0; b < nv; b++) {
+    let R = [-hw + m + a * su + 1, -hd + m + b * sv + 1, -hw + m + (a + 1) * su - 1, -hd + m + (b + 1) * sv - 1];
+    if (C && overlap(R, C)) {   // trim the cell to the biggest side of it clear of the core
+      const cand = [[R[0], R[1], Math.min(R[2], C[0]), R[3]], [Math.max(R[0], C[2]), R[1], R[2], R[3]], [R[0], R[1], R[2], Math.min(R[3], C[1])], [R[0], Math.max(R[1], C[3]), R[2], R[3]]]
+        .filter(q => q[2] - q[0] > 0 && q[3] - q[1] > 0).sort((p, q) => (q[2] - q[0]) * (q[3] - q[1]) - (p[2] - p[0]) * (p[3] - p[1]));
+      R = cand[0]; if (!R || Math.min(R[2] - R[0], R[3] - R[1]) < 3) continue;
+    }
+    let x = r.f() * tot, kind = prog[0][0]; for (const [k, w] of prog) { x -= w; if (x <= 0) { kind = k; break; } }
+    const rw = R[2] - R[0], rd = R[3] - R[1];
+    if (Math.min(rw, rd) < 7 && ['shed', 'buses', 'field', 'containers', 'tanks', 'block'].includes(kind)) kind = rw * rd > 40 ? 'trees' : 'cars';
+    o.cells.push({ R, kind }); G[kind](o, r, (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rw, rd);
+  }
+  return o;
+}
+// a part's footprint [u0, v0, u1, v1] in the pad's frame (the checks, and what counts as covered ground)
+export function footprint(p) {
+  if (p.t === 'cyl' || p.t === 'cone') return [p.u - p.r, p.v - p.r, p.u + p.r, p.v + p.r];
+  return [p.u - p.w / 2, p.v - p.d / 2, p.u + p.w / 2, p.v + p.d / 2];
+}

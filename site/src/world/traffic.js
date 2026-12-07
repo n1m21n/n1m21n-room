@@ -61,7 +61,7 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
     let ahead = null, ad = Infinity;
     for (const o of obstacles) {
       const d = (o.x - c.x) * dir;
-      if (pass && d > -(c.len + o.w) / 2 && d < REACH && d < ad) { ad = d; ahead = o; }
+      if (pass && !o.stop && d > -(c.len + o.w) / 2 && d < REACH && d < ad) { ad = d; ahead = o; }
       if (pass && beside(c, o)) continue;
       hold(o.x - dir * o.w / 2);
     }

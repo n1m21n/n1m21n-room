@@ -131,7 +131,7 @@ Every step is checked in node only. No browser run has been done (the laptop han
 | B | `world/pillars-b` | `073c388` | B1–B6 done (kita-use, kita-till, kita-hours, kita-people, solid-walk, errand). B5's stairs and physics suites wait for a browser |
 | C | `world/pillars-c` | `7cf07c2` | C1–C6 done (civic-face, street-signs, town-map, room-sound, reasons, edge-cases) |
 
-**Branch shape.** pillars-c is built on pillars-b, which is built on `world/integrate`. **Block A is not in either.** A dry merge of pillars-a into pillars-c conflicts in `open/main.js`, `open/towngen.js` and `open/townlife.js`. These have to be resolved by hand, then every gate from A, B and C has to be rerun.
+**Branch shape.** pillars-c is built on pillars-b. pillars-a was merged into pillars-c on 2026-12-07, with the owner's OK. The conflicts were in `open/main.js`, `open/towngen.js` and `open/townlife.js`, and both sides were kept. Parking facilities now get the C6 lot instead of A5's pad cars. A red light is marked `stop` and never makes a car honk or pass.
 
 **C6 edge cases** (`tests/edge-cases.mjs`, all green):
 - **Full lot.** Every parking facility is 4 lots × 4 pieces facing the road, with 64 bays per lot and one booth. Cars come from the hour's fill: 256 at 18:30 and 48 at 10:00, none sharing a bay. A full lot refuses a car and lets a scooter in.
