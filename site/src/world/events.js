@@ -91,6 +91,30 @@ export const EVENTS_BY_TYPE = {
   cinema: ['show'], 'municipal council': ['meeting'], stadium: ['match'], 'cremation ground': ['rite'],
   'fire station': ['fire alarm'],
 };
+// plan 21 C5: kit A's busy hours, a reason to go and a queue to stand in (all inside the open hours, hours.js):
+// [name, t0, t1, when(wd, dom, doy)]; wd 0 Monday, dom the day of the month
+const wk = wd => wd < 5, RUSH = {
+  'post office': [['money order queue', 10, 11.5, wk]],
+  'utility offices': [['bill queue', 10.5, 13, (wd, dom) => wd < 6 && dom <= 10]],
+  'taluka office': [['tahsil darbar', 11, 14, wd => wd === 0]],
+  'telephone exchange': [['phone bill queue', 11, 13, (wd, dom) => wd < 6 && dom <= 7]],
+  library: [['after-school hour', 16, 18, wk], ['story hour', 11, 12, wd => wd === 5]],
+  'office block': [['walk-in interviews', 10, 13, wd => wd === 1]],
+  dispensary: [['morning OPD', 9, 11, wd => wd < 6]],
+  'health centre': [['vaccination day', 9, 13, wd => wd === 2]],
+  'nursing home': [['visiting hours', 17, 19, () => true]],
+  hospital: [['OPD rush', 9, 12, wd => wd < 6]],
+  'vet clinic': [['morning clinic', 9, 10.5, wd => wd < 6], ['rabies camp', 9, 13, (wd, dom) => wd === 5 && dom <= 7]],
+  'police outpost': [['traffic drive', 17, 20, wd => wd === 4]],
+  'police station': [['verification day', 11, 14, wd => wd === 3]],
+  'court and sub-jail': [['cause list at the gate', 10.5, 11.5, wk]],
+  'municipal council': [['property tax rush', 10, 17, (wd, dom, doy) => wd < 5 && doy >= 59 && doy < 90]],
+  'old age home': [['bhajan evening', 17, 18, wd => wd === 3], ['Sunday visits', 10, 13, wd => wd === 6]],
+  orphanage: [['Sunday visits', 10, 13, wd => wd === 6]],
+  "women's hostel": [['visiting hours', 17, 19, () => true]],
+};
+export const rushOf = type => RUSH[type] || [];
+for (const t of Object.keys(RUSH)) EVENTS_BY_TYPE[t] = [...(EVENTS_BY_TYPE[t] || []), 'rush'];
 const NO_ALARM = new Set(['tot lot', 'ward park', 'playing field', 'maidan', 'parking', 'auto stand', 'hill water tank', 'ward water tank',
   'waste collection point', 'cremation ground', 'cemetery', 'weekly market (haat)', 'botanical garden', 'stadium']);
 export const eventKindsOf = type => [...(EVENTS_BY_TYPE[type] || []), ...(!NO_ALARM.has(type) && type !== 'fire station' ? ['fire alarm'] : [])];
@@ -147,6 +171,10 @@ export function eventsOn(f, year, doy, o = {}) {
       if (!monsoon(doy) && (wd === 6 || h01('match', seed, id, year, doy) < 0.06)) ev('match', 'match', 14, 18.5);
     } else if (kind === 'rite') {
       if (h01('rite', seed, id, year, doy) < 0.55) { const t = 7 + h01('ritet', seed, id, year, doy) * 9; ev('rite', 'last rites', t, t + 2.5); }
+    } else if (kind === 'rush') {      // a queue, a camp, visiting hours: not on a holiday (visits and the hostel keep theirs)
+      const dom = doy - MONTH0[MONTH0.findLastIndex(m => m <= doy)] + 1;
+      const off = type === 'court and sub-jail' && vacationOn('court', year, doy);   // the courts' vacations shut the court part
+      for (const [name, t0, t1, when] of off ? [] : RUSH[type] || []) if (when(wd, dom, doy) && (!holiday || /visit/.test(name))) ev('rush', name, t0, t1);
     } else if (kind === 'fire alarm') {   // rare: about one a facility every 16 months, in working hours; the fire station drills on Saturdays
       if (type === 'fire station') { if (wd === 5) ev('fire alarm', 'drill', 7, 8); if (h01('call', seed, id, year, doy) < 0.12) { const t = 8 + h01('callt', seed, id, year, doy) * 14; ev('fire alarm', 'callout', t, t + 1.5); } }
       else if (h01('fire', seed, id, year, doy) < 1 / 500) { const t = 10.5 + h01('firet', seed, id, year, doy) * 6; ev('fire alarm', 'fire alarm', t, t + 0.42); }

@@ -26,6 +26,17 @@ export const ERRANDS = [
   { id: 'trunk', ask: 'ring my brother in the city, our line is dead', steps: [['telephone exchange', 'trunk']] },
   { id: 'book', ask: 'borrow a book for my daughter', steps: [['library', 'borrow']] },
   { id: 'fine', ask: 'pay my fine at the court, I can\'t take the day off', steps: [['court and sub-jail', 'fine']] },
+  // plan 21 C5: an errand for every kit A type
+  { id: 'fever', ask: 'see the doctor at the dispensary for me, I\'ve a fever and can\'t stand in the line', steps: [['dispensary', 'see']] },
+  { id: 'ward', ask: 'take an OPD token at the hospital and get the doctor\'s slip filled', steps: [['hospital', 'opd'], ['hospital', 'see'], ['hospital', 'medicine']] },
+  { id: 'aunt', ask: 'my aunt is in the nursing home, get a visitor\'s pass and sit with her', steps: [['nursing home', 'visit']] },
+  { id: 'dog', ask: 'the street dog bit our pup, get the rabies jab at the vet', steps: [['vet clinic', 'jab']] },
+  { id: 'challan', ask: 'pay my scooter challan at the police chowki', steps: [['police outpost', 'fine']] },
+  { id: 'verify', ask: 'collect my character certificate from the police station, the job needs it', steps: [['police station', 'verify']] },
+  { id: 'gift', ask: 'take a gift to the old age home kitchen for Aai\'s birthday', steps: [['old age home', 'give']] },
+  { id: 'children', ask: 'drop a gift at the orphanage for the children', steps: [['orphanage', 'give']] },
+  { id: 'bed', ask: 'book a bed at the women\'s hostel, my cousin comes in on the night bus', steps: [["women's hostel", 'room']] },
+  { id: 'papers', ask: 'drop my papers at the office block, you need a visitor\'s pass at the desk', steps: [['office block', 'pass']] },
 ];
 const WHO = ['your neighbour', 'the tailor downstairs', 'Amma next door', 'the teacher across the lane', 'your landlord', 'an old friend'];
 const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
@@ -68,7 +79,9 @@ export function makeErrands({ T = null, pay = null, places = () => [], wallet, s
     let best = null, bd = Infinity; for (const p of pool) { const d = Math.hypot(p.x - pos.x, p.z - pos.z); if (d < bd) { bd = d; best = p; } }
     const a = Math.atan2(best.x - pos.x, -(best.z - pos.z)), dir = DIRS[((Math.round(a / (Math.PI / 4)) % 8) + 8) % 8];   // north is -z
     const dist = Math.round(bd / 10) * 10;
-    return { place: best, dist: bd, dir, open: ok.length > 0, say: `${label(e.steps[S.step])}: ${dist < 15 ? 'right here' : `${dist} m ${dir}`}${ok.length ? '' : ' (shut now)'}` };
+    // plan 21 C5: a rush on there now (events.js: the money order queue, a camp, visiting hours) says so
+    let rush = null; if (t != null && ok.length) try { rush = realState({ type, name: type, id: best.id }, t).events?.find(q => q.kind === 'rush') || null; } catch { /* */ }
+    return { place: best, dist: bd, dir, open: ok.length > 0, rush, say: `${label(e.steps[S.step])}: ${dist < 15 ? 'right here' : `${dist} m ${dir}`}${ok.length ? '' : ' (shut now)'}${rush ? ` · ${rush.name} on now` : ''}` };
   }
   return {
     state: S, offer, onSale, way,

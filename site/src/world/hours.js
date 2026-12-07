@@ -185,7 +185,7 @@ const SHAPE = {
   transport: h => h < 5 ? 0.08 : 0.3 + 0.65 * Math.max(bump(h, 8.5, 1.4), bump(h, 18.5, 1.6)),
   market: h => 0.3 + 0.65 * Math.max(bump(h, 9, 1.8), 0.8 * bump(h, 18.5, 1.5)),
 };
-const EVENT_BUSY = { 'show night': 1, show: 0.8, 'court session': 0.8, 'market day': 0.9, 'school day': 1, exam: 1, festival: 1, 'wedding booking': 1, meeting: 0.7, match: 1, rite: 0.5, 'fire alarm': 0 };
+const EVENT_BUSY = { 'show night': 1, show: 0.8, 'court session': 0.8, 'market day': 0.9, 'school day': 1, exam: 1, festival: 1, 'wedding booking': 1, meeting: 0.7, match: 1, rite: 0.5, 'fire alarm': 0, rush: 1 };
 
 export function stateAt(f, simMin, o = {}) {
   const type = typeOf(f), p = P[type]; if (!p) throw new Error(`hours: unknown type "${type}"`);

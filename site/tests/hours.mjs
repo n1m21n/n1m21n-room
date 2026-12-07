@@ -80,6 +80,7 @@ const want = {
   'wedding booking': s => s.open && s.parts.hall,
   'fire alarm': (s, t) => t === 'fire station' ? s.open : !s.open && s.lights === 'on',
   show: s => s.open, meeting: s => s.open, match: s => s.open, rite: s => s.open,
+  rush: s => s.open && s.busy === 1,                         // plan 21 C5: a queue is only ever in open hours
 };
 const from = simMinOf(Y, D, 3);
 for (const t of TYPES) for (const k of eventKindsOf(t)) {

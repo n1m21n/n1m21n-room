@@ -177,7 +177,8 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
   function rate(f, t, s = st(f, t)) {
     if (!s.open) return 0;
     const v = visitOf(f), hr = (t % DAY) / H;
-    return v.rate / H * SHAPE(hr) * needOf(f) * (s.busy ? 1.2 : 1);
+    // plan 21 C5: a rush (events.js: the money order queue, a vaccination day, visiting hours) brings 2.5 x the people
+    return v.rate / H * SHAPE(hr) * needOf(f) * (s.busy ? 1.2 : 1) * ((s.events || [s.event]).some(e => e?.kind === 'rush') ? 2.5 : 1);
   }
   const roster = id => jobs.rosters.get(id) || [];
   // staff in at simMin: on shift and open (or the watchman when shut); event roles only for the event
@@ -193,7 +194,7 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
   }
   // the house's fill for an event, 0..1: doors open -> curtain 0.92 (a full night, seeded), holds, out over 20 min
   function houseFill(f, t, s = st(f, t)) {
-    const e = s.event; if (!e) return 0;
+    const e = s.event; if (!e || e.kind === 'rush') return 0;
     const peak = 0.7 + 0.3 * h01(seed, 'house', f.id, Math.floor(t / DAY));
     const m = t % DAY, a = (m - e.doors) / Math.max(1, e.start - e.doors), b = (m - e.end) / 20;
     if (m < e.doors) return 0; if (m < e.start) return peak * Math.min(1, a) ** 0.8; if (m < e.end) return peak;
