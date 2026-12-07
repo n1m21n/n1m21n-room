@@ -23,16 +23,26 @@ const typeName = f => typeof f === 'string' ? f : f.type || f.name;
 let SOLIDS = null, HERO = null;
 export function hoursSolids(solids, hero) { SOLIDS = solids; HERO = hero; }
 const _m = new THREE.Matrix4(), _v = new THREE.Vector3();
+function heroIn(o) {
+  const L = o.userData.hours.lock, h = L && HERO && HERO(); if (!h) return false;
+  _v.set(h.x, 0, h.z).applyMatrix4(_m.copy(o.matrixWorld).invert()); const [x0, z0, x1, z1] = L.box; return _v.x > x0 && _v.x < x1 && _v.z > z0 && _v.z < z1;
+}
 function locked(o, want) {
   const L = o.userData.hours.lock; if (!L || !SOLIDS) return;
-  if (want && HERO) { const h = HERO(); if (h) { _v.set(h.x, 0, h.z).applyMatrix4(_m.copy(o.matrixWorld).invert()); const [x0, z0, x1, z1] = L.box; if (_v.x > x0 && _v.x < x1 && _v.z > z0 && _v.z < z1) want = false; } }
+  if (want && heroIn(o)) want = false;
   if (want === !!L.on) return;
   L.on = want;
   if (want) { L.obj ??= Object.assign(new THREE.Object3D(), { boxes: L.boxes, matrixAutoUpdate: false }); L.obj.matrix.copy(o.matrixWorld); SOLIDS.add(L.key, L.obj); }
   else SOLIDS.remove(L.key);
 }
 let last = null;
-export function mountHours({ scene, now, seed = 'n1m21n' }) {
+// plan 21 C6, night inside: with him inside a building at closing time the staff tell him (hours.js stateAt closing: the
+// last 15 minutes), and once it is shut the watchman lets him out (the lock above waits for him); its watch lamp stays
+// lit while he is in (LIGHT_GATES '<type>:watch'), kit A's own room lamps carry no gate, so the rooms never go black
+export const CLOSING_SAYS = "The staff: \"We're closing in a few minutes, please finish up.\"";
+export const LET_OUT_SAYS = 'The watchman unbolts the door for you: "Closed now. Out this way."';
+export function mountHours({ scene, now, seed = 'n1m21n', say = null }) {
+  const warned = [];
   const cache = new Map();
   let key = '';
   const stateOf = (f, m) => { const k = (f.name || f) + '@' + (f.x | 0) + ',' + (f.z | 0); let s = cache.get(k); if (!s) cache.set(k, s = stateAt(f, m, { seed })); return s; };
@@ -44,7 +54,14 @@ export function mountHours({ scene, now, seed = 'n1m21n' }) {
       if (t !== scene) { if (o.userData.hours.seen) { HOURS_PARTS.delete(o); locked(o, false); } continue; }   // its chunk went (or is still building)
       o.userData.hours.seen = true;
       const { facility: f, part, by } = o.userData.hours, s = stateOf(f, m), any = by ? by.some(p => s.parts[p]) : s.open;
-      if (part === 'shut') { o.visible = !any; locked(o, o.visible); }
+      if (part === 'shut') {
+        o.visible = !any; locked(o, o.visible);
+        const L = o.userData.hours.lock;
+        if (L) { const inn = heroIn(o), line = !inn ? null : !any ? LET_OUT_SAYS : s.closing ? CLOSING_SAYS : null;
+          if (line && L.said !== line) { L.said = line; warned.push({ key: L.key, line, simMin: m }); say?.(line); }
+          if (!inn || any && !s.closing) L.said = null;
+          if (inn && !any) LIGHT_GATES.set(`${typeName(f)}:watch`, true), L.inLate = true; else L.inLate = false; }
+      }
       else if (part === 'watch') o.visible = s.lights === 'watch';
       else if (part === 'show') o.visible = any;
       else if (part === 'wet') o.visible = s.wet;
@@ -52,13 +69,13 @@ export function mountHours({ scene, now, seed = 'n1m21n' }) {
       const ty = typeName(f);
       for (const [p, v] of Object.entries(s.parts)) LIGHT_GATES.set(`${ty}:${p}`, v);
       LIGHT_GATES.set(`${ty}:hall`, s.open && !s.parts.school || !!s.parts.office || !!s.parts.show);
-      LIGHT_GATES.set(`${ty}:watch`, s.lights === 'watch');
+      LIGHT_GATES.set(`${ty}:watch`, s.lights === 'watch' || !!o.userData.hours.lock?.inLate);
       last = { type: ty, simMin: m, ...s };
     }
   }
   const prev = scene.onBeforeRender;
   scene.onBeforeRender = function (...a) { apply(); return prev.apply(this, a); };
-  const api = { apply, state: () => last, parts: HOURS_PARTS, gates: LIGHT_GATES };
+  const api = { apply, state: () => last, parts: HOURS_PARTS, gates: LIGHT_GATES, warned };
   globalThis.__hours = api;                    // tests: the hall's state as the world sees it
   return api;
 }

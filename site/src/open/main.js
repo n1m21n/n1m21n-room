@@ -24,6 +24,8 @@ setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
+import { lotAt, mayPark } from '../world/parkinglot.js';
+import { stateAt, simMinOf } from '../world/hours.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
@@ -70,7 +72,9 @@ if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: na
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat }) : null;
+  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f) }) : null;
+// plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
+function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365, hour), { seed: Q.get('seed') || 'n1m21n' }); } catch (e) { return { open: true, busy: 0.5 }; } }
 if (SPIRAL) setTownWorld(SPIRAL);
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
@@ -144,7 +148,7 @@ const SKY = [  // hour -> [top, horizon]
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 mountUse({ year: TOWN.year });   // S2+S3: use points, queues, tills (open/use.js); the open-world counters come with wave 2
-mountHours({ scene, now: () => ({ year: TOWN.year, day, hour }), seed: Q.get('seed') || 'n1m21n' });   // S4: buildings shut, lit, watched by their hours (open/hoursfx.js)
+mountHours({ scene, now: () => ({ year: TOWN.year, day, hour }), seed: Q.get('seed') || 'n1m21n', say: t => say(t) });   // S4: buildings shut, lit, watched by their hours (open/hoursfx.js)
 // Block D: the real sun for the town's latitude (~19 N) on this day of the year. x east, z south, y up; local solar time
 const LAT = 19 * Math.PI / 180;
 const GLOOM = Q.has('nogloom') ? 0 : 1;
@@ -265,7 +269,7 @@ function bakeParked(c) {
   c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
 // the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, off: Q.get('life') === '0', crowdBase: () => crowdBase,
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   makeCar: (seed, kind) => { const live = buildVehicle(planVehicle(seed, { kind })), m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); return { m, len: live.len || 2, wid: live.wid || 0.8, ride: live.ride }; } }) : null;
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
@@ -787,6 +791,10 @@ function mount(n) {
 }
 function dismount() {
   if (Math.abs(ride.v) > 2.5) return say('slow down first');
+  { // plan 21 C6: a car left in a pay-and-park lot needs a free bay (parkinglot.js mayPark); a two-wheeler always fits
+    const lot = SPIRAL && lotAt(SPIRAL.lots, ride.live.g.position.x, ride.live.g.position.z);
+    if (lot) { const m = mayPark(lot, lotStateNow(lot.whole), ride.live.ride); if (!m.ok) return say(m.say); if (m.say) say(m.say); }
+  }
   const live = ride.live, g = live.g, side = live.ride === 'car' ? live.wid / 2 + 0.6 : 0.8, end = (live.len || 2) / 2 + 0.7;
   // step off on the first free side: driver's side, the other side, then front / back (never into a wall)
   let wp = null;
@@ -1449,7 +1457,7 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
-  townLife?.update(dt, focus, { inside: !!inside });
+  townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {

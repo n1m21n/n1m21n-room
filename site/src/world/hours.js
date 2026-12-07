@@ -165,7 +165,9 @@ export function spansOn(f, year, doy, o = {}) {
   const s = specOf(p, year, ctx.band), parts = {};
   if (s.parts) for (const [k, q] of Object.entries(s.parts)) parts[k] = specSpans({ ...q, holiday: q.holiday ?? (p.holiday === 'shut' ? 'shut' : undefined) }, type, { ...ctx, holiday: q.holiday === 'shut' || p.holiday === 'shut' ? hol : null });
   const pub = s.parts ? Object.entries(s.parts).filter(([k, q]) => q.pub !== false).flatMap(([k]) => parts[k]) : specSpans({ ...s, holiday: p.holiday }, type, ctx);
-  return { spans: merge(pub), parts, events, holiday: hol };
+  // plan 21 C6: a rush only on a day and at an hour it is open (the library's after-school hour on its weekly shut day was one)
+  const spans = merge(pub), held = events.filter(e => e.kind !== 'rush' || spans.some(([a, b]) => e.t0 >= a && e.t1 <= b));
+  return { spans, parts, events: held, holiday: hol };
 }
 const merge = sp => { const a = [...sp].sort((x, y) => x[0] - y[0]), out = []; for (const s of a) { const l = out.at(-1); if (l && s[0] <= l[1]) l[1] = Math.max(l[1], s[1]); else out.push([...s]); } return out; };
 const inSp = (sp, h) => sp.some(([a, b]) => h >= a && h < b);

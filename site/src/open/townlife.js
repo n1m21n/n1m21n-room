@@ -19,7 +19,7 @@ const CARS = { highway: 5, spiral: 4.5, radial: 4.5, local: 2.4, cross: 1.5, lan
 const FOOT = { highway: 3, spiral: 22, radial: 22, local: 12, cross: 8, lane: 6 };   // doubled 2026-12-07 after the first stills
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = false, off = false }) {
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = false, off = false, horn = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1;
   let clock = 0, carsN = 0, cool = 0;
@@ -84,10 +84,11 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
   }
   function place(T, c) {
     const p = at(T.R, c.x), nx = -p.tz, nz = p.tx, y = 0;
-    c.m.position.set(p.x + nx * c.lat, y, p.z + nz * c.lat); c.m.rotation.y = Math.atan2(p.tx * c.dir, p.tz * c.dir);
+    const lat = c.lat + (c.pass || 0);                                      // plan 21 C6: pulled out round him
+    c.m.position.set(p.x + nx * lat, y, p.z + nz * lat); c.m.rotation.y = Math.atan2(p.tx * c.dir, p.tz * c.dir);
   }
 
-  function update(dt, hero, { night = false, inside = false } = {}) {
+  function update(dt, hero, { night = false, inside = false, ride = null } = {}) {
     clock += dt;
     if (clock > 0.5) {                                                       // which roads are near him
       clock = 0;
@@ -122,8 +123,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       for (const c of T.cars) (lanes[c.lane] ??= []).push(c);
       for (const key in lanes) {
         const cars = lanes[key], obstacles = [];
-        if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w: 0.8 });
-        stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles });
+        const w = ride ? 2.2 : 0.8;                                         // on a ride he is as wide as main.js's old lanes take him
+        if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 + w / 2 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w, lat: h.lat });
+        const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
+        if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
         for (const c of cars) place(T, c);
       }
       // walkers: back to the straight plan, a step, onto the curve

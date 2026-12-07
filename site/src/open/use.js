@@ -97,7 +97,7 @@ const needList = p => (p.needs ? (Array.isArray(p.needs) ? p.needs : [p.needs]) 
 // Refusals in the order a person meets them: the door is staff only, the place is shut, there is no room, he lacks a paper.
 export function checkUse(p, ctx = {}) {
   const who = ctx.who ?? 'hero', stateAt = ctx.stateAt || realState, hoursFor = ctx.hoursFor || stubHours;
-  if (p.staffOnly && !ctx.staff) return { ok: false, why: 'staff', short: 'staff only', say: 'Sorry, staff only back here.' };
+  if (p.staffOnly && !ctx.staff) return { ok: false, why: 'staff', short: 'staff only', say: p.refuse || 'Sorry, staff only back here.' };
   if (p.facility && ctx.simMin != null) {
     const st = stateAt(p.facility, ctx.simMin);
     if (!st.open) {

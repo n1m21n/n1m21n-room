@@ -38,9 +38,16 @@ export function phaseOf(sig, t) {
 }
 
 // one lane: cars [{ x, v, len, d }] moving along dir on a ring [x0, x1); the stop line (if any) holds them on red,
-// obstacles ([{ x, w }]) hold them too (him on the road, a parked thing). Returns the ledger of the step.
-export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obstacles = [] } = {}) {
-  const n = cars.length, span = x1 - x0, ledger = { stops: 0, minGap: Infinity };
+// obstacles ([{ x, w, lat? }]) hold them too (him on the road, a parked thing). Returns the ledger of the step.
+// plan 21 C6, pass: a car kept waiting behind an obstacle (it stands within REACH metres of it, crawling) honks after
+// HONK_S and after PASS_S pulls out sideways (c.pass, eased at PASS_V m/s, away from the obstacle's lat, as far as its
+// width and the obstacle's need) and goes by; once it is clear of the obstacle it eases back into its lane. An obstacle
+// only holds a car it would hit: one it is beside by the clearance (o.lat given) does not
+export const HONK_S = 4, PASS_S = 6, PASS_V = 1.4, PASS_MAX = 3, REACH = 25, CLEAR = 0.25;
+const need = (c, o) => (o.w + (c.wid || 1.8)) / 2 + CLEAR;
+const beside = (c, o) => o.lat != null && Math.abs((c.lat || 0) + (c.pass || 0) - o.lat) >= need(c, o) - 0.02;
+export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obstacles = [], pass = false } = {}) {
+  const n = cars.length, span = x1 - x0, ledger = { stops: 0, minGap: Infinity, honks: 0, passing: 0 };
   if (!n) return ledger;
   const ord = cars.map((c, k) => k).sort((a, b) => (cars[a].x - cars[b].x) * dir);   // rear to front
   const acc = new Array(n);
@@ -51,7 +58,26 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
     ledger.minGap = Math.min(ledger.minGap, gap);
     const hold = x => { const g = (x - c.x) * dir - c.len / 2; if (g > -0.5 && g < gap) { gap = Math.max(0.1, g); dv = c.v; } };
     if (stop != null && red) { const g = (stop - c.x) * dir - c.len / 2; if (g > -0.3) hold(stop); }   // past the line on amber: carry on
-    for (const o of obstacles) hold(o.x - dir * o.w / 2);
+    let ahead = null, ad = Infinity;
+    for (const o of obstacles) {
+      const d = (o.x - c.x) * dir;
+      if (pass && d > -(c.len + o.w) / 2 && d < REACH && d < ad) { ad = d; ahead = o; }
+      if (pass && beside(c, o)) continue;
+      hold(o.x - dir * o.w / 2);
+    }
+    if (pass) {
+      if (ahead && c.v < 1) c.held = (c.held || 0) + dt; else if (!ahead) c.held = 0;
+      if (c.held >= HONK_S && !c.honked) { c.honked = true; ledger.honks++; }
+      if (!ahead) c.honked = false;
+      if (ahead && c.held >= PASS_S) {                                        // pull out, away from the obstacle
+        const side = Math.sign((c.lat || 0) - (ahead.lat ?? 0)) || -Math.sign(c.lat || 1);
+        c.passTo = side * Math.min(PASS_MAX, Math.max(0, need(c, ahead) - Math.abs((c.lat || 0) - (ahead.lat ?? 0)) + 0.05));
+        c.passX = ahead.x;
+      }
+      if (c.passX != null && (c.x - c.passX) * dir > (c.len + 2.2) / 2 + 1) { c.passTo = 0; c.passX = null; }   // clear of it: back in lane
+      if (c.passTo != null) { c.pass = (c.pass || 0) + Math.max(-PASS_V * dt, Math.min(PASS_V * dt, c.passTo - (c.pass || 0))); if (!c.passTo && Math.abs(c.pass) < 0.01) { c.pass = 0; c.passTo = null; } }
+      if (c.pass) ledger.passing++;
+    }
     acc[k] = idm(c.d, c.v, gap, dv);
   }
   for (let k = 0; k < n; k++) {

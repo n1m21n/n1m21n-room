@@ -25,6 +25,7 @@ import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/town
 import { registerHours } from './hoursfx.js';
 import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
+import { buildLot, fillOf, takenBays, toWorld, planLot } from '../world/parkinglot.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -70,12 +71,32 @@ export function floorFrame(g, b, k) {
   }
   return { rooms, portals };
 }
-function* publicInsideSteps(b, f, fac) {
+// plan 21 C6: the women's hostel's warden. Visitors get the entry (the office), the waiting room and the toilets; every
+// door from those into the rest (dormitories, mess, kitchen, the stairs up) is a shut door panel with the warden's line
+// on it (use.js checkUse: staffOnly + refuse). Returns the use points; the panels go into g (baked, so solid)
+export const VISITOR_KINDS = new Set(['office', 'waiting', 'toilet']);
+export const WARDEN_SAYS = 'The warden: visitors wait here. Men are not allowed past this door.';
+export function wardenDoors(g, frame, fac) {
+  const kind = new Map(frame.rooms.map(r => [r.space, r.kind])), out = [];
+  for (const P of frame.portals) {
+    if (P.a === 'street' || P.b === 'street') continue;
+    const ka = kind.get(P.a), kb = kind.get(P.b), va = VISITOR_KINDS.has(ka), vb = VISITOR_KINDS.has(kb); if (va === vb) continue;
+    const vis = frame.rooms.find(r => r.space === (va ? P.a : P.b)).box, [x, y, z] = P.at, y0 = y - 1.2;
+    // the wall the door is in: the visitor room's edge nearest the portal; the visitor stands 0.55 m in from it
+    const ed = [[Math.abs(x - vis[0]), 1, 0], [Math.abs(x - vis[3]), -1, 0], [Math.abs(z - vis[2]), 0, 1], [Math.abs(z - vis[5]), 0, -1]].sort((p, q) => p[0] - q[0])[0], nx = ed[1], nz = ed[2];
+    const panel = at(box(nx ? 0.08 : P.w + 0.04, 2.15, nx ? P.w + 0.04 : 0.08, '#6B4A2E', { mat: 'wood', ink: 0.006 }), x, y0 + 1.075, z);
+    panel.userData.warden = true; g.add(panel);
+    out.push({ kind: 'ring', label: "the warden's door", x: x + nx * 0.55, y: y0, z: z + nz * 0.55, face: Math.atan2(-nx, -nz), facility: fac, staffOnly: true, refuse: WARDEN_SAYS, warden: [x, z] });
+  }
+  return out;
+}
+export function* publicInsideSteps(b, f, fac) {
   const g = yield* floorInsideSteps(b, f, { detail: false });
   const use = fac ? floorUse(g, fac) : [], frame = fac && f === 0 ? floorFrame(g, b, f) : null;
   const seats = []; if (frame) g.traverse(o => { for (const u of o.userData?.use || []) if (u.kind === 'sit' && o !== g) { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ kind: 'sit', x: p.x, y: p.y, z: p.z, face: (u.face || 0) }); } });
+  const ward = frame && fac.type === "women's hostel" ? wardenDoors(g, frame, fac) : [];   // plan 21 C6: no men past the entry
   const ib = yield* bakeSteps(g);
-  if (use.length) { ib.userData.use = use; registerUse(ib); }
+  if (use.length || ward.length) { ib.userData.use = [...use, ...ward]; registerUse(ib); }
   if (frame) Object.assign(ib.userData, { facility: fac.type, rooms: frame.rooms, portals: frame.portals, occUses: [...use, ...seats] });   // S5 finds it (occupancy_mount.js)
   for (const ug of g.children) for (const rg of ug.children) {
     const m = rg.userData.room; if (!m) continue;
@@ -115,7 +136,7 @@ const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', 
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
-export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
+export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
   const P = makeTownPlan(world), dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
   const idx = new Map(), slot = (i, j) => { const k = key(i, j); let e = idx.get(k); if (!e) idx.set(k, e = { roads: new Set(), lots: [], fac: [], water: new Set() }); return e; };
@@ -139,6 +160,20 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   for (const sg of planSigns(roads, P.facilities.map(f => ({ ...f, z: f.z + dz })), P.stops.map(q => ({ ...q, z: q.z + dz })), (x, z) => water.some(Wt => lineD(x, z, Wt.pts) < Wt.w / 2 + 1))) {
     const k = key(ci(sg.x), cj(sg.z)); (SIGNS.get(k) || SIGNS.set(k, []).get(k)).push(sg);
   }
+  // plan 21 C6: the pay-and-park lots (parkinglot.js), in world coords. The plan lays a lot along the road's curve in
+  // pieces: each piece is a strip of bays turned so its way in (+z) faces the nearest road; one booth a lot, on the middle
+  // piece. total = the lot's bays, which mayPark counts
+  const lots = [], LOTS = new Map(), lotKey = q => `${Math.round(q.x)},${Math.round(q.z)}`;
+  for (const f of P.facilities) if (f.name === 'parking') {
+    const ps = (f.pieces || [f]).map(q => ({ ...q, z: q.z + dz })), lot = lotKey({ x: f.x, z: f.z + dz }), mid = Math.floor(ps.length / 2), whole = { ...f, z: f.z + dz, type: 'parking' }; delete whole.pieces;
+    const frames = ps.map((q, k) => {
+      const near = d => { const x = q.x + Math.sin(-q.a + (d < 0 ? Math.PI : 0)) * q.d / 2, z = q.z + Math.cos(-q.a + (d < 0 ? Math.PI : 0)) * q.d / 2; return Math.min(...roads.map(R => lineD(x, z, R.pts) - R.w / 2)); };
+      return { x: q.x, z: q.z, a: near(1) <= near(-1) ? q.a : q.a + Math.PI, w: q.w, d: q.d, id: lot + ':' + k, lot, booth: k === mid, whole };
+    });
+    const total = frames.reduce((n, L) => n + planLot(L).bays.length, 0);
+    for (const L of frames) { L.total = total; lots.push(L); LOTS.set(lotKey(L), L); }
+  }
+  const lotOf = q => LOTS.get(lotKey(q)) || null;
   // a lot belongs to the chunk holding its centre (built once); the others only paint its plinth
   const own = (o, i, j) => ci(o.x) === i && cj(o.z) === j;
   const fromCentre = (x, z) => Math.hypot(x, z - dz);
@@ -301,6 +336,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
           continue;
         }
       }
+      if (f.name === 'parking') {                                     // plan 21 C6: a pay-and-park lot (parkinglot.js), not a block
+        const L = lotOf(f); if (!L) continue;
+        const o = buildLot(L, { booth: L.booth }); o.position.set(L.x - ox, 0, L.z - oz); o.rotation.y = -L.a; g.add(o); continue;
+      }
       const lx = f.x - ox, lz = f.z - oz, ry = -f.a, fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2;
       const bw = Math.max(3, f.w - 3), bd = Math.max(3, Math.min(f.d - 4, 18)), hgt = fl * FH + 0.6;
       solid.add(at(tiledBox(bw, hgt, bd, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
@@ -430,6 +469,13 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         }
       }
     }
+    // plan 21 C6: cars in the pay-and-park lots, as full as the hour makes them (lotState: main passes the live hours state)
+    for (const f of e.fac) {
+      const L = f.name === 'parking' && own(f, i, j) ? lotOf(f) : null; if (!L) continue;
+      const st = lotState ? lotState(L.whole) : { open: true, busy: 0.5 };
+      takenBays(L, Math.round(fillOf(st) * planLot(L).bays.length)).forEach((b, n) => { const [x, z] = toWorld(L, b.x, b.z);
+        out.push({ id: `lot${L.id}:${n}`, plan: planVehicle(childSeed(world, `lot${L.id}:${n}`), {}), x, z, ry: b.ry - L.a, y: 0, lot: L.lot }); });
+    }
     return out;
   }
   // where to wake up: beside the core square, looking down the first bazaar (radial 0)
@@ -440,5 +486,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, parked, roads, index: idx, ci, cj };
+  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, parked, roads, index: idx, ci, cj, lots };
 }
