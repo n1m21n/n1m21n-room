@@ -11,7 +11,7 @@ import { LIGHT_GATES } from './hoursfx.js';
 export const KINDS = {
   sodium: { col: '#FF9A3C', I: 5.0, reach: 13, cone: 0.66 },
   led:    { col: '#FFE2C4', I: 5.5, reach: 16, cone: 0.64 },
-  tube:   { col: '#E6F2FF', I: 1.0, reach: 6.5, cone: 0 },
+  tube:   { col: '#E6F2FF', I: 1.4, reach: 8, cone: 0 },
   shop:   { col: '#FFD49A', I: 1.7, reach: 7, cone: 0 },
   bulbs:  { col: '#FFB347', I: 0.9, reach: 6, cone: 0 },
   window: { col: '#F7D774', I: 0.6, reach: 7, cone: 0 },

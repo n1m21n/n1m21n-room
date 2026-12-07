@@ -246,6 +246,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       put(geoPart(G.coping, '#A9A497', { mat: 'concrete', ink: 0.01 }, () => boxHull(len + 0.02, 0.1, 0.34, 0, q.h / 2 - 0.05, 0)), q.y).rotation.y = ry;
       solidBox();
     }
+    else if (q.t === 'lamp') { put(box(1.2, 0.05, 0.06, '#F4F8FF', { ink: false, unlit: true }), q.y - 0.03); put(box(1.26, 0.04, 0.1, '#8A8F96', { mat: 'metal', ink: 0.004 }), q.y + 0.02); }   // a tube light (its pool: padLights)
     else if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
     else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
     else if (q.t === 'cone') put(geoPart(new THREE.ConeGeometry(q.r, q.h, 9), q.col, { mat: q.mat, ink: 0.01 }), q.y);
@@ -515,13 +516,13 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       solid.add(at(tiledBox(M.w, hgt, M.d, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), mx - ox, hgt / 2, mz - oz, -M.f.a));
     }
     // plan 21 A5: the pads round them: walls and gates, sheds, yards, vehicles, trees (pads.js), each by its own chunk
-    const padPlants = [];
+    const padPlants = [], padLights = [];
     for (const piece of e.fac) {
       const P = padOf(piece); if (!P) continue;
       const foot = lod === 'full' ? kitAFoot(piece.whole || piece) : null;
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
-        solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); }
+        solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'tube' }); }
       for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
     }
     if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid
@@ -648,7 +649,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     if (lod === 'full') for (const sg of SIGNS.get(key(p.i, p.j)) || []) { const o = buildSign(sg); o.position.set(sg.x - ox, WALK_Y, sg.z - oz); props.add(o); }
     if (paved.children.length) { yield 'townroads'; g.add(yield* bakeSteps(paved, { ground: true })); paved.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); props.traverse(o => o.isMesh && o.geometry.dispose()); }
-    if (solid.children.length) { g.add(yield* bakeSteps(solid)); solid.traverse(o => o.geometry?.dispose()); }
+    if (solid.children.length) { const SB = yield* bakeSteps(solid); if (padLights.length) SB.userData.lights = padLights; g.add(SB); solid.traverse(o => o.geometry?.dispose()); }
     return g;
   }
   // what is parked in a chunk (world coords, the old streets' p.vehicles shape: main bakes them and he can ride them).

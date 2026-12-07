@@ -92,6 +92,7 @@ const G = {
     const w = rw * 0.88, d = rd * 0.82, h = r.range(4.2, 5.5);
     o.parts.push({ t: 'box', u: cu, v: cv, y: h, w, h: 0.25, d, col: r.pick(ROOF), mat: 'tin' });
     for (const a of [-1, 0, 1]) for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu + a * w * 0.46, v: cv + b * d * 0.46, y: h / 2, w: 0.25, h, d: 0.25, col: '#5E5A52', mat: 'steel' });
+    for (const a of [-0.25, 0.25]) o.parts.push({ t: 'lamp', u: cu + a * w, v: cv, y: h - 0.22, w: 1.2, h: 0.08, d: 0.1, small: true });   // tube lights under the sheet (night)
     for (let k = 0; k < 4; k++) o.parts.push({ t: 'box', u: cu + (k - 1.5) * w * 0.22, v: cv, y: 0.45, w: w * 0.16, h: 0.9, d: d * 0.4, col: r.pick(['#A9784E', '#8C6A4A', '#B99A6A']), mat: 'wood', small: true });
   },
   block(o, r, cu, cv, rw, rd) {
