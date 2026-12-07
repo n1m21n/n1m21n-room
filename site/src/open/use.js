@@ -4,7 +4,7 @@
 //
 // The contract (shared by every Wave 1 session): an Object3D carries
 //   userData.use = [{ kind, face, room?, staffOnly?, queue?, needs?, x?, y?, z?, h?, label? }]
-//     kind       one of the 12 verbs in VERBS
+//     kind       one of the 13 verbs in VERBS
 //     face       yaw (radians) he faces while using it, in the object's frame (0 = the object's +z)
 //     room       the room id it belongs to (S1's rooms), for occupancy and sound
 //     staffOnly  only the facility's staff may use it (the clerk's side of a counter, a back office door)
@@ -56,6 +56,7 @@ export const VERBS = {
   work:  { say: 'work here', act: 'desk', secs: null, hands: { L: [0.2, 'h', 0.34], R: [-0.2, 'h', 0.34] } },
   ring:  { say: 'ring the bell', act: 'door', secs: 1.2, hands: { L: null, R: [-0.05, 'h', 0.36] } },
   call:  { say: 'make a call', act: 'phone', secs: 8, hands: { L: null, R: [-0.1, 1.62, 0.06] } },
+  open:  { say: 'open it', act: 'pin', secs: 1.6, hands: { L: null, R: [-0.1, 1.05, 0.38] } },   // plan 21 B1: a wardrobe, a fridge
 };
 export const VERB_IDS = Object.keys(VERBS);
 const H0 = { buy: 0.95, pay: 0.95, post: 1.05, wash: 0.85, work: 0.75, ring: 1.0 };   // contact heights when a point gives none (m)

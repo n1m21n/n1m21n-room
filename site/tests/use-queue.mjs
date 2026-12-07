@@ -15,7 +15,7 @@ const ok = (c, msg) => { n++; if (!c) { fails++; console.log('FAIL ' + msg); } e
 const MON = 0, at = (d, h, m = 0) => d * 1440 + h * 60 + m;
 
 // ---- verbs and documents
-ok(VERB_IDS.length === 12 && ['sit', 'lie', 'read', 'buy', 'pay', 'post', 'pray', 'wash', 'watch', 'work', 'ring', 'call'].every(v => VERBS[v]), 'the 12 verbs are declared');
+ok(VERB_IDS.length === 13 && ['sit', 'lie', 'read', 'buy', 'pay', 'post', 'pray', 'wash', 'watch', 'work', 'ring', 'call', 'open'].every(v => VERBS[v]), 'the 13 verbs are declared');
 ok(VERB_IDS.every(v => VERBS[v].act && VERBS[v].say), 'every verb has a pose (acts.js) and prompt words');
 ok(['ticket', 'stamp', 'letter', 'receipt', 'book', 'prescription', 'ration_card', 'token', 'certificate'].every(d => DOCS[d]), 'the 9 documents exist');
 ok(DOC_IDS.every(id => { const it = makeItem(id); return it.group.children.length > 0 && it.def === DOCS[id]; }), 'every document has a model');

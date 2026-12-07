@@ -36,9 +36,22 @@ const KIT_A = typeof location === 'undefined' || !/[?&]kita=0/.test(location.sea
 export const PUBLIC_SITES = new Map();
 // one floor of a kit A building: its rooms built a room at a time, baked; the plan 20 detail layer (wear, shade,
 // clutter: three draw calls a room) stays unbaked on top, as in the lab
-function* publicInsideSteps(b, f) {
+// plan 21 B1: the bake keeps seats only, so the floor's other use points (counters, windows, desks, beds, basins) are read
+// off the furniture first and handed to the baked floor, in its frame, with the facility they belong to (use.js, S2)
+export function floorUse(g, fac) {
+  const out = [], q = new THREE.Quaternion(), e = new THREE.Euler(), v = new THREE.Vector3();
+  g.updateMatrixWorld(true);
+  g.traverse(o => { const list = o.userData?.use; if (o === g || !Array.isArray(list)) return;
+    o.matrixWorld.decompose(v, q, new THREE.Vector3()); const oy = e.setFromQuaternion(q, 'YXZ').y;
+    for (const u of list) { if (u.kind === 'sit') continue; const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld);
+      out.push({ ...u, x: p.x, y: p.y, z: p.z, face: oy + (u.face || 0), facility: fac }); } });
+  return out;
+}
+function* publicInsideSteps(b, f, fac) {
   const g = yield* floorInsideSteps(b, f, { detail: false });
+  const use = fac ? floorUse(g, fac) : [];
   const ib = yield* bakeSteps(g);
+  if (use.length) { ib.userData.use = use; registerUse(ib); }
   for (const ug of g.children) for (const rg of ug.children) {
     const m = rg.userData.room; if (!m) continue;
     if (m.W * m.D > 30) yield 'slice';                                // a big room's detail is ~3.5 ms: a slice of its own
@@ -239,7 +252,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
           hb.position.set(hx, 0.15, hz); hb.rotation.y = ry; hb.userData.facility = f; g.add(hb);   // up at the walk's height, as the lot buildings (its floor clear of the ground)
           const anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
           addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
-            floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k) })) });
+            floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k, { id, type: f.name, name: f.name }) })) });
           PUBLIC_SITES.set(id, { id, b, f, at: [f.x + Math.sin(ry) * push, f.z + Math.cos(ry) * push], ry });
           continue;
         }

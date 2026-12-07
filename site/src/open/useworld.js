@@ -35,6 +35,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
     const lr = [...ROOTS].filter(live), k = lr.map(o => o.uuid).join();
     if (k !== key) {
       key = k; pts = lr.flatMap(o => collectUse(o)).filter(p => p.kind !== 'sit');
+      for (const o of ROOTS) if (lr.includes(o)) o.userData.useSeen = true; else if (o.userData.useSeen) ROOTS.delete(o);   // a floor the interiors runtime freed
       for (const p of pts) if (p.queue && !queues[p.queue]) {
         const b = { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };     // the line runs back from the counter, away from where he faces
         queues[p.queue] = makeQueue({ id: p.queue, at: { x: p.pos.x, z: p.pos.z }, dir: b, cap: 6, serve: 4, gap: 0.85, rng: rng(hash32(p.queue)) });
