@@ -45,13 +45,24 @@ function budget(name, gs) {
   }
   return { calls: n, tris: t };
 }
-function placement(name, gs) {
+// a box resting on a top: its centre over the top's own body (bw x bd, not the pulled-out chairs), its foot at the top's height
+const restsOn = (b, items, up = 0.03) => items.some(it => {
+  if (!it.h || it.x == null || it.hung || b[1] < it.h - 0.01 || b[1] > it.h + up) return false;
+  const cx = (b[0] + b[3]) / 2 - it.x, cz = (b[2] + b[5]) / 2 - it.z, c = Math.cos(it.ry || 0), s = Math.sin(it.ry || 0);
+  const lx = cx * c - cz * s, lz = cx * s + cz * c;
+  return Math.abs(lx) <= (it.bw ?? it.w) / 2 + 0.01 && Math.abs(lz) <= (it.bd ?? it.d) / 2 + 0.01;
+});
+function placement(name, gs, items) {
   for (const g of gs) for (const b of g.userData.cardBoxes || []) {
     const [x0, y0, z0, x1, y1, z1] = b, thin = Math.min(x1 - x0, z1 - z0);
-    const onTop = y0 >= 0.6 && y0 <= 1.0 || y0 >= 1.35 && y0 <= 1.65, hung = y0 >= 1.0 && thin <= 0.061;
+    const onTop = y0 >= 0.6 && y0 <= 1.1 || y0 >= 1.35 && y0 <= 1.65, hung = y0 >= 1.0 && thin <= 0.061;
     if (!onTop && !hung) fail(`${name}: a card at ${b.join(',')} is neither on a desk nor hung flat`);
+    else if (items && !hung && y0 <= 1.1 && !restsOn(b, items)) fail(`${name}: a card at ${b.join(',')} rests on no table top`);
   }
-  for (const g of gs) for (const b of g.userData.propBoxes || []) if (b[1] < 0.6 || b[1] > 1.0 || b[4] - b[1] > 0.2) fail(`${name}: a prop at ${b.join(',')} is not on a desk top`);
+  for (const g of gs) for (const b of g.userData.propBoxes || []) {
+    if (b[1] < 0.6 || b[4] > 1.1 + 0.205 || b[4] - b[1] > 0.205) fail(`${name}: a prop at ${b.join(',')} is not on a desk top`);
+    else if (items && !restsOn(b, items, 0.2)) fail(`${name}: a prop at ${b.join(',')} rests on no table top`);
+  }
   for (const m of meshesOf(gs)) if (m.name === 'detail decals') {
     const p = m.geometry.attributes.position.array, n = m.geometry.attributes.normal?.array;
     // a decal quad is flat: its 4 corners on one plane, floor (y spread 0) or wall (x or z spread 0)
@@ -72,7 +83,7 @@ for (const type of ROOM_TYPES) {
     const a = buildRoom(plan), b = buildRoom(planRoom(type, seed)), da = details(a), db = details(b);
     if (!da.length) { fail(`${type} ${seed}: no detail group`); continue; }
     if (hash(meshesOf(da)) !== hash(meshesOf(db))) fail(`${type} ${seed}: the same seed gave different detail`);
-    const bu = budget(`${type} ${seed}`, da); placement(`${type} ${seed}`, da);
+    const bu = budget(`${type} ${seed}`, da); placement(`${type} ${seed}`, da, plan.items);
     rec.calls = Math.max(rec.calls, bu.calls); rec.tris = Math.max(rec.tris, bu.tris);
     for (const g of da) { rec.decals = Math.max(rec.decals, g.userData.counts.decals); rec.cards = Math.max(rec.cards, g.userData.counts.cards); }
     if (seed <= 2) {                                                        // collision: the bake's boxes with and without detail

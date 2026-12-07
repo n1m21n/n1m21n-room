@@ -312,13 +312,44 @@ const PROPS = {
     const p = P(0.1, 0); ps.geo(CELL.wood[0], cyl(0.014, 0.018, 0.07, 6), p[0], y + 0.055, p[1]); ps.geo(CELL.bakelite[0], new THREE.BoxGeometry(0.055, 0.02, 0.035), p[0], y + 0.01, p[1], ry);
     return 0.12;
   },
+  specs:   (ps, x, y, z, ry) => {                                                                                    // spectacles left folded on the table
+    const c = Math.cos(ry), s = Math.sin(ry);
+    for (const k of [-1, 1]) ps.geo(CELL.bakelite[0], new THREE.TorusGeometry(0.024, 0.004, 3, 8), x + k * 0.028 * c, y + 0.006, z - k * 0.028 * s, ry, true);
+    return 0.06;
+  },
+  thali:   (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.13, 0.12, 0.012, 12), x, y + 0.006, z); ps.geo(CELL.steel[0], cyl(0.035, 0.028, 0.03, 8), x + 0.06, y + 0.027, z - 0.03); return 0.13; },   // a steel plate and its katori
+  jug:     (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.05, 0.065, 0.19, 8), x, y + 0.095, z); return 0.065; },
+  tiffin:  (ps, x, y, z) => { for (let i = 0; i < 3; i++) ps.geo(CELL.steel[0], cyl(0.065, 0.065, 0.05, 8), x, y + 0.025 + i * 0.052, z); ps.geo(CELL.steel[0], new THREE.TorusGeometry(0.035, 0.005, 3, 6, Math.PI), x, y + 0.154, z); return 0.07; },
+  bottle:  (ps, x, y, z) => { ps.geo(CELL.tea[0], cyl(0.025, 0.028, 0.11, 6), x, y + 0.055, z); ps.geo(CELL.bakelite[0], cyl(0.012, 0.012, 0.02, 5), x, y + 0.12, z); return 0.03; },
   bell:    (ps, x, y, z) => { ps.geo(CELL.steel[0], new THREE.SphereGeometry(0.04, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), x, y, z); ps.geo(CELL.steel[0], cyl(0.006, 0.006, 0.02, 5), x, y + 0.045, z); return 0.045; },
 };
-const DESK_PROPS = { officer_desk: ['bell', 'tea', 'phone', 'stamp'], office_desk: ['tea', 'stamp', 'phone', 'tumbler'], issue_desk: ['stamp', 'tea', 'bell'],
-  teacher_table: ['tumbler', 'cup'], staff_table: ['tea', 'cup', 'tea'], reading_table: ['tumbler'], dining_table: ['tumbler', 'tumbler', 'cup'], work_table: ['tea', 'tumbler'] };
-
-// ---------- per-kind detail data (plan 20 section 4): what goes on the walls, on the desks, where people walk ----------
-const DESKS = new Set(['office_desk', 'officer_desk', 'staff_table', 'teacher_table', 'reading_table', 'issue_desk', 'desk', 'dining_table', 'work_table', 'table']);
+// what lies on each kind of top (T2 cards, T3 props): the furniture's own top, not its pulled-out chairs (bw x bd)
+const P_DESK = ['papers', 'papers', 'files', 'register', 'pens'];
+const TOPS = {
+  office_desk:     { cards: P_DESK, props: ['tea', 'stamp', 'phone', 'tumbler', 'specs'] },
+  officer_desk:    { cards: P_DESK, props: ['bell', 'tea', 'phone', 'stamp', 'specs'], plate: true },
+  issue_desk:      { cards: ['register', 'register', 'papers', 'pens'], props: ['stamp', 'tea', 'bell', 'specs'] },
+  teacher_table:   { cards: ['register', 'papers', 'pens'], props: ['tumbler', 'cup', 'specs'] },
+  staff_table:     { cards: ['papers', 'files', 'register'], props: ['tea', 'cup', 'tea', 'tiffin'] },
+  reading_table:   { cards: ['papers', 'papers', 'register'], props: ['tumbler', 'specs'] },
+  desk:            { cards: ['papers', 'pens', 'files'], props: ['cup', 'tumbler'] },
+  doctor_desk:     { cards: ['papers', 'register', 'pens'], props: ['stamp', 'tumbler', 'bottle'] },
+  control_desk:    { cards: ['register', 'papers'], props: ['tea', 'phone'] },
+  bar_table:       { cards: ['files', 'files', 'papers'], props: ['tumbler', 'specs'] },
+  demo_table:      { cards: ['papers'], props: ['bottle', 'bottle', 'tumbler'] },
+  work_table:      { cards: ['papers'], props: ['tea', 'tumbler'] },
+  dining_table:    { cards: [], props: ['tumbler', 'thali', 'jug'] },
+  dining:          { cards: [], props: ['tumbler', 'thali', 'jug'] },
+  mess_table:      { cards: [], props: ['thali', 'thali', 'tumbler', 'jug'] },
+  cafe_table:      { cards: [], props: ['tumbler', 'tea', 'thali', 'cup'] },
+  nightstand:      { cards: [], props: ['tumbler', 'specs', 'jug'], n: 0 },
+  counter_grille:  { cards: ['register', 'papers', 'pens'], props: ['stamp', 'tea'] },
+  pharm_counter:   { cards: ['register', 'papers'], props: ['bottle', 'bottle', 'tumbler'] },
+  reception_desk:  { cards: ['register', 'pens'], props: ['bell', 'phone'] },
+  cash_counter:    { cards: ['register'], props: ['bell', 'tumbler'] },
+  serving_counter: { cards: [], props: ['thali', 'jug', 'tumbler'] },
+  kiosk_counter:   { cards: ['papers'], props: ['tea'] },
+};
 export const DETAIL = {
   counter_hall: { wall: ['notice', 'notice', 'board', 'calendar', 'clock', 'poster', 'notice'], n: [3, 5], track: ['counter_grille'], damp: 0.7, grime: 1.2 },
   office:       { wall: ['calendar', 'notice', 'chart', 'clock', 'frame', 'notice'], n: [2, 4], track: ['office_desk'], damp: 0.5, grime: 1 },
@@ -331,6 +362,66 @@ export const DETAIL = {
   stacks:       { wall: ['notice', 'clock'], n: [1, 2], track: ['issue_desk'], damp: 0.5, grime: 1 },
   classroom:    { wall: ['chart', 'map', 'poster', 'clock', 'calendar'], n: [2, 4], track: ['teacher_table'], damp: 0.5, grime: 1.1 },
   staff_room:   { wall: ['notice', 'calendar', 'clock', 'chart'], n: [2, 3], track: ['staff_table'], damp: 0.4, grime: 0.9 },
+  // homes (the house kit)
+  bedroom:      { wall: ['frame', 'calendar', 'poster', 'frame'], n: [1, 2], track: ['bed', 'wardrobe'], damp: 0.3, grime: 0.6 },
+  living:       { wall: ['frame', 'calendar', 'frame', 'clock'], n: [1, 3], track: ['sofa'], damp: 0.3, grime: 0.6 },
+  kitchen:      { wall: ['calendar', 'notice'], n: [1, 2], track: ['counter'], damp: 0.6, grime: 1.3 },
+  bathroom:     { wall: [], n: [0, 0], track: ['basin', 'toilet'], damp: 1, grime: 1.2 },
+  study:        { wall: ['map', 'calendar', 'cert', 'frame', 'chart'], n: [1, 3], track: ['desk'], damp: 0.3, grime: 0.7 },
+  hall:         { wall: ['frame', 'calendar', 'clock'], n: [1, 2], track: [], damp: 0.4, grime: 0.8 },
+  // learning
+  lab:          { wall: ['chart', 'chart', 'notice', 'poster'], n: [1, 3], track: ['demo_table', 'lab_bench'], damp: 0.5, grime: 1.1 },
+  workshop:     { wall: ['notice', 'chart', 'calendar'], n: [1, 2], track: ['workbench', 'lathe'], damp: 0.6, grime: 1.5 },
+  creche:       { wall: ['poster', 'chart', 'poster', 'map'], n: [2, 4], track: ['toy_shelf'], damp: 0.3, grime: 0.8 },
+  // care
+  consult_room: { wall: ['cert', 'calendar', 'notice', 'chart'], n: [1, 3], track: ['doctor_desk', 'exam_couch'], damp: 0.4, grime: 0.8 },
+  ward:         { wall: ['notice', 'chart', 'clock'], n: [1, 2], track: ['ward_bed'], damp: 0.6, grime: 1.1 },
+  pharmacy:     { wall: ['notice', 'poster', 'cert', 'notice'], n: [2, 3], track: ['pharm_counter'], damp: 0.5, grime: 1 },
+  operating_theatre: { wall: [], n: [0, 0], track: ['ot_table'], damp: 0.2, grime: 0.4 },
+  sample_lab:   { wall: ['chart', 'notice'], n: [1, 2], track: ['path_counter', 'collection_chair'], damp: 0.4, grime: 0.8 },
+  dormitory:    { wall: ['calendar', 'poster', 'notice'], n: [1, 2], track: ['iron_cot'], damp: 0.7, grime: 1.2 },
+  mess_hall:    { wall: ['notice', 'calendar', 'poster'], n: [1, 3], track: ['serving_counter', 'wash_trough'], damp: 0.6, grime: 1.3 },
+  big_kitchen:  { wall: ['calendar', 'notice'], n: [0, 1], track: ['cooking_range', 'prep_table'], damp: 0.8, grime: 1.6 },
+  // order
+  lockup:       { wall: ['notice', 'notice'], n: [1, 1], track: ['cell_bars', 'sentry_post'], damp: 0.9, grime: 1.5 },
+  courtroom:    { wall: ['frame', 'clock', 'notice'], n: [1, 2], track: ['witness_box', 'bar_table'], damp: 0.5, grime: 1 },
+  judge_chamber: { wall: ['frame', 'cert', 'calendar'], n: [1, 2], track: ['officer_desk'], damp: 0.3, grime: 0.6 },
+  armoury:      { wall: ['notice', 'notice', 'calendar'], n: [1, 2], track: ['rifle_rack', 'office_desk'], damp: 0.7, grime: 1.2 },
+  guard_room:   { wall: ['notice', 'calendar', 'poster', 'map'], n: [1, 3], track: ['office_desk', 'charpai'], damp: 0.7, grime: 1.3 },
+  // trade
+  stall:        { wall: ['poster', 'calendar', 'notice'], n: [1, 2], track: ['stall_counter'], damp: 0.6, grime: 1.3 },
+  shed:         { wall: ['calendar', 'notice'], n: [0, 1], track: ['platform_scale'], damp: 0.8, grime: 1.6 },
+  cold_room:    { wall: ['notice'], n: [0, 1], track: ['cold_rack'], damp: 1, grime: 1.1 },
+  auction_floor: { wall: ['board', 'notice', 'calendar'], n: [1, 2], track: ['auction_stand', 'platform_scale'], damp: 0.7, grime: 1.5 },
+  hotel_lobby:  { wall: ['frame', 'map', 'frame', 'clock'], n: [1, 3], track: ['reception_desk'], damp: 0.3, grime: 0.6 },
+  guest_room:   { wall: ['frame', 'notice'], n: [1, 1], track: ['guest_bed'], damp: 0.4, grime: 0.7 },
+  restaurant:   { wall: ['poster', 'frame', 'calendar', 'cert'], n: [1, 3], track: ['cash_counter', 'basin'], damp: 0.5, grime: 1.2 },
+  // faith: bare walls, worn where the feet go
+  sanctum:      { wall: [], n: [0, 0], track: ['shrine_plinth'], damp: 0.6, grime: 1.2 },
+  prayer_hall:  { wall: ['calendar'], n: [0, 1], track: ['shrine_plinth', 'mihrab', 'palki'], damp: 0.4, grime: 0.8 },
+  ablution:     { wall: [], n: [0, 0], track: ['wudu_bench'], damp: 1, grime: 1.3 },
+  langar:       { wall: ['calendar', 'frame'], n: [0, 1], track: ['serving_counter', 'wash_trough'], damp: 0.6, grime: 1.2 },
+  pyre_shelter: { wall: [], n: [0, 0], track: ['pyre_platform'], damp: 0.6, grime: 1.6 },
+  chapel:       { wall: ['frame', 'notice'], n: [0, 2], track: ['altar', 'lectern'], damp: 0.5, grime: 0.8 },
+  washing_pens: { wall: [], n: [0, 0], track: ['wash_pen'], damp: 1, grime: 1.5 },
+  // works
+  garage_bay:   { wall: ['calendar', 'poster', 'notice'], n: [1, 2], track: ['mech_bench', 'service_pit'], damp: 0.6, grime: 1.8 },
+  control_room: { wall: ['chart', 'map', 'notice', 'clock'], n: [1, 3], track: ['control_panel', 'control_desk'], damp: 0.4, grime: 0.9 },
+  plant_room:   { wall: ['notice', 'switch'], n: [0, 1], track: ['switchgear'], damp: 0.8, grime: 1.6 },
+  machine_hall: { wall: ['notice', 'chart', 'switch'], n: [1, 2], track: ['switchgear', 'office_desk'], damp: 0.5, grime: 1.1 },
+  platform:     { wall: ['poster', 'notice', 'poster'], n: [1, 3], track: ['tea_stall', 'water_cooler'], damp: 0.7, grime: 1.5 },
+  weighbridge:  { wall: ['calendar', 'notice', 'chart'], n: [1, 2], track: ['office_desk'], damp: 0.6, grime: 1.3 },
+  // play
+  sports_hall:  { wall: ['notice', 'poster'], n: [0, 2], track: [], damp: 0.4, grime: 0.9 },
+  gym:          { wall: ['poster', 'chart', 'notice'], n: [1, 2], track: ['dumbbell_rack'], damp: 0.5, grime: 1.1 },
+  pool:         { wall: ['notice'], n: [0, 1], track: [], damp: 1, grime: 1 },
+  changing_room: { wall: ['notice'], n: [0, 1], track: ['locker_bank', 'shower'], damp: 1, grime: 1.3 },
+  auditorium:   { wall: ['poster', 'notice'], n: [0, 2], track: ['stage_block'], damp: 0.4, grime: 0.8 },
+  projection_room: { wall: ['poster', 'calendar', 'notice'], n: [1, 2], track: ['projector'], damp: 0.5, grime: 1.2 },
+  pavilion:     { wall: ['notice', 'frame'], n: [0, 1], track: [], damp: 0.6, grime: 1.1 },
+  kiosk:        { wall: ['poster', 'calendar'], n: [0, 1], track: ['kiosk_counter'], damp: 0.6, grime: 1.3 },
+  glasshouse:   { wall: [], n: [0, 0], track: ['plant_bench'], damp: 1, grime: 1.2 },
+  bandstand:    { wall: [], n: [0, 0], track: [], damp: 0.6, grime: 1 },
 };
 const BASE = { wall: ['poster', 'calendar', 'frame', 'clock', 'notice'], n: [1, 3], track: [], damp: 0.35, grime: 0.8 };
 // sizes of wall things (w, h) in metres
@@ -404,17 +495,17 @@ export function roomDetail(plan, o = {}) {
   }
   // cards on the desks (T2): a pile of papers, files, a register, a mug, a phone; the officer's name plate
   for (const it of plan.items) {
-    if (!DESKS.has(it.id) || !it.h) continue;
+    const TP = TOPS[it.id]; if (!TP || !it.h || it.h < 0.6 || it.h > 1.1) continue;
     const c = Math.cos(it.ry), s = Math.sin(it.ry), P = (lx, lz) => [it.x + lx * c + lz * s, it.z - lx * s + lz * c];
-    const hw = (it.w || 1) / 2 - 0.12, hd = (it.d || 0.6) / 2 - 0.1, n = low ? r.int(1, 2) : r.int(2, 4), used = [];
+    const hw = (it.bw ?? it.w ?? 1) / 2 - 0.12, hd = (it.bd ?? it.d ?? 0.6) / 2 - 0.1, cn = TP.cards.length ? TP.n ?? 4 : 0, n = Math.min(cn, low ? r.int(1, 2) : r.int(2, 4)), used = [];
     const spot = (fw, fd) => { for (let tr = 0; tr < 8; tr++) { const lx = r.range(-hw + fw / 2, hw - fw / 2), lz = r.range(-hd + fd / 2, -0.02); if (used.every(([ux, uz, uw, ud]) => Math.abs(lx - ux) > (fw + uw) / 2 || Math.abs(lz - uz) > (fd + ud) / 2)) { used.push([lx, lz, fw, fd]); return [lx, lz]; } } return null; };
-    if (it.id === 'officer_desk') { const p = P(0, -hd + 0.05); crd.card(CELL.plate[0], 0.3, 0.08, 0.03, p[0], it.h + 0.04, p[1], it.ry + Math.PI); used.push([0, -hd + 0.05, 0.34, 0.1]); }   // it faces the visitors
+    if (TP.plate) { const p = P(0, -hd + 0.05); crd.card(CELL.plate[0], 0.3, 0.08, 0.03, p[0], it.h + 0.04, p[1], it.ry + Math.PI); used.push([0, -hd + 0.05, 0.34, 0.1]); }   // it faces the visitors
     // the touchable props (T3) on the front half, toward whoever works at it: a mesh per desk, a mark on the desk from afar
-    const pk = DESK_PROPS[it.id] || ['tumbler'];
+    const pk = TP.props;
     if (near.length < MAX_NEAR && r.chance(low ? 0.6 : 0.9)) {
       const ps = cardSet();
       for (let k = r.int(1, low ? 1 : 2); k > 0; k--) {
-        const kind = r.pick(pk), rr = kind === 'phone' || kind === 'stamp' ? 0.14 : 0.06, ry = it.ry + r.jitter(0.4);
+        const kind = r.pick(pk), rr = kind === 'phone' || kind === 'stamp' || kind === 'thali' ? 0.14 : kind === 'jug' || kind === 'tiffin' ? 0.08 : 0.06, ry = it.ry + r.jitter(0.4);
         let q = null; for (let tr = 0; tr < 8 && !q; tr++) { const lx = r.range(-hw + rr, hw - rr), lz = r.range(0.02 + rr, hd - rr); if (used.every(([ux, uz, uw, ud]) => Math.abs(lx - ux) > rr + uw / 2 || Math.abs(lz - uz) > rr + ud / 2)) q = [lx, lz]; }
         if (!q) continue;
         used.push([q[0], q[1], rr * 2, rr * 2]); const p = P(...q), fr = PROPS[kind](ps, p[0], it.h, p[1], ry);
@@ -423,7 +514,7 @@ export function roomDetail(plan, o = {}) {
       if (ps.n) near.push(ps);
     }
     for (let k = 0; k < n; k++) {
-      const kind = r.pick(['papers', 'papers', 'files', 'register', 'pens']);
+      const kind = r.pick(TP.cards);
       if (kind === 'files') { const h = r.range(0.05, 0.16), q = spot(0.36, 0.27); if (!q) continue; const p = P(...q); crd.card(pick(r, 'files'), 0.34, h, 0.25, p[0], it.h + h / 2, p[1], it.ry + r.jitter(0.15)); }
       else if (kind === 'pens') { const q = spot(0.1, 0.1); if (!q) continue; const p = P(...q); crd.card(CELL.pens[0], 0.08, 0.11, 0.08, p[0], it.h + 0.055, p[1], it.ry); }
       else { const [w, d, t] = kind === 'register' ? [0.42, 0.3, 0.025] : [0.24, 0.31, 0.012 + r.range(0, 0.02)];

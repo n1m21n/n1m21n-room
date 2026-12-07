@@ -265,3 +265,31 @@ Sheets: `build-cache/review/sheets/detail-{counter_hall,office,cabin,reading_roo
 
 Pack tests P1–P8 pass. Sheets: `build-cache/review/sheets/rooms-office-close.png`, `rooms-cabin-close.png`,
 `rooms-office-low-close.png`.
+
+### D2 · done 2026-12-07 (as far as the code allows: kit A's buildings are not built yet)
+
+**What D2 could and could not be.** Section 6 says D2 builds kit A (library, council, post office) with detail from the
+start. Kit A's *buildings* are Wave 4a and do not exist in code yet, and there is no council chamber room kind. What does
+exist is every room kind kit A will use (counter hall, office, cabin, records, reading room, stacks; courtroom is the
+nearest to a council chamber). So D2 gives **all 63 room kinds** their detail kits now, so that kit A (and B–G) land
+with detail already on. When kit A's buildings are built, they need no detail work, only their own sheet.
+
+| Piece | Where | What it does |
+|---|---|---|
+| Detail kit for every kind | `kits/detail.js` `DETAIL` | 63 of 63 kinds have an entry (was 11): wall cards, how many, where people walk (tracks), damp and grime. Faith rooms, the theatre, pools and baths get bare walls and wear only |
+| What lies on each top | `kits/detail.js` `TOPS` (replaces `DESKS` and `DESK_PROPS`) | 23 kinds of desk, table and counter, each with its own cards and props: files on court bar tables, registers on counters, thalis and jugs on mess and dining tables, medicine bottles on the pharmacy counter, a bell on the reception desk |
+| New near props | `PROPS` | spectacles, steel thali with a katori, steel jug, three-tier tiffin, medicine bottle (all on the same atlas cells) |
+| A bug fixed | `roomDetail` | Tables with chairs pulled out (staff table, mess table, café table, dining) used the chairs' footprint as the top, so a paper could land over a chair. Tops now use the furniture's own body (`bw × bd`) |
+| A new check | `tests/detail-check.mjs` `restsOn` | Every desk card and every prop rests on a real table top: its centre over that top's body, its foot at that top's height. Tops from 0.6 to 1.1 m (counters are 1.0–1.05) |
+
+| Check (63 kinds × seeds 1–6) | Budget | Result |
+|---|---|---|
+| Draw calls per interior, worst | ≤ 20 | 15 |
+| Triangles per interior, worst | ≤ 25k | 2,056 |
+| Cards and props resting on a top | all | all |
+| Fails | 0 | 0 |
+
+Sheet: `build-cache/review/sheets/detail-d2-kits.png` (12 kinds, plain left, detail right, seed 1).
+
+**Left for when kit A's buildings exist:** the kit A building sheet; a council chamber kind (name cards, water jugs,
+mic stand, portrait row) if Wave 4a adds one; the "trace" layer of section 4 (a coat on a chair, chappals by the door).
