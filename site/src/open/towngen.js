@@ -25,6 +25,8 @@ import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/town
 import { registerHours } from './hoursfx.js';
 import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
+import { padKit } from '../world/kits/pads.js';
+import { chunkPlants } from '../world/plantinst.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -101,6 +103,53 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   // a lot belongs to the chunk holding its centre (built once); the others only paint its plinth
   const own = (o, i, j) => ci(o.x) === i && cj(o.z) === j;
   const fromCentre = (x, z) => Math.hypot(x, z - dz);
+  // plan 21 A5: a facility piece's pad (world/kits/pads.js), worked out once: its gate side (the nearer road, as kit A
+  // faces it), the core (the building on it: kit A's, an office block at the front of a big plain pad, or the plain
+  // block), and the sheds, yards, vehicles, walls and trees round it. Each part is built by the chunk it stands in
+  const toWorld = (f, u, v) => [f.x + Math.cos(f.a) * u - Math.sin(f.a) * v, f.z + Math.sin(f.a) * u + Math.cos(f.a) * v];
+  const toLocal = (f, x, z) => { const c = Math.cos(f.a), s = Math.sin(f.a), ex = x - f.x, ez = z - f.z; return [c * ex + s * ez, -s * ex + c * ez]; };
+  function frontOf(f) {
+    const e = idx.get(key(ci(f.x), cj(f.z))); let best = 1, bd = Infinity;
+    for (const s of [1, -1]) { const [fx, fz] = toWorld(f, 0, s * f.d / 2); let d = Infinity; for (const k of e?.roads || []) d = Math.min(d, lineD(fx, fz, roads[k].pts) - roads[k].w / 2); if (d < bd) { bd = d; best = s; } }
+    return best;
+  }
+  function mainOf(piece) {                                  // { f (the frame), u, v, w, d, s (gate side) }
+    const W0 = piece.whole;
+    if (KIT_A && PUBLIC[piece.name]) { const { W, D } = publicSize(piece.name, W0.w, W0.d), s = frontOf(W0); return { f: W0, u: 0, v: s * Math.max(0, W0.d / 2 - (D / 2 + 0.4) - 3), w: W, d: D, s }; }
+    const s = frontOf(piece);
+    if (piece.w * piece.d > 4000) { const W = Math.min(piece.w - 8, 36), D = Math.min(piece.d - 8, 14); return { f: piece, u: 0, v: s * (piece.d / 2 - D / 2 - 5), w: W, d: D, s }; }
+    return { f: piece, u: 0, v: 0, w: Math.max(3, piece.w - 3), d: Math.max(3, Math.min(piece.d - 4, 18)), s };
+  }
+  const PADS = new Map();
+  function padOf(piece) {
+    if (PADS.has(piece)) return PADS.get(piece);
+    let P = null;
+    if (piece.group !== 'play' && !(piece.name === 'town hall' && HALL_KIT)) {
+      const M = mainOf(piece), cs = [];
+      for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(M.f, M.u + a * M.w / 2, M.v + b * M.d / 2); cs.push(toLocal(piece, x, z)); }
+      const core = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
+      P = { core, main: M, ...padKit(piece, { core, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`) }) };
+    }
+    PADS.set(piece, P); return P;
+  }
+  function padMesh(q) {                                     // one part, its base at y 0 in its own frame
+    const g = new THREE.Group(), put = (o, y) => { o.position.y = y; g.add(o); return o; };
+    if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
+    else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
+    else if (q.t === 'cone') put(geoPart(new THREE.ConeGeometry(q.r, q.h, 9), q.col, { mat: q.mat, ink: 0.01 }), q.y);
+    else if (q.t === 'block') { const hgt = q.floors * FH + 0.6; put(tiledBox(q.w, hgt, q.d, farMat(q.col), 3, { mat: 'plaster', ink: 0.02 }), hgt / 2); put(box(q.w + 0.2, 0.35, q.d + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), hgt + 0.17); }
+    else if (q.t === 'gable') {                             // a shed: walls, gable ends, two roof slabs, the ridge along its long side
+      const span = q.along ? q.d : q.w, len = q.along ? q.w : q.d, rise = span * 0.2, th = Math.atan2(rise, span / 2);
+      put(box(q.w, q.h, q.d, q.col, { mat: 'concrete', ink: 0.015 }), q.h / 2);
+      const tri = new THREE.CylinderGeometry(1, 1, len, 3).rotateX(-Math.PI / 2).scale(span / 1.732, rise / 1.5, 1).translate(0, rise / 3, 0); if (q.along) tri.rotateY(Math.PI / 2);
+      put(geoPart(tri, q.col, { mat: 'concrete', ink: 0.012 }), q.h);
+      const sl = Math.hypot(span / 2, rise) + 0.35;
+      for (const sd of [1, -1]) { const o = box(q.along ? len + 0.6 : sl, 0.18, q.along ? sl : len + 0.6, q.roof, { mat: 'tin', ink: 0.01 });
+        if (q.along) { o.position.z = sd * span / 4; o.rotation.x = sd * th; } else { o.position.x = sd * span / 4; o.rotation.z = -sd * th; }
+        put(o, q.h + rise / 2 + 0.1); }
+    }
+    return g;
+  }
 
   function zone(i, j) {
     if (idx.has(key(i, j))) return 'town';
@@ -290,12 +339,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         const id = `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, bs = childSeed(world, id), { W, D } = publicSize(f.name, f.w, f.d);
         let b = null; try { b = yield* planBuildingSteps(bs, { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); }
         if (b) {
-          let ry = -f.a, bd = Infinity;
-          for (const c of [-f.a, Math.PI - f.a]) {
-            const fx = f.x + Math.sin(c) * f.d / 2, fz = f.z + Math.cos(c) * f.d / 2; let d = Infinity;
-            for (const k of e.roads) d = Math.min(d, lineD(fx, fz, roads[k].pts) - roads[k].w / 2);
-            if (d < bd) { bd = d; ry = c; }
-          }
+          const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;     // the nearer road (the same side its pad's gate takes)
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
           yield 'kitA';
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
@@ -309,9 +353,22 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
           continue;
         }
       }
-      const lx = f.x - ox, lz = f.z - oz, ry = -f.a, fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2;
-      const bw = Math.max(3, f.w - 3), bd = Math.max(3, Math.min(f.d - 4, 18)), hgt = fl * FH + 0.6;
-      solid.add(at(tiledBox(bw, hgt, bd, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
+      // the plain block, where padOf puts its core (kit A's facilities at far detail: the kit's own footprint, once)
+      const M = mainOf(piece); if (M.f !== piece) { if (!own(M.f, p.i, p.j) || (f !== M.f && kitA.has(M.f))) continue; kitA.add(M.f); }
+      const [mx, mz] = toWorld(M.f, M.u, M.v), fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2, hgt = fl * FH + 0.6;
+      solid.add(at(tiledBox(M.w, hgt, M.d, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), mx - ox, hgt / 2, mz - oz, -M.f.a));
+    }
+    // plan 21 A5: the pads round them: walls and gates, sheds, yards, vehicles, trees (pads.js), each by its own chunk
+    const padPlants = [];
+    for (const piece of e.fac) {
+      const P = padOf(piece); if (!P) continue;
+      for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
+        solid.add(at(padMesh(q), wx - ox, 0, wz - oz, -piece.a)); }
+      for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
+    }
+    if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid
+      const tb = []; g.userData.plants = chunkPlants(padPlants, it => (it.seed % 628) / 100, { boxes: lod === 'full' ? tb : null });
+      if (tb.length) { const tr = new THREE.Group(); tr.name = 'trunks'; tr.boxes = tb; g.add(tr); }
     }
     yield 'townblocks';
     // 2026-12-07 (owner: "why is it so empty"): green. Open land (nothing of its own here) grows groves and lone trees;
@@ -463,5 +520,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ };
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ };
 }

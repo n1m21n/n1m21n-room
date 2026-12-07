@@ -13,8 +13,8 @@ import { bake, tmat } from './parts.js';
 import { addInk } from '../look.js';
 
 export const PLANTS = { K: 4, full: 14, mid: 50, move: 5, massMinH: 1.2, lowFull: 9, lowMid: 32, lowMassMinH: 2.5 };
-const KINDS = ['emergent', 'rainCanopy', 'understory', 'palm', 'bigleaf', 'fern', 'bush'];
-const KIND_SET = new Set(KINDS), TREE = new Set(['emergent', 'rainCanopy', 'palm']);
+const KINDS = ['emergent', 'rainCanopy', 'understory', 'palm', 'bigleaf', 'fern', 'bush', 'broadleaf', 'conifer'];   // appended only: a kind's index seeds its variants
+const KIND_SET = new Set(KINDS), TREE = new Set(['emergent', 'rainCanopy', 'palm', 'broadleaf', 'conifer']);
 const LEANS = [0.22, -0.18, 0.08, 0];
 export const instanced = id => KIND_SET.has(id);
 export const variantOf = it => it.seed % PLANTS.K;
@@ -38,7 +38,7 @@ export function chunkPlants(items, ry = it => it.ry ?? 0, { shadows = null, boxe
       const tx = M.top ? (M.top.x * Math.cos(a) + M.top.z * Math.sin(a)) * s : 0, tz = M.top ? (-M.top.x * Math.sin(a) + M.top.z * Math.cos(a)) * s : 0;
       shadows.push({ x: it.x + tx, y: it.y ?? 0, z: it.z + tz, r: M.r * s * 0.95, lift: M.crown * s });
     }
-    if (boxes && TREE.has(it.id)) { const r = it.id === 'emergent' ? 1.0 : it.id === 'palm' ? 0.22 : 0.4, hy = Math.min(it.h * 0.35, 6);
+    if (boxes && TREE.has(it.id)) { const r = it.id === 'emergent' ? 1.0 : it.id === 'palm' ? 0.22 : it.id === 'conifer' ? 0.3 : 0.4, hy = Math.min(it.h * 0.35, 6);
       boxes.push(it.x, (it.y ?? 0) + hy, it.z, r, 0, 0, 0, hy, 0, 0, 0, r, 1); }
   }
   return out;
@@ -70,7 +70,7 @@ function entryOf(sp, v, tier) {
 }
 const IDENT = new THREE.Matrix4();
 // the far shape: a tapered trunk to the crown and a squashed ball of the leaf colour (its leaves' mean colour)
-const MASS_LEAF = { emergent: '#3E6E3A', rainCanopy: '#2F7A4A', understory: '#3E8E50', palm: '#4C8A3A', bigleaf: '#2E9E5B', fern: '#4FA060', bush: '#3A7D44' };
+const MASS_LEAF = { emergent: '#3E6E3A', rainCanopy: '#2F7A4A', understory: '#3E8E50', palm: '#4C8A3A', bigleaf: '#2E9E5B', fern: '#4FA060', bush: '#3A7D44', broadleaf: '#4E8A3E', conifer: '#2F5E3A' };
 function massShape(sp, v, M) {
   const g = new THREE.Group(), r = Math.max(0.4, M.r * 0.8), cy = Math.max(r * 0.6, M.crown), tx = M.top?.x || 0, tz = M.top?.z || 0, tree = TREE.has(sp);
   const low = (geo, col, mat, ink) => addInk(new THREE.Mesh(geo, tmat(col, { mat })), ink);     // 20 faces a crown, 5 sides a trunk
