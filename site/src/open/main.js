@@ -49,7 +49,7 @@ import { ITEMS } from './items.js';
 import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
-import { mountHours } from './hoursfx.js';
+import { mountHours, hoursSolids } from './hoursfx.js';
 import { mountInteriors } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
@@ -491,6 +491,7 @@ function showInsides() {
   }
 }
 const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
+hoursSolids(S3, () => H.pos);                           // plan 21 B3: a shut building's doorway locks (hoursfx.js)
 // the body against the boxes (plan 11 P1.2): an upright capsule from a step's height to his head, pushed out sideways;
 // low furniture (flag 1) also stops his shins; the ground is the highest walkable box top within a step, or groundAt
 const STEP_UP = 0.45, BODY_R = 0.3, HEAD_Y = 1.75, WALK_NY = 0.7, _push = { x: 0, z: 0 };

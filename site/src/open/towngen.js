@@ -12,7 +12,7 @@ import * as THREE from 'three';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
 import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due } from '../world/parts.js';
-import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors } from '../world/kits/buildings.js';
+import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
@@ -254,6 +254,19 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
           addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
             floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k, { id, type: f.name, name: f.name }) })) });
           PUBLIC_SITES.set(id, { id, b, f, at: [f.x + Math.sin(ry) * push, f.z + Math.cos(ry) * push], ry });
+          { // plan 21 B3: shut by its hours (hoursfx.js): the street doors closed, a padlock, a बंद CLOSED board; the doorway locked
+            const sg = new THREE.Group(), lock = [], W = { mat: 'wood', ink: 0.006 };
+            for (const [x, z, w, h] of streetDoorSpans(b)) {
+              const lw = w / 2 - 0.02, y = Math.min(h, 2.4) / 2;
+              for (const sd of [-1, 1]) sg.add(at(box(lw, 2 * y, 0.07, '#6B4A2E', W), x + sd * lw / 2, y, z + 0.08));
+              sg.add(at(box(0.12, 0.08, 0.05, '#3A3A3A', { mat: 'metal', ink: false }), x, 1.3, z + 0.14));
+              sg.add(at(box(Math.min(w, 1.1), 0.36, 0.03, '#8A2A1E', { mat: 'paint', ink: 0.004 }), x, 2 * y + 0.3, z + 0.1));
+              sg.add(at(box(Math.min(w, 1.1) - 0.1, 0.24, 0.035, '#F1E6C8', { mat: 'paint', ink: false }), x, 2 * y + 0.3, z + 0.1));
+              lock.push(x, y, z + 0.08, w / 2, 0, 0, 0, y, 0, 0, 0, 0.15, 1);
+            }
+            if (lock.length) { const sb = bake(sg); sg.traverse(o => o.geometry?.dispose()); sb.position.copy(hb.position); sb.rotation.y = ry; sb.visible = false;
+              g.add(registerHours(sb, f, 'shut')); sb.userData.hours.lock = { key: id + ':shut', boxes: lock, box: [b.x0 - 0.5, b.z0 - 0.5, b.x1 + 0.5, b.z1 + 0.6] }; }
+          }
           continue;
         }
       }

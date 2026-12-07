@@ -486,6 +486,11 @@ export function* floorInsideSteps(b, f, opts = {}) {
 }
 // the ground floor's doors on the street side, building frame [[x, 0, z], ...], the units' entrances first and the stair core's
 // door last (the interiors runtime measures to them)
+// plan 21 B3: the same doors with their widths and heights, [x, z, w, h] (the shut leaves and the lock over them)
+export function streetDoorSpans(b) {
+  const sd = side(b, 'S');
+  return holes(b, 'S', 0).filter(h => h.kind === 'door').map(h => { const p = sd.P((h.t0 + h.t1) / 2, 0); return [p.x, p.z, h.t1 - h.t0, (h.y1 ?? 2.3) - (h.y0 ?? 0)]; });
+}
 export function streetDoors(b) {
   const sd = side(b, 'S');
   return holes(b, 'S', 0).filter(h => h.kind === 'door').sort((p, q) => !!p.core - !!q.core).map(h => { const p = sd.P((h.t0 + h.t1) / 2, 0); return [p.x, 0, p.z]; });
