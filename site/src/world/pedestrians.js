@@ -15,7 +15,7 @@ const Y = 0.15;                                                              // 
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
-  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(-st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
+  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(st.x0 != null ? st.x0 + 1 : -st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
 }
 export function planPeople(st, opts = {}) {
   const r = rng(childSeed(st.seed, 'people')), out = [];
@@ -56,7 +56,8 @@ export function planPeople(st, opts = {}) {
 
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
-  const boxes = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                    // plan 10 C3: the footprints walkers keep out of
+  const own = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                      // plan 10 C3: the footprints walkers keep out of
+  let boxes = own;                                                        // plan 22 R1: plus what the one world (opts.boxes) has on the walk
   const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3, chai: 1.6, chabutra: (it.size || 3.2) / 2 + 0.8 }[it.id] }));
   const lookOf = d => {
     const lane = !d.pid && opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;   // opts.mix: share in lane dress
@@ -64,7 +65,8 @@ export function spawnPeople(st, base, opts = {}) {
   };
   const make = (d, made = null) => {
     const p = made || makePerson(base, genPerson(d.seed, lookOf(d)));
-    if (d.kind === 'walk') for (let k = 0; k < 12 && blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4); k++) d.x += 0.8;   // never start inside a stall / bench
+    const all = opts.boxes ? own.concat(opts.boxes()) : own;
+    if (d.kind === 'walk') for (let k = 0; k < 24 && (blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4) || all.some(b => Math.abs(d.x - b.x) < b.hx + 0.2 && Math.abs(d.z - b.z) < b.hz + 0.2)); k++) d.x += 0.8;   // never start inside a stall / bench / a parked bike (plan 22 R1)
     p.g.position.set(d.x, Y, d.z); g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
@@ -108,6 +110,7 @@ export function spawnPeople(st, base, opts = {}) {
   const NOPOSE = { blink() {}, idle() {}, set() {}, more() {}, walk() {}, sit() {} };
   const still = p => p.still ??= Object.assign(Object.create(p), NOPOSE);
   function step(dt, ctx) {
+    if (opts.boxes) boxes = own.concat(opts.boxes());
     const phase = ctx.phase || 'none', W = walkersOf(); tick++;
     for (const n of [...P]) {
       const lod = n.p.g.userData.lod || 0, q = lod >= 2 || (lod === 1 && (tick + (n.seed | 0)) & 1) ? still(n.p) : n.p; n.t += dt; q.blink(dt);
@@ -162,7 +165,12 @@ export function spawnPeople(st, base, opts = {}) {
       // plan 10 C3: never inside a thing. Stepping into one: slip round its nearer free side (within the walk), or
       // wait behind it; held up too long, turn back
       const hit = B => B.find(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15);
-      let b = hit(boxes); if (b && (b.x - px) * n.dir < 0) b = null;     // behind: walking away from it is always free
+      let b = hit(boxes);
+      if (b && (b.x - px) * n.dir < 0) {                                  // beside or behind him: a sideways drift (a dodge, a pass) must not carry him in
+        const o = pos.z, inside0 = Math.abs(px - b.x) < b.hx + 0.15 && Math.abs(pz - b.z) < b.hz + 0.15;
+        if (inside0) b = null;                                            // already in it (it grew in): walking out is free
+        else { pos.z = pz; n.off += pz - o; b = hit(boxes); if (b && (b.x - px) * n.dir < 0) { pos.x = px; b = hit(boxes); if (b && (b.x - px) * n.dir < 0) b = null; } }   // plan 22 R1: hold his line; else hold still
+      }
       if (b) {
         const zs = [b.z - b.hz - 0.17, b.z + b.hz + 0.17].filter(z => z * n.side >= lo && z * n.side <= n.z1).sort((a, c) => Math.abs(a - pz) - Math.abs(c - pz));
         const z = zs.find(z => { const o = pos.z; pos.z = z; const h = hit(boxes); pos.z = o; return !h; });
@@ -185,6 +193,7 @@ export function spawnPeople(st, base, opts = {}) {
       n.yieldT = yielded ? (n.yieldT || 0) + dt : 0;
       if (n.yieldT > 1.5 + (n.seed % 7) * 0.1) { n.dir = -n.dir; n.yieldT = 0; }   // staggered, so two face to face don't both turn
       if (st.x1 != null && pos.x > st.x1 - 0.8) { n.dir = -1; pos.x = st.x1 - 0.8; }   // a street that stops: turn round
+      if (st.x0 != null && pos.x < st.x0 + 0.8) { n.dir = 1; pos.x = st.x0 + 0.8; }
       if (Math.abs(pos.x) > st.L / 2 + 3) {                                 // the street's end: gone home, or round again
         if (n.pid != null && ctx.stay && !ctx.stay(n.pid)) { remove(n); continue; }
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);

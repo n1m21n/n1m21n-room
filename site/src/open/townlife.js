@@ -24,7 +24,7 @@ const FOOT = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.wa
 const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two ? d.two / (d.cars + d.two) : 1]));
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = false, off = false, horn = null }) {
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1;
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
@@ -55,11 +55,42 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     return best;
   }
   const lanesOf = lanes;                                          // roadspec: either side of the median on a divided road
+  // plan 22 R1: what stands on this window's road and walks in the one world (S3: the parked bake, kerb props, carts,
+  // pad parts), as boxes in the window's straight plan (x along from the middle, z across, + = left). Walkers keep out
+  // of those on the walks; cars treat those in their lane as obstacles (held, honk, go round) and never pull out into
+  // one. Made when the window opens or moves, and again every couple of seconds (a chunk that builds later brings its
+  // parked bikes)
+  function roadBoxes(T) {
+    const out = [], S = solids?.(); if (!S) return out;
+    const R = T.R, c = arc(R), half = R.w / 2, far = half + WALK + 0.6;
+    let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
+    for (let m = 0; m < R.pts.length; m++) { if (c[m] < T.lo - 12 || c[m] > T.hi + 12) continue; const [x, z] = R.pts[m]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    for (const s of [T.lo, T.hi]) { const p = at(R, s); x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
+    if (!(x1 >= x0)) return out;
+    S.each(x0 - far, -1e4, z0 - far, x1 + far, 1e4, z1 + far, (b, o) => {
+      const h = project(R, b[o], b[o + 2]); if (h.s < T.lo - 5 || h.s > T.hi + 5) return;   // walkers wrap 3 m past the window's ends
+      const p = at(R, h.s), nx = -p.tz, nz = p.tx; let ea = 0, el = 0, ey = 0;
+      for (let a = 0; a < 3; a++) { const ux = b[o + 3 + a * 3], uy = b[o + 4 + a * 3], uz = b[o + 5 + a * 3], e = b[o + 12 + a]; ea += Math.abs(ux * p.tx + uz * p.tz) * e; el += Math.abs(ux * nx + uz * nz) * e; ey += Math.abs(uy) * e; }
+      if (Math.abs(h.lat) - el > far) return;                                  // past the walk
+      const g = groundAt(b[o], b[o + 2]); if (b[o + 1] - ey > g + 1.5 || b[o + 1] + ey < g + 0.35) return;   // over his head, or a kerb he steps on
+      if (ea > 12 || el > 6) return;                                           // a building's wall: the walk's edge already keeps them off it
+      out.push({ x: h.s - T.mid, z: h.lat, hx: ea, hz: el });
+    });
+    T.walk = out.filter(b => Math.abs(b.z) + b.hz > half - 0.3);
+    T.boxes = out; T.walkAge = 0;
+    return out;
+  }
+  // plan 22 R1: a window at a road's end: walkers turn round there (past it they would be pinned to the end point,
+  // into whatever stands there). R3's network will turn them onto the next road instead
+  const ends = (T, st) => { st.x0 = T.lo <= 0.5 ? -T.mid : null; st.x1 = T.hi >= T.R.total - 0.5 ? T.R.total - T.mid : null; };
+  // a car's body (its lane, any pull-out) against the window's boxes
+  const inBox = (T, c) => T.boxes?.some(b => Math.abs(c.x - T.mid - b.x) < c.len / 2 + b.hx && Math.abs(c.lat + (c.pass || 0) - b.z) < (c.wid || 1.8) / 2 + b.hz);
 
   function open(k, hx, hz) {
     const R = roads[k], h = project(R, hx, hz); arc(R);
     const lo = Math.max(0, h.s - WIN), hi = Math.min(R.total, h.s + WIN), T = { k, R, lo, hi, cars: [], people: null, mid: (lo + hi) / 2 };
     if (hi - lo < 24) { T.short = true; return T; }
+    roadBoxes(T);
     const r = rng(childSeed(world, 'townlife' + k)), span = hi - lo;
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
@@ -76,7 +107,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     const base = crowdBase();
     if (base && FOOT[R.kind]) {
       const st = { seed: childSeed(world, 'townwalk' + k), L: span, road: R.w, front: R.w / 2 + WALK, kind: 'street', items: [], crossing: null };
-      T.people = spawnPeople(st, base, { lazy: true, walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
+      ends(T, st);
+      T.people = spawnPeople(st, base, { lazy: true, boxes: () => T.walk, walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
       T.st = st; group.add(T.people.group);
     }
     return T;
@@ -94,6 +126,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     if (hi - lo < (T.hi - T.lo) - 0.5) return;                              // at an end of the road: keep the window
     T.lo = lo; T.hi = hi; T.mid = (lo + hi) / 2;
     for (const c of T.cars) { if (c.x < lo) c.x += hi - lo; else if (c.x >= hi) c.x -= hi - lo; }
+    roadBoxes(T); if (T.st) ends(T, T.st);
     if (T.people) for (const n of T.people.people) { const p = n.Lp || n.p.g.position; p.x -= dl; if (p.x < -T.st.L / 2 - 3) p.x += T.st.L + 6; else if (p.x > T.st.L / 2 + 3) p.x -= T.st.L + 6; }
   }
   function place(T, c) {
@@ -117,6 +150,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       const near = [...want].filter(([k, d]) => d < ON && !live.has(k)).sort((a, b) => a[1] - b[1]);
       for (const [k] of near) { if (live.size >= maxRoads) break; const t0 = performance.now(); live.set(k, open(k, hero.x, hero.z)); tm('open', t0); }
       for (const T of live.values()) follow(T, hero.x, hero.z);
+      let fresh = 0;                                                           // one road's walk boxes a tick, oldest first
+      for (const T of [...live.values()].filter(T => !T.short).sort((a, b) => b.walkAge - a.walkAge)) { T.walkAge += 0.5; if (!fresh && T.walkAge > 2) { roadBoxes(T); fresh = 1; } }
     }
     // cars are clones of a few models (two per kind), so a new car costs nothing; a model is built (a 20-40 ms job)
     // at most once every 0.4 s, and till it is, a car takes a model of its class (two wheels or four) already made
@@ -129,6 +164,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       if (!made) break;
       queue.shift();
       const c = { m: made.m.clone(), dir: q.dir, lane: q.lane, lat: q.lat, x: q.s, v: 0, len: made.len, wid: made.wid, d: driverOf(q.seed, made.ride) };
+      for (let k = 0; k < 8 && inBox(q.T, c); k++) c.x = q.T.lo + ((c.x - q.T.lo + 3) % (q.T.hi - q.T.lo));   // plan 22 R1: never made inside a cart or a bike
+      if (inBox(q.T, c)) continue;
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; place(q.T, c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
@@ -142,8 +179,16 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
         const w = ride ? 2.2 : 0.8;                                         // on a ride he is as wide as main.js's old lanes take him
         if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 + w / 2 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w, lat: h.lat });
         for (const q of T.stops || []) if (q.dir === cars[0].dir && red(q)) { obstacles.push({ x: q.s, w: 0, stop: true }); stats.stops++; }   // a red light: wait, never honk or go round
+        for (const b of T.boxes || []) if (Math.abs(b.z - cars[0].lat) < b.hz + 0.9 + 0.25) obstacles.push({ x: T.mid + b.x, w: 2 * b.hx, lw: 2 * b.hz, lat: b.z });   // plan 22 R1: a cart or a bike in the lane
+        for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; }
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
         if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
+        for (const c of cars) {                                                  // plan 22 R1: never into a box: no further out, else no further on
+          if (!inBox(T, c)) continue;
+          if ((c.pass || 0) !== c.pp) { c.pass = c.pp; c.passTo = c.pp; }
+          if (inBox(T, c)) { c.x = c.px; c.v = 0; }
+          stats.blocked = (stats.blocked || 0) + 1;
+        }
         for (const c of cars) place(T, c);
       }
       // walkers: back to the straight plan, a step, onto the curve
@@ -169,5 +214,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     }
   }
   const cars = () => [...live.values()].flatMap(T => T.cars.map(c => c.m));
-  return { update, stats, cars, group };
+  // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
+  const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
+  return { update, stats, cars, walkers, group };
 }

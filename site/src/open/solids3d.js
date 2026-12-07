@@ -191,7 +191,7 @@ export function makeSolids() {
     return best;
   }
   const count = () => { let n = 0; for (const S of sets.values()) n += S.n; return n; };
-  return { add, remove, only: k => { only = k; }, ray, down, push, pushFlat, seat, count, sets };
+  return { add, remove, only: k => { only = k; }, each, ray, down, push, pushFlat, seat, count, sets };
 }
 
 // the body against the boxes (plan 11 P1.2), shared by main.js and tests/solid-walk.mjs: an upright capsule from a step's

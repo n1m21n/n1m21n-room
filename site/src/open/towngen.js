@@ -349,6 +349,24 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       R.stops.push({ s: F.approach > 0 ? Math.min(R.total, (n + 1) * PIECE) - 3.65 : n * PIECE + 3.65, dir: F.approach, other: nearestQ }); }
     return R.stops;
   }
+  // plan 22 R3: the road network. Every place another road meets road k: [{ s (arc length on k, the middle of the
+  // overlap), other, s2 (arc length on the other road there), end (-1 / 1: at k's start / end, else 0) }], sorted by s.
+  // A 2 m walk along k's centre line; a run of samples inside another road's carriageway is one junction
+  function junctions(k) {
+    const R = roads[k]; if (R.junc) return R.junc; arcOf(R); const out = [], STEPJ = 2;
+    let run = null;
+    const close = () => { if (!run) return; const q = run.q, Q = roads[q], sm = (run.a + run.b) / 2, [x, z] = along(R, sm), cum = arcOf(Q);
+      let best = Infinity, s2 = 0;                                          // project onto the other road
+      for (let m = 1; m < Q.pts.length; m++) { const [ax, az] = Q.pts[m - 1], [bx, bz] = Q.pts[m], dx = bx - ax, dz = bz - az, L2 = dx * dx + dz * dz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dz) / L2)), d = (x - ax - dx * t) ** 2 + (z - az - dz * t) ** 2; if (d < best) { best = d; s2 = cum[m - 1] + t * Math.sqrt(L2); } }
+      out.push({ s: sm, other: q, s2, end: run.a <= 0.5 ? -1 : run.b >= R.total - 0.5 ? 1 : 0 }); run = null; };
+    for (let sv = 0; sv <= R.total + 1e-6; sv += STEPJ) {
+      const s1 = Math.min(sv, R.total), [x, z] = along(R, s1), d = nearestRoad(k, x, z, false), q = nearestQ;
+      if (d < 0.5 && q >= 0 && roads[q].kind !== 'gali') { if (run && run.q !== q) close(); if (!run) run = { q, a: s1, b: s1 }; run.b = s1; } else close();
+      if (sv < R.total && sv + STEPJ > R.total) sv = R.total - STEPJ;       // the last sample is the end itself
+    }
+    close();
+    return (R.junc = out);
+  }
   const jflags = (k, n) => { const R = roads[k]; arcOf(R); const N = Math.ceil(R.total / PIECE);
     R.ends ||= [R.pts[0], R.pts[R.pts.length - 1]].map(([x, z]) => nearestRoad(k, x, z, true) < 3);
     return flagsAt(n, N, q => jdist(k, q, false), q => jdist(k, q, true), R.ends); };
@@ -534,13 +552,14 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             solid.add(at(box(pl, wy, WALK - KERB, '#C9B992', { mat: 'paving', ink: 0.004 }), px - ox, wy / 2, pz - oz, -a));
             if (lod !== 'full') continue;
             const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, bazaar = R.kind === 'spiral' || R.kind === 'radial';
-            const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0)) => { const [x2, z2] = off(d); o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; props.add(o); };
+            const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0), clear = 1) => { const [x2, z2] = off(d); if (nearestRoad(k, x2, z2, false) < clear) return; o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; props.add(o); };
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
-            // piece, kerb trees on the two between, and on the third a bin, a bench or (a bazaar road) a stall on the road's edge
+            // piece, kerb trees on the two between, and on the third a bin, a bench or (a bazaar road) a stall on the road's edge.
+            // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
             if (lit && slot === 0) put(streetAsset('lamp', r), KERB + 0.35);
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2) {
-              if (bazaar && R.w >= 14 && r.chance(0.55)) put(streetAsset('stall', r), -1.2, 0, -a + (side > 0 ? 0 : Math.PI));
+              if (bazaar && R.w >= 14 && r.chance(0.55)) put(streetAsset('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3);
               else if (green && r.chance(0.4)) { const B = streetAsset('bench', r); B.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); put(B, WALK - 0.45, WALK_Y, -a + (side > 0 ? 0 : Math.PI)); }
             }
@@ -624,5 +643,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ, lots };
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
 }

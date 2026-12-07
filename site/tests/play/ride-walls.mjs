@@ -7,10 +7,16 @@ import { boot, settle, SPAWN } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const KINDS = (arg('kinds') || 'bicycle,scooter,motorbike,hatch').split(','), NT = +(arg('targets') || 50);
+// districts (world x, z; the spawn is in town coords): the spawn's market, the radial's bazaar, the west lanes, the east
+// spiral. --regions=N takes the first N, NT targets in each
+const REGIONS = [null, [115, -1560], [-300, -1660], [200, -1700]].slice(0, +(arg('regions') || 1));
 
 run(async () => {
   const { page, out, R, done } = await boot('ride-walls');
-  await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
+  const tot = { runs: 0, tunnels: 0, stuck: 0, skipped: 0 }, fails = [];
+  for (const [ri, reg] of REGIONS.entries()) {
+  await page.evaluate(([x, z]) => window.world.teleport(x, z), reg || [SPAWN[0], SPAWN[1] + await page.evaluate(() => window.world.town.dz)]);
+  await page.evaluate(() => window.world.step(60, 1 / 30, false));
   await settle(page);
   // targets: upright boxes that stand from the ground to above a rider's chest, approached square to one face from 14 m
   // out along a clear line (the first thing a ray from the start meets is this face)
@@ -47,8 +53,7 @@ run(async () => {
     for (const t of out) { const id = t.key + ':' + t.k; if (seen.has(id)) continue; seen.add(id); pick.push(t); if (pick.length >= NT) break; }
     return { n: out.length, pick };
   }, NT);
-  R.expect(targets.pick.length >= Math.min(NT, 20), 'targets', `${targets.pick.length} wall targets (of ${targets.n} clean approaches)`);
-  const fails = [];
+  R.expect(targets.pick.length >= Math.min(NT, 20), 'targets', `region ${ri}: ${targets.pick.length} wall targets (of ${targets.n} clean approaches)`);
   for (const kind of KINDS) {
     const res = await page.evaluate((T, kind) => {
       const W = window.world, bad = [];
@@ -75,11 +80,14 @@ run(async () => {
       W.unride();
       return { runs, tunnels, stuck, bad, skipped };
     }, targets.pick, kind);
+    tot.runs += res.runs; tot.tunnels += res.tunnels; tot.stuck += res.stuck; tot.skipped += res.skipped;
     R.expect(res.tunnels === 0, kind, `${res.runs} runs at full speed (${res.skipped} approaches no longer clear): ${res.tunnels} through a wall`, res.bad.filter(b => b.tun).slice(0, 2).map(b => `${b.key} at ${b.cx.toFixed(0)},${b.cz.toFixed(0)} ${b.worst} m`).join('; '));
     R.expect(res.stuck === 0, kind, `${res.stuck} stuck after hitting`, res.bad.filter(b => b.stk).slice(0, 2).map(b => `${b.key} backed ${b.back} m`).join('; '));
     if (arg('dump')) console.log(JSON.stringify(res.bad.map(b => ({ kind: b.kind, key: b.key, k: b.k, c: [+b.cx.toFixed(1), +b.cz.toFixed(1)], d: [+b.dx.toFixed(2), +b.dz.toFixed(2)], ea: +b.ea.toFixed(2), eo: +b.eo.toFixed(2), worst: b.worst, back: b.back }))));
     fails.push(...res.bad);
   }
+  }
+  R.expect(tot.runs >= 40, 'total', `${tot.runs} runs at full speed in ${REGIONS.length} district(s): ${tot.tunnels} through a wall, ${tot.stuck} stuck (${tot.skipped} approaches skipped)`);
   // stills: the first failures as he left them, from behind and above
   for (const [i, b] of fails.slice(0, 6).entries()) {
     await page.evaluate(b => { const W = window.world; W.unride(); W.teleport(b.sx, b.sz); W.rideHere(b.kind, Math.atan2(-b.dx, -b.dz)); W.ride.v = W.ride.live.maxV; W.keys.add('KeyW');

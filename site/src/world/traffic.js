@@ -44,7 +44,7 @@ export function phaseOf(sig, t) {
 // width and the obstacle's need) and goes by; once it is clear of the obstacle it eases back into its lane. An obstacle
 // only holds a car it would hit: one it is beside by the clearance (o.lat given) does not
 export const HONK_S = 4, PASS_S = 6, PASS_V = 1.4, PASS_MAX = 3, REACH = 25, CLEAR = 0.25;
-const need = (c, o) => (o.w + (c.wid || 1.8)) / 2 + CLEAR;
+const need = (c, o) => ((o.lw ?? o.w) + (c.wid || 1.8)) / 2 + CLEAR;          // o.lw: an obstacle's width across the lane, if not its length
 const beside = (c, o) => o.lat != null && Math.abs((c.lat || 0) + (c.pass || 0) - o.lat) >= need(c, o) - 0.02;
 export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obstacles = [], pass = false } = {}) {
   const n = cars.length, span = x1 - x0, ledger = { stops: 0, minGap: Infinity, honks: 0, passing: 0 };
