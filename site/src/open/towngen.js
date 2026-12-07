@@ -14,6 +14,7 @@ import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due } from '../world/parts.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
+import { buildFace } from '../world/civicface.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
@@ -270,6 +271,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
           yield 'kitA';
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
+          raw.add(buildFace(f.name, b));                                     // plan 21 C1: board, band, porch and mark
           yield 'kitA';
           const hb = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           hb.position.set(hx, 0.15, hz); hb.rotation.y = ry; hb.userData.facility = f; g.add(hb);   // up at the walk's height, as the lot buildings (its floor clear of the ground)

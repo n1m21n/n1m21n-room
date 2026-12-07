@@ -1,0 +1,113 @@
+// Plan 21 C1 (research/open-world/21-pillar-lift.md, pillars 13 and 17): the civic face of a kit A building, so a clinic
+// reads apart from a bank from across the street. Every type gets four things at its street door:
+//   - a name board over the door, in the scripts its owner and year would paint (signs.js scriptsFor), big enough to
+//     read at 30 m (the main line's letters at least 0.15 m: about 1/200 of the distance);
+//   - a colour band along the front at the parapet and the plinth (the colour the department paints its buildings);
+//   - a porch: a portico on columns (courts, hospitals, councils), a flat slab canopy, an arch gate or none;
+//   - a mark you see before you read: the red cross lamp, the blue police lamp, the red letter box, a tricolour on a pole,
+//     a radio mast, the scales, a green cross.
+// No two types share all of (band, porch, mark, board look): the blind test (tests/civic-face.mjs) checks that, and that
+// every board sits over a street door and every porch leaves the door clear.
+//
+//   FACE[type]               { owner, year, name: { en, hi, mr }, band, porch, mark }
+//   faceOf(type)             the row, with look and scripts filled in
+//   buildFace(type, b)       a THREE.Group in the building's own frame (front +z, as buildings.js), to add before baking
+import * as THREE from 'three';
+import { box, cyl, at } from './parts.js';
+import { board, scriptsFor } from './signs.js';
+import { streetDoors } from './kits/buildings.js';
+
+const N = (en, hi, mr) => ({ en, hi, mr });
+export const FACE = {
+  'library':            { owner: 'municipal', year: 1962, name: N('Municipal Library', 'नगरपालिका पुस्तकालय', 'नगरपालिका वाचनालय'), band: '#2E6B4F', porch: 'portico', mark: 'lamp' },
+  'municipal council':  { owner: 'municipal', year: 1958, name: N('Municipal Council', 'नगर परिषद', 'नगर परिषद'), band: '#8A5A2B', porch: 'portico', mark: 'flag' },
+  'post office':        { owner: 'central', year: 1971, name: N('Post Office', 'डाकघर', 'टपाल कार्यालय'), band: '#B3262B', porch: 'canopy', mark: 'letterbox' },
+  'taluka office':      { owner: 'state', year: 1964, name: N('Taluka Office (Tahsil)', 'तहसील कार्यालय', 'तहसील कार्यालय'), band: '#8A5A2B', porch: 'canopy', mark: 'flag' },
+  'utility offices':    { owner: 'state', year: 1979, name: N('Electricity & Water Office', 'बिजली व जल कार्यालय', 'वीज व पाणीपुरवठा कार्यालय'), band: '#6B7480', porch: 'canopy', mark: 'meter' },
+  'office block':       { owner: 'private', year: 1988, name: N('Shree Complex', 'श्री कॉम्प्लेक्स', 'श्री कॉम्प्लेक्स'), band: '#3B4A5A', porch: 'canopy', mark: 'none' },
+  'telephone exchange': { owner: 'central', year: 1975, name: N('Telephone Exchange', 'दूरभाष केंद्र', 'दूरध्वनी केंद्र'), band: '#D8A21E', porch: 'canopy', mark: 'mast' },
+  'dispensary':         { owner: 'municipal', year: 1966, name: N('Municipal Dispensary', 'नगरपालिका दवाखाना', 'नगरपालिका दवाखाना'), band: '#2B5FA8', porch: 'canopy', mark: 'redcross' },
+  'health centre':      { owner: 'state', year: 1972, name: N('Primary Health Centre', 'प्राथमिक स्वास्थ्य केंद्र', 'प्राथमिक आरोग्य केंद्र'), band: '#2B5FA8', porch: 'portico', mark: 'redcross' },
+  'nursing home':       { owner: 'private', year: 1984, name: N('Sai Nursing Home', 'साई नर्सिंग होम', 'साई नर्सिंग होम'), band: '#3C8C8C', porch: 'canopy', mark: 'redcross' },
+  'hospital':           { owner: 'state', year: 1961, name: N('Rural Hospital', 'ग्रामीण अस्पताल', 'ग्रामीण रुग्णालय'), band: '#2B5FA8', porch: 'drive', mark: 'redcross' },
+  'vet clinic':         { owner: 'state', year: 1976, name: N('Veterinary Dispensary', 'पशु चिकित्सालय', 'पशुवैद्यकीय दवाखाना'), band: '#4C7A2E', porch: 'canopy', mark: 'greencross' },
+  'police outpost':     { owner: 'state', year: 1981, name: N('Police Outpost', 'पुलिस चौकी', 'पोलीस चौकी'), band: '#2A3A7A', porch: 'none', mark: 'bluelamp' },
+  'police station':     { owner: 'state', year: 1959, name: N('Police Station', 'पुलिस थाना', 'पोलीस ठाणे'), band: '#2A3A7A', porch: 'portico', mark: 'bluelamp' },
+  'court and sub-jail': { owner: 'state', year: 1938, name: N('Civil Court & Sub-Jail', 'दीवानी न्यायालय व उप-कारागृह', 'दिवाणी न्यायालय व दुय्यम कारागृह'), band: '#6E2430', porch: 'portico', mark: 'scales' },
+  'old age home':       { owner: 'private', year: 1983, name: N('Matoshree Old Age Home', 'मातोश्री वृद्धाश्रम', 'मातोश्री वृद्धाश्रम'), band: '#C77A2E', porch: 'arch', mark: 'none' },
+  'orphanage':          { owner: 'private', year: 1952, name: N('Balsadan Orphanage', 'बालसदन अनाथालय', 'बालसदन अनाथालय'), band: '#D9822B', porch: 'arch', mark: 'flag' },
+  "women's hostel":     { owner: 'private', year: 1977, name: N("Working Women's Hostel", 'कामकाजी महिला छात्रावास', 'नोकरदार महिला वसतिगृह'), band: '#9A4F7A', porch: 'arch', mark: 'none' },
+};
+export const LOOK_OF = { central: 'central', state: 'state', municipal: 'municipal', private: 'private' };
+export function faceOf(type) {
+  const F = FACE[type]; if (!F) return null;
+  return { ...F, look: LOOK_OF[F.owner], scripts: scriptsFor(F) };
+}
+
+const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
+const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
+
+export function buildFace(type, b) {
+  const F = faceOf(type), g = new THREE.Group(); g.name = 'civic:' + type;
+  if (!F) return g;
+  g.userData.face = { type, band: F.band, porch: F.porch, mark: F.mark, look: F.look, scripts: F.scripts };
+  const doors = streetDoors(b), [dx, , dz] = doors[0] || [(b.x0 + b.x1) / 2, 0, b.z1];
+  const front = Math.max(dz, b.z1) + 0.14, top = b.floors * b.FH, W = b.x1 - b.x0, cx = (b.x0 + b.x1) / 2;
+  // the band: a painted strip at the parapet and one at the plinth, the full front
+  g.add(at(box(W + 0.3, 0.45, 0.06, F.band, { mat: 'paint' }), cx, top - 0.35, front + 0.03));
+  g.add(nocol(at(box(W + 0.3, 0.35, 0.05, F.band, { mat: 'paint' }), cx, 0.18, front + 0.03)));
+  // the porch over the main door
+  const pw = 3.4, pd = F.porch === 'drive' ? 5.5 : F.porch === 'portico' ? 3 : 1.6, py = Math.min(b.FH - 0.35, 3.1);
+  if (F.porch === 'portico' || F.porch === 'drive') {
+    const w = F.porch === 'drive' ? 6.4 : pw;
+    g.add(at(box(w, 0.25, pd, '#E8E2D4', { mat: 'concrete' }), dx, py, front + pd / 2));
+    g.add(at(box(w + 0.2, 0.4, 0.12, F.band, { mat: 'paint' }), dx, py + 0.3, front + pd));   // the band again on its fascia
+    for (const s of [-1, 1]) g.add(at(cyl(0.2, 0.22, py - 0.12, '#EFEAE0', { mat: 'plaster' }), dx + s * (w / 2 - 0.3), (py - 0.12) / 2, front + pd - 0.3));
+    for (let k = 0; k < 2; k++) g.add(nocol(at(box(w, 0.15, 0.35, '#B9B2A4', { mat: 'concrete', noStep: false }), dx, 0.075 + k * 0.15 - 0.15, front + pd + 0.2 - k * 0.35)));
+  } else if (F.porch === 'canopy') {
+    g.add(at(box(pw, 0.12, pd, '#D9D3C6', { mat: 'concrete' }), dx, py, front + pd / 2));
+    g.add(nocol(at(box(pw, 0.22, 0.08, F.band, { mat: 'paint' }), dx, py + 0.02, front + pd)));
+  } else if (F.porch === 'arch') {
+    const gz = front + 2.2;                                // a painted gate arch on the walk
+    for (const s of [-1, 1]) g.add(at(box(0.35, 2.7, 0.35, '#E6DDCB', { mat: 'plaster' }), dx + s * 1.6, 1.35, gz));
+    g.add(at(box(3.55, 0.45, 0.35, F.band, { mat: 'paint' }), dx, 2.92, gz));
+  }
+  // the name board over the door (on the porch's fascia for a portico; on the arch for an arch gate)
+  const lines = F.scripts.filter(s => F.name[s]).map(s => [s, F.name[s]]);
+  const bh = MAIN_H + LINE_H * (lines.length - 1), bw = Math.min(W - 0.4, Math.max(3.2, 1.2 + 0.32 * Math.max(...lines.map(([, t]) => t.length))));
+  const nb = nocol(board(lines, { look: F.look, w: bw, h: bh, px: 256 }));
+  const by = F.porch === 'arch' ? 3.15 + bh / 2 : Math.min(top - 0.7 - bh / 2, py + 0.45 + bh / 2);
+  const bz = F.porch === 'arch' ? front + 2.2 + 0.19 : (F.porch === 'portico' || F.porch === 'drive') ? front + pd + 0.08 : front + 0.05;
+  nb.position.set(dx, by, bz); nb.name = 'nameboard'; nb.userData.mainH = MAIN_H; nb.userData.lines = lines; g.add(nb);
+  // the mark
+  const side = dx + (dx > cx ? -2.4 : 2.4);
+  if (F.mark === 'redcross' || F.mark === 'greencross') {
+    const c = F.mark === 'redcross' ? '#D42A2A' : '#2E8B3E', y = by + bh / 2 + 0.6, z = bz + 0.04;
+    g.add(nocol(at(box(0.9, 0.9, 0.05, '#F6F4EE', { mat: 'paint' }), dx, y, z)));
+    g.add(nocol(at(box(0.7, 0.22, 0.06, c, { mat: 'paint', glow: 0.4 }), dx, y, z + 0.01)), nocol(at(box(0.22, 0.7, 0.06, c, { mat: 'paint', glow: 0.4 }), dx, y, z + 0.01)));
+  } else if (F.mark === 'bluelamp' || F.mark === 'lamp') {
+    const c = F.mark === 'bluelamp' ? '#2E5BFF' : '#F4E3A1';
+    g.add(at(cyl(0.05, 0.05, 1.0, '#2B2B2B', { mat: 'metal' }), dx, by + bh / 2 + 0.5, bz));
+    g.add(nocol(at(box(0.3, 0.38, 0.3, c, { mat: 'glass', glow: 0.8 }), dx, by + bh / 2 + 1.15, bz)));
+    if (F.mark === 'bluelamp') g.add(nocol(at(box(0.32, 0.1, 0.32, '#C42020', { mat: 'paint' }), dx, by + bh / 2 + 0.95, bz)));
+  } else if (F.mark === 'letterbox') {
+    g.add(at(cyl(0.28, 0.3, 1.25, '#C2201F', { mat: 'paint' }), side, 0.62, front + 1.2));
+    g.add(at(cyl(0.32, 0.32, 0.12, '#C2201F', { mat: 'paint' }), side, 1.3, front + 1.2));
+  } else if (F.mark === 'flag') {
+    const fx = cx, fz = front - 1.2, h = 5;                // a pole on the roof, the tricolour
+    g.add(at(cyl(0.05, 0.06, h, '#D8D8D8', { mat: 'metal' }), fx, top + h / 2, fz));
+    ['#FF9933', '#F7F7F2', '#138808'].forEach((c, i) => g.add(nocol(at(box(1.5, 0.33, 0.02, c, { mat: 'cloth' }), fx + 0.8, top + h - 0.25 - i * 0.33, fz))));
+  } else if (F.mark === 'mast') {
+    const fx = b.x1 - 1.5, fz = (b.z0 + b.z1) / 2, h = 12;  // the radio mast on the roof, red and white
+    for (let k = 0; k < 6; k++) g.add(at(box(0.35, h / 6, 0.35, k % 2 ? '#F2F2F2' : '#C8322A', { mat: 'metal' }), fx, top + h / 12 + k * h / 6, fz));
+  } else if (F.mark === 'scales') {
+    const y = by + bh / 2 + 0.55;                          // a gilt pediment with the scales
+    g.add(nocol(at(box(1.8, 0.7, 0.08, '#6E2430', { mat: 'paint' }), dx, y, bz)));
+    g.add(nocol(at(box(1.0, 0.06, 0.1, '#D4AF37', { mat: 'metal' }), dx, y + 0.15, bz + 0.03)));
+    for (const s of [-1, 1]) g.add(nocol(at(box(0.3, 0.05, 0.1, '#D4AF37', { mat: 'metal' }), dx + s * 0.45, y - 0.15, bz + 0.03)));
+  } else if (F.mark === 'meter') {
+    g.add(at(box(0.9, 1.3, 0.3, '#7D8590', { mat: 'metal' }), side, 0.9, front + 0.2));   // a meter cabinet with the board's yellow warning
+    g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
+  }
+  return g;
+}
