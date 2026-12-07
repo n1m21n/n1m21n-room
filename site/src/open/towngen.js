@@ -14,6 +14,7 @@ import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
+import { poolMesh } from './pools.js';
 import { buildFace } from '../world/civicface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
@@ -648,8 +649,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     if (wet.children.length) { g.add(yield* bakeSteps(wet, { ground: true })); wet.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (lod === 'full') for (const sg of SIGNS.get(key(p.i, p.j)) || []) { const o = buildSign(sg); o.position.set(sg.x - ox, WALK_Y, sg.z - oz); props.add(o); }
     if (paved.children.length) { yield 'townroads'; g.add(yield* bakeSteps(paved, { ground: true })); paved.traverse(o => o.isMesh && o.geometry.dispose()); }
-    if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); props.traverse(o => o.isMesh && o.geometry.dispose()); }
-    if (solid.children.length) { const SB = yield* bakeSteps(solid); if (padLights.length) SB.userData.lights = padLights; g.add(SB); solid.traverse(o => o.geometry?.dispose()); }
+    if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); const PM = poolMesh(lampLights, WALK_Y + 0.02); if (PM) g.add(PM); props.traverse(o => o.isMesh && o.geometry.dispose()); }
+    if (solid.children.length) { const SB = yield* bakeSteps(solid); if (padLights.length) { SB.userData.lights = padLights; const PM = poolMesh(padLights, 0.04); if (PM) g.add(PM); } g.add(SB); solid.traverse(o => o.geometry?.dispose()); }
     return g;
   }
   // what is parked in a chunk (world coords, the old streets' p.vehicles shape: main bakes them and he can ride them).

@@ -48,6 +48,7 @@ import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
+import { setPools } from './pools.js';
 const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace } from './rooms.js';
 import { makeLife } from './life.js';
@@ -196,6 +197,7 @@ function setSky() {
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
   if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
   for (const gl of NIGHT_GLOWS) gl.visible = night > 0.3;
+  setPools(THREE.MathUtils.smoothstep(night, 0.25, 0.6));           // the baked lamp pools (pools.js) fade in with the lamps
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
