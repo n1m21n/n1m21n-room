@@ -19,9 +19,10 @@ import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { roadPiece, flagsAt, MAJOR } from '../world/kits/roads.js';
-import { parkedCar } from '../world/roadspec.js';
+import { parkedCar, lanes } from '../world/roadspec.js';
 import { streetAsset } from '../world/assets/street.js';
 import { planVehicle } from '../world/kits/vehicles.js';
+import { CAR_KINDS } from '../world/kits/cars.js';
 import { plant, plantHeight } from '../world/kits/trees.js';
 import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
 import { registerHours } from './hoursfx.js';
@@ -609,6 +610,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (const k of e.roads) {
       const R = roads[k]; if (R.kind === 'gali') continue;
       const near = [...e.roads].filter(q => q !== k).map(q => roads[q]);
+      // plan 22 R3: every road round here (the 3x3 cells: a road in the next cell can pass close), for the lane check below
+      const around = new Set(); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const q of idx.get(key(i + di, j + dj))?.roads || []) if (roads[q].kind !== 'gali') around.add(roads[q]);
+      const laneEdge = q => { const ln = lanes(q); return Math.max(...ln) + (ln.length > 1 ? Math.abs(ln[1] - ln[0]) / 2 : q.w / 8) + 0.2; };
       const cum = [0]; for (let m = 1; m < R.pts.length; m++) cum.push(cum[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]));
       for (let m = 1; m < R.pts.length; m++) {
         const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], len = cum[m] - cum[m - 1]; if (len < 0.5) continue;
@@ -619,8 +623,15 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             const r = rng(childSeed(world, `park${k},${Math.round(s)},${side}`)); if (!r.chance(R.w >= 14 ? 0.4 : 0.22)) continue;
             const car = R.w >= 14 && r.chance(0.5), d = car ? parkedCar(R) : R.w / 2 + 0.75, x = mx - tz * side * d, z = mz + tx * side * d;
             if (near.some(q => lineD(x, z, q.pts) < q.w / 2 + 5) || water.some(Wt => lineD(x, z, Wt.pts) < Wt.w / 2 + BANK + 2)) continue;   // clear of junctions and bridges
-            const v = planVehicle(childSeed(world, `pv${k},${Math.round(s)},${side}`), car ? {} : { kind: r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) });
+            const v = planVehicle(childSeed(world, `pv${k},${Math.round(s)},${side}`), { kind: car ? r.pick(CAR_KINDS) : r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) });   // a car bay holds a car (an unnamed kind could be a bike, left in the kerb strip)
             const head = side < 0 ? Math.atan2(tx, tz) : Math.atan2(-tx, -tz);
+            if (!car) {                                                     // a two-wheeler's four corners stay out of every lane
+              const ry = head + side * 0.5, len = v.kind === 'bicycle' ? 1.75 : 1.9, fx = Math.sin(ry), fz = Math.cos(ry);
+              let inLane = false;
+              for (const a of [-1, 1]) for (const b of [-1, 1]) { const cx = x + fx * a * len / 2 + fz * b * 0.35, cz = z + fz * a * len / 2 - fx * b * 0.35;
+                for (const q of around) if (lineD(cx, cz, q.pts) < laneEdge(q)) inLane = true; }
+              if (inLane) continue;
+            }
             out.push({ id: `t${key(i, j)}:${out.length}`, plan: v, x, z, ry: car ? head : head + side * 0.5, y: car ? 0 : WALK_Y });
           }
         }

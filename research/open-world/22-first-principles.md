@@ -120,6 +120,11 @@ The plan is done when every pillar is at 2 or more and the average is at least 2
 ## 10 · Benchmarking
 To fill in as each root lands, against sections 6 and 7.
 
+| Root | Play gate | Before | After |
+|---|---|---|---|
+| R1 | `ride-walls` (4 districts) and `life-solids` | the ride checked only the 2D street boxes | 198 drives at walls: 0 through, 0 stuck. 0 cars and 0 walkers inside a solid |
+| R3 | `traffic-view`: 10 road ends and 10 junctions, 60 s each, 578 vehicles watched | a ring per road, 2 models per kind, no riders | 0 appeared, vanished or jumped within 55 m; 122 two-wheeler and 113 four-wheeler looks (model and paint); 315 of 315 two-wheelers ridden; 0 of 723 parked bikes in a lane. Stills: `build-cache/review/play/traffic-view/` |
+
 ## 11 · Critique
 - Plan 21's scores were node-only and were too high. The playtest proved it. The R6 play gate is the correction, and no score in this plan is written without a play sheet.
 - A browser run can hang the laptop. The play gates must be short (under 60 s each), one at a time, and each must close Chrome.

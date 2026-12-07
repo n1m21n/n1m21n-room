@@ -283,9 +283,9 @@ function bakeParked(c) {
 }
 // the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
 const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
-  makeCar: (seed, kind) => { const live = buildVehicle(planVehicle(seed, { kind })), m = bake(live.g); live.g.traverse(o => o.geometry?.dispose());
+  makeCar: (seed, kind) => { const plan = planVehicle(seed, { kind }), live = buildVehicle(plan), m = bake(live.g); live.g.traverse(o => o.geometry?.dispose());
     const sz = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());   // plan 22 R1: its real footprint (+z is forward), for the lane's gaps and boxes
-    return { m, len: Math.max(sz.z, live.len || 0), wid: Math.max(sz.x, live.wid || 0), ride: live.ride }; } }) : null;
+    return { m, len: Math.max(sz.z, live.len || 0), wid: Math.max(sz.x, live.wid || 0), ride: live.ride, seat: live.seat, paint: plan.paint }; } }) : null;
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
   const st = c.p.st; if (!st || st.road < 6) return null;

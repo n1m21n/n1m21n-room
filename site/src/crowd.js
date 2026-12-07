@@ -521,6 +521,22 @@ export function* makePersonSteps(baseScene, P) {
       root.position.y = seat + 0.08 * P.h - 0.93 * P.h;
       more('spine', ST); more('neck', -ST * 0.5);
     },
+    // plan 22 R3: riding a two-wheeler (the hero's rig.ride angles): hips on the seat, hands forward to the bars, feet on
+    // the pegs / floor / pedals (crank turns the pedals). The caller puts g at the seat's x, z and passes the seat height
+    ride(kind, seat = 0.8, crank = 0) {
+      this.walk(0, 0);
+      for (const [sd, sg] of [['L', 1], ['R', -1]]) {
+        if (kind === 'bicycle') { const a = crank + (sg > 0 ? 0 : Math.PI), up = Math.sin(a);
+          set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
+          set('upperarm' + sd, 0.95, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2); }
+        else { const sc = kind === 'scooter';
+          set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * (sc ? 0.12 : 0.24)); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
+          set('upperarm' + sd, 1.0, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2); }
+      }
+      const sc = kind === 'scooter', bi = kind === 'bicycle';
+      set('hips'); set('spine', bi ? 0.35 : sc ? 0.05 : 0.3); set('chest', bi ? 0.12 : sc ? 0 : 0.1); set('neck', bi ? -0.3 : sc ? 0 : -0.25); set('head', bi ? -0.15 : sc ? 0 : -0.1);
+      root.position.y = seat + 0.08 * P.h - 0.93 * P.h;
+    },
     face(n) { if (head.material.uniforms.uMap.value !== faceOf(n)) head.material.uniforms.uMap.value = faceOf(n); },
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
     blink(dt) {
