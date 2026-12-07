@@ -33,6 +33,7 @@ const FOOT = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.wa
 const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two ? d.two / (d.cars + d.two) : 1]));
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 4 : 6, RIDERS = low ? 24 : 44;
@@ -306,6 +307,12 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; }
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
         if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
+        for (const c of cars) {                                                  // plan 25 C1: a car he hit stands, shoved, then eases back into lane
+          const k = c.hit; if (!k) continue;
+          c.v = 0; c.x = c.px + k.va * dt; c.pass = clampN(c.pp + k.vl * dt, -1.4, 1.4); c.passTo = null; c.passX = null;
+          const sp = Math.hypot(k.va, k.vl), f = sp > 1e-3 ? Math.max(0, sp - 7 * dt) / sp : 0; k.va *= f; k.vl *= f;   // tyres scrub at 0.7 g
+          if ((k.t -= dt) <= 0) { c.hit = null; c.passTo = 0; c.held = 0; }
+        }
         for (const c of cars) {                                                  // plan 22 R1: never into a box: no further out, else no further on
           if (!inBox(T, c)) continue;
           if ((c.pass || 0) !== c.pp) { c.pass = c.pp; c.passTo = c.pp; }
@@ -350,7 +357,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     // plan 22 R3: cars between lanes (a turn, a turn round) drive their curve, then join the new lane where there is room
     for (const t of [...turning]) {
       const c = t.c, vt = Math.min(6, c.d.v0 * 0.55), end = t.u >= 1;
-      if (end && !roomAt(t.T2, t.lane2, t.x2, c.len, c)) c.v = 0;
+      if (c.hit) { c.v = 0; if ((c.hit.t -= dt) <= 0) c.hit = null; }            // plan 25 C1: hit mid-turn, it stands
+      else if (end && !roomAt(t.T2, t.lane2, t.x2, c.len, c)) c.v = 0;
       else c.v += THREE.MathUtils.clamp(vt - c.v, -3 * dt, 2 * dt);
       t.u = Math.min(1, t.u + c.v * dt / t.L); t.ox = t.ox0 + t.dir * t.u * t.L * 0.6;
       const [x, z] = bez(t.P, t.u), [x2, z2] = bez(t.P, Math.min(1, t.u + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.u - 0.02));
@@ -371,7 +379,25 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     }
   }
   const cars = () => [...live.values()].flatMap(T => T.cars.map(c => c.m)).concat(turning.map(t => t.c.m));
+  // plan 25 C1: every traffic vehicle near (x, z) as a body: where, which way, how big, how fast, what kind
+  const bodies = (x, z, r = 20) => {
+    const out = [], add = (c, T) => { const m = c.m; if (!m || Math.hypot(m.position.x - x, m.position.z - z) > r) return;
+      out.push({ c, T, x: m.position.x, z: m.position.z, ry: m.rotation.y, len: c.len, wid: c.wid || (c.two ? 0.8 : 1.8), v: c.hit ? 0 : c.v, kind: c.kind || 'car' }); };
+    for (const T of live.values()) for (const c of T.cars) add(c, T);
+    for (const t of turning) add(t.c, null);
+    return out;
+  };
+  // he hit it: dv the world velocity it took (m/s), band the contact band. It stands for a while (longer the harder),
+  // slides off what it took, honks at a bump or worse, then eases back into its lane
+  const knock = (b, dvx, dvz, band) => {
+    const c = b.c, T = b.T, hold = { brush: 0.8, bump: 2.5, hit: 4, crash: 6 }[band] || 1;
+    let va = 0, vl = 0;
+    if (T) { const p = at(T.R, c.x); va = dvx * p.tx + dvz * p.tz; vl = dvx * -p.tz + dvz * p.tx; }
+    c.hit = { t: Math.max(c.hit?.t || 0, hold), va, vl }; c.v = 0;
+    stats.knocks = (stats.knocks || 0) + 1;
+    if (band !== 'brush') horn?.();
+  };
   // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
   const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
-  return { update, stats, cars, walkers, group };
+  return { update, stats, cars, bodies, knock, walkers, group };
 }

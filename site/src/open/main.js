@@ -15,6 +15,7 @@ import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
+import { massOf, band as bandOf, impulse1D } from './contact.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
@@ -545,7 +546,7 @@ function boxFloor(x, z, feet, reach, base) {           // the highest box top he
   }
   return top;
 }
-const loose = [];                                      // vehicles he left lying about: { live, x, z, h }
+const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
 function solidsNear(x, z) {
   if (inside) return inside.solids;
   const [ci, cj] = chunkOf(x, z), out = [];
@@ -576,6 +577,20 @@ function collide(pos, r, solids) {
   return hit;
 }
 
+// plan 25: box A (centre, heading, half width, half length) out of turned box b ({ x, z, ry, wid, len }) along the
+// axis of least overlap (separating axes), a hair past touching; null when apart
+function boxPush(ax, az, ah, aw, al, b) {
+  const bw = b.wid / 2, bl = b.len / 2, dx = ax - b.x, dz = az - b.z;
+  let best = Infinity, nx = 0, nz = 0;
+  for (const h of [ah, b.ry]) for (const [ux, uz] of [[Math.cos(h), -Math.sin(h)], [Math.sin(h), Math.cos(h)]]) {
+    const ea = aw * Math.abs(Math.cos(ah) * ux - Math.sin(ah) * uz) + al * Math.abs(Math.sin(ah) * ux + Math.cos(ah) * uz);
+    const eb = bw * Math.abs(Math.cos(b.ry) * ux - Math.sin(b.ry) * uz) + bl * Math.abs(Math.sin(b.ry) * ux + Math.cos(b.ry) * uz);
+    const d = dx * ux + dz * uz, o = ea + eb - Math.abs(d);
+    if (o <= 0) return null;
+    if (o < best) { best = o; const sg = d >= 0 ? 1 : -1; nx = ux * sg; nz = uz * sg; }
+  }
+  return [nx * (best + 0.01), nz * (best + 0.01)];
+}
 // a circle against a turned box [x, z, sin, cos, half width, half length]: work in the box's frame, push out, turn back
 function collideTurned(pos, r, [ox, oz, sn, cs, hu, hw]) {
   const dx = pos.x - ox, dz = pos.z - oz, u = dx * cs - dz * sn, w = dx * sn + dz * cs;
@@ -936,8 +951,11 @@ function driveStep(dt) {
   // so no speed or frame hitch skips a wall (tests/play/ride-walls.mjs). A circle at the middle and (cars) one at each
   // end; a step that still leaves the ride in something is not taken. Head-on it bounces, glancing it slides.
   const p = g.position.clone(), feet = g.position.y, travel = ride.v * dt, nSub = Math.max(1, Math.ceil(Math.abs(travel) / 0.15));
-  const ends = L0.ride === 'car' ? [0, -L0.len * 0.32, L0.len * 0.32] : [0], push = new THREE.Vector3();
-  let hit = false;
+  const ends = L0.ride === 'car' ? [0, -L0.len * 0.32, L0.len * 0.32] : [0], push = new THREE.Vector3(), pushB = new THREE.Vector3();
+  // plan 25 C1: the traffic near him is solid too, each a turned box with its own speed and mass
+  const bods = townLife && !inside ? townLife.bodies(p.x, p.z, 16) : [];
+  for (const b of bods) b.o = [b.x, b.z, Math.sin(b.ry), Math.cos(b.ry), b.wid / 2, b.len / 2];
+  let hit = false, hitB = null;
   for (let k = 0; k < nSub; k++) {
     const lx = p.x, lz = p.z; p.addScaledVector(fwd, travel / nSub);
     let left = false;
@@ -947,14 +965,35 @@ function driveStep(dt) {
         const e = p.clone().addScaledVector(fwd, o), e0 = e.clone();
         collide(e, L0.radius, solidsNear(e.x, e.z));
         if (S3.pushFlat(e.x, e.z, feet + RIDE_CLEAR, feet + 1.5, L0.radius, _push)) { e.x += _push.x; e.z += _push.z; }
+        if (bods.length && L0.ride !== 'car') { const e1 = e.clone(); for (const b of bods) if (collideTurned(e, L0.radius, b.o)) hitB = b; pushB.add(_last.copy(e).sub(e1)); }
         if (e.distanceToSquared(e0) > 1e-8) { push.add(e.sub(e0)); p.add(e); moved = true; }
+      }
+      if (L0.ride === 'car') for (const b of bods) {          // a car against a car: box against box (circles leave the corners in)
+        const q = boxPush(p.x, p.z, ride.h, L0.wid / 2, L0.len / 2, b);
+        if (q) { p.x += q[0]; p.z += q[1]; push.x += q[0]; push.z += q[1]; pushB.x += q[0]; pushB.z += q[1]; hitB = b; moved = true; }
       }
       if (!moved) break;
       hit = true; left = it === 2;
     }
     if (left && rideDepth(p, fwd, ends, feet, L0.radius) > rideDepth(_last.set(lx, 0, lz), fwd, ends, feet, L0.radius) + 1e-3) { p.x = lx; p.z = lz; break; }   // deeper in: not taken (a ride already touching can still back out)
   }
+  if (hitB) {                                          // plan 25: one impulse along the contact normal, shared by mass
+    const n = pushB.lengthSq() > 1e-8 ? pushB.clone().normalize() : fwd.clone().negate();   // from them toward him
+    const u = fwd.clone().multiplyScalar(ride.v), w = new THREE.Vector3(Math.sin(hitB.ry), 0, Math.cos(hitB.ry)).multiplyScalar(hitB.v);
+    const v1 = u.dot(n), v2 = w.dot(n), close = v2 - v1;
+    if (close > 0.05) {
+      const m1 = massOf(L0.kind), m2 = massOf(hitB.kind), [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2), bd = bandOf(close);
+      u.addScaledVector(n, a1 - v1); ride.v = u.dot(fwd);
+      townLife.knock(hitB, n.x * (a2 - v2), n.z * (a2 - v2), bd);
+      if (bd !== 'brush') audio.fx('bump');
+      ride.shake = Math.max(ride.shake || 0, Math.min(1, close / 14));
+      contactLog.push({ t: performance.now(), band: bd, close, m1, m2, v1, v2, a1, a2, kind: hitB.kind, mine: L0.kind, who: hitB.c });
+      if (contactLog.length > 50) contactLog.shift();
+    }
+    if (push.distanceToSquared(pushB) < 1e-8) hit = false;          // only traffic touched: the wall rule below is not for it
+  }
   if (hit) {
+    push.sub(pushB);
     const n = push.lengthSq() > 1e-8 ? push.normalize() : fwd.clone().negate(), head = -fwd.dot(n) * Math.sign(ride.v || 1);
     if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
     else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
@@ -1412,6 +1451,11 @@ function cameraStep(dt, m) {
     camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
     if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
+  if (ride?.shake > 0.01) {                            // plan 25: a jolt of the lens on contact, dying in about half a second
+    const k = ride.shake * ride.shake * 0.09, t = performance.now() / 1000;
+    camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 53 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k;
+    ride.shake *= Math.exp(-dt * 7);
+  }
 }
 
 // ------------------------------------------------------------------------------------------------ what he is doing
@@ -1921,7 +1965,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

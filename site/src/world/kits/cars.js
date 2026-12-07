@@ -207,8 +207,10 @@ export function buildCar(c) {
     if (c.doors >= 4 || c.style === 'van') { cut(zB - 0.02, sx); cut(Math.max(s.zRR - 0.1, zRA + c.R * 1.25), sx); }
     else cut(Math.max(s.zRR, zRA + c.R * 1.3), sx);
     for (const z of c.doors >= 4 ? [zB - 0.2, s.zRR + 0.05] : [s.zRR + 0.15]) F.dark.box(0.03, 0.03, 0.14, [sx * (s.bodyX(z, c.belt - 0.12) + 0.01), c.belt - 0.12, z]);
-    F.paint.box(0.05, 0.08, 0.16, [sx * (s.gHW(s.zA) + 0.1), c.belt + 0.06, s.zA - 0.1]);                // mirrors
-    F.dark.box(0.012, 0.05, 0.03, [sx * (s.gHW(s.zA) + 0.04), c.belt + 0.04, s.zA - 0.08]);
+    const mx = sx * (s.bodyX(s.zA - 0.1, c.belt - 0.02) + 0.13);                                       // mirrors: out on a stalk
+    F.paint.box(0.14, 0.09, 0.06, [mx, c.belt + 0.07, s.zA - 0.1]);
+    F.dark.box(0.1, 0.03, 0.03, [sx * (s.bodyX(s.zA - 0.1, c.belt - 0.02) + 0.03), c.belt + 0.01, s.zA - 0.1]);
+    F.chrome.box(0.12, 0.07, 0.004, [mx, c.belt + 0.07, s.zA - 0.132]);
   }
 
   // nose and tail surface points: z where the plan reaches half width x
@@ -329,16 +331,23 @@ function buildCabin(c, s, { seatZ, sy, dx, wy, wz, zFA }) {
   // dash: from the wheel forward to where the windscreen comes down to it
   let dB = Math.max(s.zA - 0.6, wz + 0.07), dF = s.zA - 0.15; if (dF < dB + 0.12) dF = dB + 0.12;
   const dw = 2 * s.gHW((dB + dF) / 2) * 0.94;
-  D.box(dw, 0.12, dF - dB, [0, c.belt + 0.01, (dB + dF) / 2]);
-  D.box(0.34, 0.07, 0.16, [dx, c.belt + 0.09, dB + 0.1]);                                   // the binnacle over the dials
-  D.rod([dx, wy - 0.02, wz + 0.04], [dx, c.belt - 0.02, dB + 0.15], 0.03);                    // the column
-  // the dials and the centre screen, lit (they read at night and in the cockpit view); the centre stack and two vents in dash
+  // every part sits ON another's face, never through it (the owner, 2026-12-08: "objects just inside each other"):
+  // the dash top at belt + 0.04, its rear face at dB; the binnacle on top of it, the dials on the binnacle's rear face
+  // under a hood; the screen and vents on the dash's rear face; a knee panel slopes from the dash's foot toward him
+  const dTop = c.belt + 0.04;
+  D.box(dw, 0.12, dF - dB, [0, dTop - 0.06, (dB + dF) / 2]);
+  D.box(dw * 0.96, 0.05, 0.2, [0, dTop - 0.14, dB + 0.02], [0.55, 0, 0]);                    // the knee panel under the dash's lip
+  D.box(0.3, 0.08, 0.12, [dx, dTop + 0.04, dB + 0.06]);                                     // the binnacle: dials on its rear face
+  D.box(0.34, 0.018, 0.16, [dx, dTop + 0.089, dB + 0.04]);                                  // its hood, over the dials
+  D.rod([dx, wy - 0.02, wz + 0.04], [dx, dTop - 0.08, dB + 0.12], 0.03);                    // the column, into the dash
+  // the dials and the centre screen, lit (they read at night and in the cockpit view), each 3 mm proud of its face
   const G = fuse();
-  for (const ox of [0.07, -0.07]) G.add(new THREE.CylinderGeometry(0.034, 0.034, 0.008, 18), [dx + ox, c.belt + 0.08, dB + 0.021], [Math.PI / 2 - 0.25, 0, 0]);
-  G.box(0.17, 0.1, 0.008, [0, c.belt - 0.03, dB + 0.012], [-0.25, 0, 0]);
-  D.box(0.26, 0.32, 0.14, [0, c.belt - 0.15, dB + 0.06]);                                     // the centre stack under the screen
-  for (const vx of [-dw * 0.36, dw * 0.36]) D.box(0.14, 0.05, 0.01, [vx, c.belt + 0.03, dB - 0.002]);
-  { const zm = s.zRF + 0.12; D.box(0.24, 0.06, 0.03, [0, s.roofY(zm) - 0.11, zm]); }          // rear-view mirror
+  for (const ox of [0.07, -0.07]) G.add(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 18), [dx + ox, dTop + 0.04, dB - 0.003], [Math.PI / 2, 0, 0]);
+  G.box(0.17, 0.08, 0.004, [0, dTop - 0.05, dB - 0.003]);
+  D.box(0.26, 0.3, 0.12, [0, dTop - 0.27, dB + 0.04]);                                       // the centre stack under the screen
+  for (const vx of [-dw * 0.36, dw * 0.36]) if (Math.abs(vx - dx) > 0.22) D.box(0.14, 0.04, 0.006, [vx, dTop - 0.04, dB - 0.003]);
+  { const zm = s.zRF + 0.12, ry = s.roofY(zm); D.rod([0, ry, zm + 0.02], [0, ry - 0.07, zm], 0.012);   // rear-view mirror on its stem
+    D.box(0.22, 0.055, 0.025, [0, ry - 0.095, zm]); G.box(0.2, 0.04, 0.004, [0, ry - 0.095, zm - 0.014]); }   // and its glass, facing him
   const mesh = new THREE.Group(); mesh.name = 'cabin';
   mesh.add(G.mesh('#6F93B4', { mat: 'glass', ink: 0.002, unlit: true }));
   mesh.add(T.mesh(trim, { mat: 'fabric', ink: 0.004 }), D.mesh(DASH, { mat: 'plastic', ink: 0.003 }));
