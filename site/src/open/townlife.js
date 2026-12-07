@@ -10,23 +10,30 @@
 import * as THREE from 'three';
 import { rng, childSeed } from '../world/seed.js';
 import { lineD } from '../world/townplan.js';
-import { stepLane, driverOf } from '../world/traffic.js';
+import { stepLane, driverOf, signalFor } from '../world/traffic.js';
 import { spawnPeople } from '../world/pedestrians.js';
-import { lanes } from '../world/roadspec.js';
+import { lanes, DENSITY } from '../world/roadspec.js';
+import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
+import { shared } from '../look.js';
 
 const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
-// cars per 100 m per direction, and walkers per 100 m (both walks together)
-const CARS = { highway: 5, spiral: 4.5, radial: 4.5, local: 2.4, cross: 1.5, lane: 1 };
-const FOOT = { highway: 3, spiral: 22, radial: 22, local: 12, cross: 8, lane: 6 };   // doubled 2026-12-07 after the first stills
+// per 100 m: vehicles per direction (cars + two-wheelers) and walkers (both walks together), from roadspec's DENSITY
+// table (plan 21 A2: one table per road class)
+const CARS = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two]));
+const FOOT = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.walkers]));
+const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two ? d.two / (d.cars + d.two) : 1]));
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
 export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = false, off = false }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1;
-  let clock = 0, carsN = 0, cool = 0;
-  const stats = { roads: 0, cars: 0, walkers: 0, slow: [] };
+  let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
+  const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [] };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
   if (off) return { update() {}, stats, cars: () => [], walkersOnRoad: () => [] };
+  // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
+  const far = makeFarCrowd(THREE, shared); scene.add(far.group);
+
 
   // a road's arc length table, made once
   const arc = R => { if (R.cum) return R.cum; const c = [0]; for (let m = 1; m < R.pts.length; m++) c.push(c[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1])); R.cum = c; R.total = c[c.length - 1]; return c; };
@@ -57,8 +64,14 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
       const n = Math.max(1, Math.round(CARS[R.kind] * span / 100 * scale / lanesOf(R).length));
-      for (let q = 0; q < n; q++) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind: R.kind === 'lane' || r.chance(0.55) ? r.pick(TWO) : r.pick(FOUR) });
+      for (let q = 0; q < n; q++) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind: R.kind === 'lane' || r.chance(TWOSHARE[R.kind]) ? r.pick(TWO) : r.pick(FOUR) });
     }
+    // A2: the junctions in the window: traffic driving in stops at the painted stop line on red. One signal a junction,
+    // shared by both roads: the lower-numbered road has the first half of the cycle, the other the second
+    T.stops = (town.stopLines?.(k) || []).filter(q => q.s > lo - 1 && q.s < hi + 1).map(q => {
+      const [a, b] = [k, q.other].sort((x, y) => x - y), sig = signalFor(childSeed(world, `sig${a},${b}`), R.w);
+      return { ...q, sig, first: k === a };
+    });
     // walkers: a straight street the window's length, its walk the town's walk
     const base = crowdBase();
     if (base && FOOT[R.kind]) {
@@ -88,8 +101,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     c.m.position.set(p.x + nx * c.lat, y, p.z + nz * c.lat); c.m.rotation.y = Math.atan2(p.tx * c.dir, p.tz * c.dir);
   }
 
+  // is a junction red for this road now (the half of its signal's cycle that isn't this road's)
+  const red = q => { const u = ((time + q.sig.offset) % q.sig.C) / q.sig.C, mine = q.first ? u < 0.5 : u >= 0.5; return !mine || (q.first ? u > 0.44 : u > 0.94); };   // the last 6% of a green is amber: stop if you can
   function update(dt, hero, { night = false, inside = false } = {}) {
-    clock += dt;
+    clock += dt; time += dt;
     if (clock > 0.5) {                                                       // which roads are near him
       clock = 0;
       const want = new Map(), ci = town.ci(hero.x), cj = town.cj(hero.z);
@@ -115,7 +130,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       const c = { m: made.m.clone(), dir: q.dir, lane: q.lane, lat: q.lat, x: q.s, v: 0, len: made.len, wid: made.wid, d: driverOf(q.seed, made.ride) };
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; place(q.T, c);
     }
-    let walkers = 0, grew = false;
+    let walkers = 0, grew = false; stats.stops = 0;
     for (const T of live.values()) {
       if (T.short) continue;
       // traffic: per lane, held for him when he stands in it
@@ -124,6 +139,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       for (const key in lanes) {
         const cars = lanes[key], obstacles = [];
         if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w: 0.8 });
+        for (const q of T.stops || []) if (q.dir === cars[0].dir && red(q)) { obstacles.push({ x: q.s, w: 0 }); stats.stops++; }
         stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles });
         for (const c of cars) place(T, c);
       }
@@ -141,6 +157,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
       tm('walk', t0); walkers += P.people.length;
     }
     stats.roads = live.size; stats.cars = carsN; stats.walkers = walkers;
+    // the far crowd, four times a second: every road within reach, minus the stretches the live windows draw
+    farClock += dt;
+    if (farClock > 0.25) {
+      farClock = 0; const t0 = performance.now(), ks = roadsNear(town.index, town.ci(hero.x), town.cj(hero.z), Math.ceil(260 / (town.PX || 120)));
+      const f = far.fill(roads, ks, hero.x, hero.z, time, (k, s, d, isCar) => { const T = live.get(k); return isCar && T && !T.short && s >= T.lo && s <= T.hi; }, world);
+      stats.farWalkers = f.walkers; stats.farCars = f.cars; tm('far', t0);
+    }
   }
   const cars = () => [...live.values()].flatMap(T => T.cars.map(c => c.m));
   return { update, stats, cars, group };

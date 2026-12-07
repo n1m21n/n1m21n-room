@@ -182,11 +182,21 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   }
   // distance from (x, z) to the nearest carriageway edge of a road other than k (major: not a lane or a gali); only
   // roads within 7 m of their edge are seen, which is all the junction rules ask
+  let nearestQ = -1;                                                        // the road nearestRoad found
   function nearestRoad(k, x, z, major) {
-    const S = segsAt(x, z); let best = Infinity;
+    const S = segsAt(x, z); let best = Infinity; nearestQ = -1;
     for (let i = 0; i < S.length; i += 5) { const q = S[i]; if (q === k || (major && !MAJOR(roads[q]))) continue;
-      const d = segD2(x, z, S[i + 1], S[i + 2], S[i + 3], S[i + 4]) - roads[q].w / 2; if (d < best) best = d; }
+      const d = segD2(x, z, S[i + 1], S[i + 2], S[i + 3], S[i + 4]) - roads[q].w / 2; if (d < best) { best = d; nearestQ = q; } }
     return best;
+  }
+  // A2: where traffic driving into a major junction stops: [{ s (arc length), dir (+1: increasing s), other (road) }],
+  // one per junction approach, at the stop line the road builder paints (3.65 m back from the piece's junction end)
+  function stopLines(k) {
+    const R = roads[k]; if (R.stops) return R.stops; arcOf(R); R.stops = [];
+    for (let n = 0, N = Math.ceil(R.total / PIECE); n < N; n++) { const F = jflags(k, n); if (!F.approach) continue;
+      const [x, z] = along(R, Math.min(R.total, Math.max(0, (n + 0.5 + F.approach) * PIECE))); nearestRoad(k, x, z, true);
+      R.stops.push({ s: F.approach > 0 ? Math.min(R.total, (n + 1) * PIECE) - 3.65 : n * PIECE + 3.65, dir: F.approach, other: nearestQ }); }
+    return R.stops;
   }
   const jflags = (k, n) => { const R = roads[k]; arcOf(R); const N = Math.ceil(R.total / PIECE);
     R.ends ||= [R.pts[0], R.pts[R.pts.length - 1]].map(([x, z]) => nearestRoad(k, x, z, true) < 3);
@@ -429,5 +439,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, parked, roads, index: idx, ci, cj };
+  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ };
 }
