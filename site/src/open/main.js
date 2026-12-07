@@ -23,7 +23,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES } from './towngen.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
 import { makeRouter, remaining } from './route.js';
@@ -1839,7 +1839,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

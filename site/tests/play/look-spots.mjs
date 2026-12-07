@@ -19,8 +19,8 @@ const SPOTS = [
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
   { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
-  { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2 },
-  { id: 'corridor', how: 'inside', fac: 'hospital', depth: 9 },
+  { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [11] },   // shut after 17: no night shot inside
+  { id: 'corridor', how: 'inside', fac: 'hospital', hall: true },    // the ground-floor corridor, from its end, looking down it
   { id: 'river', how: 'river' },
   { id: 'edge', how: 'edge' },
 ];
@@ -107,13 +107,26 @@ run(async () => {
         const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
       await place(4);
       await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
-      await place(-S.depth);
+      if (S.hall) {                          // stand in the plan's corridor band (public.js cells: 'hall'), 1.4 m from one end
+        const ok = await page.evaluate(id => { const W = window.world, P = W.publicSites.get(id), THREE = W.THREE; if (!P) return false;
+          const c = P.b.cols.find(c => c.unit0?.rooms?.some(r => r.band === 'hall')) || P.b.cols.find(c => c.unit0); if (!c) return false;
+          const R = c.unit0.rooms.find(r => r.band === 'hall'); if (!R) return false;
+          const s = [...W.interiors.sites].find(s => s.id === id), zc = (R.rect.z0 + R.rect.z1) / 2 + c.oz;
+          // the corridor runs from the core end to the toilet end: stand at the core end (its door side), look to the far one
+          const coreE = c.entrance === 'E', x0 = coreE ? R.rect.x1 + c.ox - 1.2 : R.rect.x0 + c.ox + 1.2, x1 = coreE ? R.rect.x0 + c.ox : R.rect.x1 + c.ox;
+          const p = new THREE.Vector3(x0, 0, zc).applyMatrix4(s.anchor.matrixWorld), q = new THREE.Vector3(x1, 0, zc).applyMatrix4(s.anchor.matrixWorld);
+          W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2; W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z)); W.cam.want = 2.6; W.cam.pitch = 0.1; return true; }, site.id);
+        if (!ok) R.warn(S.id, 'no corridor in the plan: straight in instead');
+        if (!ok) await place(-6);
+        await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
+        await settle(page, 300);
+      } else await place(-S.depth);
       report.spots[S.id].site = site.id;
     } else {
       await page.evaluate(a => { const W = window.world; W.teleport(a.x, a.z, a.yaw); W.cam.want = a.want; W.cam.pitch = a.pitch; }, at);
       await settle(page, 600);
     }
-    for (const hr of HOURS) {
+    for (const hr of (S.hours || HOURS).filter(h => HOURS.includes(h))) {
       await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
       const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
       await page.screenshot({ path: `${out}/${file}` });

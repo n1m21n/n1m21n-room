@@ -212,6 +212,26 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     }
     PADS.set(piece, P); return P;
   }
+  // plan 23 (the hospital corridor): kit A sizes and places its walk-in building on its own (publicSize, pushed to the road),
+  // so the pad laid out round the plain block can run through it. The building's footprint from the same rule, cheaply
+  // (no plan): centre, frame angle, half sizes with the stair core and skin allowed for. Kept per facility
+  const FEET = new Map();
+  function kitAFoot(f) {
+    if (!KIT_A || !PUBLIC[f.name]) return null;
+    if (FEET.has(f)) return FEET.get(f);
+    const { W, D } = publicSize(f.name, f.w, f.d), hd = D / 2 + 0.5, hw = W / 2 + 2.0, ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;
+    const push = Math.max(0, f.d / 2 - (hd + 0.4) - 3), F = { x: f.x + Math.sin(ry) * push, z: f.z + Math.cos(ry) * push, ry, hw, hd };
+    FEET.set(f, F); return F;
+  }
+  // does pad part q (world centre wx, wz; its piece's frame) cross the footprint? samples along its long side
+  function pierces(F, piece, q, wx, wz) {
+    const ca = Math.cos(piece.a), sa = Math.sin(piece.a), long = q.w >= q.d, L = long ? q.w : q.d, n = Math.max(1, Math.ceil(L / 0.5));
+    const du = long ? [ca, sa] : [-sa, ca], cr = Math.cos(F.ry), sr = Math.sin(F.ry);
+    for (let k = 0; k <= n; k++) { const t = (k / n - 0.5) * L, x = wx + du[0] * t - F.x, z = wz + du[1] * t - F.z;
+      const lx = x * cr - z * sr, lz = x * sr + z * cr;                       // into the building's frame (rotation.y = ry)
+      if (Math.abs(lx) < F.hw && Math.abs(lz) < F.hd) return true; }
+    return false;
+  }
   function padMesh(q, lod = 'full') {                      // one part, its base at y 0 in its own frame
     const g = new THREE.Group(), put = (o, y) => { o.position.y = y; g.add(o); return o; };
     const solidBox = () => { g.boxes = [0, q.y, 0, q.w / 2, 0, 0, 0, q.h / 2, 0, 0, 0, q.d / 2, 0]; };   // one collision box, not the ribs
@@ -491,7 +511,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     const padPlants = [];
     for (const piece of e.fac) {
       const P = padOf(piece); if (!P) continue;
+      const foot = lod === 'full' ? kitAFoot(piece.whole || piece) : null;
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
+        if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
         solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); }
       for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
     }
