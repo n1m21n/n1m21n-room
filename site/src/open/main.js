@@ -48,6 +48,7 @@ import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
+const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace } from './rooms.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
@@ -160,9 +161,9 @@ mark('horizon');
 const PLANTS_I = makePlantInstancer({ low: LOW }); scene.add(PLANTS_I.group);   // plan 21 A4: every jungle plant in range, instanced by tier
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
-  [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
+  [0, C('#060B1A'), C('#16213A')], [5, C('#141E44'), C('#5A5FA8')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
   [10, C('#6FA9E6'), C('#D6E6F2')], [14, C('#6AA5E4'), C('#D9E7F0')],
-  [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#2A1E5C'), C('#C0568E')], [21, C('#0E0A2A'), C('#2A1E5C')], [24, C('#0E0A2A'), C('#2A1E5C')]];
+  [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#1C2452'), C('#B0567E')], [21, C('#060B1A'), C('#16213A')], [24, C('#060B1A'), C('#16213A')]];
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 mountUse({ year: TOWN.year });   // S2+S3: use points, queues, tills (open/use.js); the open-world counters come with wave 2
@@ -1758,6 +1759,7 @@ function frame() {
   exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;
   if (drawFrame) {                                     // Block N: the nearest night lights for this frame
     lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);
+    if (townLife && night > 0.25) { heads.length = 0; for (const m of townLife.cars()) { if (!m?.visible || m.position.distanceToSquared(camera.position) > 2500) continue; const v = m.localToWorld(HEAD_AT.clone()); heads.push({ x: v.x, y: v.y, z: v.z, kind: 'head' }); } if (heads.length) lightLists.push(heads); }   // the pool a car's headlamps throw on the road ahead
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
   if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * shadowOn); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }

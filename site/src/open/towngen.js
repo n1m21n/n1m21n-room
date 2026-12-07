@@ -475,6 +475,13 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
           yield 'kitA';
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
           raw.add(buildFace(f.name, b));                                     // plan 21 C1: board, band, porch and mark
+          { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
+            const dl = raw.userData.lights = raw.userData.lights || [];
+            for (const [x, z, , h] of streetDoorSpans(b)) { const top = Math.min(h, 2.4) + 0.68;
+              raw.add(at(box(0.62, 0.05, 0.05, '#F4F8FF', { ink: false, unlit: true }), x, top, z + 0.1));
+              raw.add(at(box(0.66, 0.03, 0.09, '#8A8F96', { mat: 'metal', ink: 0.004 }), x, top + 0.04, z + 0.07));
+              dl.push({ x, y: top - 0.1, z: z + 0.7, kind: 'tube' }); }
+          }
           yield 'kitA';
           const hb = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           hb.position.set(hx, 0.15, hz); hb.rotation.y = ry; hb.userData.facility = f; g.add(hb);   // up at the walk's height, as the lot buildings (its floor clear of the ground)

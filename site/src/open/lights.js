@@ -15,6 +15,7 @@ export const KINDS = {
   shop:   { col: '#FFD49A', I: 1.7, reach: 7, cone: 0 },
   bulbs:  { col: '#FFB347', I: 0.9, reach: 6, cone: 0 },
   window: { col: '#F7D774', I: 0.6, reach: 7, cone: 0 },
+  head:   { col: '#FFF1D6', I: 1.6, reach: 7, cone: 0 },     // a car's headlamp pool, 4.5 m ahead of the bumper line
 };
 const COL = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, new THREE.Color(v.col)]));
 export const MAXL = 16;
