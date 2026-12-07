@@ -65,8 +65,9 @@ if (Q.has('oldgrip')) globalThis.__oldGrip = 1;                 // A/B: ride arm
 const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: name every collision box by its part
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
-// ?town=spiral: the spiral town plan (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
-const SPIRAL = Q.get('town') === 'spiral' ? makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat }) : null;
+// the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
+const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
+  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat }) : null;
 if (SPIRAL) setTownWorld(SPIRAL);
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });

@@ -10,7 +10,7 @@ page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.
 page.on('response', r => { if (r.status() >= 400 && !/sfx/.test(r.url())) errors.push(`http ${r.status()}: ${r.url().slice(0, 120)}`); });
 await page.setViewport({ width: 960, height: 600, deviceScaleFactor: 1 });
 const t0 = Date.now();
-await page.goto(ctx.url + '/world.html?test=1&hour=10&dpr=1', { waitUntil: 'domcontentloaded' });
+await page.goto(ctx.url + '/world.html?town=street&test=1&hour=10&dpr=1', { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.world?.ready, { timeout: 180000 }).catch(() => {});
 T.expect(await page.evaluate(() => !!window.world?.ready), 'boot', `ready in ${((Date.now() - t0) / 1000).toFixed(1)} s`, errors.slice(0, 3).join(' | '));
 const W = (fn, ...a) => page.evaluate(fn, ...a);

@@ -126,7 +126,7 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
   page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text().slice(0, 200)); });
   page.on('response', r => { if (r.status() >= 400 && !/sfx|favicon/.test(r.url())) errors.push(`http ${r.status()}: ${r.url().slice(0, 120)}`); });
   await page.setViewport({ width: 640, height: 400, deviceScaleFactor: 1 });
-  await page.goto(ctx.url + `/world.html?test=1&manual=1&hour=10&dpr=1${bug ? '&bug=' + bug : ''}${arg('seed') ? '&seed=' + arg('seed') : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(ctx.url + `/world.html?town=street&test=1&manual=1&hour=10&dpr=1${bug ? '&bug=' + bug : ''}${arg('seed') ? '&seed=' + arg('seed') : ''}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.world?.ready && window.world.crowdReady, { timeout: 180000 });
   const W = (fn, ...a) => page.evaluate(fn, ...a);
   await W(installProbe);

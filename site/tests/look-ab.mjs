@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage();
   await page.setViewport({ width: 1100, height: 680 });
-  await page.goto(`${ctx.url}/world.html?test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
   const W = (fn, ...a) => page.evaluate(fn, ...a);
   const views = {
     street: () => { world.setHour(10); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 5.2; world.cam.pitch = 0.32; },

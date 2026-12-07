@@ -57,7 +57,7 @@ run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: 1100, height: 680 });
-  await page.goto(`${ctx.url}/world.html?test=1&dpr=1${arg('q') ? '&' + arg('q') : ''}`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1${arg('q') ? '&' + arg('q') : ''}`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
   const W = (fn, ...a) => page.evaluate(fn, ...a), out = {};
   const file = `${OUT}mat-${TAG}.json`, prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {};
   for (const v of views) {

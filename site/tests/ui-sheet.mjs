@@ -13,7 +13,7 @@ run(async () => {
   fs.mkdirSync(dir, { recursive: true });
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: W, height: H });
-  await page.goto(`${ctx.url}/world.html?test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
   await page.evaluate(() => document.fonts.ready);
   const go = (fn, ...a) => page.evaluate(fn, ...a), settle = n => go(n => world.step(n), n);
   const home = () => go(() => { world.setHour(11); world.teleport(0, 4.2, Math.PI * 0.85); world.cam.want = world.cam.dist = 5.2; world.cam.pitch = 0.32; });

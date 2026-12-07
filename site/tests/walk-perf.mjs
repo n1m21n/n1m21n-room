@@ -4,7 +4,7 @@
 import puppeteer from 'puppeteer-core';
 import { GL_ARGS } from './lib/harness.mjs';
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const url = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5197/world.html?x=-30&z=4.2';
+const url = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5197/world.html?town=street&x=-30&z=4.2';
 const SLOW = process.argv.includes('--slow'), si = process.argv.indexOf('--secs'), SECS = si > 0 ? +process.argv[si + 1] : 15;
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--mute-audio'] });
 const page = await browser.newPage(); await page.setViewport({ width: 1280, height: 800 });

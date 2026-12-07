@@ -51,7 +51,7 @@ run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: 1100, height: 680, deviceScaleFactor: 1 });
-  await page.goto(`${ctx.url}/world.html?test=1&manual=1&dpr=1&x=0&z=4.2${arg('q') ? '&' + arg('q') : ''}`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&manual=1&dpr=1&x=0&z=4.2${arg('q') ? '&' + arg('q') : ''}`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
   await page.evaluate(t => { window.__lpTag = t; }, TAG);
   const file = `${OUT}light-${TAG}.json`, prev = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8')) : {}, out = {};

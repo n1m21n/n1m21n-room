@@ -1,7 +1,7 @@
 // The spiral town in the open world, stage 1 (research/open-world/16-town-in-world.md). The town plan (world/townplan.js)
 // is the town; the chunk grid only streams it. Each chunk takes the roads, lots, facility pieces and water that touch it
 // and builds them in its own frame: a ground painted from the plan (roads, walks, river, facility yards), a block per
-// lot at the plan's floors, a block per facility piece. On only with ?town=spiral; the old street chunks stay the default
+// lot at the plan's floors, a block per facility piece. The default world since 2026-12-07; ?town=street gives the old street chunks
 // until an off/on comparison says the town is better.
 //
 // Stage 1 leaves out: kit buildings with doors and interiors, kerbs (the ground is flat, roads are painted), traffic,

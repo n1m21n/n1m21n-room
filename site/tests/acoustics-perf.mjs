@@ -11,7 +11,7 @@ const base = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--mute-audio'] });
 try {
   const page = await browser.newPage(); const cdp = await page.createCDPSession();
-  await page.goto(base + '/world.html?nogame=1', { waitUntil: 'domcontentloaded' }).catch(() => {});
+  await page.goto(base + '/world.html?town=street&nogame=1', { waitUntil: 'domcontentloaded' }).catch(() => {});
   const run = () => page.evaluate(async () => {
     const { SPACE, impulseFor } = await import('/src/world/spaces.js');
     const SR = 48000, LEN = 20 * SR;

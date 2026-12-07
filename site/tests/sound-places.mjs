@@ -10,7 +10,7 @@ run(async () => {
   page.on('requestfailed', r => r.url().includes('/media/amb/') && bad.push(r.url().split('/').pop()));
   page.on('response', r => r.url().includes('/media/amb/') && r.status() >= 400 && bad.push(`${r.status()} ${r.url().split('/').pop()}`));
   const go = (fn, ...a) => page.evaluate(fn, ...a), settle = n => go(n => world.step(n), n);
-  const boot = async (q = '') => { await page.goto(`${ctx.url}/world.html?test=1&dpr=1${q}`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 }); await page.keyboard.press('Shift'); };
+  const boot = async (q = '') => { await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1${q}`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 }); await page.keyboard.press('Shift'); };
   // the nearest chunk centre whose plan matches (zone, or street kind in the city)
   const find = want => go(want => {
     for (let r = 0; r < 40; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {

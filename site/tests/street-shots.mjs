@@ -10,7 +10,7 @@ fs.mkdirSync(OUT, { recursive: true });
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--mute-audio'] });
 const page = await browser.newPage(); await page.setViewport({ width: 1600, height: 900 });
 const si = process.argv.indexOf('--seed'), SEED = si > 0 ? process.argv[si + 1] : '';
-await page.goto(base + '/world.html?x=-30&z=4.2' + (SEED ? '&seed=' + SEED : ''), { waitUntil: 'domcontentloaded' });
+await page.goto(base + '/world.html?town=street&x=-30&z=4.2' + (SEED ? '&seed=' + SEED : ''), { waitUntil: 'domcontentloaded' });
 await page.waitForFunction(() => window.world?.ready, { timeout: 180000, polling: 200 });
 // the nearest street of each kind to the start
 const spots = await page.evaluate(() => {

@@ -6,7 +6,7 @@ run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: 960, height: 600, deviceScaleFactor: 1 });
-  await page.goto(`${ctx.url}/world.html?test=1&hour=${arg('hour') || 11}&dpr=1`, { waitUntil: 'domcontentloaded' });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&hour=${arg('hour') || 11}&dpr=1`, { waitUntil: 'domcontentloaded' });
   await page.waitForFunction(() => window.world?.ready && window.world.crowdReady, { timeout: 180000 });
   await sleep(12000);
   const r = await page.evaluate(async () => {

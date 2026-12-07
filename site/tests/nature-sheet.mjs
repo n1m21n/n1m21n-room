@@ -19,7 +19,7 @@ run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.setViewport({ width: 900, height: 560 });
-  await page.goto(`${ctx.url}/world.html?test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
+  await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
   for (const v of NAMES) {
     const K = await page.evaluate(() => world.K), [x, z, yaw, d, pitch, hour] = VIEWS[v](K);
     await page.evaluate((x, z, yaw, d, pitch, hour) => { world.setHour(hour); world.teleport(x, z, yaw); world.cam.want = d; world.cam.dist = d; world.cam.pitch = pitch; world.step(90); }, x, z, yaw, d, pitch, hour);

@@ -13,7 +13,7 @@ run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [];
   page.on('pageerror', e => errs.push(String(e.message || e).slice(0, 200)));
   await page.evaluateOnNewDocument(() => { window.__matScan = true; Error.stackTraceLimit = 40; });
-  if (LIVE) { await page.goto(`${ctx.url}/world.html?test=1&dpr=1&nobatch`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 }); }
+  if (LIVE) { await page.goto(`${ctx.url}/world.html?town=street&test=1&dpr=1&nobatch`); await page.waitForFunction(() => window.world?.ready, { timeout: 180000 }); }
   else await page.goto(`${ctx.url}/bench.html?mode=none`);
   const res = await page.evaluate(async (LIVE) => {
     const { FAMILIES } = await import('/src/world/assets/catalog.js');

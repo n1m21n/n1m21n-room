@@ -1,12 +1,12 @@
 // Where does the open world's load time go? Headless Chrome on a built site (dist served anywhere), the CDP sampling
 // profiler running from navigation to world.ready, then the top functions by self time and the boot timeline.
-//   node tests/load-profile.mjs [url] [--slow]      default url http://localhost:5197/world.html?x=0&z=0
+//   node tests/load-profile.mjs [url] [--slow]      default url http://localhost:5197/world.html?town=street&x=0&z=0
 //   --slow: 4x CPU throttle, a stand-in for a mid phone
 import puppeteer from 'puppeteer-core';
 import { GL_ARGS } from './lib/harness.mjs';
 
 const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
-const url = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5197/world.html?x=0&z=0';
+const url = process.argv.find(a => a.startsWith('http')) || 'http://localhost:5197/world.html?town=street&x=0&z=0';
 const SLOW = process.argv.includes('--slow'), TOP = 30;
 
 const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, args: [...GL_ARGS, '--mute-audio'] });

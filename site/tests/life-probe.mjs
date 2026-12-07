@@ -22,6 +22,7 @@ try {
   const shoot = async (name, x, z, yaw) => {
     await page.evaluate((x, z, yaw) => { const W = window.world; W.teleport(x, z, yaw); }, x, z, yaw);
     await settle(); await new Promise(r => setTimeout(r, 4000)); await settle();
+    await page.waitForFunction(() => { const W = window.world, c = W.chunks.get(W.plan(Math.round(W.H.pos.x / W.K.PX), Math.round(W.H.pos.z / W.K.PZ)).key); return c && c.lod === 'full'; }, { timeout: 60000, polling: 300 }).catch(() => {});   // the chunk under him at full detail
     await page.evaluate(() => { const W = window.world, h = W.H.pos, yw = W.cam.yaw, fx = -Math.sin(yw), fz = -Math.cos(yw);
       W.preRender = () => { W.camera.position.set(h.x - fx * 4, 2.2, h.z - fz * 4); W.camera.lookAt(h.x + fx * 30, 1.4, h.z + fz * 30); W.camera.updateMatrixWorld(); }; });
     await new Promise(r => setTimeout(r, 1500));
