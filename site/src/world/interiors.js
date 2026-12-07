@@ -83,8 +83,10 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     g.userData.bb = _bb.set(_v.set(x0, y0, z0), _v2.set(x1, y1, z1)).applyMatrix4(site.anchor.matrixWorld).expandByScalar(show).clone();
     g.userData.nparts = a.parts.length;
     // plan 20 T7: each room's detail (kits/detail.js: userData.detail its box in its frame) draws only while the camera is
-    // in that room or within DETAIL_NEAR m of it: a building's detail costs the room he is in, not every room
-    const dl = []; g.traverse(o => { const d = o.userData.detail; if (d && !o.parent?.userData.detail) dl.push([o, new THREE.Box3(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])).applyMatrix4(o.matrixWorld).expandByScalar(DETAIL_NEAR)]); });
+    // in that room or within DETAIL_NEAR m of it: a building's detail costs the room he is in, not every room. T3: a desk's
+    // props (userData.near) only within that many m of the desk. Holders: a room's group, its near props inside it, or (a
+    // bake keeps them apart) the meshes; never an ink hull
+    const dl = []; g.traverse(o => { const d = o.userData.detail; if (d && !o.parent?.isMesh && !(o.isMesh && o.parent?.userData.detail && !o.userData.near)) dl.push([o, new THREE.Box3(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])).applyMatrix4(o.matrixWorld).expandByScalar(o.userData.near ?? DETAIL_NEAR)]); });
     g.userData.details = dl;
     scene.add(g); site.live.set(k, g); stats.built++;
     return true;

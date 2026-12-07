@@ -20,7 +20,7 @@ const THREE = await import('three');
 const { bakeSteps } = await import(ROOT + '/src/world/parts.js');
 const { ROOM_TYPES, planRoom } = await import(ROOT + '/src/world/kits/rooms.js');
 const { buildRoom } = await import(ROOT + '/src/world/kits/build.js');
-const { WEAR_VARIANTS } = await import(ROOT + '/src/world/finishes.js');
+const { WEAR_VARIANTS, DETAIL_TIER, finish } = await import(ROOT + '/src/world/finishes.js');
 const { hallInsideSteps } = await import(ROOT + '/src/world/kits/townhall.js');
 const { makeInteriors } = await import(ROOT + '/src/world/interiors.js');
 const { makeSolids } = await import(ROOT + '/src/open/solids3d.js');
@@ -51,6 +51,7 @@ function placement(name, gs) {
     const onTop = y0 >= 0.6 && y0 <= 1.0 || y0 >= 1.35 && y0 <= 1.65, hung = y0 >= 1.0 && thin <= 0.061;
     if (!onTop && !hung) fail(`${name}: a card at ${b.join(',')} is neither on a desk nor hung flat`);
   }
+  for (const g of gs) for (const b of g.userData.propBoxes || []) if (b[1] < 0.6 || b[1] > 1.0 || b[4] - b[1] > 0.2) fail(`${name}: a prop at ${b.join(',')} is not on a desk top`);
   for (const m of meshesOf(gs)) if (m.name === 'detail decals') {
     const p = m.geometry.attributes.position.array, n = m.geometry.attributes.normal?.array;
     // a decal quad is flat: its 4 corners on one plane, floor (y spread 0) or wall (x or z spread 0)
@@ -80,6 +81,21 @@ for (const type of ROOM_TYPES) {
     }
   }
   out.rooms[type] = rec;
+}
+// T10, the tablet tier: the same rooms with half the clutter, props nearer, worn tiles half size
+{
+  const sum = low => { DETAIL_TIER.low = low; let c = 0, p = 0, reach = new Set();
+    for (const type of ROOM_TYPES) for (let seed = 1; seed <= 3; seed++) { const g = buildRoom(planRoom(type, seed));
+      for (const d of details(g)) { c += d.userData.counts.cards; p += d.userData.counts.props; d.traverse(o => { if (o.userData.near) reach.add(o.userData.near); }); }
+    }
+    const w = finish('terrazzo', '#c8c0b0', '#8a8070', 7, 3).tex.image.width, w0 = finish('terrazzo', '#c8c0b0', '#8a8070', 7, 0).tex.image.width;
+    DETAIL_TIER.low = false; return { cards: c, props: p, reach: [...reach], wornTile: w, cleanTile: w0 }; };
+  const hi = sum(false), lo = sum(true);
+  out.tier = { high: hi, low: lo };
+  if (!(lo.cards < hi.cards * 0.75)) fail(`T10: the low tier keeps ${lo.cards} of ${hi.cards} cards (should be about half)`);
+  if (!(lo.props <= hi.props)) fail(`T10: the low tier has more props (${lo.props} > ${hi.props})`);
+  if (!(lo.wornTile * 2 === hi.wornTile && lo.cleanTile === hi.cleanTile)) fail(`T10: worn tile ${lo.wornTile} on low vs ${hi.wornTile}, clean ${lo.cleanTile} vs ${hi.cleanTile}`);
+  if (lo.reach.some(r => r !== 2) || hi.reach.some(r => r !== 3)) fail(`T10: prop reach high ${hi.reach} low ${lo.reach} (3 m and 2 m)`);
 }
 // the town hall
 {
@@ -115,8 +131,27 @@ out.materials = [...mats]; out.wearVariants = WEAR_VARIANTS + 1;
     out.t7 = seen;
   }
 }
+// T3 in the runtime: an office as a site; its desk props draw within 3 m of their desk only
+{
+  const scene = new THREE.Scene(), sites = new Set(), rt = makeInteriors({ solids: makeSolids(), scene, sites });
+  const an = new THREE.Object3D(), ch = new THREE.Group(); ch.add(an); scene.add(ch);
+  let plan = null; for (let sd = 1; sd < 30 && !plan; sd++) { const p = planRoom('office', sd), g = buildRoom(p); let n = 0; g.traverse(o => { if (o.userData.near) n++; }); if (n) plan = p; }
+  const { W, D } = plan.room;
+  sites.add({ id: 'office', anchor: an, doors: [[0, 0, -D / 2]], box: [-W / 2, 0, -D / 2, W / 2, 3.5, D / 2], floors: [{ y0: 0, y1: 3.5, steps: function* () { return yield* bakeSteps(buildRoom(plan)); } }], live: new Map(), seen: false });
+  const hero = new THREE.Vector3(0, 0, 0), cam = new THREE.Vector3(0, 1.6, 0);
+  for (let i = 0; i < 4000 && ![...sites][0].live.size; i++) rt.tick(hero, cam);
+  const g = [...[...sites][0].live.values()][0], props = g ? g.userData.details.filter(([o]) => o.userData.near) : [];
+  if (!props.length) fail('T3: no near props found by the runtime in a baked office');
+  let wrong = 0;
+  for (const [o, b] of props) {
+    const c = b.getCenter(new THREE.Vector3());
+    for (const [dx, want] of [[0, true], [5, false]]) { cam.set(c.x + dx, 1.6, c.z); hero.set(cam.x, 0, cam.z); rt.tick(hero, cam); if (o.visible !== want && g.visible) wrong++; }
+  }
+  if (wrong) fail(`T3: ${wrong} near-prop visibilities wrong`);
+  out.t3 = { office: plan.seed, propMeshes: props.length, wrong };
+}
 out.fails = fails; out.failCount = fails.length;
 const dir = path.join(ROOT, '../build-cache/review/detail'); fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, 'detail-check.json'), JSON.stringify(out, null, 1));
-console.log(JSON.stringify({ hall: out.hall, t7: out.t7, materials: out.materials, maxCalls: Math.max(...Object.values(out.rooms).map(r => r.calls)), maxTris: Math.max(...Object.values(out.rooms).map(r => r.tris)), types: Object.keys(out.rooms).length, fails }, null, 1));
+console.log(JSON.stringify({ hall: out.hall, t7: out.t7, t3: out.t3, tier: out.tier, materials: out.materials, maxCalls: Math.max(...Object.values(out.rooms).map(r => r.calls)), maxTris: Math.max(...Object.values(out.rooms).map(r => r.tris)), types: Object.keys(out.rooms).length, fails }, null, 1));
 process.exit(fails.length ? 1 : 0);

@@ -243,3 +243,25 @@ pools were left out; a baked pool of light is wrong at night.
 | Build slices | ≤ 4 ms | detail is built in steps; hall run max 4.0 then 4.8 (the 4.8 was in the hall's own bake, as before: baseline p99 4.34 in `interiors.mjs`) |
 
 Sheets: `build-cache/review/sheets/detail-{counter_hall,office,cabin,reading_room}.png`.
+
+### D1 · done 2026-12-07
+
+| Piece | Where | What it does |
+|---|---|---|
+| T3 near props | `kits/detail.js` `PROPS`, `DESK_PROPS` | Real small meshes on desks: tea glass, steel tumbler, cup with handle, bakelite phone (cradle, handset, dial), stamp pad with stamp, call bell. 1–2 per desk on the worker's half, at most 6 desks a room. All merged into one mesh per desk on the shared atlas (new cells: steel, tea, ceramic, bakelite, wood). Each desk's props show only within 3 m (2 m on low); from further away a soft dark blob decal under each stands in for it. The mug and phone cards from D0 are gone (the props replace them) |
+| T4 instancing | none added | Measured first: baked rooms already merge repeats per material, so the heaviest room kinds are 28 calls (counter hall) and 23 (control room). `InstancedMesh` would not cut calls and would need an instanced ink-hull shader. **Decision: the bake's merge is the instancing.** Revisit only if a kit's rooms go over 20 calls of their own |
+| T10 low tier | `finishes.js` `DETAIL_TIER`, `open/main.js`, lab `&tier=low` | On low: wall cards halved, desk cards 1–2, props on 60 % of desks and 1 per desk, prop reach 2 m, worn finish variants drawn at half size (the clean tile unchanged) |
+| Close view | lab `&close=1`, `lab-stills.mjs --close=1` | A desk's props from 1.2 m, as the player stands at it |
+| Checks | `tests/detail-check.mjs` | Props on desk tops (0.6–1.0 m, ≤ 20 cm tall); low tier vs high; T3 at runtime (props visible at their desk, hidden 5 m away) |
+
+| Check (63 kinds × seeds 1–6) | High | Low |
+|---|---|---|
+| Cards, all rooms | 556 | 366 (0.66×) |
+| Props, all rooms | 143 | 68 |
+| Prop reach | 3 m | 2 m |
+| Worn tile | 256² | 128² |
+| Calls / tris per interior, worst | 13 / 1,124 | lower |
+| T3 runtime (office site) | 3 prop meshes, 0 wrong | |
+
+Pack tests P1–P8 pass. Sheets: `build-cache/review/sheets/rooms-office-close.png`, `rooms-cabin-close.png`,
+`rooms-office-low-close.png`.

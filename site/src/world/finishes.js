@@ -149,14 +149,17 @@ function drawWear(g, r, kind) {
     if (r.chance(0.5)) { g.strokeStyle = dk(0.18); g.lineWidth = 0.8; for (let k = 0; k < 3; k++) { const x = r.f() * S, y = r.f() * S; wob(g, x, y, x + r.range(10, 40), y + r.jitter(6), r, 0.8); } }   // pencil marks
   }
 }
+// plan 20 T10: the tablet tier (open/main.js sets it before the town is built; lab.html with &tier=low): the worn
+// variants are drawn at half size (a clean finish stays as it is, it is shared with the outsides)
+export const DETAIL_TIER = { low: false };
 export function finish(kind, a, b = PAL.white, seed = 1, wear = 0) {
   wear = Math.max(0, Math.min(WEAR_VARIANTS, wear | 0));
-  const key = `${kind}|${a}|${b}|${seed}` + (wear ? `|w${wear}` : '');
+  const half = wear && DETAIL_TIER.low, key = `${kind}|${a}|${b}|${seed}` + (wear ? `|w${wear}` : '') + (half ? '|h' : '');
   if (CACHE.has(key)) return CACHE.get(key);
   const draw = FLOOR[kind] || WALL[kind];
   if (!draw) throw new Error('unknown finish ' + kind);
   const r = rng(seed);
-  const out = { kind, tex: canvasTex(S, S, g => { draw(g, r, { a, b }); if (wear) drawWear(g, rng(seed * 31 + wear * 7919), kind); }), tile: TILE[kind] };
+  const out = { kind, tex: canvasTex(half ? S / 2 : S, half ? S / 2 : S, g => { if (half) g.scale(0.5, 0.5); draw(g, r, { a, b }); if (wear) drawWear(g, rng(seed * 31 + wear * 7919), kind); }), tile: TILE[kind] };
   out.tex.userData.mat = FINISH_MAT[kind];                       // what a tiledBox wearing it is made of (world/materials.js)
   CACHE.set(key, out);
   return out;

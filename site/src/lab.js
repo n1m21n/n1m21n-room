@@ -12,11 +12,13 @@ import { buildRoom, buildUnit } from './world/kits/build.js';
 import { planUnit, UNIT_KINDS } from './world/kits/units.js';
 import { planBuilding, buildBuilding, BUILDING_KINDS } from './world/kits/buildings.js';
 import { materialCount } from './world/parts.js';
+import { DETAIL_TIER } from './world/finishes.js';
 import { planStreet, buildStreet, STREET_KINDS } from './world/kits/street.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 import { spawnPeople } from './world/pedestrians.js';
 
 const P = new URLSearchParams(location.search);
+DETAIL_TIER.low = P.get('tier') === 'low';            // plan 20 T10: &tier=low shows the tablet tier's detail
 const W = +(P.get('w') || 900), H = +(P.get('h') || 700);
 const canvas = document.getElementById('c'), hud = document.getElementById('hud');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
@@ -47,7 +49,12 @@ function show(type, seed) {
   const [k, cut] = P.get('az') ? views[0] : views.reduce((a, v) => (cost(v[1]) < cost(a[1]) - 0.01 ? v : a));
   az = (+(P.get('az') || 0.72)) + k * Math.PI / 2;
   room = buildRoom(plan, { cut, detail: P.get('detail') !== '0' });   // &detail=0: the room before plan 20's detail pass
-  scene.add(room); frame(); comp.render(scene, camera);
+  scene.add(room); frame();
+  if (P.get('close')) {                                              // &close=1: a desk's near props (plan 20 T3) from 1.2 m, as the player sees them
+    let pm = null; room.traverse(o => { if (!pm && o.userData.near) pm = o; });
+    if (pm) { const c = pm.geometry.boundingBox.getCenter(new THREE.Vector3()); camera.fov = 45; camera.updateProjectionMatrix(); camera.position.set(c.x + Math.sin(az) * 0.9, c.y + 0.75, c.z + Math.cos(az) * 0.9); camera.lookAt(c); }
+  }
+  comp.render(scene, camera);
   hud.textContent = `${type} #${seed}  ${plan.room.W}x${plan.room.D}m  ${plan.items.length} items  ${plan.scheme.style}  floor:${plan.floor.kind} wall:${plan.wall.kind}  mats:${materialCount()}`;
   return plan;
 }
@@ -140,7 +147,7 @@ window.lab = { done: false, plans: [] };
   for (const s of seeds) {
     const plan = pStyle ? await showPeople(pStyle, s) : sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
-    if (P.get('save')) await fetch(`/__still?name=lab-${type}${P.get('detail') === '0' ? '-plain' : ''}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
+    if (P.get('save')) await fetch(`/__still?name=lab-${type}${P.get('detail') === '0' ? '-plain' : ''}${DETAIL_TIER.low ? '-low' : ''}${P.get('close') ? '-close' : ''}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }
   window.lab.done = true;
   if (P.get('live') && room?.userData.people) {                    // &live=1: the street's people keep walking

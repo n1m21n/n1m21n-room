@@ -50,6 +50,7 @@ import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
 import { mountHours } from './hoursfx.js';
 import { mountInteriors } from '../world/interiors.js';
+import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
 import { makeUseWorld } from './useworld.js';
@@ -79,6 +80,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDra
 // nearer far ring with the haze pulled in to hide its edge, fewer street walkers
 const mobileGPU = () => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return /Mali|Adreno|PowerVR|Immortalis|Xclipse|Tegra|SGX/i.test(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); } catch { return false; } };
 const LOW = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && !TEST && settings.get('look.quality') !== 'sharp' && (touchDevice() || mobileGPU()));
+DETAIL_TIER.low = LOW;                                 // plan 20 T10: half the interior clutter, props nearer, half-size wear tiles
 const QDPR = LOW ? { fast: 1, auto: 1, sharp: 2 } : { fast: 1, auto: 1.5, sharp: 2 };
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[settings.get('look.quality')] || 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;

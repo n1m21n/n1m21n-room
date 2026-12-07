@@ -15,6 +15,7 @@ import { rng, childSeed } from '../seed.js';
 import { toon, addInk, shared, GLASS_LAYER } from '../../look.js';
 import { canvasTex, due } from '../parts.js';
 import { wallLen, wallToRoom } from '../layout.js';
+import { DETAIL_TIER } from '../finishes.js';
 
 // ---------- the clutter atlas: 8 x 8 cells of 128 px, drawn once per page load, seed fixed (the same everywhere) ----------
 const AS = 1024, N = 8, CS = AS / N;
@@ -22,6 +23,7 @@ export const CELL = {
   spines: [0, 1, 2, 3, 4, 5], files: [6, 7, 8, 9], papers: [10, 11, 12, 13], jar: [14, 15], poster: [16, 17, 18, 19, 20, 21],
   notice: [22, 23, 24, 25, 26, 27], calendar: [28, 29], clock: [30], plate: [31], token: [32], board: [33], frame: [34, 35, 36],
   cert: [37, 38], map: [39], carton: [40, 41], mug: [42, 43], phone: [44], register: [45, 46], pens: [47], switch: [48], chart: [49, 50],
+  steel: [51], tea: [52], ceramic: [53], bakelite: [54], wood: [55],   // plain surfaces for the near props (T3)
 };
 const INKC = '#14101E', PAPER = ['#F4EFE0', '#EDE6D2', '#F8F5EC', '#E9E1C8'], BRIGHT = ['#C8402E', '#2E5E8C', '#E0A42E', '#3E7A52', '#7A3E6E', '#D9743A', '#1F3A5A'];
 const lines = (g, r, x0, y0, w, h, n, col = 'rgba(20,16,30,0.55)', lw = 3) => {
@@ -136,6 +138,24 @@ const DRAW = {
     g.fillStyle = '#EFE9D8'; g.fillRect(6, 30, 116, 68); frameRect(g, 6, 30, 116, 68, 3);
     g.fillStyle = INKC; for (let i = 0; i < 5; i++) g.fillRect(18 + i * 20, 46, 10, 18); g.fillStyle = '#C8402E'; g.fillRect(102, 76, 8, 8);
   },
+  steel(g) {                                        // brushed steel: a tumbler, a pad's tin, a bell
+    const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, '#8E929C'); gr.addColorStop(0.35, '#E4E6EA'); gr.addColorStop(0.6, '#A9ADB6'); gr.addColorStop(1, '#7C808A');
+    g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
+  },
+  tea(g) {                                          // a cutting-chai glass: tea in the lower part, glass above (v up)
+    g.fillStyle = '#D9E2E4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#A8642E'; g.fillRect(0, 40, 128, 88); g.fillStyle = '#E8D2A8'; g.fillRect(0, 36, 128, 6);
+    g.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 8; i++) g.fillRect(i * 16 + 2, 0, 3, 128);   // the facets
+  },
+  ceramic(g) {                                      // a white cup with a blue band
+    g.fillStyle = '#F2EEE4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#2E5E8C'; g.fillRect(0, 22, 128, 10);
+  },
+  bakelite(g) {                                     // the phone's black, a dull sheen
+    g.fillStyle = '#1C1A22'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#3A3742'; g.fillRect(0, 8, 128, 14);
+  },
+  wood(g, r) {                                      // a stamp's handle
+    g.fillStyle = '#8A5A32'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,34,16,0.5)'; g.lineWidth = 2;
+    for (let i = 0; i < 9; i++) { g.beginPath(); const y = r.range(0, 128); g.moveTo(0, y); g.bezierCurveTo(40, y + r.jitter(10), 90, y + r.jitter(10), 128, y); g.stroke(); }
+  },
   chart(g, r) {                                     // a bar chart on a sheet
     g.fillStyle = '#F8F5EC'; g.fillRect(0, 0, 128, 128); g.fillStyle = INKC; g.fillRect(16, 10, 2, 104); g.fillRect(16, 112, 104, 2);
     for (let i = 0; i < 6; i++) { const h = r.range(20, 90); g.fillStyle = BRIGHT[i % BRIGHT.length]; g.fillRect(24 + i * 16, 112 - h, 11, h); }
@@ -207,7 +227,7 @@ function decalSet() {
       I.push(b, b + 1, b + 2, b, b + 2, b + 3, b, b + 2, b + 1, b, b + 3, b + 2);   // both sides: a wall decal seen from either way
     },
     get n() { return P.length / 12; },
-    mesh() {
+    mesh(name = 'detail cards') {
       if (!P.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2));
@@ -222,10 +242,15 @@ function decalSet() {
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _p = new THREE.Vector3(), _s = new THREE.Vector3(1, 1, 1);
 function cardSet() {
   const P = [], Nn = [], U = [], I = [], boxes = [];
+  let count = 0;
   return {
     boxes,
-    card(cell, w, h, d, x, y, z, ry = 0, lie = false) {
-      const g = new THREE.BoxGeometry(w, h, d), cu = (cell % N) / N, cv = 1 - (Math.floor(cell / N) + 1) / N, e = 2 / AS, s = 1 / N - 2 * e;
+    card(cell, w, h, d, x, y, z, ry = 0, lie = false) { this.geo(cell, new THREE.BoxGeometry(w, h, d), x, y, z, ry, lie); },
+    // any small geometry with uvs, its uvs squeezed into one atlas cell, placed and merged in (cards and the near props)
+    geo(cell, g, x, y, z, ry = 0, lie = false) {
+      count++;
+      if (!g.index) g.setIndex([...Array(g.attributes.position.count).keys()]);
+      const cu = (cell % N) / N, cv = 1 - (Math.floor(cell / N) + 1) / N, e = 2 / AS, s = 1 / N - 2 * e;
       _e.set(lie ? -Math.PI / 2 : 0, ry, 0, 'YXZ'); _m.compose(_p.set(x, y, z), _q.setFromEuler(_e), _s); g.applyMatrix4(_m);
       g.computeBoundingBox(); boxes.push([...g.boundingBox.min.toArray(), ...g.boundingBox.max.toArray()].map(v => +v.toFixed(3)));   // for the checks (tests/detail-check.mjs)
       const b = P.length / 3, pa = g.attributes.position.array, na = g.attributes.normal.array, ua = g.attributes.uv.array;
@@ -234,28 +259,63 @@ function cardSet() {
       for (const i of g.index.array) I.push(b + i);
       g.dispose();
     },
-    get n() { return P.length / 72; },
-    mesh() {
+    get n() { return count; },
+    mesh(name = 'detail cards') {
       if (!P.length) return null;
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(Nn, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); g.computeBoundingSphere(); g.computeBoundingBox();
-      const m = new THREE.Mesh(g, atlasMat()); m.name = 'detail cards'; addInk(m, 0.003);
+      const m = new THREE.Mesh(g, atlasMat()); m.name = name; addInk(m, 0.003);
       return m;
     },
   };
 }
 const pick = (r, k) => r.pick(CELL[k]);
 // the finished group: phys 'none' (no collision box, nothing to bump into), each mesh carrying its box for the runtime
-function finishGroup(name, dec, crd) {
+const boxOf = b => b.isEmpty() ? null : [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => +v.toFixed(3));
+// near: [cardSet], one per desk: the touchable props (T3), each its own mesh that draws only within `reach` m (interiors.js)
+function finishGroup(name, dec, crd, near = [], reach = NEAR) {
   const grp = new THREE.Group(); grp.name = name; grp.userData.phys = 'none';
   const b = new THREE.Box3();
   for (const m of [dec.mesh(), crd.mesh()]) if (m) { grp.add(m); b.union(m.geometry.boundingBox); }
-  const box = b.isEmpty() ? null : [b.min.x, b.min.y, b.min.z, b.max.x, b.max.y, b.max.z].map(v => +v.toFixed(3));
+  const box = boxOf(b);
   grp.traverse(o => { if (o.isMesh) o.userData.detail = box; });
-  grp.userData.detail = box; grp.userData.counts = { decals: dec.n, cards: crd.n }; grp.userData.cardBoxes = crd.boxes;
+  let props = 0;
+  for (const ps of near) {
+    const m = ps.mesh('detail props'); if (!m) continue;
+    props += ps.n; m.userData.detail = boxOf(m.geometry.boundingBox); m.userData.near = reach; m.children.forEach(h => { h.userData.detail = m.userData.detail; });
+    grp.add(m); b.union(m.geometry.boundingBox);
+  }
+  grp.userData.detail = boxOf(b); grp.userData.counts = { decals: dec.n, cards: crd.n, props }; grp.userData.cardBoxes = crd.boxes;
+  grp.userData.propBoxes = near.flatMap(ps => ps.boxes);
   return grp;
 }
+
+// ---------- the near props (T3): small things people pick up, real meshes only within NEAR m (2 m on the tablet tier) ----------
+const NEAR = 3, NEAR_LOW = 2, MAX_NEAR = 6;   // at most 6 desks a room carry props: 6 meshes + their ink, inside the 20-call budget
+const cyl = (rt, rb, h, n = 8, open = false) => new THREE.CylinderGeometry(rt, rb, h, n, 1, open);
+// prop(set, kind, x, top, z, ry): kind stood on a top at height `top`; returns its footprint radius (m)
+const PROPS = {
+  tea:     (ps, x, y, z) => { ps.geo(CELL.tea[0], cyl(0.032, 0.026, 0.09), x, y + 0.045, z); return 0.035; },
+  tumbler: (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.036, 0.03, 0.11), x, y + 0.055, z); return 0.04; },
+  cup:     (ps, x, y, z, ry) => { ps.geo(CELL.ceramic[0], cyl(0.04, 0.034, 0.08), x, y + 0.04, z); ps.geo(CELL.ceramic[0], new THREE.TorusGeometry(0.022, 0.006, 4, 6, Math.PI), x + 0.045 * Math.cos(ry), y + 0.04, z - 0.045 * Math.sin(ry), ry + Math.PI / 2); return 0.05; },
+  phone:   (ps, x, y, z, ry) => {
+    const c = Math.cos(ry), s = Math.sin(ry), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    ps.geo(CELL.bakelite[0], new THREE.BoxGeometry(0.19, 0.06, 0.17), x, y + 0.03, z, ry);
+    let p = P(0, 0.01); ps.geo(CELL.bakelite[0], new THREE.BoxGeometry(0.2, 0.035, 0.05), p[0], y + 0.08, p[1], ry);   // the handset on its cradle
+    p = P(0, 0.07); ps.geo(CELL.steel[0], cyl(0.035, 0.035, 0.008, 10), p[0], y + 0.062, p[1]);                       // the dial
+    return 0.13;
+  },
+  stamp:   (ps, x, y, z, ry) => {
+    const c = Math.cos(ry), s = Math.sin(ry), P = (lx, lz) => [x + lx * c + lz * s, z - lx * s + lz * c];
+    ps.geo(CELL.steel[0], new THREE.BoxGeometry(0.11, 0.018, 0.075), x, y + 0.009, z, ry);                            // the pad's tin
+    const p = P(0.1, 0); ps.geo(CELL.wood[0], cyl(0.014, 0.018, 0.07, 6), p[0], y + 0.055, p[1]); ps.geo(CELL.bakelite[0], new THREE.BoxGeometry(0.055, 0.02, 0.035), p[0], y + 0.01, p[1], ry);
+    return 0.12;
+  },
+  bell:    (ps, x, y, z) => { ps.geo(CELL.steel[0], new THREE.SphereGeometry(0.04, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), x, y, z); ps.geo(CELL.steel[0], cyl(0.006, 0.006, 0.02, 5), x, y + 0.045, z); return 0.045; },
+};
+const DESK_PROPS = { officer_desk: ['bell', 'tea', 'phone', 'stamp'], office_desk: ['tea', 'stamp', 'phone', 'tumbler'], issue_desk: ['stamp', 'tea', 'bell'],
+  teacher_table: ['tumbler', 'cup'], staff_table: ['tea', 'cup', 'tea'], reading_table: ['tumbler'], dining_table: ['tumbler', 'tumbler', 'cup'], work_table: ['tea', 'tumbler'] };
 
 // ---------- per-kind detail data (plan 20 section 4): what goes on the walls, on the desks, where people walk ----------
 const DESKS = new Set(['office_desk', 'officer_desk', 'staff_table', 'teacher_table', 'reading_table', 'issue_desk', 'desk', 'dining_table', 'work_table', 'table']);
@@ -280,7 +340,7 @@ const DARK = [0.38, 0.36, 0.5], GRIME = [0.52, 0.47, 0.46], DAMP = [0.66, 0.6, 0
 // a planned room's detail (kits/rooms.js planRoom -> kits/build.js buildRoom): o.cut the walls cut away (dollhouse)
 export function roomDetail(plan, o = {}) {
   const { room } = plan, cut = new Set(o.cut || []), r = rng(childSeed(plan.seed, 'detail')), K = DETAIL[plan.type] || BASE;
-  const dec = decalSet(), crd = cardSet(), { H } = room, gk = K.grime ?? 1;
+  const dec = decalSet(), crd = cardSet(), near = [], low = DETAIL_TIER.low, { H } = room, gk = K.grime ?? 1;   // low: the tablet tier (T10), half the clutter
   const wv = (w, t, out, y = 0) => { const p = wallToRoom(room, w, t, out); return [p.x, y, p.z]; };
   const dirs = w => { const a = wallToRoom(room, w, 0, 0), b = wallToRoom(room, w, 1, 0), c = wallToRoom(room, w, 0, 1); return { al: [b.x - a.x, 0, b.z - a.z], inn: [c.x - a.x, 0, c.z - a.z] }; };
   const mul = (v, s) => v.map(x => x * s);
@@ -346,19 +406,32 @@ export function roomDetail(plan, o = {}) {
   for (const it of plan.items) {
     if (!DESKS.has(it.id) || !it.h) continue;
     const c = Math.cos(it.ry), s = Math.sin(it.ry), P = (lx, lz) => [it.x + lx * c + lz * s, it.z - lx * s + lz * c];
-    const hw = (it.w || 1) / 2 - 0.12, hd = (it.d || 0.6) / 2 - 0.1, n = r.int(2, 4), used = [];
+    const hw = (it.w || 1) / 2 - 0.12, hd = (it.d || 0.6) / 2 - 0.1, n = low ? r.int(1, 2) : r.int(2, 4), used = [];
     const spot = (fw, fd) => { for (let tr = 0; tr < 8; tr++) { const lx = r.range(-hw + fw / 2, hw - fw / 2), lz = r.range(-hd + fd / 2, -0.02); if (used.every(([ux, uz, uw, ud]) => Math.abs(lx - ux) > (fw + uw) / 2 || Math.abs(lz - uz) > (fd + ud) / 2)) { used.push([lx, lz, fw, fd]); return [lx, lz]; } } return null; };
     if (it.id === 'officer_desk') { const p = P(0, -hd + 0.05); crd.card(CELL.plate[0], 0.3, 0.08, 0.03, p[0], it.h + 0.04, p[1], it.ry + Math.PI); used.push([0, -hd + 0.05, 0.34, 0.1]); }   // it faces the visitors
+    // the touchable props (T3) on the front half, toward whoever works at it: a mesh per desk, a mark on the desk from afar
+    const pk = DESK_PROPS[it.id] || ['tumbler'];
+    if (near.length < MAX_NEAR && r.chance(low ? 0.6 : 0.9)) {
+      const ps = cardSet();
+      for (let k = r.int(1, low ? 1 : 2); k > 0; k--) {
+        const kind = r.pick(pk), rr = kind === 'phone' || kind === 'stamp' ? 0.14 : 0.06, ry = it.ry + r.jitter(0.4);
+        let q = null; for (let tr = 0; tr < 8 && !q; tr++) { const lx = r.range(-hw + rr, hw - rr), lz = r.range(0.02 + rr, hd - rr); if (used.every(([ux, uz, uw, ud]) => Math.abs(lx - ux) > rr + uw / 2 || Math.abs(lz - uz) > rr + ud / 2)) q = [lx, lz]; }
+        if (!q) continue;
+        used.push([q[0], q[1], rr * 2, rr * 2]); const p = P(...q), fr = PROPS[kind](ps, p[0], it.h, p[1], ry);
+        dec.quad([p[0], it.h + 0.003, p[1]], [fr * 1.3, 0, 0], [0, 0, fr * 1.3], DARK, 0.55, 0);   // its mark on the top, seen from afar
+      }
+      if (ps.n) near.push(ps);
+    }
     for (let k = 0; k < n; k++) {
-      const kind = r.pick(['papers', 'papers', 'files', 'register', 'mug', 'phone', 'pens']);
+      const kind = r.pick(['papers', 'papers', 'files', 'register', 'pens']);
       if (kind === 'files') { const h = r.range(0.05, 0.16), q = spot(0.36, 0.27); if (!q) continue; const p = P(...q); crd.card(pick(r, 'files'), 0.34, h, 0.25, p[0], it.h + h / 2, p[1], it.ry + r.jitter(0.15)); }
-      else if (kind === 'mug' || kind === 'pens') { const q = spot(0.1, 0.1); if (!q) continue; const p = P(...q); crd.card(kind === 'mug' ? pick(r, 'mug') : CELL.pens[0], 0.08, 0.11, 0.08, p[0], it.h + 0.055, p[1], it.ry); }
-      else { const [w, d, t] = kind === 'register' ? [0.42, 0.3, 0.025] : kind === 'phone' ? [0.2, 0.2, 0.06] : [0.24, 0.31, 0.012 + r.range(0, 0.02)];
+      else if (kind === 'pens') { const q = spot(0.1, 0.1); if (!q) continue; const p = P(...q); crd.card(CELL.pens[0], 0.08, 0.11, 0.08, p[0], it.h + 0.055, p[1], it.ry); }
+      else { const [w, d, t] = kind === 'register' ? [0.42, 0.3, 0.025] : [0.24, 0.31, 0.012 + r.range(0, 0.02)];
         const q = spot(w, d); if (!q) continue; const p = P(...q); crd.card(pick(r, kind), w, d, t, p[0], it.h + t / 2, p[1], it.ry + r.jitter(0.2), true); }
     }
   }
   // the walls (T2): notices, a calendar, a clock... on spans free of openings and of anything standing or hung there
-  const nw = r.int(...(K.n || BASE.n)), walls = ['N', 'E', 'S', 'W'].filter(w => !cut.has(w));
+  const nw0 = r.int(...(K.n || BASE.n)), nw = low ? Math.ceil(nw0 / 2) : nw0, walls = ['N', 'E', 'S', 'W'].filter(w => !cut.has(w));
   for (let k = 0, tries = 0; k < nw && tries < 40 && walls.length; tries++) {
     const w = r.pick(walls), L = wallLen(room, w), kind = r.pick(K.wall || BASE.wall), [cw, ch] = WALL_SIZE[kind] || [0.4, 0.5];
     const t = r.range(0.35 + cw / 2, L - 0.35 - cw / 2), y = kind === 'clock' ? r.range(2.15, Math.min(2.5, H - 0.4)) : r.range(1.45, 1.75);
@@ -371,7 +444,7 @@ export function roomDetail(plan, o = {}) {
     const d = kind === 'clock' || kind === 'frame' || kind === 'cert' || kind === 'board' ? 0.03 : 0.006, p = wv(w, t, d / 2 + 0.003), ry = wallToRoom(room, w, t, 0).ry;
     crd.card(pick(r, kind), cw, ch, d, p[0], y, p[2], ry); k++;
   }
-  return finishGroup(`detail:${plan.type}:${plan.seed}`, dec, crd);
+  return finishGroup(`detail:${plan.type}:${plan.seed}`, dec, crd, near, low ? NEAR_LOW : NEAR);
 }
 
 // ---------- a hand-built building's detail (the town hall, kits/townhall.js): from its declared room boxes, doors and use
