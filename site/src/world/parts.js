@@ -27,7 +27,7 @@ const MATS = new Map(), MATS_SET = new Set();
 const NOVCOL = typeof location !== 'undefined' && /[?&]nobatch/.test(location.search);   // ?nobatch: A/B the bake against one material per colour
 // a shared toon material: same colour + finish = same program and uniforms (don't use for walls that cut away)
 export function tmat(color, o = {}) {
-  const k = `${color}|${o.mat || ''}|${o.matAxis || 'x'}|${o.matScale || 1}|${o.unlit ? 1 : 0}|${o.map ? o.map.uuid : ''}|${o.shade ?? 0.5}${o.room ? '|room' : ''}`;
+  const k = `${color}|${o.mat || ''}|${o.matAxis || 'x'}|${o.matScale || 1}|${o.unlit ? 1 : 0}|${o.map ? o.map.uuid : ''}|${o.shade ?? 0.5}${o.room ? '|room' + o.room : ''}`;
   let m = MATS.get(k);
   if (!m) { m = toon(color, o); m.userData.key = k; MATS.set(k, m); MATS_SET.add(m); }
   return m;

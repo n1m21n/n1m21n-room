@@ -236,8 +236,10 @@ function streetLeaf(g, w, h, F, inner, pull) {
 // the glass: lit at night, a fake room behind it (plan 20 T8: the view goes on into one of our own rooms, picked by the
 // room behind this window and the window's seed); by day the curtain or the sky's colour
 function pane(b, h, f, w, hh, z, col) {
-  if (!h.lit || h.core) return at(box(w, hh, 0.02, h.lit ? '#F7D774' : col, { ink: false, unlit: true }), 0, h.y0 + hh / 2, z);
-  const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`))); m.position.z = z + 0.011; return m;
+  // plan 20 T8: a lit window shows its room lamp-lit; by day a bare window (no curtain) shows it dim behind the sky's glint
+  const mode = h.core ? 0 : h.lit ? 1 : !h.night && !h.curtain ? 2 : 0;
+  if (!mode) return at(box(w, hh, 0.02, h.lit ? '#F7D774' : col, { ink: false, unlit: true }), 0, h.y0 + hh / 2, z);
+  const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`)), mode); m.position.z = z + 0.011; return m;
 }
 function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;
@@ -523,7 +525,7 @@ export function buildBuilding(b, opts = {}) {
     // skin on every side; slab band between floors (brutalist: a projecting slab edge all round)
     if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, finish(F.kind, F.trim, F.trim, F.seed + 1));
     for (const s of ['N', 'E', 'S', 'W']) {
-      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, night, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
       if (f <= 2 && !cut) for (const h of hs) if (h.lit && h.kind !== 'shop') {
         const p = sd.P((h.t0 + h.t1) / 2, 1.2), a = wl[s] ||= { x: 0, y: 0, z: 0, n: 0 };
         a.x += p.x; a.z += p.z; a.y += y + (h.y0 + h.y1) / 2; a.n++;

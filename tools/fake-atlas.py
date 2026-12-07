@@ -1,5 +1,5 @@
 """Plan 20 T8: the fake-room atlas, 8 x 4 cells of 256 x 192, from the lab's straight-in stills (tests/lab-stills.mjs --fake=1).
-  python3 tools/fake-atlas.py      -> site/public/world/fake-rooms.webp; the cell order is FAKE_CELLS in site/src/world/fakerooms.js"""
+  python3 tools/fake-atlas.py      -> site/public/world/fake-rooms.webp (and -low.webp, half size); the cell order is FAKE_CELLS in site/src/world/fakerooms.js"""
 import os
 from PIL import Image
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -13,3 +13,5 @@ for t, n in CELLS:
         A.paste(im, ((i % N) * CW, (i // N) * CH)); i += 1
 out = os.path.join(ROOT, 'site/public/world/fake-rooms.webp'); os.makedirs(os.path.dirname(out), exist_ok=True)
 A.save(out, 'WEBP', quality=82); print(out, i, 'cells', os.path.getsize(out) // 1024, 'KB')
+# plan 20 T10: the tablet tier's half-size copy (1024 x 384)
+low = out.replace('.webp', '-low.webp'); A.resize((A.width // 2, A.height // 2), Image.LANCZOS).save(low, 'WEBP', quality=80); print(low, os.path.getsize(low) // 1024, 'KB')

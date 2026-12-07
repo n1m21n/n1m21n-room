@@ -376,7 +376,10 @@ export const toonFrag = /* glsl */`
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uRoom > 0.5) uv = roomUV(vUv, vW, vN);
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
-    if (uRoom > 0.5) base = base * vec3(1.28, 1.1, 0.78) + vec3(0.05, 0.03, 0.0);   // lamp-lit at night, warm
+    if (uRoom > 1.5) {                                // by day (room 2): the room dim behind the glass, the sky on it at a slant
+      float fr = 0.25 + 0.6 * pow(1.0 - abs(dot(normalize(vW - cameraPosition), normalize(vN))), 2.0);
+      base = mix(base * vec3(0.5, 0.54, 0.62), vec3(0.81, 0.89, 0.97), fr);
+    } else if (uRoom > 0.5) base = base * vec3(1.28, 1.1, 0.78) + vec3(0.05, 0.03, 0.0);   // lamp-lit at night, warm
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
     if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base, vW), 1.0); return; }
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
@@ -476,7 +479,7 @@ export function toon(color, { room = false, map = null, unlit = false, shade = 0
     uniforms: {
       ...shared,
       uColor: { value: new THREE.Color(color || '#ffffff') },
-      uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uUnlit: { value: unlit ? 1 : 0 }, uShadeAmt: { value: shade }, uRoom: { value: room ? 1 : 0 },
+      uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uUnlit: { value: unlit ? 1 : 0 }, uShadeAmt: { value: shade }, uRoom: { value: room === true ? 1 : +room || 0 },
       uRestUV: { value: restUV ? 1 : 0 }, uRestScale: { value: new THREE.Vector2(...(restUV || [1, 1])) },
       uCut: { value: 0 },
       uMat: { value: MATS[mat] || 0 }, uMatAxis: { value: 'xyz'.indexOf(matAxis) }, uMatScale: { value: matScale }, uMatAmt: { value: matAmt },

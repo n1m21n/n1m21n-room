@@ -336,3 +336,34 @@ What each later kit still needs when its buildings are built (Wave 4) is only it
 |---|---|---|
 | A–G (all of Wave 4) | the 63 kinds of P1–P8 | 63 of 63 |
 | A new room kind added later | — | needs a `DETAIL` entry; `detail-check.mjs` fails a kind that has none |
+
+### Gap pass, 2026-12-07 (what the plan asked for and D0–D4 left out)
+
+An audit of sections 3–4 against the code found these gaps. Each row is closed, or says why it stays open.
+
+| Gap | Plan section | Now |
+|---|---|---|
+| Small windows (under ~0.8 m) showed a slice of wall | T8 limits | Closed. The pane picture zooms in (up to 2.5×) so a small window shows a room, not a wall colour |
+| Unlit windows by day were flat glass | T8 | Closed. Day panes show the room dim behind a sky sheen (fresnel), same atlas, no new draw calls. Night: lit panes as D3, unlit and curtained stay flat |
+| The tablet tier loaded the full atlas | T10 | Closed. `fake-rooms-low.webp` (half size, 71 KB) on `DETAIL_TIER.low` |
+| No traces of people (L3) | 2 · L3 | Closed. Coat on a peg by the door, chappals inside the door (prayer rooms nearly always), a broom in a free corner. Tables per room group in `TRACE` |
+| Newspapers | 4 | Closed. On staff tables, kiosk counters, reading tables |
+| Kit A story items | 4 · kit A | Closed: token display (counter hall), SILENCE board and newspaper rods (reading room, stacks), framed photo and desk pennant (officer desk), ashtray (office desks). The pennant is a made-up town pennant, not a real flag |
+| Era ranges per kit (old vs new stock in one room) | 4 | Open. Needs the owner's call on which eras each kit shows; the finish system can take it later as one more seed axis |
+| Lamp pools on floors under desk lamps | T6 | Open. Baked vertex light (T6) has no per-lamp pools yet; it needs a second bake pass, measured against the frame gate first |
+| Council chamber room kind | 4 · kit A | Open. A new room kind is a new feature: shown to the owner first |
+| Ladder (stacks), queue rope (counter hall), label strips (shelves) | 4 | Open. Small; next pass |
+
+Checks for the new pieces, in `detail-check.mjs`: a floor trace must not sit under furniture feet or in a door's
+approach; a standing trace (broom) must touch two walls and be on free floor. Result: 0 fails across all 63 kinds × 4 seeds.
+
+| Check | Budget | Result |
+|---|---|---|
+| Street at 10:00, 17:00, 21:00 console errors | 0 | 0 (17 pane meshes: day mode by day, lit mode at night) |
+| `detail-check.mjs` (63 kinds × 4 seeds) | 0 fails | 0; max 15 calls, 1620 tris per room |
+| Pack tests P1–P8 | pass | all ALL OK |
+| Low tier, detail on vs off (`interiors-browser.mjs`, 5 runs, median) | ≤ +0.5 ms | foyer +0.03 ms, school −0.01 ms |
+| Low tier, worst build slice | ≤ 4 ms | 3.9 ms |
+
+Sheets: `build-cache/review/sheets/detail-gap-rooms.png` (six kinds × 4 seeds), `detail-gap-panes.png` (a day pane at
+10:00, a lit pane at 21:00).

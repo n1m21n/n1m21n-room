@@ -24,6 +24,7 @@ export const CELL = {
   notice: [22, 23, 24, 25, 26, 27], calendar: [28, 29], clock: [30], plate: [31], token: [32], board: [33], frame: [34, 35, 36],
   cert: [37, 38], map: [39], carton: [40, 41], mug: [42, 43], phone: [44], register: [45, 46], pens: [47], switch: [48], chart: [49, 50],
   steel: [51], tea: [52], ceramic: [53], bakelite: [54], wood: [55],   // plain surfaces for the near props (T3)
+  coat: [56], chappal: [57], broom: [58], newspaper: [59], silence: [60], photo: [61], pennant: [62], rod: [63],   // traces (L3) and story (L5)
 };
 const INKC = '#14101E', PAPER = ['#F4EFE0', '#EDE6D2', '#F8F5EC', '#E9E1C8'], BRIGHT = ['#C8402E', '#2E5E8C', '#E0A42E', '#3E7A52', '#7A3E6E', '#D9743A', '#1F3A5A'];
 const lines = (g, r, x0, y0, w, h, n, col = 'rgba(20,16,30,0.55)', lw = 3) => {
@@ -155,6 +156,44 @@ const DRAW = {
   wood(g, r) {                                      // a stamp's handle
     g.fillStyle = '#8A5A32'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(60,34,16,0.5)'; g.lineWidth = 2;
     for (let i = 0; i < 9; i++) { g.beginPath(); const y = r.range(0, 128); g.moveTo(0, y); g.bezierCurveTo(40, y + r.jitter(10), 90, y + r.jitter(10), 128, y); g.stroke(); }
+  },
+  coat(g, r) {                                      // a coat on a peg, front: shoulders, lapels, a pocket
+    const c = r.pick(['#3A3A48', '#5E4128', '#2E3E5A', '#6A6A5E', '#7A2E2E']);
+    g.fillStyle = '#5E4128'; g.fillRect(58, 0, 12, 10);
+    g.fillStyle = c; g.beginPath(); g.moveTo(64, 8); g.lineTo(104, 22); g.lineTo(116, 124); g.lineTo(12, 124); g.lineTo(24, 22); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(20,16,30,0.45)'; g.beginPath(); g.moveTo(64, 10); g.lineTo(52, 60); g.lineTo(64, 124); g.lineTo(76, 60); g.closePath(); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(24, 24, 6, 96); g.fillStyle = 'rgba(20,16,30,0.4)'; g.fillRect(80, 84, 22, 4);
+  },
+  chappal(g, r) {                                   // a rubber chappal from above: sole and a V strap (v runs heel to toe)
+    g.fillStyle = r.pick(['#2E5E8C', '#5E4128', '#C8402E', '#3A3A48']); g.beginPath(); g.ellipse(64, 64, 30, 60, 0, 0, 7); g.fill();
+    g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.ellipse(64, 64, 24, 54, 0, 0, 7); g.fill();
+    g.strokeStyle = r.pick(['#E8E2D0', '#3E7A52', '#1F3A5A']); g.lineWidth = 7; g.beginPath(); g.moveTo(38, 70); g.lineTo(64, 26); g.lineTo(90, 70); g.stroke();
+  },
+  broom(g, r) {                                     // a grass broom: straw with a cloth band
+    g.fillStyle = '#C9A85A'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(94,65,40,0.55)'; g.lineWidth = 2;
+    for (let i = 0; i < 26; i++) { const x = r.range(0, 128); g.beginPath(); g.moveTo(x, 0); g.lineTo(x + r.jitter(6), 128); g.stroke(); }
+    g.fillStyle = r.pick(['#C8402E', '#2E5E8C', '#3E7A52']); g.fillRect(0, 96, 128, 14);
+  },
+  newspaper(g, r) {                                 // a newspaper page: a masthead, a picture, columns
+    g.fillStyle = '#E6E2D6'; g.fillRect(0, 0, 128, 128); g.fillStyle = INKC; g.fillRect(8, 6, 112, 14);
+    g.fillStyle = '#8A8A86'; g.fillRect(8, 26, 54, 40);
+    for (let c = 0; c < 3; c++) lines(g, r, 8 + (c > 0 ? 58 : 0) + (c > 1 ? 28 : 0), c ? 26 : 70, c ? 24 : 54, c ? 96 : 52, c ? 14 : 8, 'rgba(20,16,30,0.5)', 2);
+  },
+  silence(g) {                                      // a "SILENCE" board
+    g.fillStyle = '#F4EFE0'; g.fillRect(0, 34, 128, 60); g.strokeStyle = '#C8402E'; g.lineWidth = 6; g.strokeRect(4, 38, 120, 52);
+    g.fillStyle = '#C8402E'; g.font = 'bold 24px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText('SILENCE', 64, 65);
+  },
+  photo(g, r) {                                     // a small family photo: a sky, two people
+    g.fillStyle = '#F2EEE4'; g.fillRect(4, 16, 120, 96); g.fillStyle = r.pick(['#BFD6E2', '#D9C48E', '#C9B8A0']); g.fillRect(12, 24, 104, 80);
+    g.fillStyle = '#3E5A3A'; g.fillRect(12, 84, 104, 20);
+    for (const x of [48, 80]) { g.fillStyle = r.pick(BRIGHT); g.fillRect(x - 10, 56, 20, 40); g.fillStyle = '#8C5A3C'; g.beginPath(); g.arc(x, 48, 8, 0, 7); g.fill(); }
+  },
+  pennant(g) {                                      // the town's desk pennant: maroon with a gold disc (no real flag)
+    g.fillStyle = '#7A2E3E'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#E0A42E'; g.beginPath(); g.arc(64, 64, 26, 0, 7); g.fill();
+    g.fillStyle = '#7A2E3E'; g.beginPath(); g.arc(64, 64, 14, 0, 7); g.fill();
+  },
+  rod(g, r) {                                       // a newspaper hung on a reading-room rod
+    DRAW.newspaper(g, r); g.fillStyle = '#5E4128'; g.fillRect(0, 0, 128, 10); g.fillStyle = 'rgba(20,16,30,0.35)'; g.fillRect(0, 10, 128, 3);
   },
   chart(g, r) {                                     // a bar chart on a sheet
     g.fillStyle = '#F8F5EC'; g.fillRect(0, 0, 128, 128); g.fillStyle = INKC; g.fillRect(16, 10, 2, 104); g.fillRect(16, 112, 104, 2);
@@ -321,17 +360,23 @@ const PROPS = {
   jug:     (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.05, 0.065, 0.19, 8), x, y + 0.095, z); return 0.065; },
   tiffin:  (ps, x, y, z) => { for (let i = 0; i < 3; i++) ps.geo(CELL.steel[0], cyl(0.065, 0.065, 0.05, 8), x, y + 0.025 + i * 0.052, z); ps.geo(CELL.steel[0], new THREE.TorusGeometry(0.035, 0.005, 3, 6, Math.PI), x, y + 0.154, z); return 0.07; },
   bottle:  (ps, x, y, z) => { ps.geo(CELL.tea[0], cyl(0.025, 0.028, 0.11, 6), x, y + 0.055, z); ps.geo(CELL.bakelite[0], cyl(0.012, 0.012, 0.02, 5), x, y + 0.12, z); return 0.03; },
+  ashtray: (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.055, 0.045, 0.022, 10), x, y + 0.011, z); return 0.06; },
+  flag:    (ps, x, y, z, ry) => {                                                                                    // a desk pennant on a little pole
+    ps.geo(CELL.wood[0], cyl(0.035, 0.04, 0.015, 8), x, y + 0.0075, z); ps.geo(CELL.steel[0], cyl(0.004, 0.004, 0.18, 4), x, y + 0.105, z);
+    const c = Math.cos(ry), s = Math.sin(ry); ps.geo(CELL.pennant[0], new THREE.BoxGeometry(0.12, 0.075, 0.003), x + 0.06 * c, y + 0.155, z - 0.06 * s, ry);
+    return 0.05;
+  },
   bell:    (ps, x, y, z) => { ps.geo(CELL.steel[0], new THREE.SphereGeometry(0.04, 8, 3, 0, Math.PI * 2, 0, Math.PI / 2), x, y, z); ps.geo(CELL.steel[0], cyl(0.006, 0.006, 0.02, 5), x, y + 0.045, z); return 0.045; },
 };
 // what lies on each kind of top (T2 cards, T3 props): the furniture's own top, not its pulled-out chairs (bw x bd)
 const P_DESK = ['papers', 'papers', 'files', 'register', 'pens'];
 const TOPS = {
-  office_desk:     { cards: P_DESK, props: ['tea', 'stamp', 'phone', 'tumbler', 'specs'] },
-  officer_desk:    { cards: P_DESK, props: ['bell', 'tea', 'phone', 'stamp', 'specs'], plate: true },
+  office_desk:     { cards: P_DESK, props: ['tea', 'stamp', 'phone', 'tumbler', 'specs', 'ashtray'] },
+  officer_desk:    { cards: [...P_DESK, 'photo'], props: ['bell', 'tea', 'phone', 'stamp', 'specs', 'flag'], plate: true },
   issue_desk:      { cards: ['register', 'register', 'papers', 'pens'], props: ['stamp', 'tea', 'bell', 'specs'] },
   teacher_table:   { cards: ['register', 'papers', 'pens'], props: ['tumbler', 'cup', 'specs'] },
-  staff_table:     { cards: ['papers', 'files', 'register'], props: ['tea', 'cup', 'tea', 'tiffin'] },
-  reading_table:   { cards: ['papers', 'papers', 'register'], props: ['tumbler', 'specs'] },
+  staff_table:     { cards: ['papers', 'files', 'register', 'newspaper'], props: ['tea', 'cup', 'tea', 'tiffin'] },
+  reading_table:   { cards: ['newspaper', 'newspaper', 'papers', 'register'], props: ['tumbler', 'specs'] },
   desk:            { cards: ['papers', 'pens', 'files'], props: ['cup', 'tumbler'] },
   doctor_desk:     { cards: ['papers', 'register', 'pens'], props: ['stamp', 'tumbler', 'bottle'] },
   control_desk:    { cards: ['register', 'papers'], props: ['tea', 'phone'] },
@@ -348,18 +393,18 @@ const TOPS = {
   reception_desk:  { cards: ['register', 'pens'], props: ['bell', 'phone'] },
   cash_counter:    { cards: ['register'], props: ['bell', 'tumbler'] },
   serving_counter: { cards: [], props: ['thali', 'jug', 'tumbler'] },
-  kiosk_counter:   { cards: ['papers'], props: ['tea'] },
+  kiosk_counter:   { cards: ['papers', 'newspaper'], props: ['tea'] },
 };
 export const DETAIL = {
-  counter_hall: { wall: ['notice', 'notice', 'board', 'calendar', 'clock', 'poster', 'notice'], n: [3, 5], track: ['counter_grille'], damp: 0.7, grime: 1.2 },
+  counter_hall: { wall: ['notice', 'notice', 'board', 'calendar', 'clock', 'poster', 'token'], n: [3, 5], track: ['counter_grille'], damp: 0.7, grime: 1.2 },
   office:       { wall: ['calendar', 'notice', 'chart', 'clock', 'frame', 'notice'], n: [2, 4], track: ['office_desk'], damp: 0.5, grime: 1 },
   cabin:        { wall: ['frame', 'cert', 'calendar', 'clock', 'map'], n: [2, 3], track: ['officer_desk'], damp: 0.3, grime: 0.7 },
   records:      { wall: ['notice', 'calendar', 'switch'], n: [1, 2], track: ['records_rack'], damp: 0.8, grime: 1.3 },
   waiting:      { wall: ['poster', 'notice', 'clock', 'notice', 'poster'], n: [2, 4], track: ['water_cooler', 'bench_steel'], damp: 0.6, grime: 1.2 },
   toilet:       { wall: ['notice'], n: [0, 1], track: [], damp: 0.9, grime: 1.4 },
   store:        { wall: ['notice'], n: [0, 1], track: ['store_rack'], damp: 0.8, grime: 1.3 },
-  reading_room: { wall: ['poster', 'clock', 'notice', 'map', 'frame'], n: [2, 4], track: ['issue_desk', 'reading_table'], damp: 0.4, grime: 0.9 },
-  stacks:       { wall: ['notice', 'clock'], n: [1, 2], track: ['issue_desk'], damp: 0.5, grime: 1 },
+  reading_room: { wall: ['silence', 'rod', 'rod', 'clock', 'notice', 'map'], n: [2, 5], track: ['issue_desk', 'reading_table'], damp: 0.4, grime: 0.9 },
+  stacks:       { wall: ['silence', 'notice', 'clock'], n: [1, 2], track: ['issue_desk'], damp: 0.5, grime: 1 },
   classroom:    { wall: ['chart', 'map', 'poster', 'clock', 'calendar'], n: [2, 4], track: ['teacher_table'], damp: 0.5, grime: 1.1 },
   staff_room:   { wall: ['notice', 'calendar', 'clock', 'chart'], n: [2, 3], track: ['staff_table'], damp: 0.4, grime: 0.9 },
   // homes (the house kit)
@@ -423,9 +468,21 @@ export const DETAIL = {
   glasshouse:   { wall: [], n: [0, 0], track: ['plant_bench'], damp: 1, grime: 1.2 },
   bandstand:    { wall: [], n: [0, 0], track: [], damp: 0.6, grime: 1 },
 };
+// traces of people (L3), chance per room: a coat on a peg, chappals left inside the door, a broom in a corner
+const TRACE_BASE = { coat: 0.25, chappals: 0.15, broom: 0.3 };
+const OFFICE_T = { coat: 0.55, chappals: 0, broom: 0.3 }, HOME_T = { coat: 0.3, chappals: 0.6, broom: 0.45 }, FAITH_T = { coat: 0, chappals: 0.95, broom: 0.4 };
+const WORK_T = { coat: 0.4, chappals: 0.1, broom: 0.55 }, NONE_T = { coat: 0, chappals: 0, broom: 0 };
+export const TRACE = {
+  counter_hall: OFFICE_T, office: OFFICE_T, cabin: { coat: 0.7, chappals: 0, broom: 0 }, records: { coat: 0.2, chappals: 0, broom: 0.5 }, staff_room: OFFICE_T,
+  judge_chamber: { coat: 0.8, chappals: 0, broom: 0 }, consult_room: { coat: 0.6, chappals: 0, broom: 0.1 }, control_room: OFFICE_T, weighbridge: OFFICE_T, guard_room: WORK_T,
+  bedroom: HOME_T, living: HOME_T, kitchen: { coat: 0, chappals: 0.3, broom: 0.6 }, study: HOME_T, hall: HOME_T, guest_room: { coat: 0.4, chappals: 0.5, broom: 0 }, dormitory: HOME_T,
+  sanctum: FAITH_T, prayer_hall: FAITH_T, langar: FAITH_T, chapel: { coat: 0, chappals: 0.3, broom: 0.3 }, ablution: { coat: 0, chappals: 0.6, broom: 0.3 },
+  workshop: WORK_T, garage_bay: WORK_T, shed: WORK_T, stall: WORK_T, store: WORK_T, plant_room: WORK_T, machine_hall: WORK_T, big_kitchen: WORK_T, mess_hall: WORK_T,
+  operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, chappals: 0, broom: 0.4 },
+};
 const BASE = { wall: ['poster', 'calendar', 'frame', 'clock', 'notice'], n: [1, 3], track: [], damp: 0.35, grime: 0.8 };
 // sizes of wall things (w, h) in metres
-const WALL_SIZE = { notice: [0.3, 0.42], poster: [0.5, 0.7], calendar: [0.36, 0.5], clock: [0.32, 0.32], board: [0.45, 0.35], frame: [0.6, 0.45], cert: [0.42, 0.32], map: [0.8, 0.8], chart: [0.5, 0.5], switch: [0.22, 0.14], token: [0.5, 0.3] };
+const WALL_SIZE = { silence: [0.5, 0.24], rod: [0.42, 0.62], notice: [0.3, 0.42], poster: [0.5, 0.7], calendar: [0.36, 0.5], clock: [0.32, 0.32], board: [0.45, 0.35], frame: [0.6, 0.45], cert: [0.42, 0.32], map: [0.8, 0.8], chart: [0.5, 0.5], switch: [0.22, 0.14], token: [0.5, 0.3] };
 const DARK = [0.38, 0.36, 0.5], GRIME = [0.52, 0.47, 0.46], DAMP = [0.66, 0.6, 0.42], TRACK = [0.78, 0.76, 0.82];
 
 // a planned room's detail (kits/rooms.js planRoom -> kits/build.js buildRoom): o.cut the walls cut away (dollhouse)
@@ -517,7 +574,7 @@ export function roomDetail(plan, o = {}) {
       const kind = r.pick(TP.cards);
       if (kind === 'files') { const h = r.range(0.05, 0.16), q = spot(0.36, 0.27); if (!q) continue; const p = P(...q); crd.card(pick(r, 'files'), 0.34, h, 0.25, p[0], it.h + h / 2, p[1], it.ry + r.jitter(0.15)); }
       else if (kind === 'pens') { const q = spot(0.1, 0.1); if (!q) continue; const p = P(...q); crd.card(CELL.pens[0], 0.08, 0.11, 0.08, p[0], it.h + 0.055, p[1], it.ry); }
-      else { const [w, d, t] = kind === 'register' ? [0.42, 0.3, 0.025] : [0.24, 0.31, 0.012 + r.range(0, 0.02)];
+      else { const [w, d, t] = kind === 'register' ? [0.42, 0.3, 0.025] : kind === 'newspaper' ? [0.42, 0.3, 0.006] : kind === 'photo' ? [0.15, 0.11, 0.004] : [0.24, 0.31, 0.012 + r.range(0, 0.02)];
         const q = spot(w, d); if (!q) continue; const p = P(...q); crd.card(pick(r, kind), w, d, t, p[0], it.h + t / 2, p[1], it.ry + r.jitter(0.2), true); }
     }
   }
@@ -534,6 +591,43 @@ export function roomDetail(plan, o = {}) {
     walls.placed.push([w, t, y, cw]);
     const d = kind === 'clock' || kind === 'frame' || kind === 'cert' || kind === 'board' ? 0.03 : 0.006, p = wv(w, t, d / 2 + 0.003), ry = wallToRoom(room, w, t, 0).ry;
     crd.card(pick(r, kind), cw, ch, d, p[0], y, p[2], ry); k++;
+  }
+  // traces of people (L3): a coat on a peg by a door, chappals left just inside one, a broom stood in a free corner.
+  // Flat or hung, never on a use point or its approach, never under furniture: nothing collides (phys 'none')
+  const T = TRACE[plan.type] ?? TRACE_BASE, doorsIn = room.openings.filter(op => op.kind === 'door' && !cut.has(op.wall));
+  const freeAt = (x, z, m) => Math.abs(x) < room.W / 2 - 0.05 && Math.abs(z) < room.D / 2 - 0.05 && !plan.items.some(it => it.foot && !it.hung && x > it.foot[0] - m && x < it.foot[2] + m && z > it.foot[1] - m && z < it.foot[3] + m)
+    && !plan.items.some(it => (it.approach || []).some(([ax, az]) => Math.hypot(ax - x, az - z) < 0.5));
+  const wallOk = (w, t, y, cw, ch) => {
+    const L = wallLen(room, w); if (t - cw / 2 < 0.25 || t + cw / 2 > L - 0.25) return false;
+    const clear = (t0, t1, pad) => t + cw / 2 + pad < t0 || t - cw / 2 - pad > t1;
+    if (!room.openings.filter(op => op.wall === w).every(op => clear(op.t0, op.t1, 0.12) || y - ch / 2 > op.y1 + 0.1)) return false;
+    if (!plan.items.filter(it => it.wall === w && it.t != null).every(it => clear(it.t - (it.w || 0.5) / 2, it.t + (it.w || 0.5) / 2, 0.1) || (!it.hung && it.h < y - ch / 2 - 0.1) || (it.hung && it.y != null && (it.y > y + ch / 2 + 0.05 || it.y + (it.h || 0) < y - ch / 2 - 0.05)))) return false;
+    return !(walls.placed || []).some(([pw, pt, py, pc]) => pw === w && Math.abs(pt - t) < (pc + cw) / 2 + 0.12 && Math.abs(py - y) < 0.8);
+  };
+  if (doorsIn.length && r.chance(T.coat ?? 0)) {                                     // a coat on a peg, the hinge side of a door
+    const op = r.pick(doorsIn);
+    for (const t of [op.t0 - 0.45, op.t1 + 0.6]) if (wallOk(op.wall, t, 1.5, 0.42, 0.8)) {
+      const p = wv(op.wall, t, 0.03), ry = wallToRoom(room, op.wall, t, 0).ry; (walls.placed ||= []).push([op.wall, t, 1.5, 0.42]);
+      crd.card(CELL.coat[0], 0.42, 0.8, 0.05, p[0], 1.5, p[2], ry); break;
+    }
+  }
+  if (doorsIn.length && r.chance(T.chappals ?? 0)) {                                 // a pair of chappals left inside a door
+    const op = r.pick(doorsIn), L = wallLen(room, op.wall);
+    for (const t of [op.t0 - 0.35, op.t1 + 0.35, (op.t0 + op.t1) / 2 + 0.25]) {
+      if (t < 0.3 || t > L - 0.3) continue;
+      const [x, , z] = wv(op.wall, t, 0.3); if (!freeAt(x, z, 0.25)) continue;
+      const ry = wallToRoom(room, op.wall, t, 0).ry + r.jitter(0.5), c = Math.cos(ry), sn = Math.sin(ry);
+      for (const k of [-1, 1]) crd.card(CELL.chappal[0], 0.1, 0.26, 0.018, x + k * 0.07 * c + r.jitter(0.02), 0.009, z - k * 0.07 * sn + r.jitter(0.02), ry + r.jitter(0.25), true);
+      break;
+    }
+  }
+  if (r.chance(T.broom ?? 0)) {                                                      // a grass broom stood in a free corner, leaning in
+    const cs = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([sx, sz]) => [sx * (room.W / 2 - 0.14), sz * (room.D / 2 - 0.14), sx, sz]).filter(([x, z]) => freeAt(x, z, 0.12)
+      && !room.openings.some(op => op.kind === 'door' && Math.hypot(...((p) => [p.x - x, p.z - z])(wallToRoom(room, op.wall, (op.t0 + op.t1) / 2, 0))) < (op.t1 - op.t0) / 2 + 0.7));
+    if (cs.length) {
+      const [x, z, sx, sz] = r.pick(cs), g = new THREE.ConeGeometry(0.075, 0.95, 7, 1, true); g.rotateZ(0.16); g.rotateY(Math.atan2(sz, -sx));
+      crd.geo(CELL.broom[0], g, x, 0.475, z);
+    }
   }
   return finishGroup(`detail:${plan.type}:${plan.seed}`, dec, crd, near, low ? NEAR_LOW : NEAR);
 }

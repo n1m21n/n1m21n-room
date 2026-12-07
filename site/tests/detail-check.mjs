@@ -52,9 +52,18 @@ const restsOn = (b, items, up = 0.03) => items.some(it => {
   const lx = cx * c - cz * s, lz = cx * s + cz * c;
   return Math.abs(lx) <= (it.bw ?? it.w) / 2 + 0.01 && Math.abs(lz) <= (it.bd ?? it.d) / 2 + 0.01;
 });
-function placement(name, gs, items) {
+// a trace on the floor (L3: chappals): flat, off every piece of furniture and every approach point
+const floorFree = (b, items) => !items.some(it => it.foot && !it.hung && b[3] > it.foot[0] && b[0] < it.foot[2] && b[5] > it.foot[1] && b[2] < it.foot[3])
+  && !items.some(it => (it.approach || []).some(([ax, az]) => Math.hypot(ax - (b[0] + b[3]) / 2, az - (b[2] + b[5]) / 2) < 0.4));
+function placement(name, gs, items, room) {
   for (const g of gs) for (const b of g.userData.cardBoxes || []) {
     const [x0, y0, z0, x1, y1, z1] = b, thin = Math.min(x1 - x0, z1 - z0);
+    if (room && y0 < 0.01 && y1 <= 0.03) { if (items && !floorFree(b, items)) fail(`${name}: a floor trace at ${b.join(',')} is under furniture or on a use point`); continue; }
+    if (room && y0 < 0.01 && y1 < 1.1 && x1 - x0 < 0.4 && z1 - z0 < 0.4) {                 // a broom stood in a corner
+      if (Math.min(room.W / 2 - Math.abs(x0), room.W / 2 - Math.abs(x1)) > 0.12 || Math.min(room.D / 2 - Math.abs(z0), room.D / 2 - Math.abs(z1)) > 0.12) fail(`${name}: a standing trace at ${b.join(',')} is not in a corner`);
+      else if (items && !floorFree([x0 + 0.06, y0, z0 + 0.06, x1 - 0.06, y1, z1 - 0.06], items)) fail(`${name}: a standing trace at ${b.join(',')} is under furniture or on a use point`);
+      continue;
+    }
     const onTop = y0 >= 0.6 && y0 <= 1.1 || y0 >= 1.35 && y0 <= 1.65, hung = y0 >= 1.0 && thin <= 0.061;
     if (!onTop && !hung) fail(`${name}: a card at ${b.join(',')} is neither on a desk nor hung flat`);
     else if (items && !hung && y0 <= 1.1 && !restsOn(b, items)) fail(`${name}: a card at ${b.join(',')} rests on no table top`);
@@ -85,7 +94,7 @@ for (const type of ROOM_TYPES) {
     const a = buildRoom(plan), b = buildRoom(planRoom(type, seed)), da = details(a), db = details(b);
     if (!da.length) { fail(`${type} ${seed}: no detail group`); continue; }
     if (hash(meshesOf(da)) !== hash(meshesOf(db))) fail(`${type} ${seed}: the same seed gave different detail`);
-    const bu = budget(`${type} ${seed}`, da); placement(`${type} ${seed}`, da, plan.items);
+    const bu = budget(`${type} ${seed}`, da); placement(`${type} ${seed}`, da, plan.items, plan.room);
     rec.calls = Math.max(rec.calls, bu.calls); rec.tris = Math.max(rec.tris, bu.tris);
     for (const g of da) { rec.decals = Math.max(rec.decals, g.userData.counts.decals); rec.cards = Math.max(rec.cards, g.userData.counts.cards); }
     if (seed <= 2) {                                                        // collision: the bake's boxes with and without detail
