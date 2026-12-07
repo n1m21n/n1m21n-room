@@ -12,6 +12,7 @@ import { orderRooms } from './rooms_order.js';
 import { tradeRooms } from './rooms_trade.js';
 import { faithRooms } from './rooms_faith.js';
 import { worksRooms } from './rooms_works.js';
+import { playRooms } from './rooms_play.js';
 
 const q = v => Math.round(v * 20) / 20;
 // a furniture request: sampled size + the kit's rules
@@ -171,6 +172,7 @@ Object.assign(ROOMS, orderRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, tradeRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, faithRooms({ req, dress, fixtures }));        // room pack P6, faith (sanctum, prayer hall, ablution, langar, pyre shelter, chapel, washing pens)
 Object.assign(ROOMS, worksRooms({ req, dress, fixtures }));        // room pack P7, works (garage bay, control room, plant room, machine hall, platform, weighbridge)
+Object.assign(ROOMS, playRooms({ req, dress, fixtures }));         // room pack P8, play (sports hall, gym, pool, changing room, auditorium, projection room, pavilion, kiosk, glasshouse, bandstand)
         // room pack P5, trade (stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant)        // room pack P4, order (lock-up, courtroom, judge's chamber, armoury, guard room)
         // room pack P3, care (consult room, ward, pharmacy, theatre, sample lab, dormitory, mess, kitchen)   // room pack P2, learning (classroom, staff room, lab, workshop, reading room, stacks, creche)   // room pack P1, public (counter hall, office, cabin, records, waiting, toilet, store)
 export const ROOM_TYPES = Object.keys(ROOMS);

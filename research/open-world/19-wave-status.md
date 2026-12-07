@@ -71,8 +71,20 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
     `objects/pack-p7-works.md`.
   - Proof: 60 seeds x 6 kinds ALL OK; P1-P6 still ALL OK; acoustics ALL OK. Sheet `build-cache/review/packs/pack-p7.jpg`.
   - Also: the P6 drying lines now stand the right way up (sheet re-rendered).
-- **Next: P8 Play** (sports hall, gym, pool, changing room, auditorium, projection room, pavilion, kiosk, glasshouse,
-  bandstand), same recipe.
+- **P8 Play DONE**: sports hall, gym, pool, changing room, auditorium (flat hall / raked hall / cinema by seed),
+  projection room, pavilion, kiosk, glasshouse, bandstand.
+  - Files: `kits/furniture_play.js` (20 pieces), `kits/rooms_play.js`, 10 spaces in `spaces.js`, `tests/pack-p8.mjs`,
+    card `objects/pack-p8-play.md`.
+  - Proof: 60 seeds x 10 kinds ALL OK; P1-P7 still ALL OK; acoustics ALL OK. Sheet `build-cache/review/packs/pack-p8.jpg`.
+  - Sheet notes: the sports hall net is thin at sheet scale; the bandstand is a square room with an open front (no
+    octagon yet; the park kit can give it its own shell).
+- **Wave 3 (room packs) is complete: 57 room kinds across P1-P8.**
+- **Next: Wave 4 kits** (doc 19 section 9: 4a kit A on library, council, post office; 4b kit F and kit E; 4c kits
+  B, D, G, C). Each kit needs the owner's yes. Also owed: sound-list.md.
+- **Detail pass (owner, 2026-12-07)**: the owner wants AAA-level detail inside every building, using tricks so frame
+  rate does not drop. To plan before kits: see the reply in the session; candidates are baked texture detail instead of
+  meshes, instanced clutter, decal/atlas props, per-room LOD (full only for the room you are in), and the existing
+  interiors streaming (30 m build, 60 m free, max 3 live).
 - Town hall review (pillars 3/13/14/16) still waits on a reviewer; gate 39/51.
 
 ## Earlier (2026-12-06, one session working the waves in order)

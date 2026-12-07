@@ -238,6 +238,47 @@ export const SPACES = [
     room: { w: 3.75, d: 3.5, h: 3.2, floor: 'concrete', ceiling: 'softboard', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.2 * 1.5 * 1.5 }, { mat: 'open', area: 0.9 * 2.1 }],
       extra: [{ mat: 'furniture', area: 3, on: 'concrete' }, { mat: 'shelves', area: 2, on: 'concrete' }, { mat: 'people', area: 1, on: 'concrete' }] } },
+  // ---- room pack P8, play (research/open-world/objects/pack-p8-play.md): one space per kind at its middle size
+  { name: 'sports_hall', target: [1.2, 2.2], ref: 'a school or club sports hall: hard walls, a wooden floor, a high roof; halls run 1.5-2 s untreated (absorption tables)',
+    room: { w: 15, d: 21.5, h: 8, floor: 'wood_floor', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 3 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'perforated', area: 220 }],   // acoustic board on the upper walls, as sports halls are built now
+      extra: [{ mat: 'people', area: 10, on: 'wood_floor' }, { mat: 'furniture', area: 4, on: 'wood_floor' }] } },
+  { name: 'gym', target: [0.5, 1.1], ref: 'a small gym: rubber mats, a mirror wall, equipment (absorption tables)',
+    room: { w: 8, d: 6.5, h: 3.7, floor: 'concrete', ceiling: 'softboard', walls0: 'plaster',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 1.5 + 4 }, { mat: 'open', area: 1.0 * 2.1 }],   // the windows and the mirror
+      extra: [{ mat: 'carpet', area: 8, on: 'concrete' }, { mat: 'furniture', area: 8, on: 'concrete' }, { mat: 'people', area: 3, on: 'concrete' }] } },   // the mats (as carpet)
+  { name: 'pool', target: [1.5, 3.0], ref: 'an indoor pool: water and tile everywhere; natatoria run 2-3 s (absorption tables)',
+    room: { w: 15, d: 23, h: 6, floor: 'tile', ceiling: 'plaster', walls0: 'tile',
+      walls: [{ mat: 'glass', area: 1.5 * 1.9 * 3 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'perforated', area: 170 }],   // the pool hall's acoustic ceiling panels
+      extra: [{ mat: 'water', area: 170, on: 'tile' }, { mat: 'people', area: 8, on: 'tile' }] } },
+  { name: 'changing_room', target: [0.5, 1.3], ref: 'a tiled changing room: tile, steel lockers, wet benches (absorption tables)',
+    room: { w: 5.5, d: 5, h: 3.2, floor: 'tile', ceiling: 'plaster', walls0: 'tile',
+      walls: [{ mat: 'glass', area: 1.2 * 0.6 }, { mat: 'open', area: 1.0 * 2.1 }, { mat: 'perforated', area: 9 }],
+      extra: [{ mat: 'furniture', area: 6, on: 'tile' }, { mat: 'cloth_light', area: 3, on: 'tile' }, { mat: 'people', area: 2, on: 'tile' }] } },
+  { name: 'auditorium', target: [0.9, 1.6], ref: 'a town auditorium or cinema: upholstered seats, curtains, a stage (NRC CBD-92: speech and drama 0.9-1.4 s)',
+    room: { w: 15, d: 20, h: 7, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 1.5 * 2.1 * 2 }, { mat: 'curtain', area: 70 }, { mat: 'wood_panel', area: 30 }, { mat: 'perforated', area: 60 }],
+      extra: [{ mat: 'seats_empty', area: 200, on: 'terrazzo' }] } },   // the house, empty: the worst case
+  { name: 'projection_room', target: [0.3, 0.8], ref: 'a small projection box: hard walls, the machines and the cans',
+    room: { w: 4, d: 3.25, h: 3.2, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 0.9 * 2.1 }, { mat: 'glass', area: 0.4 * 0.3 * 2 }, { mat: 'perforated', area: 8 }],   // the ports; the box is lined against the machines' noise
+      extra: [{ mat: 'furniture', area: 3, on: 'concrete' }, { mat: 'shelves', area: 2, on: 'concrete' }] } },
+  { name: 'pavilion', target: [0.3, 0.9], ref: 'a cricket pavilion open on its field side: the sound leaves through the front',
+    room: { w: 11, d: 5, h: 3.7, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 10.6 * 2.6 }],
+      extra: [{ mat: 'furniture', area: 5, on: 'concrete' }, { mat: 'people', area: 8, on: 'concrete' }] } },
+  { name: 'kiosk', target: [0.2, 0.7], ref: 'a ticket or snack booth open on its front',
+    room: { w: 3, d: 3, h: 3.1, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 2.6 * 2.4 }],
+      extra: [{ mat: 'furniture', area: 2, on: 'concrete' }, { mat: 'people', area: 1, on: 'concrete' }] } },
+  { name: 'glasshouse', target: [0.6, 1.6], ref: 'a park glasshouse: glass all round over soil and pots, plants breaking the sound up (absorption tables)',
+    room: { w: 9, d: 7, h: 4.1, floor: 'concrete', ceiling: 'glass', walls0: 'glass',
+      walls: [{ mat: 'open', area: 1.2 * 2.1 }, { mat: 'open', area: 9 * 0.4 }],   // the door and the roof vents
+      extra: [{ mat: 'soil', area: 10, on: 'concrete' }, { mat: 'grass', area: 12, on: 'concrete' }, { mat: 'furniture', area: 6, on: 'concrete' }] } },   // the soil of the pots; the leaves (as grass)
+  { name: 'bandstand', target: [0.2, 0.8], ref: 'a park bandstand open on its front and sides above the rail',
+    room: { w: 7.5, d: 7.5, h: 4.0, floor: 'terrazzo', ceiling: 'tin_roof', walls0: 'plaster',
+      walls: [{ mat: 'open', area: 7.1 * 3.0 }, { mat: 'open', area: 7.5 * 2.0 * 2 }],
+      extra: [{ mat: 'people', area: 6, on: 'terrazzo' }, { mat: 'furniture', area: 3, on: 'terrazzo' }] } },
   // ---- lots (the defaults; lot interiors are solved from their own size by roomFor())
   // Korean apartments (2015): furnished living rooms 0.48 s, bedrooms 0.44 s, unfurnished 1.11 s; ISO's 0.5 s. A
   // town home with a cement or mosaic floor and fewer soft things sits between furnished and bare.
