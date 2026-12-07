@@ -514,6 +514,7 @@ const S3 = makeSolids();                               // every solid part near 
 hoursSolids(S3, () => H.pos);                           // plan 21 B3: a shut building's doorway locks (hoursfx.js)
 // the body against the boxes (plan 11 P1.2): solids3d.js bodyPush, run at every sub-step of walkStep (plan 21 B5)
 const { STEP_UP, R: BODY_R, HEAD: HEAD_Y } = BODY, WALK_NY = 0.7, _push = { x: 0, z: 0 };
+const RIDE_CLEAR = 0.28;                               // plan 22 R1: a wheel rolls over a kerb, not a step or a plinth
 function footGround(x, z, from) {                      // the ground under one foot: groundAt or his floor, or a box top
   const base = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3);
   return h && h.n[1] >= WALK_NY ? Math.max(base, h.y) : base;
@@ -825,6 +826,13 @@ function dismount() {
   ride = null; R.rest(); audio.fx('mount');
 }
 const _gripL = new THREE.Vector3(), _gripR = new THREE.Vector3(), _footL = new THREE.Vector3(), _footR = new THREE.Vector3();
+// how far into the box world a ride is (its circles at 80%: the push leaves it just touching), plan 22 R1
+const _last = new THREE.Vector3();
+function rideDepth(p, fwd, ends, feet, r) {
+  let d = 0;
+  for (const o of ends) if (S3.pushFlat(p.x + fwd.x * o, p.z + fwd.z * o, feet + RIDE_CLEAR, feet + 1.5, r * 0.8, _push)) d += Math.hypot(_push.x, _push.z);
+  return d;
+}
 function driveStep(dt) {
   const L0 = ride.live, g = L0.g;
   let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
@@ -841,12 +849,33 @@ function driveStep(dt) {
   ride.steer += (want - ride.steer) * Math.min(1, dt * 6);
   ride.h += ride.v / L0.wb * Math.tan(ride.steer) * dt;
   const fwd = new THREE.Vector3(Math.sin(ride.h), 0, Math.cos(ride.h));
-  const p = g.position.clone().addScaledVector(fwd, ride.v * dt);
-  // collision: a circle at the middle and (cars) one at each end
-  const sol = solidsNear(p.x, p.z);
-  let hit = collide(p, L0.radius, sol);
-  if (L0.ride === 'car') for (const k of [-1, 1]) { const e = p.clone().addScaledVector(fwd, k * L0.len * 0.32); if (collide(e, L0.radius, sol)) { p.add(e.sub(p.clone().addScaledVector(fwd, k * L0.len * 0.32))); hit = true; } }
-  if (hit && Math.abs(ride.v) > 3) { audio.fx('bump'); ride.v *= -0.25; } else if (hit) ride.v *= 0.6;
+  // plan 22 R1: the same world walking meets (the 2D street solids and the box world S3), in sub-steps of at most 15 cm
+  // so no speed or frame hitch skips a wall (tests/play/ride-walls.mjs). A circle at the middle and (cars) one at each
+  // end; a step that still leaves the ride in something is not taken. Head-on it bounces, glancing it slides.
+  const p = g.position.clone(), feet = g.position.y, travel = ride.v * dt, nSub = Math.max(1, Math.ceil(Math.abs(travel) / 0.15));
+  const ends = L0.ride === 'car' ? [0, -L0.len * 0.32, L0.len * 0.32] : [0], push = new THREE.Vector3();
+  let hit = false;
+  for (let k = 0; k < nSub; k++) {
+    const lx = p.x, lz = p.z; p.addScaledVector(fwd, travel / nSub);
+    let left = false;
+    for (let it = 0; it < 3; it++) {
+      let moved = false;
+      for (const o of ends) {
+        const e = p.clone().addScaledVector(fwd, o), e0 = e.clone();
+        collide(e, L0.radius, solidsNear(e.x, e.z));
+        if (S3.pushFlat(e.x, e.z, feet + RIDE_CLEAR, feet + 1.5, L0.radius, _push)) { e.x += _push.x; e.z += _push.z; }
+        if (e.distanceToSquared(e0) > 1e-8) { push.add(e.sub(e0)); p.add(e); moved = true; }
+      }
+      if (!moved) break;
+      hit = true; left = it === 2;
+    }
+    if (left && rideDepth(p, fwd, ends, feet, L0.radius) > rideDepth(_last.set(lx, 0, lz), fwd, ends, feet, L0.radius) + 1e-3) { p.x = lx; p.z = lz; break; }   // deeper in: not taken (a ride already touching can still back out)
+  }
+  if (hit) {
+    const n = push.lengthSq() > 1e-8 ? push.normalize() : fwd.clone().negate(), head = -fwd.dot(n) * Math.sign(ride.v || 1);
+    if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
+    else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
+  }
   // the sea stops wheels
   if (groundAt(WORLD, p.x, p.z) < SEA_Y + 0.05) { p.copy(g.position); ride.v = 0; }
   p.y = groundAt(WORLD, p.x, p.z);
@@ -1592,6 +1621,13 @@ const world = window.world = {
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
+  // plan 22 R6 play gates (tests/play): a ride of this kind under him, facing h; unride takes it away whatever its speed
+  rideHere(kind, h = H.yaw, seed = 7) {
+    if (ride) this.unride();
+    const live = buildVehicle(planVehicle(seed, { kind })); live.g.position.set(H.pos.x, groundAt(WORLD, H.pos.x, H.pos.z), H.pos.z); live.g.rotation.y = h; scene.add(live.g);
+    loose.push({ live }); mount({ l: loose.at(-1) }); return ride.live;
+  },
+  unride() { if (!ride) return; const g = ride.live.g; scene.remove(g); scene.add(hero); hero.visible = true; hero.position.copy(g.position); hero.rotation.set(0, ride.h, 0); ride = null; R.rest(); },
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d && !d.shut) enter(d, 0); return !!d && !d.shut; },
   stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
   seat: () => nearestSeat(), sit: () => { const st = nearestSeat(); if (st) sitDown(st); return st; }, standUp,   // plan 11 P1.5 tests

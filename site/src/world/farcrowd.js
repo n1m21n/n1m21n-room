@@ -68,7 +68,7 @@ export function farItems(roads, ks, hx, hz, t, { walker, car, skip = () => false
 const COLS = ['#C0392B', '#2E6DA4', '#E0B03A', '#F2EFE6', '#3B7D4F', '#8E5BA8', '#D96C3D', '#1F2A3A', '#E7C9A0', '#B03A6A'];
 const CARCOL = ['#E8E4DA', '#B8B4AC', '#2B2D33', '#A3362E', '#2F5D8C', '#F0C23A', '#3E6B48'];
 export function makeFarCrowd(THREE, shared) {
-  const vert = `attribute vec3 instanceColor; varying vec3 vC; varying vec3 vN; varying vec3 vW; varying float vY;
+  const vert = `varying vec3 vC; varying vec3 vN; varying vec3 vW; varying float vY;
     void main(){ vec4 w = modelMatrix * instanceMatrix * vec4(position, 1.0); vW = w.xyz; vY = position.y;
       vN = normalize(mat3(modelMatrix * instanceMatrix) * normal); vC = instanceColor; gl_Position = projectionMatrix * viewMatrix * w; }`;
   const frag = (low) => `uniform float uHaze; uniform float uHazeNear; uniform float uHazeFar; uniform vec3 uCam; uniform vec4 uAir; uniform float uAirKeep; uniform vec3 uHazeCol;
