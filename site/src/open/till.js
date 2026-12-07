@@ -33,44 +33,84 @@ export const FEES = {
   'municipal council': [G('token', 'a token for the counter', 0, { gives: ['token'], why: 'fees' }), G('cert', 'a birth certificate', 5, { needs: ['token'], takes: ['token'], gives: ['certificate'], why: 'fees' })],
   bank: [G('token', 'a token for the counter', 0, { gives: ['token'], why: 'bank' })],
 };
+// plan 21 B2: the rest of kit A's counters (world/kits/public.js): a bill, a call, a fine, a fee, a gift
+Object.assign(FEES, {
+  'utility offices': [G('power', 'pay the electricity bill', 9, { why: 'bills' }), G('water', 'pay the water bill', 4, { why: 'bills' }),
+    G('connect', 'apply for a connection', 6, { gives: ['certificate'], why: 'fees' })],
+  'telephone exchange': [G('local', 'a local call', 1, { why: 'calls' }), G('trunk', 'a trunk call, three minutes', 6, { why: 'calls' }),
+    G('bill', 'pay the phone bill', 8, { why: 'bills' })],
+  'health centre': [G('opd', 'an OPD token', 1, { gives: ['token'], why: 'health' }), G('see', 'see the doctor', 2, { needs: ['token'], takes: ['token'], gives: ['prescription'], why: 'health' }),
+    G('jab', 'a vaccination', 0, { why: 'health' })],
+  'nursing home': [G('see', 'see the doctor', 12, { gives: ['prescription'], why: 'health' }), G('visit', 'a visitor\'s pass', 0, { gives: ['token'], why: 'health' })],
+  'vet clinic': [G('see', 'the vet looks at a dog', 5, { gives: ['prescription'], why: 'health' }), G('jab', 'a rabies jab', 3, { why: 'health' })],
+  'police station': [G('fir', 'a copy of an FIR', 2, { gives: ['certificate'], why: 'fees' }), G('verify', 'a character certificate', 5, { gives: ['certificate'], why: 'fees' }),
+    G('fine', 'a traffic fine', 10, { why: 'fines' })],
+  'police outpost': [G('fine', 'a traffic fine', 10, { why: 'fines' })],
+  'court and sub-jail': [G('stamp', 'court fee stamps', 3, { gives: ['stamp'], why: 'fees' }), G('copy', 'a certified copy of an order', 4, { gives: ['certificate'], why: 'fees' }),
+    G('fine', 'pay a fine', 25, { why: 'fines' })],
+  'old age home': [G('give', 'a gift for the kitchen', 5, { why: 'gifts' })],
+  orphanage: [G('give', 'a gift for the children', 5, { why: 'gifts' })],
+  "women's hostel": [G('room', 'a bed for the night', 6, { why: 'rent' })],
+  'office block': [G('pass', 'a visitor\'s pass', 0, { gives: ['token'], why: 'fees' })],
+});
 FEES['town hall'] = FEES['municipal council'];
+// odd jobs: a negative price is a wage; the town (T.pool, or the payee) pays him an hour's casual rate
+const JOB = (id, label, wage) => G(id, label, -wage, { why: 'wages' });
+FEES['post office'].push(JOB('sort', 'sort the evening mail, an hour', 3));
+FEES.library.push(JOB('shelve', 'shelve the returns, an hour', 2));
+FEES['municipal council'].push(JOB('survey', 'count a ward for the survey, a morning', 8));
+
 // the town hall's ticket window: tonight's show, and a pass for the term's recitals
 FEES['town hall tickets'] = [G('ticket', "a ticket for tonight's show", 4, { gives: ['ticket'], why: 'tickets' }), G('pass', "a season pass", 20, { gives: ['ticket'], why: 'tickets' })];
 
-export function priceList(type, seed = 0) {
+// level: the town's price level (priceLevel), 1 at the first look
+export function priceList(type, seed = 0, level = 1) {
   const r = rng(childSeed(seed >>> 0, `till/${type}`));
-  return (FEES[type] || []).map(g => ({ ...g, price: g.price ? Math.max(1, Math.round(g.price * r.range(0.85, 1.15))) : 0 }));
+  return (FEES[type] || []).map(g => ({ ...g, price: g.price ? Math.sign(g.price) * Math.max(1, Math.round(Math.abs(g.price) * r.range(0.85, 1.15) * level)) : 0 }));
+}
+// prices move with the ledger: the town's mean wage (social/town.js pays it each year) over the mean wage the first time a
+// till asked, in steps of 5%, held to 0.5-2. No town: 1
+export function priceLevel(T) {
+  const w = (T?.people || []).filter(p => p.died == null && p.left == null && p.inc > 0 && p.occ !== 'retired');
+  if (!w.length) return 1;
+  const m = w.reduce((s, p) => s + p.inc, 0) / w.length;
+  T.priceBase ??= m;
+  return Math.min(2, Math.max(0.5, Math.round(m / T.priceBase * 20) / 20));
 }
 
 const lab = id => DOCS[id]?.label || id;
 // T: the town (social/town.js), pay: its pay(); facility: { id, type, name?, since? }; payee: a business, else T.pool
 export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' } }) {
-  const goods = priceList(facility.type, seed ^ hash32(String(facility.id ?? facility.type)));
+  const s0 = seed ^ hash32(String(facility.id ?? facility.type));
+  let lv = null, list = [];
+  const fresh = () => { const l = priceLevel(T); if (l !== lv) { lv = l; list = priceList(facility.type, s0, l); } return list; };
   const to = payee || T?.pool || 'ext:town';
   const money = n => `${n} ${n === 1 ? currency.one : currency.many}`;
   const till = {
-    goods, facility, money,
+    get goods() { return fresh(); }, get level() { fresh(); return lv; }, facility, money,
     quote(k) {
-      const g = goods[k]; if (!g) return { ok: false, why: 'none', say: 'We don\'t do that here.' };
-      const miss = [...g.needs, ...g.takes].filter((id, i, a) => (satchel.have(id) || 0) < a.filter(x => x === id).length);
+      const g = fresh()[k]; if (!g) return { ok: false, why: 'none', say: 'We don\'t do that here.' };
+      const miss = [...g.takes, ...g.needs.filter(id => !g.takes.includes(id))].filter((id, i, a) => (satchel.have(id) || 0) < a.filter(x => x === id).length);
       if (miss.length) return { ok: false, why: 'item', say: `You need ${miss.map(id => `a ${lab(id)}`).join(' and ')} for that.`, missing: miss };
-      if (wallet.get() < g.price) return { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
+      if (g.price > 0 && wallet.get() < g.price) return { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
       return { ok: true };
     },
     ring(k) {
       const q = till.quote(k); if (!q.ok) return q;
-      const g = goods[k];
+      const g = list[k];
       if (g.price > 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, 'ext:visitor', to, g.price, g.why); }
+      else if (g.price < 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, to, 'ext:visitor', -g.price, g.why); }   // a job: the town pays him
       for (const id of g.takes) satchel.remove(id, 1);
       for (const id of g.gives) satchel.add(id, 1);
       const gave = [...g.gives]; if (g.price > 0) { satchel.add('receipt', 1); gave.push('receipt'); }
       const said = g.gives.length ? `Here's your ${g.gives.map(lab).join(' and ')}` : g.takes.length ? `I'll take the ${g.takes.map(lab).join(' and ')}` : 'There you are';
+      if (g.price < 0) return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, say: `Good work. Here's ${money(-g.price)}.` };
       return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, say: g.price ? `${said}. That's ${money(g.price)}.` : `${said}.` };
     },
     // for ui.shop(): the counter in the shop card's words
     card(line = '', clerk = { name: 'the clerk', given: 'clerk' }) {
       return { name: facility.name || facility.type, who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
-        items: goods.map(g => ({ label: g.label, price: g.price ? money(g.price) : 'free', short: wallet.get() < g.price })), purse: money(wallet.get()), bag: satchel.total() };
+        items: fresh().map(g => ({ label: g.label, price: g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: wallet.get() < g.price })), purse: money(wallet.get()), bag: satchel.total() };
     },
   };
   return till;
