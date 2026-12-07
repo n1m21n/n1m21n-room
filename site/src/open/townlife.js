@@ -12,6 +12,7 @@ import { rng, childSeed } from '../world/seed.js';
 import { lineD } from '../world/townplan.js';
 import { stepLane, driverOf } from '../world/traffic.js';
 import { spawnPeople } from '../world/pedestrians.js';
+import { lanes } from '../world/roadspec.js';
 
 const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
 // cars per 100 m per direction, and walkers per 100 m (both walks together)
@@ -46,7 +47,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, low = fal
     }
     return best;
   }
-  const lanesOf = R => R.w >= 14 ? [R.w / 2 * 0.2, R.w / 2 * 0.5] : [R.w / 4];
+  const lanesOf = lanes;                                          // roadspec: either side of the median on a divided road
 
   function open(k, hx, hz) {
     const R = roads[k], h = project(R, hx, hz); arc(R);
