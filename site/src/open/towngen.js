@@ -47,11 +47,34 @@ export function floorUse(g, fac) {
       out.push({ ...u, x: p.x, y: p.y, z: p.z, face: oy + (u.face || 0), facility: fac }); } });
   return out;
 }
+// plan 21 B4: the entry floor as S5's frame (world/occupancy.js frameOf): its rooms as boxes in the floor's frame, the
+// stair core as one more, and a portal for every door between them (a door on an outside wall is to the street), so
+// staff and visitors walk in from the street door and round the walls, not through them
+export function floorFrame(g, b, k) {
+  const rooms = [], portals = [], y0 = k * (b.FH || FH), y1 = y0 + (b.FH || FH), list = [];
+  for (const ug of g.children) for (const rg of ug.children) { const m = rg.userData.room; if (!m?.rect) continue;
+    const ox = ug.position.x, oz = ug.position.z, r = m.rect, space = `${m.type}:${list.length}`;
+    list.push({ m, ox, oz, space }); rooms.push({ space, kind: m.type, box: [ox + r.x0, y0, oz + r.z0, ox + r.x1, y1, oz + r.z1] }); }
+  for (const c of b.cols || []) if (c.type === 'core') rooms.push({ space: `core:${rooms.length}`, kind: 'stair', box: [c.x0, y0, b.z0, c.x1, y1, b.z1] });
+  const inside = (x, z) => rooms.find(q => x > q.box[0] && x < q.box[3] && z > q.box[2] && z < q.box[5]);
+  const seen = new Set();
+  for (const { m, ox, oz, space } of list) for (const o of m.openings || []) {
+    if (o.kind !== 'door') continue; const r = m.rect, t = (o.t0 + o.t1) / 2;
+    const [x, z, nx, nz] = o.wall === 'S' ? [r.x0 + t, r.z1, 0, 1] : o.wall === 'N' ? [r.x0 + t, r.z0, 0, -1] : o.wall === 'E' ? [r.x1, r.z0 + t, 1, 0] : [r.x0, r.z0 + t, -1, 0];
+    const wx = ox + x, wz = oz + z, other = inside(wx + nx * 0.45, wz + nz * 0.45);
+    const to = other && other.space !== space ? other.space : (k === 0 && (o.street || (m.outside || []).includes(o.wall)) ? 'street' : null);
+    if (!to) continue; const id = [space, to].sort().join('|') + '@' + wx.toFixed(1) + ',' + wz.toFixed(1); if (seen.has(id)) continue; seen.add(id);
+    portals.push({ a: space, b: to, at: [wx, y0 + 1.2, wz], w: o.t1 - o.t0 });
+  }
+  return { rooms, portals };
+}
 function* publicInsideSteps(b, f, fac) {
   const g = yield* floorInsideSteps(b, f, { detail: false });
-  const use = fac ? floorUse(g, fac) : [];
+  const use = fac ? floorUse(g, fac) : [], frame = fac && f === 0 ? floorFrame(g, b, f) : null;
+  const seats = []; if (frame) g.traverse(o => { for (const u of o.userData?.use || []) if (u.kind === 'sit' && o !== g) { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ kind: 'sit', x: p.x, y: p.y, z: p.z, face: (u.face || 0) }); } });
   const ib = yield* bakeSteps(g);
   if (use.length) { ib.userData.use = use; registerUse(ib); }
+  if (frame) Object.assign(ib.userData, { facility: fac.type, rooms: frame.rooms, portals: frame.portals, occUses: [...use, ...seats] });   // S5 finds it (occupancy_mount.js)
   for (const ug of g.children) for (const rg of ug.children) {
     const m = rg.userData.room; if (!m) continue;
     if (m.W * m.D > 30) yield 'slice';                                // a big room's detail is ~3.5 ms: a slice of its own

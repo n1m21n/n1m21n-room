@@ -44,7 +44,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     const type = b.userData.facility, px = v.x, pz = v.z - dz;
     let f = null, bd = Infinity; for (const q of occ.facs) if (q.type === type) { const d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; f = q; } }
     if (!f) return;
-    const frame = frameOf(b.userData);
+    const frame = frameOf(b.userData, { uses: b.userData.occUses || [] });   // plan 21 B4: a kit A floor hands its use points over
     S.hn = b.userData.house?.length || 0;
     S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed });
     if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }

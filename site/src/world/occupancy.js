@@ -284,7 +284,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     const want = occ.staffIn(f, t, s), have = agents.filter(a => a.role !== 'visitor' && a.role !== 'audience' && a.state !== 'out');
     for (const a of have) if (!want.some(p => p.id === a.mind && p.role === a.role)) { if (a.then !== 'gone') leave(a); }
     for (const p of want) if (!have.some(a => a.mind === p.id && a.role === p.role)) {
-      if (live() >= cap) break;
+      if (live() >= cap - Math.ceil(cap / 4)) break;           // a quarter of the bodies kept for visitors (a 100-desk office block)
       const u = freeUse(['work'], true) || freeUse(null, true) || freeUse(['work'], false);
       const a = mk(p.role, p.id);
       if (u) { u.by = a.id; a.use = u.i; goTo(a, u, 'use'); }
