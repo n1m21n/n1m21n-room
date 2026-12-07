@@ -1,0 +1,126 @@
+// Plan 23 A0: the 10 look review spots, shot day and night from fixed cameras on the fixed seed, so every look change
+// is judged before/after at the same frames. Outdoor spots use the player's own third-person camera (he stands on the
+// spot, the camera behind him); the two indoor spots step into a kit A building like kita-browser does.
+//   node tests/play/look-spots.mjs [--spots=junction,bus] [--tag=base] [--hours=11,21]
+// -> build-cache/review/p23/look/<tag>-<spot>-<day|night>.png + report.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { boot, settle, PLAY_OUT } from './lib.mjs';
+import { arg, run } from '../lib/harness.mjs';
+
+const TAG = arg('tag') || 'base', ONLY = (arg('spots') || '').split(',').filter(Boolean);
+const HOURS = (arg('hours') || '11,21').split(',').map(Number), NAME = h => (h >= 6 && h < 18.5 ? 'day' : 'night');
+
+// each spot: how to find it in the plan (in the page) and where the camera goes
+const SPOTS = [
+  { id: 'junction', how: 'junction' },
+  { id: 'market', how: 'fac', fac: 'covered market', side: 0 },
+  { id: 'bus', how: 'fac', fac: 'bus stand', side: 0 },
+  { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
+  { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
+  { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
+  { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2 },
+  { id: 'corridor', how: 'inside', fac: 'hospital', depth: 9 },
+  { id: 'river', how: 'river' },
+  { id: 'edge', how: 'edge' },
+];
+
+run(async () => {
+  const { page, R, done } = await boot('look-spots', { w: 1280, h: 800, keepCards: false });
+  const out = path.resolve(PLAY_OUT, '../p23/look'); fs.mkdirSync(out, { recursive: true });   // kept across runs: base vs after
+  const spots = SPOTS.filter(s => !ONLY.length || ONLY.includes(s.id));
+  const report = { tag: TAG, spots: {} };
+  for (const S of spots) {
+    // 1. where he stands, which way the camera looks (in the page: the plan, the roads, the river)
+    const at = await page.evaluate(S => {
+      const W = window.world, T = W.town, P = T.plan, dz = T.dz;
+      const near = (x, z, skip = []) => {            // nearest point on a drivable road to (x, z)
+        let b = null;
+        for (const Rd of T.roads) { if (skip.includes(Rd.kind)) continue; const p = Rd.pts;
+          for (let m = 1; m < p.length; m++) { const [ax, az] = p[m - 1], [bx, bz] = p[m], dx = bx - ax, dzz = bz - az, l2 = dx * dx + dzz * dzz || 1, t = Math.max(0, Math.min(1, ((x - ax) * dx + (z - az) * dzz) / l2)), qx = ax + dx * t, qz = az + dzz * t, d = Math.hypot(x - qx, z - qz);
+            if (!b || d < b.d) b = { d, x: qx, z: qz, w: Rd.w, kind: Rd.kind, tx: dx / Math.sqrt(l2), tz: dzz / Math.sqrt(l2) }; } }
+        return b;
+      };
+      const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
+      if (S.how === 'fac' || S.how === 'inside') {
+        const f = P.facilities.find(f => f.name === S.fac); if (!f) return null;
+        const fx = f.x, fz = f.z + dz;
+        if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz };
+        const r = near(fx, fz, ['gali']);
+        // stand on the facility's side of the road, at its edge; S.side slides along the road to look at the wall obliquely
+        const nx = (fx - r.x) / (r.d || 1), nz = (fz - r.z) / (r.d || 1), off = r.w / 2 + 1.5, sl = S.side ? 18 : 0;
+        const x = r.x + nx * off + r.tx * sl, z = r.z + nz * off + r.tz * sl;
+        const tx = S.in ? x + (fx - x) * S.in : fx, tz = S.in ? z + (fz - z) * S.in : fz;
+        return { x, z, yaw: yawTo(x, z, tx, tz), want: S.side ? 6 : 8, pitch: 0.22, what: `${S.fac}, ${r.d.toFixed(0)} m from a ${r.kind}` };
+      }
+      if (S.how === 'pad') {                  // a pad part (pads.js) of the facility: the outermost container, or a wall run
+        const pieces = []; for (const e of T.index.values()) for (const q of e.fac) if (q.name === S.fac && !pieces.includes(q)) pieces.push(q);
+        let best = null;
+        for (const pc of pieces) { const PD = T.padOf(pc); if (!PD) continue; const cx = pc.x, cz = pc.z;
+          for (const q of PD.parts) {
+            const isC = q.t === 'container' || (q.t === 'box' && Math.abs(q.h - 2.55) < 0.01), isW = !!q.wall && q.h > 2;
+            if (S.part === 'container' ? !isC || q.y > 1.5 : !isW) continue;
+            const [x, z] = T.toWorld(pc, q.u, q.v), d = Math.hypot(x - cx, z - cz), len = Math.max(q.w, q.d);
+            const score = S.part === 'wall' ? len - Math.hypot(x - W.H.pos.x, z - W.H.pos.z) * 0.001 : d;
+            if (!best || score > best.score) best = { score, x, z, cx, cz, q, a: pc.a };
+          } }
+        if (!best) return null;
+        const ox = best.x - best.cx, oz = best.z - best.cz, ol = Math.hypot(ox, oz) || 1;
+        if (S.part === 'container') { const x = best.x + ox / ol * 6, z = best.z + oz / ol * 6; return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 7, pitch: 0.3, what: 'outer container' }; }
+        // the wall: stand 3 m outside it, look along it at 35 degrees
+        const along = best.q.w > best.q.d, ca = Math.cos(best.a), sa = Math.sin(best.a);
+        const tu = along ? [ca, sa] : [-sa, ca];                       // the wall's run direction in world (approx.)
+        const x = best.x + ox / ol * 3, z = best.z + oz / ol * 3;
+        return { x, z, yaw: yawTo(x, z, best.x + tu[0] * 14, best.z + tu[1] * 14), want: 5, pitch: 0.18, what: 'compound wall run' };
+      }
+      if (S.how === 'junction') {             // the first through junction of two drivable roads nearest the spawn
+        const h = W.H.pos; let best = null;
+        T.roads.forEach((Rd, k) => { if (['gali', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
+          const c = Rd.cum || []; let m = 1; while (m < Rd.pts.length - 1 && c[m] < q.s) m++; const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (q.s - (c[m - 1] || 0)) / L));
+          const x = ax + (bx - ax) * t, z = az + (bz - az) * t, d = Math.hypot(x - h.x, z - h.z); if (!best || d < best.d) best = { d, x, z, tx: (bx - ax) / L, tz: (bz - az) / L, w: Rd.w, k }; } });
+        if (!best) return null;
+        const back = 14, side = best.w / 2 + 1.2, x = best.x - best.tx * back - best.tz * side, z = best.z - best.tz * back + best.tx * side;
+        return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 6, pitch: 0.2, what: 'junction ' + best.k };
+      }
+      if (S.how === 'river') {                // the river point nearest the town centre, on the bank, looking downstream
+        const L = P.land.river.map(([x, z]) => [x, z + dz]); let b = null;
+        for (let m = 1; m < L.length; m++) for (let s = 0; s <= 20; s++) { const x = L[m - 1][0] + (L[m][0] - L[m - 1][0]) * s / 20, z = L[m - 1][1] + (L[m][1] - L[m - 1][1]) * s / 20, d = Math.hypot(x, z - dz);
+          if (!b || d < b.d) { const l = Math.hypot(L[m][0] - L[m - 1][0], L[m][1] - L[m - 1][1]); b = { d, x, z, tx: (L[m][0] - L[m - 1][0]) / l, tz: (L[m][1] - L[m - 1][1]) / l }; } }
+        const off = P.land.riverW / 2 + 5, x = b.x - b.tz * off, z = b.z + b.tx * off;
+        return { x, z, yaw: yawTo(x, z, x + b.tx * 30 + b.tz * off * 0.6, z + b.tz * 30 - b.tx * off * 0.6), want: 7, pitch: 0.2, what: 'river bank' };
+      }
+      if (S.how === 'edge') {                 // on the spiral's outer end, looking back at the town, camera high
+        const r = P.spiral.R_OUT + 40, a = -0.6, x = Math.cos(a) * r, z = Math.sin(a) * r + dz, n = near(x, z, ['gali']);
+        return { x: n.x, z: n.z, yaw: yawTo(n.x, n.z, 0, dz), want: 26, pitch: 0.38, what: 'town edge' };
+      }
+      return null;
+    }, S);
+    if (!at) { R.fail(S.id, 'no place found'); continue; }
+    report.spots[S.id] = { ...at, shots: [] };
+    if (S.how === 'inside') {
+      // like kita-browser: go to the facility, let its site build, stand S.depth m in from the main door looking in
+      await page.evaluate((x, z) => { const W = window.world; W.teleport(x, z); }, at.cx, at.cz); await settle(page, 600);
+      const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, S.fac);
+      if (!site) { R.fail(S.id, 'no site'); continue; }
+      const place = d => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
+        const p = new THREE.Vector3(dx, 0, dzz).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
+        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
+      await place(4);
+      await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
+      await place(-S.depth);
+      report.spots[S.id].site = site.id;
+    } else {
+      await page.evaluate(a => { const W = window.world; W.teleport(a.x, a.z, a.yaw); W.cam.want = a.want; W.cam.pitch = a.pitch; }, at);
+      await settle(page, 600);
+    }
+    for (const hr of HOURS) {
+      await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
+      const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
+      await page.screenshot({ path: `${out}/${file}` });
+      report.spots[S.id].shots.push(file);
+    }
+    R.ok(S.id, at.what || S.fac);
+  }
+  fs.writeFileSync(`${out}/${TAG}-report.json`, JSON.stringify(report, null, 1));
+  return done();
+});

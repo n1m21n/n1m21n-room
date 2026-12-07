@@ -30,6 +30,7 @@ import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit } from '../world/kits/pads.js';
+import { containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
@@ -211,9 +212,21 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     }
     PADS.set(piece, P); return P;
   }
-  function padMesh(q) {                                     // one part, its base at y 0 in its own frame
+  function padMesh(q, lod = 'full') {                      // one part, its base at y 0 in its own frame
     const g = new THREE.Group(), put = (o, y) => { o.position.y = y; g.add(o); return o; };
-    if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
+    const solidBox = () => { g.boxes = [0, q.y, 0, q.w / 2, 0, 0, 0, q.h / 2, 0, 0, 0, q.d / 2, 0]; };   // one collision box, not the ribs
+    if (q.t === 'container') { const G = containerGeo(lod !== 'full'), ry = (q.along ? 0 : Math.PI / 2) + (q.flip ? Math.PI : 0);
+      put(geoPart(G, q.col, { mat: q.mat, ink: 0.01 }, () => boxHull(ISO20.L + 0.03, ISO20.H, ISO20.W + 0.01)), q.y).rotation.y = ry;
+      if (G.userData.slopes) put(geoPart(G.userData.slopes, ribCol(q.col), { mat: q.mat, ink: false }), q.y).rotation.y = ry;
+      solidBox(); }
+    else if (q.t === 'cwall') {
+      const len = q.along ? q.w : q.d, G = compoundWallGeo(len, q.h), ry = q.along ? 0 : Math.PI / 2;
+      put(geoPart(G.body, q.col, { mat: 'plaster', ink: 0.012 }, () => boxHull(len, q.h, 0.33)), q.y).rotation.y = ry;
+      put(geoPart(G.plinth, plinthCol(q.col), { mat: 'plaster', ink: false }), q.y).rotation.y = ry;
+      put(geoPart(G.coping, '#A9A497', { mat: 'concrete', ink: 0.01 }, () => boxHull(len + 0.02, 0.1, 0.34, 0, q.h / 2 - 0.05, 0)), q.y).rotation.y = ry;
+      solidBox();
+    }
+    else if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
     else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
     else if (q.t === 'cone') put(geoPart(new THREE.ConeGeometry(q.r, q.h, 9), q.col, { mat: q.mat, ink: 0.01 }), q.y);
     else if (q.t === 'block') { const hgt = q.floors * FH + 0.6; put(tiledBox(q.w, hgt, q.d, farMat(q.col), 3, { mat: 'plaster', ink: 0.02 }), hgt / 2); put(box(q.w + 0.2, 0.35, q.d + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), hgt + 0.17); }
@@ -478,7 +491,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (const piece of e.fac) {
       const P = padOf(piece); if (!P) continue;
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
-        solid.add(at(padMesh(q), wx - ox, 0, wz - oz, -piece.a)); }
+        solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); }
       for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
     }
     if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid

@@ -203,9 +203,11 @@ const matGLSL = /* glsl */`
       b = mix(b, r > 0.0 ? lite : dark, abs(r) * 0.45 * k);
       b = mix(b, vec3(0.42, 0.2, 0.08), smoothstep(0.66, 0.82, n3(p * vec3(2.5, 0.5, 2.5))) * 0.7 * uMatAmt);
     } else if (m == 24) {                           // painted steel: chips and edges show bare metal, a little rust
-      float ch = smoothstep(0.84, 0.86, n3(p * 16.0));
-      b = mix(b, vec3(0.36, 0.34, 0.33), ch * k);
-      b = mix(b, vec3(0.4, 0.2, 0.09), ch * smoothstep(0.7, 0.9, n3(p * 40.0)) * 0.6 * k);
+      // plan 23 A2: chips were 1 in 7 texels of pale grey and read as white mould on cars and containers. Real wear is rare,
+      // small and dark (primer, then rust), and the paint around it is dulled: a low-frequency fade, then sparse dark chips
+      b = mix(b, b * 0.86 + vec3(0.02), smoothstep(0.45, 0.75, n3(p * 1.3)) * 0.5 * k);
+      float ch = smoothstep(0.91, 0.93, n3(p * 16.0)) * smoothstep(0.5, 0.7, n3(p * 2.1));
+      b = mix(b, mix(b * 0.45, vec3(0.3, 0.17, 0.09), smoothstep(0.6, 0.85, n3(p * 40.0))), ch * k);
     } else if (m == 25) {                           // water: ripple glints
       b = mix(b, lite * 1.2, ln(n3(p * vec3(1.5, 0.0, 1.5) + uTime * 0.2) * 9.0, 0.05) * 0.5 * k);
     } else if (m == 26) {                           // paper: fibres

@@ -6,7 +6,7 @@
 //
 // Pure data, in the facility's own frame (u along its width w, v along its depth d, the gate side +v when front = 1):
 //   padKit(f, { core, front, seed }) -> { parts, plants, cells }
-//   parts   { t: 'box' | 'cyl' | 'cone' | 'block' | 'gable', u, v, y, w, h, d, r, rot, col, mat, small }
+//   parts   { t: 'box' | 'container' | 'cwall' | 'cyl' | 'cone' | 'block' | 'gable', u, v, y, w, h, d, r, rot, col, mat, small }
 //   plants  { id, u, v, h, seed }    trees (drawn by the plant instancer, world/plantinst.js)
 // small parts (vehicles, graves, gate leaves) are left out at far detail. tests/pad-check.mjs rasterises every pad and
 // checks no stretch of bare ground over PAD.bare m is left.
@@ -14,7 +14,8 @@ import { rng } from '../seed.js';
 
 export const PAD = { wall: 2.2, inset: 3.2, gate: 7, apron: 3, bare: 20, seg: 18 };
 const SHED = ['#B8B2A6', '#9FA8A3', '#C9BFA8', '#A9B4BF', '#BFB3A0'], ROOF = ['#7E8A93', '#8F969A', '#A2573F', '#6F7F8C'];
-const BOXC = ['#C8553D', '#2F6E9E', '#E0A82E', '#3C7A55', '#8A5A9E', '#D97A3A', '#5C6670'];
+// container liveries as they look after years at sea: faded, never brand-new (no logos: generic colours only)
+const BOXC = ['#B0473A', '#2E5F86', '#C98F2E', '#3D6B4F', '#6E7F8C', '#C76A34', '#58616B', '#8C3B33', '#1F4466', '#D2C9B4', '#7A8A5C', '#A55C2E'];
 const WALLC = { education: '#D8CFB6', health: '#E4DED4', safety: '#C9CED6', civic: '#D4D0C6', utility: '#A9A090', market: '#D8C6A0', culture: '#D9CCB8', transport: '#B9B4AA' };
 
 // what fills a pad: [kind, weight] by facility name, then by group
@@ -54,10 +55,11 @@ const G = {
     if (yard) G.trucks(o, r, cu, cv + rd / 2 - 4.6, w * 0.6, 9.2);
   },
   containers(o, r, cu, cv, rw, rd) {
-    const along = rw >= rd, L = 6.1, W = 2.45, n = Math.max(1, Math.floor((along ? rw : rd) * 0.85 / (L + 0.8))), rows = Math.max(1, Math.floor((along ? rd : rw) * 0.8 / (W + 0.6)));
+    const along = rw >= rd, L = 6.058, W = 2.438, n = Math.max(1, Math.floor((along ? rw : rd) * 0.85 / (L + 0.8))), rows = Math.max(1, Math.floor((along ? rd : rw) * 0.8 / (W + 0.6)));
     for (let a = 0; a < n; a++) for (let b = 0; b < rows; b++) {
       const s = (a - (n - 1) / 2) * (L + 0.8), t = (b - (rows - 1) / 2) * (W + 0.6), stack = r.int(1, 3);
-      for (let k = 0; k < stack; k++) o.parts.push({ t: 'box', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 1.3 + k * 2.6, w: along ? L : W, h: 2.55, d: along ? W : L, col: r.pick(BOXC), mat: 'metal' });
+      // plan 23 A2: a real 20 ft box (padparts.js), door end either way, painted steel in the liners' faded colours
+      for (let k = 0; k < stack; k++) o.parts.push({ t: 'container', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 1.2955 + k * 2.591, w: along ? L : W, h: 2.591, d: along ? W : L, along, flip: r.chance(0.5), col: r.pick(BOXC), mat: 'steel' });
     }
   },
   trucks(o, r, cu, cv, rw, rd) {   // parked side by side along the long side, each pointing across it: cargo box, cab
@@ -139,7 +141,7 @@ export function padKit(f, { core = null, front = 1, seed = 1, walls = true } = {
       for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L; const mid0 = L / 2 - PAD.gate / 2, mid1 = L / 2 + PAD.gate / 2;
         const segs = gap ? [[a, Math.min(b, mid0)], [Math.max(a, mid1), b]] : [[a, b]];
         for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
-          o.parts.push({ t: 'box', u, v, y: PAD.wall / 2, w: alongU ? s1 - s0 : 0.25, h: PAD.wall, d: alongU ? 0.25 : s1 - s0, col: o.wallCol, mat: 'plaster', wall: true }); } }
+          o.parts.push({ t: 'cwall', u, v, y: PAD.wall / 2, w: alongU ? s1 - s0 : 0.25, h: PAD.wall, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true }); } }
       if (gap) { const c = L / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
         o.parts.push({ t: 'box', u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 1.0, w: alongU ? PAD.gate / 2 - 0.2 : 0.08, h: 1.8, d: alongU ? 0.08 : PAD.gate / 2 - 0.2, col: '#3E4A52', mat: 'steel', small: true }); } };
