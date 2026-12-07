@@ -122,5 +122,39 @@ All 17 pillars are at 2 or more and the average is at least 2.5, measured, with 
 - Remaining hitches from the old chunk-build step (`townblocks`, up to 104 ms): split it in A2.
 - The `grow` step in pedestrians builds a person in one step of up to 76 ms the first time: split the face step.
 
-## 12 · Next steps
-Owner signs off, then A1 (road builder) starts.
+## 12 · Status (2026-12-07)
+Every step is checked in node only. No browser run has been done (the laptop hangs; each one waits for the owner's OK).
+
+| Block | Branch | Tip | State |
+|---|---|---|---|
+| A | `world/pillars-a` | `87ab86e` | A1–A5 done (road-check, density-check, horizon-probe, jungle-check, pad-check). A6 look review waits for a browser |
+| B | `world/pillars-b` | `073c388` | B1–B6 done (kita-use, kita-till, kita-hours, kita-people, solid-walk, errand). B5's stairs and physics suites wait for a browser |
+| C | `world/pillars-c` | `7cf07c2` | C1–C6 done (civic-face, street-signs, town-map, room-sound, reasons, edge-cases) |
+
+**Branch shape.** pillars-c is built on pillars-b, which is built on `world/integrate`. **Block A is not in either.** A dry merge of pillars-a into pillars-c conflicts in `open/main.js`, `open/towngen.js` and `open/townlife.js`. These have to be resolved by hand, then every gate from A, B and C has to be rerun.
+
+**C6 edge cases** (`tests/edge-cases.mjs`, all green):
+- **Full lot.** Every parking facility is 4 lots × 4 pieces facing the road, with 64 bays per lot and one booth. Cars come from the hour's fill: 256 at 18:30 and 48 at 10:00, none sharing a bay. A full lot refuses a car and lets a scooter in.
+- **Hostel warden.** 7 inner doors at the women's hostel are shut with a warden point. A visitor reaches only the office. The street door stays open.
+- **Blocked in traffic.** A car held by him honks at 4 s and passes round him at 6 s. It is stuck at most 6.8 s, never drives through him, and the minimum gap is about 1.5 m. Tested on foot and on a scooter.
+- **Closed means closed.** 0 of 50 errand ways lead to a shut place. Rushes are dropped outside open spans. The library's after-school rush had fallen on its closed day; that is fixed in `hours.js`.
+- **Night inside.** He hears the closing line once, then the watchman's let-out line. The doorway stays free while he is inside, the watch lamp is on, and the lock shuts after he leaves.
+
+**Scores** are in `build-cache/review/pillars/town.json`, honest and node only. The sum is 32, the average **1.88**, so the gate fails. These are below 2:
+- pillar 3 (Look), waiting for the A6 review;
+- pillar 11 (Collision), waiting for the stairs and physics suites;
+- pillar 16 (References), waiting for the reviewer pass.
+
+To reach 2.5, the browser runs have to happen, and then about ten pillars must go from 2 to 3.
+
+**Known debts:**
+- Occupancy visitors don't collide, so they could pass through the warden doors.
+- Floors above ground have no rooms, so the warden is on floor 0 only.
+- Lot cars are fixed when a chunk is first planned, while `mayPark` reads the live hour.
+- Sign boards have one canvas each.
+
+## 13 · Next steps
+1. With the owner's OK, merge pillars-a into pillars-c, resolve the three files, and rerun every node gate.
+2. With the owner's OK, the browser runs: A6 look, physics and stairs, kita-browser, phone and iPad shots, the room-sound listen.
+3. Rescore from those runs, then raise the pillars still at 2.
+4. With the owner's OK, merge into `world/integrate`.

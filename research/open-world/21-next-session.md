@@ -1,66 +1,50 @@
-# Plan 21: handover for the next session (2026-12-07)
+# Plan 21: handover for the next session (2026-12-07, after C6)
 
-Resume here. The plan is `research/open-world/21-pillar-lift.md`. Done means all 17 pillars at 2 or more and an average of at least 2.5.
+Resume here. The plan is `research/open-world/21-pillar-lift.md`. Section 12 has the status and section 13 the next steps. Done means all 17 pillars at 2 or more and an average of at least 2.5.
 
 ## Where things stand
+All three blocks are done and checked in node. Nothing is merged or pushed. They live in the worktree `~/music videos/n1m21n-room-integrate`.
 
-### Branches
-All three branches are in the worktree `~/music videos/n1m21n-room-integrate`. None are merged into `world/integrate` and none are pushed.
+| Branch | Tip | Contents |
+|---|---|---|
+| `world/pillars-a` | `87ab86e` | A1–A5: roads, density, horizon, jungle, pads. A6 needs a browser |
+| `world/pillars-b` | `073c388` | B1–B6: use points, tills, hours, people, solid walk, errands |
+| `world/pillars-c` | `7cf07c2` | Built on pillars-b. C1–C6: civic face, signs, map, room sound, reasons, edge cases |
 
-| Branch | State |
-|---|---|
-| `world/pillars-a` | Block A: roads, density, horizon, jungle. Done. |
-| `world/pillars-b` | Block B: use points, hours, counters, people, solid walk, errands. Done, tip `073c388`. |
-| `world/pillars-c` | Rebased on pillars-b. C1–C5 done, C6 started. |
+**Block A is not in pillars-c.** The handover before this one said it was carried in through the rebase; that was wrong. A dry merge, `git merge-tree world/pillars-c world/pillars-a`, conflicts in three files:
+- `open/main.js`
+- `open/towngen.js`
+- `open/townlife.js`
 
-### Commits on world/pillars-c
+The townlife conflict is A2's density and junction signals against C6's honk and pass. The towngen conflict is A1's road builder and A5's pads against C6's lots. Resolve both by hand and keep both sides.
 
-| Commit | Step | What it adds | Gate (node only) |
-|---|---|---|---|
-| `59d0d27` | C1 civic face | Name board, band, porch and mark for all 18 kit A types (`world/civicface.js`) | `tests/civic-face.mjs` |
-| `f2609b8` | C2 signs | Road names, junction posts, direction boards, bus stops (`world/streetsigns.js`) | `tests/street-signs.mjs` |
-| `ac92334` | C3 map | Map and minimap from the town plan, road name on the HUD, safe-area insets (`open/townmap.js`) | `tests/town-map.mjs` |
-| `fb5a370` | C4 room sound | Kit A rooms reach the room bus, each solved by its kind, the street blended at the door (rooms.js, spaces.js `roomBase`, main.js `acousticNow` reads `SITES`) | `tests/room-sound.mjs` (18/18) |
-| `c22f5f8` | C5 meaning | A dated rush for every type (events.js `RUSH`, kind 'rush', 2.5x arrivals in occupancy.js), errands for all 18 types, the rush named on the errand's way, `open/reasons.js` | `tests/reasons.mjs` (also updated: `tests/hours.mjs`, 991/991) |
-| next commit | C6, part | `world/parkinglot.js`, not wired yet | none yet |
-
-Every node gate is green on pillars-c:
-- civic-face, street-signs, town-map, room-sound, reasons;
+## Node gates (all green on pillars-c `7cf07c2`)
+- edge-cases, civic-face, street-signs, town-map, room-sound, reasons;
 - kita-till, kita-hours, kita-people, errand;
-- use-queue, solid-walk, hours, occupancy, acoustics.
+- use-queue, solid-walk, hours (991/991), occupancy, acoustics.
 
-## C6 edge cases: what is left
-Each case gets a node check in a new `tests/edge-cases.mjs`. That list is the gate.
+After merging A, also run block A's gates: road-check, density-check, horizon-probe, jungle-check (with `--low` as well) and pad-check.
 
-1. **A full lot.** `world/parkinglot.js` is written and smoke-checked: 68 bays on a 50 x 50 lot, full at the evening peak, 40 free at busy 0.3. Still to wire:
-   - towngen.js, in the facility loop before the generic block (about line 304): when `f.name === 'parking'`, add `buildLot(f)` at `(lx, 0.15, lz)` with `ry`, then `continue`.
-   - towngen `parked(i, j)`: push lot cars from `takenBays(f, round(fillOf(state) * bays))`, using `planVehicle`, ids `lot<id>:<n>`. Add a `lotState(f)` option to `makeTownWorld`. main passes `f => realState({ type: 'parking', name: 'parking', id: f.id }, simMin)`; the default is noon.
-   - main.js `dismount()`: when he is in a car inside a lot (`lotAt(SPIRAL.plan.facilities.filter(f => f.name === 'parking'), x, z)`) and `mayPark` says no, show its line and refuse.
-   - Check: full at 18:30 refuses a car, a scooter is fine, 10:00 has bays free.
-2. **The women's hostel's warden.** In towngen `publicInsideSteps`, for "women's hostel" floor 0, put a shut door panel (a solid box) in each `floorFrame` portal from the entry room into a room whose kind is not office, toilet or waiting. Give it a `use` point: `staffOnly`, with `refuse: "The warden: visitors wait here. Men are not allowed past this door."`. In use.js `checkUse`, add `say: p.refuse || 'Sorry, staff only back here.'`. Check: every inner doorway is blocked and the entry and the street door are not.
-3. **Blocked in traffic.** In world/traffic.js `stepLane`, add a `pass` option:
-   - a car held by an obstacle for 4 s honks (ledger `honks`; audio `fx('horn')` if that exists, else skip);
-   - after 6 s it gets `c.pass = 1.6` (a sideways offset that eases back once it is past the obstacle);
-   - while it is passing, the obstacle does not hold it.
-   
-   townlife.js `place()` adds `c.pass` to `lat`, and passes the ride's width when he rides (`w: ride ? 2.2 : 0.8`, as main.js does). Check: a car is stuck at most 8 s, never drives through him, and min gap > 0.
-4. **Closed means closed.** Already covered by kita-hours (doors locked, counters refuse). Add to the edge list: the errand's way picks an open place, and a rush is never in shut hours (hours.mjs `rush`, already green).
-5. **Night inside.** Already covered: the lock never shuts with him inside (kita-hours). Add a check that when it shuts with him inside, the staff warn him (`closing` from hours.js `stateAt`) and the door lets him out. The lights should go to 'watch', not black.
+## Scores
+The scores are in `build-cache/review/pillars/town.json` (gitignored). The sum is 32 and the average 1.88, so the gate fails. These pillars are at 1 because they wait on a browser:
+- 3 Look: the A6 review;
+- 11 Collision: the stairs and physics suites;
+- 16 References: the reviewer pass.
 
-## After C6
-- **Docs.**
-  - `21-pillar-lift.md`: mark the B and C status, and note that pillars-c is rebased on pillars-b.
-  - `19-wave-status.md`: add plan 21.
-  - `build-cache/review/pillars/town.json`: write the new scores with evidence (pillars 5, 6, 14, 16 and 17 moved).
-- **Merge.** Merge pillars-c into `world/integrate` only with the owner's OK (it carries A and B too, through the rebase). Never push or deploy without an OK.
-- **Browser runs: ask the owner first, because the laptop hangs.**
-  - The A6 look review.
-  - The physics and stairs suites.
-  - `tests/kita-browser.mjs`.
-  - Phone and iPad screenshots of the map, minimap and HUD insets.
-  - A listen to room sound (street → post office counter hall → corridor).
+## Next, each step only with the owner's OK
+1. Merge pillars-a into pillars-c, resolve the three files, and rerun every node gate.
+2. Do the browser runs, one headless Chrome at a time, because the laptop hangs:
+   - the A6 look review;
+   - the physics and stairs suites;
+   - `tests/kita-browser.mjs`;
+   - phone and iPad shots of the map, minimap and HUD;
+   - a room-sound listen.
+3. Rescore, then lift the pillars that are still at 2.
+4. Merge into `world/integrate`. Never push or deploy without an OK.
 
 ## Known debts
-- Each sign board has its own canvas texture, so draw calls rise per chunk. An atlas would fix it if the probe shows a cost.
-- Kit A floors above the ground floor give no rooms (floorFrame is floor 0 only), so upstairs uses the home reverb.
-- The occupancy NPC visitors do not collide, so they would walk through the hostel's warden doors.
+- Occupancy NPC visitors don't collide, so they would walk through the warden doors.
+- Kit A floors above the ground have no rooms, so upstairs gets the home reverb and has no warden.
+- Lot cars are fixed when a chunk is first planned (`planChunk` caches them), while `mayPark` reads the live hour.
+- Each sign board has its own canvas texture.
+- `fx('horn')` picks its sample by his ride, not the car's.

@@ -12,7 +12,16 @@ Plan: `research/open-world/19-building-programme.md`. Quality bar: `17-quality-p
 5. Owner rules: commits authored by n1m21n with no Claude lines; no push, merge to main or deploy without the owner's OK;
    one headless Chrome at a time; no downloads without OK; never touch ~/Infinite/repo.
 
-## Now (2026-12-07): plan 20 detail pass, D0–D4 DONE
+## Now (2026-12-07): plan 21 pillar lift, blocks A, B and C done in node
+- Plan `21-pillar-lift.md`. Section 12 has the status, the C6 write-up and the scores. Handover: `21-next-session.md`.
+- Branches (none merged, none pushed):
+  - `world/pillars-a` `87ab86e` (A1–A5);
+  - `world/pillars-b` `073c388` (B1–B6);
+  - `world/pillars-c` `7cf07c2` (C1–C6, built on pillars-b).
+- **Block A is not in pillars-c.** Merging it conflicts in `open/main.js`, `open/towngen.js` and `open/townlife.js`.
+- Scores: `build-cache/review/pillars/town.json`, node only, average 1.88. The gate fails until the browser runs, which wait for the owner's OK.
+
+## Earlier (2026-12-07): plan 20 detail pass, D0–D4 DONE
 - Plan `20-detail-pass.md`, section 10 has every step's write-up and numbers. Commits on `world/integrate`:
   fa63de2 (D0 tools + town hall), 91c9022 (D1 near props, low tier), 19a2c9b (D2 detail kits for all 63 kinds),
   710ec4d (D3 fake rooms behind lit windows, D4 coverage check).
