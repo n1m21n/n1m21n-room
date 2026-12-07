@@ -289,6 +289,22 @@ export const toonFrag = /* glsl */`
   }
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
+  // plan 20 T8, a fake room behind a lit window (world/fakerooms.js): the pane's uv is metres, u = cell * 16 + 8 + across
+  // the pane from its middle, v = up from the room's floor. The view ray goes on into a 4 x 3 x 4 m box behind the glass;
+  // where it hits is looked up in the cell's straight-in picture (the lab's &fake=1, taken ZC = 2 m outside the opening),
+  // so the room shifts as he walks past
+  uniform float uRoom;
+  vec2 roomUV(vec2 q, vec3 w, vec3 n){
+    float cell = floor(q.x / 16.0); vec2 p = vec2(q.x - cell * 16.0 - 8.0, q.y);
+    vec3 N = normalize(vec3(n.x, 0.0, n.z)), T = vec3(N.z, 0.0, -N.x), v = normalize(w - cameraPosition);
+    vec3 d = vec3(dot(v, T), v.y, max(-dot(v, N), 1e-3));
+    float tx = ((d.x > 0.0 ? 2.0 : -2.0) - p.x) / (abs(d.x) > 1e-4 ? d.x : 1e-4);
+    float ty = ((d.y > 0.0 ? 3.0 : 0.0) - p.y) / (abs(d.y) > 1e-4 ? d.y : 1e-4);
+    float t = min(min(max(tx, 0.0), max(ty, 0.0)), 4.0 / d.z);
+    vec3 h = vec3(p, 0.0) + d * t; float s = 2.0 / (2.0 + h.z);
+    vec2 iu = clamp(vec2(0.5 + 0.25 * h.x * s, 0.5 + (h.y - 1.5) / 3.0 * s), 0.004, 0.996);
+    return vec2((mod(cell, 8.0) + iu.x) / 8.0, 1.0 - (floor(cell / 8.0) + 1.0 - iu.y) / 4.0);
+  }
   // plan 13 bounce: light here (from the probe grid, sampled half a cell out along the normal so a face reads the air in
   // front of it) over light on open ground at this hour. 1 = as before; above 1 near sunlit walls, below in corners
   // plan 13 air (one function for every face, and the sky's own glow): light from the face dies along the ray per channel
@@ -358,7 +374,9 @@ export const toonFrag = /* glsl */`
     vec3 base = uColor;
     vec2 uv = vUv;
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
+    if (uRoom > 0.5) uv = roomUV(vUv, vW, vN);
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
+    if (uRoom > 0.5) base = base * vec3(1.28, 1.1, 0.78) + vec3(0.05, 0.03, 0.0);   // lamp-lit at night, warm
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
     if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base, vW), 1.0); return; }
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
@@ -453,12 +471,12 @@ export const toonFrag = /* glsl */`
 
 // shadeCol: the part's own shadow colour (2D man: skin_sh, pants_sh ...); default the room's indigo
 // mat: a MATS name; matAxis: 'x' | 'y' | 'z' the grain / brush direction in object space; matScale: pattern zoom
-export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1 } = {}) {
+export function toon(color, { room = false, map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1 } = {}) {
   const m = new THREE.ShaderMaterial({
     uniforms: {
       ...shared,
       uColor: { value: new THREE.Color(color || '#ffffff') },
-      uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uUnlit: { value: unlit ? 1 : 0 }, uShadeAmt: { value: shade },
+      uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uUnlit: { value: unlit ? 1 : 0 }, uShadeAmt: { value: shade }, uRoom: { value: room ? 1 : 0 },
       uRestUV: { value: restUV ? 1 : 0 }, uRestScale: { value: new THREE.Vector2(...(restUV || [1, 1])) },
       uCut: { value: 0 },
       uMat: { value: MATS[mat] || 0 }, uMatAxis: { value: 'xyz'.indexOf(matAxis) }, uMatScale: { value: matScale }, uMatAmt: { value: matAmt },

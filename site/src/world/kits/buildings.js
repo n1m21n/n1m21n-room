@@ -16,6 +16,7 @@ import { finish } from '../finishes.js';
 import { planUnit } from './units.js';
 import { buildUnit } from './build.js';
 import { PAL } from '../../textures.js';
+import { fakePane, fakeCell } from '../fakerooms.js';
 
 const T = 0.12, SKIN = 0.05, SLAB = 0.3;
 const q = v => Math.round(v * 10) / 10;
@@ -232,6 +233,12 @@ function streetLeaf(g, w, h, F, inner, pull) {
   lf.add(at(box(w - 0.06, h.y1 - 0.02, 0.06, F.door, { ink: 0.008, mat: 'paint' }), (w - 0.06) / 2, h.y1 / 2, 0));
   if (pull) lf.add(at(box(0.08, 0.3, 0.03, PAL.ink, { mat: 'metal', ink: 0.003 }), w * 0.8 - 0.03, 1.05, 0.05));
 }
+// the glass: lit at night, a fake room behind it (plan 20 T8: the view goes on into one of our own rooms, picked by the
+// room behind this window and the window's seed); by day the curtain or the sky's colour
+function pane(b, h, f, w, hh, z, col) {
+  if (!h.lit || h.core) return at(box(w, hh, 0.02, h.lit ? '#F7D774' : col, { ink: false, unlit: true }), 0, h.y0 + hh / 2, z);
+  const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`))); m.position.z = z + 0.011; return m;
+}
 function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;
   const g = new THREE.Group(), p = sd.P(mid, 0); g.position.set(p.x, y, p.z); g.rotation.y = sd.ry; grp.add(g);
@@ -249,7 +256,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
     g.add(at(box(w + 0.6, 0.15, 0.6, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.3));
     return;
   }
-  if (!inner) g.add(at(box(w, hh, 0.02, h.lit ? '#F7D774' : h.curtain || '#CFE3F7', { ink: false, unlit: true }), 0, h.y0 + hh / 2, -T / 2 - SKIN / 2));
+  if (!inner) g.add(pane(b, h, f, w, hh, -T / 2 - SKIN / 2, h.curtain || '#CFE3F7'));
   for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y0 + hh / 2, 0.08, hh], [w / 2 + 0.04, h.y0 + hh / 2, 0.08, hh]])
     g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
   g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { mat: 'paint', ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
@@ -297,7 +304,7 @@ function brutWindow(g, b, h, F, f, inner) {
   }
   const z = -T / 2 - SKIN / 2;
   if (!inner) {
-    g.add(at(box(w, hh, 0.02, h.lit ? '#F7D774' : h.curtain || '#8FA6B4', { ink: false, unlit: true }), 0, h.y0 + hh / 2, z));
+    g.add(pane(b, h, f, w, hh, z, h.curtain || '#8FA6B4'));
     const fb = 0.05, n = Math.max(0, Math.round(w / 0.9) - 1);
     for (const [x, yy, bw, bh] of [[0, h.y1 - fb / 2, w, fb], [0, h.y0 + fb / 2, w, fb], [-w / 2 + fb / 2, h.y0 + hh / 2, fb, hh], [w / 2 - fb / 2, h.y0 + hh / 2, fb, hh]])
       g.add(at(box(bw, bh, 0.06, F.frame, { mat: 'paint', ink: false }), x, yy, z + 0.03));

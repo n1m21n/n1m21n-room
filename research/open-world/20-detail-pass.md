@@ -293,3 +293,46 @@ Sheet: `build-cache/review/sheets/detail-d2-kits.png` (12 kinds, plain left, det
 
 **Left for when kit A's buildings exist:** the kit A building sheet; a council chamber kind (name cards, water jugs,
 mic stand, portrait row) if Wave 4a adds one; the "trace" layer of section 4 (a coat on a chair, chappals by the door).
+
+### D3: fake rooms behind lit windows (T8), done 2026-12-07
+
+Every lit window in the town now shows a room behind it with depth (interior mapping): walk past and the back wall,
+side walls, floor and ceiling shift as they would through real glass. No room is built; one flat quad per window
+reads a picture of one of **our own** rooms.
+
+| Piece | Where | What it does |
+|---|---|---|
+| The atlas | `tools/fake-atlas.py` → `site/public/world/fake-rooms.webp` | 32 pictures (8 × 4 cells of 256 × 192, 2048 × 768, 219 KB) of real P1–P8 rooms seen straight in through a cut wall: living 7, bedroom 7, kitchen 5, study 4, hall 3, bathroom 2, office 2, classroom 1, guest room 1 |
+| The pictures | `lab.js` `&fake=1`, `tests/lab-stills.mjs --fake=1` | The lab cuts the room's cheapest wall (no tall items against it, doors cost more), adds a ceiling, and shoots it from 2 m outside the opening with a 4:3 lens that fills the opening exactly |
+| The shader | `look.js` `roomUV`, `toon({ room })` | The view ray (from the real camera, `cameraPosition`) is traced into a 4 × 3 × 4 m box behind the glass and the hit point is projected back into the straight-in picture. Then a warm lamp tint |
+| The window | `fakerooms.js` `fakePane`, `buildings.js` `pane` | Lit windows (not stair cores) get a pane whose uv is in metres; the room kind comes from the flat's room behind that window, the picture from the building seed (same seed, same room). Unlit windows keep the curtain or sky colour as before |
+| Node and tests | `fakerooms.js` | In node there is no image loader, so the atlas is a 1 × 1 texture; builds and checks run as before. `fakeReady()` lets stills wait for the atlas |
+
+| Check | Budget | Result |
+|---|---|---|
+| Night street (`world.html`, 21:00) console errors | 0 | 0 |
+| Fake-room draw calls | — | one merged mesh per building (17 on the start street) |
+| New lights | 0 | 0 |
+| Frame time, panes on vs off (120 frames × 3) | ≤ +0.5 ms | 16.53 vs 16.53 ms (vsync-bound, no measurable change) |
+| Texture memory | one atlas | one 2048 × 768, no mips |
+| `detail-check.mjs`, pack tests P1–P8 | pass | pass |
+
+Sheets: `build-cache/review/sheets/detail-d3-night.png` (two streets at 21:00, from the pavement), the
+`rooms-*-fake.png` sheets (the atlas pictures), still `lab-bld-walkup-night-1.png`.
+
+**Found on the way:** the shader first used the shared `uCam`, which only main.js keeps; a camera moved after that
+(cutscene, lens, tests) saw the rooms from the wrong place. It now uses three.js's own `cameraPosition`.
+
+**Limits:** small windows (under ~0.8 m) show a slice of wall, which reads as a lit room colour, not a room; panes over
+4 m wide stretch the picture. Shops' ground floors keep their own interiors (unchanged).
+
+### D4: later kits, done 2026-12-07 (by D2)
+
+Section 6 has each later kit (F, E, B, D, G, C) ship with its rooms' detail kits. Since D2 gave **all 63 room kinds**
+their detail kits, and D3's fake rooms cover every lit window in the town, there is nothing left to add per kit today.
+What each later kit still needs when its buildings are built (Wave 4) is only its own sheet, before and after, as doc 19.
+
+| Kit | Room kinds it uses | Detail kits ready |
+|---|---|---|
+| A–G (all of Wave 4) | the 63 kinds of P1–P8 | 63 of 63 |
+| A new room kind added later | — | needs a `DETAIL` entry; `detail-check.mjs` fails a kind that has none |

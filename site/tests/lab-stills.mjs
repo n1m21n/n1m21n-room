@@ -13,7 +13,7 @@ const STREETS = arg('streets') ? arg('streets').split(',') : null, VIEW = arg('v
 const PEOPLE = arg('people') ? arg('people').split(',') : null;   // --people=everyday,lane
 const TYPES = PEOPLE ? PEOPLE.map(k => 'people-' + k) : STREETS ? STREETS.map(k => 'street-' + k + (VIEW ? '-' + VIEW : '')) : BLDS ? BLDS.map(k => 'bld-' + k + (CUT != null ? '-cut' : '')) : UNITS ? UNITS.map(u => 'unit-' + u) : (arg('types') || 'living,bedroom,kitchen,bathroom,study,hall').split(',');
 const SEEDS = arg('seeds') || '1-12';
-const PL = (arg('detail') === '0' ? '-plain' : '') + (arg('tier') === 'low' ? '-low' : '') + (arg('close') ? '-close' : '');   // --close=1: a desk's near props from 1.2 m   // --tier=low: the tablet tier's detail (-low)   // --detail=0: rooms before plan 20's detail pass (stills lab-<type>-plain-N)
+const PL = (arg('detail') === '0' ? '-plain' : '') + (arg('tier') === 'low' ? '-low' : '') + (arg('close') ? '-close' : '') + (arg('fake') ? '-fake' : '') + (arg('night') ? '-night' : '');   // --fake=1: straight in through a wall, for plan 20 T8's atlas   // --close=1: a desk's near props from 1.2 m   // --tier=low: the tablet tier's detail (-low)   // --detail=0: rooms before plan 20's detail pass (stills lab-<type>-plain-N)
 const STILLS = path.resolve(ROOT, '../build-cache/review/stills'), SHEETS = path.resolve(ROOT, '../build-cache/review/sheets');
 run(async () => {
   const ctx = await start(); let bad = 0;
@@ -23,7 +23,7 @@ run(async () => {
     page.on('pageerror', e => errs.push(String(e.message || e)));
     page.on('console', m => { if (m.type() === 'error') errs.push(m.text()); });
     const q = t.startsWith('people-') ? 'people=' + t.slice(7) : t.startsWith('street-') ? 'street=' + t.slice(7).replace(/-eye$/, '') + (VIEW ? '&view=' + VIEW : '') : t.startsWith('bld-') ? 'building=' + t.slice(4).replace('-cut', '') + (CUT != null ? '&interiors=' + CUT : '') : t.startsWith('unit-') ? 'unit=' + t.slice(5) : 'type=' + t;
-    await page.goto(`${ctx.url}/lab.html?${q}&seeds=${SEEDS}&save=1${arg('detail') === '0' ? '&detail=0' : ''}${arg('tier') === 'low' ? '&tier=low' : ''}${arg('close') ? '&close=1' : ''}`);
+    await page.goto(`${ctx.url}/lab.html?${q}&seeds=${SEEDS}&save=1${arg('detail') === '0' ? '&detail=0' : ''}${arg('tier') === 'low' ? '&tier=low' : ''}${arg('close') ? '&close=1' : ''}${arg('fake') ? '&fake=1&w=512&h=384' : ''}${arg('night') ? '&night=1' : ''}`);
     await page.waitForFunction(() => window.lab?.done || false, { timeout: 600000, polling: 500 }).catch(e => errs.push('timeout ' + e.message));
     const plans = await page.evaluate(() => window.lab?.plans || []);
     console.log(t, plans.length, 'rooms', errs.length ? 'ERRORS: ' + errs.slice(0, 3).join(' | ') : '');

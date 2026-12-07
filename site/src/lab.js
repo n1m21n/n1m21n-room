@@ -13,6 +13,7 @@ import { planUnit, UNIT_KINDS } from './world/kits/units.js';
 import { planBuilding, buildBuilding, BUILDING_KINDS } from './world/kits/buildings.js';
 import { materialCount } from './world/parts.js';
 import { DETAIL_TIER } from './world/finishes.js';
+import { fakeReady } from './world/fakerooms.js';
 import { planStreet, buildStreet, STREET_KINDS } from './world/kits/street.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 import { spawnPeople } from './world/pedestrians.js';
@@ -48,6 +49,7 @@ function show(type, seed) {
   const cost = cut => plan.items.reduce((s, i) => s + (!i.hung && !i.flat && cut.includes(i.wall) ? i.w * i.h * i.h : 0), 0);
   const [k, cut] = P.get('az') ? views[0] : views.reduce((a, v) => (cost(v[1]) < cost(a[1]) - 0.01 ? v : a));
   az = (+(P.get('az') || 0.72)) + k * Math.PI / 2;
+  if (P.get('fake')) return fakeView(plan);
   room = buildRoom(plan, { cut, detail: P.get('detail') !== '0' });   // &detail=0: the room before plan 20's detail pass
   scene.add(room); frame();
   if (P.get('close')) {                                              // &close=1: a desk's near props (plan 20 T3) from 1.2 m, as the player sees them
@@ -58,11 +60,31 @@ function show(type, seed) {
   hud.textContent = `${type} #${seed}  ${plan.room.W}x${plan.room.D}m  ${plan.items.length} items  ${plan.scheme.style}  floor:${plan.floor.kind} wall:${plan.wall.kind}  mats:${materialCount()}`;
   return plan;
 }
+// &fake=1 (plan 20 T8): the room seen straight in through one wall, as from a window: the wall that hides least is cut
+// and turned to face the camera; the camera stands ZC outside it, its frame exactly the 4 x 3 m opening round the
+// wall's middle (floor to 3 m). world/fakerooms.js maps a window's view ray back into this picture
+export const FAKE = { RW: 2, RH: 3, RD: 4, ZC: 2 };
+function fakeView(plan) {
+  const { room: R } = plan, wallOf = { S: 0, N: Math.PI, E: -Math.PI / 2, W: Math.PI / 2 };
+  const cost = w => plan.items.reduce((s, i) => s + (!i.hung && !i.flat && i.wall === w ? i.w * i.h * i.h : 0), 0) + (R.openings.some(o => o.wall === w && o.kind === 'door') ? 0.5 : 0);
+  const w = ['S', 'N', 'E', 'W'].reduce((a, b) => (cost(b) < cost(a) - 0.01 ? b : a));
+  room = buildRoom(plan, { cut: [w], detail: P.get('detail') !== '0' });
+  const half = w === 'S' || w === 'N' ? R.D / 2 : R.W / 2;
+  const ceil = new THREE.Mesh(new THREE.PlaneGeometry(40, 40), new THREE.MeshBasicMaterial({ color: '#D9D2C0' }));   // a dollhouse room has no ceiling
+  ceil.rotation.x = Math.PI / 2; ceil.position.y = Math.min(R.H, 3.4); room.add(ceil);
+  const g = new THREE.Group(); g.add(room); room.rotation.y = wallOf[w]; g.position.z = -half; room = g;
+  scene.add(room);
+  camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(FAKE.RH / 2 / FAKE.ZC)); camera.aspect = FAKE.RW / (FAKE.RH / 2); camera.updateProjectionMatrix();
+  camera.position.set(0, FAKE.RH / 2, FAKE.ZC); camera.lookAt(0, FAKE.RH / 2, -1);
+  comp.render(scene, camera);
+  hud.textContent = '';
+  return plan;
+}
 function showUnit(kind, seed) {
   if (room) { scene.remove(room); room.traverse(o => o.geometry?.dispose()); }
   const unit = planUnit(seed, { kind });
   room = buildUnit(unit, { cut: 'all', stub: +(P.get('stub') || 1.0) });
-  scene.add(room); frame(); comp.render(scene, camera);
+  scene.add(room); frame(); shared.uCam.value.copy(camera.position); comp.render(scene, camera);
   const n = unit.rooms.reduce((a, m) => a + m.plan.items.length, 0);
   hud.textContent = `${kind} #${seed}  ${unit.W}x${unit.D}m  ${unit.rooms.map(m => m.type).join(' ')}  ${n} items  mats:${materialCount()}`;
   return { room: { W: unit.W, D: unit.D }, items: unit.rooms.flatMap(m => m.plan.items) };
@@ -74,7 +96,7 @@ function showBuilding(kind, seed) {
   const t0 = performance.now();
   room = buildBuilding(b, { interiors, night: !!P.get('night') });
   let meshes = 0; room.traverse(o => { if (o.isMesh) meshes++; });
-  scene.add(room); frame(); comp.render(scene, camera);
+  scene.add(room); frame(); shared.uCam.value.copy(camera.position); comp.render(scene, camera);
   hud.textContent = `${b.kind} #${seed}  ${b.floors}F  ${b.W.toFixed(1)}x${b.D}m  ${b.cols.map(c => c.type === 'unit' ? c.unit0.kind : 'core').join(' ')}  ${b.facade.kind}  meshes:${meshes} build:${(performance.now() - t0) | 0}ms`;
   return { room: { W: b.W, D: b.D }, items: [], meshes, ms: (performance.now() - t0) | 0, kind: b.kind, floors: b.floors };
 }
@@ -85,7 +107,7 @@ function showStreet(kind, seed) {
   room = buildStreet(st, { night: !!P.get('night') });
   if (P.get('people') !== '0' && peopleBase) { const ppl = spawnPeople(st, peopleBase); for (let k = 0; k < 40; k++) ppl.update(0.1); room.add(ppl.group); room.userData.people = ppl; }
   let meshes = 0; room.traverse(o => { if (o.isMesh) meshes++; });
-  scene.add(room); frame(); comp.render(scene, camera);
+  scene.add(room); frame(); shared.uCam.value.copy(camera.position); comp.render(scene, camera);
   const ms = (performance.now() - t0) | 0;
   hud.textContent = `${st.kind} street #${seed}  ${st.lots.length} buildings (${st.lots.map(l => l.b.kind[0] + l.b.floors).join(' ')})  ${st.items.length} props  meshes:${meshes} build:${ms}ms`;
   return { room: { W: st.L, D: st.front * 2 }, items: st.items, meshes, ms, kind: st.kind, floors: st.lots.length };
@@ -144,10 +166,11 @@ for (let s = range[0]; s <= (range[1] ?? range[0]); s++) seeds.push(s);
 window.lab = { done: false, plans: [] };
 (async () => {
   if (P.get('street') && P.get('people') !== '0') peopleBase = await loadCrowdBase();
+  if (P.get('night')) await fakeReady();                            // plan 20 T8: the fake rooms' picture, before the lit windows draw
   for (const s of seeds) {
     const plan = pStyle ? await showPeople(pStyle, s) : sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
-    if (P.get('save')) await fetch(`/__still?name=lab-${type}${P.get('detail') === '0' ? '-plain' : ''}${DETAIL_TIER.low ? '-low' : ''}${P.get('close') ? '-close' : ''}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
+    if (P.get('save')) await fetch(`/__still?name=lab-${type}${P.get('detail') === '0' ? '-plain' : ''}${DETAIL_TIER.low ? '-low' : ''}${P.get('close') ? '-close' : ''}${P.get('fake') ? '-fake' : ''}${P.get('night') ? '-night' : ''}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }
   window.lab.done = true;
   if (P.get('live') && room?.userData.people) {                    // &live=1: the street's people keep walking

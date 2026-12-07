@@ -75,6 +75,8 @@ function placement(name, gs, items) {
 }
 
 // every room type: determinism, budget, placement, collision
+const { DETAIL } = await import(ROOT + '/src/world/kits/detail.js');
+for (const type of ROOM_TYPES) if (!DETAIL[type]) fails.push(`${type}: no DETAIL entry (plan 20 D4: every kind ships with its detail kit)`);
 for (const type of ROOM_TYPES) {
   const rec = { calls: 0, tris: 0, decals: 0, cards: 0 };
   for (let seed = 1; seed <= 6; seed++) {
