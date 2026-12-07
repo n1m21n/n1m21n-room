@@ -37,10 +37,11 @@ run(async () => {
         g.updateWorldMatrix(true, true);
         const s = seen.get(g.uuid) || { kind: M.ride, hand: 0, foot: 0, crank0: null, crank: 0, moved: 0, p: [g.position.x, g.position.z], n: 0 }; seen.set(g.uuid, s); s.n++;
         s.moved = Math.max(s.moved, Math.hypot(g.position.x - s.p[0], g.position.z - s.p[1]));
-        const bars = [...M.bars].sort((a, b) => b[0] - a[0]);
+        const bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : M.wheel;   // a car's driver: the wheel's rim (plan 24 V1)
         for (const [i, sd] of ['L', 'R'].entries()) { const b = bone(rd, 'hand' + sd); if (!b) continue; b.getWorldPosition(v); g.localToWorld(w.set(...bars[i])); s.hand = Math.max(s.hand, v.distanceTo(w)); }
         const ck = g.getObjectByName('crank'); let ft = null;
         if (ck) { const arms = ck.children.filter(o => o.isGroup); ft = [arms[1].localToWorld(new T.Vector3(0.13, -0.17, 0)), arms[0].localToWorld(new T.Vector3(-0.13, -0.17, 0))]; s.crank0 ??= ck.rotation.x; s.crank = Math.abs(ck.rotation.x - s.crank0); }
+        else if (M.pedals) ft = M.pedals.map(p => g.localToWorld(new T.Vector3(...p)));
         else if (M.pegs) { const [, py, pz] = M.pegs, k = M.ride === 'scooter' ? 0.12 : 0.2; ft = [g.localToWorld(new T.Vector3(k, py, pz)), g.localToWorld(new T.Vector3(-k, py, pz))]; }
         const C = M.ride === 'scooter' ? rd.userData.sole : rd.userData.ball;   // his contact point: the ball of the foot (the sole on a floorboard)
         if (ft && C) for (const [i, sd] of ['L', 'R'].entries()) { const b = bone(rd, 'foot' + sd); if (!b || !C[sd]) continue; b.localToWorld(v.copy(C[sd])); s.foot = Math.max(s.foot, v.distanceTo(ft[i])); }
@@ -51,7 +52,7 @@ run(async () => {
     const bikes = list.filter(s => s.kind === 'bicycle' && s.moved > 2);
     return { n: list.length, kinds: [...new Set(list.map(s => s.kind))], worst, bad, bikes: bikes.length, still: bikes.filter(s => s.crank < 0.5).length };
   });
-  R.expect(res.n >= 3, 'seen', `${res.n} ridden two-wheelers watched near him (${res.kinds.join(', ')})`);
+  R.expect(res.n >= 3, 'seen', `${res.n} ridden two-wheelers and driven cars watched near him (${res.kinds.join(', ')})`);
   R.expect(res.worst.hand <= 0.03, 'hands', `wrists within ${(res.worst.hand * 100).toFixed(1)} cm of the grips`, res.bad.slice(0, 6).join('; '));
   R.expect(res.worst.foot <= 0.03, 'feet', `ankles within ${(res.worst.foot * 100).toFixed(1)} cm of the pegs / pedals`, res.bad.slice(0, 6).join('; '));
   R.expect(res.bikes === 0 || res.still === 0, 'crank', `${res.bikes - res.still} of ${res.bikes} moving bicycles turned their cranks`);

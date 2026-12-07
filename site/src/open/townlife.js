@@ -34,7 +34,7 @@ const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = 
 
 export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
-  const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 4 : 6, RIDERS = low ? 18 : 28;
+  const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 4 : 6, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
   let riderCur = null, riderN = 0, hero0 = null;
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
@@ -156,10 +156,11 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     rd.ride(M.ride, M.seat?.[1] ?? 0.8, c.crank || 0);
     if (c.crankG) c.crankG.rotation.x = c.crank;
     c.m.updateWorldMatrix(true, true);
-    const bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : null;
+    const bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : M.wheel || null;   // a car: the rim of its wheel (plan 24 V1)
     if (bars) for (let i = 0; i < 2; i++) c.m.localToWorld(_bar[i].set(...bars[i]));
     let feet = null;
     if (c.crankG) { const arms = c.crankG.children.filter(o => o.isGroup); if (arms.length === 2) { arms[1].localToWorld(_ft[0].set(0.13, -0.17, 0)); arms[0].localToWorld(_ft[1].set(-0.13, -0.17, 0)); feet = _ft; } }
+    else if (M.pedals) { c.m.localToWorld(_ft[0].set(...M.pedals[0])); c.m.localToWorld(_ft[1].set(...M.pedals[1])); feet = _ft; }
     else if (M.pegs) { const [, py, pz] = M.pegs, w = M.ride === 'scooter' ? 0.12 : 0.2; c.m.localToWorld(_ft[0].set(w, py, pz)); c.m.localToWorld(_ft[1].set(-w, py, pz)); feet = _ft; }
     rd.grip(bars ? _bar : null, feet, c.m, M.ride !== 'scooter');
   }
@@ -278,8 +279,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       c.m.userData.look = repaint(c, made, q.seed); c.m.userData.two = two;
       if (two) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
         c.pts = c.m.userData.pts = made; c.crankG = c.m.getObjectByName('crank') || null; c.crank = (q.seed % 628) / 100; }
+      else if (made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
-      if (two) poseRider(c);
+      if (two || c.rider) poseRider(c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
     for (const T of live.values()) {

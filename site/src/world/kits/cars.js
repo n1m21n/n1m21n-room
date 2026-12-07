@@ -9,7 +9,11 @@ import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
 import { geoPart } from '../parts.js';
 import { fuse } from '../assets/kit.js';
+import { GLASS_LAYER } from '../../look.js';
 
+// cabin trims (plan 24 V1): the seats and the door cards; the dash and the tub stay near black
+const CABIN = ['#2A2530', '#3B3F4A', '#4E3B2E', '#8C7B6A', '#6E2630', '#C9B79A'], DASH = '#1A1720';
+let CAR_GLASS = null;
 const TYRE = '#1E1A2E', DARK = '#26232F', GLASS = '#2B3560', LAMP = '#FBF8E8', TAIL = '#E8263F', AMBER = '#F2A23A';
 // paint: the town's bright set plus the greys and whites real streets are full of
 const PAINT = { '#E8263F': 3, '#2E3BDB': 3, '#F4D35E': 2, '#3FC1B0': 2, '#E0368F': 1, '#2E9E5B': 2, '#F2643A': 2, '#5A22B8': 1, '#B8B5F0': 1,
@@ -20,7 +24,7 @@ export const CAR_STYLES = {
   hatch:  { wb: [2.35, 2.55], ohF: [0.68, 0.8], ohR: [0.48, 0.62], W: [1.64, 1.76], R: [0.29, 0.31], clr: [0.15, 0.18], belt: [0.88, 0.96], H: [1.42, 1.52], hood: [0.72, 0.8], cowl: [0.32, 0.48], rakeA: [0.72, 0.85], tail: 'hatch', rearRun: [0.3, 0.42], doors: 4, k: 5 },
   sedan:  { wb: [2.6, 2.8], ohF: [0.85, 0.95], ohR: [0.95, 1.1], W: [1.72, 1.82], R: [0.3, 0.32], clr: [0.15, 0.17], belt: [0.86, 0.93], H: [1.4, 1.48], hood: [0.7, 0.77], cowl: [0.55, 0.7], rakeA: [0.8, 0.92], tail: 'notch', deck: [0.62, 0.8], rakeC: [0.55, 0.7], doors: 4, k: 5 },
   wagon:  { wb: [2.6, 2.75], ohF: [0.85, 0.92], ohR: [0.95, 1.05], W: [1.74, 1.8], R: [0.3, 0.32], clr: [0.15, 0.17], belt: [0.88, 0.94], H: [1.45, 1.52], hood: [0.72, 0.78], cowl: [0.55, 0.68], rakeA: [0.8, 0.9], tail: 'box', rearRun: [0.16, 0.24], doors: 4, k: 5 },
-  coupe:  { wb: [2.45, 2.6], ohF: [0.88, 0.98], ohR: [0.8, 0.95], W: [1.78, 1.86], R: [0.31, 0.33], clr: [0.12, 0.14], belt: [0.82, 0.88], H: [1.24, 1.32], hood: [0.66, 0.72], cowl: [0.7, 0.85], rakeA: [0.95, 1.1], tail: 'fast', fastRun: [1.2, 1.45], doors: 2, k: 4 },
+  coupe:  { wb: [2.45, 2.6], ohF: [0.88, 0.98], ohR: [0.8, 0.95], W: [1.78, 1.86], R: [0.31, 0.33], clr: [0.12, 0.14], belt: [0.82, 0.88], H: [1.36, 1.42], hood: [0.66, 0.72], cowl: [0.7, 0.85], rakeA: [0.95, 1.1], tail: 'fast', fastRun: [0.95, 1.1], doors: 2, k: 4 },
   suv:    { wb: [2.6, 2.75], ohF: [0.82, 0.9], ohR: [0.8, 0.92], W: [1.82, 1.9], R: [0.36, 0.39], clr: [0.21, 0.24], belt: [1.1, 1.18], H: [1.68, 1.78], hood: [0.98, 1.05], cowl: [0.45, 0.58], rakeA: [0.65, 0.78], tail: 'box', rearRun: [0.14, 0.22], doors: 4, k: 6, clad: true },
   pickup: { wb: [3.0, 3.2], ohF: [0.85, 0.95], ohR: [1.1, 1.3], W: [1.84, 1.9], R: [0.37, 0.39], clr: [0.23, 0.26], belt: [1.08, 1.15], H: [1.76, 1.84], hood: [1.0, 1.06], cowl: [0.55, 0.65], rakeA: [0.6, 0.7], tail: 'bed', cab: [1.45, 1.75], doors: 4, k: 7, clad: true },
   van:    { wb: [3.0, 3.25], ohF: [0.55, 0.68], ohR: [0.8, 0.98], W: [1.9, 2.0], R: [0.32, 0.34], clr: [0.17, 0.2], belt: [1.02, 1.1], H: [1.95, 2.1], hood: [0.92, 1.0], cowl: [-0.3, -0.12], rakeA: [0.45, 0.6], tail: 'box', rearRun: [0.08, 0.12], doors: 3, k: 8 },
@@ -216,7 +220,9 @@ export function buildCar(c) {
 
   body.add(F.paint.mesh(c.paint, { ink: 0.012, mat: 'paint' }));
   if (F.roof.count) body.add(F.roof.mesh(c.roof, { mat: 'steel', ink: 0.006 }));
-  body.add(F.glass.mesh(GLASS, { ink: 0.008, mat: 'glaze' }));
+  // the glass is see-through now (plan 24 V1: the driver shows, as in GTA): a dark tint, one shared material for every car
+  { CAR_GLASS ||= new THREE.MeshBasicMaterial({ color: '#33456B', transparent: true, opacity: 0.62, depthWrite: false, side: THREE.DoubleSide });   // both faces: the panes are single skins
+    const gm = new THREE.Mesh(F.glass.geometry(), CAR_GLASS); gm.layers.set(GLASS_LAYER); gm.renderOrder = 2; gm.name = 'car glass'; body.add(gm); }
   if (F.trim.count) body.add(F.trim.mesh(c.trim, { mat: 'steel', ink: 0.008 }));
   body.add(F.dark.mesh(DARK, { mat: 'plastic', ink: 0.004 }));
   body.add(F.lamp.mesh(LAMP, { mat: 'glass', ink: 0.004, unlit: true }), F.tail.mesh(TAIL, { mat: 'glass', ink: 0.004, unlit: true }), F.amber.mesh(AMBER, { mat: 'glass', ink: false, unlit: true }), F.plate.mesh('#FBF8E8', { mat: 'glass', ink: 0.003 }));
@@ -230,13 +236,80 @@ export function buildCar(c) {
     else { w.position.set(x, c.R, za); g.add(w); }
     wheels.push({ m: w, R: c.R });
   }
-  // left-hand drive: the driver sits on the car's left (+x when it faces +z)
-  const seatZ = s.zRF - 0.3, sy = c.clr + 0.38, dx = s.W2 * 0.44;
-  const live = { g, body, wheels, steer, wb: c.wb, R: c.R, len: c.len, wid: c.W, seat: [dx, sy, seatZ], wheelAt: [dx, sy + 0.4, seatZ + 0.48], door: [s.W2 + 0.55, 0, seatZ + 0.15],
+  // left-hand drive: the driver sits on the car's left (+x when it faces +z). The seat's top (the cushion he sits on) is
+  // about 0.28 m over the sill line, so a seated body's head clears the roof (H-point ~0.55 m on a saloon)
+  let seatZ = s.zRF - 0.3; for (let z = s.zRF - 0.15; z >= s.zRF - 0.6; z -= 0.05) if (s.gTop(z - 0.1) > s.gTop(seatZ - 0.1) + 0.01) seatZ = z;   // his head under the roof's highest part (a fastback falls away fast)
+  const sy = Math.max(c.clr + 0.12, Math.min(c.clr + 0.28, s.gTop(seatZ - 0.1) - 1.12)),   // his seated height to the top of his hair is 1.08 m: low roofs drop the seat
+    dx = s.W2 * 0.44, wy = sy + 0.42, wz = seatZ + 0.5;
+  const cab = buildCabin(c, s, { seatZ, sy, dx, wy, wz, zFA });
+  body.add(cab.mesh);
+  const live = { g, body, wheels, steer, wb: c.wb, R: c.R, len: c.len, wid: c.W, seat: [dx, sy, seatZ], wheelAt: [dx, wy, wz], door: [s.W2 + 0.5, 0, seatZ + 0.1],
+    pedals: [[dx + 0.1, c.clr + 0.16, seatZ + 0.82], [dx - 0.1, c.clr + 0.16, seatZ + 0.82]], grips: [[0.15, 0.07, 0], [-0.15, 0.07, 0]], seats: cab.seats, roofAt: z => s.gTop(z),
     ride: 'car', maxV: { van: 18, pickup: 22, kei: 18, suv: 24, coupe: 30 }[c.style] || 26, acc: { van: 4, kei: 4, coupe: 8 }[c.style] || 6, brake: 10, steerMax: 0.6, radius: s.W2, camDist: 4 + c.len * 0.85, mass: c.style === 'kei' ? 4 : 6, lean: 0 };
   const sw = new THREE.Group(); sw.position.set(...live.wheelAt); sw.rotation.x = -0.9; g.add(sw);
   sw.add(geoPart(new THREE.TorusGeometry(0.17, 0.018, 6, 16), DARK, { mat: 'plastic', ink: 0.003 })); live.wheelMesh = sw;
+  sw.add(geoPart(new THREE.BoxGeometry(0.3, 0.035, 0.03), DARK, { mat: 'plastic', ink: false }), geoPart(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 10).rotateX(Math.PI / 2), DARK, { mat: 'plastic', ink: false }));   // spokes, hub
+  if (cab.door) { live.doorG = cab.door.g; g.add(cab.door.g); live.doorSet = cab.door.set; live.handle = cab.door.handle; }
   return live;
+}
+
+// ---------------------------------------------------------------------------------------------- cabin (plan 24 V1)
+// What the glass now shows: a dark tub over the sill line (a car's floor and footwells read as shadow from outside), two
+// front seats (back and headrest above the sill), a rear bench where the body has room, the dash with its binnacle under
+// the windscreen, the column and the rear-view mirror. Boxes in two colours (the trim and near-black), one mesh each.
+// And the driver's door: a panel lofted on the body side between the cut lines, hinged at its front edge (door.set(k):
+// 0 shut .. 1 open, 62 degrees), with a dark opening shown behind it once it moves.
+function buildCabin(c, s, { seatZ, sy, dx, wy, wz, zFA }) {
+  const r = rng(childSeed(c.seed, 'cabin')), trim = CABIN[Math.floor(r.f() * CABIN.length) % CABIN.length];
+  const T = fuse(), D = fuse(), top = c.belt + 0.006, seats = [];
+  // the tub: strips across the greenhouse base, a hair over the body's top
+  const z0 = s.zE + 0.04, z1 = s.zA - 0.04, n = 8;
+  for (let i = 0; i < n; i++) { const a = z0 + (z1 - z0) * i / n, b = z0 + (z1 - z0) * (i + 1) / n, w = 2 * Math.min(s.gHW(a), s.gHW(b)) * 0.96; if (w > 0.2) D.box(w, 0.012, b - a + 0.002, [0, top, (a + b) / 2]); }
+  // a seat: cushion (under the sill, for the cockpit view), back leaned 0.2 rad, headrest
+  const seat = (x, z, w, rear = false, bh = 0.62) => {
+    T.box(w, 0.12, 0.5, [x, sy - 0.06, z + 0.02]);
+    T.box(w, bh, 0.11, [x, sy + bh / 2, z - 0.28], [-0.2, 0, 0]);
+    if (bh > 0.55) for (const hx of rear ? [-w * 0.3, w * 0.3] : [0]) T.box(0.26, 0.18, 0.09, [x + hx, sy + bh + 0.1, z - 0.37], [-0.2, 0, 0]);
+    seats.push([x, sy, z]);
+  };
+  seat(dx, seatZ, 0.5); seat(-dx, seatZ, 0.5);
+  // the rear bench: 0.7-0.88 m behind the front seats, its back cut down to stay under the rear glass (a saloon's low C)
+  const zr = seatZ - THREE.MathUtils.clamp(seatZ - s.zE - 0.42, 0.7, 0.88), bh = Math.min(0.62, s.gTop(zr - 0.34) - 0.05 - sy);
+  if (zr - 0.33 > s.zE && bh > 0.34 && (c.doors >= 4 || ['wagon', 'suv', 'van', 'hatch'].includes(c.style))) seat(0, zr, 2 * s.gHW(zr) * 0.8, true, bh);
+  // dash: from the wheel forward to where the windscreen comes down to it
+  let dB = Math.max(s.zA - 0.6, wz + 0.07), dF = s.zA - 0.15; if (dF < dB + 0.12) dF = dB + 0.12;
+  const dw = 2 * s.gHW((dB + dF) / 2) * 0.94;
+  D.box(dw, 0.12, dF - dB, [0, c.belt + 0.01, (dB + dF) / 2]);
+  D.box(0.34, 0.07, 0.16, [dx, c.belt + 0.09, dB + 0.1]);                                   // the binnacle over the dials
+  D.rod([dx, wy - 0.02, wz + 0.04], [dx, c.belt - 0.02, dB + 0.15], 0.03);                    // the column
+  { const zm = s.zRF + 0.12; D.box(0.24, 0.06, 0.03, [0, s.roofY(zm) - 0.11, zm]); }          // rear-view mirror
+  const mesh = new THREE.Group(); mesh.name = 'cabin';
+  mesh.add(T.mesh(trim, { mat: 'fabric', ink: 0.004 }), D.mesh(DASH, { mat: 'plastic', ink: 0.003 }));
+  // the driver's door: hinge just behind the front wheel well, rear edge at the next cut
+  const zh = Math.max(s.zA - 0.08, zFA + c.R * 1.3), zB = s.zRF + (s.zRR - s.zRF) * 0.48;
+  const zt = c.doors >= 4 || c.style === 'van' ? zB - 0.02 : Math.max(s.zRR, -c.wb / 2 + c.R * 1.3);
+  let door = null;
+  if (zh - zt > 0.6) {
+    const NZ = 10, NY = 6, ym = (c.belt + s.bot(zh)) / 2, hx = s.bodyX(zh, ym) + 0.008;
+    const grid = (out, flip) => { const pos = [], idx = [];
+      for (let i = 0; i <= NZ; i++) for (let j = 0; j <= NY; j++) { const z = zh + (zt - zh) * i / NZ, y0 = s.bot(z) + 0.1, y1 = c.belt - 0.012, y = y0 + (y1 - y0) * j / NY; pos.push(s.bodyX(z, y) + out - hx, y, z - zh); }
+      for (let i = 0; i < NZ; i++) for (let j = 0; j < NY; j++) { const a = i * (NY + 1) + j, b = a + 1, cc = a + NY + 1, d = cc + 1; if (flip) idx.push(a, b, cc, b, d, cc); else idx.push(a, cc, b, b, cc, d); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals();
+      if ((g.attributes.normal.getX(Math.floor(pos.length / 6)) > 0) === flip) { g.index.array.reverse(); g.computeVertexNormals(); }   // the face looks the way asked: out (+x) or in
+      return g; };
+    const dg = new THREE.Group(); dg.position.set(hx, 0, zh); dg.name = 'door';
+    dg.add(geoPart(grid(0.008, false), c.paint, { mat: 'paint', ink: false }), geoPart(grid(0.0, true), trim, { mat: 'fabric', ink: false }));
+    const handle = [s.bodyX(zt + 0.18, c.belt - 0.12) + 0.02 - hx, c.belt - 0.12, zt + 0.18 - zh];
+    dg.add(geoPart(new THREE.BoxGeometry(0.03, 0.03, 0.14).translate(...handle), DARK, { mat: 'plastic', ink: false }));
+    let hole = null;
+    const set = k => {
+      dg.rotation.y = -1.08 * k;
+      if (k > 0.01 && !hole) { hole = geoPart(grid(0.003, false), '#120F18', { mat: 'plastic', ink: false }); hole.position.copy(dg.position); hole.name = 'door hole'; dg.parent?.add(hole); }
+      if (hole) hole.visible = k > 0.01;
+    };
+    door = { g: dg, set, handle };
+  }
+  return { mesh, seats, door };
 }
 
 // a car wheel facing +x: rounded tyre, rim, a face pattern (five / multi spoke, steel with holes, full cap)

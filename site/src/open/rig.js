@@ -255,6 +255,14 @@ export function rig(bones, root, h = 1) {
           f.updateWorldMatrix(true, false); f.localToWorld(_f.copy(soleOff[sd])); _f.subVectors(t, _f); if (_f.lengthSq() < 1e-4) break;
           aim.add(_f); reach2(th, sh, f, aim); } });
     },
+    // plan 24 V1: the hips onto a seat top (world y) whatever pose he holds: the root moves so the thigh joint sits 0.1 over it
+    perch(top) {
+      const t0 = bones.thighL; if (!t0) return;
+      root.position.y = 0; root.updateWorldMatrix(true, true); t0.getWorldPosition(_b);
+      root.position.y = top + 0.1 - _b.y; root.updateWorldMatrix(true, true);
+    },
+    // plan 24 V1: recline by a (rad, negative leans back) from the hips, the neck taking most of it back so he still looks ahead
+    bend(a) { more('spine', a); more('chest', a * 0.5); more('neck', -a * 0.9); root.updateWorldMatrix(true, true); },
     sit() {
       both((sd) => { set('thigh' + sd, 1.5); set('shin' + sd, -1.45); set('foot' + sd, -0.1); set('upperarm' + sd, -0.2); set('forearm' + sd, 0.6); });
       set('spine', 0.06); set('chest', 0.06); set('neck', -0.05); set('head', -0.04);

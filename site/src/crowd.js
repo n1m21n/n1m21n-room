@@ -537,11 +537,15 @@ export function* makePersonSteps(baseScene, P) {
         if (kind === 'bicycle') { const a = crank + (sg > 0 ? 0 : Math.PI), up = Math.sin(a);
           set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
           set('upperarm' + sd, 0.95, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2); }
+        else if (kind === 'car') {                          // plan 24 V1: a driver, seen through the glass
+          set('thigh' + sd, 1.45, 0, sg * 0.08); set('shin' + sd, -1.1); set('foot' + sd, 0.1);
+          set('upperarm' + sd, 1.0, 0, sg * 0.25); set('forearm' + sd, 0.9); set('hand' + sd, 0); }
         else { const sc = kind === 'scooter';
           set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * (sc ? 0.12 : 0.24)); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
           set('upperarm' + sd, 1.0, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2); }
       }
       const sc = kind === 'scooter', bi = kind === 'bicycle';
+      if (kind === 'car') { set('hips'); set('spine', -0.05); set('chest', 0); set('neck', 0); set('head', 0); root.position.y = seat + 0.08 * P.h - 0.93 * P.h; return; }
       set('hips'); set('spine', bi ? 0.35 : sc ? 0.05 : 0.3); set('chest', bi ? 0.12 : sc ? 0 : 0.1); set('neck', bi ? -0.3 : sc ? 0 : -0.25); set('head', bi ? -0.15 : sc ? 0 : -0.1);
       root.position.y = seat + 0.08 * P.h - 0.93 * P.h;
     },
