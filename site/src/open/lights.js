@@ -9,12 +9,12 @@ import { LIGHT_GATES } from './hoursfx.js';
 
 // col: light colour; I: strength at the 2 m core; reach: metres to zero; cone: cos of a street head's pool edge (0 = all round)
 export const KINDS = {
-  sodium: { col: '#FF9A3C', I: 3.4, reach: 12, cone: 0.72 },
-  led:    { col: '#FFE2C4', I: 4.2, reach: 15, cone: 0.7 },
+  sodium: { col: '#FF9A3C', I: 5.0, reach: 13, cone: 0.66 },
+  led:    { col: '#FFE2C4', I: 5.5, reach: 16, cone: 0.64 },
   tube:   { col: '#E6F2FF', I: 1.0, reach: 6.5, cone: 0 },
   shop:   { col: '#FFD49A', I: 1.7, reach: 7, cone: 0 },
   bulbs:  { col: '#FFB347', I: 0.9, reach: 6, cone: 0 },
-  window: { col: '#F7D774', I: 0.35, reach: 7, cone: 0 },
+  window: { col: '#F7D774', I: 0.6, reach: 7, cone: 0 },
 };
 const COL = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, new THREE.Color(v.col)]));
 export const MAXL = 16;

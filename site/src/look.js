@@ -469,7 +469,10 @@ export const toonFrag = /* glsl */`
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
-    c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
+    // plan 23 A2: night was day through blue glass. Open-world nights (GTA V, Watch Dogs) are a low, cool, greyed moonlit
+    // base under warm pools: so the base drops further and loses colour, and the lamps (below, untinted) carry the frame
+    { float lum = dot(c, vec3(0.3, 0.5, 0.2)); vec3 nc = mix(c, vec3(lum), 0.45) * vec3(0.26, 0.29, 0.48) + vec3(0.012, 0.012, 0.03);
+      c = mix(c, nc, uNight); }
     if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
     c = air(c, vW);
     if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : uDbg > 4.5 ? pg * 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);

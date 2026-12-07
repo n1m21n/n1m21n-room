@@ -251,6 +251,15 @@ function streetLeaf(g, w, h, F, inner, pull) {
 }
 // the glass: lit at night, a fake room behind it (plan 20 T8: the view goes on into one of our own rooms, picked by the
 // room behind this window and the window's seed); by day the curtain or the sky's colour
+// plan 23 A2 night: a building built by day kept its windows dark all night (only the old city rebuilt after dark). With
+// opts.glow each window that will be lit gets a warm pane just proud of the day glass, gathered into grp.userData.glow
+// (towngen bakes it and shows it after dark, NIGHT_GLOWS). A third of the lit panes are cool (tube light), as in any
+// real street at night; the mix is the window's own seed, so the same flats are lit every night
+function glowPane(g, h, w, hh, z) {
+  if (!h.glow) return;
+  const m = at(box(w * 0.96, hh * 0.94, 0.01, h.glow, { ink: false, unlit: true }), 0, h.y0 + hh / 2, z + 0.03);
+  m.userData.glowPane = true; g.add(m);
+}
 function pane(b, h, f, w, hh, z, col) {
   // plan 20 T8: a lit window shows its room lamp-lit; by day a bare window (no curtain) shows it dim behind the sky's glint
   const mode = h.core ? 0 : h.lit ? 1 : !h.night && !h.curtain ? 2 : 0;
@@ -274,7 +283,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
     g.add(at(box(w + 0.6, 0.15, 0.6, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.3));
     return;
   }
-  if (!inner) g.add(pane(b, h, f, w, hh, -T / 2 - SKIN / 2, h.curtain || '#CFE3F7'));
+  if (!inner) { g.add(pane(b, h, f, w, hh, -T / 2 - SKIN / 2, h.curtain || '#CFE3F7')); glowPane(g, h, w, hh, -T / 2 - SKIN / 2); }
   for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y0 + hh / 2, 0.08, hh], [w / 2 + 0.04, h.y0 + hh / 2, 0.08, hh]])
     g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
   g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { mat: 'paint', ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
@@ -322,7 +331,7 @@ function brutWindow(g, b, h, F, f, inner) {
   }
   const z = -T / 2 - SKIN / 2;
   if (!inner) {
-    g.add(pane(b, h, f, w, hh, z, h.curtain || '#8FA6B4'));
+    g.add(pane(b, h, f, w, hh, z, h.curtain || '#8FA6B4')); glowPane(g, h, w, hh, z);
     const fb = 0.05, n = Math.max(0, Math.round(w / 0.9) - 1);
     for (const [x, yy, bw, bh] of [[0, h.y1 - fb / 2, w, fb], [0, h.y0 + fb / 2, w, fb], [-w / 2 + fb / 2, h.y0 + hh / 2, fb, hh], [w / 2 - fb / 2, h.y0 + hh / 2, fb, hh]])
       g.add(at(box(bw, bh, 0.06, F.frame, { mat: 'paint', ink: false }), x, yy, z + 0.03));
@@ -565,7 +574,7 @@ export function buildBuilding(b, opts = {}) {
   const inter = opts.interiors ?? 'none', cutAt = typeof inter === 'number' ? inter : null;
   const top = cutAt != null ? cutAt : b.floors - 1, cell = cutAt != null && !!opts.cell;
   const coreFin = finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1);
-  const night = !!opts.night;
+  const night = !!opts.night, gr = rng(childSeed(b.seed, 'glow'));
   // plinth
   grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { mat: 'concrete', ink: 0.01 }), 0, -0.3, 0));
   const wl = {};                                                         // Block N: lit windows of the low floors, one soft light per side
@@ -581,8 +590,8 @@ export function buildBuilding(b, opts = {}) {
     // skin on every side; slab band between floors (brutalist: a projecting slab edge all round)
     if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, finish(F.kind, F.trim, F.trim, F.seed + 1));
     for (const s of ['N', 'E', 'S', 'W']) {
-      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, night, lit: night && r.chance(0.55), curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
-      if (f <= 2 && !cut) for (const h of hs) if (h.lit && h.kind !== 'shop') {
+      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, night, lit: night && r.chance(0.55), glow: opts.glow && !h.core && h.kind === 'window' && gr.chance(0.42) ? (gr.chance(0.33) ? '#DCEBFF' : gr.pick(['#F7D774', '#FFC86B', '#F9E1A0'])) : null, curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      if (f <= 2 && !cut) for (const h of hs) if ((h.lit || h.glow) && h.kind !== 'shop') {
         const p = sd.P((h.t0 + h.t1) / 2, 1.2), a = wl[s] ||= { x: 0, y: 0, z: 0, n: 0 };
         a.x += p.x; a.z += p.z; a.y += y + (h.y0 + h.y1) / 2; a.n++;
       }
@@ -610,7 +619,10 @@ export function buildBuilding(b, opts = {}) {
   if (cutAt == null) { if ((b.roof || BUILDING_KINDS[b.kind].roof) === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
   if (F.style === 'brutalist' && cutAt == null) brutFront(grp, b, F, fin);
   if (cutAt == null) buildQuirks(grp, b, F, opts);
-  grp.userData = { building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height,
+  let glow = null;
+  if (opts.glow) { grp.updateMatrixWorld(true); const ps = []; grp.traverse(o => { if (o.userData.glowPane) ps.push(o); });
+    if (ps.length) { glow = new THREE.Group(); for (const o of ps) glow.attach(o); } }
+  grp.userData = { glow, building: b, W: b.W + 2 * T, D: b.D + 2 * T, H: b.height,
     lights: Object.values(wl).map(a => ({ x: a.x / a.n, y: a.y / a.n, z: a.z / a.n, kind: 'window', n: a.n })) };
   // facade-only buildings bake into a few meshes (a street of them stays cheap); interiors stay live parts
   if (opts.bake ?? inter === 'none') { const out = bake(grp); grp.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); return out; }

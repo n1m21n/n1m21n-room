@@ -412,10 +412,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         if (!('b' in L)) L.b = lotBuilding(L, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
-          const raw = buildBuilding(b, { interiors: 'none', bake: false });
+          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true }), gl = raw.userData.glow;
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
+          if (gl) { const gb = yield* bakeSteps(gl); gl.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); gb.position.copy(bg.position); gb.rotation.y = kry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); bg.userData.glow = null; }   // plan 23 A2: lit windows after dark
           continue;
         }
       }
@@ -527,6 +528,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     // the walks: pieces at fixed arc length along each road (the same in every chunk), each built by the chunk holding
     // its middle. A piece inside another road's carriageway is left out, so junctions stay open
     const props = new THREE.Group(), paved = new THREE.Group();
+    // plan 23 A2 night: a town lamp lights for real (Block N). Props are baked, which drops userData, so the bulbs are
+    // gathered here (props-local, = the baked group's frame) and handed to the baked group after
+    const lampLights = [], lightLamp = o => { o.updateMatrixWorld(true); let q = null;
+      o.traverse(m => { if (!q && m.isMesh && m.material?.uniforms?.uUnlit?.value > 0.5) q = m; });
+      if (!q) return; q.geometry.computeBoundingSphere(); const v = q.geometry.boundingSphere.center.clone().applyMatrix4(q.matrixWorld);
+      lampLights.push({ x: v.x, y: v.y, z: v.z, kind: v.y - o.position.y > 7 ? 'led' : 'sodium' }); };
     for (const k of e.roads) {
       const R = roads[k]; if (R.kind === 'gali') continue;
       const near = [...e.roads].filter(q => q !== k).map(q => roads[q]), lit = R.kind !== 'lane', green = ['spiral', 'radial', 'local'].includes(R.kind);
@@ -550,7 +557,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             into.add(at(o, x2, into === paved ? y + h / 2 : y, z2, -Math.atan2(c * tz + sn * nz0, c * tx + sn * nx0))); } };
           put2(rp.ground, paved); put2(rp.solid, solid);
           put2(rp.plants, props);
-          for (const q of rp.lamps) for (const sd of [1, -1]) { const o = streetAsset('lamp', rng(childSeed(world, `mlamp${k},${n}`))), [x2, z2] = W2(q.u, q.v); o.position.set(x2, 0.16, z2); o.rotation.y = -a + (sd > 0 ? 0 : Math.PI); props.add(o); }
+          for (const q of rp.lamps) for (const sd of [1, -1]) { const o = streetAsset('lamp', rng(childSeed(world, `mlamp${k},${n}`))), [x2, z2] = W2(q.u, q.v); o.position.set(x2, 0.16, z2); o.rotation.y = -a + (sd > 0 ? 0 : Math.PI); props.add(o); lightLamp(o); }
         }
         {
           for (const side of [1, -1]) {
@@ -570,7 +577,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
             // piece, kerb trees on the two between, and on the third a bin, a bench or (a bazaar road) a stall on the road's edge.
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
-            if (lit && slot === 0) put(streetAsset('lamp', r), KERB + 0.35);
+            if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2) {
               if (bazaar && R.w >= 14 && r.chance(0.55)) put(streetAsset('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
@@ -611,7 +618,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     if (wet.children.length) { g.add(yield* bakeSteps(wet, { ground: true })); wet.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (lod === 'full') for (const sg of SIGNS.get(key(p.i, p.j)) || []) { const o = buildSign(sg); o.position.set(sg.x - ox, WALK_Y, sg.z - oz); props.add(o); }
     if (paved.children.length) { yield 'townroads'; g.add(yield* bakeSteps(paved, { ground: true })); paved.traverse(o => o.isMesh && o.geometry.dispose()); }
-    if (props.children.length) { yield 'townprops'; g.add(yield* bakeSteps(props)); props.traverse(o => o.isMesh && o.geometry.dispose()); }
+    if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); props.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (solid.children.length) { g.add(yield* bakeSteps(solid)); solid.traverse(o => o.geometry?.dispose()); }
     return g;
   }

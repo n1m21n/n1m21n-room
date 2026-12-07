@@ -117,7 +117,7 @@ run(async () => {
       await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
       const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
       await page.screenshot({ path: `${out}/${file}` });
-      report.spots[S.id].shots.push(file);
+      report.spots[S.id].shots.push(file); report.spots[S.id]['lamps_' + NAME(hr)] = await page.evaluate(() => window.world.stats().lamps);
     }
     R.ok(S.id, at.what || S.fac);
   }
