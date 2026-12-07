@@ -8,6 +8,7 @@ import { L, CW, PX, PZ, SEA_Y, BEACH_J, JUNGLE_I, jungleHeight, beachHeight, cou
 import { streetAsset } from '../world/assets/street.js';
 import { natureAsset } from '../world/assets/nature.js';
 import { SPECIES, plant, plantHeight, shadowGeo, shadowMat } from '../world/kits/trees.js';
+import { instanced, chunkPlants } from '../world/plantinst.js';
 
 const LEAF = ['#2E9E5B', '#1F7A5C', '#3FAF6A', '#5BBF6E', '#2AA198', '#6CC17A'];
 const TRUNK = ['#6B4E3A', '#8A5A3C', '#5A4030'];
@@ -40,12 +41,12 @@ export function planNature(p) {
     }
     // thickets (owner 2026-12-07: "why is the jungle so empty"): undergrowth grows in clumps where light gets in, so
     // the waist-to-head layer reads as walls of green with gaps between, not an open floor under the trunks
-    for (let t = r.int(7, 11); t > 0; t--) {
-      const cx = r.range(-W / 2, W / 2), cz = (r.chance(0.5) ? 1 : -1) * r.range(5, D / 2), rad = r.range(2.5, 4.5);
-      for (let k = r.int(8, 14); k > 0; k--) {
+    for (let t = r.int(14, 20); t > 0; t--) {
+      const cx = r.range(-W / 2, W / 2), cz = (r.chance(0.5) ? 1 : -1) * r.range(4, D / 2), rad = r.range(3, 6);
+      for (let k = r.int(12, 18); k > 0; k--) {
         const a = r.range(0, 6.283), d = rad * Math.sqrt(r.range(0, 1)), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
         if (Math.abs(z) < 3 || Math.abs(x) > W / 2) continue;
-        const id = r.pick(['bigleaf', 'bigleaf', 'understory', 'bush', 'fern', 'palm']), seed = r.int(1, 1e6);
+        const id = r.pick(['understory', 'understory', 'understory', 'bigleaf', 'bigleaf', 'bush', 'palm']), seed = r.int(1, 1e6);
         items.push({ id, x, z, y: jungleHeight(p.x + x, p.z + z), h: plantHeight(id, seed) * (id === 'palm' ? 0.55 : 1), lean: r.range(-0.25, 0.25), seed });
       }
     }
@@ -266,7 +267,11 @@ export function buildNature(p, items, lod = 'full') { const it = buildNatureStep
 // chunks build in between
 export function* buildNatureSteps(p, items, lod = 'full') {
   const g = new THREE.Group(), parts = new THREE.Group(); FAR = lod === 'far';
-  if (FAR) items = items.filter(it => !['fern', 'flowers', 'rock', 'towel', 'lamp', 'bench', 'log', 'stones'].includes(it.id) && !(SPECIES[it.id] && it.h < 2.5));
+  // plan 21 A4: the jungle's plants are drawn by the shared instancer (world/plantinst.js, every tier by distance from
+  // him), so the chunk only lists them, with their sun shadows and trunk boxes; the rest (rocks, logs, stones) bake here
+  const jungle = p.zone === 'jungle', inst = jungle ? items.filter(it => instanced(it.id)) : [];
+  if (jungle) items = items.filter(it => !instanced(it.id));
+  if (FAR) items = items.filter(it => !['fern', 'flowers', 'rock', 'towel', 'lamp', 'bench', 'log', 'stones'].includes(it.id) && !(SPECIES[it.id] && it.h < 2.5 && !(p.zone === 'jungle' && it.h > 1.2 && it.seed % 3 === 0 && ['understory', 'bigleaf', 'palm'].includes(it.id))));   // far jungle keeps a third of its head-high layer (all of it cost 10 ms a frame on low): a wall of green, not bare floor under trunks
   if (p.zone === 'jungle') {
     g.add(heightPatch(p, jungleHeight, litter(), 7)); yield 'ground'; FAR = lod === 'far';
     g.add(pathRibbon(p, jungleHeight, jPath(), 7));                    // the path, worn into the litter
@@ -284,6 +289,11 @@ export function* buildNatureSteps(p, items, lod = 'full') {
     const s0 = BEACH_J * PZ - PZ / 2 + 14, sandM = heightPatch(p, (x, z) => (z < s0 ? -0.2 : beachHeight(z)), beachSand(), 5, 24, (x, z) => [x / SAND_X, 1 - (z - s0) / SAND_Z]); g.add(sandM);
   }
   const shadows = [];
+  if (jungle) {
+    const tb = [], P = chunkPlants(inst, it => it.ry ?? rng(it.seed + 1).range(0, 6.28), { shadows, boxes: FAR ? null : tb, shadowMinH: FAR ? 2.5 : 1.2 });
+    g.userData.plants = P;
+    if (tb.length) { const trunks = new THREE.Group(); trunks.name = 'trunks'; trunks.boxes = tb; g.add(trunks); }
+  }
   yield 'plants'; FAR = lod === 'far';
   for (const it of items) {
     if (due()) { yield 'plants'; FAR = lod === 'far'; }

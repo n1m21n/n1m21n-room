@@ -56,6 +56,7 @@ import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
 import { makeUseWorld } from './useworld.js';
 import { horizonData, makeHorizon } from '../world/horizon.js';
+import { makePlantInstancer } from '../world/plantinst.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -142,6 +143,7 @@ const HORIZON = SPIRAL && !Q.has('nohorizon') ? (() => {
   hz.stats = { ...D.stats, ms: Math.round(performance.now() - t) }; return hz;
 })() : null;
 mark('horizon');
+const PLANTS_I = makePlantInstancer({ low: LOW }); scene.add(PLANTS_I.group);   // plan 21 A4: every jungle plant in range, instanced by tier
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#0E0A2A'), C('#2A1E5C')], [5, C('#1E1650'), C('#6A4BE0')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
@@ -1434,7 +1436,7 @@ function frame() {
   eatStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
-  const ta = performance.now(); streamChunks(focus.x, focus.z); HORIZON?.sync(chunks, dt); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
+  const ta = performance.now(); streamChunks(focus.x, focus.z); HORIZON?.sync(chunks, dt); PLANTS_I.update(chunks, focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
     c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
@@ -1551,6 +1553,7 @@ async function boot() {
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
   sound: () => audio.report(),
+  get plants() { return { ...PLANTS_I.stats, entries: PLANTS_I.entries.size }; },
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },

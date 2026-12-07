@@ -95,6 +95,9 @@ export const toonVert = /* glsl */`
     #include <skinnormal_vertex>
     #include <begin_vertex>
     #include <skinning_vertex>
+    #ifdef USE_INSTANCING
+      transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz; objectNormal = mat3(instanceMatrix) * objectNormal;   // plan 21 A4: instanced plants (world/plantinst.js)
+    #endif
     vec4 w = modelMatrix * vec4(transformed,1.0);
     w.xyz += windOffset(w.xyz) * aSway;
     vW = w.xyz; vCy = w.y; vN = normalize(mat3(modelMatrix) * objectNormal);
@@ -505,6 +508,9 @@ export const hullVert = /* glsl */`
     #include <skinnormal_vertex>
     #include <begin_vertex>
     #include <skinning_vertex>
+    #ifdef USE_INSTANCING
+      transformed = (instanceMatrix * vec4(transformed, 1.0)).xyz; objectNormal = mat3(instanceMatrix) * objectNormal;   // plan 21 A4: instanced plants (world/plantinst.js)
+    #endif
     vec4 w = modelMatrix * vec4(transformed,1.0);
     w.xyz += windOffset(w.xyz) * aSway;
     vCy = w.y; vHW = w.xyz;
