@@ -16,7 +16,7 @@ import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS } from '
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
-import { relaxHands } from './acts.js';
+import { relaxHands, ik2 } from './acts.js';
 
 // ---------------------------------------------------------------- seeded random
 export function rng(seed) {
@@ -227,6 +227,7 @@ const P0 = Object.fromEntries(PKEYS.map(k => [k, /[GWD]$/.test(k) ? 1 : 0]));
 const QUAD = new Set(['breast', 'thighG']);
 const PSTEP = k => (P0[k] === 1 ? 0.25 : 0.5);              // a secant over a typical spread, not a tangent
 const _J3 = new THREE.Matrix3();
+const _rA = new THREE.Vector3(), _rB = new THREE.Vector3(), _rC = new THREE.Vector3(), _rP = new THREE.Vector3(), _rF = new THREE.Vector3(), _rS = new THREE.Vector3(), _rT = new THREE.Vector3(), _rq1 = new THREE.Quaternion(), _rq2 = new THREE.Quaternion(), _rq3 = new THREE.Quaternion();
 function shapeAt(g, names, p) {
   const f = fieldFrom(p), mv = f.prep(names), Pa = g.attributes.position, Na = g.attributes.normal, SI = g.attributes.skinIndex.array, SW = g.attributes.skinWeight.array;
   const n = Pa.count, pos = Float32Array.from(Pa.array), nor = Na ? Float32Array.from(Na.array) : null, m4 = [null, null, null, null], ws = [0, 0, 0, 0];
@@ -524,7 +525,14 @@ export function* makePersonSteps(baseScene, P) {
     // plan 22 R3: riding a two-wheeler (the hero's rig.ride angles): hips on the seat, hands forward to the bars, feet on
     // the pegs / floor / pedals (crank turns the pedals). The caller puts g at the seat's x, z and passes the seat height
     ride(kind, seat = 0.8, crank = 0) {
-      this.walk(0, 0);
+      if (!this._sole) {                                    // once: his sole under each ankle and the ball of each foot, at rest, in the foot's frame
+        for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest);
+        root.position.set(root.position.x, 0, 0); outer.updateWorldMatrix(true, true); this._sole = {}; this._ball = {};
+        for (const sd of ['L', 'R']) { const f = bones['foot' + sd]; if (!f) continue; outer.worldToLocal(f.getWorldPosition(_rA));
+          this._sole[sd] = f.worldToLocal(outer.localToWorld(new THREE.Vector3(_rA.x, 0, _rA.z))); this._ball[sd] = f.worldToLocal(outer.localToWorld(new THREE.Vector3(_rA.x, 0, _rA.z + 0.11))); }
+        outer.userData.sole = this._sole; outer.userData.ball = this._ball;
+      }
+      this.walk(0, 0); root.position.z = 0;
       for (const [sd, sg] of [['L', 1], ['R', -1]]) {
         if (kind === 'bicycle') { const a = crank + (sg > 0 ? 0 : Math.PI), up = Math.sin(a);
           set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
@@ -536,6 +544,42 @@ export function* makePersonSteps(baseScene, P) {
       const sc = kind === 'scooter', bi = kind === 'bicycle';
       set('hips'); set('spine', bi ? 0.35 : sc ? 0.05 : 0.3); set('chest', bi ? 0.12 : sc ? 0 : 0.1); set('neck', bi ? -0.3 : sc ? 0 : -0.25); set('head', bi ? -0.15 : sc ? 0 : -0.1);
       root.position.y = seat + 0.08 * P.h - 0.93 * P.h;
+    },
+    // plan 22 R2: hands on the grips and feet on the pegs / pedals of the vehicle he sits on (world points, [left, right];
+    // veh = the vehicle's object: +z its forward, +x his left). The back leans in while a grip is out of reach, then each
+    // limb is the analytic 2-bone IK: elbows out and down, knees forward
+    grip(hands, feet, veh, ball = true) {
+      veh.updateWorldMatrix(true, false); root.updateWorldMatrix(true, true);
+      _rF.set(0, 0, 1).transformDirection(veh.matrixWorld); _rS.set(1, 0, 0).transformDirection(veh.matrixWorld);
+      const SD = [['L', 1], ['R', -1]];
+      if (hands) {
+        let lean = 0;
+        for (let i = 0; i < 14; i++) {
+          let far = 0;
+          for (const [k, [sd]] of SD.entries()) { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd) continue;
+            u.getWorldPosition(_rA); f.getWorldPosition(_rB); hd.getWorldPosition(_rC); far = Math.max(far, _rA.distanceTo(hands[k]) - (_rA.distanceTo(_rB) + _rB.distanceTo(_rC)) * 0.97); }
+          if (far <= 0) break;
+          if (root.position.z < 0.2) root.position.z += 0.04;                              // he sits forward on the seat first,
+          else if (lean < 0.6) { more('spine', 0.08); more('chest', 0.04); lean += 0.08; }  // then the back leans in
+          else break;
+          root.updateWorldMatrix(true, true);
+        }
+        for (const [k, [sd, sg]] of SD.entries()) { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd) continue;
+          u.getWorldPosition(_rP).addScaledVector(_rS, sg * 0.45).addScaledVector(_rF, -0.15); _rP.y -= 0.45; ik2(u, f, hd, hands[k], _rP); }
+      }
+      // feet: the contact point (the ball of the foot on a pedal or peg, the sole on a floorboard) onto the target: the ankle
+      // goes where that puts it, and a foot still short points its toes at it (as a rider's does at the bottom of the stroke)
+      const C = ball ? this._ball : this._sole;
+      if (feet && C) for (const [k, [sd, sg]] of SD.entries()) { const t = bones['thigh' + sd], s2 = bones['shin' + sd], f = bones['foot' + sd], c = C[sd]; if (!t || !s2 || !f || !c) continue;
+        for (let it = 0; it < 4; it++) {
+          f.getWorldPosition(_rA); f.localToWorld(_rB.copy(c)); _rT.copy(feet[k]).add(_rA).sub(_rB);
+          t.getWorldPosition(_rP).addScaledVector(_rF, 1).addScaledVector(_rS, sg * 0.12); _rP.y += 0.2; ik2(t, s2, f, _rT, _rP);
+          f.updateWorldMatrix(true, false); f.getWorldPosition(_rA); f.localToWorld(_rB.copy(c));
+          if (_rB.distanceToSquared(feet[k]) < 1e-4) break;
+          _rq1.setFromUnitVectors(_rB.sub(_rA).normalize(), _rC.copy(feet[k]).sub(_rA).normalize());
+          f.getWorldQuaternion(_rq2).premultiply(_rq1); f.parent.getWorldQuaternion(_rq3).invert(); f.quaternion.copy(_rq3.multiply(_rq2)); f.updateWorldMatrix(false, false);
+        } }
+      root.updateWorldMatrix(true, true);
     },
     face(n) { if (head.material.uniforms.uMap.value !== faceOf(n)) head.material.uniforms.uMap.value = faceOf(n); },
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,

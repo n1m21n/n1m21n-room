@@ -148,6 +148,21 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     roadBoxes(T); if (T.st) ends(T, T.st);
     if (T.people) for (const n of T.people.people) { const p = n.Lp || n.p.g.position; p.x -= dl; if (p.x < -T.st.L / 2 - 3) p.x += T.st.L + 6; else if (p.x > T.st.L / 2 + 3) p.x -= T.st.L + 6; }
   }
+  // plan 22 R2: a rider's pose on his two-wheeler: seated, hands on the grips, feet on the pegs or the pedals (the crank's
+  // +x arm is his left). In the vehicle's own frame, so a scooter's rider is posed once; a bicycle's when its crank turns
+  const _bar = [new THREE.Vector3(), new THREE.Vector3()], _ft = [new THREE.Vector3(), new THREE.Vector3()];
+  function poseRider(c) {
+    const rd = c.rider, M = c.pts; if (!rd || !M) return;
+    rd.ride(M.ride, M.seat?.[1] ?? 0.8, c.crank || 0);
+    if (c.crankG) c.crankG.rotation.x = c.crank;
+    c.m.updateWorldMatrix(true, true);
+    const bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : null;
+    if (bars) for (let i = 0; i < 2; i++) c.m.localToWorld(_bar[i].set(...bars[i]));
+    let feet = null;
+    if (c.crankG) { const arms = c.crankG.children.filter(o => o.isGroup); if (arms.length === 2) { arms[1].localToWorld(_ft[0].set(0.13, -0.17, 0)); arms[0].localToWorld(_ft[1].set(-0.13, -0.17, 0)); feet = _ft; } }
+    else if (M.pegs) { const [, py, pz] = M.pegs, w = M.ride === 'scooter' ? 0.12 : 0.2; c.m.localToWorld(_ft[0].set(w, py, pz)); c.m.localToWorld(_ft[1].set(-w, py, pz)); feet = _ft; }
+    rd.grip(bars ? _bar : null, feet, c.m, M.ride !== 'scooter');
+  }
   function place(T, c) {
     const p = at(T.R, c.x), nx = -p.tz, nz = p.tx, y = 0;
     const lat = c.lat + (c.pass || 0);                                      // plan 21 C6: pulled out round him
@@ -261,8 +276,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (inBox(q.T, c) || !roomAt(q.T, c.lane, c.x, c.len)) continue;
       if (!(q.fresh > time) && c.x !== q.s) { const p = wpos(q.T, c.x, c.lat); if (Math.hypot(p.x - hero.x, p.z - hero.z) < SEEN) { stats.refused++; continue; } }   // moved out of a box into his view
       c.m.userData.look = repaint(c, made, q.seed); c.m.userData.two = two;
-      if (two) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); rd.ride(made.ride, made.seat?.[1] ?? 0.8); c.m.add(rd.g); c.m.userData.rider = rd.g; }
+      if (two) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
+        c.pts = c.m.userData.pts = made; c.crankG = c.m.getObjectByName('crank') || null; c.crank = (q.seed % 628) / 100; }
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
+      if (two) poseRider(c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
     for (const T of live.values()) {
@@ -324,6 +341,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       }
       tm('walk', t0); walkers += P.people.length;
     }
+    // plan 22 R2: bicycles near him pedal: the crank turns with the speed (as his own: v / 0.9 * 1.2 rad/s), the legs follow
+    for (const T of live.values()) for (const c of T.cars) if (c.crankG && c.v > 0.3 && Math.hypot(c.m.position.x - hero.x, c.m.position.z - hero.z) < 40) { c.crank += c.v / 0.9 * dt * 1.2; poseRider(c); }
+    for (const t of turning) { const c = t.c; if (c.crankG && c.v > 0.3) { c.crank += c.v / 0.9 * dt * 1.2; poseRider(c); } }
     // plan 22 R3: cars between lanes (a turn, a turn round) drive their curve, then join the new lane where there is room
     for (const t of [...turning]) {
       const c = t.c, vt = Math.min(6, c.d.v0 * 0.55), end = t.u >= 1;
