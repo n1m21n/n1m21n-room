@@ -24,6 +24,7 @@ setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
+import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
@@ -259,6 +260,9 @@ function bakeParked(c) {
   c.parked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.add(c.parked);
   c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
+// the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, off: Q.get('life') === '0', crowdBase: () => crowdBase,
+  makeCar: (seed, kind) => { const live = buildVehicle(planVehicle(seed, { kind })), m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); return { m, len: live.len || 2, wid: live.wid || 0.8, ride: live.ride }; } }) : null;
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
   const st = c.p.st; if (!st || st.road < 6) return null;
@@ -422,6 +426,7 @@ function placeChunk(p, lod, g, night, ms) {
     if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   }
+  if (p.zone === 'town' && lod === 'full') bakeParked(c);   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
   if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
@@ -1424,6 +1429,7 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  townLife?.update(dt, focus, { inside: !!inside });
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {
@@ -1535,7 +1541,7 @@ const world = window.world = {
   sound: () => audio.report(),
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, THREE, H, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },

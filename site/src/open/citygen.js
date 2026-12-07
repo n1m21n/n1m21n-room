@@ -63,7 +63,7 @@ export function planChunk(world, i, j) {
   if (plans.has(ck)) return plans.get(ck);
   const zone = zoneOf(i, j), seed = childSeed(world, 'c' + key), r = rng(seed);
   const p = { key, i, j, zone, seed, x: i * PX, z: j * PZ, district: TOWNW ? zone : districtOf(i, j) };
-  if (TOWNW) { /* the town plan holds what stands here (towngen.js) */ }
+  if (TOWNW) { if (zone === 'town') p.vehicles = TOWNW.parked(i, j); }   // the town plan holds what stands here (towngen.js); what is parked too
   else if (zone === 'city' && p.district === 'edge') {
     p.edge = true;
     p.st = planLane(seed, { length: L, key, built: k => PLOTS.get(world + '|' + k), building: plotBuilding });

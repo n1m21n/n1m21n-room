@@ -22,6 +22,7 @@ let prof = null; if (PROF) prof = (await cdp.send('Profiler.stop')).profile;
 const ft = await page.evaluate(() => window.__ft.slice(2));
 const built = await page.evaluate(() => window.world.built);
 const slowSteps = await page.evaluate(() => window.__slowSteps || []);
+const lifeSlow = await page.evaluate(() => window.world?.townLife?.stats?.slow || []);
 await browser.close();
 const ms = ft.map(f => f[0]).sort((a, b) => a - b), q = p => ms[Math.min(ms.length - 1, Math.floor(p * ms.length))].toFixed(1);
 const long = ft.filter(f => f[0] > 50);
@@ -32,6 +33,7 @@ console.log(`walked from (${ft[0][1].toFixed(0)}, ${ft[0][2].toFixed(0)}) to (${
 console.log('chunk builds (key zone lod ms):', built.slice(-12).map(b => b.join(' ')).join(' | '));
 { const by = {}; for (const [n, ms] of slowSteps) { const o = by[n] ||= { n: 0, max: 0, tot: 0 }; o.n++; o.tot += ms; o.max = Math.max(o.max, ms); }
   console.log('build steps over 8 ms (name: count, max, total ms):', Object.entries(by).sort((a, b) => b[1].tot - a[1].tot).map(([k, o]) => `${k}: ${o.n}, ${o.max}, ${o.tot}`).join(' | ')); }
+if (lifeSlow.length) console.log('town life over 8 ms:', lifeSlow.join(' '));
 console.log('hitches (frame ms: chunks / people / other update / render):', long.map(f => `${f[0].toFixed(0)}: ${f[3]}/${f[4]}/${f[5]}/${f[6]}`).join('  '));
 
 // --profile [fn]: inclusive ms of the functions under fn (default makePersonSteps) while walking

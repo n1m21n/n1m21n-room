@@ -38,6 +38,17 @@ export function planNature(p) {
       const wx = p.x + x, wz = p.z + z;
       items.push({ id, x, z, y: jungleHeight(wx, wz), h: SPECIES[id] ? plantHeight(id, seed) : r.range(0.6, 1.4), lean: r.range(-0.3, 0.3), seed });
     }
+    // thickets (owner 2026-12-07: "why is the jungle so empty"): undergrowth grows in clumps where light gets in, so
+    // the waist-to-head layer reads as walls of green with gaps between, not an open floor under the trunks
+    for (let t = r.int(7, 11); t > 0; t--) {
+      const cx = r.range(-W / 2, W / 2), cz = (r.chance(0.5) ? 1 : -1) * r.range(5, D / 2), rad = r.range(2.5, 4.5);
+      for (let k = r.int(8, 14); k > 0; k--) {
+        const a = r.range(0, 6.283), d = rad * Math.sqrt(r.range(0, 1)), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d;
+        if (Math.abs(z) < 3 || Math.abs(x) > W / 2) continue;
+        const id = r.pick(['bigleaf', 'bigleaf', 'understory', 'bush', 'fern', 'palm']), seed = r.int(1, 1e6);
+        items.push({ id, x, z, y: jungleHeight(p.x + x, p.z + z), h: plantHeight(id, seed) * (id === 'palm' ? 0.55 : 1), lean: r.range(-0.25, 0.25), seed });
+      }
+    }
     // the floor: fallen trunks lying any way, stone clusters, and loose stones kicked to the path's edges
     for (const [id, n, zmin] of [['log', r.int(3, 6), 3.2], ['stones', 10, 2.6], ['stones', 8, 1.7]]) for (let k = 0; k < n; k++) {
       const x = r.range(-W / 2, W / 2), z = (r.chance(0.5) ? 1 : -1) * (zmin < 2 ? r.range(1.7, 2.4) : r.range(zmin, D / 2)), seed = r.int(1, 1e6);
