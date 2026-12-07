@@ -3,7 +3,7 @@
 // userData.use (a baked shell shares its userData, so the points survive the bake), and main.js asks here first what E
 // does, what the prompt says and whether the counter card is open.
 //   registerUse(obj)                        a building's use points join the world (dropped again when obj leaves the scene)
-//   makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff(), simMin(), user? })
+//   makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff(), simMin(), user?, onSale?(type, good) })
 //     uw.prompt(pos, yaw)                   [[key, words]...] for the point here, or null (nothing here: main's own chain)
 //     uw.use(pos, yaw)                      E: true if a use point took it
 //     uw.leave()                            Q: out of the line, true if he was in one
@@ -28,7 +28,7 @@ const SAYS = {
 };
 const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk' }, 'town hall': { name: 'Office clerk', given: 'Clerk' } };
 
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, user = null }) {
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, user = null, onSale = null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -97,7 +97,8 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
       return true;
     },
     leave() { for (const q of Object.values(queues)) if (q.placeOf(HERO) >= 0) { q.leave(HERO); say('You step out of the line.'); return true; } return false; },
-    buy(k) { if (!open) return; const r = open.till.ring(k); draw(r.say); return r; },
+    openCounter(p) { openTill(p); },                                  // the counter's card for a use point p (E at the counter; tests)
+    buy(k) { if (!open) return; const r = open.till.ring(k); draw(r.say); if (r.ok) onSale?.(open.till.facility.type, r.good); return r; },   // onSale: errands.js (plan 21 B6)
     close() {
       if (!open) return; const p = open.p; open = null; ui.shop(null); user?.stop();
       if (p.queue) queues[p.queue].done(HERO);

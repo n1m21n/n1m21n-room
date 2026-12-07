@@ -21,7 +21,8 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
   const left = $('div', 'lt'); left.append(home, sign, clock);
   // top right: the purse
   const wallet = $('span', 'pill wallet', '<i class="coin"></i><b></b><small></small>');
-  const right = $('div', 'rt'); right.append(wallet);
+  const errand = $('span', 'pill errand', ''); errand.style.display = 'none';      // plan 21 B6: the errand on the phone (J)
+  const right = $('div', 'rt'); right.append(wallet, errand);
   chrome.append(left, right);
   const needs = $('div', 'card needs', '<h3></h3><div class="meters"></div>');
   const meters = needs.querySelector('.meters');
@@ -29,7 +30,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
   const prompt = $('div', 'prompt'), toast = $('div', 'toast');
   const keysBtn = $('button', 'pill keysbtn', '<kbd>?</kbd>keys'), keys = $('div', 'card keys');
   keys.hidden = true;
-  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
+  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['J', 'phone: an errand, the way'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
     .map(([k, t]) => `<div class="krow"><kbd>${k}</kbd><span>${t}</span></div>`).join('');
   const deskKeys = keys.innerHTML;
   const touchKeys = '<h3>moves</h3><div class="tgrid">' + TOUCH_KEYS.map(([c, t]) => `<button class="pill" data-code="${c}">${t}</button>`).join('') + '</div>';
@@ -61,6 +62,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
         clock.classList.toggle('night', night);
       });
     },
+    errand(text) { set('errand', text, v => { errand.textContent = v; errand.style.display = v ? '' : 'none'; }); },
     wallet(text, bag) { set('wallet', text + bag, () => { wallet.querySelector('b').textContent = text; wallet.querySelector('small').textContent = bag ? `bag ${bag}` : ''; }); },
     needs(label, m) {
       set('doing', label, v => { needs.querySelector('h3').textContent = v; });

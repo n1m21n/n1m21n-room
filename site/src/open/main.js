@@ -55,6 +55,7 @@ import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse } from './use.js';
 import { makeUseWorld } from './useworld.js';
+import { makeErrands } from './errands.js';
 
 const BOOT = [['module', performance.now()]], mark = k => BOOT.push([k, performance.now()]);   // load timeline (world.boot)
 const Q = new URLSearchParams(location.search);
@@ -596,6 +597,7 @@ function onKey(code) {
   if (satchel.key(code)) return;
   if (code === 'Tab') return ui.map();
   if (code === 'Escape' && ui.mapOpen) return ui.map(false);
+  if (code === 'KeyJ') { if (ERR.state.errand) { const w = ERR.way(H.pos); say(w ? w.say : 'nowhere in town does that'); } else ERR.offer(); return; }
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
   if (code === 'KeyQ' && !inside && UW?.leave()) return;
@@ -929,7 +931,12 @@ const CUR = TOWN.lex.currency;
 const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
 // S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
 UW = makeUseWorld({ T: TOWN, pay, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
-  staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60) });
+  staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => ERR.onSale(type, good) });
+// plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
+const ERR_PLACES = SPIRAL ? [...new Map([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)).map(f => [f, { name: f.name, x: f.x, z: f.z, id: f.id }])).values()] : [];
+let errT = 0;
+const ERR = makeErrands({ T: TOWN, pay, places: () => ERR_PLACES, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t),
+  simMin: () => day * 1440 + Math.round(hour * 60), seed: WORLD });
 function shopDoorOf(lot, sh) {                          // the shopfront's door (shops.js buildShop), building frame
   const w = sh.x1 - sh.x0 + 0.1, inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), dx = (sh.plan.doorAt || 1) * (inner - doorW) / 2;
   return { bx: (sh.x0 + sh.x1) / 2 + dx, doorW, front: lot.b.z1 + 0.17 };
@@ -1248,6 +1255,7 @@ function hud() {
   const kd = kindOfDay(TOWN, day);
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
+  if (performance.now() > errT) { errT = performance.now() + 500; ui.errand(ERR.line(H.pos)); }             // the way, twice a second (it looks at every place)
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
   const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
