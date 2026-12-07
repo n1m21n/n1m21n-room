@@ -50,6 +50,17 @@ try {
   await new Promise(r => setTimeout(r, 1500));
   await page.screenshot({ path: `${OUT}/interiors-hall-proof-${tier}.jpg`, type: 'jpeg', quality: 85 });
   await page.evaluate(() => { window.world.preRender = null; });
+  // plan 20: the detail pass's own frame cost where it shows (the foyer, the school office): world.priceAB('detail'),
+  // GPU-synced frames with every live interior's detail off, then on
+  res.detailAB = {};
+  for (const [k, x, y, z, yaw] of [['foyer', -6, 0.76, -14.5, -Math.PI / 2], ['school', -15.5, 0.75, -13, Math.PI / 2]]) {
+    await page.evaluate((x, y, z, yaw) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === 'townhall'), THREE = W.THREE;
+      const p = new THREE.Vector3(x, y, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = y; W.cam.yaw = yaw + s.anchor.rotation.y; }, x, y, z, yaw);
+    await new Promise(r => setTimeout(r, 2500));
+    // the A/B is a few tenths of a ms in a ~15 ms frame: 5 runs of 15 rounds, the median run
+    res.detailAB[k] = await page.evaluate(() => { const r = [...Array(5)].map(() => window.world.priceAB('detail', 15, 12)).sort((a, b) => a.cost - b.cost); return { ...r[2], runs: r.map(x => x.cost) }; });
+    await page.screenshot({ path: `${OUT}/interiors-detail-${k}-${tier}.jpg`, type: 'jpeg', quality: 85 });
+  }
   // 4. away past 60 m: freed
   await go(26, -70); await settle();
   await page.waitForFunction(() => !window.world.interiors.live().length, { timeout: 20000, polling: 100 }).catch(() => {});

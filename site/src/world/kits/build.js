@@ -10,9 +10,13 @@ import { makeItem, counterRun, ceilingFan, FURN } from './furniture.js';
 import './furniture_public.js';                         // room pack P1's pieces join FURN
 import './furniture_learning.js';                       // room pack P2's pieces join FURN
 import { PAL } from '../../textures.js';
+import { roomDetail } from './detail.js';
+import { WEAR_VARIANTS } from '../finishes.js';
 
 const T = 0.12;                                       // wall thickness
 const HANG_Y = { painting: 'centre', towel_rail: 0.25 };
+// plan 20: which worn variant of its finishes a room wears (0: new; opts.detail false: the plain room, for before/after)
+const wearOf = (plan, opts) => (opts.detail === false ? 0 : 1 + plan.seed % WEAR_VARIANTS);
 
 // one wall: pieces between and around openings, the texture continuous across them
 function buildWall(room, w, H, plan, opts, grp) {
@@ -22,9 +26,9 @@ function buildWall(room, w, H, plan, opts, grp) {
   const e0 = w === 'N' ? th('W') : w === 'S' ? th('E') : 0, e1 = w === 'N' ? th('E') : w === 'S' ? th('W') : 0;   // N/S run over the corners
   const ops = room.openings.filter(o => o.wall === w).sort((a, b) => a.t0 - b.t0);
   const stub = opts.cut?.includes(w) ? (opts.stub ?? 0.18) : 0;
-  const fin = finish(plan.wall.kind, plan.wall.a, plan.wall.b, plan.wall.seed);
+  const wr = wearOf(plan, opts), fin = finish(plan.wall.kind, plan.wall.a, plan.wall.b, plan.wall.seed, wr);
   const band = plan.band && (plan.type === 'bathroom' || plan.band.all || plan.items.some(i => i.wall === w && i.id === 'counter')) ? plan.band : null;
-  const bfin = band && finish(band.kind, band.a, band.b, band.seed);
+  const bfin = band && finish(band.kind, band.a, band.b, band.seed, wr);
   const top = stub || H;
   // a rectangle of wall [a, b] x [y0, y1] in wall coords, split into band / paint
   const piece = (a, b, y0, y1) => {
@@ -98,7 +102,7 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
 export function buildRoom(plan, opts = {}) {
   const { room, scheme: c } = plan, grp = new THREE.Group(), r = rng(childSeed(plan.seed, 'build'));
   grp.name = `room:${plan.type}:${plan.seed}`;
-  const ff = finish(plan.floor.kind, plan.floor.a, plan.floor.b, plan.floor.seed);
+  const ff = finish(plan.floor.kind, plan.floor.a, plan.floor.b, plan.floor.seed, wearOf(plan, opts));
   const th = x => (opts.half?.includes(x) ? T / 2 : T);
   const floor = tiledBox(room.W + th('W') + th('E'), 0.1, room.D + th('N') + th('S'), ff.tex, ff.tile, { ink: 0.01 });
   floor.position.set((th('E') - th('W')) / 2, -0.05, (th('S') - th('N')) / 2); grp.add(floor);
@@ -125,6 +129,7 @@ export function buildRoom(plan, opts = {}) {
   if (plan.type !== 'bathroom' && !plan.noFan && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
     const fan = ceilingFan(r.child('fan'), c, room.H > 2.85 ? 0.45 : 0.32); fan.position.set(0, room.H, 0); fan.name = 'ceiling fan'; grp.add(fan);
   }
+  if (opts.detail !== false) grp.add(roomDetail(plan, { cut: opts.cut }));   // plan 20: wear, corner shade, clutter (three draw calls)
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };
   return grp;
 }
@@ -134,7 +139,7 @@ export function buildUnit(unit, opts = {}) {
   const g = new THREE.Group(); g.name = `unit:${unit.kind}:${unit.seed}`;
   for (const m of unit.rooms) {
     const cut = opts.cut === 'all' ? ['N', 'E', 'S', 'W'] : opts.cut;
-    const rg = buildRoom(m.plan, { half: m.half, cut, stub: opts.stub, own: opts.own });
+    const rg = buildRoom(m.plan, { half: m.half, cut, stub: opts.stub, own: opts.own, detail: opts.detail });
     rg.position.set((m.rect.x0 + m.rect.x1) / 2, 0, (m.rect.z0 + m.rect.z1) / 2);
     g.add(rg);
   }

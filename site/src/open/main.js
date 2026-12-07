@@ -1593,11 +1593,13 @@ const world = window.world = {
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
     const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; } };
+    // plan 20: the detail pass, every live interior's at once (not in 'all'; the runtime's T7 puts each back next frame)
+    const detail = v => scene.traverse(o => { if (o.userData.detail && !o.parent?.userData.detail) o.visible = !!v; });
     // 'all': every plan 13 system at once (air, PCSS spread, surfaces, shafts, bloom, motes, reflections, wind), back to what it was after
     const was = { shafts: comp.shafts, surf: shared.uSurf.value, bloom: comp.bloom, motes: comp.motes, refl: shared.uRefl.value, air: shared.uAir.value.w, sp: shared.uShadowP.value.w };
-    const set = name === 'all' ? v => { for (const k in one) one[k](v ? (k === 'wind' ? 1 : was[k]) : 0); shared.uAir.value.w = v * was.air; shared.uShadowP.value.w = v * was.sp; } : one[name];
+    const set = name === 'detail' ? detail : name === 'all' ? v => { for (const k in one) one[k](v ? (k === 'wind' ? 1 : was[k]) : 0); shared.uAir.value.w = v * was.air; shared.uShadowP.value.w = v * was.sp; } : one[name];
     if (!set) return null;
-    const gl = renderer.getContext(), px = new Uint8Array(4), keep = name === 'all' ? 1 : { ...was, wind: 1 }[name], T = [[], []];
+    const gl = renderer.getContext(), px = new Uint8Array(4), keep = name === 'all' || name === 'detail' ? 1 : { ...was, wind: 1 }[name], T = [[], []];
     const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
     for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
     set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];

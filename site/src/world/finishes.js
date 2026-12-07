@@ -124,13 +124,39 @@ const TILE = { planks: 1.6, tiles: 1.2, checker: 1.2, terrazzo: 1.0, lino: 1.0, 
 // the material each finish is, for relief, highlight and wear (Block M)
 const FINISH_MAT = { planks: 'wood', tiles: 'glaze', checker: 'lino', terrazzo: 'stone', lino: 'lino', carpet: 'fabric', concrete: 'concrete', tile: 'paving', stripe: 'paper', pattern: 'paper', brick: 'brick', plaster: 'plaster', board: 'wood', panel: 'paint' };
 export const FLOOR_KINDS = Object.keys(FLOOR), WALL_KINDS = Object.keys(WALL);
-export function finish(kind, a, b = PAL.white, seed = 1) {
-  const key = `${kind}|${a}|${b}|${seed}`;
+// plan 20 T1a: wear drawn into the tile itself, scattered (the tile repeats, so nothing here may be placed: placed wear
+// is a decal, kits/detail.js). wear 1..7 picks one of seven variants of a finish (0: none), so a street of rooms costs at
+// most eight textures per finish. Low contrast: the repeat must not show
+export const WEAR_VARIANTS = 7;
+function drawWear(g, r, kind) {
+  const floor = !!FLOOR[kind], dk = a => `rgba(20,11,82,${a})`, brown = a => `rgba(70,46,24,${a})`;
+  if (floor) {
+    for (let i = 0; i < r.int(6, 12); i++) {                     // heel scuffs: short dark arcs
+      g.strokeStyle = dk(r.range(0.06, 0.13)); g.lineWidth = r.range(1, 2.2); g.beginPath();
+      const x = r.f() * S, y = r.f() * S, rr = r.range(6, 18), a0 = r.f() * 6.3; g.arc(x, y, rr, a0, a0 + r.range(0.4, 1.2)); g.stroke();
+    }
+    if (r.chance(0.5)) { g.fillStyle = brown(r.range(0.03, 0.06)); g.beginPath(); g.ellipse(r.f() * S, r.f() * S, r.range(5, 12), r.range(3, 8), r.f() * 3, 0, 7); g.fill(); }   // an old spill (small: the tile repeats)
+    if ((kind === 'tiles' || kind === 'checker') && r.chance(0.6)) {   // one cracked tile
+      const n = 4, tw = S / n, i = r.int(0, n - 1), j = r.int(0, n - 1); ink(g, 1.2, 0.45);
+      wob(g, i * tw + r.range(4, tw / 2), j * tw + 2, i * tw + r.range(tw / 2, tw - 4), (j + 1) * tw - 2, r, 2.5);
+    }
+    if (kind === 'planks') { g.fillStyle = dk(0.35); for (let i = 0; i < 10; i++) { const x = (r.int(0, 4) + 0.5) * S / 5, y = r.f() * S; g.fillRect(x - 1, y, 2, 2); } }   // nail heads
+    if (kind === 'terrazzo' || kind === 'concrete') for (let i = 0; i < 3; i++) { g.fillStyle = 'rgba(255,255,255,0.06)'; g.beginPath(); g.ellipse(r.f() * S, r.f() * S, r.range(20, 50), r.range(10, 26), r.f() * 3, 0, 7); g.fill(); }   // polished paths
+  } else {
+    for (let i = 0; i < r.int(2, 5); i++) { g.fillStyle = dk(0.45); g.beginPath(); g.arc(r.f() * S, r.f() * S, 1.3, 0, 7); g.fill(); }   // nail holes
+    for (let i = 0; i < r.int(1, 3); i++) { g.fillStyle = 'rgba(255,255,255,0.14)'; const x = r.f() * S, y = r.f() * S; g.fillRect(x, y, r.range(6, 12), r.range(3, 6)); g.fillRect(x + r.range(30, 70), y + r.jitter(4), r.range(6, 12), r.range(3, 6)); }   // tape left behind
+    if (r.chance(0.5)) { g.fillStyle = 'rgba(255,255,255,0.07)'; g.fillRect(r.f() * S * 0.6, r.f() * S * 0.6, r.range(40, 90), r.range(50, 110)); }   // a paler patch where something hung
+    if (r.chance(0.5)) { g.strokeStyle = dk(0.18); g.lineWidth = 0.8; for (let k = 0; k < 3; k++) { const x = r.f() * S, y = r.f() * S; wob(g, x, y, x + r.range(10, 40), y + r.jitter(6), r, 0.8); } }   // pencil marks
+  }
+}
+export function finish(kind, a, b = PAL.white, seed = 1, wear = 0) {
+  wear = Math.max(0, Math.min(WEAR_VARIANTS, wear | 0));
+  const key = `${kind}|${a}|${b}|${seed}` + (wear ? `|w${wear}` : '');
   if (CACHE.has(key)) return CACHE.get(key);
   const draw = FLOOR[kind] || WALL[kind];
   if (!draw) throw new Error('unknown finish ' + kind);
   const r = rng(seed);
-  const out = { kind, tex: canvasTex(S, S, g => draw(g, r, { a, b })), tile: TILE[kind] };
+  const out = { kind, tex: canvasTex(S, S, g => { draw(g, r, { a, b }); if (wear) drawWear(g, rng(seed * 31 + wear * 7919), kind); }), tile: TILE[kind] };
   out.tex.userData.mat = FINISH_MAT[kind];                       // what a tiledBox wearing it is made of (world/materials.js)
   CACHE.set(key, out);
   return out;

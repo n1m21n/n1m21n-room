@@ -59,6 +59,7 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
   // a built floor goes in over a few frames: its collision in parts of `PART` boxes (solids3d add walks every box),
   // then it is shown. The parts are stand-ins holding a slice of the baked group's boxes in its world frame
   const PART = 500;
+  const DETAIL_NEAR = 1.5;
   function attachStart(site, k, g) {
     site.anchor.updateWorldMatrix(true, false);
     g.matrixAutoUpdate = false; g.matrix.copy(site.anchor.matrixWorld); g.updateMatrixWorld(true);
@@ -81,6 +82,10 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     const [x0, y0, z0, x1, y1, z1] = site.box;                   // the site's box in the world (not the merged meshes': cheap)
     g.userData.bb = _bb.set(_v.set(x0, y0, z0), _v2.set(x1, y1, z1)).applyMatrix4(site.anchor.matrixWorld).expandByScalar(show).clone();
     g.userData.nparts = a.parts.length;
+    // plan 20 T7: each room's detail (kits/detail.js: userData.detail its box in its frame) draws only while the camera is
+    // in that room or within DETAIL_NEAR m of it: a building's detail costs the room he is in, not every room
+    const dl = []; g.traverse(o => { const d = o.userData.detail; if (d && !o.parent?.userData.detail) dl.push([o, new THREE.Box3(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])).applyMatrix4(o.matrixWorld).expandByScalar(DETAIL_NEAR)]); });
+    g.userData.details = dl;
     scene.add(g); site.live.set(k, g); stats.built++;
     return true;
   }
@@ -128,7 +133,10 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     }
     // a live inside draws while the camera is within `show` m of it (as open/main.js showInsides did)
     let live = 0;
-    for (const site of sites) for (const g of site.live.values()) { live++; g.visible = !cam || g.userData.bb.containsPoint(cam); }
+    for (const site of sites) for (const g of site.live.values()) {
+      live++; g.visible = !cam || g.userData.bb.containsPoint(cam);
+      if (g.visible) for (const [o, b] of g.userData.details) o.visible = !cam || b.containsPoint(cam);
+    }
     stats.live = new Set([...sites].filter(s => s.live.size)).size; stats.peakLive = Math.max(stats.peakLive, stats.live);
     const ms = performance.now() - t0; stats.slices++; stats.maxSlice = Math.max(stats.maxSlice, ms);
     if (ms > budget && (stats.over ||= []).length < 100) stats.over.push([+ms.toFixed(2), stats.phase]);   // over budget: when, and in which step

@@ -204,3 +204,42 @@ Society 2, Seeds 3, Time 2, Life 2, Systems 2, Collision 3, Performance 3, Reada
 References 1 (the AAA reference stills are still to be named, in text only), UI/UX 2.
 
 Plan score: 2.12.
+
+---
+
+## 10. Progress
+
+### D0 · done 2026-12-07 (the owner's look sign-off is still open; the work went on to D1 as asked)
+
+| Piece | Where | What it does |
+|---|---|---|
+| T1a wear | `finishes.js` `drawWear`, `WEAR_VARIANTS = 7` | Each finish gets 7 worn variants plus the clean one (8, the budget's limit). Floors: heel scuffs, at most one small spill, a cracked tile, nail heads, paler polished paths. Walls: nail holes, tape, a paler patch where a picture hung, pencil. The room's seed picks the variant |
+| T1b placed wear | `kits/detail.js` `roomDetail` | Grime up from the skirting, damp runs under windows, grime by the door latch, worn tracks from each door to the first two things people go to |
+| T2 atlas + cards | `kits/detail.js` `atlas`, `cardSet` | One 1024² atlas (8×8 cells: spines, files, papers, notices, posters, calendars, clock, frames, certificates, maps, charts, cartons, mugs, phone, register…), drawn in code from one seed. Cards: notices and clocks on free wall spans, papers and registers on desk tops, a name plate facing visitors |
+| T6 baked light | `kits/detail.js` multiply decals | Shade along every floor–wall seam (broken at doors), under the ceiling, down corners, and a contact shadow under everything standing |
+| T7 room LOD | `interiors.js` | Each room's (or zone's) detail draws only while the camera is in it or within 1.5 m |
+| Town hall | `kits/townhall.js` `hallDetailSteps`, `detail.js` `boxDetailSteps` | Built from its room boxes, doors, use points and the furniture's collision boxes. Two zones (foyer, school). The raked house and the stage get none |
+| Checks | `tests/detail-check.mjs` | See below |
+| Sheets | `tools/before-after.py`, `tests/lab-stills.mjs --detail=0`, lab `&detail=0` | One row per seed, plain left, detail right |
+
+**A change from section 3 (T1b and T6):** walls and floors are tiled boxes of 2 triangles with a repeating finish, so
+neither vertex colour nor placed wear can be baked into them. Both are done as **multiply decals** instead: one merged
+mesh per room, one shared material (2× multiply blend, drawn in the fill pass only, no depth write). Sun and lamp
+pools were left out; a baked pool of light is wrong at night.
+
+**The numbers** (`detail-check.mjs`, all 63 room kinds × seeds 1–6, plus the hall):
+
+| Check | Budget | Result |
+|---|---|---|
+| Draw calls per interior | ≤ 20 | 3 at most (decals, cards, cards' ink); the hall 5 over two zones |
+| Triangles per interior | ≤ 25k | 616 at most; the hall 2,364 |
+| Clutter atlases | 1 × 1024² | 1 |
+| Wear variants per finish | ≤ 8 | 8 |
+| Own materials | none | 2 shared (atlas, decal) + the world's ink |
+| Collision added | none | none (same boxes baked with and without) |
+| Use points / reach blocked | none | none (decals flat; cards on desk tops or hung ≤ 6 cm proud) |
+| Same seed, same detail | yes | yes |
+| Frame cost, town hall, low tier (`interiors-browser.mjs`, `priceAB('detail')`) | +0.5 ms | foyer +0.29, school office +0.12 (median of 5 runs; runs spread about ±0.7) |
+| Build slices | ≤ 4 ms | detail is built in steps; hall run max 4.0 then 4.8 (the 4.8 was in the hall's own bake, as before: baseline p99 4.34 in `interiors.mjs`) |
+
+Sheets: `build-cache/review/sheets/detail-{counter_hall,office,cabin,reading_room}.png`.

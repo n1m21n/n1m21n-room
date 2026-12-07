@@ -10,6 +10,7 @@
 // after dark (the caller toggles it), and seats are sit spots on the front steps, as [x, y, z, face].
 import * as THREE from 'three';
 import { box, cyl, ball, at, tiledBox, canvasTex, flatPic, due, bakeSteps } from '../parts.js';
+import { boxDetailSteps } from './detail.js';
 import { finish } from '../finishes.js';
 import { rng, childSeed } from '../seed.js';
 
@@ -523,7 +524,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   // S4 hours (world/hours.js; the world shows them with open/hoursfx.js): the lamps answer to the part that is open, and
   // the parts below are shown by the hall's state
   for (const l of lights) l.gate = l.x < sx1 ? 'town hall:school' : 'town hall:hall';
-  if (part === 'inside') return { inside, seats: seats.slice(s0), pics, house };
+  if (part === 'inside') return { inside, seats: seats.slice(s0), pics, house, rooms, doors, use: solid.userData.use, floorY: FY };
   const states = hallStates(fz, doorsX, DW, DH, sx0, sz0, WT);   // the shell's state parts only: the inside build skips them (a 6 ms slice)
   return { solid, inside, glow, seats, states };
 }
@@ -590,6 +591,12 @@ function hallStates(fz, doorsX, DW, DH, sx0, sz0, WT) {
 }
 
 // the flat pictures (sign, posters, mural) as unlit meshes, kept out of the bake so their canvas stays its own
+// plan 20 D0: the hall's detail from its rooms, doors, use points and the furniture's boxes (kits/detail.js boxDetail).
+// The flat-floored rooms only: the house's raked rows and the stage get none. Two zones: the foyer, the school
+export function* hallDetailSteps(seed, T, boxes) {
+  const pick = (...names) => T.rooms.filter(r => names.includes(r.space)).map(r => ({ ...r, floor: r.space === 'hall_foyer' ? T.floorY : r.box[1] }));
+  return yield* boxDetailSteps({ seed, boxes, doors: T.doors, use: T.use, zones: [{ name: 'foyer', rooms: pick('hall_foyer') }, { name: 'school', rooms: pick('school_practice', 'school_dance', 'school_office', 'school_lobby', 'school_corridor') }] });
+}
 export function hallPictures(solid) {
   const g = new THREE.Group(), u = solid.userData, pic = (tex, w, h, x, y, z) => { const m = flatPic(w, h, tex); m.position.set(x, y, z); m.rotation.y = Math.PI; g.add(m); };
   if (u.sign) pic(u.sign, 9, 1.4, 0, HALL.plinth + 5.25, -20.97);
@@ -608,6 +615,8 @@ export function* hallInsideSteps(seed, onHouse) {
   if (due()) yield 'hall';
   const ib = yield* bakeSteps(T.inside);
   ib.add(hallPictures({ userData: { pics: T.pics } }));
+  if (due()) yield 'hall';
+  ib.add(yield* hallDetailSteps(seed, T, ib.boxes));                                // plan 20: wear, shade and papers, two zones (T7 hides each apart)
   T.inside.traverse(o => o.geometry?.dispose());
   return ib;
 }

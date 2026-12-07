@@ -46,7 +46,7 @@ function show(type, seed) {
   const cost = cut => plan.items.reduce((s, i) => s + (!i.hung && !i.flat && cut.includes(i.wall) ? i.w * i.h * i.h : 0), 0);
   const [k, cut] = P.get('az') ? views[0] : views.reduce((a, v) => (cost(v[1]) < cost(a[1]) - 0.01 ? v : a));
   az = (+(P.get('az') || 0.72)) + k * Math.PI / 2;
-  room = buildRoom(plan, { cut });
+  room = buildRoom(plan, { cut, detail: P.get('detail') !== '0' });   // &detail=0: the room before plan 20's detail pass
   scene.add(room); frame(); comp.render(scene, camera);
   hud.textContent = `${type} #${seed}  ${plan.room.W}x${plan.room.D}m  ${plan.items.length} items  ${plan.scheme.style}  floor:${plan.floor.kind} wall:${plan.wall.kind}  mats:${materialCount()}`;
   return plan;
@@ -140,7 +140,7 @@ window.lab = { done: false, plans: [] };
   for (const s of seeds) {
     const plan = pStyle ? await showPeople(pStyle, s) : sKind ? showStreet(sKind, s) : bKind ? showBuilding(bKind, s) : unitKind ? showUnit(unitKind, s) : show(type, s);
     window.lab.plans.push({ seed: s, W: plan.room.W, D: plan.room.D, items: plan.items.map(i => i.id), meshes: plan.meshes, ms: plan.ms, kind: plan.kind, floors: plan.floors });
-    if (P.get('save')) await fetch(`/__still?name=lab-${type}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
+    if (P.get('save')) await fetch(`/__still?name=lab-${type}${P.get('detail') === '0' ? '-plain' : ''}-${s}`, { method: 'POST', body: canvas.toDataURL('image/png') });
   }
   window.lab.done = true;
   if (P.get('live') && room?.userData.people) {                    // &live=1: the street's people keep walking
