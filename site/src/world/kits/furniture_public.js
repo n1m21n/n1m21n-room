@@ -30,6 +30,7 @@ export const TEAK = ['#8C5A3C', '#7A4A2E', '#A0683F'], LAMINATE = ['#C9BFA6', '#
 export const windowsOf = w => Math.max(2, Math.min(5, Math.floor(w / 1.7)));
 export const windowX = (w, i) => -w / 2 + w * (i + 0.5) / windowsOf(w);    // windows over the whole run; the staff gap is beside it
 
+const TOKEN_TEX = new Map(), TOKEN_FACES = 12;                    // token_board: its shared faces
 // a short text board (canvas, cached per text)
 const BOARDS = new Map();
 export function boardTex(lines, bg = '#1F3A5A', fg = '#FBF8E8', w = 256, h = 96) {
@@ -130,12 +131,19 @@ export const FURN_PUBLIC = {
   token_board: {
     size: { w: [0.8, 1.1], d: 0.06, h: [0.42, 0.55] }, place: 'hang', at: [2.2, 2.45], clear: 0,
     make(r, s, c) {
-      const g = new THREE.Group(), tok = r.int(10, 240), win = r.int(1, 4);
-      const tex = canvasTex(256, 128, (x, w, h) => {
-        x.fillStyle = '#121212'; x.fillRect(0, 0, w, h); x.font = 'bold 22px sans-serif'; x.fillStyle = '#F4EFA1'; x.textBaseline = 'middle';
-        x.fillText('TOKEN', 14, 32); x.fillText('COUNTER', 14, 92);
-        x.font = 'bold 46px monospace'; x.fillStyle = '#FF3B2E'; x.textAlign = 'right'; x.fillText(String(tok).padStart(3, '0'), w - 14, 34); x.fillText(String(win), w - 14, 94);
-      }, false);
+      const g = new THREE.Group(), k = (r.int(10, 240) * 7 + r.int(1, 4)) % TOKEN_FACES;
+      // a few faces shared by every board: a canvas and its text cost 5-20 ms each in a streamed build (kit A)
+      let e = TOKEN_TEX.get(k);
+      if (!e) {
+        const tok = 10 + (k * 97) % 230, win = 1 + k % 4;
+        e = { tok, win, tex: canvasTex(256, 128, (x, w, h) => {
+          x.fillStyle = '#121212'; x.fillRect(0, 0, w, h); x.font = 'bold 22px sans-serif'; x.fillStyle = '#F4EFA1'; x.textBaseline = 'middle';
+          x.fillText('TOKEN', 14, 32); x.fillText('COUNTER', 14, 92);
+          x.font = 'bold 46px monospace'; x.fillStyle = '#FF3B2E'; x.textAlign = 'right'; x.fillText(String(tok).padStart(3, '0'), w - 14, 34); x.fillText(String(win), w - 14, 94);
+        }, false) };
+        TOKEN_TEX.set(k, e);
+      }
+      const { tok, win, tex } = e;
       g.add(at(box(s.w + 0.04, s.h + 0.04, s.d, '#2B2B2E', { ...F, mat: 'plastic' }), 0, s.h / 2, 0));
       const p = flatPic(s.w, s.h, tex); p.position.set(0, s.h / 2, s.d / 2 + 0.002); p.material.toneMapped = false; g.add(p);
       g.userData.token = { tok, win };

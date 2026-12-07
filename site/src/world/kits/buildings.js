@@ -14,7 +14,8 @@ import { rng, childSeed } from '../seed.js';
 import { box, cyl, at, tiledBox, geoPart, bake } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planUnit } from './units.js';
-import { buildUnit } from './build.js';
+import { planPublicFloorSteps, PUBLIC } from './public.js';
+import { buildUnit, buildRoomSteps } from './build.js';
 import { PAL } from '../../textures.js';
 import { fakePane, fakeCell } from '../fakerooms.js';
 
@@ -30,6 +31,7 @@ export const BUILDING_KINDS = {
   tower: { floors: [10, 15], units: 2, core: 'mid', roof: 'flat', kinds: ['1bhk', '2bhk', 'study'] },              // Punkthochhaus
   row: { floors: [2, 4], units: 1, core: false, roof: 'flat', kinds: ['1rk'] },                                  // a narrow row house on an old-city lot (one 1RK a floor)
   slab: { floors: [4, 7], units: 2, core: 'mid', sections: [2, 3], roof: 'flat', kinds: ['1bhk', '2bhk', '2bhk', '3bhk'] },   // Zeilenbau: stair sections in a row
+  public: { floors: [1, 4], units: 1, core: 'side', roof: 'flat', kinds: [] },                                  // kit A (public.js): opts.program names the type
 };
 // German brutalist: concrete greys (warm to cool), one signal accent at most, dark or anodised frames
 const CONCRETE = ['#D6D1C6', '#CCC7BC', '#DCD8CF', '#C9C5BD', '#D2CCBE', '#CDCAC3'];
@@ -77,14 +79,21 @@ const FACADES = [
 
 // ---------------------------------------------------------------------------------------------------------- plan
 export function planBuilding(seed, opts = {}) {
+  const it = planBuildingSteps(seed, opts); let s;
+  while (!(s = it.next()).done);
+  return s.value;
+}
+// the same, stepped: a kit A floor plan yields between rooms (the home kits plan in one go)
+export function* planBuildingSteps(seed, opts = {}) {
   const r = rng(childSeed(seed, 'building'));
   const kind = opts.kind || r.weighted({ bungalow: 1, house: 2, walkup: 3, block: 2 });
   const K = BUILDING_KINDS[kind];
-  const floors = opts.floors ?? r.int(K.floors[0], K.floors[1]);
-  const H = q(r.range(2.7, 3.0)), FH = H + SLAB;
+  const pub = kind === 'public' ? opts.program : null;              // kit A: a public type's floors from public.js
+  const floors = opts.floors ?? (pub ? PUBLIC[pub].floors : r.int(K.floors[0], K.floors[1]));
+  const H = pub ? 3.4 : q(r.range(2.7, 3.0)), FH = H + SLAB;
   const unitKind = opts.unitKind || r.pick(K.kinds);
   const hall = unitKind !== '1bhk' && unitKind !== '1rk';
-  const D0 = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6)), D = opts.D ? q(Math.min(D0, opts.D)) : D0;   // opts.D: a lot's depth caps it
+  const D0 = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6)), D = pub ? q(opts.D) : opts.D ? q(Math.min(D0, opts.D)) : D0;   // opts.D: a lot's depth caps it
   const party = opts.party || [];                                  // sides built against a neighbour: no windows there
   const coreW = K.core ? q(r.range(2.6, 3.0)) : 0;
   // columns left to right: [unit] / [unit core] / [unit core unit]
@@ -101,16 +110,17 @@ export function planBuilding(seed, opts = {}) {
   }
   // fix each unit column's layout once (floor 0 proves it furnishes), then lay the columns out side by side
   let x = 0;
-  cols.forEach((c, i) => {
+  for (const [i, c] of cols.entries()) {
     if (c.type === 'unit') {
       c.layoutSeed = childSeed(seed, 'col' + i);
       c.uW = opts.unitW;                                             // a lot's width: the unit is laid out to it
-      const u0 = planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW });
+      const u0 = pub ? yield* planPublicFloorSteps(childSeed(seed, `f0c${i}`), { type: pub, floors, floor: 0, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW })
+        : planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW });
       c.layoutAttempt = u0.attempt; c.W = u0.bbox.x1 - u0.bbox.x0; c.unit0 = u0;
       c.ox = x - u0.bbox.x0; c.oz = -D / 2 - u0.bbox.z0;              // unit coords -> building coords
     } else c.W = coreW;
     c.x0 = x; c.x1 = x + c.W; x += c.W + T;
-  });
+  }
   const W = x - T, shift = -W / 2;                                    // centre the footprint on x = 0
   for (const c of cols) { c.x0 += shift; c.x1 += shift; if (c.ox != null) c.ox += shift; }
   // the look
@@ -119,7 +129,7 @@ export function planBuilding(seed, opts = {}) {
   const facade = style === 'brutalist' ? brutFacade(fr, kind, opts.facade, opts.scheme) : classicFacade(fr, kind, opts.facade);
   const quirks = opts.quirks === false ? null : planQuirks(r.child('quirks'), { kind, floors, cols, W, D, roof, facade });
   if (quirks?.tank) facade.tank = true;
-  return { seed, kind, style, roof, floors, H, FH, D, W, cols, facade, party, quirks, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
+  return { seed, kind, program: pub, style, roof, floors, H, FH, D, W, cols, facade, party, quirks, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
     height: floors * FH + (roof === 'flat' ? Math.max(1.0, facade.attic || 0) : D * 0.35) + (quirks?.addOn ? quirks.addOn.h : 0) };
 }
 // How people change a building after it is built (refs: research/open-world/design/refs/streets.md, "buildings"): an
@@ -161,9 +171,15 @@ function classicFacade(fr, kind, want) {
 }
 
 // the unit plan for (floor, column): same layout as floor 0, furnished with its own seed
+// a kit A floor above the ground, stepped (floor 0's layout, this floor's rooms)
+function publicFloorSteps(b, f, ci) {
+  const c = b.cols[ci];
+  return planPublicFloorSteps(childSeed(b.seed, `f${f}c${ci}`), { type: b.program, floors: b.floors, floor: f, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt, W: c.uW });
+}
 export function unitAt(b, f, ci) {
   const c = b.cols[ci];
   if (f === 0) return c.unit0;
+  if (b.program) { const it = publicFloorSteps(b, f, ci); let s; while (!(s = it.next()).done); return s.value; }
   return planUnit(childSeed(b.seed, `f${f}c${ci}`), { kind: c.unit0.kind, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt, W: c.uW });
 }
 
@@ -440,6 +456,41 @@ function buildCore(grp, b, c, f, cut, fin) {
   }
 }
 
+// one floor's inside in the building frame, for a shell built hollow (opts.hollow): the rooms of every unit column and,
+// above the ground floor, the stair core (the shell builds the ground floor's). opts go to buildUnit (detail: false
+// leaves the plan 20 layer to the caller, which keeps it unbaked)
+export function buildFloorInside(b, f, opts = {}) {
+  const grp = new THREE.Group(); grp.name = `inside:${b.kind}:${b.seed}:${f}`;
+  const coreFin = finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1), y = f * b.FH;
+  for (const [ci, c] of b.cols.entries()) {
+    if (c.type === 'core') { if (f > 0) buildCore(grp, b, c, f, false, coreFin); continue; }
+    const u = unitAt(b, f, ci), ug = buildUnit(u, opts); ug.position.set(c.ox, y, c.oz); ug.userData.unit = u; grp.add(ug);
+  }
+  return grp;
+}
+// the same, stepped (a generator for the interiors runtime's time slices): yields after the core, each room and inside
+// a room whenever the build clock is due
+export function* floorInsideSteps(b, f, opts = {}) {
+  const grp = new THREE.Group(); grp.name = `inside:${b.kind}:${b.seed}:${f}`;
+  const y = f * b.FH;
+  for (const [ci, c] of b.cols.entries()) {
+    if (c.type === 'core') { if (f > 0) { buildCore(grp, b, c, f, false, finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1)); yield 'core'; } continue; }
+    const u = b.program && f > 0 ? yield* publicFloorSteps(b, f, ci) : unitAt(b, f, ci), ug = new THREE.Group(); ug.position.set(c.ox, y, c.oz); ug.userData.unit = u; grp.add(ug);
+    yield 'plan';
+    for (const m of u.rooms) {
+      const rg = yield* buildRoomSteps(m.plan, { half: m.half, detail: opts.detail }); rg.position.set((m.rect.x0 + m.rect.x1) / 2, 0, (m.rect.z0 + m.rect.z1) / 2); rg.userData.room = m; ug.add(rg);
+      yield m.type;
+    }
+  }
+  return grp;
+}
+// the ground floor's doors on the street side, building frame [[x, 0, z], ...], the units' entrances first and the stair core's
+// door last (the interiors runtime measures to them)
+export function streetDoors(b) {
+  const sd = side(b, 'S');
+  return holes(b, 'S', 0).filter(h => h.kind === 'door').sort((p, q) => !!p.core - !!q.core).map(h => { const p = sd.P((h.t0 + h.t1) / 2, 0); return [p.x, 0, p.z]; });
+}
+
 // ---------------------------------------------------------------------------------------------------------- roofs
 function gableRoof(grp, b, F) {
   const y = b.floors * b.FH - SLAB, ov = 0.45, Wr = b.W + 2 * T + 2 * ov, half = b.D / 2 + T + ov, pitch = 0.55, rise = (b.D / 2 + T) * Math.tan(pitch);
@@ -541,6 +592,7 @@ export function buildBuilding(b, opts = {}) {
       if (c.type === 'core') { if (withIn || f === 0) buildCore(grp, b, c, f, cut, coreFin); continue; }
       const fitPlan = f === 0 && opts.shopFit?.[ci];
       if (fitPlan && withIn) { const fg = buildFit(fitPlan, c.x1 - c.x0, b.z1 - b.z0, b.FH, { cut }); fg.position.set((c.x0 + c.x1) / 2, y, (b.z0 + b.z1) / 2); grp.add(fg); continue; }
+      if (!withIn && opts.hollow) continue;                                     // kit A: the inside streams in (world/interiors.js)
       if (!withIn) {                                                            // facade-only: a dark box so nothing shows through
         grp.add(at(box(c.x1 - c.x0, wallTop, b.D, '#2A2340', { ink: false, unlit: true }), (c.x0 + c.x1) / 2, y + wallTop / 2, 0));
         continue;

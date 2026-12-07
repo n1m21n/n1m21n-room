@@ -128,7 +128,7 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
         const st = STEP.t, sm = STEP.ms;
         STEP.t = performance.now(); STEP.ms = budget * 0.25; // a step yields after a quarter of the slice: one more unit of work must still fit
         try {
-          let r; do { r = job.gen.next(); stats.phase = r.done ? 'done' : r.value; } while (!r.done && performance.now() - t0 < budget * 0.25);
+          let r; do { r = job.gen.next(); stats.phase = r.done ? 'done' : r.value; } while (!r.done && r.value !== 'slice' && performance.now() - t0 < budget * 0.25);   // 'slice': the next step is big, start it in a fresh slice
           if (r.done) job.out = r.value;
         } finally { STEP.t = st; STEP.ms = sm; }
       }

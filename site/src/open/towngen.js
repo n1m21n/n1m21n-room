@@ -11,8 +11,10 @@
 import * as THREE from 'three';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
 import { rng, childSeed } from '../world/seed.js';
-import { box, at, tiledBox, bake, bakeSteps, canvasTex } from '../world/parts.js';
-import { planBuilding, buildBuilding } from '../world/kits/buildings.js';
+import { box, at, tiledBox, bake, bakeSteps, canvasTex, due } from '../world/parts.js';
+import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors } from '../world/kits/buildings.js';
+import { PUBLIC, publicSize } from '../world/kits/public.js';
+import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { streetAsset } from '../world/assets/street.js';
 import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
@@ -26,6 +28,24 @@ export const NIGHT_GLOWS = new Set();
 export const INSIDES = new Set();
 // ?hall=0 builds the town hall as the plain facility box again: the 'off' side of its off/on proof (tests/hall-ab.mjs)
 const HALL_KIT = typeof location === 'undefined' || !/[?&]hall=0/.test(location.search);
+// ?kita=0 builds kit A's types (public.js: library, post office, police, health...) as plain facility boxes again
+const KIT_A = typeof location === 'undefined' || !/[?&]kita=0/.test(location.search);
+// kit A: the public buildings as built (id -> { b, f, at, ry }), for tests and the occupancy / use / till passes
+export const PUBLIC_SITES = new Map();
+// one floor of a kit A building: its rooms built a room at a time, baked; the plan 20 detail layer (wear, shade,
+// clutter: three draw calls a room) stays unbaked on top, as in the lab
+function* publicInsideSteps(b, f) {
+  const g = yield* floorInsideSteps(b, f, { detail: false });
+  const ib = yield* bakeSteps(g);
+  for (const ug of g.children) for (const rg of ug.children) {
+    const m = rg.userData.room; if (!m) continue;
+    if (m.W * m.D > 30) yield 'slice';                                // a big room's detail is ~3.5 ms: a slice of its own
+    const d = roomDetail(m.plan, {}); d.position.set(ug.position.x + rg.position.x, ug.position.y, ug.position.z + rg.position.z); ib.add(d);
+    if (due()) yield 'detail:' + m.type;
+  }
+  g.traverse(o => o.geometry?.dispose());
+  return ib;
+}
 
 const FH = 3.1;                                                          // floor to floor (m)
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
@@ -72,8 +92,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   water.forEach((Wt, k) => index(Wt.pts, Wt.w / 2 + 2, e => e.water.add(k)));
   for (const L of P.lots) { const o = { ...L, z: L.z + dz }; const r = Math.hypot(L.w, L.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
-  for (const f of P.facilities) for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name }; const r = Math.hypot(q.w, q.d) / 2;
-    for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); }
+  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, whole }; const r = Math.hypot(q.w, q.d) / 2;
+    for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
   // a lot belongs to the chunk holding its centre (built once); the others only paint its plinth
   const own = (o, i, j) => ci(o.x) === i && cj(o.z) === j;
   const fromCentre = (x, z) => Math.hypot(x, z - dz);
@@ -175,8 +195,13 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
       solid.add(at(tiledBox(bw, hgt, bd, farMat(col), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
       solid.add(at(box(bw + 0.2, 0.35, bd + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), lx, hgt + 0.17, lz, ry));   // the parapet
     }
-    for (const f of e.fac) {
-      if (!own(f, p.i, p.j) || f.group === 'play') continue;                            // parks and fields stay open ground
+    const kitA = new Set();                                                              // kit A facilities built in this chunk (one per facility)
+    for (const piece of e.fac) {
+      if (KIT_A && lod === 'full' && PUBLIC[piece.name]) {                              // a kit A facility: one building at its centre, not one per piece
+        const W0 = piece.whole; if (kitA.has(W0) || !own(W0, p.i, p.j)) continue; kitA.add(W0);
+      }
+      const f = KIT_A && lod === 'full' && PUBLIC[piece.name] ? piece.whole : piece;
+      if (!(f === piece.whole) && !own(f, p.i, p.j) || f.group === 'play') continue;    // parks and fields stay open ground
       if (f.name === 'town hall' && HALL_KIT) {                       // its own kit (objects/town-hall.md): front to the square
         const hs = childSeed(world, 'townhall'), T = yield* townHallSteps(hs, { lod, part: 'shell' }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
@@ -191,6 +216,29 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
         for (const st of T.states || []) { const sb = bake(st.g); sb.position.copy(hb.position); sb.rotation.y = ry; sb.visible = false; g.add(registerHours(sb, f, st.part, st.by)); }   // S4: shut doors, watchman, show bulbs, wet
         T.solid.traverse(o => o.geometry?.dispose()); T.inside.traverse(o => o.geometry?.dispose()); T.glow.traverse(o => o.geometry?.dispose());
         continue;
+      }
+      if (KIT_A && lod === 'full' && PUBLIC[f.name]) {                // kit A (public.js): a walk-in building, its front to the nearest road
+        const id = `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, bs = childSeed(world, id), { W, D } = publicSize(f.name, f.w, f.d);
+        let b = null; try { b = yield* planBuildingSteps(bs, { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); }
+        if (b) {
+          let ry = -f.a, bd = Infinity;
+          for (const c of [-f.a, Math.PI - f.a]) {
+            const fx = f.x + Math.sin(c) * f.d / 2, fz = f.z + Math.cos(c) * f.d / 2; let d = Infinity;
+            for (const k of e.roads) d = Math.min(d, lineD(fx, fz, roads[k].pts) - roads[k].w / 2);
+            if (d < bd) { bd = d; ry = c; }
+          }
+          const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
+          yield 'kitA';
+          const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
+          yield 'kitA';
+          const hb = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
+          hb.position.set(hx, 0.15, hz); hb.rotation.y = ry; hb.userData.facility = f; g.add(hb);   // up at the walk's height, as the lot buildings (its floor clear of the ground)
+          const anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
+          addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
+            floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k) })) });
+          PUBLIC_SITES.set(id, { id, b, f, at: [f.x + Math.sin(ry) * push, f.z + Math.cos(ry) * push], ry });
+          continue;
+        }
       }
       const lx = f.x - ox, lz = f.z - oz, ry = -f.a, fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2;
       const bw = Math.max(3, f.w - 3), bd = Math.max(3, Math.min(f.d - 4, 18)), hgt = fl * FH + 0.6;

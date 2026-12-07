@@ -3,7 +3,7 @@
 // and for building cutaways); own: walls get their own materials so a game camera can fade them one by one.
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, at, tiledBox } from '../parts.js';
+import { box, cyl, at, tiledBox, due } from '../parts.js';
 import { finish } from '../finishes.js';
 import { wallLen, wallToRoom } from '../layout.js';
 import { makeItem, counterRun, ceilingFan, FURN } from './furniture.js';
@@ -100,21 +100,29 @@ function buildDoor(room, o, plan, r, grp, stubbed) {
 }
 
 export function buildRoom(plan, opts = {}) {
+  const it = buildRoomSteps(plan, opts); let s;
+  while (!(s = it.next()).done);
+  return s.value;
+}
+// the same, stepped (the interiors runtime's time slices): yields once the build clock is due, after the walls, each
+// opening and each item. A big public room is a few hundred parts, too much for one slice
+export function* buildRoomSteps(plan, opts = {}) {
   const { room, scheme: c } = plan, grp = new THREE.Group(), r = rng(childSeed(plan.seed, 'build'));
   grp.name = `room:${plan.type}:${plan.seed}`;
   const ff = finish(plan.floor.kind, plan.floor.a, plan.floor.b, plan.floor.seed, wearOf(plan, opts));
   const th = x => (opts.half?.includes(x) ? T / 2 : T);
   const floor = tiledBox(room.W + th('W') + th('E'), 0.1, room.D + th('N') + th('S'), ff.tex, ff.tile, { ink: 0.01 });
   floor.position.set((th('E') - th('W')) / 2, -0.05, (th('S') - th('N')) / 2); grp.add(floor);
-  for (const w of ['N', 'E', 'S', 'W']) buildWall(room, w, room.H, plan, opts, grp);
+  for (const w of ['N', 'E', 'S', 'W']) { buildWall(room, w, room.H, plan, opts, grp); if (due()) yield 'wall'; }
   let nd = 0;
   for (const o of room.openings) {
     const stubbed = !!opts.cut?.includes(o.wall);
     if (o.kind === 'window') buildWindow(room, o, plan, r.child('win' + o.wall + o.t0.toFixed(2)), grp, stubbed);
     else buildDoor(room, o, plan, r.child(nd++ ? 'door' + nd : 'door'), grp, stubbed);
+    if (due()) yield 'opening';
   }
-  plan.items.forEach((it, i) => {
-    if (it.hung && opts.cut?.includes(it.wall)) return;                     // nothing hangs on a cut-away wall
+  for (const [i, it] of plan.items.entries()) {
+    if (it.hung && opts.cut?.includes(it.wall)) continue;                   // nothing hangs on a cut-away wall
     const ir = rng(childSeed(it.seed, 'make' + i));
     let g;
     if (it.id === 'counter') { g = counterRun(ir, { w: it.bw, d: 0.6, h: 0.9 }, c, it.extras || []); g.userData.kit = 'counter'; }
@@ -125,11 +133,12 @@ export function buildRoom(plan, opts = {}) {
     g.position.set(it.x, y, it.z); g.rotation.y = it.ry;
     for (const u of g.userData.use || []) if (u.queue) u.queue = `${plan.type}:${plan.seed}:${i}:${u.queue}`;   // queues are global ids: one line per window per room
     g.userData.plan = it; grp.add(g);
-  });
+    if (due()) yield it.id;
+  }
   if (plan.type !== 'bathroom' && !plan.noFan && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
     const fan = ceilingFan(r.child('fan'), c, room.H > 2.85 ? 0.45 : 0.32); fan.position.set(0, room.H, 0); fan.name = 'ceiling fan'; grp.add(fan);
   }
-  if (opts.detail !== false) grp.add(roomDetail(plan, { cut: opts.cut }));   // plan 20: wear, corner shade, clutter (three draw calls)
+  if (opts.detail !== false) { if (due()) yield 'fan'; grp.add(roomDetail(plan, { cut: opts.cut })); }   // plan 20: wear, corner shade, clutter (three draw calls)
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };
   return grp;
 }

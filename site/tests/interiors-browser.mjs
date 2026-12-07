@@ -66,6 +66,7 @@ try {
   await page.waitForFunction(() => !window.world.interiors.live().length, { timeout: 20000, polling: 100 }).catch(() => {});
   res.away = await state();
 } finally { await browser.close(); }
-res.ok = !!(res.atSpawn && !res.atSpawn.live.length && res.atDoor.live.length && res.slices.max <= 4 && !res.away.live.length && res.away.freed > 0);
+const hall = r => r.live.some(s => s.id === 'townhall');            // kit A sites near the spawn may be live too
+res.ok = !!(res.atSpawn && !hall(res.atSpawn) && hall(res.atDoor) && res.slices.max <= 4 && !hall(res.away) && res.away.freed > 0);
 fs.writeFileSync(`${OUT}/interiors-browser-${tier}.json`, JSON.stringify(res, null, 1));
 console.log(JSON.stringify(res, null, 1));
