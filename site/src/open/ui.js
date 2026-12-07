@@ -11,7 +11,7 @@ const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF' };      // prompt keys
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
-export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => false, onKey = () => {} }) {
+export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {} }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -48,7 +48,9 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
   map.querySelector('.x').onclick = () => ui.map(false);
   const tag = $('div', 'tag'), person = $('div', 'card person'); person.hidden = true; tag.hidden = true;
   const fps = $('div', 'fps'); fps.hidden = !debug;
-  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps);
+  // plan 21 C3: the minimap, round, under the place sign (north up); hidden while the big map is open
+  const mini = $('canvas', 'mini'); mini.width = mini.height = 220; mini.hidden = !miniDraw; const nctx = mini.getContext('2d');
+  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps, mini);
 
   let toastT = 0, mapOn = false, last = {};
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
@@ -90,6 +92,7 @@ export function makeUI({ onBuy, onClose, mapDraw, debug = false, touch = () => f
         `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;
       shop.hidden = false;
     },
+    mini(show = true) { if (!miniDraw) return; mini.hidden = !show || mapOn; if (!mini.hidden) miniDraw(nctx, mini.width, mini.height); },
     get mapOpen() { return mapOn; },
     map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) { map.querySelector('.x').textContent = touch() ? 'close' : 'Tab'; ui.drawMap(); } },
     drawMap() { if (!mapOn) return; const w = mapDraw(mctx, mcv.width, mcv.height); if (w) map.querySelector('.mwhere').textContent = w; },

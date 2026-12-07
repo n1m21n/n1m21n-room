@@ -24,6 +24,8 @@ setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES } from './towngen.js';
+import { drawTownMap } from './townmap.js';
+import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
@@ -76,7 +78,7 @@ setPlots(WORLD, TOWN.map.plots); mark('town');
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
-const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code) });
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code) });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
 // Fewer pixels (1 per CSS pixel), no bloom / sun shafts / dust motes, smaller and slower-updating shadow maps, a
@@ -1251,7 +1253,8 @@ const floorName = f => (+f === 0 ? 'ground floor' : `floor ${f}`);
 function hud() {
   const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j);
   const zn = inside ? (inside.shop ? inside.shop.name : `${homeHere() || 'a ' + inside.lot.b.kind}, ${floorName(inside.f)}`) : p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
-  ui.place(inside ? 'city' : p.zone, zn);
+  ui.place(inside ? 'city' : p.zone, SPIRAL && !inside && roadHere ? roadHere : zn);
+  if (SPIRAL && performance.now() - miniT > 400) { miniT = performance.now(); ui.mini(!inside); }   // plan 21 C3
   const kd = kindOfDay(TOWN, day);
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
@@ -1322,7 +1325,14 @@ function personStep() {
 }
 // ------------------------------------------------------------------------------------------------ map (Tab)
 // the planned chunks round him, drawn from the same plans the world is built from: zones, roads, buildings, shop doors
+// plan 21 C3: in the spiral town the map and the minimap are drawn from the town plan (townmap.js)
+const RNAMES = SPIRAL ? roadNames(SPIRAL.roads) : [], STOPS = SPIRAL ? SPIRAL.plan.stops.map(q => ({ ...q, z: q.z + SPIRAL.dz })) : [];
+const townMap = (ctx, W, Hh, mini) => { const f = ride ? ride.live.g.position : H.pos, yaw = ride ? ride.live.g.rotation.y : H.yaw;
+  return drawTownMap(ctx, W, Hh, { plan: SPIRAL.plan, roads: SPIRAL.roads, dz: SPIRAL.dz, you: { x: f.x, z: f.z, yaw }, scale: mini ? 1.1 : 2.4, names: RNAMES, stops: STOPS, mini }); };
+let roadHere = '', miniT = 0;
+function miniDraw(ctx, W, Hh) { roadHere = townMap(ctx, W, Hh, true).where; }
 function mapDraw(ctx, W, Hh) {
+  if (SPIRAL) { const r = townMap(ctx, W, Hh, false); return r.where || 'the town'; }
   const f = ride ? ride.live.g.position : H.pos, s = 2.4, X = x => W / 2 + (x - f.x) * s, Z = z => Hh / 2 + (z - f.z) * s;
   const BASE = { town: '#DCCFAE', city: '#DCCFAE', beach: '#EDD68F', sea: '#8E9CF0', jungle: '#46A982', country: '#B7D88A' };
   ctx.fillStyle = '#E6DCBD'; ctx.fillRect(0, 0, W, Hh);
