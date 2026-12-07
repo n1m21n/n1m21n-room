@@ -137,6 +137,30 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
   const ground = (x, z) => { const y = channel(x, z); return y < 0 && onDeck(x, z) ? 0 : y; };
   // country and jungle swell only away from the town's villages
   const fade = (x, z) => THREE.MathUtils.smoothstep(fromCentre(x, z) - OUT, 0, 50);
+  // plan 21 A3: the hills. Away from the town (any chunk the plan puts a road, lot, facility or water in, or inside the
+  // spiral) the country and the jungle rise into long ridges, up to ~95 m, flat for 80 m round the town and along the
+  // river and the coast. The distance to the town is a field over the chunk grid (two-pass chamfer, once, on first use)
+  const HI = [-40, 40], HJ = [-60, 3], hw = HI[1] - HI[0] + 1, hh = HJ[1] - HJ[0] + 1; let HD = null;
+  function hillField() {
+    HD = new Float32Array(hw * hh).fill(1e9); const dg = Math.hypot(PX, PZ), at2 = (a, b) => (b - HJ[0]) * hw + (a - HI[0]);
+    for (let j = HJ[0]; j <= HJ[1]; j++) for (let i = HI[0]; i <= HI[1]; i++) if (zone(i, j) === 'town') HD[at2(i, j)] = 0;
+    const relax = (i, j, a, b, c) => { if (a < HI[0] || a > HI[1] || b < HJ[0] || b > HJ[1]) return; const k = at2(i, j), v = HD[at2(a, b)] + c; if (v < HD[k]) HD[k] = v; };
+    for (let j = HJ[0]; j <= HJ[1]; j++) for (let i = HI[0]; i <= HI[1]; i++) { relax(i, j, i - 1, j, PX); relax(i, j, i, j - 1, PZ); relax(i, j, i - 1, j - 1, dg); relax(i, j, i + 1, j - 1, dg); }
+    for (let j = HJ[1]; j >= HJ[0]; j--) for (let i = HI[1]; i >= HI[0]; i--) { relax(i, j, i + 1, j, PX); relax(i, j, i, j + 1, PZ); relax(i, j, i + 1, j + 1, dg); relax(i, j, i - 1, j + 1, dg); }
+  }
+  const townD = (x, z) => {
+    if (!HD) hillField();
+    const u = Math.max(HI[0], Math.min(HI[1] - 1e-6, x / PX)), v = Math.max(HJ[0], Math.min(HJ[1] - 1e-6, z / PZ)), i = Math.floor(u), j = Math.floor(v), fu = u - i, fv = v - j;
+    const D = (a, b) => HD[(Math.min(b, HJ[1]) - HJ[0]) * hw + (Math.min(a, HI[1]) - HI[0])];
+    return (D(i, j) * (1 - fu) + D(i + 1, j) * fu) * (1 - fv) + (D(i, j + 1) * (1 - fu) + D(i + 1, j + 1) * fu) * fv;
+  };
+  const ss = (x, a, b) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+  function hill(x, z) {
+    const inland = ss(beachZ0 - 60 - z, 0, 390); if (!inland) return 0;
+    const e = ss(townD(x, z), 80, 700); if (!e) return 0;
+    const n = 0.5 + 0.3 * Math.sin(x * 0.0041 + 1) + 0.12 * Math.cos(z * 0.0053 - x * 0.0017) + 0.08 * Math.sin((x - z) * 0.009);
+    return 95 * (0.45 + 0.55 * Math.max(0, Math.min(1, n))) * e * inland;
+  }
 
   // the chunk's ground, painted from the plan: yards, plinths, facility pads, water, walks and roads
   const openLand = e => !e || (!e.lots.length && !e.fac.length);
@@ -439,5 +463,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat }) {
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ };
+  return { plan: P, dz, zone, ground, fade, hill, townD, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, PX, PZ };
 }
