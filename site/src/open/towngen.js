@@ -522,7 +522,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       const foot = lod === 'full' ? kitAFoot(piece.whole || piece) : null;
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
-        solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'tube' }); }
+        solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'canopy' }); }
       for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
     }
     if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid

@@ -14,7 +14,7 @@ const HOURS = (arg('hours') || '11,21').split(',').map(Number), NAME = h => (h >
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
   { id: 'junction', how: 'junction' },
-  { id: 'market', how: 'fac', fac: 'covered market', side: 0 },
+  { id: 'market', how: 'pad', fac: 'covered market', part: 'canopy' },   // under the stall roofs, not the road outside its wall
   { id: 'bus', how: 'fac', fac: 'bus stand', side: 0 },
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
@@ -59,13 +59,15 @@ run(async () => {
         for (const pc of pieces) { const PD = T.padOf(pc); if (!PD) continue; const cx = pc.x, cz = pc.z;
           for (const q of PD.parts) {
             const isC = q.t === 'container' || (q.t === 'box' && Math.abs(q.h - 2.55) < 0.01), isW = !!q.wall && q.h > 2;
-            if (S.part === 'container' ? !isC || q.y > 1.5 : !isW) continue;
+            const isK = q.t === 'box' && q.mat === 'tin' && Math.abs(q.h - 0.25) < 0.01;
+            if (S.part === 'canopy' ? !isK : S.part === 'container' ? !isC || q.y > 1.5 : !isW) continue;
             const [x, z] = T.toWorld(pc, q.u, q.v), d = Math.hypot(x - cx, z - cz), len = Math.max(q.w, q.d);
-            const score = S.part === 'wall' ? len - Math.hypot(x - W.H.pos.x, z - W.H.pos.z) * 0.001 : d;
+            const score = S.part === 'canopy' ? d : S.part === 'wall' ? len - Math.hypot(x - W.H.pos.x, z - W.H.pos.z) * 0.001 : d;
             if (!best || score > best.score) best = { score, x, z, cx, cz, q, a: pc.a };
           } }
         if (!best) return null;
         const ox = best.x - best.cx, oz = best.z - best.cz, ol = Math.hypot(ox, oz) || 1;
+        if (S.part === 'canopy') { const x = best.x - ox / ol * 7, z = best.z - oz / ol * 7; return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 3.2, pitch: 0.0, what: 'market canopy' }; }
         if (S.part === 'container') { const x = best.x + ox / ol * 6, z = best.z + oz / ol * 6; return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 7, pitch: 0.3, what: 'outer container' }; }
         // the wall: stand 3 m outside it, look along it at 35 degrees
         const along = best.q.w > best.q.d, ca = Math.cos(best.a), sa = Math.sin(best.a);
