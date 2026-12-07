@@ -1,0 +1,74 @@
+# Plan 25 · Contact: every thing that can touch every other thing
+
+Owner, 2026-12-08: "What about crashes and collisions? Different types of vehicles crashing into different types of
+things like people, road, walls, buildings ... What if two people collide? ... you have to put it all together in one mind."
+
+This plan is part of the Vehicles and Bodies department (plan 24). It replaces plan 24 V4's "crash push and dent" line
+with one system for all contact.
+
+## 1 · Today (audit, 2026-12-08, branch `world/p23-a`)
+
+| Pair | Today |
+|---|---|
+| He walks into a wall or prop | He stops and slides (sub-stepped, `collide` + `bodyPush`). Fine. |
+| He walks into a person | **Passes through.** Street walkers don't know where he is. |
+| Person into person | The walker waits, then turns back after 1.5 s. Nobody is ever touched. |
+| He walks into a car | Parked cars are solid. Moving traffic isn't, but it brakes for him. |
+| His car into a wall | Head-on over 3 m/s: a 'bump' sound and a bounce (v × -0.25). Otherwise he slides. No damage. |
+| His car into traffic | **Drives through it.** Traffic holds, honks and goes round. |
+| His car into a person | **Drives through them.** Nobody reacts. |
+| His car into a pole, bin or tree | Same as a wall if the prop is solid. Nothing moves or breaks. |
+| His car on a kerb or slope | Rolls over kerbs (under 0.28 m). No pitch or roll on slopes. |
+| Traffic into traffic | Same lane: a gap is kept. Other lanes: only checked at junctions. |
+| His bike or scooter in a crash | No fall, no rider thrown. |
+| He falls from a height | A landing clip above 1.1 m. No hurt. |
+| Damage, shake, health, police | None. |
+
+## 2 · One mind: the contact model
+
+Every moving thing is a **body** with four facts:
+- **kind**: person, two-wheeler, car, heavy (lorry, bus, tractor), train
+- **mass**: person 70 kg, bike 150, car 1200, SUV 1900, lorry 9000
+- **shape**: a capsule for people, a turned box for vehicles
+- **velocity**
+
+Every still thing is a **solid** with a **give**:
+- **fixed**: walls, buildings, trees, the ground. Nothing moves, the mover takes it all.
+- **knock**: poles, bins, cones, signs, stalls, crates, bikes left parked. These fly, tip or fall, then settle.
+- **soft**: hedges, cloth, sand piles. These slow the mover and spring back.
+
+When two things touch, one resolver works out the **closing speed** along the contact normal and the **mass share**. That
+gives one number per contact: **impulse energy**. The response is picked from a band by that energy, not from the pair:
+
+| Band | Closing speed (car into a wall) | Person | Vehicle | Solid |
+|---|---|---|---|---|
+| brush | < 1 m/s | Shoulder bump: a step aside, a turn of the head, a word | Scrape sound, slows | none |
+| bump | 1–4 m/s | Stagger 1–2 steps, arms out | Bounce, bumper nudge, a jolt of the camera | knock things tip |
+| hit | 4–10 m/s | Knocked down, gets up after 2–4 s, angry or scared | Dent where it hit, a lamp out, a skid, a shake | knock things fly |
+| crash | > 10 m/s | Thrown (ragdoll), lies, gets up slowly or stays | Crumple, smoke, glass gone, airbag, the engine stalls | fixed: sparks and debris |
+
+The pair only changes three things:
+1. The **mass share** decides who moves. A person and a lorry: the person takes 99 %. Two cars: by mass.
+2. The **give** decides whether a solid moves (fixed, knock or soft).
+3. The **reaction** of people who see it. Witnesses look, shout, run or come to help, and the driver gets out and argues.
+   This feeds town life (plan 24 M3).
+
+Two people are the same resolver with person masses: a brush at a walk, a bump at a run, a shove when he means it.
+
+## 3 · Blocks (gate first, as in plans 23 and 24)
+
+| Block | Work | Gate |
+|---|---|---|
+| C1 Solid traffic | His car, traffic cars and parked cars are bodies to each other: no driving through, an impulse by mass, the bands' sounds and camera jolt. Traffic cars that get hit stop, honk and the driver gets out. | new `play/contact.mjs`: his car into a traffic car at 5 / 12 / 20 m/s from the front, side and back: 0 frames overlapping, speeds after contact within 15 % of a 1-D impulse with restitution 0.2 |
+| C2 People | He and every walker are capsules to each other: brush, bump, stagger, knock down and get up, with the clips on the rig. Walkers see him (street, not only the gali). | `contact.mjs`: he runs into a walker at a walk and at a run; two walkers head-on; 0 overlap, the right band each time |
+| C3 Car into person | The car-into-person path: the person takes the band (stagger, knocked down, thrown), the car slows by mass. Thrown is a short ragdoll on the rig's bones. A crowd reaction. | `contact.mjs`: 3 speeds, the person never inside the car, gets up or lies by band |
+| C4 Knock props | Poles, bins, cones, stall crates, parked bikes: tip and fly, then settle, and come back at the next chunk load. | `contact.mjs`: his car through a row of each, every one moves and settles, none ends inside a wall |
+| C5 Damage | Dents (vertex push on the body where it hit, kept while the car lives), a lamp out, a cracked windscreen, smoke at crash, stall. | stills before and after, and the shape change measured at the contact point |
+| C6 Two-wheelers and falls | A bike in a hit or crash drops: the rider is thrown (same ragdoll), the bike slides. Falls from height: land, roll, stumble or collapse by height (plan 24 M2). | `contact.mjs` and `falls.mjs` |
+| C7 Ground | Car pitch and roll on slopes and kerbs, suspension squat and dive (plan 24 V4 feel rides on this). | `drive-feel.mjs` |
+
+Order: C1, C2, C3, C4, C5, C6, C7. C1 first: the car going through traffic is the loudest miss.
+
+## 4 · Never
+- No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
+- Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.

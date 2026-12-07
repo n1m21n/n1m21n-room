@@ -41,6 +41,9 @@ export const MATERIALS = {
   food:      { id: 28, alb: [0.15, 0.75], rough: 0.75, metal: 0, bump: 0.3,  wear: 0,    note: 'baked: crumb, crust, icing' },
   skin:      { id: 29, alb: [0.08, 0.7],  rough: 0.68, metal: 0, bump: 0.05, wear: 0,    note: 'soft sheen, no marks' },
   hair:      { id: 30, alb: [0.02, 0.6],  rough: 0.8,  metal: 0, bump: 0.25, wear: 0,    note: 'hair and fur' },
+  carpaint:  { id: 31, alb: [0.03, 0.85], rough: 0.2,  metal: 0, bump: 0.02, wear: 0.22, note: 'car solid paint under clearcoat: a tight highlight, sky in it' },
+  metallic:  { id: 32, alb: [0.04, 0.8],  rough: 0.26, metal: 0.45, bump: 0.02, wear: 0.22, note: 'car metallic paint: flake tints the highlight' },
+  oldpaint:  { id: 33, alb: [0.04, 0.8],  rough: 0.62, metal: 0, bump: 0.08, wear: 0.6,  note: 'car paint gone chalky in the sun: no gloss, dust holds' },
 };
 // people: glTF material name -> material (man.js, crowd.js); hair_hi is a glow
 export const BODY_MAT = { skin: 'skin', face: 'skin', ear: 'skin', tee: 'fabric', collar: 'fabric', pants: 'fabric', boot: 'rubber', sole: 'rubber', lace: 'fabric', hair: 'hair' };

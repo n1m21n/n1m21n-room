@@ -9,6 +9,7 @@
 // A window follows him along the road; what falls out of the back comes in at the front, WIN metres off (in the haze).
 import * as THREE from 'three';
 import { rng, childSeed } from '../world/seed.js';
+import { streetPaint } from '../world/kits/cars.js';
 import { lineD } from '../world/townplan.js';
 const NEUTRAL = ['#F4F1E6', '#C9CCD1', '#9A9DA3', '#5E6168', '#1C1B24', '#E9E4D4'];
 const BRIGHT = ['#E8263F', '#2E3BDB', '#3FC1B0', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#5A22B8', '#8A1F3D', '#2F6F8F'];
@@ -252,7 +253,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     // Street paint is mostly white, silver, grey and black, with a share of bright ones; taxis keep their yellow.
     const repaint = (c, made, seed) => {
       if (!made.paint || made.kind === 'taxi' || made.paint === '#FBF8E8') return made.key;   // white shares its material with the plate
-      const r = rng(childSeed(seed, 'paint')), pal = made.kind === 'bicycle' ? BIKEPAINT : r.chance(0.55) ? NEUTRAL : BRIGHT, hex = r.pick(pal);
+      const r = rng(childSeed(seed, 'paint')), hex = made.kind === 'bicycle' ? r.pick(BIKEPAINT) : made.two ? r.pick(r.chance(0.55) ? NEUTRAL : BRIGHT) : streetPaint(r);   // plan 24 V2: cars take the street mix
       const want = new THREE.Color(made.paint).getHex(), mats = made.mats ||= new Map();
       c.m.traverse(o => { if (!o.isMesh || !o.material?.color || o.material.color.getHex() !== want) return;
         const k = o.material.uuid + hex; let m = mats.get(k); if (!m) { m = o.material.clone(); m.color.set(hex); mats.set(k, m); } o.material = m; });

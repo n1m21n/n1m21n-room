@@ -55,22 +55,23 @@ run(async () => {
       q.side = Math.max(...['shinL', 'shinR', 'footL', 'footR'].map(n => Math.abs(loc(n)?.x ?? 0))); q.half = live.wid / 2;
       const wm = live.wheelMesh; wm.updateWorldMatrix(true, false);
       q.hand = Math.max(...['L', 'R'].map((sd, i) => { B('hand' + sd).getWorldPosition(v); return v.distanceTo(wm.localToWorld(w.set(...live.grips[i]))); }));
-      q.foot = Math.max(...['L', 'R'].map((sd, i) => { B('foot' + sd).getWorldPosition(v); g.worldToLocal(v); return Math.hypot(v.x - live.pedals[i][0], v.z - live.pedals[i][2]); }));   // over the pedal (the ankle stands its own height above the sole)
+      q.foot = Math.max(...['L', 'R'].map((sd, i) => { B('foot' + sd).getWorldPosition(v); g.worldToLocal(v); v.z += 0.1; q.fx = (q.fx || '') + `${sd} dx ${((v.x - live.pedals[i][0]) * 100).toFixed(0)} dy ${((v.y - live.pedals[i][1]) * 100).toFixed(0)} dz ${((v.z - live.pedals[i][2]) * 100).toFixed(0)}; `; return Math.hypot(v.x - live.pedals[i][0], v.z - live.pedals[i][2]); }));   // over the pedal (the ankle stands its own height above the sole)
       return q;
     };
     res.drive = pose();
     // watch one door run (dir out or in) to its end
     const watch = async (tag, shootAt) => {
-      let f = 0, jump = 0, open = 0, last = hero.getWorldPosition(new T.Vector3()), phases = new Set();
+      let f = 0, jump = 0, open = 0, glassStays = false, last = hero.getWorldPosition(new T.Vector3()), phases = new Set();
       while (f < 300) {
         W.step(1, 1 / 30, false); f++;
         const p = hero.getWorldPosition(new T.Vector3()); jump = Math.max(jump, p.distanceTo(last)); last = p;
         if (live.doorG) open = Math.max(open, -live.doorG.rotation.y);
+      if (live.doorG && !live.doorG.getObjectByName('door glass')) glassStays = true;
         const d = W.ride?.door; if (d) { let t = d.t, i = 0; const o = d.dir > 0 ? d.plan : [...d.plan].reverse().filter(q => q[0] !== 'walk'); while (i < o.length - 1 && t > o[i][1]) { t -= o[i][1]; i++; } phases.add(o[i][0]);
           if (shootAt && shootAt.includes(o[i][0]) && !shots.includes(o[i][0]) && t > o[i][1] * 0.6) { shots.push(o[i][0]); W.step(1, 1 / 30, true); await window.__shot?.(tag + '-' + o[i][0]); } }
         if (!W.ride?.door && f > 2) break;
       }
-      return { frames: f, jump, open, shut: live.doorG ? Math.abs(live.doorG.rotation.y) < 0.01 : true, phases: [...phases] };
+      return { frames: f, jump, open, glassStays, shut: live.doorG ? Math.abs(live.doorG.rotation.y) < 0.01 : true, phases: [...phases] };
     };
     W.keys.clear(); W.key('KeyE');
     res.out = await watch('out', null);
@@ -97,17 +98,40 @@ run(async () => {
     R.expect(!r.outRide && r.out.open > 1.0 && r.out.shut, kind + ':out', `out in ${(r.out.frames / 30).toFixed(1)} s (${r.out.phases.join(' > ')}), door to ${r.out.open.toFixed(2)} rad and shut`);
     R.expect(r.free, kind + ':out-free', `stood beside the door at ${r.outAt.map(v => v.toFixed(2)).join(', ')} (car frame), ${r.free ? 'free of solids' : 'INSIDE a solid'}`);
     R.expect(r.mounted && r.inRide && r.in.open > 1.0 && r.in.shut, kind + ':in', `in in ${(r.in.frames / 30).toFixed(1)} s (${r.in.phases.join(' > ')}), door to ${r.in.open.toFixed(2)} rad and shut`);
+    R.expect(!r.in.glassStays, kind + ':door-glass', r.in.glassStays ? 'the door has no window of its own' : 'the window swings with the door');
     R.expect(Math.max(r.out.jump, r.in.jump) < 0.15, kind + ':smooth', `biggest one-frame move ${cm(Math.max(r.out.jump, r.in.jump))} cm`);
     for (const [tag, q] of [['drive', r.drive], ['seated', r.seated]]) {
       if (q.roof != null) R.expect(q.headTop < q.roof - 0.02, `${kind}:${tag}:head`, `top of his hair ${q.headTop.toFixed(2)} m under the roof ${q.roof.toFixed(2)} m`);
       R.expect(q.side < q.half - 0.03, `${kind}:${tag}:legs`, `knees and feet ${q.side.toFixed(2)} m from the middle (body half width ${q.half.toFixed(2)})`);
       R.expect(q.hand <= 0.02, `${kind}:${tag}:hands`, `wrists ${cm(q.hand)} cm from the wheel's rim targets`);
-      soft(q.foot <= 0.05, `${kind}:${tag}:feet`, `ankles ${cm(q.foot)} cm off the pedals (plan view)`);
+      soft(q.foot <= 0.05, `${kind}:${tag}:feet`, `balls of the feet ${cm(q.foot)} cm off the pedals (plan view; the ankle 10 cm behind) ${q.fx}`);
     }
     soft(r.in.frames / 30 < 3.2 && r.out.frames / 30 < 3.2, kind + ':time', `in ${(r.in.frames / 30).toFixed(1)} s, out ${(r.out.frames / 30).toFixed(1)} s (GTA about 2-3 s)`);
-    // a still of it driving: from the driver's side front three-quarter, 4 m off
-    await page.evaluate(() => { const W = window.world, g = W.ride?.live.g; if (!g) return; W.cam.yaw = g.rotation.y + Math.PI * 0.25; W.cam.pitch = 0.12; W.cam.dist = W.cam.want = 4.2; W.step(12, 1 / 30, false); W.step(1, 1 / 30, true); });
+    await page.evaluate(() => window.world.unride());
+  }
+
+  // the stills are taken on a real street, not on the bare test patch (owner, 2026-12-08: "why is it so empty?"):
+  // the lane of a town road near the spawn, shops and houses either side, each kind parked in it with him at the wheel
+  const lane = await page.evaluate(() => {
+    const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z);
+    for (let rr = 0; rr <= 8; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
+      if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr) continue;
+      const e = T.index.get(i + ',' + j); if (!e) continue;
+      for (const k of e.roads) { const Rd = T.roads[k]; if (['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
+        const c = Rd.cum || [], sAt = Rd.total / 2; let m = 1; while (m < Rd.pts.length - 1 && c[m] < sAt) m++;
+        const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (sAt - (c[m - 1] || 0)) / L)), tx = (bx - ax) / L, tz = (bz - az) / L, d = Rd.w / 4;
+        return { x: ax + (bx - ax) * t - tz * d, z: az + (bz - az) * t + tx * d, h: Math.atan2(tx, tz), kind: Rd.kind }; } }
+    return null; });
+  R.expect(!!lane, 'street', lane ? `stills in a ${lane.kind} lane at ${lane.x.toFixed(0)},${lane.z.toFixed(0)}` : 'no town road near the spawn for the stills');
+  if (lane) for (const kind of KINDS) {
+    await page.evaluate(([L, kind]) => { const W = window.world; W.teleport(L.x, L.z); W.step(4, 1 / 30, false); W.rideHere(kind, L.h); W.step(20, 1 / 30, false);
+      const g = W.ride.live.g; W.cam.yaw = g.rotation.y + Math.PI * 0.25; W.cam.pitch = 0.1; W.cam.dist = W.cam.want = 5; W.step(14, 1 / 30, false); W.step(1, 1 / 30, true); }, [lane, kind]);
     await page.screenshot({ path: `${out}/drive-${kind}.png` });
+    if (kind === 'sedan' || kind === 'suv') {               // the cockpit view (V), then back to the chase view
+      await page.evaluate(() => { const W = window.world; W.key('KeyV'); W.step(4, 1 / 30, false); W.step(1, 1 / 30, true); });
+      await page.screenshot({ path: `${out}/cockpit-${kind}.png` });
+      await page.evaluate(() => { const W = window.world; W.key('KeyV'); W.step(2, 1 / 30, false); });
+    }
     await page.evaluate(() => window.world.unride());
   }
   return done();

@@ -639,6 +639,7 @@ function onKey(code) {
   if (code === 'KeyQ' && inside) stairs(-1);
   if (code === 'KeyH' && ride) audio.fx(ride.live.ride === 'bicycle' ? 'bell' : 'horn', { ride: ride.live.ride });
   if (code === 'KeyC' && !ride && !inside?.busy) { H.crawl = !H.crawl; H.move = null; }
+  if (code === 'KeyV' && ride?.live.ride === 'car') { cockpit = !cockpit; say(cockpit ? 'cockpit view   V to change' : 'chase view   V to change'); }   // plan 24 V1: GTA's first-person driving view
   if (code === 'Space' && !ride && H.onGround && !H.swim && !H.crawl && !H.trav && !H.sit) { if (!startTrav()) { H.vy = 4.6; H.onGround = false; H.move = null; audio.fx('jump'); } }
   const mv = MOVES.find(m => 'Digit' + m.key === code);
   if (mv && !ride) { H.move = H.move === mv.id ? null : mv.id; H.moveT = 0; H.crawl = mv.id === 'crawl' ? !H.crawl : false; if (mv.id === 'crawl') H.move = null; }
@@ -822,7 +823,7 @@ function mount(n) {
   } else { live.g.add(hero); hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0; }
   hero.visible = true;
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
-  if (!ride.door) say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : '   H horn  E get off'));
+  if (!ride.door) say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : live.ride === 'car' ? '   H horn  V view  E get out' : '   H horn  E get off'));
 }
 function dismount() {
   if (ride.door) return;                                 // mid-way in or out
@@ -909,7 +910,7 @@ function doorStep(dt) {
   const done = D.t >= order.reduce((a, p) => a + p[1], 0);
   if (done) {
     ride.door = null; L0.doorSet(0);
-    if (dir > 0) say('driving' + (tpad.on ? '' : '   H horn  E get out'));
+    if (dir > 0) say('driving' + (tpad.on ? '' : '   H horn  V view  E get out'));
     else { const wp = L0.g.localToWorld(new THREE.Vector3(dp[0], 0, dp[1])); leaveRide(wp); hero.rotation.y = H.yaw = L0.g.rotation.y + Math.PI / 2; }
   }
   return { speed: 0 };
@@ -1393,14 +1394,24 @@ function roomOf(I) {                                   // the floor he is on as 
   _room.x0 = Math.min(p.x, q.x) + e; _room.x1 = Math.max(p.x, q.x) - e; _room.z0 = Math.min(p.z, q.z) + e; _room.z1 = Math.max(p.z, q.z) - e;
   _room.y0 = I.y0 + e; _room.y1 = I.y0 + b.FH - e; return _room;
 }
+let cockpit = false;
+const _eye = new THREE.Vector3(), _fw = new THREE.Vector3();
 function cameraStep(dt, m) {
-  const focus = ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.55 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
-  if (ride) {                                          // swing in behind the vehicle as it moves
+  const dr = ride?.door;                               // getting in or out: the lens stays on him as on foot (GTA), not on the car
+  const focus = dr ? hero.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.45, 0)) : ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.55 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
+  if (ride && !dr) {                                   // swing in behind the vehicle as it moves
     const behind = ride.h + Math.PI; let d = behind - cam.yaw; d = Math.atan2(Math.sin(d), Math.cos(d));
     if (!cam.drag && Math.abs(ride.v) > 1) cam.yaw += d * Math.min(1, dt * 1.6);
     cam.pitch += ((ride.live.ride === 'car' ? 0.26 : 0.22) - cam.pitch) * Math.min(1, dt * (cam.drag ? 0 : 0.8));
   }
-  camRig.step(cam, dt, { pivot: focus, ctx: ride ? 'vehicle' : inside ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : null });
+  camRig.step(cam, dt, { pivot: focus, ctx: ride && !dr ? 'vehicle' : inside ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : null });
+  // the cockpit: the lens at his eyes, about 0.5 m behind the wheel, looking down the road
+  const hb = cockpit && ride && !dr && ride.live.ride === 'car' ? man?.bones?.head : null;
+  if (ride?.live.ride === 'car') hero.visible = !hb;          // in the cockpit his own body would fill the lens: hidden, the wheel shows
+  if (hb) { const g = ride.live.g; hb.getWorldPosition(_eye); _fw.set(0, 0, 1).applyQuaternion(g.quaternion);
+    camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
+    camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
+    if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
 }
 
 // ------------------------------------------------------------------------------------------------ what he is doing
@@ -1546,7 +1557,7 @@ function hud() {
     : sh ? [['E', `${sh.name}: shut${sh.opens ? ' till ' + sh.opens : ''}`]]
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
-    : ride ? [['E', 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn']]
+    : ride ? [['E', ride.live.ride === 'car' ? 'get out' : 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn'], ...(ride.live.ride === 'car' ? [['V', 'view']] : [])]
     : H.sit ? [['E', 'get up'], ...(satchel.total() && !eater?.active ? [['F', 'eat or drink']] : [])]
     : (st = nearestSeat()) ? [['E', st.kind === 'kerb' ? 'sit on the kerb' : 'sit']] : []);
   lookN = lookTarget();
