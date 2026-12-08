@@ -4,6 +4,7 @@ import { FIELD_RINGS } from './goods.js';
 // land features (river, canal, jungle, sea, quarry), biases local contacts by physical proximity, and projects
 // ward-level shortages, prices, emergent norms and mood baselines across arbitrary-scale (50k+) populations.
 import { rng, childSeed } from '../../world/seed.js';
+import { ties } from '../graph.js';
 
 const dist2D = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 function minPolyDist(x, z, pts) {
@@ -38,12 +39,29 @@ export function attachSpatial(E, T, plan) {
     cursor: 0,
     byBand: Array.from({ length: plan.bands.length }, () => []),
     wardStats: [],
+    taken: new Set(),
+    lotOf: new Map(),
+    // where the household's ties live, if they are housed already: [x, z, weight]
+    tiesOf(H, year) {
+      if (S.G?.year !== year) S.G = { year, g: ties(T) };
+      const hh = T.hh.get(H.id ?? H.hh), mine = hh ? [...hh.members] : [], at = new Map();
+      for (const [id, o] of E.H) { if (!o.lot) continue; const h = T.hh.get(id); if (h) for (const m of h.members) at.set(m, o.lot); }
+      const out = [];
+      for (const m of mine) for (const [q, w] of S.G.g.get(m) || []) { const L = at.get(q); if (L && !mine.includes(q)) out.push([L.x, L.z, w]); }
+      return out;
+    },
     assign(H, year) {
       if (H.lot) return H.lot;
-      // Pick an available lot up to the current era so the town expands outward from the core over 1966..2026
-      const eligible = ordered.filter(c => c.era <= year);
+      // A household chooses its home (plan 32): among the free lots built by now, the one nearest the people it is tied
+      // to (kin, friends: graph.js ties, weighted by the tie), so it can see them. One with no tie housed yet takes any
+      // free lot. The town still grows outward because only lots built by this year are offered.
+      const eligible = ordered.filter(c => c.era <= year && !S.taken.has(c));
       const pool = eligible.length ? eligible : ordered;
-      const lot = pool[r.int(0, pool.length - 1)];
+      const near = S.tiesOf(H, year);
+      const lot = near.length
+        ? pool.reduce((b, c) => { const v = near.reduce((s, [x, z, w]) => s + w * dist2D(c.x, c.z, x, z), 0); return v < b.v ? { c, v } : b; }, { c: null, v: Infinity }).c
+        : pool[r.int(0, pool.length - 1)];
+      S.taken.add(lot); S.lotOf.set(H, lot);
       H.lot = { x: lot.x, z: lot.z, ward: lot.ward || 1, band: lot.band, era: lot.era, road: lot.road };
       // Physical hauling distance factor (normalized around 1.0 = ~300 m)
       const dField = Math.max(80, minPolyDist(lot.x, lot.z, canalPts));

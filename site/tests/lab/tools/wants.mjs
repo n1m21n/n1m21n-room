@@ -11,6 +11,7 @@ import { foundYear } from '../../../src/open/agents/found.js';
 import { NOW_YEAR, START_YEAR, LIVING, LOAN } from '../../../src/social/kit.js';
 import { isHere } from '../../../src/social/town.js';
 import { restDays } from '../../../src/open/agents/together.js';
+import { onPlan } from '../../../src/open/agents/reach.js';
 import { DRIVE_WEIGHTS } from '../../../src/sim/reward.js';
 import { YEAR } from '../../../src/world/events.js';
 
@@ -43,6 +44,8 @@ for (const h of T.hh.values()) {
   const have = ms.reduce((s, p) => s + (p.inc || 0) + Math.max(0, p.money), 0) + Math.max(0, h.money);
   const d = Math.max(0, 1 - have / need); mC += d * d * ms.length; mN += ms.length; mPoor += d > 0 ? ms.length : 0;
 }
+// the daily agents live on the plan: their homes are their lots, their shops the ones the agents opened (PLAN=0: the old street town)
+if (process.env.PLAN !== '0') onPlan(T, E, plan);
 const R = restDays(T, { years: 5, from: -4 * YEAR });
 const f = R.felt, per = (x, n) => (n ? x / n : 0);
 const rows = [
@@ -69,4 +72,6 @@ const fd = plan.founded || [], byUse = {}; for (const q of fd) byUse[q.use] = (b
 console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);
 const sell = plan.lots.filter(L => L.founded && L.use === 'grocer'), homes = [...E.H.values()].filter(H => H.lot);
 const walk = homes.map(H => Math.min(...sell.map(L => Math.hypot(L.x - H.lot.x, L.z - H.lot.z)))).sort((a, b) => a - b);
+const trips = R.H.map(h => h.trip).filter(Boolean).sort((a, b) => a - b);
+console.log(`daily shopping walk (there and back, by the streets): median ${trips.length ? (60 * trips[trips.length >> 1]).toFixed(1) : '-'} min, worst ${trips.length ? (60 * trips.at(-1)).toFixed(1) : '-'} min, ${R.H.length - trips.length} households with no shop reached`);
 console.log(`food sellers standing: ${sell.length} for ${Math.round(plan.lots.filter(L => L.era <= T.year).reduce((s, L) => s + L.people, 0))} people; home to the nearest, straight line: median ${Math.round(walk[walk.length >> 1])} m, worst ${Math.round(walk.at(-1))} m`);

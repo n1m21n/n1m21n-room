@@ -51,3 +51,37 @@ on the plan so their trips are to these sellers.
 | coverage figures (1800 a clinic ...) | city_services.js | the place's own capacity (staff hours x visits) |
 | who is in a building, when | occupancy STAFF/VISIT/HOURS | the agents' own days (together.js) |
 | signs, festivals, faith rooms, dress | signs.js, events.js, kits | plain defaults; only what agents want |
+
+## Step 3 (2026-12-09): the daily agents live on the plan
+
+The daily agents (together.js: work hours, shopping, meeting ties) moved from the old street town to the plan.
+
+- **Homes:** a household's home is its lot (spatial.js).
+- **Choosing a lot:** a household now picks its own lot, which used to be a random draw. Among the free lots built by that year, it takes the one nearest the ties it has already housed (graph.js ties, weighted by the tie). A household with no tie housed yet takes any free lot.
+- **Walks:** measured along the plan's streets, on the crowd_flow walk graph with Dijkstra.
+- **Shops:** a household shops at the nearest shop the agents opened (found.js). A shop holds food on any day its keeper opens it. Buyers come in its hours, so the fill is the share of the town's sellers who opened that day.
+- **Meeting:** there is no single square. Each person may go to their own shop or to any shop their ties use. They learn how many ties they find at each and go where it pays after the walk.
+- **The plan has no outdoor seats:** the street sit-out option is gone on the plan until something builds seats.
+- `onPlan(T, E, plan)` (reach.js) switches a town to the plan. The census uses it, and `PLAN=0` gives the old street town.
+
+### Census on the plan, 5 seeds (econ-1..5)
+
+| want | old street town | plan |
+|---|---|---|
+| belonging | .014–.049 | .117–.233 (top on 4 of 5) |
+| larder | .041–.043 | .099–.107 |
+| lonely share of adults | 0–3.6% | 7.7–16.9% |
+
+How I got there:
+
+- **Random lots:** 95% lonely. Kin lived far apart.
+- **Lots near ties:** 76% lonely. Shops are ~25 m apart, so even neighbours used different ones.
+- **Choosing where to meet:** about 15% lonely.
+
+**Reading:** the plan town gives the agents no common place where many ties turn up. The old town had one square for everyone.
+
+**Next want:** belonging, a place to meet. Hand the play/culture group (parks, common, halls) to the agents, so meeting places are founded where ties converge.
+
+**Not yet wired:**
+- The game's TOWN still runs the daily agents on the old street town (main.js does not call onPlan).
+- Non-shop jobs have no place on the plan, so their commute is the old guess.

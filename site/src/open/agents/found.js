@@ -41,7 +41,7 @@ const gap = (have, need) => Math.max(0, 1 - have / need);
 // Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
 // World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
 export const FOOD_SHARE = 0.4;
-const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
+export const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
 
 export function foundYear(E, T, plan) {
   if (!E.services) return [];

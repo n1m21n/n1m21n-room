@@ -7,9 +7,46 @@
 //   marketOf(T, home)      -> the market street's chunk nearest a home
 //   stallsAt(T, chunk)     -> how many stalls stand on that street (the built street plan)
 //   seatsAt(T, chunk)      -> how many things to sit on stand out on that street (benches)
+// Plan 32: once onPlan(T, E, plan) is called the town is the plan (townplan.js). A home is its household's lot
+// (spatial.js), the market a household goes to is the nearest shop the agents opened (found.js), and a walk is the
+// shortest way along the plan's streets (crowd_flow walk graph). Places are then { x, z } objects, not chunks.
 import { PX, PZ, L, planChunk } from '../citygen.js';
 import { BUSINESSES } from '../../social/kit.js';
 import { SELLS } from './together.js';
+import { SELL } from './found.js';
+import { buildWalkGraph, buildFlowField } from '../../world/crowd_flow.js';
+
+export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), sig: -1 }; T._markets = null; }
+export const isPlan = T => !!T._plan;
+// the shops standing now, the walk graph, and the walk from every street node to its nearest shop (rebuilt when the
+// agents open or close one)
+function shopsOf(T) {
+  const W = T._plan, sig = (W.plan.founded || []).length;
+  if (W.sig === sig) return W;
+  W.sig = sig; W.graph ??= buildWalkGraph(W.plan); const g = W.graph;
+  W.shops = W.plan.lots.filter(Lt => Lt.use === SELL.use).map(Lt => ({ x: Lt.x, z: Lt.z, lot: Lt, node: g.findNearestNode(Lt.x, Lt.z), W, fields: null }));
+  W.byNode = new Map(W.shops.map(s => [s.node, s]));
+  W.field = W.shops.length ? buildFlowField(g, W.shops.map(s => s.node)) : null; W.near = new Map(); W.fields = new Map();
+  return W;
+}
+const nodeOf = (W, p) => (p.node ??= W.graph.findNearestNode(p.x, p.z));
+const off = (W, p) => Math.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
+// metres from a place to the nearest shop by the streets, and which shop
+function nearestShop(T, p) {
+  const W = shopsOf(T); if (!W.field) return null;
+  const n = nodeOf(W, p); if (W.near.has(n)) { const s = W.near.get(n); return s && { shop: s.shop, m: off(W, p) + s.m }; }
+  const d = W.field.dist[n]; if (!isFinite(d)) { W.near.set(n, null); return null; }
+  let r = n; while (W.field.next[r] !== r) r = W.field.next[r];
+  const shop = W.byNode.get(r), s = { shop, m: d + off(W, shop) }; W.near.set(n, s);
+  return { shop, m: off(W, p) + s.m };
+}
+function planMetres(a, b) {
+  const W = a.W || b.W;
+  if (a === b) return 0;
+  if (b.lot && b.W) { const s = nearestShop({ _plan: W }, a); if (s && s.shop === b) return s.m; }
+  const t = nodeOf(W, b), f = W.fields.get(t) || W.fields.set(t, buildFlowField(W.graph, [t])).get(t), d = f.dist[nodeOf(W, a)];
+  return isFinite(d) ? off(W, a) + d + off(W, b) : null;
+}
 
 // a comfortable adult walking pace: 1.27-1.46 m/s (Bohannon 1997, comfortable gait speed, ages 20-79)
 export const WALK = 1.3;
@@ -17,11 +54,13 @@ const key = k => (k ? k.split(':')[0].split(',').map(Number) : null);
 
 export function walkHours(a, b) {
   if (!a || !b) return null;
+  if (a.W || b.W) { const m = planMetres(a, b); return m == null ? null : m / WALK / 3600; }
   const m = a[0] === b[0] && a[1] === b[1] ? L / 3 : Math.abs(a[0] - b[0]) * PX + Math.abs(a[1] - b[1]) * PZ;
   return m / WALK / 3600;
 }
 
 export function marketOf(T, home) {
+  if (isPlan(T)) return home ? nearestShop(T, home)?.shop ?? null : null;   // no one square: each goes to their nearest shop
   T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
   // no street was laid out as a market: sellers and buyers still have to meet somewhere, and the one place that costs
   // the whole town least to reach is where they do (the street with the least walk summed over every lived-in home)
@@ -37,16 +76,24 @@ export function marketOf(T, home) {
 
 export function workplaceOf(T, p) {
   const b = p.biz != null ? T.biz[p.biz] : null;
+  if (isPlan(T)) {                                                     // on the plan: a seller keeps the nearest shop; other sites are not on it yet
+    if (b && BUSINESSES[b.kind] && !BUSINESSES[b.kind].site) return { home: true };
+    if (SELLS.has(p.occ)) { const m = marketOf(T, homeOf(T, p)); return m ? { chunk: m } : null; }
+    return null;
+  }
   if (b?.site) return { chunk: key(b.site) };
   if (b && BUSINESSES[b.kind] && !BUSINESSES[b.kind].site) return { home: true };
   if (SELLS.has(p.occ)) { const h = T.hh.get(p.hh); const m = marketOf(T, h ? key(h.home) : null); return m ? { chunk: m } : null; }
   return null;                                                         // a job in the city: no such place is built yet
 }
 
-export const homeOf = (T, p) => { const h = T.hh.get(p.hh); return h ? key(h.home) : null; };
+export const homeOf = (T, p) => {
+  if (isPlan(T)) { const W = T._plan, H = W.E.H.get(p.hh); if (!H?.lot) return null; let o = W.homes.get(p.hh); if (!o || o.x !== H.lot.x || o.z !== H.lot.z) W.homes.set(p.hh, (o = { x: H.lot.x, z: H.lot.z, W })); return o; }
+  const h = T.hh.get(p.hh); return h ? key(h.home) : null; };
 
 // the stalls on a street are the ones the built street has (street kit), counted once a town
 export function stallsAt(T, c) {
+  if (isPlan(T)) return 0;
   const k = c + ''; T._stalls ??= new Map();
   if (!T._stalls.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._stalls.set(k, st ? st.items.filter(i => i.id === 'stall').length : 0); }
   return T._stalls.get(k);
@@ -55,6 +102,7 @@ export function stallsAt(T, c) {
 const SITS = new Set(['bench']);
 export function seatsAt(T, c) {
   if (!c) return 0;
+  if (isPlan(T)) return 0;                                             // the plan lays no seats out of doors yet
   const k = c + ''; T._seats ??= new Map();
   if (!T._seats.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._seats.set(k, st ? st.items.filter(i => SITS.has(i.id)).length : 0); }
   return T._seats.get(k);
