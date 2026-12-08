@@ -26,10 +26,22 @@ Chemist and vet are gone: no want the agents feel reaches them.
 Total felt cost rose ~5% (warmth, food): the town's layout changed with the big health footprints gone, not the
 founding (same rise with founding off). It is the next want to work on, not tuned away.
 
+## Step 2 done: food sellers (grocer, weekly and covered market out of the table)
+A seller opens on the lot that would win the most buyers from where they shop now (buyers go to the nearest), if the
+margin on their food (FOOD_SHARE of the floor of living, the grocery margin) beats the rent and the ward's median
+earning; a shop that no longer pays is closed. Game seed: 1960s 9 open, then 34 / 27 / 42 / 69 / 96 / 83 a decade
+with 19 / 14 / 19 / 30 / 45 / 38 closed; 195 standing for 50,000 (table: 1 per 1,000, ~50).
+| 5 seeds | table | step 1 | step 2 |
+|---|---|---|---|
+| total felt | .2888 | .3046 | .2958 |
+| home to nearest food seller | | | median 24-29 m, worst 104-146 m |
+The larder want does not move yet: the daily agents (together.js) still live on the old street town. Next: put them
+on the plan so their trips are to these sellers.
+
 ## Still not the agents' (the handover order follows the census)
 | what | where | which want would decide it |
 |---|---|---|
-| market group (grocer, markets, cold storage) | townplan FACILITIES | food, larder (spoilage, trips) |
+| rest of market group (wholesale, cold storage, hotel, industry) | townplan FACILITIES | food (spoilage), money (jobs) |
 | education group | FACILITIES | money (skill speeds earnings) |
 | play, culture group | FACILITIES | belonging |
 | utility group (water, sewage, waste) | FACILITIES | health (sanitation risk) |

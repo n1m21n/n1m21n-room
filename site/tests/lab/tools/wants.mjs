@@ -67,3 +67,6 @@ console.log('how long workers chose to work (h: share of worker-days): ' + f.len
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
 const fd = plan.founded || [], byUse = {}; for (const q of fd) byUse[q.use] = (byUse[q.use] || 0) + 1;
 console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);
+const sell = plan.lots.filter(L => L.founded && L.use === 'grocer'), homes = [...E.H.values()].filter(H => H.lot);
+const walk = homes.map(H => Math.min(...sell.map(L => Math.hypot(L.x - H.lot.x, L.z - H.lot.z)))).sort((a, b) => a - b);
+console.log(`food sellers standing: ${sell.length} for ${Math.round(plan.lots.filter(L => L.era <= T.year).reduce((s, L) => s + L.people, 0))} people; home to the nearest, straight line: median ${Math.round(walk[walk.length >> 1])} m, worst ${Math.round(walk.at(-1))} m`);

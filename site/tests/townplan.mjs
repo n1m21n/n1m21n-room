@@ -2,7 +2,7 @@
 // top-down map to build-cache/review/fundamentals/townplan-map.jpg. Exit 1 if a catalogue facility found no room or a
 // basic need is out of reach for more than 10% of people.
 //   node tests/townplan.mjs
-import { makeTownPlan, catchments, FACILITIES, AGENT_GROUPS } from '../src/world/townplan.js';
+import { makeTownPlan, catchments, FACILITIES, agentsHold } from '../src/world/townplan.js';
 import { FOUNDED } from '../src/world/founded.js';
 import { toSeed } from '../src/world/seed.js';
 import { execFileSync } from 'node:child_process';
@@ -19,8 +19,8 @@ console.log('catalogue: ' + FACILITIES.map(f => `${f.name} ${counts[f.name] || 0
 if (P.missing.length) console.log('NO ROOM: ' + P.missing.join(', '));
 const C = catchments(P, 400); let bad = 0;
 // a need served by a group the agents hold is theirs to meet (plan 32): reported, not held to a planner's catchment
-const THEIRS = { clinic: 'health' };
-for (const [need, v] of Object.entries(C)) { const theirs = AGENT_GROUPS.has(THEIRS[need]), ok = theirs || v.share >= 0.9; if (!ok) bad++; console.log(`${theirs ? 'info' : ok ? 'ok  ' : 'FAIL'} within 400 m of a ${need.padEnd(17)} ${(v.share * 100).toFixed(0).padStart(3)}% of people (${v.n})`); }
+const THEIRS = { clinic: 'clinic', grocer: 'grocer' };
+for (const [need, v] of Object.entries(C)) { const theirs = !!THEIRS[need] && agentsHold(THEIRS[need]), ok = theirs || v.share >= 0.9; if (!ok) bad++; console.log(`${theirs ? 'info' : ok ? 'ok  ' : 'FAIL'} within 400 m of a ${need.padEnd(17)} ${(v.share * 100).toFixed(0).padStart(3)}% of people (${v.n})`); }
 const scratch = path.resolve(import.meta.dirname, '../../build-cache/review/fundamentals'); fs.mkdirSync(scratch, { recursive: true });
 const J = path.join(scratch, 'townplan.json'); fs.writeFileSync(J, JSON.stringify(P));
 execFileSync('python3', [path.resolve(import.meta.dirname, 'townplan-draw.py'), J, path.join(scratch, 'townplan-map.jpg')], { stdio: 'inherit' });

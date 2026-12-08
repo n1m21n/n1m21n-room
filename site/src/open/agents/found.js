@@ -6,12 +6,16 @@
 //           in each household's money deficit (the census's own money want, also squared)
 // The best kind worth more than it costs is founded, at most one per ward a year, on the home lot nearest the ward's
 // households. A kind whose place reaches no measured want is never founded: the agents only build what they want.
-//   foundYear(E, T, plan)  -> [{ use, lot, ward, year, value }] founded this year (also pushed onto plan.founded)
-import { SITE_RENT, OCCUPATIONS, LIVING, LOAN } from '../../social/kit.js';
+// Places that sell are founded the way a seller decides, not by a vote (sellYear): someone opens a food shop on the lot
+// where the most households would find it nearer than the shop they walk to now, if the margin on what they buy beats
+// the rent and what the seller earns already; a shop whose buyers have gone elsewhere and no longer pays is closed.
+// Buyers go to the nearest seller (straight line between lots: the ranking, not the walk, is what decides).
+//   foundYear(E, T, plan)  -> [{ use, lot, ward, year, value } | { close, lot, year }] this year (also on plan.founded)
+import { SITE_RENT, OCCUPATIONS, LIVING, LOAN, BUSINESSES } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { cost } from './laws.js';
 import { healthCovOf, diseaseNext, recover } from '../../social/econ/city_services.js';
-import { foundOn } from '../../world/townplan.js';
+import { foundOn, unfound } from '../../world/townplan.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -34,9 +38,55 @@ function purse(T, h) {
 }
 const gap = (have, need) => Math.max(0, 1 - have / need);
 
+// Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
+// World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
+export const FOOD_SHARE = 0.4;
+const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
+
 export function foundYear(E, T, plan) {
   if (!E.services) return [];
   plan.founded ||= [];
+  const out = foundHealth(E, T, plan);
+  return out.concat(sellYear(E, T, plan));
+}
+
+const median = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+
+export function sellYear(E, T, plan) {
+  const out = [], year = T.year, lots = plan.lots;
+  // lived-in lots this year (built by now), each with its people and what they spend on food a year
+  const live = []; for (let i = 0; i < lots.length; i++) { const L = lots[i]; if (L.era <= year && L.people > 0) live.push(i); }
+  const spend = LIVING.floor * FOOD_SHARE;
+  const sellers = []; for (let i = 0; i < lots.length; i++) if (lots[i].founded && lots[i].use === SELL.use) sellers.push(i);
+  const d2 = (a, b) => (lots[a].x - lots[b].x) ** 2 + (lots[a].z - lots[b].z) ** 2;
+  // what each seller earns: the margin on the food its nearest buyers buy
+  const near = new Float64Array(lots.length).fill(Infinity), take = new Map(sellers.map(s => [s, 0]));
+  for (const j of live) { let b = -1; for (const s of sellers) { const d = d2(j, s); if (d < near[j]) { near[j] = d; b = s; } } if (b >= 0) take.set(b, take.get(b) + lots[j].people * spend * SELL.margin); }
+  // what a seller gives up: what earners in the ward already earn (the town's sample where the ward has none)
+  const earners = id => [...(T.hh.get(id)?.members || [])].map(i => T.people[i]).filter(p => isHere(p) && p.inc > 0).map(p => p.inc);
+  const byWard = new Map(), all = [];
+  for (const [id, H] of E.H) { if (!H.lot) continue; const e = earners(id); all.push(...e); const w = byWard.get(H.lot.ward) || []; w.push(...e); byWard.set(H.lot.ward, w); }
+  const alt = ward => median(byWard.get(ward)?.length ? byWard.get(ward) : all);
+  // close what no longer pays
+  for (const s of sellers) if (take.get(s) - SITE_RENT < alt(lots[s].ward)) { unfound(lots[s]); const q = { close: true, lot: s, year }; plan.founded.push(q); out.push(q); take.delete(s); }
+  if (out.length) { near.fill(Infinity); for (const j of live) for (const s of take.keys()) near[j] = Math.min(near[j], d2(j, s)); }
+  // open: in each ward, the home lot that would win the most buyers from where they shop now
+  const lived = new Set([...E.H.values()].filter(H => H.lot).map(H => `${H.lot.x},${H.lot.z}`));
+  for (const w of plan.wards) {
+    const cand = []; for (const j of live) { const L = lots[j]; if (L.ward === w.n && L.use === 'home' && !lived.has(`${L.x},${L.z}`)) cand.push(j); }
+    if (!cand.length) continue;
+    const stride = Math.max(1, Math.floor(cand.length / 24));
+    let best = -1, bv = -Infinity;
+    for (let c = 0; c < cand.length; c += stride) { const i = cand[c]; let v = 0; for (const j of live) if (d2(i, j) < near[j]) v += lots[j].people; v = v * spend * SELL.margin - SITE_RENT - alt(w.n); if (v > bv) { bv = v; best = i; } }
+    if (best < 0 || bv <= 0) continue;
+    foundOn(lots[best], SELL.use);
+    for (const j of live) near[j] = Math.min(near[j], d2(best, j));
+    const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv) }; plan.founded.push(q); out.push(q);
+  }
+  return out;
+}
+
+function foundHealth(E, T, plan) {
   const out = [], purses = [];
   for (const [id, H] of E.H) { const h = T.hh.get(id), p = h && purse(T, h); if (p && H.lot) purses.push({ ...p, lot: H.lot }); }
   if (!purses.length) return out;

@@ -133,7 +133,10 @@ export const FACILITIES = [
 // plan 32: groups whose places only the agents found. The table above places none of them; a place of theirs stands
 // only where the agents founded it in the run (open/agents/found.js), passed back in as opts.founded [{ use, lot }]
 export const AGENT_GROUPS = new Set(['health']);
-const TABLE = FACILITIES.filter(f => !AGENT_GROUPS.has(f.group));
+// single kinds handed over before the rest of their group: the places that sell food to households
+export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market']);
+export const agentsHold = name => AGENT_KINDS.has(name) || AGENT_GROUPS.has(FACILITIES.find(f => f.name === name)?.group);
+const TABLE = FACILITIES.filter(f => !agentsHold(f.name));
 
 // ---------------------------------------------------------------------------------------------------- geometry helpers
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
@@ -337,7 +340,7 @@ export function makeTownPlan(seed, opts = {}) {
   }
 
   // what the agents founded, on the lots they chose (the same lots in the same plan: indices are stable for a seed)
-  for (const q of opts.founded || []) { const L = lots[q.lot]; if (L && L.use === 'home') foundOn(L, q.use); }
+  for (const q of opts.founded || []) { const L = lots[q.lot]; if (!L) continue; if (q.close) { if (L.founded) unfound(L); } else if (L.use === 'home') foundOn(L, q.use); }
 
   // bus stops every ~350 m along the spiral, the local streets of the outer turns and the radials, in town
   for (const R of roads.filter(q => q.kind === 'spiral' || q.kind === 'radial' || (q.kind === 'local' && q.pts.length > 150))) for (const q of walk(R.pts, 350)) if (Math.hypot(q.x, q.z) < R_OUT + 60) stops.push({ x: q.x, z: q.z, on: R.kind });
@@ -352,6 +355,8 @@ export function foundOn(L, use) {
   L.use = use; L.group = f?.group; L.founded = true;
   return L;
 }
+// a place the agents closed: the ground floor is a home again
+export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; return L; }
 
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need
 export const NEEDS = {

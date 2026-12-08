@@ -19,8 +19,9 @@ for (const name of names.length ? names : ['n1m21n']) {
   const world = toSeed(name), plan = makeTownPlan(world), T = makeTown({ seed: name, until: START_YEAR }), E = attachEcon(T);
   attachSpatial(E, T, plan); attachCityServices(E, plan);
   while (T.year < NOW_YEAR) { stepYear(T); econYear(E, T); stepCityServices(E, T); foundYear(E, T, plan); }
-  out[world] = plan.founded.map(({ use, lot, ward, year }) => ({ use, lot, ward, year }));
-  console.log(`${name} (${world}): ${plan.founded.length} founded`);
+  out[world] = plan.founded.map(({ use, lot, ward, year, close }) => close ? { close: true, lot, year } : { use, lot, ward, year });
+  const now = plan.lots.filter(L => L.founded), by = {}; for (const L of now) by[L.use] = (by[L.use] || 0) + 1;
+  console.log(`${name} (${world}): ${plan.founded.length} foundings and closings; standing now: ${JSON.stringify(by)}`);
 }
 if (check) { const same = JSON.stringify(out) === JSON.stringify(FOUNDED); console.log(same ? 'founded list is current' : 'STALE: run node tests/lab/tools/found.mjs'); process.exit(same ? 0 : 1); }
 writeFileSync(new URL('../../../src/world/founded.js', import.meta.url), `// What the agents founded, per world seed (written by tests/lab/tools/found.mjs; do not edit by hand)
