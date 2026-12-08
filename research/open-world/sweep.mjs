@@ -25,7 +25,7 @@ const head = execSync('git log -1 --format=%h', { cwd: ROOT }).toString().trim()
 const C7 = execSync('git log --format=%h -1 --grep="^C7"', { cwd: ROOT }).toString().trim() || 'uncommitted';
 
 // status: done · part · open · owner (waits on the owner) · stale (the source's status is old; re-check in the audit)
-const S = { done: '✅ done', part: '🟡 part', open: '⬜ open', owner: '🔶 owner', stale: '❔ stale' };
+const S = { done: '✅ done', part: '🟡 part', open: '⬜ open', owner: '🔶 owner', stale: '❔ stale', no: '✖ not doing' };
 const sections = [];
 const sec = (title, note, rows) => sections.push({ title, note, rows });
 const R = (id, what, status, gate, commit, f, needle) => ({ id, what, status, gate: gate || '', commit: commit || '', cite: cite(f, needle) });
@@ -285,7 +285,7 @@ sec('Code · later and stub notes', `No TODO or FIXME in site/src (${todo} found
 // Each row names its place in the town so it makes sense there: the river (26 m, ghats, dhobi ghat), the creek and jetty,
 // the sea and beach, the jungle hills, the market and streets. Small to very large. Today none of these is in the world.
 const LIFE = [
-  ['A1', 'Tiny: butterflies, dragonflies over the river, fireflies at night, ants on spilled sugar', 'D9 · near the hero only, cheap sprites'],
+  ['A1', 'Tiny: butterflies, dragonflies over the river, fireflies at night (most in the jungle; owner asked 12-08), ants on spilled sugar', 'D9 · near the hero only, cheap sprites'],
   ['A2', 'Small birds: sparrows, mynahs, pigeons that lift off as he walks, crows on wires and bins', 'D9 · streets, market, rooftops'],
   ['A3', 'Small ground life: squirrels on trees, geckos on lit walls at night, frogs at the ghat in rain, rats at the market bins', 'D9 + D5 rain'],
   ['A4', 'Street dogs: sleep in shade, follow food, bark at night, move out of the road', 'D9 · every ward; play/animals.mjs'],
@@ -311,24 +311,25 @@ const LIFE = [
   ['W3', 'Sea: fishing fleet on the horizon at dawn, a cargo ship far out, a coast guard boat', 'D11 · far, silhouettes'],
   ['W4', 'He can row or take a boat on the river (enter, steer, leave at a ghat)', 'D11 · owner yes'],
   ['S1', 'Air: an airliner high over with a contrail, a small plane, a helicopter for an emergency (rare)', 'D10 · sky, no airport in town'],
-  ['S2', 'Air play: kites from rooftops, more on a festival day; balloons at the mela', 'D12 + gap-kites'],
+  ['S2', 'Air play: kites on festival days and over a festival or birthday nearby; balloons at the mela', 'D12 + gap-kites'],
 ];
 sec('Animals and transport · owner ask 2026-12-08', 'Land, water and air, very small to very large, each placed where it makes sense in a river and coast town. Today the world has cars, taxis, vans, scooters, motorbikes, bicycles, a few buses and trucks; no animals, no moving boats, nothing in the air. The block in Gate says who builds it.',
   LIFE.map(([id, what, gate]) => ({ id, what, status: 'open', gate, commit: '', cite: 'owner ask 2026-12-08' })));
 
 // ---------------------------------------------------------------- gaps: open-world features no source names
+// the owner answered each gap in the tracker page's comments (2026-12-08): status, what was decided, and where it goes
 const GAP = [
-  ['gap-kites', 'Kites from rooftops (a town sky full of them on a festival day)', '0 docs mention kites'],
-  ['gap-fish', 'Fishing as something he does (rod at the jetty, river or creek); today fishing is scenery only', 'only boats and the jetty (15-spiral-town-plan.md)'],
-  ['gap-find', 'Things to find: collectibles, discoveries, a places-seen list', '1 doc touches it; GTA V has hidden collectibles and random events'],
-  ['gap-animals', 'Street dogs and cattle on the road; pigeons that lift off as he walks', 'birds named as ambience only; animals is a plan 26 area'],
-  ['gap-dive', 'Jumping or diving into water from the jetty, a ghat or a tank roof', 'GTA V: scuba and BASE jumping as activities'],
-  ['gap-theft', 'His parked bike or car can be moved, towed or stolen if left in the road', 'no doc; D15 ownership covers parking only'],
-  ['gap-cricket', 'Street cricket and carrom with people he knows (play, not watch)', '4 docs name them as scenery or rooms'],
-  ['gap-power', 'Power cuts: lights out by ward, generators start, candles', '2 docs, no block'],
+  ['gap-kites', 'Kites in the sky on festival days, and over places where a festival or a birthday is on (not every day)', 'open', 'owner yes 12-08 · D12 with D8 festivals'],
+  ['gap-fish', 'People fishing on every water body: rods at the river, the creek, the jetty and the sea shore; boats with nets', 'open', 'owner yes 12-08 · D11 (townsfolk first; him fishing later)'],
+  ['gap-find', 'Things to find: collectibles, discoveries, a places-seen list', 'owner', 'owner 12-08: basics first, collectibles after'],
+  ['gap-animals', 'Street dogs and cattle on the road; pigeons that lift off as he walks', 'open', 'owner yes 12-08 · D9, full list in Animals and transport'],
+  ['gap-dive', 'Jumping or diving into water from the jetty, a ghat or a tank roof', 'owner', 'GTA V: scuba and BASE jumping as activities'],
+  ['gap-theft', 'No theft: nobody steals or tows his bike or car; everyone leaves things be (a town rule)', 'no', 'owner no 12-08'],
+  ['gap-games', 'Games to play, indoor and out: carrom, table tennis, badminton, skating, street cricket, baseball, basketball; grounds and a stadium', 'open', 'owner yes 12-08 · D12, grounds with kit G open ground'],
+  ['gap-power', 'Power cuts in some wards: lights out, candles and oil lamps in windows, generators start', 'open', 'owner yes 12-08 · D5 with D15 windows'],
 ];
-sec('Gaps · open-world features no source names', `Checked ${today} against GTA V's gameplay feature list (viewed in the browser, nothing saved) and a grep of every doc above. Each needs the owner\'s yes before it is a block.`,
-  GAP.map(([id, what, why]) => ({ id, what, status: 'owner', gate: why, commit: '', cite: 'gaps (this sweep)' })));
+sec('Gaps · open-world features no source names', `Checked ${today} against GTA V's gameplay feature list (viewed in the browser, nothing saved) and a grep of every doc above. The owner answered each on 2026-12-08.`,
+  GAP.map(([id, what, status, why]) => ({ id, what, status, gate: why, commit: '', cite: 'owner, tracker comments 12-08' })));
 
 // ---------------------------------------------------------------- write TRACKER.md
 const NOW = `plan 26 D2 light and grade (sun, clouds, one grade per hour) is built and waits on the owner's Look score; nobody stands inside walls, posts or the median hedge now (walkers and the hero both checked). Next: D3 surfaces, then animals (D9) and transport (D10, D11, D14) by the list below.`;
