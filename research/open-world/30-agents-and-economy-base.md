@@ -18,8 +18,9 @@ this session; its steps are taken from plan 29's summary.
     says so.
 11. **A want is served end to end.** Need → plan → resources (money, stock, a vehicle) → the walk or drive → the act's
     animation → the result in the books. A missing link is the next thing to build (plan 28 rule 8).
-12. **Tables only for physics and calibration.** IDM ranges, grams, kcal, real festival dates, real shop hours as a
-    check, each with a source. A table that decides how many, when or how much is a bug.
+12. **Tables only for physics, biology and calibration.** IDM ranges, grams, kcal, sunrise, the moon, each with a
+    source. Real festival dates and shop hours are no longer allowed, not even as a check: they are behaviour
+    (tightened by plan 31, owner 2026-12-08). A table that decides how many, when or how much is a bug.
 13. **Keep what works, then build on top.** Finish the work in flight without breaking it. Then agents, then the
     economy, then the animation, characters and buildings that serve what agents want.
 14. **Nothing is built until an agent needs it** (owner, 2026-12-08). The chain is always:

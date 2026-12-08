@@ -1,0 +1,141 @@
+# 31 · Agent theory: the first principles under plans 28 and 30 (2026-12-08)
+
+Status: sections 1-7 signed off by the owner 2026-12-08. Runs back to back from section 8.
+
+> "yes yes ... everything is built on top of that, if not we are not gonna do it"
+
+**The hard rule:** everything in the world stands on physics, biology, calibrated numbers and these ten laws.
+A feature that cannot be built that way is not built.
+
+> "if the agents want they should have it, it's not necessary, why are u hardcoding it"
+> "go even more fundamental in agent theory"
+
+Plan 30 step 2 was going to wire people's days to a festival table. That is the same mistake one level down: a
+calendar is something people make together, not something the world hands them. This plan asks what the smallest
+set of laws is from which holidays, rush hours, prices, shops and buildings all fall out, and makes every later
+step an instance of those laws.
+
+## 1. Goal
+One agent theory, about ten laws, that every behaviour in the town derives from. A thing on screen is either
+physics, a number calibrated to a real source, or the result of agents following these laws. Nothing else.
+
+## 2. Problem
+- **Three minds, not one.** The room character runs a full brain (`sim/`: drives, reward, memory, neuro). Street
+  people run `mind_lite`. The 50k town runs schedules written by archetype (`social/day.js`: wake 6.5 for
+  shopkeepers, `day % 7 >= 5` for the weekend, 9 random holidays). The far town has no mind at all.
+- **Social facts are written in, not grown.** The week, the weekend, festivals, school terms, opening hours,
+  rush hours, wedding seasons and prices are tables (60 behaviour sites in the plan 30 scan).
+- **Rule 12 was too loose.** It allowed "real festival dates" as calibration. A date on which people choose to
+  rest together is behaviour, not physics. This plan tightens rule 12.
+
+## 3. Scope
+- In: the laws, one agent core used at every distance, the three ways agents affect each other, how a convention
+  becomes a norm, then an institution, then a building, and the lab checks for each.
+- Out: art, animation and the street look. They read the sims and do not change here.
+- Reorders, does not cancel: plan 30 steps 2-5 become instances of these laws (section 8).
+
+## 4. Existing constraints
+- It runs in the browser. Up to 50k people far away, about 150 lite minds, and 12 full minds near the player
+  (`open/lod.js` tiers).
+- Deterministic: the same seed gives the same town. Lab runs headless in node in seconds.
+- Keep what works (rule 13). `sim/` is the most complete mind and becomes the reference. `mind_lite` and the
+  tier 2 arrays become cheaper steps of the same laws.
+- Peer files get additive edits only: space.js, temper.js, 28-agents-rule.md.
+
+## 5. Hypothesis: the laws
+
+**Inside one agent**
+| # | Law | In one line | Allowed constants |
+|---|---|---|---|
+| L1 | Body | Physics drains a few body stores: energy, food, sleep pressure, health, bladder. | Biology, with a source |
+| L2 | Drives | A small fixed set of universal drives: the body stores plus safety, belonging, status, autonomy, curiosity and meaning. People differ only in setpoints and gains, which come from their traits. | Drive list; ranges calibrated |
+| L3 | Value | An act or plan is worth the expected drive relief minus its costs (time, money, effort, risk, delay), discounted. One choice rule: softmax over values, with temper as the noise. | None |
+| L4 | Expectation | Agents do not know values. They hold expectations learned from what happened, update them on surprise (prediction error), and cache habits. Memory is where expectations live. | Learning rates calibrated |
+
+**Between agents**
+| # | Law | In one line |
+|---|---|---|
+| L5 | Others change value | Almost every act's worth depends on what others do. There are only three shapes (below). |
+| L6 | Knowing others | Agents know others only by seeing and talking, with a lag: beliefs, not truth. |
+| L7 | Focal points | To line up with others you need a shared cue. Cues come from physics (sunrise, the moon, the season, harvest, the monsoon) or from shared memory (what we did last time). |
+| L8 | Convention → norm → institution | A choice that keeps paying off when repeated becomes what people expect. Breaking it costs belonging and status, which is a felt drive, not a rule. When keeping a norm alive gets costly, agents hand it to a role (a council, a priest, a shop sign). An institution is just agents acting in a role. |
+| L9 | Things are frozen choices | A building, road or service is an agent's investment. It is built when the expected value of serving a recurring want, summed, beats the cost for someone with money. It decays when nobody uses it. |
+| L10 | One mind at every distance | The same laws run near and far. Far agents decide less often (once a day, in bulk); near agents decide every second. Detail changes, rules never do. |
+
+**The three shapes of L5**
+| Shape | Others doing the same makes it... | What grows from it | Example in town |
+|---|---|---|---|
+| Together | worth more | conventions: the week, a rest day, festivals, market day, language, school hours | A day off is worth more when your family and friends are off too |
+| Crowded | worth less | spreading in time and space: rush hours that flatten, a second route, a new shop | Leaving at 9 costs more when everyone leaves at 9, so people learn to leave at 8:30 |
+| Exchange | worth something only if the other wants what you have | work, trade, prices, money, specialisation | Wages and prices settle where both sides still say yes |
+
+**The holiday, derived and not written**
+- The value of a day off = rest relief + belonging × the share of my ties also off − the lost wage (L3, together shape).
+- Nobody can be off together without a cue (L7): the full or new moon, the end of harvest, the start of the rains,
+  the date it happened last year.
+- Repeated, a day that paid off becomes expected (L8). Working on it costs belonging. The council makes it
+  official only after most people already take it.
+- Even the **week** can grow this way: the moon's quarter (about 7.4 days) is the natural cue for a shared rest
+  day. The `day % 7` weekend goes away.
+- The language table keeps only the names (Diwali, Eid, Founding Day). Which grown day gets which name follows
+  faith and season. Dates are never written down.
+
+**Literature behind it** (for section 8)
+- Homeostatic reinforcement learning: Keramati & Gutkin 2014, already in `sim/reward.js`.
+- Conventions: Lewis 1969; Young 1993 (adaptive play, stochastic stability).
+- Focal points: Schelling 1960.
+- Norms: Bicchieri 2006.
+- Institutions: Ostrom 1990.
+- Crowding: Vickrey 1969 (the bottleneck model) and Arthur 1994 (El Farol).
+- Exchange and money: Menger 1892; Kiyotaki & Wright 1989.
+
+## 6. Baseline (recorded once, 2026-12-08, commit e803935)
+| Measure | Now |
+|---|---|
+| Behaviour sites in the scan (`tests/lab/cases/hardcode.mjs`) | 60 |
+| Kinds of mind | 3 (full brain, lite mind, archetype schedule) |
+| Holidays | 9 random draws plus 11 table festivals |
+| Weekend | `day % 7 >= 5`, written in |
+| Rush hours | the RUSH table in `events.js` plus departure times by archetype |
+| Prices | the price list in `till.js`, the FEES and MARGIN tables |
+| Lab | 12 cases, 3 failing (light@2-4, kept as step 3 targets) |
+
+## 7. Success metric
+| # | Check (lab, headless) | Pass |
+|---|---|---|
+| M1 | Behaviour sites | 0. Only physics, calibration (with source), shape, tool and mind tags remain |
+| M2 | One mind | Every person runs the same law code at every tier; tiers differ only in step size |
+| M3 | No want, no day off | A calm, loose-knit town (low stress, few ties) grows no shared days off in 5 sim years |
+| M4 | Conventions grow and hold | A normal town grows shared rest days, and at least 80% of them fall on the same cue year after year by year 5 |
+| M5 | Week grows | A shared weekly rest day appears with no `% 7` in the code |
+| M6 | Crowds spread | Raising the felt cost of delay flattens the commute peak (peak/mean falls) with no table change |
+| M7 | Prices clear | Unsold stock pushes the price down, queues push it up; no price list decides how much |
+| M8 | Feedback builds | A need that keeps coming back leads to someone building for it (plan 30 rule 14), and an unused place closes |
+
+## 8. Method
+| Step | Builds | Laws | Replaces (backlog rows) | Lab |
+|---|---|---|---|---|
+| T1 | `open/agents/laws.js`: drives, value, softmax choice, expectation update. Pure, seeded, cheap enough for 50k a day | L1-L4, L10 | none yet; every later step calls it | unit checks inside the together case |
+| T2 | `open/agents/together.js`: workers choose each day to work or rest. The value of resting rises with the share of their ties who rest. Expectations are keyed on cues they can see: the moon's day (29.53 d) and the sun's season | L5 together, L6, L7 | day.js holidaysOf, vacationOf, kindOfDay weekend; events.js festivalsOf dates | M3, M4, M5 |
+| T3 | day.js reads T2: a person's day starts from their own choice, not their archetype | L3 | day.js dayOf chains, DAY | the light@ cases keep passing |
+| T4 | crowded: departure times learned from felt delay (plan 30 step 3) | L5 crowded | roadspec DENSITY, townlife PTURN, events RUSH | M6, light@2-4 |
+| T5 | exchange: wages, prices, opening hours from both sides (plan 30 step 4) | L5 exchange | till FEES/priceList, econ MARGIN, hours SHAPE, occupancy HOURS | M7 |
+| T6 | norms, roles and buildings (plan 30 steps 4b, 5) | L8, L9 | townplan FACILITIES, kit TARGET_POP, LAND | M8 |
+
+The hardcoding ratchet (`tests/lab/cases/hardcode.mjs`) drops after every step and never rises.
+
+## 9. Trajectories
+| Route | Pros | Cons | Verdict |
+|---|---|---|---|
+| A. Give everyone the room's full brain (`sim/`) | Richest minds | ~78 features and a GRU per person: far too slow for 50k | No: breaks L10's cost |
+| B. A small shared core, three step sizes; `sim/` and `mind_lite` call it over time | One rule set; cheap far away; keeps what works | `sim/` and `mind_lite` get moved onto it one by one | **Yes** |
+| C. Simulate groups (wards, crafts) instead of people | Cheapest | No individual minds: holidays become a group table again | No: breaks L10 |
+
+What-ifs:
+- If nothing lines up (no shared days in 5 years), the together value is too weak against the wage. Look at the
+  numbers before touching anything. Never add a calendar.
+- If everyone rests on every day of one cue, fatigue and the wage have to push back. That is the exchange shape's
+  job, so T5 may come before tuning T2.
+
+## 10-12
+Filled as each step lands.
