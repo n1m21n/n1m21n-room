@@ -217,6 +217,32 @@ of it (bug B12). Agents want to reach those streets: the next piece of world to 
 - Left for T4.2: cars on a road from trips under way (`roadspec DENSITY`, `townlife update:dice`, `open`), and
   `events RUSH`.
 
+## Wants census (2026-12-08)
+
+Owner rule: measure what the agents want, solve the top want end to end (sim, place, design, actions, animation), measure again.
+Tool: `node site/tests/lab/tools/wants.mjs [seed]`. One unit: felt cost per person-day = deficit² (L2), each deficit capped at 1
+(fully deprived), averaged over the last year (econ: last 5 years), times the drive weight where one exists (reward.js).
+
+| rank | want | felt/person-day (econ-1) | share econ-1 / town-2 / town-3 |
+|---|---|---|---|
+| 1 | rest (body strain) | 0.425 | 53% / 54% / 53% |
+| 2 | food at home (larder) | 0.109 | 13% / 11% / 15% |
+| 3 | shelter (a roof) | 0.098 | 9% |
+| 4 | food (enough to eat) | 0.064 | 8% |
+| 5 | health (not sick) | 0.073 | 7% |
+| 6 | belonging | 0.069 | 6% / 11% / 10% |
+| 7 | warmth | 0.053 | 5% |
+
+Not measured yet: safety, status, fun, hygiene, bladder, focus, meaning, autonomy, getting places.
+
+What the top want looks like (econ-1): 85 of 171 workers carry at least a week of strain. They work 47 h/week and rest 23%
+of days; the rest work 42.5 h and rest 31%. Only 8 of the 85 are in debt, so it is not poverty: the body law lets strain
+grow without end (no limit, no sickness, no collapse) and the daily choice underweights it. 10 adults (4%) have no ties
+outside their house, so nothing ever resets their loneliness.
+
+Next: rest, end to end. Before building, find why strain keeps rising when the choice should stop it (law or weight), then what
+rest needs in the world (places to sit and sleep in the day, shade, chai stalls, actions and animations for them).
+
 ## 11. Critique
 - The together shape was modelled as deficit relief. The real together shape is turnout: an act worth more the
   more people do it on that day (a market, a feast, a match). T2 needs acts like that, not stronger belonging.

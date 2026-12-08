@@ -33,6 +33,11 @@ want animals or a hospital and it helps them, we build it; if not, we don't. Cla
 - Lab now: 14 cases; failing on purpose: `together` (shared, week); open: `light@1` (61.5 s vs 60), `light@3` (T
   junction, bug B13). Hardcode ratchet: backlog 57, 0 unreviewed (`site/tests/lab/cases/hardcode.mjs` BACKLOG, lower it after each step).
 
+## Wants census (2026-12-08), the work order now
+`node site/tests/lab/tools/wants.mjs` ranks every measured want (plan 31, "Wants census"). Top on 3 seeds: rest (53%),
+then food at home, shelter, food, health, belonging, warmth. Half the workers carry over a week of strain. Next: rest end
+to end. Find why strain keeps rising first, then the places, actions and animations. Re-run the census after each fix.
+
 ## How to work
 - Lab (node, headless): `cd site && node tests/lab/run.mjs` (all, ~50 s) or `node tests/lab/run.mjs together hardcode`.
 - Browser gates (headless only): `node tests/play/<gate>.mjs`, e.g. `hud.mjs`.

@@ -1,0 +1,49 @@
+// Wants census (plan 31, owner directive 2026-12-08): what do the agents want, ranked.
+// Every measured drive in one unit: felt cost per person-day = deficit² (L2, deficit capped at 1 = fully deprived), averaged over everyone in the town.
+// The top row is what we build next, end to end. Drives no sim measures yet are listed as "not measured".
+//   node tests/lab/tools/wants.mjs [seed]
+import { makeTown, stepYear } from '../../../src/social/town.js';
+import { attachEcon, econYear } from '../../../src/social/econ/econ.js';
+import { makeTownPlan } from '../../../src/world/townplan.js';
+import { attachSpatial } from '../../../src/social/econ/spatial.js';
+import { attachCityServices, stepCityServices } from '../../../src/social/econ/city_services.js';
+import { NOW_YEAR, START_YEAR } from '../../../src/social/kit.js';
+import { restDays } from '../../../src/open/agents/together.js';
+import { DRIVE_WEIGHTS } from '../../../src/sim/reward.js';
+import { YEAR } from '../../../src/world/events.js';
+
+const seed = process.argv[2] || 'econ-1';
+const plan = makeTownPlan(seed);
+const T = makeTown({ seed, until: START_YEAR });
+const E = attachEcon(T);
+attachSpatial(E, T, plan);
+attachCityServices(E, plan);
+const LAST = 5, acc = { hunger: 0, cold: 0, sick: 0, roof: 0 };
+while (T.year < NOW_YEAR) {
+  stepYear(T); econYear(E, T); stepCityServices(E, T);
+  if (T.year > NOW_YEAR - LAST) {
+    const r = E.rows.at(-1), Hs = [...E.H.values()], ppl = Hs.reduce((s, H) => s + H.m, 0) || 1;
+    acc.hunger += r.felt.hunger / LAST; acc.cold += r.felt.cold / LAST;
+    acc.roof += Hs.reduce((s, H) => s + (H.house ? 0 : H.m), 0) / ppl / LAST;        // deficit 1 without a roof
+    const W = E.services.wards, pop = W.reduce((s, w) => s + w.pop, 0);
+    acc.sick += W.reduce((s, w) => s + w.disease * w.pop, 0) / pop / LAST;            // deficit 1 while sick
+  }
+}
+const R = restDays(T, { years: 5, from: -4 * YEAR });
+const f = R.felt, per = (x, n) => (n ? x / n : 0);
+const rows = [
+  ['food (enough to eat)', 'econ: kcal short / need', acc.hunger, DRIVE_WEIGHTS.hunger, 1],
+  ['food at home (larder)', 'together: stock vs a trip', per(f.larder, f.hd), DRIVE_WEIGHTS.hunger, 1],
+  ['warmth (fuel, cloth)', 'econ: cold 0 / .5 / 1', acc.cold, null, 1],
+  ['shelter (a roof)', 'econ: household has no house', acc.roof, null, 1],
+  ['health (not sick)', 'services: ward disease', acc.sick, null, 1],
+  ['rest (body strain)', 'together: strain / week hours', per(f.energy, f.wd), DRIVE_WEIGHTS.energy, R.workers / R.people],
+  ['belonging (friends, kin)', 'together: days since met / 14', per(f.social, f.pd), DRIVE_WEIGHTS.social, 1],
+].map(([want, from, c, w, share]) => ({ want, from, cost: c * share, w, felt: c * share * (w ?? 1) }));
+rows.sort((a, b) => b.felt - a.felt);
+const total = rows.reduce((s, r) => s + r.felt, 0);
+console.log(`Wants census, seed ${seed}, year ${T.year}: ${R.people} adults, ${R.workers} workers, ${E.H.size} households`);
+console.log('rank | want | felt cost/person-day | weight | share of all felt | measured by');
+rows.forEach((r, i) => console.log(`${i + 1} | ${r.want} | ${r.cost.toFixed(4)} | ${r.w ?? '- (1)'} | ${(100 * r.felt / total).toFixed(1)}% | ${r.from}`));
+console.log(`fully deprived, share of person-days: lonely ${(100*per(f.lonely,f.pd)).toFixed(1)}% of adults, spent (strain ≥ a week) ${(100*per(f.spent,f.wd)).toFixed(1)}% of workers`);
+console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');

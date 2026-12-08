@@ -126,7 +126,7 @@ export function econYear(E, T) {
   E.logNow = E.year === E.opts.logYear;
   if (E.logNow) { E.flows = new Map(); E.flowYear = E.year; }
   const yr = E.yr = { deals: 0, pair: new Map(), paid: new Float64Array(NG), recv: new Float64Array(NG), passed: new Float64Array(NG), expired: new Float64Array(NG),
-    pv: new Float64Array(NG), pn: new Float64Array(NG), hungerW: 0, personW: 0, coldW: 0, made: new Float64Array(NG), hires: new Map(), crafts: new Float64Array(NC), rest: 0, tries: 0, starts: 0 };
+    pv: new Float64Array(NG), pn: new Float64Array(NG), hungerW: 0, personW: 0, coldW: 0, hungerC: 0, coldC: 0, made: new Float64Array(NG), hires: new Map(), crafts: new Float64Array(NC), rest: 0, tries: 0, starts: 0 };
   // people who died or left: their unfinished job goes back to the household or the heap
   for (const [id, P] of E.P) {
     const p = T.people[id];
@@ -668,7 +668,7 @@ function consume(E, H) {
     H.s[g] -= n; need -= n * k; E.air += n * G[g].g; flow(E, GN[g], 'eaten', n * G[g].g);
   }
   H.hunger = Math.max(0, need) / H.kcal;
-  E.yr.hungerW += H.hunger * H.m; E.yr.personW += H.m;
+  E.yr.hungerW += H.hunger * H.m; E.yr.personW += H.m; E.yr.hungerC += H.hunger * H.hunger * H.m;   // felt cost (L2, deficit²)
   // a week's cooking fire: 10 kg of wood, or straw, or scraps from the heap
   const wood = H.b[gid.firewood], straw = 10 * H.b[gid.straw];
   const fuel = straw < wood ? FUEL_STRAW_FIRST : FUEL_WOOD_FIRST;
@@ -676,7 +676,7 @@ function consume(E, H) {
   for (const [g, q] of fuel) if (H.s[g] >= q) { H.s[g] -= q; burn(E, q * G[g].g); flow(E, GN[g], 'burnt', q * G[g].g); H.cold = 0; break; }
   if (H.cold && E.heap[gid.scraps] >= 20) { E.heap[gid.scraps] -= 20; E.recycled += 20 * G[gid.scraps].g; burn(E, 20 * G[gid.scraps].g); H.cold = 0.5; }
   if (H.s[gid.cloth] < H.m) H.cold = Math.min(1, H.cold + 0.5);
-  E.yr.coldW += H.cold;
+  E.yr.coldW += H.cold; E.yr.coldC += H.cold * H.cold * H.m;
 }
 function burn(E, g) { const ash = Math.floor(g / 20 / G[gid.ash].g); E.heap[gid.ash] += ash; E.air += g - ash * G[gid.ash].g; E.wasteOut += ash * G[gid.ash].g; }
 function rot(E, s, r, H) {
@@ -711,7 +711,7 @@ function yearRow(E, T) {
   return {
     year: T.year, pop: [...E.H.values()].reduce((s, H) => s + H.m, 0), households: Hs.length, workers: E.workers.length,
     deals: yr.deals, tries: yr.tries, types, media, price, acc, firms, crafts, occ, gini: gini(wealth),
-    hunger: yr.personW ? yr.hungerW / yr.personW : 0, cold: yr.coldW / Math.max(1, Hs.length * 52), rest: yr.rest / Math.max(1, tot + yr.rest),
+    hunger: yr.personW ? yr.hungerW / yr.personW : 0, felt: { hunger: yr.personW ? yr.hungerC / yr.personW : 0, cold: yr.personW ? yr.coldC / yr.personW : 0 }, cold: yr.coldW / Math.max(1, Hs.length * 52), rest: yr.rest / Math.max(1, tot + yr.rest),
     builds: E.builds.filter(b => b.year === T.year), projects: Hs.filter(H => H.proj && !H.proj.roofOnly).length, houses: Hs.filter(H => H.house).length,
     made: Object.fromEntries([...yr.made].map((n, g) => [GN[g], n]).filter(([, n]) => n)), heap: Object.fromEntries([...E.heap].map((n, g) => [GN[g], n]).filter(([, n]) => n)),
     mass: massCheck(E), trees: Math.round(E.trees), fish: Math.round(E.fish),
