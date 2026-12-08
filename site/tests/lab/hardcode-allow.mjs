@@ -51,6 +51,7 @@ export const ALLOW = {
   'open/agents/laws.js#BODY': C('Pencavel 2015 (Economic Journal): output stops rising past ~50 h/week; recovered over 7 nights', { check: true }),
   'open/agents/laws.js#MOON': P('mean synodic month 29.530589 d; new moon 2000-01-06 18:14 UTC'),
   'open/agents/together.js#BELONG': C('loneliness after two weeks without close ties outside the home', { check: true }),
+  'open/agents/together.js#STALL': C('a vegetable or grocery stall sells some tens of kg of food a day (street-vendor surveys put a cart at ~40-80 kg); to check against a cited survey', { check: true }),
   'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
   'open/agents/routes.js': C('ITE Trip Generation: trips attracted in proportion to gross floor area; drivers take the shortest road way'),
   'open/agents/crowded.js#SCHED': C('Small 1982 (AER 72): early ~0.61, late ~2.4 of the value of an hour in the car'),

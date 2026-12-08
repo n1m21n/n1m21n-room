@@ -25,6 +25,8 @@ const tempOf = t => 0.05 + 0.15 * (t.N ?? 0.5);
 export const WANT = { money: 2 };
 // a trip to buy food: what one person carries home on foot, what a person eats a day, how long the trip takes
 export const CARRY = { kg: 12, foodKgPerDay: 0.7, tripHours: 1 };
+// what one stall sells in a whole day: a seller who turns up brings this times the share of the day they stay
+export const STALL = { kgPerDay: 60 };
 // who sells to the public (by trade)
 // how finely a worker can cut their day: in half hours
 const DAY_STEP = 0.5;
@@ -54,7 +56,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       perDay: ((h ? h.money / ms : 0) + (p.inc || 0)) / YEAR, pay: (p.inc || 0) / YEAR,
       strain: 0, belong: r.next(), seen: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
       S: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)], B: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
-      Sm: 0.5, Bm: 0.5, rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0, paid: 0, out: 0, house: null,
+      F: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)], Sm: 0.5, Bm: 0.5, rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0, paid: 0, out: 0, house: null,
     };
   });
   // one shopper a household: someone at home if there is one, else a worker
@@ -62,7 +64,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const ms = [...h.members].map(id => T.people[id]).filter(adult(T));
     const shopper = ms.find(q => !works(q)) || ms[0];
     if (!shopper) return null;
-    const hh = { a: at0.get(shopper.id), K: Math.max(1, CARRY.kg / (CARRY.foodKgPerDay * h.members.size)), went: 0, empty: 0 };
+    const hh = { a: at0.get(shopper.id), K: Math.max(1, CARRY.kg / (CARRY.foodKgPerDay * h.members.size)), kg: CARRY.foodKgPerDay * h.members.size, went: 0, empty: 0 };
     hh.stock = hh.K * r.next(); A[hh.a].house = hh;
     return hh;
   }).filter(Boolean) : [];
@@ -77,7 +79,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const b = a.belong + 1 / BELONG.daysToLonely;
     let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.seen, at))));
     const h = a.house;
-    if (h) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.S, at)) * (h.K - x0), def = x => 1 - x / h.K;
+    if (h) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.F, at)) * (h.K - x0), def = x => 1 - x / h.K;
       v += DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x1))); }
     return v;
   };
@@ -111,6 +113,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       out += go[i]; if (go[i] && a.house) bOn++;
     }
     const B = H.length ? bOn / H.length : 0;
+    // the square's goods: what the sellers present brought, against what the buyers present lack; everyone who came
+    // gets the same share of their shortfall (L5 exchange: no fill is written in, it is goods over wants)
+    let lack = 0; for (let i = 0; i < m; i++) if (go[i] && A[i].house) lack += Math.max(0, A[i].house.K - A[i].house.stock) * A[i].house.kg;
+    const fill = lack > 0 ? Math.min(1, (sOn * STALL.kgPerDay) / lack) : 1;
     if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | (go[i] << 1) | (Math.round((hrs[i] && hrs[i] - 2 * DAY.commute) / DAY_STEP) << 2);   // bits 3-8: hours worked, in steps
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (let i = 0; i < m; i++) {
@@ -119,9 +125,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         let got = 0, all = 0;
         for (const [j, w] of a.link) { all += w; got += w * go[j]; }
         const met = all ? got / all : 0;
-        learn(a.seen, at, met, a.rate); learn(a.S, at, S, a.rate);
+        learn(a.seen, at, met, a.rate); if (a.house) learn(a.F, at, fill, a.rate);
         a.belong = b * (1 - met); a.out++;
-        if (a.house) { a.house.stock += S * (a.house.K - a.house.stock); a.house.went++; }
+        if (a.house) { a.house.stock += fill * (a.house.K - a.house.stock); a.house.went++; }
       } else a.belong = b;
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
       if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * DAY.commute; }
