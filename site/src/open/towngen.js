@@ -21,7 +21,7 @@ import { roomDetail } from '../world/kits/detail.js';
 import { STREET_PROPS } from '../world/kits/street.js';
 import { roadPiece, flagsAt, MAJOR } from '../world/kits/roads.js';
 import { parkedCar, lanes } from '../world/roadspec.js';
-import { streetAsset } from '../world/assets/street.js';
+import { streetAsset, streetAssetSteps } from '../world/assets/street.js';
 import { planVehicle } from '../world/kits/vehicles.js';
 import { CAR_KINDS } from '../world/kits/cars.js';
 import { plant, plantHeight } from '../world/kits/trees.js';
@@ -541,8 +541,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       if (openLand(e)) {
         for (let gk = pr.int(3, 5); gk > 0; gk--) {
           const gx = ox + pr.range(-PX / 2 + 6, PX / 2 - 6), gz = oz + pr.range(-PZ / 2 + 5, PZ / 2 - 5);
-          for (let k = pr.int(8, 16); k > 0; k--) grow(pr.chance(0.8) ? 'broadleaf' : 'conifer', gx + pr.range(-9, 9), gz + pr.range(-7, 7));
-          for (let k = pr.int(6, 12); k > 0; k--) grow(pr.chance(0.6) ? 'bush' : 'grass', gx + pr.range(-10, 10), gz + pr.range(-8, 8));
+          for (let k = pr.int(8, 16); k > 0; k--) { if (due()) yield 'towngrove'; grow(pr.chance(0.8) ? 'broadleaf' : 'conifer', gx + pr.range(-9, 9), gz + pr.range(-7, 7)); }   // D0: ~2 ms a tree
+          for (let k = pr.int(6, 12); k > 0; k--) { if (due()) yield 'towngrove'; grow(pr.chance(0.6) ? 'bush' : 'grass', gx + pr.range(-10, 10), gz + pr.range(-8, 8)); }
         }
         for (let k = pr.int(2, 5); k > 0; k--) grow('broadleaf', ox + pr.range(-PX / 2, PX / 2), oz + pr.range(-PZ / 2, PZ / 2), 1.2);
       }
@@ -551,9 +551,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         const cs = Math.cos(f.a), sn = Math.sin(f.a), P2 = (u, v) => [f.x + cs * u - sn * v, f.z + sn * u + cs * v], a = f.w / 2 - 1.5, b = f.d / 2 - 1.5;
         for (const [u0, v0, u1, v1] of [[-a, -b, a, -b], [a, -b, a, b], [a, b, -a, b], [-a, b, -a, -b]]) {
           const n = Math.max(1, Math.floor(Math.hypot(u1 - u0, v1 - v0) / 7));
-          for (let k = 0; k < n; k++) if (pr.chance(0.85)) grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n));
+          for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
-        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 2, a - 2), pr.range(-b + 2, b - 2)));
+        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 2, a - 2), pr.range(-b + 2, b - 2))); }
       }
       if (greens.children.length) { yield 'towngreen'; g.add(yield* bakeSteps(greens)); greens.traverse(o => o.isMesh && o.geometry.dispose()); }
     }
@@ -589,6 +589,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             into.add(at(o, x2, into === paved ? y + h / 2 : y, z2, -Math.atan2(c * tz + sn * nz0, c * tx + sn * nx0))); } };
           put2(rp.ground, paved); put2(rp.solid, solid);
           put2(rp.plants, props);
+          if (due()) yield 'townpiece';                                                // D0: the road piece and its kerb lamps, a step apart
           for (const q of rp.lamps) for (const sd of [1, -1]) { const o = streetAsset('lamp', rng(childSeed(world, `mlamp${k},${n}`))), [x2, z2] = W2(q.u, q.v); o.position.set(x2, 0.16, z2); o.rotation.y = -a + (sd > 0 ? 0 : Math.PI); props.add(o); lightLamp(o); }
         }
         {
@@ -604,6 +605,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             solid.add(at(box(pl, wy + 0.03, KERB, '#9A948A', { mat: 'concrete', ink: 0.006 }), kx - ox, (wy + 0.03) / 2, kz - oz, -a));
             solid.add(at(box(pl, wy, WALK - KERB, '#C9B992', { mat: 'paving', ink: 0.004 }), px - ox, wy / 2, pz - oz, -a));
             if (lod !== 'full') continue;
+            if (due()) yield 'townside';
             const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, bazaar = R.kind === 'spiral' || R.kind === 'radial';
             const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0), clear = 1, to = props) => { const [x2, z2] = off(d); if (nearestRoad(k, x2, z2, false) < clear) return; o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; to.add(o); };
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
@@ -612,7 +614,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2) {
-              if (bazaar && R.w >= 14 && r.chance(0.55)) put(streetAsset('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
+              if (bazaar && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)
               else if (green && r.chance(0.4)) { const B = streetAsset('bench', r); B.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); put(B, WALK - 0.45, WALK_Y, -a + (side > 0 ? 0 : Math.PI)); }
             }
@@ -621,6 +623,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         if (due()) yield 'townwalk';                                                    // A1: a long road's pieces over several frames
       }
     }
+    yield 'townwater';
     // the water surface (a ground layer: no box, he wades), and a bridge deck with parapets where a road crosses it
     const wet = new THREE.Group();
     for (const k of e.water) {
@@ -648,6 +651,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       }
     }
     if (wet.children.length) { g.add(yield* bakeSteps(wet, { ground: true })); wet.traverse(o => o.isMesh && o.geometry.dispose()); }
+    yield 'townsigns';
     if (lod === 'full') for (const sg of SIGNS.get(key(p.i, p.j)) || []) { const o = buildSign(sg); o.position.set(sg.x - ox, WALK_Y, sg.z - oz); props.add(o); }
     if (paved.children.length) { yield 'townroads'; g.add(yield* bakeSteps(paved, { ground: true })); paved.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); const PM = poolMesh(lampLights, WALK_Y + 0.02); if (PM) g.add(PM); props.traverse(o => o.isMesh && o.geometry.dispose()); }

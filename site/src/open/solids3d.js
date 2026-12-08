@@ -17,11 +17,11 @@ import { BOX_N, moveBoxes } from '../world/parts.js';
 
 const CELL = 2, F = 16;     // per box: centre 3, unit axes 9, half sizes 3, flags 1
 export function makeSolids() {
-  const sets = new Map(); let only = null, stamp = 1;
+  const sets = new Map(); let only = null, stamp = 1, version = 0;   // version: bumps on every add or remove (D0: callers cache against it)
   const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
 
   function add(key, obj) {
-    remove(key);
+    remove(key); version++;
     obj.updateMatrixWorld(true);
     const raw = [], names = [], seats = [], v = new THREE.Vector3(), d = new THREE.Vector3();
     obj.traverse(o => {
@@ -73,7 +73,7 @@ export function makeSolids() {
     }
     sets.set(key, { b, bb, grid, n: k, seen: new Uint32Array(k), x0, z0, x1, z1, names: nm, seats });
   }
-  function remove(key) { sets.delete(key); }
+  function remove(key) { if (sets.delete(key)) version++; }
 
   // every box whose bounds meet [x0, x1] x [y0, y1] x [z0, z1]: fn(set, index) (each once)
   function each(x0, y0, z0, x1, y1, z1, fn) {
@@ -203,7 +203,7 @@ export function makeSolids() {
     return best;
   }
   const count = () => { let n = 0; for (const S of sets.values()) n += S.n; return n; };
-  return { add, remove, only: k => { only = k; }, each, ray, down, push, pushFlat, seat, count, sets };
+  return { add, remove, get version() { return version; }, only: k => { only = k; }, each, ray, down, push, pushFlat, seat, count, sets };
 }
 
 // the body against the boxes (plan 11 P1.2), shared by main.js and tests/solid-walk.mjs: an upright capsule from a step's

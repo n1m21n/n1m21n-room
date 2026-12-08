@@ -68,7 +68,8 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
     if (it.type === 'bin') { obj = it.o.clone(); obj.position.set(it.x, it.y, it.z); }
     else obj = it.obj || makeTwo(it.v);                                   // it.obj: one that was ridden (C6), its own mesh
     obj.rotation.set(0, 0, 0); scene.add(obj); obj.updateMatrixWorld(true);
-    const pts = hull(obj), cells = shell(pts);
+    const hc = it.type === 'bin' && HULLS.get(it.o), pts = hc ? hc[0] : hull(obj), cells = hc ? hc[1] : shell(pts);   // D0: a bin's hull is in its own frame: once per bin
+    if (it.type === 'bin' && !hc) HULLS.set(it.o, [pts, cells]);
     const sp = Math.hypot(vx, vz) || 1, b = { id: it.id, type: it.type, kind: it.kind, obj, chunk: c.p.key, vx, vz, vy: 0, ry: it.ry, spin: 0,
       ang: it.type === 'two' ? 0.12 : 0, w: 0, y: obj.position.y, settled: false, t: 0, pts, cells, x0: it.x, z0: it.z, band };
     if (it.type === 'bin') { b.dx = vx / sp; b.dz = vz / sp; }
@@ -76,7 +77,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
     if (band === 'hit' || band === 'crash') { b.vy = Math.min(it.type === 'bin' ? 4.5 : 2.5, sp * (it.type === 'bin' ? 0.3 : 0.15)); b.spin = (Math.random() - 0.5) * Math.min(8, sp); }
     b.w = it.type === 'bin' ? 1.5 + sp * 0.4 : 0.8 + sp * 0.2;
     pose(b); live.push(b); wake++;
-    if (c.kn && it.type === 'bin') bakeChunk(c);
+    if (c.kn && it.type === 'bin') dirty.add(c);                         // D0: rebaked once at the frame's step, not once a bin (a row goes over in one frame)
     return b;
   }
   function pose(b) {
@@ -86,6 +87,8 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
     b.obj.quaternion.copy(_q).multiply(_y);
   }
   // its mesh's points in its own frame (every vertex, thinned to about 1500): what touches the ground as it turns
+  const HULLS = new WeakMap(), dirty = new Set();
+  const flush = () => { for (const c of dirty) if (c.kn) bakeChunk(c); dirty.clear(); };   // a knocked bin leaves its chunk's bake before anything rests on it
   const _v = new THREE.Vector3(), _w = new THREE.Vector3();
   function hull(obj) {
     const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), m = new THREE.Matrix4(), all = [];
@@ -177,6 +180,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
   // one frame of every awake body: fall, tip, slide, walls, settle
   const _p = { x: 0, z: 0 };
   function step(dt) {
+    flush();
     for (const b of live) {
       if (b.settled) continue;
       const k = KNOCK[b.type], o = b.obj.position; b.t += dt;
@@ -185,7 +189,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
       const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vz) * dt / 0.1));
       for (let s = 0; s < n; s++) {
         o.x += b.vx * dt / n; o.z += b.vz * dt / n;
-        chain(b);                                                        // a standing one in its way goes over too (a row of parked bikes)
+        chain(b); if (dirty.size) flush();                                                        // a standing one in its way goes over too (a row of parked bikes)
         pose(b); resolve(b);                                             // a wall, a pole, a shutter, a kerb's side: its own shape out of them
         for (const [cx, cz, r] of circles(b)) {                         // his car (a bounce off a wall back at it): out, and no faster into it than it goes
           const q = car?.(cx, cz, r); if (!q) continue;

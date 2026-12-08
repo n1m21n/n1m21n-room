@@ -788,6 +788,11 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
   const quadScene = new THREE.Scene(); quadScene.add(quad);
   const shaftScene = new THREE.Scene(); shaftScene.add(new THREE.Mesh(quad.geometry, shaftMat));
   const passMesh = new THREE.Mesh(quad.geometry, downMat), passScene = new THREE.Scene(); passScene.add(passMesh);
+  const depthCopyScene = new THREE.Scene(); depthCopyScene.add(new THREE.Mesh(quad.geometry, new THREE.ShaderMaterial({
+    uniforms: { tDepth: { value: rtF.depthTexture } }, vertexShader: vtx,
+    fragmentShader: 'uniform sampler2D tDepth; varying vec2 vUv; void main(){ gl_FragDepth = texture2D(tDepth, vUv).r; gl_FragColor = vec4(0.0); }',
+    depthTest: true, depthFunc: THREE.AlwaysDepth, depthWrite: true, colorWrite: false,
+  })));
   const depthOnly = windy(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));   // both sides: a curtain seen from behind still hides the ink beyond it
   const black = new THREE.Color(0, 0, 0);
   let inked = null, age = 0; const skipped = [];
@@ -829,7 +834,11 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       camera.layers.set(0); camera.layers.enable(NOCAST_LAYER);
       const bg = scene.background; scene.background = null;   // before the depth pass too: a background would clear the ink plate to its colour (a light one = ink everywhere)
       for (const o of fading) if (o.userData.fadeK > 0.5 && o.visible) { o.visible = false; skipped.push(o); }
-      scene.overrideMaterial = depthOnly; renderer.render(scene, camera); scene.overrideMaterial = null;
+      // plan 26 D0: the fill plate already holds this depth (glass writes none). One quad writes it across (a multisampled
+      // plate can't be blitted into another) instead of drawing the town a second time; only a frame with a wall faded out
+      // for the camera still needs the depth pass without it
+      if (!this.noBlit && !skipped.length) { renderer.render(depthCopyScene, quadCam); this.blits = (this.blits || 0) + 1; }
+      else { scene.overrideMaterial = depthOnly; renderer.render(scene, camera); scene.overrideMaterial = null; }
       for (const o of skipped) o.visible = true; skipped.length = 0;
       const ac = renderer.autoClear; renderer.autoClear = false;
       camera.layers.set(CUT_LAYER);                     // sprites hide the ink behind them, keep their own ink

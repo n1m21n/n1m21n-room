@@ -37,12 +37,13 @@ const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
-  const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 4 : 6, RIDERS = low ? 24 : 44;
+  const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
   let riderCur = null, riderN = 0, hero0 = null;
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
+  const MS = stats.ms = {}, acc = (what, t0) => { const t = performance.now(); MS[what] = (MS[what] || 0) + t - t0; return t; };   // D0: each part's time, summed (tests/play/frames.mjs)
   if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [], thrown: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
@@ -58,9 +59,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     return { x: ax + (bx - ax) * t, z: az + (bz - az) * t, tx: (bx - ax) / L, tz: (bz - az) / L };
   }
   // where he is along a road: arc length and the signed offset across it (+ = the left normal (-tz, tx))
-  function project(R, x, z) {
+  function project(R, x, z, m0 = 1, m1 = R.pts.length) {          // m0..m1: only these segments (D0: a window's boxes)
     const c = arc(R); let best = { d: Infinity, s: 0, lat: 0 };
-    for (let m = 1; m < R.pts.length; m++) {
+    for (let m = m0; m < m1; m++) {
       const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], dx = bx - ax, dz = bz - az, l2 = dx * dx + dz * dz || 1, t = THREE.MathUtils.clamp(((x - ax) * dx + (z - az) * dz) / l2, 0, 1);
       const px = ax + dx * t, pz = az + dz * t, d = Math.hypot(x - px, z - pz);
       if (d < best.d) { const l = Math.sqrt(l2); best = { d, s: c[m - 1] + t * l, lat: (-(dz / l) * (x - px) + (dx / l) * (z - pz)) }; }
@@ -76,12 +77,15 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   function roadBoxes(T) {
     const out = [], S = solids?.(); if (!S) return out;
     const R = T.R, c = arc(R), half = R.w / 2, far = half + WALK + 0.6;
+    const key = S.version + ':' + T.lo.toFixed(1) + ':' + T.hi.toFixed(1) + ':' + T.mid.toFixed(1);   // D0: nothing built or moved: the boxes stand
+    if (T.boxKey === key && T.boxes) { T.walkAge = 0; return T.boxes; } T.boxKey = key;
     let x0 = Infinity, z0 = Infinity, x1 = -Infinity, z1 = -Infinity;
-    for (let m = 0; m < R.pts.length; m++) { if (c[m] < T.lo - 12 || c[m] > T.hi + 12) continue; const [x, z] = R.pts[m]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
+    let m0 = R.pts.length, m1 = 0;                                  // the segments the window spans (plus one each side)
+    for (let m = 0; m < R.pts.length; m++) { if (c[m] < T.lo - 12 || c[m] > T.hi + 12) continue; m0 = Math.min(m0, m); m1 = Math.max(m1, m); const [x, z] = R.pts[m]; x0 = Math.min(x0, x); z0 = Math.min(z0, z); x1 = Math.max(x1, x); z1 = Math.max(z1, z); }
     for (const s of [T.lo, T.hi]) { const p = at(R, s); x0 = Math.min(x0, p.x); z0 = Math.min(z0, p.z); x1 = Math.max(x1, p.x); z1 = Math.max(z1, p.z); }
     if (!(x1 >= x0)) return out;
     S.each(x0 - far, -1e4, z0 - far, x1 + far, 1e4, z1 + far, (b, o) => {
-      const h = project(R, b[o], b[o + 2]); if (h.s < T.lo - 5 || h.s > T.hi + 5) return;   // walkers wrap 3 m past the window's ends
+      const h = project(R, b[o], b[o + 2], Math.max(1, m0 - 1), Math.min(R.pts.length, m1 + 2)); if (h.s < T.lo - 5 || h.s > T.hi + 5) return;   // walkers wrap 3 m past the window's ends
       const p = at(R, h.s), nx = -p.tz, nz = p.tx; let ea = 0, el = 0, ey = 0;
       for (let a = 0; a < 3; a++) { const ux = b[o + 3 + a * 3], uy = b[o + 4 + a * 3], uz = b[o + 5 + a * 3], e = b[o + 12 + a]; ea += Math.abs(ux * p.tx + uz * p.tz) * e; el += Math.abs(ux * nx + uz * nz) * e; ey += Math.abs(uy) * e; }
       if (Math.abs(h.lat) - el > far) return;                                  // past the walk
@@ -223,10 +227,11 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // is a junction red for this road now (the half of its signal's cycle that isn't this road's)
   const red = q => { const u = ((time + q.sig.offset) % q.sig.C) / q.sig.C, mine = q.first ? u < 0.5 : u >= 0.5; return !mine || (q.first ? u > 0.44 : u > 0.94); };   // the last 6% of a green is amber: stop if you can
   function update(dt, hero, { night = false, inside = false, ride = null } = {}) {
+    const tu = performance.now(); MS.frames = (MS.frames || 0) + 1;
     clock += dt; time += dt;
     if (thrown.length) stepThrown(dt, hero);
     if (clock > 0.5) {                                                       // which roads are near him
-      clock = 0;
+      clock = 0; const tk0 = performance.now();
       const want = new Map(), ci = town.ci(hero.x), cj = town.cj(hero.z);
       for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
         const e = town.index.get(i + ',' + j); if (!e) continue;
@@ -249,7 +254,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * L[li], s: x, seed: sd, kind: T.R.kind === 'lane' || r.chance(TWOSHARE[T.R.kind]) ? r.pick(TWO) : r.pick(FOUR), fresh: false });
       }
       let fresh = 0;                                                           // one road's walk boxes a tick, oldest first
-      for (const T of [...live.values()].filter(T => !T.short).sort((a, b) => b.walkAge - a.walkAge)) { T.walkAge += 0.5; if (!fresh && T.walkAge > 2) { roadBoxes(T); fresh = 1; } }
+      tm('tick', tk0);
+      for (const T of [...live.values()].filter(T => !T.short).sort((a, b) => b.walkAge - a.walkAge)) { T.walkAge += 0.5; if (!fresh && T.walkAge > 2) { const t0 = performance.now(); roadBoxes(T); tm('boxes', t0); fresh = 1; } }
     }
     // plan 22 R3: each car its own paint on its model's shared geometry. The bake keeps one mesh per material, so the
     // paint is its own mesh; a car swaps that mesh's material for one per (model, colour), shared by every car painted so.
@@ -288,6 +294,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (two || c.rider) poseRider(c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
+    let tq = acc('spawn', tu);
     for (const T of live.values()) {
       if (T.short) continue;
       // traffic: per lane, held for him when he stands in it
@@ -340,6 +347,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         }
         for (const c of cars) if (T.cars.includes(c)) place(T, c);
       }
+      tq = acc('traffic', tq);
       // walkers: back to the straight plan, a step, onto the curve
       const P = T.people; if (!P) continue;
       let t0 = performance.now(); if (!grew && T.growing !== 0) { T.growing = P.grow(1.5); grew = true; tm('grow', t0); } t0 = performance.now();   // one road fills a little each frame (grow's count includes the half-made one)
@@ -353,7 +361,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         pos.set(wx, WALK_Y + (n.lift || 0), wz); n.p.g.rotation.y += Math.atan2(p.tx, p.tz) - Math.PI / 2;
         const d = Math.hypot(wx - hero.x, wz - hero.z); n.p.g.userData.lod = d > 45 ? 2 : d > 18 ? 1 : 0; n.p.g.visible = d < 50;   // past 50 m the haze has them: not drawn
       }
-      tm('walk', t0); walkers += P.people.length;
+      tm('walk', t0); walkers += P.people.length; tq = acc('walk', tq);
     }
     // plan 22 R2: bicycles near him pedal: the crank turns with the speed (as his own: v / 0.9 * 1.2 rad/s), the legs follow
     for (const T of live.values()) for (const c of T.cars) if (c.crankG && c.v > 0.3 && Math.hypot(c.m.position.x - hero.x, c.m.position.z - hero.z) < 40) { c.crank += c.v / 0.9 * dt * 1.2; poseRider(c); }
@@ -475,5 +483,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   }
   // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
   const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
-  return { update, stats, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown };
+  // D0 (plan 26): every model built behind the loading card, a few per frame, so no car is built while he plays (each is
+  // a 15-90 ms job, a hitch on its own). Returns the share done
+  const todo = [...new Set([...TWO, ...FOUR])].flatMap(kind => Array.from({ length: VARS }, (_, v) => kind + ':' + v)), ALL = todo.length;
+  const prewarm = (ms = 30) => { const end = performance.now() + ms;
+    while (todo.length && performance.now() < end) { const key = todo.shift(), [kind, v] = key.split(':'); if (proto.has(key)) continue;
+      const s0 = childSeed(world, 'proto' + kind) >>> 0, seed = s0 - (s0 % VARS) + +v, made = makeCar(seed, kind);
+      made.two = TWO.includes(kind); made.kind = kind; made.key = key; proto.set(key, made); }
+    return 1 - todo.length / ALL; };
+  return { prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown };
 }

@@ -377,7 +377,7 @@ function stepTraffic(c, dt) {
 let building = 0, isNight = false;                     // full chunks are built lit (windows on) after dark
 // Chunks: every chunk in range exists at once at far detail (cheap); full detail is built in steps (generators that yield
 // between pieces) within a per-frame budget and swapped in only when complete, so walking never freezes for a street.
-let job = null;                                         // { p, lod, night, gen, ms } the full chunk being built in steps
+let job = null, farJob = null;                          // { p, lod, night, gen, ms } the full chunk being built in steps; farJob a missing one at far detail
 const needs = w => {
   const c = chunks.get(w.p.key);
   if (inside && inside.c.p.key === w.p.key && c) return false;      // never rebuild the building he is in
@@ -400,10 +400,19 @@ function streamChunks(x, z, ms = 6) {
   }
   if (job && (!keep.has(job.p.key) || job.night !== isNight || want.find(w => w.p.key === job.p.key).lod !== 'full')) job = null;   // walked off, or night fell: drop it
   const end = performance.now() + ms;
-  for (const w of [...want].sort((a, b) => a.d - b.d)) {          // no holes: anything missing appears at far detail first
+  // no holes: anything missing appears at far detail first. D0 (plan 26): once the town is up, a missing chunk is built
+  // in steps too (a far town chunk is 30-200 ms whole), the nearest first; it stays a hole for those few frames, at the
+  // edge of the fog
+  if (farJob && (!keep.has(farJob.p.key) || chunks.has(farJob.p.key))) farJob = null;
+  for (const w of [...want].sort((a, b) => a.d - b.d)) {
     if (chunks.has(w.p.key)) continue;
-    if (performance.now() > end && chunks.size) return;
-    buildChunk(w.p, 'far'); building++;
+    if (!chunks.size) { buildChunk(w.p, 'far'); building++; continue; }
+    if (!farJob) farJob = { p: w.p, gen: chunkSteps(w.p, 'far'), ms: 0 };
+    while (performance.now() < end) {
+      const t = STEP.t = performance.now(), r = farJob.gen.next(); farJob.ms += performance.now() - t;
+      if (r.done) { placeChunk(farJob.p, 'far', r.value, isNight, farJob.ms); building++; farJob = null; break; }
+    }
+    if (farJob || performance.now() > end) return;
   }
   while (performance.now() < end) {
     if (!job) {
@@ -1664,13 +1673,13 @@ function cameraStep(dt, m) {
     camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
     if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
-  const sh = Math.max(ride?.shake || 0, cam.shake || 0);
+  const sh = settings.get('look.shake') === false ? 0 : Math.max(ride?.shake || 0, cam.shake || 0);   // plan 26 D1: camera shake off
   if (sh > 0.01) {                                     // plan 25: a jolt of the lens on contact (or a fall, C6), dying in about half a second
     const k = sh * sh * 0.09, t = performance.now() / 1000;
     camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 53 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k;
-    if (ride) ride.shake = (ride.shake || 0) * Math.exp(-dt * 7);
-    cam.shake = (cam.shake || 0) * Math.exp(-dt * 7);
   }
+  if (ride) ride.shake = (ride.shake || 0) * Math.exp(-dt * 7);   // dies away even with shake off, so turning it on never fires an old jolt
+  cam.shake = (cam.shake || 0) * Math.exp(-dt * 7);
 }
 
 // ------------------------------------------------------------------------------------------------ what he is doing
@@ -2040,59 +2049,82 @@ function autoQuality(now) {
   if (AQ.level >= 3 && frames % 30 === 0) farInk();
   AQ.sum += ft; if (++AQ.n < 30) return;
   const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
-  AQ.slow = avg > 36 ? AQ.slow + 1 : 0; AQ.fast = avg < 20 ? AQ.fast + 1 : 0;
+  // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
+  const SLOW = LOW ? 36 : 22, FAST = LOW ? 20 : 13;
+  AQ.slow = avg > SLOW ? AQ.slow + 1 : 0; AQ.fast = avg < FAST ? AQ.fast + 1 : 0;
   if (AQ.slow >= 2 && AQ.level < 3) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
   else if (AQ.fast >= 8 && AQ.level > 0 && now > AQ.hold) { setQuality(AQ.level - 1); AQ.fast = 0; AQ.upAt = now; }
 }
+// plan 26 D0: where a slow frame's update went (the largest section of any frame whose update passes 25 ms)
+const MK = []; const mk = n => { MK.push(n, performance.now()); };
 function frame() {
+  MK.length = 0;
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   autoQuality(tf0);
+  mk('start');
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
+  mk('sky');
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside);
+  mk('wet');
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : FALL ? fallStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
+  mk('move');
   if (ride?.throw) throwOff(ride.throw);                 // plan 25 C6: off at a hit or a crash on two wheels
   eatStep(dt);
   man?.blink(dt);
+  mk('eat');
   const focus = ride ? ride.live.g.position : H.pos;
   const ta = performance.now(); streamChunks(focus.x, focus.z); HORIZON?.sync(chunks, dt); PLANTS_I.update(chunks, focus.x, focus.z); const tb = performance.now(); streamPeople(focus.x, focus.z); const tc = performance.now();
+  mk('stream');
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
     c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  mk('chunkpeople');
   KN.step(Math.min(dt, 0.05)); SMOKE.update(Math.min(dt, 0.05));
+  mk('knock');
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
+  mk('townlife');
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {
     for (const c of chunks.values()) for (const n of c.people?.people || []) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
+  mk('minds');
   if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
+  mk('gali');
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
+  mk('camera');
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
+  mk('probes');
   tickShop(dt);
   UW?.step(dt, H.pos);
+  mk('uw');
   const act = activity(m), res = life.tick(dt, act);
   if (res.started) { say(life.label(res.started)); }
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
+  mk('life');
   const near = nearOf(focus.x, focus.z); let sPl;
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
+  mk('audio');
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
+  mk('hudui');
   if (BUG) plantBugs();
   peopleLOD();
+  mk('lod');
   const tf1 = performance.now();
   world.preRender?.();
   showInsides();
@@ -2104,7 +2136,9 @@ function frame() {
     if (townLife && night > 0.25) { heads.length = 0; for (const m of townLife.cars()) { if (!m?.visible || m.position.distanceToSquared(camera.position) > 2500) continue; const v = m.localToWorld(HEAD_AT.clone()); heads.push({ x: v.x, y: v.y, z: v.z, kind: 'head' }); } if (heads.length) lightLists.push(heads); }   // the pool a car's headlamps throw on the road ahead
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
-  if (drawFrame) { renderer.info.reset(); contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * shadowOn); comp.render(scene, camera); lastCalls = renderer.info.render.calls; }
+  if (drawFrame) { renderer.info.reset(); scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;   // D0: the tree is walked once a frame, not once per pass (fill, ink, sun, contact)
+    contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * shadowOn); comp.render(scene, camera); scene.matrixWorldAutoUpdate = true; lastCalls = renderer.info.render.calls; }
+  if (tf1 - tf0 > 25) { mk('end'); let w = '', wm = 0; for (let i = 2; i < MK.length; i += 2) { const d = MK[i + 1] - MK[i - 1]; if (d > wm) { wm = d; w = MK[i]; } } (world.slowParts ||= []).push(w + ':' + wm.toFixed(0)); if (world.slowParts.length > 40) world.slowParts.shift(); }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1, chunks: tb - ta, people: tc - tb };
   world.onFrame?.(dt);
 }
@@ -2164,6 +2198,9 @@ async function boot() {
     await paint();
   }
   mark('chunks');
+  if (townLife?.prewarm) { let f = 0; while (f < 1) { f = townLife.prewarm(LOW ? 40 : 30); show('starting the traffic', 0.9 + 0.03 * f); await paint(); }
+    const tmp = new THREE.Scene(), ms = townLife.protos(); ms.forEach(m => tmp.add(m)); try { renderer.compile(tmp, camera, scene); } catch (err) { console.warn('car compile', err.message); } ms.forEach(m => tmp.remove(m));   // D0: their shaders now, not the first time one drives into view
+    mark('cars'); }
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   show('waking him up', 0.93); await paint();
   man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); hero.add(man.root); R = rig(man.bones, man.root, 1);
@@ -2183,7 +2220,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

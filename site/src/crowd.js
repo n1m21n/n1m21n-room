@@ -118,7 +118,7 @@ export function genPerson(seed, o = {}) {
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
 function teeTex(C, seed, p = C.pattern) {
   const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = 256;
-  const g = cv.getContext('2d'), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];
+  const g = cv.getContext('2d', { willReadFrequently: true }), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];   // D0: read back below; a CPU canvas keeps that off the GPU
   g.fillStyle = a; g.fillRect(0, 0, 256, 256);
   g.fillStyle = b;
   if (p === 'tiedye') {                            // a spiral of soft bands from a crumpled centre
@@ -351,7 +351,7 @@ export function* makePersonSteps(baseScene, P) {
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;
-    if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); setTimeout(() => { lid.value = faceOf('sleep'); }, 200 + Math.random() * 3000); }   // the closed-eye face for blinks comes a moment later: painting it at once doubled the cost of a person
+    if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); const idle = globalThis.requestIdleCallback || (f => setTimeout(f, 1)); setTimeout(() => idle(() => { lid.value = faceOf('sleep'); }, { timeout: 4000 }), 200 + Math.random() * 3000); }   // painted in the frame's idle tail (D0): never a hitch   // the closed-eye face for blinks comes a moment later: painting it at once doubled the cost of a person
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
     if (hull || name === 'face') yield 'person';
   }

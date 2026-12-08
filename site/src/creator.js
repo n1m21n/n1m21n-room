@@ -405,7 +405,7 @@ const css = (a, al) => al == null ? `rgb(${a.map(v => Math.round(Math.max(0, Mat
 
 export function paintFace(P, expr) {
   const X = EXPR[expr] || EXPR.neutral, cv = document.createElement('canvas'); cv.width = cv.height = FACE_PX;
-  const g = cv.getContext('2d'); g.scale(FACE_PX / 1024, FACE_PX / 1024);
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(FACE_PX / 1024, FACE_PX / 1024);   // D0: a CPU canvas: its layers are CPU too, and the texture upload reads it without a GPU stall
   const sk = rgb(P.skin), hc = P.hair.col, M = P.marks;
   g.fillStyle = css(sk); g.fillRect(0, 0, 1024, 1024);
   g.lineCap = 'round'; g.lineJoin = 'round';
@@ -554,24 +554,27 @@ export function pickQuirk(r, pin) {
   return { part, fx, side: r() < 0.5 ? -1 : 1, amt: 0.75 + r() * 0.5, col: r.pick(PSY), col2: r.pick(PSY), ph: r() * 6.28, ...(pin || {}) };
 }
 const MARKS = new Set(['coil', 'rings', 'zip']);
+// plan 26 D0: every face layer is a CPU canvas. A GPU one drawn into a CPU one (or read back) waits on the GPU, which in a
+// busy frame turned a 3 ms face into a 50 ms hitch
+const layer = W => { const c = document.createElement('canvas'); c.width = c.height = W; c.getContext('2d', { willReadFrequently: true }); return c; };
 // draw one part; if it is the strange one, draw it on its own layer and bend that, or put the mark in its place
 function strange(g, P, Q, cx, cy, R, draw) {
   if (!Q || Q.fx === 'bent' || Q.fx === 'long') return draw(g);
   if (MARKS.has(Q.fx) && Q.part !== 'nose' && Q.part !== 'brow') return mark(g, Q, cx, cy, Q.part === 'eye' ? P.eyes.w * 1.1 : R, P);
-  const L = document.createElement('canvas'); L.width = L.height = g.canvas.width;
-  const h = L.getContext('2d'); h.setTransform(g.getTransform()); h.lineCap = 'round'; h.lineJoin = 'round';
+  const L = layer(g.canvas.width);
+  const h = L.getContext('2d'); h.setTransform(g.getTransform());   // plan 26 D0: warp() reads it back; a CPU canvas makes that read cheap (a GPU one stalled the frame) h.lineCap = 'round'; h.lineJoin = 'round';
   draw(h);
   if (Q.part === 'mouth') grow(L, cx, cy, 1.3);                                   // a strange mouth is a loud one, like his coil
   if (Q.part === 'brow' && (Q.fx === 'bolt' || Q.fx === 'coil')) { const at = P.brows._at[Q.side]; mark(h, Q, (at[0][0] + at[1][0]) / 2, (at[0][1] + at[1][1]) / 2 - 18, Math.abs(at[1][0] - at[0][0]) / 2 + 10, P); }
   else if (MARKS.has(Q.fx)) mark(h, Q, cx, cy - 18, 62, P);                           // a mark on the nose tip
   else if (Q.fx === 'echo') echo(L, Q, cx, cy);
-  else if (Q.fx === 'slide') { const T = document.createElement('canvas'); T.width = T.height = L.width; const t = T.getContext('2d'), f = L.width / 1024;
+  else if (Q.fx === 'slide') { const T = layer(L.width); const t = T.getContext('2d'), f = L.width / 1024;
     t.translate((cx + Q.side * 150 * Q.amt) * f, (cy - 40) * f); t.rotate(Q.side * 0.5); t.translate(-cx * f, -cy * f); t.drawImage(L, 0, 0); return blit(g, T); }
   else warp(L, cx, cy, Q.fx === 'bulge' ? R * 1.3 : Q.fx === 'melt' ? R * 2 : R, Q);
   blit(g, L);
 }
 function grow(L, cx, cy, k) {
-  const T = document.createElement('canvas'); T.width = T.height = L.width; T.getContext('2d').drawImage(L, 0, 0);
+  const T = layer(L.width); T.getContext('2d').drawImage(L, 0, 0);
   const h = L.getContext('2d'), f = L.width / 1024; h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, L.width, L.height);
   h.translate(cx * f, cy * f); h.scale(k, k); h.translate(-cx * f, -cy * f); h.drawImage(T, 0, 0); h.restore();
 }
@@ -600,10 +603,10 @@ function mark(g, Q, cx, cy, R, P) {
 }
 // the colour echo: the part twice more behind itself, larger each time and nudged sideways, in two loud colours: an aura
 function echo(L, Q, cx, cy) {
-  const f = L.width / 1024, base = document.createElement('canvas'); base.width = base.height = L.width; base.getContext('2d').drawImage(L, 0, 0);
+  const f = L.width / 1024, base = layer(L.width); base.getContext('2d').drawImage(L, 0, 0);
   const h = L.getContext('2d'); h.save(); h.setTransform(1, 0, 0, 1, 0, 0); h.clearRect(0, 0, L.width, L.height);
   for (const [k, col] of [[2, Q.col2], [1, Q.col]]) {
-    const T = document.createElement('canvas'); T.width = T.height = L.width; const t = T.getContext('2d');
+    const T = layer(L.width); const t = T.getContext('2d');
     t.drawImage(base, 0, 0); t.globalCompositeOperation = 'source-in'; t.fillStyle = col; t.fillRect(0, 0, T.width, T.height);
     if (Q.part === 'mouth') { for (const sd of [-1, 1]) h.drawImage(T, Q.side * 10 * k * f, sd * 30 * k * f * Q.amt); continue; }   // a thin mouth echoes as a stack
     const sc = 1 + 0.28 * k * Q.amt; h.save(); h.translate((cx + Q.side * 18 * k) * f, (cy - 6 * k) * f); h.scale(sc, sc * (1 + 0.15 * k)); h.translate(-cx * f, -cy * f); h.drawImage(T, 0, 0); h.restore();
@@ -627,10 +630,11 @@ function warp(L, cx, cy, R, Q) {
     else if (Q.fx === 'flip') sy = dy * (1 - 2 * fall);                    // upside down inside, eased at the rim
     else if (Q.fx === 'vertical') { const t = (Math.PI / 2) * fall * Q.side, c = Math.cos(t), s = Math.sin(t); sx = dx * c - dy * s; sy = dx * s + dy * c; }
     const px = (cx + sx) * f - x0 - 0.5, py = (cy + sy) * f - y0 - 0.5, ix = Math.floor(px), iy = Math.floor(py), fx = px - ix, fy = py - iy;
-    for (let c = 0; c < 4; c++) {
-      const at = (u, v) => (u < 0 || v < 0 || u >= w || v >= hh) ? 0 : S[(v * w + u) * 4 + c];
-      D[o + c] = (at(ix, iy) * (1 - fx) + at(ix + 1, iy) * fx) * (1 - fy) + (at(ix, iy + 1) * (1 - fx) + at(ix + 1, iy + 1) * fx) * fy;
-    }
+    // bilinear: the four taps' offsets once per pixel (-1 = outside the box, reads 0), then four channels (D0: no closure per channel)
+    const iIn = ix >= 0 && ix < w, i1In = ix + 1 >= 0 && ix + 1 < w, jIn = iy >= 0 && iy < hh, j1In = iy + 1 >= 0 && iy + 1 < hh;
+    const a00 = iIn && jIn ? (iy * w + ix) * 4 : -1, a10 = i1In && jIn ? (iy * w + ix + 1) * 4 : -1, a01 = iIn && j1In ? ((iy + 1) * w + ix) * 4 : -1, a11 = i1In && j1In ? ((iy + 1) * w + ix + 1) * 4 : -1;
+    const w00 = (1 - fx) * (1 - fy), w10 = fx * (1 - fy), w01 = (1 - fx) * fy, w11 = fx * fy;
+    for (let c = 0; c < 4; c++) D[o + c] = (a00 < 0 ? 0 : S[a00 + c] * w00) + (a10 < 0 ? 0 : S[a10 + c] * w10) + (a01 < 0 ? 0 : S[a01 + c] * w01) + (a11 < 0 ? 0 : S[a11 + c] * w11);
   }
   ctx.putImageData(dst, x0, y0);
 }
