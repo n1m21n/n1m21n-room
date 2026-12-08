@@ -24,7 +24,7 @@ import { mountOccupancy } from './occupancy_mount.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
-import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
+import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
@@ -37,6 +37,7 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
+import { townRest } from './agents/together.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
@@ -94,7 +95,7 @@ function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365,
 if (SPIRAL) setTownWorld(SPIRAL);
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
-setPlots(WORLD, TOWN.map.plots); mark('town');
+setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known

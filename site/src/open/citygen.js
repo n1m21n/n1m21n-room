@@ -47,6 +47,18 @@ export function setPlots(world, list) {
   for (const k of [...plans.keys()]) if (plans.get(k).edge) plans.delete(k);
 }
 // the building a plot's use puts up (pure: the town sim and the world build the same one)
+// the stalls the town's sellers put up on a street (together.js: one for every seller who came and found none free),
+// set from the town, read when the street is planned. The street's own stalls count toward them
+const STALLS = new Map();
+export function setStalls(world, byChunk) {
+  for (const k of [...STALLS.keys()]) if (k.startsWith(world + '|')) { STALLS.delete(k); plans.delete(k); }
+  for (const [k, n] of Object.entries(byChunk)) { STALLS.set(world + '|' + k, n); plans.delete(world + '|' + k); }
+}
+// how many stalls the street could hold if every free stretch of kerb had one (the most the sellers can put up)
+export function stallRoom(world, i, j) {
+  const p = planChunk(world, i, j);
+  return p.stOpts ? planStreet(p.seed, { ...p.stOpts, stalls: 999 }).items.filter(it => it.id === 'stall').length : 0;
+}
 export function plotBuilding(plot, use) {
   const s = childSeed(plot.seed, use), kind = use === 'rental' ? 'walkup' : use === 'shop' ? 'house' : rng(s).chance(0.5) ? 'house' : 'bungalow';
   const b = planBuilding(s, { kind, floors: use === 'rental' ? 3 : undefined });
@@ -73,7 +85,8 @@ export function planChunk(world, i, j) {
     // galis cluster round the old centre (the bazaar quarter), market streets ring them, main roads further out
     const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_GALI.i && j === OLD_GALI.j;
     const kind = old ? 'gali' : r.weighted(p.district === 'core' ? { gali: 5, market: 3.5, main: 1.5 } : d < 2.2 ? { gali: 3, market: 4.5, main: 2.5 } : { gali: 0.6, market: 1.7, main: 7.7 });
-    p.st = planStreet(seed, { kind, length: L, ...(old ? { x1: OLD_X1 } : {}) });
+    p.stOpts = { kind, length: L, ...(old ? { x1: OLD_X1 } : {}) };
+    p.st = planStreet(seed, { ...p.stOpts, stalls: STALLS.get(ck) || 0 });
     if (old) p.oldGali = true;
     p.vehicles = parkVehicles(p, r.child('park'));
     // a road that leads nowhere: now and then the cross road east of the street is closed at the chunk's south edge

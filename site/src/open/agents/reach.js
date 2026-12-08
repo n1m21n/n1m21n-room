@@ -23,6 +23,13 @@ export function walkHours(a, b) {
 
 export function marketOf(T, home) {
   T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
+  // no street was laid out as a market: sellers and buyers still have to meet somewhere, and the one place that costs
+  // the whole town least to reach is where they do (the street with the least walk summed over every lived-in home)
+  if (!T._markets.length) {
+    const lived = T.map.homes.filter(h => h.hh != null).map(h => h.chunk), streets = [...new Set(T.map.homes.map(h => h.chunk + ''))].map(k => k.split(',').map(Number));
+    const sum = c => lived.reduce((s, h) => s + walkHours(h, c), 0);
+    if (streets.length) T._markets = [streets.reduce((b, c) => (sum(c) < sum(b) ? c : b))];
+  }
   if (!T._markets.length) return null;
   const d = c => (home ? Math.abs(c[0] - home[0]) * PX + Math.abs(c[1] - home[1]) * PZ : 0);
   return T._markets.reduce((b, c) => (d(c) < d(b) ? c : b));

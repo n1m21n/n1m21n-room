@@ -74,6 +74,13 @@ export function planStreet(seed, opts = {}) {
       else if (roll < 0.75) items.push({ id: fr.pick(['bench', 'bin', 'bin', 'bollard']), x, z: kerbZ + sz * 0.15, ry: s === 'N' ? Math.PI : 0, seed: fr.int(1, 1e6) });
     }
   }
+  // the stalls the sellers themselves put up (opts.stalls, from the town): on any free stretch of kerb, both sides
+  const want = (opts.stalls || 0) - items.filter(it => it.id === 'stall').length, sr = fr.child('sellers');
+  for (let k = 0, x = -L / 2 + 2.5, s = 0; k < want && x < L / 2 - 2; s = 1 - s, x += s ? 0 : 3) {
+    const sz = s ? 1 : -1, kerbZ = sz * (road / 2 + 0.35);
+    if (items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < (it.id === 'lamp' || it.id === 'bin' || it.id === 'bollard' ? 1.4 : 2.6))) continue;
+    items.push({ id: 'stall', x, z: walk > 2.5 ? sz * (road / 2 + walk * 0.5) : kerbZ + sz * 0.5, ry: sz < 0 ? 0 : Math.PI, seed: sr.int(1, 1e6), put: true }); k++;
+  }
   let crossing = !gali && fr.chance(0.7) ? fr.range(-L / 3, L / 3) : null;
   if (crossing != null && riseAt(shape, crossing) > 0.05) crossing = null;          // no zebra up on the raised carriageway
   const details = surfaceDetails(fr.child('surface'), { L, road, walk, crossing });

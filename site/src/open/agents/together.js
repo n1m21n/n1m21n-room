@@ -16,6 +16,7 @@ import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, l
 import { YEAR, Y0 } from '../../world/events.js';
 import { LIVING, LOAN } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt } from './reach.js';
+import { stallRoom } from '../citygen.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
@@ -94,7 +95,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // the person's own street, if there is somewhere on it to sit out; the walk is the in-street walk there and back
   for (const a of A) { const c = homeOf(T, a.p); a.spot = c && near !== 'none' && (near === 'all' || seatsAt(T, c) > 0) ? c + '' : null; a.nearTrip = a.spot ? 2 * walkHours(c, c) : 0; a.near_ = 0; }
   const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR)), payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) : 0);
-  const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = marketOf(T, null), stalls = mkt ? stallsAt(T, mkt) : 0;
+  const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = marketOf(T, null), stalls0 = mkt ? stallsAt(T, mkt) : 0;
+  // a seller who comes and finds no stall free puts one up (kept from then on), while the street has kerb free for one
+  let stalls = stalls0; const room = mkt ? Math.max(stalls0, stallRoom(T.world, mkt[0], mkt[1])) : 0;
   const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
   const rest = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m);   // go: 0 home, 1 the square, 2 their street
   const felt = { money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [] };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
@@ -116,7 +119,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const sitOut = (a, at) => { if (!a.spot) return -Infinity; const b = a.belong + 1 / BELONG.daysToLonely; return social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.near, at)))); };
   for (let d = 0; d < days; d++) {
     const at = [moonDay(day0 + d), (day0 + d) % YEAR];
-    let k = 0, sOn = 0, bOn = 0, out = 0;
+    let k = 0, sOn = 0, bOn = 0, out = 0, sHere = 0;
     for (let i = 0; i < m; i++) {                                     // morning: workers choose how long to work today
       const a = A[i]; rest[i] = 0; hrs[i] = 0;
       if (!a.work) continue;
@@ -135,7 +138,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // is then the best one for how they feel
       let j = 1; for (let q = 2; q <= n; q++) if (v[q] > v[j]) j = q;
       if (pickFirst(v[0] - v[j], a.temp, r.next())) j = 0; hrs[i] = H(j); rest[i] = j ? 0 : 1; a.paid += j / n;
-      k += rest[i]; if (a.sells) sOn += j / n;
+      k += rest[i]; if (a.sells) { sOn += j / n; sHere += j > 0; }
       if (a.purse) a.purse.m += (earn * j) / n;
     }
     const S = sellers ? sOn / sellers : 0;
@@ -149,6 +152,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     // the square's goods: what the sellers present brought, against what the buyers present lack; everyone who came
     // gets the same share of their shortfall (L5 exchange: no fill is written in, it is goods over wants)
     let lack = 0; for (let i = 0; i < m; i++) if (go[i] === 1 && A[i].house) lack += Math.max(0, A[i].house.K - A[i].house.stock) * A[i].house.kg;
+    if (mkt && sHere > stalls) stalls = Math.min(room, sHere);
     const goods = Math.min(sOn, stalls) * STALL.kgPerDay + Math.max(0, sOn - stalls) * CARRY.kg;
     const fill = lack > 0 ? Math.min(1, goods / lack) : 1;
     if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | ((go[i] === 1) << 1) | ((go[i] === 2) << 8) | (Math.round((hrs[i] && hrs[i] - 2 * A[i].commute) / DAY_STEP) << 2);   // bits 3-8: hours worked, in steps
@@ -177,7 +181,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
   }
   const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
-  return { felt, A, stalls, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
+  return { felt, A, stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }
 
 // the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
@@ -188,7 +192,7 @@ export function townRest(T) {
   const R = restDays(T, { years: 5, from: -4 * YEAR, keep: YEAR });
   const at = new Map(R.ids.map((id, i) => [id, R.kept[i]]));
   let mean = 0; for (let d = 0; d < YEAR; d++) mean += R.share[R.share.length - YEAR + d] / YEAR;
-  return (T._rest = { year: T.year, at, mean, works: new Set(R.st.map(a => a.p.id)) });
+  return (T._rest = { year: T.year, at, mean, works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);
