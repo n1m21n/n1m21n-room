@@ -92,6 +92,13 @@ switched to the density table.
    plan's backlog; the count goes in the tracker.
    **Need audit, same tool:** every building, institution, service and placed object names the need that justified
    it and the signal that measures it. Rows with no need are backlog too.
+   **Done 2026-12-08.** `site/tests/lab/tools/hardcode.mjs` + `hardcode-allow.mjs`, lab row `hardcode` (ratchet).
+   638 sites: shape 424, calibration 66 (some marked check: an estimate to source), physics 46, tool 32, mind 10
+   (dice inside one agent's own choice), behaviour 60. Backlog by step: 2 (calendar, lit windows, who is home) 11,
+   3 (trips, PTURN, DENSITY) 5, 4 (prices, stock, vehicle ownership, reserves) 18, 4b (town size, rings, land use,
+   facilities, which shop opens) 11, 5 (staff, visitors, busyness, parked cars) 15. Needs: 59 of 74 facilities have a
+   signal; 15 have none yet (safety: police, fire, court; vet, post, telephone, substation, petrol pump, hotel, old
+   age home, orphanage, women's hostel, goods yard, jetty). Safety is the first signal to build (theft and fights).
 2. **One calendar.** day.js reads festivals and holidays from events.js. Lab: a festival day changes people's chains.
 3. **Bodies follow minds** (plan 29 step 4, lab town of 50 for a full day from data). Road windows ask "who is on
    this road now, and how" instead of DENSITY. Lab: one road at 9:00 on a Monday vs a festival. Cars drop; beach
