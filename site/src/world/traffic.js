@@ -60,6 +60,7 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
     if (stop != null && red) { const g = (stop - c.x) * dir - c.len / 2; if (g > -0.3) hold(stop); }   // past the line on amber: carry on
     let ahead = null, ad = Infinity;
     for (const o of obstacles) {
+      if (o.own && o.own !== c) continue;                                 // one car's own stop (its claim in shared space) holds only it
       const d = (o.x - c.x) * dir;
       if (pass && !o.stop && d > -(c.len + o.w) / 2 && d < REACH && d < ad) { ad = d; ahead = o; }
       if (pass && beside(c, o)) continue;
@@ -67,9 +68,9 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
     }
     if (pass) {
       if (ahead && c.v < 1) c.held = (c.held || 0) + dt; else if (!ahead) c.held = 0;
-      if (c.held >= HONK_S && !c.honked) { c.honked = true; ledger.honks++; }
+      if (c.held >= (c.honkS ?? HONK_S) && !c.honked) { c.honked = true; ledger.honks++; }   // plan 28: a driver's own waits (temper), else the street's
       if (!ahead) c.honked = false;
-      if (ahead && c.held >= PASS_S) {                                        // pull out, away from the obstacle
+      if (ahead && c.held >= (c.passS ?? PASS_S)) {                                        // pull out, away from the obstacle
         const side = Math.sign((c.lat || 0) - (ahead.lat ?? 0)) || -Math.sign(c.lat || 1);
         c.passTo = side * Math.min(PASS_MAX, Math.max(0, need(c, ahead) - Math.abs((c.lat || 0) - (ahead.lat ?? 0)) + 0.05));
         c.passX = ahead.x;

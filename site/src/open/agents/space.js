@@ -1,0 +1,105 @@
+// Shared space (plan 28, owner 2026-12-08: "these things should have happened automatically"). One rule for every
+// moving body, car, bike or walker: each tick a body claims the space it will sweep over the next few seconds, in turn,
+// and stops short of space someone before it already claimed. No per-case yield rules: junctions, merges, turns,
+// zebras, doorways all fall out of it.
+//   agent  { id, x, z, v, want, acc, hl, hw, at(d) -> { x, z, h, box }, group?, push?, wait? }
+//          at(d): its pose d metres on along its own route; box: that pose is in a shared area (a junction, a zebra)
+//          group: bodies in one group skip each other (one lane: car following does that); push 0..1 its temper
+//   tick(agents, dt) -> Map id -> room: metres it may go before it must stand (Infinity: clear)
+// Order: in a box first (never strand one there), then the longer it waited, the pushier, the one already rolling.
+// A body never plans to stop inside a box it is not already in: it waits at the edge till the way across is clear.
+// A slow or held body also holds the space it stands in for the whole horizon: it may stop any moment.
+// reserve (opt-in, plan 30 step 0): a way across a box is held for its whole crossing, not only for its moment. A body
+// not yet in the box never goes in across a way another claimed through it, whenever that one will pass: speeds through
+// a turn are never planned exactly, and two crossing ways both in one box stand in each other's way for ever.
+
+export function obb(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {   // boxes overlap? centre, heading, half length, half width
+  const dx = bx - ax, dz = bz - az, A = [Math.sin(ah), Math.cos(ah)], B = [Math.sin(bh), Math.cos(bh)];
+  for (const [ux, uz] of [A, [A[1], -A[0]], B, [B[1], -B[0]]]) {
+    const ra = al * Math.abs(ux * A[0] + uz * A[1]) + aw * Math.abs(ux * A[1] - uz * A[0]);
+    const rb = bl * Math.abs(ux * B[0] + uz * B[1]) + bw * Math.abs(ux * B[1] - uz * B[0]);
+    if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
+  }
+  return true;
+}
+// how deep two boxes sit in each other (0: apart), for tests
+export function depth(a, b) {
+  const dx = b.x - a.x, dz = b.z - a.z, A = [Math.sin(a.h), Math.cos(a.h)], B = [Math.sin(b.h), Math.cos(b.h)];
+  let least = Infinity;
+  for (const [ux, uz] of [A, [A[1], -A[0]], B, [B[1], -B[0]]]) {
+    const ra = a.hl * Math.abs(ux * A[0] + uz * A[1]) + a.hw * Math.abs(ux * A[1] - uz * A[0]);
+    const rb = b.hl * Math.abs(ux * B[0] + uz * B[1]) + b.hw * Math.abs(ux * B[1] - uz * B[0]);
+    least = Math.min(least, ra + rb - Math.abs(dx * ux + dz * uz)); if (least <= 0) return 0;
+  }
+  return least;
+}
+
+export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, reserve = false } = {}) {
+  const stats = { ticks: 0, held: 0 }, waited = new Map(), by = new Map();          // seconds each body has been held by others: turns come round
+  function plan(a) {
+    const out = [], vmax = Math.max(a.want, a.v), acc = a.acc ?? 1.5;
+    let d = 0, v = Math.max(a.v, 0.5), t = 0;
+    for (let k = 0; k < 200; k++, t += step) {
+      const p = a.at(d); out.push({ t, d, x: p.x, z: p.z, h: p.h, box: !!p.box });
+      if (t >= horizon && !p.box) break;                                // past the horizon, but never end a plan mid-box
+      v = Math.min(vmax, v + acc * step); d += Math.max(v, 1) * step;
+    }
+    return out;
+  }
+  function tick(agents, dt = 0) {
+    stats.ticks++;
+    const room = new Map(), P = new Map(), held = [], claims = []; by.clear();
+    for (const a of agents) { const s = plan(a); P.set(a.id, s); }
+    const inBox = a => P.get(a.id)[0].box;
+    const score = a => (inBox(a) ? 100 : 0) + (waited.get(a.id) || 0) + (a.wait || 0) + 2 * (a.push || 0) + (a.v > 1 ? 2 : 0);
+    const order = [...agents].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1));
+    const now = new Map(agents.map(a => { const s = P.get(a.id)[0]; return [a.id, { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hl: a.hl, hw: a.hw }]; }));
+    // claims in a grid of G-metre cells (plan 29 step 3.2): a pose looks only at the cells its box can reach. The same
+    // first hit as a scan of every claim (the lowest index), so who waits on whom is unchanged
+    const G = 8, grid = new Map(), cell = (i, j) => i * 73856093 ^ j * 19349663;
+    const claim = c => {
+      c.i = claims.length; claims.push(c); const r = c.hl + c.hw;
+      for (let i = Math.floor((c.x - r) / G); i <= Math.floor((c.x + r) / G); i++) for (let j = Math.floor((c.z - r) / G); j <= Math.floor((c.z + r) / G); j++) {
+        const k = cell(i, j), b = grid.get(k); if (b) b.push(c); else grid.set(k, [c]);
+      }
+    };
+    const hits = (a, s, out) => {
+      const L = a.hl + margin, W = a.hw + margin, r = L + W; let best = null;
+      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || []) {
+        if (best && c.i >= best.i) continue;
+        if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
+        if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box)) continue;
+        if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
+        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw)) best = c;
+      }
+      if (best) return best;
+      for (const c of now.values()) {                                    // bodies not planned yet: where they stand
+        if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
+        if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
+        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw)) return c;
+      }
+      return null;
+    };
+    for (const a of order) {
+      now.delete(a.id);
+      const S = P.get(a.id), out = !S[0].box; let k = 0, hit = null;
+      while (k < S.length && !(hit = hits(a, S[k], out))) k++;
+      let r = Infinity;
+      if (k < S.length) {
+        by.set(a.id, hit.id);                                           // who it waits on (probes: tests/lab/probe.mjs)
+        let j = k - 1;
+        if (!S[0].box) while (j >= 0 && S[j].box) j--;                  // never plan to stand in a box he is not in yet
+        r = j < 0 ? 0 : S[j].d; stats.held++;
+        const stop = S[Math.max(0, j)];
+        for (let i = 0; i <= j; i++) claim({ ...S[i], id: a.id, group: a.group, hl: a.hl, hw: a.hw });
+        claim({ ...stop, t: null, id: a.id, group: a.group, hl: a.hl, hw: a.hw });   // stands there from then on
+      } else for (const s of S) claim({ ...s, id: a.id, group: a.group, hl: a.hl, hw: a.hw });
+      if (a.v < 1 || r < Infinity) claim({ ...S[0], t: null, id: a.id, group: a.group, hl: a.hl, hw: a.hw });     // slow or held: it may stop where it is
+      room.set(a.id, r);
+      waited.set(a.id, r < 3 ? (waited.get(a.id) || 0) + dt : r < Infinity ? (waited.get(a.id) || 0) : 0);   // turns build only at the line: first come, first served
+    }
+    for (const k of waited.keys()) if (!room.has(k)) waited.delete(k);
+    return room;
+  }
+  return { tick, plan, stats, by };
+}

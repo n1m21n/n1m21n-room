@@ -15,6 +15,8 @@ const NEUTRAL = ['#F4F1E6', '#C9CCD1', '#9A9DA3', '#5E6168', '#1C1B24', '#E9E4D4
 const BRIGHT = ['#E8263F', '#2E3BDB', '#3FC1B0', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#5A22B8', '#8A1F3D', '#2F6F8F'];
 const BIKEPAINT = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8E8', '#E0368F', '#2E9E5B', '#6B4E3A'];
 import { stepLane, driverOf, signalFor } from '../world/traffic.js';
+import { makeSpace } from './agents/space.js';
+import { driveKnobs } from './agents/temper.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { genPerson, makePersonSteps } from '../crowd.js';
 import { lanes, DENSITY } from '../world/roadspec.js';
@@ -35,7 +37,8 @@ const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, 
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null }) {
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+  // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
@@ -112,7 +115,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const r = rng(childSeed(world, 'townlife' + k)), span = hi - lo; T.want = 0; T.made = 0;
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
-      const n = Math.max(1, Math.round(CARS[R.kind] * span / 100 * scale / lanesOf(R).length));
+      const n = Math.max(1, Math.round(Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 * scale));
       T.want += n;
       for (let q = 0; q < n; q++) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind: R.kind === 'lane' || r.chance(TWOSHARE[R.kind]) ? r.pick(TWO) : r.pick(FOUR), fresh: fresh ? time + 1.5 : 0 });   // fresh: may appear in view only till then (the teleport's first moment)
     }
@@ -149,9 +152,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     T.lo = lo; T.hi = hi; T.mid = (lo + hi) / 2;
     for (const c of [...T.cars]) {                                          // left behind: back in at the front, unless he would see it come
       if (c.x >= lo && c.x < hi) continue;
-      c.x += c.x < lo ? hi - lo : -(hi - lo); const p = at(T.R, c.x);
+      c.x += c.x < lo ? hi - lo : -(hi - lo); c.next = undefined; const p = at(T.R, c.x);
       if (Math.hypot(p.x - hx, p.z - hz) < SEEN) { drop(c); T.cars.splice(T.cars.indexOf(c), 1); stats.seam++; }
     }
+    for (const c of T.cars) if (c.next === null) c.next = undefined;      // nothing was ahead: the moved window may hold a junction now
     roadBoxes(T); if (T.st) ends(T, T.st);
     if (T.people) for (const n of T.people.people) { const p = n.Lp || n.p.g.position; p.x -= dl; if (p.x < -T.st.L / 2 - 3) p.x += T.st.L + 6; else if (p.x > T.st.L / 2 + 3) p.x -= T.st.L + 6; }
   }
@@ -180,40 +184,86 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // ---- plan 22 R3: the network. A car's lane point in the world, its heading along dir
   const wpos = (T, x, lat) => { const p = at(T.R, x); return { x: p.x - p.tz * lat, z: p.z + p.tx * lat, tx: p.tx, tz: p.tz }; };
   // room in a lane at x for a car len long (the lane's cars and anything turning into it there)
-  const roomAt = (T, lane, x, len, self = null) => !T.cars.some(o => o !== self && o.lane === lane && Math.abs(o.x - x) < (o.len + len) / 2 + 6)
-    && !turning.some(t => t.c !== self && t.T2 === T && t.lane2 === lane && Math.abs(t.x2 - x) < (t.c.len + len) / 2 + 6);
-  // leave the lane on a cubic from where it is (heading h0) to the new lane's point (heading h3); k: the handles' length
-  function startPath(T, c, p0, h0, p3, h3, k, to) {
-    const P = [[p0.x, p0.z], [p0.x + h0[0] * k, p0.z + h0[1] * k], [p3.x - h3[0] * k, p3.z - h3[1] * k], [p3.x, p3.z]];
-    let L = 0, q = P[0]; for (let i = 1; i <= 12; i++) { const b = bez(P, i / 12); L += Math.hypot(b[0] - q[0], b[1] - q[1]); q = b; }
-    T.cars.splice(T.cars.indexOf(c), 1);
-    c.pass = 0; c.passTo = null; c.passX = null; c.held = 0; c.v = Math.min(c.v, 7);
-    turning.push({ c, from: T, lane: c.lane, ox0: c.x, ox: c.x, dir: c.dir, P, L: Math.max(1, L), u: 0, ...to });
-  }
+  // plan 27: room ahead is a following gap (6 m), behind only a bumper's (1 m): the one behind brakes for it; a full 6 m both ways
+  // left a car stood behind the mouth and the turn waiting on it for ever
+  const clear = (d, l) => d >= 0 ? d >= l + 6 : -d >= l + 1;
+  const fillsAt = (T, lane, x, len, self = null) => { const dir = parseInt(lane, 10) || 1;   // who stands in the way of a car landing at x (null: room)
+    return T.cars.find(o => o !== self && o.lane === lane && !clear((o.x - x) * dir, (o.len + len) / 2))
+      || turning.find(t => t.c !== self && t.T2 === T && t.lane2 === lane && Math.abs(t.x2 - x) < (t.c.len + len) / 2 + 6)?.c || null; };
+  const roomAt = (T, lane, x, len, self = null) => !fillsAt(T, lane, x, len, self);
+  // plan 30 step 0: a turn that has reached its lane joins it when its body fits there (no overlap): it is already
+  // there. The gap behind and ahead is the lane's own following (IDM) from then on, not a rule of the turn's
+  const fits = (T, lane, x, len, self = null) => !T.cars.some(o => o !== self && o.lane === lane && Math.abs(o.x - x) < (o.len + len) / 2 + 0.3);
   const bez = (P, u) => { const a = 1 - u, w0 = a * a * a, w1 = 3 * a * a * u, w2 = 3 * a * u * u, w3 = u * u * u; return [P[0][0] * w0 + P[1][0] * w1 + P[2][0] * w2 + P[3][0] * w3, P[0][1] * w0 + P[1][1] * w1 + P[2][1] * w2 + P[3][1] * w3]; };
-  // at a junction: onto the other road, either way it goes from there, into a lane with room at the mouth
-  function tryTurn(T, c, J) {
-    const T2 = live.get(J.other); if (!T2 || T2.short) return false;
-    const R2 = T2.R; if (R2.kind === 'lane' && !c.two) return false;
-    const L2 = lanesOf(R2), dirs = J.s2 < 4 ? [1] : J.s2 > R2.total - 4 ? [-1] : tr.chance(0.5) ? [1, -1] : [-1, 1];
+  // plan 30 step 0: intent ahead. A car picks its next move (a turn, the way round at a road's end, or straight on) as
+  // the junction comes into its window, so its way through the box is in shared space before it gets there: the others
+  // see where it will go and give way or go first. Nothing is tried at the mouth and dropped.
+  // Where a move starts: 3 m short of the other road, and never short of the stop line (a red holds it there)
+  function moveStart(T, c, J) {
+    let a = J.s - c.dir * (roads[J.other].w / 2 + 3);
+    for (const q of T.stops || []) { const g = (J.s - q.s) * c.dir; if (q.dir !== c.dir || g <= 0 || g >= 40) continue;
+      const b = q.s - c.dir * (c.len / 2 - 0.5); if ((b - a) * c.dir > 0) a = b; }
+    return a;
+  }
+  // onto the other road, either way it goes from there (the way it can, near the other road's ends)
+  function turnTo(T, c, J, a) {
+    const T2 = live.get(J.other); if (!T2 || T2.short) return null;
+    const R2 = T2.R; if (R2.kind === 'lane' && !c.two) return null;
+    const L2 = lanesOf(R2), L = lanesOf(T.R), li = +c.lane.split(':')[1], must = J.end === c.dir;
+    // lane discipline: the kerb-side turn from the kerb lane into the kerb lane, the turn across from the inner lane into
+    // the inner lane (so two lanes turning together never cross). A one-lane road may turn either way from its one lane, but
+    // lands by the same rule, two-wheelers too: a turn across into the kerb lane cuts the kerb-side turn coming the other way
+    const pJ = at(T.R, J.s), kerb = dir2 => { const p = at(R2, J.s2 + dir2 * 5); return Math.sign((p.x - pJ.x) * -pJ.tz + (p.z - pJ.z) * pJ.tx) === Math.sign(c.lat); };
+    // never into a stub: the way ahead of the landing must hold the car and room to come round (its width)
+    const ahead = d2 => (d2 > 0 ? R2.total - J.s2 : J.s2) - (T.R.w / 2 + 2) >= c.len + R2.w;
+    let dirs = (tr.chance(0.5) ? [1, -1] : [-1, 1]).filter(ahead); if (!dirs.length) return null;
+    if (L.length > 1) { const want = li === L.length - 1, fit = dirs.filter(d2 => kerb(d2) === want); dirs = must ? [...fit, ...dirs.filter(d2 => !fit.includes(d2))] : fit; }
     for (const dir2 of dirs) {
       const x2 = J.s2 + dir2 * (T.R.w / 2 + 2); if (x2 < T2.lo + 2 || x2 > T2.hi - 2) continue;
-      const li = c.two ? L2.length - 1 : tr.int(0, L2.length - 1), lane2 = `${dir2}:${li}`, lat2 = -dir2 * L2[li];
-      if (!roomAt(T2, lane2, x2, c.len)) continue;
-      const p0 = wpos(T, c.x, c.lat + (c.pass || 0)), p3 = wpos(T2, x2, lat2), d = Math.hypot(p3.x - p0.x, p3.z - p0.z);
-      startPath(T, c, p0, [p0.tx * c.dir, p0.tz * c.dir], p3, [p3.tx * dir2, p3.tz * dir2], Math.max(2, d * 0.5), { T2, x2, dir2, lane2, lat2 });
-      stats.turns++; return true;
+      const li2 = c.two || (L.length > 1 && kerb(dir2)) ? L2.length - 1 : L.length > 1 ? 0 : tr.int(0, L2.length - 1);
+      return { J, a, T2, x2, dir2, lane2: `${dir2}:${li2}`, lat2: -dir2 * L2[li2] };
     }
-    return false;
+    return null;
   }
-  // a dead end (or a junction with no way on): round into the other way's lane, a little further on
-  function tryUturn(T, c, room) {
-    const li = +c.lane.split(':')[1], L = lanesOf(T.R), dir2 = -c.dir, lane2 = `${dir2}:${li}`, lat2 = -dir2 * L[li];
-    const k = Math.abs(lat2 - c.lat) * 0.7 + 1.5, x2 = c.x + c.dir * Math.max(0, Math.min(k * 0.6, room));
-    if (!roomAt(T, lane2, x2, c.len)) return false;
-    const p0 = wpos(T, c.x, c.lat + (c.pass || 0)), p3 = wpos(T, x2, lat2), h = [p0.tx * c.dir, p0.tz * c.dir];
-    startPath(T, c, p0, h, p3, [-h[0], -h[1]], k, { T2: T, x2, dir2, lane2, lat2 });
-    stats.uturns++; return true;
+  // a dead end (or an end with no way on): round into the other way's lane, starting where the turn still fits
+  function roundAt(T, c, endS) {
+    const dir = c.dir, L = lanesOf(T.R), li = +c.lane.split(':')[1], dir2 = -dir, lat2 = -dir2 * L[li], k = Math.abs(lat2 - c.lat) * 0.7 + 1.5;
+    let a = endS - dir * (c.len / 2 + 1 + k * 0.6); if ((a - c.x) * dir < 0) a = c.x;
+    const room = (endS - a) * dir - c.len / 2 - 1, x2 = a + dir * Math.max(0, Math.min(k * 0.6, room));
+    return { J: null, a, round: true, k, T2: T, x2, dir2, lane2: `${dir2}:${li}`, lat2 };
+  }
+  // the next move: the first junction ahead in the window (a turn at PTURN, always at its road's end), else the road's end
+  function planNext(T, c) {
+    const dir = c.dir, inWin = x => x >= T.lo && x <= T.hi;
+    const ahead = (T.junc || []).map(J => ({ J, a: moveStart(T, c, J) })).filter(o => inWin(o.J.s) && ((o.a - c.x) * dir > 0 || o.J.end === dir))
+      .sort((p, q) => (p.J.s - c.x) * dir - (q.J.s - c.x) * dir);
+    for (const { J, a } of ahead) {
+      const stub = (dir > 0 ? T.R.total - J.s : J.s) - (roads[J.other].w / 2 + 2) < c.len + T.R.w;   // past it, too short to come round in: a road's end (a round there sweeps the junction)
+      const must = J.end === dir || stub;
+      if (!must && !tr.chance(PTURN)) return { J, a, straight: true };
+      const mv = turnTo(T, c, J, (a - c.x) * dir < 0 ? c.x : a); if (mv) return mv;
+      if (!must) return { J, a, straight: true };
+    }
+    const endS = dir > 0 ? (T.hi >= T.R.total - 0.5 ? T.R.total : null) : (T.lo <= 0.5 ? 0 : null);
+    return endS != null ? roundAt(T, c, endS) : null;
+  }
+  // the move's way: a cubic from the lane at x (heading along the road) to the new lane's point; k the handles' length
+  function curveOf(T, c, mv, x = mv.a, lat = c.lat) {
+    const p0 = wpos(T, x, lat), p3 = wpos(mv.T2, mv.x2, mv.lat2), h0 = [p0.tx * c.dir, p0.tz * c.dir];
+    const h3 = mv.round ? [-h0[0], -h0[1]] : [p3.tx * mv.dir2, p3.tz * mv.dir2], k = mv.round ? mv.k : Math.max(2, Math.hypot(p3.x - p0.x, p3.z - p0.z) * 0.5);
+    const P = [[p0.x, p0.z], [p0.x + h0[0] * k, p0.z + h0[1] * k], [p3.x - h3[0] * k, p3.z - h3[1] * k], [p3.x, p3.z]];
+    let L = 0, q = P[0]; for (let i = 1; i <= 12; i++) { const b = bez(P, i / 12); L += Math.hypot(b[0] - q[0], b[1] - q[1]); q = b; }
+    return { P, L: Math.max(1, L) };
+  }
+  // a plan that no longer holds: the road it meant went out of reach, or the window moved off its start
+  const stale = (T, mv) => mv && ((mv.a < T.lo || mv.a > T.hi) || (!mv.straight && (mv.T2 !== live.get(mv.T2.k) || mv.x2 < mv.T2.lo + 2 || mv.x2 > mv.T2.hi - 2)));
+  // off the lane onto its way, from where it actually is
+  function go(T, c, mv) {
+    const cv = curveOf(T, c, mv, c.x, c.lat + (c.pass || 0));
+    T.cars.splice(T.cars.indexOf(c), 1);
+    c.pass = 0; c.passTo = null; c.passX = null; c.held = 0; c.next = undefined;
+    turning.push({ c, from: T, lane: c.lane, ox0: c.x, ox: c.x, dir: c.dir, P: cv.P, L: cv.L, u: 0, T2: mv.T2, x2: mv.x2, dir2: mv.dir2, lane2: mv.lane2, lat2: mv.lat2 });
+    if (mv.round) stats.uturns++; else stats.turns++;
   }
   // riders: people made a step at a time (like the walkers), kept in a pool; a two-wheeler goes out only with one on it
   function growRiders(ms) {
@@ -276,7 +326,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const q = queue[0], two = TWO.includes(q.kind), key = q.kind + ':' + (q.seed % VARS);
       if (!live.has(q.T.k) || live.get(q.T.k) !== q.T) { queue.shift(); continue; }
       if (!(q.fresh > time)) { const p = wpos(q.T, q.s, q.lat); if (Math.hypot(p.x - hero.x, p.z - hero.z) < SEEN) { queue.shift(); stats.refused++; continue; } }   // he would see it appear
-      if (two && !free.length) { queue.push(queue.shift()); continue; }             // waits for its rider
+      if (two && !free.length && !bare) { q.since ??= time; if (time - q.since > 8) { queue.shift(); stats.refused++; continue; } queue.push(queue.shift()); continue; }   // waits for its rider; past 8 s it gives its place back
+      { const p = wpos(q.T, q.s, q.lat), h = Math.atan2(p.tx * q.dir, p.tz * q.dir);   // plan 28: never made inside another body (a junction from the side)
+        if (occupied(p.x, p.z, h)) { queue.shift(); stats.refused++; continue; } }
       let made = proto.get(key);
       if (!made && cool <= 0) { const t0 = performance.now(); made = makeCar(q.seed, q.kind); tm('car ' + q.kind, t0); made.two = two; made.kind = q.kind; made.key = key; proto.set(key, made); cool = low ? 0.4 : 0.25; }
       made ||= [...proto.values()].find(m => m.two === two && (!two || m.kind === q.kind)) || [...proto.values()].find(m => m.two === two);
@@ -287,13 +339,20 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (inBox(q.T, c) || !roomAt(q.T, c.lane, c.x, c.len)) continue;
       if (!(q.fresh > time) && c.x !== q.s) { const p = wpos(q.T, c.x, c.lat); if (Math.hypot(p.x - hero.x, p.z - hero.z) < SEEN) { stats.refused++; continue; } }   // moved out of a box into his view
       c.m.userData.look = repaint(c, made, q.seed); c.m.userData.two = two;
-      if (two) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
+      if (two && free.length) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
         c.pts = c.m.userData.pts = made; c.crankG = c.m.getObjectByName('crank') || null; c.crank = (q.seed % 628) / 100; }
-      else if (made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
+      else if (!two && made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
+      { const pr = rng(q.seed ^ 0x5bd1e995), who = { traits: { A: pr.range(0, 1), C: pr.range(0, 1) }, mood: { arousal: pr.range(0, 1), stress: pr.range(0, 1), valence: pr.range(0, 1) } };   // plan 28: the driver's mind sets the driving
+        const K = driveKnobs(c.d, who, { late: pr.range(0, 1) }); c.d = K.d; c.push = K.push; c.honkS = K.honk; c.passS = K.pass; c.id = 'v' + (vid++); }
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
       if (two || c.rider) poseRider(c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
+    // plan 28: shared space. Every vehicle claims the way it will drive the next seconds, in turn; room = how far it may go
+    others.length = 0;
+    for (const T of live.values()) for (const c of T.cars) if (c.m) others.push({ c, T, x: c.m.position.x, z: c.m.position.z, ry: c.m.rotation.y, len: c.len, wid: c.wid || (c.two ? 0.8 : 1.8) });
+    for (const t of turning) if (t.c.m) others.push({ c: t.c, T: null, x: t.c.m.position.x, z: t.c.m.position.z, ry: t.c.m.rotation.y, len: t.c.len, wid: t.c.wid || (t.c.two ? 0.8 : 1.8) });
+    const room = space.tick(agentsNow(), dt); stats.room = room;
     let tq = acc('spawn', tu);
     for (const T of live.values()) {
       if (T.short) continue;
@@ -303,18 +362,36 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       for (const key in lanes) {
         const cars = lanes[key], obstacles = [];
         const w = ride ? 2.2 : 0.8;                                         // on a ride he is as wide as main.js's old lanes take him
-        if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 + w / 2 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w, lat: h.lat });
-        for (const q of T.stops || []) if (q.dir === cars[0].dir && red(q)) { obstacles.push({ x: q.s, w: 0, stop: true }); stats.stops++; }   // a red light: wait, never honk or go round
-        for (const b of T.boxes || []) if (Math.abs(b.z - cars[0].lat) < b.hz + 0.9 + 0.25) obstacles.push({ x: T.mid + b.x, w: 2 * b.hx, lw: 2 * b.hz, lat: b.z });   // plan 22 R1: a cart or a bike in the lane
+        if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 + w / 2 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w, lat: h.lat, why: 'hero' });
+        for (const q of T.stops || []) if (q.dir === cars[0].dir && red(q)) { obstacles.push({ x: q.s, w: 0, stop: true, why: 'red' }); stats.stops++; }   // a red light: wait, never honk or go round
+        for (const b of T.boxes || []) if (Math.abs(b.z - cars[0].lat) < b.hz + 0.9 + 0.25) obstacles.push({ x: T.mid + b.x, w: 2 * b.hx, lw: 2 * b.hz, lat: b.z, why: 'box' });   // plan 22 R1: a cart or a bike in the lane
         const dir = cars[0].dir;                                               // plan 22 R3: a road's end holds its traffic (they turn off or round before it)
-        if (dir > 0 && T.hi >= T.R.total - 0.5) obstacles.push({ x: T.R.total + 0.5, w: 0, stop: true });
-        if (dir < 0 && T.lo <= 0.5) obstacles.push({ x: -0.5, w: 0, stop: true });
-        for (const t of turning) {                                             // one leaving this lane still blocks it for a while; one coming in holds the lane at its mouth
-          if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, stop: true });
-          if (t.T2 === T && t.lane2 === key && t.u > 0.2) obstacles.push({ x: t.x2 - t.dir2 * 2, w: t.c.len + 2, stop: true });
+        if (dir > 0 && T.hi >= T.R.total - 0.5) obstacles.push({ x: T.R.total + 0.5, w: 0, stop: true, why: 'end' });
+        if (dir < 0 && T.lo <= 0.5) obstacles.push({ x: -0.5, w: 0, stop: true, why: 'end' });
+        for (const t of turning) {                                             // one leaving this lane still blocks it for a while (one coming in claims its way in shared space)
+          if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, stop: true, why: 'leaving', by: t.c.id });
         }
+        for (const c of cars) { const h = boxHold(T, c, cars); c.bh = h; if (h) obstacles.push({ x: h.s, w: 0, stop: true, why: 'box-full', by: h.by, own: c }); }
+        for (const c of cars) { const r = room.get(c.id); if (r != null && r < Infinity) obstacles.push({ x: c.x + c.dir * (c.len / 2 + r), w: 0, stop: true, why: 'space', by: space.by.get(c.id), own: c }); }   // plan 28: shared space
         for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; }
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
+        for (const c of cars) {                                                  // probes: why a slow car stands (tests/lab/probe.mjs)
+          if (c.v > 0.3) { c.why = null; continue; }
+          let best = Infinity, why = null;
+          for (const o of cars) { if (o === c) continue; const raw = (o.x - c.x) * c.dir, g = (raw + (raw < -0.5 ? T.hi - T.lo : 0)) - (o.len + c.len) / 2; if (g > -0.5 && g < best && g <= c.d.s0 + 1.5) { best = g; why = { k: raw < -0.5 ? 'ring' : 'queue', by: o.id }; } }   // ring: the lane's window wraps, its front follows its back; only a car within his jam distance holds him
+          for (const o of obstacles) { if (o.own && o.own !== c) continue; const g = (o.x - c.x) * c.dir - c.len / 2 - (o.w || 0) / 2; if (g > -0.6 && g < best) { best = g; why = { k: o.why || '?', by: o.by }; } }
+          c.why = why || { k: 'start' };                                        // nothing holds him: he is pulling away
+        }
+        for (const c of cars) {                                                  // plan 30 step 0: slow for the move ahead (to a stand if its exit is full)
+          const mv = c.next; if (!mv || mv.straight) continue;
+          const dist = (mv.a - c.x) * c.dir; if (dist > 40) continue;
+          const fill = fillsAt(mv.T2, mv.lane2, mv.x2, c.len, c), room = !fill;
+          if (fill && dist < 8 && c.v <= 0.3) c.why = { k: 'exit', by: fill.id };   // probes: the exit it waits on
+          mv.wait = !room && dist < 8 && c.v < 1 ? (mv.wait || 0) + dt : 0;        // waiting on a full exit: as long as his patience lasts (temper),
+          if (mv.wait > (c.passS ?? 6) && !mv.round && mv.J.end !== c.dir) { c.next = { J: mv.J, a: mv.a, straight: true }; continue; }   // then on, and turn later
+          const vt = room ? Math.min(6, c.d.v0 * 0.55) : 0;
+          c.v = Math.min(c.v, Math.sqrt(vt * vt + 2 * c.d.b * Math.max(0, dist)));
+        }
         if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
         for (const c of cars) {                                                  // plan 25 C1: a car he hit stands, shoved, then eases back into lane
           const k = c.hit; if (!k) continue;
@@ -325,7 +402,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         for (const c of cars) {                                                  // plan 22 R1: never into a box: no further out, else no further on
           if (!inBox(T, c)) continue;
           if ((c.pass || 0) !== c.pp) { c.pass = c.pp; c.passTo = c.pp; }
-          if (inBox(T, c)) { c.x = c.px; c.v = 0; }
+          if (inBox(T, c)) { c.x = c.px; c.v = 0; c.why = { k: 'box' }; }
           stats.blocked = (stats.blocked || 0) + 1;
         }
         for (const c of [...cars]) {                                             // plan 22 R3: seams, junctions, road ends
@@ -333,17 +410,19 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
           if (wrapped) {                                                         // through the window's seam: only where he can't see either side
             const a = at(T.R, c.px), b = at(T.R, c.x), da = Math.hypot(a.x - hero.x, a.z - hero.z), db = Math.hypot(b.x - hero.x, b.z - hero.z);
             if (da < SEEN || db < SEEN) { if (da < SEEN) stats.seamNear++; stats.seam++; drop(c); T.cars.splice(T.cars.indexOf(c), 1); }
-            continue;
+            c.next = undefined; continue;
           }
-          let gone = false;
-          for (const J of T.junc || []) {
-            const a = J.s - c.dir * (roads[J.other].w / 2 + 3);
-            if ((c.px - a) * c.dir >= 0 || (c.x - a) * c.dir < 0) continue;
-            if ((J.end === c.dir || tr.chance(PTURN)) && tryTurn(T, c, J)) { gone = true; break; }
-          }
-          if (gone) continue;
-          const endS = c.dir > 0 ? (T.hi >= T.R.total - 0.5 ? T.R.total : null) : (T.lo <= 0.5 ? 0 : null);
-          if (endS != null) { const room = (endS - c.x) * c.dir - c.len / 2 - 1; if (room < 9) tryUturn(T, c, room); }
+          if (c.next === undefined || stale(T, c.next)) c.next = planNext(T, c);   // plan 30 step 0: the move is chosen ahead, once
+          const mv = c.next; if (!mv || (c.x - mv.a) * c.dir < 0) continue;
+          if (mv.straight) { c.next = undefined; continue; }                       // past it: the next one
+          const sp = room.get(c.id) ?? Infinity;                                 // shared space: its way in is clear (a round at a road's end starts where it stands)
+          const along = mv.round && (T.cars.some(o => o !== c && o.dir === c.dir && +o.lane.split(':')[1] < +c.lane.split(':')[1] && Math.abs(o.x - c.x) < (o.len + c.len) / 2 + 3)   // a round from the kerb lane crosses the inner ones: none beside it,
+            || turning.some(t => t.c !== c && t.from === T && t.T2 === T && t.u < 1 && Math.abs(t.ox0 - c.x) < 20));                                                         // and one at a time at a road's end
+          if (sp > 0.3 && !along && !c.cut && roomAt(mv.T2, mv.lane2, mv.x2, c.len, c)) go(T, c, mv);   // into the box only with room on the far side
+          else if (sp <= 0.3) { c.v = 0; c.why = { k: 'space', by: space.by.get(c.id) }; }
+          else if (along) { c.v = 0; c.why = { k: 'beside' }; }
+          else { c.v = 0; const o = fillsAt(mv.T2, mv.lane2, mv.x2, c.len, c);
+            c.why = { k: 'exit', by: o?.id }; }                                      // probes: who fills the exit
         }
         for (const c of cars) if (T.cars.includes(c)) place(T, c);
       }
@@ -371,19 +450,24 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       t.pu = t.u;
       const c = t.c, vt = Math.min(6, c.d.v0 * 0.55), end = t.u >= 1;
       if (c.hit) { c.v = 0; if ((c.hit.t -= dt) <= 0) c.hit = null; }            // plan 25 C1: hit mid-turn, it stands
-      else if (end && !roomAt(t.T2, t.lane2, t.x2, c.len, c)) c.v = 0;
-      else c.v += THREE.MathUtils.clamp(vt - c.v, -3 * dt, 2 * dt);
+      else if (end && !fits(t.T2, t.lane2, t.x2, c.len, c)) { c.v = 0; c.why = { k: 'no-room' }; }
+      else {                                                                   // plan 28: brake for the room shared space leaves
+        const r = room.get(c.id) ?? Infinity, want = Math.min(vt, Math.sqrt(2 * 3 * Math.max(0, r)));
+        c.v += THREE.MathUtils.clamp(want - c.v, -6 * dt, 2 * dt); if (c.v < 0) c.v = 0;
+        if (r < Infinity) c.v = Math.min(c.v, r / dt);
+        c.why = c.v > 0.3 ? null : { k: 'space', by: space.by.get(c.id) };
+      }
       t.u = Math.min(1, t.u + c.v * dt / t.L); t.ox = t.ox0 + t.dir * t.u * t.L * 0.6;
       const [x, z] = bez(t.P, t.u), [x2, z2] = bez(t.P, Math.min(1, t.u + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.u - 0.02));
       c.m.position.set(x, 0, z); c.m.rotation.y = Math.atan2(x2 - x1, z2 - z1);
-      if (t.u >= 1 && roomAt(t.T2, t.lane2, t.x2, c.len, c)) {
+      if (t.u >= 1 && fits(t.T2, t.lane2, t.x2, c.len, c)) {
         turning.splice(turning.indexOf(t), 1);
         Object.assign(c, { dir: t.dir2, lane: t.lane2, lat: t.lat2, x: t.x2, px: t.x2, pass: 0, passTo: null, passX: null });
         t.T2.cars.push(c); place(t.T2, c);
       }
     }
     resolve();
-    stats.roads = live.size; stats.cars = carsN; stats.walkers = walkers; stats.riders = riderN; stats.turning = turning.length;
+    stats.time = time; stats.roads = live.size; stats.cars = carsN; stats.walkers = walkers; stats.riders = riderN; stats.turning = turning.length;
     // the far crowd, four times a second: every road within reach, minus the stretches the live windows draw
     farClock += dt;
     if (farClock > 0.25) {
@@ -439,6 +523,56 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const o = ea + eb - Math.abs(dx * ux + dz * uz); if (o <= 0) return 0; min = Math.min(min, o); }
     return min;
   };
+  const space = makeSpace({ reserve: true }), others = []; let vid = 0;
+  function occupied(x, z, h) {
+    const cars = [...[...live.values()].flatMap(T => T.cars), ...turning.map(t => t.c)];
+    for (const c of cars) { const m = c.m; if (!m || Math.abs(m.position.x - x) > 9 || Math.abs(m.position.z - z) > 9) continue;
+      if (_ov(x, z, h, 2.6 + 1, 1.0 + 0.5, m.position.x, m.position.z, m.rotation.y, c.len / 2, (c.wid || (c.two ? 0.8 : 1.8)) / 2)) return true; }
+    return false;
+  }
+  // plan 28: every vehicle as a shared-space agent: where it is d metres on along its own way, and whether that is in a junction
+  // plan 30 step 0: the yellow box. A car going on through a junction goes in only when the far side has room for it:
+  // its lane's next car stands clear of the box by his length and jam distance (s0), or is driving away. Else he waits
+  // at the box's edge, claiming none of it. (A turn has its own test: room in its exit, roomAt.) -> { s, by } or null
+  function boxHold(T, c, lane) {
+    const dir = c.dir; let J = null, near = 0, far = 0, best = 40;
+    for (const Q of T.junc || []) { const r = roads[Q.other].w / 2 + 1, n = Q.s - dir * r, g = (n - c.x) * dir - c.len / 2;
+      if (g > -0.3 && g < best) { best = g; J = Q; near = n; far = Q.s + dir * r; } }
+    if (!J || (c.next && !c.next.straight && c.next.J === J)) return null;
+    let o = null, od = Infinity;
+    for (const q of lane) { if (q === c) continue; const d = (q.x - c.x) * dir; if (d > 0 && d < od) { od = d; o = q; } }
+    if (!o || o.v > 1 || ((o.x - o.dir * o.len / 2) - far) * dir >= c.len + c.d.s0) return null;
+    return { s: near, by: o.id };
+  }
+  function agentsNow() {
+    const out = [];
+    for (const [k, T] of live) {
+      if (T.short) continue;
+      const jb = (T.junc || []).map(J => [J.s, roads[J.other].w / 2 + 1]), inJ = x => jb.some(([s, r]) => Math.abs(x - s) < r);
+      for (const c of T.cars) { if (!c.m) continue; const lat = c.lat + (c.pass || 0), dir = c.dir;
+        let lim = dir > 0 ? T.R.total - c.x : c.x;                         // its own plan ends where it must stand: a red light, the road's end
+        for (const q of T.stops || []) if (q.dir === dir && red(q)) { const g = (q.s - c.x) * dir - c.len / 2; if (g > -0.3) lim = Math.min(lim, Math.max(0, g)); }
+        const mv = c.next && !c.next.straight && c.next.T2 === live.get(c.next.T2.k) ? c.next : null, da = mv ? Math.max(0, (mv.a - c.x) * dir) : Infinity;
+        if (mv) mv.cv ||= curveOf(T, c, mv);                                 // plan 30 step 0: its way through the box, claimed ahead
+        c.cut = !!mv && !roomAt(mv.T2, mv.lane2, mv.x2, c.len, c);
+        if (c.cut) lim = Math.min(lim, da);   // its exit is full: it will stand at its turn, so it claims no box (and its room says nothing of the way across: it goes a tick later, on a room that does)
+        if (c.bh) lim = Math.min(lim, Math.max(0, (c.bh.s - c.x) * dir - c.len / 2));   // the far side is full: he stands at the box's edge
+        out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, group: `${k}|${c.lane}`,
+          at: d => {
+            if (d >= da && da < lim) { const u = (d - da) / mv.cv.L;
+              if (u <= 1) { const P = mv.cv.P, [x, z] = bez(P, u), [xa, za] = bez(P, Math.min(1, u + 0.02)), [xb, zb] = bez(P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // at its turn, not yet in: the way across is reserved against it
+              const T2 = mv.T2, x = Math.min(T2.R.total, Math.max(0, mv.x2 + mv.dir2 * (u - 1) * mv.cv.L)), p = wpos(T2, x, mv.lat2); return { x: p.x, z: p.z, h: Math.atan2(p.tx * mv.dir2, p.tz * mv.dir2), box: false }; }
+            const held = d >= lim, x = c.x + dir * Math.min(d, lim), p = wpos(T, x, lat); return { x: p.x, z: p.z, h: Math.atan2(p.tx * dir, p.tz * dir), box: !held && inJ(x) }; } }); }
+    }
+    for (const t of turning) { const c = t.c; if (!c.m) continue;
+      out.push({ id: c.id, v: c.v, want: Math.min(6, c.d.v0 * 0.55), acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0,
+        group: t.u < 0.5 ? `${t.from.k}|${t.lane}` : undefined,                // still leaving its lane: the lane behind follows it (the lane's own hold), as one line
+        at: d => { const u = t.u + d / t.L;
+          if (u <= 1) { const [x, z] = bez(t.P, u), [xa, za] = bez(t.P, Math.min(1, u + 0.02)), [xb, zb] = bez(t.P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // just set off (u 0): still at the line, so two let go at once are ordered with the way reserved
+          const T2 = t.T2, x = Math.min(T2.R.total, Math.max(0, t.x2 + t.dir2 * (u - 1) * t.L)), p = wpos(T2, x, t.lat2); return { x: p.x, z: p.z, h: Math.atan2(p.tx * t.dir2, p.tz * t.dir2), box: false }; } });
+    }
+    return out;
+  }
   function resolve() {
     const all = [];
     for (const T of live.values()) for (const c of T.cars) if (c.m) all.push({ c, T });
@@ -448,11 +582,12 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (v.t) { const t = v.t; if (t.pu == null || t.pu === t.u) return null; const [x, z] = bez(t.P, t.pu), [x2, z2] = bez(t.P, Math.min(1, t.pu + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.pu - 0.02)); return [x, z, Math.atan2(x2 - x1, z2 - z1)]; }
       if (c.pt !== time || c.px == null || (c.px === c.x && (c.pp || 0) === (c.pass || 0)) || Math.abs(c.x - c.px) > 20) return null;
       const p = at(v.T.R, c.px), lat = c.lat + (c.pp || 0); return [p.x - p.tz * lat, p.z + p.tx * lat, Math.atan2(p.tx * c.dir, p.tz * c.dir)]; };
-    const back = v => { const c = v.c; c.v = 0;
+    const back = (v, w2, o2) => { const c = v.c; c.v = 0;
       if (v.t) { const t = v.t; t.u = t.pu; const [x, z] = bez(t.P, t.u), [x2, z2] = bez(t.P, Math.min(1, t.u + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.u - 0.02)); c.m.position.set(x, 0, z); c.m.rotation.y = Math.atan2(x2 - x1, z2 - z1); }
       else { c.x = c.px; c.pass = c.pp || 0; if ((c.passTo ?? null) !== null) c.passTo = c.pass; place(v.T, c); }
       c.m.updateMatrixWorld(true); if (c.rider) poseRider(c);                // the rider's hands and feet follow the step back this frame
-      stats.gaveWay = (stats.gaveWay || 0) + 1; };
+      stats.gaveWay = (stats.gaveWay || 0) + 1; c.why = { k: 'gave-way', by: w2.c.id }; };
+    const hold = (v, w2, o2) => { if (v.c.v > 0) { v.c.v = 0; stats.held = (stats.held || 0) + 1; } v.c.why = { k: 'touch', by: w2.c.id }; };
     for (let round = 0; round < 3; round++) {
       let any = false;
       for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
@@ -460,12 +595,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         if (Math.abs(A[0] - B[0]) > 9 || Math.abs(A[1] - B[1]) > 9) continue;
         const o = _ov(...A, ...B); if (!o) continue;
         const fa = Math.sin(A[2]) * (B[0] - A[0]) + Math.cos(A[2]) * (B[1] - A[1]), fb = Math.sin(B[2]) * (A[0] - B[0]) + Math.cos(B[2]) * (A[1] - B[1]);
-        const order = (a.t && !b.t) ? [a, b] : (b.t && !a.t) ? [b, a] : fa >= fb ? [a, b] : [b, a];   // a turning car gives way to the lane; else the one behind
-        for (const v of order) {                                                     // the first that can step back does; the other goes on
-          const q = prev(v); if (!q) continue;
-          const w = v === a ? B : A, P = box(v); if (_ov(q[0], q[1], q[2], P[3], P[4], ...w) >= o) continue;
-          back(v); any = true; break;
-        }
+        const [v, w] = fa >= fb ? [a, b] : [b, a];                                  // the one with the other in front of it waits;
+        const q = prev(v), P = box(v), W = v === a ? B : A;                         // the one in front drives on, away from it
+        if (q && _ov(q[0], q[1], q[2], P[3], P[4], ...W) < o) back(v, w, o); else hold(v, w, o);
+        any = true;
       }
       if (!any) break;
     }
@@ -536,5 +669,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const s0 = childSeed(world, 'proto' + kind) >>> 0, seed = s0 - (s0 % VARS) + +v, made = makeCar(seed, kind);
       made.two = TWO.includes(kind); made.kind = kind; made.key = key; proto.set(key, made); }
     return 1 - todo.length / ALL; };
-  return { prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown };
+  return { prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
 }
