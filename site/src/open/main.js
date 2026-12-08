@@ -72,6 +72,7 @@ import { makeUseWorld, registerUse } from './useworld.js';
 import { makeErrands } from './errands.js';
 import { dent, lampOut, crack, makeSmoke } from './damage.js';
 import { throwBody, placeBody } from './thrown.js';
+import { makeGroundPose } from './ground.js';
 import { horizonData, makeHorizon } from '../world/horizon.js';
 import { makePlantInstancer } from '../world/plantinst.js';
 
@@ -591,6 +592,7 @@ function hurtRide(L0, nx, nz, close, o) {
 // plan 25 C6: thrown. One kit for every thrown body (him, a town rider): the floor under a point (a kerb's top, a step),
 // a wall it stops against (the street's boxes and the box world, body high), and whether a lying body point is clear
 const _fo = new THREE.Vector3(), _p3 = { x: 0, y: 0, z: 0 };
+const groundPose = makeGroundPose(THREE, (x, z, from) => KN.floorAt(x, z, from), RIDE_CLEAR);   // plan 25 C7: wheels on kerbs and pavements too
 const FALLKIT = {
   floorAt: (x, z, from) => KN.floorAt(x, z, from),
   wall: (x, z, y, r, out, y1) => { _fo.set(x, 0, z); let hit = collide(_fo, r, solidsNear(x, z)); out.x = _fo.x - x; out.z = _fo.z - z;
@@ -1099,11 +1101,11 @@ function driveStep(dt) {
   }
   // the sea stops wheels
   if (groundAt(WORLD, p.x, p.z) < SEA_Y + 0.05) { p.copy(g.position); ride.v = 0; }
-  p.y = groundAt(WORLD, p.x, p.z);
-  g.position.lerp(p, 1); g.position.y += (p.y - g.position.y) * Math.min(1, dt * 12);
+  g.position.x = p.x; g.position.z = p.z;
   g.rotation.y = ride.h;
-  const lean = THREE.MathUtils.clamp(-ride.steer * ride.v * 0.09 * L0.lean, -0.5, 0.5);
-  g.rotation.z += (lean - g.rotation.z) * Math.min(1, dt * 5);
+  groundPose.step(L0, ride, dt);                       // plan 25 C7: height, pitch and roll from the wheels (ground.js)
+  if (L0.ride !== 'car') { const lean = THREE.MathUtils.clamp(-ride.steer * ride.v * 0.09 * L0.lean, -0.5, 0.5);
+    g.rotation.z += (lean - g.rotation.z) * Math.min(1, dt * 5); }
   for (const w of L0.wheels) w.m.rotation.x += ride.v / w.R * dt;
   for (const s of L0.steer) s.rotation.y = ride.steer;
   if (L0.wheelMesh) L0.wheelMesh.rotation.z = -ride.steer * 2.5;
@@ -2181,7 +2183,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

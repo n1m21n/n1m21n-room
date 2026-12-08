@@ -155,6 +155,25 @@ contact 125/0, damage 52/0, use-verbs 76/0, climb 22/0, seats 128/0, riders 5/0,
 stairs 61/1: `flight-steep:walk:feet` fails the same on the C5 code (not C6).
 Still open in C6: dents on two-wheelers; part C skips town riders with no clear 9 m run to their side (a warn).
 
+Done: C7 (ground, `src/open/ground.js`). A ride stands on its wheels. Each wheel's contact follows the floor under it
+(the ground, or a pavement's, kerb's or ramp's top no more than 28 cm over the wheel: the same rule the ride's walls
+use) on a stiff spring, so a kerb is a bump of about a tenth of a second. The frame takes the plane through the
+contacts: pitch on a slope or across a kerb, roll with one side up. A car's body then pitches and rolls on soft springs
+(about 1.4 Hz, a little under critical) from what it feels: 0.35 degrees of nose-down a m/s² of braking, up under the
+throttle, to the outside in a corner, 2.6 and 2.9 degrees at most. Last, each wheel is put back on its own floor (12 cm
+of travel), so the body moves and the tyres stay put. Two-wheelers take the ground pitch; their roll stays the lean.
+Before this a car or bike driven onto a pavement sat at road height, 15 cm into it: in the spiral town the ground is
+flat and the pavements are boxes.
+
+Gate: `play/drive-feel.mjs`, his sedan on a clear flat run near spawn, every wheel and body vertex read in the world:
+level at rest with the wheels on the road (0.3 cm, the tyre's polygon), launch squat 1.2 degrees, brake dive 2.8 and a
+0.2 degree rebound, level 2 s after, 3.3 degrees of roll to the outside at 13.5 m/s, the wheels within 0.3 cm through
+all of it. Parked along a kerb (read from the box world): roll 5.45 degrees against the 5.47 the floors under the
+wheels say; across it, nose up 3.22 against 3.22; every wheel within 0.2 cm of its own floor, the body clear. 2 µs a
+pose step. Stills `brake-dive.png`, `corner-roll.png`, `kerb.png` in `play/drive-feel`.
+Still open in C7: no sloped road in the spiral town to test pitch on (a warn; the plane is the same one the kerb tests);
+traffic cars keep the old flat pose.
+
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
 - Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.
