@@ -11,7 +11,7 @@ import { itemBox } from './footprint.js';
 import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 
-const Y = 0.15;                                                              // sidewalk top
+const Y = 0.15, BODY_R = 0.25, _bb = new THREE.Box3();                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
@@ -107,6 +107,52 @@ export function spawnPeople(st, base, opts = {}) {
   // Plan 10 A4: people the camera can't see (lod 2, set by the open world) keep walking but strike no poses; far ones
   // (lod 1, past 18 m) pose every other frame. Poses are set from absolute phases, so a skipped frame just holds the last
   let tick = 0;
+  // plan 25 C2: a knock. vx, vz: the speed it took (m/s, the street's plan); band: brush / bump / hit / crash; fx, fz:
+  // where it came from. A brush is a look and a step; a bump a stagger, arms out; a hit or a crash puts them down, they
+  // lie a moment and get up. They never end inside a thing: the push stops at it.
+  function bump(n, vx, vz, band, fx, fz) {
+    if (n.kind === 'sit') return;
+    if (n.bump && (n.bump.band === 'hit' || n.bump.band === 'crash') && band !== 'crash') return;   // already down
+    if (n.kind !== 'walk' && !n.home) n.home = { x: n.p.g.position.x, z: n.p.g.position.z, ry: n.p.g.rotation.y };
+    n.bump = { t: 0, vx, vz, v0: Math.hypot(vx, vz), band, fx, fz, ry0: n.p.g.rotation.y, T: { brush: 0.7, bump: 1.4, hit: 4.2, crash: 7 }[band] };
+    n.look = { t: 2, o: { x: fx, z: fz } };
+  }
+  const rel = (g, x, z, ry) => { const a = Math.atan2(x - g.position.x, z - g.position.z) - ry; return Math.atan2(Math.sin(a), Math.cos(a)); };
+  function stagger(n, q, dt) {
+    const B = n.bump, pos = q.g.position, k = Math.exp(-5 * dt), px = pos.x, pz = pos.z; B.t += dt;
+    pos.x += B.vx * dt; pos.z += B.vz * dt; B.vx *= k; B.vz *= k;
+    if (boxes.some(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15)) { pos.x = px; pos.z = pz; B.vx = B.vz = 0; }
+    if (n.kind === 'walk' && n.state === 'walk') {                         // kept on the walk; the lane follows where they ended
+      const lo = st.road < 6 ? 0.4 : n.z0; pos.z = n.side * THREE.MathUtils.clamp(pos.z * n.side, lo, n.z1);
+      n.off = pos.z - n.side * (n.z0 + (n.z1 - n.z0) * n.lane);
+    }
+    const look = rel(q.g, B.fx, B.fz, q.g.rotation.y);
+    if (B.band === 'brush' || B.band === 'bump') {
+      const a = Math.sin(Math.min(1, B.t / B.T) * Math.PI), sp = Math.hypot(B.vx, B.vz);
+      n.ph += dt * (2.4 + sp * 3); q.walk(n.ph, Math.min(1, sp * 1.5));
+      if (B.band === 'bump') { q.set('upperarmL', 0.25 * a, 0, 0.95 * a); q.set('upperarmR', 0.25 * a, 0, -0.95 * a); q.set('forearmL', 0.3 * a); q.set('forearmR', 0.3 * a); q.more('spine', -0.15 * a); }
+      q.set('head', 0.05, THREE.MathUtils.clamp(look, -1.1, 1.1));
+    } else {                                                               // down: fall with the push, lie, get up
+      if (B.t === dt || B.dir == null) {
+        const f = [Math.sin(B.ry0), Math.cos(B.ry0)], push = Math.atan2(B.vx, B.vz), fwd = f[0] * B.vx + f[1] * B.vz > 0;
+        B.dir = fwd ? 1 : -1; B.ry = fwd ? push : push + Math.PI; q.g.rotation.order = 'YXZ';
+      }
+      const fall = 0.35, lie = B.T - 1.6, up = B.T;
+      const x = B.t < fall ? (B.t / fall) ** 2 : B.t < lie ? 1 : Math.max(0, 1 - (B.t - lie) / (up - lie)) ** 0.6;
+      q.g.rotation.y = B.ry; q.g.rotation.x = B.dir * x * Math.PI / 2;
+      q.idle(n.t); q.set('upperarmL', 0.3 * x, 0, 1.2 * x); q.set('upperarmR', 0.3 * x, 0, -1.2 * x); q.set('thighL', 0.3 * x); q.set('shinR', -0.6 * x);
+      if (B.drop == null && B.t >= fall) {                                 // flat: how far the body reaches under the feet, once
+        q.g.updateMatrixWorld(true); _bb.setFromObject(q.g); B.drop = Math.max(0, q.g.matrixWorld.elements[13] - _bb.min.y);
+      }
+      n.lift = x * (B.drop ?? 0.15);
+    }
+    if (B.t >= B.T) {
+      n.bump = null; n.lift = 0; q.g.rotation.x = 0;
+      if (n.kind === 'walk') q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2; else if (!n.home) q.g.rotation.y = B.ry0;
+      return false;
+    }
+    return true;
+  }
   const NOPOSE = { blink() {}, idle() {}, set() {}, more() {}, walk() {}, sit() {} };
   const still = p => p.still ??= Object.assign(Object.create(p), NOPOSE);
   function step(dt, ctx) {
@@ -114,6 +160,12 @@ export function spawnPeople(st, base, opts = {}) {
     const phase = ctx.phase || 'none', W = walkersOf(); tick++;
     for (const n of [...P]) {
       const lod = n.p.g.userData.lod || 0, q = lod >= 2 || (lod === 1 && (tick + (n.seed | 0)) & 1) ? still(n.p) : n.p; n.t += dt; q.blink(dt);
+      if (n.bump && stagger(n, n.p, dt)) continue;                         // plan 25 C2: knocked by him (or a car, C3)
+      if (n.home && n.kind !== 'walk' && !n.bump) {                        // pushed off their spot: back to it at a walk
+        const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
+        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; }
+        else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += dt * 3.5; q.walk(n.ph, 0.5); continue; }
+      }
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
         q.idle(n.t, n.pose ??= q.pose === 'phone' ? 'hang' : q.pose); const talk = Math.max(0, Math.sin(n.t * 0.5 + n.ph)) ** 3;
         if (talk > 0.02 || n.pose === 'hang') { q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9); }   // a talker's hand leaves their hold
@@ -156,6 +208,8 @@ export function spawnPeople(st, base, opts = {}) {
       if (n.pass && !(n.pass.state === 'walk' && (n.pass.p.g.position.x - pos.x) * n.dir > -0.6 && Math.abs(n.pass.p.g.position.x - pos.x) < 2.4)) n.pass = null;
       for (const o of W) if (o.state === 'wait' && o.side === n.side && (o.p.g.position.x - pos.x) * n.dir > -0.5 && Math.abs(o.p.g.position.x - pos.x) < 1.4 && Math.abs(o.p.g.position.z - pos.z) < 0.6) want += (pos.z >= o.p.g.position.z ? 1 : -1) * 0.6;   // round those waiting at the kerb
       for (const o of W) if (o !== n && o.state === 'walk' && o.side === n.side && o.dir !== n.dir && (o.p.g.position.x - pos.x) * n.dir > -0.6 && Math.abs(o.p.g.position.x - pos.x) < 2 && (n.pass === o || Math.abs(o.p.g.position.z - pos.z) < 0.6)) { n.pass ??= o; want += n.dir * n.side * 0.7; }
+      const hero = ctx.hero;                                               // plan 25 C2: walkers see him and step round him
+      if (hero && (hero.x - pos.x) * n.dir > -0.4 && Math.abs(hero.x - pos.x) < 2.4 && Math.abs(hero.z - pos.z) < 0.75) want += (pos.z >= hero.z ? 1 : -1) * 0.8;
       if (n.slipT > 0) n.slipT -= dt; else n.off += (want - n.off) * Math.min(1, dt * 2);   // mid-sidestep round a thing: hold the line
       let v = n.speed;                                                    // plan 10 C3: caught up with someone slower: fall in behind
       for (const o of W) if (o !== n && o.state === 'walk' && o.dir === n.dir && o.side === n.side) { const d = (o.p.g.position.x - pos.x) * n.dir; if (d > 0 && d < 1.1 && Math.abs(o.p.g.position.z - pos.z) < 0.5) v = Math.min(v, o.speed * (d < 0.6 ? 0.5 : 0.95)); }
@@ -189,7 +243,13 @@ export function spawnPeople(st, base, opts = {}) {
       // the one held longest turns back)
       let yielded = false;
       if (!b) for (const o of W) { if (o === n || (o.state !== 'walk' && o.state !== 'wait')) continue; const q = o.p.g.position, d = Math.hypot(pos.x - q.x, pos.z - q.z);
-        if (d < 0.45 && d < Math.hypot(px - q.x, pz - q.z)) { pos.x = px; pos.z = pz; yielded = true; break; } }
+        if (d < 2 * BODY_R + 0.02 && d < Math.hypot(px - q.x, pz - q.z)) {
+          pos.x = px; pos.z = pz; yielded = true;
+          if (n.touch !== o) { n.touch = o; n.look = { t: 1.2, o }; const close = Math.abs(n.dir * v - (o.state === 'walk' ? o.dir * o.speed : 0)); ctx.contact?.(n, o, close); }
+          break; } }
+      if (!b && !yielded && hero) { const d = Math.hypot(pos.x - hero.x, pos.z - hero.z);
+        if (d < BODY_R + 0.32 && d < Math.hypot(px - hero.x, pz - hero.z)) { pos.x = px; pos.z = pz; yielded = true; n.look = { t: 1.2, o: hero }; } }
+      if (!yielded) n.touch = null;
       n.yieldT = yielded ? (n.yieldT || 0) + dt : 0;
       if (n.yieldT > 1.5 + (n.seed % 7) * 0.1) { n.dir = -n.dir; n.yieldT = 0; }   // staggered, so two face to face don't both turn
       if (st.x1 != null && pos.x > st.x1 - 0.8) { n.dir = -1; pos.x = st.x1 - 0.8; }   // a street that stops: turn round
@@ -200,6 +260,7 @@ export function spawnPeople(st, base, opts = {}) {
       }
       n.ph += dt * (2.4 + v * 1.6);
       q.walk(n.ph, Math.min(1, v / 1.1));
+      if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
@@ -207,5 +268,5 @@ export function spawnPeople(st, base, opts = {}) {
   update(0);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, onRoad, grow, get pending() { return queue.length; }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) };
+  return { group: g, people: P, update, add, onRoad, grow, bump, get pending() { return queue.length; }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) };
 }

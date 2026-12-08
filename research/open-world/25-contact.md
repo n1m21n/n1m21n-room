@@ -55,6 +55,18 @@ The pair only changes three things:
 
 Two people are the same resolver with person masses: a brush at a walk, a bump at a run, a shove when he means it.
 
+People give, so two people use their own band scale (`contact.js bandPeople`), on the same closing speed:
+
+| Band | Two people | What the one knocked does |
+|---|---|---|
+| brush | < 3 m/s (he walks into someone) | looks at him, takes the push (about 15 cm), walks on |
+| bump | 3–7 m/s (he runs into someone) | staggers 0.4–0.5 m, arms out, then walks on |
+| hit | 7–12 m/s | goes down with the push, lies about 2.6 s, gets up |
+| crash | > 12 m/s | down, lies about 5 s, gets up (C3 cars bring these) |
+
+Bodies: him a 0.3 m capsule, a walker 0.25 m. Walkers see him on the walk and step round him as they do an oncoming
+walker, and keep 0.5 m from each other.
+
 ## 3 · Blocks (gate first, as in plans 23 and 24)
 
 | Block | Work | Gate |
@@ -68,6 +80,9 @@ Two people are the same resolver with person masses: a brush at a walk, a bump a
 | C7 Ground | Car pitch and roll on slopes and kerbs, suspension squat and dive (plan 24 V4 feel rides on this). | `drive-feel.mjs` |
 
 Order: C1, C2, C3, C4, C5, C6, C7. C1 first: the car going through traffic is the loudest miss.
+
+Done: C1 (2ef03b4), C2 (people: him and every walker, `play/contact.mjs` person checks, 61/0 five runs in a row).
+Still open in C2: the crowd reaction (witnesses look, a word) rides on M3; stills of a stagger at street level.
 
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.

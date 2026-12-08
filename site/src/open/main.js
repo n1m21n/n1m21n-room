@@ -15,7 +15,7 @@ import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
-import { massOf, band as bandOf, impulse1D } from './contact.js';
+import { massOf, band as bandOf, bandPeople, impulse1D } from './contact.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
@@ -1317,6 +1317,31 @@ function travStep(dt) {
   return { moving: false, run: false };
 }
 const _push3 = { x: 0, y: 0, z: 0 }, _hF = new THREE.Vector3(), _hG = new THREE.Vector3();
+// plan 25 C2: he and a person on the street (two capsules, his 0.3 m and their 0.25 m). He is pushed out to touching;
+// a closing step is one 1-D impulse by mass (70 kg each), the band from the people's scale: they take a brush (a look,
+// a step), a bump (a stagger, arms out) or go down; he loses what the impulse takes. One knock per person per 0.8 s.
+const _met = new WeakMap();
+function personContact(p, dirVec) {
+  if (!townLife || inside || H.swim || ride) return;
+  const hvx = dirVec.x * H.speed, hvz = dirVec.z * H.speed, now = performance.now() / 1000;
+  for (const b of townLife.people(p.x, p.z, 1.2)) {
+    const R = BODY_R + b.r, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz);
+    if (d >= R) continue;
+    const nx = d > 1e-6 ? dx / d : -dirVec.x, nz = d > 1e-6 ? dz / d : -dirVec.z;   // from them to him
+    const ox = p.x, oz = p.z; p.x = b.x + nx * R; p.z = b.z + nz * R;
+    if (!bodyFree(S3, p.x, p.z, H.pos.y)) { p.x = H.pos.x; p.z = H.pos.z; }       // nowhere to slide: he stays where he was
+    if (!bodyFree(S3, p.x, p.z, H.pos.y)) { p.x = ox; p.z = oz; }
+    const v1 = -(hvx * nx + hvz * nz), v2 = -(b.vx * nx + b.vz * nz), close = v1 - v2;   // along him -> them
+    if (close < 0.2 || b.down || now - (_met.get(b.n) || -9) < 0.8) continue;
+    _met.set(b.n, now);
+    const [a1, a2] = impulse1D(70, v1, 70, v2, 0.2), bd = bandPeople(close);
+    H.speed = Math.max(0, H.speed - Math.max(0, v1 - a1));
+    townLife.shove(b, -nx * (a2 - v2), -nz * (a2 - v2), bd, H.pos.x, H.pos.z);
+    contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: 70, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
+    if (contactLog.length > 50) contactLog.shift();
+    if (bd !== 'brush') audio.fx('bump');
+  }
+}
 function walkStep(dt) {
   if (H.trav) return travStep(dt);
   const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
@@ -1356,6 +1381,7 @@ function walkStep(dt) {
     if (bodyPush(S3, p, H.pos.y) && bodyFree(S3, lx, lz, H.pos.y)) { p.x = lx; p.z = lz; break; }
     lx = p.x; lz = p.z;
   }
+  if (!placed && BUG !== 'wall') personContact(p, dirVec);   // plan 25 C2: the people on the street are bodies too
   if (!inside && !H.swim) {                             // no walking up ground steeper than 45 degrees
     const g0 = groundAt(WORLD, H.pos.x, H.pos.z), g1 = groundAt(WORLD, p.x, p.z);
     if (g1 > g0 + 0.05) {

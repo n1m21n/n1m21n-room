@@ -14,6 +14,10 @@ export const massOf = kind => MASS[kind] ?? 1250;
 // the band by closing speed (m/s): brush, bump, hit, crash (plan 25 §2)
 export const BANDS = [['brush', 1], ['bump', 4], ['hit', 10], ['crash', Infinity]];
 export const band = v => BANDS.find(([, top]) => v < top)[0];
+// two people (plan 25 C2): bodies give, so the bands sit higher: a walk into someone is a brush (under 3 m/s), a run
+// a bump (3-7), a sprint into someone running at you, or a shove, puts one down (7-12), past that a crash
+export const PEOPLE = [['brush', 3], ['bump', 7], ['hit', 12], ['crash', Infinity]];
+export const bandPeople = v => PEOPLE.find(([, top]) => v < top)[0];
 
 // two bodies along one normal (1-D): velocities along it before (v1, v2: positive = toward +normal), masses, restitution.
 // Returns the velocities along the normal after; momentum is kept, the closing speed comes back times e.
