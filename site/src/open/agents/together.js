@@ -30,7 +30,7 @@ export const STALL = { kgPerDay: 60 };
 // who sells to the public (by trade)
 // how finely a worker can cut their day: in half hours
 const DAY_STEP = 0.5;
-const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
+export const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
 const adult = T => p => isHere(p) && T.year - p.born >= 15;

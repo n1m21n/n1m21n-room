@@ -21,23 +21,27 @@ function walker(st, seed, i, r, look = null) {
 // the house fronts of a street (a lane house stands back behind its yard), and a stool carried out to one, facing the road
 function doorsOf(st) {
   const plot = new Map((st.plots || []).map(p => [p.key, p]));
-  return (st.lots || []).map(l => ({ x: l.x, w: l.w, zf: l.zf ?? (l.side === 'N' ? -1 : 1) * (st.front + (l.use === 'shop' ? 0 : plot.get(l.plot)?.setback || 0)) })).sort((a, b) => a.x - b.x);
+  return (st.lots || []).map(l => ({ x: l.x, w: l.w, shop: l.use === 'shop', zf: l.zf ?? (l.side === 'N' ? -1 : 1) * (st.front + (l.use === 'shop' ? 0 : plot.get(l.plot)?.setback || 0)) })).sort((a, b) => a.x - b.x);
 }
+// a seller with no stall free sells off the ground: a cloth spread at a shop front, wares heaped on it, they sit behind
+const CLOTH = new THREE.PlaneGeometry(1.1, 0.75).rotateX(-Math.PI / 2), HEAP = new THREE.ConeGeometry(0.13, 0.12, 8);
+function matAt(l, r) { return { ...stoolAt(l, r), kind: 'sit', stool: null, mat: r.pick(['#B8322A', '#2B5FA8', '#D9A21B', '#6B3E8E']), perch: 0.12 }; }
 function stoolAt(l, r) {
   const s = Math.sign(l.zf) || 1;
   return { kind: 'sit', stool: r.pick(['#C8203A', '#2E9E5B', '#2E3BDB', '#E8E4D8']), x: l.x + r.range(-0.3 * l.w, 0.3 * l.w), z: l.zf - s * r.range(0.45, 0.7), ry: s > 0 ? Math.PI : 0, perch: 0.42 };
 }
+const STAY = new Set(['sitting out', 'selling', 'buying']);   // acts that keep a person at one spot (day.js)
 export function planPeople(st, opts = {}) {
   const r = rng(childSeed(st.seed, 'people')), out = [], town = !!opts.who, seats = [];
   // on the town's streets the seats are not filled by chance: they hold the townspeople sitting out now (day.js, those
   // who chose to rest), the rest of the roster walks
-  if (town) opts.who.filter(w => w.act !== 'sitting out').forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
+  if (town) opts.who.filter(w => !STAY.has(w.act)).forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
   else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'gali' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
   for (const it of st.items) {
-    if (it.id === 'stall' && r.chance(0.8)) {                               // a seller behind, sometimes a shopper in front
+    if (it.id === 'stall' && (town || r.chance(0.8))) {                  // in town every stall is a spot; only today's sellers fill it                               // a seller behind, sometimes a shopper in front
       const s = Math.sign(it.z);                                            // the cart's front faces the road
-      out.push({ kind: 'sell', seed: childSeed(it.seed, 'seller'), x: it.x, z: it.z + s * 0.85, ry: s > 0 ? Math.PI : 0 });
-      if (r.chance(0.6)) out.push({ kind: 'shop', seed: childSeed(it.seed, 'shopper'), x: it.x + r.range(-0.6, 0.6), z: it.z - s * 0.95, ry: s > 0 ? 0 : Math.PI });
+      out.push({ kind: 'sell', stall: it.seed, seed: childSeed(it.seed, 'seller'), x: it.x, z: it.z + s * 0.85, ry: s > 0 ? Math.PI : 0 });
+      if (town || r.chance(0.6)) out.push({ kind: 'shop', stall: it.seed, seed: childSeed(it.seed, 'shopper'), x: it.x + r.range(-0.6, 0.6), z: it.z - s * 0.95, ry: s > 0 ? 0 : Math.PI });
     }
     if (it.id === 'chai') {                                               // the adda: the chaiwala, people on the stools and the bench, a knot standing
       const s = Math.sign(it.z), W = (lx, lz) => ({ x: it.x - s * lx, z: it.z - s * lz });   // the cart's frame: lz > 0 toward the lane
@@ -71,7 +75,16 @@ export function planPeople(st, opts = {}) {
     const doors = doorsOf(st), sr = r.child('stools'), door = k => stoolAt(doors[Math.floor(((k + 0.5) * doors.length) / Math.max(1, sitting.length - spots.length))], sr);
     sitting.forEach((w, i) => { const d = spots[i] || (doors.length ? door(i - spots.length) : null), me = { seed: w.seed, fem: w.fem, age: w.age, pid: w.pid };
       kept.push(d ? { ...d, ...me } : walker(st, w.seed, i, r, w)); });
-    return kept;
+    // the bazaar: a stall is worked only by a townsperson who chose to sell today, a shopper's place only by one out buying;
+    // a stall with nobody selling stays empty, and past the spots the rest walk the street
+    const fill = (kind, act) => { const sp = kept.filter(d => d.kind === kind && (kind !== 'shop' || staffed.has(d.stall))), who = opts.who.filter(w => w.act === act);
+      sp.forEach((d, i) => { if (who[i]) Object.assign(d, { seed: who[i].seed, fem: who[i].fem, age: who[i].age, pid: who[i].pid }); else d.empty = true; });
+      who.slice(sp.length).forEach((w, i) => kept.push({ ...walker(st, w.seed, i, r, w), act })); };
+    const staffed = new Set();                                           // a buyer stands only at a stall someone is selling from
+    fill('sell', 'selling'); kept.forEach(d => { if (d.kind === 'sell' && !d.empty) staffed.add(d.stall); }); kept.forEach(d => { if (d.kind === 'shop' && !staffed.has(d.stall)) d.empty = true; }); fill('shop', 'buying');
+    const over = kept.filter(d => d.kind === 'walk' && d.act === 'selling'), fronts = doors.filter(l => l.shop).length ? doors.filter(l => l.shop) : doors, mr = r.child('mats');
+    if (fronts.length) over.forEach((d, i) => kept.splice(kept.indexOf(d), 1, { ...matAt(fronts[Math.floor(((i + 0.5) * fronts.length) / over.length)], mr), seed: d.seed, fem: d.fem, age: d.age, pid: d.pid }));
+    return kept.filter(d => !d.empty);
   }
   return out;
 }
@@ -91,7 +104,13 @@ export function spawnPeople(st, base, opts = {}) {
     if (d.kind === 'walk') for (let k = 0; k < 24 && (blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4) || all.some(b => Math.abs(d.x - b.x) < b.hx + 0.2 && Math.abs(d.z - b.z) < b.hz + 0.2)); k++) d.x += 0.8;   // never start inside a stall / bench / a parked bike (plan 22 R1)
     p.g.position.set(d.x, Y, d.z); g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
-    if (d.stool && !p.g.userData.stool) {                                  // the stool they brought out goes when they go
+    if (d.mat && !p.g.userData.stool) {                                    // the cloth and the wares on it, in front of them
+      const m = new THREE.Group(), hr = rng(childSeed(d.seed, 'wares')), cloth = new THREE.Mesh(CLOTH, new THREE.MeshStandardMaterial({ color: d.mat, roughness: 0.9 }));
+      cloth.position.set(0, 0.155 - Y, 0.6); m.add(cloth);
+      for (let k = 0; k < 4; k++) { const h = new THREE.Mesh(HEAP, new THREE.MeshStandardMaterial({ color: hr.pick(['#C0392B', '#E67E22', '#7DA634', '#F1C40F', '#8E5A2B']), roughness: 0.8 })); h.position.set(-0.4 + k * 0.27, 0.215 - Y, 0.6 + hr.range(-0.15, 0.15)); m.add(h); }
+      p.g.add(m); p.g.userData.stool = m;
+    }
+    else if (d.stool && !p.g.userData.stool) {                                  // the stool they brought out goes when they go
       const s = new THREE.Mesh(STOOL, new THREE.MeshStandardMaterial({ color: d.stool, roughness: 0.6 })); s.position.y = 0.21 - Y + 0.15; p.g.add(s); p.g.userData.stool = s;
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }

@@ -9,7 +9,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, hoursOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, hoursOn, SELLS } from '../open/agents/together.js';
 import { schoolSpans } from '../world/events.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
@@ -22,6 +22,13 @@ export const DAY = {
 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
+// the market: the street whose shops face the bazaar (town map sites marked market); the nearest one to a home
+const marketOf = (T, home) => {
+  T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
+  if (!T._markets.length) return null;
+  const d = c => (home ? Math.hypot(c[0] - home[0], c[1] - home[1]) : 0);
+  return T._markets.reduce((b, c) => (d(c) < d(b) ? c : b));
+};
 
 // the season: 0 cold .. 1 warm, a smooth year with its peak in mid July (the town's coast; weather refines it)
 export const warmth = day => 0.5 - 0.5 * Math.cos(((day % 365) - 15) / 365 * 2 * Math.PI);
@@ -67,7 +74,9 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   if (T._days.size > 4000) T._days.clear();
   const r = rng(childSeed(T.seed, `day/${p.id}/${day}`)), a = ageOf(T, p), h = householdOf(T, p), t = p.traits;
   const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = h ? chunkOfKey(h.home) : null;
-  const site = p.biz != null ? T.biz[p.biz] : null, work = site?.site ? chunkOfKey(site.site) : null;
+  const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, home);
+  const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the bazaar
+  const work = site?.site ? chunkOfKey(site.site) : stall;
   const out = [], add = (t0, t1, act, where, chunk = null) => { if (t1 > t0) out.push({ t0, t1, act, where, chunk }); };
   const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
@@ -92,19 +101,19 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     const s = 7 + r.range(0, 1.5); at(s - 0.25, 'home', 'home'); street(0.25, 'to the shop', home);
     at(20.5 + r.range(-1, 0.5), 'keeping shop', 'work', work); street(0.25, 'home', home);
   } else if (arch === 'night shift' && works) {
-    at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); at(now + 0.4, 'shopping', 'shop'); street(0.3, 'errand'); }
+    at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); street(0.4, 'buying', market || home); street(0.3, 'errand'); }
     street(DAY.commute, 'to the night shift'); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - DAY.commute, 'home', 'home'); street(DAY.commute, 'to work', work || home);
-    at(s + len, 'work', 'work', work); street(DAY.commute, 'from work', work || home);
+    if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(DAY.commute, 'from work', work || home);
     if (len < DAY.workLen[0] && now < 18) street(18 - now, 'sitting out');      // a short day they chose: the rest of the afternoon out front
-    if (went) { street(0.2, 'errand'); at(now + r.range(0.2, 0.5), 'shopping', 'shop'); street(0.2, 'errand'); }
+    if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', market || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
     if (a < 40 && r.chance(DAY.nightOut * (0.5 + t.E) * (kind === 'rest' ? 1.6 : 0.6))) { at(20.5 + r.range(0, 1), 'home', 'home'); street(r.range(1.5, 3), 'night out'); }
   } else if (a >= 5) {                                                     // retired, carers, those looking, rest days
     if (arch === 'retired' && r.chance(0.6)) { at(wake + 0.4, 'home', 'home'); street(r.range(0.6, 1.4), 'morning walk'); }
-    if (went ?? r.chance(0.55)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); at(now + r.range(0.3, 0.8), 'shopping', 'shop'); street(0.25 + r.range(0, 0.6), 'market'); }
+    if (went ?? r.chance(0.55)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', market || home); street(0.25 + r.range(0, 0.6), 'market'); }
     // a worker who chose to rest today sits out on their own street (the chai bench, the chabutra) for the afternoon (plan 31 rest)
     if (rests && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
     else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
@@ -131,10 +140,12 @@ export function crowdAt(T, day, hour, o = {}) {
 }
 // the townspeople on one street now: those whose street leg is on it, then a seeded share of the rest (they cross
 // town), so every street of the core sees the town in proportion to how many are out
+const STAYS = new Set(['sitting out', 'selling', 'buying']);
 export function streetPeople(T, crowd, i, j, cap = 9) {
-  const here = crowd.street.filter(q => q.chunk && q.chunk[0] === i && q.chunk[1] === j);
-  const passing = crowd.street.filter(q => q.act !== 'sitting out' && (!q.chunk || q.chunk[0] !== i || q.chunk[1] !== j)).filter(q => hash32(`${q.id}/${i},${j}`) % 3 === 0);
-  return [...here, ...passing].slice(0, cap);
+  // everyone who chose to be on this street now stays (sitting out, selling, buying); only the walkers are capped
+  const here = crowd.street.filter(q => q.chunk && q.chunk[0] === i && q.chunk[1] === j), stay = here.filter(q => STAYS.has(q.act));
+  const passing = crowd.street.filter(q => !STAYS.has(q.act) && (!q.chunk || q.chunk[0] !== i || q.chunk[1] !== j)).filter(q => hash32(`${q.id}/${i},${j}`) % 3 === 0);
+  return [...stay, ...[...here.filter(q => !STAYS.has(q.act)), ...passing].slice(0, cap)];
 }
 // a person's look for the crowd kit: their own seed, sex and age band
 export function lookOf(T, p) {
