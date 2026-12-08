@@ -368,6 +368,26 @@ const AUDIT = {
   'D14.01': ['done', 'dents 9872819, damage gate 0 fail'], 'D14.02': ['done', 'dents, lamps out 9872819'], 'D14.03': ['open', 'bike crash throw'], 'D14.04': ['part', 'walkers dodge; fall and get up open'],
 };
 for (const s of sections) for (const r of s.rows) { const a = r.status === 'stale' && AUDIT[r.id]; if (a) { r.status = a[0]; r.gate = (r.gate ? r.gate + ' · ' : '') + 'audit 12-08: ' + a[1]; } }
+// ---------------------------------------------------------------- the studio board (board.mjs): milestones, bugs, grid, moves, map
+const B = await import(path.join(ROOT, OW, 'board.mjs')), BF = `${OW}/board.mjs`;
+sources.add(BF);
+const bcite = needle => at(BF, needle);
+sec('Milestones', 'First playable, vertical slice, alpha, beta, launch. The next one is the vertical slice: one street at full quality.',
+  B.MILESTONES.map(([id, what, status, gate]) => ({ id, what, status, gate, commit: '', cite: bcite(`['${id}',`), lane: 'qa' })));
+sec('Bugs · by severity', 'Every owner still and every gate fail is a row: severity, lane, kind, and the test that proves the fix. Blockers first.',
+  ['blocker', 'major', 'minor'].flatMap(sv => B.BUGS.filter(b => b[1] === sv)).map(([id, sv, lane, kind, what, status, gate]) => ({ id, what: `${sv} · ${kind} · ${what}`, status, gate, commit: '', cite: bcite(`['${id}',`), lane })));
+const grid = [];
+for (const a of B.ACTORS) for (const t of B.THINGS) { const [st, g] = B.GRID[a][t] || ['untested', '']; if (st === 'no') continue;
+  grid.push({ id: `${a.split(' ')[0]}×${t.split(' ')[0]}`, what: `${a} meets ${t}`, status: st === 'untested' ? 'open' : st, gate: st === 'untested' ? 'untested' : g, commit: '', cite: bcite(`'${a}':`), lane: 'physics' }); }
+sec('Interaction grid · who meets what', `${B.ACTORS.length} movers × ${B.THINGS.length} things. Every pair needs a test; "untested" is where the next miss hides. Pairs that cannot happen are left out.`, grid);
+sec('Move list · every move he makes', 'none = missing, part = keyed by hand (maths), done = recorded motion or signed off by the owner. Recorded motion waits on the owner\'s yes to a CC0 pack.',
+  B.MOVES.map(([id, what, st, gate]) => ({ id, what: `${what} (${st})`, status: st === 'none' ? 'open' : st === 'maths' ? 'part' : 'done', gate, commit: '', cite: bcite(`['${id}',`), lane: 'anim' })));
+sec('Map sweep · ward by ward', `Each ward is walked on a checklist: ${B.MAP_CHECK}. Stills go to the owner.`,
+  plan.wards.map(w => { const [st, note] = B.WALKED[w.n] || ['open', 'not walked']; return { id: `ward ${w.n}`, what: `Ward ${w.n} (${w.half}, ${w.lots} lots, ${Math.round(w.people)} people)`, status: st, gate: note, commit: '', cite: bcite('export const WALKED'), lane: 'qa' }; }));
+for (const s of sections) for (const r of s.rows) r.lane = B.laneOf(r, s.title);
+const laneName = Object.fromEntries(B.LANES.map(([k, n]) => [k, n]));
+const doneNoTest = sections.flatMap(s => s.rows).filter(r => r.status === 'done' && !r.gate).length;
+
 const all = sections.flatMap(s => s.rows);
 const count = st => all.filter(r => r.status === st).length;
 const esc = s => String(s).replace(/\|/g, '/');
@@ -384,13 +404,19 @@ Status: ✅ done · 🟡 part · ⬜ open · 🔶 waits on the owner · ❔ stal
 Public page: \`site/public/worldprogress/\` (naman.infinitedevices.org/worldprogress once deployed with the owner's OK).
 
 `;
+md += `## Lanes\n\nEvery row belongs to one craft lane. ${doneNoTest} rows are marked done with no test named: they count as done only once a test proves them.\n\n| Lane | Rows | Done | Part | Open | Waits on owner |\n|---|---|---|---|---|---|\n`;
+for (const [k, n] of B.LANES) { const rs = all.filter(r => r.lane === k); md += `| ${n} | ${rs.length} | ${rs.filter(r => r.status === 'done').length} | ${rs.filter(r => r.status === 'part').length} | ${rs.filter(r => r.status === 'open').length} | ${rs.filter(r => r.status === 'owner').length} |\n`; }
+const gIcon = { done: '✅', part: '🟡', open: '❌', untested: '⬜', no: '·' };
+md += `\n## Interaction grid\n\n✅ tested · 🟡 part · ❌ failing · ⬜ untested · · can't happen\n\n| | ${B.THINGS.join(' | ')} |\n|---|${B.THINGS.map(() => '---').join('|')}|\n`;
+for (const a of B.ACTORS) md += `| ${a} | ${B.THINGS.map(t => gIcon[(B.GRID[a][t] || ['untested'])[0]]).join(' | ')} |\n`;
+md += '\n';
 md += `## Kits (doc 19, counted from the code: makeTownPlan(1))\n\nDoc 19 counted 461; the code places ${total} today (utility offices 3, anganwadi and kirana one more each).\n\n| Kit | Types | Buildings (code) | Doc 19 | Types built | Buildings built | Cite |\n|---|---|---|---|---|---|---|\n`;
 for (const k of kits) md += `| ${k.k} ${k.name} | ${k.types} | ${k.count} | ${k.doc} | ${k.typesBuilt} | ${k.built} | ${k.cite} |\n`;
 md += `| town hall | 1 | ${hall} | 1 | 1 | ${hall} | ${cite(P19, 'Plus the **town hall**')} |\n| **Total** | 74 | **${total}** | 461 | ${kits.reduce((s, k) => s + k.typesBuilt, 0) + 1} | **${builtAll}** (${Math.round(builtAll / total * 100)} %) | |\n\n`;
 md += `Kit A types still to build: ${kits[0].rest.join(', ')}.\n\n`;
 for (const s of sections) {
-  md += `## ${s.title}\n\n${s.note}\n\n| ID | What | Status | Gate | Commit | Cite |\n|---|---|---|---|---|---|\n`;
-  for (const r of s.rows) md += `| ${esc(r.id)} | ${esc(r.what)} | ${S[r.status]} | ${esc(r.gate)} | ${esc(r.commit)} | ${r.cite} |\n`;
+  md += `## ${s.title}\n\n${s.note}\n\n| ID | What | Lane | Status | Gate | Commit | Cite |\n|---|---|---|---|---|---|---|\n`;
+  for (const r of s.rows) md += `| ${esc(r.id)} | ${esc(r.what)} | ${r.lane} | ${S[r.status]} | ${esc(r.gate)} | ${esc(r.commit)} | ${r.cite} |\n`;
   md += '\n';
 }
 md += `## Sources swept\n\n${[...sources].sort().map(s => '- `' + s.replace(/^memory\//, '~/.claude/…/memory/') + '`').join('\n')}\n\nAlso read for the sweep (no open rows of their own, or fully carried above): 00-PLAN, 01–05, 07, 14–18, objects/, design/, wave1/, wave2/, research/R1–R5, sound-list, NEXT_SESSION.md.\n`;
@@ -398,9 +424,9 @@ fs.writeFileSync(path.join(ROOT, OW, 'TRACKER.md'), md);
 
 // ---------------------------------------------------------------- the owner's full tracker page (private artifact; build-cache, never committed)
 {
-  const data = { swept: today, head, now: NOW, sources: sources.size,
+  const data = { swept: today, head, now: NOW, sources: sources.size, lanes: B.LANES.map(([k, n]) => [k, n]), grid: { actors: B.ACTORS, things: B.THINGS, cells: B.GRID }, doneNoTest,
     kits: { built: kits.reduce((s, k) => s + k.built, 0) + 1, total },
-    sections: sections.map(s => ({ title: s.title, note: s.note, rows: s.rows.map(r => ({ id: r.id, what: r.what, status: r.status, gate: r.gate, commit: r.commit, cite: r.cite })) })) };
+    sections: sections.map(s => ({ title: s.title, note: s.note, rows: s.rows.map(r => ({ id: r.id, lane: r.lane, what: r.what, status: r.status, gate: r.gate, commit: r.commit, cite: r.cite })) })) };
   const tpl = fs.readFileSync(path.join(ROOT, OW, 'tracker-page.html'), 'utf8');
   const json = JSON.stringify(data).replace(/</g, '\\u003c');
   fs.mkdirSync(path.join(ROOT, 'site/build-cache/tracker'), { recursive: true });

@@ -739,6 +739,17 @@ function solidsNear(x, z) {
   for (const l of loose) if (l.live.ride === 'car') out.push(carRect(l.live.g.position.x, l.live.g.position.z, l.live.g.rotation.y, l.live.len, l.live.wid));
   return out;
 }
+// every vehicle near (x, z) as a turned box [x, z, sin, cos, half width, half length]: the town's traffic (moving or
+// held), and the parked bikes and scooters on the kerbs (the parked cars are already street solids)
+function vehiclesNear(x, z, r) {
+  const out = [];
+  if (inside) return out;
+  if (townLife) for (const b of townLife.bodies(x, z, r)) out.push([b.x, b.z, Math.sin(b.ry), Math.cos(b.ry), b.wid / 2, b.len / 2]);
+  const [ci, cj] = chunkOf(x, z);
+  for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const c = chunks.get(planChunk(WORLD, i, j).key); if (!c) continue;
+    for (const v of twoOf(c)) if (!KN.knocked.has(v.id) && Math.hypot(v.x - x, v.z - z) < r) out.push([v.x, v.z, Math.sin(v.ry), Math.cos(v.ry), 0.35, (v.plan.len || 1.8) / 2]); }
+  return out;
+}
 function carRect(x, z, ry, len, wid) {                  // the axis-aligned bounds round a car turned to ry, and .o: the car's own
   const c = Math.abs(Math.cos(ry)), s = Math.abs(Math.sin(ry)), hx = (wid * c + len * s) / 2, hz = (wid * s + len * c) / 2;   // turned box, which
   const r = [x - hx, z - hz, x + hx, z + hz]; r.o = [x, z, Math.sin(ry), Math.cos(ry), wid / 2, len / 2];                      // collide uses (a car at 45
@@ -1020,7 +1031,7 @@ function mount(n) {
     live.g.updateMatrixWorld(true); const f = live.g.worldToLocal(hero.getWorldPosition(new THREE.Vector3()));
     live.g.add(hero); hero.position.set(f.x, 0, f.z); hero.rotation.set(0, H.yaw - live.g.rotation.y, 0);
     ride.door = { dir: 1, t: 0, from: [f.x, f.z], yaw: hero.rotation.y, plan: doorPlan(live, Math.hypot(f.x - live.door[0], f.z - live.door[2])) };
-  } else { live.g.add(hero); hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0; }
+  } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0; }
   hero.visible = true;
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
   if (!ride.door) say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : live.ride === 'car' ? '   H horn  V view  E get out' : '   H horn  E get off'));
@@ -1213,7 +1224,11 @@ function driveStep(dt) {
       st.rotation.y = keep;
     }
     g.updateWorldMatrix(true, true);
-    R.grip(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])));
+    if (L0.ride !== 'car' && L0.fwd == null) {             // owner 12-08: once, slide him up the seat (at most 25 cm) until the grips are in an upright reach
+      L0.fwd = 0; for (let i = 0; i < 10; i++) { hero.updateMatrixWorld(true); const gap = R.reachGap(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])));
+        if (!(gap > 0.005) || L0.fwd >= 0.25) break; const d = Math.min(gap * 0.8, 0.25 - L0.fwd); L0.fwd += d; hero.position.z += d; }
+    }
+    R.grip(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])), 8, true);
     // feet: the bicycle's pedals (the crank's second arm is the +x one: his left), else the pegs / floorboard either side
     if (L0.crank) { const arms = L0.crank.children.filter(o => o.isGroup); if (arms.length === 2) R.plant(arms[1].localToWorld(_footL.set(0.13, -0.17, 0)), arms[0].localToWorld(_footR.set(-0.13, -0.17, 0))); }
     else if (L0.pegs) { const [, py, pz] = L0.pegs, w = L0.ride === 'scooter' ? 0.12 : 0.2; R.plant(g.localToWorld(_footL.set(w, py, pz)), g.localToWorld(_footR.set(-w, py, pz))); }
@@ -1662,9 +1677,17 @@ function walkStep(dt) {
   const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
   // each sub-step against the 2D solids and the box world; a step that leaves him in something (two boxes pushing
   // against each other) is not taken: he stops at the last free spot (tests/solid-walk.mjs, plan 21 B5)
+  const veh = BUG === 'wall' || placed ? [] : vehiclesNear(p.x, p.z, 8 + stepDist);   // owner 12-08: cars and bikes, parked or in traffic, stop him like walls
   for (let k = 0, lx = p.x, lz = p.z; k < nSteps; k++) {
     p.addScaledVector(dirVec, stepDist / nSteps); if (BUG === 'wall' || placed || (H.snug && !moving)) continue;
     collide(p, 0.3, solidsNear(p.x, p.z));
+    for (const o of veh) collideTurned(p, 0.3, o);
+    if (H.crawl) {                                      // crawling his body lies 0.7 m ahead of his hips: the head end meets walls too (owner 12-08 still: legs out of a wall)
+      const fx = Math.sin(H.yaw) * 0.6, fz = Math.cos(H.yaw) * 0.6, q = _last.set(p.x + fx, 0, p.z + fz), qx = q.x, qz = q.z;
+      collide(q, 0.22, solidsNear(q.x, q.z)); for (const o of veh) collideTurned(q, 0.22, o);
+      if (S3.pushFlat(q.x, q.z, H.pos.y + 0.15, H.pos.y + 0.75, 0.22, _push)) { q.x += _push.x; q.z += _push.z; }
+      p.x += q.x - qx; p.z += q.z - qz;
+    }
     if (bodyPush(S3, p, H.pos.y) && bodyFree(S3, lx, lz, H.pos.y)) { p.x = lx; p.z = lz; break; }
     lx = p.x; lz = p.z;
   }

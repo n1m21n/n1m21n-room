@@ -313,7 +313,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
           if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, stop: true });
           if (t.T2 === T && t.lane2 === key && t.u > 0.2) obstacles.push({ x: t.x2 - t.dir2 * 2, w: t.c.len + 2, stop: true });
         }
-        for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; }
+        for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; }
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
         if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
         for (const c of cars) {                                                  // plan 25 C1: a car he hit stands, shoved, then eases back into lane
@@ -368,6 +368,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     for (const t of turning) { const c = t.c; if (c.crankG && c.v > 0.3) { c.crank += c.v / 0.9 * dt * 1.2; poseRider(c); } }
     // plan 22 R3: cars between lanes (a turn, a turn round) drive their curve, then join the new lane where there is room
     for (const t of [...turning]) {
+      t.pu = t.u;
       const c = t.c, vt = Math.min(6, c.d.v0 * 0.55), end = t.u >= 1;
       if (c.hit) { c.v = 0; if ((c.hit.t -= dt) <= 0) c.hit = null; }            // plan 25 C1: hit mid-turn, it stands
       else if (end && !roomAt(t.T2, t.lane2, t.x2, c.len, c)) c.v = 0;
@@ -381,6 +382,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         t.T2.cars.push(c); place(t.T2, c);
       }
     }
+    resolve();
     stats.roads = live.size; stats.cars = carsN; stats.walkers = walkers; stats.riders = riderN; stats.turning = turning.length;
     // the far crowd, four times a second: every road within reach, minus the stretches the live windows draw
     farClock += dt;
@@ -425,6 +427,49 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   };
   const cars = () => [...live.values()].flatMap(T => T.cars.map(c => c.m)).concat(turning.map(t => t.c.m));
   // plan 25 C1: every traffic vehicle near (x, z) as a body: where, which way, how big, how fast, what kind
+  // owner 12-08: one rule for every vehicle, whatever lane or road or turn it is on: none moves into another. The lanes
+  // keep their gaps to the car in front; this catches the rest (a turn across a lane, an overtake into a bike, two roads
+  // meeting). Of two that touch, the one with the other in front of it gives way: it goes back to where it was this frame
+  // and stops (unless that spot was deeper in, so two that met never lock). Three rounds, so a queue behind it gives way too.
+  const _ov = (ax, az, ar, al, aw, bx, bz, br, bl, bw) => {
+    let min = Infinity; const dx = bx - ax, dz = bz - az;
+    for (const h of [ar, br]) for (const [ux, uz] of [[Math.sin(h), Math.cos(h)], [Math.cos(h), -Math.sin(h)]]) {
+      const ea = al * Math.abs(ux * Math.sin(ar) + uz * Math.cos(ar)) + aw * Math.abs(ux * Math.cos(ar) - uz * Math.sin(ar));
+      const eb = bl * Math.abs(ux * Math.sin(br) + uz * Math.cos(br)) + bw * Math.abs(ux * Math.cos(br) - uz * Math.sin(br));
+      const o = ea + eb - Math.abs(dx * ux + dz * uz); if (o <= 0) return 0; min = Math.min(min, o); }
+    return min;
+  };
+  function resolve() {
+    const all = [];
+    for (const T of live.values()) for (const c of T.cars) if (c.m) all.push({ c, T });
+    for (const t of turning) if (t.c.m) all.push({ c: t.c, t });
+    const box = v => { const m = v.c.m; return [m.position.x, m.position.z, m.rotation.y, v.c.len / 2 + 0.15, (v.c.wid || (v.c.two ? 0.8 : 1.8)) / 2 + 0.05]; };
+    const prev = v => { const c = v.c;
+      if (v.t) { const t = v.t; if (t.pu == null || t.pu === t.u) return null; const [x, z] = bez(t.P, t.pu), [x2, z2] = bez(t.P, Math.min(1, t.pu + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.pu - 0.02)); return [x, z, Math.atan2(x2 - x1, z2 - z1)]; }
+      if (c.pt !== time || c.px == null || (c.px === c.x && (c.pp || 0) === (c.pass || 0)) || Math.abs(c.x - c.px) > 20) return null;
+      const p = at(v.T.R, c.px), lat = c.lat + (c.pp || 0); return [p.x - p.tz * lat, p.z + p.tx * lat, Math.atan2(p.tx * c.dir, p.tz * c.dir)]; };
+    const back = v => { const c = v.c; c.v = 0;
+      if (v.t) { const t = v.t; t.u = t.pu; const [x, z] = bez(t.P, t.u), [x2, z2] = bez(t.P, Math.min(1, t.u + 0.02)), [x1, z1] = bez(t.P, Math.max(0, t.u - 0.02)); c.m.position.set(x, 0, z); c.m.rotation.y = Math.atan2(x2 - x1, z2 - z1); }
+      else { c.x = c.px; c.pass = c.pp || 0; if ((c.passTo ?? null) !== null) c.passTo = c.pass; place(v.T, c); }
+      c.m.updateMatrixWorld(true); if (c.rider) poseRider(c);                // the rider's hands and feet follow the step back this frame
+      stats.gaveWay = (stats.gaveWay || 0) + 1; };
+    for (let round = 0; round < 3; round++) {
+      let any = false;
+      for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
+        const a = all[i], b = all[j], A = box(a), B = box(b);
+        if (Math.abs(A[0] - B[0]) > 9 || Math.abs(A[1] - B[1]) > 9) continue;
+        const o = _ov(...A, ...B); if (!o) continue;
+        const fa = Math.sin(A[2]) * (B[0] - A[0]) + Math.cos(A[2]) * (B[1] - A[1]), fb = Math.sin(B[2]) * (A[0] - B[0]) + Math.cos(B[2]) * (A[1] - B[1]);
+        const order = (a.t && !b.t) ? [a, b] : (b.t && !a.t) ? [b, a] : fa >= fb ? [a, b] : [b, a];   // a turning car gives way to the lane; else the one behind
+        for (const v of order) {                                                     // the first that can step back does; the other goes on
+          const q = prev(v); if (!q) continue;
+          const w = v === a ? B : A, P = box(v); if (_ov(q[0], q[1], q[2], P[3], P[4], ...w) >= o) continue;
+          back(v); any = true; break;
+        }
+      }
+      if (!any) break;
+    }
+  }
   const bodies = (x, z, r = 20) => {
     const out = [], add = (c, T) => { const m = c.m; if (!m || Math.hypot(m.position.x - x, m.position.z - z) > r) return;
       out.push({ c, T, x: m.position.x, z: m.position.z, ry: m.rotation.y, len: c.len, wid: c.wid || (c.two ? 0.8 : 1.8), v: c.hit ? 0 : c.v, kind: c.kind || 'car' }); };

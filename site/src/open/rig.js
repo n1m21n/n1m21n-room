@@ -235,16 +235,25 @@ export function rig(bones, root, h = 1) {
     },
     // hands on the bars (plan 11 shot 4): world targets for the left and right hand; the back leans forward first while a
     // bar is out of the arm's reach (shoulder to target over 0.95 of the arm), then each arm reaches with the 2-bone IK
-    grip(tL, tR, lean = 8) {   // lean: how many 0.08 rad passes of back he may bend to reach (climbing keeps 8)
+    grip(tL, tR, lean = 8, look = false) {   // lean: how many 0.08 rad passes of back he may bend to reach (climbing keeps 8); look: his head stays on the road
       const arm = sd => { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd]; if (!u || !f || !hd) return null;
         u.getWorldPosition(_a); f.getWorldPosition(_b); hd.getWorldPosition(_f); return { u, f, hd, L: _a.distanceTo(_b) + _b.distanceTo(_f) }; };
       root.updateWorldMatrix(true, true);
+      let bent = 0;
       for (let i = 0; i < lean; i++) {
         let far = 0;
         both(sd => { const a = arm(sd), t = sd === 'L' ? tL : tR; if (!a || !t) return; a.u.getWorldPosition(_a); far = Math.max(far, _a.distanceTo(t) - a.L * 0.95); });
-        if (far <= 0) break; more('spine', 0.08); more('chest', 0.04); root.updateWorldMatrix(true, true);
+        if (far <= 0) break; more('spine', 0.08); more('chest', 0.04); bent += 0.12; root.updateWorldMatrix(true, true);
       }
+      if (look && bent) { more('neck', -bent * 0.6); more('head', -bent * 0.35); root.updateWorldMatrix(true, true); }   // owner 12-08: leaning to the bars, he still looks at the road
       both(sd => { const a = arm(sd), t = sd === 'L' ? tL : tR; if (a && t) reach2(a.u, a.f, a.hd, t); });
+    },
+    // how far the farther hand target is past a comfortable reach (0.9 of the arm) from its shoulder, in metres; <= 0 in reach
+    reachGap(tL, tR) {
+      root.updateWorldMatrix(true, true); let far = -Infinity;
+      both(sd => { const u = bones['upperarm' + sd], f = bones['forearm' + sd], hd = bones['hand' + sd], t = sd === 'L' ? tL : tR; if (!u || !f || !hd || !t) return;
+        u.getWorldPosition(_a); f.getWorldPosition(_b); hd.getWorldPosition(_f); far = Math.max(far, _a.distanceTo(t) - (_a.distanceTo(_b) + _b.distanceTo(_f)) * 0.9); });
+      return far;
     },
     // feet on the pegs or pedals: world targets for each sole; the ankle goes that high above it (2-bone IK, knee forward)
     plant(tL, tR) {
