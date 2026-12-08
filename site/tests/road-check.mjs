@@ -17,7 +17,7 @@ const fail = m => { if (fails.length < 40) fails.push(m); else fails.length++; }
 // 1. the lane table, per class
 const classes = new Map(); for (const R of P.roads) classes.set(R.kind + ':' + R.w, R);
 for (const [name, R] of classes) {
-  if (R.kind === 'gali') continue;                                     // no cars in a gali
+  if (R.kind === 'alley') continue;                                     // no cars in a alley
   const m = medianW(R) / 2, L = lanes(R), hw = R.w / 2;
   if (L[0] - CAR / 2 < m + (m ? 0.2 : 0.1)) fail(`${name}: inner lane ${L[0]} touches the median / centre line`);
   if (L.at(-1) + CAR / 2 > hw - 0.3) fail(`${name}: outer lane ${L.at(-1)} runs into the gutter`);

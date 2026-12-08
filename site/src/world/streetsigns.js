@@ -1,6 +1,6 @@
 // Plan 21 C2 (research/open-world/21-pillar-lift.md, pillars 13 and 14): the town's signs, so he can find his way.
 //   - every road has a name (mr + en): the spiral arm by its turn, the radials by where they go, the locals and the
-//     cross streets after the people a Maharashtra town names its roads for, the lanes and galis by number;
+//     cross streets after the people a Maharashtra town names its roads for, the lanes and alleys by number;
 //   - every junction has a name-plate post on a corner (a plate for each road that meets there, back to back so it
 //     reads from both ways);
 //   - where a main road (spiral, radial, highway, local) meets, a green direction board facing the main road's traffic
@@ -24,7 +24,7 @@ const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', '
 const DEV = '०१२३४५६७८९', dev = n => String(n).replace(/\d/g, d => DEV[d]);
 
 export function roadNames(roads) {
-  const count = { local: 0, cross: 0, lane: 0, gali: 0 };
+  const count = { local: 0, cross: 0, lane: 0, alley: 0 };
   return roads.map(R => {
     if (R.kind === 'spiral') return N(`${ORD(R.turn + 1)} Ring Road`, `${dev(R.turn + 1)} रिंग रोड`);
     if (R.kind === 'radial') return RADIAL[R.k % RADIAL.length];
@@ -33,7 +33,7 @@ export function roadNames(roads) {
     if (R.kind === 'local') { const p = PEOPLE[(n - 1) % PEOPLE.length], r = Math.floor((n - 1) / PEOPLE.length); return N(`${p.en} Path${r ? ' ' + (r + 1) : ''}`, `${p.mr} पथ${r ? ' ' + dev(r + 1) : ''}`); }
     if (R.kind === 'cross') { const p = PEOPLE[(n * 7 + 3) % PEOPLE.length]; return N(`${ORD(1 + Math.floor((n - 1) / PEOPLE.length))} ${p.en} Cross Road`, `${p.mr} क्रॉस रोड ${dev(1 + Math.floor((n - 1) / PEOPLE.length))}`); }
     if (R.kind === 'lane') return N(`Lane ${n}`, `गल्ली क्र. ${dev(n)}`);
-    return N(`Gali ${n}`, `बोळ क्र. ${dev(n)}`);
+    return N(`Alley ${n}`, `बोळ क्र. ${dev(n)}`);
   });
 }
 
@@ -42,7 +42,7 @@ export const ASKED = {
   'hospital': N('Hospital', 'रुग्णालय'), 'police station': N('Police Stn', 'पोलीस ठाणे'), 'post office': N('Post Office', 'टपाल'),
   'bus stand': N('Bus Stand', 'बस स्थानक'), 'railway station': N('Railway Stn', 'रेल्वे स्थानक'), 'town hall': N('Town Hall', 'नगर भवन'),
   'health centre': N('Health Centre', 'आरोग्य केंद्र'), 'court and sub-jail': N('Court', 'न्यायालय'), 'municipal council': N('Municipal Office', 'नगर परिषद'),
-  'covered market': N('Market', 'मंडई'), 'maidan': N('Maidan', 'मैदान'), 'library': N('Library', 'वाचनालय'),
+  'covered market': N('Market', 'मंडई'), 'common': N('Common', 'मैदान'), 'library': N('Library', 'वाचनालय'),
 };
 const MAIN = new Set(['spiral', 'radial', 'highway', 'local']);
 export const WALK = 1.8;                                   // towngen's walk width
@@ -94,10 +94,10 @@ export function junctions(roads, S = segGrid(roads)) {
   return out;
 }
 
-// is (x, z) a place for a post: off every carriageway, on a walk (or a gali's edge), not in the water
+// is (x, z) a place for a post: off every carriageway, on a walk (or a alley's edge), not in the water
 function onWalk(S, roads, x, z, wet) {
   let walk = false;
-  for (const [q, o] of S.dists(x, z)) { const R = roads[q], edge = R.kind === 'gali' ? 0.15 : 0.4, wd = R.kind === 'gali' ? 1.2 : WALK - 0.2;
+  for (const [q, o] of S.dists(x, z)) { const R = roads[q], edge = R.kind === 'alley' ? 0.15 : 0.4, wd = R.kind === 'alley' ? 1.2 : WALK - 0.2;
     if (o.d < R.w / 2 + edge) return false; if (o.d < R.w / 2 + wd) walk = true; }
   return walk && !(wet && wet(x, z));
 }
@@ -116,7 +116,7 @@ export function planSigns(roads, facilities = [], stops = [], wet = null) {
     const plates = rs.slice(0, 3).map(r => { const o = d0.get(r) || S.dists(J.x, J.z).get(r); return { name: names[r], kind: roads[r].kind, ry: o ? -Math.atan2(o.tz, o.tx) : 0 }; });
     out.push({ kind: 'junction', x: spot[0], z: spot[1], at: [J.x, J.z], roads: rs, plates });
     // a direction board where a main road meets: facing the main road's traffic, the two nearest asked-for places
-    if (MAIN.has(A.kind) && rs.some(r => r !== rs[0] && roads[r].kind !== 'gali') && asked.length) {
+    if (MAIN.has(A.kind) && rs.some(r => r !== rs[0] && roads[r].kind !== 'alley') && asked.length) {
       const o = d0.get(rs[0]); if (!o) continue;
       const toward = Math.sign((J.x - spot[0]) * o.tx + (J.z - spot[1]) * o.tz) || 1, fx = o.tx * toward, fz = o.tz * toward;   // the way traffic on A drives at this post
       const dests = asked.map(f => ({ f, d: Math.hypot(f.x - J.x, f.z - J.z) })).filter(q => q.d > 60).sort((p, q) => p.d - q.d).map(({ f, d }) => {
@@ -130,7 +130,7 @@ export function planSigns(roads, facilities = [], stops = [], wet = null) {
   }
   // the bus stops: the post and shelter on the walk beside the stop
   stops.forEach((s, i) => {
-    let best = null; for (const [q, o] of S.dists(s.x, s.z)) if (roads[q].kind !== 'gali' && (!best || o.d < best.o.d)) best = { q, o };
+    let best = null; for (const [q, o] of S.dists(s.x, s.z)) if (roads[q].kind !== 'alley' && (!best || o.d < best.o.d)) best = { q, o };
     if (!best) return;
     const R = roads[best.q], { tx, tz } = best.o;
     for (let k = 0; k < 21; k++) {                         // at the stop, else slid along the road (off a crossing, off a bridge) up to 30 m

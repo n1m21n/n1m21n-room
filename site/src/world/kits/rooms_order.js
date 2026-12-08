@@ -111,7 +111,7 @@ export function orderRooms({ req, dress, fixtures }) {
         const door = doorOf(p);
         if (!p.placeOnWall(r.child('dt'), req('office_desk', r.child('duty')), r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) * 0.3 })) return false;
         let c = 0;
-        for (let k = 0; k < r.int(1, 2) + 1 && c < 2; k++) if (p.placeOnWall(r.child('cp' + k), req('charpai', r.child('c' + k)), r.shuffle(WALLS.filter(w => w !== door.wall)))) c++;
+        for (let k = 0; k < r.int(1, 2) + 1 && c < 2; k++) if (p.placeOnWall(r.child('cp' + k), req('cot', r.child('c' + k)), r.shuffle(WALLS.filter(w => w !== door.wall)))) c++;
         if (!c) return false;
         if (!hangOn(p, r.child('kb'), req, 'key_board', r.shuffle(WALLS))) return false;
         if (r.chance(0.5)) p.placeOnWall(r.child('rr'), req('rifle_rack', r.child('rr')), r.shuffle(WALLS));

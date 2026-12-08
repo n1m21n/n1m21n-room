@@ -4,7 +4,7 @@ import { gid } from './goods.js';
 // and market physics across all 16 spiral wards (and scales cleanly to arbitrary POP).
 //
 // Civilization loops covered:
-//   1. Water, sewage (CPHEEO 135 lpcd / 80% return), storm nalla & waste -> sanitation index
+//   1. Water, sewage (CPHEEO 135 lpcd / 80% return), storm drain & waste -> sanitation index
 //   2. Disease contagion (water/waste/crowding driven) -> cuts worker capacity & drives clinic/hospital + last-rites load
 //   3. Education & libraries -> accelerates craft skill growth (learning-by-doing)
 //   4. Safety, courts & fire -> lowers sanction enforcement cost & storm/fire loss
@@ -16,19 +16,19 @@ const dist2D = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
 // Audit of townplan.js FACILITIES against full human-civilization loops
 export const FACILITY_AUDIT = {
   coveredInPlan: [
-    'education (anganwadi..college, ITI, library)',
+    'education (childcare..college, ITI, library)',
     'health (dispensary, clinic, health centre, nursing home, hospital, chemist, vet)',
     'safety (police outpost, police station, fire station, court and sub-jail)',
-    'civic & finance (municipal council, taluka office, post office, bank, co-op society, offices)',
+    'civic & finance (municipal council, district office, post office, bank, co-op society, offices)',
     'water/sewage/power/waste (water works, tanks, sewage pumping/STP, public toilet, substation, petrol pump, waste/dump/recycling)',
-    'markets & production (haat, covered market, kirana, mandi and cold storage, slaughterhouse, fish landing, hotel, industrial estate)',
-    'play & culture (tot lot, ward park, playing field, stadium, pool/gym, maidan, botanical garden, town hall, cinema, worship, community hall)',
-    'social care & last rites (old age home, orphanage, women hostel, cremation ground, cemetery, dhobi ghat)',
-    'transport (bus stand, interstate bus stand, auto stand, parking, railway station, goods yard, bus/tram depot, jetty)',
+    'markets & production (weekly market, covered market, grocer, wholesale market and cold storage, slaughterhouse, fish landing, hotel, industrial estate)',
+    'play & culture (tot lot, ward park, playing field, stadium, pool/gym, common, botanical garden, town hall, cinema, worship, community hall)',
+    'social care & last rites (old age home, orphanage, women hostel, cremation ground, cemetery, laundry yard)',
+    'transport (bus stand, interstate bus stand, taxi stand, parking, railway station, goods yard, bus/tram depot, jetty)',
   ],
   gapsToWatch: [
     'communications/media (newspaper press / radio / internet exchange beyond telephone exchange)',
-    'food/seed reserve (grain warehouse / public granary separate from mandi cold storage)',
+    'food/seed reserve (grain warehouse / public granary separate from wholesale market cold storage)',
     'training/apprenticeship guild hall (covered partly by ITI + craft_guild E2 idea)',
   ],
 };
@@ -57,13 +57,13 @@ export function attachCityServices(E, plan) {
     const [cx, cz] = wardCenter(plan, i);
     const pop = Math.max(100, Math.round(plan.wards[i].people));
     const clinics = countKind(['dispensary', 'clinic', 'health centre', 'nursing home', 'hospital'], cx, cz, 500);
-    const schools = countKind(['anganwadi', 'nursery', 'primary school', 'secondary school', 'library', 'ward reading room'], cx, cz, 500);
+    const schools = countKind(['childcare', 'nursery', 'primary school', 'secondary school', 'library', 'ward reading room'], cx, cz, 500);
     const water = countKind(['water works', 'hill water tank', 'ward water tank'], cx, cz, 700);
     const sewage = countKind(['sewage pumping station', 'sewage treatment plant', 'public toilet'], cx, cz, 800);
     const waste = countKind(['waste collection point', 'dump and recycling yard'], cx, cz, 700);
     const safety = countKind(['police outpost', 'police station', 'fire station', 'court and sub-jail'], cx, cz, 700);
-    const market = countKind(['kirana', 'covered market', 'weekly market (haat)', 'mandi and cold storage'], cx, cz, 450);
-    const culture = countKind(['ward park', 'tot lot', 'playing field', 'maidan', 'town hall', 'place of worship', 'hill temple', 'community hall'], cx, cz, 450);
+    const market = countKind(['grocer', 'covered market', 'weekly market', 'wholesale market and cold storage'], cx, cz, 450);
+    const culture = countKind(['ward park', 'tot lot', 'playing field', 'common', 'town hall', 'place of worship', 'hill temple', 'community hall'], cx, cz, 450);
     const transit = plan.stops.filter(s => dist2D(s.x, s.z, cx, cz) <= 400).length;
 
     return {

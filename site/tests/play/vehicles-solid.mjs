@@ -32,7 +32,7 @@ run(async () => {
     const W = window.world, T = W.town, h = W.H.pos, spots = [], seen = new Set(), ci = T.ci(h.x), cj = T.cj(h.z);
     for (let rr = 0; rr <= 3 && spots.length < 4; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {   // the walk of the roads nearest the spawn (as life-solids)
       const e = T.index.get(i + ',' + j); if (!e) continue;
-      for (const k of e.roads) { const Rd = T.roads[k]; if (seen.has(k) || ['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || spots.length >= 4) continue; seen.add(k);
+      for (const k of e.roads) { const Rd = T.roads[k]; if (seen.has(k) || ['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || spots.length >= 4) continue; seen.add(k);
         const m = Rd.pts.length >> 1, [ax, az] = Rd.pts[Math.max(0, m - 1)], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, d = Rd.w / 2 + 1.2;
         spots.push([(ax + bx) / 2 - (bz - az) / L * d, (az + bz) / 2 + (bx - ax) / L * d]); }
     }

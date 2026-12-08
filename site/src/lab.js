@@ -33,7 +33,7 @@ let az = +(P.get('az') || 0.72), el = +(P.get('el') || 0.62), room = null;
 function frame() {
   if (room.userData.street) {
     const st = room.userData.street;
-    if (P.get('view') === 'eye') { camera.fov = 55; camera.updateProjectionMatrix(); camera.position.set(st.kind === 'gali' ? -st.L / 2 + 3 : -st.L / 2 - 3, 1.7, st.kind === 'gali' ? 0.5 : st.road / 2 + st.walk * 0.4); camera.lookAt(st.L / 4, 3.2, -st.road * 0.15); return; }
+    if (P.get('view') === 'eye') { camera.fov = 55; camera.updateProjectionMatrix(); camera.position.set(st.kind === 'alley' ? -st.L / 2 + 3 : -st.L / 2 - 3, 1.7, st.kind === 'alley' ? 0.5 : st.road / 2 + st.walk * 0.4); camera.lookAt(st.L / 4, 3.2, -st.road * 0.15); return; }
     camera.fov = 50; camera.updateProjectionMatrix(); camera.position.set(-st.L / 2 - 6, 18, 3); camera.lookAt(st.L * 0.1, 0, 0); return;
   }
   const { W: rw, D: rd, H: rh } = room.userData, tall = !!room.userData.building, rad = Math.hypot(rw, rd, rh * (tall ? 1 : 0.6)) / 2;

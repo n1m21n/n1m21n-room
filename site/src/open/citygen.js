@@ -22,9 +22,9 @@ export const SHORE_Z = BEACH_Z0 + 14 + (0.15 - SEA_Y) / 0.032;         // the wa
 
 // districts: the 1966 town core, the outskirts ring of lanes and empty plots the town grows into, then open country
 export const CORE = { i: [-1, 0], j: [-1, 0] }, EDGE_R = 2;
-// the old gali (src/city.js, the first street built, kept as it was) stands in this core chunk, its mouth on the cross
-// road east of the chunk; the chunk's own seeded gali runs from the west end up to its end wall (local x < OLD_X1)
-export const OLD_GALI = { i: -1, j: 0 }, OLD_X1 = 1.6;
+// the old alley (src/city.js, the first street built, kept as it was) stands in this core chunk, its mouth on the cross
+// road east of the chunk; the chunk's own seeded alley runs from the west end up to its end wall (local x < OLD_X1)
+export const OLD_ALLEY = { i: -1, j: 0 }, OLD_X1 = 1.6;
 export function districtOf(i, j) {
   const di = Math.max(CORE.i[0] - i, i - CORE.i[1], 0), dj = Math.max(CORE.j[0] - j, j - CORE.j[1], 0), d = Math.max(di, dj);
   return d === 0 ? 'core' : d <= EDGE_R ? 'edge' : 'country';
@@ -82,12 +82,12 @@ export function planChunk(world, i, j) {
     p.plots = p.st.plots;
     p.vehicles = parkVehicles(p, r.child('park')).filter((v, k) => k % 3 === 0);
   } else if (zone === 'city') {
-    // galis cluster round the old centre (the bazaar quarter), market streets ring them, main roads further out
-    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_GALI.i && j === OLD_GALI.j;
-    const kind = old ? 'gali' : r.weighted(p.district === 'core' ? { gali: 5, market: 3.5, main: 1.5 } : d < 2.2 ? { gali: 3, market: 4.5, main: 2.5 } : { gali: 0.6, market: 1.7, main: 7.7 });
+    // alleys cluster round the old centre (the market quarter), market streets ring them, main roads further out
+    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_ALLEY.i && j === OLD_ALLEY.j;
+    const kind = old ? 'alley' : r.weighted(p.district === 'core' ? { alley: 5, market: 3.5, main: 1.5 } : d < 2.2 ? { alley: 3, market: 4.5, main: 2.5 } : { alley: 0.6, market: 1.7, main: 7.7 });
     p.stOpts = { kind, length: L, ...(old ? { x1: OLD_X1 } : {}) };
     p.st = planStreet(seed, { ...p.stOpts, stalls: STALLS.get(ck) || 0 });
-    if (old) p.oldGali = true;
+    if (old) p.oldAlley = true;
     p.vehicles = parkVehicles(p, r.child('park'));
     // a road that leads nowhere: now and then the cross road east of the street is closed at the chunk's south edge
     // (a kerb, bollards, a planter), the way through-traffic gets cut in old neighbourhoods
@@ -109,7 +109,7 @@ function parkVehicles(p, r) {
       const two = ['bicycle', 'scooter', 'motorbike'].includes(v.kind);
       if (two && st.items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < 1.6)) continue;
       if (!two && !parksCars(st, sz)) continue;                             // market lanes are too narrow to park a car; a main road parks one kerb
-      if (st.kind === 'gali' && (!two || r.chance(0.55) || (st.x1 != null && x > st.x1 - 2))) continue;   // a gali: a scooter here and there
+      if (st.kind === 'alley' && (!two || r.chance(0.55) || (st.x1 != null && x > st.x1 - 2))) continue;   // a alley: a scooter here and there
       const z = two ? sz * (st.road / 2 + 0.75) : sz * (st.road / 2 - PARK / 2);
       // plan 10 C1: it must fit between the buildings, the furniture and the vehicles already parked
       const ry0 = (sz > 0 ? 1 : -1) * Math.PI / 2 + (two ? sz * 0.5 : 0), vb = vehicleBox(v, x, z, ry0);
@@ -128,7 +128,7 @@ export function groundAt(world, x, z) {
   const [i, j] = chunkOf(x, z), p = planChunk(world, i, j), lx = x - p.x, lz = z - p.z;
   if (p.zone === 'city') {
     const sh = p.st.shape;
-    if (p.oldGali && lx > OLD_X1 && lx < L / 2) return 0;                                 // the old gali's own floor
+    if (p.oldAlley && lx > OLD_X1 && lx < L / 2) return 0;                                 // the old alley's own floor
     if (sh && Math.abs(lx) < L / 2) {                                                    // the bent, sloped street
       const pz = unmapZ(sh, lx, lz);
       return (Math.abs(pz) < p.st.road / 2 ? 0 : 0.15) + liftAt(sh, lx, pz);
@@ -229,7 +229,7 @@ export function* buildCityFullSteps(p, world, { night = false } = {}) {
 
 export function buildCityFar(p, world) {
   const st = p.st, g = new THREE.Group(), gr = new THREE.Group(), gw = new THREE.Group(), n = Math.ceil((L + CW) / 4);
-  const xr = st.x1 ?? L / 2 + CW / 2, xw = st.x1 ?? L / 2 + ZW;                // the old gali's chunk: only up to its end wall
+  const xr = st.x1 ?? L / 2 + CW / 2, xw = st.x1 ?? L / 2 + ZW;                // the old alley's chunk: only up to its end wall
   gr.add(at(box(xr + L / 2 + CW / 2, 0.1, st.road, st.look.road, { mat: 'asphalt', ink: false, seg: [n, 1, 1] }), (xr - L / 2 - CW / 2) / 2, -0.05, 0));
   for (const sz of [-1, 1]) gw.add(at(box(xw + L / 2 + ZW, 0.15, PZ / 2 - st.road / 2, p.edge ? '#5E9E4E' : st.look.walk, { mat: 'paving', ink: false, seg: [n, 1, 4] }), (xw - L / 2 - ZW) / 2, 0.075, sz * (st.road / 2 + (PZ / 2 - st.road / 2) / 2)));   // outskirts: grass, not paving
   for (const [G, layer] of [[gr, 'road'], [gw, 'walk']]) { const o = bake(G); G.traverse(m => m.geometry?.dispose()); if (st.shape) warpGroup(st.shape, o, layer); g.add(o); }

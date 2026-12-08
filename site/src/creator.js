@@ -11,7 +11,7 @@
 //   hair   style preset (his, crop, buzz, sidepart, spiky, slick, curly, afro, receding, horseshoe, bob, long, wavy, bun, ponytail, braid, bald, cap, turban, topi)
 //          -> front, side, back, lock, spike, vol, curl, hang, sweep, tufts ...
 //   body   type preset (slim, average, broad, stocky, heavy, lanky) -> build, belly, shoulders, h
-//   marks  tache, beard, bindi, glasses, blush, mole, freckles, wrinkles
+//   marks  tache, beard, dot, glasses, blush, mole, freckles, wrinkles
 //
 // Head shapes are real geometry: a deformation field over his head mesh (model space), applied to the head,
 // the ears and the hair alike. Eyes, brows, nose and mouth are painted on the face texture in his drawing style
@@ -436,7 +436,7 @@ export function paintFace(P, expr) {
       if (M.tache === 'curl') { g.lineWidth = 12; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(505 + s * 100, my + 15); g.quadraticCurveTo(505 + s * 140, my + 25, 505 + s * 132, my - 13); g.stroke(); } } }
     g.restore();
   }
-  if (M.bindi) { g.fillStyle = M.bindi; g.beginPath(); g.arc(512, 350 + (P.eyes.y || 0), 15, 0, Math.PI * 2); g.fill(); }
+  if (M.dot) { g.fillStyle = M.dot; g.beginPath(); g.arc(512, 350 + (P.eyes.y || 0), 15, 0, Math.PI * 2); g.fill(); }
   if (M.mole) { g.fillStyle = '#3A1E2A'; g.beginPath(); g.arc(M.mole[0], M.mole[1], 9, 0, Math.PI * 2); g.fill(); }
   if (M.glasses) {
     const E = P.eyes; g.strokeStyle = M.glasses; g.lineWidth = 14;

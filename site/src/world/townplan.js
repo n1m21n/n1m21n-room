@@ -23,7 +23,7 @@ export const POP = 50000;                                            // townspeo
 
 // eras by band: the core inside the first turn, then the band outside each turn. flat: floor area per household (m2)
 export const BANDS = [
-  { id: 'core', year: 1966, label: 'core 1966, galis', front: [4, 7], depth: [8, 10], set: 0, floors: [2, 4], cover: 0.92, flat: 40 },
+  { id: 'core', year: 1966, label: 'core 1966, alleys', front: [4, 7], depth: [8, 10], set: 0, floors: [2, 4], cover: 0.92, flat: 40 },
   { id: 't1', year: 1975, label: 'turn 1, 1970s-80s', front: [5, 9], depth: [16, 20], set: 0, floors: [3, 5], cover: 0.85, flat: 55 },
   { id: 't2', year: 1988, label: 'turn 2, 1980s-90s', front: [7.5, 10], depth: [17, 20], set: 1.5, floors: [3, 4], cover: 0.62, flat: 80 },
   { id: 't3', year: 2000, label: 'turn 3, 1990s-2000s', front: [9, 12], depth: [18, 20], set: 3, floors: [3, 5], cover: 0.58, flat: 90 },
@@ -31,7 +31,7 @@ export const BANDS = [
   { id: 't5', year: 2024, label: 'the growing end', front: [10, 16], depth: [18, 20], set: 3, floors: [3, 5], cover: 0.45, flat: 100, sites: 0.2 },
 ];
 const NB = BANDS.length - 1;
-const ROAD = { arm: [12, 18, 18, 24, 24], local: 9, radial: 18, cross: 8, gali: 3, lane: 7, highway: 24 };
+const ROAD = { arm: [12, 18, 18, 24, 24], local: 9, radial: 18, cross: 8, alley: 3, lane: 7, highway: 24 };
 export const LOCAL = SPIRAL.GAP / 2;                                  // the local street runs this far out from each arm
 
 // the land (15 section 2), drawn for a 430 m town and scaled to this one
@@ -40,20 +40,20 @@ export const LAND = {
   river: sc([[-820, -760], [-560, -500], [-360, -300], [-215, -110], [-200, 90], [-110, 250], [70, 330], [230, 420], [330, 520], [380, 600]]),
   riverW: 26,
   canal: sc([[-560, -500], [-330, -600], [0, -640], [340, -600], [640, -470], [780, -250]]),
-  nalla: sc([[-470, 260], [-300, 440], [-60, 490], [180, 500], [330, 540]]),
+  drain: sc([[-470, 260], [-300, 440], [-60, 490], [180, 500], [330, 540]]),
   rail: 485 * K, highway: 515 * K, beach: 560 * K, sea: 590 * K, xspan: [-900 * K, 900 * K],
   jungle: sc([[-900, -900], [-380, -900], [-560, -380], [-900, -200]]),
   wind: 'from the sea (south-west): dirty uses east',
 };
 export const RADIALS = Array.from({ length: 8 }, (_, k) => k * Math.PI / 4 + 0.2);
-const CORE_RADIALS = [0, 3, 5];                                       // these three run in to the square as bazaars
+const CORE_RADIALS = [0, 3, 5];                                       // these three run in to the square as markets
 
 // the facility catalogue (15 section 10). scope: lot = a use given to n existing lots; ward / band = one each; town =
 // n placed in the allowed bands; out = outside the town at an anchor. area in m2 (0 = inside a lot).
 // at: radial = by a radial crossing; square = round the core square; fringe = outside the last turn; anchor = [x, z]
 export const FACILITIES = [
   // education
-  ['anganwadi', 'education', 'lot', { per: 1000 }], ['nursery', 'education', 'lot', { per: 2500 }],
+  ['childcare', 'education', 'lot', { per: 1000 }], ['nursery', 'education', 'lot', { per: 2500 }],
   ['primary school', 'education', 'ward', { area: 4000 }],
   ['secondary school', 'education', 'town', { n: 6, area: 9000, bands: [2, 3, 4] }],
   ['college', 'education', 'out', { area: 50000, at: [300 * K, -500 * K] }],
@@ -74,7 +74,7 @@ export const FACILITIES = [
   ['court and sub-jail', 'safety', 'town', { n: 1, area: 5000, bands: [1] }],
   // civic and offices
   ['municipal council', 'civic', 'town', { n: 1, area: 4000, at: 'square' }],
-  ['taluka office', 'civic', 'town', { n: 1, area: 3000, at: 'square' }],
+  ['district office', 'civic', 'town', { n: 1, area: 3000, at: 'square' }],
   ['utility offices', 'civic', 'town', { n: 3, area: 1500, bands: [1] }],
   ['post office', 'civic', 'band', { area: 500, bands: [0, 1, 2] }],
   ['bank', 'civic', 'lot', { per: 5000, main: true }], ['co-op society', 'civic', 'lot', { n: 2 }],
@@ -93,10 +93,10 @@ export const FACILITIES = [
   ['waste collection point', 'utility', 'ward', { area: 150 }],
   ['dump and recycling yard', 'utility', 'out', { area: 30000, at: [660 * K, 300 * K] }],
   // markets and trade
-  ['weekly market (haat)', 'market', 'town', { n: 1, area: 4000, at: 'square' }],
+  ['weekly market', 'market', 'town', { n: 1, area: 4000, at: 'square' }],
   ['covered market', 'market', 'town', { n: 1, area: 5000, bands: [1], at: 'radial' }],
-  ['kirana', 'market', 'lot', { per: 1000 }],
-  ['mandi and cold storage', 'market', 'out', { area: 20000, at: [560 * K, 380 * K] }],
+  ['grocer', 'market', 'lot', { per: 1000 }],
+  ['wholesale market and cold storage', 'market', 'out', { area: 20000, at: [560 * K, 380 * K] }],
   ['slaughterhouse', 'market', 'out', { area: 2000, at: [640 * K, 160 * K] }],
   ['fish landing', 'market', 'out', { area: 1500, at: [400 * K, 560 * K] }],
   ['hotel', 'market', 'lot', { n: 10, main: true }],
@@ -107,7 +107,7 @@ export const FACILITIES = [
   ['playing field', 'play', 'town', { n: 3, area: 15000, bands: [2, 3, 4] }],
   ['stadium', 'play', 'out', { area: 70000, at: [-60 * K, -580 * K] }],
   ['pool, gym and indoor hall', 'play', 'town', { n: 2, area: 2500, bands: [2, 3] }],
-  ['maidan', 'play', 'town', { n: 1, area: 12000, bands: [0] }],
+  ['common', 'play', 'town', { n: 1, area: 12000, bands: [0] }],
   ['botanical garden', 'play', 'out', { area: 20000, at: [-330 * K, -150 * K] }],
   // culture and social
   ['hill temple', 'culture', 'town', { n: 1, area: 900, at: 'square' }],
@@ -118,11 +118,11 @@ export const FACILITIES = [
   ['old age home', 'culture', 'town', { n: 1, area: 1500, bands: [2] }], ['orphanage', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
   ['women\'s hostel', 'culture', 'town', { n: 1, area: 1500, bands: [3, 2] }],
   ['cremation ground', 'culture', 'out', { area: 10000, at: [300 * K, 455 * K] }], ['cemetery', 'culture', 'out', { area: 10000, at: [170 * K, 460 * K] }],
-  ['dhobi ghat', 'culture', 'out', { area: 2000, at: [-300 * K, -230 * K] }],
+  ['laundry yard', 'culture', 'out', { area: 2000, at: [-300 * K, -230 * K] }],
   // transport
   ['bus stand', 'transport', 'town', { n: 1, area: 10000, bands: [2, 3], at: 'radial' }],
   ['interstate bus stand', 'transport', 'out', { area: 6000, at: 'highway' }],
-  ['auto stand', 'transport', 'lot', { n: 8, main: true }],
+  ['taxi stand', 'transport', 'lot', { n: 8, main: true }],
   ['parking', 'transport', 'town', { n: 4, area: 2500, bands: [1, 2, 3] }],
   ['railway station', 'transport', 'out', { area: 6000, at: [0 * K, 462 * K] }], ['goods yard', 'transport', 'out', { area: 15000, at: [470 * K, 455 * K] }],
   ['bus depot', 'transport', 'out', { area: 15000, at: [-470 * K, 380 * K] }],
@@ -179,11 +179,11 @@ export function makeTownPlan(seed, opts = {}) {
   const r = rng(childSeed(seed, 'townplan')), G = grid(Math.ceil(R_OUT * 1.75));
   const roads = [], lots = [], facilities = [], stops = [], wards = [], missing = [];
   const add = (R, only) => { roads.push(R); G.line(R.pts, R.w, OCC.road, only); return R; };
-  // keep the parts of a line that run over free ground (streets stop at a school wall, galis at the square)
+  // keep the parts of a line that run over free ground (streets stop at a school wall, alleys at the square)
   const freeRuns = (pts, fn) => { let seg = []; for (const q of pts) { if (!G.at(q[0], q[1])) seg.push(q); else { if (seg.length > 4) fn(seg); seg = []; } } if (seg.length > 4) fn(seg); };
 
   // water and the coast first: nothing builds on them
-  G.line(LAND.river, LAND.riverW + 6, OCC.water); G.line(LAND.canal, 10, OCC.water); G.line(LAND.nalla, 12, OCC.water);
+  G.line(LAND.river, LAND.riverW + 6, OCC.water); G.line(LAND.canal, 10, OCC.water); G.line(LAND.drain, 12, OCC.water);
   for (let z = LAND.beach; z < R_OUT * 1.75; z += 2) G.line([[LAND.xspan[0], z], [LAND.xspan[1], z]], 2, OCC.sea);
   G.line([[LAND.xspan[0], LAND.rail], [LAND.xspan[1], LAND.rail]], 10, OCC.rail);
 
@@ -283,16 +283,16 @@ export function makeTownPlan(seed, opts = {}) {
     const pts = []; for (let k = 0; k <= 60; k++) { const u = k / 60, x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u; pts.push([x, z]); }
     freeRuns(pts.slice(5, -5), seg => add({ kind: outer ? 'cross' : 'lane', w: outer ? ROAD.cross : ROAD.lane, pts: seg }, true));
   }
-  // core galis: a rotated grid of 3 m lanes, one lot deep each side, kept where nothing else stands
+  // core alleys: a rotated grid of 3 m lanes, one lot deep each side, kept where nothing else stands
   const rot = 0.3, cr = Math.cos(rot), sr = Math.sin(rot), inCore = (x, z) => spiralU(x, z) < 0 && Math.hypot(x, z) > 22 && Math.hypot(x, z) < spiralR(((Math.atan2(z, x) % TAU) + TAU) % TAU) - ROAD.arm[0] / 2 - 14;
   for (const dir of [0, 1]) for (let o = -300; o <= 300; o += dir ? 46 : 22) {
     const pts = []; for (let s = -320; s <= 320; s += 2) { const u = dir ? o : s, v = dir ? s : o, x = cr * u - sr * v, z = sr * u + cr * v; pts.push(inCore(x, z) ? [x, z] : [1e5, 1e5]); }
-    freeRuns(pts, seg => add({ kind: 'gali', w: ROAD.gali, pts: seg }, true));
+    freeRuns(pts, seg => add({ kind: 'alley', w: ROAD.alley, pts: seg }, true));
   }
 
   // lots: one row each side of every street, sized by the band's era; anything that would overlap water, a road, a
   // facility, the square or another lot is skipped. Past the town's edge they are villages (not in the town's count)
-  for (const kind of ['spiral', 'radial', 'local', 'cross', 'gali', 'lane', 'highway']) for (const R of roads.filter(q => q.kind === kind)) {
+  for (const kind of ['spiral', 'radial', 'local', 'cross', 'alley', 'lane', 'highway']) for (const R of roads.filter(q => q.kind === kind)) {
     for (const side of [1, -1]) {
       const W = walk(R.pts, 1); let i = 0;
       while (i < W.length) {
@@ -340,8 +340,8 @@ export function makeTownPlan(seed, opts = {}) {
 
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need
 export const NEEDS = {
-  'primary school': ['primary school'], park: ['ward park', 'tot lot', 'playing field', 'maidan'], clinic: ['dispensary', 'clinic', 'health centre', 'hospital', 'nursing home'],
-  kirana: ['kirana'], anganwadi: ['anganwadi'], 'bus stop': ['@stop'], 'place of worship': ['place of worship', 'hill temple'],
+  'primary school': ['primary school'], park: ['ward park', 'tot lot', 'playing field', 'common'], clinic: ['dispensary', 'clinic', 'health centre', 'hospital', 'nursing home'],
+  grocer: ['grocer'], childcare: ['childcare'], 'bus stop': ['@stop'], 'place of worship': ['place of worship', 'hill temple'],
 };
 export function catchments(plan, m = 400) {
   const out = {}; let tot = 0; for (const L of plan.lots) tot += L.people;

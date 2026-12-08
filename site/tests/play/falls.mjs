@@ -182,7 +182,7 @@ run(async () => {
       for (let rr = 0; rr <= 8; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
         if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr) continue;
         const e = T.index.get(i + ',' + j); if (!e) continue;
-        for (const k of e.roads) { const Rd = T.roads[k]; if (['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 80) continue;
+        for (const k of e.roads) { const Rd = T.roads[k]; if (['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 80) continue;
           const [ax, az] = Rd.pts[0], [bx, bz] = Rd.pts[1], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(0.5, 40 / L);
           return { x: ax + (bx - ax) * t, z: az + (bz - az) * t }; } }
       return null; });

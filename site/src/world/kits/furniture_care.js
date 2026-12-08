@@ -132,7 +132,7 @@ export const FURN_CARE = {
       const lx = bx + 0.46 + 0.26;
       g.add(at(box(0.42, 0.78, 0.4, r.pick(['#C9CDD2', '#DCE8D2', '#E8E0CC']), met()), lx, 0.39, -s.d / 2 + 0.25));   // the steel locker
       g.add(at(cyl(0.04, 0.035, 0.12, '#E8EEF0', glass, 8), lx - 0.08, 0.84, -s.d / 2 + 0.25));                   // a glass of water
-      if (r.chance(0.6)) g.add(at(box(0.14, 0.06, 0.1, r.pick(BRIGHT), { ...F, mat: 'plastic' }), lx + 0.1, 0.81, -s.d / 2 + 0.2));   // a tiffin
+      if (r.chance(0.6)) g.add(at(box(0.14, 0.06, 0.1, r.pick(BRIGHT), { ...F, mat: 'plastic' }), lx + 0.1, 0.81, -s.d / 2 + 0.2));   // a lunchbox
       if (r.chance(0.7)) dripStand(g, bx - 0.4 + 0.02, -s.d / 2 + 0.55);
       if (r.chance(0.55)) {                                                                                         // the curtain, half drawn
         const cx = s.w / 2 - 0.04, cl = r.pick(['#9EB8C8', '#C8D8B0', '#E8D0C8']);
@@ -311,7 +311,7 @@ export const FURN_CARE = {
         g.add(at(box(s.w, 0.04, 0.28, col, wood()), 0, 0.43, z));
         for (const x of [-1, 1]) g.add(at(box(0.05, 0.41, 0.24, col, wood()), x * (s.w / 2 - 0.15), 0.205, z));
       }
-      for (let i = 0; i < r.int(0, Math.floor(s.w / 0.6)); i++) g.add(at(cyl(0.14, 0.13, 0.02, STEEL, met(), 14), -s.w / 2 + 0.3 + i * 0.6, s.h + 0.01, r.pick([-1, 1]) * s.d / 4));   // thalis
+      for (let i = 0; i < r.int(0, Math.floor(s.w / 0.6)); i++) g.add(at(cyl(0.14, 0.13, 0.02, STEEL, met(), 14), -s.w / 2 + 0.3 + i * 0.6, s.h + 0.01, r.pick([-1, 1]) * s.d / 4));   // plates
       return g;
     },
   },
@@ -323,7 +323,7 @@ export const FURN_CARE = {
       g.add(at(box(s.w, s.h - 0.03, s.d, '#8E857A', met('x')), 0, (s.h - 0.03) / 2, 0));
       g.add(at(box(s.w + 0.04, 0.03, s.d + 0.04, STEEL, met('x')), 0, s.h - 0.015, 0));
       for (let i = 0; i < Math.floor(s.w / 0.5); i++) g.add(at(cyl(0.2, 0.17, 0.26, ALU, met(), 14), -s.w / 2 + 0.3 + i * 0.5, s.h + 0.13, -0.08));   // the degchis
-      g.add(at(cyl(0.15, 0.15, 0.12, STEEL, met(), 14), s.w / 2 - 0.2, s.h + 0.06, 0.15));                           // a stack of thalis
+      g.add(at(cyl(0.15, 0.15, 0.12, STEEL, met(), 14), s.w / 2 - 0.2, s.h + 0.06, 0.15));                           // a stack of plates
       return g;
     },
   },

@@ -12,7 +12,7 @@ export const ROAD_SPEEDS = {
   local: 8.5,
   cross: 8.0,
   lane: 7.0,
-  gali: 5.5,
+  alley: 5.5,
 };
 
 export const VEHICLE_CLASSES = {

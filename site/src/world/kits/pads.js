@@ -23,7 +23,7 @@ const BY_NAME = {
   'industrial estate': [['shed', 5], ['containers', 2], ['trucks', 2], ['tanks', 1]],
   'goods yard': [['containers', 4], ['shed', 2], ['trucks', 2]],
   'dump and recycling yard': [['heaps', 5], ['skips', 2], ['shed', 1]],
-  'mandi and cold storage': [['canopy', 3], ['shed', 2], ['trucks', 2]],
+  'wholesale market and cold storage': [['canopy', 3], ['shed', 2], ['trucks', 2]],
   'sewage treatment plant': [['tanks', 5], ['block', 1], ['trees', 1]],
   'water works': [['tanks', 4], ['block', 1], ['trees', 2]],
   'substation': [['gantry', 4], ['block', 1]],
@@ -33,7 +33,7 @@ const BY_NAME = {
   'ITI': [['shed', 2], ['block', 2], ['field', 1], ['trees', 1]],
   'cemetery': [['graves', 4], ['trees', 2]], 'cremation ground': [['canopy', 1], ['trees', 3], ['graves', 1]],
   'jetty and boatyard': [['shed', 2], ['containers', 1], ['trucks', 1]], 'petrol pump': [['canopy', 2], ['cars', 1]],
-  'slaughterhouse': [['shed', 2], ['trucks', 1]], 'fish landing': [['canopy', 2], ['trucks', 1]], 'dhobi ghat': [['canopy', 2], ['trees', 1]],
+  'slaughterhouse': [['shed', 2], ['trucks', 1]], 'fish landing': [['canopy', 2], ['trucks', 1]], 'laundry yard': [['canopy', 2], ['trees', 1]],
 };
 const BY_GROUP = {
   education: [['block', 3], ['field', 2], ['trees', 2]], market: [['canopy', 3], ['trucks', 1], ['trees', 1]],

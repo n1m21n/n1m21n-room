@@ -24,7 +24,7 @@ export const CELL = {
   notice: [22, 23, 24, 25, 26, 27], calendar: [28, 29], clock: [30], plate: [31], token: [32], board: [33], frame: [34, 35, 36],
   cert: [37, 38], map: [39], carton: [40, 41], mug: [42, 43], phone: [44], register: [45, 46], pens: [47], switch: [48], chart: [49, 50],
   steel: [51], tea: [52], ceramic: [53], bakelite: [54], wood: [55],   // plain surfaces for the near props (T3)
-  coat: [56], chappal: [57], broom: [58], newspaper: [59], silence: [60], photo: [61], pennant: [62], rod: [63],   // traces (L3) and story (L5)
+  coat: [56], sandal: [57], broom: [58], newspaper: [59], silence: [60], photo: [61], pennant: [62], rod: [63],   // traces (L3) and story (L5)
 };
 const INKC = '#14101E', PAPER = ['#F4EFE0', '#EDE6D2', '#F8F5EC', '#E9E1C8'], BRIGHT = ['#C8402E', '#2E5E8C', '#E0A42E', '#3E7A52', '#7A3E6E', '#D9743A', '#1F3A5A'];
 const lines = (g, r, x0, y0, w, h, n, col = 'rgba(20,16,30,0.55)', lw = 3) => {
@@ -144,7 +144,7 @@ const DRAW = {
     const gr = g.createLinearGradient(0, 0, 128, 0); gr.addColorStop(0, '#8E929C'); gr.addColorStop(0.35, '#E4E6EA'); gr.addColorStop(0.6, '#A9ADB6'); gr.addColorStop(1, '#7C808A');
     g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
   },
-  tea(g) {                                          // a cutting-chai glass: tea in the lower part, glass above (v up)
+  tea(g) {                                          // a tea glass: tea in the lower part, glass above (v up)
     g.fillStyle = '#D9E2E4'; g.fillRect(0, 0, 128, 128); g.fillStyle = '#A8642E'; g.fillRect(0, 40, 128, 88); g.fillStyle = '#E8D2A8'; g.fillRect(0, 36, 128, 6);
     g.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 0; i < 8; i++) g.fillRect(i * 16 + 2, 0, 3, 128);   // the facets
   },
@@ -165,7 +165,7 @@ const DRAW = {
     g.fillStyle = 'rgba(20,16,30,0.45)'; g.beginPath(); g.moveTo(64, 10); g.lineTo(52, 60); g.lineTo(64, 124); g.lineTo(76, 60); g.closePath(); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.18)'; g.fillRect(24, 24, 6, 96); g.fillStyle = 'rgba(20,16,30,0.4)'; g.fillRect(80, 84, 22, 4);
   },
-  chappal(g, r) {                                   // a rubber chappal from above: sole and a V strap (v runs heel to toe)
+  sandal(g, r) {                                   // a rubber sandal from above: sole and a V strap (v runs heel to toe)
     g.fillStyle = r.pick(['#2E5E8C', '#5E4128', '#C8402E', '#3A3A48']); g.beginPath(); g.ellipse(64, 64, 30, 60, 0, 0, 7); g.fill();
     g.fillStyle = 'rgba(255,255,255,0.25)'; g.beginPath(); g.ellipse(64, 64, 24, 54, 0, 0, 7); g.fill();
     g.strokeStyle = r.pick(['#E8E2D0', '#3E7A52', '#1F3A5A']); g.lineWidth = 7; g.beginPath(); g.moveTo(38, 70); g.lineTo(64, 26); g.lineTo(90, 70); g.stroke();
@@ -358,9 +358,9 @@ const PROPS = {
     for (const k of [-1, 1]) ps.geo(CELL.bakelite[0], new THREE.TorusGeometry(0.024, 0.004, 3, 8), x + k * 0.028 * c, y + 0.006, z - k * 0.028 * s, ry, true);
     return 0.06;
   },
-  thali:   (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.13, 0.12, 0.012, 12), x, y + 0.006, z); ps.geo(CELL.steel[0], cyl(0.035, 0.028, 0.03, 8), x + 0.06, y + 0.027, z - 0.03); return 0.13; },   // a steel plate and its katori
+  plate:   (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.13, 0.12, 0.012, 12), x, y + 0.006, z); ps.geo(CELL.steel[0], cyl(0.035, 0.028, 0.03, 8), x + 0.06, y + 0.027, z - 0.03); return 0.13; },   // a steel plate and its katori
   jug:     (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.05, 0.065, 0.19, 8), x, y + 0.095, z); return 0.065; },
-  tiffin:  (ps, x, y, z) => { for (let i = 0; i < 3; i++) ps.geo(CELL.steel[0], cyl(0.065, 0.065, 0.05, 8), x, y + 0.025 + i * 0.052, z); ps.geo(CELL.steel[0], new THREE.TorusGeometry(0.035, 0.005, 3, 6, Math.PI), x, y + 0.154, z); return 0.07; },
+  lunchbox:  (ps, x, y, z) => { for (let i = 0; i < 3; i++) ps.geo(CELL.steel[0], cyl(0.065, 0.065, 0.05, 8), x, y + 0.025 + i * 0.052, z); ps.geo(CELL.steel[0], new THREE.TorusGeometry(0.035, 0.005, 3, 6, Math.PI), x, y + 0.154, z); return 0.07; },
   bottle:  (ps, x, y, z) => { ps.geo(CELL.tea[0], cyl(0.025, 0.028, 0.11, 6), x, y + 0.055, z); ps.geo(CELL.bakelite[0], cyl(0.012, 0.012, 0.02, 5), x, y + 0.12, z); return 0.03; },
   ashtray: (ps, x, y, z) => { ps.geo(CELL.steel[0], cyl(0.055, 0.045, 0.022, 10), x, y + 0.011, z); return 0.06; },
   flag:    (ps, x, y, z, ry) => {                                                                                    // a desk pennant on a little pole
@@ -377,7 +377,7 @@ const TOPS = {
   officer_desk:    { cards: [...P_DESK, 'photo'], props: ['bell', 'tea', 'phone', 'stamp', 'specs', 'flag'], plate: true },
   issue_desk:      { cards: ['register', 'register', 'papers', 'pens'], props: ['stamp', 'tea', 'bell', 'specs'] },
   teacher_table:   { cards: ['register', 'papers', 'pens'], props: ['tumbler', 'cup', 'specs'] },
-  staff_table:     { cards: ['papers', 'files', 'register', 'newspaper'], props: ['tea', 'cup', 'tea', 'tiffin'] },
+  staff_table:     { cards: ['papers', 'files', 'register', 'newspaper'], props: ['tea', 'cup', 'tea', 'lunchbox'] },
   reading_table:   { cards: ['newspaper', 'newspaper', 'papers', 'register'], props: ['tumbler', 'specs'] },
   desk:            { cards: ['papers', 'pens', 'files'], props: ['cup', 'tumbler'] },
   doctor_desk:     { cards: ['papers', 'register', 'pens'], props: ['stamp', 'tumbler', 'bottle'] },
@@ -385,16 +385,16 @@ const TOPS = {
   bar_table:       { cards: ['files', 'files', 'papers'], props: ['tumbler', 'specs'] },
   demo_table:      { cards: ['papers'], props: ['bottle', 'bottle', 'tumbler'] },
   work_table:      { cards: ['papers'], props: ['tea', 'tumbler'] },
-  dining_table:    { cards: [], props: ['tumbler', 'thali', 'jug'] },
-  dining:          { cards: [], props: ['tumbler', 'thali', 'jug'] },
-  mess_table:      { cards: [], props: ['thali', 'thali', 'tumbler', 'jug'] },
-  cafe_table:      { cards: [], props: ['tumbler', 'tea', 'thali', 'cup'] },
+  dining_table:    { cards: [], props: ['tumbler', 'plate', 'jug'] },
+  dining:          { cards: [], props: ['tumbler', 'plate', 'jug'] },
+  mess_table:      { cards: [], props: ['plate', 'plate', 'tumbler', 'jug'] },
+  cafe_table:      { cards: [], props: ['tumbler', 'tea', 'plate', 'cup'] },
   nightstand:      { cards: [], props: ['tumbler', 'specs', 'jug'], n: 0 },
   counter_grille:  { cards: ['register', 'papers', 'pens'], props: ['stamp', 'tea'] },
   pharm_counter:   { cards: ['register', 'papers'], props: ['bottle', 'bottle', 'tumbler'] },
   reception_desk:  { cards: ['register', 'pens'], props: ['bell', 'phone'] },
   cash_counter:    { cards: ['register'], props: ['bell', 'tumbler'] },
-  serving_counter: { cards: [], props: ['thali', 'jug', 'tumbler'] },
+  serving_counter: { cards: [], props: ['plate', 'jug', 'tumbler'] },
   kiosk_counter:   { cards: ['papers', 'newspaper'], props: ['tea'] },
 };
 export const DETAIL = {
@@ -434,7 +434,7 @@ export const DETAIL = {
   courtroom:    { wall: ['frame', 'clock', 'notice'], n: [1, 2], track: ['witness_box', 'bar_table'], damp: 0.5, grime: 1 },
   judge_chamber: { wall: ['frame', 'cert', 'calendar'], n: [1, 2], track: ['officer_desk'], damp: 0.3, grime: 0.6 },
   armoury:      { wall: ['notice', 'notice', 'calendar'], n: [1, 2], track: ['rifle_rack', 'office_desk'], damp: 0.7, grime: 1.2 },
-  guard_room:   { wall: ['notice', 'calendar', 'poster', 'map'], n: [1, 3], track: ['office_desk', 'charpai'], damp: 0.7, grime: 1.3 },
+  guard_room:   { wall: ['notice', 'calendar', 'poster', 'map'], n: [1, 3], track: ['office_desk', 'cot'], damp: 0.7, grime: 1.3 },
   // trade
   stall:        { wall: ['poster', 'calendar', 'notice'], n: [1, 2], track: ['stall_counter'], damp: 0.6, grime: 1.3 },
   shed:         { wall: ['calendar', 'notice'], n: [0, 1], track: ['platform_scale'], damp: 0.8, grime: 1.6 },
@@ -470,17 +470,17 @@ export const DETAIL = {
   glasshouse:   { wall: [], n: [0, 0], track: ['plant_bench'], damp: 1, grime: 1.2 },
   bandstand:    { wall: [], n: [0, 0], track: [], damp: 0.6, grime: 1 },
 };
-// traces of people (L3), chance per room: a coat on a peg, chappals left inside the door, a broom in a corner
-const TRACE_BASE = { coat: 0.25, chappals: 0.15, broom: 0.3 };
-const OFFICE_T = { coat: 0.55, chappals: 0, broom: 0.3 }, HOME_T = { coat: 0.3, chappals: 0.6, broom: 0.45 }, FAITH_T = { coat: 0, chappals: 0.95, broom: 0.4 };
-const WORK_T = { coat: 0.4, chappals: 0.1, broom: 0.55 }, NONE_T = { coat: 0, chappals: 0, broom: 0 };
+// traces of people (L3), chance per room: a coat on a peg, sandals left inside the door, a broom in a corner
+const TRACE_BASE = { coat: 0.25, sandals: 0.15, broom: 0.3 };
+const OFFICE_T = { coat: 0.55, sandals: 0, broom: 0.3 }, HOME_T = { coat: 0.3, sandals: 0.6, broom: 0.45 }, FAITH_T = { coat: 0, sandals: 0.95, broom: 0.4 };
+const WORK_T = { coat: 0.4, sandals: 0.1, broom: 0.55 }, NONE_T = { coat: 0, sandals: 0, broom: 0 };
 export const TRACE = {
-  counter_hall: OFFICE_T, office: OFFICE_T, cabin: { coat: 0.7, chappals: 0, broom: 0 }, records: { coat: 0.2, chappals: 0, broom: 0.5 }, staff_room: OFFICE_T,
-  judge_chamber: { coat: 0.8, chappals: 0, broom: 0 }, consult_room: { coat: 0.6, chappals: 0, broom: 0.1 }, control_room: OFFICE_T, weighbridge: OFFICE_T, guard_room: WORK_T,
-  bedroom: HOME_T, living: HOME_T, kitchen: { coat: 0, chappals: 0.3, broom: 0.6 }, study: HOME_T, hall: HOME_T, guest_room: { coat: 0.4, chappals: 0.5, broom: 0 }, dormitory: HOME_T,
-  sanctum: FAITH_T, prayer_hall: FAITH_T, langar: FAITH_T, chapel: { coat: 0, chappals: 0.3, broom: 0.3 }, ablution: { coat: 0, chappals: 0.6, broom: 0.3 },
+  counter_hall: OFFICE_T, office: OFFICE_T, cabin: { coat: 0.7, sandals: 0, broom: 0 }, records: { coat: 0.2, sandals: 0, broom: 0.5 }, staff_room: OFFICE_T,
+  judge_chamber: { coat: 0.8, sandals: 0, broom: 0 }, consult_room: { coat: 0.6, sandals: 0, broom: 0.1 }, control_room: OFFICE_T, weighbridge: OFFICE_T, guard_room: WORK_T,
+  bedroom: HOME_T, living: HOME_T, kitchen: { coat: 0, sandals: 0.3, broom: 0.6 }, study: HOME_T, hall: HOME_T, guest_room: { coat: 0.4, sandals: 0.5, broom: 0 }, dormitory: HOME_T,
+  sanctum: FAITH_T, prayer_hall: FAITH_T, langar: FAITH_T, chapel: { coat: 0, sandals: 0.3, broom: 0.3 }, ablution: { coat: 0, sandals: 0.6, broom: 0.3 },
   workshop: WORK_T, garage_bay: WORK_T, shed: WORK_T, stall: WORK_T, store: WORK_T, plant_room: WORK_T, machine_hall: WORK_T, big_kitchen: WORK_T, mess_hall: WORK_T,
-  operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, chappals: 0, broom: 0.4 },
+  operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, sandals: 0, broom: 0.4 },
 };
 // kit A's story pieces (L5) that stand on the floor: a ladder leant on a free wall, a wooden step stool in a corner
 const STORY = { records: { ladder: 0.7, stool: 0.3 }, stacks: { ladder: 0.45, stool: 0.7 }, store: { ladder: 0.3, stool: 0 }, reading_room: { ladder: 0, stool: 0.25 } };
@@ -584,7 +584,7 @@ export function roomDetail(plan, o = {}) {
     if (near.length < MAX_NEAR && r.chance(low ? 0.6 : 0.9)) {
       const ps = cardSet();
       for (let k = r.int(1, low ? 1 : 2); k > 0; k--) {
-        const kind = r.pick(pk), rr = kind === 'phone' || kind === 'stamp' || kind === 'thali' ? 0.14 : kind === 'jug' || kind === 'tiffin' ? 0.08 : 0.06, ry = it.ry + r.jitter(0.4);
+        const kind = r.pick(pk), rr = kind === 'phone' || kind === 'stamp' || kind === 'plate' ? 0.14 : kind === 'jug' || kind === 'lunchbox' ? 0.08 : 0.06, ry = it.ry + r.jitter(0.4);
         let q = null; for (let tr = 0; tr < 8 && !q; tr++) { const lx = r.range(-hw + rr, hw - rr), lz = r.range(0.02 + rr, hd - rr); if (used.every(([ux, uz, uw, ud]) => Math.abs(lx - ux) > rr + uw / 2 || Math.abs(lz - uz) > rr + ud / 2)) q = [lx, lz]; }
         if (!q) continue;
         used.push([q[0], q[1], rr * 2, rr * 2]); const p = P(...q), fr = PROPS[kind](ps, p[0], it.h, p[1], ry);
@@ -622,7 +622,7 @@ export function roomDetail(plan, o = {}) {
     const d = kind === 'clock' || kind === 'frame' || kind === 'cert' || kind === 'board' ? 0.03 : 0.006, p = wv(w, t, d / 2 + 0.003), ry = wallToRoom(room, w, t, 0).ry;
     crd.card(pick(r, kind), cw, ch, d, p[0], y, p[2], ry); k++;
   }
-  // traces of people (L3): a coat on a peg by a door, chappals left just inside one, a broom stood in a free corner.
+  // traces of people (L3): a coat on a peg by a door, sandals left just inside one, a broom stood in a free corner.
   // Flat or hung, never on a use point or its approach, never under furniture: nothing collides (phys 'none')
   const T = TRACE[plan.type] ?? TRACE_BASE, doorsIn = room.openings.filter(op => op.kind === 'door' && !cut.has(op.wall));
   const freeAt = (x, z, m) => Math.abs(x) < room.W / 2 - 0.05 && Math.abs(z) < room.D / 2 - 0.05 && !plan.items.some(it => it.foot && !it.hung && x > it.foot[0] - m && x < it.foot[2] + m && z > it.foot[1] - m && z < it.foot[3] + m)
@@ -641,13 +641,13 @@ export function roomDetail(plan, o = {}) {
       crd.card(CELL.coat[0], 0.42, 0.8, 0.05, p[0], 1.5, p[2], ry); break;
     }
   }
-  if (doorsIn.length && r.chance(T.chappals ?? 0)) {                                 // a pair of chappals left inside a door
+  if (doorsIn.length && r.chance(T.sandals ?? 0)) {                                 // a pair of sandals left inside a door
     const op = r.pick(doorsIn), L = wallLen(room, op.wall);
     for (const t of [op.t0 - 0.35, op.t1 + 0.35, (op.t0 + op.t1) / 2 + 0.25]) {
       if (t < 0.3 || t > L - 0.3) continue;
       const [x, , z] = wv(op.wall, t, 0.3); if (!freeAt(x, z, 0.25)) continue;
       const ry = wallToRoom(room, op.wall, t, 0).ry + r.jitter(0.5), c = Math.cos(ry), sn = Math.sin(ry);
-      for (const k of [-1, 1]) crd.card(CELL.chappal[0], 0.1, 0.26, 0.018, x + k * 0.07 * c + r.jitter(0.02), 0.009, z - k * 0.07 * sn + r.jitter(0.02), ry + r.jitter(0.25), true);
+      for (const k of [-1, 1]) crd.card(CELL.sandal[0], 0.1, 0.26, 0.018, x + k * 0.07 * c + r.jitter(0.02), 0.009, z - k * 0.07 * sn + r.jitter(0.02), ry + r.jitter(0.25), true);
       break;
     }
   }

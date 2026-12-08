@@ -1,4 +1,4 @@
-// Plan 10 check-in: one picture down each kind of street (main, market, gali) and how many people are in view.
+// Plan 10 check-in: one picture down each kind of street (main, market, alley) and how many people are in view.
 //   node tests/street-shots.mjs [url] [--out dir]
 import puppeteer from 'puppeteer-core';
 import fs from 'node:fs';
@@ -16,13 +16,13 @@ await page.waitForFunction(() => window.world?.ready, { timeout: 180000, polling
 const spots = await page.evaluate(() => {
   const out = {};
   for (let d = 0; d < 12; d++) for (let i = -d; i <= d; i++) for (let j = -d; j <= d; j++) {
-    const p = window.world.plan(i, j); if (p.zone !== 'city' || !p.st || p.oldGali) continue; const k = p.edge ? 'edge' : p.st.kind; (out.seen ||= {})[k] = (out.seen[k] || 0) + 1; if (out[k]) continue;
+    const p = window.world.plan(i, j); if (p.zone !== 'city' || !p.st || p.oldAlley) continue; const k = p.edge ? 'edge' : p.st.kind; (out.seen ||= {})[k] = (out.seen[k] || 0) + 1; if (out[k]) continue;
     out[k] = { i, j, x: p.x - 22, z: p.z + p.st.road / 2 + (p.st.walk ?? 1) * 0.6, cx: p.x - 27, cz: p.z + p.st.road * 0.25, lx: p.x + 25, lz: p.z };
   }
   return out;
 });
 console.log('street kinds near the start:', JSON.stringify(spots.seen));
-for (const kind of ['main', 'market', 'gali', 'edge']) {
+for (const kind of ['main', 'market', 'alley', 'edge']) {
   const s = spots[kind]; if (!s) { console.log(kind, 'none near'); continue; }
   await page.evaluate(s => { const W = window.world; W.teleport(s.x, s.z, -Math.PI / 2);
     // a free camera: eye height over the road's edge at the street's start, looking down its length

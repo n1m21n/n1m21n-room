@@ -1,5 +1,5 @@
-// Plan 11 P1.5 (ledger D7.01, D7.02): furniture is solid and he sits on it. For street seats (benches, chai adda bench
-// and stools, the chabutra's edge), seats indoors (chairs, sofas, armchairs, dining chairs) and a kerb: stand a step
+// Plan 11 P1.5 (ledger D7.01, D7.02): furniture is solid and he sits on it. For street seats (benches, tea stand bench
+// and stools, the platform's edge), seats indoors (chairs, sofas, armchairs, dining chairs) and a kerb: stand a step
 // away, press E (sit), wait, check, then get up. Pass per seat:
 //   sits       seated (k = 1) on the seat he was next to
 //   hips       his hips within 6 cm of the seat top + 10 cm
@@ -97,7 +97,7 @@ for (const [, dx, dz] of lots) {
   await page.evaluate(() => world.teleport(0, 4.2));
 }
 // a kerb: on the walk at the kerb's edge, facing the road
-const kerb = await page.evaluate(() => { const W = world; for (const c of W.chunks.values()) if (c.lod === 'full' && c.p.zone === 'city' && c.p.st.kind !== 'gali') { W.teleport(c.p.x - 4, c.p.z + c.p.st.road / 2 + 0.3, 0); W.step(10, 1 / 30, false); return trySeat(null, 'kerb'); } return null; });
+const kerb = await page.evaluate(() => { const W = world; for (const c of W.chunks.values()) if (c.lod === 'full' && c.p.zone === 'city' && c.p.st.kind !== 'alley') { W.teleport(c.p.x - 4, c.p.z + c.p.st.road / 2 + 0.3, 0); W.step(10, 1 / 30, false); return trySeat(null, 'kerb'); } return null; });
 if (kerb) { kerb.where = 'kerb'; if (kerb.sits) kerb.pic = await snap('kerb', kerb); res.push(await page.evaluate(r => getUp(r), kerb)); }
 
 for (const r of res) console.log(JSON.stringify(r));

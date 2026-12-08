@@ -14,10 +14,10 @@ const VIEWS = {
   street: 'world.setHour(10); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 5.2; world.cam.pitch = 0.32;',
   close: 'world.setHour(15); world.teleport(6, 4.6, Math.PI * 0.5); world.cam.want = 3.2; world.cam.pitch = 0.18;',
   golden: 'world.setHour(17.6); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
-  gali: 'world.setHour(10); world.teleport(-66.2, 0, -Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
+  alley: 'world.setHour(10); world.teleport(-66.2, 0, -Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
   market: 'world.setHour(11); { const p = world.plan(-1, -1); world.teleport(p.x - 6, p.z + p.st.road / 2 + 1, -Math.PI / 2); } world.cam.want = 5; world.cam.pitch = 0.28;',
   night: 'world.setHour(21); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 7; world.cam.pitch = 0.32;',
-  galiNight: 'world.setHour(21.5); world.teleport(-50.2, 0, Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
+  alleyNight: 'world.setHour(21.5); world.teleport(-50.2, 0, Math.PI / 2); world.cam.want = 4.5; world.cam.pitch = 0.25;',
   // Block D (day light): the same corner at 08:00, 12:00 and 17:30, and a lane at noon
   d0800: 'world.setHour(8); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',
   d1200: 'world.setHour(12); world.teleport(0, 4.2, Math.PI * 0.8); world.cam.want = 6; world.cam.pitch = 0.3;',

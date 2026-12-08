@@ -29,7 +29,7 @@ function solveBox(r, sp) {
   return { space: sp, key: `room:${kind}:${w.toFixed(1)}x${d.toFixed(1)}x${h.toFixed(1)}`, room: roomFor(kind, w, d, h) };
 }
 const OPEN = new Set(['country', 'jungle', 'beach', 'sea']);   // open ground; 'city' and 'town' have streets
-const STREET = { gali: 'gali', lane: 'lane', local: 'lane', cross: 'lane', main: 'main_street', market: 'main_street', radial: 'main_street', spiral: 'main_street', highway: 'main_street' };
+const STREET = { alley: 'alley', lane: 'lane', local: 'lane', cross: 'lane', main: 'main_street', market: 'main_street', radial: 'main_street', spiral: 'main_street', highway: 'main_street' };
 // p: hero position; chunks: the live chunks (c.rooms); inside: main.js's interior (lot, shop, b.FH); street: street kind;
 // zone: the plan's zone ('city' / 'town' have streets; country, jungle, beach, sea are open). -> { space } or { key, room }
 export function acousticSpace(p, chunks, inside, street, zone) {

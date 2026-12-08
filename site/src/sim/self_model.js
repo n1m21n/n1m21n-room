@@ -10,7 +10,7 @@ const MOTIF_RULES = [
   { id: 'music',     re: /\b(keys|piano|guitar|chord|dorian|lydian|phrygian|melody|sound|synth|vinyl|record|track)\b/i, belief: 'a musical phrase keeps pulling me back to the keys', seasonLabel: 'deep music phase' },
   { id: 'craft',     re: /\b(sketch|canvas|paint|easel|draw|piece|brush|color|finish)\b/i, belief: 'still circling an unfinished visual piece in my head', seasonLabel: 'visual studio phase' },
   { id: 'work',      re: /\b(graph|infinite|desk|node|build|work|deadline|upkeep|ship)\b/i, belief: 'trying to earn my evenings with clean stretches at the desk', seasonLabel: 'focused building phase' },
-  { id: 'city',      re: /\b(city|street|lane|chai|shop|voices|footsteps|people|faces|noise)\b/i, belief: 'missing street noise and passing faces lately', seasonLabel: 'social city phase' },
+  { id: 'city',      re: /\b(city|street|lane|tea|shop|voices|footsteps|people|faces|noise)\b/i, belief: 'missing street noise and passing faces lately', seasonLabel: 'social city phase' },
   { id: 'curiosity', re: /(\?|\b(wonder|curious|what if|maybe|weird|explore|detour|random|try)\b)/i, belief: 'restless to break routine and try something off-script', seasonLabel: 'restless exploration phase' },
   { id: 'rest',      re: /\b(tea|quiet|slow|tired|sleep|rest|settle|exhale|rain|warm)\b/i, belief: 'protecting a slower, quieter pace when things get loud', seasonLabel: 'quiet inward phase' },
 ];
@@ -30,7 +30,7 @@ const INTENT_MAP = [
   { act: 'guitar',        re: /\b(guitar|strings|strum)\b/i },
   { act: 'art_sketch',    re: /\b(sketch|canvas|easel|draw|paint)\b/i },
   { act: 'work',          re: /\b(desk|graph|node|work|build)\b/i },
-  { act: 'tea',           re: /\b(tea|kettle|chai)\b/i },
+  { act: 'tea',           re: /\b(tea|kettle|tea)\b/i },
   { act: 'nature_escape', re: /\b(outside|horizon|open air|nature|walk)\b/i },
   { act: 'city_visit',    re: /\b(city|street|lane|record shop|people|faces)\b/i },
   { act: 'records',       re: /\b(vinyl|record|sleeve)\b/i },

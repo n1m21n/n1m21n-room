@@ -13,7 +13,7 @@ export function hash32(str) {
 // a child seed: stable for (parent, slot), independent across slots
 export const childSeed = (seed, slot) => hash32(`${seed >>> 0}/${slot}`);
 
-// a seed from anything a person might type ("gali-4", 1234, "beach")
+// a seed from anything a person might type ("alley-4", 1234, "beach")
 export const toSeed = v => (typeof v === 'number' && Number.isFinite(v) ? v >>> 0 : hash32(String(v)));
 
 // seeded random source (mulberry32) with the helpers every kit uses

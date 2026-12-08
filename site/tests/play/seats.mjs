@@ -117,7 +117,7 @@ run(async () => {
     for (let rr = 0; rr <= 8; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
       if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr) continue;
       const e = T.index.get(i + ',' + j); if (!e) continue;
-      for (const k of e.roads) { const Rd = T.roads[k]; if (['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
+      for (const k of e.roads) { const Rd = T.roads[k]; if (['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
         const c = Rd.cum || [], sAt = Rd.total / 2; let m = 1; while (m < Rd.pts.length - 1 && c[m] < sAt) m++;
         const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (sAt - (c[m - 1] || 0)) / L)), tx = (bx - ax) / L, tz = (bz - az) / L, d = Rd.w / 4;
         return { x: ax + (bx - ax) * t - tz * d, z: az + (bz - az) * t + tx * d, h: Math.atan2(tx, tz), kind: Rd.kind }; } }

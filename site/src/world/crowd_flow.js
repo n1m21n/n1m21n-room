@@ -625,7 +625,7 @@ export function buildWalkGraph(plan, opts = {}) {
   }));
   const marketNodes = [
     ...facilityNodes.filter(f => f.group === 'market').map(f => f.node),
-    ...(plan.lots || []).filter(l => l.group === 'market' || l.use === 'kirana').map(l => findNearestNode(l.x, l.z)),
+    ...(plan.lots || []).filter(l => l.group === 'market' || l.use === 'grocer').map(l => findNearestNode(l.x, l.z)),
   ];
 
   return {

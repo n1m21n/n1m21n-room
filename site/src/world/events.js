@@ -76,17 +76,17 @@ const satOfMonth = doy => { const m = MONTH0.findLastIndex(x => x <= doy); retur
 export const nthSaturday = satOfMonth;
 
 // the weekly market's day: one weekday a town, never Sunday's twin (fixed by the seed)
-export const marketDayOf = (seed = 'n1m21n') => Math.floor(h01('haat', seed) * 6);
+export const marketDayOf = (seed = 'n1m21n') => Math.floor(h01('weekly market', seed) * 6);
 
 // ---- what each type hosts. Every roofed public type can have a fire alarm; the list adds the type's own events
 export const EVENTS_BY_TYPE = {
   'town hall': ['show night', 'school day'],                // festival nights are show nights
   'community hall': ['wedding booking', 'festival'],
   'court and sub-jail': ['court session'],
-  'weekly market (haat)': ['market day'],
-  anganwadi: ['school day'], nursery: ['school day'], 'primary school': ['school day'],
+  'weekly market': ['market day'],
+  childcare: ['school day'], nursery: ['school day'], 'primary school': ['school day'],
   'secondary school': ['school day', 'exam'], college: ['school day', 'exam'], ITI: ['school day', 'exam'],
-  'place of worship': ['festival'], 'hill temple': ['festival'], maidan: ['festival'],
+  'place of worship': ['festival'], 'hill temple': ['festival'], common: ['festival'],
   cinema: ['show'], 'municipal council': ['meeting'], stadium: ['match'], 'cremation ground': ['rite'],
   'fire station': ['fire alarm'],
 };
@@ -95,7 +95,7 @@ export const EVENTS_BY_TYPE = {
 const wk = wd => wd < 5, RUSH = {
   'post office': [['money order queue', 10, 11.5, wk]],
   'utility offices': [['bill queue', 10.5, 13, (wd, dom) => wd < 6 && dom <= 10]],
-  'taluka office': [['tahsil darbar', 11, 14, wd => wd === 0]],
+  'district office': [['public hearing', 11, 14, wd => wd === 0]],
   'telephone exchange': [['phone bill queue', 11, 13, (wd, dom) => wd < 6 && dom <= 7]],
   library: [['after-school hour', 16, 18, wk], ['story hour', 11, 12, wd => wd === 5]],
   'office block': [['walk-in interviews', 10, 13, wd => wd === 1]],
@@ -114,13 +114,13 @@ const wk = wd => wd < 5, RUSH = {
 };
 export const rushOf = type => RUSH[type] || [];
 for (const t of Object.keys(RUSH)) EVENTS_BY_TYPE[t] = [...(EVENTS_BY_TYPE[t] || []), 'rush'];
-const NO_ALARM = new Set(['tot lot', 'ward park', 'playing field', 'maidan', 'parking', 'auto stand', 'hill water tank', 'ward water tank',
-  'waste collection point', 'cremation ground', 'cemetery', 'weekly market (haat)', 'botanical garden', 'stadium']);
+const NO_ALARM = new Set(['tot lot', 'ward park', 'playing field', 'common', 'parking', 'taxi stand', 'hill water tank', 'ward water tank',
+  'waste collection point', 'cremation ground', 'cemetery', 'weekly market', 'botanical garden', 'stadium']);
 export const eventKindsOf = type => [...(EVENTS_BY_TYPE[type] || []), ...(!NO_ALARM.has(type) && type !== 'fire station' ? ['fire alarm'] : [])];
 
 // school sessions by type: [days open], spans; read by hours.js too so the school day and the hours agree
 export const SCHOOL = {
-  anganwadi: { wk: [[9, 13]], sat: [[9, 12]], vac: null },
+  childcare: { wk: [[9, 13]], sat: [[9, 12]], vac: null },
   nursery: { wk: [[9, 13]], sat: null, vac: 'school' },
   'primary school': { wk: [[7.5, 13]], sat: [[7.5, 11]], vac: 'school', twoShift: [[7.5, 12], [12.5, 17.5]] },
   'secondary school': { wk: [[7.5, 17]], sat: [[7.5, 12]], vac: 'school' },
@@ -158,7 +158,7 @@ export function eventsOn(f, year, doy, o = {}) {
     } else if (kind === 'market day') {
       if (wd === marketDayOf(seed)) ev('market day', 'market day', 8, 20);
     } else if (kind === 'festival') {
-      if (fest) ev('festival', fest.name, type === 'maidan' ? 16 : 5, 23);
+      if (fest) ev('festival', fest.name, type === 'common' ? 16 : 5, 23);
     } else if (kind === 'wedding booking') {   // wedding seasons (Nov-Feb, mid April-May): most evenings booked
       const season = doy >= 305 || doy < 60 || (doy >= 105 && doy < 150), p = season ? (wd >= 4 ? 0.7 : 0.35) : 0.06;
       if (h01('wed', seed, id, year, doy) < p) { const morning = h01('wedam', seed, id, year, doy) < 0.3; ev('wedding booking', morning ? 'wedding (muhurat)' : 'wedding reception', morning ? 9 : 18, morning ? 15 : 23.5); }

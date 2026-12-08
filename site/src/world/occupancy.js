@@ -23,33 +23,33 @@ const STAFF = {
   hospital: [['doctor', 8], ['nurse', 18], ['clerk', 6], ['ward boy', 6], ['cook', 2]], clinic: [['doctor', 1], ['assistant', 1]],
   'vet clinic': [['vet', 1], ['helper', 1]], 'police outpost': [['constable', 2]], 'police station': [['SHO', 1], ['constable', 15], ['writer', 4]],
   'court and sub-jail': [['judge', 2], ['clerk', 4], ['peon', 2], ['guard', 6]], 'municipal council': [['clerk', 15], ['officer', 6], ['peon', 4]],
-  'taluka office': [['clerk', 10], ['officer', 3], ['peon', 2]], 'utility offices': [['clerk', 4], ['lineman', 3]],
+  'district office': [['clerk', 10], ['officer', 3], ['peon', 2]], 'utility offices': [['clerk', 4], ['lineman', 3]],
   'post office': [['postmaster', 1], ['counter clerk', [3, 5]], ['sorter', 2], ['postman', [3, 6]]], bank: [['manager', 1], ['cashier', [2, 3]], ['clerk', [2, 4]], ['guard', 1]],
   'co-op society': [['secretary', 1], ['clerk', 1]], offices: [['staff', [5, 20]]], 'office block': [['staff', 100], ['liftman', 2], ['guard', 2]],
   'telephone exchange': [['operator', 4], ['clerk', 3], ['lineman', 3]], 'old age home': [['warden', 2], ['cook', 2]],
   orphanage: [['warden', 1], ['cook', 2], ['teacher', 1]], "women's hostel": [['warden', 1], ['cook', 1]],
-  anganwadi: [['worker', 1], ['helper', 1]], nursery: [['teacher', [2, 3]]], 'primary school': [['headmaster', 1], ['teacher', 8], ['peon', 1]],
+  childcare: [['worker', 1], ['helper', 1]], nursery: [['teacher', [2, 3]]], 'primary school': [['headmaster', 1], ['teacher', 8], ['peon', 1]],
   'secondary school': [['principal', 1], ['teacher', 25], ['clerk', 2], ['peon', 2]], college: [['principal', 1], ['lecturer', 60], ['clerk', 12], ['peon', 7]],
   ITI: [['instructor', 18], ['clerk', 4], ['peon', 3]], 'community hall': [['caretaker', 1]],
   cinema: [['clerk', 1], ['projectionist', 1], ['usher', 3]], 'pool, gym and indoor hall': [['coach', 2], ['lifeguard', 1], ['clerk', 1]],
   'fire station': [['fireman', 12], ['officer', 1]], 'bus depot': [['mechanic', 10], ['driver', 20], ['clerk', 2]],
-  'tram depot': [['mechanic', 8], ['controller', 2]], 'goods yard': [['porter', 10], ['clerk', 2]], 'mandi and cold storage': [['trader', 12], ['porter', 10]],
+  'tram depot': [['mechanic', 8], ['controller', 2]], 'goods yard': [['porter', 10], ['clerk', 2]], 'wholesale market and cold storage': [['trader', 12], ['porter', 10]],
   slaughterhouse: [['butcher', 8]], 'fish landing': [['fisher', 15], ['auctioneer', 1]], 'water works': [['operator', 6]],
   'sewage pumping station': [['operator', [1, 2]]], 'sewage treatment plant': [['operator', 5]], substation: [['operator', 3]],
   'dump and recycling yard': [['ragpicker', 8], ['kabadiwala', 1]], 'industrial estate': [['worker', 120]], 'petrol pump': [['attendant', 3], ['cashier', 1]],
   'bus stand': [['booking clerk', 4], ['enquiry', 2], ['conductor', 9]], 'interstate bus stand': [['booking clerk', 6], ['enquiry', 3], ['conductor', 16]],
   'railway station': [['station master', 1], ['booking clerk', 4], ['porter', 8], ['signalman', 2], ['TC', 5]],
-  'jetty and boatyard': [['boatwright', 6]], 'weekly market (haat)': [['trader', 80]], 'covered market': [['trader', 50], ['clerk', 1]],
-  kirana: [['owner', 1], ['family', [1, 2]]], chemist: [['chemist', 1]], hotel: [['manager', 1], ['cook', [2, 4]], ['waiter', [2, 6]]],
+  'jetty and boatyard': [['boatwright', 6]], 'weekly market': [['trader', 80]], 'covered market': [['trader', 50], ['clerk', 1]],
+  grocer: [['owner', 1], ['family', [1, 2]]], chemist: [['chemist', 1]], hotel: [['manager', 1], ['cook', [2, 4]], ['waiter', [2, 6]]],
   'hill temple': [['priest', 1], ['helper', 2]], 'place of worship': [['priest', 1], ['helper', [1, 2]]], 'cremation ground': [['attendant', 2]],
-  cemetery: [['caretaker', 1]], 'dhobi ghat': [['dhobi', 12]], 'ward park': [['gardener', 1], ['guard', 1]], 'playing field': [['groundsman', 1]],
-  stadium: [['staff', 6]], 'botanical garden': [['gardener', 6], ['clerk', 1]], parking: [['attendant', 1]], 'auto stand': [['driver', 6]],
+  cemetery: [['caretaker', 1]], 'laundry yard': [['launderer', 12]], 'ward park': [['gardener', 1], ['guard', 1]], 'playing field': [['groundsman', 1]],
+  stadium: [['staff', 6]], 'botanical garden': [['gardener', 6], ['clerk', 1]], parking: [['attendant', 1]], 'taxi stand': [['driver', 6]],
   'public toilet': [['attendant', 1]], 'waste collection point': [['sweeper', 1]],
   'town hall': [['clerk', 3], ['teacher', 4], ['usher', 4], ['caretaker', 1], ['performer', 4]],
 };
 // who stays on when the place is shut (section 1.6: closed means a watchman)
-const WATCHED = new Set(['library', 'municipal council', 'taluka office', 'post office', 'bank', 'court and sub-jail', 'college', 'secondary school',
-  'primary school', 'town hall', 'cinema', 'industrial estate', 'mandi and cold storage', 'covered market', 'office block', 'utility offices', 'ITI', 'bus depot', 'tram depot', 'goods yard']);
+const WATCHED = new Set(['library', 'municipal council', 'district office', 'post office', 'bank', 'court and sub-jail', 'college', 'secondary school',
+  'primary school', 'town hall', 'cinema', 'industrial estate', 'wholesale market and cold storage', 'covered market', 'office block', 'utility offices', 'ITI', 'bus depot', 'tram depot', 'goods yard']);
 // roles that only work during an event (performers on a show night)
 const EVENT_ROLES = new Set(['performer', 'usher']);
 
@@ -68,7 +68,7 @@ const VISIT = {
   culture: { rate: 6, stay: 30, need: 'social', uses: ['sit', 'pray', 'watch', 'read'] },
   transport: { rate: 20, stay: 15, need: 'social', uses: ['buy', 'sit'] },
   'public toilet': { rate: 30, stay: 4, need: 'bladder', uses: ['wash'] },
-  kirana: { rate: 20, stay: 5, need: 'hunger', uses: ['buy', 'pay'] }, chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
+  grocer: { rate: 20, stay: 5, need: 'hunger', uses: ['buy', 'pay'] }, chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
   hotel: { rate: 12, stay: 40, need: 'hunger', uses: ['sit', 'buy', 'lie'] }, library: { rate: 8, stay: 60, need: 'focus', uses: ['read', 'sit'] },
   'post office': { rate: 16, stay: 10, need: 'social', uses: ['post', 'buy', 'pay', 'sit'] }, bank: { rate: 14, stay: 15, need: 'focus', uses: ['pay', 'sit'] },
   clinic: { rate: 6, stay: 20, need: 'energy', uses: ['sit', 'pay'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
@@ -82,13 +82,13 @@ const HOURS = {
   library: { spans: [[9, 20]], shut: [0] }, 'ward reading room': { spans: [[7, 11], [16, 20]] }, dispensary: { spans: [[9, 13], [17, 20]] },
   clinic: { spans: [[10, 13], [18, 21]] }, 'post office': { spans: [[9, 17]], half: [5], shut: [6] }, bank: { spans: [[10, 16]], shut: [6] },
   'co-op society': { spans: [[9, 13], [16, 19]] }, offices: { spans: [[9.5, 18.5]], shut: [6] }, 'municipal council': { spans: [[10, 17.75]], shut: [6] },
-  'taluka office': { spans: [[10, 17.75]], shut: [6] }, 'utility offices': { spans: [[10, 17]], shut: [6] }, anganwadi: { spans: [[9, 13]], shut: [6] },
+  'district office': { spans: [[10, 17.75]], shut: [6] }, 'utility offices': { spans: [[10, 17]], shut: [6] }, childcare: { spans: [[9, 13]], shut: [6] },
   nursery: { spans: [[9, 13]], shut: [6] }, 'primary school': { spans: [[7.5, 13]], shut: [6] }, 'secondary school': { spans: [[7.5, 17]], shut: [6] },
   college: { spans: [[8, 17]], shut: [6] }, ITI: { spans: [[8, 16]], shut: [6] }, 'coaching centre': { spans: [[7, 21]] },
-  kirana: { spans: [[7, 22]] }, chemist: { spans: [[8, 23]] }, 'covered market': { spans: [[6, 21]] }, 'mandi and cold storage': { spans: [[5, 13]] },
+  grocer: { spans: [[7, 22]] }, chemist: { spans: [[8, 23]] }, 'covered market': { spans: [[6, 21]] }, 'wholesale market and cold storage': { spans: [[5, 13]] },
   cinema: { spans: [[11.5, 24]] }, 'pool, gym and indoor hall': { spans: [[6, 22]] }, 'petrol pump': { spans: [[6, 23]] }, 'bus stand': { spans: [[5, 23]] },
   'public toilet': { spans: [[5, 23]] }, 'ward park': { spans: [[6, 10], [16, 21]] }, 'hill temple': { spans: [[5, 12], [16, 21]] },
-  'place of worship': { spans: [[5, 12], [16, 21]] }, 'botanical garden': { spans: [[7, 18]] }, 'dhobi ghat': { spans: [[6, 18]] }, cemetery: { spans: [[6, 18]] },
+  'place of worship': { spans: [[5, 12], [16, 21]] }, 'botanical garden': { spans: [[7, 18]] }, 'laundry yard': { spans: [[6, 18]] }, cemetery: { spans: [[6, 18]] },
   'goods yard': { spans: [[6, 22]] }, 'dump and recycling yard': { spans: [[6, 18]] }, 'industrial estate': { spans: [[8, 20]] }, 'jetty and boatyard': { spans: [[6, 18]] },
   slaughterhouse: { spans: [[4, 10]] }, 'fish landing': { spans: [[4, 10]] }, 'vet clinic': { spans: [[9, 17]] }, 'community hall': { spans: [[9, 22]] },
   // the town hall: office and school by day; show nights Thu-Sun, doors 18:15, curtain 19:00, out 21:30 (section 6)
@@ -96,7 +96,7 @@ const HOURS = {
 };
 const ALWAYS = new Set(['health centre', 'nursing home', 'hospital', 'police outpost', 'police station', 'fire station', 'telephone exchange', 'old age home',
   'orphanage', "women's hostel", 'water works', 'sewage pumping station', 'sewage treatment plant', 'substation', 'interstate bus stand', 'railway station',
-  'bus depot', 'tram depot', 'hotel', 'maidan', 'hill water tank', 'ward water tank', 'waste collection point', 'court and sub-jail', 'auto stand', 'parking']);
+  'bus depot', 'tram depot', 'hotel', 'common', 'hill water tank', 'ward water tank', 'waste collection point', 'court and sub-jail', 'taxi stand', 'parking']);
 export function hoursFor(type) {
   if (ALWAYS.has(type)) return { spans: [[0, 24]], always: true };
   return HOURS[type] || { spans: [[9, 18]], shut: [6] };

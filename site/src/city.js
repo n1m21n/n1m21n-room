@@ -1,8 +1,8 @@
-// The city: one walkable gali (a narrow Indian mixed-use lane), riso-ink, south of the house (portal). Exteriors only.
+// The city: one walkable alley (a narrow Indian mixed-use lane), riso-ink, south of the house (portal). Exteriors only.
 // Layout (plan view, x across, z along; he enters at the south mouth facing north):
-//   north end z 24.4: painted end wall, peepal tree on its platform (chabutra), bench, pigeons, a sleeping dog
-//   west row (facades x 14.6): house | PAPER + PIGMENT (art shop) | tailor | xerox | CHAI (cafe) | kirana
-//   east row (facades x 21.4): house | shutter | VINYL & TAPES (record shop) | mobile repair | house | paan kiosk
+//   north end z 24.4: painted end wall, fig tree on its platform (platform), bench, pigeons, a sleeping dog
+//   west row (facades x 14.6): house | PAPER + PIGMENT (art shop) | tailor | xerox | TEA (cafe) | grocer
+//   east row (facades x 21.4): house | shutter | VINYL & TAPES (record shop) | mobile repair | house | kiosk
 //   overhead: poles, tangled wires, bunting, string lights, laundry, sodium bracket lamps
 //   south mouth z 52.2: bollards, a cross street with autos passing
 // Facades are canvas textures (plaster, stains, grilles, shutters, signboards; a second canvas holds the lit windows for
@@ -51,8 +51,8 @@ const ROW = {
     { z0: 29.4, z1: 34.2, floors: 2, col: '#F1E6B2', ground: 'shop', sign: ['PAPER + PIGMENT', PAL.teal, PAL.ink], venue: 'art shop', goods: ['#FF2E4A', '#F6E27A', '#2E3BDB', '#E0368F', '#3FC1B0'] },
     { z0: 34.2, z1: 37.6, floors: 4, col: '#F4C9B8', ground: 'shutter', sign: ['TAILOR MASTER', PAL.red, PAL.white], balc: [1, 3], ac: [2], tank: 2 },
     { z0: 37.6, z1: 41.8, floors: 3, col: '#C6E6DE', ground: 'shop', sign: ['XEROX · PRINTS', PAL.blue, PAL.white], goods: [PAL.white, PAL.paper, '#B8B5F0'], ac: [1] },
-    { z0: 41.8, z1: 47.0, floors: 3, col: PAL.paper, ground: 'shop', sign: ['CHAI', '#F6E27A', PAL.ink], venue: 'cafe', goods: ['#C8553D', '#F2643A', '#F6E27A'], balc: [2], tank: 1 },
-    { z0: 47.0, z1: 52.2, floors: 4, col: '#F7C79A', ground: 'shutter', sign: ['KIRANA STORE', PAL.green, PAL.white], balc: [2], ac: [1, 3], tank: 2 },
+    { z0: 41.8, z1: 47.0, floors: 3, col: PAL.paper, ground: 'shop', sign: ['TEA', '#F6E27A', PAL.ink], venue: 'cafe', goods: ['#C8553D', '#F2643A', '#F6E27A'], balc: [2], tank: 1 },
+    { z0: 47.0, z1: 52.2, floors: 4, col: '#F7C79A', ground: 'shutter', sign: ['GROCER', PAL.green, PAL.white], balc: [2], ac: [1, 3], tank: 2 },
   ],
   east: [
     { z0: 24.4, z1: 30.0, floors: 4, col: '#EFE59A', ground: 'door', balc: [1, 2], ac: [3], tank: 2 },
@@ -147,7 +147,7 @@ function facadeTex(b, r) {
           for (let x = o0 + 0.08 + r() * 0.1; x < o1 - 0.35;) {          // goods by shop: jars, sleeves, reams, boxes
             const col = b.goods[Math.floor(r() * b.goods.length)], kind = b.sign[0];
             let gw, gh;
-            if (kind === 'CHAI') { gw = 0.2; gh = 0.26; c.fillStyle = '#9AD6FA'; c.fillRect(X(x), Y(sy + gh), X(gw), X(gh));
+            if (kind === 'TEA') { gw = 0.2; gh = 0.26; c.fillStyle = '#9AD6FA'; c.fillRect(X(x), Y(sy + gh), X(gw), X(gh));
               c.fillStyle = col; c.fillRect(X(x + 0.02), Y(sy + gh * 0.6), X(gw - 0.04), X(gh * 0.6)); c.fillStyle = PAL.red; c.fillRect(X(x - 0.01), Y(sy + gh + 0.04), X(gw + 0.02), X(0.05)); }
             else if (kind.startsWith('VINYL')) { gw = 0.3; gh = 0.3; c.save(); c.translate(X(x + 0.15), Y(sy + 0.15)); c.rotate((r() - 0.5) * 0.3); c.fillStyle = col; c.fillRect(-X(0.14), -X(0.14), X(0.28), X(0.28));
               c.fillStyle = PAL.ink; c.beginPath(); c.arc(0, 0, X(0.07), 0, 7); c.fill(); c.restore(); }
@@ -222,7 +222,7 @@ function wallTex() {                          // north end wall: exposed brick w
     g.strokeStyle = PAL.mag; g.lineWidth = 10; g.beginPath();
     for (let i = 0; i <= 200; i++) { const t = i / 200, a = t * 4 * 7, rr = t * 80; g.lineTo(640 + Math.cos(a) * rr, 130 + Math.sin(a) * rr); } g.stroke();
     ink(g, 6); g.strokeRect(160, 30, 700, 200);
-    g.fillStyle = PAL.white; g.font = 'bold 34px "Arial Black", Arial'; g.textAlign = 'center'; g.fillText('GALI No. 4', 512, 222);
+    g.fillStyle = PAL.white; g.font = 'bold 34px "Arial Black", Arial'; g.textAlign = 'center'; g.fillText('ALLEY No. 4', 512, 222);
   });
 }
 function backdropTex() {                       // across the cross street: a painted shop row
@@ -243,9 +243,9 @@ function backdropTex() {                       // across the cross street: a pai
 }
 function bladeTex(kind) {                      // the hanging shop signs: an icon in a roundel
   return cnvTex(128, 128, g => {
-    g.fillStyle = kind === 'chai' ? '#F6E27A' : kind === 'vinyl' ? PAL.mag : PAL.teal; g.fillRect(0, 0, 128, 128);
+    g.fillStyle = kind === 'tea' ? '#F6E27A' : kind === 'vinyl' ? PAL.mag : PAL.teal; g.fillRect(0, 0, 128, 128);
     ink(g, 6); g.strokeRect(3, 3, 122, 122);
-    if (kind === 'chai') {                     // a kulhad with steam
+    if (kind === 'tea') {                     // a clay cup with steam
       g.fillStyle = PAL.wood; g.beginPath(); g.moveTo(36, 50); g.lineTo(92, 50); g.lineTo(82, 104); g.lineTo(46, 104); g.closePath(); g.fill(); g.stroke();
       g.beginPath(); for (const sx of [52, 66, 80]) { g.moveTo(sx, 42); g.bezierCurveTo(sx - 8, 32, sx + 8, 26, sx, 16); } g.stroke();
     } else if (kind === 'vinyl') {
@@ -383,7 +383,7 @@ export function buildCity({ solid, embed = null }) {
         b.acAt ||= [fx + sx * 0.2, y0 + 1.35, az];
         put(new THREE.CircleGeometry(0.17, 16).rotateY(sx * Math.PI / 2), '#5A5480', fx + sx * 0.405, y0 + 1.1, az, { mat: 'metal', ink: false });
       }
-      // awnings over the open shops (tin, sloped) and plinths (otla) in front of doors
+      // awnings over the open shops (tin, sloped) and plinths (doorstep) in front of doors
       if (b.ground === 'shop') put(box(1.1, 0.05, b.w - 0.4), b.venue === 'cafe' ? PAL.orange : b.venue === 'record shop' ? PAL.mag : b.venue === 'art shop' ? PAL.teal : '#7FA6FF',
         fx + sx * 0.55, 3.0, cz, { rz: -sx * 0.22, ink: 0.01, mat: 'metal', matAxis: 'z' });
       if (b.ground === 'door') {
@@ -396,7 +396,7 @@ export function buildCity({ solid, embed = null }) {
   }
   const venue = n => VENUES.find(v => v.name === n);
 
-  // ---- north end: the end wall and the peepal on its chabutra
+  // ---- north end: the end wall and the fig on its platform
   put(box(18, 4.2, 0.4), '#C8553D', LX, 2.1, NZ - 0.2, { mat: 'brick', ink: 0.014 });
   const wm = new THREE.Mesh(new THREE.PlaneGeometry(EX - WX, 3.9), toon('#ffffff', { mat: 'brick', map: wallTex(), shade: 0.3 }));
   wm.position.set(LX, 2.0, NZ + 0.01); wm.userData.phys = 'none'; g.add(wm);
@@ -497,7 +497,7 @@ export function buildCity({ solid, embed = null }) {
 
   // ---- street furniture and the shops' spill-out
   const cafe = venue('cafe'), rec = venue('record shop'), art = venue('art shop');
-  // chai: a wooden cart in front of the shop, stove + kettle, glass jars, kulhad stack; stools and a bench
+  // tea: a wooden cart in front of the shop, stove + kettle, glass jars, clay cup stack; stools and a bench
   const cx = WX + 1.0, cz = cafe.z - 0.6;
   put(box(0.8, 0.9, 1.6), PAL.wood, cx, 0.45, cz, { ink: 0.012, mat: 'wood', matAxis: 'z' });
   put(box(0.86, 0.05, 1.66), tone(PAL.wood, -0.3), cx, 0.92, cz, { mat: 'wood', ink: 0.008 });
@@ -537,20 +537,20 @@ export function buildCity({ solid, embed = null }) {
   for (let k = 0; k < 4; k++) put(cyl(0.07, 0.07, 1.1, 10), [PAL.white, PAL.paper, PAL.lav, PAL.cream][k], WX + 0.35, 0.55, art.z + 0.9 + k * 0.16, { mat: 'paper', rz: 0.18, ink: 0.006 });
   solid(WX + 0.15, art.z + 0.8, WX + 0.6, art.z + 1.5);
   // blade signs over the three venues
-  for (const [v, kind] of [[cafe, 'chai'], [rec, 'vinyl'], [art, 'pigment']]) {
+  for (const [v, kind] of [[cafe, 'tea'], [rec, 'vinyl'], [art, 'pigment']]) {
     const fx = v.face[0], sx = fx < LX ? 1 : -1;
     const s = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.75, 0.06), toon('#ffffff', { mat: 'paint', map: bladeTex(kind), shade: 0.3 }));
     s.position.set(fx + sx * 0.6, 3.7, v.z + 1.4); s.userData.phys = 'none'; g.add(s);
     put(box(0.9, 0.04, 0.04), PAL.ink, fx + sx * 0.5, 4.12, v.z + 1.4, { mat: 'steel', ink: false });
   }
-  // paan kiosk at the east mouth: a box on legs with hanging sachet strips
+  // kiosk at the east mouth: a box on legs with hanging sachet strips
   const kx = EX - 0.75, kz = 49.6;
   put(box(1.0, 1.0, 1.5), '#2E9E5B', kx, 0.8, kz, { mat: 'paint', ink: 0.012 });
   put(box(1.2, 0.08, 1.8), PAL.ink, kx, 2.3, kz, { mat: 'steel', ink: 0.008 });
   for (const dz of [-0.7, 0.7]) put(box(0.05, 1.0, 0.05), PAL.ink, kx - 0.45, 1.8, kz + dz, { mat: 'steel', ink: false });
   for (let k = 0; k < 7; k++) put(box(0.01, 0.55, 0.1), [PAL.red, PAL.spiral, PAL.mag, PAL.teal][k % 4], kx - 0.5, 1.95, kz - 0.55 + k * 0.18, { mat: 'paper', ink: 0.003 });
   solid(kx - 0.55, kz - 0.8, kx + 0.55, kz + 0.8);
-  // sabzi cart (thela): planks on two bicycle wheels, heaps of veg
+  // veg cart (cart): planks on two bicycle wheels, heaps of veg
   const vx = EX - 1.0, vz = 41.0;
   put(box(0.9, 0.08, 1.9), PAL.wood, vx, 0.75, vz, { ink: 0.01, mat: 'wood', matAxis: 'z' });
   for (const dz of [-0.9, 0.9]) put(box(0.04, 0.12, 0.04), PAL.wood, vx, 0.85, vz + dz, { mat: 'wood', ink: false });
@@ -629,16 +629,16 @@ export function buildCity({ solid, embed = null }) {
   // ---- people: versions of him (crowd.js), seeded; they arrive when the rig has loaded
   const P = [];
   const CAST = [                                   // seed + the few traits the lane needs; the generator does the rest
-    { seed: 11, o: { fem: false, dress: 'kurta', carry: 'jhola', age: 'mid' }, speed: 1.05 },
-    { seed: 23, o: { fem: true, dress: 'dupatta', carry: 'none', age: 'young', hair: 'long' }, speed: 1.15 },
+    { seed: 11, o: { fem: false, dress: 'tunic', carry: 'satchel', age: 'mid' }, speed: 1.05 },
+    { seed: 23, o: { fem: true, dress: 'scarf', carry: 'none', age: 'young', hair: 'long' }, speed: 1.15 },
     { seed: 37, o: { fem: false, dress: 'tee', carry: 'phone', age: 'young' }, speed: 0.75 },
-    { seed: 41, o: { fem: true, dress: 'saree', carry: 'sabzi', age: 'old', hair: 'bun' }, speed: 0.7 },
+    { seed: 41, o: { fem: true, dress: 'wrap', carry: 'veg', age: 'old', hair: 'bun' }, speed: 0.7 },
     { seed: 58, o: { fem: false, dress: 'tee', carry: 'backpack', age: 'young', hair: 'cap' }, speed: 1.45 },
-    { seed: 64, o: { fem: true, dress: 'kurta', carry: 'jhola', age: 'mid', hair: 'ponytail' }, speed: 0.95 },
+    { seed: 64, o: { fem: true, dress: 'tunic', carry: 'satchel', age: 'mid', hair: 'ponytail' }, speed: 0.95 },
     { seed: 79, o: { age: 'kid', carry: 'none', dress: 'tee' }, speed: 1.3 },
   ];
   const LANES = [-0.9, 1.0, -0.3, 1.4, 0.4, -1.3, 0.9];
-  // the lane's people arrive one per frame-ish, so building the old gali never stalls a frame for all of them
+  // the lane's people arrive one per frame-ish, so building the old alley never stalls a frame for all of them
   const pause = () => new Promise(r => setTimeout(r, 16));
   loadCrowdBase().then(async base => {
     for (const [i, c] of CAST.entries()) { await pause();
@@ -647,13 +647,13 @@ export function buildCity({ solid, embed = null }) {
       p.g.position.set(LX + lane, 0, z);
       P.push({ p, kind: 'walk', speed: c.speed * (p.P.gait.speed / 1.1), dir: i % 2 ? 1 : -1, lane, off: 0, ph: i * 1.3, pause: 0, nod: 0, nodded: false, z0: 29.6, z1: 50.6, phone: p.P.carry === 'phone' });
     }
-    await pause(); const wallah = makePerson(base, genPerson(101, { fem: false, age: 'mid', dress: 'kurta', top: '#F4F1E8', carry: 'none', hair: 'crop' }));
-    wallah.g.position.set(WX + 0.35, 0, cz - 0.3); wallah.g.rotation.y = Math.PI / 2; g.add(wallah.g);
-    P.push({ p: wallah, kind: 'stir' });
+    await pause(); const seller = makePerson(base, genPerson(101, { fem: false, age: 'mid', dress: 'tunic', top: '#F4F1E8', carry: 'none', hair: 'crop' }));
+    seller.g.position.set(WX + 0.35, 0, cz - 0.3); seller.g.rotation.y = Math.PI / 2; g.add(seller.g);
+    P.push({ p: seller, kind: 'stir' });
     await pause(); const sipper = makePerson(base, genPerson(202, { carry: 'cup', dress: 'tee', age: 'young' }));
     sipper.sit(0.42); sipper.g.position.set(stools[1][0], 0, stools[1][1]); sipper.g.rotation.y = -Math.PI / 2 - 0.3; g.add(sipper.g);
     P.push({ p: sipper, kind: 'sip', ph: 0 });
-    await pause(); const reader = makePerson(base, genPerson(303, { fem: false, age: 'old', carry: 'paper', dress: 'kurta' }));
+    await pause(); const reader = makePerson(base, genPerson(303, { fem: false, age: 'old', carry: 'paper', dress: 'tunic' }));
     reader.sit(0.42); reader.g.position.set(EX - 1.2, 0, rec.z + 0.2); reader.g.rotation.y = -Math.PI / 2; g.add(reader.g);
     P.push({ p: reader, kind: 'read', ph: 0 });
     await pause(); const rider = makePerson(base, genPerson(404, { fem: false, age: 'young', hair: 'cap', carry: 'none', dress: 'tee' }));

@@ -52,7 +52,7 @@ const restsOn = (b, items, up = 0.03) => items.some(it => {
   const lx = cx * c - cz * s, lz = cx * s + cz * c;
   return Math.abs(lx) <= (it.bw ?? it.w) / 2 + 0.01 && Math.abs(lz) <= (it.bd ?? it.d) / 2 + 0.01;
 });
-// a trace on the floor (L3: chappals): flat, off every piece of furniture and every approach point
+// a trace on the floor (L3: sandals): flat, off every piece of furniture and every approach point
 const floorFree = (b, items) => !items.some(it => it.foot && !it.hung && b[3] > it.foot[0] && b[0] < it.foot[2] && b[5] > it.foot[1] && b[2] < it.foot[3])
   && !items.some(it => (it.approach || []).some(([ax, az]) => Math.hypot(ax - (b[0] + b[3]) / 2, az - (b[2] + b[5]) / 2) < 0.4));
 function placement(name, gs, items, room) {

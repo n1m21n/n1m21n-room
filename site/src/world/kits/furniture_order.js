@@ -2,14 +2,14 @@
 // Every piece: built about its own origin, +z its front (the side you use it from), the floor at y = 0.
 //   cell_bars        the lock-up's barred front, wall to wall less the gate (rooms_order leaves the gate open)
 //   cell_platform    the cement platform inside: lie, sit
-//   sentry_post      a stool, a lathi and the register shelf: work (staff only, "keep watch")
+//   sentry_post      a stool, a stick and the register shelf: work (staff only, "keep watch")
 //   judge_bench      stands 0.95 m off the wall on its dais (rooms_order gives it gap): the judge behind (staff only)
 //   scales_board     the scales of justice, hung over the bench
 //   witness_box, dock   the front rail is the footprint; the sides and step run back from it, where you stand: watch
 //   bar_table        a lawyers' table, chairs on its -z side (inside its pad): sit
 //   court_bench      a gallery bench with a back: sit
 //   rifle_rack, safe, ammo_boxes   the armoury's
-//   charpai          a woven cot: lie
+//   cot          a woven cot: lie
 //   key_board        hooks of keys, hung
 import * as THREE from 'three';
 import { box, cyl, ball, at, flatPic, canvasTex } from '../parts.js';
@@ -64,7 +64,7 @@ export const FURN_ORDER = {
       const g = new THREE.Group(), st = stool(STEEL, 0.48); st.position.set(0, 0, 0.1); g.add(st);
       g.add(at(box(0.5, 0.03, 0.22, r.pick(TEAK), wood()), 0, 1.15, -s.d / 2 + 0.11));                             // the register shelf
       g.add(at(box(0.32, 0.04, 0.2, '#3A5A7A', { ...F, mat: 'paper' }), 0, 1.185, -s.d / 2 + 0.11));
-      { const l = at(cyl(0.015, 0.015, 1.5, '#8C6A3A', wood('y'), 6), s.w / 2 - 0.05, 0.74, -s.d / 2 + 0.06); l.rotation.z = 0.12; g.add(l); }   // the lathi
+      { const l = at(cyl(0.015, 0.015, 1.5, '#8C6A3A', wood('y'), 6), s.w / 2 - 0.05, 0.74, -s.d / 2 + 0.06); l.rotation.z = 0.12; g.add(l); }   // the stick
       return g;
     },
   },
@@ -160,7 +160,7 @@ export const FURN_ORDER = {
       return g;
     },
   },
-  charpai: {
+  cot: {
     size: { w: [0.9, 1.0], d: [1.9, 2.0], h: 0.45 }, place: 'wall', clear: 0.6,
     use: s => [{ kind: 'lie', x: 0, z: s.d / 2 - 0.35, face: 0, label: 'lie down' }],
     make(r, s, c) {

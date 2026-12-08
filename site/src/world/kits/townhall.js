@@ -532,7 +532,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
 // the hall's state parts, in the hall's frame, each { part, g, by? }: hoursfx shows a part while its state holds
 //   shut   the foyer's teak leaves closed across the 3 bays and a board on the middle pair (while neither the office nor
 //          a show has it open); the school's door closed (while the school and the office are shut)
-//   watch  the night watchman (chowkidar) on his stool by the middle doors, his lathi, a bulb over him
+//   watch  the night watchman (watchman) on his stool by the middle doors, his stick, a bulb over him
 //   show   a string of bulbs along the canopy's edge on show nights
 //   wet    the monsoon: standing water on the landing and the square, the treads dark with it
 const closedTex = () => memo('closed', () => canvasTex(256, 96, (g, w, h) => {
@@ -556,7 +556,7 @@ function hallStates(fz, doorsX, DW, DH, sx0, sz0, WT) {
   school.add(at(box(1.16, 2.08, 0.06, '#6B4A2E', T()), sx0 + 2, PL + 1.04, sz0 + WT / 2));
   school.add(at(box(0.12, 0.08, 0.05, '#3A3A3A', { mat: 'metal', ink: false }), sx0 + 2.45, PL + 1.1, sz0 - 0.02));
   out.push({ part: 'shut', g: school, by: ['school', 'office'] });
-  // the watchman: sat on a stool under the canopy facing the square (-z), khaki, a navy cap, his lathi against the pier
+  // the watchman: sat on a stool under the canopy facing the square (-z), khaki, a navy cap, his stick against the pier
   { const x = 2.5, z = fz - 1.1, y = PL, K = '#A08F62', skin = '#7A4E34', add = (m, px, py, pz, ry = 0) => watch.add(at(m, x + px, y + py, z + pz, ry));
     add(box(0.38, 0.42, 0.34, '#5A4632', T()), 0, 0.21, 0.05);                                          // the stool
     add(box(0.34, 0.14, 0.46, '#4A4A52', { mat: 'fabric', ink: 0.006 }), 0, 0.5, -0.12);                // thighs (dark trousers)
@@ -567,7 +567,7 @@ function hallStates(fz, doorsX, DW, DH, sx0, sz0, WT) {
     add(ball(0.115, skin, { mat: 'skin', ink: 0.006 }, 1, 1.12, 1), 0, 1.27, 0.0);                                   // head
     add(box(0.05, 0.03, 0.02, '#1E1A18', { ink: false }), 0, 1.24, -0.115);                              // the moustache
     add(cyl(0.12, 0.125, 0.09, '#2B2E3A', { ink: 0.004 }), 0, 1.38, 0.01);                              // cap
-    add(cyl(0.016, 0.016, 1.55, '#6B4A2E', T(0, { ink: false }), 6), 0.42, 0.76, -0.12);                // lathi, leaning
+    add(cyl(0.016, 0.016, 1.55, '#6B4A2E', T(0, { ink: false }), 6), 0.42, 0.76, -0.12);                // stick, leaning
     watch.children.at(-1).rotation.z = -0.12;
     add(box(0.3, 0.05, 0.3, '#2B2622', { mat: 'metal' }), 0, 2.62, 0.75);                              // his bulb on the jali, and its glow
     add(ball(0.07, '#FFE2A0', { ink: false, unlit: true }), 0, 2.55, 0.75);

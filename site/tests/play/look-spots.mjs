@@ -60,7 +60,7 @@ run(async () => {
         const f = P.facilities.find(f => f.name === S.fac); if (!f) return null;
         const fx = f.x, fz = f.z + dz;
         if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz };
-        const r = near(fx, fz, ['gali']);
+        const r = near(fx, fz, ['alley']);
         // stand on the facility's side of the road, at its edge; S.side slides along the road to look at the wall obliquely
         const nx = (fx - r.x) / (r.d || 1), nz = (fz - r.z) / (r.d || 1), off = r.w / 2 + 1.5, sl = S.side ? 18 : 0;
         const x = r.x + nx * off + r.tx * sl, z = r.z + nz * off + r.tz * sl;
@@ -91,7 +91,7 @@ run(async () => {
       }
       if (S.how === 'junction') {             // the first through junction of two drivable roads nearest the spawn
         const h = W.H.pos; let best = null;
-        T.roads.forEach((Rd, k) => { if (['gali', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
+        T.roads.forEach((Rd, k) => { if (['alley', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
           const c = Rd.cum || []; let m = 1; while (m < Rd.pts.length - 1 && c[m] < q.s) m++; const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (q.s - (c[m - 1] || 0)) / L));
           const x = ax + (bx - ax) * t, z = az + (bz - az) * t, d = Math.hypot(x - h.x, z - h.z); if (!best || d < best.d) best = { d, x, z, tx: (bx - ax) / L, tz: (bz - az) / L, w: Rd.w, k }; } });
         if (!best) return null;
@@ -106,7 +106,7 @@ run(async () => {
         return { x, z, yaw: yawTo(x, z, x + b.tx * 30 + b.tz * off * 0.6, z + b.tz * 30 - b.tx * off * 0.6), want: 7, pitch: 0.2, what: 'river bank' };
       }
       if (S.how === 'edge') {                 // on the spiral's outer end, looking back at the town, camera high
-        const r = P.spiral.R_OUT + 40, a = -0.6, x = Math.cos(a) * r, z = Math.sin(a) * r + dz, n = near(x, z, ['gali']);
+        const r = P.spiral.R_OUT + 40, a = -0.6, x = Math.cos(a) * r, z = Math.sin(a) * r + dz, n = near(x, z, ['alley']);
         // on the walk beside the road, not its centre line (the median hedge; owner 12-08)
         const off = n.w / 2 + 1.5, ex = n.x - n.tz * off, ez = n.z + n.tx * off;
         return { x: ex, z: ez, yaw: yawTo(ex, ez, 0, dz), want: 26, pitch: 0.38, what: 'town edge' };

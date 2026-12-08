@@ -21,7 +21,7 @@ const TAG = arg('tag'), MOTION = process.argv.includes('--motion'),   // --motio
       ONLY = arg('only').split(',').filter(Boolean);
 const HOURS = (arg('hours') || '8,12,17.5,21').split(',').map(Number);
 const OUT = decodeURIComponent(new URL('../../build-cache/review/', import.meta.url).pathname);
-const SCENES = ['spawn', 'market', 'gali', 'field', 'room'].filter(s => !ONLY.length || ONLY.includes(s));
+const SCENES = ['spawn', 'market', 'alley', 'field', 'room'].filter(s => !ONLY.length || ONLY.includes(s));
 
 if (process.argv.includes('--sheet')) {
   const A = arg('a') || 'base', B = arg('b') || '';
@@ -63,7 +63,7 @@ run(async () => {
       W.setDay(190); W.setHour(hr);
       if (sc === 'spawn') { W.teleport(0, 4.2, Math.PI * 0.8); W.cam.want = 6; W.cam.pitch = 0.3; }
       if (sc === 'market') { const p = W.plan(-1, -1); W.teleport(p.x - 6, p.z + p.st.road / 2 + 1, -Math.PI / 2); W.cam.want = 5; W.cam.pitch = 0.28; }
-      if (sc === 'gali') { W.teleport(-66.2, 0, -Math.PI / 2); W.cam.want = 4.5; W.cam.pitch = 0.25; }
+      if (sc === 'alley') { W.teleport(-66.2, 0, -Math.PI / 2); W.cam.want = 4.5; W.cam.pitch = 0.25; }
       if (sc === 'field') {                               // the nearest country chunk, looking along it
         let best = null; for (let i = -8; i <= 8; i++) for (let j = -8; j <= 4; j++) { const p = W.plan(i, j); if (p.zone === 'country' && (!best || Math.hypot(i, j) < Math.hypot(best.i, best.j))) best = p; }
         W.teleport(best.x, best.z, Math.PI * 0.75); W.cam.want = 6; W.cam.pitch = 0.18;

@@ -20,7 +20,7 @@ run(async () => {
     for (let rr = 0; rr <= 3 && out.length < NS; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
       const e = T.index.get(i + ',' + j); if (!e) continue;
       for (const k of e.roads) {
-        const Rd = T.roads[k]; if (seen.has(k) || Rd.kind === 'gali' || Rd.pts.length < 2 || out.length >= NS) continue; seen.add(k);
+        const Rd = T.roads[k]; if (seen.has(k) || Rd.kind === 'alley' || Rd.pts.length < 2 || out.length >= NS) continue; seen.add(k);
         const m = Rd.pts.length >> 1, [ax, az] = Rd.pts[Math.max(0, m - 1)], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, tx = (bx - ax) / L, tz = (bz - az) / L;
         const d = Rd.w / 2 + 1.2; out.push({ k, kind: Rd.kind, x: (ax + bx) / 2 - tz * d, z: (az + bz) / 2 + tx * d });
       }
@@ -28,7 +28,7 @@ run(async () => {
     // plan 26 (owner, 2026-12-08: a walker through the bus stop at the junction): the first through junction of two drivable
     // roads nearest the spawn, standing on its corner walk, where bus stops, signs and crossing walks meet
     let jb = null;
-    T.roads.forEach((Rd, k) => { if (['gali', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
+    T.roads.forEach((Rd, k) => { if (['alley', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
       const c = Rd.cum || []; let m = 1; while (m < Rd.pts.length - 1 && c[m] < q.s) m++; const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (q.s - (c[m - 1] || 0)) / L));
       const x = ax + (bx - ax) * t, z = az + (bz - az) * t, d = Math.hypot(x - h.x, z - h.z); if (!jb || d < jb.d) jb = { d, x, z, tx: (bx - ax) / L, tz: (bz - az) / L, w: Rd.w, k, kind: Rd.kind }; } });
     if (jb) out.push({ k: jb.k, kind: jb.kind + ' junction', x: jb.x - jb.tx * 14 - jb.tz * (jb.w / 2 + 1.2), z: jb.z - jb.tz * 14 + jb.tx * (jb.w / 2 + 1.2) });

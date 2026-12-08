@@ -13,7 +13,7 @@ import { SPACE, impulseFor } from '../src/world/spaces.js';
 const SR = 48000, OUT = path.resolve('../build-cache/acoustics'); fs.mkdirSync(OUT, { recursive: true });
 const AMB = path.resolve('public/media/amb');
 const load = f => { const b = execFileSync('ffmpeg', ['-v', 'error', '-i', path.join(AMB, f), '-ac', '1', '-ar', String(SR), '-f', 'f32le', '-']); return new Float32Array(b.buffer, b.byteOffset, b.length / 4); };
-const WALK = [['main_street', 'stone', 0.1], ['square', 'stone', 0.1], ['hall_foyer', 'tile', 0.1], ['hall_house', 'wood', 0.1], ['school_corridor', 'stone', 0.1], ['school_practice', 'stone', 0.1], ['home', 'tile', 0.22], ['gali', 'stone', 0.1]];
+const WALK = [['main_street', 'stone', 0.1], ['square', 'stone', 0.1], ['hall_foyer', 'tile', 0.1], ['hall_house', 'wood', 0.1], ['school_corridor', 'stone', 0.1], ['school_practice', 'stone', 0.1], ['home', 'tile', 0.22], ['alley', 'stone', 0.1]];
 const STEP = { stone: 'step_concrete_0.mp3', tile: 'step_tile_0.mp3', wood: 'step_wood_0.mp3' };
 const bell = load('bike_bell_a_0.mp3');
 const SEG = 4 * SR;

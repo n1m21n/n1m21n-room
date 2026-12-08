@@ -4,7 +4,7 @@
 // guess.
 //   makeRouter(town) -> { route(ax, az, bx, bz) -> { pts: [[x, z], ...], len } | null, nearest(x, z) -> { k, s, d } | null }
 // pts start where he stands and end at the goal, through the nearest road points on either end.
-const SKIP = new Set();                               // galis too: he walks; some lanes join the rest only through one
+const SKIP = new Set();                               // alleys too: he walks; some lanes join the rest only through one
 
 export function makeRouter(town) {
   const roads = town.roads, ok = k => !SKIP.has(roads[k].kind) && roads[k].pts.length >= 2;

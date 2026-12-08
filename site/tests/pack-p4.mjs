@@ -29,7 +29,7 @@ const MUST = {   // card section 1: [furniture id, at least]
   courtroom: [['judge_bench', 1], ['office_desk', 1], ['witness_box', 1], ['dock', 1], ['bar_table', 1], ['court_bench', 4]],
   judge_chamber: [['officer_desk', 1], ['law_shelf', 1]],
   armoury: [['rifle_rack', 2], ['safe', 1], ['office_desk', 1]],
-  guard_room: [['office_desk', 1], ['charpai', 1], ['key_board', 1]],
+  guard_room: [['office_desk', 1], ['cot', 1], ['key_board', 1]],
 };
 const USES = {   // card section 4: verbs each kind must offer
   lockup: ['lie', 'sit', 'work'], courtroom: ['work', 'watch', 'sit'], judge_chamber: ['work', 'sit', 'read'], armoury: ['work'], guard_room: ['work', 'lie'],

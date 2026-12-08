@@ -28,7 +28,7 @@ const res = await page.evaluate(async ({ FRAMES, W, H, TH, VIS, SPAWN }) => {
   };
   // the route: glide along drivable roads at 12 m/s (a car's pace), the camera behind him looking ahead; at a road's end,
   // the nearest unvisited road starts where this one ended (a teleport of a few metres at a junction)
-  const roads = Wd.town.roads.filter(r => !['gali', 'lane'].includes(r.kind) && r.pts.length > 1), used = new Set();
+  const roads = Wd.town.roads.filter(r => !['alley', 'lane'].includes(r.kind) && r.pts.length > 1), used = new Set();
   const nearest = (x, z) => { let b = null; roads.forEach((r, k) => { if (used.has(k)) return; r.pts.forEach(([px, pz], m) => { const d = Math.hypot(px - x, pz - z); if (!b || d < b.d) b = { d, k, m }; }); }); return b; };
   Wd.keys.clear(); Wd.teleport(SPAWN[0], SPAWN[1], 0); Wd.step(30, 1 / 30, false);
   let cur = nearest(SPAWN[0], SPAWN[1]), pts = null, seg = 0, t = 0, dir = 1;

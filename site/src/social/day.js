@@ -69,7 +69,7 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   const r = rng(childSeed(T.seed, `day/${p.id}/${day}`)), a = ageOf(T, p), h = householdOf(T, p), t = p.traits;
   const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = h ? chunkOfKey(h.home) : null;
   const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, home);
-  const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the bazaar
+  const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the market
   const work = site?.site ? chunkOfKey(site.site) : stall;
   // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
   const wp = workplaceOf(T, p), commute = wp?.home ? 0 : wp?.chunk ? walkHours(home, wp.chunk) ?? DAY.commute : DAY.commute;

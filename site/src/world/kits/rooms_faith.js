@@ -146,7 +146,7 @@ export function faithRooms({ req, dress, fixtures }) {
     washing_pens: {
       ...base, shutter: true, H: [3.4, 4.0], size: { W: [6, 10], D: [4.5, 7] }, floors: ['concrete'], windows: [0, 1],
       plan(p, r) {
-        // the dhobi ghat's shed: pens in a row on the far wall and the sides, lines of washing across the middle
+        // the laundry yard's shed: pens in a row on the far wall and the sides, lines of washing across the middle
         const door = doorOf(p), B = opposite[door.wall];
         let n = 0;
         for (let k = 0; k < 9 && n < 6; k++) if (p.placeOnWall(r.child('wp' + k), req('wash_pen', r.child('w' + k)), k < 4 ? [B] : r.shuffle(sides(door.wall)), { step: 0.05 })) n++;

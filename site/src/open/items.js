@@ -95,7 +95,7 @@ function coffee() {
   const it = { group: g, mouth: new THREE.Vector3(0, 0.062, 0.03), left: true, eaten() {}, tilt(a) { tilter.rotation.x = -a; } };
   return it;
 }
-// tea: a small handled cup of chai, the tea showing at the brim
+// tea: a small handled cup of tea, the tea showing at the brim
 function tea() {
   const parts = [];
   parts.push(lathe([[0, -0.04], [0.026, -0.04], [0.036, -0.03], [0.044, 0.02], [0.046, 0.04], [0.042, 0.04], [0.04, 0.02], [0.032, -0.026], [0, -0.032]], '#F1E9D2', { ...GLZ, seg: 18 }));

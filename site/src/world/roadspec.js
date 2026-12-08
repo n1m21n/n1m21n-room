@@ -9,7 +9,7 @@
 // raised median, kerb 0.15 m), IRC:35 markings (0.15 m edge lines, 3 m dash / 4.5 m gap lane lines, 0.2 m stop line,
 // zebra bars 0.5 m on 0.5 m), and a weekday 11:00 Indian arterial for the counts.
 
-export const KINDS = ['highway', 'spiral', 'radial', 'local', 'cross', 'lane', 'gali'];
+export const KINDS = ['highway', 'spiral', 'radial', 'local', 'cross', 'lane', 'alley'];
 
 // median width (m) by carriageway width: a divided road is a spiral, radial or highway road 14 m or wider
 export const medianW = R => (R.w >= 14 && ['spiral', 'radial', 'highway'].includes(R.kind)) ? (R.w >= 22 ? 2 : 1.2) : 0;
@@ -32,7 +32,7 @@ export const MARK = {
   local:   { edge: false, dash: false, centre: true, junction: true },
   cross:   { edge: false, dash: false, centre: false, junction: false },
   lane:    { edge: false, dash: false, centre: false, junction: false },
-  gali:    { edge: false, dash: false, centre: false, junction: false },
+  alley:    { edge: false, dash: false, centre: false, junction: false },
 };
 export const LINE = { w: 0.15, dash: 3, gap: 4.5, stop: 0.3, zebra: 0.5 };
 
@@ -45,7 +45,7 @@ export const SURFACE = {
   local:   { col: '#514D55', patch: 0.22, tracks: true, gutter: true, y: 0.008 },
   cross:   { col: '#5E5A60', patch: 0.3, tracks: false, gutter: false, y: 0.006 },
   lane:    { col: '#67625F', patch: 0.35, tracks: false, gutter: false, y: 0.004 },
-  gali:    null,                                                          // the gali keeps its packed-earth paint
+  alley:    null,                                                          // the alley keeps its packed-earth paint
 };
 
 // how busy, per 100 m of road (A2): cars and two-wheelers per direction, walkers on both walks together, vendors and
@@ -57,5 +57,5 @@ export const DENSITY = {
   local:   { cars: 2.4, two: 3, walkers: 12, vendors: 0.6, parked: 0.3 },
   cross:   { cars: 1.5, two: 2, walkers: 8, vendors: 0.3, parked: 0.22 },
   lane:    { cars: 1, two: 2, walkers: 6, vendors: 0.2, parked: 0.22 },
-  gali:    { cars: 0, two: 0, walkers: 4, vendors: 0, parked: 0 },
+  alley:    { cars: 0, two: 0, walkers: 4, vendors: 0, parked: 0 },
 };

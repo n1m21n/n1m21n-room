@@ -1,8 +1,8 @@
 // Recorded places (tools/ambience.py -> /media/amb, places.json): stand in each kind of place and check that the beds it
 // lists are the ones playing, that nothing failed to load, and how many buffers are held. Mute the Mac first.
-//   node tests/sound-places.mjs [--places=main,gali,shop,...]
+//   node tests/sound-places.mjs [--places=main,alley,shop,...]
 import { start, run, arg } from './lib/harness.mjs';
-const ALL = ['main', 'market', 'lane', 'gali', 'night', 'beach', 'jungle', 'country', 'shop', 'home', 'rain'];
+const ALL = ['main', 'market', 'lane', 'alley', 'night', 'beach', 'jungle', 'country', 'shop', 'home', 'rain'];
 const PLACES = (arg('places') || ALL.join(',')).split(',');
 run(async () => {
   const ctx = await start(), page = await ctx.browser.newPage(), errs = [], bad = [];
@@ -15,7 +15,7 @@ run(async () => {
   const find = want => go(want => {
     for (let r = 0; r < 40; r++) for (let i = -r; i <= r; i++) for (let j = -r; j <= r; j++) {
       if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue;
-      const p = world.plan(i, j), k = p.oldGali ? 'gali' : p.st?.kind;
+      const p = world.plan(i, j), k = p.oldAlley ? 'alley' : p.st?.kind;
       if (want === p.zone || (p.zone === 'city' && want === k)) return [p.x ?? i * world.K.PX, p.z ?? j * world.K.PZ];
     }
     return null;

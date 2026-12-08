@@ -10,12 +10,12 @@ run(async () => {
   const { page, out, R, done } = await boot('riders');
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
-  // stand on the walk by the nearest through road (not a gali or lane), 20 m along it
+  // stand on the walk by the nearest through road (not a alley or lane), 20 m along it
   const spot = await page.evaluate(() => {
     const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z);
     for (let rr = 0; rr <= 6; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
       const e = T.index.get(i + ',' + j); if (!e) continue;
-      for (const k of e.roads) { const Rd = T.roads[k]; if (['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
+      for (const k of e.roads) { const Rd = T.roads[k]; if (['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
         const [ax, az] = Rd.pts[0], [bx, bz] = Rd.pts[1], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(1, 20 / L), tx = (bx - ax) / L, tz = (bz - az) / L, d = Rd.w / 2 + 1.2;
         const x = ax + (bx - ax) * t - tz * d, z = az + (bz - az) * t + tx * d; W.teleport(x, z); return { kind: Rd.kind, x, z }; }
     }

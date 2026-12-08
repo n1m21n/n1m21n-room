@@ -29,7 +29,7 @@ export function attachSpatial(E, T, plan) {
   const quarryAnchor = [plan.spiral.R_OUT * 0.95, -plan.spiral.R_OUT * 0.7]; // NE hills
 
   // Facility lookup per ward for access/service proximity
-  const kiranas = [...plan.facilities, ...plan.lots].filter(o => (o.name ?? o.use) === 'kirana');
+  const grocers = [...plan.facilities, ...plan.lots].filter(o => (o.name ?? o.use) === 'grocer');
   const clinics = [...plan.facilities, ...plan.lots].filter(o => ['dispensary', 'clinic', 'health centre', 'hospital'].includes(o.name ?? o.use));
 
   const S = {
@@ -51,7 +51,7 @@ export function attachSpatial(E, T, plan) {
       const dRiver = Math.max(60, minPolyDist(lot.x, lot.z, riverPts));
       const dShore = Math.max(60, Math.abs(shoreZ - lot.z));
       const dQuarry = Math.max(100, dist2D(lot.x, lot.z, quarryAnchor[0], quarryAnchor[1]));
-      const dKirana = kiranas.length ? Math.min(...kiranas.map(k => dist2D(lot.x, lot.z, k.x, k.z))) : 300;
+      const dGrocer = grocers.length ? Math.min(...grocers.map(k => dist2D(lot.x, lot.z, k.x, k.z))) : 300;
       const dClinic = clinics.length ? Math.min(...clinics.map(c => dist2D(lot.x, lot.z, c.x, c.z))) : 400;
       H.landScale = {
         field: dField / 300,
@@ -61,7 +61,7 @@ export function attachSpatial(E, T, plan) {
         shore: dShore / 350,
         beach: dShore / 350,
         quarry: dQuarry / 500,
-        kirana: dKirana,
+        grocer: dGrocer,
         clinic: dClinic,
       };
       for (let k = 2; k <= FIELD_RINGS; k++) H.landScale['field' + k] = H.landScale.field;   // outer rings lie the same way, further
@@ -86,7 +86,7 @@ export function projectWards(E, plan) {
     houses: 0,
     grainB: 0,
     brickB: 0,
-    kiranaDist: 0,
+    grocerDist: 0,
     ideas: new Map(),
   }));
 
@@ -99,7 +99,7 @@ export function projectWards(E, plan) {
     if (H.house) a.houses++;
     a.grainB += H.b[0] / (H.lvl || 1);
     a.brickB += H.b[9] / (H.lvl || 1);
-    a.kiranaDist += H.landScale?.kirana || 300;
+    a.grocerDist += H.landScale?.grocer || 300;
     for (const P of H.workers) {
       if (!P.ideas) continue;
       for (const iid of P.ideas) a.ideas.set(iid, (a.ideas.get(iid) || 0) + 1);
@@ -125,7 +125,7 @@ export function projectWards(E, plan) {
       houseShare: +(a.houses / n).toFixed(2),
       grainPrice: +(a.grainB / n).toFixed(2),
       brickPrice: +(a.brickB / n).toFixed(2),
-      avgKiranaM: Math.round(a.kiranaDist / n),
+      avgGrocerM: Math.round(a.grocerDist / n),
       valence: +valence.toFixed(2),
       stress: +stress.toFixed(2),
       topNorm: ideaObj ? (ideaObj.name || ideaObj.subject) : '-',

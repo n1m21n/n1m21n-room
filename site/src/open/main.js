@@ -299,25 +299,25 @@ const chunks = new Map();                               // key -> { p, lod, g, p
 const taken = new Set();                                // parked vehicle ids he has moved (they leave the parked bake)
 let crowdBase = null;
 const distToChunk = (p, x, z) => Math.hypot(Math.max(0, Math.abs(x - p.x) - PX / 2), Math.max(0, Math.abs(z - p.z) - PZ / 2));
-// the old gali (src/city.js, the first street, kept as it was): built once on first need, then kept for the session; it
+// the old alley (src/city.js, the first street, kept as it was): built once on first need, then kept for the session; it
 // stands in its chunk at either level of detail. Lane frame (x across, z along, mouth at z 52.2) -> chunk local:
 // x = z + OLD_OFF.x, z = OLD_OFF.z - x, so the lane runs along the chunk's street and opens onto the cross road east
 const OLD_OFF = { x: L / 2 - 52.2, z: 18 };
-let oldGali = null;
-function oldGaliOf(p) {
-  if (oldGali) return oldGali;
+let oldAlley = null;
+function oldAlleyOf(p) {
+  if (oldAlley) return oldAlley;
   const sol = [], toW = (x, z) => [p.x + z + OLD_OFF.x, p.z + OLD_OFF.z - x];
   const city = buildCity({
     solid: (x0, z0, x1, z1) => { const [ax, az] = toW(x0, z0), [bx, bz] = toW(x1, z1); sol.push([Math.min(ax, bx), Math.min(az, bz), Math.max(ax, bx), Math.max(az, bz)]); },
     embed: { phase: () => (isNight ? 'night' : hour >= 5 && hour < 7 ? 'dawn' : hour >= 17 && hour < 19.5 ? 'dusk' : 'day') },
   });
   city.group.rotation.y = Math.PI / 2; city.group.position.set(p.x + OLD_OFF.x, 0, p.z + OLD_OFF.z);
-  oldGali = { city, solids: sol, lane: new THREE.Vector3(), toLane(x, z) { return this.lane.set(OLD_OFF.z - (z - p.z), 0, x - p.x - OLD_OFF.x); } };
-  return oldGali;
+  oldAlley = { city, solids: sol, lane: new THREE.Vector3(), toLane(x, z) { return this.lane.set(OLD_OFF.z - (z - p.z), 0, x - p.x - OLD_OFF.x); } };
+  return oldAlley;
 }
 function solidsOf(p) {
   if (p.solids) return p.solids;
-  if (p.oldGali) return (p.solids = [...citySolids(p), ...oldGaliOf(p).solids]);
+  if (p.oldAlley) return (p.solids = [...citySolids(p), ...oldAlleyOf(p).solids]);
   if (p.zone === 'city') p.solids = p.edge ? [...citySolids(p), ...laneSolids(p)] : citySolids(p);
   else if (p.zone === 'beach' || p.zone === 'jungle' || p.zone === 'country') { p.items = planNature(p); p.solids = natureSolids(p, p.items); }
   else p.solids = [];
@@ -362,7 +362,7 @@ function stepFades(dt) {
 function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
-  if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
+  if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old alley is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
@@ -558,7 +558,7 @@ function placeChunk(p, lod, g, night, ms) {
   const c = { p, lod, g, parked: null, traffic: null, people: keep, night };
   g.position.set(p.x, 0, p.z);
   if (p.zone === 'city') {
-    if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
+    if (p.oldAlley) { c.old = oldAlleyOf(p).city.group; scene.add(c.old); }
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   }
   if (p.zone === 'town' && lod === 'full') { bakeParked(c); KN.chunkIn(c, twoOf(c)); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
@@ -580,7 +580,7 @@ function townCrowd() {
 const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
 const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id });
 function rosterOf(c) {                                  // who of the town is on this core street now
-  if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'gali' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
+  if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
 }
 // people: only on the street he is on and its neighbours, built one street at a time
@@ -593,7 +593,7 @@ function streamPeople(x, z) {
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(id => ({ ...lookPid(id), act: c.rosterAct.get(id) })) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(id => ({ ...lookPid(id), act: c.rosterAct.get(id) })) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'alley' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'alley' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
@@ -904,7 +904,7 @@ function goStep(dt, dir) {                              // steer toward the tapp
 }
 
 // ------------------------------------------------------------------------------------------------ sitting (plan 11 P1.5)
-// Chairs, sofas, benches, stools and the chabutra's edge carry sit spots from their kits (solids3d seat); a kerb or any
+// Chairs, sofas, benches, stools and the platform's edge carry sit spots from their kits (solids3d seat); a kerb or any
 // ledge 8-40 cm high is a seat too when he stands still at its edge. Sitting: he steps to the free floor in front of the
 // seat, turns, lowers onto it (hips on the seat top, feet on their own ground); getting up reverses it and ends on that
 // free floor. Never through a wall, never a jump of more than a few cm a frame.
@@ -1838,9 +1838,9 @@ function acousticNow(sp) {
 }
 function soundPlace(x, z) {
   const [i, j] = chunkOf(x, z), k = `${i},${j}`;
-  if (sndAt.k !== k) { const p = planChunk(WORLD, i, j), st = p.oldGali ? 'gali' : p.st?.kind; sndAt = { k, zone: p.zone, kind: st, street: ['main', 'market', 'gali'].includes(st) ? st : 'lane' }; }
-  const c = inside?.c?.p, ist = c ? (c.oldGali ? 'gali' : c.st?.kind) : null;
-  return { zone: sndAt.zone, key: k, street: inside ? (['main', 'market', 'gali'].includes(ist) ? ist : 'lane') : sndAt.street,
+  if (sndAt.k !== k) { const p = planChunk(WORLD, i, j), st = p.oldAlley ? 'alley' : p.st?.kind; sndAt = { k, zone: p.zone, kind: st, street: ['main', 'market', 'alley'].includes(st) ? st : 'lane' }; }
+  const c = inside?.c?.p, ist = c ? (c.oldAlley ? 'alley' : c.st?.kind) : null;
+  return { zone: sndAt.zone, key: k, street: inside ? (['main', 'market', 'alley'].includes(ist) ? ist : 'lane') : sndAt.street,
     shop: inside?.shop ? inside.shop.sh.plan.kind : null, place: inside ? (inside.shop ? inside.shop.name : `${c?.key}:${inside.lot.x}:${inside.f}`) : k };
 }
 function surfaceAt(x, z) { if (inside) return 'floor'; const zn = zoneOf(...chunkOf(x, z)); if (H.swim) return 'water'; if (zn === 'beach' && z > BEACH_Z0 + 14) return groundAt(WORLD, x, z) < SEA_Y ? 'water' : 'sand'; if (zn === 'jungle' || zn === 'country') return 'grass'; return 'stone'; }
@@ -2089,9 +2089,9 @@ function peopleLOD() {
   for (const c of chunks.values()) for (const n of c.people?.people || []) {
     setLOD(n.p.g, lodOf(n.p.g));
   }
-  if (oldGali?.city.group.parent) {                    // the old gali's own cast (city.js), found again now and then as it fills
-    if (!oldGali.crowd || frames % 120 === 0) { oldGali.crowd = []; oldGali.city.group.traverse(o => { if (o.userData.crowd) oldGali.crowd.push(o); }); }
-    for (const g of oldGali.crowd) setLOD(g, lodOf(g));
+  if (oldAlley?.city.group.parent) {                    // the old alley's own cast (city.js), found again now and then as it fills
+    if (!oldAlley.crowd || frames % 120 === 0) { oldAlley.crowd = []; oldAlley.city.group.traverse(o => { if (o.userData.crowd) oldAlley.crowd.push(o); }); }
+    for (const g of oldAlley.crowd) setLOD(g, lodOf(g));
   }
 }
 function lodOf(g) {
@@ -2175,11 +2175,11 @@ function frame() {
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
   mk('minds');
-  if (oldGali?.city.group.parent) oldGali.city.update(dt, oldGali.toLane(focus.x, focus.z));   // its people, lamps, pigeons
+  if (oldAlley?.city.group.parent) oldAlley.city.update(dt, oldAlley.toLane(focus.x, focus.z));   // its people, lamps, pigeons
   sea.position.x = Math.round(focus.x / 50) * 50; sea.position.z = SHORE_Z + 240; sea.material.uniforms.uTime.value = shared.uTime.value;
   ground.position.x = Math.round(focus.x / 50) * 50; ground.position.z = Math.round(focus.z / 50) * 50;
   sky.position.copy(camera.position);
-  mk('gali');
+  mk('alley');
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   mk('camera');
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
@@ -2237,7 +2237,7 @@ function spawnPoint() {
   const kind = Math.random() < 0.6 ? 'city' : pick(['beach', 'country', 'jungle']);
   for (let tries = 0; tries < 60; tries++) {
     const i = Math.round(rnd(-6, 4)), j = Math.round(rnd(-4, 3)), z = zoneOf(i, j);
-    if (z !== kind || (i === -1 && j === 0)) continue;                     // skip the old gali chunk: it is walled in
+    if (z !== kind || (i === -1 && j === 0)) continue;                     // skip the old alley chunk: it is walled in
     if (kind === 'city') return { x: i * PX + rnd(-L / 2 + 4, L / 2 - 4), z: j * PZ + rnd(-0.8, 0.8), yaw: pick([Math.PI / 2, -Math.PI / 2]) };
     if (kind === 'beach') return { x: i * PX + rnd(-PX / 2, PX / 2), z: rnd(BEACH_Z0 + 6, SHORE_Z - 4), yaw: Math.PI };   // facing the sea
     return { x: i * PX + rnd(-PX / 3, PX / 3), z: j * PZ + rnd(-PZ / 3, PZ / 3), yaw: rnd(-Math.PI, Math.PI) };

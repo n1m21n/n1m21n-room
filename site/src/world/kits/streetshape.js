@@ -12,7 +12,7 @@ const sstep = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a)
 
 export function planShape(seed, { L = 60, road = 7, kind = 'main', span = 26 } = {}) {
   const r = rng(childSeed(seed, 'shape'));
-  const form = r.weighted(kind === 'gali' ? { bend: 2, s: 1.5, kink: 2 } : { straight: 1.2, bend: 2, s: 1.4, kink: 1.1 });
+  const form = r.weighted(kind === 'alley' ? { bend: 2, s: 1.5, kink: 2 } : { straight: 1.2, bend: 2, s: 1.4, kink: 1.1 });
   const big = kind === 'main' ? 3.2 : 2.2;
   const A = (form === 'straight' ? r.range(0.15, 0.5) : r.range(0.9, big)) * (r.chance(0.5) ? 1 : -1);
   const wave = n => Array.from({ length: n }, () => ({ a: r.range(0.04, 0.14), k: 2 * Math.PI / r.range(7, 22), p: r.range(0, 6.3) }));
@@ -20,7 +20,7 @@ export function planShape(seed, { L = 60, road = 7, kind = 'main', span = 26 } =
     L, road, span, form, A, t0: r.range(0.3, 0.7),
     wander: Array.from({ length: 2 }, () => ({ a: r.range(0.1, 0.3), k: 2 * Math.PI / r.range(14, 30), p: r.range(0, 6.3) })),
     kerbN: wave(2), kerbS: wave(2),
-    grade: r.chance(kind === 'gali' ? 0.8 : 0.65) ? { A: r.range(0.2, kind === 'gali' ? 0.9 : 0.75) * (r.chance(0.6) ? 1 : -1), c: r.range(-0.2, 0.2) * L, w: r.range(0.35, 0.5) * L } : null,
+    grade: r.chance(kind === 'alley' ? 0.8 : 0.65) ? { A: r.range(0.2, kind === 'alley' ? 0.9 : 0.75) * (r.chance(0.6) ? 1 : -1), c: r.range(-0.2, 0.2) * L, w: r.range(0.35, 0.5) * L } : null,
     rise: null,
   };
   // plan 10 B1: every street runs straight (the old bends stay drawn above so seeds keep their other draws);

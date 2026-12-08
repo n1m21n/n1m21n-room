@@ -68,11 +68,11 @@ export function shade(hex, f) {
 }
 
 // the junction flags for piece n of a road N pieces long. dAny(q) / dMajor(q): how far piece q's middle is from any other
-// road's carriageway / from a major one's (not a lane or a gali: a lane's mouth gets no zebra and no median opening,
+// road's carriageway / from a major one's (not a lane or a alley: a lane's mouth gets no zebra and no median opening,
 // left in and left out as on an Indian arterial). ends: [start, end] the road begins / ends at a major road, so the
 // first / last piece is an approach even when no piece of it lies inside the other carriageway.
 //   inJ (no paint), nearJ (the median breaks), approach / arrow (the piece before a junction, and the one before that)
-export const MAJOR = R => R.kind !== 'lane' && R.kind !== 'gali';
+export const MAJOR = R => R.kind !== 'lane' && R.kind !== 'alley';
 export function flagsAt(n, N, dAny, dMajor, ends = [false, false]) {
   const J = q => q < 0 ? ends[0] : q >= N ? ends[1] : dMajor(q) < 1, inJ = dAny(n) < 1, inM = J(n);
   return { inJ, nearJ: dMajor(n) < 6, approach: !inM && J(n + 1) ? 1 : !inM && J(n - 1) ? -1 : 0, arrow: !inM && !J(n + 1) && J(n + 2) ? 1 : !inM && !J(n - 1) && J(n - 2) ? -1 : 0 };

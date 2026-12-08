@@ -25,7 +25,7 @@ const YEAR = T.year || 1990;
 
 // 1. the table: a weekday (the post office open at 11:00) and a Sunday (shut)
 const st = (name, d, h) => stateAt({ name, type: name, x: 0, z: 0 }, simMinOf(YEAR, d, h), { seed: 'n1m21n' });
-let wd = null, sun = null; for (let d = 1; d < 30 && (wd == null || sun == null); d++) { const o = st('post office', d, 11).open; if (o && wd == null && d > 2) wd = d; if (!o && sun == null && st('taluka office', d, 11).open === false) sun = d; }
+let wd = null, sun = null; for (let d = 1; d < 30 && (wd == null || sun == null); d++) { const o = st('post office', d, 11).open; if (o && wd == null && d > 2) wd = d; if (!o && sun == null && st('district office', d, 11).open === false) sun = d; }
 const rows = [];
 for (const name of Object.keys(PUBLIC)) { const a = st(name, wd, 11), b = st(name, wd, 22), c = st(name, sun, 11); rows.push(`${name.padEnd(26)} 11:00 ${a.open ? 'open' : 'shut'}  22:00 ${b.open ? 'open' : 'shut'}  Sunday ${c.open ? 'open' : 'shut'}  lights at 22:00 ${b.lights}`); }
 console.log(`weekday = day ${wd}, Sunday = day ${sun} of ${YEAR}\n` + rows.join('\n'));

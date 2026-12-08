@@ -11,17 +11,17 @@ L = P['land']
 g.polygon([p(*q) for q in L['jungle']], fill='#86b27c')
 g.rectangle([p(X0, L['beach']), p(X1, L['sea'])], fill='#efe0a8'); g.rectangle([p(X0, L['sea']), p(X1, Z1)], fill='#8fc0e0')
 def line(pts, col, w): g.line([p(*q) for q in pts], fill=col, width=max(1, int(w * S)), joint='curve')
-line(L['river'], '#5f9fd4', L['riverW']); line(L['canal'], '#86bde6', 6); line(L['nalla'], '#5fb8c2', 8)
+line(L['river'], '#5f9fd4', L['riverW']); line(L['canal'], '#86bde6', 6); line(L['drain'], '#5fb8c2', 8)
 ERA = ['#b84a48', '#c9774c', '#c9a27a', '#8f86b4', '#9fb0a0', '#b8c4a8']
 GC = {'education': '#2f9e44', 'health': '#e03131', 'safety': '#1c7ed6', 'civic': '#868e96', 'utility': '#7a5a3a', 'market': '#f59f00', 'play': '#74b816', 'culture': '#ae3ec9', 'transport': '#212529'}
 def rect(o, fill, outline=None):
     c, s = math.cos(o['a']), math.sin(o['a']); w, d = o['w'] / 2, o['d'] / 2
     g.polygon([p(o['x'] + c * u - s * v, o['z'] + s * u + c * v) for u, v in [(-w, -d), (w, -d), (w, d), (-w, d)]], fill=fill, outline=outline)
-RW = {'local': '#7a7486', 'spiral': '#4a4458', 'radial': '#4a4458', 'highway': '#55505f', 'cross': '#8a8494', 'lane': '#a09aa8', 'gali': '#9a8f88'}
+RW = {'local': '#7a7486', 'spiral': '#4a4458', 'radial': '#4a4458', 'highway': '#55505f', 'cross': '#8a8494', 'lane': '#a09aa8', 'alley': '#9a8f88'}
 def road(pts, col, w):
     r = w * S / 2; g.line([p(*q) for q in pts], fill=col, width=max(1, int(w * S)))
     for q in pts[::3] + [pts[-1]]: x, y = p(*q); g.ellipse([x - r, y - r, x + r, y + r], fill=col)
-for R in sorted(P['roads'], key=lambda R: ['gali', 'lane', 'cross', 'local', 'highway', 'radial', 'spiral'].index(R['kind'])): road(R['pts'], RW[R['kind']], R['w'])
+for R in sorted(P['roads'], key=lambda R: ['alley', 'lane', 'cross', 'local', 'highway', 'radial', 'spiral'].index(R['kind'])): road(R['pts'], RW[R['kind']], R['w'])
 g.line([p(X0, L['rail']), p(X1, L['rail'])], fill='#222', width=3)
 for L2 in P['lots']:
     if L2['use'] == 'site': rect(L2, None, '#8a7a5a')

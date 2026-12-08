@@ -8,7 +8,7 @@
 // out at the level it went in). tests/acoustics.mjs checks both against the C++.
 //
 // Beyond Infinite (ours): a materials table (absorption per octave band), a room solver (size + surfaces -> RT60 per
-// band by Sabine / Eyring -> an Infinite design), and designOpen() for spaces with no roof (a gali, a street, a square):
+// band by Sabine / Eyring -> an Infinite design), and designOpen() for spaces with no roof (a alley, a street, a square):
 // parallel facades, the ground, and the sky that takes everything.
 // Kernel and design: Infinite, by Naman Soni (n1m21n), https://infinitedevices.org
 
@@ -150,7 +150,7 @@ export const MATERIALS = {
   carpet:      [0.02, 0.06, 0.14, 0.37, 0.60, 0.65],   // on concrete
   durrie:      [0.02, 0.04, 0.08, 0.20, 0.35, 0.40],   // a thin cotton rug
   curtain:     [0.14, 0.35, 0.55, 0.72, 0.70, 0.65],   // heavy velour, gathered
-  cloth_light: [0.03, 0.04, 0.11, 0.17, 0.24, 0.35],   // a thin curtain or sari
+  cloth_light: [0.03, 0.04, 0.11, 0.17, 0.24, 0.35],   // a thin curtain or wrap
   seats_empty: [0.49, 0.66, 0.80, 0.88, 0.82, 0.70],   // fabric upholstered
   seats_full:  [0.60, 0.74, 0.88, 0.96, 0.93, 0.85],
   people:      [0.25, 0.35, 0.42, 0.46, 0.50, 0.50],   // standing crowd, per m² of floor they fill
@@ -213,7 +213,7 @@ export function roomDesign(room, solved = solveRoom(room), { distance = 0.35, sp
 // --------------------------------------------------------------------------------------------- spaces with no roof
 // o: { left, right: distance to each facade (m, Infinity for none), height (m), wall, ground (materials),
 //      length (m of street the facades run along), rt (s, a short diffuse tail) }
-// A listener between two facades hears the lateral image series (period 2 w / c: a gali 3 m wide flutters at 17 ms),
+// A listener between two facades hears the lateral image series (period 2 w / c: a alley 3 m wide flutters at 17 ms),
 // the ground bounce, and a tail that dies as fast as the open sky takes it. One facade far off = a single slap echo.
 export function designOpen(o, sr) {
   const wall = MATERIALS[o.wall || 'plaster'], ground = MATERIALS[o.ground || 'cement'];

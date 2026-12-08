@@ -80,7 +80,7 @@ const clockFace = () => DIAL ||= canvasTex(128, 128, (g, w) => {
   g.fillStyle = PAL.white; g.beginPath(); g.arc(64, 64, 63, 0, 7); g.fill(); g.fillStyle = PAL.ink;
   for (let i = 0; i < 12; i++) { g.save(); g.translate(64, 64); g.rotate(i / 12 * 6.283); g.fillRect(-2.5, -56, 5, i % 3 ? 8 : 15); g.restore(); }
 }, false);
-// a pair of slippers (chappals) on the floor, toes along +z
+// a pair of slippers (sandals) on the floor, toes along +z
 function slippers(g, x, z, ry, col) {
   const p = new THREE.Group();
   for (const sx of [-1, 1]) { p.add(at(box(0.09, 0.02, 0.25, col, { ...F, mat: 'rubber' }), sx * 0.06, 0.01, sx * 0.02)); p.add(at(box(0.08, 0.025, 0.03, PAL.ink, { ink: 0.002, mat: 'rubber' }), sx * 0.06, 0.03, sx * 0.02 + 0.04)); }
@@ -463,7 +463,7 @@ export const FURN = {
       if (back === 'bar') { g.add(at(box(s.w, 0.06, 0.03, col, o), 0, s.h - 0.04, -s.d / 2 + 0.02)); g.add(at(box(s.w, 0.04, 0.03, col, o), 0, s.h - 0.2, -s.d / 2 + 0.02)); }
       if (back === 'slats') for (let i = -1; i <= 1; i++) g.add(at(box(0.04, s.h - 0.5, 0.02, col, o), i * s.w * 0.25, (s.h + 0.5) / 2, -s.d / 2 + 0.02));
       if (r.chance(0.3)) g.add(at(box(s.w - 0.06, 0.04, s.d - 0.06, c.fabric, fab), 0, 0.49, 0));
-      if (r.chance(0.22)) {                                                     // a shirt / dupatta thrown over the back
+      if (r.chance(0.22)) {                                                     // a shirt / scarf thrown over the back
         const cc = r.pick([c.fabric2, c.accent, PAL.white, PAL.blue, PAL.mag]);
         g.add(at(box(s.w * 0.8, 0.03, 0.22, cc, fab), r.jitter(0.04), s.h + 0.005, -s.d / 2 + 0.02, r.jitter(0.15)));
         g.add(at(box(s.w * 0.7, 0.4, 0.03, cc, fab), r.jitter(0.04), s.h - 0.2, -s.d / 2 - 0.02));

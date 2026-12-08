@@ -1,7 +1,7 @@
 // Block N (design/materials-light-PLAN.md section 8D): night light sources of the open world, and the nearest 16 sent to
 // the toon shader each frame (look.js uLP / uLC / uNL). Sources are data the kits leave behind:
 //   o.userData.lights = [{ x, y, z, kind, n? }]   points local to o (baked streets, buildings)
-//   o.userData.light  = kind                       o itself is the light (the old gali's live bulbs)
+//   o.userData.light  = kind                       o itself is the light (the old alley's live bulbs)
 // Colours from colour temperature: sodium ~2000 K, LED ~4000 K, tube ~6500 K, incandescent bulbs ~2400 K.
 import * as THREE from 'three';
 import { shared } from '../look.js';

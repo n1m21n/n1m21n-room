@@ -163,14 +163,14 @@ export function makeAudio() {
       const st = s.street || 'lane';
       const town = s.near.city * (s.zone === 'city' || s.inside ? 1 : 0.25);   // fields and beach: the town is far off
       add(night ? `${st}_night` : st, town, 'out', s.key);
-      if (!night && s.hour >= 5 && s.hour < 9 && st !== 'gali') add('morning', town, 'out', s.key);
+      if (!night && s.hour >= 5 && s.hour < 9 && st !== 'alley') add('morning', town, 'out', s.key);
       add(s.zone === 'sea' ? 'sea' : 'beach', s.near.sea, 'out', 'sea');
       add(night ? 'jungle_night' : 'jungle', s.near.jungle, 'out', 'jungle');
       add(night ? 'country_night' : 'country', s.zone === 'country' ? 1 - s.near.jungle : 0, 'out', 'country');
       if (s.rain > 0.02) { add(s.rain > 0.7 ? 'rain_heavy' : 'rain_out', s.rain, 'out', 'rain'); if (s.inside) add('rain_in', s.rain, 'in', 'rain'); }
       const ac = s.acoustic, sp = ac && (this.pl.beds[`space_${ac.space}`] ? ac.space : ac.kind); if (sp && !s.inside) add(`space_${sp}`, 1, 'in', sp);   // a kit room's own tone, by its space or else its room kind (Infinite-made: src/world/roomtone.js)
       if (s.shop) add(night && this.pl.beds[`shop_${s.shop}_night`] ? `shop_${s.shop}_night` : `shop_${s.shop}`, 1, 'in', s.place);
-      else if (s.inside) { add('home', 1, 'in', s.place); if (s.street === 'gali') add('home_gali', 1, 'in', s.place); }
+      else if (s.inside) { add('home', 1, 'in', s.place); if (s.street === 'alley') add('home_alley', 1, 'in', s.place); }
       return W.filter(x => x.w > 0.02);
     },
     tick(s) {
@@ -225,7 +225,7 @@ export function makeAudio() {
     report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count, room: sp.room, portal: sp.portal } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85 * settings.get('sound.master')); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
-    //      inside, street: main|market|lane|gali, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
+    //      inside, street: main|market|lane|alley, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
       const dt = s.dt, inside = s.inside ? 0.25 : 1, ambK = settings.get('sound.ambience');

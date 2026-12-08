@@ -18,7 +18,7 @@
 //   pangat_strip    a long jute strip laid flat for a row sitting to eat: sit
 //   pyre_platform   a raised stone platform under an iron frame, logs laid on it: pray round it, work (staff only)
 //   wood_stack      split logs stacked against a wall
-//   wash_pen        a dhobi's pen: a sloped beating stone and a tank of water: work (staff only, "beat the clothes")
+//   wash_pen        a laundry pen: a sloped beating stone and a tank of water: work (staff only, "beat the clothes")
 //   drying_line     two poles and a line of washing
 //   cloth_bundles   bundles of washing tied in sheets
 import * as THREE from 'three';
@@ -214,7 +214,7 @@ export const FURN_FAITH = {
       const g = new THREE.Group(), col = r.pick(['#C9A86A', '#B8955A', '#D4B67A']);
       g.add(at(box(s.w, 0.012, s.d, col, { ...fab, ink: 0.003 }), 0, 0.006, 0));
       const n = Math.max(2, Math.floor(s.w / 0.7));
-      for (let i = 0; i < n; i++) if (r.chance(0.6)) g.add(at(cyl(0.15, 0.13, 0.02, STEEL, met(), 14), -s.w / 2 + s.w * (i + 0.5) / n, 0.02, s.d / 2 + 0.2));   // a thali before each place
+      for (let i = 0; i < n; i++) if (r.chance(0.6)) g.add(at(cyl(0.15, 0.13, 0.02, STEEL, met(), 14), -s.w / 2 + s.w * (i + 0.5) / n, 0.02, s.d / 2 + 0.2));   // a plate before each place
       return g;
     },
   },

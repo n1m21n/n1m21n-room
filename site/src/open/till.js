@@ -30,7 +30,7 @@ export const FEES = {
     G('medicine', 'the medicine on the slip, from the dispensary window', 2, { needs: ['prescription'], takes: ['prescription'], why: 'health' })],
   chemist: [G('medicine', 'the medicine on the slip', 5, { needs: ['prescription'], takes: ['prescription'], why: 'health' }), G('plasters', 'plasters', 1, { why: 'health' })],
   'co-op society': [G('ration', "the month's ration", 4, { needs: ['ration_card'], why: 'ration' })],
-  'taluka office': [G('rationcard', 'a ration card', 2, { gives: ['ration_card'], why: 'fees' }), G('cert', 'an income certificate', 5, { gives: ['certificate'], why: 'fees' })],
+  'district office': [G('rationcard', 'a ration card', 2, { gives: ['ration_card'], why: 'fees' }), G('cert', 'an income certificate', 5, { gives: ['certificate'], why: 'fees' })],
   'municipal council': [G('token', 'a token for the counter', 0, { gives: ['token'], why: 'fees' }), G('cert', 'a birth certificate', 5, { needs: ['token'], takes: ['token'], gives: ['certificate'], why: 'fees' })],
   bank: [G('token', 'a token for the counter', 0, { gives: ['token'], why: 'bank' })],
 };

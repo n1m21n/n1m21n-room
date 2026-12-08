@@ -26,7 +26,7 @@ run(async () => {
       if (Math.max(Math.abs(i - ci), Math.abs(j - cj)) !== rr) continue;
       const e = T.index.get(i + ',' + j); if (!e) continue;
       for (const k of e.roads) {
-        const Rd = T.roads[k]; if (seen.has(k) || ['gali', 'lane'].includes(Rd.kind) || Rd.pts.length < 2) continue; seen.add(k);
+        const Rd = T.roads[k]; if (seen.has(k) || ['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2) continue; seen.add(k);
         const J = T.junctions(k), tot = Rd.total;
         for (const [end, s] of [[-1, 0], [1, tot]]) if (ends.length < NE && tot > 40) { const p = stand(Rd, end < 0 ? 12 : tot - 12); ends.push({ k, kind: Rd.kind, what: J.some(q => q.end === end) ? 'end at a road' : 'dead end', ...p }); }
         for (const q of J) if (q.end === 0 && juncs.length < NJ && !juncs.some(o => Math.hypot(o.jx - along(Rd, q.s).x, o.jz - along(Rd, q.s).z) < 30)) {
@@ -71,7 +71,7 @@ run(async () => {
         parked.push({ id: v.id, corners });
       }
       const roadsAt = (x, z) => { const e = T.index.get(T.ci(x) + ',' + T.cj(z)); return e ? [...e.roads].map(k => ({ k, kind: T.roads[k].kind, w: T.roads[k].w, pts: T.roads[k].pts })) : []; };
-      const pk = parked.map(p => ({ ...p, roads: roadsAt(p.corners[0][0], p.corners[0][1]).filter(r => r.kind !== 'gali') }));
+      const pk = parked.map(p => ({ ...p, roads: roadsAt(p.corners[0][0], p.corners[0][1]).filter(r => r.kind !== 'alley') }));
       const st = L.stats, dl = k => (st[k] || 0) - (st0[k] || 0);
       return { pops, looks, ids: ids.size, twoSeen, noRider, parked: pk, stats: { turns: dl('turns'), uturns: dl('uturns'), seam: dl('seam'), seamNear: dl('seamNear'), spawned: dl('spawned'), refused: dl('refused'), riders: st.riders, cars: st.cars } };
     }, s, SECS, VIEW);

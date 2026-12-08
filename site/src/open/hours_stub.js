@@ -4,7 +4,7 @@
 //   hoursFor(type) -> { days: [0..6 open], open: minute of day, close: minute of day }
 // Hours are plain office hours for counters, longer for shops and stations, always for the few that never shut.
 const ALWAYS = new Set(['hospital', 'police station', 'police outpost', 'fire station', 'railway station', 'public toilet', 'petrol pump']);
-const LONG = new Set(['chemist', 'kirana', 'bus stand', 'interstate bus stand', 'cinema', 'hotel', 'covered market']);
+const LONG = new Set(['chemist', 'grocer', 'bus stand', 'interstate bus stand', 'cinema', 'hotel', 'covered market']);
 const DAY = 1440;
 
 export function hoursFor(type) {

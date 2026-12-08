@@ -7,7 +7,7 @@ export function installParity() {
   const _n = new T.Vector3(), _s = new T.Sphere(), _a = new T.Vector3(), _b = new T.Vector3();
   const isHero = o => { for (let p = o; p; p = p.parent) if (p === W.hero) return true; return false; };
   const shown = o => { for (let p = o; p; p = p.parent) if (!p.visible) return false; return true; };
-  // the world's meshes near a point: chunks, the old gali, the room he is in, his ride and vehicles left lying about
+  // the world's meshes near a point: chunks, the old alley, the room he is in, his ride and vehicles left lying about
   P.meshes = (c, r) => {
     if (P.mw !== W.frames) { W.scene.updateMatrixWorld(); P.mw = W.frames; }       // stepping without drawing leaves world matrices stale
     const roots = []; for (const ch of W.chunks.values()) { if (ch.g) roots.push(ch.g); if (ch.old) roots.push(ch.old); }

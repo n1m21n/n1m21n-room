@@ -278,7 +278,7 @@ export function rig(bones, root, h = 1) {
     },
     // seated on a real seat (plan 11 P1.5): the sit pose blended in by k (0 standing .. 1 seated), the hips lowered onto
     // the seat top (world y), each foot set on its own ground (probe(x, z, yFrom) -> y): a chair puts them flat, a high
-    // chabutra edge lets them hang, a kerb folds the knees up. Returns the hip height reached.
+    // platform edge lets them hang, a kerb folds the knees up. Returns the hip height reached.
     seated(top, probe, k = 1) {
       const t0 = bones.thighL, fL = bones.footL; if (!t0 || !fL) { R.sit(); return 0; }
       ankleH();

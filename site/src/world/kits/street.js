@@ -18,17 +18,17 @@ const EDGE = 0.17;                                     // wall + skin outside th
 export const STREET_KINDS = {
   main: { road: [6.4, 7.4], walk: [2.3, 2.9], kinds: { shophouse: 6, walkup: 1, block: 0.7, house: 0.4, tower: 0.2, slab: 0.1 }, gap: 0.08, trees: 0.7, stalls: 0.25, awnings: 0.15, shops: 0.4 },
   market: { road: [3.8, 4.6], walk: [1.8, 2.4], kinds: { shophouse: 4, house: 2, walkup: 1 }, gap: 0.05, trees: 0.15, stalls: 0.9, awnings: 0.7, shops: 0.85 },
-  // a gali: a shared lane (no cars; people walk in the middle), a strip and a drain each side, shops on nearly every
+  // a alley: a shared lane (no cars; people walk in the middle), a strip and a drain each side, shops on nearly every
   // ground floor, wires and laundry strung across overhead. Places to sit come from the people (together.js round 3,
   // pedestrians.js), not from the street kind
-  gali: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { shophouse: 3, house: 3 }, gap: 0.03, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
+  alley: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { shophouse: 3, house: 3 }, gap: 0.03, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
 };
 const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];
 
 // ---------------------------------------------------------------------------------------------------------- plan
 export function planStreet(seed, opts = {}) {
   const r = rng(childSeed(seed, 'street'));
-  const kind = opts.kind || r.pick(['main', 'market']), K = STREET_KINDS[kind], gali = kind === 'gali';
+  const kind = opts.kind || r.pick(['main', 'market']), K = STREET_KINDS[kind], alley = kind === 'alley';
   const L = opts.length ?? 60, road = +r.range(...K.road).toFixed(1), walk = +r.range(...K.walk).toFixed(1);
   const front = road / 2 + walk;                       // the nominal building line (real fronts: lot.zf)
   const shape = planShape(seed, { L, road, kind, span: opts.span ?? 26 }), x1 = opts.x1 ?? null, XE = x1 ?? L / 2;
@@ -48,7 +48,7 @@ export function planStreet(seed, opts = {}) {
       // the front follows the real kerb: no lot stands on a narrower walk than the street's, some stand further back
       const sz = s === 'N' ? -1 : 1, xs = [0, 0.25, 0.5, 0.75, 1].map(t => x + t * w);
       const kerb = xs.map(xx => sz * road / 2 + dispAt(shape, xx, sz * road / 2));
-      const back = rr.chance(gali ? 0.9 : kind === 'market' ? 0.85 : 0.75) ? 0 : +rr.range(0.1, gali ? 0.3 : kind === 'market' ? 0.5 : 0.8).toFixed(2);   // B2: less setback
+      const back = rr.chance(alley ? 0.9 : kind === 'market' ? 0.85 : 0.75) ? 0 : +rr.range(0.1, alley ? 0.3 : kind === 'market' ? 0.5 : 0.8).toFixed(2);   // B2: less setback
       const zf = sz < 0 ? Math.min(...kerb) - walk - back : Math.max(...kerb) + walk + back;
       const ys = xs.map(xx => gradeAt(shape, xx) * fadeZ(shape, zf));
       const lotY = Math.max(...ys), lotLow = Math.min(...ys);
@@ -60,7 +60,7 @@ export function planStreet(seed, opts = {}) {
     }
   }
   // furniture on the sidewalks: lamps on a rhythm, trees / benches / bins / stalls between, nothing in front of a door
-  const fr = r.child('furn'), items = [], lampStep = gali ? fr.range(16, 22) : fr.range(10, 14);
+  const fr = r.child('furn'), items = [], lampStep = alley ? fr.range(16, 22) : fr.range(10, 14);
   // one street, one main species (what the council planted), now and then another
   const treeSp = { main: fr.weighted({ broadleaf: 6, palm: 1.5, understory: 1.5, conifer: 0.8 }), other: fr.weighted({ broadleaf: 2, understory: 2, palm: 1 }) };
   for (const s of ['N', 'S']) {
@@ -81,7 +81,7 @@ export function planStreet(seed, opts = {}) {
     if (items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < (it.id === 'lamp' || it.id === 'bin' || it.id === 'bollard' ? 1.4 : 2.6))) continue;
     items.push({ id: 'stall', x, z: walk > 2.5 ? sz * (road / 2 + walk * 0.5) : kerbZ + sz * 0.5, ry: sz < 0 ? 0 : Math.PI, seed: sr.int(1, 1e6), put: true }); k++;
   }
-  let crossing = !gali && fr.chance(0.7) ? fr.range(-L / 3, L / 3) : null;
+  let crossing = !alley && fr.chance(0.7) ? fr.range(-L / 3, L / 3) : null;
   if (crossing != null && riseAt(shape, crossing) > 0.05) crossing = null;          // no zebra up on the raised carriageway
   const details = surfaceDetails(fr.child('surface'), { L, road, walk, crossing });
   const look = {
@@ -89,17 +89,17 @@ export function planStreet(seed, opts = {}) {
     lamp: fr.pick([PAL.ink, '#2A1A9E', '#2E9E5B', '#5A4A6E']), awnings: K.awnings, seed: fr.int(1, 1e6),
   };
   if (x1 != null) { for (let k = items.length - 1; k >= 0; k--) if (items[k].x > x1 - 1.5) items.splice(k, 1); for (const key of ['road', 'walk', 'kerb', 'dash']) details[key] = details[key].filter(q => q.x < x1 - 0.6); }
-  if (gali) { details.dash = []; look.road = fr.pick(['#6E6A78', '#7A7366', '#5A5466']); look.walk = fr.pick(['#B9B4A8', '#C9B79A', '#A9A398']); }
-  reserve(items, lots, road, gali, shape, L);
+  if (alley) { details.dash = []; look.road = fr.pick(['#6E6A78', '#7A7366', '#5A5466']); look.walk = fr.pick(['#B9B4A8', '#C9B79A', '#A9A398']); }
+  reserve(items, lots, road, alley, shape, L);
   const spans = overhead(fr.child('overhead'), { L, front, kind });   // B3: wires over every street, washing and bunting where it is narrow
   if (x1 != null) { const e = spans.edge; spans.splice(0, spans.length, ...spans.filter(q => q.x < x1 - 1)); spans.edge = e; }
   return { seed, kind, L, road, walk, front, lots, items, crossing, look, shape, details, spans, x1 };
 }
 
 // plan 10 C1: every item reserves its footprint in the order planned (lamps, trees, then the rest). One that would
-// stand in a building steps out toward the road (as far as the kerb, or into a gali's shared lane); one that still
+// stand in a building steps out toward the road (as far as the kerb, or into a alley's shared lane); one that still
 // meets a building or an earlier item is dropped
-function reserve(items, lots, road, gali, shape, L) {
+function reserve(items, lots, road, alley, shape, L) {
   const walls = lots.map(lotBox), kept = [], ret = [];
   if (shape?.rise) for (let x = -L / 2; x < L / 2; x += 1)                 // the retaining walls of a raised carriageway (as citySolids)
     if (Math.max(riseAt(shape, x), riseAt(shape, x + 1)) > 0.04) for (const sz of [-1, 1]) ret.push({ x: x + 0.5, z: sz * (road / 2 + 0.12), hx: 0.52, hz: 0.16, ry: 0 });
@@ -107,16 +107,16 @@ function reserve(items, lots, road, gali, shape, L) {
     let b = itemBox(it);
     for (const w of ret) { const d = depth(b, w, 0.02); if (d > 0.02) { it.z += Math.sign(it.z) * (d + 0.05); b = itemBox(it); } }   // off the wall, onto the walk
     for (const w of walls) { const d = depth(b, w, 0.02); if (d > 0.02) { const s = Math.sign(it.z); it.z -= s * (d + 0.05); b = itemBox(it);
-      if (!gali && Math.abs(it.z) - b.hz < road / 2 + 0.05) { b = null; break; } } }
-    if (b && (gali && Math.abs(it.z) < road / 2 - 0.6 || hitsAny(b, walls) || hitsAny(b, ret) || hitsAny(b, kept.map(itemBox)))) b = null;
+      if (!alley && Math.abs(it.z) - b.hz < road / 2 + 0.05) { b = null; break; } } }
+    if (b && (alley && Math.abs(it.z) < road / 2 - 0.6 || hitsAny(b, walls) || hitsAny(b, ret) || hitsAny(b, kept.map(itemBox)))) b = null;
     if (b) kept.push(it);
   }
   items.splice(0, items.length, ...kept);
 }
 
-// things strung across a gali from face to face, every few metres, never at one height: sagging cables, bunting,
+// things strung across a alley from face to face, every few metres, never at one height: sagging cables, bunting,
 // a washing line, a string of bulbs. Pure data (x, kind, heights at each end, sag)
-function overhead(r, { L, front, kind: sk = 'gali' }) {
+function overhead(r, { L, front, kind: sk = 'alley' }) {
   const out = [], main = sk === 'main', W = main ? { wires: 1 } : sk === 'market' ? { wires: 3, bunting: 1.2, laundry: 0.5, bulbs: 0.8 } : { wires: 3, bunting: 1.6, laundry: 1.2, bulbs: 1 };
   const step = main ? [6, 12] : sk === 'market' ? [3, 7] : [2.2, 5.5], y0 = main ? 5.2 : 3.6, y1 = main ? 7.2 : 6.4;
   for (let x = -L / 2 + r.range(1, 3); x < L / 2 - 1; x += r.range(...step)) {
@@ -238,7 +238,7 @@ const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (
 // every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
 export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3) };
 
-// the overhead spans of a gali, built between the two faces on the real (bent) ground
+// the overhead spans of a alley, built between the two faces on the real (bent) ground
 function* buildSpans(st, ground, lights = []) {
   const sh = st.shape, E = st.spans.edge, P = (x, z, y) => { const m = sh ? mapPt(sh, x, z) : { x, z, y: 0 }; return new THREE.Vector3(m.x, y + m.y + 0.15, m.z); };
   for (const q of st.spans) {
@@ -336,7 +336,7 @@ export function* buildStreetSteps(st, opts = {}) {
     const rv = Math.max(riseAt(sh, x), riseAt(sh, x + 1)); if (rv <= 0.04) continue;
     for (const sz of [-1, 1]) { const h = rv + 0.85; WG.add(at(box(1.02, h, 0.24, '#9A958A', { mat: 'concrete', ink: 0.006 }), x + 0.5, 0.05 + h / 2 - 0.05, sz * (road / 2 + 0.12))); WG.add(at(box(1.02, 0.06, 0.3, '#B7B2A6', { mat: 'concrete', ink: 0.004 }), x + 0.5, 0.05 + h - 0.05, sz * (road / 2 + 0.12))); }
   }
-  if (st.kind === 'gali') for (const sz of [-1, 1]) {                    // the open drain along each otla, slabbed over in places
+  if (st.kind === 'alley') for (const sz of [-1, 1]) {                    // the open drain along each doorstep, slabbed over in places
     RG.add(at(box(X1 + L / 2 + E, 0.012, 0.34, '#1A1438', { mat: 'asphalt', ink: false, seg: [nx, 1, 1] }), (X1 - L / 2 - E) / 2, 0.007, sz * (road / 2 - 0.2)));
     const dr = rng(childSeed(st.seed, 'drain' + sz));
     for (let x = -L / 2; x < Math.min(L / 2, X1) - 0.6; x += 0.62) if (dr.chance(0.6)) RG.add(at(box(0.56, 0.05, 0.44, tone('#A9A3B0', dr.range(-0.1, 0.1)), { mat: 'stone', ink: 0.004 }), x + 0.3, 0.025, sz * (road / 2 - 0.2)));
@@ -360,12 +360,12 @@ export function* buildStreetSteps(st, opts = {}) {
   for (const [G, layer] of [[RG, 'road'], [WG, 'walk']]) { const o = yield* bakeSteps(G, { ground: true }); G.traverse(x => x.geometry?.dispose()); if (sh) warpGroup(sh, o, layer); ground.add(o); }
   yield 'groundbake';
   // plinths: a lot on a slope stands level on its high side; the low side shows a plinth, a set-back lot gets a raised
-  // forecourt (an otla) the width of its front, the way shops lift their floor off the street
+  // forecourt (an doorstep) the width of its front, the way shops lift their floor off the street
   for (const lot of st.lots) {
-    const sz = lot.side === 'N' ? -1 : 1, drop = (lot.y || 0) - (lot.low || 0), otla = (lot.back || 0) > 0.3 ? Math.min(lot.back, 0.9) : 0;
-    if (drop < 0.03 && !otla) continue;
-    const top = 0.15 + (lot.y || 0), bot = 0.15 + (lot.low || 0) - 0.15, h = top - bot, dep = lot.d + otla;
-    ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * otla / 2));
+    const sz = lot.side === 'N' ? -1 : 1, drop = (lot.y || 0) - (lot.low || 0), doorstep = (lot.back || 0) > 0.3 ? Math.min(lot.back, 0.9) : 0;
+    if (drop < 0.03 && !doorstep) continue;
+    const top = 0.15 + (lot.y || 0), bot = 0.15 + (lot.low || 0) - 0.15, h = top - bot, dep = lot.d + doorstep;
+    ground.add(at(box(lot.w, h, dep, look.kerb, { mat: 'stone', ink: 0.006 }), lot.x, bot + h / 2, lot.z - sz * doorstep / 2));
   }
   const fr = rng(childSeed(st.seed, 'make')), lights = ground.userData.lights = [];   // Block N: night light sources, street-local
   for (const it of st.items) {

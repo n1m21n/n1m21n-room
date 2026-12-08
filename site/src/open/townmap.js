@@ -9,14 +9,14 @@
 // he can walk into and him. Pure canvas 2d: tests/town-map.mjs draws it into a recording context in node.
 import { LAND } from '../world/townplan.js';
 
-const ROAD_COL = { spiral: '#4A4466', radial: '#4A4466', highway: '#2F2A48', local: '#6A6488', cross: '#8A84A4', lane: '#A8A2BC', gali: '#BDB7CC' };
+const ROAD_COL = { spiral: '#4A4466', radial: '#4A4466', highway: '#2F2A48', local: '#6A6488', cross: '#8A84A4', lane: '#A8A2BC', alley: '#BDB7CC' };
 const GROUP_COL = { education: '#F6E27A', health: '#F3B9C8', safety: '#9FB4E8', civic: '#E8C89A', utility: '#B9AE9C', market: '#F0B36E', culture: '#C9A6E8', transport: '#A9C7C2', play: '#9CCB7E', green: '#9CCB7E' };
 export const SHORT = {
-  'post office': 'Post', 'police station': 'Police', 'police outpost': 'Chowki', 'hospital': 'Hospital', 'health centre': 'Health ctr',
+  'post office': 'Post', 'police station': 'Police', 'police outpost': 'Police post', 'hospital': 'Hospital', 'health centre': 'Health ctr',
   'dispensary': 'Clinic', 'nursing home': 'Nursing hm', 'vet clinic': 'Vet', 'library': 'Library', 'municipal council': 'Council',
-  'taluka office': 'Tahsil', 'utility offices': 'Bills', 'office block': 'Offices', 'telephone exchange': 'Phones', 'court and sub-jail': 'Court',
+  'district office': 'Tahsil', 'utility offices': 'Bills', 'office block': 'Offices', 'telephone exchange': 'Phones', 'court and sub-jail': 'Court',
   'old age home': 'Old age hm', 'orphanage': 'Orphanage', "women's hostel": 'Hostel', 'town hall': 'Town hall', 'bus stand': 'Bus stand',
-  'railway station': 'Station', 'covered market': 'Market', 'weekly market (haat)': 'Haat', 'maidan': 'Maidan', 'cinema': 'Cinema',
+  'railway station': 'Station', 'covered market': 'Market', 'weekly market': 'Weekly market', 'common': 'Common', 'cinema': 'Cinema',
   'stadium': 'Stadium', 'college': 'College', 'fire station': 'Fire stn', 'petrol pump': 'Petrol', 'hill temple': 'Temple',
   'secondary school': 'School', 'primary school': 'School', 'ward park': 'Park', 'community hall': 'Hall', 'interstate bus stand': 'ST stand',
 };
@@ -36,7 +36,7 @@ export function drawTownMap(ctx, W, H, o) {
   // the water
   const line = (pts, w, col, off = 0) => { ctx.strokeStyle = col; ctx.lineWidth = Math.max(1, w * s); ctx.lineCap = 'round'; ctx.lineJoin = 'round'; ctx.beginPath();
     let on = false; for (const [x, z] of pts) { const px = X(x), pz = Z(z + off); if (!on) { ctx.moveTo(px, pz); on = true; } else ctx.lineTo(px, pz); } ctx.stroke(); };
-  for (const [L, w] of [[LAND.river, LAND.riverW], [LAND.canal, 8], [LAND.nalla, 10]]) line(L, w, '#8E9CF0', dz);
+  for (const [L, w] of [[LAND.river, LAND.riverW], [LAND.canal, 8], [LAND.drain, 10]]) line(L, w, '#8E9CF0', dz);
   // the places: their plots, coloured by group
   const places = [];
   for (const f of plan.facilities) {
@@ -47,7 +47,7 @@ export function drawTownMap(ctx, W, H, o) {
     places.push(f);
   }
   // the roads, the small ones first
-  const order = ['gali', 'lane', 'cross', 'local', 'radial', 'spiral', 'highway'];
+  const order = ['alley', 'lane', 'cross', 'local', 'radial', 'spiral', 'highway'];
   for (const k of order) roads.forEach(R => { if (R.kind === k && R.pts.some(([x, z]) => inView(x, z, 200))) line(R.pts, R.w, ROAD_COL[k]); });
   // plan 22 R4: the way, along the roads (paper under ink-blue so it reads over any road colour)
   if (route && route.length > 1) for (const [w, col] of [[mini ? 7 : 9, '#F1E9D2'], [mini ? 4 : 5, '#2E3BDB']]) {

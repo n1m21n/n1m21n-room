@@ -13,7 +13,7 @@ function sensoryDetail(k, doing) {
   const wxNote = wx ? (wx.isRain ? `, ${wx.kind} outside` : wx.isWeekend ? ', weekend' : '') : '';
   const paint = k?.world?.val ? k.world.val('paint', k.time?.tMin || 0) >= 0.5 : false;
   if (sp.zone === 'nature' || act === 'nature_escape') return `endless open horizon, no walls${wxNote}`;
-  if (sp.zone === 'city' || act === 'city_visit') return `record shop, chai stand, footsteps on the lane${wxNote}`;
+  if (sp.zone === 'city' || act === 'city_visit') return `record shop, tea stand, footsteps on the lane${wxNote}`;
   const arts = k?.artifacts;
   const dayNow = k?.time?.day ?? 0;
   if (sp.zone === 'room' || sp.zone === 'gallery') {

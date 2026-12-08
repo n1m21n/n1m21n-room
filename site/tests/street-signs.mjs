@@ -16,7 +16,7 @@ const { toSeed } = await import('../src/world/seed.js');
 
 const fails = [], fail = m => fails.length < 30 ? fails.push(m) : fails.length++;
 const P = makeTownPlan(toSeed('n1m21n')), roads = P.roads;
-const water = [{ pts: LAND.river, w: LAND.riverW }, { pts: LAND.canal, w: 8 }, { pts: LAND.nalla, w: 10 }];
+const water = [{ pts: LAND.river, w: LAND.riverW }, { pts: LAND.canal, w: 8 }, { pts: LAND.drain, w: 10 }];
 const wet = (x, z) => water.some(W => lineD(x, z, W.pts) < W.w / 2 + 1);
 let t0 = performance.now();
 const signs = planSigns(roads, P.facilities, P.stops, wet), ms = performance.now() - t0;
@@ -26,7 +26,7 @@ const main = roads.map((R, i) => ['spiral', 'radial', 'highway', 'local'].includ
 if (new Set(main).size !== main.length) fail('two main roads share a name');
 // on a walk, off every carriageway
 for (const s of signs) {
-  for (const R of roads) { const d = lineD(s.x, s.z, R.pts); if (d < R.w / 2 + (R.kind === 'gali' ? 0.1 : 0.35)) { fail(`${s.kind} post on the carriageway of a ${R.kind} (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`); break; } }
+  for (const R of roads) { const d = lineD(s.x, s.z, R.pts); if (d < R.w / 2 + (R.kind === 'alley' ? 0.1 : 0.35)) { fail(`${s.kind} post on the carriageway of a ${R.kind} (${s.x.toFixed(0)}, ${s.z.toFixed(0)})`); break; } }
   if (wet(s.x, s.z)) fail(`${s.kind} post in the water`);
 }
 // the independent junction count: sample each road every 2 m, find the other roads whose line passes within 1 m

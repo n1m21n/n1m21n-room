@@ -296,7 +296,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const want = new Map(), ci = town.ci(hero.x), cj = town.cj(hero.z);
       for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
         const e = town.index.get(i + ',' + j); if (!e) continue;
-        for (const k of e.roads) { const R = roads[k]; if (R.kind === 'gali' || want.has(k)) continue; want.set(k, lineD(hero.x, hero.z, R.pts) - R.w / 2); }
+        for (const k of e.roads) { const R = roads[k]; if (R.kind === 'alley' || want.has(k)) continue; want.set(k, lineD(hero.x, hero.z, R.pts) - R.w / 2); }
       }
       for (const [k, T] of live) { const d = want.get(k); if (d == null || d > OFF) { close(T); live.delete(k); } }
       const near = [...want].filter(([k, d]) => d < ON && !live.has(k)).sort((a, b) => a[1] - b[1]);

@@ -41,7 +41,7 @@ export const HINTS = Object.values(COMMANDS).filter(c => c.spot && c.hint).map(c
 const ASKS = [
   [/\b(synth|keys?|keyboard|patch)\b/i, 'someone in chat asked about the synth: it is an analog model patch.'],
   [/\b(song|track|music|playing|midi)\b/i, 'the music comes off my midi shelf, picked by how i feel right now.'],
-  [/\b(tea|chai)\b/i, 'ginger and black tea, mostly.'],
+  [/\b(tea|tea)\b/i, 'ginger and black tea, mostly.'],
   [/\b(who|name)\b/i, 'naman. n1m21n.'],
   [/\b(where|city|country)\b/i, 'my room, india time.'],
   [/\b(snake)\b/i, 'the snake keeps me, not the other way round.'],

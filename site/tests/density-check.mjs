@@ -50,7 +50,7 @@ for (const [name, [hx, hz]] of Object.entries(spots)) {
 
 // 3. stop lines and signals
 let lines = 0, junctions = new Map();
-roads.forEach((R, k) => { if (R.kind === 'gali') return; for (const q of T.stopLines(k)) { lines++;
+roads.forEach((R, k) => { if (R.kind === 'alley') return; for (const q of T.stopLines(k)) { lines++;
   if (q.s < 0 || q.s > R.total) fail(`road ${k}: stop line off the road at ${q.s}`);
   if (q.other < 0) fail(`road ${k}: stop line at ${q.s.toFixed(0)} with no other road`);
   const [a, b] = [k, q.other].sort((x, y) => x - y); junctions.set(a + ',' + b, { a, b, w: roads[a].w }); } });

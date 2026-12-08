@@ -22,7 +22,7 @@ export const FACE = {
   'library':            { owner: 'municipal', year: 1962, name: N('Municipal Library', 'नगरपालिका पुस्तकालय', 'नगरपालिका वाचनालय'), band: '#2E6B4F', porch: 'portico', mark: 'lamp' },
   'municipal council':  { owner: 'municipal', year: 1958, name: N('Municipal Council', 'नगर परिषद', 'नगर परिषद'), band: '#8A5A2B', porch: 'portico', mark: 'flag' },
   'post office':        { owner: 'central', year: 1971, name: N('Post Office', 'डाकघर', 'टपाल कार्यालय'), band: '#B3262B', porch: 'canopy', mark: 'letterbox' },
-  'taluka office':      { owner: 'state', year: 1964, name: N('Taluka Office (Tahsil)', 'तहसील कार्यालय', 'तहसील कार्यालय'), band: '#8A5A2B', porch: 'canopy', mark: 'flag' },
+  'district office':      { owner: 'state', year: 1964, name: N('District Office (Tahsil)', 'तहसील कार्यालय', 'तहसील कार्यालय'), band: '#8A5A2B', porch: 'canopy', mark: 'flag' },
   'utility offices':    { owner: 'state', year: 1979, name: N('Electricity & Water Office', 'बिजली व जल कार्यालय', 'वीज व पाणीपुरवठा कार्यालय'), band: '#6B7480', porch: 'canopy', mark: 'meter' },
   'office block':       { owner: 'private', year: 1988, name: N('Shree Complex', 'श्री कॉम्प्लेक्स', 'श्री कॉम्प्लेक्स'), band: '#3B4A5A', porch: 'canopy', mark: 'none' },
   'telephone exchange': { owner: 'central', year: 1975, name: N('Telephone Exchange', 'दूरभाष केंद्र', 'दूरध्वनी केंद्र'), band: '#D8A21E', porch: 'canopy', mark: 'mast' },

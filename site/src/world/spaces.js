@@ -152,7 +152,7 @@ export const SPACES = [
     room: { w: 4, d: 3.8, h: 3.2, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
       walls: [],
       extra: [{ mat: 'furniture', area: 8, on: 'concrete' }, { mat: 'jute', area: 5, on: 'concrete' }, { mat: 'cloth_light', area: 3, on: 'concrete' }, { mat: 'people', area: 1, on: 'concrete' }] } },   // the racks, ammunition in jute, slings and covers
-  { name: 'guard_room', target: [0.5, 1.0], ref: 'a small duty room: a charpai, an almirah, a few men (furnished rooms, absorption tables)',
+  { name: 'guard_room', target: [0.5, 1.0], ref: 'a small duty room: a cot, an almirah, a few men (furnished rooms, absorption tables)',
     room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'curtain', area: 1.5 * 1.4 }, { mat: 'cloth_light', area: 4 }],   // a curtained window, uniforms on hooks
       extra: [{ mat: 'upholstered', area: 1.9, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 3, on: 'cement' }, { mat: 'jute', area: 2, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
@@ -169,7 +169,7 @@ export const SPACES = [
     room: { w: 4, d: 3.5, h: 3.1, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
       walls: [],
       extra: [{ mat: 'shelves', area: 12, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 1, on: 'tile' }] } },
-  { name: 'auction_floor', target: [0.8, 1.8], ref: 'a mandi auction hall: a tall open-fronted shed, heaps on jute and a crowd of traders',
+  { name: 'auction_floor', target: [0.8, 1.8], ref: 'a wholesale market auction hall: a tall open-fronted shed, heaps on jute and a crowd of traders',
     room: { w: 10, d: 8.5, h: 4.4, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
       walls: [{ mat: 'open', area: 9.6 * 2.7 }, { mat: 'glass', area: 1.5 * 1.9 * 1.5 }],
       extra: [{ mat: 'jute', area: 16, on: 'concrete' }, { mat: 'people', area: 16, on: 'concrete' }] } },
@@ -210,7 +210,7 @@ export const SPACES = [
     room: { w: 7.5, d: 10.5, h: 4.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }],
       extra: [{ mat: 'seats_full', area: 18, on: 'terrazzo' }, { mat: 'wood_panel', area: 6, on: 'terrazzo' }] } },   // the pews, filled; the altar's panelling
-  { name: 'washing_pens', target: [0.3, 0.9], ref: 'a dhobi ghat shed open on its front: wet stone and water, washing hung across it',
+  { name: 'washing_pens', target: [0.3, 0.9], ref: 'a laundry yard shed open on its front: wet stone and water, washing hung across it',
     room: { w: 8, d: 5.75, h: 3.7, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
       walls: [{ mat: 'open', area: 7.6 * 2.6 }, { mat: 'open', area: 5.75 * 1.0 }],   // the front, and the vents under the eaves
       extra: [{ mat: 'cloth_light', area: 16, on: 'concrete' }, { mat: 'water', area: 4, on: 'concrete' }, { mat: 'people', area: 4, on: 'concrete' }] } },
@@ -291,7 +291,7 @@ export const SPACES = [
     room: { w: 4.5, d: 8, h: 3.5, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'open', area: 3 * 2.6 }], extra: [{ mat: 'shelves', area: 36, on: 'tile' }, { mat: 'jute', area: 6, on: 'tile' }] } },
   // ---- open spaces: the image series off the facades, the tail from the street's own Eyring estimate
-  { name: 'gali', target: [0.3, 1.2], echoMs: 2 * 3 / 343 * 1000, ref: 'two walls 3 m apart: flutter every 17 ms', open: { left: 1.5, right: 1.5, height: 8, wall: 'plaster', ground: 'cement', length: 30 } },
+  { name: 'alley', target: [0.3, 1.2], echoMs: 2 * 3 / 343 * 1000, ref: 'two walls 3 m apart: flutter every 17 ms', open: { left: 1.5, right: 1.5, height: 8, wall: 'plaster', ground: 'cement', length: 30 } },
   { name: 'lane', target: [0.3, 1.4], echoMs: 2 * 6 / 343 * 1000, ref: 'houses 6 m apart: a flutter every 35 ms', open: { left: 3, right: 3, height: 7, wall: 'plaster', ground: 'asphalt', length: 30 } },
   { name: 'main_street', target: [0.4, 1.6], echoMs: 2 * 9 / 343 * 1000, ref: 'facades 18 m apart: a 52 ms slap', open: { left: 9, right: 9, height: 10, wall: 'plaster', ground: 'asphalt', length: 40 } },
   { name: 'square', target: [0.12, 0.5], echoMs: 2 * 60 / 343 * 1000, ref: 'the hall front 60 m off: an echo at 0.35 s', open: { left: Infinity, right: 60, height: 16, wall: 'concrete', ground: 'paving' } },

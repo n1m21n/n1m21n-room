@@ -42,7 +42,7 @@ T('police outpost', 'gov', { h24: true }, { holiday: 'open' });
 T('police station', 'gov', { h24: true, parts: { desk: { h24: true }, lockup: { h24: true, pub: false } } }, { holiday: 'open' });
 T('court and sub-jail', 'gov', { h24: true, parts: { court: { days: MON_FRI, open: [[10.5, 17]], vac: 'court', holiday: 'shut' }, jail: { h24: true, pub: false } } }, { holiday: 'open' });
 T('municipal council', 'gov', { parts: { office: office([[10, 17.75]], { holiday: 'shut' }), meeting: { event: 'meeting', pad: [-0.5, 0] } } }, { holiday: 'open' });
-T('taluka office', 'gov', office([[10, 17.75]]));
+T('district office', 'gov', office([[10, 17.75]]));
 T('utility offices', 'gov', office([[10, 17]]));
 T('post office', 'gov', { days: MON_SAT, open: [[9, 17]], sat: [[9, 13]] });
 T('bank', 'office', { days: MON_SAT, open: [[10, 16]], sat: [[10, 13]], bank: true, parts: { hall: { days: MON_SAT, open: [[10, 16]], sat: [[10, 13]], bank: true }, atm: { h24: true } } }, {
@@ -56,8 +56,8 @@ T('old age home', 'care', { h24: true, parts: { visits: { days: ALL, open: [[10,
 T('orphanage', 'care', { h24: true, parts: { visits: { days: ALL, open: [[10, 17]] }, home: { h24: true, pub: false } } });
 T('women\'s hostel', 'care', { h24: true, parts: { visits: { days: ALL, open: [[10, 21.5]] }, rooms: { h24: true, pub: false } } });
 // ---- Kit B, school (hours from events.js SCHOOL, so the school day event and the hours agree)
-for (const t of ['anganwadi', 'nursery', 'primary school', 'secondary school', 'college', 'ITI'])
-  T(t, 'school', { school: true }, { watch: !['anganwadi', 'nursery'].includes(t), shut: ['anganwadi', 'nursery'].includes(t) ? 'doors' : 'gate' });
+for (const t of ['childcare', 'nursery', 'primary school', 'secondary school', 'college', 'ITI'])
+  T(t, 'school', { school: true }, { watch: !['childcare', 'nursery'].includes(t), shut: ['childcare', 'nursery'].includes(t) ? 'doors' : 'gate' });
 // ---- Kit C, hall
 T('community hall', 'hall', { event: 'wedding booking', parts: { desk: { days: MON_SAT, open: [[10, 13]] }, hall: { event: 'wedding booking' }, festival: { event: 'festival' } } });
 T('cinema', 'hall', { days: ALL, open: [[11.5, 24]] }, { eras: [{ to: 1989, spec: { days: ALL, open: [[14.5, 24]] } }] });
@@ -67,7 +67,7 @@ T('fire station', 'works', { h24: true });
 T('bus depot', 'works', { h24: true });
 T('tram depot', 'works', { h24: true });
 T('goods yard', 'works', { days: ALL, open: [[6, 22]] }, { shut: 'gate' });
-T('mandi and cold storage', 'market', { days: ALL, open: [[5, 13]] }, { shut: 'gate', watch: true });
+T('wholesale market and cold storage', 'market', { days: ALL, open: [[5, 13]] }, { shut: 'gate', watch: true });
 T('slaughterhouse', 'works', { days: ALL, open: [[4, 10]] }, { shut: 'gate' });
 T('fish landing', 'market', { days: ALL, open: [[4, 10]] }, { shut: 'gate', watch: true, lamps: true });
 T('water works', 'works', { h24: true });
@@ -82,9 +82,9 @@ T('interstate bus stand', 'transport', { h24: true }, { lamps: true });
 T('railway station', 'transport', { h24: true }, { lamps: true });
 T('jetty and boatyard', 'works', { days: ALL, open: [[6, 18]] }, { shut: 'gate' });
 // ---- Kit E, market
-T('weekly market (haat)', 'market', { event: 'market day' }, { roofed: false, watch: false, shut: 'none', lamps: true });
+T('weekly market', 'market', { event: 'market day' }, { roofed: false, watch: false, shut: 'none', lamps: true });
 T('covered market', 'market', { days: ALL, open: [[6, 21]] }, { shut: 'gate', watch: true });
-T('kirana', 'shop', { days: ALL, open: [[7, 22]] }, { eras: [{ to: 1999, spec: { days: ALL, open: [[7, 13], [16, 22]] } }] });   // the afternoon shutter of the old bazaar
+T('grocer', 'shop', { days: ALL, open: [[7, 22]] }, { eras: [{ to: 1999, spec: { days: ALL, open: [[7, 13], [16, 22]] } }] });   // the afternoon shutter of the old market
 T('chemist', 'shop', { days: ALL, open: [[8, 23]] });
 T('hotel', 'shop', { h24: true }, { shut: 'doors' });
 // ---- Kit F, worship and rites (place of worship: by faith; temple by default)
@@ -92,16 +92,16 @@ T('hill temple', 'worship', { days: ALL, open: [[5, 12], [16, 21]] });
 T('place of worship', 'worship', { faith: true, days: ALL, open: [[5, 12], [16, 21]] });
 T('cremation ground', 'open', { dawnDusk: true, days: ALL }, { roofed: false });
 T('cemetery', 'open', { days: ALL, open: [[6, 18]] }, { shut: 'gate' });
-T('dhobi ghat', 'works', { days: ALL, open: [[6, 18]] }, { roofed: false, watch: false, shut: 'none' });
+T('laundry yard', 'works', { days: ALL, open: [[6, 18]] }, { roofed: false, watch: false, shut: 'none' });
 // ---- Kit G, open ground
 T('tot lot', 'open', { dawnDusk: true, days: ALL });
 T('ward park', 'open', { days: ALL, open: [[6, 10], [16, 21]] }, { shut: 'gate', lamps: true });
 T('playing field', 'open', { dawnDusk: true, days: ALL });
 T('stadium', 'hall', { event: 'match' }, { roofed: false, shut: 'gate' });
-T('maidan', 'open', { h24: true }, { lamps: true });
+T('common', 'open', { h24: true }, { lamps: true });
 T('botanical garden', 'open', { days: ALL, open: [[7, 18]] }, { shut: 'gate', watch: true });
 T('parking', 'open', { days: ALL, open: [[7, 23]] }, { lamps: true });
-T('auto stand', 'transport', { days: ALL, open: [[5, 24]] }, { roofed: false, watch: false, shut: 'none', lamps: true });
+T('taxi stand', 'transport', { days: ALL, open: [[5, 24]] }, { roofed: false, watch: false, shut: 'none', lamps: true });
 T('public toilet', 'works', { days: ALL, open: [[5, 23]] }, { watch: false, lamps: true });
 T('hill water tank', 'open', { h24: true });
 T('ward water tank', 'open', { h24: true });

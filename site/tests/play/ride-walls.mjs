@@ -7,7 +7,7 @@ import { boot, settle, SPAWN } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const KINDS = (arg('kinds') || 'bicycle,scooter,motorbike,hatch').split(','), NT = +(arg('targets') || 50);
-// districts (world x, z; the spawn is in town coords): the spawn's market, the radial's bazaar, the west lanes, the east
+// districts (world x, z; the spawn is in town coords): the spawn's market, the radial's market, the west lanes, the east
 // spiral. --regions=N takes the first N, NT targets in each
 const REGIONS = [null, [115, -1560], [-300, -1660], [200, -1700]].slice(0, +(arg('regions') || 1));
 

@@ -239,7 +239,7 @@ export const FURN_TRADE = {
   menu_board: {
     size: { w: [0.9, 1.3], d: 0.04, h: [0.6, 0.8] }, place: 'hang', at: [1.7, 1.9], clear: 0,
     make(r, s, c) {
-      const g = new THREE.Group(), items = r.shuffle(['THALI 60', 'CHAI 10', 'DOSA 30', 'PURI BHAJI 25', 'LASSI 20', 'SAMOSA 8', 'RICE PLATE 40']).slice(0, 4);
+      const g = new THREE.Group(), items = r.shuffle(['PLATE 60', 'TEA 10', 'DOSA 30', 'PURI BHAJI 25', 'LASSI 20', 'SAMOSA 8', 'RICE PLATE 40']).slice(0, 4);
       const pic = flatPic(s.w, s.h, boardTex(['MENU', ...items], r.pick(['#1F3A2A', '#2A2420', '#1F3A5A']), '#FBF8E8', 256, 256));
       pic.position.set(0, s.h / 2, 0.025); g.add(pic);
       g.add(at(box(s.w + 0.05, s.h + 0.05, 0.02, r.pick(TEAK), wood()), 0, s.h / 2, 0.01));

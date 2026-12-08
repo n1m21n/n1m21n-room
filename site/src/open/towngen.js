@@ -118,12 +118,12 @@ export function* publicInsideSteps(b, f, fac) {
 
 const FH = 3.1;                                                          // floor to floor (m)
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
-// stage 2: a raised walk each side of every road but a gali: a kerb stone at the road's edge, then paving, 0.15 m up
+// stage 2: a raised walk each side of every road but a alley: a kerb stone at the road's edge, then paving, 0.15 m up
 // (the old street's walk). A lot whose setback is narrower than the walk has its building stepped back to clear it
 const WALK = 1.8, KERB = 0.25, WALK_Y = 0.15, PIECE = 6;
 // D3: the electric pole (an 8 m PSC pole) and its wires: [across offset, height, sag, colour]; the low black ones are phone and cable TV
 const POLE_H = 8, WIRE_U = [-0.6, -0.2, 0.2, 0.6], WIRES = [[-0.6, 7.76, 0.3, '#3A3A3C'], [-0.2, 7.76, 0.3, '#3A3A3C'], [0.2, 7.76, 0.3, '#3A3A3C'], [0.6, 7.76, 0.3, '#3A3A3C'], [-0.1, 5.6, 0.7, '#141416'], [0.12, 5.3, 0.9, '#141416']];
-const inset = L => L.road === 'gali' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
+const inset = L => L.road === 'alley' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
 
 // stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
 // footprint fits the lot, at the plan's floors; a lot too narrow for any is a row house laid out to its width (a 1RK a
@@ -153,7 +153,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
   // everything in world coords
   const W = pts => pts.map(([x, z]) => [x, z + dz]);
   const roads = P.roads.map(R => ({ ...R, pts: W(R.pts) }));
-  const water = [{ pts: W(LAND.river), w: LAND.riverW, kind: 'river' }, { pts: W(LAND.canal), w: 8, kind: 'canal' }, { pts: W(LAND.nalla), w: 10, kind: 'nalla' }];
+  const water = [{ pts: W(LAND.river), w: LAND.riverW, kind: 'river' }, { pts: W(LAND.canal), w: 8, kind: 'canal' }, { pts: W(LAND.drain), w: 10, kind: 'drain' }];
   const rail = { pts: [[LAND.xspan[0], LAND.rail + dz], [LAND.xspan[1], LAND.rail + dz]], w: 6 };
   // a polyline goes into every chunk its pieces (padded by half its width) touch
   const index = (L, pad, set) => { for (let k = 1; k < L.length; k++) { const [ax, az] = L[k - 1], [bx, bz] = L[k], n = Math.ceil(Math.hypot(bx - ax, bz - az) / 8);
@@ -276,9 +276,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (let a = 0, b = J.length - 1; a < J.length; b = a++) if ((J[a][1] > pz) !== (J[b][1] > pz) && x < (J[b][0] - J[a][0]) * (pz - J[a][1]) / (J[b][1] - J[a][1]) + J[a][0]) inside = !inside;
     return inside ? 'jungle' : 'country';
   }
-  // stage 2: the river, canal and nalla run in cut channels: the bank slopes from BANK metres outside the water's edge
+  // stage 2: the river, canal and drain run in cut channels: the bank slopes from BANK metres outside the water's edge
   // down to the bed 2 m inside it. Roads cross on bridge decks at street level, so on a road the ground stays 0
-  const DEPTH = { river: 2.4, canal: 1.8, nalla: 1.5 }, BANK = 2.5, waterY = Wt => -0.55;                     // near the top: the low mist (uAir) greys anything deeper
+  const DEPTH = { river: 2.4, canal: 1.8, drain: 1.5 }, BANK = 2.5, waterY = Wt => -0.55;                     // near the top: the low mist (uAir) greys anything deeper
   function channel(x, z) {
     const e = idx.get(key(ci(x), cj(z))); if (!e || !e.water.size) return 0;
     if (e.bank) for (const [ax, az, bx, bz, hw] of e.bank) if (segD2(x, z, ax, az, bx, bz) < hw) return 0;
@@ -299,7 +299,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       if (sin < 0.5 && !embanked.has(k + ',' + m)) { embanked.add(k + ',' + m); const bk = [ax, az, bx, bz, R.w / 2 + WALK];
         index([[ax, az], [bx, bz]], bk[4] + 1, e2 => (e2.bank ||= []).push(bk)); }
     } } });
-  const onDeck = (x, z) => { const e = idx.get(key(ci(x), cj(z))); for (const k of e.roads) { const R = roads[k]; if (lineD(x, z, R.pts) < R.w / 2 + (R.kind === 'gali' ? 0.3 : WALK + 0.3)) return true; } return false; };
+  const onDeck = (x, z) => { const e = idx.get(key(ci(x), cj(z))); for (const k of e.roads) { const R = roads[k]; if (lineD(x, z, R.pts) < R.w / 2 + (R.kind === 'alley' ? 0.3 : WALK + 0.3)) return true; } return false; };
   const ground = (x, z) => { const y = channel(x, z); return y < 0 && onDeck(x, z) ? 0 : y; };
   // country and jungle swell only away from the town's villages
   const fade = (x, z) => THREE.MathUtils.smoothstep(fromCentre(x, z) - OUT, 0, 50);
@@ -330,7 +330,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
 
   // the chunk's ground, painted from the plan: yards, plinths, facility pads, water, walks and roads
   const openLand = e => !e || (!e.lots.length && !e.fac.length);
-  const GREEN = { 'ward park': 1, 'botanical garden': 1, maidan: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
+  const GREEN = { 'ward park': 1, 'botanical garden': 1, common: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
   function groundTex(i, j, ppm) {
     const e = idx.get(key(i, j)), x0 = i * PX - PX / 2, z0 = j * PZ - PZ / 2, w = Math.round(PX * ppm), h = Math.round(PZ * ppm);
     const t = canvasTex(w, h, c => {
@@ -346,8 +346,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
       const rs = [...e.roads].map(k => roads[k]);
-      for (const R of rs) if (R.kind !== 'gali') line(R.pts, R.w + 2 * WALK + 0.6, '#B4AC9A');        // walks (the slabs sit on this)
-      for (const R of rs) line(R.pts, R.w, R.kind === 'gali' ? '#9C9282' : R.kind === 'lane' ? '#6E6A70' : '#4A4652');
+      for (const R of rs) if (R.kind !== 'alley') line(R.pts, R.w + 2 * WALK + 0.6, '#B4AC9A');        // walks (the slabs sit on this)
+      for (const R of rs) line(R.pts, R.w, R.kind === 'alley' ? '#9C9282' : R.kind === 'lane' ? '#6E6A70' : '#4A4652');
       if (ppm < 3) for (const R of rs) if (['spiral', 'radial', 'highway'].includes(R.kind)) line(R.pts, 0.3, '#F1EEE2', [3, 4]);   // far: painted; near: the road builder's paint
     }, false);
     return t;
@@ -370,7 +370,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       for (let i = ci(Math.min(ax, bx) - pad); i <= ci(Math.max(ax, bx) + pad); i++) for (let j = cj(Math.min(az, bz) - pad); j <= cj(Math.max(az, bz) + pad); j++) { const kk = key(i, j); (SEG.get(kk) || SEG.set(kk, []).get(kk)).push(q, ax, az, bx, bz); } } }); }
     return SEG.get(key(ci(x), cj(z))) || [];
   }
-  // distance from (x, z) to the nearest carriageway edge of a road other than k (major: not a lane or a gali); only
+  // distance from (x, z) to the nearest carriageway edge of a road other than k (major: not a lane or a alley); only
   // roads within 7 m of their edge are seen, which is all the junction rules ask
   let nearestQ = -1;                                                        // the road nearestRoad found
   function nearestRoad(k, x, z, major) {
@@ -400,7 +400,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       out.push({ s: sm, other: q, s2, end: run.a <= 0.5 ? -1 : run.b >= R.total - 0.5 ? 1 : 0 }); run = null; };
     for (let sv = 0; sv <= R.total + 1e-6; sv += STEPJ) {
       const s1 = Math.min(sv, R.total), [x, z] = along(R, s1), d = nearestRoad(k, x, z, false), q = nearestQ;
-      if (d < 0.5 && q >= 0 && roads[q].kind !== 'gali') { if (run && run.q !== q) close(); if (!run) run = { q, a: s1, b: s1 }; run.b = s1; } else close();
+      if (d < 0.5 && q >= 0 && roads[q].kind !== 'alley') { if (run && run.q !== q) close(); if (!run) run = { q, a: s1, b: s1 }; run.b = s1; } else close();
       if (sv < R.total && sv + STEPJ > R.total) sv = R.total - STEPJ;       // the last sample is the end itself
     }
     close();
@@ -569,7 +569,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       if (!q) return; q.geometry.computeBoundingSphere(); const v = q.geometry.boundingSphere.center.clone().applyMatrix4(q.matrixWorld);
       lampLights.push({ x: v.x, y: v.y, z: v.z, kind: v.y - o.position.y > 7 ? 'led' : 'sodium' }); };
     for (const k of e.roads) {
-      const R = roads[k]; if (R.kind === 'gali') continue;
+      const R = roads[k]; if (R.kind === 'alley') continue;
       const near = [...e.roads].filter(q => q !== k).map(q => roads[q]), lit = R.kind !== 'lane', green = ['spiral', 'radial', 'local'].includes(R.kind);
       // pieces at fixed arc length: each a chord from the point at n*PIECE to the point at (n+1)*PIECE (a 6 m chord on
       // the tightest arm sags under 7 cm)
@@ -619,7 +619,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             solid.add(at(box(pl, wy, WALK - KERB, '#C9B992', { mat: 'paving', ink: 0.004 }), px - ox, wy / 2, pz - oz, -a));
             if (lod !== 'full') continue;
             if (due()) yield 'townside';
-            const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, bazaar = R.kind === 'spiral' || R.kind === 'radial';
+            const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, market = R.kind === 'spiral' || R.kind === 'radial';
             const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0), clear = 1, to = props) => { const [x2, z2] = off(d); if (nearestRoad(k, x2, z2, false) < clear) return; o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; to.add(o); };
             let pole = null;
             if (side === 1 && n % 4 === 1 && (pole = poleAt(n))) {
@@ -637,12 +637,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
               }
             }
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
-            // piece, kerb trees on the two between, and on the third a bin, a bench or (a bazaar road) a stall on the road's edge.
+            // piece, kerb trees on the two between, and on the third a bin, a bench or (a market road) a stall on the road's edge.
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2) {
-              if (bazaar && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
+              if (market && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)
               else if (green && r.chance(0.4)) { const B = streetAsset('bench', r); B.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); put(B, WALK - 0.45, WALK_Y, -a + (side > 0 ? 0 : Math.PI)); }
             }
@@ -660,12 +660,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         const [ax, az] = Wt.pts[m - 1], [bx, bz] = Wt.pts[m], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 8);
         for (let q = 0; q < n; q++) {
           const mx = ax + (bx - ax) * (q + 0.5) / n, mz = az + (bz - az) * (q + 0.5) / n; if (ci(mx) !== p.i || cj(mz) !== p.j) continue;
-          wet.add(at(box(len / n + 1.5, 0.04, Wt.w + 1.2, Wt.kind === 'nalla' ? '#4E6A5A' : '#3F7590', { mat: 'paint', ink: false }), mx - ox, waterY(Wt), mz - oz, -Math.atan2(bz - az, bx - ax)));
+          wet.add(at(box(len / n + 1.5, 0.04, Wt.w + 1.2, Wt.kind === 'drain' ? '#4E6A5A' : '#3F7590', { mat: 'paint', ink: false }), mx - ox, waterY(Wt), mz - oz, -Math.atan2(bz - az, bx - ax)));
         }
       }
     }
     for (const k of e.roads) {
-      const R = roads[k], ww = R.w / 2 + (R.kind === 'gali' ? 0.3 : WALK);
+      const R = roads[k], ww = R.w / 2 + (R.kind === 'alley' ? 0.3 : WALK);
       for (let m = 1; m < R.pts.length; m++) {
         const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 2), a = Math.atan2(bz - az, bx - ax), tx = (bx - ax) / len, tz = (bz - az) / len;
         for (let q = 0; q < n; q++) {
@@ -694,10 +694,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
   function parked(i, j) {
     const e = idx.get(key(i, j)), out = []; if (!e) return out;
     for (const k of e.roads) {
-      const R = roads[k]; if (R.kind === 'gali') continue;
+      const R = roads[k]; if (R.kind === 'alley') continue;
       const near = [...e.roads].filter(q => q !== k).map(q => roads[q]);
       // plan 22 R3: every road round here (the 3x3 cells: a road in the next cell can pass close), for the lane check below
-      const around = new Set(); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const q of idx.get(key(i + di, j + dj))?.roads || []) if (roads[q].kind !== 'gali') around.add(roads[q]);
+      const around = new Set(); for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const q of idx.get(key(i + di, j + dj))?.roads || []) if (roads[q].kind !== 'alley') around.add(roads[q]);
       const laneEdge = q => { const ln = lanes(q); return Math.max(...ln) + (ln.length > 1 ? Math.abs(ln[1] - ln[0]) / 2 : q.w / 8) + 0.2; };
       const cum = [0]; for (let m = 1; m < R.pts.length; m++) cum.push(cum[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]));
       for (let m = 1; m < R.pts.length; m++) {
@@ -732,7 +732,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     }
     return out;
   }
-  // where to wake up: beside the core square, looking down the first bazaar (radial 0)
+  // where to wake up: beside the core square, looking down the first market (radial 0)
   const spawn = () => ({ x: 26, z: dz + 6, yaw: -Math.PI / 2 });
   // the road he is on or beside (within its half width + 8 m: the walk and the front yards), for the room bus's street space
   function streetAt(x, z) {

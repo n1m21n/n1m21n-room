@@ -1,10 +1,10 @@
 // Crowd: everyone in the lane is a version of HIM. One rig (media/man/man.glb), cloned; a seed picks the rest.
 //   body    height, build, belly, shoulder width, head shape (bone scales; children counter-scaled)
 //   face    his expression textures, re-skinned and re-drawn: eye size / spacing / tilt / iris, brows, mouth style,
-//           moustache, beard, bindi, glasses, blush, mole
+//           moustache, beard, dot, glasses, blush, mole
 //   hair    colour + style (his crop, bald, bun, long, ponytail, cap, turban, topi)
-//   clothes hippie and funky for everyone: prints (tie-dye, paisley, rainbow, flower, patchwork, sun), tee / kurta / vest /
-//           poncho / maxi / jacket / saree, flares, headband, beads, a flower; shoes
+//   clothes hippie and funky for everyone: prints (tie-dye, paisley, rainbow, flower, patchwork, sun), tee / tunic / vest /
+//           poncho / maxi / jacket / wrap, flares, headband, beads, a flower; shoes
 //   motion  his walk gait (player.js) and his seated pose, on their own bones; blink from face-sleep
 // genPerson(seed, overrides) is deterministic: the same seed is the same person.
 import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
@@ -47,12 +47,12 @@ export function genPerson(seed, o = {}) {
   const fem = o.fem ?? r.chance(0.45);
   const age = o.age ?? r.wpick({ kid: 0.08, young: 0.42, mid: 0.32, old: 0.18 });
   const hairCol = o.hairCol ?? (age === 'old' ? r.pick([HAIR.grey, HAIR.white, HAIR.henna]) : r.wpick({ [HAIR.black]: 6, [HAIR.brown]: 3, [HAIR.henna]: 0.6, [HAIR.blue]: 0.4 }));
-  // style 'everyday': city clothes (tee, jacket, hoodie, coat, dress), no lane dress, no bindi / turban / topi
+  // style 'everyday': city clothes (tee, jacket, hoodie, coat, dress), no lane dress, no dot / turban / topi
   const everyday = o.style === 'everyday';
   // the town dresses hippie and funky, everyone (owner, 2026-12-05): prints, fringe, ponchos, maxi dresses, flares, beads
   const dress = o.dress ?? (fem
-    ? r.wpick({ tee: 2, kurta: 2, maxi: 2.2, vest: 1.4, poncho: 1, jacket: 0.8, ...(everyday ? {} : { saree: age === 'young' ? 0.6 : 1.6 }) })
-    : r.wpick({ tee: 3, kurta: 2.4, vest: 2, poncho: 1.2, jacket: 1 }));
+    ? r.wpick({ tee: 2, tunic: 2, maxi: 2.2, vest: 1.4, poncho: 1, jacket: 0.8, ...(everyday ? {} : { wrap: age === 'young' ? 0.6 : 1.6 }) })
+    : r.wpick({ tee: 3, tunic: 2.4, vest: 2, poncho: 1.2, jacket: 1 }));
   const top = o.top ?? r.pick(FUNK);
   let accent = r.pick(FUNK); if (accent === top) accent = FUNK[(FUNK.indexOf(top) + 5) % FUNK.length];
   let third = r.pick(FUNK); if (third === top || third === accent) third = FUNK[(FUNK.indexOf(third) + 3) % FUNK.length];
@@ -87,7 +87,7 @@ export function genPerson(seed, o = {}) {
     marks: {
       tache: !fem && age !== 'kid' && mouth.shape !== 'spiral' && rr.chance(age === 'young' ? 0.3 : 0.6) ? rr.pick(['bar', 'curl', 'thin']) : null,
       beard: !fem && age !== 'kid' && rr.chance(age === 'old' ? 0.45 : 0.25) ? rr.pick(['stubble', 'full']) : null,
-      bindi: fem && !everyday && rr.chance(0.6) ? rr.pick(['#E8263F', '#B03A5B', '#141026']) : null,
+      dot: fem && !everyday && rr.chance(0.6) ? rr.pick(['#E8263F', '#B03A5B', '#141026']) : null,
       glasses: rr.chance(age === 'old' ? 0.55 : 0.18) ? rr.pick(['#141026', '#6B4E3A', '#E0368F', '#B8B5F0']) : null,
       blush: rr.chance(0.4) ? rr.range(0.12, 0.32) : 0,
       freckles: rr.chance(0.15),
@@ -99,9 +99,9 @@ export function genPerson(seed, o = {}) {
     clothes: {
       dress, top, accent, third,
       pattern: o.pattern ?? r.wpick({ tiedye: 3, paisley: 2, rainbow: 2, flower: 1.5, patch: 1.4, liquid: 1.4, sun: 1, stripe: 0.8, dots: 0.6, check: 0.4 }),
-      pants: dress === 'saree' ? accent : r.pick(PANTS),
-      flare: dress !== 'saree' && dress !== 'maxi' && age !== 'kid' && r.chance(0.65),                // bell bottoms
-      pantsPat: dress !== 'saree' && dress !== 'maxi' && r.chance(0.3) ? r.pick(['patch', 'rainbow', 'flower']) : null,
+      pants: dress === 'wrap' ? accent : r.pick(PANTS),
+      flare: dress !== 'wrap' && dress !== 'maxi' && age !== 'kid' && r.chance(0.65),                // bell bottoms
+      pantsPat: dress !== 'wrap' && dress !== 'maxi' && r.chance(0.3) ? r.pick(['patch', 'rainbow', 'flower']) : null,
       vest: r.pick(['#8C5A3C', '#B67D4C', '#6B4A5E', accent]),                                      // suede, or the accent
       headband: age !== 'kid' && r.chance(0.35) ? r.pick(FUNK) : null,
       beads: r.chance(0.45) ? [r.pick(FUNK), r.pick(FUNK)] : null,
@@ -110,7 +110,7 @@ export function genPerson(seed, o = {}) {
       shoe: r.pick(SHOE),
       collar: r.chance(0.5) ? accent : top,
     },
-    carry: o.carry ?? (everyday ? r.wpick({ none: 4, phone: 1.6, backpack: 1, tote: 1.2, cup: 0.7 }) : r.wpick({ none: 4, jhola: 1, phone: 1.2, backpack: dress === 'saree' ? 0 : 0.8, sabzi: 0.8 })),
+    carry: o.carry ?? (everyday ? r.wpick({ none: 4, phone: 1.6, backpack: 1, tote: 1.2, cup: 0.7 }) : r.wpick({ none: 4, satchel: 1, phone: 1.2, backpack: dress === 'wrap' ? 0 : 0.8, veg: 0.8 })),
     gait: { speed: o.speed ?? (age === 'old' ? r.range(0.6, 0.8) : age === 'kid' ? r.range(1.1, 1.5) : r.range(0.85, 1.35)), bounce: r.range(0.7, 1.3), arms: r.range(0.6, 1.2) },
   };
 }
@@ -401,7 +401,7 @@ export function* makePersonSteps(baseScene, P) {
   }
   if (cv === 'topi') add(HF, new THREE.CylinderGeometry(SKR * 0.95, SKR * 1.04, 0.08, 16), '#F4F1E8', 0, SKY + 0.095, -0.01, { s: [1, 1, 1.15], ink: 0.006 });
 
-  if (C.dress === 'kurta') add(HP, new THREE.CylinderGeometry(0.17, 0.23, 0.46, 14, 1, true), C.top, 0, -0.12, 0, { s: [1, 1, 0.78], ink: 0.009, map: tee });
+  if (C.dress === 'tunic') add(HP, new THREE.CylinderGeometry(0.17, 0.23, 0.46, 14, 1, true), C.top, 0, -0.12, 0, { s: [1, 1, 0.78], ink: 0.009, map: tee });
   // ---- the hippie kit: fringe, ponchos, maxi dresses, flares, headbands, beads, a flower
   const fringe = (f, rx, rz, y, len, a0, a1, col, n = 26) => {   // strands round an ellipse, merged: one draw
     const gs = []; for (let i = 0; i < n; i++) { const t = a0 + (a1 - a0) * (i + 0.5) / n; gs.push(new THREE.BoxGeometry(0.009, len, 0.005).rotateY(t).translate(Math.sin(t) * rx, y - len / 2, Math.cos(t) * rz)); }
@@ -430,7 +430,7 @@ export function* makePersonSteps(baseScene, P) {
   if (C.flower) { const gs = []; for (let i = 0; i < 6; i++) { const t = i / 6 * Math.PI * 2; gs.push(new THREE.SphereGeometry(0.022, 6, 4).scale(1, 0.5, 1).translate(Math.cos(t) * 0.024, 0, Math.sin(t) * 0.024)); }
     const fl = add(HF, mergeGeometries(gs), C.flower, 0.12, SKY + 0.02, 0.06, { rot: [0.4, 0, -0.9], ink: 0.004 });
     add(fl, new THREE.SphereGeometry(0.012, 6, 4), '#F29A2E', 0, 0.008, 0, { ink: 0.003 }); }
-  if (C.dress === 'saree') {
+  if (C.dress === 'wrap') {
     add(HP, new THREE.CylinderGeometry(0.17, 0.3, 0.92, 16, 1, true), C.accent, 0, -0.38, 0, { s: [1, 1, 0.85], ink: 0.009, map: tee });
     add(CH, new THREE.BoxGeometry(0.06, 0.5, 0.26), C.accent, -0.02, 0.02, 0.02, { rot: [0, 0, 0.62], ink: 0.007 });
   }
@@ -457,11 +457,11 @@ export function* makePersonSteps(baseScene, P) {
   }
   if (C.dress === 'dress') add(HP, new THREE.CylinderGeometry(0.17, 0.27, 0.55, 16, 1, true), C.top, 0, -0.2, 0, { s: [1, 1, 0.85], ink: 0.009 });
   if (P.carry === 'tote') add(CH, new THREE.BoxGeometry(0.05, 0.32, 0.3), C.accent, 0.2, -0.32, 0, { ink: 0.006 });
-  if (C.dress === 'dupatta') add(CH, new THREE.TorusGeometry(0.15, 0.03, 6, 16, Math.PI), C.accent, 0, 0.12, 0.03, { rot: [0.35, 0, Math.PI], ink: 0.006 });
+  if (C.dress === 'scarf') add(CH, new THREE.TorusGeometry(0.15, 0.03, 6, 16, Math.PI), C.accent, 0, 0.12, 0.03, { rot: [0.35, 0, Math.PI], ink: 0.006 });
   if (P.carry === 'backpack') add(CH, new THREE.BoxGeometry(0.26, 0.36, 0.14), C.accent, 0, -0.05, -0.18, { ink: 0.008 });
-  if (P.carry === 'jhola' || P.carry === 'sabzi') {
-    add(HR, new THREE.BoxGeometry(0.06, 0.3, 0.26), P.carry === 'jhola' ? '#F6E27A' : '#1F7A5C', 0, -0.2, 0, { ink: 0.006 });
-    if (P.carry === 'sabzi') add(HR, new THREE.ConeGeometry(0.05, 0.18, 6), '#2AA198', 0, -0.02, 0.06, { ink: 0.004 });
+  if (P.carry === 'satchel' || P.carry === 'veg') {
+    add(HR, new THREE.BoxGeometry(0.06, 0.3, 0.26), P.carry === 'satchel' ? '#F6E27A' : '#1F7A5C', 0, -0.2, 0, { ink: 0.006 });
+    if (P.carry === 'veg') add(HR, new THREE.ConeGeometry(0.05, 0.18, 6), '#2AA198', 0, -0.02, 0.06, { ink: 0.004 });
   }
   let prop = null;
   if (P.carry === 'cup') { const HL = frame(root, bones.handR); prop = add(HL, new THREE.CylinderGeometry(0.03, 0.022, 0.06, 8), '#B0432E', 0.0, -0.08, 0.04, { ink: 0.003 }); }
@@ -478,7 +478,7 @@ export function* makePersonSteps(baseScene, P) {
     P, g: outer, root, bones, head, S: P.h, set, more,
     // his gait (player.js), per bone: phase in radians, amp 0..1
     walk(ph, amp = 1) {
-      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'saree' ? 0.6 : C.dress === 'maxi' ? 0.7 : 1;
+      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'wrap' ? 0.6 : C.dress === 'maxi' ? 0.7 : 1;
       for (const [side, sg] of [['L', 1], ['R', -1]]) {
         const ss = s * sg;
         set('thigh' + side, ss * A * 0.9 * short);

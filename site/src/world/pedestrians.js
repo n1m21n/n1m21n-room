@@ -13,7 +13,7 @@ import { mapPt } from './kits/streetshape.js';
 
 const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
-const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
+const band = st => { const w = st.front - st.road / 2; return st.kind === 'alley' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a alley: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
   return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(st.x0 != null ? st.x0 + 1 : -st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
@@ -36,7 +36,7 @@ export function planPeople(st, opts = {}) {
   // on the town's streets the seats are not filled by chance: they hold the townspeople sitting out now (day.js, those
   // who chose to rest), the rest of the roster walks
   if (town) opts.who.filter(w => !STAY.has(w.act)).forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
-  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'gali' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
+  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'alley' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
   for (const it of st.items) {
     if (it.id === 'stall' && (town || r.chance(0.8))) {                  // in town every stall is a spot; only today's sellers fill it                               // a seller behind, sometimes a shopper in front
       const s = Math.sign(it.z);                                            // the cart's front faces the road
@@ -53,7 +53,7 @@ export function planPeople(st, opts = {}) {
     const doors = doorsOf(st), sr = r.child('stools'), door = k => stoolAt(doors[Math.floor(((k + 0.5) * doors.length) / Math.max(1, sitting.length - spots.length))], sr);
     sitting.forEach((w, i) => { const d = spots[i] || (doors.length ? door(i - spots.length) : null), me = { seed: w.seed, fem: w.fem, age: w.age, pid: w.pid };
       kept.push(d ? { ...d, ...me } : walker(st, w.seed, i, r, w)); });
-    // the bazaar: a stall is worked only by a townsperson who chose to sell today, a shopper's place only by one out buying;
+    // the market: a stall is worked only by a townsperson who chose to sell today, a shopper's place only by one out buying;
     // a stall with nobody selling stays empty, and past the spots the rest walk the street
     const fill = (kind, act) => { const sp = kept.filter(d => d.kind === kind && (kind !== 'shop' || staffed.has(d.stall))), who = opts.who.filter(w => w.act === act);
       sp.forEach((d, i) => { if (who[i]) Object.assign(d, { seed: who[i].seed, fem: who[i].fem, age: who[i].age, pid: who[i].pid }); else d.empty = true; });
