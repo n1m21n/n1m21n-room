@@ -9,7 +9,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, hoursOn } from '../open/agents/together.js';
 import { schoolSpans } from '../world/events.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
@@ -95,7 +95,7 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); at(now + 0.4, 'shopping', 'shop'); street(0.3, 'errand'); }
     street(DAY.commute, 'to the night shift'); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
-    const s = r.range(...DAY.workStart), len = r.range(...DAY.workLen);
+    const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - DAY.commute, 'home', 'home'); street(DAY.commute, 'to work', work || home);
     at(s + len, 'work', 'work', work); street(DAY.commute, 'from work', work || home);
     if (went) { street(0.2, 'errand'); at(now + r.range(0.2, 0.5), 'shopping', 'shop'); street(0.2, 'errand'); }

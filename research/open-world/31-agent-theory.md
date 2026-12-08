@@ -253,6 +253,17 @@ the 48 real people report: the lab's together case now fails hours too. Nobody t
 side of the deal: here an employer takes any length of day. In life a shop has to open and a shift has to run, and that
 is the employer's choice (T5 exchange), not a rule to write in.
 
+Rest, round 2 (owner: "everyone has agency; bring their wants to the physical world"): the choice now pays the walk to work
+on any day worked (DAY.commute both ways), and is made in two steps: whether to work at all stays a noisy pick (so sellers
+keep trying the square), the length is the best one for how the person feels that morning (noise in the morning, not per
+option: per-option noise let 19 near-equal lengths crowd out the day off). Result (econ-1 / town-2 / town-3): days off
+29 / 27 / 28%, work days mostly whole (8-9 h about half of all worker-days), rest felt 0.42 / 0.46 / 0.39, back where it
+began. Finding: free to choose, workers who live on their one wage still pick whole days. Rest hurts because of money,
+not because the day is badly cut. Hours 36-39/week vs 48 reported (lab together fails hours). The chosen length is now
+the length people are seen at work in the game day (day.js reads hoursOn).
+Next for rest: the money side. Who lives on one wage, and what else could they choose (a second earner, credit, a better-paid
+trade, cheaper food)? The employer as an agent (T5) is still to come.
+
 Next: rest, end to end. Before building, find why strain keeps rising when the choice should stop it (law or weight), then what
 rest needs in the world (places to sit and sleep in the day, shade, chai stalls, actions and animations for them).
 

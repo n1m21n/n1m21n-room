@@ -32,6 +32,7 @@ const SELLS = new Set(['vendor', 'owner', 'sales']);                            
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
 const adult = T => p => isHere(p) && T.year - p.born >= 15;
+const gauss = r => Math.sqrt(-2 * Math.log(1 - r.next())) * Math.cos(2 * Math.PI * r.next());
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 
 // Round 2 (the square): friends outside the house are not met for free. They are met where people turn up, and the
@@ -53,7 +54,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       perDay: ((h ? h.money / ms : 0) + (p.inc || 0)) / YEAR, pay: (p.inc || 0) / YEAR,
       strain: 0, belong: r.next(), seen: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
       S: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)], B: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
-      Sm: 0.5, Bm: 0.5, rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0, out: 0, house: null,
+      Sm: 0.5, Bm: 0.5, rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0, paid: 0, out: 0, house: null,
     };
   });
   // one shopper a household: someone at home if there is one, else a worker
@@ -90,10 +91,18 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // body pays for them, and a short day leaves time and strength to go out. Breaks, half days and days off are not
       // written anywhere: they are whatever lengths people pick.
       const earn = a.sells ? takings(a, clamp(predict(a.B, at)), clamp(predict(a.S, at), 0.05)) : a.pay, o = outing(a, at);
-      const n = Math.round(a.hours / DAY_STEP), H = j => (a.hours * j) / n;
-      const v = Array.from({ length: n + 1 }, (_, j) => want.money * moneyValue((earn * j) / n, a.perDay) - body(a.strain, H(j)) + Math.max(0, o - body(a.strain + H(j), CARRY.tripHours)));
-      hrs[i] = H(choose(v, a.temp, r.next())); rest[i] = hrs[i] ? 0 : 1;
-      k += rest[i]; if (a.sells) sOn += hrs[i] / a.hours;
+      // getting there and back is paid in full on any day worked, however short (the body's cost of the commute)
+      const n = Math.round(a.hours / DAY_STEP), H = j => (j ? (a.hours * j) / n + 2 * DAY.commute : 0);
+      // the noise is in the person's morning, not in each option: today they feel the body a little more or less (a
+      // nervous mind swings more), then take the length that is best for how they feel. Noise per option would make
+      // nineteen near-equal lengths beat one day off just by being many (the red bus / blue bus problem, McFadden 1974)
+      const feel = Math.exp(a.temp * gauss(r));
+      const v = Array.from({ length: n + 1 }, (_, j) => want.money * moneyValue((earn * j) / n, a.perDay) - feel * body(a.strain, H(j)) + Math.max(0, o - feel * body(a.strain + H(j), CARRY.tripHours)));
+      // two steps (nested choice): whether to work at all stays a noisy pick, so sellers keep trying the square; the length
+      // is then the best one for how they feel
+      let j = 1; for (let q = 2; q <= n; q++) if (v[q] > v[j]) j = q;
+      if (pickFirst(v[0] - v[j], a.temp, r.next())) j = 0; hrs[i] = H(j); rest[i] = j ? 0 : 1; a.paid += j / n;
+      k += rest[i]; if (a.sells) sOn += j / n;
     }
     const S = sellers ? sOn / sellers : 0;
     for (let i = 0; i < m; i++) {                                     // afternoon: who goes to the square
@@ -102,7 +111,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       out += go[i]; if (go[i] && a.house) bOn++;
     }
     const B = H.length ? bOn / H.length : 0;
-    if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | (go[i] << 1);
+    if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | (go[i] << 1) | (Math.round((hrs[i] && hrs[i] - 2 * DAY.commute) / DAY_STEP) << 2);   // bits 3-8: hours worked, in steps
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (let i = 0; i < m; i++) {
       const a = A[i], b = a.belong + 1 / BELONG.daysToLonely;
@@ -115,9 +124,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         if (a.house) { a.house.stock += S * (a.house.K - a.house.stock); a.house.went++; }
       } else a.belong = b;
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
-      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), hrs[i]); a.worked += hrs[i]; }
+      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * DAY.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
-      if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { felt.len[Math.round(hrs[i])] = (felt.len[Math.round(hrs[i])] || 0) + 1; felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
+      if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * DAY.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
     }
   }
@@ -138,3 +147,5 @@ export function townRest(T) {
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);
 export const outOn = (T, id, day) => bit(T, id, day, 2);
+// how long they chose to work that day (hours at the place), or null for someone who does not choose
+export const hoursOn = (T, id, day) => { const R = townRest(T), k = R.works.has(id) && R.at.get(id); return k ? (k[((day % YEAR) + YEAR) % YEAR] >> 2) * DAY_STEP : null; };
