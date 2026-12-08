@@ -36,7 +36,7 @@ sec('Plan 26 · Look and life', 'The town feels like a place. Ranked gate-first;
   R('D0', 'Speed budget: browser frame probe, laptop and phone, fix the top 3 costs (laptop passes; phone door, room and drive still over)', 'part', 'play/frames.mjs', '301aea1', P26, '| D0 |'),
   R('D1', 'Settings (music, sfx, ambience, camera shake, quality) and a first minute with no tutorial', 'done', 'play/settings.mjs 6/0', '972bb26', P26, '| D1 |'),
   R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour (built c77d7bf, gate 66/0; owner scores the sheet)', 'part', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
-  R('D3', 'Surfaces and dressing: wear, street dressing, variety, pop-in; car looks finish (24 V2)', 'open', 'mat-scan, play/popin.mjs', '', P26, '| D3 |'),
+  R('D3', 'Surfaces and dressing: wear, street dressing, variety, pop-in; car looks finish (24 V2)', 'part', 'mat-scan, play/popin.mjs', 'pop-in done c3797ba: 67 swaps on a drive, 0 visible (was 18); dressing, variety and car looks next', P26, '| D3 |'),
   R('D4', 'Music and ambience: jukebox on the car radio, in shops and public places, low and light', 'open', 'play/music-places.mjs (not written)', '', P26, '| D4 |'),
   R('D5', 'Weather: rain you see, puddles, umbrellas, clouds, storms', 'open', 'play/states.mjs (not written)', '', P26, '| D5 |'),
   R('D6', 'Interiors that work: each building its own actions, staff at work, interior look', 'open', 'play/npc-use.mjs (not written)', '', P26, '| D6 |'),
@@ -332,7 +332,7 @@ sec('Gaps · open-world features no source names', `Checked ${today} against GTA
   GAP.map(([id, what, status, why]) => ({ id, what, status, gate: why, commit: '', cite: 'owner, tracker comments 12-08' })));
 
 // ---------------------------------------------------------------- write TRACKER.md
-const NOW = `plan 26 D2 light and grade (sun, clouds, one grade per hour) is built and waits on the owner's Look score; nobody stands inside walls, posts or the median hedge now (walkers and the hero both checked). Next: D3 surfaces, then animals (D9) and transport (D10, D11, D14) by the list below.`;
+const NOW = `plan 26 D3 started: pop-in is fixed (chunks dissolve in over 0.6 s instead of swapping; 0 visible swaps on a drive, was 18). D2 light and grade still waits on the owner's Look score. Speed not re-measured (machine busy). Next in D3: street dressing, building variety, car looks; then animals (D9) and transport (D10, D11, D14).`;
 const all = sections.flatMap(s => s.rows);
 const count = st => all.filter(r => r.status === st).length;
 const esc = s => String(s).replace(/\|/g, '/');
