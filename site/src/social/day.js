@@ -10,6 +10,7 @@ import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
 import { townRest, restsOn, outOn, hoursOn, SELLS } from '../open/agents/together.js';
+import { marketOf, walkHours, workplaceOf } from '../open/agents/reach.js';
 import { schoolSpans } from '../world/events.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
@@ -22,13 +23,6 @@ export const DAY = {
 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
-// the market: the street whose shops face the bazaar (town map sites marked market); the nearest one to a home
-const marketOf = (T, home) => {
-  T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
-  if (!T._markets.length) return null;
-  const d = c => (home ? Math.hypot(c[0] - home[0], c[1] - home[1]) : 0);
-  return T._markets.reduce((b, c) => (d(c) < d(b) ? c : b));
-};
 
 // the season: 0 cold .. 1 warm, a smooth year with its peak in mid July (the town's coast; weather refines it)
 export const warmth = day => 0.5 - 0.5 * Math.cos(((day % 365) - 15) / 365 * 2 * Math.PI);
@@ -77,6 +71,8 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, home);
   const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the bazaar
   const work = site?.site ? chunkOfKey(site.site) : stall;
+  // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
+  const wp = workplaceOf(T, p), commute = wp?.home ? 0 : wp?.chunk ? walkHours(home, wp.chunk) ?? DAY.commute : DAY.commute;
   const out = [], add = (t0, t1, act, where, chunk = null) => { if (t1 > t0) out.push({ t0, t1, act, where, chunk }); };
   const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
@@ -105,8 +101,8 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     street(DAY.commute, 'to the night shift'); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
-    at(s - DAY.commute, 'home', 'home'); street(DAY.commute, 'to work', work || home);
-    if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(DAY.commute, 'from work', work || home);
+    at(s - commute, 'home', 'home'); street(commute, 'to work', work || home);
+    if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home);
     if (len < DAY.workLen[0] && now < 18) street(18 - now, 'sitting out');      // a short day they chose: the rest of the afternoon out front
     if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', market || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
