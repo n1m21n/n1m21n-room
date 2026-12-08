@@ -1,3 +1,4 @@
+import { gid } from './goods.js';
 // Full-city civilization & municipal infrastructure layer (Plan 15 §3, §10):
 // Couples all ~75 URDPFI facility types from townplan.js to biological, sanitary, educational, civic, transport,
 // and market physics across all 16 spiral wards (and scales cleanly to arbitrary POP).
@@ -106,8 +107,8 @@ export function stepCityServices(E, T) {
     wCount[idx]++;
   }
 
-  // Only organic/spoilage waste breeds disease (not inert ash/rubble/shards)
-  const bioHeap = (E.heap[20] || 0) + (E.heap[25] || 0);
+  // Only rotting organic waste breeds disease: 'spoil' is dug earth and crumbled unfired brick, inert like ash and rubble
+  const bioHeap = E.heap[gid.organic] || 0;
   const heapPerCap = Math.min(1, bioHeap / Math.max(1, E.workers.length * 400));
   let totDisease = 0, totLastRites = 0;
 

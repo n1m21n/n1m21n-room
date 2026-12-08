@@ -25,7 +25,9 @@ while (T.year < NOW_YEAR) {
   if (T.year > NOW_YEAR - LAST) {
     const r = E.rows.at(-1), Hs = [...E.H.values()], ppl = Hs.reduce((s, H) => s + H.m, 0) || 1;
     acc.hunger += r.felt.hunger / LAST; acc.cold += r.felt.cold / LAST;
-    acc.roof += Hs.reduce((s, H) => s + (H.house ? 0 : H.m), 0) / ppl / LAST;        // deficit 1 without a roof
+    // a roof is a real door: the home the household lives in (owned, rented or built), not only a house of its own
+    const roofed = id => { const h = T.hh.get(id); return !!(h && T.map.byKey.get(h.home)); };
+    acc.roof += [...E.H].reduce((s, [id, H]) => s + (roofed(id) || H.house ? 0 : H.m), 0) / ppl / LAST;   // deficit 1 without one
     const W = E.services.wards, pop = W.reduce((s, w) => s + w.pop, 0);
     acc.sick += W.reduce((s, w) => s + w.disease * w.pop, 0) / pop / LAST;            // deficit 1 while sick
   }
@@ -46,7 +48,7 @@ const rows = [
   ['food (enough to eat)', 'econ: kcal short / need', acc.hunger, DRIVE_WEIGHTS.hunger, 1],
   ['food at home (larder)', 'together: stock vs a trip', per(f.larder, f.hd), DRIVE_WEIGHTS.hunger, 1],
   ['warmth (fuel, cloth)', 'econ: cold 0 / .5 / 1', acc.cold, null, 1],
-  ['shelter (a roof)', 'econ: household has no house', acc.roof, null, 1],
+  ['shelter (a roof)', 'town: household has no home door', acc.roof, null, 1],
   ['health (not sick)', 'services: ward disease', acc.sick, null, 1],
   ['money (meets the year\'s needs)', 'town: earnings + savings vs floor, rent, loan', per(mC, mN), null, 1],
   ['rest (body strain)', 'together: strain / week hours', per(f.energy, f.wd), DRIVE_WEIGHTS.energy, R.workers / R.people],
