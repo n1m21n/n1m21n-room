@@ -58,6 +58,7 @@ export const ALLOW = {
   'open/agents/crowded.js#tempOf': M('choice noise from neuroticism, in hours of felt cost'),
   'open/agents/crowded.js#commute': T('slot grid, run length and the middle-90% span used to measure the rush'),
   'open/agents/together.js#WANT': C('ILOSTAT mean weekly hours actually worked, India, ~48 h: a lone worker works 47.6 h', { check: true }),
+  'open/agents/together.js#DAY_STEP': M('how finely a worker can cut their day (half hours); the lengths picked are the agents\' own'),
 
   // ---- physics
   'open/contact.js': P('masses and contact bands'), 'open/ground.js': P('suspension'), 'open/solids3d.js#BODY': P('body sizes'),

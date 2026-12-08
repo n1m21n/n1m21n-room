@@ -245,6 +245,14 @@ body 1.20 and the pay is worth 1.37, so they keep working; for the others it is 
 The body has one way to recover, a night's sleep (50 h a week), and a 47 h week plus trips is over it. In life people also
 recover by day: breaks, a nap, a chai, shade, a shorter trip. None of that exists in the sim yet, so that is what rest needs.
 
+Rest, round 1 (owner: "if the agents want it, give them; if not, don't"): no break is written in. Each worker now picks
+how long to work each day, from nothing to the whole day in half hours; pay goes with the hours. Result (econ-1 / town-2):
+rest felt 0.425 → 0.283 / 0.299, still the top want (44%); workers a week or more strained 50% → 29%. Days off fell from
+~27% to 2%: people now cut days short instead (8 h is the most common pick at 23%, then 7 h 18%, 6 h 14%). Hours 43/week, below
+the 48 real people report: the lab's together case now fails hours too. Nobody tuned to pass. What is missing is the other
+side of the deal: here an employer takes any length of day. In life a shop has to open and a shift has to run, and that
+is the employer's choice (T5 exchange), not a rule to write in.
+
 Next: rest, end to end. Before building, find why strain keeps rising when the choice should stop it (law or weight), then what
 rest needs in the world (places to sit and sleep in the day, shade, chai stalls, actions and animations for them).
 

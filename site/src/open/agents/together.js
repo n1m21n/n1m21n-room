@@ -12,7 +12,7 @@ import { isHere, householdOf } from '../../social/town.js';
 import { DAY } from '../../social/day.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { rngFor } from '../../sim/rng.js';
-import { strainAfter, strainDeficit, cost, relief, moneyValue, pickFirst, predict, learn, moonDay, MOON_DAYS } from './laws.js';
+import { strainAfter, strainDeficit, cost, relief, moneyValue, pickFirst, choose, predict, learn, moonDay, MOON_DAYS } from './laws.js';
 import { YEAR, Y0 } from '../../world/events.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -26,6 +26,8 @@ export const WANT = { money: 2 };
 // a trip to buy food: what one person carries home on foot, what a person eats a day, how long the trip takes
 export const CARRY = { kg: 12, foodKgPerDay: 0.7, tripHours: 1 };
 // who sells to the public (by trade)
+// how finely a worker can cut their day: in half hours
+const DAY_STEP = 0.5;
 const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
@@ -65,8 +67,8 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   }).filter(Boolean) : [];
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length;
   const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
-  const rest = new Uint8Array(m), go = new Uint8Array(m);
-  const felt = { energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
+  const rest = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m);
+  const felt = { energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [] };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   const body = (strain, add) => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(strain, add))) - cost(strainDeficit(strainAfter(strain, 0))));
   const takings = (a, b, sv) => a.pay * Math.min(3, (b / Math.max(0.05, a.Bm)) / Math.max(0.05, sv / Math.max(0.05, a.Sm)));
   // what going to the square is worth today, before the trip: friends met + food brought home
@@ -81,18 +83,21 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   for (let d = 0; d < days; d++) {
     const at = [moonDay(day0 + d), (day0 + d) % YEAR];
     let k = 0, sOn = 0, bOn = 0, out = 0;
-    for (let i = 0; i < m; i++) {                                     // morning: workers choose rest or work
-      const a = A[i]; rest[i] = 0;
+    for (let i = 0; i < m; i++) {                                     // morning: workers choose how long to work today
+      const a = A[i]; rest[i] = 0; hrs[i] = 0;
       if (!a.work) continue;
-      const free = Math.max(0, outing(a, at) - body(a.strain, CARRY.tripHours));
-      const busy = Math.max(0, outing(a, at) - body(a.strain + a.hours, CARRY.tripHours));
-      const earn = a.sells ? takings(a, clamp(predict(a.B, at)), clamp(predict(a.S, at), 0.05)) : a.pay;
-      rest[i] = pickFirst(body(a.strain, a.hours) + free - busy - want.money * moneyValue(earn, a.perDay), a.temp, r.next()) ? 1 : 0;
-      k += rest[i]; if (a.sells && !rest[i]) sOn++;
+      // every length from nothing (a day off) to the whole day at the place, in steps: the pay goes with the hours, the
+      // body pays for them, and a short day leaves time and strength to go out. Breaks, half days and days off are not
+      // written anywhere: they are whatever lengths people pick.
+      const earn = a.sells ? takings(a, clamp(predict(a.B, at)), clamp(predict(a.S, at), 0.05)) : a.pay, o = outing(a, at);
+      const n = Math.round(a.hours / DAY_STEP), H = j => (a.hours * j) / n;
+      const v = Array.from({ length: n + 1 }, (_, j) => want.money * moneyValue((earn * j) / n, a.perDay) - body(a.strain, H(j)) + Math.max(0, o - body(a.strain + H(j), CARRY.tripHours)));
+      hrs[i] = H(choose(v, a.temp, r.next())); rest[i] = hrs[i] ? 0 : 1;
+      k += rest[i]; if (a.sells) sOn += hrs[i] / a.hours;
     }
     const S = sellers ? sOn / sellers : 0;
     for (let i = 0; i < m; i++) {                                     // afternoon: who goes to the square
-      const a = A[i], strain = a.strain + (a.work && !rest[i] ? a.hours : 0);
+      const a = A[i], strain = a.strain + hrs[i];
       go[i] = pickFirst(outing(a, at) - body(strain, CARRY.tripHours), a.temp, r.next()) ? 1 : 0;
       out += go[i]; if (go[i] && a.house) bOn++;
     }
@@ -110,9 +115,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         if (a.house) { a.house.stock += S * (a.house.K - a.house.stock); a.house.went++; }
       } else a.belong = b;
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
-      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), rest[i] ? 0 : a.hours); if (!rest[i]) a.worked += a.hours; }
+      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), hrs[i]); a.worked += hrs[i]; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
-      if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
+      if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { felt.len[Math.round(hrs[i])] = (felt.len[Math.round(hrs[i])] || 0) + 1; felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
     }
   }

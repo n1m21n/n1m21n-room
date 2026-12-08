@@ -46,4 +46,6 @@ console.log(`Wants census, seed ${seed}, year ${T.year}: ${R.people} adults, ${R
 console.log('rank | want | felt cost/person-day | weight | share of all felt | measured by');
 rows.forEach((r, i) => console.log(`${i + 1} | ${r.want} | ${r.cost.toFixed(4)} | ${r.w ?? '- (1)'} | ${(100 * r.felt / total).toFixed(1)}% | ${r.from}`));
 console.log(`fully deprived, share of person-days: lonely ${(100*per(f.lonely,f.pd)).toFixed(1)}% of adults, spent (strain ≥ a week) ${(100*per(f.spent,f.wd)).toFixed(1)}% of workers`);
+const lt = f.len.reduce((a, b) => a + (b || 0), 0);
+console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
