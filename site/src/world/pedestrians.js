@@ -11,15 +11,27 @@ import { itemBox } from './footprint.js';
 import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 
+const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
   return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(st.x0 != null ? st.x0 + 1 : -st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
 }
+// the house fronts of a street (a lane house stands back behind its yard), and a stool carried out to one, facing the road
+function doorsOf(st) {
+  const plot = new Map((st.plots || []).map(p => [p.key, p]));
+  return (st.lots || []).map(l => ({ x: l.x, w: l.w, zf: l.zf ?? (l.side === 'N' ? -1 : 1) * (st.front + (l.use === 'shop' ? 0 : plot.get(l.plot)?.setback || 0)) })).sort((a, b) => a.x - b.x);
+}
+function stoolAt(l, r) {
+  const s = Math.sign(l.zf) || 1;
+  return { kind: 'sit', stool: r.pick(['#C8203A', '#2E9E5B', '#2E3BDB', '#E8E4D8']), x: l.x + r.range(-0.3 * l.w, 0.3 * l.w), z: l.zf - s * r.range(0.45, 0.7), ry: s > 0 ? Math.PI : 0, perch: 0.42 };
+}
 export function planPeople(st, opts = {}) {
-  const r = rng(childSeed(st.seed, 'people')), out = [];
-  if (opts.who) opts.who.forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
+  const r = rng(childSeed(st.seed, 'people')), out = [], town = !!opts.who, seats = [];
+  // on the town's streets the seats are not filled by chance: they hold the townspeople sitting out now (day.js, those
+  // who chose to rest), the rest of the roster walks
+  if (town) opts.who.filter(w => w.act !== 'sitting out').forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
   else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'gali' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
   for (const it of st.items) {
     if (it.id === 'stall' && r.chance(0.8)) {                               // a seller behind, sometimes a shopper in front
@@ -32,8 +44,8 @@ export function planPeople(st, opts = {}) {
       const lane = s > 0 ? Math.PI : 0, cr = r.child('adda' + it.seed), cx = it.x, cz = it.z - s * 1.4;
       out.push({ kind: 'sell', seed: childSeed(it.seed, 'chaiwala'), ...W(-0.3, -0.62), ry: lane });
       const [bx, bz] = it.bench || [1.55, -0.75];
-      for (let k = 0, n = cr.int(1, 2); k < n; k++) out.push({ kind: 'sit', seed: childSeed(it.seed, 'bench' + k), ...W(bx + (k - 0.5) * 0.6 + cr.range(-0.08, 0.08), bz + 0.05), ry: lane, perch: 0.44 });
-      for (const [k, [a, z, kind]] of (it.stools || []).entries()) if (cr.chance(0.6)) out.push({ kind: 'sit', seed: childSeed(it.seed, 'stool' + k), ...W(a, z), ry: Math.atan2(it.x - W(a, z).x, it.z - W(a, z).z), perch: kind === 'bricks' ? 0.22 : kind === 'crate' ? 0.3 : 0.42 });
+      for (let k = 0, n = town ? 2 : cr.int(1, 2); k < n; k++) out.push({ kind: 'sit', seed: childSeed(it.seed, 'bench' + k), ...W(bx + (k - 0.5) * 0.6 + cr.range(-0.08, 0.08), bz + 0.05), ry: lane, perch: 0.44 });
+      for (const [k, [a, z, kind]] of (it.stools || []).entries()) if (town || cr.chance(0.6)) out.push({ kind: 'sit', seed: childSeed(it.seed, 'stool' + k), ...W(a, z), ry: Math.atan2(it.x - W(a, z).x, it.z - W(a, z).z), perch: kind === 'bricks' ? 0.22 : kind === 'crate' ? 0.3 : 0.42 });
       for (let k = 0, n = cr.int(1, 3); k < n; k++) {                          // a knot standing in the lane with their glasses
         const a = cr.range(-1.2, 1.2), rad = cr.range(0.8, 1.2), p = { x: cx + Math.sin(a) * rad * 1.4, z: cz - s * Math.abs(Math.cos(a)) * rad * 0.5 };
         out.push({ kind: 'chat', seed: childSeed(it.seed, 'adda' + k), x: p.x, z: p.z, ry: Math.atan2(cx - p.x, it.z - p.z), cx, cz });
@@ -42,14 +54,24 @@ export function planPeople(st, opts = {}) {
     if (it.id === 'chabutra') {                                           // people sitting round the platform's edge, one or two standing to talk
       const cr = r.child('chab' + it.seed), h = (it.size || 3.2) / 2 + 0.15, n = cr.int(2, 6), s = Math.sign(it.z);
       for (let k = 0; k < n; k++) {
-        const side = cr.pick([0, 1, 1, 2]), t = cr.range(-0.8, 0.8) * (h - 0.3), sit = cr.chance(0.75);
+        const side = cr.pick([0, 1, 1, 2]), t = cr.range(-0.8, 0.8) * (h - 0.3), sit = town || cr.chance(0.75);
         const [dx, dz, ry] = side === 0 ? [-h, t, -Math.PI / 2] : side === 1 ? [t, -s * h, s > 0 ? Math.PI : 0] : [h, t, Math.PI / 2];
         const o = sit ? 0 : 0.5;
         const px = it.x + dx + Math.sign(dx) * o * (side !== 1), pz = it.z + dz - s * o * (side === 1);
         out.push({ kind: sit ? 'sit' : 'chat', seed: childSeed(it.seed, 'chab' + k), x: px, z: pz, ry: sit ? ry : Math.atan2(it.x - px, it.z - pz), cx: it.x, cz: it.z, perch: sit ? 0.56 : 0 });
       }
     }
-    if (it.id === 'bench' && r.chance(0.5)) out.push({ kind: 'sit', seed: childSeed(it.seed, 'sitter'), x: it.x + r.range(-0.4, 0.4), z: it.z, ry: it.ry || 0 });
+    if (it.id === 'bench' && (town || r.chance(0.5))) out.push({ kind: 'sit', seed: childSeed(it.seed, 'sitter'), x: it.x + r.range(-0.4, 0.4), z: it.z, ry: it.ry || 0 });
+  }
+  if (town) {                                                             // the seats take the people sitting out, nearest first; empty ones stay empty
+    const sitting = opts.who.filter(w => w.act === 'sitting out'), spots = out.filter(d => d.kind === 'sit' || d.kind === 'chat');
+    const kept = out.filter(d => d.kind !== 'sit' && d.kind !== 'chat');
+    // nobody wanting to sit out goes without: past the street's own seats they carry a stool out to a house front, the
+    // way people sit at their door, facing the road (spread along the fronts; a street with no houses has them walk)
+    const doors = doorsOf(st), sr = r.child('stools'), door = k => stoolAt(doors[Math.floor(((k + 0.5) * doors.length) / Math.max(1, sitting.length - spots.length))], sr);
+    sitting.forEach((w, i) => { const d = spots[i] || (doors.length ? door(i - spots.length) : null), me = { seed: w.seed, fem: w.fem, age: w.age, pid: w.pid };
+      kept.push(d ? { ...d, ...me } : walker(st, w.seed, i, r, w)); });
+    return kept;
   }
   return out;
 }
@@ -69,6 +91,9 @@ export function spawnPeople(st, base, opts = {}) {
     if (d.kind === 'walk') for (let k = 0; k < 24 && (blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4) || all.some(b => Math.abs(d.x - b.x) < b.hx + 0.2 && Math.abs(d.z - b.z) < b.hz + 0.2)); k++) d.x += 0.8;   // never start inside a stall / bench / a parked bike (plan 22 R1)
     p.g.position.set(d.x, Y, d.z); g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
+    if (d.stool && !p.g.userData.stool) {                                  // the stool they brought out goes when they go
+      const s = new THREE.Mesh(STOOL, new THREE.MeshStandardMaterial({ color: d.stool, roughness: 0.6 })); s.position.y = 0.21 - Y + 0.15; p.g.add(s); p.g.userData.stool = s;
+    }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
     const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
     P.push(n); return n;
@@ -92,7 +117,12 @@ export function spawnPeople(st, base, opts = {}) {
   const remove = n => { g.remove(n.p.g); P.splice(P.indexOf(n), 1); };
   // a townsperson setting out: they come in at one end of the street
   function add(look) {
-    const r = rng(childSeed(look.seed, 'arrive')), n = make(walker(st, look.seed, r.int(0, 1), r, look));
+    const r = rng(childSeed(look.seed, 'arrive')), doors = look.act === 'sitting out' ? doorsOf(st) : [];
+    if (doors.length) {                                                   // come to sit out: walk in, to a house front, and sit
+      const spot = stoolAt(r.pick(doors), r), n = make({ ...spot, seed: look.seed, fem: look.fem, age: look.age, pid: look.pid }), end = r.chance(0.5) ? 1 : -1;
+      n.home = { x: spot.x, z: spot.z, ry: spot.ry }; n.p.g.position.x = end * (st.L / 2 + 2.5); n.p.g.position.z = spot.z; return n;
+    }
+    const n = make(walker(st, look.seed, r.int(0, 1), r, look));
     n.dir = r.chance(0.5) ? 1 : -1; n.p.g.position.x = -n.dir * (st.L / 2 + 2.5); return n;
   }
   const sh = st.shape;
@@ -172,7 +202,8 @@ export function spawnPeople(st, base, opts = {}) {
       if (n.bump && stagger(n, n.p, dt, ctx.blocked)) continue;                         // plan 25 C2: knocked by him (or a car, C3)
       if (n.home && n.kind !== 'walk' && !n.bump) {                        // pushed off their spot: back to it at a walk
         const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
-        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; }
+        if (n.p.g.userData.stool) n.p.g.userData.stool.visible = d < 0.02;      // the stool is set down when they get there
+        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; if (n.kind === 'sit') n.p.sit(n.perch ?? 0.45); }
         else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += dt * 3.5; q.walk(n.ph, 0.5); continue; }
       }
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group

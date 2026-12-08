@@ -579,7 +579,7 @@ function townCrowd() {
 const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
 const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id });
 function rosterOf(c) {                                  // who of the town is on this core street now
-  if (!c.rosterAt) { c.rosterAt = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'gali' ? 12 : c.p.st.kind === 'market' ? 10 : 7).map(q => q.id); c.roster = new Set(c.rosterAt); }
+  if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'gali' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
 }
 // people: only on the street he is on and its neighbours, built one street at a time
@@ -592,13 +592,13 @@ function streamPeople(x, z) {
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(lookPid) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(id => ({ ...lookPid(id), act: c.rosterAct.get(id) })) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'gali' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'gali' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
     } else if (!near && c.people && d > 40) { scene.remove(c.people.group); c.people = null; }
     else if (c.people && c.roster && inCore(c.p) && n === 0) {     // the roster moved on: one newcomer per tick, at a street end
-      const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add(lookPid(miss)); n++; }
+      const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add({ ...lookPid(miss), act: c.rosterAct.get(miss) }); n++; }
     }
     // households out in nature, on the nature chunks near town
     const wild = c.p.zone === 'beach' || c.p.zone === 'jungle' || c.p.zone === 'country';

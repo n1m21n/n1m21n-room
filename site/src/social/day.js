@@ -98,13 +98,16 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - DAY.commute, 'home', 'home'); street(DAY.commute, 'to work', work || home);
     at(s + len, 'work', 'work', work); street(DAY.commute, 'from work', work || home);
+    if (len < DAY.workLen[0] && now < 18) street(18 - now, 'sitting out');      // a short day they chose: the rest of the afternoon out front
     if (went) { street(0.2, 'errand'); at(now + r.range(0.2, 0.5), 'shopping', 'shop'); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
     if (a < 40 && r.chance(DAY.nightOut * (0.5 + t.E) * (kind === 'rest' ? 1.6 : 0.6))) { at(20.5 + r.range(0, 1), 'home', 'home'); street(r.range(1.5, 3), 'night out'); }
   } else if (a >= 5) {                                                     // retired, carers, those looking, rest days
     if (arch === 'retired' && r.chance(0.6)) { at(wake + 0.4, 'home', 'home'); street(r.range(0.6, 1.4), 'morning walk'); }
     if (went ?? r.chance(0.55)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); at(now + r.range(0.3, 0.8), 'shopping', 'shop'); street(0.25 + r.range(0, 0.6), 'market'); }
-    if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
+    // a worker who chose to rest today sits out on their own street (the chai bench, the chabutra) for the afternoon (plan 31 rest)
+    if (rests && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
+    else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
     if (r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
   if (now < bed) add(now, bed, 'home', 'home', home);
@@ -130,7 +133,7 @@ export function crowdAt(T, day, hour, o = {}) {
 // town), so every street of the core sees the town in proportion to how many are out
 export function streetPeople(T, crowd, i, j, cap = 9) {
   const here = crowd.street.filter(q => q.chunk && q.chunk[0] === i && q.chunk[1] === j);
-  const passing = crowd.street.filter(q => !q.chunk || q.chunk[0] !== i || q.chunk[1] !== j).filter(q => hash32(`${q.id}/${i},${j}`) % 3 === 0);
+  const passing = crowd.street.filter(q => q.act !== 'sitting out' && (!q.chunk || q.chunk[0] !== i || q.chunk[1] !== j)).filter(q => hash32(`${q.id}/${i},${j}`) % 3 === 0);
   return [...here, ...passing].slice(0, cap);
 }
 // a person's look for the crowd kit: their own seed, sex and age band
