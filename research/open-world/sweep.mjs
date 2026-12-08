@@ -125,10 +125,10 @@ sec('Plans 08–22 · still open', 'Each row is a "next", "still open" or pendin
   R('19-glitch1', 'One slow build step (~470 ms street or jungle piece)', 'stale', 'glitch', '', P19, '**One slow build step.**'),
   R('19-glitch2', 'Car detectors only run in planted-bug mode (no 6 m street)', 'stale', 'glitch', '', P19, '**No 6 m street.**'),
   R('19-hero', 'heroCore in main.js created but never ticked', 'stale', '', '', W19, 'heroCore in main.js is created but never ticked'),
-  R('19-S1', 'S1 stage side steps: owner OK pending', 'owner', '', '', W19, 'Owner OK pending: S1 stage side steps'),
-  R('20-era', 'Era ranges per kit (old and new stock in one room): owner\'s call', 'owner', '', '', `${OW}/20-detail-pass.md`, 'Era ranges per kit'),
-  R('13-pick', 'Plan 13 light: owner picks on the PCSS sheet, rain reflections, the full sheet', 'owner', '', '', `${OW}/13-real-light-plan.md`, '| 8 | Full sheet beside the references'),
-  R('13-MDN', 'Owner picks for blocks M, D, N sheets', 'owner', '', '', `${OW}/13-real-light-plan.md`, 'Owner picks for Blocks M, D, N sheets are still pending'),
+  R('19-S1', 'S1 stage side steps: owner OK pending', 'open', 'owner OK 12-08', '', W19, 'Owner OK pending: S1 stage side steps'),
+  R('20-era', 'Era ranges per kit (old and new stock in one room): owner\'s call', 'open', 'owner yes 12-08: in D3 building variety', '', `${OW}/20-detail-pass.md`, 'Era ranges per kit'),
+  R('13-pick', 'Plan 13 light: owner picks on the PCSS sheet, rain reflections, the full sheet', 'open', 'owner 12-08: Claude picks the best', '', `${OW}/13-real-light-plan.md`, '| 8 | Full sheet beside the references'),
+  R('13-MDN', 'Owner picks for blocks M, D, N sheets', 'open', 'owner 12-08: Claude picks', '', `${OW}/13-real-light-plan.md`, 'Owner picks for Blocks M, D, N sheets are still pending'),
   R('12-side', 'Outdoor bounce, wind probe on JS laundry, dense woods build cost', 'open', '', '', `${OW}/12-fundamentals-plan.md`, 'Small open items kept on the side'),
   R('10-stall', 'With the CPU slowed 4×, frames stall 100–500 ms while streets build', 'stale', 'walk-perf --slow', '', `${OW}/10-smooth-dense-plan.md`, 'Still open: with the CPU slowed'),
   R('11-P', 'Parity P1, P2, P3 blocks (the ledger rows below are their content)', 'part', 'parity/*.mjs', '', `${OW}/11-game-parity-plan.md`, '3. P1, then P2, then P3'),
@@ -205,11 +205,14 @@ lines(MP).forEach((l, i) => {
   partA.push({ id: 'A' + m[1], what: m[2].replace(/\s*\(12-0\d(, 12-0\d)?\)/, ''), status: 'stale', gate: st.replace(/\|/g, '/').slice(0, 90), commit: '', cite: `${MP}:${i + 1}` });
 });
 sec('MASTER-PLAN · Part A asks not closed', 'Status column as written on 12-05 (stale): many have moved since in plans 12–25. The audit re-checks each.', partA);
+// the owner's answers in the tracker comments, 12-08
+const PICKED = [['print vs paint', 'owner 12-08: Claude picks'], ['Material library', 'owner 12-08: a standard AAA texture library'], ['Café', 'owner 12-08: yes, needed'], ['Shops', 'owner 12-08: yes, needed']];
 const picks = [];
 lines(MP).forEach((l, i) => {
   if (i > 36 || !/pending/.test(l) || !l.startsWith('| 1')) return;
   const m = l.split('|');
-  picks.push({ id: m[1].trim().split(' ')[0], what: m[1].trim(), status: 'owner', gate: 'owner pick', commit: '', cite: `${MP}:${i + 1}` });
+  const said = PICKED.find(([k]) => m[1].includes(k));
+  picks.push({ id: m[1].trim().split(' ')[0], what: m[1].trim(), status: said ? 'open' : 'owner', gate: said ? said[1] : 'owner pick', commit: '', cite: `${MP}:${i + 1}` });
 });
 sec('MASTER-PLAN · Block 1 owner picks pending', 'Picks the owner has not made, as of 12-05.', picks);
 
