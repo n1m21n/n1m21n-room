@@ -11,7 +11,7 @@ import { itemBox } from './footprint.js';
 import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 
-const Y = 0.15, BODY_R = 0.25, _bb = new THREE.Box3();                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
+const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'gali' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a gali: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
@@ -227,15 +227,15 @@ export function spawnPeople(st, base, opts = {}) {
       pos.z = n.side * THREE.MathUtils.clamp(zc * n.side, lo, n.z1);   // a lane with no cars: step off the kerb to pass a stall
       // plan 10 C3: never inside a thing. Stepping into one: slip round its nearer free side (within the walk), or
       // wait behind it; held up too long, turn back
-      const hit = B => B.find(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15);
+      const hit = B => B.find(b => Math.abs(pos.x - b.x) < b.hx + CLR && Math.abs(pos.z - b.z) < b.hz + CLR);
       let b = hit(boxes);
       if (b && (b.x - px) * n.dir < 0) {                                  // beside or behind him: a sideways drift (a dodge, a pass) must not carry him in
-        const o = pos.z, inside0 = Math.abs(px - b.x) < b.hx + 0.15 && Math.abs(pz - b.z) < b.hz + 0.15;
+        const o = pos.z, inside0 = Math.abs(px - b.x) < b.hx + CLR && Math.abs(pz - b.z) < b.hz + CLR;
         if (inside0) b = null;                                            // already in it (it grew in): walking out is free
         else { pos.z = pz; n.off += pz - o; b = hit(boxes); if (b && (b.x - px) * n.dir < 0) { pos.x = px; b = hit(boxes); if (b && (b.x - px) * n.dir < 0) b = null; } }   // plan 22 R1: hold his line; else hold still
       }
       if (b) {
-        const zs = [b.z - b.hz - 0.17, b.z + b.hz + 0.17].filter(z => z * n.side >= lo && z * n.side <= n.z1).sort((a, c) => Math.abs(a - pz) - Math.abs(c - pz));
+        const zs = [b.z - b.hz - CLR - 0.02, b.z + b.hz + CLR + 0.02].filter(z => z * n.side >= lo && z * n.side <= n.z1).sort((a, c) => Math.abs(a - pz) - Math.abs(c - pz));
         const z = zs.find(z => { const o = pos.z; pos.z = z; const h = hit(boxes); pos.z = o; return !h; });
         if (z != null && Math.abs(z - pz) < 1.2 * dt * 4 + 0.05) { n.off += z - pos.z; pos.z = z; b = null; n.slipT = 0.5; }
         else if (z != null) {                                             // too far to hop: stop and sidestep toward it at walking pace
@@ -245,7 +245,7 @@ export function spawnPeople(st, base, opts = {}) {
       }
       if (b) {
         pos.x = px; pos.z = pz; n.held = (n.held || 0) + dt;
-        if (Math.abs(pos.x - b.x) < b.hx && Math.abs(pos.z - b.z) < b.hz) { pos.z = n.side * THREE.MathUtils.clamp((b.z + Math.sign(pz - b.z || n.side) * (b.hz + 0.17)) * n.side, lo, n.z1); }   // made inside one (it grew in): step out
+        if (Math.abs(pos.x - b.x) < b.hx && Math.abs(pos.z - b.z) < b.hz) { pos.z = n.side * THREE.MathUtils.clamp((b.z + Math.sign(pz - b.z || n.side) * (b.hz + CLR + 0.02)) * n.side, lo, n.z1); }   // made inside one (it grew in): step out
         if (n.held > 1.5) { n.dir = -n.dir; n.held = 0; }
       } else n.held = 0;
       // and never inside another person: a step that closes on someone already within arm's reach waits (both may;

@@ -386,7 +386,7 @@ export const toonFrag = /* glsl */`
       base = mix(base * vec3(0.5, 0.54, 0.62), vec3(0.81, 0.89, 0.97), fr);
     } else if (uRoom > 0.5) base = base * vec3(1.28, 1.1, 0.78) + vec3(0.05, 0.03, 0.0);   // lamp-lit at night, warm
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
-    if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base, vW), 1.0); return; }
+    if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base * (1.0 + 0.5 * uNight * uRefl * smoothstep(0.6, 0.85, dot(base, vec3(0.2126, 0.7152, 0.0722)))), vW), 1.0); return; }   // plan 26 D2: after dark a light (a bright, pale glow: tube, lit window) is brighter than paper, so it blooms; a painted sign does not
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
     // a mapped brick / paving face already draws its own bond: the marks would lay a second grid over it
     int mi = int(uMat + 0.5);
@@ -631,8 +631,15 @@ const compFrag = /* glsl */`
   // Block D (part E): exposure, then a gentle filmic shoulder: everything under 0.9 stays as drawn (white walls lose < 2%),
   // brighter values (sun highlights, glaze, an opened-up exposure) roll off smoothly with slope 1 at the knee, and the
   // colour is scaled by its brightest channel so a warm highlight keeps its hue instead of clipping to yellow. uTone 0 = off (the room)
+  // plan 26 D2: light far past paper white (a lamp right on a painted kerb, the sun's disc) bleaches toward white as film does,
+  // instead of holding a saturated hue at full strength: no red-orange streaks under sodium lamps
   vec3 tone(vec3 c){ c *= mix(1.0, uExposure, uTone); float m = max(max(c.r, c.g), c.b), k = 0.9, x = max(m - k, 0.0);
-    float t = m <= k ? m : min(k + x / sqrt(1.0 + x * x / 0.0225), 1.0); return mix(c, c * (t / max(m, 1e-4)), uTone); }
+    float t = m <= k ? m : min(k + x / sqrt(1.0 + x * x / 0.0225), 1.0); vec3 o = c * (t / max(m, 1e-4));
+    o = mix(o, vec3(t), smoothstep(1.1, 3.2, m) * 0.55); return mix(c, o, uTone); }
+  // plan 26 D2: one grade per hour (main.js GRADE): lift / gamma / gain per channel, then a split tone (shadow tint, highlight tint)
+  uniform vec3 uLift; uniform vec3 uGamma; uniform vec3 uGain; uniform vec3 uSplitS; uniform vec3 uSplitH; uniform float uGradeOn;
+  vec3 grade(vec3 c){ vec3 g = max(c * uGain + uLift * (1.0 - c), 0.0); g = pow(g, 1.0 / uGamma);
+    float l = dot(g, vec3(0.2126, 0.7152, 0.0722)); g *= mix(uSplitS, uSplitH, smoothstep(0.15, 0.75, l)); return mix(c, g, uGradeOn); }
   // sine-free hash (Hoskins): sin() of large screen coords loses precision on GPUs and shows as blocky noise
   float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031 + uSeed * 0.0137); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -655,7 +662,7 @@ const compFrag = /* glsl */`
       F.rgb = max(F.rgb + uShaftCol * clamp(b, -0.12, 0.22) * F.a, F.rgb * 0.8);
     }
     if (uBloomK > 0.0) F.rgb += texture2D(tBloom, vUv).rgb * vec3(1.0, 0.62, 0.45) * uBloomK;   // film: red spreads furthest
-    F.rgb = tone(F.rgb);
+    F.rgb = tone(grade(F.rgb));   // the grade first, so its gain never pushes past the shoulder
     float K = texture2D(tInk, vUv + wob * 0.6).r;
     float mott = vnoise(g / 7.0) * 0.6 + vnoise(g / 31.0) * 0.4;   // fine tooth + soft ink coverage
     float speck = step(0.985, hash(g));
@@ -704,12 +711,12 @@ const shaftFrag = /* glsl */`
   }`;
 
 // plan 13 step 5: bloom. Down a 5-level chain (half to 1/32 size): the first step keeps only what is brighter than the
-// paper (over 0.9 on the brightest channel after exposure, soft knee 0.75-1.05) and weighs each tap by 1/(1+luma) so one hot pixel
+// paper (plan 26 D2: over 1.1 on the brightest channel after exposure, soft knee 0.95-1.25, so lit walls and sky never glow: lamps and signs do) and weighs each tap by 1/(1+luma) so one hot pixel
 // cannot flash (Karis); the way back up adds each level into the next bigger one through a 3x3 tent.
 const bloomDown = /* glsl */`
   uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst; uniform float uExp; varying vec2 vUv;
   vec3 pick(vec2 uv){ vec3 c = texture2D(tSrc, uv).rgb;
-    if (uFirst > 0.5) { c *= uExp; float m = max(max(c.r, c.g), c.b), k = clamp(m - 0.75, 0.0, 0.3); k = k * k / 0.6; c *= max(k, m - 0.9) / max(m, 1e-4); c /= 1.0 + dot(c, vec3(0.3, 0.59, 0.11)); }
+    if (uFirst > 0.5) { c *= uExp; float m = max(max(c.r, c.g), c.b), k = clamp(m - 0.95, 0.0, 0.3); k = k * k / 0.6; c *= max(k, m - 1.1) / max(m, 1e-4); c /= 1.0 + dot(c, vec3(0.3, 0.59, 0.11)); }
     return c; }
   void main(){ vec2 d = uTexel; gl_FragColor = vec4((pick(vUv + vec2(-d.x, -d.y)) + pick(vUv + vec2(d.x, -d.y)) + pick(vUv + vec2(-d.x, d.y)) + pick(vUv + d)) * 0.25, 1.0); }`;
 const bloomUp = /* glsl */`
@@ -780,6 +787,8 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       uCoverage: { value: 0.07 }, uGrain: { value: 1 }, uPaint: { value: 0 }, uExposure: { value: 1 }, uTone: { value: 0 }, uInkOn: { value: 1 },
       tShaft: { value: rtS.texture }, uShaftK: { value: 0 }, uShaftCol: shared.uAirSun,
       tBloom: { value: rtB[0].texture }, uBloomK: { value: 0 },
+      uLift: { value: new THREE.Vector3() }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
+      uSplitS: { value: new THREE.Vector3(1, 1, 1) }, uSplitH: { value: new THREE.Vector3(1, 1, 1) }, uGradeOn: { value: 0 },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,

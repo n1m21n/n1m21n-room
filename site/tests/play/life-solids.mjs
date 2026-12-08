@@ -25,6 +25,13 @@ run(async () => {
         const d = Rd.w / 2 + 1.2; out.push({ k, kind: Rd.kind, x: (ax + bx) / 2 - tz * d, z: (az + bz) / 2 + tx * d });
       }
     }
+    // plan 26 (owner, 2026-12-08: a walker through the bus stop at the junction): the first through junction of two drivable
+    // roads nearest the spawn, standing on its corner walk, where bus stops, signs and crossing walks meet
+    let jb = null;
+    T.roads.forEach((Rd, k) => { if (['gali', 'lane'].includes(Rd.kind)) return; for (const q of T.junctions(k)) { if (q.end !== 0) continue;
+      const c = Rd.cum || []; let m = 1; while (m < Rd.pts.length - 1 && c[m] < q.s) m++; const [ax, az] = Rd.pts[m - 1], [bx, bz] = Rd.pts[m], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.max(0, Math.min(1, (q.s - (c[m - 1] || 0)) / L));
+      const x = ax + (bx - ax) * t, z = az + (bz - az) * t, d = Math.hypot(x - h.x, z - h.z); if (!jb || d < jb.d) jb = { d, x, z, tx: (bx - ax) / L, tz: (bz - az) / L, w: Rd.w, k, kind: Rd.kind }; } });
+    if (jb) out.push({ k: jb.k, kind: jb.kind + ' junction', x: jb.x - jb.tx * 14 - jb.tz * (jb.w / 2 + 1.2), z: jb.z - jb.tz * 14 + jb.tx * (jb.w / 2 + 1.2) });
     return out;
   }, NS);
   R.expect(spots.length >= Math.min(NS, 3), 'spots', `${spots.length} road spots`);
@@ -46,8 +53,8 @@ run(async () => {
         if (ins) return `box ${key}#${k}${S.names?.[k] ? ' ' + S.names[k] : ''} y${(b[o + 1] - b[o + 13]).toFixed(2)}..${(b[o + 1] + b[o + 13]).toFixed(2)} ${(2 * b[o + 12]).toFixed(2)}x${(2 * b[o + 14]).toFixed(2)}`; } return 'box ?'; };
       const solid = (x, z, y0, y1, r) => S3.pushFlat(x, z, y0, y1, r, tmp) ? which(x, z, y0, y1, r) : (q => q ? `rect ${q.o ? 'parked car' : 'street'} ${q.slice(0, 4).map(v => v.toFixed(1)).join(',')}` : null)(inRect(x, z, r));
       const cars = new Map(), walk = new Map();
-      for (let t = 0; t < SECS * 2; t++) {
-        W.step(15, 1 / 30, false);
+      for (let t = 0; t < SECS * 6; t++) {               // every 5 frames: a walker moves under 25 cm between looks, so a thin board is not stepped over
+        W.step(5, 1 / 30, false);
         const carSet = new Set(L.cars());
         for (const m of carSet) {
           const p = m.position; if (Math.hypot(p.x - h.x, p.z - h.z) > 50) continue;
@@ -65,7 +72,7 @@ run(async () => {
           const q = n.g, p = q.position; if (!q.visible || Math.hypot(p.x - h.x, p.z - h.z) > 50) continue;
           const id = q.uuid; if (!walk.has(id)) walk.set(id, null);
           if (walk.get(id)) continue;
-          const g = W.groundAt(p.x, p.z), what = solid(p.x, p.z, g + 0.45, g + 1.5, 0.12);
+          const g = W.groundAt(p.x, p.z), what = solid(p.x, p.z, g + 0.45, g + 1.5, 0.16);   // a body's half width at the hips
           if (what) walk.set(id, { what, x: p.x, z: p.z, t, state: n.state, kind: n.kind, held: +n.held.toFixed(1), walkBoxes: n.walk, lp: n.lp?.map(v => +v.toFixed(2)), L: n.L, near: n.near && Object.fromEntries(Object.entries(n.near).map(([k, v]) => [k, +v.toFixed(2)])) });
         }
       }

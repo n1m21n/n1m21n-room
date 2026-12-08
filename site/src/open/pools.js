@@ -8,7 +8,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const POOL = {
-  sodium: { col: '#FFC28A', k: 1.5, r: 7 },       // k: the ground's own colour is lit to (1 + k) times at the centre
+  sodium: { col: '#FFDDAA', k: 1.1, r: 7 },     // plan 26 D2: was #FFC28A x 2.5, which turned dusk-tinted asphalt red       // k: the ground's own colour is lit to (1 + k) times at the centre
   led:    { col: '#FFEAD6', k: 1.2, r: 8 },
   canopy: { col: '#EAF4FF', k: 0.7, r: 5 },
   tube:   { col: '#E6F2FF', k: 0.8, r: 3.5 },

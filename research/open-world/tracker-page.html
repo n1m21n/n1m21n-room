@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>World progress tracker</title>
+<meta name="claude:search" content="A work tracker for an open-world game town: every planned item with its status (done, part, open, waiting on the owner, stale), the test that proves it and its source. Filter by status, search, and jump between sections. A ruled planning-office table on a stone ground with one big progress bar.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a planning office's wall sheet, plain and exact.
+   IDEA: the site board pinned by the door: one long bar of the whole job, then ruled schedules.
+   PICTURE: the stacked bar of every item by status, with the counts hung under it.
+   COLOUR and TYPE: stone, black ink, brick for what's open or waits on you; Schibsted Grotesk.
+   LAYOUT: board on top, filter row, section links, then one ruled table per section. */
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211e1b);--ink:light-dark(#14110f,#ece8e2);--dim:light-dark(#5f5a53,#a39d94);--rule:light-dark(#cfcac2,#36322d);--brick:light-dark(#c8371e,#e0553b);--part:light-dark(#e3a08f,#8a3b2c);--stale:light-dark(#b9b3aa,#5a554e);--done:light-dark(#14110f,#ece8e2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 10px;text-wrap:balance;font-weight:700}
+h2{font-size:22px;line-height:1.2;margin:0;font-weight:700}
+.meta{color:var(--dim);font-size:14px;margin:0}
+.now{background:var(--panel);border-left:4px solid var(--brick);padding:14px 16px;margin:20px 0 0;max-width:70ch}
+.board{margin-top:26px}
+.bar{display:flex;height:46px;border:1px solid var(--ink);background:var(--panel)}
+.bar i{display:block;height:100%}
+.legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:0;margin-top:0;border:1px solid var(--ink);border-top:0}
+.legend button{all:unset;cursor:pointer;padding:12px 14px;border-right:1px solid var(--rule);min-height:44px}
+.legend button:last-child{border-right:0}
+.legend button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.legend button:focus-visible,.chips a:focus-visible,input:focus-visible{outline:3px solid var(--brick);outline-offset:2px}
+.legend b{display:block;font-size:clamp(26px,4vw,36px);line-height:1;font-variant-numeric:tabular-nums}
+.legend span{font-size:14px}
+.sw{display:inline-block;width:11px;height:11px;margin-right:6px;vertical-align:0}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:22px}
+input[type=search]{font:inherit;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--ink);background:var(--panel);color:var(--ink);flex:1 1 260px;border-radius:0}
+.count{color:var(--dim);font-size:14px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding:14px 0 4px;margin-top:8px;scrollbar-width:thin}
+.chips a{flex:none;color:var(--ink);text-decoration:none;border:1px solid var(--rule);background:var(--panel);padding:8px 12px;font-size:14px;min-height:40px;display:flex;align-items:center;gap:8px}
+.chips a em{font-style:normal;color:var(--brick);font-weight:700;font-variant-numeric:tabular-nums}
+section{margin-top:34px;scroll-margin-top:16px}
+.sh{display:flex;justify-content:space-between;gap:12px;align-items:baseline;border-bottom:2px solid var(--ink);padding-bottom:8px;flex-wrap:wrap}
+.note{color:var(--dim);font-size:14px;margin:8px 0 0;max-width:80ch}
+.mini{display:flex;height:6px;width:160px;background:var(--panel);border:1px solid var(--rule)}
+.mini i{display:block;height:100%}
+table{width:100%;border-collapse:collapse;background:var(--panel);margin-top:12px;font-size:15px}
+th{text-align:left;font-size:13px;color:var(--dim);font-weight:500;padding:8px 10px;border-bottom:1px solid var(--ink)}
+td{padding:9px 10px;border-bottom:1px solid var(--rule);vertical-align:top}
+td.id{white-space:nowrap;font-weight:700;width:1%}
+td.st{white-space:nowrap;width:1%}
+td.gate,td.cite{color:var(--dim);font-size:13px}
+td.cite{overflow-wrap:anywhere;max-width:220px}
+.pill{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:500}
+.empty{color:var(--dim);padding:30px 0}
+footer{color:var(--dim);font-size:13px;margin-top:40px;border-top:1px solid var(--rule);padding-top:12px}
+@media(max-width:600px){table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--rule)}.stack td{display:flow-root;border:0;padding:3px 10px;padding-inline-start:6.5em;text-align:start;max-width:none;width:auto}.stack td::before{content:attr(data-l);float:inline-start;width:6em;margin-inline-start:-6em;color:var(--dim);font-weight:400;font-size:13px}.stack td:empty{display:none}.mini{width:90px}.legend{grid-template-columns:repeat(3,minmax(0,1fr))}.legend button{border-bottom:1px solid var(--rule)}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<main class="band">
+  <h1>What's built, what's missing</h1>
+  <p class="meta" id="meta">Loading the tracker…</p>
+  <p class="now" id="now"></p>
+  <div class="board">
+    <div class="bar" id="bar" role="img" aria-label="All items by status"></div>
+    <div class="legend" id="legend"></div>
+  </div>
+  <div class="tools">
+    <input type="search" id="q" placeholder="Search: dogs, boats, D11, rain…" aria-label="Search the tracker">
+    <span class="count" id="count"></span>
+  </div>
+  <nav class="chips" id="chips" aria-label="Sections"></nav>
+  <div id="list"></div>
+  <footer id="foot"></footer>
+</main>
+<script>
+{
+const D = /*DATA*/null;
+const ST = {
+  open:  { name: 'Open', col: 'transparent', bord: 'var(--ink)' },
+  part:  { name: 'Part', col: 'var(--part)' },
+  owner: { name: 'Waits on you', col: 'var(--brick)' },
+  stale: { name: 'Stale', col: 'var(--stale)' },
+  done:  { name: 'Done', col: 'var(--done)' },
+};
+const ORDER = ['done', 'part', 'owner', 'open', 'stale'];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const slug = t => t.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48) || 'section';
+const sw = k => `<i class="sw" style="background:${ST[k].col};${ST[k].bord ? 'border:1px solid ' + ST[k].bord : ''}"></i>`;
+const all = D.sections.flatMap(s => s.rows);
+const tally = rows => Object.fromEntries(ORDER.map(k => [k, rows.filter(r => r.status === k).length]));
+let pick = null; try { pick = localStorage.getItem('wp-status'); } catch (e) {}
+if (pick && !ST[pick] && pick !== 'missing') pick = null;
+pick ??= 'missing';
+
+document.getElementById('meta').textContent = `${all.length} items from ${D.sources} sources · swept ${D.swept} at ${D.head} · buildings ${D.kits.built} of ${D.kits.total}`;
+document.getElementById('now').textContent = D.now;
+const T = tally(all);
+document.getElementById('bar').innerHTML = ORDER.map(k => T[k] ? `<i title="${ST[k].name}: ${T[k]}" style="width:${T[k] / all.length * 100}%;background:${ST[k].col === 'transparent' ? 'var(--panel)' : ST[k].col};${k === 'open' ? 'background-image:repeating-linear-gradient(135deg,transparent 0 6px,var(--rule) 6px 7px)' : ''}"></i>` : '').join('');
+const missing = all.length - T.done;
+const btns = [['missing', 'Still missing', missing], ...['open', 'part', 'owner', 'stale', 'done'].map(k => [k, ST[k].name, T[k]]), ['all', 'Everything', all.length]];
+const legend = document.getElementById('legend');
+legend.innerHTML = btns.map(([k, n, c]) => `<button type="button" data-k="${k}" aria-pressed="false"><b>${c}</b><span>${ST[k] ? sw(k) : ''}${n}</span></button>`).join('');
+
+const q = document.getElementById('q');
+const show = r => {
+  if (pick === 'missing' && r.status === 'done') return false;
+  if (pick !== 'missing' && pick !== 'all' && r.status !== pick) return false;
+  const s = q.value.trim().toLowerCase();
+  return !s || [r.id, r.what, r.gate, r.commit, r.cite].join(' ').toLowerCase().includes(s);
+};
+function render() {
+  for (const b of legend.children) b.setAttribute('aria-pressed', String(b.dataset.k === pick));
+  const secs = D.sections.map(s => ({ ...s, id: slug(s.title), vis: s.rows.filter(show) })).filter(s => s.vis.length);
+  const n = secs.reduce((a, s) => a + s.vis.length, 0);
+  document.getElementById('count').textContent = `${n} shown`;
+  document.getElementById('chips').innerHTML = secs.map(s => `<a href="#${s.id}">${esc(s.title.split(' · ')[0])}<em>${s.vis.length}</em></a>`).join('');
+  document.getElementById('list').innerHTML = secs.length ? secs.map(s => {
+    const t = tally(s.rows);
+    return `<section id="${s.id}"><div class="sh"><h2>${esc(s.title)}</h2><span class="mini" title="${t.done} done of ${s.rows.length}">${ORDER.map(k => t[k] ? `<i style="width:${t[k] / s.rows.length * 100}%;background:${ST[k].col === 'transparent' ? 'transparent' : ST[k].col}"></i>` : '').join('')}</span></div>
+      <p class="note">${esc(s.note)}</p>
+      <table class="stack"><thead><tr><th>ID</th><th>What</th><th>Status</th><th>Test or block</th><th>Commit</th><th>Source</th></tr></thead><tbody>
+      ${s.vis.map(r => `<tr><td class="id">${esc(r.id)}</td><td>${esc(r.what)}</td><td class="st"><span class="pill">${sw(r.status)}${esc(ST[r.status]?.name || r.status)}</span></td><td class="gate">${esc(r.gate)}</td><td class="gate">${esc(r.commit)}</td><td class="cite">${esc(r.cite)}</td></tr>`).join('')}
+      </tbody></table></section>`;
+  }).join('') : '<p class="empty">Nothing matches. Clear the search or pick another status.</p>';
+}
+legend.addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pick = b.dataset.k; try { localStorage.setItem('wp-status', pick); } catch (er) {} render(); });
+q.addEventListener('input', render);
+document.getElementById('foot').textContent = 'Made from research/open-world/TRACKER.md by the sweep script; republished on each sweep. Status: done, part (some of it works), open (not started), waits on you (needs your yes or score), stale (its source is older than later work).';
+render();
+}
+</script>
+</body>
+</html>

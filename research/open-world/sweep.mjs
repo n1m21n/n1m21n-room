@@ -33,9 +33,9 @@ const R = (id, what, status, gate, commit, f, needle) => ({ id, what, status, ga
 // ---------------------------------------------------------------- plan 26 · look and life
 const P26 = `${OW}/26-look-and-life.md`;
 sec('Plan 26 · Look and life', 'The town feels like a place. Ranked gate-first; speed budget on every block. Audit: 26-world-audit.md (town 1.38).', [
-  R('D0', 'Speed budget: browser frame probe, laptop and phone, fix the top 3 costs', 'open', 'play/frames.mjs (not written)', '', P26, '| D0 |'),
-  R('D1', 'Settings (music, sfx, ambience, camera shake, quality) and a first minute with no tutorial', 'open', 'play/settings.mjs (not written)', '', P26, '| D1 |'),
-  R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour', 'open', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
+  R('D0', 'Speed budget: browser frame probe, laptop and phone, fix the top 3 costs (laptop passes; phone door, room and drive still over)', 'part', 'play/frames.mjs', '301aea1', P26, '| D0 |'),
+  R('D1', 'Settings (music, sfx, ambience, camera shake, quality) and a first minute with no tutorial', 'done', 'play/settings.mjs 6/0', '972bb26', P26, '| D1 |'),
+  R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour (built, gate 56/0; owner scores the sheet)', 'part', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
   R('D3', 'Surfaces and dressing: wear, street dressing, variety, pop-in; car looks finish (24 V2)', 'open', 'mat-scan, play/popin.mjs', '', P26, '| D3 |'),
   R('D4', 'Music and ambience: jukebox on the car radio, in shops and public places, low and light', 'open', 'play/music-places.mjs (not written)', '', P26, '| D4 |'),
   R('D5', 'Weather: rain you see, puddles, umbrellas, clouds, storms', 'open', 'play/states.mjs (not written)', '', P26, '| D5 |'),
@@ -280,6 +280,42 @@ for (const h of codeHits) {
 const todo = execSync(`grep -rnE "TODO|FIXME" site/src --include='*.js' | wc -l`, { cwd: ROOT }).toString().trim();
 sec('Code · later and stub notes', `No TODO or FIXME in site/src (${todo} found). These comments name work left for later.`, code);
 
+
+// ---------------------------------------------------------------- owner ask 2026-12-08: animals and transport, by where they live
+// Each row names its place in the town so it makes sense there: the river (26 m, ghats, dhobi ghat), the creek and jetty,
+// the sea and beach, the jungle hills, the market and streets. Small to very large. Today none of these is in the world.
+const LIFE = [
+  ['A1', 'Tiny: butterflies, dragonflies over the river, fireflies at night, ants on spilled sugar', 'D9 · near the hero only, cheap sprites'],
+  ['A2', 'Small birds: sparrows, mynahs, pigeons that lift off as he walks, crows on wires and bins', 'D9 · streets, market, rooftops'],
+  ['A3', 'Small ground life: squirrels on trees, geckos on lit walls at night, frogs at the ghat in rain, rats at the market bins', 'D9 + D5 rain'],
+  ['A4', 'Street dogs: sleep in shade, follow food, bark at night, move out of the road', 'D9 · every ward; play/animals.mjs'],
+  ['A5', 'Cats: on walls, shop counters and windows; run from dogs', 'D9 · lanes and shops'],
+  ['A6', 'Hens and roosters in yards; a rooster at dawn', 'D9 · edge wards, by the hour'],
+  ['A7', 'Monkeys (macaques) on roofs and wires, steal food from stalls', 'D9 · jungle edge and temples'],
+  ['A8', 'Water birds: ducks on the river and tanks, egrets on the banks and behind cattle, a kingfisher at the jetty, gulls at the sea', 'D9 + D11'],
+  ['A9', 'Birds in the sky: black kites circling, crows at dusk, a flock crossing the sun', 'D9 · sky, by the hour'],
+  ['A10', 'Fish you can see: jumping in the river, in the fishing boats, on the market slab', 'D11 + gap-fish'],
+  ['A11', 'Shore life: crabs on the sand, a turtle at the creek, dolphins far out at sea (rare)', 'D11 · beach and creek'],
+  ['A12', 'Large: goats on the verge, cows lying in the road (cars slow and go round), pigs by the drain', 'D9 · traffic must treat them as bodies'],
+  ['A13', 'Very large: buffaloes wallowing in the river at noon, a bullock pulling a cart', 'D9 + D11'],
+  ['A14', 'Very large and rare: a temple elephant on festival days only', 'D8 festivals · owner yes'],
+  ['A15', 'Jungle: deer, peacocks, wild boar seen from the hill road; never in the town', 'D9 · jungle band'],
+  ['L1', 'Auto-rickshaws: the town\'s main taxi; stands at the market and bus stand', 'D10 · traffic mix'],
+  ['L2', 'Service on land: police jeep on patrol, ambulance with siren to the clinic, fire engine from the fire station', 'D8 + D10 · each from its building, on a call'],
+  ['L3', 'Work trucks: lorries on the highway, tempo loads at the market, water tanker, garbage truck at dawn, LPG truck', 'D10 · by the hour and place'],
+  ['L4', 'Buses: town bus on its route with stops, school bus at 8 and 2, long-distance bus at the stand', 'D10 · bus stops exist today'],
+  ['L5', 'Slow road life: tractors with trailers, bullock carts, handcarts, cycle-rickshaws, delivery cycles', 'D10 · edge wards and market'],
+  ['L6', 'Trains: track, crossing gates, platform, trains on a timetable', 'D14'],
+  ['W1', 'River: country boats and rowboats, a fishing boat with a net, a small ferry across at the ghat', 'D11 · boats move on the water, he can ride the ferry'],
+  ['W2', 'Creek and jetty: fishing trawlers moored and leaving at dawn, a boatyard with a hull on blocks', 'D11 · boats today are beach dressing only'],
+  ['W3', 'Sea: fishing fleet on the horizon at dawn, a cargo ship far out, a coast guard boat', 'D11 · far, silhouettes'],
+  ['W4', 'He can row or take a boat on the river (enter, steer, leave at a ghat)', 'D11 · owner yes'],
+  ['S1', 'Air: an airliner high over with a contrail, a small plane, a helicopter for an emergency (rare)', 'D10 · sky, no airport in town'],
+  ['S2', 'Air play: kites from rooftops, more on a festival day; balloons at the mela', 'D12 + gap-kites'],
+];
+sec('Animals and transport · owner ask 2026-12-08', 'Land, water and air, very small to very large, each placed where it makes sense in a river and coast town. Today the world has cars, taxis, vans, scooters, motorbikes, bicycles, a few buses and trucks; no animals, no moving boats, nothing in the air. The block in Gate says who builds it.',
+  LIFE.map(([id, what, gate]) => ({ id, what, status: 'open', gate, commit: '', cite: 'owner ask 2026-12-08' })));
+
 // ---------------------------------------------------------------- gaps: open-world features no source names
 const GAP = [
   ['gap-kites', 'Kites from rooftops (a town sky full of them on a festival day)', '0 docs mention kites'],
@@ -295,6 +331,7 @@ sec('Gaps · open-world features no source names', `Checked ${today} against GTA
   GAP.map(([id, what, why]) => ({ id, what, status: 'owner', gate: why, commit: '', cite: 'gaps (this sweep)' })));
 
 // ---------------------------------------------------------------- write TRACKER.md
+const NOW = `plan 26 D2 light and grade (sun, clouds, one grade per hour) is built and waits on the owner's Look score; walkers no longer stand inside walls or posts, and the hero fix is next. Next: D3 surfaces, then animals (D9) and transport (D10, D11, D14) by the list below.`;
 const all = sections.flatMap(s => s.rows);
 const count = st => all.filter(r => r.status === st).length;
 const esc = s => String(s).replace(/\|/g, '/');
@@ -304,7 +341,7 @@ The single source for what is built, what is open and what waits on the owner. G
 
 **${all.length} items from ${sources.size} sources, last swept ${today} at ${head}.** ${count('done')} done · ${count('part')} part · ${count('open')} open · ${count('owner')} waiting on the owner · ${count('stale')} stale (re-check in the audit).
 
-Now: the world audit is done (town 1.38, 0 parts pass) and plan 26 is written. Next: D0 speed budget, then D1 settings.
+Now: ${NOW}
 
 Status: ✅ done · 🟡 part · ⬜ open · 🔶 waits on the owner · ❔ stale (the source's status is older than later work).
 
@@ -322,6 +359,17 @@ for (const s of sections) {
 }
 md += `## Sources swept\n\n${[...sources].sort().map(s => '- `' + s.replace(/^memory\//, '~/.claude/…/memory/') + '`').join('\n')}\n\nAlso read for the sweep (no open rows of their own, or fully carried above): 00-PLAN, 01–05, 07, 14–18, objects/, design/, wave1/, wave2/, research/R1–R5, sound-list, NEXT_SESSION.md.\n`;
 fs.writeFileSync(path.join(ROOT, OW, 'TRACKER.md'), md);
+
+// ---------------------------------------------------------------- the owner's full tracker page (private artifact; build-cache, never committed)
+{
+  const data = { swept: today, head, now: NOW, sources: sources.size,
+    kits: { built: kits.reduce((s, k) => s + k.built, 0) + 1, total },
+    sections: sections.map(s => ({ title: s.title, note: s.note, rows: s.rows.map(r => ({ id: r.id, what: r.what, status: r.status, gate: r.gate, commit: r.commit, cite: r.cite })) })) };
+  const tpl = fs.readFileSync(path.join(ROOT, OW, 'tracker-page.html'), 'utf8');
+  const json = JSON.stringify(data).replace(/</g, '\\u003c');
+  fs.mkdirSync(path.join(ROOT, 'site/build-cache/tracker'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'site/build-cache/tracker/index.html'), tpl.replace('/*DATA*/null', json));
+}
 
 // ---------------------------------------------------------------- the public page (no private or unreleased detail: names, counts, bars)
 const planBar = (name, rows) => { const d = rows.filter(r => r.status === 'done').length, p = rows.filter(r => r.status === 'part').length; return { name, done: d + p / 2, total: rows.length }; };

@@ -27,7 +27,8 @@ async function people(page, R, spot, out) {
       for (const b0 of cands) {
         const g = b0.n.p.g, f = [Math.sin(g.rotation.y), Math.cos(g.rotation.y)], sx = g.position.x + f[0] * 3, sz = g.position.z + f[1] * 3;
         if (b0.n.bump) continue;
-        W.teleport(sx, sz); W.keys.clear(); W.step(1, 1 / 30, false);
+        W.teleport(sx, sz); if (!W.bodyFreeHere()) continue;      // a start inside a stall or a post: the next walker
+        W.keys.clear(); W.step(1, 1 / 30, false);
         H.yaw = Math.atan2(-f[0], -f[1]); W.cam.yaw = H.yaw + Math.PI; W.keys.add('KeyW'); W.step(8, 1 / 30, false); W.keys.clear();
         if (Math.hypot(H.pos.x - sx, H.pos.z - sz) < 0.3) continue;
         W.teleport(g.position.x + f[0] * 3, g.position.z + f[1] * 3); W.step(1, 1 / 30, false);
@@ -263,7 +264,7 @@ async function props(page, R, out) {
 }
 
 run(async () => {
-  const { page, out, R, done } = await boot('contact');
+  const { page, out, R, done } = await boot('contact', { query: arg('q') ? '&' + arg('q') : '' });
   // a town road near the spawn with traffic on it
   const spot = await page.evaluate(() => {
     const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z);

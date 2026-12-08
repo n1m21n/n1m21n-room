@@ -9,7 +9,21 @@ import { boot, settle, PLAY_OUT } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const TAG = arg('tag') || 'base', ONLY = (arg('spots') || '').split(',').filter(Boolean);
-const HOURS = (arg('hours') || '11,21').split(',').map(Number), NAME = h => (h >= 6 && h < 18.5 ? 'day' : 'night');
+// plan 26 D2: five hours by default (dawn, noon, golden, dusk, night); --hours=11,21 gives the old day / night pair
+const HOURS = (arg('hours') || '6.5,12,17,18.8,22').split(',').map(Number);
+const NAME = h => HOURS.length === 2 ? (h >= 6 && h < 18.5 ? 'day' : 'night') : h < 8 ? 'dawn' : h < 16 ? 'noon' : h < 18.4 ? 'golden' : h < 20 ? 'dusk' : 'night';
+// D2 histogram limits: no crushed blacks (luma <= 3/255), no blown highlights (luma >= 250/255, where detail is gone), night still
+// readable. chan (any channel at 254+) is reported, not judged: a lamp on a yellow kerb rightly peaks its red
+const LIM = { crushed: 0.04, clipped: 0.015, nightMean: 0.06 };
+const histOf = (page, buf) => page.evaluate(async b64 => {
+  const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+  const bm = await createImageBitmap(new Blob([u], { type: 'image/png' }));
+  const cv = new OffscreenCanvas(bm.width, bm.height), g = cv.getContext('2d'); g.drawImage(bm, 0, 0);
+  const d = g.getImageData(0, 0, bm.width, bm.height).data; let n = 0, crushed = 0, clipped = 0, chan = 0, sum = 0; const bins = new Array(8).fill(0);
+  for (let i = 0; i < d.length; i += 16) { const R = d[i], G = d[i + 1], B = d[i + 2], l = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
+    n++; sum += l; bins[Math.min(7, l * 8 | 0)]++; if (l <= 3 / 255) crushed++; if (l >= 250 / 255) clipped++; if (Math.max(R, G, B) >= 254) chan++; }
+  return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)) };
+}, Buffer.from(buf).toString('base64'));
 
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
@@ -19,7 +33,7 @@ const SPOTS = [
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
   { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
-  { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [11] },   // shut after 17: no night shot inside
+  { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [12] },   // shut after 17: no night shot inside
   { id: 'corridor', how: 'inside', fac: 'hospital', hall: true },    // the ground-floor corridor, from its end, looking down it
   { id: 'river', how: 'river' },
   { id: 'edge', how: 'edge' },
@@ -93,7 +107,9 @@ run(async () => {
       }
       if (S.how === 'edge') {                 // on the spiral's outer end, looking back at the town, camera high
         const r = P.spiral.R_OUT + 40, a = -0.6, x = Math.cos(a) * r, z = Math.sin(a) * r + dz, n = near(x, z, ['gali']);
-        return { x: n.x, z: n.z, yaw: yawTo(n.x, n.z, 0, dz), want: 26, pitch: 0.38, what: 'town edge' };
+        // on the walk beside the road, not its centre line (the median hedge; owner 12-08)
+        const off = n.w / 2 + 1.5, ex = n.x - n.tz * off, ez = n.z + n.tx * off;
+        return { x: ex, z: ez, yaw: yawTo(ex, ez, 0, dz), want: 26, pitch: 0.38, what: 'town edge' };
       }
       return null;
     }, S);
@@ -127,11 +143,25 @@ run(async () => {
     } else {
       await page.evaluate(a => { const W = window.world; W.teleport(a.x, a.z, a.yaw); W.cam.want = a.want; W.cam.pitch = a.pitch; }, at);
       await settle(page, 600);
+      // owner 12-08: a still with the lens pulled into a stall or a wall shows nothing. Like a player would, turn until the
+      // camera has room (at least 70% of its distance), keeping the planned look when it already does
+      const turn = await page.evaluate(a => { const W = window.world, H = W.H, c = W.camera.position; let best = null;
+        for (const d of [0, 0.5, -0.5, 1, -1, 1.6, -1.6, Math.PI]) { W.cam.yaw = a.yaw + d; W.step(40, 1 / 30, false);
+          const r = Math.hypot(c.x - H.pos.x, c.z - H.pos.z); if (!best || r > best.r + 0.05) best = { d, r }; if (r >= a.want * 0.7) break; }
+        W.cam.yaw = a.yaw + best.d; W.step(40, 1 / 30, false); return { d: +best.d.toFixed(2), r: +best.r.toFixed(1) }; }, at);
+      if (turn.r < at.want * 0.5) R.fail(`${S.id}:lens`, `camera has only ${turn.r} m of its ${at.want} m`); else R.ok(`${S.id}:lens`, `camera ${turn.r} m back, turned ${turn.d}`);
     }
+    // owner 12-08: he never stands inside a thing in a still (a hedge, a post, a wall)
+    const body = await page.evaluate(() => { const W = window.world; return { free: W.bodyFreeHere(), at: [W.H.pos.x, W.H.pos.z].map(v => +v.toFixed(1)) }; });
+    if (body.free) R.ok(`${S.id}:body`, `he stands clear at ${body.at}`); else R.fail(`${S.id}:body`, `he is inside a solid at ${body.at}`);
     for (const hr of (S.hours || HOURS).filter(h => HOURS.includes(h))) {
       await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
       const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
-      await page.screenshot({ path: `${out}/${file}` });
+      const buf = await page.screenshot({ path: `${out}/${file}` }), H = await histOf(page, buf);
+      report.spots[S.id]['hist_' + NAME(hr)] = H;
+      const bad = [H.crushed > LIM.crushed && `crushed ${(H.crushed * 100).toFixed(1)}%`, H.clipped > LIM.clipped && `blown ${(H.clipped * 100).toFixed(1)}%`,
+        NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`].filter(Boolean);
+      if (bad.length) R.fail(`${S.id}@${NAME(hr)}`, bad.join(', ') + ` (mean ${H.mean})`); else R.ok(`${S.id}@${NAME(hr)}`, `mean ${H.mean}, crushed ${(H.crushed * 100).toFixed(1)}%, blown ${(H.clipped * 100).toFixed(1)}%, chan ${(H.chan * 100).toFixed(1)}%`);
       report.spots[S.id].shots.push(file); report.spots[S.id]['lamps_' + NAME(hr)] = await page.evaluate(() => window.world.stats().lamps);
     }
     R.ok(S.id, at.what || S.fac);

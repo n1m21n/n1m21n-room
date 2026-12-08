@@ -137,10 +137,14 @@ const thoughts = new Map();                                         // pid -> { 
 // ------------------------------------------------------------------------------------------------ sky + day
 const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.ShaderMaterial({
   side: THREE.BackSide, depthWrite: false,
-  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#FFE9A8') }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) } },
+  uniforms: { uTop: { value: new THREE.Color() }, uHor: { value: new THREE.Color() }, uSun: { value: new THREE.Vector3() }, uSunCol: { value: new THREE.Color('#FFE9A8') }, uNight: { value: 0 }, uMoon: { value: new THREE.Vector3(0, -1, 0) },
+    uTime: shared.uTime, uCloud: { value: new THREE.Vector4(0.45, 0, 0, 0) } },   // plan 26 D2: clouds (x cover, y gloom, zw drift in sky units)
   vertexShader: 'varying vec3 vD; void main(){ vD = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position.z = gl_Position.w; }',
   fragmentShader: `uniform vec3 uTop, uHor, uSun, uSunCol, uMoon; uniform float uNight; varying vec3 vD;
     float h(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)))*43758.5453); }
+    uniform float uTime; uniform vec4 uCloud;
+    float vn(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+      return mix(mix(h(i), h(i + vec2(1.0, 0.0)), f.x), mix(h(i + vec2(0.0, 1.0)), h(i + vec2(1.0)), f.x), f.y); }
     void main(){ float y = clamp(vD.y, 0.0, 1.0); vec3 c = mix(uHor, uTop, smoothstep(0.0, 0.55, y));
       float s = dot(vD, normalize(uSun)); c = mix(c, uSunCol, smoothstep(0.9975, 0.9985, s) * (1.0 - uNight));       // the sun: a flat disc
       c += uSunCol * (pow(max(s, 0.0), 24.0) * 0.35 + pow(max(s, 0.0), 6.0) * 0.12) * (1.0 - uNight);                // its glow, wide and warm near the horizon
@@ -149,10 +153,22 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
       vec3 mn = normalize(q + m * sqrt(max(1.0 - qq, 0.0)));
       vec3 mc = mix(c * 1.25 + vec3(0.02, 0.02, 0.04), vec3(0.96, 0.95, 0.9), smoothstep(-0.06, 0.06, dot(mn, normalize(uSun))));
       c = mix(c, mc, (1.0 - smoothstep(0.85, 1.0, qq)) * step(0.0, dot(vD, m)) * uNight);
-      vec2 g = floor(vD.xz / (vD.y + 0.3) * 90.0); c += step(0.997, h(g)) * uNight * smoothstep(0.1, 0.4, y) * 0.8;  // stars
+      vec2 g = floor(vD.xz / (vD.y + 0.3) * 90.0); float star = step(0.997, h(g)) * uNight * smoothstep(0.1, 0.4, y) * 0.8;  // stars
+      // plan 26 D2: a layer of cumulus on a flat ceiling, drifting with the wind: lit on the sun's side, grey-blue underneath,
+      // dim and bluish after dark; thinned toward the horizon so the haze line stays clean
+      if (vD.y > 0.0) { vec2 p = vD.xz / (vD.y + 0.12) * 1.6 + uCloud.zw;
+        float n = vn(p) * 0.55 + vn(p * 2.1 + 3.7) * 0.28 + vn(p * 4.3 - 1.3) * 0.17;
+        float cov = 1.0 - uCloud.x, d = smoothstep(cov, cov + 0.22, n) * smoothstep(0.02, 0.18, vD.y);
+        float lit = 0.55 + 0.45 * max(dot(vD, normalize(uSun)), 0.0), body = smoothstep(cov, cov + 0.4, n);
+        vec3 cc = mix(uHor * 1.04, uSunCol * 0.96, 0.35 * lit * (1.0 - uNight)) * (1.0 - 0.18 * body);
+        cc = mix(cc, mix(uHor, vec3(0.62, 0.66, 0.72), 0.6), uCloud.y * 0.5);
+        cc = mix(cc, uTop * 1.6 + vec3(0.02, 0.025, 0.04), smoothstep(0.55, 1.0, uNight));
+        c = mix(c, min(cc, vec3(0.97)), d * 0.85); star *= 1.0 - d; }
+      c += star;
       gl_FragColor = vec4(c, 1.0); }`,
 }));
-sky.frustumCulled = false; sky.renderOrder = -1; sky.layers.set(NOCAST_LAYER); scene.add(sky);
+sky.frustumCulled = false; sky.renderOrder = 1e5;   // D2: drawn after every opaque thing (it sits on the far plane), so its clouds shade only the pixels that show sky
+ sky.layers.set(NOCAST_LAYER); scene.add(sky);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#CFC8B8' }));
 ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
 const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
@@ -170,6 +186,27 @@ const SKY = [  // hour -> [top, horizon]
   [0, C('#060B1A'), C('#16213A')], [5, C('#141E44'), C('#5A5FA8')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
   [10, C('#6FA9E6'), C('#D6E6F2')], [14, C('#6AA5E4'), C('#D9E7F0')],
   [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#1C2452'), C('#B0567E')], [21, C('#060B1A'), C('#16213A')], [24, C('#060B1A'), C('#16213A')]];
+// plan 26 D2: one grade per hour, eased between: [hour, lift, gamma, gain, shadow tint, highlight tint] (look.js grade()).
+// Gentle: the owner's gloomy mornings and dusk stay; this only warms the highlights at the low sun and cools the shadows after it
+const V3 = (x, y, z) => new THREE.Vector3(x, y, z), ONE = V3(1, 1, 1);
+const GRADE = [
+  [0, V3(0.004, 0.008, 0.028), V3(1, 1, 1.04), V3(0.96, 0.98, 1.04), V3(0.96, 0.98, 1.06), V3(1.02, 1, 0.97)],      // night: blue shadows, warm lamps
+  [5.5, V3(0.008, 0.008, 0.026), V3(1, 1, 1.03), V3(0.98, 0.98, 1.02), V3(0.97, 0.98, 1.05), V3(1.02, 1, 0.98)],
+  [7, V3(0.01, 0.01, 0.02), V3(1, 1, 1.02), V3(1.01, 1, 1), V3(0.98, 0.99, 1.03), V3(1.03, 1.01, 0.97)],              // dawn: cool, a pink top
+  [10, V3(0, 0, 0.004), ONE, V3(1.01, 1, 0.99), V3(0.99, 1, 1.01), V3(1.01, 1, 0.99)],
+  [14, V3(0, 0, 0.004), ONE, V3(1.01, 1, 0.99), V3(0.99, 1, 1.01), V3(1.01, 1, 0.99)],                               // noon: neutral, a touch of sun
+  [17, V3(0.004, 0.002, 0.012), V3(1.02, 1, 0.98), V3(1.05, 1.0, 0.92), V3(0.97, 0.99, 1.04), V3(1.05, 1.0, 0.93)],    // golden: warm tops, cool shadows
+  [18.6, V3(0.012, 0.004, 0.024), V3(1.01, 0.99, 1), V3(1.03, 0.96, 0.95), V3(0.96, 0.96, 1.06), V3(1.05, 0.98, 0.95)], // dusk: mauve lift
+  [20, V3(0.006, 0.008, 0.028), V3(1, 1, 1.04), V3(0.96, 0.98, 1.04), V3(0.96, 0.98, 1.06), V3(1.02, 1, 0.97)],
+  [24, V3(0.004, 0.008, 0.028), V3(1, 1, 1.04), V3(0.96, 0.98, 1.04), V3(0.96, 0.98, 1.06), V3(1.02, 1, 0.97)]];
+const GRADE_ON = Q.has('nograde') ? 0 : 1;
+function setGrade(u) {
+  let a = GRADE[0], b = GRADE[1];
+  for (let k = 0; k < GRADE.length - 1; k++) if (hour >= GRADE[k][0] && hour <= GRADE[k + 1][0]) { a = GRADE[k]; b = GRADE[k + 1]; break; }
+  const t = THREE.MathUtils.smoothstep((hour - a[0]) / Math.max(0.001, b[0] - a[0]), 0, 1);
+  u.uLift.value.lerpVectors(a[1], b[1], t); u.uGamma.value.lerpVectors(a[2], b[2], t); u.uGain.value.lerpVectors(a[3], b[3], t);
+  u.uSplitS.value.lerpVectors(a[4], b[4], t); u.uSplitH.value.lerpVectors(a[5], b[5], t); u.uGradeOn.value = GRADE_ON;
+}
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
 let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 mountUse({ year: TOWN.year });   // S2+S3: use points, queues, tills (open/use.js); the open-world counters come with wave 2
@@ -232,11 +269,15 @@ function setSky() {
   shared.uAir.value.set(AIR_ON * (0.0032 + 0.0026 * low + 0.0012 * night), AIR_ON * (0.004 + 0.06 * dawn * (1 + 0.8 * gloom) + 0.014 * dusk * (1 + 3 * gloom)), 0.32, shared.uAir.value.w);
   shared.uAirSun.value.copy(sky.material.uniforms.uSunCol.value).multiplyScalar(1 - night / 0.72);
   ground.material.color.set('#CFC8B8').lerp(hor, 0.25).multiplyScalar(1 - night * 0.6);
+  setGrade(comp.mat.uniforms);
+  // clouds: the day's cover from its seed (some days near clear, some heavy), heavier in the gloom; drift with the wind
+  const cu = sky.material.uniforms.uCloud.value, dh = Math.sin(day * 12.9898) * 43758.5453 % 1;
+  cu.x = CLOUDS * Math.min(0.75, 0.3 + 0.35 * Math.abs(dh) + 0.2 * gloom); cu.y = gloom;
   return night;
 }
 shared.uReal.value = 1;   // Block M: materials act on light (look.js)
 // plan 13 air (look.js air()) does the near layers; the far wall only hides the edge of the built ring. ?noair: the old haze
-const AIR_ON = Q.has('noair') ? 0 : 1;
+const AIR_ON = Q.has('noair') ? 0 : 1, CLOUDS = Q.has('noclouds') ? 0 : 1;
 shared.uAirKeep.value = Q.has('nokeep') ? 0 : 0.4;   // far things keep a faint shape through the haze (look.js air)
 // plan 13 step 3: contact-hardening sun shadows; the sun's spread is drawn wider than the real 0.5 deg (haze and sky soften it). ?nopcss: the old filter
 const SUN_SPREAD = Q.has('pcss') ? 0.04 : 0;   // owner pick 2026-12-06: the old filter; ?pcss turns contact hardening back on
@@ -1568,7 +1609,13 @@ function walkStep(dt) {
   const vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
   H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
-  // sub-steps of at most 15 cm, so a run never tunnels through a thin wall (world/economy)
+  // after a teleport the parts round him stream in over a few frames: if he lands in one (a hedge, a post, a wall), he
+  // moves to the nearest spot his body fits, rings of 25 cm out to 6 m (owner 12-08: never stand inside a thing)
+  if (H.unstick > 0) { H.unstick -= dt;
+    if (!moving && !inside && !ride && !H.sit && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) unstick: for (let r = 0.25; r <= 6; r += 0.25) for (let a = 0, n = Math.ceil(r * 8); a < n; a++) {
+      const x = H.pos.x + Math.cos(a / n * 6.283) * r, z = H.pos.z + Math.sin(a / n * 6.283) * r, y = groundAt(WORLD, x, z);
+      if (Math.abs(y - H.pos.y) < BODY.STEP_UP && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.24, solidsNear(x, z))) { H.pos.set(x, y, z); cam.target.set(x, y + 1.4, z); break unstick; }
+    } }
   const stepDist = H.speed * dt, nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
   const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
   // each sub-step against the 2D solids and the box world; a step that leaves him in something (two boxes pushing
@@ -2079,7 +2126,8 @@ function frame() {
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside);
   mk('wet');
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
-  if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
+  if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }
+  if (!world.calm) { const cu = sky.material.uniforms.uCloud.value, v = dt * (0.006 + 0.014 * WIND.s); cu.z -= WIND.dir[0] * v; cu.w -= WIND.dir[1] * v; }   // D2: clouds drift with the wind   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : FALL ? fallStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
   mk('move');
   if (ride?.throw) throwOff(ride.throw);                 // plan 25 C6: off at a hit or a crash on two wheels
@@ -2245,7 +2293,7 @@ const world = window.world = {
   get user() { return USER; }, useGap: () => USER?.gap(),
   boneOf: n => man?.bones?.[n], bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
-  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
+  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },

@@ -7,7 +7,7 @@
 //
 //   ground  the surface, gutters, tyre tracks, patches and paint (no collision: groundAt is the ground)
 //   solid   the median's kerbs and fill (he steps up onto it; cars keep to their lanes either side)
-//   plants  the median's hedge, as parts (foliage: walked through)
+//   plants  the median's hedge, as parts (baked solid: he goes round it or through its gaps)
 //   lamps   [{ u, v }] the median's double-arm lamp posts (two lamps back to back)
 // A piece in a junction (inJ) gets surface only: no paint, no median. The piece before a junction (approach = +1 the
 // junction is ahead, -1 behind) gets a zebra, a stop line on the half driving in, and its walk's kerb dropped.
