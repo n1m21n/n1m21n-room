@@ -199,4 +199,15 @@ act is built until an agent needs one (plan 30 rule: need > system).
 
 ## 12. Next steps
 - T2b done (above): market and square built, no line-up, stopped after two rounds.
-- T3 done. Next: T4, crowded (plan 30 step 3): departure times learned from felt delay; light@2-4 and M6.
+- T3 done. Next: T4, crowded (plan 30 step 3). Handover, 2026-12-08 (nothing of T4 written yet):
+  1. `open/agents/crowded.js`: Vickrey's bottleneck played day to day. Each commuter picks a departure slot by
+     softmax over expected cost = felt delay + early/late schedule cost (Small 1982 weights, a calibration row),
+     learning each slot's delay only from their own trips (L4, L6). Capacity is saturation flow (~1800 PCU/h a lane,
+     HCM, already `SAT` in tests/lab/watch.mjs). Lab M6: raise the felt cost of delay -> peak/mean of departures falls.
+  2. Demand on the roads: vehicles on a road at an hour come from trips under way (day.js chains + crowded.js), not
+     `roadspec DENSITY`. Open question to settle first: the town has ~350 people but the spiral city's roads are many
+     km; check what the far crowd stands for before mapping trips onto roads.
+  3. Turns follow each trip's route, not `townlife PTURN = 0.35` (light@2-4 fail with 51-72% of green held behind a
+     turner); wait-or-go at a jammed turn comes from the driver's temper (plan 28).
+  4. Backlog rows this clears: townlife PTURN, turnTo, update:dice, open; roadspec DENSITY; events RUSH.
+  Gates: light@2-4 pass, traffic@1-4 and space@1-3 stay green, hardcode backlog drops below 59, one play gate.
