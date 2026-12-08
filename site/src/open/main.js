@@ -1864,7 +1864,7 @@ function activity(m) {
 function nearShop() {
   const c = chunks.get(chunkOf(H.pos.x, H.pos.z).join(',')); if (!c?.p.st) return false;
   const lx = H.pos.x - c.p.x, lz = H.pos.z - c.p.z;
-  if (c.p.st.items.some(it => (it.id === 'stall' || it.id === 'chai') && Math.hypot(it.x - lx, it.z - lz) < 1.8)) return true;
+  if (c.p.st.items.some(it => it.id === 'stall' && Math.hypot(it.x - lx, it.z - lz) < 1.8)) return true;
   return c.p.st.lots.some(l => l.shops.length && Math.abs(lz - (l.zf ?? (l.ry ? 1 : -1) * c.p.st.front)) < 1.4 && l.shops.some(s => Math.abs(l.x + (l.ry ? -1 : 1) * (s.x0 + s.x1) / 2 - lx) < (s.x1 - s.x0) / 2));
 }
 

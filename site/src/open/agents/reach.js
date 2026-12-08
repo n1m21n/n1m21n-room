@@ -6,6 +6,7 @@
 //   workplaceOf(T, p)      -> { chunk } a real place, { home: true } a trade run from the flat, or null (not built)
 //   marketOf(T, home)      -> the market street's chunk nearest a home
 //   stallsAt(T, chunk)     -> how many stalls stand on that street (the built street plan)
+//   seatsAt(T, chunk)      -> how many things to sit on stand out on that street (benches)
 import { PX, PZ, L, planChunk } from '../citygen.js';
 import { BUSINESSES } from '../../social/kit.js';
 import { SELLS } from './together.js';
@@ -40,6 +41,14 @@ export const homeOf = (T, p) => { const h = T.hh.get(p.hh); return h ? key(h.hom
 // the stalls on a street are the ones the built street has (street kit), counted once a town
 export function stallsAt(T, c) {
   const k = c + ''; T._stalls ??= new Map();
-  if (!T._stalls.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._stalls.set(k, st ? st.items.filter(i => i.id === 'stall' || i.id === 'chai').length : 0); }
+  if (!T._stalls.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._stalls.set(k, st ? st.items.filter(i => i.id === 'stall').length : 0); }
   return T._stalls.get(k);
+}
+// what a street offers to sit on out of doors: anything people can sit at, whatever it is called
+const SITS = new Set(['bench']);
+export function seatsAt(T, c) {
+  if (!c) return 0;
+  const k = c + ''; T._seats ??= new Map();
+  if (!T._seats.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._seats.set(k, st ? st.items.filter(i => SITS.has(i.id)).length : 0); }
+  return T._seats.get(k);
 }

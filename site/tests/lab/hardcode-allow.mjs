@@ -174,7 +174,6 @@ export const ALLOW = {
   'social/econ/econ.js#ensureH': B('shelter: salvaged bricks come from real ruins', 'econ salvage of closed homes', 4),
   'social/econ/spatial.js': B('shelter: which lot a household takes by price and distance to work', 'econ land market', '4b'),
   'world/kits/shops.js#planShop': B('hunger and wants: which shop opens is what custom was missing', 'econ entry by unmet demand', '4b'),
-  'world/kits/street.js#galiLife': B('company: a chai stall opens where people gather and it can earn', 'econ entry + ties', '4b'),
   'world/kits/shopgoods.js#faceRow': B('a shelf holds the shop\'s stock', 'econ shop inventory', 4),
   'world/kits/shopgoods.js#heap': B('a heap is the shop\'s stock', 'econ shop inventory', 4),
   'world/kits/shopgoods.js#recordBin': B('a bin is the shop\'s stock', 'econ shop inventory', 4),

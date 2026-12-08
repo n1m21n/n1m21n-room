@@ -18,9 +18,9 @@ const EDGE = 0.17;                                     // wall + skin outside th
 export const STREET_KINDS = {
   main: { road: [6.4, 7.4], walk: [2.3, 2.9], kinds: { shophouse: 6, walkup: 1, block: 0.7, house: 0.4, tower: 0.2, slab: 0.1 }, gap: 0.08, trees: 0.7, stalls: 0.25, awnings: 0.15, shops: 0.4 },
   market: { road: [3.8, 4.6], walk: [1.8, 2.4], kinds: { shophouse: 4, house: 2, walkup: 1 }, gap: 0.05, trees: 0.15, stalls: 0.9, awnings: 0.7, shops: 0.85 },
-  // a gali: a shared lane (no cars; people walk in the middle), an otla strip and a drain each side, shops on nearly every
-  // ground floor, carts in the lane, a chai adda or two, now and then a peepal on its chabutra in a small chowk, and
-  // wires, bunting and laundry strung across overhead. [ref] research/open-world/design/refs/streets.md (gali)
+  // a gali: a shared lane (no cars; people walk in the middle), a strip and a drain each side, shops on nearly every
+  // ground floor, wires and laundry strung across overhead. Places to sit come from the people (together.js round 3,
+  // pedestrians.js), not from the street kind
   gali: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { shophouse: 3, house: 3 }, gap: 0.03, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
 };
 const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];
@@ -33,22 +33,18 @@ export function planStreet(seed, opts = {}) {
   const front = road / 2 + walk;                       // the nominal building line (real fronts: lot.zf)
   const shape = planShape(seed, { L, road, kind, span: opts.span ?? 26 }), x1 = opts.x1 ?? null, XE = x1 ?? L / 2;
   if (x1 != null) { shape.A = 0; shape.grade = null; shape.rise = null; for (const w of [...shape.wander, ...shape.kerbN, ...shape.kerbS]) w.a *= 0.3; }   // it meets a fixed street: keep it calm
-  const lots = [], cr = r.child('chowk');
-  // a gali may open into a small chowk on one side: no lot there, a peepal on its chabutra instead
-  const chowk = gali && cr.chance(0.6) ? { side: cr.pick(['N', 'S']), x0: cr.range(-L / 2 + 8, L / 2 - 16), w: cr.range(5.5, 7.5) } : null;
+  const lots = [];
   for (const s of ['N', 'S']) {
     // seen along +x: north row's left neighbour is its W side, south row (turned round) its E side
     const leftSide = s === 'N' ? 'W' : 'E', rightSide = s === 'N' ? 'E' : 'W';
     const rr = r.child('row' + s);
     let x = -L / 2 + rr.range(0, 2), gapL = true, i = 0;
     while (x < XE - 4) {
-      if (chowk && chowk.side === s && x + 3 > chowk.x0 && x < chowk.x0 + chowk.w) { x = chowk.x0 + chowk.w; gapL = true; continue; }
       const gapR = rr.chance(K.gap), ls = childSeed(seed, `lot${s}${i}`);
       const party = [...(gapL ? [] : [leftSide]), ...(gapR ? [] : [rightSide])];
       const b = planBuilding(ls, { kind: rng(ls).weighted(K.kinds), party });
       const w = b.W + 2 * EDGE;
       if (x + w > XE + (x1 != null ? -0.5 : 2)) break;                    // the row ends; its last wall stays blank, like a cut terrace
-      if (chowk && chowk.side === s && x < chowk.x0 && x + w > chowk.x0) { x = chowk.x0 + chowk.w; gapL = true; continue; }
       // the front follows the real kerb: no lot stands on a narrower walk than the street's, some stand further back
       const sz = s === 'N' ? -1 : 1, xs = [0, 0.25, 0.5, 0.75, 1].map(t => x + t * w);
       const kerb = xs.map(xx => sz * road / 2 + dispAt(shape, xx, sz * road / 2));
@@ -73,13 +69,11 @@ export function planStreet(seed, opts = {}) {
     treeRow(fr.child('trees' + s), items, { L, sz, kerbZ, K, sp: treeSp });
     for (let x = -L / 2 + 2; x < L / 2 - 2; x += fr.range(3.2, 6)) {
       if (items.some(it => (it.id === 'lamp' || it.id === 'tree') && Math.abs(it.x - x) < 1.4 && Math.sign(it.z) === sz)) continue;
-      if (chowk && chowk.side === s && x > chowk.x0 - 1 && x < chowk.x0 + chowk.w + 1) continue;
       const roll = fr.f();
       if (roll < K.stalls * 0.5) items.push({ id: 'stall', x, z: walk > 2.5 ? midZ : kerbZ + sz * 0.5, ry: s === 'N' ? 0 : Math.PI, seed: fr.int(1, 1e6) });
       else if (roll < 0.75) items.push({ id: fr.pick(['bench', 'bin', 'bin', 'bollard']), x, z: kerbZ + sz * 0.15, ry: s === 'N' ? Math.PI : 0, seed: fr.int(1, 1e6) });
     }
   }
-  if (gali) galiLife(fr.child('gali'), items, { L, road, walk, chowk });
   let crossing = !gali && fr.chance(0.7) ? fr.range(-L / 3, L / 3) : null;
   if (crossing != null && riseAt(shape, crossing) > 0.05) crossing = null;          // no zebra up on the raised carriageway
   const details = surfaceDetails(fr.child('surface'), { L, road, walk, crossing });
@@ -87,7 +81,7 @@ export function planStreet(seed, opts = {}) {
     road: fr.pick(['#4A4458', '#5A5466', '#3E3A4C']), walk: fr.pick(['#C9C2B0', '#D8D2C4', '#B9B4A8', '#E8C6A0']), kerb: fr.pick(['#8C8577', '#FBF8E8', '#C9C2B0']),
     lamp: fr.pick([PAL.ink, '#2A1A9E', '#2E9E5B', '#5A4A6E']), awnings: K.awnings, seed: fr.int(1, 1e6),
   };
-  if (x1 != null) { for (let k = items.length - 1; k >= 0; k--) if (items[k].x > x1 - 1.5 - (items[k].id === 'chabutra' ? 2 : 0)) items.splice(k, 1); for (const key of ['road', 'walk', 'kerb', 'dash']) details[key] = details[key].filter(q => q.x < x1 - 0.6); }
+  if (x1 != null) { for (let k = items.length - 1; k >= 0; k--) if (items[k].x > x1 - 1.5) items.splice(k, 1); for (const key of ['road', 'walk', 'kerb', 'dash']) details[key] = details[key].filter(q => q.x < x1 - 0.6); }
   if (gali) { details.dash = []; look.road = fr.pick(['#6E6A78', '#7A7366', '#5A5466']); look.walk = fr.pick(['#B9B4A8', '#C9B79A', '#A9A398']); }
   reserve(items, lots, road, gali, shape, L);
   const spans = overhead(fr.child('overhead'), { L, front, kind });   // B3: wires over every street, washing and bunting where it is narrow
@@ -113,23 +107,6 @@ function reserve(items, lots, road, gali, shape, L) {
   items.splice(0, items.length, ...kept);
 }
 
-// what makes a gali a place to stay: one or two chai addas (a cart, a bench, stools, people round it) and the chowk's
-// peepal on its chabutra. People are planned around these in pedestrians.js (kind 'chat' / 'sit')
-function galiLife(r, items, { L, road, walk, chowk }) {
-  for (let n = r.chance(0.55) ? 2 : 1, k = 0; k < n; k++) {
-    const sz = r.chance(0.5) ? -1 : 1, x = r.range(-L / 2 + 6, L / 2 - 6);
-    if (items.some(it => Math.abs(it.x - x) < 3 && Math.sign(it.z) === sz) || (chowk && Math.abs(chowk.x0 + chowk.w / 2 - x) < chowk.w)) continue;
-    for (let j = items.length - 1; j >= 0; j--) if (Math.sign(items[j].z) === sz && Math.abs(items[j].x - x) < 2.6 && items[j].id !== 'lamp') items.splice(j, 1);
-    // the adda's layout in the cart's frame (+z toward the lane): bench along the wall beside the cart, stools out in the lane
-    const side = r.chance(0.5) ? 1 : -1, stools = [];
-    for (let j = 0, n = r.int(2, 3); j < n; j++) stools.push([+(-0.7 + j * 0.75 + r.range(-0.15, 0.15)).toFixed(2), +(0.95 + r.range(0, 0.4)).toFixed(2), r.pick(['crate', 'plastic', 'bricks'])]);
-    items.push({ id: 'chai', x, z: sz * (road / 2 + walk - 1.05), ry: sz < 0 ? 0 : Math.PI, seed: r.int(1, 1e6), bench: [side * 1.55, -0.75], stools });
-  }
-  if (chowk) {
-    const sz = chowk.side === 'N' ? -1 : 1;
-    items.push({ id: 'chabutra', x: chowk.x0 + chowk.w / 2, z: sz * (road / 2 + walk + 1.9), ry: r.range(-0.12, 0.12), seed: r.int(1, 1e6), size: +r.range(2.8, 3.6).toFixed(2) });
-  }
-}
 // things strung across a gali from face to face, every few metres, never at one height: sagging cables, bunting,
 // a washing line, a string of bulbs. Pure data (x, kind, heights at each end, sag)
 function overhead(r, { L, front, kind: sk = 'gali' }) {
@@ -250,51 +227,9 @@ function bollard(r) {
   for (const dx of [-0.7, 0, 0.7]) g.add(at(cyl(0.08, 0.09, 0.8, c, { mat: 'concrete', ink: 0.005 }, 10), dx, 0.4, 0));
   return g;
 }
-// a chai adda: the cart (a stove, a kettle, glasses on a tray, a jar of rusks), a bench along the wall, two or three
-// stools (an upturned crate, a plastic stool, a brick pile), seen from the lane
-function chai(r, look, it = {}) {
-  const g = new THREE.Group(), body = r.pick(['#2E3BDB', '#C8553D', '#2E9E5B', '#5A4A6E']);
-  g.add(at(box(1.3, 0.75, 0.7, body, { ink: 0.006, mat: 'paint' }), 0, 0.5, 0));
-  g.add(at(box(1.36, 0.04, 0.76, '#B9BCC6', { mat: 'steel', ink: 0.004 }), 0, 0.89, 0));
-  for (const x of [-0.55, 0.55]) g.add(at(cyl(0.12, 0.12, 0.05, '#2A2A35', { mat: 'rubber', ink: 0.004 }, 12), x, 0.12, 0.38));
-  g.add(at(cyl(0.12, 0.13, 0.1, '#2A2A35', { mat: 'steel', ink: 0.004 }, 12), -0.35, 0.96, 0));                    // the stove
-  g.add(at(cyl(0.11, 0.13, 0.16, '#C9CCD6', { mat: 'metal', ink: 0.004 }, 12), -0.35, 1.09, 0));                   // the kettle
-  g.add(at(cyl(0.02, 0.02, 0.12, '#C9CCD6', { mat: 'metal', ink: false }, 6), -0.24, 1.12, 0));
-  for (let k = 0; k < 6; k++) g.add(at(cyl(0.028, 0.024, 0.08, '#E8E4D8', { mat: 'concrete', ink: 0.002 }, 8), 0.15 + (k % 3) * 0.08, 0.95, -0.05 + Math.floor(k / 3) * 0.08));
-  g.add(at(cyl(0.09, 0.09, 0.22, '#F4D35E', { mat: 'glass', ink: 0.003 }, 10), 0.48, 1.02, 0.05));                // rusk jar
-  g.add(at(box(0.04, 1.2, 0.04, '#2A2A35', { mat: 'steel', ink: false }), 0.6, 1.5, -0.3));                        // a pole, a tin sign
-  g.add(at(box(0.5, 0.3, 0.02, r.pick(['#F4D35E', '#E0368F', '#FBF8E8']), { mat: 'tin', ink: 0.004 }), 0.6, 2.0, -0.28));
-  const [bx, bz] = it.bench || [1.55, -0.75];                                                         // bench beside the cart, against the wall
-  g.add(at(box(1.4, 0.05, 0.34, '#8A5A3C', { mat: 'wood', ink: 0.004 }), bx, 0.44, bz));
-  for (const x of [-0.58, 0.58]) g.add(at(box(0.05, 0.42, 0.3, '#6E4A30', { mat: 'wood', ink: false }), bx + x, 0.21, bz));
-  for (const [a, z, kind] of it.stools || [[-0.5, 1.1, 'crate'], [0.4, 1.0, 'plastic']]) {
-    if (kind === 'crate') g.add(at(box(0.42, 0.3, 0.32, r.pick(['#E0368F', '#2E3BDB', '#F2643A']), { mat: 'plastic', ink: 0.004 }), a, 0.15, z, r.range(-0.4, 0.4)));
-    else if (kind === 'plastic') g.add(at(cyl(0.16, 0.19, 0.42, r.pick(['#C8203A', '#2E9E5B', '#2E3BDB']), { mat: 'plastic', ink: 0.004 }, 10), a, 0.21, z));
-    else for (let b = 0; b < 3; b++) g.add(at(box(0.22, 0.07, 0.11, '#A8543A', { mat: 'brick', ink: 0.003 }), a + r.range(-0.02, 0.02), 0.035 + b * 0.07, z, b % 2 ? 1.57 : 0));
-  }
-  // where people sit: the bench (facing the lane, +z) and each stool (facing the cart)
-  g.userData.use = [[-0.35, 0], [0.35, 0]].map(([x]) => ({ kind: 'sit', x: bx + x, z: bz + 0.04, face: 0 }))
-    .concat((it.stools || [[-0.5, 1.1, 'crate'], [0.4, 1.0, 'plastic']]).map(([a, z]) => ({ kind: 'sit', x: a, z, face: Math.atan2(-a, -z) })));
-  return g;
-}
-// a peepal on its chabutra: a square plastered platform with a step, the trunk out of the middle tied with red thread,
-// a stone under it with marigolds, the edge worn where people sit
-function chabutra(r, look, it = {}) {
-  const g = new THREE.Group(), s = it.size || 3.2, top = 0.5, col = r.pick(['#E8DCC2', '#D8C8A8', '#C9C2B0', '#E2B9A0']);
-  g.add(at(box(s, top, s, col, { mat: 'plaster', ink: 0.006 }), 0, top / 2, 0));
-  g.add(at(box(s + 0.08, 0.06, s + 0.08, '#9A958A', { mat: 'concrete', ink: 0.004 }), 0, top + 0.03, 0));
-  g.add(at(box(s * 0.6, 0.2, 0.35, col, { mat: 'concrete', ink: 0.005 }), r.range(-0.4, 0.4), 0.1, s / 2 + 0.17));                // a step
-  g.add(at(box(s * 0.8, 0.012, 0.25, '#8E8A80', { mat: 'stone', ink: false }), 0, top + 0.067, s / 2 - 0.15));                  // the worn edge
-  const t = plant('broadleaf', it.seed || r.int(1, 1e6), r.range(9, 12)).g; t.position.y = top + 0.06; t.scale.setScalar(1.25); g.add(t);
-  for (let k = 0; k < 4; k++) g.add(at(cyl(0.3, 0.3, 0.025, '#C8203A', { mat: 'fabric', ink: false }, 14), 0, top + 0.7 + k * 0.08, 0));   // red thread
-  g.add(at(box(0.3, 0.4, 0.22, '#E2552C', { mat: 'clay', ink: 0.004 }), 0.55, top + 0.26, 0.4));
-  g.userData.use = [-0.6, 0.6].map(x => ({ kind: 'sit', x, z: s / 2 - 0.2, face: 0 }));   // on the worn edge, legs over the step
-  for (let k = 0; k < 5; k++) g.add(at(ball(0.04, '#F4A11E', { mat: 'fruit', ink: false }), 0.4 + k * 0.07, top + 0.08, 0.6));
-  return g;
-}
-const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => { const g = streetAsset('bench', r); g.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); return g; }, bin, bollard, stall: r => streetAssetSteps('stall', r), chai, chabutra };
+const MAKE = { lamp: (r, L) => streetAsset('lamp', r, { iron: L.lamp }), tree: (r, L, it) => tree(r, L, it), bench: r => { const g = streetAsset('bench', r); g.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); return g; }, bin, bollard, stall: r => streetAssetSteps('stall', r) };
 // every street prop on its own, for the asset bench's catalog (awning shown 3 m wide)
-export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3), chai, chabutra };
+export const STREET_PROPS = { tree, bin, bollard, awning: r => awning(r, 3) };
 
 // the overhead spans of a gali, built between the two faces on the real (bent) ground
 function* buildSpans(st, ground, lights = []) {
@@ -430,7 +365,7 @@ export function* buildStreetSteps(st, opts = {}) {
     if (due()) yield 'items';
     let g = MAKE[it.id](rng(it.seed), look, it); if (typeof g.next === 'function') g = yield* g;   // some items build in steps
     const m = sh ? mapPt(sh, it.x, it.z) : { x: it.x, z: it.z, y: 0, ry: 0 };
-    if (['bench', 'bin', 'stall', 'bollard', 'chai'].includes(it.id)) g.userData.noStep = true;   // bumped into, not walked up
+    if (['bench', 'bin', 'stall', 'bollard'].includes(it.id)) g.userData.noStep = true;   // bumped into, not walked up
     g.position.set(m.x, 0.15 + m.y, m.z); g.rotation.y = (it.ry || 0) + m.ry; if (it.id === 'lamp' && it.lean) g.rotation.z = it.lean; ground.add(g);
     if (it.id === 'lamp') {                                             // the light sits at the lamp's glowing part, if it is on
       g.updateMatrixWorld(true); let q = null;
@@ -438,7 +373,7 @@ export function* buildStreetSteps(st, opts = {}) {
       if (q) { q.geometry.computeBoundingSphere(); const v = q.geometry.boundingSphere.center.clone().applyMatrix4(q.matrixWorld);
         lights.push({ x: v.x, y: v.y, z: v.z, kind: v.y - 0.15 - m.y > 5 ? 'led' : 'sodium' }); }   // tall modern masts carry LED heads
     }
-    const rad = { lamp: 0.2, tree: 0.5, bench: 0.9, bin: 0.3, bollard: 0.9, stall: 1.1, chai: 0.8, chabutra: (it.size || 3.2) / 2 }[it.id];
+    const rad = { lamp: 0.2, tree: 0.5, bench: 0.9, bin: 0.3, bollard: 0.9, stall: 1.1 }[it.id];
     solids.push([m.x - rad, m.z - Math.min(rad, 0.6), m.x + rad, m.z + Math.min(rad, 0.6)]);
   }
   // awnings on ground-floor fronts

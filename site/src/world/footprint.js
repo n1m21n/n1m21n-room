@@ -4,8 +4,8 @@
 
 // street furniture: half width along the street (x) and half depth across it (z)
 export function itemHalf(it) {
-  const rad = { lamp: 0.16, tree: it.state === 'empty' || it.state === 'stump' ? 0.2 : it.pit === 'ring' || it.pit === 'guard' ? 0.62 : 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0, chai: 0.68, chabutra: (it.size || 3.2) / 2 }[it.id] || 0.3;
-  return [rad, it.id === 'bench' || it.id === 'stall' || it.id === 'chai' ? 0.45 : rad];
+  const rad = { lamp: 0.16, tree: it.state === 'empty' || it.state === 'stump' ? 0.2 : it.pit === 'ring' || it.pit === 'guard' ? 0.62 : 0.3, bench: 0.75, bin: 0.25, bollard: 0.15, stall: 1.0 }[it.id] || 0.3;
+  return [rad, it.id === 'bench' || it.id === 'stall' ? 0.45 : rad];
 }
 export const itemBox = it => { const [hx, hz] = itemHalf(it); return { x: it.x, z: it.z, hx, hz, ry: 0 }; };
 export const lotBox = lot => ({ x: lot.x, z: lot.z, hx: lot.w / 2, hz: lot.d / 2, ry: 0 });

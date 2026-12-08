@@ -43,28 +43,6 @@ export function planPeople(st, opts = {}) {
       out.push({ kind: 'sell', stall: it.seed, seed: childSeed(it.seed, 'seller'), x: it.x, z: it.z + s * 0.85, ry: s > 0 ? Math.PI : 0 });
       if (town || r.chance(0.6)) out.push({ kind: 'shop', stall: it.seed, seed: childSeed(it.seed, 'shopper'), x: it.x + r.range(-0.6, 0.6), z: it.z - s * 0.95, ry: s > 0 ? 0 : Math.PI });
     }
-    if (it.id === 'chai') {                                               // the adda: the chaiwala, people on the stools and the bench, a knot standing
-      const s = Math.sign(it.z), W = (lx, lz) => ({ x: it.x - s * lx, z: it.z - s * lz });   // the cart's frame: lz > 0 toward the lane
-      const lane = s > 0 ? Math.PI : 0, cr = r.child('adda' + it.seed), cx = it.x, cz = it.z - s * 1.4;
-      out.push({ kind: 'sell', seed: childSeed(it.seed, 'chaiwala'), ...W(-0.3, -0.62), ry: lane });
-      const [bx, bz] = it.bench || [1.55, -0.75];
-      for (let k = 0, n = town ? 2 : cr.int(1, 2); k < n; k++) out.push({ kind: 'sit', seed: childSeed(it.seed, 'bench' + k), ...W(bx + (k - 0.5) * 0.6 + cr.range(-0.08, 0.08), bz + 0.05), ry: lane, perch: 0.44 });
-      for (const [k, [a, z, kind]] of (it.stools || []).entries()) if (town || cr.chance(0.6)) out.push({ kind: 'sit', seed: childSeed(it.seed, 'stool' + k), ...W(a, z), ry: Math.atan2(it.x - W(a, z).x, it.z - W(a, z).z), perch: kind === 'bricks' ? 0.22 : kind === 'crate' ? 0.3 : 0.42 });
-      for (let k = 0, n = cr.int(1, 3); k < n; k++) {                          // a knot standing in the lane with their glasses
-        const a = cr.range(-1.2, 1.2), rad = cr.range(0.8, 1.2), p = { x: cx + Math.sin(a) * rad * 1.4, z: cz - s * Math.abs(Math.cos(a)) * rad * 0.5 };
-        out.push({ kind: 'chat', seed: childSeed(it.seed, 'adda' + k), x: p.x, z: p.z, ry: Math.atan2(cx - p.x, it.z - p.z), cx, cz });
-      }
-    }
-    if (it.id === 'chabutra') {                                           // people sitting round the platform's edge, one or two standing to talk
-      const cr = r.child('chab' + it.seed), h = (it.size || 3.2) / 2 + 0.15, n = cr.int(2, 6), s = Math.sign(it.z);
-      for (let k = 0; k < n; k++) {
-        const side = cr.pick([0, 1, 1, 2]), t = cr.range(-0.8, 0.8) * (h - 0.3), sit = town || cr.chance(0.75);
-        const [dx, dz, ry] = side === 0 ? [-h, t, -Math.PI / 2] : side === 1 ? [t, -s * h, s > 0 ? Math.PI : 0] : [h, t, Math.PI / 2];
-        const o = sit ? 0 : 0.5;
-        const px = it.x + dx + Math.sign(dx) * o * (side !== 1), pz = it.z + dz - s * o * (side === 1);
-        out.push({ kind: sit ? 'sit' : 'chat', seed: childSeed(it.seed, 'chab' + k), x: px, z: pz, ry: sit ? ry : Math.atan2(it.x - px, it.z - pz), cx: it.x, cz: it.z, perch: sit ? 0.56 : 0 });
-      }
-    }
     if (it.id === 'bench' && (town || r.chance(0.5))) out.push({ kind: 'sit', seed: childSeed(it.seed, 'sitter'), x: it.x + r.range(-0.4, 0.4), z: it.z, ry: it.ry || 0 });
   }
   if (town) {                                                             // the seats take the people sitting out, nearest first; empty ones stay empty
@@ -93,7 +71,7 @@ export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
   const own = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                      // plan 10 C3: the footprints walkers keep out of
   let boxes = own;                                                        // plan 22 R1: plus what the one world (opts.boxes) has on the walk
-  const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3, chai: 1.6, chabutra: (it.size || 3.2) / 2 + 0.8 }[it.id] }));
+  const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3 }[it.id] }));
   const lookOf = d => {
     const lane = !d.pid && opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;   // opts.mix: share in lane dress
     return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}) };

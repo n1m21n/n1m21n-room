@@ -9,7 +9,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, hoursOn, SELLS } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS } from '../open/agents/together.js';
 import { marketOf, walkHours, workplaceOf } from '../open/agents/reach.js';
 import { schoolSpans } from '../world/events.js';
 
@@ -76,7 +76,7 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   const out = [], add = (t0, t1, act, where, chunk = null) => { if (t1 > t0) out.push({ t0, t1, act, where, chunk }); };
   const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
-  const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day);
+  const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
   const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false;
   let now = wake;
   add(0, wake, 'sleep', 'home', home);
@@ -103,15 +103,15 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - commute, 'home', 'home'); street(commute, 'to work', work || home);
     if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home);
-    if (len < DAY.workLen[0] && now < 18) street(18 - now, 'sitting out');      // a short day they chose: the rest of the afternoon out front
+    if (sits && now < 18) street(18 - now, 'sitting out');                    // they chose their own street over the square this afternoon (together.js round 3)
     if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', market || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
     if (a < 40 && r.chance(DAY.nightOut * (0.5 + t.E) * (kind === 'rest' ? 1.6 : 0.6))) { at(20.5 + r.range(0, 1), 'home', 'home'); street(r.range(1.5, 3), 'night out'); }
   } else if (a >= 5) {                                                     // retired, carers, those looking, rest days
     if (arch === 'retired' && r.chance(0.6)) { at(wake + 0.4, 'home', 'home'); street(r.range(0.6, 1.4), 'morning walk'); }
     if (went ?? r.chance(0.55)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', market || home); street(0.25 + r.range(0, 0.6), 'market'); }
-    // a worker who chose to rest today sits out on their own street (the chai bench, the chabutra) for the afternoon (plan 31 rest)
-    if (rests && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
+    // someone who chose to sit out on their own street this afternoon (together.js round 3)
+    if (sits && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
     else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
     if (r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
