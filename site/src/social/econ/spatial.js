@@ -1,3 +1,4 @@
+import { FIELD_RINGS } from './goods.js';
 // Spatial coupling between the spiral town plan (world/townplan.js) and the first-principles economy/minds (econ.js).
 // Assigns simulated households to real spiral-town lots/wards, computes per-household physical hauling distances to
 // land features (river, canal, jungle, sea, quarry), biases local contacts by physical proximity, and projects
@@ -63,6 +64,7 @@ export function attachSpatial(E, T, plan) {
         kirana: dKirana,
         clinic: dClinic,
       };
+      for (let k = 2; k <= FIELD_RINGS; k++) H.landScale['field' + k] = H.landScale.field;   // outer rings lie the same way, further
       return H.lot;
     },
   };

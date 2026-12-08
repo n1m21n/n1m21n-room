@@ -15,7 +15,7 @@
 //   attachEcon(T, { shock })    after makeTown({ until: START_YEAR }); econYear(E, T) after each stepYear(T)
 //   E.rows                      one row a year (econ/measure.js reads them)
 import { rng, childSeed } from '../../world/seed.js';
-import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost } from './goods.js';
+import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost, FIELD_RINGS } from './goods.js';
 import { initIdeas, ideasYear, hasIdea } from './ideas.js';
 import { createRegime } from './regimes.js';
 
@@ -206,9 +206,11 @@ function week(E, T) {
 function land(E) {
   const wk = E.w % 52, dry = E.shock.drought != null && E.year >= E.shock.drought && E.year < E.shock.drought + 2 ? 0.35 : 1;
   E.cap = {
-    field: Math.round(FIELD_WK * (1 + 0.5 * Math.sin((2 * Math.PI * wk) / 52)) * dry),
+    field: Math.round(FIELD_WK * (1 + 0.5 * Math.sin((2 * Math.PI * wk) / 52))),
     grove: GROVE_WK, woods: WOODS_WK, beach: 1e9, shore: Math.floor(E.fish * FISH_R * (1 - E.fish / FISH_K) + 6), pit: 1e9, quarry: 1e9,
   };
+  E.dry = dry;                                                     // a drought cuts what a worked field yields, not the land
+  for (let k = 2; k <= FIELD_RINGS; k++) E.cap['field' + k] = E.cap.field * (2 * k - 1);   // the outer rings of farmland
   E.fish = Math.min(FISH_K, E.fish + E.fish * FISH_R * (1 - E.fish / FISH_K));
   E.trees = Math.min(TREES, E.trees + E.trees * TREE_R * (1 - E.trees / TREES) * 52 / 52 + 1);
   if (E.shock.pit != null && E.year >= E.shock.pit && E.dist.pit !== 1) {
@@ -478,8 +480,10 @@ function optionValue(E, H, P, x) {
   for (const [g, q] of x.in) v -= q * (x.heap && H.s[g] < q ? 0.05 : H.b[g]);
   const prod = P.sk[x.craft] * (x.tool === gid.tool && H.s[gid.tool] < 1 ? 0.5 : 1);
   const haul = x.land && H.landScale ? Math.round(E.haul[x.id] * (H.landScale[x.land] ?? 1)) : E.haul[x.id];
-  return (v / (x.L + haul)) * prod;
+  return (v / (labOf(E, x) + haul)) * prod;
 }
+// labour one batch takes: a field in drought needs more tending (watering, a thinner crop) for the same harvest
+const labOf = (E, x) => (x.land && x.land.startsWith('field') && E.dry < 1 ? Math.round(x.L / E.dry) : x.L);
 function houseValue(E, H, P) {
   const p = H.proj;
   if (!p || E.w < p.until) return -1;
@@ -548,7 +552,7 @@ function work(E, P) {
 function doRecipe(E, H, P, x, avail) {
   const prod = P.sk[x.craft] * (x.tool === gid.tool && H.s[gid.tool] < 1 ? 0.5 : 1);
   const haul = x.land && H.landScale ? Math.round(E.haul[x.id] * (H.landScale[x.land] ?? 1)) : E.haul[x.id];
-  const cost = x.L + haul;
+  const cost = labOf(E, x) + haul;
   if (cost > WEEK_L) {
     // a job over weeks: take the inputs now (work in progress), the output when the labour and the wait are done
     reserve(E, H, x);

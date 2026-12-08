@@ -13,6 +13,10 @@ decide behaviour.
 | CARRY.tripHours | 1 h | walk home → market and back (reach.js) | rest .421→.405, larder .050→.047, belonging .064→.054 |
 | DAY.commute (35 workers with a real place) | 0.4 h | walk home → workplace | (same run) |
 | stall count | unlimited | the built street's 9 stalls; extra sellers carry CARRY.kg | 4+ stalls meet larder; agents want no more |
+| WANT.money = 2 | pay vs body knob | each earner works the share of the day the household's bills still need; purse pays daily, a shortfall is felt; look-ahead 7 d (lowest felt of 1-365 d) | money .54→.13; 21 h/wk (ILOSTAT 48 check now fails, honestly) |
+| shelter census | 'no house of its own' = no roof | the home door the household lives in (owned, rented, built) | shelter .125→0: all 18 'roofless' rented a real home |
+| disease heap | dug earth (spoil, 5.3 t) bred disease | rotting organic waste only | health .074→.053 |
+| FIELD_WK cap | the town's own fields only; land ran out (fieldLeft 0, 33 of 116 households hungry) | farmland in rings out to the quarry's distance, ring k = (2k-1)× area, k haul steps (the country zone horizon.js already paints) ; drought cuts yield per labour, not area | food .051→.019, health .053→.028, warmth .024→.043; total felt .259→.212. econ M3 pit 5/10 (was 10/10), M4 build 0/10 (was 2/10), M8 3.5 s |
 
 ## 1. rest (56% of all felt cost)
 | hardcode | file | what it writes | what should decide it |
@@ -23,7 +27,6 @@ decide behaviour.
 | dayOf dice ×35 | social/day.js | waking, leaving, errand lengths | energy, job hours and commute |
 | vacationOf | social/day.js | a trip away | tired and able to pay |
 | RUSH ×63 | world/events.js | rush-hour table | when people leave (crowded.js) |
-| WANT.money = 2 | open/agents/together.js | pay vs body, calibrated to ILOSTAT 48 h | a calibration to check, not a behaviour: keep, cite |
 
 ## 2. shelter (10%)
 plotBuilding, planBuildingSteps (house kind), spatial.assign (which lot), econ.ensureH (salvage), townplan BANDS/LAND/POP.

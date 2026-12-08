@@ -54,6 +54,11 @@ export const LAND = {
   pit:    { dist: 4 },
   quarry: { dist: 5 },
 };
+// farmland does not stop at the town's own fields: it goes on in rings outward (the villages' fields, worked for a share
+// or rented), each ring k holding (2k-1) times the first ring's area (a disk's rings) and k haul steps from the houses,
+// out to the farthest land the town already reaches (the quarry). Nothing new is set: geometry and the haul cost decide.
+export const FIELD_RINGS = LAND.quarry.dist;
+for (let k = 2; k <= FIELD_RINGS; k++) LAND['field' + k] = { dist: k };
 
 // name: { land, in: {good: n}, out: {good: n}, waste: {good: n}, air: grams, L: tenth-days, wait: weeks, tool, craft, heap }
 // land recipes take their grams from the patch (counted as raw in); heap: inputs may come from the waste heap.
@@ -95,6 +100,7 @@ export const craftId = Object.fromEntries(CRAFTS.map((c, i) => [c, i]));
 
 const grams = o => Object.entries(o || {}).reduce((s, [n, q]) => { if (gid[n] == null) throw new Error(`recipe: unknown good ${n}`); return s + G[gid[n]].g * q; }, 0);
 const list = o => Object.entries(o || {}).map(([n, q]) => [gid[n], q]);
+for (const [n, x] of Object.entries(RECIPES)) if (x.land === 'field') for (let k = 2; k <= FIELD_RINGS; k++) RECIPES[`${n}@${k}`] = { ...x, land: 'field' + k };
 export const RN = Object.keys(RECIPES);
 export const R = RN.map((n, i) => {
   const x = RECIPES[n], gin = grams(x.in), gout = grams(x.out) + grams(x.waste), air = x.air || 0;
