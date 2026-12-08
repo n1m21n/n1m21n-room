@@ -130,6 +130,11 @@ export const FACILITIES = [
   ['jetty and boatyard', 'transport', 'out', { area: 3000, at: [340 * K, 575 * K] }],
 ].map(([name, group, scope, o]) => ({ name, group, scope, ...o }));
 
+// plan 32: groups whose places only the agents found. The table above places none of them; a place of theirs stands
+// only where the agents founded it in the run (open/agents/found.js), passed back in as opts.founded [{ use, lot }]
+export const AGENT_GROUPS = new Set(['health']);
+const TABLE = FACILITIES.filter(f => !AGENT_GROUPS.has(f.group));
+
 // ---------------------------------------------------------------------------------------------------- geometry helpers
 const segD = (px, pz, ax, az, bx, bz) => { const dx = bx - ax, dz = bz - az, t = Math.max(0, Math.min(1, ((px - ax) * dx + (pz - az) * dz) / (dx * dx + dz * dz || 1))); return Math.hypot(px - ax - dx * t, pz - az - dz * t); };
 export const lineD = (x, z, L) => { let m = Infinity; for (let i = 1; i < L.length; i++) m = Math.min(m, segD(x, z, L[i - 1][0], L[i - 1][1], L[i][0], L[i][1])); return m; };
@@ -249,7 +254,7 @@ export function makeTownPlan(seed, opts = {}) {
   const wardShare = W => { if (W.n <= 2) return 0.06; const s = a => armLen.find(([t]) => t >= a)?.[1] ?? total; return 0.88 * (s(W.u[1]) - s(W.u[0])) / total; };
   const bandT = b => b === 0 ? [0, TAU] : [(b - 1) * TAU, Math.min(b * TAU, TMAX)];
   const jobs = [];
-  for (const f of FACILITIES) {
+  for (const f of TABLE) {
     if (f.scope === 'lot') continue;
     const n = f.n ?? 1;
     if (f.scope === 'out') {
@@ -322,7 +327,7 @@ export function makeTownPlan(seed, opts = {}) {
   for (const L of lots) { L.flats = L.use === 'site' || L.use === 'village' ? 0 : L.floors * Math.max(1, Math.floor(L.w * L.d * BANDS[L.band].cover / BANDS[L.band].flat)); L.people = L.flats * HH; people += L.people; }
 
   // lot uses from the catalogue, spread out (each pick the lot furthest from the others of its kind)
-  for (const f of FACILITIES.filter(q => q.scope === 'lot')) {
+  for (const f of TABLE.filter(q => q.scope === 'lot')) {
     const n = f.n ?? Math.ceil(people / f.per), pool = lots.filter(L => L.use === 'home' && (!f.main || L.main)), got = [];
     for (let i = 0; i < n && pool.length; i++) {
       let best = 0, bd = -1;
@@ -331,11 +336,21 @@ export function makeTownPlan(seed, opts = {}) {
     }
   }
 
+  // what the agents founded, on the lots they chose (the same lots in the same plan: indices are stable for a seed)
+  for (const q of opts.founded || []) { const L = lots[q.lot]; if (L && L.use === 'home') foundOn(L, q.use); }
+
   // bus stops every ~350 m along the spiral, the local streets of the outer turns and the radials, in town
   for (const R of roads.filter(q => q.kind === 'spiral' || q.kind === 'radial' || (q.kind === 'local' && q.pts.length > 150))) for (const q of walk(R.pts, 350)) if (Math.hypot(q.x, q.z) < R_OUT + 60) stops.push({ x: q.x, z: q.z, on: R.kind });
   for (const W of wards) { W.people = 0; W.lots = 0; }
   for (const L of lots) { const W = wards[L.ward - 1]; if (W) { W.people += L.people; W.lots++; } }
   return { G: opts.debug ? G : undefined, seed, people, spiral: { ...SPIRAL, TMAX, R_OUT, LOCAL }, land: LAND, radials: RADIALS, bands: BANDS, roads, lots, facilities, stops, wards, missing };
+}
+
+// a home lot becomes a place the agents founded on its ground floor (flats above stay, as on the table's lot uses)
+export function foundOn(L, use) {
+  const f = FACILITIES.find(q => q.name === use);
+  L.use = use; L.group = f?.group; L.founded = true;
+  return L;
 }
 
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need

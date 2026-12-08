@@ -41,8 +41,9 @@ function wardCenter(plan, wardIdx) {
   return [sx / lots.length, sz / lots.length];
 }
 
-export function attachCityServices(E, plan) {
-  const nw = plan.wards.length;
+// what each ward's places cover, counted off the plan as it stands (the agents found places during the run: recover())
+export const HEALTH_KINDS = ['dispensary', 'clinic', 'health centre', 'nursing home', 'hospital'];
+function cover(plan, i) {
   const allNodes = [...plan.facilities, ...plan.lots.filter(L => L.use !== 'home' && L.use !== 'tower' && L.use !== 'site' && L.use !== 'village')];
   const countKind = (names, cx, cz, radius) => {
     let n = 0;
@@ -52,40 +53,53 @@ export function attachCityServices(E, plan) {
     }
     return n;
   };
+  const [cx, cz] = wardCenter(plan, i);
+  const pop = Math.max(100, Math.round(plan.wards[i].people));
+  const clinics = countKind(HEALTH_KINDS, cx, cz, 500);
+  const schools = countKind(['childcare', 'nursery', 'primary school', 'secondary school', 'library', 'ward reading room'], cx, cz, 500);
+  const water = countKind(['water works', 'hill water tank', 'ward water tank'], cx, cz, 700);
+  const sewage = countKind(['sewage pumping station', 'sewage treatment plant', 'public toilet'], cx, cz, 800);
+  const waste = countKind(['waste collection point', 'dump and recycling yard'], cx, cz, 700);
+  const safety = countKind(['police outpost', 'police station', 'fire station', 'court and sub-jail'], cx, cz, 700);
+  const market = countKind(['grocer', 'covered market', 'weekly market', 'wholesale market and cold storage'], cx, cz, 450);
+  const culture = countKind(['ward park', 'tot lot', 'playing field', 'common', 'town hall', 'place of worship', 'hill temple', 'community hall'], cx, cz, 450);
+  const transit = plan.stops.filter(s => dist2D(s.x, s.z, cx, cz) <= 400).length;
+  return {
+    ward: i + 1,
+    pop,
+    cx, cz,
+    clinics,
+    // Coverage ratios in [0, 1] scaled by population
+    healthCov: healthCovOf(clinics, pop),
+    eduCov: Math.min(1, (schools * 1500) / pop),
+    sanitationCov: Math.min(1, 0.25 + 0.25 * Math.min(2, water) + 0.25 * Math.min(2, sewage) + 0.25 * Math.min(2, waste)),
+    safetyCov: Math.min(1, 0.2 + (safety * 2500) / pop),
+    marketCov: Math.min(1, (market * 1200) / pop),
+    cultureCov: Math.min(1, (culture * 1000) / pop),
+    transitCov: Math.min(1, transit / 4),
+  };
+}
+export const healthCovOf = (clinics, pop) => Math.min(1, (clinics * 1800) / pop);
+// one ward's disease next year, given its risk and health cover (the same physics stepCityServices runs)
+export const diseaseNext = (d, risk, healthCov) => Math.max(0, Math.min(0.85, d * 0.45 + risk * (1 - 0.5 * healthCov) - (0.12 + 0.55 * healthCov) * d * 0.5));
+// count the places again (a place was founded), keeping each ward's running state
+export function recover(E, plan) {
+  if (!E.services) return;
+  E.services.wards.forEach((w, i) => Object.assign(w, cover(plan, i)));
+}
 
-  const wards = Array.from({ length: nw }, (_, i) => {
-    const [cx, cz] = wardCenter(plan, i);
-    const pop = Math.max(100, Math.round(plan.wards[i].people));
-    const clinics = countKind(['dispensary', 'clinic', 'health centre', 'nursing home', 'hospital'], cx, cz, 500);
-    const schools = countKind(['childcare', 'nursery', 'primary school', 'secondary school', 'library', 'ward reading room'], cx, cz, 500);
-    const water = countKind(['water works', 'hill water tank', 'ward water tank'], cx, cz, 700);
-    const sewage = countKind(['sewage pumping station', 'sewage treatment plant', 'public toilet'], cx, cz, 800);
-    const waste = countKind(['waste collection point', 'dump and recycling yard'], cx, cz, 700);
-    const safety = countKind(['police outpost', 'police station', 'fire station', 'court and sub-jail'], cx, cz, 700);
-    const market = countKind(['grocer', 'covered market', 'weekly market', 'wholesale market and cold storage'], cx, cz, 450);
-    const culture = countKind(['ward park', 'tot lot', 'playing field', 'common', 'town hall', 'place of worship', 'hill temple', 'community hall'], cx, cz, 450);
-    const transit = plan.stops.filter(s => dist2D(s.x, s.z, cx, cz) <= 400).length;
-
-    return {
-      ward: i + 1,
-      pop,
-      cx, cz,
-      // Coverage ratios in [0, 1] scaled by population
-      healthCov: Math.min(1, (clinics * 1800) / pop),
-      eduCov: Math.min(1, (schools * 1500) / pop),
-      sanitationCov: Math.min(1, 0.25 + 0.25 * Math.min(2, water) + 0.25 * Math.min(2, sewage) + 0.25 * Math.min(2, waste)),
-      safetyCov: Math.min(1, 0.2 + (safety * 2500) / pop),
-      marketCov: Math.min(1, (market * 1200) / pop),
-      cultureCov: Math.min(1, (culture * 1000) / pop),
-      transitCov: Math.min(1, transit / 4),
-      // Dynamic yearly state
-      disease: 0,          // active infection prevalence [0, 1]
-      sickLoad: 0,         // untreated cases
-      lastRitesLoad: 0,    // deaths needing cremation/cemetery
-      spoilageMul: 1,      // cold storage / market effect on food rot
-      skillMul: 1,         // school / library effect on craft learning
-    };
-  });
+export function attachCityServices(E, plan) {
+  const nw = plan.wards.length;
+  const wards = Array.from({ length: nw }, (_, i) => ({
+    ...cover(plan, i),
+    // Dynamic yearly state
+    disease: 0,          // active infection prevalence [0, 1]
+    risk: 0,             // last year's contagion pressure (what a new place would face)
+    sickLoad: 0,         // untreated cases
+    lastRitesLoad: 0,    // deaths needing cremation/cemetery
+    spoilageMul: 1,      // cold storage / market effect on food rot
+    skillMul: 1,         // school / library effect on craft learning
+  }));
 
   E.services = { wards, audit: FACILITY_AUDIT };
   return E.services;
@@ -117,8 +131,8 @@ export function stepCityServices(E, T) {
     const meanHunger = wCount[i] ? wHunger[i] / wCount[i] : 0.1;
     // Sanitation gap + waste + hunger + external epidemic shock drive contagion; healthCov suppresses it
     const risk = Math.max(0, (1 - w.sanitationCov) * 0.22 + heapPerCap * 0.08 + meanHunger * 0.18 + epiShock);
-    const cure = 0.12 + 0.55 * w.healthCov;
-    w.disease = Math.max(0, Math.min(0.85, w.disease * 0.45 + risk * (1 - 0.5 * w.healthCov) - cure * w.disease * 0.5));
+    w.risk = risk;
+    w.disease = diseaseNext(w.disease, risk, w.healthCov);
     w.sickLoad = Math.round(w.pop * w.disease);
     w.lastRitesLoad = Math.round(w.pop * (0.008 + w.disease * 0.04));
     w.spoilageMul = 1 - 0.25 * w.marketCov;     // markets + cold storage reduce rot

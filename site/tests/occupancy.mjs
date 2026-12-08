@@ -28,7 +28,8 @@ let t0 = performance.now();
 const occ = makeOccupancy({ plan, seed: 1 });
 R.jobs = { facilities: occ.facs.length, posts: occ.jobs.posts, vacant: occ.jobs.vacant, ms: Math.round(performance.now() - t0) };
 const ids = [...occ.jobs.rosters.values()].flat().map(p => p.id).filter(i => i >= 0);
-ok(occ.facs.length >= 440, `facilities with a roster: ${occ.facs.length}`);
+// every place the town has (the table's and what its agents founded) gets a roster; the count is the town's, not a target
+ok(occ.facs.length > 0 && occ.facs.every(f => occ.jobs.rosters.has(f.id)), `facilities with a roster: ${occ.facs.length} of ${occ.facs.length}`);
 ok(new Set(ids).size === ids.length, `posts ${R.jobs.posts}, filled ${ids.length}, nobody holds two (${R.jobs.ms} ms)`);
 ok(R.jobs.vacant === 0, `vacant posts ${R.jobs.vacant}`);
 const po = occ.facs.find(f => f.type === 'post office');

@@ -52,6 +52,8 @@ export const ALLOW = {
   'open/agents/laws.js#MOON': P('mean synodic month 29.530589 d; new moon 2000-01-06 18:14 UTC'),
   'open/agents/together.js#BELONG': C('loneliness after two weeks without close ties outside the home', { check: true }),
   'open/agents/together.js#STALL': C('a vegetable or grocery stall sells some tens of kg of food a day (street-vendor surveys put a cart at ~40-80 kg); to check against a cited survey', { check: true }),
+  'open/agents/found.js#KINDS': C('what a place the agents can found is: a clinic is run by one doctor (OCCUPATIONS pay) on one rented lot (SITE_RENT), and relieves health through the services model; a single-doctor practice is the common form of a small clinic, to source', { check: true }),
+  'world/founded.js#FOUNDED': T('the places the agents founded, written by tests/lab/tools/found.mjs from the run, not by hand'),
   'open/agents/reach.js#WALK': P('comfortable adult walking speed 1.27-1.46 m/s (Bohannon 1997)'),
   'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
   'open/agents/routes.js': C('ITE Trip Generation: trips attracted in proportion to gross floor area; drivers take the shortest road way'),

@@ -13,7 +13,7 @@ const { planBuildingSteps, floorInsideSteps } = await import('../src/world/kits/
 const { PUBLIC, publicSize } = await import('../src/world/kits/public.js');
 const { floorUse, floorFrame } = await import('../src/open/towngen.js');
 const { makeOccupancy, frameOf } = await import('../src/world/occupancy.js');
-const { makeTownPlan } = await import('../src/world/townplan.js');
+const { makeTownPlan, AGENT_GROUPS, FACILITIES } = await import('../src/world/townplan.js');
 const { toSeed, childSeed } = await import('../src/world/seed.js');
 
 const run = gen => { let r; while (!(r = gen.next()).done); return r.value; };
@@ -31,6 +31,8 @@ for (const name of Object.keys(PUBLIC)) {
   g.updateMatrixWorld(true); const seats = [];                       // as publicInsideSteps hands them to S5 (occUses)
   g.traverse(o => { for (const u of o.userData?.use || []) if (u.kind === 'sit' && o !== g) { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ kind: 'sit', x: p.x, y: p.y, z: p.z, face: u.face || 0 }); } });
   const frame = frameOf({ rooms: fr.rooms, portals: fr.portals }, { uses: [...uses, ...seats] });
+  // a kit for a place the agents never founded has no roster in this town (plan 32): nothing to staff
+  if (AGENT_GROUPS.has(FACILITIES.find(q => q.name === name)?.group) && !occ.facs.some(q => q.type === name)) { console.log(`${name.padEnd(28)} not founded by the agents: skipped`); continue; }
   const f = { ...(occ.facs.find(q => q.type === name) || { id: 'x:' + name, type: name, name }) };
   let live; try { live = occ.live(f, frame, { cap: 40, t0: DAY + 8 * 60, seed: 1 }); } catch (e) { fail(`${name}: live failed (${e.message})`); continue; }
   const dt = 0.25; let endOpen = false, staffIn = 0, visMax = 0, used = 0, maxStill = 0, late = 0, open = 0;

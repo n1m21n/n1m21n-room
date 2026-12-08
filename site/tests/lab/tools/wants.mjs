@@ -7,6 +7,7 @@ import { attachEcon, econYear } from '../../../src/social/econ/econ.js';
 import { makeTownPlan } from '../../../src/world/townplan.js';
 import { attachSpatial } from '../../../src/social/econ/spatial.js';
 import { attachCityServices, stepCityServices } from '../../../src/social/econ/city_services.js';
+import { foundYear } from '../../../src/open/agents/found.js';
 import { NOW_YEAR, START_YEAR, LIVING, LOAN } from '../../../src/social/kit.js';
 import { isHere } from '../../../src/social/town.js';
 import { restDays } from '../../../src/open/agents/together.js';
@@ -21,7 +22,7 @@ attachSpatial(E, T, plan);
 attachCityServices(E, plan);
 const LAST = 5, acc = { hunger: 0, cold: 0, sick: 0, roof: 0 };
 while (T.year < NOW_YEAR) {
-  stepYear(T); econYear(E, T); stepCityServices(E, T);
+  stepYear(T); econYear(E, T); stepCityServices(E, T); if (process.env.FOUND !== "0") foundYear(E, T, plan);
   if (T.year > NOW_YEAR - LAST) {
     const r = E.rows.at(-1), Hs = [...E.H.values()], ppl = Hs.reduce((s, H) => s + H.m, 0) || 1;
     acc.hunger += r.felt.hunger / LAST; acc.cold += r.felt.cold / LAST;
@@ -64,3 +65,5 @@ const lt = f.len.reduce((a, b) => a + (b || 0), 0);
 console.log(`short of money: ${(100 * per(mPoor, mN)).toFixed(1)}% of people`);
 console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
+const fd = plan.founded || [], byUse = {}; for (const q of fd) byUse[q.use] = (byUse[q.use] || 0) + 1;
+console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);

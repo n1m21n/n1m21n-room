@@ -491,6 +491,7 @@ export function buildWalkGraph(plan, opts = {}) {
 
   const nodes = [];
   const edges = [];
+  const ends = [];
   const adj = [];
   const nodeHash = new SpatialHash2D(snapRadius);
   const scratch = [];
@@ -558,6 +559,7 @@ export function buildWalkGraph(plan, opts = {}) {
     if (!pts || pts.length < 2) continue;
 
     let prevNode = getOrAddNode(pts[0][0], pts[0][1], R.kind, 0);
+    ends.push(prevNode);
     let accum = 0;
 
     for (let i = 1; i < pts.length; i++) {
@@ -582,10 +584,25 @@ export function buildWalkGraph(plan, opts = {}) {
     const last = pts[pts.length - 1];
     const endNode = getOrAddNode(last[0], last[1], R.kind, 0);
     addEdge(prevNode, endNode, R.w, R.kind);
+    ends.push(endNode);
   }
 
   // Build spatial hash over all graph nodes for O(1) nearest-node lookup
   nodeHash.build(nodes);
+
+  // A street drawn up to another stops short of its kerb (the plan keeps its cells off the other road), so its end
+  // meets that road without sharing a node. Join each end that sits apart from the network to the nearest node of
+  // another piece within the widest street's width: one walks off the end of a lane onto the road it runs into.
+  const reach = Math.max(0, ...plan.roads.map(R => R.w || 0));
+  const comp = new Int32Array(nodes.length).fill(-1);
+  for (let s0 = 0, c = 0; s0 < nodes.length; s0++) { if (comp[s0] >= 0) continue; const st = [s0]; comp[s0] = c;
+    while (st.length) { const u = st.pop(); for (const e of adj[u]) if (comp[e.to] < 0) { comp[e.to] = c; st.push(e.to); } } c++; }
+  for (const e of ends) {
+    nodeHash.query(nodes[e].x, nodes[e].z, reach, -1, scratch);
+    let best = -1, bd = Infinity;
+    for (const i of scratch) { if (comp[i] === comp[e]) continue; const d = Math.hypot(nodes[i].x - nodes[e].x, nodes[i].z - nodes[e].z); if (d <= reach && d < bd) { bd = d; best = i; } }
+    if (best >= 0) { addEdge(e, best, 2, 'join'); const from = comp[e], to = comp[best]; for (let i = 0; i < comp.length; i++) if (comp[i] === from) comp[i] = to; }
+  }
 
   function findNearestNode(x, z, maxRadius = 150) {
     let r = 25;

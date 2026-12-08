@@ -1,5 +1,9 @@
 # Next session: the open world's agents (written 2026-12-08)
 
+## 2026-12-09 (latest): plan 32, the agents hold the city
+Read 32-agent-authority.md first. Health handed to the agents (found.js; game reads world/founded.js, re-run
+`node tests/lab/tools/found.mjs`, `--check` for staleness). Next handover by the census: market group (food, larder).
+
 ## What we are trying to do
 The n1m21n open world (site/, the spiral town) should run on its people, not on tables. Everything a townsperson does
 (when they work, rest, shop, travel, what things cost, what gets built) must come from agents choosing, the economy and

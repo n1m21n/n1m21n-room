@@ -10,6 +10,7 @@
 //   world x = plan x;  world z = plan z + dz, so the plan's beach line sits on the old world's beach (BEACH_Z0)
 import * as THREE from 'three';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
+import { FOUNDED } from '../world/founded.js';
 import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
@@ -147,7 +148,7 @@ const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6',
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
 export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
-  const P = makeTownPlan(world), dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
+  const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }), dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
   const idx = new Map(), slot = (i, j) => { const k = key(i, j); let e = idx.get(k); if (!e) idx.set(k, e = { roads: new Set(), lots: [], fac: [], water: new Set() }); return e; };
   // everything in world coords
