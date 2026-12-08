@@ -1,15 +1,15 @@
 // Settings: one small store (localStorage 'n1m21n.settings') and one panel behind a gear icon, shared by the room
 // (index.html) and the open world (world.html). Three tabs:
-//   look   quality (pixel ratio), print / paint, paper grain, still lines (reduced motion)
-//   sound  master, spatial mode (binaural / stereo / off), room sound (each space's own reverb, on/off), cafe music on/off + level, street ambience level
+//   look   quality (pixel ratio), print / paint, paper grain, still lines (reduced motion), camera shake on / off
+//   sound  master, music (playlist, radios, cafe), effects (his own sounds), spatial mode (binaural / stereo / off), room sound (each space's own reverb, on/off), cafe music on/off + level, street ambience level
 //   world  how unstable each pillar of the town is (0 rigid .. 1 normal .. 3 chaos), events to fire today, a live readout
 // Pages subscribe with settings.on(fn) and read settings.get('sound.master'). The world tab needs a society instance.
 import { PILLARS } from './society/society.js';
 
 const KEY = 'n1m21n.settings';
 export const DEFAULTS = {
-  look: { quality: 'auto', style: 'print', grain: 1, still: false },
-  sound: { master: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
+  look: { quality: 'auto', style: 'print', grain: 1, still: false, shake: true },
+  sound: { master: 1, music: 0.6, sfx: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
   world: { vol: Object.fromEntries(PILLARS.map(k => [k, 1])) },
 };
 const clone = o => JSON.parse(JSON.stringify(o));
@@ -102,15 +102,18 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
       <div class="row"><label>style</label>${seg('look.style', [['print', 'print'], ['paint', 'paint']])}<span></span></div>
       <div class="row"><label>paper grain</label>${range('look.grain', 0, 1, 0.05)}</div>
       <div class="row"><label>still lines</label>${seg('look.still', [[false, 'boil'], [true, 'still']])}<span></span></div>
-      <p class="note">fast lowers the pixel ratio for older phones. still lines stops the hand-drawn boil (also on when your system asks for reduced motion).</p>
+      <div class="row"><label>camera shake</label>${seg('look.shake', [[true, 'on'], [false, 'off']])}<span></span></div>
+      <p class="note">fast lowers the pixel ratio for older phones. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes.</p>
       <button class="reset">reset everything</button>`;
     else if (tab === 'sound') body.innerHTML = `
       <div class="row"><label>volume</label>${range('sound.master', 0, 1, 0.05)}</div>
+      <div class="row"><label>music</label>${range('sound.music', 0, 1, 0.05)}</div>
+      <div class="row"><label>effects</label>${range('sound.sfx', 0, 1, 0.05)}</div>
       <div class="row"><label>space</label>${seg('sound.spatial', [['binaural', 'headphones'], ['stereo', 'speakers'], ['off', 'flat']])}<span></span></div>
       ${rooms ? `<div class="row"><label>room sound</label>${seg('sound.rooms', [[true, 'real'], [false, 'plain']])}<span></span></div>` : ''}
       <div class="row"><label>cafe music</label>${seg('sound.cafe', [[true, 'on'], [false, 'off']])}<span></span></div>
       <div class="row"><label>cafe level</label>${range('sound.cafeVol', 0, 1, 0.05)}</div>
-      <div class="row"><label>street + sea</label>${range('sound.ambience', 0, 1.5, 0.05)}</div>
+      <div class="row"><label>ambience</label>${range('sound.ambience', 0, 1.5, 0.05)}</div>
       <p class="note">headphones: each sound reaches your two ears at slightly different times and colours, so a car, the sea or a cafe speaker sits where it is. speakers: plain left-right panning.${rooms ? ' room sound: every street, hall and home rings like its real size and walls; plain is one soft echo everywhere.' : ''}</p>`;
     else body.innerHTML = society ? `
       <div class="live" id="setlive"></div>

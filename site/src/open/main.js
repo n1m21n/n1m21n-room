@@ -127,7 +127,7 @@ const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
 addEventListener('resize', resize); resize();
 const audio = makeAudio(), life = makeLife();
-makeJukebox();                                                     // owner's playlist (needs public/media/playlist/list.json)
+const JUKE = makeJukebox();                                         // owner's playlist (needs public/media/playlist/list.json)
 const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
 const mindLOD = makeMindLOD({ townSeed: WORLD, count: Math.max(300, TOWN.people.length) });   // ids are TOWN.people indices
 const thoughtBank = makeThoughtBank({ seed: WORLD });
@@ -647,6 +647,7 @@ function fallStep(dt) {
   return { moving: false, run: false };
 }
 function camShake(k) { cam.shake = Math.max(cam.shake || 0, k); }
+let shakeAmp = 0;                                        // the lens offset's size this frame (tests/play/settings.mjs)
 const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
 function solidsNear(x, z) {
   if (inside) return inside.solids;
@@ -1220,7 +1221,8 @@ UW = makeUseWorld({ T: TOWN, pay, wallet: { get: () => H.money, set: v => { H.mo
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => ERR.onSale(type, good) });
 // plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
 const ERR_PLACES = SPIRAL ? [...new Map([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)).map(f => [f, { name: f.name, x: f.x, z: f.z, id: f.id }])).values()] : [];
-let errT = 0;
+let errT = 0, ringDone = false, ringLast = 0, playT = 0;
+const RING_AT = +(Q.get('ringat') || 45);
 const ERR = makeErrands({ T: TOWN, pay, places: () => ERR_PLACES, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t),
   simMin: () => day * 1440 + Math.round(hour * 60), seed: WORLD });
 function shopDoorOf(lot, sh) {                          // the shopfront's door (shops.js buildShop), building frame
@@ -1677,7 +1679,8 @@ function cameraStep(dt, m) {
   if (sh > 0.01) {                                     // plan 25: a jolt of the lens on contact (or a fall, C6), dying in about half a second
     const k = sh * sh * 0.09, t = performance.now() / 1000;
     camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 53 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k;
-  }
+    shakeAmp = k;
+  } else shakeAmp = 0;
   if (ride) ride.shake = (ride.shake || 0) * Math.exp(-dt * 7);   // dies away even with shake off, so turning it on never fires an old jolt
   cam.shake = (cam.shake || 0) * Math.exp(-dt * 7);
 }
@@ -1812,6 +1815,13 @@ function hud() {
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
   if (performance.now() > errT) { errT = performance.now() + 500; ui.errand(ERR.line(H.pos)); }             // the way, twice a second (it looks at every place)
+  // plan 26 D1: no tutorial. The first minute is his to walk; at ~45 s of play the phone rings with the first errand
+  // (J shows the way after). Tests that step the clock themselves skip it unless they ask (?ring=1)
+  if (!ringDone && world.ready && (!TEST || Q.get('ring') === '1')) {
+    const now = performance.now(); if (ringLast && now - ringLast < 1000) playT += (now - ringLast) / 1000; ringLast = now;   // play time: a tab away does not count
+  }
+  if (!ringDone && playT > RING_AT) {
+    ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
@@ -2220,7 +2230,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
+  ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

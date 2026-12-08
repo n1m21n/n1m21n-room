@@ -32,13 +32,13 @@ export function makeAudio() {
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
-    fxOut = ctx.createGain(); fxOut.connect(out); fxOut.connect(sp.roomIn);   // his own sounds: dry, and into the room
+    fxOut = ctx.createGain(); fxOut.gain.value = settings.get('sound.sfx') ?? 1; fxOut.connect(out); fxOut.connect(sp.roomIn);   // his own sounds: dry, and into the room
     seaSrc = sp.source({ ref: 30, send: 0.08 }); jungleSrc = sp.source({ ref: 24, send: 0.1 });
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5, seaSrc.input), leaves: noiseBed('highpass', 3500, 0.6, jungleSrc.input) };
     cars = Array.from({ length: 4 }, () => carVoice());
     cafe = makeCafeProgram(ctx);
     spk = Array.from({ length: 6 }, () => { const s = sp.source({ ref: 1.6, send: 0.3 }); cafe.bus.connect(s.input); s.level = 0; return s; });
-    settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); });
+    settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); if (fxOut) set(fxOut.gain, st.sound.sfx ?? 1); });
     eng = engine();
     rec.init(); tex = texture();
     for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
@@ -251,7 +251,7 @@ export function makeAudio() {
         }
         // the cafe program plays while any speaker is in reach
         const want = settings.get('sound.cafe') && (s.speakers?.length || 0) > 0;
-        cafe.setOn(want, 0.55 * settings.get('sound.cafeVol')); if (want) cafe.tick();
+        cafe.setOn(want, 0.55 * settings.get('sound.cafeVol') * (settings.get('sound.music') ?? 0.6) / 0.6); if (want) cafe.tick();
         placeSpeakers(s.speakers || []);
         // the room: point sources excite it fully when the room bus is on (its wet level is the room's own), the old
         // sends when off

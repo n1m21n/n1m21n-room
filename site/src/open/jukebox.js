@@ -3,8 +3,10 @@
 // Credits page: public/playlist/index.html. If the list is absent this does nothing and adds no UI. It is separate from audio.js (city beds, cafe Clair de Lune): it plays through its own
 // <audio> element, so it never touches the Mac's system volume; only this element's own volume.
 // Browsers (Safari) need a gesture to start audio: the first pointer / key / touch starts the first track.
+import { settings } from '../settings.js';
 const KEY = 'n1m21n-jukebox';
-const VOL = 0.5;
+const VOL = 0.5;                                        // at the default music level (0.6); the music slider scales it
+const vol = () => VOL * (settings.get('sound.music') ?? 0.6) / 0.6;
 
 export function makeJukebox() {
   let list = [], order = [], at = -1, muted = false, started = false, el = null, ui = null;
@@ -30,11 +32,11 @@ export function makeJukebox() {
   }
   function label(t) { if (ui) ui.title.textContent = `${t.title} · ${t.artist}`; }
   function apply() {
-    if (el) el.volume = muted ? 0 : VOL;
+    if (el) el.volume = muted ? 0 : Math.min(1, vol());
     if (ui) { ui.mute.textContent = muted ? 'music off' : 'music on'; ui.mute.setAttribute('aria-pressed', String(!muted)); }
     try { localStorage.setItem(KEY, muted ? 'off' : 'on'); } catch { /* private mode */ }
   }
-  function start() { if (started || !list.length) return; started = true; el.volume = muted ? 0 : VOL; next(); }
+  function start() { if (started || !list.length) return; started = true; el.volume = muted ? 0 : Math.min(1, vol()); next(); }
 
   function build() {
     el = new Audio(); el.preload = 'auto'; el.addEventListener('ended', next); el.addEventListener('error', () => setTimeout(next, 500));
@@ -48,9 +50,9 @@ export function makeJukebox() {
     nxt.addEventListener('click', () => { if (started) next(); else start(); });
     const cr = document.createElement('a'); cr.href = '/playlist/'; cr.target = '_blank'; cr.rel = 'noopener'; cr.textContent = 'credits'; cr.style.cssText = 'color:inherit;opacity:.7;text-decoration:underline;white-space:nowrap;flex:none';
     root.append(mute, nxt, cr, title); document.body.append(root);
-    ui = { mute, title }; apply();
+    ui = { mute, title }; apply(); settings.on(() => { if (el) el.volume = muted ? 0 : Math.min(1, vol()); });
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, start, { capture: true, passive: true, once: false });
     document.addEventListener('visibilitychange', () => { if (!el || !started) return; if (document.hidden) el.pause(); else if (!muted) el.play().catch(() => {}); });
   }
-  return { next, get muted() { return muted; }, setMuted(m) { muted = m; apply(); } };
+  return { next, get level() { return muted ? 0 : Math.min(1, vol()); }, get volume() { return el ? el.volume : null; }, get muted() { return muted; }, setMuted(m) { muted = m; apply(); } };
 }
