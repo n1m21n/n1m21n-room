@@ -36,9 +36,10 @@ const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 // one place everyone can turn up is the market square. Going out costs a trip (L1); it can fill the larder (if you
 // shop for the house) and meets whichever of your ties are there, so its worth rises with turnout (L5, together).
 // Each person expects their ties' turnout from the sky (L7) and learns it only when they go and see (L6).
-export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', want = WANT } = {}) {
+export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', want = WANT, from = 0, keep = 0 } = {}) {
   const G = ties(T), P = T.people.filter(adult(T)), at0 = new Map(P.map((p, i) => [p.id, i]));
-  const m = P.length, day0 = (T.year - Y0) * YEAR, days = years * YEAR;
+  const m = P.length, day0 = (T.year - Y0) * YEAR + from, days = years * YEAR;
+  const kept = keep ? P.map(() => new Uint8Array(keep)) : null, K0 = days - keep;   // the last `keep` days: bit 1 rest, bit 2 out
   const r = rngFor(seed, T.seed);
   const A = P.map(p => {
     const link = [];
@@ -95,6 +96,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       out += go[i]; if (go[i] && a.house) bOn++;
     }
     const B = H.length ? bOn / H.length : 0;
+    if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | (go[i] << 1);
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (let i = 0; i < m; i++) {
       const a = A[i], b = a.belong + 1 / BELONG.daysToLonely;
@@ -112,5 +114,19 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
   }
   const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
-  return { share, sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
+  return { share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }
+
+// the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
+// day.js reads it (plan 31 T3): rest(T, id, day) and out(T, id, day) are true, false, or null for someone who does not
+// choose (a child)
+export function townRest(T) {
+  if (T._rest?.year === T.year) return T._rest;
+  const R = restDays(T, { years: 5, from: -4 * YEAR, keep: YEAR });
+  const at = new Map(R.ids.map((id, i) => [id, R.kept[i]]));
+  let mean = 0; for (let d = 0; d < YEAR; d++) mean += R.share[R.share.length - YEAR + d] / YEAR;
+  return (T._rest = { year: T.year, at, mean, works: new Set(R.st.map(a => a.p.id)) });
+}
+const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
+export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);
+export const outOn = (T, id, day) => bit(T, id, day, 2);

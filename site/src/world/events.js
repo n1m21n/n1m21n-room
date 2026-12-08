@@ -59,10 +59,9 @@ export function festivalOn(year, doy) {
   for (const f of fests(year)) { const k = doy - f.d0; if (k >= 0 && k < f.days) return { ...f, k, off: f.off.includes(k) }; }
   return null;
 }
-// a public holiday: a festival's day off, or (given the town T) one of the town's own rest days (day.js holidaysOf)
+// a public holiday: a festival's day off (the town's own rest days are its people's choice: open/agents/together.js)
 export function holidayOn(year, doy, T = null) {
   const f = festivalOn(year, doy); if (f?.off) return f.name;
-  if (T?._hol?.has?.(doy % YEAR)) return 'holiday';
   return null;
 }
 // school and college breaks: summer (late April to mid June) and Diwali; courts take May off

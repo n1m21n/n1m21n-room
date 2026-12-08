@@ -42,7 +42,7 @@ import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
-import { crowdAt, streetPeople, lookOf, kindOfDay } from '../social/day.js';
+import { crowdAt, streetPeople, lookOf } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { sample as clipAt, clipDur } from './clips.js';
@@ -1877,8 +1877,7 @@ function hud() {
   const zn = inside ? (inside.shop ? inside.shop.name : `${homeHere() || 'a ' + inside.lot.b.kind}, ${floorName(inside.f)}`) : p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
   ui.place(inside ? 'city' : p.zone, SPIRAL && !inside && roadHere ? roadHere : zn);
   if (SPIRAL && performance.now() - miniT > 400) { miniT = performance.now(); ui.mini(!inside); }   // plan 21 C3
-  const kd = kindOfDay(TOWN, day);
-  ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7] + (kd === 'holiday' ? ' · holiday' : ''), hour, isNight);
+  ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7], hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
   if (performance.now() > errT) { errT = performance.now() + 500; ui.errand(ERR.line(H.pos)); }             // the way, twice a second (it looks at every place)
   // plan 26 D1: no tutorial. The first minute is his to walk; at ~45 s of play the phone rings with the first errand

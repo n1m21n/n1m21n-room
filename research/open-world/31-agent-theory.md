@@ -166,6 +166,20 @@ Two rounds, nothing tuned. Fifth year of the default town, 154 workers, 29 selle
 Nothing lines up. Households shop about 5.5 days a week, and about 60% of adults are at the square every day.
 Even a 10-hour trip leaves turnout flat.
 
+### Decision (2026-12-08, by the agents' manager, delegated by the owner)
+Route (c). One dense town grows no shared days off or week, and that is kept as the honest result. M4 and M5 stay
+in the lab as open targets, revisited only when the world has a ring of towns for travelling sellers. No threshold
+act is built until an agent needs one (plan 30 rule: need > system).
+
+### T3 (2026-12-08): day.js reads the agents
+- `together.js townRest(T)`: four years settle, then T.year is kept day by day (rest bit, square bit), ~180 ms.
+- day.js: a worker works unless they chose to rest; errands happen on the days they chose the square; a household's
+  rest day is a day all its workers rest. `holidaysOf` (9 seeded days), the `% 7` weekend and `DAY.errand` are gone.
+  Schools keep their own timetable (events.js) until T6.
+- Town at 11:00 over 14 January days: ~100 at work every day, school shut on its own closed day, no weekend dip.
+- Lab: hardcode backlog 60 -> 59 (schoolDay added as a T6 row), 0 unreviewed; light@2-4 unchanged (already open,
+  T4's job); play-hud 24 checks, 0 fail.
+
 ## 11. Critique
 - The together shape was modelled as deficit relief. The real together shape is turnout: an act worth more the
   more people do it on that day (a market, a feast, a match). T2 needs acts like that, not stronger belonging.
@@ -185,6 +199,4 @@ Even a 10-hour trip leaves turnout flat.
 
 ## 12. Next steps
 - T2b done (above): market and square built, no line-up, stopped after two rounds.
-- Owner's call: (a) threshold acts (an act worth nothing below a head count the act itself needs), or
-  (b) a ring of towns with travelling sellers (threshold and range), or (c) accept M4 and M5 as "not in one dense
-  town" and move on to T3 to T6.
+- T3 done. Next: T4, crowded (plan 30 step 3): departure times learned from felt delay; light@2-4 and M6.
