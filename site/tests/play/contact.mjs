@@ -58,6 +58,68 @@ async function people(page, R, spot, out) {
     R.expect(Math.abs(r.hit.took - r.hit.want) <= Math.max(0.15 * r.hit.want, 0.1), tag + ':took', `the walker took ${r.hit.took.toFixed(2)} m/s, impulse says ${r.hit.want.toFixed(2)}`);
     R.expect(r.back, tag + ':recovers', r.back ? 'walking again 2 s on' : 'still staggering 2 s on');
   }
+  // C3: his sedan into a walker at 2, 6 and 12 m/s: a stagger, down, thrown. The person is never inside the car (closest
+  // point of the car's box to their centre under their 0.25 m less 5 cm), takes the impulse's speed, the car keeps what
+  // it says, a stagger walks on in 3 s, one down is up again by its time, and nobody ends in a solid
+  for (const v of [2, 6, 12]) {
+    const want = v < 4 ? 'bump' : v < 10 ? 'hit' : 'crash', tag = `car>person@${v}`;
+    const r = await page.evaluate(([v, want]) => {
+      const W = window.world, TL = W.townLife, H = W.H; W.unride(); W.step(2, 1 / 30, false);
+      const cands = TL.people(H.pos.x, H.pos.z, 200).filter(b => b.n.kind === 'walk' && b.n.state === 'walk' && !b.n.bump && !b.part)
+        .sort((p, q) => Math.hypot(p.x - H.pos.x, p.z - H.pos.z) - Math.hypot(q.x - H.pos.x, q.z - H.pos.z)).slice(0, 40);
+      const why = { cands: cands.length, inSolid: 0, room: 0, miss: 0, unclean: 0 };
+      for (const b of cands) {
+        const n = b.n, g = n.p.g, f = [Math.sin(g.rotation.y), Math.cos(g.rotation.y)];
+        const free = (x, z) => !W.solidsNear(x, z).some(q => x > q[0] - 1.05 && x < q[2] + 1.05 && z > q[1] - 1.05 && z < q[3] + 1.05) && !W.solids3d.pushFlat(x, z, W.groundAt(x, z) + 0.3, W.groundAt(x, z) + 1.5, 1.05, { x: 0, z: 0 });
+        const D = [9, 7, 5.5, 4.5].find(d => Array.from({ length: Math.ceil(d / 0.4) + 6 }, (_, i) => (i * 0.4 - 0.6) / d).every(u => free(g.position.x + f[0] * d * u, g.position.z + f[1] * d * u)));   // the whole swept path, past them too
+        { const q = g.position; if (W.solids3d.pushFlat(q.x, q.z, q.y + 0.3, q.y + 1.5, 0.18, { x: 0, z: 0 })) { why.inSolid++; continue; } }   // already in a solid: not this gate's
+        if (!D) { why.room++; continue; } const sx = g.position.x + f[0] * D, sz = g.position.z + f[1] * D;
+        const sp = n.speed; n.speed = 0;                                   // they stand: one clean head-on contact along the car's line
+        W.teleport(sx, sz); const live = W.rideHere('sedan', Math.atan2(-f[0], -f[1])); W.keys.clear();
+        const hw = live.wid / 2, hl = live.len / 2, t0 = performance.now(); let over = 0, worst = 0, hit = null, k = 0;
+        for (; k < 120; k++) {
+          if (!hit) W.ride.v = v; const before = W.ride.v;
+          if (!hit) { const q = g.position, h = Math.atan2(q.x - live.g.position.x, q.z - live.g.position.z); if (Math.hypot(q.x - live.g.position.x, q.z - live.g.position.z) > live.len / 2 + 0.6) W.ride.h = h; }
+          const tf = performance.now(); W.step(1, 1 / 30, false);
+          const P = live.g.position, fh = [Math.sin(W.ride.h), Math.cos(W.ride.h)], rt = [fh[1], -fh[0]];
+          for (const o of TL.people(P.x, P.z, hl + 1)) { const dx = o.x - P.x, dz = o.z - P.z, a = dx * rt[0] + dz * rt[1], c = dx * fh[0] + dz * fh[1];
+            const ca = Math.max(-hw, Math.min(hw, a)), cc = Math.max(-hl, Math.min(hl, c)), d = ca === a && cc === c ? -1 : Math.hypot(a - ca, c - cc);
+            const pen = o.r - d; if (pen > worst) { worst = pen; why.deep = [o.n === n ? 'him' : 'other', o.part || 'hips', o.down, +(o.n.bump?.t || 0).toFixed(2), k, hit?.k ?? -1, o.n.bump?.band]; } if (pen > 0.05) over++; }
+          const L = !hit && W.contactLog.find(q => q.who === n && q.t >= t0);
+          if (L) n.speed = sp;
+          if (L) hit = { band: L.band, close: L.close, pinned: L.pinned || (W.ride.wall || 0) >= t0 || W.contactLog.filter(q => q.t >= tf).length > 1, before, after: W.ride.v, keep: L.a1 / (L.v1 || 1) * before, took: n.bump?.v0 || 0, want: Math.abs(L.a2 - L.v2) * (L.band === 'hit' || L.band === 'crash' ? Math.hypot(1, 0.5) : 1), k };
+          if (hit && k > hit.k + 6) break;
+        }
+        n.speed = sp;
+        if (!hit) { why.miss++; (why.m ??= []).push([+Math.hypot(g.position.x - live.g.position.x, g.position.z - live.g.position.z).toFixed(1), +Math.hypot(live.g.position.x - sx, live.g.position.z - sz).toFixed(1), D, (W.ride.wall || 0) >= t0, n.state, !!n.bump, W.contactLog.filter(q => q.t >= t0).length]); W.unride(); continue; }
+        if (hit.pinned) { why.unclean++; W.ride.v = 0; W.step(150, 1 / 30, false); W.unride(); continue; }   // a wall in it too: not a clean read
+        W.ride.v = 0; W.step(2, 1 / 30, false);
+        const lying = Math.abs(g.rotation.x) > 1.3, P = live.g.position;
+        W.cam.yaw = Math.atan2(g.position.x - P.x, g.position.z - P.z) + Math.PI + 0.9; W.cam.pitch = 0.55; W.cam.dist = W.cam.want = 8;   // past the car's corner, onto them W.step(1, 1 / 30, true);
+        window.__c3 = { n, g, want };
+        return { hit, over, worst, lying, why };
+      }
+      return { skip: 'no walker with room for a car in front ' + JSON.stringify(why) };
+    }, [v, want]);
+    if (r.skip) { R.warn?.(tag, r.skip); continue; }
+    if (v === 6) {                                                     // the town there built, the car held, then the still
+      await page.evaluate(() => { const W = window.world; for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k++) { W.ride.v = 0; W.step(1, 1 / 30, false); } W.step(2, 1 / 30, true); });
+      await page.screenshot({ path: `${out}/car-person-6.png` });
+    }
+    Object.assign(r, await page.evaluate(() => { const W = window.world, { n, g, want } = window.__c3; W.ride.v = 0; W.step(40, 1 / 30, false);
+      const lieIn = want === 'bump' ? 0 : W.townLife.people(g.position.x, g.position.z, 2).filter(o => o.n === n).flatMap(o => [0, 0.5, 1].map(u => [g.position.x + (o.x - g.position.x) * u, g.position.z + (o.z - g.position.z) * u]))
+        .filter(([x, z]) => W.solids3d.pushFlat(x, z, 0.3, 1.05, 0.15, { x: 0, z: 0 })).length;   // the walk is at 0.15: over its kerb, under an awning
+      W.unride(); W.step(want === 'bump' ? 50 : want === 'hit' ? 100 : 180, 1 / 30, false);
+      const q = g.position; return { lieIn, up: !n.bump, inSolid: !!W.solids3d.pushFlat(q.x, q.z, q.y + 0.3, q.y + 1.5, 0.18, { x: 0, z: 0 }) }; }));
+    if (want !== 'bump') R.expect(r.lieIn === 0, tag + ':lying-clear', r.lieIn ? `${r.lieIn} body points inside a solid while lying` : 'lies clear of every solid');
+    R.expect(r.over === 0, tag + ':overlap', `${r.over} frames a person inside the car (deepest ${(r.worst * 100).toFixed(0)} cm)`, JSON.stringify(r.why));
+    R.expect(r.hit.band === want, tag + ':band', `closing ${r.hit.close.toFixed(1)} m/s: ${r.hit.band}`);
+    R.expect(Math.abs(r.hit.took - r.hit.want) <= Math.max(0.15 * r.hit.want, 0.2), tag + ':took', `the person took ${r.hit.took.toFixed(2)} m/s, impulse says ${r.hit.want.toFixed(2)}`);
+    R.expect(Math.abs(r.hit.after - r.hit.keep) <= Math.max(0.15 * Math.abs(r.hit.keep), 0.3), tag + ':car', `the car went on at ${r.hit.after.toFixed(2)} m/s, impulse says ${r.hit.keep.toFixed(2)}`);
+    if (want !== 'bump') R.expect(r.lying, tag + ':down', r.lying ? 'down' : 'still standing after the hit');
+    R.expect(r.up, tag + ':up', r.up ? 'up and walking again' : 'still down');
+    R.expect(!r.inSolid, tag + ':solid', r.inSolid ? 'ended inside a solid' : 'clear of every solid');
+  }
   // two walkers set walking head-on, on one line of the walk
   const two = await page.evaluate(() => {
     const W = window.world, TL = W.townLife, H = W.H;
@@ -133,6 +195,7 @@ run(async () => {
       if (!all.length) return { skip: 'no traffic car near' };
       all.sort((p, q) => Math.hypot(p.x - W.H.pos.x, p.z - W.H.pos.z) - Math.hypot(q.x - W.H.pos.x, q.z - W.H.pos.z));
       const b = all[0], c = b.c; c.hit = { t: 999, va: 0, vl: 0 }; c.v = 0;
+      const held = TL.bodies(b.x, b.z, 30).filter(q => q.c !== c && !q.c.hit); for (const q of held) { q.c.hit = { t: 999, va: 0, vl: 0 }; q.c.v = 0; }   // the rest hold still: one pair at a time
       W.step(3, 1 / 30, false);
       const tg = () => ({ x: c.m.position.x, z: c.m.position.z, h: c.m.rotation.y, hw: b.wid / 2, hl: b.len / 2 });
       const P = tg(), f = [Math.sin(P.h), Math.cos(P.h)], rt = [Math.cos(P.h), -Math.sin(P.h)];
@@ -160,8 +223,8 @@ run(async () => {
         }
         if (hitAt && frames > hitAt.frame + 45) break;
       }
-      const stood = c.v === 0, others = mine().filter(q => q.who !== c).length;
-      c.hit = { t: 0.01, va: 0, vl: 0 };
+      const stood = c.v === 0, others = mine().filter(q => q.who !== c).length; dbg.oth = mine().filter(q => q.who !== c).slice(-4).map(q => [q.kind, q.band, +q.close.toFixed(2), q.pinned ? 'P' : '', q.who?.kind, q.who?.state, q.who?.bump?.band]);
+      c.hit = { t: 0.01, va: 0, vl: 0 }; for (const q of held) q.c.hit = { t: 0.01, va: 0, vl: 0 };
       W.unride(); W.step(2, 1 / 30, false);
       return { kind: b.kind, over, worst, hitAt, stood, frames, others, dbg };
     }, [kind, side, v, E, spot]);

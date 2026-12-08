@@ -84,6 +84,16 @@ Order: C1, C2, C3, C4, C5, C6, C7. C1 first: the car going through traffic is th
 Done: C1 (2ef03b4), C2 (people: him and every walker, `play/contact.mjs` person checks, 61/0 five runs in a row).
 Still open in C2: the crowd reaction (witnesses look, a word) rides on M3; stills of a stagger at street level.
 
+Done: C3 (his car into a person). The car is a turned box to every walker and to a lying body (two capsules: hips and
+torso). At 2 m/s a bump and a stagger, at 6 m/s a hit (down, up by 4.2 s), at 12 m/s a crash (thrown, lies about 5 s).
+The person takes the impulse by mass (70 kg against the car's kerb weight), and the car loses what the impulse says.
+A hit or crash throws them half again to the side they were struck on, so a driver who keeps going doesn't push them
+along. Pinned against a wall, a shutter or a pole, they are not pushed in: the car stops against them and they drop off
+its side. A thrown body falls clear of world solids (a parked scooter, a pole): back or to a side if the push has no room.
+Witnesses within 15 m turn to look. Gate: `play/contact.mjs` car>person at 2, 6 and 12 m/s: 0 overlap frames, band,
+person and car speeds within 15 % of the impulse, down, lying clear of solids, up again, ends clear of solids.
+Still open in C3: a real ragdoll (today a fall clip on the rig), the driver's crowd reaction (M3).
+
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
 - Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.

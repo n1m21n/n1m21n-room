@@ -114,14 +114,17 @@ export function spawnPeople(st, base, opts = {}) {
     if (n.kind === 'sit') return;
     if (n.bump && (n.bump.band === 'hit' || n.bump.band === 'crash') && band !== 'crash') return;   // already down
     if (n.kind !== 'walk' && !n.home) n.home = { x: n.p.g.position.x, z: n.p.g.position.z, ry: n.p.g.rotation.y };
-    n.bump = { t: 0, vx, vz, v0: Math.hypot(vx, vz), band, fx, fz, ry0: n.p.g.rotation.y, T: { brush: 0.7, bump: 1.4, hit: 4.2, crash: 7 }[band] };
+    n.bump = { t: 0, vx, vz, v0: Math.hypot(vx, vz), ux: vx / (Math.hypot(vx, vz) || 1), uz: vz / (Math.hypot(vx, vz) || 1), band, fx, fz, ry0: n.p.g.rotation.y, T: { brush: 0.7, bump: 1.4, hit: 4.2, crash: 7 }[band] };
     n.look = { t: 2, o: { x: fx, z: fz } };
   }
   const rel = (g, x, z, ry) => { const a = Math.atan2(x - g.position.x, z - g.position.z) - ry; return Math.atan2(Math.sin(a), Math.cos(a)); };
-  function stagger(n, q, dt) {
-    const B = n.bump, pos = q.g.position, k = Math.exp(-5 * dt), px = pos.x, pz = pos.z; B.t += dt;
+  function stagger(n, q, dt, blocked) {
+    const B = n.bump, down = B.band === 'hit' || B.band === 'crash', k = Math.exp(-(down ? 2.5 : 5) * dt), pos = q.g.position, px = pos.x, pz = pos.z; B.t += dt;   // down: thrown, they slide further
     pos.x += B.vx * dt; pos.z += B.vz * dt; B.vx *= k; B.vz *= k;
-    if (boxes.some(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15)) { pos.x = px; pos.z = pz; B.vx = B.vz = 0; }
+    // a body lying from (x, z) toward (ux, uz) is clear of the street's boxes and the world's solids (C3: not through a parked scooter)
+    const free = (x, z, ux, uz) => [0, 0.45, 0.85].every(u => { const bx = x + ux * u, bz = z + uz * u;
+      return !boxes.some(b => Math.abs(bx - b.x) < b.hx + 0.15 && Math.abs(bz - b.z) < b.hz + 0.15) && !((u > 0 || down) && blocked?.(bx, bz)); });
+    if (!free(pos.x, pos.z, down && B.dir != null ? B.ux : 0, down && B.dir != null ? B.uz : 0)) { pos.x = px; pos.z = pz; B.vx = B.vz = 0; }
     if (n.kind === 'walk' && n.state === 'walk') {                         // kept on the walk; the lane follows where they ended
       const lo = st.road < 6 ? 0.4 : n.z0; pos.z = n.side * THREE.MathUtils.clamp(pos.z * n.side, lo, n.z1);
       n.off = pos.z - n.side * (n.z0 + (n.z1 - n.z0) * n.lane);
@@ -134,7 +137,11 @@ export function spawnPeople(st, base, opts = {}) {
       q.set('head', 0.05, THREE.MathUtils.clamp(look, -1.1, 1.1));
     } else {                                                               // down: fall with the push, lie, get up
       if (B.t === dt || B.dir == null) {
-        const f = [Math.sin(B.ry0), Math.cos(B.ry0)], push = Math.atan2(B.vx, B.vz), fwd = f[0] * B.vx + f[1] * B.vz > 0;
+        const f = [Math.sin(B.ry0), Math.cos(B.ry0)], p0 = Math.atan2(B.vx, B.vz);
+        // the head goes with the push, unless a solid is there: then turned off it, up to a side (never back into what hit them)
+        const push = [0, 0.6, -0.6, Math.PI / 2, -Math.PI / 2].map(d => p0 + d).find(h => free(pos.x, pos.z, Math.sin(h), Math.cos(h))) ?? p0;
+        const fwd = f[0] * Math.sin(push) + f[1] * Math.cos(push) > 0;
+        B.ux = Math.sin(push); B.uz = Math.cos(push);
         B.dir = fwd ? 1 : -1; B.ry = fwd ? push : push + Math.PI; q.g.rotation.order = 'YXZ';
       }
       const fall = 0.35, lie = B.T - 1.6, up = B.T;
@@ -160,7 +167,7 @@ export function spawnPeople(st, base, opts = {}) {
     const phase = ctx.phase || 'none', W = walkersOf(); tick++;
     for (const n of [...P]) {
       const lod = n.p.g.userData.lod || 0, q = lod >= 2 || (lod === 1 && (tick + (n.seed | 0)) & 1) ? still(n.p) : n.p; n.t += dt; q.blink(dt);
-      if (n.bump && stagger(n, n.p, dt)) continue;                         // plan 25 C2: knocked by him (or a car, C3)
+      if (n.bump && stagger(n, n.p, dt, ctx.blocked)) continue;                         // plan 25 C2: knocked by him (or a car, C3)
       if (n.home && n.kind !== 'walk' && !n.bump) {                        // pushed off their spot: back to it at a walk
         const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
         if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; }

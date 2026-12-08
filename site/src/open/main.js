@@ -976,6 +976,7 @@ function driveStep(dt) {
       hit = true; left = it === 2;
     }
     if (left && rideDepth(p, fwd, ends, feet, L0.radius) > rideDepth(_last.set(lx, 0, lz), fwd, ends, feet, L0.radius) + 1e-3) { p.x = lx; p.z = lz; break; }   // deeper in: not taken (a ride already touching can still back out)
+    carPeople(p, fwd, L0);                             // plan 25 C3: the people on the street, each sub-step (a fast car can't pass one)
   }
   if (hitB) {                                          // plan 25: one impulse along the contact normal, shared by mass
     const n = pushB.lengthSq() > 1e-8 ? pushB.clone().normalize() : fwd.clone().negate();   // from them toward him
@@ -995,6 +996,7 @@ function driveStep(dt) {
   if (hit) {
     push.sub(pushB);
     const n = push.lengthSq() > 1e-8 ? push.normalize() : fwd.clone().negate(), head = -fwd.dot(n) * Math.sign(ride.v || 1);
+    ride.wall = performance.now();                    // the gates: a wall touched this frame
     if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
     else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
   }
@@ -1340,6 +1342,48 @@ function personContact(p, dirVec) {
     contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: 70, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
     if (contactLog.length > 50) contactLog.shift();
     if (bd !== 'brush') audio.fx('bump');
+  }
+}
+// plan 25 C3: his ride (a turned box) into people (capsules). They are moved out of the box at once (never inside it);
+// a closing one takes one impulse by mass, its band on the vehicle scale: under 1 m/s a brush, to 4 a stagger, to 10
+// down, past that thrown. The throw goes off the car's line (half its speed again to the side it was hit on), so a
+// driver who keeps going doesn't push them along; the ride loses what the impulse takes (a person is 70 kg).
+const _fwd = new THREE.Vector3();
+// a body of radius r standing at (x, z) is in a street solid or a world part (from just over the kerb to head height)
+const inSolid = (x, z, r) => { const y0 = groundAt(WORLD, x, z); return collide(_last.set(x, 0, z), r, solidsNear(x, z)) || !!S3.pushFlat(x, z, y0 + 0.3, y0 + 1.5, r, _push); };
+function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (the second pass, after people moved)
+  if (!townLife || inside) return;
+  const hw = (L0.wid || (L0.ride === 'car' ? 1.8 : 0.8)) / 2, hl = (L0.len || 4) / 2, rx = f.z, rz = -f.x, now = performance.now() / 1000;
+  for (const b of townLife.people(p.x, p.z, hl + 1.5)) {
+    const dx = b.x - p.x, dz = b.z - p.z, a = dx * rx + dz * rz, c = dx * f.x + dz * f.z;
+    const ca = THREE.MathUtils.clamp(a, -hw, hw), cc = THREE.MathUtils.clamp(c, -hl, hl);
+    let nx, nz, depth;
+    if (ca === a && cc === c) {                                         // centre inside: out by the nearer face
+      const ea = hw - Math.abs(a), ec = hl - Math.abs(c);
+      if (ea < ec) { const s = Math.sign(a) || 1; nx = rx * s; nz = rz * s; depth = ea + b.r; } else { const s = Math.sign(c) || 1; nx = f.x * s; nz = f.z * s; depth = ec + b.r; }
+    } else {
+      const ex = dx - (rx * ca + f.x * cc), ez = dz - (rz * ca + f.z * cc), d = Math.hypot(ex, ez);
+      if (d >= b.r) continue; nx = ex / d; nz = ez / d; depth = b.r - d;
+    }
+    // pinned: no room behind them (a wall, a shutter, a pole), so the car stops against them instead of pushing them in
+    const mx = nx * (depth + 0.01), mz = nz * (depth + 0.01), gp = b.n.p.g.position;
+    const pinned = inSolid(b.x + mx, b.z + mz, b.r) || (b.part && inSolid(gp.x + mx, gp.z + mz, 0.25));   // a lying body moves whole
+    if (pinned) { if (!only) { p.x -= mx; p.z -= mz; } } else townLife.nudge(b, mx, mz);
+    if (only) continue;
+    const fn = f.x * nx + f.z * nz, v1 = ride.v * fn, v2 = b.vx * nx + b.vz * nz, close = v1 - v2;
+    if (pinned && close > 0) ride.v -= close * fn;                     // the car gives it all back: they have nowhere to go
+    if (close < 0.05 || now - (_met.get(b.n) || -9) < 0.8) continue;
+    _met.set(b.n, now);
+    const m1 = massOf(L0.kind), [a1, a2] = impulse1D(m1, v1, 70, v2, 0.2), bd = bandOf(close);
+    let tx = nx * (a2 - v2), tz = nz * (a2 - v2);
+    if (pinned) { tx = tz = 0; }                                      // pinned: they go down off the car's side, not into the wall
+    if (bd === 'hit' || bd === 'crash' || pinned) { const s = Math.sign(a) || 1, side = Math.abs(a2 - v2) * 0.5; tx += rx * s * side; tz += rz * s * side; }
+    townLife.shove(b, tx, tz, bd, p.x, p.z);
+    ride.v += (a1 - v1) * fn;
+    ride.shake = Math.max(ride.shake || 0, Math.min(0.6, close / 20));
+    if (bd !== 'brush') audio.fx('bump');
+    contactLog.push({ t: performance.now(), band: bd, close, m1, m2: 70, v1, v2, a1, a2, kind: 'person', mine: L0.kind, who: b.n, pinned });
+    if (contactLog.length > 50) contactLog.shift();
   }
 }
 function walkStep(dt) {
@@ -1876,6 +1920,7 @@ function frame() {
     c.visitors?.update(dt);
   }
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
+  if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {
