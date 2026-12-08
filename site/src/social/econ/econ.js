@@ -264,7 +264,7 @@ const topCraft = P => { let b = 0; for (let c = 1; c < NC; c++) if (P.pr[c] > P.
 // how badly a missing unit hurts: food more the hungrier the family, firewood more the colder. Hunger and cold change
 // only when the week's food and fuel are used (consume), so this is set once a week in targets()
 const urgOf = (H, g) => H.u[g];
-function setUrg(H) { for (const g of FOOD) H.u[g] = 1 + 4 * (H.hunger || 0); H.u[gid.firewood] = 1 + 2 * (H.cold || 0); }
+function setUrg(H) { for (const g of FOOD) H.u[g] = 1 + 4 * (H.hunger || 0); H.u[gid.firewood] = 1 + 2 * (H.cold || 0); H.u[gid.cloth] = 1 + 2 * (H.cold || 0); }   // cold is felt for want of fire or of clothes alike
 // what one more unit is worth to this household, in tenth-days: belief times how badly it is wanted; above the target
 // a good is worth only what it would fetch (belief times acceptance)
 function val(H, g) {
@@ -679,7 +679,8 @@ function consume(E, H) {
   H.cold = 1;
   for (const [g, q] of fuel) if (H.s[g] >= q) { H.s[g] -= q; burn(E, q * G[g].g); flow(E, GN[g], 'burnt', q * G[g].g); H.cold = 0; break; }
   if (H.cold && E.heap[gid.scraps] >= 20) { E.heap[gid.scraps] -= 20; E.recycled += 20 * G[gid.scraps].g; burn(E, 20 * G[gid.scraps].g); H.cold = 0.5; }
-  if (H.s[gid.cloth] < H.m) H.cold = Math.min(1, H.cold + 0.5);
+  E.yr.fuelOut = (E.yr.fuelOut || 0) + H.cold * H.m;                // person-weeks short of cooking fire (0.5 on heap scraps)
+  if (H.s[gid.cloth] < H.m) { H.cold = Math.min(1, H.cold + 0.5); E.yr.clothOut = (E.yr.clothOut || 0) + H.m; }
   E.yr.coldW += H.cold; E.yr.coldC += H.cold * H.cold * H.m;
 }
 function burn(E, g) { const ash = Math.floor(g / 20 / G[gid.ash].g); E.heap[gid.ash] += ash; E.air += g - ash * G[gid.ash].g; E.wasteOut += ash * G[gid.ash].g; }
