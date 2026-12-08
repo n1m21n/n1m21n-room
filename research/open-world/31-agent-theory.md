@@ -240,6 +240,11 @@ of days; the rest work 42.5 h and rest 31%. Only 8 of the 85 are in debt, so it 
 grow without end (no limit, no sickness, no collapse) and the daily choice underweights it. 10 adults (4%) have no ties
 outside their house, so nothing ever resets their loneliness.
 
+Why strain stays high (checked): it does not grow without end, it settles. For the 85 strained workers a work day costs the
+body 1.20 and the pay is worth 1.37, so they keep working; for the others it is 0.16 vs 0.29. The choice works as written.
+The body has one way to recover, a night's sleep (50 h a week), and a 47 h week plus trips is over it. In life people also
+recover by day: breaks, a nap, a chai, shade, a shorter trip. None of that exists in the sim yet, so that is what rest needs.
+
 Next: rest, end to end. Before building, find why strain keeps rising when the choice should stop it (law or weight), then what
 rest needs in the world (places to sit and sleep in the day, shade, chai stalls, actions and animations for them).
 
