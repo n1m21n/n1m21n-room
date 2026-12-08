@@ -336,6 +336,38 @@ sec('Gaps · open-world features no source names', `Checked ${today} against GTA
 
 // ---------------------------------------------------------------- write TRACKER.md
 const NOW = `plan 26 D3 started: pop-in is fixed (chunks dissolve in over 0.6 s instead of swapping; 0 visible swaps on a drive, was 18). D2 light and grade still waits on the owner's Look score. Speed not re-measured (machine busy). Next in D3: street dressing, building variety, car looks; then animals (D9) and transport (D10, D11, D14).`;
+// the stale audit (owner 12-08: "find why this is stale and put in the plan"). Each stale row checked against the code
+// and the latest gate reports on 12-08; the note says what was found and where the rest now lives in the plan
+const AUDIT = {
+  '21-carry1': ['open', 'still a hitch source: folded into D0 speed'], '21-carry2': ['open', 'folded into D0 speed'],
+  '19-glitch1': ['open', 'folded into D0 speed'], '10-stall': ['open', 'phone 4× CPU still over budget: D0 speed'],
+  '19-glitch2': ['open', 'glitch suite still needs the 6 m street'], '19-hero': ['open', 'heroCore only gets cue(), never ticked: fix in D5 his mind'],
+  HANDOVER: ['open', 'refresh to point at the tracker'],
+  A1: ['part', 'D3 dressing and era variety'], A11: ['part', 'D2/D3 look; leaves still cards'], A33: ['part', 'sizes vary; D2 light done; D3 materials'],
+  A41: ['part', 'D3 asset pass from references'], A42: ['part', 'plan 26 blocks'], A3: ['part', 'plan 26'],
+  A4: ['open', 'no smoking act yet: use verbs'], A5: ['part', 'browse and buy; try-on open'], A8: ['part', 'pose pass in plan 26'],
+  A9: ['part', 'jukebox in; per-place music open'], A12: ['part', 'thought bank built (sim/thought_bank.js) and wired'],
+  A13: ['part', 'shops, flats, homes enterable'], A35: ['part', 'shop interiors partly designed'], A15: ['part', 'rewards exist; physics per item open'],
+  A16: ['part', 'bodies done; face parts still painted'], A18: ['open', 'owner 12-08: Claude picks; paint look chosen'],
+  A20: ['part', 'IDM, signals and lane changes in; buses with D10 transport'], A21: ['part', 'schedules, crossings, ORCA in crowd_flow; groups open'],
+  A22: ['part', 'economy work on world/economy, not merged'], A37: ['open', 'economy branch'], A38: ['open', 'economy branch'], A39: ['part', 'econ regime tests exist'],
+  A36: ['open', 'plan 08 §1–7 still needs the owner yes'], A23: ['part', 'weather states in look and settings; no real-data model'],
+  A24: ['part', 'mind has the chemicals; food link open'], A25: ['open', 'D10/D11 transport'], A26: ['open', 'texture library list waits on the owner yes to download'],
+  A28: ['part', '300 lives with ties; live minds open'],
+  P1: ['part', 'D3 far boxes to match kit footprint'], P2: ['part', 'merged into integrate 12-08; town-edge browser shot open'], P3: ['part', 'D2 look and D3 materials'],
+  P4: ['part', 'use-verbs gate in; doors and basins open'], P5: ['open', 'listening walk not done'], P6: ['open', 'closing a place changes nothing visible'],
+  P8: ['open', 'no monsoon state in town'], P9: ['open', 'staff work clips'], P10: ['open', 'save mid-errand; mandi to kirana'],
+  P11: ['part', 'stairs, falls, climb run in the browser now; stairs has 1 fail'], P12: ['part', 'frames.mjs runs in the browser; tablet open'],
+  P13: ['open', 'name-the-building test not run'], P14: ['open', 'reasons not shown to the player'], P15: ['open', 'rain, broke and mid-action saves not in edge list'],
+  P16: ['open', 'no side-by-side reference sheet'], P17: ['part', 'hud-touch gate in; iPad shots open'],
+  'D1.01': ['done', 'capsules 0f18633'], 'D2.01': ['done', 'one box world b8975de'], 'D3.01': ['done', 'vault 3263a40, climb gate 0 fail'],
+  'D4.09': ['done', 'rider IK e6cbc4f, riders gate 0 fail'], 'D5.12': ['done', 'lens jolt 2ef03b4, shake setting in D1'],
+  'D11.01': ['done', 'seats 5d7a083, seats gate 0 fail'], 'D11.02': ['done', 'seats 5d7a083'], 'D11.03': ['done', 'seats 5d7a083'], 'D11.04': ['done', 'seats 5d7a083'],
+  'D11.05': ['no', 'owner 12-08: no theft, everyone leaves peacefully'], 'D11.06': ['open', 'roll off a moving bike'],
+  'D11.07': ['open', 'pillion pad exists; nobody rides with him'], 'D11.08': ['open', 'no helmet yet'],
+  'D14.01': ['done', 'dents 9872819, damage gate 0 fail'], 'D14.02': ['done', 'dents, lamps out 9872819'], 'D14.03': ['open', 'bike crash throw'], 'D14.04': ['part', 'walkers dodge; fall and get up open'],
+};
+for (const s of sections) for (const r of s.rows) { const a = r.status === 'stale' && AUDIT[r.id]; if (a) { r.status = a[0]; r.gate = (r.gate ? r.gate + ' · ' : '') + 'audit 12-08: ' + a[1]; } }
 const all = sections.flatMap(s => s.rows);
 const count = st => all.filter(r => r.status === st).length;
 const esc = s => String(s).replace(/\|/g, '/');
