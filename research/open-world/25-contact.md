@@ -137,6 +137,24 @@ one impulse a step: its second circle used to strike it again in the same step).
 `after-11.png`, `after-11-smoke.png` in `play/damage`.
 Still open in C5: a repair (the garage, or a new car), dents on two-wheelers (C6), doors and a bonnet that come loose.
 
+Done: C6 (two-wheelers and falls, `src/open/thrown.js`). A scooter, bicycle or motorbike that hits a wall or is hit
+throws its rider: the same body as a knocked person, fly, slide, lie, get up. The bike drops on its side, slides and
+bakes into the solids once it stops. A soft bump (scooter at 3 m/s) keeps him on. While he flies and lies, every frame
+the body is put clear of what is round it: bones pushed out of boxes (sideways, down only while rising), then the
+skinned vertices that are inside anything, then the whole body lifted so its lowest vertex sits on the floor under it.
+Town riders hit by a car go the same way. Falls from a height: under 1.1 m nothing, to 2.5 m the landing crouch, past
+2.5 m he goes down, lies a moment and gets up.
+
+Gate: `play/falls.mjs`. A: walls at scooter 3 and 7, bicycle 6, motorbike 13 m/s: thrown or not by the speed, every
+phase, no vertex under the floor (measured on every skinned vertex), lying within 6 cm of it, no bone in a wall,
+walks off after, the bike down and resting. B: drops of 1.5, 3 and 6 m. C: a sedan at 9 m/s into a town rider.
+45/0 and 18/0 two full runs in a row. A bone in the rider's own fallen bike is allowed (its bake is a coarse hull).
+Still `motorbike-13-lying.png` in `play/falls`.
+`ride-walls.mjs` now expects a two-wheeler at full speed to throw him (the bike still must not go through), 10/0;
+contact 125/0, damage 52/0, use-verbs 76/0, climb 22/0, seats 128/0, riders 5/0, traffic-view 6/0, life-solids 4/0.
+stairs 61/1: `flight-steep:walk:feet` fails the same on the C5 code (not C6).
+Still open in C6: dents on two-wheelers; part C skips town riders with no clear 9 m run to their side (a warn).
+
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
 - Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.

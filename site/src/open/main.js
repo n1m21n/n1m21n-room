@@ -71,6 +71,7 @@ import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse } from './useworld.js';
 import { makeErrands } from './errands.js';
 import { dent, lampOut, crack, makeSmoke } from './damage.js';
+import { throwBody, placeBody } from './thrown.js';
 import { horizonData, makeHorizon } from '../world/horizon.js';
 import { makePlantInstancer } from '../world/plantinst.js';
 
@@ -296,6 +297,9 @@ function bakeParked(c) {
 }
 // the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
 const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+  fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
+  downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
+    m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
   makeCar: (seed, kind) => { const plan = planVehicle(seed, { kind }), live = buildVehicle(plan), crank = live.crank;
     if (crank) crank.removeFromParent();                   // plan 22 R2: a bicycle's crank stays its own group (it turns), the rest is one bake
     const m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); if (crank) { crank.name = 'crank'; m.add(crank); }
@@ -584,6 +588,54 @@ function hurtRide(L0, nx, nz, close, o) {
   if (r && close >= 10) { ride.stall = 2.5; audio.fx('bump'); }      // the engine stalls; it turns over again by itself
   return r;
 }
+// plan 25 C6: thrown. One kit for every thrown body (him, a town rider): the floor under a point (a kerb's top, a step),
+// a wall it stops against (the street's boxes and the box world, body high), and whether a lying body point is clear
+const _fo = new THREE.Vector3(), _p3 = { x: 0, y: 0, z: 0 };
+const FALLKIT = {
+  floorAt: (x, z, from) => KN.floorAt(x, z, from),
+  wall: (x, z, y, r, out, y1) => { _fo.set(x, 0, z); let hit = collide(_fo, r, solidsNear(x, z)); out.x = _fo.x - x; out.z = _fo.z - z;
+    if (S3.pushFlat(_fo.x, _fo.z, y1 == null ? y + 0.3 : y, y1 ?? y + 1.4, r, _push)) { out.x += _push.x; out.z += _push.z; hit = true; } return hit; },
+  out3: (x, y, z, r, out) => { _fo.set(x, 0, z); let hit = collide(_fo, r, solidsNear(x, z)); out.x = _fo.x - x; out.z = _fo.z - z; out.y = 0;
+    _fo.set(x + out.x, y, z + out.z); if (S3.push(_fo, r, _p3)) { out.x += _p3.x; out.y += _p3.y; out.z += _p3.z; hit = true; } return hit; },
+  inside: (x, y, z) => y < groundAt(WORLD, x, z) || S3.push(_fo.set(x, y, z), 0.004, _p3) > 0,
+  free: (x, z) => { const y0 = groundAt(WORLD, x, z); return !collide(_fo.set(x, 0, z), 0.12, solidsNear(x, z)) && !S3.pushFlat(x, z, y0 + 0.18, y0 + 0.5, 0.12, _push); },
+};
+let FALL = null, mineN = 0;
+// off his two-wheeler at a hit or a crash: the bike goes down and slides (a knock body, knock.js), he goes over the bars
+function throwOff(T) {
+  const L0 = ride.live, g = L0.g, v = ride.v, fx = Math.sin(ride.h), fz = Math.cos(ride.h);
+  g.updateWorldMatrix(true, true); const hp = hero.getWorldPosition(new THREE.Vector3());
+  g.remove(hero); scene.remove(g); g.rotation.z = 0;
+  const [i, j] = chunkOf(g.position.x, g.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
+  const bv = v * 0.45;                                                // the bike: what the wall or the car left it
+  KN.knock(c, { id: 'mine:' + (++mineN), type: 'two', kind: L0.ride, obj: g, x: g.position.x, z: g.position.z, y: g.position.y, ry: ride.h }, fx * bv + T.nx * 1.2, fz * bv + T.nz * 1.2, T.band);
+  scene.add(hero); hero.position.copy(hp); hero.visible = true; hero.rotation.order = 'YXZ'; hero.rotation.set(0, ride.h, 0); H.yaw = ride.h;   // world at once: the streaming reads H.pos this frame
+  const sp = Math.abs(T.v0) * 0.8 * Math.sign(T.v0 || 1);             // he keeps going with what he had: over the bars
+  FALL = throwBody({ x: hp.x, y: hp.y + 0.35, z: hp.z, vx: fx * sp, vz: fz * sp, vy: T.band === 'crash' ? 3.2 : 2.2, yaw: ride.h, band: T.band, len: 1.6, ...FALLKIT });
+  FALL.cause = T;
+  ride = null; R.rest(); H.move = null; H.land = null; H.onGround = true; H.vy = 0; H.speed = 0;
+  audio.fx('bump'); camShake(Math.min(1, Math.abs(T.v0) / 12));
+}
+// a fall from a height (C6, by how high): under 1.1 m nothing, to 2.5 m the landing crouch, past 2.5 m down (lies a moment)
+function fallDown(h) {
+  FALL = throwBody({ x: H.pos.x, y: H.pos.y, z: H.pos.z, vx: Math.sin(H.yaw) * H.speed * 0.4, vz: Math.cos(H.yaw) * H.speed * 0.4, vy: -0.1, yaw: H.yaw, band: h > 4 ? 'crash' : 'fall', len: 1.6, ...FALLKIT });
+  FALL.phase = 'slide'; FALL.t = 0; FALL.pitch = 0; FALL.drop = h; hero.rotation.order = 'YXZ';
+  H.land = null; H.speed = 0; audio.fx('bump'); camShake(Math.min(1, h / 6));
+}
+const _fq = new THREE.Quaternion(), _fe = new THREE.Euler(0, 0, 0, 'YXZ');
+function fallStep(dt) {
+  const b = FALL.step(dt), k = b.down;
+  _fe.set(b.dir * b.pitch, b.yaw, 0); _fq.setFromEuler(_fe);
+  if (b.phase === 'fly') hero.quaternion.copy(_fq); else hero.quaternion.slerp(_fq, Math.min(1, dt * 10));   // the turn onto his back, not a snap
+  if (FALL.drop && b.phase === 'slide') b.pitch = Math.min(Math.PI / 2, (b.pitch || 0) + dt * 6);              // from a height: he folds down
+  R.rest();
+  R.set('upperarmL', 0.3 * k, 0, 1.2 * k); R.set('upperarmR', 0.3 * k, 0, -1.2 * k); R.set('forearmL', 0.4 * k); R.set('forearmR', 0.4 * k);
+  R.set('thighL', 0.35 * k); R.set('shinL', -0.5 * k); R.set('thighR', -0.1 * k); R.set('shinR', -0.6 * k); R.set('head', -0.25 * k * b.dir);
+  hero.position.set(b.x, b.y, b.z); placeBody(hero, b, FALLKIT, THREE);                                       // no bone in a wall, no vertex under the floor
+  if (b.phase === 'done') { FALL = null; hero.rotation.set(0, b.yaw, 0); H.yaw = b.yaw; hero.position.y = b.y; R.rest(); H.onGround = true; }
+  return { moving: false, run: false };
+}
+function camShake(k) { cam.shake = Math.max(cam.shake || 0, k); }
 const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
 function solidsNear(x, z) {
   if (inside) return inside.solids;
@@ -1021,13 +1073,14 @@ function driveStep(dt) {
   if (hitB) {                                          // plan 25: one impulse along the contact normal, shared by mass
     const n = pushB.lengthSq() > 1e-8 ? pushB.clone().normalize() : fwd.clone().negate();   // from them toward him
     const u = fwd.clone().multiplyScalar(ride.v), w = new THREE.Vector3(Math.sin(hitB.ry), 0, Math.cos(hitB.ry)).multiplyScalar(hitB.v);
-    const v1 = u.dot(n), v2 = w.dot(n), close = v2 - v1;
+    const v1 = u.dot(n), v2 = w.dot(n), close = v2 - v1, vPre = ride.v;
     if (close > 0.05) {
       const m1 = massOf(L0.kind), m2 = massOf(hitB.kind), [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2), bd = bandOf(close);
       u.addScaledVector(n, a1 - v1); ride.v = u.dot(fwd);
       townLife.knock(hitB, n.x * (a2 - v2), n.z * (a2 - v2), bd);
       hurtRide(L0, n.x, n.z, close * 2 * m2 / (m1 + m2), { at: new THREE.Vector3(hitB.x, 0, hitB.z) });   // C5: each car takes its share by mass
       if (!hitB.c.two && L0.ride === 'car') hurtCar(hitB.c.m, -n.x, -n.z, close * 2 * m1 / (m1 + m2), { at: p.clone() });
+      if (L0.ride !== 'car' && (bd === 'hit' || bd === 'crash')) ride.throw = { band: bd, close, nx: n.x, nz: n.z, v0: vPre, kind: hitB.kind };
       if (bd !== 'brush') audio.fx('bump');
       ride.shake = Math.max(ride.shake || 0, Math.min(1, close / 14));
       contactLog.push({ t: performance.now(), band: bd, close, m1, m2, v1, v2, a1, a2, kind: hitB.kind, mine: L0.kind, who: hitB.c });
@@ -1039,7 +1092,8 @@ function driveStep(dt) {
     push.sub(pushB);
     const n = push.lengthSq() > 1e-8 ? push.normalize() : fwd.clone().negate(), head = -fwd.dot(n) * Math.sign(ride.v || 1);
     ride.wall = performance.now();                    // the gates: a wall touched this frame
-    { const c = Math.abs(ride.v) * Math.max(0, head); if (c > 1.5) hurtRide(L0, n.x, n.z, c); }   // C5: a fixed solid takes nothing, the car all of it
+    { const c = Math.abs(ride.v) * Math.max(0, head); if (c > 1.5) hurtRide(L0, n.x, n.z, c);   // C5: a fixed solid takes nothing, the car all of it
+      if (L0.ride !== 'car' && c >= 4 && !ride.throw) ride.throw = { band: bandOf(c), close: c, nx: n.x, nz: n.z, v0: ride.v, kind: 'wall' }; }   // C6: two wheels throw him
     if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
     else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
   }
@@ -1546,7 +1600,7 @@ function walkStep(dt) {
   const wasSwim = H.swim; H.swim = !inside && gy < SEA_Y - 0.6;
   if (H.swim && !wasSwim) { audio.fx('splash'); H.move = null; H.crawl = false; }
   const floorY = H.swim ? SEA_Y : gy;
-  if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); if (H.fallTop - floorY > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, (H.fallTop - floorY) / 2.5) }; H.fallTop = null; } }
+  if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); const drop = H.fallTop - floorY; if (drop > 2.5 && !H.swim && !inside) fallDown(drop); else if (drop > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, drop / 2.5) }; H.fallTop = null; } }
   else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
   else H.pos.y += (floorY - H.pos.y) * Math.min(1, dt * 14);
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
@@ -1608,10 +1662,12 @@ function cameraStep(dt, m) {
     camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
     if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
-  if (ride?.shake > 0.01) {                            // plan 25: a jolt of the lens on contact, dying in about half a second
-    const k = ride.shake * ride.shake * 0.09, t = performance.now() / 1000;
+  const sh = Math.max(ride?.shake || 0, cam.shake || 0);
+  if (sh > 0.01) {                                     // plan 25: a jolt of the lens on contact (or a fall, C6), dying in about half a second
+    const k = sh * sh * 0.09, t = performance.now() / 1000;
     camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 53 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k;
-    ride.shake *= Math.exp(-dt * 7);
+    if (ride) ride.shake = (ride.shake || 0) * Math.exp(-dt * 7);
+    cam.shake = (cam.shake || 0) * Math.exp(-dt * 7);
   }
 }
 
@@ -1995,7 +2051,8 @@ function frame() {
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside);
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }   // calm: hold the boil still (pixel tests)
-  const m = ride ? driveStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
+  const m = ride ? driveStep(dt) : FALL ? fallStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
+  if (ride?.throw) throwOff(ride.throw);                 // plan 25 C6: off at a hit or a crash on two wheels
   eatStep(dt);
   man?.blink(dt);
   const focus = ride ? ride.live.g.position : H.pos;
@@ -2124,7 +2181,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, smoke: SMOKE, hurtCar, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

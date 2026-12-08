@@ -66,7 +66,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
     knocked.add(it.id);
     let obj;
     if (it.type === 'bin') { obj = it.o.clone(); obj.position.set(it.x, it.y, it.z); }
-    else { obj = makeTwo(it.v); }
+    else obj = it.obj || makeTwo(it.v);                                   // it.obj: one that was ridden (C6), its own mesh
     obj.rotation.set(0, 0, 0); scene.add(obj); obj.updateMatrixWorld(true);
     const pts = hull(obj), cells = shell(pts);
     const sp = Math.hypot(vx, vz) || 1, b = { id: it.id, type: it.type, kind: it.kind, obj, chunk: c.p.key, vx, vz, vy: 0, ry: it.ry, spin: 0,
@@ -199,6 +199,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
       if (ground) { b.y = fl; b.vy = b.vy < -1.5 ? -b.vy * 0.25 : 0; }
       const onTop = resolve(b);                                          // as it lies now: out of every box (a top it tips onto, a roof over it)
       ground ||= onTop;
+      if (b.y < fl - 0.003) { const f2 = support(b); if (b.y < f2 - 0.003) { b.y = f2; o.y = f2; ground = true; } }   // a box over it pushes it down at most to the floor where it is now, never into it
       if (ground || b.ang > 0.6) {                                       // on the ground: friction (a body lying slides, one tipping drags)
         const v = Math.hypot(b.vx, b.vz), dv = k.mu * G * dt * (ground ? 1 : 0.4);
         if (v <= dv) b.vx = b.vz = 0; else { b.vx *= 1 - dv / v; b.vz *= 1 - dv / v; }

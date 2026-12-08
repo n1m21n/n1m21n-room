@@ -20,6 +20,7 @@ import { genPerson, makePersonSteps } from '../crowd.js';
 import { lanes, DENSITY } from '../world/roadspec.js';
 import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
+import { throwBody, placeBody } from './thrown.js';
 
 const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
@@ -34,7 +35,7 @@ const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, 
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null }) {
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null }) {
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 4 : 6, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
@@ -42,7 +43,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
-  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [] };
+  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [], thrown: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
 
@@ -223,6 +224,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const red = q => { const u = ((time + q.sig.offset) % q.sig.C) / q.sig.C, mine = q.first ? u < 0.5 : u >= 0.5; return !mine || (q.first ? u > 0.44 : u > 0.94); };   // the last 6% of a green is amber: stop if you can
   function update(dt, hero, { night = false, inside = false, ride = null } = {}) {
     clock += dt; time += dt;
+    if (thrown.length) stepThrown(dt, hero);
     if (clock > 0.5) {                                                       // which roads are near him
       clock = 0;
       const want = new Map(), ci = town.ci(hero.x), cj = town.cj(hero.z);
@@ -426,13 +428,52 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // slides off what it took, honks at a bump or worse, then eases back into its lane
   const knock = (b, dvx, dvz, band) => {
     const c = b.c, T = b.T, hold = { brush: 0.8, bump: 2.5, hit: 4, crash: 6 }[band] || 1;
+    if (c.two && c.rider && fallKit && downTwo && (band === 'hit' || band === 'crash')) return downRider(c, T, dvx, dvz, band);
     let va = 0, vl = 0;
     if (T) { const p = at(T.R, c.x); va = dvx * p.tx + dvz * p.tz; vl = dvx * -p.tz + dvz * p.tx; }
     c.hit = { t: Math.max(c.hit?.t || 0, hold), va, vl }; c.v = 0;
     stats.knocks = (stats.knocks || 0) + 1;
     if (band !== 'brush') horn?.();
   };
+  // plan 25 C6: a two-wheeler hit hard goes down. The rider is thrown with what they had (thrown.js), the bike leaves
+  // the traffic and slides as a knock body (main.js downTwo -> knock.js); the rider lies, gets up, stands a while, and
+  // goes back to the pool once he is away
+  const thrown = [], _wp = new THREE.Vector3();
+  function downRider(c, T, dvx, dvz, band) {
+    const rd = c.rider, ry = c.m.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), cv = c.v || 0;
+    c.m.updateWorldMatrix(true, true); rd.g.getWorldPosition(_wp);
+    c.m.remove(rd.g); c.rider = null; c.m.userData.rider = null; group.add(rd.g);
+    rd.root.position.set(0, 0, 0); rd.g.rotation.order = 'YXZ'; rd.g.rotation.set(0, ry, 0); rd.g.position.copy(_wp);
+    const b = throwBody({ x: _wp.x, y: _wp.y + 0.5, z: _wp.z, vx: fx * cv * 0.8 + dvx, vz: fz * cv * 0.8 + dvz, vy: band === 'crash' ? 3 : 2, yaw: ry, band, len: 1.65 * (rd.S || 1), ...fallKit });
+    thrown.push({ rd, b, after: 0 });
+    const i = T ? T.cars.indexOf(c) : -1; if (i >= 0) T.cars.splice(i, 1);
+    else { const k = turning.findIndex(t => t.c === c); if (k >= 0) turning.splice(k, 1); }
+    drop(c); c.down = true;
+    downTwo(c.m, c.kind, dvx + fx * cv * 0.5, dvz + fz * cv * 0.5, band);
+    stats.downs = (stats.downs || 0) + 1;
+    if (band !== 'brush') horn?.();
+  }
+  const _q2 = new THREE.Quaternion(), _e2 = new THREE.Euler(0, 0, 0, 'YXZ');
+  let RKIT = null;
+  function stepThrown(dt, hero) {
+    for (let i = thrown.length - 1; i >= 0; i--) {
+      const r = thrown[i], b = r.b, rd = r.rd;
+      if (b.phase !== 'done') {
+        b.step(dt); const k = b.down;
+        _e2.set(b.dir * b.pitch, b.yaw, 0); _q2.setFromEuler(_e2);
+        if (b.phase === 'fly') rd.g.quaternion.copy(_q2); else rd.g.quaternion.slerp(_q2, Math.min(1, dt * 10));
+        rd.idle(time); rd.root.position.set(0, 0, 0);
+        rd.set('upperarmL', 0.3 * k, 0, 1.2 * k); rd.set('upperarmR', 0.3 * k, 0, -1.2 * k); rd.set('thighL', 0.3 * k); rd.set('shinR', -0.6 * k);
+        rd.g.position.set(b.x, b.y, b.z); placeBody(rd.g, b, RKIT ||= { ...fallKit, step: 4 }, THREE);
+        if (b.phase === 'done') { rd.g.rotation.set(0, b.yaw, 0); rd.g.position.y = b.y; }
+      } else {                                                                 // up: stands looking at him, then gone when he is away
+        r.after += dt; rd.idle(time);
+        const away = Math.hypot(rd.g.position.x - hero.x, rd.g.position.z - hero.z);
+        if ((r.after > 8 && away > 30) || r.after > 60) { group.remove(rd.g); rd.g.rotation.set(0, 0, 0); free.push(rd); thrown.splice(i, 1); }
+      }
+    }
+  }
   // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
   const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
-  return { update, stats, cars, bodies, knock, walkers, people, shove, nudge, touches, group };
+  return { update, stats, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown };
 }

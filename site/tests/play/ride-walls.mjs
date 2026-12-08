@@ -57,7 +57,7 @@ run(async () => {
   for (const kind of KINDS) {
     const res = await page.evaluate((T, kind) => {
       const W = window.world, bad = [];
-      let tunnels = 0, stuck = 0, runs = 0, skipped = 0;
+      let tunnels = 0, stuck = 0, runs = 0, skipped = 0, thrown = 0;
       for (const t of T) {
         W.unride(); W.teleport(t.sx, t.sz);
         for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k += 10) W.step(10, 1 / 30, false);   // his chunks built
@@ -68,7 +68,13 @@ run(async () => {
         const along = p => (p.x - t.cx) * t.dx + (p.z - t.cz) * t.dz, side = p => Math.abs(-(p.x - t.cx) * t.dz + (p.z - t.cz) * t.dx);
         W.keys.clear(); W.keys.add('KeyW');
         let worst = Infinity, k = 0;
-        for (; k < 90; k++) { W.step(1, k % 2 ? 0.05 : 1 / 30, false); const p = W.ride.live.g.position; if (side(p) < t.eo + rideR * 0.5) worst = Math.min(worst, along(p)); }
+        for (; k < 90; k++) { W.step(1, k % 2 ? 0.05 : 1 / 30, false); const p = live.g.position; if (side(p) < t.eo + rideR * 0.5) worst = Math.min(worst, along(p)); }   // live.g: a thrown rider's bike is the same group, now a knock body
+        if (!W.ride) {                                     // plan 25 C6: a two-wheeler into a wall throws him; the bike still must not go through
+          W.keys.clear(); thrown++; runs++; for (let j = 0; j < 400 && W.fall; j++) W.step(1, 1 / 30, false);
+          const K = W.knock; for (let i = K.live.length - 1; i >= 0; i--) { const b = K.live[i]; if (String(b.id).startsWith('mine:')) { W.scene.remove(b.obj); W.solids3d.remove('knock:' + b.id); K.live.splice(i, 1); } }   // the next run meets the wall, not this bike
+          if (worst < t.ea) { tunnels++; if (bad.length < 8) bad.push({ ...t, kind, worst: +(worst - t.ea).toFixed(2), back: 0, tun: true, stk: false }); }
+          continue;
+        }
         W.keys.clear(); W.keys.add('KeyS'); const p0 = W.ride.live.g.position.clone();
         W.step(30, 1 / 30, false); W.keys.clear();
         const back = W.ride.live.g.position.distanceTo(p0);
@@ -78,11 +84,11 @@ run(async () => {
         if ((tun || stk) && bad.length < 8) bad.push({ ...t, kind, worst: +(worst - t.ea).toFixed(2), back: +back.toFixed(2), tun, stk });
       }
       W.unride();
-      return { runs, tunnels, stuck, bad, skipped };
+      return { runs, tunnels, stuck, bad, skipped, thrown };
     }, targets.pick, kind);
     tot.runs += res.runs; tot.tunnels += res.tunnels; tot.stuck += res.stuck; tot.skipped += res.skipped;
     R.expect(res.tunnels === 0, kind, `${res.runs} runs at full speed (${res.skipped} approaches no longer clear): ${res.tunnels} through a wall`, res.bad.filter(b => b.tun).slice(0, 2).map(b => `${b.key} at ${b.cx.toFixed(0)},${b.cz.toFixed(0)} ${b.worst} m`).join('; '));
-    R.expect(res.stuck === 0, kind, `${res.stuck} stuck after hitting`, res.bad.filter(b => b.stk).slice(0, 2).map(b => `${b.key} backed ${b.back} m`).join('; '));
+    R.expect(res.stuck === 0, kind, `${res.stuck} stuck after hitting (${res.thrown} threw him, C6)`, res.bad.filter(b => b.stk).slice(0, 2).map(b => `${b.key} backed ${b.back} m`).join('; '));
     if (arg('dump')) console.log(JSON.stringify(res.bad.map(b => ({ kind: b.kind, key: b.key, k: b.k, c: [+b.cx.toFixed(1), +b.cz.toFixed(1)], d: [+b.dx.toFixed(2), +b.dz.toFixed(2)], ea: +b.ea.toFixed(2), eo: +b.eo.toFixed(2), worst: b.worst, back: b.back }))));
     fails.push(...res.bad);
   }
