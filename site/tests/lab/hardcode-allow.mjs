@@ -52,6 +52,11 @@ export const ALLOW = {
   'open/agents/laws.js#MOON': P('mean synodic month 29.530589 d; new moon 2000-01-06 18:14 UTC'),
   'open/agents/together.js#BELONG': C('loneliness after two weeks without close ties outside the home', { check: true }),
   'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
+  'open/agents/routes.js': C('ITE Trip Generation: trips attracted in proportion to gross floor area; drivers take the shortest road way'),
+  'open/agents/crowded.js#SCHED': C('Small 1982 (AER 72): early ~0.61, late ~2.4 of the value of an hour in the car'),
+  'open/agents/crowded.js#rateOf': M('learning rate from openness, same as together.js'),
+  'open/agents/crowded.js#tempOf': M('choice noise from neuroticism, in hours of felt cost'),
+  'open/agents/crowded.js#commute': T('slot grid, run length and the middle-90% span used to measure the rush'),
   'open/agents/together.js#WANT': C('ILOSTAT mean weekly hours actually worked, India, ~48 h: a lone worker works 47.6 h', { check: true }),
 
   // ---- physics
@@ -114,8 +119,7 @@ export const ALLOW = {
   'open/townlife.js#update:clock': T('lane-scan timer'),
 
   // ---- behaviour: the backlog. Each names the need that replaces it, the sim and the plan 30 step
-  'open/townlife.js#PTURN': B('getting places: each car drives a trip from home to a want', 'day.js trips -> townlife routes', 3),
-  'open/townlife.js#turnTo': B('getting places: turns follow the trip\'s route', 'day.js trips', 3),
+  'open/townlife.js#turnTo:dice': M('from a one-lane road, which lane of the wider road the driver lands in'),
   'open/townlife.js#update:dice': B('getting places: a car appears when someone leaves for a want', 'day.js trips + felt congestion', 3),
   'open/townlife.js#open': B('getting places: cars on a road at load are the trips under way', 'day.js trips', 3),
   'open/townlife.js#TWOSHARE': B('getting places: who owns a scooter or a car comes from income', 'town.js households + econ', 4),

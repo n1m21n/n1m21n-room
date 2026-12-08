@@ -17,6 +17,7 @@ const BIKEPAINT = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8
 import { stepLane, driverOf, signalFor } from '../world/traffic.js';
 import { makeSpace } from './agents/space.js';
 import { driveKnobs } from './agents/temper.js';
+import { makeRoutes } from './agents/routes.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { genPerson, makePersonSteps } from '../crowd.js';
 import { lanes, DENSITY } from '../world/roadspec.js';
@@ -26,9 +27,9 @@ import { throwBody, placeBody } from './thrown.js';
 
 const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
-// far crowd have it); a car takes a junction's other road (PTURN at a through junction, always at its road's end) or
-// turns round at a dead end; VARS models of each kind, each its own seed (proportions, paint, trim)
-const SEEN = 60, PTURN = 0.35;
+// far crowd have it); a car takes a junction's other road when its driver's way lies there (plan 31 T4: routes.js, no
+// turn dice), always at its road's end, or turns round at a dead end; VARS models of each kind, each its own seed
+const SEEN = 60;
 // per 100 m: vehicles per direction (cars + two-wheelers) and walkers (both walks together), from roadspec's DENSITY
 // table (plan 21 A2: one table per road class)
 const CARS = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two]));
@@ -42,6 +43,15 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
+  // plan 31 T4: every driver is going somewhere. The network and the places people drive to (lots by floor area), made once
+  let routes = null;
+  const routesOf = () => routes ??= makeRoutes(roads, k => town.junctions?.(k) || [], { usable: k => !!CARS[roads[k].kind], lots: (town.plan?.lots || []).map(L => ({ ...L, z: L.z + (town.dz || 0) })) });
+  function wayAt(T, c, J) {
+    const R = routesOf(); if (c.dest == null || c.dest < 0) c.dest = R.pick(tr.f());
+    let o = R.toward(c.dest, T.k, c.x, c.dir, J);
+    if (o?.arrived) { stats.arrived = (stats.arrived || 0) + 1; c.dest = R.pick(tr.f()); o = R.toward(c.dest, T.k, c.x, c.dir, J); }   // there: the next trip
+    return o;
+  }
   let riderCur = null, riderN = 0, hero0 = null;
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
@@ -206,7 +216,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     return a;
   }
   // onto the other road, either way it goes from there (the way it can, near the other road's ends)
-  function turnTo(T, c, J, a) {
+  function turnTo(T, c, J, a, pref = 0) {
     const T2 = live.get(J.other); if (!T2 || T2.short) return null;
     const R2 = T2.R; if (R2.kind === 'lane' && !c.two) return null;
     const L2 = lanesOf(R2), L = lanesOf(T.R), li = +c.lane.split(':')[1], must = J.end === c.dir;
@@ -216,7 +226,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const pJ = at(T.R, J.s), kerb = dir2 => { const p = at(R2, J.s2 + dir2 * 5); return Math.sign((p.x - pJ.x) * -pJ.tz + (p.z - pJ.z) * pJ.tx) === Math.sign(c.lat); };
     // never into a stub: the way ahead of the landing must hold the car and room to come round (its width)
     const ahead = d2 => (d2 > 0 ? R2.total - J.s2 : J.s2) - (T.R.w / 2 + 2) >= c.len + R2.w;
-    let dirs = (tr.chance(0.5) ? [1, -1] : [-1, 1]).filter(ahead); if (!dirs.length) return null;
+    let dirs = (pref ? [pref, -pref] : [1, -1]).filter(ahead); if (!dirs.length) return null;   // the way the route goes first
     if (L.length > 1) { const want = li === L.length - 1, fit = dirs.filter(d2 => kerb(d2) === want); dirs = must ? [...fit, ...dirs.filter(d2 => !fit.includes(d2))] : fit; }
     for (const dir2 of dirs) {
       const x2 = J.s2 + dir2 * (T.R.w / 2 + 2); if (x2 < T2.lo + 2 || x2 > T2.hi - 2) continue;
@@ -232,7 +242,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const room = (endS - a) * dir - c.len / 2 - 1, x2 = a + dir * Math.max(0, Math.min(k * 0.6, room));
     return { J: null, a, round: true, k, T2: T, x2, dir2, lane2: `${dir2}:${li}`, lat2 };
   }
-  // the next move: the first junction ahead in the window (a turn at PTURN, always at its road's end), else the road's end
+  // the next move: the first junction ahead in the window (a turn where the route turns, always at its road's end), else the road's end
   function planNext(T, c) {
     const dir = c.dir, inWin = x => x >= T.lo && x <= T.hi;
     const ahead = (T.junc || []).map(J => ({ J, a: moveStart(T, c, J) })).filter(o => inWin(o.J.s) && ((o.a - c.x) * dir > 0 || o.J.end === dir))
@@ -240,8 +250,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     for (const { J, a } of ahead) {
       const stub = (dir > 0 ? T.R.total - J.s : J.s) - (roads[J.other].w / 2 + 2) < c.len + T.R.w;   // past it, too short to come round in: a road's end (a round there sweeps the junction)
       const must = J.end === dir || stub;
-      if (!must && !tr.chance(PTURN)) return { J, a, straight: true };
-      const mv = turnTo(T, c, J, (a - c.x) * dir < 0 ? c.x : a); if (mv) return mv;
+      const way = wayAt(T, c, J);
+      if (!must && !way?.turn) return { J, a, straight: true };
+      const mv = turnTo(T, c, J, (a - c.x) * dir < 0 ? c.x : a, way?.dir2 || 0); if (mv) { mv.must = must; return mv; }
       if (!must) return { J, a, straight: true };
     }
     const endS = dir > 0 ? (T.hi >= T.R.total - 0.5 ? T.R.total : null) : (T.lo <= 0.5 ? 0 : null);

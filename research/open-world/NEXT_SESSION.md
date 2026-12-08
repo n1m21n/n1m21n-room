@@ -9,6 +9,10 @@ hours, density caps or "% 7" weekends, not even as checks. Nothing is built unti
 The owner has made Claude the manager of the agents and the city: pick modelling routes yourself, record them in plan 31
 as "by the agents' manager", and report results (tables, not prose).
 
+Owner, again (2026-12-08, later): "we never do anything if the agents don't want". Every tracker row, building,
+animal, town hall or hospital needs an agent purpose (a want the sims measure) before it is built. If the agents
+want animals or a hospital and it helps them, we build it; if not, we don't. Claude manages the agents.
+
 ## Read first, in this order
 1. `research/open-world/31-agent-theory.md`: the laws L1-L10, metrics M1-M8, steps T1-T6, results so far, and in
    section 12 the T4 handover (the next job).
@@ -20,10 +24,14 @@ as "by the agents' manager", and report results (tables, not prose).
 - Repo `~/music videos/n1m21n-room-integrate`, branch `world/p23-a`. Not pushed, not deployed (ask the owner first).
 - Done: T1 laws core, T2/T2b together (honest result: one dense town grows no shared week; M4/M5 left open until there
   is a ring of towns), T3 day.js reads the agents' own rest and market choices.
-- Next: T4, crowded: departure times learned from felt delay, roads loaded by trips instead of `roadspec DENSITY`,
-  turns from routes instead of `townlife PTURN` (plan 31 section 12 has the four sub-steps and the gates).
-- Lab now: 13 cases; failing on purpose: `together` (shared, week); failing for T4: `light@2`, `light@3`, `light@4`.
-  Hardcode ratchet: backlog 59, 0 unreviewed (`site/tests/lab/cases/hardcode.mjs` BACKLOG, lower it after each step).
+- T4 part done (plan 31 section 10, "T4"): T4.1 `agents/crowded.js` departures learned from felt delay, lab
+  `crowded` passes (Vickrey's rush grows unwritten, M6). T4.3 `agents/routes.js`: the PTURN turn dice is gone, drivers
+  turn where their route to a lot turns. light@2, light@4 now pass; light@1 fails by 1.5 s; light@3 is a T junction.
+- Next: T4.2 (cars on roads from trips under way: roadspec DENSITY, townlife update:dice/open, events RUSH). First
+  settle what the far crowd stands for (~350 townspeople vs km of road). Then bug B12: 255 streets drivers cannot
+  reach (cross/local roads stop short of the network): agents want them, so joining them is world work to do.
+- Lab now: 14 cases; failing on purpose: `together` (shared, week); open: `light@1` (61.5 s vs 60), `light@3` (T
+  junction, bug B13). Hardcode ratchet: backlog 57, 0 unreviewed (`site/tests/lab/cases/hardcode.mjs` BACKLOG, lower it after each step).
 
 ## How to work
 - Lab (node, headless): `cd site && node tests/lab/run.mjs` (all, ~50 s) or `node tests/lab/run.mjs together hardcode`.

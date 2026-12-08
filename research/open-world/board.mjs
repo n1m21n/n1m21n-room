@@ -51,6 +51,8 @@ export const BUGS = [
   ['B9', 'major', 'tech', 'speed', 'Laptop frame time over the bar at the door, in the room and driving (p95)', 'open', 'play/frames'],
   ['B10', 'minor', 'anim', 'pose', 'Car seats: 10 warns on hands, feet and head while seated or driving', 'part', 'play/seats'],
   ['B11', 'minor', 'qa', 'test only', 'rideHere in tests can place him inside a parked car', 'open', 'none yet'],
+  ['B12', 'major', 'world', 'roads', 'Drivers cannot reach most streets: 191 of 196 cross roads and 64 of 68 local roads stop 6-22 m short of the network (plan 31 T4)', 'open', 'lab crowded / routes.js joined'],
+  ['B13', 'minor', 'vehicles', 'flow', 'Junction 3 (a T): forced turners wait on a full exit lane, flow sags (light@3); junction 1 one car waits 61.5 s vs 60', 'open', 'lab light@1, light@3'],
 ];
 
 // GRID[actor][thing] = [status, gate]. untested = nobody has checked it: the next miss lives here.

@@ -180,6 +180,43 @@ act is built until an agent needs one (plan 30 rule: need > system).
 - Lab: hardcode backlog 60 -> 59 (schoolDay added as a T6 row), 0 unreviewed; light@2-4 unchanged (already open,
   T4's job); play-hud 24 checks, 0 fail.
 
+### T4 (2026-12-08): the crowded shape, by the agents' manager
+**T4.1 departures (`open/agents/crowded.js`, lab case `crowded`).** 1800 commuters due at 9:00 through one lane at
+saturation flow (1800/h), 300 days, nobody told when to leave. Costs are Small 1982 (early 0.61, late 2.4 of an hour
+in the car).
+
+| Felt cost of delay (alpha) | Peak/mean departures | Vickrey's prediction | Rush length | Mean delay |
+|---|---|---|---|---|
+| 1 | 2.59 | 2.56 | 0.92 h (theory 1.0) | 12.1 min |
+| 1.5 | 1.90 | 1.69 | 1.0 h | 9.0 min |
+| 2 | 1.61 | 1.44 | 1.0 h | 7.0 min |
+| 3 | 1.44 | 1.26 | 1.0 h | 5.2 min |
+| road with room for all | - | - | - | 0.1 min |
+
+The textbook rush grows on its own and flattens when delay hurts more (M6 passes). Not yet wired to the town's
+own commuters (T4.2: the town has ~350 people; the far crowd's numbers must be settled first).
+
+**T4.3 turns from routes (`open/agents/routes.js`, in `townlife.js`).** The `PTURN = 0.35` dice is gone. Each driver
+goes to a lot drawn by floor area (ITE) and turns where the shortest road way turns. Finding: the drivable network is
+only the spiral, the radials and 4 locals (158 of 822 nodes joined); 191 cross and 64 local roads stop 6-22 m short
+of it (bug B12). Agents want to reach those streets: the next piece of world to build (plan 28 rule 8).
+
+| Case | Before (dice) | After (routes) |
+|---|---|---|
+| light@1 | pass, stuck 39 s | fail, stuck 61.5 s (bar 60) |
+| light@2 | fail, discharge 1061, flow 0.56 | pass, 1485, 0.83 |
+| light@3 | fail, stuck 80, flow 0.38 | fail, stuck 73, discharge 1026, flow 0.55 |
+| light@4 | fail, discharge 987 | pass, 1145, 0.80 |
+| traffic@1-4, space@1-3 | pass | pass |
+| hardcode backlog | 59 | 57 |
+
+- Junction 3 is a T: cars on the ending road must turn, so 74% of its queued green has a turner at the head by
+  geometry; the rest wait on a full exit lane (diagnostic `tests/lab/tools/_turners.mjs`). Not a dice problem.
+- Tried and dropped: a temper patience rule for any blocked turn (give up, drive on, re-route). It fired once at
+  junction 3 and pushed junction 1 to 125 s. Removed. No bar was moved.
+- Left for T4.2: cars on a road from trips under way (`roadspec DENSITY`, `townlife update:dice`, `open`), and
+  `events RUSH`.
+
 ## 11. Critique
 - The together shape was modelled as deficit relief. The real together shape is turnout: an act worth more the
   more people do it on that day (a market, a feast, a match). T2 needs acts like that, not stronger belonging.

@@ -6,7 +6,7 @@
 //   needless    facilities with no need signal in the sims yet: never more than NEEDLESS; lower it as signals are built
 import { scan, tagOf, needs } from '../tools/hardcode.mjs';
 
-const BACKLOG = 59, NEEDLESS = 15;                                     // 2026-12-08, plan 31 T3: lower these, never raise them
+const BACKLOG = 57, NEEDLESS = 15;                                     // 2026-12-08, plan 31 T4: lower these, never raise them
 
 export const cases = [{
   id: 'hardcode', lane: 'agents', row: 'P30-1', what: 'every literal judged; the behaviour backlog and needless facilities only shrink',
