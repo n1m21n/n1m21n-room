@@ -121,6 +121,8 @@ const EDGE = 0.17, GAP = 0.25;                                           // wall
 // stage 2: a raised walk each side of every road but a gali: a kerb stone at the road's edge, then paving, 0.15 m up
 // (the old street's walk). A lot whose setback is narrower than the walk has its building stepped back to clear it
 const WALK = 1.8, KERB = 0.25, WALK_Y = 0.15, PIECE = 6;
+// D3: the electric pole (an 8 m PSC pole) and its wires: [across offset, height, sag, colour]; the low black ones are phone and cable TV
+const POLE_H = 8, WIRE_U = [-0.6, -0.2, 0.2, 0.6], WIRES = [[-0.6, 7.76, 0.3, '#3A3A3C'], [-0.2, 7.76, 0.3, '#3A3A3C'], [0.2, 7.76, 0.3, '#3A3A3C'], [0.6, 7.76, 0.3, '#3A3A3C'], [-0.1, 5.6, 0.7, '#141416'], [0.12, 5.3, 0.9, '#141416']];
 const inset = L => L.road === 'gali' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
 
 // stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
@@ -574,6 +576,17 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       const cum = [0]; for (let m = 1; m < R.pts.length; m++) cum.push(cum[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]));
       const total = cum[cum.length - 1];
       const ptAt = sv => { let lo = 1, hi = cum.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < sv) lo = md + 1; else hi = md; } const m = lo; const t = (sv - cum[m - 1]) / ((cum[m] - cum[m - 1]) || 1); return [R.pts[m - 1][0] + (R.pts[m][0] - R.pts[m - 1][0]) * t, R.pts[m - 1][1] + (R.pts[m][1] - R.pts[m - 1][1]) * t, m]; };
+      // D3 dressing (plan 26): a concrete electric pole on one side every fourth piece (24 m), its wires sagging to the next.
+      // Where it would stand is worked out for any piece, so a span knows if the pole it runs to was built
+      const poleAt = q => {
+        if (q * PIECE >= total) return null;
+        const [ax, az] = ptAt(q * PIECE), [bx, bz] = ptAt(Math.min(total, (q + 1) * PIECE)), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) return null;
+        const tx = (bx - ax) / len, tz = (bz - az) / len, mx = (ax + bx) / 2, mz = (az + bz) / 2, nx = -tz, nz = tx, d = R.w / 2 + KERB + 0.3;
+        const x = mx + nx * d, z = mz + nz * d, wd = R.w / 2 + WALK / 2, wet = R.w / 2 + WALK + 0.5;
+        if (nearestRoad(k, mx + nx * wd, mz + nz * wd, false) < WALK * 0.5 || nearestRoad(k, x, z, false) < 1.5) return null;
+        if (water.some(Wt => lineD(mx + nx * wet, mz + nz * wet, Wt.pts) < Wt.w / 2 + BANK + 0.5)) return null;
+        return { x, z, nx, nz, a: Math.atan2(tz, tx) };
+      };
       for (let n = 0; n * PIECE < total; n++) {
         const [ax, az] = ptAt(n * PIECE), [bx, bz] = ptAt(Math.min(total, (n + 1) * PIECE)), len = Math.hypot(bx - ax, bz - az); if (len < 0.2) continue;
         const tx = (bx - ax) / len, tz = (bz - az) / len, a = Math.atan2(tz, tx), pl = len + 0.12, mx = (ax + bx) / 2, mz = (az + bz) / 2, m = ptAt((n + 0.5) * PIECE)[2];
@@ -608,11 +621,26 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
             if (due()) yield 'townside';
             const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, bazaar = R.kind === 'spiral' || R.kind === 'radial';
             const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0), clear = 1, to = props) => { const [x2, z2] = off(d); if (nearestRoad(k, x2, z2, false) < clear) return; o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; to.add(o); };
+            let pole = null;
+            if (side === 1 && n % 4 === 1 && (pole = poleAt(n))) {
+              const ry = -pole.a, top = WALK_Y + POLE_H;
+              solid.add(at(box(0.22, POLE_H, 0.16, '#BDB6A8', { mat: 'concrete', ink: 0.006 }), pole.x - ox, WALK_Y + POLE_H / 2, pole.z - oz, ry));
+              const arm = at(box(0.08, 0.08, 1.4, '#5E6266', { mat: 'steel', ink: 0.004 }), pole.x - ox, top - 0.35, pole.z - oz, ry); props.add(arm);
+              for (const u of WIRE_U) props.add(at(box(0.06, 0.1, 0.06, '#E4DED2', { mat: 'glaze', ink: false }), pole.x + pole.nx * u - ox, top - 0.26, pole.z + pole.nz * u - oz, ry));
+              props.add(at(box(0.3, 0.42, 0.18, '#7A7E78', { mat: 'steel', ink: 0.004 }), pole.x - pole.nx * 0.2 - ox, WALK_Y + 2.6, pole.z - pole.nz * 0.2 - oz, ry));   // a meter box
+              const B = poleAt(n + 4);
+              if (B) for (const [u, y, sag, col] of WIRES) {
+                const A3 = new THREE.Vector3(pole.x + pole.nx * u - ox, WALK_Y + y, pole.z + pole.nz * u - oz), B3 = new THREE.Vector3(B.x + B.nx * u - ox, WALK_Y + y, B.z + B.nz * u - oz);
+                const L3 = A3.distanceTo(B3); if (L3 > 40) continue;
+                const C = A3.clone().add(B3).multiplyScalar(0.5); C.y -= 2 * (sag + L3 * 0.012);
+                props.add(geoPart(new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(A3, C, B3), 10, 0.014, 3, false), col, { mat: 'rubber', ink: false }));
+              }
+            }
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
             // piece, kerb trees on the two between, and on the third a bin, a bench or (a bazaar road) a stall on the road's edge.
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
-            else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
+            else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2) {
               if (bazaar && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)
