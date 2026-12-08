@@ -35,7 +35,7 @@ const P26 = `${OW}/26-look-and-life.md`;
 sec('Plan 26 · Look and life', 'The town feels like a place. Ranked gate-first; speed budget on every block. Audit: 26-world-audit.md (town 1.38).', [
   R('D0', 'Speed budget: browser frame probe, laptop and phone, fix the top 3 costs (laptop passes; phone door, room and drive still over)', 'part', 'play/frames.mjs', '301aea1', P26, '| D0 |'),
   R('D1', 'Settings (music, sfx, ambience, camera shake, quality) and a first minute with no tutorial', 'done', 'play/settings.mjs 6/0', '972bb26', P26, '| D1 |'),
-  R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour (built, gate 56/0; owner scores the sheet)', 'part', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
+  R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour (built c77d7bf, gate 66/0; owner scores the sheet)', 'part', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
   R('D3', 'Surfaces and dressing: wear, street dressing, variety, pop-in; car looks finish (24 V2)', 'open', 'mat-scan, play/popin.mjs', '', P26, '| D3 |'),
   R('D4', 'Music and ambience: jukebox on the car radio, in shops and public places, low and light', 'open', 'play/music-places.mjs (not written)', '', P26, '| D4 |'),
   R('D5', 'Weather: rain you see, puddles, umbrellas, clouds, storms', 'open', 'play/states.mjs (not written)', '', P26, '| D5 |'),
@@ -331,7 +331,7 @@ sec('Gaps · open-world features no source names', `Checked ${today} against GTA
   GAP.map(([id, what, why]) => ({ id, what, status: 'owner', gate: why, commit: '', cite: 'gaps (this sweep)' })));
 
 // ---------------------------------------------------------------- write TRACKER.md
-const NOW = `plan 26 D2 light and grade (sun, clouds, one grade per hour) is built and waits on the owner's Look score; walkers no longer stand inside walls or posts, and the hero fix is next. Next: D3 surfaces, then animals (D9) and transport (D10, D11, D14) by the list below.`;
+const NOW = `plan 26 D2 light and grade (sun, clouds, one grade per hour) is built and waits on the owner's Look score; nobody stands inside walls, posts or the median hedge now (walkers and the hero both checked). Next: D3 surfaces, then animals (D9) and transport (D10, D11, D14) by the list below.`;
 const all = sections.flatMap(s => s.rows);
 const count = st => all.filter(r => r.status === st).length;
 const esc = s => String(s).replace(/\|/g, '/');
