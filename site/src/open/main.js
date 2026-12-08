@@ -16,6 +16,7 @@ import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { massOf, band as bandOf, bandPeople, impulse1D } from './contact.js';
+import { makeKnock, KNOCK } from './knock.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
@@ -276,8 +277,8 @@ function solidsOf(p) {
   else p.solids = [];
   return p.solids;
 }
-function dispose(c) {
-  S3.remove(c.p.key); S3.remove(c.p.key + ':parked');
+function dispose(c, keep = false) {
+  S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
@@ -285,7 +286,7 @@ function dispose(c) {
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 function bakeParked(c) {
   if (c.parked) { scene.remove(c.parked); c.parked.traverse(m => m.geometry?.dispose()); c.parked = null; }
-  const list = (c.p.vehicles || []).filter(v => !taken.has(v.id));
+  const list = (c.p.vehicles || []).filter(v => !taken.has(v.id) && !KN.knocked.has(v.id));
   if (!list.length) return;
   const g = new THREE.Group();
   for (const v of list) { const live = buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
@@ -456,14 +457,14 @@ function buildChunk(p, lod) {
 }
 function placeChunk(p, lod, g, night, ms) {
   const old = chunks.get(p.key), keep = old?.people || null;
-  if (old) { old.people = null; dispose(old); }        // a relit street keeps its people
+  if (old) { old.people = null; dispose(old, true); }        // a relit street keeps its people
   const c = { p, lod, g, parked: null, traffic: null, people: keep, night };
   g.position.set(p.x, 0, p.z);
   if (p.zone === 'city') {
     if (p.oldGali) { c.old = oldGaliOf(p).city.group; scene.add(c.old); }
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   }
-  if (p.zone === 'town' && lod === 'full') bakeParked(c);   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
+  if (p.zone === 'town' && lod === 'full') { bakeParked(c); KN.chunkIn(c, twoOf(c)); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
   if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
@@ -527,6 +528,22 @@ function showInsides() {
   }
 }
 const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
+// plan 25 C4: bins and parked two-wheelers a car knocks over (knock.js): they fall clear of the boxes, onto the boxes' tops
+const KN = makeKnock({ scene, S3, bake,
+  floorAt: (x, z, from) => { const base = groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3); return h && h.n[1] >= 0.7 ? Math.max(base, h.y) : base; },
+  makeTwo: v => makeTwo(v),
+  onKnock: (c, it, b, close, m1, m2, a1, a2) => { if (it.type === 'two') bakeParked(c); contactLog.push({ t: performance.now(), band: bandOf(close), close, m1, m2, v1: close, v2: 0, a1, a2, kind: it.kind, prop: it.id, chain: true }); if (contactLog.length > 50) contactLog.shift(); },
+  car: (x, z, r) => { if (!ride || inside) return null; const L0 = ride.live, P = L0.g.position, f = _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), q = boxMeet(P, f, L0, x, z, r); if (q) q.push(ride.v * (f.x * q[0] + f.z * q[1])); return q; } });
+// a circle against a ride's box (centre P, forward f): the out normal and depth, or null
+function boxMeet(P, f, L0, cx, cz, r) {
+  const hw = (L0.wid || (L0.ride === 'car' ? 1.8 : 0.8)) / 2, hl = (L0.len || 4) / 2, rx = f.z, rz = -f.x;
+  const dx = cx - P.x, dz = cz - P.z, a = dx * rx + dz * rz, c = dx * f.x + dz * f.z, ca = THREE.MathUtils.clamp(a, -hw, hw), cc = THREE.MathUtils.clamp(c, -hl, hl);
+  if (ca === a && cc === c) { const ea = hw - Math.abs(a), ec = hl - Math.abs(c); if (ea < ec) { const s = Math.sign(a) || 1; return [rx * s, rz * s, ea + r]; } const s = Math.sign(c) || 1; return [f.x * s, f.z * s, ec + r]; }
+  const ex = dx - (rx * ca + f.x * cc), ez = dz - (rz * ca + f.z * cc), d = Math.hypot(ex, ez);
+  return d < r ? [ex / d, ez / d, r - d] : null;
+}
+const TWO = ['bicycle', 'scooter', 'motorbike'], twoOf = c => (c.p.vehicles || []).filter(v => TWO.includes(v.plan.kind) && !taken.has(v.id));
+function makeTwo(v) { const live = buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z), v.z); live.g.rotation.y = v.ry; return live.g; }
 hoursSolids(S3, () => H.pos);                           // plan 21 B3: a shut building's doorway locks (hoursfx.js)
 // the body against the boxes (plan 11 P1.2): solids3d.js bodyPush, run at every sub-step of walkStep (plan 21 B5)
 const { STEP_UP, R: BODY_R, HEAD: HEAD_Y } = BODY, WALK_NY = 0.7, _push = { x: 0, z: 0 };
@@ -667,7 +684,7 @@ function nearestVehicle() {
   const [ci, cj] = chunkOf(H.pos.x, H.pos.z);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full' || !c.p.vehicles) continue;
-    for (const v of c.p.vehicles) { if (taken.has(v.id)) continue; const d = Math.hypot(v.x - H.pos.x, v.z - H.pos.z); if (d < bd) { bd = d; best = { v, c }; } }
+    for (const v of c.p.vehicles) { if (taken.has(v.id) || KN.knocked.has(v.id)) continue; const d = Math.hypot(v.x - H.pos.x, v.z - H.pos.z); if (d < bd) { bd = d; best = { v, c }; } }
   }
   for (const l of loose) { const d = Math.hypot(l.live.g.position.x - H.pos.x, l.live.g.position.z - H.pos.z); if (d < bd) { bd = d; best = { l }; } }
   return best;
@@ -716,7 +733,7 @@ function tapTargets(r = 18) {
   const out = [], [ci, cj] = chunkOf(H.pos.x, H.pos.z), near = (x, z) => Math.hypot(x - H.pos.x, z - H.pos.z) < r;
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full') continue;
-    for (const v of c.p.vehicles || []) if (!taken.has(v.id) && near(v.x, v.z)) out.push({ kind: 'ride', x: v.x, z: v.z, y: 0.8, reach: 2.4, t: { v, c } });
+    for (const v of c.p.vehicles || []) if (!taken.has(v.id) && !KN.knocked.has(v.id) && near(v.x, v.z)) out.push({ kind: 'ride', x: v.x, z: v.z, y: 0.8, reach: 2.4, t: { v, c } });
     if (c.p.zone !== 'city') continue;
     for (const lot of c.p.st.lots) {
       const d0 = doorOf(lot), wx = c.p.x + d0.x, wz = c.p.z + d0.z;
@@ -958,6 +975,7 @@ function driveStep(dt) {
   let hit = false, hitB = null;
   for (let k = 0; k < nSub; k++) {
     const lx = p.x, lz = p.z; p.addScaledVector(fwd, travel / nSub);
+    carProps(p, fwd, L0);                              // plan 25 C4: a bin or a parked bike goes over before the walls see it
     let left = false;
     for (let it = 0; it < 3; it++) {
       let moved = false;
@@ -1351,6 +1369,46 @@ function personContact(p, dirVec) {
 const _fwd = new THREE.Vector3();
 // a body of radius r standing at (x, z) is in a street solid or a world part (from just over the kerb to head height)
 const inSolid = (x, z, r) => { const y0 = groundAt(WORLD, x, z); return collide(_last.set(x, 0, z), r, solidsNear(x, z)) || !!S3.pushFlat(x, z, y0 + 0.3, y0 + 1.5, r, _push); };
+// plan 25 C4: the car against the knock props near it. A standing one at a bump or more goes over (the impulse by mass,
+// the car loses what it says); under 1 m/s it stands and the car stops against its box. A knocked one is pushed clear
+// of the car, and hit again if the car is closing on it; pinned against a wall it stops the car instead.
+function carProps(p, f, L0) {
+  if (inside) return;
+  const near = ((L0.len || 4) / 2 + 2) ** 2, m1 = massOf(L0.kind);
+  const meet = (cx, cz, r) => boxMeet(p, f, L0, cx, cz, r);
+  const log = (it, bd, close, m2, v1, v2, a1, a2) => { contactLog.push({ t: performance.now(), band: bd, close, m1, m2, v1, v2, a1, a2, kind: it.kind, mine: L0.kind, prop: it.id }); if (contactLog.length > 50) contactLog.shift(); };
+  for (const c of chunks.values()) for (const it of c.kn?.items || []) {
+    if (KN.knocked.has(it.id) || (it.x - p.x) ** 2 + (it.z - p.z) ** 2 > near) continue;
+    for (const [cx, cz, r] of KN.circles(it)) {
+      const q = meet(cx, cz, r); if (!q) continue;
+      const [nx, nz, depth] = q, fn = f.x * nx + f.z * nz, v1 = ride.v * fn;
+      if (v1 < 1) break;                                                // a brush: it stands (its box stops the car)
+      const m2 = KNOCK[it.type].m, [a1, a2] = impulse1D(m1, v1, m2, 0, 0.2), bd = bandOf(v1);
+      const b = KN.knock(c, it, nx * a2 + f.x * ride.v * 0.15, nz * a2 + f.z * ride.v * 0.15, bd, makeTwo);
+      if (it.type === 'two') bakeParked(c);                             // its standing copy out first: it must not meet itself
+      b.obj.position.x += nx * (depth + 0.02); b.obj.position.z += nz * (depth + 0.02); KN.fit(b);
+      ride.v += (a1 - v1) * fn; ride.shake = Math.max(ride.shake || 0, Math.min(0.5, v1 / 25));
+      audio.fx('bump'); log(it, bd, v1, m2, v1, 0, a1, a2);
+      break;
+    }
+  }
+  for (const b of KN.live) {
+    const o = b.obj.position; if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > near) continue;
+    for (const [cx, cz, r] of KN.circles(b)) {
+      const q = meet(cx, cz, r); if (!q) continue;
+      const [nx, nz, depth] = q, mx = nx * (depth + 0.01), mz = nz * (depth + 0.01), fn = f.x * nx + f.z * nz;
+      const v1 = ride.v * fn, v2 = b.vx * nx + b.vz * nz, close = v1 - v2;
+      KN.rouse(b); o.x += mx; o.z += mz; KN.fit(b);                    // out of the car, then out of any wall that puts it in
+      const back = KN.circles(b).map(([x, z, rr]) => meet(x, z, rr)).filter(Boolean).reduce((m, q2) => q2[2] > m[2] ? q2 : m, [0, 0, 0]);
+      if (back[2] > 0) { contactLog.push({ t: performance.now(), band: bandOf(Math.max(0, close)), close, kind: b.kind, prop: b.id, pinned: true }); if (contactLog.length > 50) contactLog.shift(); p.x -= back[0] * (back[2] + 0.01); p.z -= back[1] * (back[2] + 0.01); const gv = v1 - Math.max(0, Math.min(v1, v2)); if (gv > 0) { const nv = ride.v - gv * fn; ride.v = Math.sign(nv) === Math.sign(ride.v) ? nv : 0; } continue; }   // no faster than it can go; never thrown back   // no room behind it: the car stops against it
+      if (close > 0.05) {
+        const m2 = KNOCK[b.type].m, [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2);
+        b.vx += nx * (a2 - v2); b.vz += nz * (a2 - v2); ride.v += (a1 - v1) * fn;
+        if (close > 1) log(b, bandOf(close), close, m2, v1, v2, a1, a2);
+      }
+    }
+  }
+}
 function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (the second pass, after people moved)
   if (!townLife || inside) return;
   const hw = (L0.wid || (L0.ride === 'car' ? 1.8 : 0.8)) / 2, hl = (L0.len || 4) / 2, rx = f.z, rz = -f.x, now = performance.now() / 1000;
@@ -1371,7 +1429,7 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
     if (pinned) { if (!only) { p.x -= mx; p.z -= mz; } } else townLife.nudge(b, mx, mz);
     if (only) continue;
     const fn = f.x * nx + f.z * nz, v1 = ride.v * fn, v2 = b.vx * nx + b.vz * nz, close = v1 - v2;
-    if (pinned && close > 0) ride.v -= close * fn;                     // the car gives it all back: they have nowhere to go
+    if (pinned && close > 0) { ride.v -= close * fn; if (close > 0.05) ride.pin = performance.now(); }   // the car gives it all back: they have nowhere to go (the gates: a pin this frame)
     if (close < 0.05 || now - (_met.get(b.n) || -9) < 0.8) continue;
     _met.set(b.n, now);
     const m1 = massOf(L0.kind), [a1, a2] = impulse1D(m1, v1, 70, v2, 0.2), bd = bandOf(close);
@@ -1919,6 +1977,7 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
+  KN.step(Math.min(dt, 0.05));
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
@@ -2036,7 +2095,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

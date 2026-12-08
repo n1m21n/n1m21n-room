@@ -6,7 +6,7 @@
 // C2 people: he walks and runs into a walker (steering at them), two walkers are set walking head-on, and one is knocked
 // down. Bars: never closer than his 0.3 + their 0.25 m less 5 cm, the people's band (walk: brush, run: bump), the knocked
 // walker takes the impulse's speed, one put down lies and is up again in time, nobody ends in a box.
-//   node tests/play/contact.mjs [--kinds=sedan,suv] [--speeds=5,12,20] [--cars=0] [--people=0]
+//   node tests/play/contact.mjs [--kinds=sedan,suv] [--speeds=5,12,20] [--cars=0] [--people=0] [--props=0]
 import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
@@ -159,6 +159,106 @@ async function people(page, R, spot, out) {
   R.expect(!up.anyDown, 'person>down:up', up.anyDown ? 'still down 4.5 s on' : 'up and walking 4.5 s on');
 }
 
+// C4: his sedan through a bin and a parked two-wheeler at 3 m/s (a bump: it tips) and 8 m/s (a hit: it flies). Bars: the
+// contact is logged with the speed's band, the car keeps the impulse's speed, it never sits inside the car, it moves,
+// settles within 6 s, ends clear of every solid, and stands again where it was after the chunk is rebuilt from far off.
+async function props(page, R, out) {
+  for (const type of ['bin', 'two']) for (const v of [3, 8]) {
+    const want = v < 4 ? 'bump' : 'hit', tag = `car>${type}@${v}`;
+    let r;
+    for (let spot = 0; spot < 4 && !(r && !r.skip); spot++) {              // none near with a clean run: another street, 70 m off
+    if (spot) await page.evaluate(s => { const W = window.world; W.unride(); const a = s * 2.1; W.teleport(W.H.pos.x + Math.sin(a) * 70, W.H.pos.z + Math.cos(a) * 70);
+      for (let k = 0; k < 400 && [...W.chunks.values()].some(c => c.building); k++) W.step(1, 1 / 30, false); W.step(10, 1 / 30, false); }, spot);
+    r = await page.evaluate(([type, v, want]) => {
+      const W = window.world, K = W.knock, H = W.H, S = W.solids3d; W.unride(); W.step(2, 1 / 30, false);
+      const ground = (b, every = 1) => {                                  // every vertex against the floor under it: deepest in, nearest above
+        b.obj.updateMatrixWorld(true); let sink = 0, gap = Infinity, at = null; const v = new W.THREE.Vector3(), pu = { x: 0, y: 0, z: 0 }; let hb = 0;   // inside: under the terrain, or in a box (a kerb, a step, a wall)
+        b.obj.traverse(o => { if (!o.isMesh) return; const P = o.geometry.attributes.position;
+          for (let i = 0; i < P.count; i += every) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); hb = 0; const f = K.floorAt(v.x, v.z, v.y + 0.05), d = v.y - f, h = (S.push(v, 0.001, pu, (x, y, z, fl, dp) => (hb = Math.max(hb, dp - 0.001), true)), hb), inn = Math.max(W.groundAt(v.x, v.z) - v.y, h);
+            if (inn > sink) { sink = inn; at = [+v.x.toFixed(2), +v.y.toFixed(2), +v.z.toFixed(2), +f.toFixed(2), +h.toFixed(2), [...S.sets.keys()].filter(k => { S.only(k); const n = S.push(v, 0.001, pu); S.only(null); return n; }).join(' '), +(b.y).toFixed(2), +b.ang.toFixed(2), +Math.hypot(b.vx, b.vz).toFixed(2)]; } gap = Math.min(gap, d); } });
+        return { sink, gap, at };
+      };
+      const items = [...W.chunks.values()].flatMap(c => (c.kn?.items || []).map(it => ({ it, c }))).filter(({ it }) => it.type === type && !K.knocked.has(it.id))
+        .sort((a, b) => Math.hypot(a.it.x - H.pos.x, a.it.z - H.pos.z) - Math.hypot(b.it.x - H.pos.x, b.it.z - H.pos.z)).slice(0, 60);
+      const why = { cands: items.length, room: 0, miss: 0, unclean: 0 };
+      const gy = (x, z) => W.groundAt(x, z);
+      let g0 = 0; const free = (x, z, r, past) => !S.pushFlat(x, z, g0 + 0.3, g0 + 1.5, r, { x: 0, z: 0 }) && (!past || [0.65, 0.95, 1.25].every(h => !S.push({ x, y: g0 + h, z }, 0.45, { x: 0, y: 0, z: 0 }, (nx, ny) => Math.abs(ny) < 0.7)));   // at the street's height (groundAt is a roof's top over a building), and past it as the body meets things: balls
+      for (const { it: it0 } of items) {
+        if (K.knocked.has(it0.id)) continue;
+        W.teleport(it0.x + 3, it0.z + 3); W.step(3, 1 / 30, false);        // near it first: its street's solids load with the chunk
+        const c = [...W.chunks.values()].find(q => q.kn?.items.some(x => x.id === it0.id)); if (!c) continue;
+        const it = c.kn.items.find(x => x.id === it0.id);
+        let dir = null; S.remove(c.p.key + ':knock'); K.knocked.add(it.id); W.bakeParked(c); K.knocked.delete(it.id); g0 = gy(it.x, it.z);   // the thing itself out of the way                        // the standing ones out of the way: what is past it counts
+        for (let a = 0; a < 16 && !dir; a++) {                            // a heading with a clear run in (the thing itself aside)
+          const h = a * Math.PI / 8, f = [Math.sin(h), Math.cos(h)], D = 5.5;
+          const ok = Array.from({ length: Math.ceil((D + 1.8) / 0.4) + 1 }, (_, i) => D - i * 0.4).every(d => { const o = (d > 0 ? d < 1.4 : d > -0.35) || free(it.x - f[0] * d, it.z - f[1] * d, d < 0 ? (type === 'two' ? 1.0 : 0.6) : 1.05, d < 0); return o; });   // past it too: room to fly
+          const rx = Math.cos(it.ry), rz = -Math.sin(it.ry), sd = Math.sign(f[0] * rx + f[1] * rz) || 1;   // a bike falls to the side it is pushed: room there too
+          if (ok && (type !== 'two' || [0.5, 1.0].every(e => free(it.x + rx * sd * e, it.z + rz * sd * e, 0.45, true)))) dir = { h, f, D };
+        }
+        K.bakeChunk(c); W.bakeParked(c);
+        if (!dir) { why.room++; continue; }
+        const sx = it.x - dir.f[0] * dir.D, sz = it.z - dir.f[1] * dir.D;
+        W.teleport(sx, sz); const live = W.rideHere('sedan', dir.h); W.keys.clear();
+        const hw = live.wid / 2, hl = live.len / 2, t0 = performance.now(); let over = 0, worst = 0, hit = null, k = 0; const sinkRun = { sink: 0 };
+        for (; k < 120; k++) {
+          if (!hit || k < hit.k + 8) W.ride.v = v;                          // he drives on a little after: the car meets it again
+          if (!hit) { const P = live.g.position; if (Math.hypot(it.x - P.x, it.z - P.z) > hl + 0.8) W.ride.h = Math.atan2(it.x - P.x, it.z - P.z); }
+          const before = W.ride.v, tf = performance.now(); W.step(1, 1 / 30, false);
+          const L = !hit && W.contactLog.find(q => q.prop === it.id && q.t >= t0);
+          if (L) hit = { k, band: L.band, close: L.close, before, after: W.ride.v, keep: L.a1 / (L.v1 || 1) * before, wall: (W.ride.wall || 0) >= tf || (W.ride.pin || 0) >= tf, others: W.contactLog.filter(q => q.t >= tf && (q.prop !== it.id || q.pinned)).length };   // pinned: no room behind it (its own bar, not the impulse's)
+          const b = K.live.find(q => q.id === it.id), P = live.g.position, fh = [Math.sin(W.ride.h), Math.cos(W.ride.h)], rt = [fh[1], -fh[0]];
+          if (b) for (const [cx, cz, cr] of K.circles(b)) { const dx = cx - P.x, dz = cz - P.z, a = dx * rt[0] + dz * rt[1], c = dx * fh[0] + dz * fh[1];
+            const ca = Math.max(-hw, Math.min(hw, a)), cc = Math.max(-hl, Math.min(hl, c)), d = ca === a && cc === c ? -1 : Math.hypot(a - ca, c - cc), pen = cr - d;
+            if (pen > worst) worst = pen; if (pen > 0.08) { over++; (why.ov ??= []).push([k - (hit?.k ?? -99), +pen.toFixed(2), +b.vx.toFixed(1), +b.vz.toFixed(1), +b.ang.toFixed(2), +b.y.toFixed(2), +W.ride.v.toFixed(1), +(a).toFixed(2), +(c).toFixed(2)]); } }
+          if (b && !b.settled && k % 3 === 0) { const g = ground(b, 7); if (g.sink > sinkRun.sink) Object.assign(sinkRun, g, { k: k - (hit?.k ?? 0) }); }
+          if (hit && k > hit.k + 10) break;
+        }
+        if (!hit) { why.miss++; W.unride(); continue; }
+        if (hit.wall || hit.others) { why.unclean++; why.u = [hit.wall, hit.others, W.contactLog.filter(q => q.t >= t0).map(q => q.kind + ':' + q.band)]; W.ride.v = 0; W.unride(); continue; }
+        W.ride.v = 0; W.unride(); H.pos.x += 0; W.teleport(sx - dir.f[0] * 3, sz - dir.f[1] * 3);
+        const b = K.live.find(q => q.id === it.id); let t = 0;
+        for (; t < 180 && !b.settled; t++) { W.step(1, 1 / 30, false); if (t % 3 === 0 && !b.settled) {   // settled: solid in S3, its own box (rest is measured with it out)
+ const g = ground(b, 7); if (g.sink > sinkRun.sink) Object.assign(sinkRun, g, { k: 'slide' + t }); } }
+        const o = b.obj.position, moved = Math.hypot(o.x - b.x0, o.z - b.z0);
+        S.remove('knock:' + b.id);
+        const rest = ground(b);
+        const inSolid = K.circles(b).some(([x, z, rr]) => S.pushFlat(x, z, b.y + 0.25, b.y + 0.8, rr * 0.85, { x: 0, z: 0 }));
+        K.rouse(b); b.settled = false; W.step(3, 1 / 30, false);
+        W.cam.yaw = dir.h + Math.PI + 0.35; W.cam.pitch = 0.75; W.cam.dist = W.cam.want = 4.5;   // down the clear run in: kerb trees stay out of the shot
+        { const d = Math.hypot(o.x - sx, o.z - sz) || 1, u = [(o.x - sx) / d, (o.z - sz) / d]; W.teleport(o.x - u[0] * 2.5, o.z - u[1] * 2.5); W.H.yaw = Math.atan2(u[0], u[1]); W.cam.yaw = W.H.yaw + Math.PI + 0.35; } W.step(2, 1 / 30, false);
+        window.__c4 = { id: it.id, x: it.x, z: it.z };
+        return { hit, over, worst, sinkRun, rest, settledIn: t / 30, settled: b.settled || t < 180, moved, ang: b.ang, inSolid, why };
+      }
+      return { skip: `no ${type} with a clear run in ` + JSON.stringify(why) };
+    }, [type, v, want]);
+    }
+    if (r.skip) { R.warn?.(tag, r.skip); continue; }
+    if (v === 8) { await page.evaluate(() => { const W = window.world; for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k++) W.step(1, 1 / 30, false); W.step(2, 1 / 30, true); });
+      await page.screenshot({ path: `${out}/car-${type}-8.png` });
+      await page.evaluate(() => { const W = window.world, c4 = window.__c4, b = W.knock.live.find(q => q.id === c4.id), o = b.obj.position;   // and low from the side, to see it on the ground
+        const S = W.solids3d, g = W.groundAt(o.x, o.z), open = (x, z) => !S.pushFlat(x, z, g + 0.3, g + 2.2, 0.5, { x: 0, z: 0 });
+        const a = [...Array(16).keys()].map(i => i * Math.PI / 8).find(a => [1.2, 2.4, 3.6, 5.2].every(d => open(o.x + Math.sin(a) * d, o.z + Math.cos(a) * d))) ?? 0;   // a side with room for him and the camera
+        W.teleport(o.x + Math.sin(a) * 2.4, o.z + Math.cos(a) * 2.4); W.H.yaw = Math.atan2(o.x - W.H.pos.x, o.z - W.H.pos.z); W.cam.yaw = W.H.yaw + Math.PI + 0.6; W.cam.pitch = 0.22; W.cam.dist = W.cam.want = 3.2; W.step(3, 1 / 30, true); });
+      await page.screenshot({ path: `${out}/car-${type}-8-side.png` }); }
+    R.expect(r.hit.band === want, tag + ':band', `closing ${r.hit.close.toFixed(1)} m/s: ${r.hit.band}`, JSON.stringify(r.why));
+    R.expect(Math.abs(r.hit.after - r.hit.keep) <= Math.max(0.15 * Math.abs(r.hit.keep), 0.3), tag + ':car', `the car went on at ${r.hit.after.toFixed(2)} m/s, impulse says ${r.hit.keep.toFixed(2)}`, JSON.stringify(r.why));
+    R.expect(r.over === 0, tag + ':overlap', `${r.over} frames it is inside the car (deepest ${(r.worst * 100).toFixed(0)} cm)`, JSON.stringify(r.why.ov));
+    R.expect(r.moved > 0.2 || r.ang > 0.8, tag + ':moved', `moved ${r.moved.toFixed(2)} m, turned ${(r.ang * 57.3).toFixed(0)} degrees`);
+    R.expect(r.settled, tag + ':settles', r.settled ? `settled in ${r.settledIn.toFixed(1)} s` : 'still moving 6 s on');
+    R.expect(r.sinkRun.sink <= 0.03, tag + ':above-ground', `deepest into the ground while it moved: ${(r.sinkRun.sink * 100).toFixed(1)} cm`, JSON.stringify(r.sinkRun));
+    R.expect(r.rest.sink <= 0.03 && r.rest.gap <= 0.05, tag + ':rests', `at rest: deepest in ${(r.rest.sink * 100).toFixed(1)} cm, lowest point ${(r.rest.gap * 100).toFixed(1)} cm above the ground`, JSON.stringify(r.rest.at));
+    R.expect(!r.inSolid, tag + ':solid', r.inSolid ? 'ended inside a solid' : 'clear of every solid');
+  }
+  // the chunk rebuilt from far off: the last one knocked stands again where it was
+  const back = await page.evaluate(async () => {
+    const W = window.world, K = W.knock, c4 = window.__c4; if (!c4) return null;
+    W.unride(); W.teleport(c4.x + 900, c4.z + 900); for (let k = 0; k < 400 && [...W.chunks.values()].some(c => c.building); k++) W.step(1, 1 / 30, false); W.step(30, 1 / 30, false);
+    W.teleport(c4.x + 3, c4.z + 3); for (let k = 0; k < 600 && ([...W.chunks.values()].some(c => c.building) || ![...W.chunks.values()].some(c => c.kn?.items.some(i => i.id === c4.id))); k++) W.step(1, 1 / 30, false);
+    return { knocked: K.knocked.has(c4.id), live: K.live.some(b => b.id === c4.id), standing: [...W.chunks.values()].some(c => c.kn?.items.some(i => i.id === c4.id)) };
+  });
+  if (back) R.expect(!back.knocked && !back.live && back.standing, 'car>prop:returns', `after a reload: knocked ${back.knocked}, lying ${back.live}, standing ${back.standing}`);
+}
+
 run(async () => {
   const { page, out, R, done } = await boot('contact');
   // a town road near the spawn with traffic on it
@@ -243,6 +343,7 @@ run(async () => {
   }
   if (arg('cars') !== '0') R.expect(total >= SIDES.length * SPEEDS.length * KINDS.length - 1, 'runs', `${total} runs`);
   if (arg('people') !== '0') await people(page, R, spot, out);
+  if (arg('props') !== '0') await props(page, R, out);
   if (arg('cars') === '0') return done();
 
   // stills: a sedan into the side of one at 12 m/s, the frame after the hit, from beside and above

@@ -94,6 +94,31 @@ Witnesses within 15 m turn to look. Gate: `play/contact.mjs` car>person at 2, 6 
 person and car speeds within 15 % of the impulse, down, lying clear of solids, up again, ends clear of solids.
 Still open in C3: a real ragdoll (today a fall clip on the rig), the driver's crowd reaction (M3).
 
+Done: C4 (knock props, `src/open/knock.js`). The town's kerb bins and its parked two-wheelers (bicycle, scooter,
+motorbike) go over when his car or ride meets them at 1 m/s or more; slower, they stand and the car stops against them.
+A bin (15 kg) tips in the push at a bump and flies at a hit; a two-wheeler (120 kg) drops on the side it was pushed and
+slides. The impulse is by mass, so a car hardly slows for a bin and loses about 10 % for a bike. They slide with
+friction, bounce off walls (never back into the car), settle, and are solid again where they lie. A knocked one meets
+the car again if he drives on into it; pinned against a wall it stops the car. One sliding into a standing one knocks
+it too, by mass (a row of parked bikes goes over in turn). The standing ones are one bake per chunk (rebuilt when one
+goes over); everything comes back where it stood at the next chunk load, a chunk dropped at lower detail included.
+
+How it touches (owner, 2026-12-08: the bike lay half inside the road). Nothing about its height is guessed. The body
+is its own mesh: about 1500 of its vertices, and 6 cm cells of them as balls that hold every vertex. On the ground,
+under each 10 cm patch of its footprint, its lowest vertex as it is turned now sits on the highest floor in that patch,
+so a kerb's edge holds it up. Against everything else (walls, kerb sides, step tops, a car it tips onto) every cell
+leaves every box the shortest way in 3D, the deepest first, four times over.
+
+Gate: `play/contact.mjs` car>bin and car>two at 3 and 8 m/s: band, car speed within 15 % of the impulse, 0 frames
+inside the car, moved, settled, **above-ground** (every vertex, every third frame while it moves: no deeper than 3 cm
+under the road or inside any box) and **rests** (the same at rest, and its lowest point no more than 5 cm above the
+floor), clear of solids, and back after a reload. The run in is picked with the street loaded, with room past it and
+on the side a bike falls to, and a run where a wall, a walker pinned against the car or another prop takes part is
+tried again elsewhere. 34/0 five runs in a row. Stills `car-bin-8.png`, `car-two-8.png` and low side views
+`car-bin-8-side.png`, `car-two-8-side.png`.
+Still open in C4: poles, signs, stall crates and cones (lamps are fixed today); him on foot kicking a bin over;
+a knocked bike stood up again to ride.
+
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
 - Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.

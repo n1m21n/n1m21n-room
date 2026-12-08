@@ -131,7 +131,7 @@ export function makeSolids() {
     });
     return best;
   }
-  // a sphere out of every box it is in: the sum of the pushes (each box on its own); the normals go to fn if given
+  // a sphere out of every box it is in: the sum of the pushes (each box on its own); each normal (and its depth) goes to fn if given
   function push(p, r, out, fn) {
     out.x = out.y = out.z = 0; let hits = 0;
     each(p.x - r, p.y - r, p.z - r, p.x + r, p.y + r, p.z + r, (b, i) => {
@@ -147,7 +147,7 @@ export function makeSolids() {
       let nx, ny, nz, depth;
       if (inside) { nx = b[i + 3 + minA * 3] * minS; ny = b[i + 4 + minA * 3] * minS; nz = b[i + 5 + minA * 3] * minS; depth = minD + r; }
       else { nx = p.x - qx; ny = p.y - qy; nz = p.z - qz; const d = Math.hypot(nx, ny, nz); if (d >= r) return; nx /= d; ny /= d; nz /= d; depth = r - d; }
-      if (fn && !fn(nx, ny, nz, b[i + 15])) return;
+      if (fn && !fn(nx, ny, nz, b[i + 15], depth)) return;
       out.x += nx * depth; out.y += ny * depth; out.z += nz * depth; hits++;
     });
     return hits;
