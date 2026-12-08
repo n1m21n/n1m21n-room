@@ -223,8 +223,10 @@ const matGLSL = /* glsl */`
 const cutGLSL = /* glsl */`
   uniform float uCut; uniform float uStub; varying float vCy;   // uStub: a cut wall keeps its lowest part (below this height) as a stub; 0 = the whole thing goes (a missing uniform reads 0)
   float bayer2(vec2 a){ a = floor(a); return fract(dot(a, vec2(0.5, a.y * 0.75))); }
-  bool cut(){ if (uCut <= 0.0 || vCy <= uStub) return false; vec2 p = gl_FragCoord.xy;   // 8x8 ordered dither, thresholds 0 .. 63/64
-    return bayer2(p * 0.25) * 0.0625 + bayer2(p * 0.5) * 0.25 + bayer2(p) < uCut; }`;
+  // a negative uCut is the other half of the same pattern (plan 26 D3: a chunk swap cross-fades, old -c and new 1-c, so
+  // between them every pixel is drawn once)
+  bool cut(){ if (uCut == 0.0 || vCy <= uStub) return false; vec2 p = gl_FragCoord.xy;   // 8x8 ordered dither, thresholds 0 .. 63/64
+    float d = bayer2(p * 0.25) * 0.0625 + bayer2(p * 0.5) * 0.25 + bayer2(p); return uCut > 0.0 ? d < uCut : d >= -uCut; }`;
 // objects mid-fade: the ink plate's depth-only pass skips them once they are mostly gone, so his ink shows through
 export const fading = new Set();
 

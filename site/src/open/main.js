@@ -321,7 +321,44 @@ function solidsOf(p) {
   else p.solids = [];
   return p.solids;
 }
+// plan 26 D3: pop-in. A chunk that appears or changes detail (far <-> full, a relight at dusk) cross-fades over FADE s on
+// the cut-away's dither, never a swap: the new group comes in on per-mesh copies of its materials (uCut 1 -> 0), the old
+// one goes out on the other half of the same pattern (uCut -1 -> 0) and is dropped at the end, so every pixel is drawn
+// once. After a teleport (a cut: cutT) chunks just appear. A mesh with no uCut (the plant instancer) still swaps
+const FADE = 0.6, fades = [], NOFADE = Q.has('nofade');
+let cutT = 0;
+function fadeMats(g, v) {
+  const L = [];
+  g.traverse(o => { const m = o.material; if (!o.isMesh || Array.isArray(m) || !m?.uniforms?.uCut) return;
+    const n = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: m.defines, side: m.side,
+      transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, toneMapped: m.toneMapped,
+      polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
+      uniforms: { ...m.uniforms, uCut: { value: v }, uStub: { value: -1e4 } } });
+    n.name = m.name; n.userData = m.userData; o.material = n; L.push([o, m, n]); });
+  return L;
+}
+function endFade(F) {
+  for (const [o, m, n] of F.in) { o.material = m; n.dispose(); }
+  if (F.old) { scene.remove(F.old); F.old.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }
+  for (const [, , n] of F.out) n.dispose();
+  const k = fades.indexOf(F); if (k >= 0) fades.splice(k, 1);
+}
+function startFade(g, old) {
+  for (const F of [...fades]) if (F.g === old || F.old === g) endFade(F);   // a group already mid-fade settles first
+  if (NOFADE || cutT > 0) { if (old) endFade({ in: [], out: [], old }); return; }
+  fades.push({ g, old, t: 0, in: fadeMats(g, 1), out: old ? fadeMats(old, -1) : [] });
+}
+function stepFades(dt) {
+  cutT = Math.max(0, cutT - dt);
+  for (const F of [...fades]) {
+    const c = Math.min(1, (F.t += dt) / FADE);
+    if (c >= 1) { endFade(F); continue; }
+    for (const [, , n] of F.in) n.uniforms.uCut.value = 1 - c;
+    for (const [, , n] of F.out) n.uniforms.uCut.value = -(1 - c);
+  }
+}
 function dispose(c, keep = false) {
+  for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old gali is kept, never disposed
   for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
@@ -513,7 +550,9 @@ function buildChunk(p, lod) {
 }
 function placeChunk(p, lod, g, night, ms) {
   const old = chunks.get(p.key), keep = old?.people || null;
-  if (old) { old.people = null; dispose(old, true); }        // a relit street keeps its people
+  window.__swapHook?.('pre', p, lod, old);                    // plan 26 D3: tests/play/popin.mjs sees each swap
+  let ghost = null;                                           // the old group, kept in the scene while it fades out
+  if (old) { old.people = null; for (const F of [...fades]) if (F.g === old.g) endFade(F); ghost = old.g; old.g = null; dispose(old, true); }   // a relit street keeps its people
   const c = { p, lod, g, parked: null, traffic: null, people: keep, night };
   g.position.set(p.x, 0, p.z);
   if (p.zone === 'city') {
@@ -523,8 +562,11 @@ function placeChunk(p, lod, g, night, ms) {
   if (p.zone === 'town' && lod === 'full') { bakeParked(c); KN.chunkIn(c, twoOf(c)); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
   if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
+  startFade(g, ghost);
+  for (const o of [c.parked, c.kn?.baked, c.traffic?.group]) if (o) startFade(o, null);   // its parked cars, bins and traffic come in with it
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
   c.rooms = roomsOf(c.g);                               // its declared acoustic rooms, world boxes (src/open/rooms.js)
+  window.__swapHook?.('post', p, lod, old);
 }
 // the town's whereabouts, worked out once per quarter hour
 let crowdKey = '', crowd = null;
@@ -2181,7 +2223,7 @@ function frame() {
   ui.tick(dt); personStep();
   mk('hudui');
   if (BUG) plantBugs();
-  peopleLOD();
+  peopleLOD(); stepFades(dt);
   mk('lod');
   const tf1 = performance.now();
   world.preRender?.();
@@ -2293,7 +2335,9 @@ const world = window.world = {
   get user() { return USER; }, useGap: () => USER?.gap(),
   boneOf: n => man?.bones?.[n], bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
-  teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
+  get fading() { return fades.length; },
+  glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
+  teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },

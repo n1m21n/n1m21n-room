@@ -27,6 +27,6 @@ export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', kee
 }
 
 // step the sim (no drawing) until no chunk near him is still building, or n steps
-export const settle = (page, n = 400) => page.evaluate(n => { const W = window.world; for (let k = 0; k < n; k += 10) { W.step(10, 1 / 30, false); if (![...W.chunks.values()].some(c => c.building)) return k; } return n; }, n);
+export const settle = (page, n = 400) => page.evaluate(n => { const W = window.world; for (let k = 0; k < n; k += 10) { W.step(10, 1 / 30, false); if (![...W.chunks.values()].some(c => c.building) && !W.fading) return k; } return n; }, n);
 
 export const seed = () => arg('seed') || 'n1m21n';
