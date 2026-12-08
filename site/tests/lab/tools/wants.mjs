@@ -7,7 +7,8 @@ import { attachEcon, econYear } from '../../../src/social/econ/econ.js';
 import { makeTownPlan } from '../../../src/world/townplan.js';
 import { attachSpatial } from '../../../src/social/econ/spatial.js';
 import { attachCityServices, stepCityServices } from '../../../src/social/econ/city_services.js';
-import { NOW_YEAR, START_YEAR } from '../../../src/social/kit.js';
+import { NOW_YEAR, START_YEAR, LIVING, LOAN } from '../../../src/social/kit.js';
+import { isHere } from '../../../src/social/town.js';
 import { restDays } from '../../../src/open/agents/together.js';
 import { DRIVE_WEIGHTS } from '../../../src/sim/reward.js';
 import { YEAR } from '../../../src/world/events.js';
@@ -29,6 +30,16 @@ while (T.year < NOW_YEAR) {
     acc.sick += W.reduce((s, w) => s + w.disease * w.pop, 0) / pop / LAST;            // deficit 1 while sick
   }
 }
+// money: can the household meet this year's needs (the town's own floor of living, rent, the loan due) from what its
+// members earn plus what it holds? deficit = the share it falls short, felt by everyone in it
+let mC = 0, mN = 0, mPoor = 0;
+for (const h of T.hh.values()) {
+  const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) continue;
+  const need = ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0)
+    + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
+  const have = ms.reduce((s, p) => s + (p.inc || 0) + Math.max(0, p.money), 0) + Math.max(0, h.money);
+  const d = Math.max(0, 1 - have / need); mC += d * d * ms.length; mN += ms.length; mPoor += d > 0 ? ms.length : 0;
+}
 const R = restDays(T, { years: 5, from: -4 * YEAR });
 const f = R.felt, per = (x, n) => (n ? x / n : 0);
 const rows = [
@@ -37,6 +48,7 @@ const rows = [
   ['warmth (fuel, cloth)', 'econ: cold 0 / .5 / 1', acc.cold, null, 1],
   ['shelter (a roof)', 'econ: household has no house', acc.roof, null, 1],
   ['health (not sick)', 'services: ward disease', acc.sick, null, 1],
+  ['money (meets the year\'s needs)', 'town: earnings + savings vs floor, rent, loan', per(mC, mN), null, 1],
   ['rest (body strain)', 'together: strain / week hours', per(f.energy, f.wd), DRIVE_WEIGHTS.energy, R.workers / R.people],
   ['belonging (friends, kin)', 'together: days since met / 14', per(f.social, f.pd), DRIVE_WEIGHTS.social, 1],
 ].map(([want, from, c, w, share]) => ({ want, from, cost: c * share, w, felt: c * share * (w ?? 1) }));
@@ -47,5 +59,6 @@ console.log('rank | want | felt cost/person-day | weight | share of all felt | m
 rows.forEach((r, i) => console.log(`${i + 1} | ${r.want} | ${r.cost.toFixed(4)} | ${r.w ?? '- (1)'} | ${(100 * r.felt / total).toFixed(1)}% | ${r.from}`));
 console.log(`fully deprived, share of person-days: lonely ${(100*per(f.lonely,f.pd)).toFixed(1)}% of adults, spent (strain ≥ a week) ${(100*per(f.spent,f.wd)).toFixed(1)}% of workers`);
 const lt = f.len.reduce((a, b) => a + (b || 0), 0);
+console.log(`short of money: ${(100 * per(mPoor, mN)).toFixed(1)}% of people`);
 console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');

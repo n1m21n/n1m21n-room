@@ -38,6 +38,10 @@ want animals or a hospital and it helps them, we build it; if not, we don't. Cla
 then food at home, shelter, food, health, belonging, warmth. Half the workers carry over a week of strain. Next: rest end
 to end. Find why strain keeps rising first, then the places, actions and animations. Re-run the census after each fix.
 
+Loop rule (owner 2026-12-08): never stop; ask what the agents want, build it in the sim and in the world, measure again.
+Rest rounds 1-3 done (plan 31): workers choose day length; rest stays top because they choose pay. Next: labour market
+(T5): employers as agents, workplaces on the map, offers chosen by workers.
+
 ## How to work
 - Lab (node, headless): `cd site && node tests/lab/run.mjs` (all, ~50 s) or `node tests/lab/run.mjs together hardcode`.
 - Browser gates (headless only): `node tests/play/<gate>.mjs`, e.g. `hud.mjs`.

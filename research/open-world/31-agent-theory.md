@@ -264,6 +264,17 @@ the length people are seen at work in the game day (day.js reads hoursOn).
 Next for rest: the money side. Who lives on one wage, and what else could they choose (a second earner, credit, a better-paid
 trade, cheaper food)? The employer as an agent (T5) is still to come.
 
+Rest, round 3 (census asks again): money added to the census (town's own floor of living + rent + loan due vs earnings
++ savings). Only 3-4% of people fall short (felt 0.017, last of 8). The tired workers' households have more children (74 vs
+26) and students (31 vs 11), fewer pensions, and almost no idle adults (7 in 84 households): no second earner to call on.
+They are not short of needs; they value a day's pay at its log worth to someone who lives on their wage, and they choose
+the strain. Map check: homes are 0-2 chunks from a market site, so the 1 h trip is shopping time, not walking. 154 of 171
+workers are paid from outside town (ext:wages): no workplace, no employer agent, so neither commute nor pay per hour
+can come from the world yet.
+Decision: every lever for rest (pay per hour, which trade, shift length, where work is) needs the other side of the job
+as agents. Next build: the labour market (T5 exchange). Employers with wants (output, a shift covered), places of work
+on the map, workers choosing among offers. Then re-run the census.
+
 Next: rest, end to end. Before building, find why strain keeps rising when the choice should stop it (law or weight), then what
 rest needs in the world (places to sit and sleep in the day, shade, chai stalls, actions and animations for them).
 
