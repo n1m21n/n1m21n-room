@@ -66,3 +66,25 @@ Rest rounds 1-3 done (plan 31): workers choose day length; rest stays top becaus
 - Commit as n1m21n, no Co-Authored-By or "Generated with" lines. No subagents or batch runs without a yes.
 - Peer-owned files (space.js, temper.js, tests/lab/cases/space.mjs, 28-agents-rule.md): additive edits only.
 - Never tune a number to force a pass; after two rounds with nothing new, stop, record it in plan 31, report.
+
+## 2026-12-09 (later): no culture baked in (owner)
+
+Owner: "Why do you stick to India ... thela, chai ... Let the agent decide what they want." India was the starting
+look, not a rule. A place's form comes from what agents want there; names are plain and functional.
+
+Done:
+- 9d5e5b4: together.js round 3, agents may sit out on their own street (sitsOutOn). Asked the agents: a seat on every
+  street raised belonging felt 0.045 -> 0.050, so none is built for belonging. galiLife's chai adda + chabutra (dice) removed.
+- 75eec6e: sellers put up their own stalls up to the kerb room; no market street -> market at least summed walk.
+  Larder felt on econ-2: 0.94 -> 0.041. The sim's stall count equals the street plan's.
+
+Open, biggest first:
+1. The agents live in the old street-chunk town (makeTown -> townMap -> planChunk city streets) but the game shows the
+   spiral town (towngen.js, ?town=spiral default). Builds made from agent wants in street.js only show in ?town=street.
+   Move the agents' homes, market and stalls onto the spiral plan, so every build lands in the world people see.
+2. townplan.js FACILITIES is a URDPFI table (anganwadi per 1000, kirana per 1000, haat, dhobi ghat, taluka office,
+   auto stand ...): India-specific and per-capita hardcodes. Each facility should stand only where a measured want
+   asks for it, under a plain name.
+3. Other India-specific words still in the code (count of hits): gali 100, chowk 33 (old room city.js), chai 30,
+   kirana 16, chabutra 18, bazaar 8, kurta 8 (crowd.js dress pick), sabzi 5. Census on 5 seeds, not 1: one seed
+   moves ±50% from a single extra house.
