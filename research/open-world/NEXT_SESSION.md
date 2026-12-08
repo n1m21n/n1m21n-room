@@ -13,6 +13,22 @@ Owner, again (2026-12-08, later): "we never do anything if the agents don't want
 animal, town hall or hospital needs an agent purpose (a want the sims measure) before it is built. If the agents
 want animals or a hospital and it helps them, we build it; if not, we don't. Claude manages the agents.
 
+## State on 2026-12-09 (wants loop, headless)
+Census (`node site/tests/lab/tools/wants.mjs`, 4 s) after dd656a9, dc9ae4c, cce95d5:
+| want | felt/person-day | note |
+|---|---|---|
+| larder | .041 | market fills every shopper every day (fill 1.00, 573 kg brought vs 209 kg short); residual is the sawtooth between trips; nothing to build |
+| warmth | .043 | NEXT: 38 of 116 households hold no cooking fuel; woods not exhausted (cap left 121/wk), grove used up; diagnose who is cold and why they do not cut or trade wood |
+| money | .032 | |
+| belonging | .029 | |
+| health | .028 | was .074: dug earth no longer breeds disease; hunger fell |
+| food | .019 | was .051: farmland rings past the town fields |
+| rest | .004 | |
+| shelter | 0 | renters have a real home door |
+Open: lab `together` fails hours (21 h vs ILOSTAT 48, an honest check), shared/week (failed before too); full-lab order
+changes `together` (1.75 h in a full run vs 21.8 h alone: some earlier case leaves global state). econ.mjs M3 pit 5/10,
+M4 build 0/10, M8 3.5 s after the rings. light@1/@3 fail as before.
+
 ## Read first, in this order
 1. `research/open-world/31-agent-theory.md`: the laws L1-L10, metrics M1-M8, steps T1-T6, results so far, and in
    section 12 the T4 handover (the next job).
