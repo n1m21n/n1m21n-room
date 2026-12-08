@@ -121,7 +121,7 @@ sec('Plans 08–22 · still open', 'Each row is a "next", "still open" or pendin
   R('21-debt4', 'Sign boards have one canvas each (cost)', 'open', '', '', P21, 'Sign boards have one canvas each'),
   R('21-carry1', 'Old chunk-build step hitches (townblocks up to 104 ms)', 'stale', '', '', P21, 'Remaining hitches from the old chunk-build step'),
   R('21-carry2', 'Pedestrian grow step up to 76 ms the first time: split the face step', 'stale', '', '', P21, 'The `grow` step in pedestrians'),
-  R('21-merge', 'Merge into world/integrate (owner OK)', 'done', '', '', P21, 'With the owner\'s OK, merge into `world/integrate`'),
+  R('21-merge', 'Merge into world/integrate (owner OK)', 'done', 'fast-forward from world/p23-a, not pushed', '849af72', P21, 'With the owner\'s OK, merge into `world/integrate`'),
   R('19-glitch1', 'One slow build step (~470 ms street or jungle piece)', 'stale', 'glitch', '', P19, '**One slow build step.**'),
   R('19-glitch2', 'Car detectors only run in planted-bug mode (no 6 m street)', 'stale', 'glitch', '', P19, '**No 6 m street.**'),
   R('19-hero', 'heroCore in main.js created but never ticked', 'stale', '', '', W19, 'heroCore in main.js is created but never ticked'),
