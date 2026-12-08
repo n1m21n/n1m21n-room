@@ -30,6 +30,27 @@ const sections = [];
 const sec = (title, note, rows) => sections.push({ title, note, rows });
 const R = (id, what, status, gate, commit, f, needle) => ({ id, what, status, gate: gate || '', commit: commit || '', cite: cite(f, needle) });
 
+// ---------------------------------------------------------------- plan 26 · look and life
+const P26 = `${OW}/26-look-and-life.md`;
+sec('Plan 26 · Look and life', 'The town feels like a place. Ranked gate-first; speed budget on every block. Audit: 26-world-audit.md (town 1.38).', [
+  R('D0', 'Speed budget: browser frame probe, laptop and phone, fix the top 3 costs', 'open', 'play/frames.mjs (not written)', '', P26, '| D0 |'),
+  R('D1', 'Settings (music, sfx, ambience, camera shake, quality) and a first minute with no tutorial', 'open', 'play/settings.mjs (not written)', '', P26, '| D1 |'),
+  R('D2', 'Light and grade: sun, sky, clouds and shadow by hour; one grade per hour', 'open', 'look-spots 10 spots × 5 hours', '', P26, '| D2 |'),
+  R('D3', 'Surfaces and dressing: wear, street dressing, variety, pop-in; car looks finish (24 V2)', 'open', 'mat-scan, play/popin.mjs', '', P26, '| D3 |'),
+  R('D4', 'Music and ambience: jukebox on the car radio, in shops and public places, low and light', 'open', 'play/music-places.mjs (not written)', '', P26, '| D4 |'),
+  R('D5', 'Weather: rain you see, puddles, umbrellas, clouds, storms', 'open', 'play/states.mjs (not written)', '', P26, '| D5 |'),
+  R('D6', 'Interiors that work: each building its own actions, staff at work, interior look', 'open', 'play/npc-use.mjs (not written)', '', P26, '| D6 |'),
+  R('D7', 'Bodies: gaits, foot IK on stairs, roof access (24 M1, M2)', 'open', 'play/gaits.mjs, play/stairs.mjs', '', P26, '| D7 |'),
+  R('D8', 'Town life: schedules, haat, festivals, police, ambulance, talk to anyone (24 M3)', 'open', 'play/day-life.mjs, play/npc-talk.mjs', '', P26, '| D8 |'),
+  R('D9', 'Animals: dogs, cows, goats, crows, pigeons, cats, egrets', 'open', 'play/animals.mjs (not written)', '', P26, '| D9 |'),
+  R('D10', 'New vehicles and engine by rpm (24 V3, V4)', 'open', 'traffic-view, riders, ride-walls, drive-feel', '', P26, '| D10 |'),
+  R('D11', 'Water and nature: flowing river, ghats, boats, fishing, a sloped road', 'open', 'play/river.mjs (not written)', '', P26, '| D11 |'),
+  R('D12', 'Things to do: kites, street cricket, carrom, collectibles, phone, waypoints, small jobs', 'open', 'play/activities.mjs (not written)', '', P26, '| D12 |'),
+  R('D13', 'Camera and HUD feel: lag and lean, pull-in indoors, HUD fade, tap bot', 'open', 'play/hud, tap-bot, camera', '', P26, '| D13 |'),
+  R('D14', 'Rail: track, crossings, platforms, trains on a timetable (24 V5)', 'open', 'play/rail.mjs (not written)', '', P26, '| D14 |'),
+  R('D15', 'Far town as models, windows that light by household; streaming with no hitch', 'open', 'play/frames.mjs hitch, horizon-probe', '', P26, '| D15 |'),
+]);
+
 // ---------------------------------------------------------------- plan 25 · contact
 const P25 = `${OW}/25-contact.md`;
 sec('Plan 25 · Contact', 'Every thing that can touch every other thing. Gate first; every gate measures per vertex.', [
@@ -162,7 +183,7 @@ sec('Doc 19 · Waves', 'The building programme: every one of the town\'s buildin
 // ---------------------------------------------------------------- owner's asks still open
 const MEMF = 'memory/n1m21n-room-project.md';
 sec('Owner asks for plan 26 (queued after plan 25)', 'From the owner, relayed 2026-12-08. Plan 26 is written at research/open-world/26-*.', [
-  R('26-audit', 'Whole-world audit: every town part scored 0–3 on the 17 pillars, measured; references viewed area by area', 'open', '', '', MEMF, 'queued after plan 25 C5-C7'),
+  R('26-audit', 'Whole-world audit: every town part scored 0–3 on the 17 pillars, measured (town 1.38, 0 parts pass)', 'done', '26-audit.mjs', '', `${OW}/26-world-audit.md`, '**Town:'),
   R('26-look', 'Main ask: general look and feel. Light and shadow by time, materials, grade and post, pop-in and LOD, dressing and signage, variety, density, animation, camera, HUD', 'open', '', '', MEMF, 'Look-and-feel audit areas'),
   R('26-music', 'Music: the owner\'s tracks and the jukebox playlist on the car radio, in shops and public places, low and light', 'open', '', '', MEMF, 'music = owner'),
   R('26-tut', 'No first-minute tutorial', 'open', '', '', MEMF, 'NO first-minute tutorial'),
@@ -283,7 +304,7 @@ The single source for what is built, what is open and what waits on the owner. G
 
 **${all.length} items from ${sources.size} sources, last swept ${today} at ${head}.** ${count('done')} done · ${count('part')} part · ${count('open')} open · ${count('owner')} waiting on the owner · ${count('stale')} stale (re-check in the audit).
 
-Now: plan 25 is closed (C1–C7). Next: the whole-world audit, then plan 26.
+Now: the world audit is done (town 1.38, 0 parts pass) and plan 26 is written. Next: D0 speed budget, then D1 settings.
 
 Status: ✅ done · 🟡 part · ⬜ open · 🔶 waits on the owner · ❔ stale (the source's status is older than later work).
 
@@ -305,7 +326,7 @@ fs.writeFileSync(path.join(ROOT, OW, 'TRACKER.md'), md);
 // ---------------------------------------------------------------- the public page (no private or unreleased detail: names, counts, bars)
 const planBar = (name, rows) => { const d = rows.filter(r => r.status === 'done').length, p = rows.filter(r => r.status === 'part').length; return { name, done: d + p / 2, total: rows.length }; };
 const blocks = s => sections.find(x => x.title.startsWith(s)).rows.filter(r => !/\+$/.test(r.id));
-const plans = [planBar('Contact (plan 25)', blocks('Plan 25')), planBar('Bodies and vehicles (plan 24)', blocks('Plan 24')), planBar('Score lift (plan 23)', blocks('Plan 23')), planBar('Building waves (doc 19)', blocks('Doc 19'))];
+const plans = [planBar('Look and life (plan 26)', blocks('Plan 26')), planBar('Contact (plan 25)', blocks('Plan 25')), planBar('Bodies and vehicles (plan 24)', blocks('Plan 24')), planBar('Score lift (plan 23)', blocks('Plan 23')), planBar('Building waves (doc 19)', blocks('Doc 19'))];
 const parity = led.length, parityAll = 250;
 const pct = (a, b) => Math.round(a / b * 100);
 const bar = (label, a, b, sub) => `<div class="row"><div class="lab"><span>${label}</span><b>${pct(a, b)}%</b></div><div class="bar"><i style="width:${pct(a, b)}%"></i></div><div class="sub">${sub}</div></div>`;
@@ -336,7 +357,7 @@ footer{color:var(--dim);font-size:13px;margin-top:34px;border-top:1px solid var(
 <h1>World progress</h1>
 <p class="meta">The open world inside n1m21n's room. Updated ${today}.</p>
 
-<div class="card"><p><b>Now</b> · Contact is finished: cars, bikes and people touch, dent, fall and ride the kerbs.</p><p><b>Next</b> · A whole-world audit of look and feel, then plan 26: weather, sound, interiors, town life, animals, things to do.</p></div>
+<div class="card"><p><b>Now</b> · The whole world has been scored part by part. Plan 26 starts: the town should feel like a place.</p><p><b>Next</b> · A speed check on phone and laptop, then settings, light, surfaces, music and weather.</p></div>
 
 <h2>Plans</h2>
 ${plans.map(p => bar(p.name, p.done, p.total, `${p.done % 1 ? p.done.toFixed(1) : p.done} of ${p.total} blocks`)).join('\n')}
