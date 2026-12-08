@@ -96,7 +96,7 @@ export function buildFace(type, b) {
   } else if (F.mark === 'flag') {
     const fx = cx, fz = front - 1.2, h = 5;                // a pole on the roof, the tricolour
     g.add(at(cyl(0.05, 0.06, h, '#D8D8D8', { mat: 'metal' }), fx, top + h / 2, fz));
-    ['#FF9933', '#F7F7F2', '#138808'].forEach((c, i) => g.add(nocol(at(box(1.5, 0.33, 0.02, c, { mat: 'cloth' }), fx + 0.8, top + h - 0.25 - i * 0.33, fz))));
+    ['#FF9933', '#F7F7F2', '#138808'].forEach((c, i) => g.add(nocol(at(box(1.5, 0.33, 0.02, c, { mat: 'fabric' }), fx + 0.8, top + h - 0.25 - i * 0.33, fz))));
   } else if (F.mark === 'mast') {
     const fx = b.x1 - 1.5, fz = (b.z0 + b.z1) / 2, h = 12;  // the radio mast on the roof, red and white
     for (let k = 0; k < 6; k++) g.add(at(box(0.35, h / 6, 0.35, k % 2 ? '#F2F2F2' : '#C8322A', { mat: 'metal' }), fx, top + h / 12 + k * h / 6, fz));

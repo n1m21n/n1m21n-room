@@ -120,7 +120,7 @@ export const FURN_TRADE = {
       g.add(at(box(s.w, 0.12, s.d - 0.25, col, met('x')), 0, 0.06, 0.125));                                              // the platform
       g.add(at(box(s.w - 0.1, 0.012, s.d - 0.35, '#5A5A60', met('x')), 0, 0.126, 0.125));
       g.add(at(box(0.16, s.h, 0.16, col, met()), 0, s.h / 2, -s.d / 2 + 0.1));                                          // the column
-      const dial = at(cyl(0.16, 0.16, 0.06, '#FBF8E8', F, 16), 0, s.h - 0.05, -s.d / 2 + 0.2); dial.rotation.x = Math.PI / 2; g.add(dial);   // the dial
+      const dial = at(cyl(0.16, 0.16, 0.06, '#FBF8E8', { ...F, mat: 'paper' }, 16), 0, s.h - 0.05, -s.d / 2 + 0.2); dial.rotation.x = Math.PI / 2; g.add(dial);   // the dial
       if (r.chance(0.6)) g.add(at(box(0.8, 0.28, 0.5, r.pick(SACK), { ...F, mat: 'fabric' }), 0, 0.26, 0.15, r.jitter(0.2)));   // a sack on it
       return g;
     },
@@ -205,7 +205,7 @@ export const FURN_TRADE = {
       g.add(at(box(s.w, s.h, 0.1, col, wood()), 0, s.h / 2, 0.05));
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) {
         const x = -s.w / 2 + s.w * (i + 0.5) / nx, y = s.h * (j + 0.5) / ny;
-        g.add(at(box(s.w / nx - 0.012, s.h / ny - 0.012, 0.02, '#2A1E16', F), x, y, 0.095));
+        g.add(at(box(s.w / nx - 0.012, s.h / ny - 0.012, 0.02, '#2A1E16', { ...F, mat: 'wood' }), x, y, 0.095));
         if (r.chance(0.6)) g.add(at(box(0.02, 0.05, 0.01, '#C8A040', { ...F, mat: 'metal' }), x, y - 0.01, 0.11));
       }
       return g;

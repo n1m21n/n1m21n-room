@@ -59,7 +59,7 @@ export const FURN_PLAY = {
       const g = new THREE.Group();
       g.add(at(box(0.1, 0.1, 0.9, '#3A3A3A', met('z')), 0, 0.3, 0.45));
       g.add(at(box(s.w, s.h, 0.04, '#F4EFE0', paint()), 0, s.h / 2, 0.9));
-      g.add(at(box(0.6, 0.45, 0.042, '#C8302A', { ink: false }), 0, 0.33, 0.9));
+      g.add(at(box(0.6, 0.45, 0.042, '#C8302A', { ink: false, mat: 'plastic' }), 0, 0.33, 0.9));
       { const o = at(torus(0.23, 0.012, '#E06A2A', met()), 0, 0.3, 1.15); o.rotation.x = Math.PI / 2; g.add(o); }
       return g;
     },
@@ -118,7 +118,7 @@ export const FURN_PLAY = {
     size: { w: [7, 10], d: [14, 20], h: 0.3 }, place: 'free', clear: 0,
     make(r, s, c) {
       const g = new THREE.Group(), lanes = Math.max(3, Math.floor(s.w / 2));
-      g.add(at(box(s.w + 0.6, 0.3, s.d + 0.6, '#F4F4EE', { ...F, mat: 'tile' }), 0, 0.15, 0));            // the coping
+      g.add(at(box(s.w + 0.6, 0.3, s.d + 0.6, '#F4F4EE', { ...F, mat: 'paving' }), 0, 0.15, 0));            // the coping
       g.add(at(box(s.w, 0.02, s.d, '#4AA6C8', { ink: false, mat: 'water' }), 0, 0.305, 0));               // the water
       for (let i = 1; i < lanes; i++) g.add(at(box(0.04, 0.02, s.d - 0.4, i % 2 ? '#F0C030' : '#C8302A', plas), -s.w / 2 + s.w * i / lanes, 0.32, 0));
       for (const x of [-1, 1]) for (const dx of [-0.25, 0.25]) { const o = at(torus(0.25, 0.025, '#C8C8C8', met(), Math.PI), x * (s.w / 2 - 1.0) + dx, 0.32, s.d / 2 + 0.3); o.rotation.y = Math.PI / 2; g.add(o); }   // the ladders' rails
@@ -142,7 +142,7 @@ export const FURN_PLAY = {
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick(['#6E8A9A', '#8A9A6E', '#9A8A6E']), n = Math.max(3, Math.round(s.w / 0.4));
       g.add(at(box(s.w, s.h, s.d, col, met()), 0, s.h / 2, 0));
-      for (let i = 0; i < n; i++) { const x = -s.w / 2 + s.w * (i + 0.5) / n; g.add(at(box(0.01, s.h - 0.1, 0.01, '#3A3A3A', F), x + s.w / n / 2, s.h / 2, s.d / 2 + 0.005)); for (const y of [s.h * 0.85, s.h * 0.35]) g.add(at(box(0.18, 0.04, 0.01, '#2A2A2A', F), x, y, s.d / 2 + 0.006)); g.add(at(box(0.03, 0.08, 0.02, '#C8C8C8', met()), x + 0.1, s.h * 0.55, s.d / 2 + 0.01)); }
+      for (let i = 0; i < n; i++) { const x = -s.w / 2 + s.w * (i + 0.5) / n; g.add(at(box(0.01, s.h - 0.1, 0.01, '#3A3A3A', { ...F, mat: 'steel' }), x + s.w / n / 2, s.h / 2, s.d / 2 + 0.005)); for (const y of [s.h * 0.85, s.h * 0.35]) g.add(at(box(0.18, 0.04, 0.01, '#2A2A2A', { ...F, mat: 'steel' }), x, y, s.d / 2 + 0.006)); g.add(at(box(0.03, 0.08, 0.02, '#C8C8C8', met()), x + 0.1, s.h * 0.55, s.d / 2 + 0.01)); }
       return g;
     },
   },
@@ -178,7 +178,7 @@ export const FURN_PLAY = {
     make(r, s, c) {
       const g = new THREE.Group(), cl = r.pick(['#8A1E22', '#5A1E3A', '#2E2A5A']);
       g.add(at(box(s.w, s.h, s.d, r.pick(TEAK), wood('x')), 0, s.h / 2, 0));
-      g.add(at(box(s.w, 0.06, 0.02, '#2A2A2A', F), 0, s.h - 0.05, s.d / 2 + 0.01));
+      g.add(at(box(s.w, 0.06, 0.02, '#2A2A2A', { ...F, mat: 'steel' }), 0, s.h - 0.05, s.d / 2 + 0.01));
       for (const x of [-1, 1]) g.add(at(box(0.9, 3.4, 0.12, cl, { ...fab, ink: 0.004 }), x * (s.w / 2 - 0.45), s.h + 1.7, s.d / 2 - 0.2));   // the wing curtains
       g.add(at(box(s.w, 0.6, 0.12, cl, { ...fab, ink: 0.004 }), 0, s.h + 3.1, s.d / 2 - 0.2));                                            // the pelmet
       for (const x of [-1, 1]) for (let k = 0; k < 3; k++) g.add(at(box(0.3, 0.1, 0.15, '#4A4A4A', met()), x * (0.6 + k * 0.9), s.h + 0.05, s.d / 2 - 0.12));   // footlights along the lip
@@ -189,7 +189,7 @@ export const FURN_PLAY = {
     size: { w: [5, 9], d: 0.1, h: [2.4, 3.6] }, place: 'hang', at: [1.6, 1.9], clear: 0,
     make(r, s, c) {
       const g = new THREE.Group();
-      g.add(at(box(s.w + 0.4, s.h + 0.4, 0.06, '#121214', F), 0, s.h / 2, 0.03));
+      g.add(at(box(s.w + 0.4, s.h + 0.4, 0.06, '#121214', { ...F, mat: 'paint' }), 0, s.h / 2, 0.03));
       g.add(at(box(s.w, s.h, 0.02, '#F4F2EA', { ink: false, unlit: true }), 0, s.h / 2, 0.07));
       return g;
     },
@@ -223,7 +223,7 @@ export const FURN_PLAY = {
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick(['#3E6A4A', '#2E4A6A', ...TEAK]);
       g.add(at(box(s.w, s.h, s.d, col, wood('x')), 0, s.h / 2, 0));
-      g.add(at(box(s.w + 0.04, 0.04, s.d + 0.04, '#C9BFA6', F), 0, s.h + 0.02, 0));
+      g.add(at(box(s.w + 0.04, 0.04, s.d + 0.04, '#C9BFA6', { ...F, mat: 'wood' }), 0, s.h + 0.02, 0));
       for (let x = -s.w / 2 + 0.05; x <= s.w / 2; x += 0.12) g.add(at(box(0.015, 0.9, 0.015, STEEL, met()), x, s.h + 0.47, s.d / 2 - 0.05));   // the grille
       g.add(at(box(s.w, 0.03, 0.04, STEEL, met('x')), 0, s.h + 0.93, s.d / 2 - 0.05));
       return g;
@@ -237,7 +237,7 @@ export const FURN_PLAY = {
       const g = new THREE.Group(), n = Math.max(3, Math.floor(s.w / 0.35)), m = Math.max(2, Math.floor(s.d / 0.35));
       for (let k = 0; k < 4; k++) g.add(at(box(s.w, 0.03, s.d / 4 - 0.02, '#8A7A5A', wood('x')), 0, s.h, -s.d / 2 + s.d * (k + 0.5) / 4));
       for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(at(box(0.05, s.h, 0.05, '#6A6A6A', met()), x * (s.w / 2 - 0.05), s.h / 2, z * (s.d / 2 - 0.05)));
-      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { if (r.chance(0.2)) continue; const x = -s.w / 2 + s.w * (i + 0.5) / n, z = -s.d / 2 + s.d * (j + 0.5) / m; g.add(at(cyl(0.09, 0.07, 0.14, '#B8603A', { ...F, mat: 'concrete' }, 8), x, s.h + 0.08, z)); g.add(at(ball(r.range(0.1, 0.17), r.pick(['#3E7A3A', '#5A8A3A', '#2E6A4A']), F, 1, r.range(0.8, 1.4), 1), x, s.h + 0.25, z)); }
+      for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { if (r.chance(0.2)) continue; const x = -s.w / 2 + s.w * (i + 0.5) / n, z = -s.d / 2 + s.d * (j + 0.5) / m; g.add(at(cyl(0.09, 0.07, 0.14, '#B8603A', { ...F, mat: 'concrete' }, 8), x, s.h + 0.08, z)); g.add(at(ball(r.range(0.1, 0.17), r.pick(['#3E7A3A', '#5A8A3A', '#2E6A4A']), { ...F, mat: 'leaf' }, 1, r.range(0.8, 1.4), 1), x, s.h + 0.25, z)); }
       return g;
     },
   },

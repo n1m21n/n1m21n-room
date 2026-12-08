@@ -148,7 +148,7 @@ export const FURN = {
       g.add(rot(at(cyl(R, R, 0.035, rim, { ...F, mat: 'plastic' }, 28), 0, R, 0), 'x', Math.PI / 2));
       const face = new THREE.Mesh(new THREE.CircleGeometry(R * 0.86, 28), tmat('#ffffff', { map: clockFace(), unlit: true })); face.position.set(0, R, 0.019); g.add(face);
       const hh = r.f() * 6.283, mm = r.f() * 6.283;
-      for (const [a, l, t] of [[hh, 0.5, 0.012], [mm, 0.72, 0.008]]) { const hand = box(t, R * l, 0.003, PAL.ink, { ink: false }); hand.geometry.translate(0, R * l / 2, 0); hand.position.set(0, R, 0.026); hand.rotation.z = -a; g.add(hand); }
+      for (const [a, l, t] of [[hh, 0.5, 0.012], [mm, 0.72, 0.008]]) { const hand = box(t, R * l, 0.003, PAL.ink, { ink: false, mat: 'metal' }); hand.geometry.translate(0, R * l / 2, 0); hand.position.set(0, R, 0.026); hand.rotation.z = -a; g.add(hand); }
       return g;
     },
   },
@@ -164,7 +164,7 @@ export const FURN = {
         g.fillStyle = PAL.ink; for (let i = 0; i < 35; i++) g.fillRect(10 + (i % 7) * 16, h * 0.62 + Math.floor(i / 7) * 13, 9, 6);
       }, false);
       const g = new THREE.Group(), p = flatPic(s.w, s.h, tex); p.position.set(0, s.h / 2, 0.004); g.add(p);
-      g.add(at(box(0.012, 0.012, 0.012, PAL.ink, { ink: false }), 0, s.h + 0.01, 0));
+      g.add(at(box(0.012, 0.012, 0.012, PAL.ink, { ink: false, mat: 'metal' }), 0, s.h + 0.01, 0));
       return g;
     },
   },
@@ -216,7 +216,7 @@ export const FURN = {
       const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, PAL.cream]);
       g.add(at(cyl(s.w / 2, s.w / 2, s.h, col, plas, 20), 0, s.h / 2, 0));
       g.add(at(ball(s.w / 2, col, plas, 1, 0.25, 1), 0, s.h, 0));
-      g.add(at(box(0.1, 0.04, 0.01, PAL.ink, { ink: false }), 0, s.h * 0.6, s.w / 2 + 0.003));
+      g.add(at(box(0.1, 0.04, 0.01, PAL.ink, { ink: false, mat: 'plastic' }), 0, s.h * 0.6, s.w / 2 + 0.003));
       g.add(at(ball(0.01, PAL.red, { ink: false, unlit: true }), 0.03, s.h * 0.6, s.w / 2 + 0.01));
       for (const x of [-0.06, 0.06]) g.add(at(cyl(0.01, 0.01, 0.3, c.metal, met(), 6), x, -0.13, 0));
       return g;

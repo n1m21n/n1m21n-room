@@ -264,7 +264,7 @@ export const FURN_CARE = {
         const rx = s.w / 2 - 0.5 + i * 0.25; g.add(at(box(0.2, 0.06, 0.08, '#3E8ED0', { ...F, mat: 'plastic' }), rx, s.h + 0.03, 0.12));
         for (let k = 0; k < 5; k++) g.add(at(cyl(0.008, 0.008, 0.1, r.pick(['#B3262E', '#F2B134', '#E8EEF0', '#7A2E2E']), glass, 5), rx - 0.08 + k * 0.04, s.h + 0.08, 0.12));
       }
-      g.add(at(box(0.36, 0.02, 0.3, '#E8EEF0', { ...F, mat: 'ceramic' }), s.w / 2 - 0.25, s.h + 0.002, -0.08));    // the small sink
+      g.add(at(box(0.36, 0.02, 0.3, '#E8EEF0', { ...F, mat: 'glaze' }), s.w / 2 - 0.25, s.h + 0.002, -0.08));    // the small sink
       return g;
     },
   },

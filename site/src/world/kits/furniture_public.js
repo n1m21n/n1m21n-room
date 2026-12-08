@@ -255,7 +255,7 @@ export const FURN_PUBLIC = {
       g.add(at(box(s.w, 0.03, s.d - 0.08, col, met('x')), 0, 0.44, 0.02));
       { const b = at(box(s.w, 0.32, 0.03, col, met('x')), 0, 0.64, -s.d / 2 + 0.06); b.rotation.x = -0.12; g.add(b); }
       for (const x of [-1, 0, 1]) { g.add(at(box(0.04, 0.44, 0.04, frame, met()), x * (s.w / 2 - 0.06), 0.22, 0.12)); g.add(at(box(0.04, 0.8, 0.04, frame, met()), x * (s.w / 2 - 0.06), 0.4, -s.d / 2 + 0.05)); }
-      for (let k = 0; k < Math.floor(s.w / 0.06); k++) g.add(at(box(0.02, 0.002, s.d - 0.14, '#2A2A30', { ink: false }), -s.w / 2 + 0.05 + k * 0.06, 0.456, 0.02));   // the perforation rows
+      for (let k = 0; k < Math.floor(s.w / 0.06); k++) g.add(at(box(0.02, 0.002, s.d - 0.14, '#2A2A30', { ink: false, mat: 'steel' }), -s.w / 2 + 0.05 + k * 0.06, 0.456, 0.02));   // the perforation rows
       return g;
     },
   },

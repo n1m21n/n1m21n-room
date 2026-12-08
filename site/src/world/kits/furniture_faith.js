@@ -155,7 +155,7 @@ export const FURN_FAITH = {
       g.add(at(box(s.w + 0.06, 0.03, s.d + 0.06, cloth, fab), 0, s.h - 0.015, 0));
       g.add(at(box(s.w + 0.07, 0.4, 0.01, cloth, fab), 0, s.h - 0.2, s.d / 2 + 0.035));                                  // the frontal
       g.add(at(box(0.3, 0.4, 0.012, band, fab), 0, s.h - 0.2, s.d / 2 + 0.04));
-      for (const x of [-1, 1]) { g.add(at(cyl(0.05, 0.06, 0.25, brass, bm, 10), x * s.w * 0.35, s.h + 0.125, -0.1)); g.add(at(cyl(0.02, 0.02, 0.2, '#F4EFE0', F, 8), x * s.w * 0.35, s.h + 0.35, -0.1)); g.add(at(ball(0.015, '#FFD27A', { ink: false, unlit: true }, 1, 1.6, 1), x * s.w * 0.35, s.h + 0.47, -0.1)); }
+      for (const x of [-1, 1]) { g.add(at(cyl(0.05, 0.06, 0.25, brass, bm, 10), x * s.w * 0.35, s.h + 0.125, -0.1)); g.add(at(cyl(0.02, 0.02, 0.2, '#F4EFE0', { ...F, mat: 'paint' }, 8), x * s.w * 0.35, s.h + 0.35, -0.1)); g.add(at(ball(0.015, '#FFD27A', { ink: false, unlit: true }, 1, 1.6, 1), x * s.w * 0.35, s.h + 0.47, -0.1)); }
       g.add(at(cyl(0.08, 0.05, 0.16, brass, bm, 10), 0, s.h + 0.08, -0.15)); for (let i = 0; i < 5; i++) g.add(at(ball(0.045, r.pick(['#F4EFE0', '#E8C64A', '#C8402E']), fab), r.jitter(0.08), s.h + 0.2 + r.range(0, 0.06), -0.15 + r.jitter(0.06)));   // flowers
       return g;
     },
@@ -267,7 +267,7 @@ export const FURN_FAITH = {
     make(r, s, c) {
       const g = new THREE.Group();
       for (const x of [-1, 1]) g.add(at(cyl(0.035, 0.04, s.h, '#7A5A3A', wood('y'), 6), x * (s.w / 2 - 0.05), s.h / 2, 0));
-      { const o = at(cyl(0.004, 0.004, s.w - 0.1, '#E8E0D0', F, 3), 0, s.h - 0.1, 0); o.rotation.z = Math.PI / 2; g.add(o); }
+      { const o = at(cyl(0.004, 0.004, s.w - 0.1, '#E8E0D0', { ...F, mat: 'fabric' }, 3), 0, s.h - 0.1, 0); o.rotation.z = Math.PI / 2; g.add(o); }
       for (let x = -s.w / 2 + 0.25; x < s.w / 2 - 0.3; x += r.range(0.45, 0.75)) {
         const w = r.range(0.35, 0.6), h = r.range(0.5, 1.0);
         g.add(at(box(w, h, 0.01, r.pick(CLOTH), { ...fab, ink: 0.003 }), x + w / 2, s.h - 0.1 - h / 2, r.jitter(0.02)));

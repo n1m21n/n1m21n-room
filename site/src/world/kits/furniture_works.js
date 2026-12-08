@@ -30,7 +30,7 @@ const LAMP = ['#E83A2A', '#3EC84A', '#F0C030', '#F4EFE0'];
 // a wheel: tyre and hub, its axle along x
 const wheel = (g, x, y, z, r0, w) => { const t = at(cyl(r0, r0, w, TYRE, { ...F, mat: 'plastic' }, 14), x, y, z); t.rotation.z = Math.PI / 2; g.add(t); const h = at(cyl(r0 * 0.5, r0 * 0.5, w + 0.02, '#9AA0A0', met(), 10), x, y, z); h.rotation.z = Math.PI / 2; g.add(h); };
 // a dial: a white face with a needle, facing +z
-const dial = (g, x, y, z, rr, rim = '#3A3A40') => { const d = at(cyl(rr, rr, 0.04, rim, met(), 14), x, y, z + 0.02); d.rotation.x = Math.PI / 2; g.add(d); const f = at(cyl(rr * 0.85, rr * 0.85, 0.01, '#FBF8E8', F, 14), x, y, z + 0.045); f.rotation.x = Math.PI / 2; g.add(f); { const o = at(box(0.008, rr * 0.75, 0.005, '#C8302A', F), x + rr * 0.15, y + rr * 0.2, z + 0.052); o.rotation.z = -0.7; g.add(o); } };
+const dial = (g, x, y, z, rr, rim = '#3A3A40') => { const d = at(cyl(rr, rr, 0.04, rim, met(), 14), x, y, z + 0.02); d.rotation.x = Math.PI / 2; g.add(d); const f = at(cyl(rr * 0.85, rr * 0.85, 0.01, '#FBF8E8', { ...F, mat: 'paper' }, 14), x, y, z + 0.045); f.rotation.x = Math.PI / 2; g.add(f); { const o = at(box(0.008, rr * 0.75, 0.005, '#C8302A', { ...F, mat: 'paint' }), x + rr * 0.15, y + rr * 0.2, z + 0.052); o.rotation.z = -0.7; g.add(o); } };
 
 export const FURN_WORKS = {
   // ------------------------------------------------------------------ garage bay
@@ -175,7 +175,7 @@ export const FURN_WORKS = {
       for (let i = 0; i < n - 1; i++) for (const z of [-1, 1]) {
         const y = 0.2 + i * (s.h - 0.4) / (n - 1);
         g.add(at(box(s.w - 0.16, 0.2, 0.05, r.chance(0.8) ? '#3A3A40' : '#5A5A60', met('x')), 0, y + 0.1, z * (s.d / 2 - 0.05)));   // a shelf of relays
-        if (r.chance(0.5)) g.add(at(box(s.w - 0.3, 0.008, 0.008, r.pick(['#C8302A', '#F4EFE0', '#2E6AB0', '#F0C030']), F), 0, y + 0.22, z * (s.d / 2 - 0.02)));   // a jumper wire
+        if (r.chance(0.5)) g.add(at(box(s.w - 0.3, 0.008, 0.008, r.pick(['#C8302A', '#F4EFE0', '#2E6AB0', '#F0C030']), { ...F, mat: 'plastic' }), 0, y + 0.22, z * (s.d / 2 - 0.02)));   // a jumper wire
       }
       return g;
     },

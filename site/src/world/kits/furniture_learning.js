@@ -132,7 +132,7 @@ export const FURN_LEARNING = {
       g.add(at(box(s.w + 0.08, s.h + 0.08, 0.03, frame, wood()), 0, 0, -0.01));
       const pic = flatPic(s.w, s.h, chalkTex(r.pick(LESSONS), bg)); pic.position.set(0, 0, 0.012); g.add(pic);
       g.add(at(box(s.w, 0.03, 0.08, frame, wood()), 0, -s.h / 2 - 0.03, 0.04));                                 // the chalk ledge
-      for (let i = 0; i < r.int(2, 5); i++) g.add(at(box(0.06, 0.012, 0.012, r.pick(['#FBF8E8', '#F2D7D9', '#FBF8E8', '#F4EFA1']), { ink: false }), r.jitter(s.w * 0.4), -s.h / 2 - 0.008, 0.05, r.jitter(1)));
+      for (let i = 0; i < r.int(2, 5); i++) g.add(at(box(0.06, 0.012, 0.012, r.pick(['#FBF8E8', '#F2D7D9', '#FBF8E8', '#F4EFA1']), { ink: false, mat: 'paper' }), r.jitter(s.w * 0.4), -s.h / 2 - 0.008, 0.05, r.jitter(1)));
       g.add(at(box(0.12, 0.05, 0.05, '#5A4A3A', fab), s.w / 2 - 0.2, -s.h / 2 - 0.0, 0.05));                    // the duster
       return g;
     },
@@ -180,11 +180,11 @@ export const FURN_LEARNING = {
       const g = new THREE.Group(), body = r.pick([...TEAK, '#5E7C6A', '#8E857A']), top = r.pick(['#1E1E22', '#2A2A30', '#2F3A44']);
       g.add(at(box(s.w, s.h - 0.04, s.d - 0.08, body, body === '#5E7C6A' ? paint('x') : wood()), 0, (s.h - 0.04) / 2, 0));
       g.add(at(box(s.w + 0.04, 0.04, s.d, top, { ...F, mat: 'stone' }), 0, s.h - 0.02, 0));
-      for (let i = 0; i < Math.floor(s.w / 0.6); i++) for (const z of [-1, 1]) g.add(at(box(0.02, s.h * 0.6, 0.002, PAL.ink, { ink: false }), -s.w / 2 + 0.6 * (i + 1), s.h * 0.45, z * (s.d / 2 - 0.039)));   // cupboard doors
+      for (let i = 0; i < Math.floor(s.w / 0.6); i++) for (const z of [-1, 1]) g.add(at(box(0.02, s.h * 0.6, 0.002, PAL.ink, { ink: false, mat: 'wood' }), -s.w / 2 + 0.6 * (i + 1), s.h * 0.45, z * (s.d / 2 - 0.039)));   // cupboard doors
       // the sink and its swan-neck tap
       const sx = s.w / 2 - 0.3;
-      g.add(at(box(0.42, 0.02, 0.36, '#E8EEF0', { ...F, mat: 'ceramic' }), sx, s.h + 0.002, 0));
-      g.add(at(box(0.34, 0.01, 0.28, '#9FB0B8', { ink: false, mat: 'ceramic' }), sx, s.h + 0.012, 0));
+      g.add(at(box(0.42, 0.02, 0.36, '#E8EEF0', { ...F, mat: 'glaze' }), sx, s.h + 0.002, 0));
+      g.add(at(box(0.34, 0.01, 0.28, '#9FB0B8', { ink: false, mat: 'glaze' }), sx, s.h + 0.012, 0));
       g.add(at(cyl(0.012, 0.012, 0.32, STEEL, { ink: false, mat: 'metal' }, 6), sx, s.h + 0.16, -0.17));
       { const n = at(cyl(0.01, 0.01, 0.14, STEEL, { ink: false, mat: 'metal' }, 6), sx, s.h + 0.32, -0.11); n.rotation.x = Math.PI / 2; g.add(n); }
       // the reagent shelf down the middle, gas taps along it
@@ -209,7 +209,7 @@ export const FURN_LEARNING = {
       const g = new THREE.Group(), body = r.pick(TEAK), top = '#1E1E22';
       g.add(at(box(s.w, s.h - 0.04, s.d - 0.06, body, wood()), 0, (s.h - 0.04) / 2, 0));
       g.add(at(box(s.w + 0.04, 0.04, s.d, top, { ...F, mat: 'stone' }), 0, s.h - 0.02, 0));
-      g.add(at(box(0.4, 0.02, 0.34, '#E8EEF0', { ...F, mat: 'ceramic' }), s.w / 2 - 0.3, s.h + 0.002, 0));
+      g.add(at(box(0.4, 0.02, 0.34, '#E8EEF0', { ...F, mat: 'glaze' }), s.w / 2 - 0.3, s.h + 0.002, 0));
       g.add(at(cyl(0.012, 0.012, 0.3, STEEL, { ink: false, mat: 'metal' }, 6), s.w / 2 - 0.3, s.h + 0.15, -0.16));
       // a retort stand and a burner
       g.add(at(box(0.16, 0.015, 0.1, PAL.ink, met()), -0.3, s.h + 0.008, 0)); g.add(at(cyl(0.006, 0.006, 0.5, STEEL, { ink: false, mat: 'metal' }, 5), -0.36, s.h + 0.25, 0));
@@ -255,7 +255,7 @@ export const FURN_LEARNING = {
         { const h = at(cyl(0.01, 0.01, 0.26, STEEL, { ink: false, mat: 'metal' }, 5), x, s.h + 0.05, s.d / 2 + 0.1); h.rotation.z = Math.PI / 2; g.add(h); }
       }
       for (let i = 0; i < r.int(2, 6); i++) g.add(at(box(r.range(0.12, 0.3), 0.025, 0.04, r.pick(['#5A5A60', '#C8402E', '#8C6A3A', STEEL]), met()), r.jitter(s.w * 0.4), s.h + 0.012, r.jitter(0.2), r.jitter(1.5)));   // tools lying about
-      if (r.chance(0.6)) g.add(at(box(0.5, 0.002, 0.4, '#3A3A30', { ink: false }), r.jitter(0.4), s.h + 0.001, 0));   // the oil stain
+      if (r.chance(0.6)) g.add(at(box(0.5, 0.002, 0.4, '#3A3A30', { ink: false, mat: 'concrete' }), r.jitter(0.4), s.h + 0.001, 0));   // the oil stain
       return g;
     },
   },
@@ -271,7 +271,7 @@ export const FURN_LEARNING = {
       { const ch = at(cyl(0.09, 0.09, 0.08, STEEL, met(), 14), -s.w / 2 + 0.47, 1.06, 0); ch.rotation.z = Math.PI / 2; g.add(ch); }   // the chuck
       { const w = at(cyl(0.02, 0.02, s.w * 0.5, '#C9CCD6', met(), 8), 0, 1.06, 0); w.rotation.z = Math.PI / 2; g.add(w); }   // the work
       g.add(at(box(0.24, 0.1, 0.24, col, paint()), 0, 0.97, 0.08));                                                // the carriage
-      g.add(at(box(s.w * 0.8, 0.002, 0.7, '#2A2A24', { ink: false }), 0, 0.001, 0.4));                            // the oily floor
+      g.add(at(box(s.w * 0.8, 0.002, 0.7, '#2A2A24', { ink: false, mat: 'concrete' }), 0, 0.001, 0.4));                            // the oily floor
       return g;
     },
   },
