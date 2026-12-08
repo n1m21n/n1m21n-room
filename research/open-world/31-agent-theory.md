@@ -137,5 +137,29 @@ What-ifs:
 - If everyone rests on every day of one cue, fatigue and the wage have to push back. That is the exchange shape's
   job, so T5 may come before tuning T2.
 
-## 10-12
-Filled as each step lands.
+## 10. Results
+**T1 and T2, first run (2026-12-08, lab case `together`)**
+| Check | Result | Bar | Status |
+|---|---|---|---|
+| Lone worker's hours | 50.5 h/week (pay weight 2) | 48 ± 4 | pass |
+| Calm town: shared days | sync 1.09 | < 1.5 | pass |
+| Normal town: shared days | sync 1.09 | ≥ 3 | fail |
+| A week grows | strongest repeat 32 d, r 0.10 | 6-9 d, r ≥ 0.3 | fail |
+
+- Rest alone does not line up. That holds even with belonging pulled 50× harder (diagnostic only, not kept):
+  rest goes up, but sync stays at 1.1-1.4. Two rounds with nothing new, so this route stops here.
+- Why: belonging relief is a deficit, and a deficit resets after any rest. Resting alone with family and retired
+  friends already fills most of it. The pull to match others is much smaller than the noise of a single choice.
+- What history says: shared rest days grew out of things that need numbers on the same day, not out of rest. Market
+  days (the Roman eight-day nundinae, the weekly haat) and assemblies for worship. In both, the value of going
+  rises with how many others go.
+
+## 11. Critique
+- The together shape was modelled as deficit relief. The real together shape is turnout: an act worth more the
+  more people do it on that day (a market, a feast, a match). T2 needs acts like that, not stronger belonging.
+- The exchange shape supplies the strongest one: a seller's day is worth the buyers present, and a buyer's trip
+  is worth the sellers present. So T5 (exchange) partly comes before T2 can pass, as the section 9 what-if said.
+
+## 12. Next steps
+- T2b: turnout acts. A market (two-sided: sellers and buyers) and a gathering whose value rises with who comes.
+  Same laws, same cues, no calendar. Re-run `together`.
