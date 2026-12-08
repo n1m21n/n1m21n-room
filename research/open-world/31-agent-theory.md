@@ -154,12 +154,37 @@ What-ifs:
   days (the Roman eight-day nundinae, the weekly haat) and assemblies for worship. In both, the value of going
   rises with how many others go.
 
+### T2b (2026-12-08): the market and the square
+Two rounds, nothing tuned. Fifth year of the default town, 154 workers, 29 sellers, 103 households.
+
+| Round | What changed | Out (sync) | Rest (sync) | Sellers / buyers (sync) | Hours/week |
+|---|---|---|---|---|---|
+| 1 market | sellers and shoppers choose each day; takings = buyers / sellers | - | 1.0 | 1.0 / 1.0 | 45.6 |
+| 2 square | friends met only at the square; value rises with turnout; learn only when you go | 0.9 | 1.0 | 0.8 / 1.1 | 44.4 |
+| 2, trip 3/6/10 h | diagnostic only, not kept | 1.0 / 1.1 / 0.9 | 1.0 / 1.1 / 1.0 | - | 41 / 39 / 39 |
+
+Nothing lines up. Households shop about 5.5 days a week, and about 60% of adults are at the square every day.
+Even a 10-hour trip leaves turnout flat.
+
 ## 11. Critique
 - The together shape was modelled as deficit relief. The real together shape is turnout: an act worth more the
   more people do it on that day (a market, a feast, a match). T2 needs acts like that, not stronger belonging.
 - The exchange shape supplies the strongest one: a seller's day is worth the buyers present, and a buyer's trip
   is worth the sellers present. So T5 (exchange) partly comes before T2 can pass, as the section 9 what-if said.
 
+- T2b shows why. Meeting friends at the square is worth relief(b, b(1 - met)), which is concave in turnout: the
+  first friends met count most. With concave returns the spread-out day is stable, so there is nothing to line up
+  on. Shared days need increasing returns: an act that is worth little until enough come (a match needs two teams,
+  a feast needs a cook-fire's worth of people, a seller needs a threshold of buyers).
+- The market supplies that threshold only when sellers cannot sell every day where they are. In a town this dense a
+  daily market clears, which is what towns have. Periodic markets (and market weeks of 4 to 8 days) grow where
+  sellers circle several places, each too thin to support them daily (Stine 1962, threshold and range; Skinner
+  1964 on Chinese market weeks; Hill 1966 on West African market rings).
+- So "no week" is the honest prediction for this town on its own. A week needs a ring of places, or an act with a
+  real threshold.
+
 ## 12. Next steps
-- T2b: turnout acts. A market (two-sided: sellers and buyers) and a gathering whose value rises with who comes.
-  Same laws, same cues, no calendar. Re-run `together`.
+- T2b done (above): market and square built, no line-up, stopped after two rounds.
+- Owner's call: (a) threshold acts (an act worth nothing below a head count the act itself needs), or
+  (b) a ring of towns with travelling sellers (threshold and range), or (c) accept M4 and M5 as "not in one dense
+  town" and move on to T3 to T6.

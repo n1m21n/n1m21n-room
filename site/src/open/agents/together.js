@@ -3,7 +3,10 @@
 // Working brings the day's pay (L3). Nobody knows who will be free: each worker expects it from cues they can see in
 // the sky (the moon's day, the sun's day of the year) and learns from who actually was (L4, L6, L7). Whether shared
 // days off, a week or yearly feasts appear is up to them.
-//   restDays(T, { years, social, seed }) -> { share: Float32Array per day, workers, hoursPerWeek, day0 }
+// T2b, the market (exchange shape): sellers sell only when buyers come, and buyers come only when sellers are there.
+// A household eats from its stock every day and refills it with one trip; a seller's takings that day are the
+// buyers present shared among the sellers present. Both sides learn who turns up from the same sky cues.
+//   restDays(T, { years, social, market, seed }) -> { share, sellers, buyers per day, workers, hoursPerWeek, day0 }
 import { ties } from '../../social/graph.js';
 import { isHere, householdOf } from '../../social/town.js';
 import { DAY } from '../../social/day.js';
@@ -19,58 +22,95 @@ const rateOf = t => 0.05 + 0.1 * (t.O ?? 0.5);
 const tempOf = t => 0.05 + 0.15 * (t.N ?? 0.5);
 // the weight of a day's pay against the body and the heart: calibrated so a worker on their own (no friends to line up
 // with) works about as many hours as people do (ILOSTAT, mean weekly hours actually worked, India, ~48 h)
-export const WANT = { money: 2 };                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
+export const WANT = { money: 2 };
+// a trip to buy food: what one person carries home on foot, what a person eats a day, how long the trip takes
+export const CARRY = { kg: 12, foodKgPerDay: 0.7, tripHours: 1 };
+// who sells to the public (by trade)
+const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
+const adult = T => p => isHere(p) && T.year - p.born >= 15;
+const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 
-export function restDays(T, { years = 5, social = 1, seed = 'rest', want = WANT } = {}) {
-  const G = ties(T), people = T.people.filter(isHere), W = people.filter(works), idx = new Map(W.map((p, i) => [p.id, i]));
-  const n = W.length, day0 = (T.year - Y0) * YEAR, days = years * YEAR;
+// Round 2 (the square): friends outside the house are not met for free. They are met where people turn up, and the
+// one place everyone can turn up is the market square. Going out costs a trip (L1); it can fill the larder (if you
+// shop for the house) and meets whichever of your ties are there, so its worth rises with turnout (L5, together).
+// Each person expects their ties' turnout from the sky (L7) and learns it only when they go and see (L6).
+export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', want = WANT } = {}) {
+  const G = ties(T), P = T.people.filter(adult(T)), at0 = new Map(P.map((p, i) => [p.id, i]));
+  const m = P.length, day0 = (T.year - Y0) * YEAR, days = years * YEAR;
   const r = rngFor(seed, T.seed);
-  const st = W.map(p => {
-    const hh = p.hh, link = [], free = [];
-    let wFree = 0, wAll = 0;
-    for (const [q, w] of G.get(p.id) || []) {
-      const o = T.people[q]; if (o.hh === hh) continue;           // the household is home every evening anyway
-      wAll += w;
-      if (idx.has(q)) link.push([idx.get(q), w]); else { wFree += w; free.push(q); }
-    }
-    const h = householdOf(T, p), ms = h ? h.members.size : 1;
-    const hours = DAY.workLen[0] + r.next() * (DAY.workLen[1] - DAY.workLen[0]);
+  const A = P.map(p => {
+    const link = [];
+    for (const [q, w] of G.get(p.id) || []) if (T.people[q].hh !== p.hh && at0.has(q)) link.push([at0.get(q), w]);
+    const h = householdOf(T, p), ms = h ? h.members.size : 1, work = works(p);
     return {
-      p, link, base: wAll ? wFree / wAll : 0, wLink: wAll ? 1 - wFree / wAll : 0, wAll, hours,
-      perDay: ((h ? h.money / ms : 0) + p.inc) / YEAR, pay: p.inc / YEAR,
-      strain: 0, belong: 0, moon: new Float32Array(MOON_DAYS), sun: new Float32Array(YEAR),
-      rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0,
+      p, link, work, sells: work && market && SELLS.has(p.occ),
+      hours: work ? DAY.workLen[0] + r.next() * (DAY.workLen[1] - DAY.workLen[0]) : 0,
+      perDay: ((h ? h.money / ms : 0) + (p.inc || 0)) / YEAR, pay: (p.inc || 0) / YEAR,
+      strain: 0, belong: r.next(), seen: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
+      S: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)], B: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
+      Sm: 0.5, Bm: 0.5, rate: rateOf(p.traits || {}), temp: tempOf(p.traits || {}), worked: 0, out: 0, house: null,
     };
   });
-  const share = new Float32Array(days), rest = new Uint8Array(n), clamp = x => (x < 0 ? 0 : x > 1 ? 1 : x);
+  // one shopper a household: someone at home if there is one, else a worker
+  const H = market ? [...T.hh.values()].filter(h => h.members.size).map(h => {
+    const ms = [...h.members].map(id => T.people[id]).filter(adult(T));
+    const shopper = ms.find(q => !works(q)) || ms[0];
+    if (!shopper) return null;
+    const hh = { a: at0.get(shopper.id), K: Math.max(1, CARRY.kg / (CARRY.foodKgPerDay * h.members.size)), went: 0, empty: 0 };
+    hh.stock = hh.K * r.next(); A[hh.a].house = hh;
+    return hh;
+  }).filter(Boolean) : [];
+  const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length;
+  const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
+  const rest = new Uint8Array(m), go = new Uint8Array(m);
+  const body = (strain, add) => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(strain, add))) - cost(strainDeficit(strainAfter(strain, 0))));
+  const takings = (a, b, sv) => a.pay * Math.min(3, (b / Math.max(0.05, a.Bm)) / Math.max(0.05, sv / Math.max(0.05, a.Sm)));
+  // what going to the square is worth today, before the trip: friends met + food brought home
+  const outing = (a, at) => {
+    const b = a.belong + 1 / BELONG.daysToLonely;
+    let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.seen, at))));
+    const h = a.house;
+    if (h) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.S, at)) * (h.K - x0), def = x => 1 - x / h.K;
+      v += DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x1))); }
+    return v;
+  };
   for (let d = 0; d < days; d++) {
     const at = [moonDay(day0 + d), (day0 + d) % YEAR];
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      const s = st[i];
-      const expect = s.base + s.wLink * clamp(predict([s.moon, s.sun], at));
-      const body = DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(s.strain, s.hours))) - cost(strainDeficit(strainAfter(s.strain, 0))));
-      const b = s.belong + 1 / BELONG.daysToLonely;
-      const heart = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - expect));
-      const purse = want.money * moneyValue(s.pay, s.perDay);
-      rest[i] = pickFirst(body + heart - purse, s.temp, r.next()) ? 1 : 0;
-      k += rest[i];
+    let k = 0, sOn = 0, bOn = 0, out = 0;
+    for (let i = 0; i < m; i++) {                                     // morning: workers choose rest or work
+      const a = A[i]; rest[i] = 0;
+      if (!a.work) continue;
+      const free = Math.max(0, outing(a, at) - body(a.strain, CARRY.tripHours));
+      const busy = Math.max(0, outing(a, at) - body(a.strain + a.hours, CARRY.tripHours));
+      const earn = a.sells ? takings(a, clamp(predict(a.B, at)), clamp(predict(a.S, at), 0.05)) : a.pay;
+      rest[i] = pickFirst(body(a.strain, a.hours) + free - busy - want.money * moneyValue(earn, a.perDay), a.temp, r.next()) ? 1 : 0;
+      k += rest[i]; if (a.sells && !rest[i]) sOn++;
     }
-    share[d] = k / n;
-    for (let i = 0; i < n; i++) {
-      const s = st[i];
-      let got = 0, all = 0;
-      for (const [j, w] of s.link) { all += w; got += w * rest[j]; }
-      const seen = all ? got / all : 0;                              // who of my working friends was free today
-      learn([s.moon, s.sun], at, seen, s.rate);
-      const b = s.belong + 1 / BELONG.daysToLonely;
-      s.belong = rest[i] ? b * (1 - (s.base + s.wLink * seen)) : b;
-      s.strain = strainAfter(s.strain, rest[i] ? 0 : s.hours);
-      if (!rest[i]) s.worked += s.hours;
+    const S = sellers ? sOn / sellers : 0;
+    for (let i = 0; i < m; i++) {                                     // afternoon: who goes to the square
+      const a = A[i], strain = a.strain + (a.work && !rest[i] ? a.hours : 0);
+      go[i] = pickFirst(outing(a, at) - body(strain, CARRY.tripHours), a.temp, r.next()) ? 1 : 0;
+      out += go[i]; if (go[i] && a.house) bOn++;
+    }
+    const B = H.length ? bOn / H.length : 0;
+    share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
+    for (let i = 0; i < m; i++) {
+      const a = A[i], b = a.belong + 1 / BELONG.daysToLonely;
+      if (go[i]) {                                                    // only those who went see who came (L6)
+        let got = 0, all = 0;
+        for (const [j, w] of a.link) { all += w; got += w * go[j]; }
+        const met = all ? got / all : 0;
+        learn(a.seen, at, met, a.rate); learn(a.S, at, S, a.rate);
+        a.belong = b * (1 - met); a.out++;
+        if (a.house) { a.house.stock += S * (a.house.K - a.house.stock); a.house.went++; }
+      } else a.belong = b;
+      if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
+      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? CARRY.tripHours : 0), rest[i] ? 0 : a.hours); if (!rest[i]) a.worked += a.hours; }
+      if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
     }
   }
-  const hoursPerWeek = n ? st.reduce((a, s) => a + s.worked, 0) / n / (days / 7) : 0;
-  return { share, workers: n, hoursPerWeek, day0, st };
+  const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
+  return { share, sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }

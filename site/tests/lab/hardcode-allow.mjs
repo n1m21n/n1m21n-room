@@ -51,6 +51,7 @@ export const ALLOW = {
   'open/agents/laws.js#BODY': C('Pencavel 2015 (Economic Journal): output stops rising past ~50 h/week; recovered over 7 nights', { check: true }),
   'open/agents/laws.js#MOON': P('mean synodic month 29.530589 d; new moon 2000-01-06 18:14 UTC'),
   'open/agents/together.js#BELONG': C('loneliness after two weeks without close ties outside the home', { check: true }),
+  'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
   'open/agents/together.js#WANT': C('ILOSTAT mean weekly hours actually worked, India, ~48 h: a lone worker works 47.6 h', { check: true }),
 
   // ---- physics
