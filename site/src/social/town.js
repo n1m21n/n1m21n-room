@@ -42,7 +42,7 @@ export const nameOf = p => `${p.given} ${p.wed || p.family}`;              // a 
 const R = (T, tag) => rng(childSeed(T.seed, `${T.year}/${tag}`));
 const note = (T, p, e, x = {}) => p.life.push({ y: T.year, e, ...x });
 const members = (T, h) => [...h.members].map(id => T.people[id]);
-const incomeOf = (T, h) => members(T, h).reduce((s, p) => s + (p.inc || 0), 0);
+const incomeOf = (T, h) => members(T, h).reduce((s, p) => s + (p.earn ?? p.inc ?? 0), 0);   // what they earned (their own choice of hours)
 
 function traitsFrom(r, a = null, b = null) {
   const keys = ['O', 'C', 'E', 'A', 'N', 'amb', 'ind', 'soc'], t = {};
@@ -222,12 +222,27 @@ function schoolAndWork(T) {
 }
 
 // ------------------------------------------------------------------------------------------------ money each year
+// p.inc is a trade's pay for a full year at the body's sustainable week (laws BODY: more than that piles up strain no
+// night clears). How much of it anyone earns is their choice: pay is worth what it does for the household's bills this
+// year (floor of living per head, rent, the loan due) against what the purse and the others' pay already cover, so each
+// earner works the share the bills still need (best earners first), none past the body's week. Savings, and the hours
+// a census counts, are what that leaves; nothing is written in to match a survey.
+function billsOf(T, h, ms) {
+  return ms.reduce((s, q) => s + LIVING.floor * (ageOf(T, q) < 18 ? LIVING.child : 1), 0)
+    + (h.owns ? 0 : T.map.byKey.get(h.home)?.rent || 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
+}
 function incomes(T) {
   for (const p of alive(T)) {
-    if (!p.inc) continue;
-    if (p.job != null) continue;                                        // shop staff are paid by their shop
-    if (p.occ === 'owner') continue;
-    pay(T, p.occ === 'retired' ? 'ext:pension' : 'ext:wages', p, p.inc, p.occ === 'retired' ? 'pension' : 'wage');
+    if (!p.inc || p.job != null || p.occ === 'owner') continue;         // shop staff are paid by their shop, owners by it
+    if (p.occ === 'retired') { pay(T, 'ext:pension', p, p.inc, 'pension'); p.earn = p.inc; }
+  }
+  for (const h of T.hh.values()) {
+    const ms = members(T, h); if (!ms.length) continue;
+    let gap = billsOf(T, h, ms) - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
+    for (const q of ms.filter(q => q.inc && q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner').sort((a, b) => b.inc - a.inc)) {
+      const share = Math.max(0, Math.min(1, gap / q.inc)); q.share = share; q.earn = Math.round(q.inc * share); gap -= q.earn;
+      if (q.earn) pay(T, 'ext:wages', q, q.earn, 'wage');
+    }
   }
 }
 function households(T) {

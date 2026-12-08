@@ -12,8 +12,9 @@ import { isHere, householdOf } from '../../social/town.js';
 import { DAY } from '../../social/day.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { rngFor } from '../../sim/rng.js';
-import { strainAfter, strainDeficit, cost, relief, moneyValue, pickFirst, choose, predict, learn, moonDay, MOON_DAYS } from './laws.js';
+import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS } from './laws.js';
 import { YEAR, Y0 } from '../../world/events.js';
+import { LIVING, LOAN } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt } from './reach.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -21,9 +22,10 @@ export const BELONG = { daysToLonely: 14 };
 // L4 learning rate and L3 noise come from the person (mind): a steady, open mind learns faster, a nervous one is noisier
 const rateOf = t => 0.05 + 0.1 * (t.O ?? 0.5);
 const tempOf = t => 0.05 + 0.15 * (t.N ?? 0.5);
-// the weight of a day's pay against the body and the heart: calibrated so a worker on their own (no friends to line up
-// with) works about as many hours as people do (ILOSTAT, mean weekly hours actually worked, India, ~48 h)
-export const WANT = { money: 2 };
+// a day's pay is worth what it does for the household's bills: the year's needs (the town's floor of living per head,
+// the rent, the loan due) against what the purse holds. The felt cost is the same as every other want (deficit², the
+// census's own money measure); the hours anyone works are whatever that relief buys against the body. No weight is
+// tuned to a survey: ILOSTAT's ~48 h is only the check (lab case together)
 // a trip to buy food: what one person carries home on foot, what a person eats a day (the trip's length is the walk to
 // the market and back, reach.js)
 export const CARRY = { kg: 12, foodKgPerDay: 0.7 };
@@ -44,7 +46,7 @@ const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 // one place everyone can turn up is the market square. Going out costs a trip (L1); it can fill the larder (if you
 // shop for the house) and meets whichever of your ties are there, so its worth rises with turnout (L5, together).
 // Each person expects their ties' turnout from the sky (L7) and learns it only when they go and see (L6).
-export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', want = WANT, from = 0, keep = 0 } = {}) {
+export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', from = 0, keep = 0, ahead = 7 } = {}) {
   const G = ties(T), P = T.people.filter(adult(T)), at0 = new Map(P.map((p, i) => [p.id, i]));
   const m = P.length, day0 = (T.year - Y0) * YEAR + from, days = years * YEAR;
   const kept = keep ? P.map(() => new Uint8Array(keep)) : null, K0 = days - keep;   // the last `keep` days: bit 1 rest, bit 2 out
@@ -75,10 +77,21 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     hh.stock = hh.K * r.next(); A[hh.a].house = hh;
     return hh;
   }).filter(Boolean) : [];
+  // each household's purse: what it holds now and what a year of its needs costs (as the census reckons it)
+  const purses = new Map();
+  for (const h of T.hh.values()) {
+    const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) continue;
+    const need = ms.reduce((s, q) => s + LIVING.floor * (T.year - q.born < 18 ? LIVING.child : 1), 0)
+      + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
+    const pension = ms.filter(q => q.occ === 'retired').reduce((s, q) => s + (q.inc || 0), 0);
+    purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), pension });
+  }
+  for (const a of A) a.purse = purses.get(a.p.hh) || null;
+  const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR)), payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) : 0);
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = marketOf(T, null), stalls = mkt ? stallsAt(T, mkt) : 0;
   const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
   const rest = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m);
-  const felt = { energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [] };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
+  const felt = { money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [] };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
   // they are on (their home's), the same walk
   const tripOf = a => a.house ? a.house.trip : (a.trip ??= 2 * (walkHours(homeOf(T, a.p), marketOf(T, homeOf(T, a.p))) ?? 0));
@@ -109,12 +122,13 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // nervous mind swings more), then take the length that is best for how they feel. Noise per option would make
       // nineteen near-equal lengths beat one day off just by being many (the red bus / blue bus problem, McFadden 1974)
       const feel = Math.exp(a.temp * gauss(r));
-      const v = Array.from({ length: n + 1 }, (_, j) => want.money * moneyValue((earn * j) / n, a.perDay) - feel * body(a.strain, H(j)) + Math.max(0, o - feel * body(a.strain + H(j), tripOf(a))));
+      const v = Array.from({ length: n + 1 }, (_, j) => payWorth(a, (earn * j) / n) - feel * body(a.strain, H(j)) + Math.max(0, o - feel * body(a.strain + H(j), tripOf(a))));
       // two steps (nested choice): whether to work at all stays a noisy pick, so sellers keep trying the square; the length
       // is then the best one for how they feel
       let j = 1; for (let q = 2; q <= n; q++) if (v[q] > v[j]) j = q;
       if (pickFirst(v[0] - v[j], a.temp, r.next())) j = 0; hrs[i] = H(j); rest[i] = j ? 0 : 1; a.paid += j / n;
       k += rest[i]; if (a.sells) sOn += j / n;
+      if (a.purse) a.purse.m += (earn * j) / n;
     }
     const S = sellers ? sOn / sellers : 0;
     for (let i = 0; i < m; i++) {                                     // afternoon: who goes to the square
@@ -130,6 +144,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const fill = lack > 0 ? Math.min(1, goods / lack) : 1;
     if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | (go[i] << 1) | (Math.round((hrs[i] && hrs[i] - 2 * A[i].commute) / DAY_STEP) << 2);   // bits 3-8: hours worked, in steps
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
+    for (const P of purses.values()) {                               // the day's bills: paid from the purse, or not (the shortfall is felt)
+      const bill = P.need / YEAR; P.m += P.pension / YEAR; P.short = Math.max(0, 1 - P.m / bill); P.m = Math.max(0, P.m - bill);
+    }
     for (let i = 0; i < m; i++) {
       const a = A[i], b = a.belong + 1 / BELONG.daysToLonely;
       if (go[i]) {                                                    // only those who went see who came (L6)
@@ -143,6 +160,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
       if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
+      if (d >= days - YEAR && a.purse) { felt.money += cost(a.purse.short); felt.md++; }
       if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
     }
