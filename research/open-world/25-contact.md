@@ -119,6 +119,24 @@ tried again elsewhere. 34/0 five runs in a row. Stills `car-bin-8.png`, `car-two
 Still open in C4: poles, signs, stall crates and cones (lamps are fixed today); him on foot kicking a bin over;
 a knocked bike stood up again to ride.
 
+Done: C5 (damage, `src/open/damage.js`). A car that is hit keeps the hit. The body's own vertices are pushed in where it
+was struck: the point is the body vertex nearest the blow, the depth grows with the closing speed (2 cm a m/s past
+1 m/s, 40 cm at most) and the reach with it (28 to 85 cm), falling off smoothly and crumpled a little (the same at every
+copy of a vertex, so no seams open). The closing speed is what the car met: a wall takes it all, a car by the two masses,
+a person under half, a bike 60 %, a bin a quarter. A front or back hit that goes 5 cm deep puts that lamp out (both,
+square on at 12 cm); a front hit at 9 m/s, or a person at 10, cracks the windscreen; at 10 m/s, or once the body is
+crushed enough, it smokes (grey, black at a crash), and his car stalls for 2.5 s. Wheels, cabin, the door, the glass
+and the driver are never dented. Traffic cars copy their shared mesh before the first dent and free it when they go.
+One blow is one dent (250 ms per car), and a dent costs 2 to 7 ms.
+
+Gate: `play/damage.mjs`, his car into a wall at 1, 3, 6, 11 and 16 m/s and at 40 degrees: none under 1 m/s, the depth
+by the closing speed, measured on every body vertex in the car's frame: moved only near the blow, no seam, the deepest
+where it struck, lamps, glass, smoke, stall at 11 and 16 and not at 6, and every dent kept after driving on. 52/0.
+`contact.mjs` car>car: both cars dented at 4 m/s and over. 125/0 three runs in a row (a knocked bike now gives the car
+one impulse a step: its second circle used to strike it again in the same step). Stills `before-11.png`,
+`after-11.png`, `after-11-smoke.png` in `play/damage`.
+Still open in C5: a repair (the garage, or a new car), dents on two-wheelers (C6), doors and a bonnet that come loose.
+
 ## 4 · Never
 - No blood or gore. A knocked-down person gets up (in hit) or lies still and is helped up (in crash). Nobody dies on screen.
 - Nothing ends inside anything else: every block's gate counts overlap frames and must read 0.

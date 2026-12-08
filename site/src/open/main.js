@@ -70,6 +70,7 @@ import { mountUse, makeUser } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse } from './useworld.js';
 import { makeErrands } from './errands.js';
+import { dent, lampOut, crack, makeSmoke } from './damage.js';
 import { horizonData, makeHorizon } from '../world/horizon.js';
 import { makePlantInstancer } from '../world/plantinst.js';
 
@@ -563,6 +564,26 @@ function boxFloor(x, z, feet, reach, base) {           // the highest box top he
   }
   return top;
 }
+// plan 25 C5: a blow on a car leaves its mark. n: the blow's direction in the world (into the car), close: the closing
+// speed it took, scaled by what it met (a car by mass, a person or a bin gives). A dent where it struck, a lamp out on
+// that corner, a cracked windscreen from a hard front hit, and past 10 m/s smoke and a stalled engine.
+const SMOKE = makeSmoke(scene);
+function hurtCar(root, nx, nz, close, o = {}) {
+  const last = root.userData.damage?.dents.at(-1);
+  if (last && performance.now() - last.t < 250 && close <= last.close * 1.2) return null;   // one blow, not one a frame against it
+  const r = dent(root, { x: nx, z: nz }, close, { ...o, skip: hero }); if (!r) return null;
+  const D = root.userData.damage, front = r.n.z < -0.6, rear = r.n.z > 0.6;
+  if ((front || rear) && r.depth >= 0.05) for (const sx of Math.abs(r.at.x) < D.box.hw * 0.25 && r.depth >= 0.12 ? [1, -1] : [Math.sign(r.at.x) || 1]) lampOut(root, front, sx);
+  if (front && (close >= 9 || o.glass)) crack(root, 0.5 + r.at.x / (2 * D.box.hw));
+  if (close >= 10 || front && D.total >= 0.3) SMOKE.start(root, close >= 16 ? 2 : 1);
+  return r;
+}
+function hurtRide(L0, nx, nz, close, o) {
+  if (L0.ride !== 'car') return null;
+  const r = hurtCar(L0.g, nx, nz, close, o);
+  if (r && close >= 10) { ride.stall = 2.5; audio.fx('bump'); }      // the engine stalls; it turns over again by itself
+  return r;
+}
 const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
 function solidsNear(x, z) {
   if (inside) return inside.solids;
@@ -953,6 +974,7 @@ function driveStep(dt) {
   let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
   const sk = tpad.stick; thr += sk.y; st -= sk.x;              // touch: the stick is throttle and steering
   thr = THREE.MathUtils.clamp(thr, -1, 1); st = THREE.MathUtils.clamp(st, -1, 1);
+  if (ride.stall > 0) { ride.stall -= dt; thr = 0; }                 // plan 25 C5: stalled after a crash, no drive for a moment
   const brake = keys.has('Space');
   ride.gas = Math.max(0, thr);
   if (brake) ride.v -= Math.sign(ride.v) * Math.min(Math.abs(ride.v), L0.brake * dt);
@@ -1004,6 +1026,8 @@ function driveStep(dt) {
       const m1 = massOf(L0.kind), m2 = massOf(hitB.kind), [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2), bd = bandOf(close);
       u.addScaledVector(n, a1 - v1); ride.v = u.dot(fwd);
       townLife.knock(hitB, n.x * (a2 - v2), n.z * (a2 - v2), bd);
+      hurtRide(L0, n.x, n.z, close * 2 * m2 / (m1 + m2), { at: new THREE.Vector3(hitB.x, 0, hitB.z) });   // C5: each car takes its share by mass
+      if (!hitB.c.two && L0.ride === 'car') hurtCar(hitB.c.m, -n.x, -n.z, close * 2 * m1 / (m1 + m2), { at: p.clone() });
       if (bd !== 'brush') audio.fx('bump');
       ride.shake = Math.max(ride.shake || 0, Math.min(1, close / 14));
       contactLog.push({ t: performance.now(), band: bd, close, m1, m2, v1, v2, a1, a2, kind: hitB.kind, mine: L0.kind, who: hitB.c });
@@ -1015,6 +1039,7 @@ function driveStep(dt) {
     push.sub(pushB);
     const n = push.lengthSq() > 1e-8 ? push.normalize() : fwd.clone().negate(), head = -fwd.dot(n) * Math.sign(ride.v || 1);
     ride.wall = performance.now();                    // the gates: a wall touched this frame
+    { const c = Math.abs(ride.v) * Math.max(0, head); if (c > 1.5) hurtRide(L0, n.x, n.z, c); }   // C5: a fixed solid takes nothing, the car all of it
     if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
     else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
   }
@@ -1389,11 +1414,13 @@ function carProps(p, f, L0) {
       b.obj.position.x += nx * (depth + 0.02); b.obj.position.z += nz * (depth + 0.02); KN.fit(b);
       ride.v += (a1 - v1) * fn; ride.shake = Math.max(ride.shake || 0, Math.min(0.5, v1 / 25));
       audio.fx('bump'); log(it, bd, v1, m2, v1, 0, a1, a2);
+      hurtRide(L0, -nx, -nz, v1 * (it.type === 'two' ? 0.6 : 0.25), { at: new THREE.Vector3(it.x, 0, it.z), y: it.type === 'two' ? 0.5 : 0.45 });
       break;
     }
   }
   for (const b of KN.live) {
     const o = b.obj.position; if ((o.x - p.x) ** 2 + (o.z - p.z) ** 2 > near) continue;
+    let struck = false;                                                // one impulse per body per step: its other circles only push out
     for (const [cx, cz, r] of KN.circles(b)) {
       const q = meet(cx, cz, r); if (!q) continue;
       const [nx, nz, depth] = q, mx = nx * (depth + 0.01), mz = nz * (depth + 0.01), fn = f.x * nx + f.z * nz;
@@ -1401,7 +1428,8 @@ function carProps(p, f, L0) {
       KN.rouse(b); o.x += mx; o.z += mz; KN.fit(b);                    // out of the car, then out of any wall that puts it in
       const back = KN.circles(b).map(([x, z, rr]) => meet(x, z, rr)).filter(Boolean).reduce((m, q2) => q2[2] > m[2] ? q2 : m, [0, 0, 0]);
       if (back[2] > 0) { contactLog.push({ t: performance.now(), band: bandOf(Math.max(0, close)), close, kind: b.kind, prop: b.id, pinned: true }); if (contactLog.length > 50) contactLog.shift(); p.x -= back[0] * (back[2] + 0.01); p.z -= back[1] * (back[2] + 0.01); const gv = v1 - Math.max(0, Math.min(v1, v2)); if (gv > 0) { const nv = ride.v - gv * fn; ride.v = Math.sign(nv) === Math.sign(ride.v) ? nv : 0; } continue; }   // no faster than it can go; never thrown back   // no room behind it: the car stops against it
-      if (close > 0.05) {
+      if (close > 0.05 && !struck) {
+        struck = true;
         const m2 = KNOCK[b.type].m, [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2);
         b.vx += nx * (a2 - v2); b.vz += nz * (a2 - v2); ride.v += (a1 - v1) * fn;
         if (close > 1) log(b, bandOf(close), close, m2, v1, v2, a1, a2);
@@ -1437,6 +1465,7 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
     if (pinned) { tx = tz = 0; }                                      // pinned: they go down off the car's side, not into the wall
     if (bd === 'hit' || bd === 'crash' || pinned) { const s = Math.sign(a) || 1, side = Math.abs(a2 - v2) * 0.5; tx += rx * s * side; tz += rz * s * side; }
     townLife.shove(b, tx, tz, bd, p.x, p.z);
+    hurtRide(L0, -nx, -nz, close * 0.45, { at: new THREE.Vector3(b.x, 0, b.z), y: 0.78, glass: close >= 10 });   // C5: a body gives, a thrown one cracks the glass
     ride.v += (a1 - v1) * fn;
     ride.shake = Math.max(ride.shake || 0, Math.min(0.6, close / 20));
     if (bd !== 'brush') audio.fx('bump');
@@ -1977,7 +2006,7 @@ function frame() {
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
-  KN.step(Math.min(dt, 0.05));
+  KN.step(Math.min(dt, 0.05)); SMOKE.update(Math.min(dt, 0.05));
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
@@ -2095,7 +2124,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, contactLog, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
+  ready: false, contactLog, smoke: SMOKE, hurtCar, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

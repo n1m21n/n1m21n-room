@@ -262,12 +262,13 @@ export function buildCar(c) {
     const gm = new THREE.Mesh(F.glass.geometry(), CAR_GLASS); gm.layers.set(GLASS_LAYER); gm.renderOrder = 2; gm.name = 'car glass'; body.add(gm); }
   if (F.trim.count) body.add(F.trim.mesh(c.trim, { mat: 'steel', ink: 0.008 }));
   body.add(F.dark.mesh(DARK, { mat: 'plastic', ink: 0.004 }));
-  body.add(F.lamp.mesh(LAMP, { mat: 'glass', ink: 0.004, unlit: true }), F.tail.mesh(TAIL, { mat: 'glass', ink: 0.004, unlit: true }), F.amber.mesh(AMBER, { mat: 'glass', ink: false, unlit: true }), F.plate.mesh('#FBF8E8', { mat: 'glass', ink: 0.003 }));
+  { const lm = F.lamp.mesh(LAMP, { mat: 'glass', ink: 0.004, unlit: true }), tm = F.tail.mesh(TAIL, { mat: 'glass', ink: 0.004, unlit: true }); lm.name = 'car lamps'; tm.name = 'car tails'; body.add(lm, tm); }   // named: plan 25 C5 puts one out
+  body.add( F.amber.mesh(AMBER, { mat: 'glass', ink: false, unlit: true }), F.plate.mesh('#FBF8E8', { mat: 'glass', ink: 0.003 }));
 
   // wheels: rear pair fixed, front pair on steer pivots (each wheel its own group: they spin)
   const wheels = [], steer = [], tw = c.R * 0.7;
   for (const za of [zFA, zRA]) for (const sx of [-1, 1]) {
-    const w = carWheel(c.R, tw, c.rims, c.rim); w.rotation.y = sx > 0 ? 0 : Math.PI;
+    const w = carWheel(c.R, tw, c.rims, c.rim); w.rotation.y = sx > 0 ? 0 : Math.PI; w.userData.wheel = true;
     const x = sx * (s.bodyX(za, c.R + 0.1) - tw / 2 + 0.01);
     if (za > 0) { const p = new THREE.Group(); p.position.set(x, c.R, za); g.add(p); p.add(w); steer.push(p); }
     else { w.position.set(x, c.R, za); g.add(w); }
@@ -279,7 +280,7 @@ export function buildCar(c) {
   const sy = Math.max(c.clr + 0.12, Math.min(c.clr + 0.28, s.gTop(seatZ - 0.1) - 1.12)),   // his seated height to the top of his hair is 1.08 m: low roofs drop the seat
     dx = s.W2 * 0.44, wy = Math.max(sy + 0.47, c.belt - 0.03), wz = seatZ + 0.46;   /* the body is solid to the belt: a wheel under it is buried and the cockpit view lost it */
   const cab = buildCabin(c, s, { seatZ, sy, dx, wy, wz, zFA });
-  body.add(cab.mesh);
+  cab.mesh.userData.cabin = true; body.add(cab.mesh);
   const live = { g, body, wheels, steer, wb: c.wb, R: c.R, len: c.len, wid: c.W, seat: [dx, sy, seatZ], wheelAt: [dx, wy, wz], door: [s.W2 + 0.5, 0, seatZ + 0.1],
     pedals: [[dx + 0.15, c.clr + 0.16, seatZ + 0.7], [dx - 0.15, c.clr + 0.16, seatZ + 0.7]], grips: [[0.15, 0.07, 0], [-0.15, 0.07, 0]], seats: cab.seats, roofAt: z => s.gTop(z),
     ride: 'car', maxV: { van: 18, pickup: 22, kei: 18, suv: 24, coupe: 30 }[c.style] || 26, acc: { van: 4, kei: 4, coupe: 8 }[c.style] || 6, brake: 10, steerMax: 0.6, radius: s.W2, camDist: 4 + c.len * 0.85, mass: c.style === 'kei' ? 4 : 6, lean: 0 };

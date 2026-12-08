@@ -139,7 +139,9 @@ export function spawnPeople(st, base, opts = {}) {
       if (B.t === dt || B.dir == null) {
         const f = [Math.sin(B.ry0), Math.cos(B.ry0)], p0 = Math.atan2(B.vx, B.vz);
         // the head goes with the push, unless a solid is there: then turned off it, up to a side (never back into what hit them)
-        const push = [0, 0.6, -0.6, Math.PI / 2, -Math.PI / 2].map(d => p0 + d).find(h => free(pos.x, pos.z, Math.sin(h), Math.cos(h))) ?? p0;
+        const turns = [0, 0.6, -0.6, Math.PI / 2, -Math.PI / 2, 2.2, -2.2, Math.PI];   // back toward what hit them only when nothing else is open
+        let push = turns.map(d => p0 + d).find(h => free(pos.x, pos.z, Math.sin(h), Math.cos(h)));
+        if (push == null) { push = p0; B.boxed = true; }
         const fwd = f[0] * Math.sin(push) + f[1] * Math.cos(push) > 0;
         B.ux = Math.sin(push); B.uz = Math.cos(push);
         B.dir = fwd ? 1 : -1; B.ry = fwd ? push : push + Math.PI; q.g.rotation.order = 'YXZ';

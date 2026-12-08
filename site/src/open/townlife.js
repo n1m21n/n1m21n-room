@@ -42,7 +42,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
-  if (off) return { update() {}, stats, cars: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [] };
+  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
 
@@ -128,7 +128,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     return T;
   }
   // a car leaves the world: its rider back to the pool (clones of a shared model: nothing to dispose)
-  function drop(c) { group.remove(c.m); carsN--; if (c.rider) { c.m.remove(c.rider.g); free.push(c.rider); c.rider = null; } }
+  function drop(c) { group.remove(c.m); carsN--; if (c.m.userData.damage) c.m.traverse(o => { if (o.userData.ownGeo) o.geometry.dispose(); }); /* plan 25 C5: a dented car had its own shapes */ if (c.rider) { c.m.remove(c.rider.g); free.push(c.rider); c.rider = null; } }
   function close(T) {
     for (const c of T.cars) drop(c);
     for (let i = turning.length - 1; i >= 0; i--) if (turning[i].from === T || turning[i].T2 === T) { drop(turning[i].c); turning.splice(i, 1); }

@@ -109,9 +109,12 @@ async function people(page, R, spot, out) {
     Object.assign(r, await page.evaluate(() => { const W = window.world, { n, g, want } = window.__c3; W.ride.v = 0; W.step(40, 1 / 30, false);
       const lieIn = want === 'bump' ? 0 : W.townLife.people(g.position.x, g.position.z, 2).filter(o => o.n === n).flatMap(o => [0, 0.5, 1].map(u => [g.position.x + (o.x - g.position.x) * u, g.position.z + (o.z - g.position.z) * u]))
         .filter(([x, z]) => W.solids3d.pushFlat(x, z, 0.3, 1.05, 0.15, { x: 0, z: 0 })).length;   // the walk is at 0.15: over its kerb, under an awning
+      window.__lie = { boxed: !!n.bump?.boxed, band: n.bump?.band, t: +(n.bump?.t || 0).toFixed(2), dir: n.bump?.dir, at: [+g.position.x.toFixed(2), +g.position.z.toFixed(2)], pts: W.townLife.people(g.position.x, g.position.z, 2).filter(o => o.n === n).map(o => [o.part || 'hips', +o.x.toFixed(2), +o.z.toFixed(2)]),
+        tags: W.townLife.people(g.position.x, g.position.z, 2).filter(o => o.n === n).flatMap(o => [0, 0.5, 1].map(u => { const x = g.position.x + (o.x - g.position.x) * u, z = g.position.z + (o.z - g.position.z) * u, t = [];
+          W.solids3d.pushFlat(x, z, 0.3, 1.05, 0.15, { x: 0, z: 0 }, k => { t.push(String(k)); return true; }); return [u, t]; })), y: +g.position.y.toFixed(2) };
       W.unride(); W.step(want === 'bump' ? 50 : want === 'hit' ? 100 : 180, 1 / 30, false);
       const q = g.position; return { lieIn, up: !n.bump, inSolid: !!W.solids3d.pushFlat(q.x, q.z, q.y + 0.3, q.y + 1.5, 0.18, { x: 0, z: 0 }) }; }));
-    if (want !== 'bump') R.expect(r.lieIn === 0, tag + ':lying-clear', r.lieIn ? `${r.lieIn} body points inside a solid while lying` : 'lies clear of every solid');
+    if (want !== 'bump') R.expect(r.lieIn === 0, tag + ':lying-clear', r.lieIn ? `${r.lieIn} body points inside a solid while lying` : 'lies clear of every solid', r.lieIn ? JSON.stringify(await page.evaluate(() => window.__lie)) : undefined);
     R.expect(r.over === 0, tag + ':overlap', `${r.over} frames a person inside the car (deepest ${(r.worst * 100).toFixed(0)} cm)`, JSON.stringify(r.why));
     R.expect(r.hit.band === want, tag + ':band', `closing ${r.hit.close.toFixed(1)} m/s: ${r.hit.band}`);
     R.expect(Math.abs(r.hit.took - r.hit.want) <= Math.max(0.15 * r.hit.want, 0.2), tag + ':took', `the person took ${r.hit.took.toFixed(2)} m/s, impulse says ${r.hit.want.toFixed(2)}`);
@@ -205,7 +208,7 @@ async function props(page, R, out) {
           if (!hit) { const P = live.g.position; if (Math.hypot(it.x - P.x, it.z - P.z) > hl + 0.8) W.ride.h = Math.atan2(it.x - P.x, it.z - P.z); }
           const before = W.ride.v, tf = performance.now(); W.step(1, 1 / 30, false);
           const L = !hit && W.contactLog.find(q => q.prop === it.id && q.t >= t0);
-          if (L) hit = { k, band: L.band, close: L.close, before, after: W.ride.v, keep: L.a1 / (L.v1 || 1) * before, wall: (W.ride.wall || 0) >= tf || (W.ride.pin || 0) >= tf, others: W.contactLog.filter(q => q.t >= tf && (q.prop !== it.id || q.pinned)).length };   // pinned: no room behind it (its own bar, not the impulse's)
+          if (L) hit = { k, band: L.band, close: L.close, before, after: W.ride.v, keep: L.a1 / (L.v1 || 1) * before, wall: (W.ride.wall || 0) >= tf || (W.ride.pin || 0) >= tf, others: W.contactLog.filter(q => q.t >= tf && (q.prop !== it.id || q.pinned)).length, log: W.contactLog.filter(q => q.t >= tf).map(q => [q.kind, q.band, +q.close.toFixed(2), +(q.a1 || 0).toFixed(2), +(q.v1 || 0).toFixed(2), q.pinned ? 'P' : '', q.chain ? 'C' : '']), stall: W.ride.stall || 0, dents: (live.g.userData.damage?.dents || []).map(d => +d.close.toFixed(2)) };   // pinned: no room behind it (its own bar, not the impulse's)
           const b = K.live.find(q => q.id === it.id), P = live.g.position, fh = [Math.sin(W.ride.h), Math.cos(W.ride.h)], rt = [fh[1], -fh[0]];
           if (b) for (const [cx, cz, cr] of K.circles(b)) { const dx = cx - P.x, dz = cz - P.z, a = dx * rt[0] + dz * rt[1], c = dx * fh[0] + dz * fh[1];
             const ca = Math.max(-hw, Math.min(hw, a)), cc = Math.max(-hl, Math.min(hl, c)), d = ca === a && cc === c ? -1 : Math.hypot(a - ca, c - cc), pen = cr - d;
@@ -241,7 +244,7 @@ async function props(page, R, out) {
         W.teleport(o.x + Math.sin(a) * 2.4, o.z + Math.cos(a) * 2.4); W.H.yaw = Math.atan2(o.x - W.H.pos.x, o.z - W.H.pos.z); W.cam.yaw = W.H.yaw + Math.PI + 0.6; W.cam.pitch = 0.22; W.cam.dist = W.cam.want = 3.2; W.step(3, 1 / 30, true); });
       await page.screenshot({ path: `${out}/car-${type}-8-side.png` }); }
     R.expect(r.hit.band === want, tag + ':band', `closing ${r.hit.close.toFixed(1)} m/s: ${r.hit.band}`, JSON.stringify(r.why));
-    R.expect(Math.abs(r.hit.after - r.hit.keep) <= Math.max(0.15 * Math.abs(r.hit.keep), 0.3), tag + ':car', `the car went on at ${r.hit.after.toFixed(2)} m/s, impulse says ${r.hit.keep.toFixed(2)}`, JSON.stringify(r.why));
+    R.expect(Math.abs(r.hit.after - r.hit.keep) <= Math.max(0.15 * Math.abs(r.hit.keep), 0.3), tag + ':car', `the car went on at ${r.hit.after.toFixed(2)} m/s, impulse says ${r.hit.keep.toFixed(2)}`, JSON.stringify(r.why) + ' ' + JSON.stringify({ log: r.hit.log, stall: r.hit.stall, dents: r.hit.dents, before: r.hit.before }));
     R.expect(r.over === 0, tag + ':overlap', `${r.over} frames it is inside the car (deepest ${(r.worst * 100).toFixed(0)} cm)`, JSON.stringify(r.why.ov));
     R.expect(r.moved > 0.2 || r.ang > 0.8, tag + ':moved', `moved ${r.moved.toFixed(2)} m, turned ${(r.ang * 57.3).toFixed(0)} degrees`);
     R.expect(r.settled, tag + ':settles', r.settled ? `settled in ${r.settledIn.toFixed(1)} s` : 'still moving 6 s on');
@@ -326,7 +329,8 @@ run(async () => {
       const stood = c.v === 0, others = mine().filter(q => q.who !== c).length; dbg.oth = mine().filter(q => q.who !== c).slice(-4).map(q => [q.kind, q.band, +q.close.toFixed(2), q.pinned ? 'P' : '', q.who?.kind, q.who?.state, q.who?.bump?.band]);
       c.hit = { t: 0.01, va: 0, vl: 0 }; for (const q of held) q.c.hit = { t: 0.01, va: 0, vl: 0 };
       W.unride(); W.step(2, 1 / 30, false);
-      return { kind: b.kind, over, worst, hitAt, stood, frames, others, dbg };
+      const dm = live.g.userData.damage?.dents.length || 0, dt = c.m.userData.damage?.dents.length || 0;   // C5: both cars carry the hit
+      return { kind: b.kind, over, worst, hitAt, stood, frames, others, dbg, dm, dt };
     }, [kind, side, v, E, spot]);
     const tag = `${kind}>${side}@${v}`;
     if (r.skip) { R.warn?.(tag, r.skip); continue; }
@@ -340,6 +344,7 @@ run(async () => {
     const want = h.close < 1 ? 'brush' : h.close < 4 ? 'bump' : h.close < 10 ? 'hit' : 'crash';
     R.expect(h.band === want, tag + ':band', `closing ${h.close.toFixed(1)} m/s: ${h.band}`);
     R.expect(r.stood, tag + ':stands', r.stood ? 'the hit car stands' : 'the hit car drove on');
+    if (h.close >= 4) R.expect(r.dm > 0 && r.dt > 0, tag + ':dents', `dents: his car ${r.dm}, the ${r.kind} ${r.dt}`);
   }
   if (arg('cars') !== '0') R.expect(total >= SIDES.length * SPEEDS.length * KINDS.length - 1, 'runs', `${total} runs`);
   if (arg('people') !== '0') await people(page, R, spot, out);
