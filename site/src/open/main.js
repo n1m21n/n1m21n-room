@@ -38,7 +38,7 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
-import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn } from './agents/together.js';
+import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
@@ -597,7 +597,9 @@ const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && 
 // step 17 (D8, from the larder want): someone whose day had a shop stop before now walks with the shopping in hand
 // (their own chain, social/day.js dayOf: a 'buying' segment already over). The umbrella wins on a wet day
 const boughtBy = id => { const P = TOWN.people[id]; return !!P && dayOf(TOWN, P, day % 365).some(s => s.act === 'buying' && s.t1 <= hour); };
-const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : boughtBy(id) ? { carry: 'veg' } : {}) });
+// step 17 (D7, tired): how worn out they ended yesterday (together.js moodOn, the same the talk line says) sets their gait
+const tiredOf = id => moodOn(TOWN, id, day % 365 - 1)?.worn || 0;
+const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, tired: tiredOf(id), ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : boughtBy(id) ? { carry: 'veg' } : {}) });
 function rosterOf(c) {                                  // who of the town is on this core street now
   if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;

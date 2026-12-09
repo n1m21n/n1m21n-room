@@ -343,4 +343,6 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   way (wave twice) pins the place they name on his map (main.js talkNear, setPin).
   Shopping you can see (from the larder want, #2): a walker whose day had a 'buying' segment already over carries the
   grocery bag (main.js boughtBy, lookPid; the umbrella wins on a wet day).
+  Tired gaits (D7, from the rest want): a walker's step, stoop and arm swing follow how worn out the sim says they
+  ended yesterday (crowd.js genPerson o.tired, TIRED; main.js tiredOf, moodOn worn), after every draw so faces stay.
   Not yet: a walker who walks along with him; visible schedules; nothing seen in a browser yet (ask first).

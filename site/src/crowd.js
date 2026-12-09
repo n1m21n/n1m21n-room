@@ -74,7 +74,7 @@ export function genPerson(seed, o = {}) {
   mouth.col = mouth.shape === 'spiral' ? rr.pick(['#F6E27A', '#F6E27A', '#E0368F', '#7FA6FF', '#9AD0C2', '#F29A2E']) : rr.pick(['#B03A5B', '#8E2C48', '#C0568E', '#7A3B4F']);
   const ears = { size: o.ears?.size ?? rr.range(0.78, 1.02), stick: o.ears?.stick ?? (rr.chance(0.3) ? rr.range(0.1, 0.35) : rr.range(0, 0.08)) };
   const baseH = age === 'kid' ? rr.range(0.66, 0.76) : (fem ? rr.range(0.88, 0.97) : rr.range(0.94, 1.06)) * (age === 'old' ? 0.97 : 1);
-  return {
+  const P = {
     seed, fem, age, h: o.h ?? (age === 'kid' ? baseH : B.ratio.stature * (age === 'old' ? 0.98 : 1)),
     skin: o.skin ?? r.pick(SKIN),
     body: {
@@ -113,7 +113,13 @@ export function genPerson(seed, o = {}) {
     carry: o.carry ?? (everyday ? r.wpick({ none: 4, phone: 1.6, backpack: 1, tote: 1.2, cup: 0.7 }) : r.wpick({ none: 4, satchel: 1, phone: 1.2, backpack: dress === 'wrap' ? 0 : 0.8, veg: 0.8 })),
     gait: { speed: o.speed ?? (age === 'old' ? r.range(0.6, 0.8) : age === 'kid' ? r.range(1.1, 1.5) : r.range(0.85, 1.35)), bounce: r.range(0.7, 1.3), arms: r.range(0.6, 1.2) },
   };
+  // step 17 (D7, tired): o.tired 0-1, how worn out the sim says they are (together.js moodOn worn): a slower step, a
+  // deeper stoop, smaller arm swing. After every draw, so the same seed still makes the same person
+  const t = Math.max(0, Math.min(1, o.tired || 0));
+  if (t) { P.gait.speed *= 1 - TIRED.speed * t; P.gait.arms *= 1 - TIRED.arms * t; P.body.stoop += TIRED.stoop * t; }
+  return P;
 }
+export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 30% slower, about half the swing, bent over
 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
 function teeTex(C, seed, p = C.pattern) {
