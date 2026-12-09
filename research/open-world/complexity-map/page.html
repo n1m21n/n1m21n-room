@@ -1,0 +1,275 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Town Complexity Map</title>
+<meta name="claude:search" content="An interactive map of a simulated town's code, sorted into systems from physics and the body up through mind, society, markets, politics, media, buildings and play. Tap a system to see what it reads, what reads it, its files and the links still missing. Also a web of every file, a matrix of links, and a list of gaps. Like a control-room schematic or a dependency graph.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a technical map shown to the owner, dense and exact
+   IDEA a control-room schematic of a plant: stations stacked by layer, pipes between them, alarms where a pipe is missing
+   PICTURE the layered network itself, systems as stations from Physics at the base to Play at the top, live links by weight, missing links in red
+   COLOUR steel panel, black ink, white, alarm red for gaps, one blue for "read by"
+   TYPE Inter Tight 600 + Inter
+   LAYOUT finding across the top; map about two thirds, readout strip beside it; tabs for files, matrix, gaps. Phone: title, map, readout */
+:root{color-scheme:light dark;--bg:light-dark(#d5dbe0,#16191c);--panel:light-dark(#ffffff,#1f2327);--ink:light-dark(#0d0f11,#eef1f3);--mute:light-dark(#5b646c,#97a1aa);--rule:light-dark(#b9c1c8,#343a40);--red:light-dark(#d11f14,#ff4d3d);--blue:light-dark(#1d5fa8,#6aa8ef);--soft:light-dark(#eef1f3,#262b30)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(28px,4.2vw,46px);line-height:1.05;text-wrap:balance;max-width:24ch}
+h2{font-size:22px;line-height:1.2}
+h3{font-size:17px}
+.band{padding:clamp(20px,3vw,40px) max(4vw,16px)}
+.top{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:16px 32px;align-items:end;padding-bottom:12px}
+.lede{color:var(--mute);margin:10px 0 0;max-width:68ch}
+.figs{display:flex;flex-wrap:wrap;gap:8px 28px}
+.figs div{white-space:nowrap}
+.figs b{display:block;font:700 30px/1 "Inter Tight",sans-serif}
+.figs b.alarm{color:var(--red)}
+.figs span{font-size:13px;color:var(--mute)}
+nav{display:flex;flex-wrap:wrap;gap:6px;padding:0 max(4vw,16px)}
+nav a{color:var(--ink);text-decoration:none;padding:10px 16px;min-height:44px;border-radius:8px 8px 0 0;font-weight:600;font-size:15px;display:inline-flex;align-items:center}
+nav a[aria-current=page]{background:var(--panel)}
+nav a:hover{background:color-mix(in srgb,var(--panel) 60%,transparent)}
+nav a:focus-visible,button:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.view{background:var(--panel);padding:clamp(16px,2.4vw,28px) max(4vw,16px) 40px}
+.view[hidden]{display:none}
+.grid{display:grid;grid-template-columns:minmax(0,1.9fr) minmax(280px,1fr);gap:24px}
+.fig{position:relative;min-height:620px}
+.fig>svg,.fig>canvas{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:var(--panel);stroke-width:4px;stroke-linejoin:round}
+.node{cursor:pointer}
+.node rect{fill:var(--soft);stroke:var(--ink);stroke-width:1.2}
+.node.on rect{fill:var(--ink)}
+.node.on text{fill:var(--panel);stroke:var(--ink)}
+.node.dim{opacity:.35}
+.edge{fill:none;stroke:var(--mute);opacity:.55}
+.edge.out{stroke:var(--ink);opacity:1}
+.edge.in{stroke:var(--blue);opacity:1}
+.edge.dim{opacity:.08}
+.edge.want{stroke:var(--red);stroke-dasharray:6 5;opacity:.9}
+.lab{font-size:12px;fill:var(--ink)}
+.layer{font-size:12px;fill:var(--mute)}
+.side{display:flex;flex-direction:column;gap:14px}
+.card{border:1px solid var(--rule);border-radius:10px;padding:14px 16px;background:var(--panel)}
+.card p{margin:4px 0 0;color:var(--mute);font-size:15px}
+.rows{list-style:none;margin:8px 0 0;padding:0;font-size:14px}
+.rows li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px;padding:5px 0;border-top:1px solid var(--rule)}
+.rows li:first-child{border-top:0}
+.rows .n{font-variant-numeric:tabular-nums;color:var(--mute);white-space:nowrap}
+.rows button{all:unset;cursor:pointer;color:var(--ink);text-decoration:underline;text-decoration-color:var(--rule);text-underline-offset:3px}
+.miss{color:var(--red)}
+.key{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:13px;color:var(--mute);margin-top:10px}
+.key i{display:inline-block;width:22px;height:0;border-top:2px solid var(--mute);vertical-align:middle;margin-right:6px}
+.key i.o{border-color:var(--ink)}.key i.b{border-color:var(--blue)}.key i.r{border-top:2px dashed var(--red)}
+code{font:13px/1.4 ui-monospace,Menlo,monospace;overflow-wrap:anywhere}
+.files{max-height:340px;overflow:auto}
+.tools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:12px}
+input[type=search]{font:16px Inter,sans-serif;padding:10px 12px;min-height:44px;border:1px solid var(--rule);border-radius:8px;background:var(--bg);color:var(--ink);width:min(320px,100%)}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{font-size:13px;padding:4px 10px;border-radius:99px;border:1px solid var(--rule);cursor:pointer;background:var(--panel);color:var(--ink);min-height:32px}
+.chip span{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.chip[aria-pressed=false]{opacity:.4}
+.tip{position:absolute;pointer-events:none;background:var(--ink);color:var(--panel);font-size:13px;padding:6px 9px;border-radius:6px;max-width:300px;display:none}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;font-size:13px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 7px;text-align:right;border:1px solid var(--rule)}
+th{font-weight:600;white-space:nowrap}
+tbody th{text-align:left}
+thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;height:150px}
+td.w{outline:2px dashed var(--red);outline-offset:-3px}
+.gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.foot{font-size:13px;color:var(--mute);padding:14px max(4vw,16px) 28px}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:560px}}
+@media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.fig{min-height:640px}thead th{height:110px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="band top">
+  <div>
+    <h1 id="finding">How the town's systems connect</h1>
+    <p class="lede">Every code file sorted into a system, from Physics at the base to Play at the top. A line means one system's code reads another's. Red dashes are links the direction needs that do not exist yet. Tap a system.</p>
+  </div>
+  <div class="figs" id="figs"></div>
+</header>
+<nav aria-label="Views">
+  <a href="#map" data-v="map">Systems</a><a href="#web" data-v="web">Every file</a><a href="#matrix" data-v="matrix">Matrix</a><a href="#gaps" data-v="gaps">Gaps</a>
+</nav>
+<section class="view" id="v-map">
+  <div class="grid">
+    <div>
+      <div class="fig" id="mapfig"><svg id="map" role="img" aria-label="Layered network of the town's systems and the links between them"></svg></div>
+      <div class="key"><span><i></i>reads</span><span><i class="o"></i>this system reads</span><span><i class="b"></i>is read by</span><span><i class="r"></i>missing, wanted</span><span>Line weight: number of imports</span></div>
+    </div>
+    <aside class="side" id="side"></aside>
+  </div>
+</section>
+<section class="view" id="v-web" hidden>
+  <div class="tools"><input type="search" id="q" placeholder="Find a file" aria-label="Find a file"><div class="chips" id="chips"></div></div>
+  <div class="fig" id="webfig" style="min-height:640px"><canvas id="web" aria-label="Every code file as a dot, coloured by system, lines for imports"></canvas><div class="tip" id="tip"></div></div>
+</section>
+<section class="view" id="v-matrix" hidden>
+  <h2>Who reads whom</h2>
+  <p class="lede">Row reads column. The number is how many imports cross. Dashed red cells are links the direction needs and does not have.</p>
+  <div class="scroll" id="mx"></div>
+</section>
+<section class="view" id="v-gaps" hidden>
+  <div class="gaps" id="gp"></div>
+</section>
+<p class="foot" id="foot"></p>
+<script>
+{
+const D = /*DATA*/null;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const S = new Map(D.systems.map(s => [s.id, s]));
+const SIM = new Set(['nature', 'body', 'animals', 'mind', 'shared', 'society', 'markets', 'money', 'politics', 'municipal', 'media', 'space']);
+const HUE = { physics: 210, nature: 140, body: 15, animals: 35, mind: 280, shared: 320, society: 345, markets: 45, money: 95, politics: 0, municipal: 185, media: 260, space: 165, buildings: 25, play: 225, room: 60 };
+const col = (id, a = 1) => `hsla(${HUE[id] ?? 0},62%,${matchMedia('(prefers-color-scheme: dark)').matches && document.documentElement.dataset.theme !== 'light' || document.documentElement.dataset.theme === 'dark' ? 62 : 44}%,${a})`;
+const inE = id => D.edges.filter(e => e.b === id), outE = id => D.edges.filter(e => e.a === id);
+const simReaders = id => inE(id).filter(e => SIM.has(e.a));
+const leaves = D.systems.filter(s => SIM.has(s.id) || s.id === 'physics').filter(s => !simReaders(s.id).length);
+const missing = D.wanted.filter(w => !w.have);
+const orphans = D.files.filter(f => f.u === 0 && f.s !== 'room' && !/main\.js$|\.gen\.js$|index\.js$/.test(f.f));
+
+$('#finding').textContent = `${missing.length} of ${D.wanted.length} links the town needs are missing, and ${leaves.length} systems feed nothing in the sim`;
+$('#figs').innerHTML = [[D.files.length, 'code files'], [D.systems.length, 'systems'], [D.edges.length, 'links between systems'], [missing.length, 'wanted links missing', 1], [leaves.length, 'systems no sim reads', 1]]
+  .map(([n, t, a]) => `<div><b class="${a ? 'alarm' : ''}">${n}</b><span>${t}</span></div>`).join('');
+$('#foot').textContent = `Built ${D.date} from commit ${D.commit} by research/open-world/complexity-map/build.mjs. Lines are imports between files, a first proxy for the real loops. Direction: research/open-world/34-direction.md.`;
+
+// ---------- the systems map
+const svg = $('#map'); let sel = null;
+const LAYERS = ['Physics, nature', 'Body', 'Mind', 'Shared mind, society', 'Markets, money', 'Politics, services', 'Media, space', 'Buildings', 'Play'];
+function place(W, H) {
+  const rows = new Map(); for (const s of D.systems) (rows.get(s.layer) || rows.set(s.layer, []).get(s.layer)).push(s);
+  const n = LAYERS.length, top = 22, bot = 22, left = W < 520 ? 8 : 92, P = new Map();
+  for (const [L, list] of rows) list.forEach((s, i) => {
+    const y = H - bot - (L + 0.5) * (H - top - bot) / n, x = left + (i + 0.5) * (W - left - 8) / list.length;
+    P.set(s.id, { x, y, w: Math.min(176, (W - left) / list.length - 16), h: Math.min(40, (H - top - bot) / n - 16) });
+  });
+  return P;
+}
+function curve(p, q) {
+  const dy = q.y - p.y, dx = q.x - p.x, ax = p.x + dx * 0.15, bx = q.x - dx * 0.15;
+  const y1 = p.y + Math.sign(dy || 1) * p.h / 2, y2 = q.y - Math.sign(dy || 1) * q.h / 2;
+  if (Math.abs(dy) < 4) { const up = p.y - p.h / 2; return `M${p.x},${up} C${p.x},${up - 46} ${q.x},${up - 46} ${q.x},${up}`; }
+  return `M${p.x},${y1} C${ax},${y1 + dy * 0.45} ${bx},${y2 - dy * 0.45} ${q.x},${y2}`;
+}
+function drawMap() {
+  const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
+  const P = place(W, H), small = W < 520;
+  const on = sel ? new Set([sel, ...outE(sel).map(e => e.b), ...inE(sel).map(e => e.a), ...D.wanted.filter(w => w.a === sel || w.b === sel).flatMap(w => [w.a, w.b])]) : null;
+  let h = `<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="context-stroke"/></marker></defs>`;
+  if (!small) LAYERS.forEach((t, L) => { const y = H - 22 - (L + 0.5) * (H - 44) / LAYERS.length; h += `<text class="layer" x="4" y="${y + 4}">${esc(t)}</text>`; });
+  const lbl = [];
+  for (const e of D.edges) { const p = P.get(e.a), q = P.get(e.b); if (!p || !q) continue;
+    const c = !sel ? '' : e.a === sel ? 'out' : e.b === sel ? 'in' : 'dim';
+    h += `<path class="edge ${c}" d="${curve(p, q)}" stroke-width="${(1 + Math.log2(e.n) * 0.9).toFixed(1)}" marker-end="url(#ar)" data-e="${e.a}>${e.b}"/>`;
+    if (sel && c !== 'dim') lbl.push([(p.x + q.x) / 2, (p.y + q.y) / 2, e.n]); }
+  for (const w of D.wanted) if (!w.have) { const p = P.get(w.a), q = P.get(w.b);
+    h += `<path class="edge want${sel && w.a !== sel && w.b !== sel ? ' dim' : ''}" d="${curve(p, q)}" stroke-width="2" marker-end="url(#ar)"/>`; }
+  for (const s of D.systems) { const p = P.get(s.id), c = sel === s.id ? 'on' : on && !on.has(s.id) ? 'dim' : '';
+    const name = small && s.name.length > 12 ? s.name.split(' ')[0] : s.name;
+    h += `<g class="node ${c}" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}"><rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="8" style="stroke:${col(s.id)};stroke-width:${leaves.includes(s) ? 1.2 : 2}"/>`
+      + `<text class="lab" x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-weight="600">${esc(name)}</text></g>`; }
+  for (const [x, y, n] of lbl) h += `<text class="lab" x="${x}" y="${y + 4}" text-anchor="middle">${n}</text>`;
+  svg.innerHTML = h;
+}
+svg.addEventListener('click', e => { const g = e.target.closest('.node'); pick(g ? g.dataset.id : null); });
+svg.addEventListener('keydown', e => { const g = e.target.closest('.node'); if (g && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(g.dataset.id); } });
+const mapRO = new ResizeObserver(drawMap); mapRO.observe(svg);
+
+function rowsOf(list, f) { return `<ul class="rows">${list.length ? list.map(f).join('') : '<li><span>None</span><span></span></li>'}</ul>`; }
+function side() {
+  const el = $('#side');
+  if (!sel) {
+    el.innerHTML = `<div class="card"><h3>Pick a system</h3><p>Tap a box on the map, or one of these.</p>${rowsOf(D.systems.slice().sort((a, b) => b.files - a.files), s => `<li><button data-p="${s.id}">${esc(s.name)}</button><span class="n">${s.files} files</span></li>`)}</div>
+      <div class="card"><h3 class="miss">Missing links</h3>${rowsOf(missing, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}</span><span></span></li>`)}</div>`;
+    return;
+  }
+  const s = S.get(sel), fs = D.files.filter(f => f.s === sel).sort((a, b) => b.l - a.l);
+  const talks = D.files.filter(f => f.s !== sel && f.t[sel]).sort((a, b) => b.t[sel] - a.t[sel]).slice(0, 8);
+  const want = D.wanted.filter(w => !w.have && (w.a === sel || w.b === sel));
+  el.innerHTML = `<div class="card"><h2>${esc(s.name)}</h2><p>${esc(s.say)}. ${s.files} files, ${s.lines.toLocaleString()} lines.</p>${leaves.includes(s) ? '<p class="miss">Nothing in the sim reads this system.</p>' : ''}</div>
+    ${want.length ? `<div class="card"><h3 class="miss">Missing links</h3>${rowsOf(want, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}: ${esc(w.why)}</span><span></span></li>`)}</div>` : ''}
+    <div class="card"><h3>Reads</h3>${rowsOf(outE(sel).sort((a, b) => b.n - a.n), e => `<li><button data-p="${e.b}">${esc(S.get(e.b).name)}</button><span class="n">${e.n}</span></li>`)}</div>
+    <div class="card"><h3>Read by</h3>${rowsOf(inE(sel).sort((a, b) => b.n - a.n), e => `<li><button data-p="${e.a}">${esc(S.get(e.a).name)}</button><span class="n">${e.n}</span></li>`)}</div>
+    <div class="card"><h3>Talks about it without importing it</h3><p>Files elsewhere that use this system's words six or more times. Hidden couplings.</p>${rowsOf(talks, f => `<li><code>${esc(f.f)}</code><span class="n">${f.t[sel]}</span></li>`)}</div>
+    <div class="card"><h3>Its files</h3><div class="files">${rowsOf(fs, f => `<li><span><code>${esc(f.f)}</code>${f.u === 0 ? ' <span class="miss">unused</span>' : ''}${f.h ? `<br><span style="color:var(--mute);font-size:13px">${esc(f.h)}</span>` : ''}</span><span class="n">${f.l} lines</span></li>`)}</div></div>`;
+}
+$('#side').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pick(b.dataset.p); });
+function pick(id) { sel = id === sel ? null : id; drawMap(); side(); }
+
+// ---------- every file: a force layout on canvas
+const cv = $('#web'), tip = $('#tip'); let N = null, L = [], hidden = new Set(), hit = null, q = '';
+function layout(W, H) {
+  const idx = new Map(D.files.map((f, i) => [f.f, i]));
+  const sys = D.systems.map(s => s.id), cx = id => W * (0.12 + 0.76 * ((sys.indexOf(id) * 7) % sys.length) / (sys.length - 1)), cy = id => H * (0.9 - 0.8 * S.get(id).layer / 8);
+  N = D.files.map((f, i) => ({ f, x: cx(f.s) + Math.cos(i) * 30, y: cy(f.s) + Math.sin(i * 1.7) * 30, vx: 0, vy: 0, r: 2.5 + Math.min(7, Math.sqrt(f.l) / 9) }));
+  L = []; D.files.forEach((f, i) => f.i.forEach(t => { const j = idx.get(t); if (j != null) L.push([i, j]); }));
+  for (let it = 0; it < 260; it++) {
+    const k = 1 - it / 260;
+    for (let a = 0; a < N.length; a++) for (let b = a + 1; b < N.length; b++) { const A = N[a], B = N[b]; let dx = A.x - B.x, dy = A.y - B.y, d2 = dx * dx + dy * dy + 0.01; if (d2 > 9000) continue; const f = 260 / d2; A.vx += dx * f; A.vy += dy * f; B.vx -= dx * f; B.vy -= dy * f; }
+    for (const [a, b] of L) { const A = N[a], B = N[b], dx = B.x - A.x, dy = B.y - A.y, d = Math.hypot(dx, dy) + 0.01, f = (d - 40) * 0.012; A.vx += dx / d * f; A.vy += dy / d * f; B.vx -= dx / d * f; B.vy -= dy / d * f; }
+    for (const n of N) { n.vx += (cx(n.f.s) - n.x) * 0.006; n.vy += (cy(n.f.s) - n.y) * 0.006; n.x += n.vx * k; n.y += n.vy * k; n.vx *= 0.6; n.vy *= 0.6; n.x = Math.max(8, Math.min(W - 8, n.x)); n.y = Math.max(8, Math.min(H - 8, n.y)); }
+  }
+}
+function drawWeb() {
+  const W = cv.clientWidth, H = cv.clientHeight; if (!W || $('#v-web').hidden) return;
+  const dpr = devicePixelRatio || 1; cv.width = W * dpr; cv.height = H * dpr; const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  if (!N || N.W !== W || N.H !== H) { layout(W, H); N.W = W; N.H = H; }
+  const ink = getComputedStyle(document.body).color, show = n => !hidden.has(n.f.s), match = n => q && n.f.f.toLowerCase().includes(q);
+  g.lineWidth = 0.6;
+  for (const [a, b] of L) { const A = N[a], B = N[b]; if (!show(A) || !show(B)) continue; const lit = hit && (A === hit || B === hit);
+    g.strokeStyle = lit ? ink : A.f.s === B.f.s ? col(A.f.s, 0.22) : 'rgba(128,128,128,.16)'; g.lineWidth = lit ? 1.4 : 0.6; g.beginPath(); g.moveTo(A.x, A.y); g.lineTo(B.x, B.y); g.stroke(); }
+  for (const n of N) { if (!show(n)) continue; g.fillStyle = col(n.f.s, q && !match(n) ? 0.2 : 1); g.beginPath(); g.arc(n.x, n.y, n.r, 0, 7); g.fill();
+    if (n.f.u === 0 && n.f.s !== 'room') { g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--red') || 'red'; g.lineWidth = 1.5; g.stroke(); }
+    if (match(n) || n === hit) { g.fillStyle = ink; g.font = '600 13px Inter, sans-serif'; g.fillText(n.f.f.split('/').pop(), n.x + n.r + 4, n.y + 4); } }
+}
+$('#chips').innerHTML = D.systems.map(s => `<button class="chip" aria-pressed="true" data-s="${s.id}"><span style="background:${col(s.id)}"></span>${esc(s.name)}</button>`).join('');
+$('#chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; const s = b.dataset.s; hidden.has(s) ? hidden.delete(s) : hidden.add(s); b.setAttribute('aria-pressed', !hidden.has(s)); drawWeb(); });
+$('#q').addEventListener('input', e => { q = e.target.value.trim().toLowerCase(); drawWeb(); });
+function near(e) { const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top; let best = null, bd = 196; for (const n of N || []) { if (hidden.has(n.f.s)) continue; const d = (n.x - x) ** 2 + (n.y - y) ** 2; if (d < bd) { bd = d; best = n; } } return [best, x, y]; }
+cv.addEventListener('pointermove', e => { const [n, x, y] = near(e); if (n !== hit) { hit = n; drawWeb(); }
+  if (n) { const f = n.f; tip.style.display = 'block'; tip.textContent = `${f.f} · ${S.get(f.s).name} · ${f.l} lines · imports ${f.i.length}, imported by ${f.u}`; tip.style.left = Math.min(x + 12, cv.clientWidth - 300) + 'px'; tip.style.top = (y + 14) + 'px'; } else tip.style.display = 'none'; });
+cv.addEventListener('pointerleave', () => { hit = null; tip.style.display = 'none'; drawWeb(); });
+const webRO = new ResizeObserver(drawWeb); webRO.observe(cv);
+
+// ---------- matrix
+{
+  const ids = D.systems.map(s => s.id), E = new Map(D.edges.map(e => [e.a + '>' + e.b, e.n])), Wn = new Set(missing.map(w => w.a + '>' + w.b));
+  const max = Math.max(...D.edges.map(e => e.n));
+  $('#mx').innerHTML = `<table><thead><tr><th></th>${ids.map(b => `<th scope="col">${esc(S.get(b).name)}</th>`).join('')}</tr></thead><tbody>${ids.map(a => `<tr><th scope="row">${esc(S.get(a).name)}</th>${ids.map(b => {
+    const n = E.get(a + '>' + b), w = Wn.has(a + '>' + b);
+    return a === b ? '<td style="background:var(--soft)"></td>' : `<td class="${w ? 'w' : ''}" style="${n ? `background:color-mix(in srgb,var(--ink) ${Math.round(8 + 50 * Math.sqrt(n / max))}%,transparent);color:${n / max > 0.3 ? 'var(--panel)' : 'var(--ink)'}` : ''}">${n || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+}
+
+// ---------- gaps
+{
+  const hiddenC = []; for (const f of D.files) for (const [t, n] of Object.entries(f.t)) if (n >= 12 && !D.edges.some(e => e.a === f.s && e.b === t)) hiddenC.push([f, t, n]);
+  hiddenC.sort((a, b) => b[2] - a[2]);
+  const card = (t, p, body) => `<div class="card"><h3>${t}</h3><p>${p}</p>${body}</div>`;
+  $('#gp').innerHTML = [
+    card('<span class="miss">Links the direction needs</span>', 'From 34-direction.md. Each one is a block of work.', rowsOf(D.wanted, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}<br><span style="color:var(--mute);font-size:13px">${esc(w.why)}</span></span><span class="n ${w.have ? '' : 'miss'}">${w.have ? 'done' : 'missing'}</span></li>`)),
+    card('Systems no sim reads', 'Only the play layer uses them, so nothing in the town feels them. A leaf.', rowsOf(leaves, s => `<li><span>${esc(s.name)}</span><span class="n">read by ${inE(s.id).length}</span></li>`)),
+    card('Hidden couplings', 'A file that works with another system\'s ideas a lot without importing that system. Often a second copy of the same idea (two moneys, two bodies).', rowsOf(hiddenC.slice(0, 14), ([f, t, n]) => `<li><span><code>${esc(f.f)}</code> uses ${esc(S.get(t).name)}</span><span class="n">${n}</span></li>`)),
+    card('Files nothing imports', 'Built but not wired in. Room studio files and entry points left out.', rowsOf(orphans, f => `<li><code>${esc(f.f)}</code><span class="n">${f.l} lines</span></li>`)),
+  ].join('');
+}
+
+// ---------- views by hash
+function route() { const v = (location.hash || '#map').slice(1); const ok = ['map', 'web', 'matrix', 'gaps'].includes(v) ? v : 'map';
+  for (const a of document.querySelectorAll('nav a')) { if (a.dataset.v === ok) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); }
+  for (const s of document.querySelectorAll('.view')) s.hidden = s.id !== 'v-' + ok;
+  if (ok === 'map') drawMap(); if (ok === 'web') requestAnimationFrame(drawWeb); }
+addEventListener('hashchange', route);
+side(); route();
+}
+</script>
+</body>
+</html>
