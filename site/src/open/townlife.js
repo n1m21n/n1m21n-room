@@ -38,7 +38,7 @@ const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, 
 const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1 }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
@@ -125,8 +125,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const r = rng(childSeed(world, 'townlife' + k)), span = hi - lo; T.want = 0; T.made = 0;
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
-      const n = Math.max(1, Math.round(Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 * scale));
-      T.want += n;
+      const n0 = Math.max(1, Math.round(Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 * scale)), n = Math.round(n0 * trips());
+      T.base = (T.base || 0) + n0; T.want += n;
       for (let q = 0; q < n; q++) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind: R.kind === 'lane' || r.chance(TWOSHARE[R.kind]) ? r.pick(TWO) : r.pick(FOUR), fresh: fresh ? time + 1.5 : 0 });   // fresh: may appear in view only till then (the teleport's first moment)
     }
     // A2: the junctions in the window: traffic driving in stops at the painted stop line on red. One signal a junction,
@@ -305,8 +305,12 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       for (const T of live.values()) follow(T, hero.x, hero.z);
       // plan 22 R3: a road short of its traffic (cars that turned off, or the far end's) gets one at a seam he can't see,
       // driving in from there (never at a road's end: nothing comes out of a dead end)
+      // step 12 (31 T4.2): DENSITY is the road at 11:00 on a weekday; the cars on it now are that, times the town's trips
+      // under way now over its trips at that hour (day.js tripsUnderway): cars come in, or leave, only at a hidden seam
+      const tw = trips();
       for (const T of live.values()) {
         if (T.short || !CARS[T.R.kind]) continue;
+        T.want = Math.round(T.base * tw);
         const have = T.cars.length + queue.filter(q => q.T === T).length + turning.filter(t => t.T2 === T).length; if (have >= T.want) continue;
         const L = lanesOf(T.R), dir = tr.chance(0.5) ? 1 : -1, li = tr.int(0, L.length - 1), x = dir > 0 ? T.lo + 1 : T.hi - 1;
         if (dir > 0 ? T.lo <= 0.5 : T.hi >= T.R.total - 0.5) continue;
@@ -421,6 +425,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
           if (wrapped) {                                                         // through the window's seam: only where he can't see either side
             const a = at(T.R, c.px), b = at(T.R, c.x), da = Math.hypot(a.x - hero.x, a.z - hero.z), db = Math.hypot(b.x - hero.x, b.z - hero.z);
             if (da < SEEN || db < SEEN) { if (da < SEEN) stats.seamNear++; stats.seam++; drop(c); T.cars.splice(T.cars.indexOf(c), 1); }
+            else if (T.cars.length > T.want) { stats.left = (stats.left || 0) + 1; drop(c); T.cars.splice(T.cars.indexOf(c), 1); }   // fewer trips now: it leaves unseen
             c.next = undefined; continue;
           }
           if (c.next === undefined || stale(T, c.next)) c.next = planNext(T, c);   // plan 30 step 0: the move is chosen ahead, once
@@ -483,7 +488,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     farClock += dt;
     if (farClock > 0.25) {
       farClock = 0; const t0 = performance.now(), ks = roadsNear(town.index, town.ci(hero.x), town.cj(hero.z), Math.ceil(260 / (town.PX || 120)));
-      const f = far.fill(roads, ks, hero.x, hero.z, time, (k, s, d, isCar) => { const T = live.get(k); return isCar && T && !T.short && s >= T.lo && s <= T.hi; }, world);
+      const f = far.fill(roads, ks, hero.x, hero.z, time, (k, s, d, isCar) => { const T = live.get(k); return isCar && T && !T.short && s >= T.lo && s <= T.hi; }, world, trips());
       stats.farWalkers = f.walkers; stats.farCars = f.cars; tm('far', t0);
     }
   }

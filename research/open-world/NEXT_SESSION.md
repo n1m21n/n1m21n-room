@@ -145,3 +145,20 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
     for a casual friend, 90 h for a friend), or (b) satiation in L3 (Baumeister & Leary 1995: a few close bonds meet
     the need). Both change plan 31's laws, and (a) also needs more co-presence than a 249-adult sample gives. Not done;
     flagged for the owner.
+  - Safety, civic, culture and transit cover: nothing an agent does reads them (no want, no trip, no cost), so no
+    agent needs those places. They stay in the townplan FACILITIES table until one does (step 13).
+- Step 12, cars from trips (31 T4.2). `day.js tripsUnderway(T, day, hour)` gives person-hours of travel legs (to
+  and from work, school, college, shop, clinic, errands, outings) in the hour round `hour`, cached per quarter hour.
+  roadspec DENSITY is now the count at a weekday 11:00. townlife opens each road at DENSITY × trips now / trips at
+  11:00 (the median of the week's seven days at 11, open/main.js tripsNow). Each tick sets T.want from the same share.
+  Cars come in, or leave when there are too many, only at a seam he cannot see. The far crowd's cars scale by the
+  same share.
+  - Game seed: no cars from 1-4 h (no trips), 2.0× the 11:00 count at 8:30 (to work 20, to school 14), a second
+    peak about 1.4× at 14:30, and empty by 21:30. Test `node tests/traffic-trips.mjs`, picture
+    build-cache/review/plan32/traffic-trips-n1m21n.png.
+  - The lab traffic and light cases build townlife without `trips`, so the share is 1 and they run as before (not
+    rerun). Walkers still use DENSITY at every hour: who is out walking (sitting out, walks, play) is the crowd
+    (crowdAt), not trips. Making street walkers follow crowdAt is left.
+  - Allowlist: the DENSITY row is now "which roads the trips take (the split by road kind)". Trips have no route
+    yet, so that split stays in the backlog.
+  - Next: step 13, norms and buildings (townplan FACILITIES, kit TARGET_POP and LAND from agents).

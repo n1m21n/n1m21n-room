@@ -135,9 +135,10 @@ export const ALLOW = {
   // ---- behaviour: the backlog. Each names the need that replaces it, the sim and the plan 30 step
   'open/townlife.js#turnTo:dice': M('from a one-lane road, which lane of the wider road the driver lands in'),
   'open/townlife.js#update:dice': B('getting places: a car appears when someone leaves for a want', 'day.js trips + felt congestion', 3),
-  'open/townlife.js#open': B('getting places: cars on a road at load are the trips under way', 'day.js trips', 3),
+  'open/townlife.js#open': B('getting places: car or scooter for a trip is the household\'s own vehicle', 'town.js households', 4),
   'open/townlife.js#TWOSHARE': B('getting places: who owns a scooter or a car comes from income', 'town.js households + econ', 4),
-  'world/roadspec.js#DENSITY': B('getting places: how many on a road is who is travelling now, felt as delay and stress', 'day.js trips + mind_lite stress', 3),
+  // step 12: the count by hour now follows day.js tripsUnderway (DENSITY is the weekday 11:00 point); left: the split by road kind
+  'world/roadspec.js#DENSITY': B('getting places: which roads the trips take (the split by road kind), felt as delay and stress', 'routes.js trip legs + mind_lite stress', 3),
   'world/roadspec.js': S('lines and surfaces (IRC:35 markings)'),
   'open/main.js#makeTraffic': B('getting places: vehicles come from households that own them', 'town.js households', 4),
   'open/towngen.js#parked': B('parked cars are the cars of people at home or visiting', 'occupancy from agents', 5),

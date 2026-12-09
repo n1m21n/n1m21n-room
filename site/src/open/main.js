@@ -44,7 +44,7 @@ import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
-import { crowdAt, streetPeople, lookOf } from '../social/day.js';
+import { crowdAt, streetPeople, lookOf, tripsUnderway } from '../social/day.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { sample as clipAt, clipDur } from './clips.js';
@@ -379,7 +379,10 @@ function bakeParked(c) {
   c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
 // the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+// step 12 (31 T4.2): the town's trips under way now over a weekday's at 11:00 (the hour roadspec DENSITY was set from):
+// the median of this week's seven days at 11, so five workdays outvote the rest days
+const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderway(TOWN, day - (day % 7) + k, 11)).sort((a, b) => a - b)[3]; return ref > 0 ? tripsUnderway(TOWN, day, hour) / ref : 1; };
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },

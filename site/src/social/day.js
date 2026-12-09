@@ -143,6 +143,20 @@ export function crowdAt(T, day, hour, o = {}) {
   }
   return out;
 }
+// step 12 (31 T4.2): the trips under way, the legs that take someone from one place to another (not those who stay out:
+// sitting, selling, buying, walks and play). Person-hours of travel in the hour round \`hour\`; cached per day and quarter
+export const TRAVEL = new Set(['to work', 'from work', 'to school', 'from school', 'to college', 'from college', 'to the shop', 'home',
+  'to the night shift', 'errand', 'to the shops', 'setting out', 'coming home', 'to the clinic', 'home from the clinic']);
+export function tripsUnderway(T, day, hour, o = {}) {
+  const k = `${day}/${Math.round(hour * 4)}`; T._trips ??= new Map(); if (T._trips.has(k)) return T._trips.get(k);
+  if (T._trips.size > 400) T._trips.clear();
+  let n = 0; const a = hour - 0.5, b = hour + 0.5;
+  for (const p of T.people) {
+    if (p.died != null || p.left != null || ageOf(T, p) < 3) continue;
+    for (const s of dayOf(T, p, day, o)) if (s.where === 'street' && TRAVEL.has(s.act)) n += Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0));
+  }
+  T._trips.set(k, n); return n;
+}
 // the townspeople on one street now: those whose street leg is on it, then a seeded share of the rest (they cross
 // town), so every street of the core sees the town in proportion to how many are out
 const STAYS = new Set(['sitting out', 'selling', 'buying']);
