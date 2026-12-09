@@ -14,3 +14,7 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
 
 ## Progress on START_HERE's order
 - Step 1 (tidy): done.
+- Step 2 (light@4): not fixed; reason written down as bug B14 in board.mjs. Short form: the plain-names rename re-rolled
+  the lot draw (lot seeds hash the road kind), so junction 4's traffic is a new draw, not broken code. On it an opposed
+  turner can't find a gap that shared space accepts and holds a one-lane approach. Two fixes tried and reverted (they
+  traded junction 4 for junctions 1 and 2). Next time: make the light cases run over several draws before any fix.
