@@ -13,6 +13,7 @@
 //
 // The calendar is the econ calendar (social/day.js): weekday = day % 7, 0 Monday .. 6 Sunday. Eras run 1966 to today:
 // an era rule applies while year <= its `to`.
+import { rainOn } from './sky.js';
 import { simMinOf, clockOf, festivalOn, holidayOn, vacationOn, nthSaturday, sunrise, sunset, monsoon, typeOf, idOf,
   eventsOn, eventKindsOf, schoolSpans, SCHOOL, nextEvent } from './events.js';
 export { simMinOf, clockOf, nextEvent };
@@ -160,7 +161,10 @@ function specOf(p, year, band) {
 
 export function spansOn(f, year, doy, o = {}) {
   const type = typeOf(f), p = P[type]; if (!p) throw new Error(`hours: unknown type "${type}"`);
-  const events = eventsOn(f, year, doy, o), hol = holidayOn(year, doy, o.T);
+  // 34 W17 (municipal -> nature): an open-air place's match or market day is rained off on a downpour day of the town's
+  // one sky (sky.js); a roofed one goes on
+  const off = !p.roofed && o.T && rainOn(o.T.seed, year, doy) >= RAINED_OFF;
+  const events = eventsOn(f, year, doy, o).filter(e => !off || e.kind === 'fire alarm'), hol = holidayOn(year, doy, o.T);
   const ctx = { year, doy, wd: doy % 7, holiday: p.holiday === 'shut' ? hol : null, events, band: typeof f === 'object' ? f.band ?? 9 : 9, faith: faithOf(f) };
   const s = specOf(p, year, ctx.band), parts = {};
   if (s.parts) for (const [k, q] of Object.entries(s.parts)) parts[k] = specSpans({ ...q, holiday: q.holiday ?? (p.holiday === 'shut' ? 'shut' : undefined) }, type, { ...ctx, holiday: q.holiday === 'shut' || p.holiday === 'shut' ? hol : null });
@@ -169,6 +173,7 @@ export function spansOn(f, year, doy, o = {}) {
   const spans = merge(pub), held = events.filter(e => e.kind !== 'rush' || spans.some(([a, b]) => e.t0 >= a && e.t1 <= b));
   return { spans, parts, events: held, holiday: hol };
 }
+export const RAINED_OFF = 0.8;   // sky.js rain 0.8 and up: the heaviest days of the town's sky
 const merge = sp => { const a = [...sp].sort((x, y) => x[0] - y[0]), out = []; for (const s of a) { const l = out.at(-1); if (l && s[0] <= l[1]) l[1] = Math.max(l[1], s[1]); else out.push([...s]); } return out; };
 const inSp = (sp, h) => sp.some(([a, b]) => h >= a && h < b);
 

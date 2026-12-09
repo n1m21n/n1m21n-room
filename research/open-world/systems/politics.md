@@ -14,6 +14,9 @@ Files: `social/econ/politics.js` (the 60-year history: grievance, legitimacy, co
 | politics → mind | legitimacy from how often people were short (census money want) | built 2026-12-09 |
 | play → politics | at a ward-kept place he reads its board: the rate a head, what came in, what is owed (main.js rateNotice) | built 2026-12-09 |
 | municipal → politics | public places run on what was collected; a shortfall shuts them that share of days (upkeep.js keptOn, gate tests/council.mjs) | built 2026-12-09 |
+| politics → media | the ward that paid under 90% of its rate goes in the paper (council.js setFunded, paper.js) | built 2026-12-09 |
+| money → politics | a household's year needs its ward rate plus last year's arrears (purse.js, council.js rateDue, owesRate) | built 2026-12-09 |
+| markets → politics (real) | founding now weighs the council's actual added rate per head (found.js addedRate) | built 2026-12-09 |
 | media → politics | the paper prints the rate and the council's year | open |
 | politics → physics, nature, animals, space, buildings, body | roads, drains, strays, zoning, the council office itself | open |
 

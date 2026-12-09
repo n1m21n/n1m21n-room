@@ -10,15 +10,15 @@ import { BANDS } from '../contact.js';
 
 export const JOLT = { frightHalfMin: 30, hurtDays: 10 };
 // the contact bands in order (contact.js): brush 0 is felt by nobody, crash 3 the worst
-const LEVEL = Object.fromEntries(BANDS.map(([b], i) => [b, i]));
+const level = b => Math.max(0, BANDS.findIndex(([x]) => x === b));   // read on use: contact.js may still be loading
 const DAY_MIN = 1440;
 
 export function strike(T, pid, band, at) {
-  const k = LEVEL[band] || 0; if (pid == null || !k) return null;
+  const k = level(band); if (pid == null || !k) return null;
   const J = (T._jolt ||= new Map()), was = joltOf(T, pid, at);
   // a harder blow than the one still felt replaces it; a lighter one adds to the fright only
   const fear = Math.min(1, (was?.fear || 0) + k / 3), hurt = Math.max(was?.hurt || 0, k >= 2 ? (k - 1) / 2 : 0);
-  const j = { fear, hurt, band: !was || k >= LEVEL[was.band] ? band : was.band, at };
+  const j = { fear, hurt, band: !was || k >= level(was.band) ? band : was.band, at };
   J.set(pid, j); return j;
 }
 export function joltOf(T, pid, at) {

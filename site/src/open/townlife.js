@@ -386,7 +386,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         c.pts = c.m.userData.pts = made; c.crankG = c.m.getObjectByName('crank') || null; c.crank = (q.seed % 628) / 100; }
       else if (!two && made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
       { const pr = rng(q.seed ^ 0x5bd1e995), who = { traits: { A: pr.range(0, 1), C: pr.range(0, 1) }, mood: { arousal: pr.range(0, 1), stress: pr.range(0, 1), valence: pr.range(0, 1) } };   // plan 28: the driver's mind sets the driving
-        const K = driveKnobs(c.d, who, { late: pr.range(0, 1) }); c.d = K.d; c.push = K.push; c.honkS = K.honk; c.passS = K.pass; c.id = 'v' + (vid++); }
+        const K = driveKnobs(c.d, who, { late: pr.range(0, 1) }); c.d = K.d; c.push = K.push; c.margin = K.margin; c.honkS = K.honk; c.passS = K.pass; c.id = 'v' + (vid++); }
       c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
       if (two || c.rider) poseRider(c);
     }
@@ -630,7 +630,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         // keeps them apart there, so the plan claims no way through it (else that one's turn finds its follower in its way)
         for (const o of T.cars) { if (o === c || o.lane !== c.lane || Math.abs(lat - o.lat - (o.pass || 0)) >= ((c.wid || 1.8) + (o.wid || 1.8)) / 2 + 2 * MARGIN) continue;
           const g = (o.x - c.x) * dir - (o.len + c.len) / 2; if (g > -0.5) lim = Math.min(lim, Math.max(0, g)); }   // the far side is full: he stands at the box's edge
-        out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, group: `${k}|${c.lane}`, yields: da < 40,
+        out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, margin: c.margin, group: `${k}|${c.lane}`, yields: da < 40,
           at: d => {
             if (d >= da && da < lim) { const u = (d - da) / mv.cv.L;
               if (u <= 1) { const P = mv.cv.P, [x, z] = bez(P, u), [xa, za] = bez(P, Math.min(1, u + 0.02)), [xb, zb] = bez(P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // at its turn, not yet in: the way across is reserved against it
@@ -638,7 +638,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
             const held = d >= lim, x = c.x + dir * Math.min(d, lim), p = wpos(T, x, lat); return { x: p.x, z: p.z, h: Math.atan2(p.tx * dir, p.tz * dir), box: !held && inJ(x), ln: true }; } }); }
     }
     for (const t of turning) { const c = t.c; if (!c.m) continue;
-      out.push({ id: c.id, v: c.v, want: Math.min(6, c.d.v0 * 0.55), acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0,
+      out.push({ id: c.id, v: c.v, want: Math.min(6, c.d.v0 * 0.55), acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, margin: c.margin,
         group: undefined,                                                     // (14c) a lane holds bodies side by side: one turning out claims against all of them; the lane behind still stops for it ('leaving')
         at: d => { const u = t.u + d / t.L;
           if (u <= 1) { const [x, z] = bez(t.P, u), [xa, za] = bez(t.P, Math.min(1, u + 0.02)), [xb, zb] = bez(t.P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // just set off (u 0): still at the line, so two let go at once are ordered with the way reserved

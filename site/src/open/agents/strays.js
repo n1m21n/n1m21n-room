@@ -8,22 +8,34 @@
 // heat or the rain (world/sky.js rainOn, the sun's height between sunrise and sunset). Out at the food they eat; in the
 // shade or out of the rain they rest. There is food only while the grocer is open and throwing scraps out (its own
 // hours, world/hours.js). Nothing says when dogs feed: the morning and evening at the shop and the midday sleep are theirs.
+// 34 W12: how many a site feeds also follows what the homes round it throw out (a home short of its year's need has no
+// scraps to spare: purse.js) and whether the ward's rate pays for catching and neutering (council.js fundedShare: the
+// unfunded share of the year lets the count grow back, up to double). A dog that is run into takes the knock on the
+// people's scale for a body its size (contact.js) and the same fright law as a person (jolt.js), and runs off.
 //   strays(T)                    -> [{ id, x, z, site, ward }]   the town's dogs, each with the food site it keeps to
+//   scare(T, dog, speed, at)     a knock at that closing speed (m/s); dogFear(T, dog, at) -> 0..1
 //   strayAt(T, dog, doy, hour)   -> { x, z, act: 'eat' | 'rest' | 'shelter', hunger }
 import { cost } from './laws.js';
 import { rainOn } from '../../world/sky.js';
 import { sunrise, sunset, Y0 } from '../../world/events.js';
 import { SELL } from './found.js';
 import { spansOn } from '../../world/hours.js';
+import { strike, joltOf } from './jolt.js';
+import { bandPeople, massOf } from '../contact.js';
+import { fundedShare } from './council.js';
+import { purse, gap } from './purse.js';
 
-export const STRAY = { people: 20 };
+export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about 15-20 kg
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
 
 export function strays(T) {
   const W = T._plan; if (!W) return [];
   if (W.strays?.year === T.year) return W.strays.list;
   const lots = W.plan.lots, sites = lots.filter(L => L.founded && L.use === SELL.use && L.era <= T.year);
-  const fed = new Float64Array(sites.length);
+  const fed = new Float64Array(sites.length), spare = new Map();
+  // the share of each ward's homes with scraps to spare (not short of the year's need)
+  for (const [id, H] of W.E?.H || []) { const h = T.hh.get(id), p = H.lot && h && purse(T, h); if (!p) continue; const s = spare.get(H.lot.ward) || [0, 0]; s[0]++; if (gap(p.have, p.need) <= 0) s[1]++; spare.set(H.lot.ward, s); }
+  const spareOf = w => { const s = spare.get(w); return s && s[0] ? s[1] / s[0] : 1; };
   if (sites.length) for (const L of lots) {
     if (!(L.people > 0) || L.era > T.year) continue;
     let b = 0, bd = Infinity; sites.forEach((s, i) => { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = i; } });
@@ -32,7 +44,7 @@ export function strays(T) {
   const list = [];
   sites.forEach((s, i) => {
     // whole dogs: the fraction left over is a dog on the lot's own draw, so the town's count stays people / STRAY.people
-    const want = fed[i] / STRAY.people, n = Math.floor(want) + (hash(s.x, s.z, T.year) < want % 1 ? 1 : 0);
+    const want = fed[i] / STRAY.people * (0.5 + 0.5 * spareOf(s.ward)) * (2 - fundedShare(T, s.ward)), n = Math.floor(want) + (hash(s.x, s.z, T.year) < want % 1 ? 1 : 0);
     for (let k = 0; k < n; k++) {
       const a = 2 * Math.PI * hash(s.x, s.z, k, 1), r = 2 + 4 * hash(s.x, s.z, k, 2);   // where it lies up: round the site's front
       list.push({ id: list.length, site: s, ward: s.ward, x: s.x + r * Math.cos(a), z: s.z + r * Math.sin(a) });
@@ -60,3 +72,7 @@ export function strayAt(T, dog, doy, hour) {
   const s = dog.site, at = act === 'eat' ? { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 } : { x: dog.x, z: dog.z };
   return { ...at, act, hunger: Math.min(1, since / 24) };
 }
+
+// the knock lands as a person's would, scaled by how much lighter a dog is than a person (contact.js massOf)
+export const scare = (T, dog, speed, at) => strike(T, 'dog' + dog.id, bandPeople(speed * Math.sqrt(massOf('person') / massOf('dog'))), at);
+export const dogFear = (T, dog, at) => joltOf(T, 'dog' + dog.id, at)?.fear || 0;

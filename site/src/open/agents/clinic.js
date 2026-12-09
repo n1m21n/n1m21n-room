@@ -40,9 +40,10 @@ const walkCost = h => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(BOD
 // the ward's clinics) times the illnesses each has a year (the ward's disease over the mean illness) times the share of
 // the ill who come. That share is the patients' answer to the fee, so the two sides settle together (L5): the year is
 // run at a fee, the share who came sets the next fee, until the fee stops moving
-const CLINIC = KINDS.find(k => k.use === 'clinic');
+let CLINIC;   // read on first use: found.js may still be loading (it imports paper.js, which reads this file)
 export const SETTLE = { rounds: 8, tol: 0.01 };                         // tool: a fixed-point search, not behaviour
 export function townSick(T) {
+  CLINIC ||= KINDS.find(k => k.use === 'clinic');
   if (!isPlan(T)) return null;
   if (T._sick?.year === T.year) return T._sick;
   let u = 1, S = null;

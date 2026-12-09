@@ -19,6 +19,7 @@ import { foundOn, unfound } from '../../world/townplan.js';
 import { KEEP } from './upkeep.js';
 import { purse, gap, FOOD_SHARE } from './purse.js';
 import { notice } from './paper.js';
+import { addedRate } from './council.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -114,7 +115,9 @@ function foundHealth(E, T, plan) {
     const own = purses.filter(p => p.lot.ward === w.ward), who = own.length ? own : purses, n = who.reduce((s, p) => s + p.n, 0);
     let best = null;
     for (const k of KINDS) {
-      const perHead = yearlyPrice(k) / w.pop;
+      // 34 W18 (markets -> politics): a place on the rate costs each head what the council would add to the ward's rate
+      // for it (council.js, the ward's people on its lots); the clinic is paid at the door, so it is the price over the ward
+      const perHead = KEEP.has(k.use) ? addedRate(T, w.ward, yearlyPrice(k)) : yearlyPrice(k) / w.pop;
       const pay = who.reduce((s, p) => s + p.n * (cost(gap(p.have - perHead * p.n, p.need)) - cost(gap(p.have, p.need))), 0);
       const value = k.relief(w) * n - pay;
       if (value > 0 && (!best || value > best.value)) best = { k, value };

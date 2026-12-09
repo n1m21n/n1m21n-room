@@ -12,7 +12,10 @@ Files: `physics.js` (room pose checks), `open/contact.js`, `collide.js`, `knock.
 | mind → physics | a fright from a blow, half gone in 30 sim minutes; it sets their thought (alarm, uneasy) (jolt.js) | built 2026-12-09 |
 | body → physics (gait) | a bruise walks like being worn out, over ~10 days | built 2026-12-09 |
 | shared → physics | the person says so first when spoken to (main.js talkNear) | built 2026-12-09 |
-| nature → physics | wet ground: less grip, longer stops | open |
+| nature → physics | wet ground: 0.6 of dry grip, 0.5 in standing water; bodies and knocked bins slide further (contact.js gripFor) | built 2026-12-09 |
+| physics → animals | a town dog weighs 18 kg in a knock (contact.js massOf, strays.js) | built 2026-12-09 |
+| mind → physics (reaction) | a knock felt: shrug, complain, shout or shaken, by agreeableness and neuroticism (temper.js takeContact) | built 2026-12-09 |
+| animals → physics | a dog run into takes the knock on the people's scale for its weight and runs off (strays.js scare) | built 2026-12-09 |
 | animals, society, markets, money, politics, municipal, media, space | a knocked stall spills stock, the car owner pays, the council fixes the bollard, the paper reports a crash, people avoid a dangerous corner | open |
 
 ## Pillars

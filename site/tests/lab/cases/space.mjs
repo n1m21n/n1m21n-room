@@ -47,7 +47,7 @@ function run(seed, SECS = 180, DT = 1 / 20) {
       cars.push({ id: 'c' + id++, R, d: 0, v: K.d.v0 * 0.6, K, wait: 0, still: 0, born: t });
     }
     const G = cars.map(c => ({ c, g: leg(c) }));
-    const room = space.tick(cars.map(c => ({ id: c.id, x: 0, z: 0, v: c.v, want: c.K.d.v0, acc: c.K.d.a, hl: LEN / 2, hw: WID / 2, at: d => c.R.at(c.d + d), group: G.find(g => g.c === c).g, push: c.K.push })), DT);
+    const room = space.tick(cars.map(c => ({ id: c.id, x: 0, z: 0, v: c.v, want: c.K.d.v0, acc: c.K.d.a, hl: LEN / 2, hw: WID / 2, at: d => c.R.at(c.d + d), group: G.find(g => g.c === c).g, push: c.K.push, margin: c.K.margin })), DT);
     for (const c of cars) {
       const g = leg(c); let gap = 1e9, dv = 0;
       for (const o of cars) {                                         // the car ahead on the same leg: plain IDM

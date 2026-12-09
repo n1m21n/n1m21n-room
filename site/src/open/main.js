@@ -15,7 +15,7 @@ import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
-import { massOf, band as bandOf, bandPeople, impulse1D } from './contact.js';
+import { massOf, band as bandOf, bandPeople, impulse1D, gripFor } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
@@ -41,12 +41,14 @@ import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
 import { wardRates, fundedShare } from './agents/council.js';
 import { keepOf, keptOn } from './agents/upkeep.js';
-import { strays, strayAt } from './agents/strays.js';
+import { strays, strayAt, scare, dogFear } from './agents/strays.js';
+import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
 import { edition } from './agents/paper.js';
 import { board } from '../world/signs.js';
-import { strike, joltOf, joltLine } from './agents/jolt.js';
+import { strike, joltOf } from './agents/jolt.js';
+import { knockLine } from './agents/temper.js';
 const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
@@ -665,7 +667,7 @@ function showInsides() {
 }
 const S3 = makeSolids();                               // every solid part near him as a turned box (solids3d.js)
 // plan 25 C4: bins and parked two-wheelers a car knocks over (knock.js): they fall clear of the boxes, onto the boxes' tops
-const KN = makeKnock({ scene, S3, bake,
+const KN = makeKnock({ scene, S3, bake, grip: () => gripFor(WET.v),
   floorAt: (x, z, from) => { const base = groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3); return h && h.n[1] >= 0.7 ? Math.max(base, h.y) : base; },
   makeTwo: v => makeTwo(v),
   onKnock: (c, it, b, close, m1, m2, a1, a2) => { if (it.type === 'two') bakeParked(c); contactLog.push({ t: performance.now(), band: bandOf(close), close, m1, m2, v1: close, v2: 0, a1, a2, kind: it.kind, prop: it.id, chain: true }); if (contactLog.length > 50) contactLog.shift(); },
@@ -724,6 +726,7 @@ function hurtRide(L0, nx, nz, close, o) {
 const _fo = new THREE.Vector3(), _p3 = { x: 0, y: 0, z: 0 };
 const groundPose = makeGroundPose(THREE, (x, z, from) => KN.floorAt(x, z, from), RIDE_CLEAR);   // plan 25 C7: wheels on kerbs and pavements too
 const FALLKIT = {
+  grip: () => gripFor(WET.v),                                                     // 34 W14: a body slides further on a wet road
   floorAt: (x, z, from) => KN.floorAt(x, z, from),
   wall: (x, z, y, r, out, y1) => { _fo.set(x, 0, z); let hit = collide(_fo, r, solidsNear(x, z)); out.x = _fo.x - x; out.z = _fo.z - z;
     if (S3.pushFlat(_fo.x, _fo.z, y1 == null ? y + 0.3 : y, y1 ?? y + 1.4, r, _push)) { out.x += _push.x; out.z += _push.z; hit = true; } return hit; },
@@ -857,7 +860,7 @@ function talkNear() {
     n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; bc = c; } }
   if (!best) return;
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
-  const jl = !again && joltLine(joltOf(TOWN, best.pid, nowMin()));             // 34 W5: a blow they still feel comes first
+  const jl = !again && knockLine(p.traits, joltOf(TOWN, best.pid, nowMin()));  // 34 W5/W10: a blow they still feel comes first, taken by temper
   if (jl) { bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, H.pos.z, H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
@@ -2039,8 +2042,10 @@ function personInfo(pid) {
     thoughts.set(pid, th); if (thoughts.size > 64) thoughts.delete(thoughts.keys().next().value);
   }
   const thought = th?.text || null;
-  const worry = concernsOf(TOWN, q)[0] || null;                                    // 34 W9: the first of their concerns
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, worry, emotion, thought, col: FACE[pid % FACE.length] };
+  const worry = concernsOf(TOWN, q)[0] || null;
+  const pu = h && purse(TOWN, h), g = pu ? gap(pu.have, pu.need) : 0;                 // 34 W12: what the home has against its year's need
+  const means = pu ? (g > 0 ? `short ${Math.round(g * 100)}% of the year's need` : pu.have > 1.5 * pu.need ? 'comfortable' : 'gets by') : null;                                    // 34 W9: the first of their concerns
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, worry, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -2135,7 +2140,7 @@ function rateNotice() {
 // 34 W6 (animals): the town's free-roaming dogs within sight (agents/strays.js). Each is where its own hour put it: about
 // its grocer while there is food, lying up in the shade, curled up out of the rain. Its body: a low box dog, coat from
 // its id; standing while out at the food, lying down otherwise. Moves to its spot at a dog's trot.
-const DOGS = new Map(), DOG = { sight: 60, trot: 2.5 };
+const DOGS = new Map(), DOG = { sight: 60, trot: 2.5, run: 8, touch: 0.7, clear: 8 };
 const DOG_COATS = ['#B08A5A', '#8A6A44', '#3A332C', '#D8C4A0', '#6E5B48'];
 function makeDog(id) {
   const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: DOG_COATS[id % DOG_COATS.length] });
@@ -2185,7 +2190,7 @@ function paperBoards() {
     if (b && b.day !== day) { dropBoard(b.m); b = null; }
     if (!b) {
       const lines = edition(TOWN, day); if (!lines.length) continue;
-      const m = board(lines, { look: 'state', w: 0.7, h: 0.9, px: 320 });
+      const m = board(lines, { look: 'state', w: 0.7, h: 0.18 * lines.length, px: 80 * lines.length });
       const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
       const x = L.x - nx * out + Math.cos(L.a) * 1.5, z = L.z - nz * out + Math.sin(L.a) * 1.5;
       m.position.set(x, groundAt(WORLD, x, z) + 1.2, z); m.rotation.y = Math.atan2(-nx, -nz);
@@ -2204,7 +2209,14 @@ function strayDogs() {
     now.add(d.id); let q = DOGS.get(d.id);
     if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); q.x = d.x; q.z = d.z; }
     if (q.hq !== hq || q.day !== day) { q.hq = hq; q.day = day; q.at = strayAt(TOWN, d, day % 365, hour); poseDog(q, q.at.act); }
-    const dx = q.at.x - q.x, dz = q.at.z - q.z, dd = Math.hypot(dx, dz), step = Math.min(dd, DOG.trot * dt);
+    // run into: the knock at his speed, then it keeps clear of him while the fright lasts (agents/strays.js scare)
+    const hx = q.x - H.pos.x, hz = q.z - H.pos.z, hd = Math.hypot(hx, hz) || 1;
+    if (hd < DOG.touch && !(q.hitT > t - 1000)) { q.hitT = t; scare(TOWN, d, Math.abs(H.speed || 0), nowMin()); }
+    const fear = dogFear(TOWN, d, nowMin()), flee = fear > 0.15 && hd < DOG.clear;
+    const tx = flee ? H.pos.x + hx / hd * DOG.clear : q.at.x, tz = flee ? H.pos.z + hz / hd * DOG.clear : q.at.z;
+    if (flee) poseDog(q, 'eat');                                                 // up on its legs to run
+    else if (q.fled) poseDog(q, q.at.act); q.fled = flee;
+    const dx = tx - q.x, dz = tz - q.z, dd = Math.hypot(dx, dz), step = Math.min(dd, (flee ? DOG.run : DOG.trot) * dt);
     if (dd > 1e-3) { q.x += dx / dd * step; q.z += dz / dd * step; q.g.rotation.y = Math.atan2(dx, dz); }
     q.g.position.set(q.x, groundAt(WORLD, q.x, q.z), q.z);
   }

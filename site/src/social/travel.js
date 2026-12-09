@@ -13,6 +13,17 @@ import { MODES, MODELS, VOT, WORK_DAYS, JOB_KM, FOIR, ACTIVE_W } from './kit.js'
 import { workplaceOf, walkHours, homeOf, isPlan, WALK } from '../open/agents/reach.js';
 import { archetypeOf } from './profile.js';
 import { DAY } from './day.js';
+import { rainOn } from '../world/sky.js';
+
+// 34 W16 (space -> nature): a trip on foot or by cycle in the rain is felt the worse (weather is the most consistent
+// pull on walking and cycling in the travel literature: Bocker, Dijst and Prillwitz 2013, Transport Reviews). The year's
+// wet days (sky.js, the town's one sky) weigh the active part of a trip by RAIN_FELT more on those days.
+export const RAIN_FELT = 1;
+export function wetShare(T) {
+  if (T._wet?.year === T.year) return T._wet.s;
+  let n = 0; for (let d = 0; d < 365; d++) if (rainOn(T.seed, T.year, d)) n++;
+  T._wet = { year: T.year, s: n / 365 }; return T._wet.s;
+}
 
 const WALK_KMH = WALK * 3.6;
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
@@ -35,17 +46,17 @@ const hoursBy = (mode, km) => mode === 'walk' ? km / WALK_KMH : km / MODES[mode]
 export function commuteOf(T, p) { const km = jobKm(T, p); return km ? hoursBy(p.mode || 'walk', km) : 0; }
 
 // the hours a trip feels like: walking, cycling and waiting weigh ACTIVE_W times riding
-const feltBy = (mode, km) => mode === 'walk' || mode === 'cycle' ? ACTIVE_W * hoursBy(mode, km)
-  : km / MODES[mode].kmh + ACTIVE_W * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH);
+const feltBy = (mode, km, wet = 0) => { const a = ACTIVE_W * (1 + RAIN_FELT * wet);
+  return mode === 'walk' || mode === 'cycle' ? a * hoursBy(mode, km) : km / MODES[mode].kmh + a * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH); };
 // a year of going to work by `mode`, in tha: the felt hours at what their time is worth, fares or fuel, and the
 // vehicle's yearly instalment (its price over its life)
-function yearCost(mode, km, wageH, price = 0) {
+function yearCost(mode, km, wageH, price = 0, wet = 0) {
   const trips = 2 * WORK_DAYS, m = MODES[mode] || {};
-  return feltBy(mode, km) * trips * wageH * VOT + km * trips * (m.perKm || 0) + (price ? price / m.life : 0);
+  return feltBy(mode, km, wet) * trips * wageH * VOT + km * trips * (m.perKm || 0) + (price ? price / m.life : 0);
 }
 
 export function travelYear(T, pay) {
-  T.nextVeh ??= 0;
+  T.nextVeh ??= 0; const wet = wetShare(T);
   for (const h of T.hh.values()) {
     h.fleet = (h.fleet || []).filter(v => T.year - v.bought < MODES[v.mode].life);       // worn out: gone
     const ms = [...h.members].map(id => T.people[id]).filter(p => p.died == null && p.left == null);
@@ -57,14 +68,14 @@ export function travelYear(T, pay) {
     for (const p of ws) {
       const km = jobKm(T, p); if (!km) { p.mode = 'walk'; continue; }
       const wageH = (p.earn || p.inc || 0) / (WORK_DAYS * (DAY.workLen[0] + DAY.workLen[1]) / 2);
-      let best = { mode: 'walk', c: yearCost('walk', km, wageH) };
+      let best = { mode: 'walk', c: yearCost('walk', km, wageH, 0, wet) };
       const take = o => { if (o.c < best.c) best = o; };
-      take({ mode: 'bus', c: yearCost('bus', km, wageH) });
+      take({ mode: 'bus', c: yearCost('bus', km, wageH, 0, wet) });
       for (const mode of RIDES) {
         const own = [...free].find(v => v.mode === mode);
-        if (own) { take({ mode, own, c: yearCost(mode, km, wageH) }); continue; }
+        if (own) { take({ mode, own, c: yearCost(mode, km, wageH, 0, wet) }); continue; }
         const ps = Object.entries(MODELS[mode]).sort((a, b) => a[1] - b[1]);
-        if (spare >= ps[0][1] / MODES[mode].life) take({ mode, buy: ps, c: yearCost(mode, km, wageH, ps[0][1]) });   // judged at the cheapest model
+        if (spare >= ps[0][1] / MODES[mode].life) take({ mode, buy: ps, c: yearCost(mode, km, wageH, ps[0][1], wet) });   // judged at the cheapest model
       }
       p.mode = best.mode;
       let v = best.own;

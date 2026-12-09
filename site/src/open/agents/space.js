@@ -78,7 +78,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
     // skip(c, s): a claim it already stands in holds it only where going on takes it deeper in (it is no worse off moving
     // out of one than standing in it; else a body that stopped into another's stand holds that one, and both stand)
     const hits = (a, s, out, skip = null) => {
-      const L = a.hl + margin, W = a.hw + margin, r = L + W; let best = null;
+      const m = a.margin ?? margin, L = a.hl + m, W = a.hw + m, r = L + W; let best = null;   // 34 W11: a body may keep its own clearance (its temper)
       for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || []) {
         if (best && c.i >= best.i) continue;
         if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;

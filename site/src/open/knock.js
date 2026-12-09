@@ -15,7 +15,7 @@ export const KNOCK = {
   two: { m: 120, r: 0.42, h: 1.1, fall: 1.38, mu: 0.75 },
 };
 
-export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
+export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, grip = () => 1 }) {   // grip: the road's share of dry grip (contact.js gripFor)
   const knocked = new Set(), live = [], here = new Map();   // here: the chunks whose standing ones are out (key -> chunk)
   let wake = 0;
 
@@ -205,7 +205,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock }) {
       ground ||= onTop;
       if (b.y < fl - 0.003) { const f2 = support(b); if (b.y < f2 - 0.003) { b.y = f2; o.y = f2; ground = true; } }   // a box over it pushes it down at most to the floor where it is now, never into it
       if (ground || b.ang > 0.6) {                                       // on the ground: friction (a body lying slides, one tipping drags)
-        const v = Math.hypot(b.vx, b.vz), dv = k.mu * G * dt * (ground ? 1 : 0.4);
+        const v = Math.hypot(b.vx, b.vz), dv = k.mu * grip() * G * dt * (ground ? 1 : 0.4);
         if (v <= dv) b.vx = b.vz = 0; else { b.vx *= 1 - dv / v; b.vz *= 1 - dv / v; }
       }
       o.y = b.y;

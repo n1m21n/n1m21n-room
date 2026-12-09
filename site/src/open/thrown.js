@@ -64,7 +64,7 @@ export function throwBody(o) {
     }
     b.y = o.floorAt(b.x, b.z, b.y + 0.5);
     if (b.phase === 'slide') {
-      slideTo(dt); const sp = Math.hypot(b.vx, b.vz), f = sp > 1e-3 ? Math.max(0, sp - 0.65 * G * dt) / sp : 0; b.vx *= f; b.vz *= f;
+      slideTo(dt); const sp = Math.hypot(b.vx, b.vz), f = sp > 1e-3 ? Math.max(0, sp - 0.65 * (o.grip?.() ?? 1) * G * dt) / sp : 0; b.vx *= f; b.vz *= f;
       if (sp < 0.05 || b.t > 3) { b.vx = b.vz = 0; b.phase = 'lie'; b.t = 0; }
     } else if (b.phase === 'lie') { if (b.t >= lieT) { b.phase = 'up'; b.t = 0; } }
     else if (b.phase === 'up') {

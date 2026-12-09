@@ -13,6 +13,11 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | animals → nature | the sun's height drives them into shade at midday; a downpour keeps them under cover | built 2026-12-09 |
 | animals → mind | the same cost law as people's (laws.js cost): hunger against heat and wet | built 2026-12-09 |
 | play → animals | dogs within 60 m drawn standing at the food or lying up | built 2026-12-09 |
+| animals → physics | a dog run into takes the knock for its 18 kg and runs to 8 m clear (strays.js scare, main.js) | built 2026-12-09 |
+| animals → body | the same fright law as a person's, half gone in 30 sim minutes (jolt.js) | built 2026-12-09 |
+| animals → politics | a ward short on its rate does less catching: up to double the dogs (council.js fundedShare) | built 2026-12-09 |
+| animals → money | homes short of the year's need throw out fewer scraps (purse.js gap) | built 2026-12-09 |
+| media → animals | the paper prints the town's stray count (paper.js) | built 2026-12-09 |
 | physics, body, shared, money, politics, media, space, buildings | a dog in the road, bites and rabies, people feeding them, a ward catching and vaccinating, the paper on a pack | open |
 
 ## Pillars
