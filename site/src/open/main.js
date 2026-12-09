@@ -42,7 +42,10 @@ import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } fro
 import { wardRates, fundedShare } from './agents/council.js';
 import { keepOf, keptOn } from './agents/upkeep.js';
 import { strays, strayAt } from './agents/strays.js';
+import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
+import { edition } from './agents/paper.js';
+import { board } from '../world/signs.js';
 import { strike, joltOf, joltLine } from './agents/jolt.js';
 const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
@@ -1973,7 +1976,8 @@ function hud() {
   if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
   if (SPIRAL) strayDogs();
-  if (SPIRAL) priceBoards();                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
+  if (SPIRAL) priceBoards();
+  if (SPIRAL) paperBoards();                                                                                   // 34 W8: the day's paper                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
@@ -2035,7 +2039,8 @@ function personInfo(pid) {
     thoughts.set(pid, th); if (thoughts.size > 64) thoughts.delete(thoughts.keys().next().value);
   }
   const thought = th?.text || null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, emotion, thought, col: FACE[pid % FACE.length] };
+  const worry = concernsOf(TOWN, q)[0] || null;                                    // 34 W9: the first of their concerns
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, worry, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -2165,6 +2170,29 @@ function priceBoards() {
     }
   }
   for (const [L, b] of BOARDS) if (!now.has(L)) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); BOARDS.delete(L); }
+}
+// 34 W8 (media): the day's paper pinned up outside each post office within sight (agents/paper.js edition): what
+// opened and shut, which kept places the rate leaves shut today, how much rate came in. Redrawn each new day.
+const PAPERS = new Map();
+const dropBoard = m => { scene.remove(m); m.geometry?.dispose?.(); m.material?.map?.dispose?.(); m.material?.dispose?.(); };
+function paperBoards() {
+  const W = TOWN._plan; if (!W || inside) return;
+  const now = new Set();
+  for (const L of W.plan.lots) {
+    if (L.use !== 'post office' || L.era > TOWN.year) continue;
+    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - H.pos.z) > DOG.sight) continue;
+    now.add(L); let b = PAPERS.get(L);
+    if (b && b.day !== day) { dropBoard(b.m); b = null; }
+    if (!b) {
+      const lines = edition(TOWN, day); if (!lines.length) continue;
+      const m = board(lines, { look: 'state', w: 0.7, h: 0.9, px: 320 });
+      const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
+      const x = L.x - nx * out + Math.cos(L.a) * 1.5, z = L.z - nz * out + Math.sin(L.a) * 1.5;
+      m.position.set(x, groundAt(WORLD, x, z) + 1.2, z); m.rotation.y = Math.atan2(-nx, -nz);
+      scene.add(m); b = { m, day }; PAPERS.set(L, b);
+    }
+  }
+  for (const [L, b] of PAPERS) if (!now.has(L)) { dropBoard(b.m); PAPERS.delete(L); }
 }
 let dogT = 0;
 function strayDogs() {

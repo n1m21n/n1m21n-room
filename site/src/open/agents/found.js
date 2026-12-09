@@ -18,6 +18,7 @@ import { healthCovOf, diseaseNext, recover, sanitationOf, riskOf } from '../../s
 import { foundOn, unfound } from '../../world/townplan.js';
 import { KEEP } from './upkeep.js';
 import { purse, gap, FOOD_SHARE } from './purse.js';
+import { notice } from './paper.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -85,7 +86,7 @@ export function sellYear(E, T, plan) {
   for (const [id, H] of E.H) { if (!H.lot) continue; const e = earners(id); all.push(...e); const w = byWard.get(H.lot.ward) || []; w.push(...e); byWard.set(H.lot.ward, w); }
   const alt = ward => median(byWard.get(ward)?.length ? byWard.get(ward) : all);
   // close what no longer pays
-  for (const s of sellers) if (take.get(s) - SITE_RENT < alt(lots[s].ward)) { unfound(lots[s]); const q = { close: true, lot: s, year }; plan.founded.push(q); out.push(q); take.delete(s); }
+  for (const s of sellers) if (take.get(s) - SITE_RENT < alt(lots[s].ward)) { unfound(lots[s]); const q = { close: true, lot: s, year }; plan.founded.push(q); notice(plan, q); out.push(q); take.delete(s); }
   if (out.length) { near.fill(Infinity); for (const j of live) for (const s of take.keys()) near[j] = Math.min(near[j], d2(j, s)); }
   // open: in each ward, the home lot that would win the most buyers from where they shop now
   const lived = new Set([...E.H.values()].filter(H => H.lot).map(H => `${H.lot.x},${H.lot.z}`));
@@ -98,7 +99,7 @@ export function sellYear(E, T, plan) {
     if (best < 0 || bv <= 0) continue;
     foundOn(lots[best], SELL.use);
     for (const j of live) near[j] = Math.min(near[j], d2(best, j));
-    const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv), by: founderOf(T, year, best) }; lots[best].by = q.by; plan.founded.push(q); out.push(q);
+    const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv), by: founderOf(T, year, best) }; lots[best].by = q.by; plan.founded.push(q); notice(plan, q); out.push(q);
   }
   return out;
 }
@@ -129,7 +130,7 @@ function foundHealth(E, T, plan) {
     if (lot < 0) continue;
     foundOn(plan.lots[lot], best.k.use);
     const q = { use: best.k.use, lot, ward: w.ward, year: T.year, value: +best.value.toFixed(4), by: founderOf(T, T.year, lot, new Set(best.k.staff)) }; plan.lots[lot].by = q.by;
-    plan.founded.push(q); out.push(q);
+    plan.founded.push(q); notice(plan, q); out.push(q);
   }
   if (out.length) recover(E, plan);
   return out;

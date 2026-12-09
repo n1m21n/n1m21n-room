@@ -39,7 +39,7 @@ const SYSTEMS = [
     files: /^(social\/econ\/city_services|world\/(hours|civicface|founded)|open\/(hours_stub|agents\/upkeep))\.js$/,
     words: /\b(clinic|school|sanitation|service\w*|municipal|ward)\b/g },
   { id: 'media', name: 'Media and communication', layer: 6, say: 'Talk, phones, letters, the paper, radio, TV, music, signs',
-    files: /^(telly|music|cafe-music|sfx|beats|open\/(jukebox|audio)|instruments\/.*|world\/(signs|streetsigns|roomtone|acoustics|priceboard))\.js$/,
+    files: /^(telly|music|cafe-music|sfx|beats|open\/(jukebox|audio|agents\/paper)|instruments\/.*|world\/(signs|streetsigns|roomtone|acoustics|priceboard))\.js$/,
     words: /\b(radio|paper|letter|phone|ring\w*|news|advert\w*|telly|tv|sign)\b/g },
   { id: 'space', name: 'Space and awareness', layer: 6, say: 'Distance, routes, what is near, what each person knows of the map',
     files: /^(nav|spatial|world\/(seed|traffic_graph|roadspec|layout|spaces|footprint|roomsense|fakerooms)|social\/travel|open\/(route|townmap|agents\/(reach|routes|space)))\.js$/,

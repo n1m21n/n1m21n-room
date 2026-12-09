@@ -45,15 +45,17 @@ export const addedRate = (T, ward, price) => { const p = wardPop(T).get(ward) ||
 
 // the year the council saw, from what together.js kept on each purse (rate due, paid, owed)
 export function councilYear(T, R) {
-  const wards = new Map(); let collected = 0, owed = 0;
+  const wards = new Map(), debts = new Map(); let collected = 0, owed = 0;
   for (const [id, P] of R.purses || []) {
     if (!P.rate) continue; const ward = wardOfHH(T, id), w = wards.get(ward) || { collected: 0, owed: 0, days: 0, short: 0 };
     w.collected += P.paid; w.owed += P.owes; w.days += P.days; w.short += P.shortDays; wards.set(ward, w);
-    collected += P.paid; owed += P.owes;
+    collected += P.paid; owed += P.owes; if (P.owes > 0) debts.set(id, P.owes);
   }
   for (const w of wards.values()) w.legit = w.days ? 1 - w.short / w.days : 1;
-  return { collected, owed, wards };
+  return { collected, owed, wards, debts };
 }
+// what a household still owes the ward from last year's rate (0 when paid up, or before the year has been run)
+export const owesRate = (T, hid) => T._rest?.council?.debts?.get(hid) || 0;
 
 // 34 W4b · what the rate pays for. The guard's pay and the booth's line are paid from what came in: the share of the
 // year's rate the ward's purses paid is the share of days its kept places are staffed the next year (a park's gate

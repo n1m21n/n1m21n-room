@@ -3,6 +3,7 @@
 //   profile(T, p) -> { archetype, wake, needs{}, mood{v,a,stress}, concerns[], festivals[], role }
 import { ageOf, householdOf } from './town.js';
 import { festivalsOf } from './names.js';
+import { owesRate } from '../open/agents/council.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 
@@ -24,6 +25,7 @@ export function concernsOf(T, p) {
   const out = [], a = ageOf(T, p), h = householdOf(T, p), last = p.life.filter(e => e.y >= T.year - 1).map(e => e.e);
   if (h && h.money < 0) out.push('money is short');
   if (h && h.loan > 0) out.push('the loan');
+  if (h && owesRate(T, h.id) > 0) out.push('the ward rate owed');                  // 34 W9: what the council is owed
   if (h && !h.owns && T.map.byKey.get(h.home)?.rent > 0) out.push('rent');
   if (!p.occ && p.eduDone && a >= 18 && a < 58) out.push('finding work');
   if (p.biz != null && T.biz[p.biz].last < 0) out.push('the shop is slow');

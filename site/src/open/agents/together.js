@@ -22,6 +22,7 @@ import { stallRoom } from '../citygen.js';
 import { rainOn } from '../../world/sky.js';
 import { rateOf as wardRate, councilYear, setFunded } from './council.js';
 import { KEEP, keptOn } from './upkeep.js';
+import { PAPER, RADIO } from './paper.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
@@ -37,14 +38,8 @@ export const LETTER = { stamp: 5, read: 0.3, days: 3 };
 // at half the weight of going and seeing (people discount second-hand reports: Mobius et al. 2015 on information passed
 // through social networks)
 export const WORD = { trust: 0.5 };
-// step 16: the morning paper, brought to the door from the post office before the day starts. It prints which shops
-// open today, so a reader whose shop is shut does not walk there. Nobody is told to take it: a person keeps a running
-// worth of it (the walks to a shut shop it would have saved) and takes it while that beats the price
-export const PAPER = { price: 3, round: 5.5 };
-// step 16: a radio set in the home, tuned to the town's one programme. On an evening in, it is a little company (a voice
-// in the room, far less than a person). A household keeps a running worth of the evenings in it would have eased and
-// buys a set once that worth over the set's life beats its price; the set lasts its years, then they choose again
-export const RADIO = { price: 400, years: 8, company: 0.1 };
+// the morning paper and the radio live with the town's media (paper.js)
+export { PAPER, RADIO };
 // step 17 (plan 26 D5): rain. Someone out in it gets wet and cold: felt as a warmth deficit of how hard it rains that
 // day (sky.js), weighed as the census weighs warmth (1: reward.js has no warmth drive). An umbrella keeps most of it
 // off (not the wind-blown spray at the legs), costs a few days of the town's floor of living and lasts a few years;
