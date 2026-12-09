@@ -13,6 +13,7 @@ import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
 import { FOUNDED } from '../world/founded.js';
 import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
+import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
@@ -142,6 +143,15 @@ export function lotBuilding(L, seed) {
     try { const b = planBuilding(childSeed(s, 'row' + k), { kind: 'row', floors: Math.min(4, fl), unitW: W, D }); if (fits(b)) return b; } catch (e) { /* next */ }
   }
   return null;
+}
+// plan 33 A: a lot the agents founded gets the front of its use, not a home's: its widest unit column on the road edge
+// opens on the ground floor as that kind of shop (shops.js). Null for a home lot or a building with no unit wide enough
+export const LOT_SHOP = { grocer: 'grocery', clinic: 'clinic' };
+export function lotShop(L, b, seed) {
+  const kind = L.founded && LOT_SHOP[L.use]; if (!kind || !b) return null;
+  let best = -1; b.cols.forEach((c, ci) => { if (c.type === 'unit' && c.W > 2.4 && (best < 0 || c.W > b.cols[best].W)) best = ci; });
+  if (best < 0) return null;
+  const c = b.cols[best]; return { ci: best, x0: c.x0, x1: c.x1, plan: planShop(childSeed(seed, 'shop'), { kind }) };
 }
 const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
@@ -438,7 +448,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         if (!('b' in L)) L.b = lotBuilding(L, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
-          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true }), gl = raw.userData.glow;
+          if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
+          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, shopCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
+          if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);

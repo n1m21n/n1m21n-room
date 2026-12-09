@@ -20,6 +20,7 @@ export const SHOP_KINDS = {
   clothes: { names: ['Threads', 'Second Skin', 'Thrift', 'Outfitters', 'Loop Wear', 'Tailor & Co'], w: 3 },
   cafe: { names: ['Cafe', 'Little Cup', 'Bean There', 'Morning', 'Slow Coffee', 'Kettle'], w: 3 },
   records: { names: ['Records', 'Wax', 'Side B', 'Groove', 'Crate Diggers', 'Loud Records'], w: 2 },
+  clinic: { names: ['Clinic', 'Family Clinic', 'Health Clinic', 'Care Clinic', 'Doctor', 'Walk-in Clinic'], w: 3 },   // plan 32: the agents' clinics
 };
 const SIGN = [['#2A1A9E', '#F6E27A'], ['#E0368F', '#FBF8E8'], ['#141026', '#F2643A'], ['#2E9E5B', '#FBF8E8'], ['#F4D35E', '#141026'], ['#FBF8E8', '#E8263F'], ['#3FC1B0', '#141026'], ['#F2643A', '#141026']];
 
@@ -34,7 +35,7 @@ export function planShop(seed, opts = {}) {
 function interiorTex(s, w, h) {
   const r = rng(s.seed + 7), px = 96;
   return canvasTex(Math.round(w * px), Math.round(h * px), (g, W, H) => {
-    g.fillStyle = { grocery: '#F7E7B5', kiosk: '#F6E27A', clothes: '#F1E9D2', cafe: '#E8C6A0', records: '#B8B5F0' }[s.kind]; g.fillRect(0, 0, W, H);
+    g.fillStyle = { grocery: '#F7E7B5', kiosk: '#F6E27A', clothes: '#F1E9D2', cafe: '#E8C6A0', records: '#B8B5F0', clinic: '#EAF2EF' }[s.kind]; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(20,11,82,0.18)'; g.fillRect(0, H * 0.82, W, H * 0.18);                     // floor
     const ink = (lw = 3) => { g.strokeStyle = '#0B0B0B'; g.lineWidth = lw; };
     if (s.kind === 'grocery' || s.kind === 'kiosk') {                                              // shelves of goods
