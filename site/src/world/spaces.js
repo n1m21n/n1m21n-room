@@ -32,7 +32,7 @@ export const SPACES = [
   { name: 'school_practice', target: [0.6, 0.9], ref: 'ANSI/ASA S12.60: classrooms under 283 m3 at most 0.6 s',
     room: { w: 9.3, d: 7, h: 3.475, floor: 'cement', ceiling: 'softboard',
       walls: [{ mat: 'brick', area: 7 * 3.475 - 2 * 2.4 }, { mat: 'glass', area: 2 * 2.4 }], walls0: 'plaster',
-      extra: [{ mat: 'durrie', area: 18, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+      extra: [{ mat: 'floor_rug', area: 18, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
   { name: 'school_dance', target: [0.6, 0.9], ref: 'ANSI/ASA S12.60; a sprung teak floor and a mirror wall',
     room: { w: 9.3, d: 5.6, h: 3.475, floor: 'wood_floor', ceiling: 'softboard',
       walls: [{ mat: 'glass', area: 5 * 2.2 + 2 * 2.4 }], walls0: 'plaster' } },
@@ -101,7 +101,7 @@ export const SPACES = [
   { name: 'creche', target: [0.4, 0.9], ref: 'a small room with mats on the floor, cots and toys: furnished rooms about 0.5 s',
     room: { w: 5, d: 4.5, h: 3.2, floor: 'tile', ceiling: 'softboard', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.5 * 1.4 }, { mat: 'curtain', area: 3 }],
-      extra: [{ mat: 'durrie', area: 6, on: 'tile' }, { mat: 'cloth_light', area: 4, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 3, on: 'tile' }] } },   // the children and two ayahs
+      extra: [{ mat: 'floor_rug', area: 6, on: 'tile' }, { mat: 'cloth_light', area: 4, on: 'tile' }, { mat: 'furniture', area: 4, on: 'tile' }, { mat: 'people', area: 3, on: 'tile' }] } },   // the children and two ayahs
   // ---- room pack P3, care (research/open-world/objects/pack-p3-care.md): one space per kind at its middle size
   { name: 'consult_room', target: [0.4, 0.8], ref: 'a small furnished consulting room about 0.5 s; a soft-board false ceiling (furnished rooms, absorption tables)',
     room: { w: 4.2, d: 3.8, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
@@ -139,7 +139,7 @@ export const SPACES = [
   { name: 'lockup', target: [0.8, 1.8], ref: 'a small bare cell: cement, plaster and steel bars, almost nothing soft (absorption tables)',
     room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'open', area: 1.2 }, { mat: 'cloth_light', area: 2 }],   // the high barred vent, blankets on the bars
-      extra: [{ mat: 'durrie', area: 3, on: 'cement' }, { mat: 'furniture', area: 1.5, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+      extra: [{ mat: 'floor_rug', area: 3, on: 'cement' }, { mat: 'furniture', area: 1.5, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
   { name: 'courtroom', target: [0.8, 1.4], ref: 'courtrooms about 0.8-1.2 s for speech: wood benches, a public gallery (Neufert; absorption tables)',
     room: { w: 11, d: 10.5, h: 3.9, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 2.5 * 1.5 * 1.9 }, { mat: 'wood_panel', area: 12 }, { mat: 'curtain', area: 14 }],   // the panelled dais wall, curtained windows
@@ -155,7 +155,7 @@ export const SPACES = [
   { name: 'guard_room', target: [0.5, 1.0], ref: 'a small duty room: a cot, an almirah, a few men (furnished rooms, absorption tables)',
     room: { w: 4.2, d: 3.8, h: 3.2, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'curtain', area: 1.5 * 1.4 }, { mat: 'cloth_light', area: 4 }],   // a curtained window, uniforms on hooks
-      extra: [{ mat: 'upholstered', area: 1.9, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 3, on: 'cement' }, { mat: 'jute', area: 2, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
+      extra: [{ mat: 'upholstered', area: 1.9, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'floor_rug', area: 3, on: 'cement' }, { mat: 'jute', area: 2, on: 'cement' }, { mat: 'people', area: 4, on: 'cement' }] } },
   // ---- room pack P5, trade (research/open-world/objects/pack-p5-trade.md): one space per kind at its middle size
   { name: 'stall', target: [0.3, 0.8], ref: 'a small stall open on its whole front: goods and jute absorb, the open shutter lets the sound out',
     room: { w: 3.1, d: 3.1, h: 3.1, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
@@ -176,37 +176,37 @@ export const SPACES = [
   { name: 'hotel_lobby', target: [0.6, 1.2], ref: 'a hotel lobby about 0.8-1 s: terrazzo, a panelled reception wall, a sofa set, curtains (absorption tables)',
     room: { w: 7.5, d: 6, h: 3.6, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 }, { mat: 'curtain', area: 10 }, { mat: 'wood_panel', area: 8 }, { mat: 'perforated', area: 10 }],
-      extra: [{ mat: 'upholstered', area: 6, on: 'terrazzo' }, { mat: 'durrie', area: 4, on: 'terrazzo' }, { mat: 'furniture', area: 5, on: 'terrazzo' }, { mat: 'people', area: 4, on: 'terrazzo' }] } },
+      extra: [{ mat: 'upholstered', area: 6, on: 'terrazzo' }, { mat: 'floor_rug', area: 4, on: 'terrazzo' }, { mat: 'furniture', area: 5, on: 'terrazzo' }, { mat: 'people', area: 4, on: 'terrazzo' }] } },
   { name: 'guest_room', target: [0.3, 0.7], ref: 'a furnished bedroom about 0.45 s (Korean apartments, 2015)',
     room: { w: 4, d: 4, h: 3.2, floor: 'terrazzo', ceiling: 'softboard', walls0: 'plaster',
       walls: [{ mat: 'curtain', area: 1.5 * 1.9 + 1 }],
-      extra: [{ mat: 'upholstered', area: 1.4 * 2 + 1, on: 'terrazzo' }, { mat: 'furniture', area: 3, on: 'terrazzo' }, { mat: 'durrie', area: 3, on: 'terrazzo' }, { mat: 'cloth_light', area: 2, on: 'terrazzo' }] } },
+      extra: [{ mat: 'upholstered', area: 1.4 * 2 + 1, on: 'terrazzo' }, { mat: 'furniture', area: 3, on: 'terrazzo' }, { mat: 'floor_rug', area: 3, on: 'terrazzo' }, { mat: 'cloth_light', area: 2, on: 'terrazzo' }] } },
   { name: 'restaurant', target: [0.6, 1.2], ref: 'restaurants about 0.8-1.2 s: hard floors, perforated panels over the kitchen hatch and the fans, steel tables, a sitting of diners (absorption tables)',
     room: { w: 9, d: 7.5, h: 3.6, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 1.5 }, { mat: 'curtain', area: 4 }, { mat: 'perforated', area: 16 }],
       extra: [{ mat: 'furniture', area: 12, on: 'terrazzo' }, { mat: 'people', area: 24, on: 'terrazzo' }] } },
   // ---- room pack P6, faith (research/open-world/objects/pack-p6-faith.md): one space per kind at its middle size
-  { name: 'sanctum', target: [0.8, 2.0], ref: 'a small stone garbhagriha: hard stone all round, no window, cloth and flowers only (absorption tables)',
+  { name: 'sanctum', target: [0.8, 2.0], ref: 'a small stone inner room: hard stone all round, no window, cloth and flowers only (absorption tables)',
     room: { w: 3.3, d: 3.3, h: 3.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'open', area: 1.0 * 2.1 }],
       extra: [{ mat: 'cloth_light', area: 2, on: 'terrazzo' }, { mat: 'furniture', area: 2, on: 'terrazzo' }, { mat: 'people', area: 2, on: 'terrazzo' }] } },
-  { name: 'prayer_hall', target: [1.0, 2.2], ref: 'a mandap, mosque or darbar hall: tall, hard walls, the floor under durries or mats and a seated congregation (absorption tables)',
+  { name: 'prayer_hall', target: [1.0, 2.2], ref: 'a plinth_hall, prayer or canopy_hall hall: tall, hard walls, the floor under floor rugs or mats and a seated congregation (absorption tables)',
     room: { w: 10.5, d: 9, h: 4.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }],
-      extra: [{ mat: 'durrie', area: 50, on: 'terrazzo' }, { mat: 'people', area: 40, on: 'terrazzo' }, { mat: 'curtain', area: 10, on: 'terrazzo' }] } },   // a full hall at prayer; door curtains
+      extra: [{ mat: 'floor_rug', area: 50, on: 'terrazzo' }, { mat: 'people', area: 40, on: 'terrazzo' }, { mat: 'curtain', area: 10, on: 'terrazzo' }] } },   // a full hall at prayer; door curtains
   { name: 'ablution', target: [0.6, 1.4], ref: 'a tiled wash room: tile and water everywhere, a few people (absorption tables)',
     room: { w: 4.5, d: 4, h: 3.2, floor: 'tile', ceiling: 'plaster', walls0: 'tile',
       walls: [{ mat: 'glass', area: 1.2 * 1.2 }, { mat: 'open', area: 1.0 * 2.1 }, { mat: 'perforated', area: 4 }],
       extra: [{ mat: 'people', area: 3, on: 'tile' }] } },
-  { name: 'langar', target: [0.6, 1.4], ref: 'a langar hall: a hard floor under jute strips, rows of people eating, steel plates (absorption tables)',
+  { name: 'shared_kitchen', target: [0.6, 1.4], ref: 'a shared_kitchen hall: a hard floor under jute strips, rows of people eating, steel plates (absorption tables)',
     room: { w: 10.5, d: 8, h: 4.0, floor: 'concrete', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'perforated', area: 14 }],
       extra: [{ mat: 'jute', area: 14, on: 'concrete' }, { mat: 'people', area: 40, on: 'concrete' }] } },
-  { name: 'pyre_shelter', target: [0.3, 0.9], ref: 'a roofed platform open to the ghat on its front: the sound leaves through the open side',
+  { name: 'pyre_shelter', target: [0.3, 0.9], ref: 'a roofed platform open to the river steps on its front: the sound leaves through the open side',
     room: { w: 6.5, d: 5.5, h: 4.6, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
       walls: [{ mat: 'open', area: 6.1 * 2.7 }, { mat: 'open', area: 5.5 * 1.2 }],
       extra: [{ mat: 'furniture', area: 4, on: 'concrete' }, { mat: 'people', area: 6, on: 'concrete' }] } },
-  { name: 'chapel', target: [1.2, 2.4], ref: 'a small chapel: plaster and terrazzo, wooden pews, a congregation (absorption tables; small churches 1.5-2 s)',
+  { name: 'small_hall', target: [1.2, 2.4], ref: 'a small small_hall: plaster and terrazzo, wooden pews, a congregation (absorption tables; small churches 1.5-2 s)',
     room: { w: 7.5, d: 10.5, h: 4.5, floor: 'terrazzo', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'glass', area: 1.5 * 1.9 * 2.5 }, { mat: 'open', area: 1.2 * 2.1 }],
       extra: [{ mat: 'seats_full', area: 18, on: 'terrazzo' }, { mat: 'wood_panel', area: 6, on: 'terrazzo' }] } },   // the pews, filled; the altar's panelling
@@ -286,7 +286,7 @@ export const SPACES = [
   { name: 'home', target: [0.4, 0.8], ref: 'furnished 0.44-0.48 s, unfurnished 1.11 s (Korean apartments, 2015)',
     room: { w: 4, d: 4, h: 3, floor: 'cement', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'curtain', area: 2 * 2.2 }, { mat: 'glass', area: 0.6 }, { mat: 'cloth_light', area: 4 }],   // two curtained windows, clothes on hooks
-      extra: [{ mat: 'upholstered', area: 2 * 1.8 + 1.8 + 1.2, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'durrie', area: 4, on: 'cement' }] } },
+      extra: [{ mat: 'upholstered', area: 2 * 1.8 + 1.8 + 1.2, on: 'cement' }, { mat: 'furniture', area: 4, on: 'cement' }, { mat: 'floor_rug', area: 4, on: 'cement' }] } },
   { name: 'shop', target: [0.5, 0.9], ref: 'small shops: goods on shelves absorb',
     room: { w: 4.5, d: 8, h: 3.5, floor: 'tile', ceiling: 'plaster', walls0: 'plaster',
       walls: [{ mat: 'open', area: 3 * 2.6 }], extra: [{ mat: 'shelves', area: 36, on: 'tile' }, { mat: 'jute', area: 6, on: 'tile' }] } },

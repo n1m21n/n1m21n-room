@@ -58,7 +58,7 @@ export function buildLot(f, { booth = true } = {}) {
   if (!booth) return g;
   const { x, z } = P.booth;
   g.add(at(box(1.8, 2.3, 1.8, '#E8C24A', { mat: 'paint' }), x, 1.15, z), at(box(2.2, 0.12, 2.2, '#2E3A44', { mat: 'metal' }), x, 2.36, z));
-  const b = nocol(board([['en', 'PAY & PARK'], ['mr', 'पे अँड पार्क'], ['hi', 'पार्किंग']], { look: 'municipal', w: 1.7, h: 0.75, px: 256 }));
+  const b = nocol(board([['en', 'PAY & PARK'], ['en', 'PARKING']], { look: 'municipal', w: 1.7, h: 0.75, px: 256 }));
   b.position.set(x, 2.9, z + 0.95); g.add(b);
   g.add(nocol(at(box(Math.min(5, P.w / 2), 0.08, 0.08, '#D63A2E', { mat: 'paint' }), x - 1 - Math.min(5, P.w / 2) / 2, 1.0, P.d / 2 - 0.3)));
   g.userData.lot = { bays: P.bays.length };

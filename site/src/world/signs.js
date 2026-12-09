@@ -1,63 +1,54 @@
 // S7 (research/open-world/19-building-programme.md section 5, pillars 13 and 17): what a building says, and its plan.
-//   - boards in Marathi, Hindi and English, in the order and the set the building's owner and era would use
-//     (scriptsFor): central offices (post, bank, rail, telephone) Hindi + English from 1947 and trilingual
-//     (regional, Hindi, English: the Official Language Rules 1976 order) from 1968; state and municipal Marathi +
-//     English (Maharashtra from 1960); before 1947 English with Marathi under it; private, English + Marathi.
+//   - boards in one plain script (scriptsFor): the board's look still follows the owner (central, state,
+//     municipal, private); a second script comes back only if the town's people want one.
 //   - a label over each inner door naming the room it opens into (read from both sides), an exit sign over doors out,
 //     counter numbers, and a token board that can be set live ("now serving 42 at counter 3").
 //   - floorPlan(): the plan of the building he is in, drawn on the map card (src/open/ui.js) from userData.rooms and
 //     userData.portals: the rooms on his floor, the doors as gaps, names, and him.
-// A kit says who the building is with solid.userData.building = { name: { en, hi, mr }, owner, year } (owner:
+// A kit says who the building is with solid.userData.building = { name: { en }, owner, year } (owner:
 // 'central' | 'state' | 'municipal' | 'private'); rooms say their kind ({ space, kind, box }). The town hall names
 // neither, so it is known by its spaces (HALL below).
 import * as THREE from 'three';
 import { canvasTex, flatPic } from './parts.js';
 import { roomKind } from './roomtone.js';
 
-// room kind -> its name; mr and hi the words a board in a Maharashtra town would use
+// room kind -> its name on a board
 export const LABELS = {
-  counter_hall: { en: 'Enquiry & Counters', hi: 'पूछताछ एवं काउंटर', mr: 'चौकशी व खिडक्या' }, office: { en: 'Office', hi: 'कार्यालय', mr: 'कार्यालय' },
-  cabin: { en: 'Officer', hi: 'अधिकारी', mr: 'अधिकारी' }, records: { en: 'Record Room', hi: 'अभिलेख कक्ष', mr: 'अभिलेख कक्ष' },
-  waiting: { en: 'Waiting Room', hi: 'प्रतीक्षालय', mr: 'प्रतीक्षालय' }, toilet: { en: 'Toilets', hi: 'शौचालय', mr: 'स्वच्छतागृह' },
-  store: { en: 'Store', hi: 'भंडार', mr: 'भांडार' }, classroom: { en: 'Classroom', hi: 'कक्षा', mr: 'वर्ग' },
-  music_room: { en: 'Music Room', hi: 'संगीत कक्ष', mr: 'संगीत वर्ग' }, dance_room: { en: 'Dance Room', hi: 'नृत्य कक्ष', mr: 'नृत्य वर्ग' },
-  staff_room: { en: 'Staff Room', hi: 'शिक्षक कक्ष', mr: 'शिक्षक कक्ष' }, lab: { en: 'Laboratory', hi: 'प्रयोगशाला', mr: 'प्रयोगशाळा' },
-  workshop: { en: 'Workshop', hi: 'कार्यशाला', mr: 'कार्यशाळा' }, reading_room: { en: 'Reading Room', hi: 'वाचनालय', mr: 'वाचनालय' },
-  stacks: { en: 'Book Stacks', hi: 'पुस्तक भंडार', mr: 'ग्रंथ संग्रह' }, creche: { en: 'Creche', hi: 'शिशु गृह', mr: 'पाळणाघर' },
-  consult: { en: 'Doctor', hi: 'डॉक्टर', mr: 'डॉक्टर' }, ward: { en: 'Ward', hi: 'वार्ड', mr: 'कक्ष' }, pharmacy: { en: 'Pharmacy', hi: 'दवाखाना', mr: 'औषध विभाग' },
-  theatre: { en: 'Operation Theatre', hi: 'शल्य कक्ष', mr: 'शस्त्रक्रिया गृह' }, dormitory: { en: 'Dormitory', hi: 'शयनगृह', mr: 'वसतिगृह' },
-  mess: { en: 'Mess', hi: 'भोजनालय', mr: 'भोजनालय' }, kitchen: { en: 'Kitchen', hi: 'रसोई', mr: 'स्वयंपाकघर' },
-  cell: { en: 'Lock-up', hi: 'हवालात', mr: 'कोठडी' }, courtroom: { en: 'Court Room', hi: 'न्यायालय कक्ष', mr: 'न्यायदालन' },
-  chamber: { en: 'Chamber', hi: 'कक्ष', mr: 'दालन' }, vault: { en: 'Strong Room', hi: 'तिजोरी कक्ष', mr: 'तिजोरी' },
-  guard_room: { en: 'Guard', hi: 'पहरा', mr: 'पहारा' }, shed: { en: 'Shed', hi: 'शेड', mr: 'शेड' }, cold_room: { en: 'Cold Store', hi: 'शीतगृह', mr: 'शीतगृह' },
-  auction: { en: 'Auction Hall', hi: 'नीलाम घर', mr: 'लिलाव' }, hotel_lobby: { en: 'Reception', hi: 'स्वागत', mr: 'स्वागत कक्ष' },
-  guest_room: { en: 'Room', hi: 'कमरा', mr: 'खोली' }, restaurant: { en: 'Restaurant', hi: 'भोजनालय', mr: 'उपाहारगृह' },
-  sanctum: { en: 'Sanctum', hi: 'गर्भगृह', mr: 'गाभारा' }, prayer_hall: { en: 'Prayer Hall', hi: 'प्रार्थना कक्ष', mr: 'प्रार्थना सभागृह' },
-  ablution: { en: 'Wash', hi: 'वज़ूखाना', mr: 'हातपाय धुण्याची जागा' }, langar: { en: 'Langar', hi: 'लंगर', mr: 'लंगर' }, chapel: { en: 'Chapel', hi: 'प्रार्थनालय', mr: 'प्रार्थनालय' },
-  garage: { en: 'Garage', hi: 'गैराज', mr: 'गॅरेज' }, control_room: { en: 'Control Room', hi: 'नियंत्रण कक्ष', mr: 'नियंत्रण कक्ष' },
-  plant_room: { en: 'Plant Room', hi: 'संयंत्र कक्ष', mr: 'यंत्र कक्ष' }, machine_hall: { en: 'Exchange Hall', hi: 'एक्सचेंज', mr: 'एक्सचेंज' },
-  sports_hall: { en: 'Sports Hall', hi: 'खेल भवन', mr: 'क्रीडा सभागृह' }, gym: { en: 'Gymnasium', hi: 'व्यायामशाला', mr: 'व्यायामशाळा' },
-  pool: { en: 'Swimming Pool', hi: 'तरणताल', mr: 'जलतरण तलाव' }, changing: { en: 'Changing Room', hi: 'वस्त्र कक्ष', mr: 'कपडे बदलण्याची खोली' },
-  auditorium: { en: 'Auditorium', hi: 'सभागार', mr: 'सभागृह' }, stage: { en: 'Stage', hi: 'मंच', mr: 'रंगमंच' }, projection: { en: 'Projection', hi: 'प्रक्षेपण कक्ष', mr: 'प्रक्षेपण कक्ष' },
-  glasshouse: { en: 'Glasshouse', hi: 'कांचघर', mr: 'काचघर' }, lobby: { en: 'Lobby', hi: 'लॉबी', mr: 'प्रवेश कक्ष' }, foyer: { en: 'Foyer', hi: 'प्रवेश कक्ष', mr: 'प्रवेश दालन' },
-  corridor: { en: 'Corridor', hi: 'गलियारा', mr: 'मार्गिका' }, stair: { en: 'Stairs', hi: 'सीढ़ियाँ', mr: 'जिना' },
+  counter_hall: { en: 'Enquiry & Counters' }, office: { en: 'Office' },
+  cabin: { en: 'Officer' }, records: { en: 'Record Room' },
+  waiting: { en: 'Waiting Room' }, toilet: { en: 'Toilets' },
+  store: { en: 'Store' }, classroom: { en: 'Classroom' },
+  music_room: { en: 'Music Room' }, dance_room: { en: 'Dance Room' },
+  staff_room: { en: 'Staff Room' }, lab: { en: 'Laboratory' },
+  workshop: { en: 'Workshop' }, reading_room: { en: 'Reading Room' },
+  stacks: { en: 'Book Stacks' }, creche: { en: 'Creche' },
+  consult: { en: 'Doctor' }, ward: { en: 'Ward' }, pharmacy: { en: 'Pharmacy' },
+  theatre: { en: 'Operation Theatre' }, dormitory: { en: 'Dormitory' },
+  mess: { en: 'Mess' }, kitchen: { en: 'Kitchen' },
+  cell: { en: 'Lock-up' }, courtroom: { en: 'Court Room' },
+  chamber: { en: 'Chamber' }, vault: { en: 'Strong Room' },
+  guard_room: { en: 'Guard' }, shed: { en: 'Shed' }, cold_room: { en: 'Cold Store' },
+  auction: { en: 'Auction Hall' }, hotel_lobby: { en: 'Reception' },
+  guest_room: { en: 'Room' }, restaurant: { en: 'Restaurant' },
+  sanctum: { en: 'Sanctum' }, prayer_hall: { en: 'Prayer Hall' },
+  ablution: { en: 'Wash' }, shared_kitchen: { en: 'Shared Kitchen' }, small_hall: { en: 'Small Hall' },
+  garage: { en: 'Garage' }, control_room: { en: 'Control Room' },
+  plant_room: { en: 'Plant Room' }, machine_hall: { en: 'Exchange Hall' },
+  sports_hall: { en: 'Sports Hall' }, gym: { en: 'Gymnasium' },
+  pool: { en: 'Swimming Pool' }, changing: { en: 'Changing Room' },
+  auditorium: { en: 'Auditorium' }, stage: { en: 'Stage' }, projection: { en: 'Projection' },
+  glasshouse: { en: 'Glasshouse' }, lobby: { en: 'Lobby' }, foyer: { en: 'Foyer' },
+  corridor: { en: 'Corridor' }, stair: { en: 'Stairs' },
 };
-export const EXIT = { en: 'EXIT', hi: 'निकास', mr: 'बाहेर जाण्याचा मार्ग' };
-export const COUNTER = { en: 'Counter', hi: 'काउंटर', mr: 'खिडकी' };
-const DEV = '०१२३४५६७८९', devNum = n => String(n).replace(/\d/g, d => DEV[d]);
+export const EXIT = { en: 'EXIT' };
+export const COUNTER = { en: 'Counter' };
 
 // which scripts a board carries, in order, for who owns the building and when the board was painted
-export function scriptsFor({ owner = 'municipal', year = 1975 } = {}) {
-  if (year < 1947) return ['en', 'mr'];
-  if (owner === 'central') return year >= 1968 ? ['mr', 'hi', 'en'] : ['hi', 'en'];
-  if (owner === 'private') return ['en', 'mr'];
-  return ['mr', 'en'];                                   // state and municipal
-}
+export function scriptsFor() { return ['en']; }
 // the board colours: central offices white on blue, municipal and state cream with brown letters (the town hall's
 // own), private black on yellow; an exit sign green
 const LOOK = { central: ['#1F3F78', '#F4F1E8'], state: ['#EFE6D2', '#3A2E26'], municipal: ['#EFE6D2', '#3A2E26'], private: ['#F2C641', '#1E1A16'], exit: ['#1E7A46', '#F4F1E8'], bus: ['#C8322A', '#F4F1E8'] };
-const FONT = { en: '"Arial Black", Arial, sans-serif', hi: '"Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif' };
-FONT.mr = FONT.hi;
+const FONT = { en: '"Arial Black", Arial, sans-serif' };
 
 // a board: the lines (one per script, the first one biggest) on a coloured plate; returns a mesh w x h metres
 export function board(lines, { look = 'municipal', w = 1.1, h = 0.3, px = 360 } = {}) {
@@ -79,21 +70,19 @@ export function board(lines, { look = 'municipal', w = 1.1, h = 0.3, px = 360 } 
 const say = (label, scripts) => scripts.filter(s => label[s]).map(s => [s, label[s]]);
 export const roomLabel = (kind, scripts) => say(LABELS[kind] || { en: kind }, scripts);
 
-// a counter's number over its window: "Counter 3" and "खिडकी ३"
-export function counterNumber(n, scripts = ['mr', 'en'], look = 'municipal') {
-  return board(scripts.map(s => [s, s === 'en' ? `${COUNTER.en} ${n}` : `${COUNTER[s]} ${devNum(n)}`]), { look, w: 0.7, h: 0.28 });
+// a counter's number over its window: "Counter 3"
+export function counterNumber(n, scripts = ['en'], look = 'municipal') {
+  return board(scripts.map(s => [s, `${COUNTER.en} ${n}`]), { look, w: 0.7, h: 0.28 });
 }
 
 // the token board: red figures on black, set live. -> { mesh, set(token, counter) }
-export function tokenBoard(scripts = ['mr', 'en'], { w = 1.2, h = 0.5 } = {}) {
+export function tokenBoard(scripts = ['en'], { w = 1.2, h = 0.5 } = {}) {
   const W = 768, Hp = 320, c = document.createElement('canvas'); c.width = W; c.height = Hp;
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
-  const dev = scripts.find(s => s !== 'en');
   const draw = (tok, ctr) => {
     const g = c.getContext('2d'); g.fillStyle = '#111'; g.fillRect(0, 0, W, Hp); g.strokeStyle = '#555'; g.lineWidth = 10; g.strokeRect(5, 5, W - 10, Hp - 10);
     g.textBaseline = 'middle'; g.fillStyle = '#C9C4B8';
     g.font = `700 34px ${FONT.en}`; g.textAlign = 'center'; g.fillText('TOKEN', W * 0.3, 52); g.fillText(COUNTER.en.toUpperCase(), W * 0.76, 52);
-    if (dev) { g.font = `700 30px ${FONT.hi}`; g.fillText(dev === 'hi' ? 'टोकन' : 'टोकन क्र.', W * 0.3, 96); g.fillText(COUNTER[dev], W * 0.76, 96); }
     g.fillStyle = '#FF3B22'; g.shadowColor = '#FF3B22'; g.shadowBlur = 18; g.font = `700 150px "Courier New", monospace`;
     g.fillText(String(tok).padStart(3, '0'), W * 0.3, 216); g.fillText(String(ctr), W * 0.76, 216); g.shadowBlur = 0;
     g.fillStyle = '#FF3B22'; g.font = `700 70px ${FONT.en}`; g.fillText('→', W * 0.56, 216);
@@ -106,7 +95,7 @@ export function tokenBoard(scripts = ['mr', 'en'], { w = 1.2, h = 0.5 } = {}) {
 
 // ------------------------------------------------------------------------------------------------- per building
 // the town hall's rooms name spaces and no building: known by them
-const HALL = { name: { en: 'Town Hall', hi: 'नगर भवन', mr: 'नगर भवन' }, owner: 'municipal', year: 1971 };
+const HALL = { name: { en: 'Town Hall' }, owner: 'municipal', year: 1971 };
 const OUTDOOR = new Set(['square', 'street', 'lane', 'yard', 'garden', 'fields']);
 export const isIndoor = r => !OUTDOOR.has(r.space) && r.kind !== 'outdoor' && roomKind(r) !== null;
 export function buildingOf(o) {
@@ -203,16 +192,15 @@ export function floorPlan(ctx, W, H, plan, p, yaw = null) {
     ctx.fillStyle = '#F6EFDD';
     if (e === 'x') ctx.fillRect(cx - 4, cz - half, 8, half * 2); else ctx.fillRect(cx - half, cz - 4, half * 2, 8);
   }
-  // names: each space once, in its biggest box, the board's own scripts (Devanagari over English)
+  // names: each space once, in its biggest box
   const scripts = scriptsFor(plan.B), seen = new Set();
   for (const r of [...rooms].sort((a, b) => (b.max.x - b.min.x) * (b.max.z - b.min.z) - (a.max.x - a.min.x) * (a.max.z - a.min.z))) {
     if (seen.has(r.space)) continue; seen.add(r.space);
     const w = (r.max.x - r.min.x) * s, h = (r.max.z - r.min.z) * s; if (w < 50 || h < 22) continue;
-    const L = LABELS[r.kind] || { en: r.space }, cx = X((r.min.x + r.max.x) / 2), cz = Z((r.min.z + r.max.z) / 2), dev = scripts.find(q => q !== 'en' && L[q]);
+    const L = LABELS[r.kind] || { en: r.space }, cx = X((r.min.x + r.max.x) / 2), cz = Z((r.min.z + r.max.z) / 2);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillStyle = '#3A3028';
     const fit = (t, f, px) => { ctx.font = `700 ${px}px ${f}`; const m = ctx.measureText(t).width; if (m > w - 8) ctx.font = `700 ${px * (w - 8) / m}px ${f}`; };
-    if (dev && h > 44) { fit(L[dev], FONT.hi, 20); ctx.fillText(L[dev], cx, cz - 11); fit(L.en, 'Arial, sans-serif', 17); ctx.fillText(L.en, cx, cz + 12); }
-    else { fit(L.en, 'Arial, sans-serif', 16); ctx.fillText(L.en, cx, cz); }
+    fit(L.en, 'Arial, sans-serif', 16); ctx.fillText(L.en, cx, cz);
   }
   // him
   ctx.fillStyle = '#E8603C'; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(X(p.x), Z(p.z), 9, 0, 7); ctx.fill(); ctx.stroke();

@@ -299,3 +299,13 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
     cafe programme from the set (main.js onRadio, soundSpace speakers). Picture plan32/radio-set.png.
   - Open: BOOTHS empty until found.mjs is rerun; walkers and the radio sound not yet seen or heard in a browser;
     only 3 of 20 tested walk-in homes have a household (the stale households file).
+
+- Order step 16 (plain defaults, 33 F): done. tests/plain-words.mjs scans src and tests for a list of culture-specific
+  words and any Devanagari: 0 hits. Signs are one plain script (signs.js scriptsFor -> ['en']); roads after trees;
+  'hill temple' is 'hill shrine'; the holidays keep their dates and lengths under plain names (lights festival,
+  spring festival, moon feast, harvest fair, midwinter...); worship hours by pattern (dawn, daylong, weekly, early);
+  faith rooms and pieces renamed (plinth / niche / canopy halls, shared kitchen, small hall), the hung cross is a
+  framed plaque; town hall shows and music rooms plain; the crowd's default is 'everyday' (style 'lane' keeps the
+  old wrap, dot and head covers). Left as written: price calibration notes in social/kit.js (rupee and lakh sources)
+  and the research docs, which are history. The founding rerun kept 1 street phone (BOOTHS) and refreshed
+  households; calls.mjs: 5 calls from the booth, 6 radio sets stand of 20 owned walk-in homes.

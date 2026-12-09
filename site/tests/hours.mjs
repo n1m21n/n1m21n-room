@@ -37,7 +37,7 @@ const TABLE = {
   // kit E
   'weekly market': weekly, 'covered market': [0, 1, 1], grocer: [0, 1, 1], chemist: [0, 1, 1], hotel: [1, 1, 1],
   // kit F
-  'hill temple': [0, 1, 1], 'place of worship': [0, 1, 1], 'cremation ground': [0, 1, 1], cemetery: [0, 1, 0], 'laundry yard': [0, 1, 0],
+  'hill shrine': [0, 1, 1], 'place of worship': [0, 1, 1], 'cremation ground': [0, 1, 1], cemetery: [0, 1, 0], 'laundry yard': [0, 1, 0],
   // kit G
   'tot lot': [0, 1, 1], 'ward park': [0, 0, 1], 'playing field': [0, 1, 1], stadium: [0, 0, 0], common: [1, 1, 1], 'botanical garden': [0, 1, 0],
   parking: [0, 1, 1], 'taxi stand': [0, 1, 1], 'public toilet': [0, 1, 1], 'hill water tank': [1, 1, 1], 'ward water tank': [1, 1, 1],
@@ -115,10 +115,10 @@ ok(!at('office block', 1980, TUE, 19).open && at('office block', 2026, TUE, 19).
 console.log('H5 calendar');
 ok(!at('district office', Y, SUN, 11).open && at('grocer', Y, SUN, 11).open, 'Sunday: offices shut, the grocer open');
 ok(!at('library', Y, 189, 11).open && at('library', Y, 190, 11).open, 'library: shut on Monday');
-ok(at({ name: 'place of worship', faith: 'christian' }, Y, SUN, 11).open && !at({ name: 'place of worship', faith: 'christian' }, Y, TUE, 11).open, 'church: Sunday morning');
-ok(at({ name: 'place of worship', faith: 'muslim' }, Y, TUE, 14).open && !at({ name: 'place of worship' }, Y, TUE, 14).open, 'mosque open through the afternoon, temple shut');
-ok(!at('district office', Y, 226, 11).open && at('district office', Y, 227, 11).open, 'Independence Day: offices shut');
-{ const g = festivalsOf(Y).find(f => f.name === 'Ganeshotsav'); ok(at('place of worship', Y, g.d0 + 3, 22).open && !at('place of worship', Y, TUE, 22).open, 'Ganeshotsav: temples open till 23'); }
+ok(at({ name: 'place of worship', faith: 'weekly' }, Y, SUN, 11).open && !at({ name: 'place of worship', faith: 'weekly' }, Y, TUE, 11).open, 'weekly: Sunday morning');
+ok(at({ name: 'place of worship', faith: 'daylong' }, Y, TUE, 14).open && !at({ name: 'place of worship' }, Y, TUE, 14).open, 'daylong open through the afternoon, dawn shut');
+ok(!at('district office', Y, 226, 11).open && at('district office', Y, 227, 11).open, 'founding day: offices shut');
+{ const g = festivalsOf(Y).find(f => f.name === 'harvest fair'); ok(at('place of worship', Y, g.d0 + 3, 22).open && !at('place of worship', Y, TUE, 22).open, 'harvest fair: places of worship open till 23'); }
 ok(!at('primary school', Y, 130, 10).open, 'primary school: summer vacation in May');
 ok(at('library', Y, D, 19.8).closing && !at('library', Y, D, 19).closing, 'library: last call at 19:45');
 ok(at('tot lot', Y, D, 12).wet && !at('tot lot', Y, 20, 12).wet, 'monsoon wet in July, dry in January');

@@ -31,7 +31,7 @@ for o in P['facilities']:
 for s in P['stops']: x, y = p(s['x'], s['z']); g.ellipse([x - 3, y - 3, x + 3, y + 3], fill='white', outline='black')
 # label the big facilities
 for o in P['facilities']:
-    if o['area'] >= 4000 or o['name'] in ('hill temple', 'hill water tank', 'police outpost'):
+    if o['area'] >= 4000 or o['name'] in ('hill shrine', 'hill water tank', 'police outpost'):
         x, y = p(o['x'], o['z']); t = o['name'] + (' (if built)' if o['maybe'] else ''); g.text((x + 4, y - 6), t, fill='black', font=fs, stroke_width=2, stroke_fill='white')
 # ward numbers at each ward's people-weighted centre
 acc = {}

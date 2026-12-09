@@ -287,7 +287,7 @@ export const FURN_CARE = {
       const g = new THREE.Group(), iron = '#2A2A2E', l = 1.9, cz = -s.d / 2 + l / 2;
       for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(at(box(0.035, z < 0 ? 0.85 : 0.6, 0.035, iron, met()), x * (s.w / 2 - 0.02), (z < 0 ? 0.85 : 0.6) / 2, cz + z * (l / 2 - 0.02)));
       g.add(at(box(s.w, 0.04, l, iron, met('z')), 0, 0.4, cz));
-      g.add(at(box(s.w - 0.06, 0.06, l - 0.06, r.pick(['#C8402E', '#3E6A9A', '#5E8C6A', '#C89A3A']), fab), 0, 0.45, cz));   // the striped durrie
+      g.add(at(box(s.w - 0.06, 0.06, l - 0.06, r.pick(['#C8402E', '#3E6A9A', '#5E8C6A', '#C89A3A']), fab), 0, 0.45, cz));   // the striped floor rug
       g.add(at(box(s.w - 0.1, 0.04, 0.6, '#FBF8E8', fab), 0, 0.5, cz + 0.4));                                       // the folded sheet
       g.add(at(box(s.w * 0.6, 0.09, 0.3, r.pick(SHEET), fab), 0, 0.52, cz - l / 2 + 0.22));                          // the pillow
       for (const z of [-1, 1]) g.add(at(box(s.w, 0.03, 0.03, iron, met('x')), 0, z < 0 ? 0.83 : 0.58, cz + z * (l / 2 - 0.02)));

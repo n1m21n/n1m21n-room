@@ -1,5 +1,5 @@
-// Room pack P6, faith and rites (research/open-world/objects/pack-p6-faith.md): sanctum, prayer hall (a mandap, a
-// mosque hall or a darbar hall, by seed), ablution, langar, pyre shelter, chapel, washing pens. The P1 public look and
+// Room pack P6, faith and rites (research/open-world/objects/pack-p6-faith.md): sanctum, prayer hall (a plinth, a
+// wall niche or a canopy at its focus, by seed), ablution, shared kitchen, pyre shelter, small hall, washing pens. The P1 public look and
 // helpers; merged into ROOMS by rooms.js. The pyre shelter and the washing pens open on their whole front
 // (kit.shutter, as P5's stall).
 //   faithRooms({ req, dress, fixtures }) -> { sanctum: kit, ... }
@@ -15,7 +15,7 @@ const centred = L => t => -Math.abs(t - L / 2) * 3;
 const spread = (p, base) => (x, z) => { let m = 3; for (const i of p.items) if (i.foot) m = Math.min(m, Math.hypot(x - (i.foot[0] + i.foot[2]) / 2, z - (i.foot[1] + i.foot[3]) / 2)); return m + base(x, z); };
 const light = (p, r, req) => hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS), null);
 
-// lay flat pieces (mats, durries, strips) in a grid off wall B, each facing B (or every other row turned, flip), on
+// lay flat pieces (mats, floor rugs, strips) in a grid off wall B, each facing B (or every other row turned, flip), on
 // floor that is free: not on furniture, its clear zones or the door's swing. Laid last, so nothing is put on them.
 function lay(p, r, req, id, B, { o0, o1, pt, po, margin = 0.5, max = 99, flip = false, size = {} }) {
   const f = frame(p, B), it0 = req(id, r.child(id), size), n = Math.floor((f.L - 2 * margin + (pt - it0.w)) / pt), a = (f.L - (n * pt - (pt - it0.w))) / 2;
@@ -37,18 +37,18 @@ export function faithRooms({ req, dress, fixtures }) {
     return p.placeOnWall(r.child(id), { ...it, gap: FURN[id].gap, reachLocal: us.map(u => [u.x, u.z]) }, [B], { pref: centred(wallLen(p.room, B)) });
   };
   const bellAndLamps = (p, r, door, B, nl) => {
-    hangOn(p, r.child('bell'), req, 'temple_bell', [door.wall, ...sides(door.wall)], (t, w) => -p.doorDist(w, t) * 0.5);
+    hangOn(p, r.child('bell'), req, 'hanging_bell', [door.wall, ...sides(door.wall)], (t, w) => -p.doorDist(w, t) * 0.5);
     for (let k = 0; k < nl; k++) p.placeOnWall(r.child('ls' + k), req('lamp_stand', r.child('l' + k)), r.shuffle(sides(B)), { pref: (t, w) => -p.doorDist(w, t) * -0.2 });
   };
   return {
     sanctum: {
       ...base, H: [3.2, 3.8], size: { W: [2.6, 4], D: [2.6, 4] }, floors: ['terrazzo', 'tiles'], windows: [0, 0],
       plan(p, r) {
-        // the garbhagriha: the shrine on the far wall, the bell by the door, a lamp; no window, no clock
+        // the inner room: the shrine on the far wall, the bell by the door, a lamp; no window, no clock
         const door = doorOf(p), B = opposite[door.wall];
         if (!focus(p, r, 'shrine_plinth', B)) return false;
         bellAndLamps(p, r, door, B, r.int(1, 2));
-        if (!p.items.some(i => i.id === 'temple_bell')) return false;
+        if (!p.items.some(i => i.id === 'hanging_bell')) return false;
         light(p, r, req);
         return true;
       },
@@ -56,24 +56,24 @@ export function faithRooms({ req, dress, fixtures }) {
     prayer_hall: {
       ...base, H: [4.0, 5.0], size: { W: [8, 13], D: [7, 11] }, floors: ['terrazzo', 'tiles', 'terrazzo'], windows: [2, 3],
       plan(p, r) {
-        const door = doorOf(p), B = opposite[door.wall], f = frame(p, B), v = p.variant = r.pick(['mandap', 'masjid', 'darbar']);
-        if (v === 'masjid') {
-          // the mihrab in the qibla wall, the minbar to its right, rows of mats behind the imam's place
-          const m = focus(p, r, 'mihrab', B);
+        const door = doorOf(p), B = opposite[door.wall], f = frame(p, B), v = p.variant = r.pick(['plinth_hall', 'niche_hall', 'canopy_hall']);
+        if (v === 'niche_hall') {
+          // the wall_niche in the focus wall, the stepped_pulpit to its right, rows of mats behind the leader's place
+          const m = focus(p, r, 'wall_niche', B);
           if (!m) return false;
-          const mb = req('minbar', r.child('minbar'));
+          const mb = req('stepped_pulpit', r.child('stepped_pulpit'));
           if (!p.placeOnWall(r.child('mb'), mb, [B], { pref: t => -Math.abs(t - (m.t + m.w / 2 + mb.w / 2 + 0.15)) * 4 })) return false;
           light(p, r, req);
           if (r.chance(0.6)) p.placeOnWall(r.child('al'), req('almirah', r.child('al')), [door.wall]);       // the Qurans' cupboard
           return lay(p, r.child('mats'), req, 'prayer_mat', B, { o0: 1.4, o1: f.ext - 1.2, pt: 0.78, po: 1.25 }) >= 12;
         }
-        // mandap or darbar: the focus on the far wall, white durries across the floor
-        if (!focus(p, r, v === 'mandap' ? 'shrine_plinth' : 'palki', B)) return false;
-        if (v === 'mandap') bellAndLamps(p, r, door, B, r.int(1, 2));
+        // plinth or canopy: the focus on the far wall, white floor rugs across the floor
+        if (!focus(p, r, v === 'plinth_hall' ? 'shrine_plinth' : 'canopy_seat', B)) return false;
+        if (v === 'plinth_hall') bellAndLamps(p, r, door, B, r.int(1, 2));
         else for (let k = 0; k < r.int(0, 2); k++) p.placeOnWall(r.child('ls' + k), req('lamp_stand', r.child('l' + k)), [B]);
         light(p, r, req);
         const dw = q(Math.min(5, (f.L - 1.6) / 2));
-        return lay(p, r.child('dur'), req, 'durrie', B, { o0: 2.0, o1: f.ext - 1.2, pt: dw + 0.6, po: 2.6, size: { w: dw, bw: dw, d: 2.2, bd: 2.2 } }) >= 2;
+        return lay(p, r.child('dur'), req, 'floor_rug', B, { o0: 2.0, o1: f.ext - 1.2, pt: dw + 0.6, po: 2.6, size: { w: dw, bw: dw, d: 2.2, bd: 2.2 } }) >= 2;
       },
     },
     ablution: {
@@ -81,7 +81,7 @@ export function faithRooms({ req, dress, fixtures }) {
       plan(p, r) {
         const door = doorOf(p), walls = WALLS.filter(w => w !== door.wall);
         let n = 0;
-        for (let k = 0; k < 4 && n < 2; k++) if (p.placeOnWall(r.child('wb' + k), req('wudu_bench', r.child('w' + k)), r.shuffle(walls), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) / 2) })) n++;
+        for (let k = 0; k < 4 && n < 2; k++) if (p.placeOnWall(r.child('wb' + k), req('wash_bench', r.child('w' + k)), r.shuffle(walls), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) / 2) })) n++;
         if (!n) return false;
         if (!p.placeOnWall(r.child('tk'), req('water_tank', r.child('tank')), r.shuffle(WALLS))) return false;
         for (let k = 0; k < r.int(0, 2); k++) p.placeOnWall(r.child('bk' + k), req('bucket', r.child('b' + k)), r.shuffle(WALLS));
@@ -89,7 +89,7 @@ export function faithRooms({ req, dress, fixtures }) {
         return true;
       },
     },
-    langar: {
+    shared_kitchen: {
       ...base, H: [3.6, 4.4], size: { W: [8, 13], D: [6, 10] }, floors: ['concrete', 'terrazzo', 'terrazzo'], windows: [2, 3],
       plan(p, r) {
         // the cooking on one wall, the plate wash by the door, rows of strips across the floor facing each other
@@ -99,13 +99,13 @@ export function faithRooms({ req, dress, fixtures }) {
         if (r.chance(0.6)) p.placeOnWall(r.child('sc'), req('serving_counter', r.child('serve')), [cw, opposite[door.wall]]);
         fixtures(p, r);
         const B = opposite[cw], f = frame(p, B), sl = q(Math.min(6, f.L - 2.2));
-        return lay(p, r.child('rows'), req, 'pangat_strip', B, { o0: 0.9, o1: f.ext - 2.4, pt: sl + 1, po: 1.5, flip: true, margin: 0.8, size: { w: sl, bw: sl } }) >= 3;
+        return lay(p, r.child('rows'), req, 'floor_runner', B, { o0: 0.9, o1: f.ext - 2.4, pt: sl + 1, po: 1.5, flip: true, margin: 0.8, size: { w: sl, bw: sl } }) >= 3;
       },
     },
     pyre_shelter: {
       ...base, shutter: true, H: [4.2, 5.0], size: { W: [5, 8], D: [4.5, 6.5] }, floors: ['concrete'], windows: [0, 0],
       plan(p, r) {
-        // a roofed platform open to the ghat: the pyre in the middle, wood stacked on a side wall, a bench for the family
+        // a roofed platform open on its front: the pyre in the middle, wood stacked on a side wall, a bench for the family
         const door = doorOf(p), B = opposite[door.wall], pl = req('pyre_platform', r.child('pyre'));
         const rl = [[-pl.w / 4, pl.d / 2 + 0.45], [pl.w / 4, pl.d / 2 + 0.45], [0, -pl.d / 2 - 0.4]];
         const f = frame(p, B), c = f.P(f.L / 2, f.ext / 2);
@@ -116,14 +116,14 @@ export function faithRooms({ req, dress, fixtures }) {
         return true;
       },
     },
-    chapel: {
+    small_hall: {
       ...base, H: [4.0, 5.0], size: { W: [6, 9], D: [8, 13] }, floors: ['terrazzo', 'tiles', 'planks'], windows: [2, 3],
       plan(p, r) {
         // the altar on the far wall, the cross over it, the lectern to one side, pews either side of a middle aisle
         const door = doorOf(p), B = opposite[door.wall], f = frame(p, B);
         const a = focus(p, r, 'altar', B);
         if (!a) return false;
-        if (!hangOn(p, r.child('cx'), req, 'chapel_cross', [B], t => -Math.abs(t - a.t) * 4)) return false;
+        if (!hangOn(p, r.child('cx'), req, 'wall_plaque', [B], t => -Math.abs(t - a.t) * 4)) return false;
         const side = r.pick([-1, 1]), le = req('lectern', r.child('lect')), lp = f.P(a.t + side * (a.w / 2 + 0.9), FURN.altar.size.d[1] + 0.9);
         if (!p.commit({ ...le, x: lp.x, z: lp.z, ry: f.ry, needsReach: true, reachLocal: [[0, -le.d / 2 - 0.3]] })) return false;
         const bw = q(Math.min(3.2, (f.L - 1.0 - 1.0) / 2));
@@ -160,4 +160,4 @@ export function faithRooms({ req, dress, fixtures }) {
     },
   };
 }
-export const FAITH_TYPES = ['sanctum', 'prayer_hall', 'ablution', 'langar', 'pyre_shelter', 'chapel', 'washing_pens'];
+export const FAITH_TYPES = ['sanctum', 'prayer_hall', 'ablution', 'shared_kitchen', 'pyre_shelter', 'small_hall', 'washing_pens'];

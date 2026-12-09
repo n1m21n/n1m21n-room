@@ -45,7 +45,7 @@ const ASKS = [
   [/\b(who|name)\b/i, 'naman. n1m21n.'],
   [/\b(where|city|country)\b/i, 'my room, india time.'],
   [/\b(snake)\b/i, 'the snake keeps me, not the other way round.'],
-  [/\b(hi|hello|hey|namaste)\b/i, 'hey {name}, welcome in.'],
+  [/\b(hi|hello|hey)\b/i, 'hey {name}, welcome in.'],
 ];
 
 export const cleanName = n => String(n || 'someone').replace(/[^\p{L}\p{N} ._-]/gu, '').trim().split(/\s+/)[0].slice(0, 14) || 'someone';
@@ -60,7 +60,7 @@ export function parse(text) {
     return { cmd };
   }
   if (t.length < 3 || t.length > 120) return null;
-  if (/\?/.test(t) || /^(hi|hello|hey|namaste)\b/i.test(t)) { const i = ASKS.findIndex(([re]) => re.test(t)); if (i >= 0) return { ask: ASKS[i][1], askId: i }; }
+  if (/\?/.test(t) || /^(hi|hello|hey)\b/i.test(t)) { const i = ASKS.findIndex(([re]) => re.test(t)); if (i >= 0) return { ask: ASKS[i][1], askId: i }; }
   return null;
 }
 

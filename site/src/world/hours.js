@@ -87,8 +87,8 @@ T('covered market', 'market', { days: ALL, open: [[6, 21]] }, { shut: 'gate', wa
 T('grocer', 'shop', { days: ALL, open: [[7, 22]] }, { eras: [{ to: 1999, spec: { days: ALL, open: [[7, 13], [16, 22]] } }] });   // the afternoon shutter of the old market
 T('chemist', 'shop', { days: ALL, open: [[8, 23]] });
 T('hotel', 'shop', { h24: true }, { shut: 'doors' });
-// ---- Kit F, worship and rites (place of worship: by faith; temple by default)
-T('hill temple', 'worship', { days: ALL, open: [[5, 12], [16, 21]] });
+// ---- Kit F, worship and rites (place of worship: by its gatherings' pattern; dawn by default)
+T('hill shrine', 'worship', { days: ALL, open: [[5, 12], [16, 21]] });
 T('place of worship', 'worship', { faith: true, days: ALL, open: [[5, 12], [16, 21]] });
 T('cremation ground', 'open', { dawnDusk: true, days: ALL }, { roofed: false });
 T('cemetery', 'open', { days: ALL, open: [[6, 18]] }, { shut: 'gate' });
@@ -110,15 +110,15 @@ T('waste collection point', 'open', { h24: true });
 T('town hall', 'hall', { parts: { office: { days: MON_SAT, open: [[10, 17.75]], gov: true, holiday: 'shut' }, school: { school: true, holiday: 'shut' }, show: { event: 'show night', pad: [-0.75, 0.5] } } });
 
 export const TYPES = Object.keys(P);
-// worship by faith [lit]: temples open at dawn and shut at midday; mosques through the day for the five prayers;
-// churches mornings and evenings (Sunday all morning); gurdwaras from before dawn with the langar
+// worship by the pattern of its gatherings [lit]: dawn to midday and the evening; through the day; mornings and evenings
+// with a long weekly morning; from before dawn into the night
 const FAITH = {
-  hindu: { days: ALL, open: [[5, 12], [16, 21]] },
-  muslim: { days: ALL, open: [[4.75, 21.5]] },
-  christian: { days: ALL, open: [[6.5, 9], [17, 19.5]], sun: [[6.5, 12.5], [17, 19.5]] },
-  sikh: { days: ALL, open: [[4, 21]] },
+  dawn: { days: ALL, open: [[5, 12], [16, 21]] },
+  daylong: { days: ALL, open: [[4.75, 21.5]] },
+  weekly: { days: ALL, open: [[6.5, 9], [17, 19.5]], sun: [[6.5, 12.5], [17, 19.5]] },
+  early: { days: ALL, open: [[4, 21]] },
 };
-export const faithOf = f => typeof f === 'object' && FAITH[f.faith] ? f.faith : 'hindu';
+export const faithOf = f => typeof f === 'object' && FAITH[f.faith] ? f.faith : 'dawn';
 
 export function hoursFor(type) {
   const p = P[type]; if (!p) return null;
@@ -193,7 +193,7 @@ export function stateAt(f, simMin, o = {}) {
   const type = typeOf(f), p = P[type]; if (!p) throw new Error(`hours: unknown type "${type}"`);
   const c = clockOf(simMin), h = c.hour, day = spansOn(f, c.year, c.doy, o);
   const dark = h < sunrise(c.doy) || h >= sunset(c.doy), wet = monsoon(c.doy), fest = festivalOn(c.year, c.doy);
-  // events on now; a festival keeps the temples open late
+  // events on now; a festival keeps the places of worship open late
   const now = day.events.filter(e => h >= e.t0 && h < e.t1), fire = now.find(e => e.kind === 'fire alarm');
   let spans = day.spans;
   if (fest && p.kind === 'worship') spans = merge([...spans, [5, 23]]);

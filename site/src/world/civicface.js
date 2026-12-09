@@ -17,26 +17,26 @@ import { box, cyl, at } from './parts.js';
 import { board, scriptsFor } from './signs.js';
 import { streetDoors } from './kits/buildings.js';
 
-const N = (en, hi, mr) => ({ en, hi, mr });
+const N = en => ({ en });
 export const FACE = {
-  'library':            { owner: 'municipal', year: 1962, name: N('Municipal Library', 'नगरपालिका पुस्तकालय', 'नगरपालिका वाचनालय'), band: '#2E6B4F', porch: 'portico', mark: 'lamp' },
-  'municipal council':  { owner: 'municipal', year: 1958, name: N('Municipal Council', 'नगर परिषद', 'नगर परिषद'), band: '#8A5A2B', porch: 'portico', mark: 'flag' },
-  'post office':        { owner: 'central', year: 1971, name: N('Post Office', 'डाकघर', 'टपाल कार्यालय'), band: '#B3262B', porch: 'canopy', mark: 'letterbox' },
-  'district office':      { owner: 'state', year: 1964, name: N('District Office (Tahsil)', 'तहसील कार्यालय', 'तहसील कार्यालय'), band: '#8A5A2B', porch: 'canopy', mark: 'flag' },
-  'utility offices':    { owner: 'state', year: 1979, name: N('Electricity & Water Office', 'बिजली व जल कार्यालय', 'वीज व पाणीपुरवठा कार्यालय'), band: '#6B7480', porch: 'canopy', mark: 'meter' },
-  'office block':       { owner: 'private', year: 1988, name: N('Shree Complex', 'श्री कॉम्प्लेक्स', 'श्री कॉम्प्लेक्स'), band: '#3B4A5A', porch: 'canopy', mark: 'none' },
-  'telephone exchange': { owner: 'central', year: 1975, name: N('Telephone Exchange', 'दूरभाष केंद्र', 'दूरध्वनी केंद्र'), band: '#D8A21E', porch: 'canopy', mark: 'mast' },
-  'dispensary':         { owner: 'municipal', year: 1966, name: N('Municipal Dispensary', 'नगरपालिका दवाखाना', 'नगरपालिका दवाखाना'), band: '#2B5FA8', porch: 'canopy', mark: 'redcross' },
-  'health centre':      { owner: 'state', year: 1972, name: N('Primary Health Centre', 'प्राथमिक स्वास्थ्य केंद्र', 'प्राथमिक आरोग्य केंद्र'), band: '#2B5FA8', porch: 'portico', mark: 'redcross' },
-  'nursing home':       { owner: 'private', year: 1984, name: N('Sai Nursing Home', 'साई नर्सिंग होम', 'साई नर्सिंग होम'), band: '#3C8C8C', porch: 'canopy', mark: 'redcross' },
-  'hospital':           { owner: 'state', year: 1961, name: N('Rural Hospital', 'ग्रामीण अस्पताल', 'ग्रामीण रुग्णालय'), band: '#2B5FA8', porch: 'drive', mark: 'redcross' },
-  'vet clinic':         { owner: 'state', year: 1976, name: N('Veterinary Dispensary', 'पशु चिकित्सालय', 'पशुवैद्यकीय दवाखाना'), band: '#4C7A2E', porch: 'canopy', mark: 'greencross' },
-  'police outpost':     { owner: 'state', year: 1981, name: N('Police Outpost', 'पुलिस चौकी', 'पोलीस चौकी'), band: '#2A3A7A', porch: 'none', mark: 'bluelamp' },
-  'police station':     { owner: 'state', year: 1959, name: N('Police Station', 'पुलिस थाना', 'पोलीस ठाणे'), band: '#2A3A7A', porch: 'portico', mark: 'bluelamp' },
-  'court and sub-jail': { owner: 'state', year: 1938, name: N('Civil Court & Sub-Jail', 'दीवानी न्यायालय व उप-कारागृह', 'दिवाणी न्यायालय व दुय्यम कारागृह'), band: '#6E2430', porch: 'portico', mark: 'scales' },
-  'old age home':       { owner: 'private', year: 1983, name: N('Matoshree Old Age Home', 'मातोश्री वृद्धाश्रम', 'मातोश्री वृद्धाश्रम'), band: '#C77A2E', porch: 'arch', mark: 'none' },
-  'orphanage':          { owner: 'private', year: 1952, name: N('Balsadan Orphanage', 'बालसदन अनाथालय', 'बालसदन अनाथालय'), band: '#D9822B', porch: 'arch', mark: 'flag' },
-  "women's hostel":     { owner: 'private', year: 1977, name: N("Working Women's Hostel", 'कामकाजी महिला छात्रावास', 'नोकरदार महिला वसतिगृह'), band: '#9A4F7A', porch: 'arch', mark: 'none' },
+  'library':            { owner: 'municipal', year: 1962, name: N('Municipal Library'), band: '#2E6B4F', porch: 'portico', mark: 'lamp' },
+  'municipal council':  { owner: 'municipal', year: 1958, name: N('Municipal Council'), band: '#8A5A2B', porch: 'portico', mark: 'flag' },
+  'post office':        { owner: 'central', year: 1971, name: N('Post Office'), band: '#B3262B', porch: 'canopy', mark: 'letterbox' },
+  'district office':      { owner: 'state', year: 1964, name: N('District Office'), band: '#8A5A2B', porch: 'canopy', mark: 'flag' },
+  'utility offices':    { owner: 'state', year: 1979, name: N('Electricity & Water Office'), band: '#6B7480', porch: 'canopy', mark: 'meter' },
+  'office block':       { owner: 'private', year: 1988, name: N('Central Complex'), band: '#3B4A5A', porch: 'canopy', mark: 'none' },
+  'telephone exchange': { owner: 'central', year: 1975, name: N('Telephone Exchange'), band: '#D8A21E', porch: 'canopy', mark: 'mast' },
+  'dispensary':         { owner: 'municipal', year: 1966, name: N('Municipal Dispensary'), band: '#2B5FA8', porch: 'canopy', mark: 'redcross' },
+  'health centre':      { owner: 'state', year: 1972, name: N('Primary Health Centre'), band: '#2B5FA8', porch: 'portico', mark: 'redcross' },
+  'nursing home':       { owner: 'private', year: 1984, name: N('Town Nursing Home'), band: '#3C8C8C', porch: 'canopy', mark: 'redcross' },
+  'hospital':           { owner: 'state', year: 1961, name: N('Rural Hospital'), band: '#2B5FA8', porch: 'drive', mark: 'redcross' },
+  'vet clinic':         { owner: 'state', year: 1976, name: N('Veterinary Dispensary'), band: '#4C7A2E', porch: 'canopy', mark: 'greencross' },
+  'police outpost':     { owner: 'state', year: 1981, name: N('Police Outpost'), band: '#2A3A7A', porch: 'none', mark: 'bluelamp' },
+  'police station':     { owner: 'state', year: 1959, name: N('Police Station'), band: '#2A3A7A', porch: 'portico', mark: 'bluelamp' },
+  'court and sub-jail': { owner: 'state', year: 1938, name: N('Civil Court & Sub-Jail'), band: '#6E2430', porch: 'portico', mark: 'scales' },
+  'old age home':       { owner: 'private', year: 1983, name: N('Elder Care Home'), band: '#C77A2E', porch: 'arch', mark: 'none' },
+  'orphanage':          { owner: 'private', year: 1952, name: N('Children\'s Home'), band: '#D9822B', porch: 'arch', mark: 'flag' },
+  "women's hostel":     { owner: 'private', year: 1977, name: N("Working Women's Hostel"), band: '#9A4F7A', porch: 'arch', mark: 'none' },
 };
 export const LOOK_OF = { central: 'central', state: 'state', municipal: 'municipal', private: 'private' };
 export function faceOf(type) {

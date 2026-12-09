@@ -319,7 +319,7 @@ export const FURN_PUBLIC = {
       for (const x of [-0.12, 0.12]) g.add(at(box(0.04, 0.08, 0.06, '#E8C66A', met()), x, 0.95, s.d / 2 + 0.03));   // two brass taps
       g.add(at(box(s.w - 0.08, 0.03, 0.18, '#8A8FA0', met('x')), 0, 0.82, s.d / 2 + 0.08));                       // the drip tray
       g.add(at(cyl(0.035, 0.03, 0.09, '#C9CCD6', met(), 10), 0.12, 0.88, s.d / 2 + 0.08));                        // the chained steel cup
-      const lab = flatPic(0.3, 0.1, boardTex(['पीने का पानी', 'DRINKING WATER'], '#1F5A8A', '#FBF8E8', 256, 84)); lab.position.set(0, 1.15, s.d / 2 + 0.004); g.add(lab);
+      const lab = flatPic(0.3, 0.1, boardTex(['DRINKING WATER'], '#1F5A8A', '#FBF8E8', 256, 84)); lab.position.set(0, 1.15, s.d / 2 + 0.004); g.add(lab);
       return g;
     },
   },

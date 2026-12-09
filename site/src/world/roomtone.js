@@ -34,7 +34,7 @@ export const KINDS = {
   hotel_lobby: T('room_fans', 0.4, 0.85, 0.6), guest_room: T(['fan_a', 'fan_b'], 0.45, 0.9, 0.2), restaurant: T(['cafe_a', 'cafe_b'], 0.4, 0.8, 0.6),
   // P6 faith and rites (no bells or chant here: those are the building's events, S4)
   sanctum: T('room_hush', 0.45, 0.8, 0.3), prayer_hall: T('room_hush', 0.5, 0.8, 0.6), ablution: T('room_wet', 0.5, 0.7, 0.3),
-  langar: T('room_kitchen', 0.4, 0.6, 1), pyre_shelter: null, chapel: T('room_hush', 0.45, 0.85, 0.4), washing_pens: null,
+  shared_kitchen: T('room_kitchen', 0.4, 0.6, 1), pyre_shelter: null, small_hall: T('room_hush', 0.45, 0.85, 0.4), washing_pens: null,
   // P7 works
   garage: T('room_shed', 0.45, 0.6, 0.4), control_room: T('room_relay', 0.5, 0.95, 0.3), plant_room: T('room_machine', 0.55, 0.95, 0.1),
   machine_hall: T('room_relay', 0.55, 0.95, 0.1), platform: null, weighbridge: null,

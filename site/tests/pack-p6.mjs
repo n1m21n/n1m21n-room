@@ -25,18 +25,18 @@ const w = console.warn; console.warn = m => { if (!String(m).includes('serialize
 
 const N = +(process.argv.find(a => a.startsWith('--seeds='))?.split('=')[1] || 60);
 const MUST = {   // card section 1: [furniture id, at least]
-  sanctum: [['shrine_plinth', 1], ['temple_bell', 1]],
+  sanctum: [['shrine_plinth', 1], ['hanging_bell', 1]],
   prayer_hall: [],   // by variant, below
-  ablution: [['wudu_bench', 1], ['water_tank', 1]],
-  langar: [['cooking_range', 1], ['wash_trough', 1], ['pangat_strip', 3]],
+  ablution: [['wash_bench', 1], ['water_tank', 1]],
+  shared_kitchen: [['cooking_range', 1], ['wash_trough', 1], ['floor_runner', 3]],
   pyre_shelter: [['pyre_platform', 1], ['wood_stack', 1]],
-  chapel: [['altar', 1], ['chapel_cross', 1], ['lectern', 1], ['pew', 4]],
+  small_hall: [['altar', 1], ['wall_plaque', 1], ['lectern', 1], ['pew', 4]],
   washing_pens: [['wash_pen', 3], ['drying_line', 1]],
 };
-const VARIANT = { mandap: [['shrine_plinth', 1], ['durrie', 2]], masjid: [['mihrab', 1], ['minbar', 1], ['prayer_mat', 12]], darbar: [['palki', 1], ['durrie', 2]] };
+const VARIANT = { plinth_hall: [['shrine_plinth', 1], ['floor_rug', 2]], niche_hall: [['wall_niche', 1], ['stepped_pulpit', 1], ['prayer_mat', 12]], canopy_hall: [['canopy_seat', 1], ['floor_rug', 2]] };
 const USES = {   // card section 4: verbs each kind must offer
-  sanctum: ['pray', 'work'], prayer_hall: ['pray'], ablution: ['wash'], langar: ['sit', 'work', 'wash'], pyre_shelter: ['pray', 'work'],
-  chapel: ['pray', 'sit', 'work'], washing_pens: ['work'],
+  sanctum: ['pray', 'work'], prayer_hall: ['pray'], ablution: ['wash'], shared_kitchen: ['sit', 'work', 'wash'], pyre_shelter: ['pray', 'work'],
+  small_hall: ['pray', 'sit', 'work'], washing_pens: ['work'],
 };
 const OPEN_AIR = [];
 const BUDGET = 1600;   // meshes per room before baking (the bake merges them; the card's draw-call budget is after it)

@@ -38,17 +38,17 @@ const hijri = (y, base) => ((Math.round(base - 10.875 * (y - 2026)) % YEAR) + YE
 // { name, d0, days, off: [day offsets that are public holidays] }
 export function festivalsOf(year) {
   const L = luni(year), F = [
-    { name: 'Makar Sankranti', d0: 13, days: 1, off: [] },
-    { name: 'Republic Day', d0: 25, days: 1, off: [0] },
-    { name: 'Holi', d0: 62 + L, days: 2, off: [1] },
-    { name: 'Gudi Padwa', d0: 77 + L, days: 1, off: [0] },
-    { name: 'Eid', d0: hijri(year, 78), days: 2, off: [0] },
-    { name: 'Independence Day', d0: 226, days: 1, off: [0] },
-    { name: 'Ganeshotsav', d0: 256 + L, days: 11, off: [0, 10] },
-    { name: 'Gandhi Jayanti', d0: 274, days: 1, off: [0] },
-    { name: 'Navratri', d0: 283 + L, days: 10, off: [9] },        // nine nights, then Dussehra
-    { name: 'Diwali', d0: 309 + L, days: 5, off: [2, 3] },
-    { name: 'Christmas', d0: 358, days: 1, off: [0] },
+    { name: 'kite day', d0: 13, days: 1, off: [] },
+    { name: 'charter day', d0: 25, days: 1, off: [0] },
+    { name: 'spring festival', d0: 62 + L, days: 2, off: [1] },
+    { name: 'new year', d0: 77 + L, days: 1, off: [0] },
+    { name: 'moon feast', d0: hijri(year, 78), days: 2, off: [0] },
+    { name: 'founding day', d0: 226, days: 1, off: [0] },
+    { name: 'harvest fair', d0: 256 + L, days: 11, off: [0, 10] },
+    { name: 'remembrance day', d0: 274, days: 1, off: [0] },
+    { name: 'nine nights', d0: 283 + L, days: 10, off: [9] },        // nine nights, then a tenth day off
+    { name: 'lights festival', d0: 309 + L, days: 5, off: [2, 3] },
+    { name: 'midwinter', d0: 358, days: 1, off: [0] },
   ];
   if (year < 1950) return [];
   return F.map(f => ({ ...f, d0: ((f.d0 % YEAR) + YEAR) % YEAR }));
@@ -64,9 +64,9 @@ export function holidayOn(year, doy, T = null) {
   const f = festivalOn(year, doy); if (f?.off) return f.name;
   return null;
 }
-// school and college breaks: summer (late April to mid June) and Diwali; courts take May off
+// school and college breaks: summer (late April to mid June) and the lights festival; courts take May off
 export function vacationOn(kind, year, doy) {
-  const dw = fests(year).find(f => f.name === 'Diwali').d0;
+  const dw = fests(year).find(f => f.name === 'lights festival').d0;
   if (kind === 'school') return (doy >= 115 && doy < 166) || (doy >= dw - 2 && doy < dw + 12);
   if (kind === 'college') return (doy >= 120 && doy < 170) || (doy >= dw - 2 && doy < dw + 10);
   if (kind === 'court') return doy >= 121 && doy < 152;
@@ -86,7 +86,7 @@ export const EVENTS_BY_TYPE = {
   'weekly market': ['market day'],
   childcare: ['school day'], nursery: ['school day'], 'primary school': ['school day'],
   'secondary school': ['school day', 'exam'], college: ['school day', 'exam'], ITI: ['school day', 'exam'],
-  'place of worship': ['festival'], 'hill temple': ['festival'], common: ['festival'],
+  'place of worship': ['festival'], 'hill shrine': ['festival'], common: ['festival'],
   cinema: ['show'], 'municipal council': ['meeting'], stadium: ['match'], 'cremation ground': ['rite'],
   'fire station': ['fire alarm'],
 };
@@ -108,7 +108,7 @@ const wk = wd => wd < 5, RUSH = {
   'police station': [['verification day', 11, 14, wd => wd === 3]],
   'court and sub-jail': [['cause list at the gate', 10.5, 11.5, wk]],
   'municipal council': [['property tax rush', 10, 17, (wd, dom, doy) => wd < 5 && doy >= 59 && doy < 90]],
-  'old age home': [['bhajan evening', 17, 18, wd => wd === 3], ['Sunday visits', 10, 13, wd => wd === 6]],
+  'old age home': [['sing-along evening', 17, 18, wd => wd === 3], ['Sunday visits', 10, 13, wd => wd === 6]],
   orphanage: [['Sunday visits', 10, 13, wd => wd === 6]],
   "women's hostel": [['visiting hours', 17, 19, () => true]],
 };
@@ -145,7 +145,7 @@ export function eventsOn(f, year, doy, o = {}) {
   for (const kind of kinds) {
     if (kind === 'show night') {   // Friday and Saturday all year, festival nights, and a seeded other night (never Monday)
       const extra = wd !== 0 && h01('show', seed, id, year, doy) < 0.18;
-      if (wd === 4 || wd === 5 || fest && ['Ganeshotsav', 'Navratri', 'Diwali'].includes(fest.name) || extra)
+      if (wd === 4 || wd === 5 || fest && ['harvest fair', 'nine nights', 'lights festival'].includes(fest.name) || extra)
         ev('show night', fest ? `${fest.name} night` : wd === 5 ? 'Saturday show' : wd === 4 ? 'Friday show' : 'recital', 19, 22);
     } else if (kind === 'school day') {
       const sp = schoolSpans(type, year, doy, { band: f.band ?? 9, holiday });

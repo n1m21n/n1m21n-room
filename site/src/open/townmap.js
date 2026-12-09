@@ -14,10 +14,10 @@ const GROUP_COL = { education: '#F6E27A', health: '#F3B9C8', safety: '#9FB4E8', 
 export const SHORT = {
   'post office': 'Post', 'police station': 'Police', 'police outpost': 'Police post', 'hospital': 'Hospital', 'health centre': 'Health ctr',
   'dispensary': 'Clinic', 'nursing home': 'Nursing hm', 'vet clinic': 'Vet', 'library': 'Library', 'municipal council': 'Council',
-  'district office': 'Tahsil', 'utility offices': 'Bills', 'office block': 'Offices', 'telephone exchange': 'Phones', 'court and sub-jail': 'Court',
+  'district office': 'District', 'utility offices': 'Bills', 'office block': 'Offices', 'telephone exchange': 'Phones', 'court and sub-jail': 'Court',
   'old age home': 'Old age hm', 'orphanage': 'Orphanage', "women's hostel": 'Hostel', 'town hall': 'Town hall', 'bus stand': 'Bus stand',
   'railway station': 'Station', 'covered market': 'Market', 'weekly market': 'Weekly market', 'common': 'Common', 'cinema': 'Cinema',
-  'stadium': 'Stadium', 'college': 'College', 'fire station': 'Fire stn', 'petrol pump': 'Petrol', 'hill temple': 'Temple',
+  'stadium': 'Stadium', 'college': 'College', 'fire station': 'Fire stn', 'petrol pump': 'Petrol', 'hill shrine': 'Shrine',
   'secondary school': 'School', 'primary school': 'School', 'ward park': 'Park', 'community hall': 'Hall', 'interstate bus stand': 'ST stand',
 };
 export const MAX_LABEL = 14;

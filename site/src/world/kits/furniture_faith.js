@@ -2,20 +2,20 @@
 // Every piece: built about its own origin, +z its front (the side you use it from), the floor at y = 0.
 //   shrine_plinth   a stepped stone plinth, a draped figure under a small canopy, lamps and flowers: pray in front, the
 //                   priest's place at its side (staff only, "tend the lamp")
-//   temple_bell     a brass bell on a wall bracket, hung by the door
-//   lamp_stand      a brass deepstambh on a round foot
+//   hanging_bell     a brass bell on a wall bracket, hung by the door
+//   lamp_stand      a brass lamp tower on a round foot
 //   prayer_mat      one mat, laid flat: pray on it facing the wall it was laid from
-//   durrie          a white cotton sheet laid flat: pray (sat) on a grid across it
-//   mihrab          the arched niche on the qibla wall
-//   minbar          the stepped pulpit beside it: work (staff only, "give the sermon")
-//   palki           a canopied platform with a covered book: pray in front, the reader behind it (staff only, "read")
+//   floor_rug       a white cotton sheet laid flat: pray (sat) on a grid across it
+//   wall_niche          the arched niche on the focus wall
+//   stepped_pulpit          the stepped pulpit beside it: work (staff only, "give the talk")
+//   canopy_seat           a canopied platform with a covered book: pray in front, the reader behind it (staff only, "read")
 //   altar           a cloth-covered table, candles and flowers: pray in front
-//   chapel_cross    a plain wooden cross, hung
+//   wall_plaque     a plain board in a wooden frame, hung
 //   lectern         a reading stand: work (staff only, "read the lesson")
 //   pew             a wooden bench with a back: sit
-//   wudu_bench      a low run of taps over a drain with a stone step to sit on: wash
+//   wash_bench      a low run of taps over a drain with a stone step to sit on: wash
 //   water_tank      a black plastic tank on a steel stand
-//   pangat_strip    a long jute strip laid flat for a row sitting to eat: sit
+//   floor_runner    a long jute strip laid flat for a row sitting to eat: sit
 //   pyre_platform   a raised stone platform under an iron frame, logs laid on it: pray round it, work (staff only)
 //   wood_stack      split logs stacked against a wall
 //   wash_pen        a laundry pen: a sloped beating stone and a tank of water: work (staff only, "beat the clothes")
@@ -41,7 +41,7 @@ const garland = (g, x0, x1, y, z, sag, cols) => { const n = Math.max(4, Math.rou
 const bundle = (g, x, y, z, s, col) => { g.add(at(ball(s, col, { ...fab, ink: 0.004 }, 1.1, 0.7, 1), x, y + s * 0.7, z)); g.add(at(ball(s * 0.3, col, fab), x, y + s * 1.35, z)); };
 
 export const FURN_FAITH = {
-  // ------------------------------------------------------------------ sanctum, mandap
+  // ------------------------------------------------------------------ sanctum, plinth hall
   shrine_plinth: {
     size: { w: [1.2, 1.8], d: [0.9, 1.2], h: [1.8, 2.2] }, place: 'wall', clear: 1.2,
     use: s => [pray(0, s.d / 2 + 0.55, Math.PI), work(s.w / 2 + 0.35, 0, -Math.PI / 2, 1.0, 'tend the lamp')],
@@ -60,7 +60,7 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  temple_bell: {
+  hanging_bell: {
     size: { w: 0.4, d: 0.04, h: 0.6 }, place: 'hang', at: [1.9, 2.1], clear: 0,
     make(r, s, c) {
       const g = new THREE.Group();
@@ -94,7 +94,7 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  durrie: {
+  floor_rug: {
     size: { w: [2.4, 5.0], d: [1.6, 3.0], h: 0.01 }, place: 'free', clear: 0, flat: true,
     use: s => { const nx = Math.max(1, Math.floor(s.w / 0.9)), nz = Math.max(1, Math.floor(s.d / 1.0)), out = [];
       for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) out.push(pray(-s.w / 2 + s.w * (i + 0.5) / nx, -s.d / 2 + s.d * (j + 0.5) / nz, Math.PI, 'sit and pray'));
@@ -106,7 +106,7 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  mihrab: {
+  wall_niche: {
     size: { w: [1.2, 1.6], d: 0.3, h: [2.4, 2.8] }, place: 'wall', clear: 1.0, tall: true,
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick(['#E8E0D0', '#C9C1B2', '#D8E4D8']), trim = r.pick(['#3E6A4A', '#2E4A6A', '#8A6A3A']);
@@ -118,9 +118,9 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  minbar: {
+  stepped_pulpit: {
     size: { w: [0.8, 1.0], d: [1.4, 1.8], h: [1.6, 2.0] }, place: 'wall', clear: 0.8, tall: true,
-    use: s => [work(0, s.d / 2 + 0.3, Math.PI, 0.6, 'give the sermon')],
+    use: s => [work(0, s.d / 2 + 0.3, Math.PI, 0.6, 'give the talk')],
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick(TEAK), n = 4;
       for (let i = 0; i < n; i++) { const h = 0.2 * (n - i), z = s.d / 2 - (i + 0.5) * s.d / n / 1.5; g.add(at(box(s.w - 0.1, h, s.d / n / 1.5, col, wood()), 0, h / 2, z)); }   // the steps rising to the back
@@ -130,7 +130,7 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  palki: {
+  canopy_seat: {
     size: { w: [1.6, 2.2], d: [1.3, 1.6], h: [2.0, 2.3] }, place: 'wall', clear: 1.2,
     use: s => [pray(0, s.d / 2 + 0.55, Math.PI), work(s.w / 2 + 0.35, -0.1, -Math.PI / 2, 0.9, 'read')],
     make(r, s, c) {
@@ -145,7 +145,7 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  // ------------------------------------------------------------------ chapel
+  // ------------------------------------------------------------------ small hall
   altar: {
     size: { w: [1.6, 2.2], d: [0.7, 0.8], h: 0.95 }, place: 'wall', clear: 1.2,
     use: s => [pray(-s.w / 4, s.d / 2 + 0.5, Math.PI), pray(s.w / 4, s.d / 2 + 0.5, Math.PI)],
@@ -160,12 +160,13 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  chapel_cross: {
+  wall_plaque: {
     size: { w: [0.7, 1.0], d: 0.04, h: [1.1, 1.5] }, place: 'hang', at: [1.6, 1.9], clear: 0,
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick([...TEAK, '#E8E0D0']);
-      g.add(at(box(0.1, s.h, 0.06, col, wood('y')), 0, s.h / 2, 0.03));
-      g.add(at(box(s.w, 0.1, 0.06, col, wood()), 0, s.h * 0.7, 0.03));
+      g.add(at(box(s.w, s.h, 0.03, '#E8E0D0', paint()), 0, s.h / 2, 0.015));                 // the plain board
+      for (const y of [0.04, s.h - 0.04]) g.add(at(box(s.w + 0.04, 0.08, 0.05, col, wood()), 0, y, 0.025));
+      for (const x of [-s.w / 2, s.w / 2]) g.add(at(box(0.08, s.h, 0.05, col, wood('y')), x, s.h / 2, 0.025));
       return g;
     },
   },
@@ -182,7 +183,7 @@ export const FURN_FAITH = {
     },
   },
   // ------------------------------------------------------------------ ablution
-  wudu_bench: {
+  wash_bench: {
     size: { w: [2.0, 3.6], d: 0.9, h: 0.9 }, place: 'wall', clear: 0.6, spanH: 1.4,
     use: s => { const n = Math.max(2, Math.floor(s.w / 0.7)); return Array.from({ length: n }, (_, i) => ({ kind: 'wash', x: -s.w / 2 + s.w * (i + 0.5) / n, z: s.d / 2 + 0.25, face: Math.PI, label: 'wash' })); },
     make(r, s, c) {
@@ -206,8 +207,8 @@ export const FURN_FAITH = {
       return g;
     },
   },
-  // ------------------------------------------------------------------ langar
-  pangat_strip: {
+  // ------------------------------------------------------------------ shared kitchen
+  floor_runner: {
     size: { w: [3.0, 6.0], d: 0.6, h: 0.01 }, place: 'free', clear: 0, flat: true,
     use: s => { const n = Math.max(2, Math.floor(s.w / 0.7)); return Array.from({ length: n }, (_, i) => ({ kind: 'sit', x: -s.w / 2 + s.w * (i + 0.5) / n, z: 0, face: 0, h: 0.05, label: 'sit and eat' })); },
     make(r, s, c) {
@@ -285,6 +286,6 @@ export const FURN_FAITH = {
     },
   },
 };
-// the pew: the court's gallery bench, in a chapel
+// the pew: the court's gallery bench, in a small hall
 FURN_FAITH.pew = { ...FURN.court_bench, size: { w: [2.0, 3.2], d: 0.55, h: 0.9 } };
 Object.assign(FURN, FURN_FAITH);

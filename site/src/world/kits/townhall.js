@@ -55,17 +55,16 @@ function perfTex() {
     g.fillStyle = '#6B4A2E'; g.fillRect(0, 0, w, 6); g.fillRect(0, 0, 6, h);
   });
 }
-// the sign over the doors: Devanagari and Latin on a cream board
+// the sign over the doors on a cream board
 function signTex() {
   return canvasTex(1024, 160, (g, w, h) => {
     g.fillStyle = '#EFE6D2'; g.fillRect(0, 0, w, h); g.strokeStyle = '#3A3028'; g.lineWidth = 6; g.strokeRect(8, 8, w - 16, h - 16);
     g.fillStyle = '#3A2E26'; g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.font = '700 70px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif'; g.fillText('नगर भवन', w * 0.27, h * 0.54);
-    g.font = '900 64px "Arial Black", Arial, sans-serif'; g.fillText('TOWN HALL', w * 0.7, h * 0.54);
+    g.font = '900 72px "Arial Black", Arial, sans-serif'; g.fillText('TOWN HALL', w * 0.5, h * 0.5);
     g.fillStyle = '#8A7A68'; g.font = '700 22px Arial'; g.fillText('1971', w * 0.5, h * 0.82);
   }, false);
 }
-const SHOWS = ['Sitar recital', 'Kathak evening', 'Bhajan sandhya', 'School prize day', 'Natak: Andha Yug', 'Tabla jugalbandi', 'Ghazal night', 'Monsoon festival', 'Bharatanatyam', 'Qawwali'];
+const SHOWS = ['String recital', 'Dance evening', 'Choir night', 'School prize day', 'A play in two acts', 'Drum duet', 'Song night', 'Monsoon festival', 'Solo dance', 'Folk night'];
 function posterTex(r) {
   const bg = r.pick(['#E2513A', '#2F5DA8', '#F2B53C', '#2E8A6E', '#7A3E8C']), fg = '#FBF4E4';
   const title = r.pick(SHOWS), day = r.pick(['Sat', 'Sun', 'Wed', 'Fri']), hr = r.pick(['6:30', '7:00', '7:30']);
@@ -101,21 +100,20 @@ function holed(axis, c, a0, a1, y0, y1, t, holes, make) {
   for (const [ha, hb, ya, yb] of [...holes].sort((p, q) => p[0] - q[0])) { put(a, ha, y0, y1); put(ha, hb, y0, ya); put(ha, hb, yb, y1); a = hb; }
   put(a, a1, y0, y1);
 }
-// the ticket window's and the office's boards (Hindi left, English right) and the sargam on the vocal room's blackboard
-function boardTex(hi, en) {
+// the ticket window's and the office's boards and the scale on the vocal room's blackboard
+function boardTex(en) {
   return canvasTex(512, 96, (g, w, h) => {
     g.fillStyle = '#2E5D4B'; g.fillRect(0, 0, w, h); g.fillStyle = '#F4EBD4'; g.textBaseline = 'middle'; g.textAlign = 'center';
-    g.font = '700 44px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif'; g.fillText(hi, w * 0.28, h * 0.55);
-    g.font = '900 40px "Arial Black", Arial, sans-serif'; g.fillText(en, w * 0.68, h * 0.55);
+    g.font = '900 44px "Arial Black", Arial, sans-serif'; g.fillText(en, w * 0.5, h * 0.55);
   }, false);
 }
-const ticketTex = () => boardTex('टिकट', 'TICKETS'), officeTex = () => boardTex('कार्यालय', 'OFFICE');
+const ticketTex = () => boardTex('TICKETS'), officeTex = () => boardTex('OFFICE');
 function chalkTex() {
   return canvasTex(512, 256, (g, w, h) => {
     g.fillStyle = '#2E3B33'; g.fillRect(0, 0, w, h); g.fillStyle = 'rgba(240,240,230,0.85)'; g.textAlign = 'left'; g.textBaseline = 'middle';
-    g.font = '600 40px "Kohinoor Devanagari", "Devanagari Sangam MN", "Noto Sans Devanagari", sans-serif';
-    g.fillText('सा रे ग म प ध नि सां', 30, h * 0.3); g.font = '600 30px "Kohinoor Devanagari", "Noto Sans Devanagari", sans-serif';
-    g.fillText('राग यमन · तीनताल', 30, h * 0.62);
+    g.font = '600 40px Arial, sans-serif';
+    g.fillText('C D E F G A B C', 30, h * 0.3); g.font = '600 30px Arial, sans-serif';
+    g.fillText('scales · 4/4', 30, h * 0.62);
     const r = rng(7); g.fillStyle = 'rgba(240,240,230,0.12)'; for (let k = 0; k < 18; k++) g.fillRect(r.f() * w, r.f() * h, 20 + r.f() * 60, 6);   // old rubbings
   }, false);
 }
@@ -346,7 +344,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       }
     }
     if (due()) yield 'hall';
-    // the stage, set for tonight's recital: a red durrie, a white gaddi, tabla and harmonium; the curtains drawn back
+    // the stage, set for tonight's recital: a red floor rug, a white floor cushion, hand drums and a reed organ; the curtains drawn back
     // in folds, the pelmet, and a deep blue cyclorama
     const sy = PY0;
     S(6, 0.02, 4, '#B8452E', 0, sy + 0.01, 12.5, { mat: 'fabric', ink: false }); S(5.4, 0.022, 3.4, '#E0A84A', 0, sy + 0.012, 12.5, { mat: 'fabric', ink: false });
@@ -357,7 +355,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       tgt.add(at(cyl(0.13, 0.1, 0.22, '#9C6B3E', { mat: 'metal', ink: 0.004 }), x + 0.15, sy + 0.24, z));        // bayan
       for (const [dx, r0, top] of [[-0.15, 0.06, 0.385], [0.15, 0.07, 0.355]]) tgt.add(at(cyl(r0, r0, 0.01, '#1A1A1A', { ink: false }), x + dx, sy + top, z));
     }
-    S(0.62, 0.26, 0.34, '#5A3A24', 0.1, sy + 0.25, 11.8, { mat: 'wood', ink: 0.004 }); S(0.6, 0.03, 0.12, '#EDE6D6', 0.1, sy + 0.39, 11.72, { ink: false });   // harmonium, its keys
+    S(0.62, 0.26, 0.34, '#5A3A24', 0.1, sy + 0.25, 11.8, { mat: 'wood', ink: 0.004 }); S(0.6, 0.03, 0.12, '#EDE6D6', 0.1, sy + 0.39, 11.72, { ink: false });   // reed organ, its keys
     for (const sd of [-1, 1]) {
       for (let f = 0; f < 8; f++) S(0.32, PY1 - PY0 - 0.1, 0.1, f % 2 ? '#7A1A1F' : '#8E1F24', sd * (PX - 0.16 - f * 0.3), (PY0 + PY1) / 2, tz0 + 0.45 + (f % 2) * 0.08, { mat: 'fabric', ink: 0.003 });
     }
@@ -419,7 +417,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); }
 
     if (due()) yield 'hall';
-    // the school: a lobby and the office at the front, a corridor down the east side, the tabla, vocal and dance rooms
+    // the school: a lobby and the office at the front, a corridor down the east side, the drum, vocal and dance rooms
     // off it, plaster partitions to the upper floor's slab
     const FL = PL, CEIL = PL + 3.475, ix0 = sx0 + WT, ix1 = sx1 - WT, cx0 = -13.4;
     const P = (w, h, d, x, y, z) => S(w, h, d, '#E9E1CF', x, y, z, { mat: 'plaster', ink: 0.004 });
@@ -433,12 +431,12 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     S(0.05, 0.05, 5, '#8A6440', ix0 + 0.3, FL + 1.0, 5.85, { mat: 'wood', ink: false });
     S(0.4, 0.6, 0.35, '#2B2622', cx0 - 0.4, FL + 0.3, 8.2, { mat: 'metal', ink: 0.004 });                     // a speaker
     if (due()) yield 'hall';
-    // tabla room: a durrie, three practice pairs on gaddis; vocal room: durrie, harmonium, two tanpuras and the blackboard
+    // drum room: a floor rug, three practice pairs on cushions; vocal room: floor rug, reed organ, two drone lutes and the blackboard
     const sr = rng(childSeed(seed, 'school'));
     for (const [zc, col] of [[-7.5, '#B8452E'], [-0.5, '#2F5DA8']]) { S(5, 0.015, 3.6, col, -18, FL + 0.008, zc, { mat: 'fabric', ink: false }); S(4.4, 0.018, 3, '#E0A84A', -18, FL + 0.009, zc, { mat: 'fabric', ink: false }); S(4.2, 0.02, 2.8, col, -18, FL + 0.01, zc, { mat: 'fabric', ink: false }); }
     for (const x of [-19.6, -18, -16.4]) {
       S(0.7, 0.08, 0.7, '#EDE6D6', x, FL + 0.06, -7.2, { mat: 'fabric', ink: 0.003 });
-      seats.push([x, FL, -7.2, Math.PI]);   // sit at the tabla
+      seats.push([x, FL, -7.2, Math.PI]);   // sit at the drums
       tgt.add(at(cyl(0.085, 0.095, 0.26, '#4A2E1E', { mat: 'wood', ink: 0.004 }), x - 0.13, FL + 0.23, -7.6));
       tgt.add(at(cyl(0.13, 0.1, 0.22, sr.pick(['#9C6B3E', '#7C7C7C']), { mat: 'metal', ink: 0.004 }), x + 0.17, FL + 0.21, -7.6));
     }
@@ -507,7 +505,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   ];
   // S2 use points (open/use.js contract; the world reads them with open/useworld.js): the ticket window and the office
   // window with their lines and tills (open/till.js), the clerks' sides staff only, the notice board, the vocal room's
-  // board, the dance class from its door, the harmonium on stage. Seats are the seat list's, not here.
+  // board, the dance class from its door, the reed organ on stage. Seats are the seat list's, not here.
   { const ix0 = sx0 + WT, H2 = Math.PI / 2;
     solid.userData.use = [
       { kind: 'buy', x: -7.95, y: FY, z: -14.9, face: -H2, h: 1.07, room: 'hall_foyer', queue: 'townhall/tickets', till: 'town hall tickets', label: 'buy at the ticket window' },
@@ -515,9 +513,9 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       { kind: 'read', x: 0, y: FY, z: -11.95, face: 0, room: 'hall_foyer', label: 'read the notices' },
       { kind: 'buy', x: -15, y: PL, z: -11.55, face: Math.PI, h: 1.0, room: 'school_lobby', queue: 'townhall/office', till: 'town hall', part: 'office', label: 'ask at the office' },
       { kind: 'work', x: -14.6, y: PL, z: -14.25, face: 0, h: 0.77, room: 'school_office', staffOnly: true, label: 'work at the desk' },
-      { kind: 'read', x: ix0 + 0.95, y: PL, z: 0.6, face: -H2, room: 'school_practice', label: 'read the sargam on the board' },
+      { kind: 'read', x: ix0 + 0.95, y: PL, z: 0.6, face: -H2, room: 'school_practice', label: 'read the scale on the board' },
       { kind: 'watch', x: -14.1, y: PL, z: 5, face: -H2, room: 'school_dance', label: 'watch the dance class' },
-      { kind: 'work', x: 0.1, y: PY0, z: 11.25, face: 0, h: 0.4, room: 'hall_stage', staffOnly: true, label: 'play the harmonium' },
+      { kind: 'work', x: 0.1, y: PY0, z: 11.25, face: 0, h: 0.4, room: 'hall_stage', staffOnly: true, label: 'play the reed organ' },
     ]; }
   solid.userData.rooms = rooms; solid.userData.portals = portals; solid.userData.doors = doors; solid.userData.stairs = stairs;
   solid.userData.facility = 'town hall'; solid.userData.house = house;   // S5 people: which plan facility, and the house's seats (world/occupancy.js)
@@ -537,7 +535,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
 //   wet    the monsoon: standing water on the landing and the square, the treads dark with it
 const closedTex = () => memo('closed', () => canvasTex(256, 96, (g, w, h) => {
   g.fillStyle = '#F1E6C8'; g.fillRect(0, 0, w, h); g.strokeStyle = '#8A2A1E'; g.lineWidth = 6; g.strokeRect(5, 5, w - 10, h - 10);
-  g.fillStyle = '#8A2A1E'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif'; g.fillText('बंद  CLOSED', w / 2, 46); g.font = '18px sans-serif'; g.fillText('10 - 5.45 · school 4 - 8', w / 2, 76);
+  g.fillStyle = '#8A2A1E'; g.textAlign = 'center'; g.font = 'bold 34px sans-serif'; g.fillText('CLOSED', w / 2, 46); g.font = '18px sans-serif'; g.fillText('10 - 5.45 · school 4 - 8', w / 2, 76);
 }, false));
 function hallStates(fz, doorsX, DW, DH, sx0, sz0, WT) {
   const T = (col, o = {}) => ({ mat: 'wood', ink: 0.006, ...o }), out = [];

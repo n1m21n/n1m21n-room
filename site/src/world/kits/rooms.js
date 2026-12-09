@@ -170,7 +170,7 @@ Object.assign(ROOMS, learningRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, careRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, orderRooms({ req, dress, fixtures }));
 Object.assign(ROOMS, tradeRooms({ req, dress, fixtures }));
-Object.assign(ROOMS, faithRooms({ req, dress, fixtures }));        // room pack P6, faith (sanctum, prayer hall, ablution, langar, pyre shelter, chapel, washing pens)
+Object.assign(ROOMS, faithRooms({ req, dress, fixtures }));        // room pack P6, faith (sanctum, prayer hall, ablution, shared kitchen, pyre shelter, small hall, washing pens)
 Object.assign(ROOMS, worksRooms({ req, dress, fixtures }));        // room pack P7, works (garage bay, control room, plant room, machine hall, platform, weighbridge)
 Object.assign(ROOMS, playRooms({ req, dress, fixtures }));         // room pack P8, play (sports hall, gym, pool, changing room, auditorium, projection room, pavilion, kiosk, glasshouse, bandstand)
         // room pack P5, trade (stall, shed, cold room, auction floor, hotel lobby, guest room, restaurant)        // room pack P4, order (lock-up, courtroom, judge's chamber, armoury, guard room)

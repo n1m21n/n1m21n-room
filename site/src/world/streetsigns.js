@@ -1,6 +1,6 @@
 // Plan 21 C2 (research/open-world/21-pillar-lift.md, pillars 13 and 14): the town's signs, so he can find his way.
-//   - every road has a name (mr + en): the spiral arm by its turn, the radials by where they go, the locals and the
-//     cross streets after the people a Maharashtra town names its roads for, the lanes and alleys by number;
+//   - every road has a name: the spiral arm by its turn, the radials by where they go, the locals and the cross
+//     streets after trees, the lanes and alleys by number;
 //   - every junction has a name-plate post on a corner (a plate for each road that meets there, back to back so it
 //     reads from both ways);
 //   - where a main road (spiral, radial, highway, local) meets, a green direction board facing the main road's traffic
@@ -13,36 +13,33 @@ import * as THREE from 'three';
 import { box, cyl, at } from './parts.js';
 import { board } from './signs.js';
 
-const N = (en, mr) => ({ en, mr });
+const N = en => ({ en });
 // the radials by where they go (RADIALS k: 0.2 + k pi/4)
-const RADIAL = [N('Station Road', 'स्टेशन रोड'), N('Mill Road', 'मिल रोड'), N('Market Road', 'बाजार रोड'), N('Fort Road', 'किल्ला रोड'),
-  N('Temple Road', 'मंदिर रोड'), N('Bandar Road', 'बंदर रोड'), N('College Road', 'कॉलेज रोड'), N('Tank Road', 'तलाव रोड')];
-const PEOPLE = [N('Tilak', 'टिळक'), N('Gandhi', 'गांधी'), N('Nehru', 'नेहरू'), N('Shivaji', 'शिवाजी'), N('Phule', 'फुले'), N('Ambedkar', 'आंबेडकर'),
-  N('Agarkar', 'आगरकर'), N('Gokhale', 'गोखले'), N('Ranade', 'रानडे'), N('Sane Guruji', 'साने गुरुजी'), N('Karve', 'कर्वे'), N('Savarkar', 'सावरकर'),
-  N('Patel', 'पटेल'), N('Tagore', 'टागोर'), N('Bhagat Singh', 'भगतसिंग'), N('Shahu', 'शाहू'), N('Ahilya', 'अहिल्या'), N('Jijamata', 'जिजामाता')];
+const RADIAL = ['Station Road', 'Mill Road', 'Market Road', 'Fort Road', 'Hill Road', 'Harbour Road', 'College Road', 'Lake Road'].map(N);
+const TREES = ['Oak', 'Elm', 'Ash', 'Birch', 'Cedar', 'Willow', 'Maple', 'Pine', 'Rowan', 'Linden', 'Alder', 'Hazel', 'Laurel', 'Poplar',
+  'Holly', 'Juniper', 'Olive', 'Fig'].map(N);
 const ORD = n => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th');
-const DEV = '०१२३४५६७८९', dev = n => String(n).replace(/\d/g, d => DEV[d]);
 
 export function roadNames(roads) {
   const count = { local: 0, cross: 0, lane: 0, alley: 0 };
   return roads.map(R => {
-    if (R.kind === 'spiral') return N(`${ORD(R.turn + 1)} Ring Road`, `${dev(R.turn + 1)} रिंग रोड`);
+    if (R.kind === 'spiral') return N(`${ORD(R.turn + 1)} Ring Road`);
     if (R.kind === 'radial') return RADIAL[R.k % RADIAL.length];
-    if (R.kind === 'highway') return N('Coast Highway', 'सागरी महामार्ग');
+    if (R.kind === 'highway') return N('Coast Highway');
     const n = count[R.kind] = (count[R.kind] || 0) + 1;
-    if (R.kind === 'local') { const p = PEOPLE[(n - 1) % PEOPLE.length], r = Math.floor((n - 1) / PEOPLE.length); return N(`${p.en} Path${r ? ' ' + (r + 1) : ''}`, `${p.mr} पथ${r ? ' ' + dev(r + 1) : ''}`); }
-    if (R.kind === 'cross') { const p = PEOPLE[(n * 7 + 3) % PEOPLE.length]; return N(`${ORD(1 + Math.floor((n - 1) / PEOPLE.length))} ${p.en} Cross Road`, `${p.mr} क्रॉस रोड ${dev(1 + Math.floor((n - 1) / PEOPLE.length))}`); }
-    if (R.kind === 'lane') return N(`Lane ${n}`, `गल्ली क्र. ${dev(n)}`);
-    return N(`Alley ${n}`, `बोळ क्र. ${dev(n)}`);
+    if (R.kind === 'local') { const p = TREES[(n - 1) % TREES.length], r = Math.floor((n - 1) / TREES.length); return N(`${p.en} Path${r ? ' ' + (r + 1) : ''}`); }
+    if (R.kind === 'cross') { const p = TREES[(n * 7 + 3) % TREES.length]; return N(`${ORD(1 + Math.floor((n - 1) / TREES.length))} ${p.en} Cross Road`); }
+    if (R.kind === 'lane') return N(`Lane ${n}`);
+    return N(`Alley ${n}`);
   });
 }
 
 // the places a direction board points to (their names on the board)
 export const ASKED = {
-  'hospital': N('Hospital', 'रुग्णालय'), 'police station': N('Police Stn', 'पोलीस ठाणे'), 'post office': N('Post Office', 'टपाल'),
-  'bus stand': N('Bus Stand', 'बस स्थानक'), 'railway station': N('Railway Stn', 'रेल्वे स्थानक'), 'town hall': N('Town Hall', 'नगर भवन'),
-  'health centre': N('Health Centre', 'आरोग्य केंद्र'), 'court and sub-jail': N('Court', 'न्यायालय'), 'municipal council': N('Municipal Office', 'नगर परिषद'),
-  'covered market': N('Market', 'मंडई'), 'common': N('Common', 'मैदान'), 'library': N('Library', 'वाचनालय'),
+  'hospital': N('Hospital'), 'police station': N('Police Stn'), 'post office': N('Post Office'),
+  'bus stand': N('Bus Stand'), 'railway station': N('Railway Stn'), 'town hall': N('Town Hall'),
+  'health centre': N('Health Centre'), 'court and sub-jail': N('Court'), 'municipal council': N('Municipal Office'),
+  'covered market': N('Market'), 'common': N('Common'), 'library': N('Library'),
 };
 const MAIN = new Set(['spiral', 'radial', 'highway', 'local']);
 export const WALK = 1.8;                                   // towngen's walk width
@@ -154,19 +151,19 @@ export function buildSign(s) {
   if (s.kind === 'junction') {
     g.add(at(cyl(0.04, 0.05, 2.9, '#3A3F44', { mat: 'metal' }), 0, 1.45, 0));
     s.plates.forEach((p, k) => {
-      const lines = [['mr', p.name.mr], ['en', p.name.en]], w = Math.max(0.9, 0.11 * Math.max(p.name.en.length, p.name.mr.length * 1.1));
+      const lines = [['en', p.name.en]], w = Math.max(0.9, 0.11 * p.name.en.length);
       const pl = twoSided(nocol(board(lines, { look: 'central', w, h: 0.32, px: 160 })));
       pl.position.set(0, 2.65 - k * 0.36, 0); pl.rotation.y = p.ry + Math.PI / 2; pl.name = 'plate'; pl.userData.text = p.name.en; g.add(nocol(pl));
     });
   } else if (s.kind === 'direction') {
-    const lines = s.dests.flatMap(d => [['en', `${d.arrow} ${d.name.en}  ${d.m}`], ['mr', `${d.arrow} ${d.name.mr}`]]);
+    const lines = s.dests.flatMap(d => [['en', `${d.arrow} ${d.name.en}  ${d.m}`]]);
     const w = 2.2, h = 0.3 * lines.length + 0.15, y = 2.3 + h / 2;
     for (const sx of [-1, 1]) g.add(at(cyl(0.05, 0.05, y + h / 2, '#4A4F54', { mat: 'metal' }), sx * (w / 2 - 0.15), (y + h / 2) / 2, 0));
     const b = nocol(board(lines, { look: 'exit', w, h, px: 200 })); b.position.set(0, y, 0.06); b.name = 'dirboard'; g.add(b);
     g.rotation.y = s.ry;
   } else if (s.kind === 'stop') {
     g.add(at(cyl(0.045, 0.05, 2.7, '#C8C8C8', { mat: 'metal' }), -1.6, 1.35, 0));
-    const b = twoSided(nocol(board([['mr', 'बस थांबा'], ['en', 'BUS STOP']], { look: 'bus', w: 0.7, h: 0.45, px: 160 }))); b.position.set(-1.6, 2.5, 0); b.rotation.y = Math.PI / 2; b.name = 'stopboard'; g.add(nocol(b));
+    const b = twoSided(nocol(board([['en', 'BUS STOP']], { look: 'bus', w: 0.7, h: 0.45, px: 160 }))); b.position.set(-1.6, 2.5, 0); b.rotation.y = Math.PI / 2; b.name = 'stopboard'; g.add(nocol(b));
     for (const sx of [-1, 1]) for (const sz of [-0.4, 0.4]) g.add(at(box(0.08, 2.4, 0.08, '#5B6066', { mat: 'metal' }), sx * 1.1, 1.2, sz));   // the shelter
     g.add(at(box(2.5, 0.06, 1.2, '#6E8C9C', { mat: 'metal' }), 0, 2.43, 0));
     g.add(at(box(1.9, 0.06, 0.38, '#8A6A48', { mat: 'wood' }), 0, 0.45, 0.3));      // the bench at the back, facing the road (-z)

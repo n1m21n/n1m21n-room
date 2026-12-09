@@ -21,7 +21,7 @@ const wet = (x, z) => water.some(W => lineD(x, z, W.pts) < W.w / 2 + 1);
 let t0 = performance.now();
 const signs = planSigns(roads, P.facilities, P.stops, wet), ms = performance.now() - t0;
 const names = roadNames(roads), by = k => signs.filter(s => s.kind === k);
-if (names.some(n => !n.en || !n.mr)) fail('a road without a name');
+if (names.some(n => !n.en)) fail('a road without a name');
 const main = roads.map((R, i) => ['spiral', 'radial', 'highway', 'local'].includes(R.kind) ? names[i].en : null).filter(Boolean);
 if (new Set(main).size !== main.length) fail('two main roads share a name');
 // on a walk, off every carriageway

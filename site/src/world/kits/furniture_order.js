@@ -52,7 +52,7 @@ export const FURN_ORDER = {
     make(r, s, c) {
       const g = new THREE.Group();
       g.add(at(box(s.w, s.h, s.d, '#9A948A', { ...F, mat: 'stone' }), 0, s.h / 2, 0));
-      if (r.chance(0.7)) g.add(at(box(s.w * 0.6, 0.015, s.d * 0.8, r.pick(['#C8402E', '#3E6A9A', '#6A5A3A']), fab), r.jitter(0.2), s.h + 0.008, 0));   // the durrie
+      if (r.chance(0.7)) g.add(at(box(s.w * 0.6, 0.015, s.d * 0.8, r.pick(['#C8402E', '#3E6A9A', '#6A5A3A']), fab), r.jitter(0.2), s.h + 0.008, 0));   // the floor_rug
       if (r.chance(0.6)) g.add(at(cyl(0.12, 0.09, 0.26, '#A0583A', { ...F, mat: 'stone' }, 10), s.w / 2 + 0.25, 0.13, s.d / 2 - 0.2));   // the clay pot
       return g;
     },

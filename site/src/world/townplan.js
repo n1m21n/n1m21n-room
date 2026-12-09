@@ -110,7 +110,7 @@ export const FACILITIES = [
   ['common', 'play', 'town', { n: 1, area: 12000, bands: [0] }],
   ['botanical garden', 'play', 'out', { area: 20000, at: [-330 * K, -150 * K] }],
   // culture and social
-  ['hill temple', 'culture', 'town', { n: 1, area: 900, at: 'square' }],
+  ['hill shrine', 'culture', 'town', { n: 1, area: 900, at: 'square' }],
   ['place of worship', 'culture', 'lot', { per: 1800 }],
   ['community hall', 'culture', 'band', { area: 2000, bands: [1, 2, 3, 4] }],
   ['cinema', 'culture', 'town', { n: 2, area: 2000, bands: [2, 3] }],
@@ -362,7 +362,7 @@ export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; d
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need
 export const NEEDS = {
   'primary school': ['primary school'], park: ['ward park', 'tot lot', 'playing field', 'common'], clinic: ['dispensary', 'clinic', 'health centre', 'hospital', 'nursing home'],
-  grocer: ['grocer'], childcare: ['childcare'], 'bus stop': ['@stop'], 'place of worship': ['place of worship', 'hill temple'],
+  grocer: ['grocer'], childcare: ['childcare'], 'bus stop': ['@stop'], 'place of worship': ['place of worship', 'hill shrine'],
 };
 export function catchments(plan, m = 400) {
   const out = {}; let tot = 0; for (const L of plan.lots) tot += L.people;

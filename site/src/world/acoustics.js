@@ -148,7 +148,7 @@ export const MATERIALS = {
   wood_floor:  [0.15, 0.11, 0.10, 0.07, 0.06, 0.07],
   wood_panel:  [0.28, 0.22, 0.17, 0.09, 0.10, 0.11],
   carpet:      [0.02, 0.06, 0.14, 0.37, 0.60, 0.65],   // on concrete
-  durrie:      [0.02, 0.04, 0.08, 0.20, 0.35, 0.40],   // a thin cotton rug
+  floor_rug:      [0.02, 0.04, 0.08, 0.20, 0.35, 0.40],   // a thin cotton rug
   curtain:     [0.14, 0.35, 0.55, 0.72, 0.70, 0.65],   // heavy velour, gathered
   cloth_light: [0.03, 0.04, 0.11, 0.17, 0.24, 0.35],   // a thin curtain or wrap
   seats_empty: [0.49, 0.66, 0.80, 0.88, 0.82, 0.70],   // fabric upholstered

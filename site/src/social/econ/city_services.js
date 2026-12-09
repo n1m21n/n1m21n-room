@@ -62,7 +62,7 @@ function cover(plan, i) {
   const waste = countKind(['waste collection point', 'dump and recycling yard'], cx, cz, 700);
   const safety = countKind(['police outpost', 'police station', 'fire station', 'court and sub-jail'], cx, cz, 700);
   const market = countKind(['grocer', 'covered market', 'weekly market', 'wholesale market and cold storage'], cx, cz, 450);
-  const culture = countKind(['ward park', 'tot lot', 'playing field', 'common', 'town hall', 'place of worship', 'hill temple', 'community hall'], cx, cz, 450);
+  const culture = countKind(['ward park', 'tot lot', 'playing field', 'common', 'town hall', 'place of worship', 'hill shrine', 'community hall'], cx, cz, 450);
   const transit = plan.stops.filter(s => dist2D(s.x, s.z, cx, cz) <= 400).length;
   return {
     ward: i + 1,

@@ -47,8 +47,8 @@ export function genPerson(seed, o = {}) {
   const fem = o.fem ?? r.chance(0.45);
   const age = o.age ?? r.wpick({ kid: 0.08, young: 0.42, mid: 0.32, old: 0.18 });
   const hairCol = o.hairCol ?? (age === 'old' ? r.pick([HAIR.grey, HAIR.white, HAIR.henna]) : r.wpick({ [HAIR.black]: 6, [HAIR.brown]: 3, [HAIR.henna]: 0.6, [HAIR.blue]: 0.4 }));
-  // style 'everyday': city clothes (tee, jacket, hoodie, coat, dress), no lane dress, no dot / turban / topi
-  const everyday = o.style === 'everyday';
+  // the plain default (plan 33 F) is 'everyday': no wrap, no dot, no turban / topi; style 'lane' asks for those
+  const everyday = o.style !== 'lane';
   // the town dresses hippie and funky, everyone (owner, 2026-12-05): prints, fringe, ponchos, maxi dresses, flares, beads
   const dress = o.dress ?? (fem
     ? r.wpick({ tee: 2, tunic: 2, maxi: 2.2, vest: 1.4, poncho: 1, jacket: 0.8, ...(everyday ? {} : { wrap: age === 'young' ? 0.6 : 1.6 }) })

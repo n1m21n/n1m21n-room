@@ -445,11 +445,11 @@ export const DETAIL = {
   restaurant:   { wall: ['poster', 'frame', 'calendar', 'cert'], n: [1, 3], track: ['cash_counter', 'basin'], damp: 0.5, grime: 1.2 },
   // faith: bare walls, worn where the feet go
   sanctum:      { wall: [], n: [0, 0], track: ['shrine_plinth'], damp: 0.6, grime: 1.2 },
-  prayer_hall:  { wall: ['calendar'], n: [0, 1], track: ['shrine_plinth', 'mihrab', 'palki'], damp: 0.4, grime: 0.8 },
-  ablution:     { wall: [], n: [0, 0], track: ['wudu_bench'], damp: 1, grime: 1.3 },
-  langar:       { wall: ['calendar', 'frame'], n: [0, 1], track: ['serving_counter', 'wash_trough'], damp: 0.6, grime: 1.2 },
+  prayer_hall:  { wall: ['calendar'], n: [0, 1], track: ['shrine_plinth', 'wall_niche', 'canopy_seat'], damp: 0.4, grime: 0.8 },
+  ablution:     { wall: [], n: [0, 0], track: ['wash_bench'], damp: 1, grime: 1.3 },
+  shared_kitchen:       { wall: ['calendar', 'frame'], n: [0, 1], track: ['serving_counter', 'wash_trough'], damp: 0.6, grime: 1.2 },
   pyre_shelter: { wall: [], n: [0, 0], track: ['pyre_platform'], damp: 0.6, grime: 1.6 },
-  chapel:       { wall: ['frame', 'notice'], n: [0, 2], track: ['altar', 'lectern'], damp: 0.5, grime: 0.8 },
+  small_hall:       { wall: ['frame', 'notice'], n: [0, 2], track: ['altar', 'lectern'], damp: 0.5, grime: 0.8 },
   washing_pens: { wall: [], n: [0, 0], track: ['wash_pen'], damp: 1, grime: 1.5 },
   // works
   garage_bay:   { wall: ['calendar', 'poster', 'notice'], n: [1, 2], track: ['mech_bench', 'service_pit'], damp: 0.6, grime: 1.8 },
@@ -478,7 +478,7 @@ export const TRACE = {
   counter_hall: OFFICE_T, office: OFFICE_T, cabin: { coat: 0.7, sandals: 0, broom: 0 }, records: { coat: 0.2, sandals: 0, broom: 0.5 }, staff_room: OFFICE_T,
   judge_chamber: { coat: 0.8, sandals: 0, broom: 0 }, consult_room: { coat: 0.6, sandals: 0, broom: 0.1 }, control_room: OFFICE_T, weighbridge: OFFICE_T, guard_room: WORK_T,
   bedroom: HOME_T, living: HOME_T, kitchen: { coat: 0, sandals: 0.3, broom: 0.6 }, study: HOME_T, hall: HOME_T, guest_room: { coat: 0.4, sandals: 0.5, broom: 0 }, dormitory: HOME_T,
-  sanctum: FAITH_T, prayer_hall: FAITH_T, langar: FAITH_T, chapel: { coat: 0, sandals: 0.3, broom: 0.3 }, ablution: { coat: 0, sandals: 0.6, broom: 0.3 },
+  sanctum: FAITH_T, prayer_hall: FAITH_T, shared_kitchen: FAITH_T, small_hall: { coat: 0, sandals: 0.3, broom: 0.3 }, ablution: { coat: 0, sandals: 0.6, broom: 0.3 },
   workshop: WORK_T, garage_bay: WORK_T, shed: WORK_T, stall: WORK_T, store: WORK_T, plant_room: WORK_T, machine_hall: WORK_T, big_kitchen: WORK_T, mess_hall: WORK_T,
   operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, sandals: 0, broom: 0.4 },
 };

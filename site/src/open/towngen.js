@@ -598,7 +598,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
             floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k, { id, type: f.name, name: f.name }) })) });
           PUBLIC_SITES.set(id, { id, b, f, at: [f.x + Math.sin(ry) * push, f.z + Math.cos(ry) * push], ry });
-          { // plan 21 B3: shut by its hours (hoursfx.js): the street doors closed, a padlock, a बंद CLOSED board; the doorway locked
+          { // plan 21 B3: shut by its hours (hoursfx.js): the street doors closed, a padlock, a CLOSED board; the doorway locked
             const sg = new THREE.Group(), lock = [], W = { mat: 'wood', ink: 0.006 };
             for (const [x, z, w, h] of streetDoorSpans(b)) {
               const lw = w / 2 - 0.02, y = Math.min(h, 2.4) / 2;

@@ -18,7 +18,7 @@ export const strainDeficit = (strain, B = BODY) => strain / B.weekHours;
 export const cost = d => (d > 0 ? d * d : 0);
 export const relief = (from, to) => cost(from) - cost(to);
 
-// L3: money is worth its log share of what one already has per day (one more rupee matters less to the rich)
+// L3: money is worth its log share of what one already has per day (one more coin matters less to the rich)
 export const moneyValue = (amount, perDay) => Math.log1p(Math.max(0, amount) / Math.max(1, perDay));
 export const sigmoid = x => 1 / (1 + Math.exp(-x));
 // two options: the chance of the first, given the value gap and the mind's noise (temperature > 0)

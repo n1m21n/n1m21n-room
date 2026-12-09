@@ -7,7 +7,7 @@
 export const MASS = {
   person: 70, bicycle: 90, cycle: 90, scooter: 180, motorbike: 230, moped: 160,
   kei: 820, hatch: 1050, sedan: 1250, taxi: 1250, wagon: 1350, coupe: 1350, suv: 1900, pickup: 2000, van: 1800,
-  auto: 520, rickshaw: 150, tempo: 1600, lorry: 9000, tanker: 11000, tractor: 2600, bus: 11000, car: 1250,
+  auto: 520, pedicab: 150, tempo: 1600, lorry: 9000, tanker: 11000, tractor: 2600, bus: 11000, car: 1250,
 };
 export const massOf = kind => MASS[kind] ?? 1250;
 

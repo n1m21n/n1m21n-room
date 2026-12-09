@@ -22,7 +22,7 @@ import { stallRoom } from '../citygen.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
-// step 16 (communication): a street phone. A local call costs a few rupees; a talk on the phone is felt as part of a
+// step 16 (communication): a street phone. A local call costs a few coins; a talk on the phone is felt as part of a
 // meeting (voice contact eases loneliness less than meeting in person: Teo et al. 2015, Hunt et al. 2018); the booth
 // has a line rent a year, paid by the ward that keeps one (meet.js boothRounds)
 export const PHONE = { fee: 2, talk: 0.5, upkeep: 3000 };

@@ -137,7 +137,7 @@ async function showPeople(style, seed) {
     return { room: { W: 11, D: 1 }, items: lab.map(id => ({ id })) };
   }
   for (let i = 0; i < 6; i++) {
-    const ps = seed * 100 + i, gp = genPerson(ps, style === 'everyday' ? { style: 'everyday' } : {}), p = makePerson(base, gp);
+    const ps = seed * 100 + i, gp = genPerson(ps, style === 'everyday' ? { style: 'everyday' } : { style: 'lane' }), p = makePerson(base, gp);
     p.walk(i * 1.1, 0.8); p.g.position.set(-2.5 + i, 0, (i % 2) * 0.3); p.g.rotation.y = 0.25; room.add(p.g);
     lab.push(`${gp.fem ? 'f' : 'm'}-${gp.age}-${gp.clothes.dress}-${gp.carry}`);
   }

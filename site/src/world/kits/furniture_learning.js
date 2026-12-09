@@ -41,10 +41,10 @@ function chalkTex(lines, bg) {
 }
 const LESSONS = [
   ['Date: 7-12', 'Ch. 4  Photosynthesis', 'CO2 + H2O  ->  glucose + O2', 'H.W.  Q 1-5'],
-  ['गणित', '(a + b)² = a² + 2ab + b²', '12 x 12 = 144', 'Ex. 3.2'],
+  ['Maths', '(a + b)² = a² + 2ab + b²', '12 x 12 = 144', 'Ex. 3.2'],
   ['English  -  Lesson 6', 'The Necklace', 'Answer in 50 words', 'Silence!'],
   ['History', '1857  The First War', 'of Independence', 'Map work: p. 41'],
-  ['Hindi  व्याकरण', 'संज्ञा  सर्वनाम  क्रिया', 'H.W. पाठ 5'],
+  ['Grammar', 'noun  pronoun  verb', 'H.W. lesson 5'],
   ['Physics', 'v = u + at', 's = ut + ½at²', 'Lab on Friday'],
 ];
 // a chart: a title band and a grid of coloured squares (the alphabet, a map, the body)
@@ -362,7 +362,7 @@ export const FURN_LEARNING = {
         g.add(at(box(s.w, 0.02, s.d, col, mat), 0, y, 0));
         for (const side of [-1, 1]) books(g, r.child('b' + k + side), -s.w / 2 + 0.03, s.w / 2 - 0.03, y + 0.01, side * s.d / 4, s.d / 2 - 0.03, Math.min(0.3, (s.h - 0.12) / sh - 0.04), [0.45, 0.95]);   // longer runs: a room holds 8 stacks (pillar 12)
       }
-      const lab = flatPic(0.22, 0.08, boardTex([r.pick(['000-099', '100-199', '300-399', '500-599', '800-899', 'हिन्दी', 'FICTION', 'REF'])], '#FBF8E8', '#1F3A5A', 192, 64));
+      const lab = flatPic(0.22, 0.08, boardTex([r.pick(['000-099', '100-199', '300-399', '500-599', '800-899', 'LANGUAGE', 'FICTION', 'REF'])], '#FBF8E8', '#1F3A5A', 192, 64));
       lab.position.set(-s.w / 2 + 0.03, s.h - 0.1, 0); lab.rotation.y = -Math.PI / 2; g.add(lab);
       return g;
     },
@@ -370,7 +370,7 @@ export const FURN_LEARNING = {
   silence_board: {
     size: { w: [0.6, 0.8], d: 0.03, h: [0.24, 0.3] }, place: 'hang', at: [2.0, 2.2], hangCentre: true,
     make(r, s, c) {
-      const g = new THREE.Group(), p = flatPic(s.w, s.h, boardTex(['SILENCE', 'कृपया शांति रखें'], '#7A2E2E', '#FBF8E8', 256, 96)); p.position.set(0, 0, 0.012); g.add(p);
+      const g = new THREE.Group(), p = flatPic(s.w, s.h, boardTex(['SILENCE', 'PLEASE KEEP QUIET'], '#7A2E2E', '#FBF8E8', 256, 96)); p.position.set(0, 0, 0.012); g.add(p);
       g.add(at(box(s.w + 0.04, s.h + 0.04, 0.02, '#3B2A1E', wood()), 0, 0, 0));
       return g;
     },
@@ -439,7 +439,7 @@ export const FURN_LEARNING = {
   chart: {
     size: { w: [0.5, 0.7], d: 0.01, h: [0.7, 0.9] }, place: 'hang', at: [1.3, 1.6], hangCentre: true,
     make(r, s, c) {
-      const g = new THREE.Group(), t = r.pick(['A B C', 'क ख ग', 'INDIA', '1 2 3', 'FRUITS', 'BODY', 'PLANTS', 'SOLAR']);
+      const g = new THREE.Group(), t = r.pick(['A B C', 'a b c', 'MAPS', '1 2 3', 'FRUITS', 'BODY', 'PLANTS', 'SOLAR']);
       const p = flatPic(s.w, s.h, chartTex(t, r.int(0, 50))); p.position.set(0, 0, 0.006); g.add(p);
       return g;
     },
