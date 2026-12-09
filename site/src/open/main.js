@@ -39,6 +39,9 @@ import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
+import { keepOf, wardRates } from './agents/council.js';
+import { strike, joltOf, joltLine } from './agents/jolt.js';
+const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
@@ -603,7 +606,8 @@ const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && 
 // (their own chain, social/day.js dayOf: a 'buying' segment already over). The umbrella wins on a wet day
 const boughtBy = id => { const P = TOWN.people[id]; return !!P && dayOf(TOWN, P, day % 365).some(s => s.act === 'buying' && s.t1 <= hour); };
 // step 17 (D7, tired): how worn out they ended yesterday (together.js moodOn, the same the talk line says) sets their gait
-const tiredOf = id => moodOn(TOWN, id, day % 365 - 1)?.worn || 0;
+// 34 W5: a bruise from being knocked down walks the same as being worn out, whichever is the more (jolt.js)
+const tiredOf = id => Math.max(moodOn(TOWN, id, day % 365 - 1)?.worn || 0, joltOf(TOWN, id, nowMin())?.hurt || 0);
 const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, tired: tiredOf(id), ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : boughtBy(id) ? { carry: 'veg' } : {}) });
 function rosterOf(c) {                                  // who of the town is on this core street now
   if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
@@ -847,6 +851,8 @@ function talkNear() {
     n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; bc = c; } }
   if (!best) return;
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
+  const jl = !again && joltLine(joltOf(TOWN, best.pid, nowMin()));             // 34 W5: a blow they still feel comes first
+  if (jl) { bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, H.pos.z, H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
   bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
@@ -1572,6 +1578,7 @@ function personContact(p, dirVec) {
     const [a1, a2] = impulse1D(70, v1, 70, v2, 0.2), bd = bandPeople(close);
     H.speed = Math.max(0, H.speed - Math.max(0, v1 - a1));
     townLife.shove(b, -nx * (a2 - v2), -nz * (a2 - v2), bd, H.pos.x, H.pos.z);
+    strike(TOWN, b.n.pid, bd, nowMin());                                           // 34 W5: they feel it after (jolt.js)
     contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: 70, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
     if (contactLog.length > 50) contactLog.shift();
     if (bd !== 'brush') audio.fx('bump');
@@ -1655,6 +1662,7 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
     if (pinned) { tx = tz = 0; }                                      // pinned: they go down off the car's side, not into the wall
     if (bd === 'hit' || bd === 'crash' || pinned) { const s = Math.sign(a) || 1, side = Math.abs(a2 - v2) * 0.5; tx += rx * s * side; tz += rz * s * side; }
     townLife.shove(b, tx, tz, bd, p.x, p.z);
+    strike(TOWN, b.n.pid, pinned ? 'hit' : bd, nowMin());                         // 34 W5: pinned against a wall goes down too
     hurtRide(L0, -nx, -nz, close * 0.45, { at: new THREE.Vector3(b.x, 0, b.z), y: 0.78, glass: close >= 10 });   // C5: a body gives, a thrown one cracks the glass
     ride.v += (a1 - v1) * fn;
     ride.shake = Math.max(ride.shake || 0, Math.min(0.6, close / 20));
@@ -1960,6 +1968,7 @@ function hud() {
   if (!ringDone && playT > RING_AT) {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
   if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
+  if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
@@ -2012,7 +2021,8 @@ function personInfo(pid) {
   }
   const n = h ? h.members.size - 1 : 0, family = h ? (n ? `the ${q.wed || q.family}s, ${n + 1} at home` : 'lives alone') : null;
   const st = mindLOD.getState(pid % mindLOD.count);
-  const emotion = st?.emotion || null;
+  const jo = joltOf(TOWN, pid, nowMin());                                       // 34 W5: a fresh fright outweighs the day's mood
+  const emotion = jo?.fear > 0.5 ? 'alarm' : jo?.fear > 0.15 ? 'uneasy' : st?.emotion || null;
   // a thought holds 8 s (personInfo runs every frame); a new one when it runs out or the mood changes
   let th = thoughts.get(pid);
   if (st && (!th || performance.now() > th.until || th.emotion !== emotion)) {
@@ -2096,6 +2106,21 @@ function walkinOf(id) {
 // step 16: the postman and the paper carrier (agents/rounds.js), each walking the day's round on the streets near him;
 // a walker is drawn only within sight, where the round puts them at this hour
 const ROUNDERS = new Map();
+// 34 W4 (play -> politics): at a place the ward keeps on its rate (a public toilet, a waste point, a ward park), he
+// reads on its board what it costs each head a year and what the council took in and is owed this year (council.js,
+// from the purses' own days in together.js). Once a day a place, within the distance of a board's reading
+const RATE = { readM: 8, said: new Map(), t: 0 };
+function rateNotice() {
+  const W = TOWN._plan; if (!W || performance.now() - RATE.t < 1000) return; RATE.t = performance.now();
+  for (const L of W.plan.lots) {
+    if (!L.founded || !(keepOf(L.use) > 0) || Math.hypot(L.x - H.pos.x, L.z - H.pos.z) > RATE.readM || RATE.said.get(L) === day) continue;
+    RATE.said.set(L, day);
+    const r = wardRates(TOWN).get(L.ward), c = townRest(TOWN).council?.wards.get(L.ward);
+    if (!r) return;
+    const legit = c ? ` ${Math.round(100 * c.legit)}% of days paid in full.` : '';
+    return say(`Ward ${L.ward} keeps this ${L.use}: ${money(Math.round(r.perHead))} a head a year for its ${r.places} place${r.places > 1 ? 's' : ''}.${c ? ` This year ${money(Math.round(c.collected))} in, ${money(Math.round(c.owed))} owed.` : ''}${legit}`);
+  }
+}
 function roundWalkers() {
   if (!crowdBase) return;
   const now = new Set();

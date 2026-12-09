@@ -151,6 +151,8 @@ export const ALLOW = {
   'open/agents/meet.js#Z95': M('a ground is kept only when the ward\'s gain beats its own sampling swing at the usual 95% bar (1.96 standard errors)'),
   'social/day.js#DAY.call': C('an evening call on a friend starts 7-8:30 pm and lasts 45 min to 2 h (time-use surveys: visiting in the evening)'),
   'world/occupancy.js#VISIT.home': M('a caller sits a while in a home; the stay is the call\'s own length, the seconds here only pace the bodies'),
+  'open/agents/jolt.js#JOLT': C('fright half-life ~30 min (acute cortisol back near baseline within ~1 h: Dickerson & Kemeny 2004, 208 studies); a bruise heals over 1-2 weeks', { check: true }),
+  'open/main.js#RATE': M('the distance a notice board can be read from (a few metres); said once a day a place'),
   'open/agents/together.js#PHONE': C('a local call a few rupees; a phone talk felt as half a meeting (Teo et al. 2015, Hunt et al. 2018: voice contact eases loneliness less than in person); line rent ~3,000 a year', { check: true }),
   'open/agents/together.js#LETTER': C('a stamp ~5; local mail arrives in 1-3 days; a letter read is a smaller part of a meeting than a talk (0.3)', { check: true }),
   'open/agents/together.js#WORD': C('hearsay learned at half the weight of seeing (Mobius et al. 2015: people discount second-hand reports)', { check: true }),

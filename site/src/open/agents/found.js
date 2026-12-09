@@ -16,6 +16,7 @@ import { isHere } from '../../social/town.js';
 import { cost } from './laws.js';
 import { healthCovOf, diseaseNext, recover, sanitationOf, riskOf } from '../../social/econ/city_services.js';
 import { foundOn, unfound } from '../../world/townplan.js';
+import { KEEP } from './council.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -55,6 +56,9 @@ export const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
 // an open ground to meet in, kept by a guard (the gardener the roster also lists has no pay row in OCCUPATIONS yet);
 // what it relieves is belonging, measured by the daily agents themselves (meet.js)
 export const MEET = { use: 'ward park', staff: ['guard'], want: 'belonging' };
+// 34 W4: what the council charges the ward a year for each place it keeps (council.js): every kind here but the clinic,
+// which is paid at the door by the visit (clinic.js)
+for (const k of [...KINDS, MEET]) if (k.use !== 'clinic') KEEP.set(k.use, yearlyPrice(k));
 
 export function foundYear(E, T, plan) {
   if (!E.services) return [];
