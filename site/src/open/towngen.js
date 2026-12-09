@@ -201,6 +201,18 @@ export function lotShop(L, b, seed) {
 // world's shops), its inside the fitted unit behind it (shopfit.js: shelves, counter, the keeper's and a customer's spot),
 // streamed by the interiors runtime like kit A. All in the building's frame. LOT_SITES: as built, for tests and main.js
 export const LOT_SITES = new Map();
+// step 17 (D8, schedules you can see): a founded shop's roll-down shutter across its front, down while none of its
+// keepers is at work there (main.js reads that from the agents' own days, open/agents/game.js keeperOf). The shutters
+// built so far, for main.js to raise and lower: { g, lot }
+export const SHUTTERS = new Set();
+export function lotShutter(b, sh) {
+  const w = sh.x1 - sh.x0 - 0.1, h = Math.min(2.7, b.FH - 0.35), g = new THREE.Group(), z = b.z1 + EDGE + 0.06, x = (sh.x0 + sh.x1) / 2;
+  g.add(at(box(w, h, 0.03, '#8E959C', { mat: 'metal', ink: 0.006 }), x, h / 2, z));
+  for (let y = 0.18; y < h; y += 0.18) g.add(at(box(w, 0.025, 0.045, '#767D84', { mat: 'metal', ink: false }), x, y, z + 0.01));   // the ribs
+  g.add(at(box(w + 0.12, 0.22, 0.24, '#5E656C', { mat: 'metal', ink: 0.006 }), x, h + 0.11, z - 0.05));   // the roll box
+  g.add(at(box(0.18, 0.05, 0.06, '#3A3F44', { mat: 'metal', ink: 0.004 }), x, 0.12, z + 0.04));          // the handle and lock
+  g.visible = false; return g;
+}
 export const lotSiteId = L => `lot:${Math.round(L.x)},${Math.round(L.z)}`;
 export function lotShopDoor(b, sh) {
   const w = sh.x1 - sh.x0 + 0.1, inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), dx = (sh.plan.doorAt || 1) * (inner - doorW) / 2;
@@ -538,6 +550,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
             const id = lotSiteId(L), sh = L.shop, dr = lotShopDoor(b, sh), anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
             addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh, id) }] });
             LOT_SITES.set(id, { id, L, b, sh, door: dr, fit: lotShopFit(b, sh), at: [L.x + fx * push, L.z + fz * push], ry: kry });
+            const shut = lotShutter(b, sh); anchor.add(shut); SHUTTERS.add({ g: shut, lot: L, x: L.x, z: L.z });   // step 17: down while no keeper is in
           }
           if (home) {
             const id = lotSiteId(L), anchor = new THREE.Object3D(); anchor.name = id + ':home'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);

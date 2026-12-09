@@ -336,4 +336,7 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   (pedestrians.js talk); a second wave in that time asks the way (talk.js wayOf: the place their day takes them, else
   their nearest grocer; left / right / straight on from his facing, minutes by reach.js walkHours). The reply carries how
   they felt last night (together.js moodOn, kept per day: alone, short of money, worn out; said once past MOOD.says).
+  Schedules you can see: a founded shop has a roll-down shutter (towngen.js lotShutter, SHUTTERS), down while its
+  door is shut by the hours or none of its keepers is at work there now (main.js shutters, keeperOf, each quarter hour,
+  within SHUT.near). Gap: a shut-by-keepers shop's door can still be walked in.
   Not yet: follow, shove; visible schedules; nothing seen in a browser yet (ask first).

@@ -26,7 +26,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -1946,7 +1946,7 @@ function hud() {
   }
   if (!ringDone && playT > RING_AT) {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
-  if (SPIRAL) lotKeepers();                                                                                    // START_HERE step 3
+  if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
@@ -2091,6 +2091,16 @@ function roundWalkers() {
     const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7; q.x = w.x; q.z = w.z;
     q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z), w.z); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
   for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
+}
+// step 17 (D8, schedules you can see): a founded shop's shutter is down while its door is shut by the hours or none of
+// its keepers is at work there today and now (the agents' own days, keeperOf). Read each quarter hour, near him only
+const SHUT = { near: 150 };   // m: shutters past this are not looked at
+let shutKey = -1;
+function shutters() {
+  const k = Math.floor((day * 24 + hour) * 4) * 1e4 + SHUTTERS.size; if (k === shutKey) return; shutKey = k;   // and when a street with shops streams in
+  for (const q of SHUTTERS) { if (!q.g.parent) { SHUTTERS.delete(q); continue; }
+    if (Math.hypot(q.x - H.pos.x, q.z - H.pos.z) > SHUT.near) continue;
+    const f = walkinOf(lotSiteId(q.lot)); q.g.visible = !(f && doorState(f).open) || !keeperOf(TOWN, q.lot, day % 365, hour); }
 }
 const KEEPERS = new Map(), _kp = new THREE.Vector3();
 function lotKeepers() {
