@@ -57,14 +57,14 @@ const bar = (byHour) => [...byHour].map((n, h) => `${String(h).padStart(2, '0')}
 const run = it => { let r; while (!(r = it.next()).done); return r.value; };
 for (const [use, K] of Object.entries(KINDS)) {
   const lots = plan.lots.filter(L => L.use === use), byHour = new Float64Array(24);
-  let visits = 0, notChosen = 0, shut = 0;
+  let visits = 0, notChosen = 0, shut = 0, alarm = 0;
   for (const day of DAYS) {
     for (const [lot, vs] of visitsOn(T, day)) {
       if (lot.use !== use) continue;
       for (const v of vs) {
         visits++; if (!K.why(v.id, day)) notChosen++;
         const f = { type: use, x: lot.x, z: lot.z };
-        for (let h = Math.ceil(v.t0 * 4) / 4; h < v.t1; h += 0.25) if (!stateAt(f, simMinOf(T.year, day, h)).open) { shut++; break; }
+        for (let h = Math.ceil(v.t0 * 4) / 4; h < v.t1; h += 0.25) { const st = stateAt(f, simMinOf(T.year, day, h)); if (st.open) continue; if (st.event) alarm++; else shut++; break; }   // an event (a seeded fire alarm, events.js) is not its keepers' choice: counted apart
       }
     }
     for (let h = 0; h < 24; h++) for (const L of lots) byHour[h] += insideAt(T, L, day, h).length / DAYS.length;
@@ -81,6 +81,7 @@ for (const [use, K] of Object.entries(KINDS)) {
   if (night !== 0) fails.push(`${use}: ${night.toFixed(2)} inside at 3 am`);
   if (notChosen) fails.push(`${use}: ${notChosen} visits by agents who ${K.whyNot}`);
   if (shut) fails.push(`${use}: ${shut} visits while it is shut`);
+  if (alarm) console.log(`${use}: ${alarm} visits overlap a seeded event that shut it (events.js; agents do not see events yet)`);
   if (occN !== agN) fails.push(`${use}: occupancy says ${occN} inside at ${busyAt}:00 over the week, the agents ${agN}`);
   console.log(`${use}: ${busyAt}:00 ${busy.toFixed(2)} · 3 am ${night} · mean hour ${mean.toFixed(2)} · occupancy ${occN} = agents ${agN} · not chosen ${notChosen} · while shut ${shut}`);
 

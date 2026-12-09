@@ -171,3 +171,25 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   - Facilities: under "nothing is built unless an agent wants it", the safety, civic, culture, play and most education
     kinds have no reader. Taking them off the plan removes the police station, schools, temples, town hall and cinema
     from the game.
+- Step 13, town size from room (owner: "your choice"; chose: housing market first, keep the facilities). kit TARGET_POP
+  is gone. The jobs are the city's around the ward: a 300-person ward never runs out of them, so room and rent bound
+  the town (Rosen–Roback in one ward). town.js `housing` and `migration`, kit HOUSING:
+  - Rents move with vacancy off the natural rate (Rosen & Smith 1983: 6%, 0.8% a point, marked check). Prices follow
+    rents. Builders are free to enter: a walk-up starts while prices are over cost (index > 1, DiPasquale & Wheaton
+    1992) and fewer homes stand free than the natural rate.
+  - A free home is shown up to 12 times a year. A would-be mover takes it when the expected pay of their schooling
+    (Harris & Todaro 1970) less its rent beats what that work earns where they are (NSS 2011-12 rural/urban MPCE 0.54).
+  - A renter household whose rent passes the same line on expected pay, with savings under a year's rent, leaves
+    ("priced out").
+  - The 1966 town is its built homes let at the natural rate (founders fill to it).
+  - Result (`node tests/town-room.mjs`, picture build-cache/review/plan32/town-room.png): game seed 340 → 1309
+    people, econ-1 367 → 1498. Rent index settles about 2.25× 1966, vacancy 5-6.5%, about 70 walk-ups built, about
+    720 households priced out over 60 years (median migrant stay 4 years). makeTown takes 1.0 s (was 0.3 s).
+  - Census econ-1: 1049 adults (was 249). Belonging 33% → 29.5% of felt cost, money 10% → 4.2%, lonely adults 4.5%.
+  - founded.js/households.js regenerated: 200 grocers, 39 ward parks, 14 clinics. game-on-plan, founded-visits and
+    traffic-trips pass.
+  - founded-visits now counts visits that overlap a seeded event (a fire alarm, events.js) apart from visits on a
+    keeper's day off: 2 in the game seed's week. Agents do not see events.js yet; that dice table is still backlog.
+  - Backlog 56 → 54 (TARGET_POP and the migration gap). Facilities: unchanged, they stay until an agent reads them.
+  - Left in step 13: townplan FACILITIES (each kind born from a want: next is schools, since day.js sends children
+    to school but no want reads it), townplan LAND/BANDS/POP (the plan's 50,000 is still a table).

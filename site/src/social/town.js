@@ -12,7 +12,7 @@
 import { rng, childSeed, toSeed } from '../world/seed.js';
 import { lexicon, townName, regionW, beliefW } from './names.js';
 import {
-  START_YEAR, NOW_YEAR, eraOf, targetPop, deathRisk, fertAge, MARRIED_SHARE, MIN_MARRY, OCCUPATIONS, PENSION,
+  START_YEAR, NOW_YEAR, eraOf, HOUSING, deathRisk, fertAge, MARRIED_SHARE, MIN_MARRY, OCCUPATIONS, PENSION,
   BUSINESSES, SITE_RENT, LOCAL_SHARE, LOAN, LIVING, CONTRIB, PLOT,
 } from './kit.js';
 import { townMap, buildOnPlot } from './homes.js';
@@ -131,10 +131,12 @@ function pickPlot(T, r) {
   return free.sort((a, b) => a.far - b.far || (a.key < b.key ? -1 : 1))[Math.min(free.length - 1, r.int(0, 5))];
 }
 const plotPrice = pl => Math.round(PLOT.price * pl.land);
-// a builder puts up a rental walk-up on open land when the town is nearly full (outside money: a developer)
-function buildRentals(T, r, need = 1) {
-  const free = vacant(T).length;
-  if (free >= need + Math.ceil(T.map.homes.length * 0.05)) return 0;
+// a builder (outside money) puts up a rental walk-up on open land when homes are worth more than building them costs
+// (L9; DiPasquale & Wheaton 1992: construction starts when price is over replacement cost). The 1966 town is a market
+// at rest, prices at cost (T.ix = 1). Builders are free to enter: one starts while prices are over cost and fewer
+// homes stand empty than the natural rate (past it, a new home would only sit empty)
+function buildRentals(T, r) {
+  if (!((T.ix ?? 1) > 1) || vacant(T).length >= HOUSING.vacancy * T.map.homes.length) return 0;
   const pl = pickPlot(T, r); if (!pl) return 0;
   const u = buildOnPlot(T.map, pl, 'rental', T.year);
   T.row.built = (T.row.built || 0) + 1;
@@ -394,7 +396,6 @@ function marry(T, r, a, b) {
   const budget = 0.35 * (a.inc + b.inc) + 0.1 * (Math.max(a.money, 0) + Math.max(b.money, 0));
   if (hs && room && !r.chance(ownWish)) { join(T, move, hs); return; }
   if (!hs && hm && !r.chance(ownWish)) { join(T, stay, hm); return; }       // he arrived from outside: they live with hers
-  buildRentals(T, r, 1);
   const home = findHome(T, r, 2, Math.max(budget, 23e3));
   if (!home) { if (hs) join(T, move, hs); else if (hm) join(T, stay, hm); return; }
   const h = newHousehold(T, [stay.id, move.id], home);
@@ -619,14 +620,45 @@ function emigrate(T, p, why = 'left town') {
   T.row.left++;
 }
 
-// newcomers: young singles, couples, families, steered toward the target size of the era
+// rents move with the homes standing empty (Rosen & Smith 1983): over the natural rate they fall, under it they rise;
+// a home's price follows its rent. Then the builder looks (buildRentals)
+function housing(T) {
+  const homes = T.map.homes, v = vacant(T).length / Math.max(1, homes.length), r = R(T, 'build');
+  T.ix = Math.max(0.2, (T.ix ?? 1) * (1 - HOUSING.adjust * (v - HOUSING.vacancy)));
+  for (const h of homes) { h.rent0 ??= h.rent; h.price0 ??= h.price; h.rent = Math.round(h.rent0 * T.ix); h.price = Math.round(h.price0 * T.ix); }
+  T.row.ix = +T.ix.toFixed(3); T.row.vacant = +v.toFixed(3);
+  while (buildRentals(T, r) > 0);
+  // a renting household whose rent has grown past what town pay is worth over home's, and whose savings no longer
+  // cover a year of it, leaves (the newcomer's rule the other way round)
+  for (const h of [...T.hh.values()]) {
+    const home = T.map.byKey.get(h.home); if (!home || h.owns) continue;
+    // judged as they came: on what town work is worth to them (pay, or for one between jobs the expected pay)
+    const ms = members(T, h), pay = ms.reduce((s, q) => s + (q.occ === 'retired' || ageOf(T, q) < 18 ? q.inc : Math.max(q.inc, q.care > T.year ? 0 : expectPay(T, q.edu))), 0);
+    if (ms.length && home.rent > (1 - HOUSING.origin) * pay && h.money < home.rent && R(T, 'rentout' + h.id).chance(0.5)) { for (const q of ms) emigrate(T, q, 'priced out'); T.row.priced = (T.row.priced || 0) + 1; }
+  }
+}
+// what a newcomer expects to earn in town: the mean pay of the work their schooling opens (Harris & Todaro 1970:
+// they come on the expected wage, before they have the job)
+function expectPay(T, edu) {
+  let s = 0, w = 0;
+  for (const [k, o] of Object.entries(OCCUPATIONS)) if (k !== 'staff' && o.edu <= edu && (!o.from || T.year >= o.from) && (!o.until || T.year < o.until)) { s += (o.share ?? 1) * (o.inc[0] + o.inc[1]) / 2; w += o.share ?? 1; }
+  return w ? s / w : 0;
+}
+// newcomers: each free home is shown to would-be movers from outside (singles, couples, families); one takes it when
+// what they would earn here, less its rent, beats what the same work earns where they are (HOUSING.origin)
 function migration(T) {
-  const r = R(T, 'migrate'), pop = alive(T).length, gap = targetPop(T.year) - pop;
-  const n = Math.max(0, Math.round(gap * 0.3 + r.range(-0.5, 1.5)));
-  for (let k = 0; k < n; k++) {
-    const comm = r.weighted(regionW(T.lex)), kind = r.weighted({ single: 0.35, couple: 0.25, family: 0.4 });
+  const r = R(T, 'migrate');
+  for (const home of vacant(T).sort((a, b) => (a.key < b.key ? -1 : 1))) {
+    let k = 0, take = null;
+    for (; k < HOUSING.tries && !take; k++) {
+      const kind = r.weighted({ single: 0.35, couple: 0.25, family: 0.4 });
+      const edu = r.weighted({ 0: 0.3 * (1 - (T.year - 1966) / 90), 1: 0.45, 2: 0.2 + (T.year - 1966) / 200, 3: 0.05 }) | 0;
+      const nc = kind === 'family' ? r.int(1, 3) : 0, size = (kind === 'single' ? 1 : 2) + nc, earners = kind === 'single' ? 1 : 2, pay = expectPay(T, edu) * earners;
+      if (size <= home.cap && home.rent <= (1 - HOUSING.origin) * pay) take = { kind, edu, nc };
+    }
+    if (!take) continue;
+    const { kind, edu, nc } = take, comm = r.weighted(regionW(T.lex));
     const fam = familyFor(T, r, comm);
-    const edu = r.weighted({ 0: 0.3 * (1 - (T.year - 1966) / 90), 1: 0.45, 2: 0.2 + (T.year - 1966) / 200, 3: 0.05 }) | 0;
     const sexA = r.chance(0.62) ? 'm' : 'f', ageA = r.int(19, kind === 'single' ? 30 : 36);
     const A = newPerson(T, { given: nameFor(T, r, comm, sexA), family: fam, sex: sexA, born: T.year - ageA, comm, edu: +edu, eduDone: true, origin: 'migrant' });
     const group = [A];
@@ -639,7 +671,7 @@ function migration(T) {
       group.push(B);
       if (kind === 'family') {
         const mom = sexA === 'f' ? A : B, dad = sexA === 'm' ? A : B;
-        for (let c = 0, nc = r.int(1, 3); c < nc; c++) {
+        for (let c = 0; c < nc; c++) {
           const ca = r.int(0, Math.max(0, ageOf(T, mom) - 19)), cs = r.chance(0.515) ? 'm' : 'f';
           group.push(newPerson(T, { given: nameFor(T, r, comm, cs, new Set(group.map(g => g.given))), family: fam, sex: cs, born: T.year - ca, comm, faith: dad.faith, mother: mom.id, father: dad.id, traits: traitsFrom(r, mom.traits, dad.traits), origin: 'migrant' }));
         }
@@ -647,9 +679,6 @@ function migration(T) {
     }
     for (const g of group) if (ageOf(T, g) >= 18) startJob(T, r, g, pickOcc(T, r, g));
     const inc = group.reduce((s, g) => s + g.inc, 0);
-    buildRentals(T, r, 1);
-    const home = findHome(T, r, group.length, Math.max(inc * 0.4, 23e3));
-    if (!home) break;
     const h = newHousehold(T, group.map(g => g.id), home);
     pay(T, 'ext:origin', h, Math.round(r.range(0.4, 1.6) * (12e3 + 0.4 * inc)), 'savings brought');
     T.row.arrived += group.length;
@@ -659,7 +688,8 @@ function migration(T) {
 // ------------------------------------------------------------------------------------------------ founders (1966)
 function founders(T) {
   const r = rng(childSeed(T.seed, 'founders'));
-  while (alive(T).length < targetPop(T.year)) {
+  // the 1966 town: its built homes, let as a market at rest (the natural vacancy rate free)
+  while (vacant(T).length > HOUSING.vacancy * T.map.homes.length) {
     const comm = r.weighted(regionW(T.lex)), fam = familyFor(T, r, comm);
     const ha = r.int(24, 46), wa = Math.max(18, ha - r.int(2, 8));
     const edu = () => +r.weighted({ 0: 0.45, 1: 0.4, 2: 0.12, 3: 0.03 });
@@ -720,6 +750,7 @@ export function stepYear(T) {
   divorces(T);
   marriages(T);
   births(T);
+  housing(T);
   migration(T);
   const pop = alive(T);
   T.row.pop = pop.length;

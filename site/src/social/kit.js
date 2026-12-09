@@ -4,7 +4,15 @@
 // Era values are knots over the year, interpolated (eraOf). [lit] = rough public figure, [knob] = tuned by the tests.
 
 export const START_YEAR = 1966, NOW_YEAR = 2026;
-export const TARGET_POP = { 1966: 130, 1990: 210, 2026: 300 };          // [knob] in-migration steers toward this
+// step 13 (31 T6): no target size. The town is as big as its room lets it be: the jobs are the city's around it (far
+// more than a 300-person ward fills), so newcomers come while a home stands free that pays them better than home
+// does, rents move with how many homes stand empty, and a builder builds when homes are worth more than they cost
+//   vacancy  the natural vacancy rate: rents hold still at it  [lit] Rosen & Smith 1983 AER (US cities, about 5-7%)
+//   adjust   rent change a year per point of vacancy off it   [lit, check] Rosen & Smith 1983: about 0.6-1% a point
+//   origin   what a newcomer earned where they came from, as a share of the town's pay for the same work
+//            [lit] NSS 68th round 2011-12: rural MPCE Rs 1430 / urban Rs 2630 = 0.54
+//   tries    a free home is shown about once a month: up to 12 would-be movers a year look at it  [tool]
+export const HOUSING = { vacancy: 0.06, adjust: 0.8, origin: 0.54, tries: 12 };
 
 // era knots: year -> value, linear between
 export const ERA = {
@@ -27,11 +35,6 @@ export function eraOf(key, year) {
   const k = ERA[key], ys = Object.keys(k).map(Number);
   if (year <= ys[0]) return k[ys[0]];
   for (let i = 1; i < ys.length; i++) if (year <= ys[i]) { const a = ys[i - 1], b = ys[i], t = (year - a) / (b - a); return k[a] + (k[b] - k[a]) * t; }
-  return k[ys[ys.length - 1]];
-}
-export function targetPop(year) {
-  const k = TARGET_POP, ys = Object.keys(k).map(Number);
-  for (let i = 1; i < ys.length; i++) if (year <= ys[i]) { const a = ys[i - 1], b = ys[i]; return k[a] + (k[b] - k[a]) * (year - a) / (b - a); }
   return k[ys[ys.length - 1]];
 }
 
