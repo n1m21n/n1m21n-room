@@ -29,6 +29,7 @@ const LOOKS = {
   kiosk: { wall: ['#F6E27A', '#F7A39F', '#9AD0C2', '#B8B5F0'], floor: [['check', '#B9B4A8', '#A9A496'], ['tile', '#C9C2B0', '#B0A890']], fix: ['#8C5A3C', '#3A3550', '#2A2340'] },
   clothes: { wall: ['#F1E9D2', '#FBF8E8', '#E8E2EE', '#F4E4DA'], floor: [['board', '#C9A27A', '#BC9468'], ['board', '#D8C8A8', '#C8B898'], ['tile', '#E8E2D0', '#DCD4C0']], fix: ['#141026', '#C8A27A', '#FBF8E8'] },
   cafe: { wall: ['#E8C6A0', '#F1E9D2', '#DDE6D8', '#F4D8C8'], floor: [['board', '#8C5A3C', '#7A4C32'], ['check', '#EDEBE2', '#3A3550'], ['tile', '#C8553D', '#B04A34']], fix: ['#5A4A6E', '#6B3A26', '#141026'] },
+  clinic: { wall: ['#EEF4F0', '#F4F2EA', '#E4EEF2', '#F2EEE4'], floor: [['tile', '#E8E6DE', '#D4D2C8'], ['check', '#EDEBE2', '#C9D6CF']], fix: ['#FBF8E8', '#E6E1D3', '#C9D6CF'] },
   records: { wall: ['#B8B5F0', '#3A3550', '#F2643A', '#9AD0C2'], floor: [['board', '#3A3550', '#2E2A42'], ['check', '#141026', '#3A3550'], ['board', '#8C5A3C', '#7A4C32']], fix: ['#8C5A3C', '#141026', '#C8A27A'] },
 };
 const floorTex = {};
@@ -197,6 +198,30 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
     if (il > 0.8) for (const x of grid(xa + 0.2, xb - 0.2, 1.85, 0.4)) for (const z of grid(za, zb, il + 1.1, il / 2)) for (const sd of [-1, 1]) put(x + sd * 0.22, z, sd * Math.PI / 2, () => recordBin(B, Bf, r, il, { wood, crates: true }));
     sideTill({ body: wood });                                               // the till, and the shop's deck on the counter
     if (C.d >= 1.5) put(C.x, C.z, facing(side), () => B.in(0.05, 0.95, -0.05, 0, () => { B.box('#3A3550', 0.45, 0.09, 0.36, [0, 0.045, 0]); B.cyl('#0B0B0B', 0.15, 0.15, 0.012, [-0.05, 0.1, 0], [0, 0, 0], 24); B.cyl(r.pick(GOODS_COL), 0.05, 0.05, 0.005, [-0.05, 0.108, 0], [0, 0, 0], 14); }));
+  }
+
+  if (s.kind === 'clinic') {
+    // the desk where the patient pays and is called; behind it a glass-fronted medicine cabinet on the wall
+    sideTill({ body: L.fix, top: '#FBF8E8' });
+    const ml = Math.min(1.6, zc0 - back - 0.5);
+    if (ml > 0.6) onWall(side, Math.max(back + 0.4 + ml / 2, zc0 - ml / 2), () => {
+      Bf.box(L.fix, ml, 1.9, 0.34, [0, 0.95, 0.17]); Bf.box('#BFD8E0', ml - 0.08, 1.0, 0.01, [0, 1.35, 0.345]);
+      for (let k = 0; k < 3; k++) for (let j = 0, n = Math.floor(ml / 0.12); j < n; j++) if (r.chance(0.7))
+        B.box(r.pick(['#FBF8E8', '#E8263F', '#2E3BDB', '#F4D35E', '#2E9E5B']), 0.07, 0.11, 0.07, [-ml / 2 + 0.1 + j * 0.12, 0.98 + k * 0.33, 0.2]);
+    }, 0.02);
+    // the waiting bench along the door-side wall: a steel frame and a seat board, a calendar above it
+    const bl = Math.min(3.2, zb - back - 1.6);
+    if (bl > 0.9) onWall(door, (back + 1.4 + zb) / 2, () => {
+      Bf.box('#C9D6CF', bl, 0.05, 0.42, [0, 0.45, 0.25]); Bf.box('#C9D6CF', bl, 0.4, 0.04, [0, 0.68, 0.05]);
+      for (const x of [-bl / 2 + 0.1, bl / 2 - 0.1]) Bf.box('#8C8577', 0.04, 0.45, 0.4, [x, 0.225, 0.25]);
+      if (!cut) B.box('#FBF8E8', 0.32, 0.45, 0.01, [0, 1.6, 0.01]);
+    }, 0.06);
+    // the couch at the back behind a screen of three panels
+    const cw2 = Math.min(1.9, W - 1.6);
+    if (cw2 > 1.2) put(-side * (W / 2 - 0.2 - cw2 / 2) * 0.4, back + 0.25, 0, () => {
+      Bf.box('#E6E1D3', cw2, 0.6, 0.62, [0, 0.3, 0.31]); Bf.box('#9AD0C2', cw2 - 0.04, 0.1, 0.6, [0, 0.65, 0.31]); Bf.box('#FBF8E8', 0.4, 0.08, 0.5, [-cw2 / 2 + 0.25, 0.73, 0.31]);
+      for (let k = 0; k < 3; k++) Bf.box('#BFD8E0', 0.6, 1.6, 0.02, [-0.6 + k * 0.6, 0.85, 0.95], [0, (k - 1) * 0.2, 0]);
+    });
   }
 
   B.into(g); Bf.into(g);
