@@ -10,13 +10,12 @@
 //   rateOf(T, hhId)       -> what the household owes a day (0 off the plan)
 //   addedRate(T, ward, price) -> what one more place of that yearly price adds per head a year (found.js weighs it)
 //   councilYear(T, R)     -> { collected, owed, wards: Map ward -> { collected, owed, legit } } from a restDays run
+//   fundedShare(T, ward)  -> the share of last year's rate that came in (upkeep.js keeps the places on it)
 import { YEAR } from '../../world/events.js';
 import { isHere } from '../../social/town.js';
 
-// what each kind of ward-kept place costs a year; filled by found.js and together.js (who own those numbers) so this
-// file holds no price of its own
-export const KEEP = new Map();
-export const keepOf = use => KEEP.get(use) ?? 0;
+import { keepOf } from './upkeep.js';
+export { KEEP, keepOf } from './upkeep.js';
 
 function wardPop(T) {
   const W = T._plan, pop = new Map(); if (!W) return pop;
@@ -54,4 +53,14 @@ export function councilYear(T, R) {
   }
   for (const w of wards.values()) w.legit = w.days ? 1 - w.short / w.days : 1;
   return { collected, owed, wards };
+}
+
+// 34 W4b · what the rate pays for. The guard's pay and the booth's line are paid from what came in: the share of the
+// year's rate the ward's purses paid is the share of days its kept places are staffed the next year (a park's gate
+// stays shut, a booth's line is cut, on the other days). townRest sets it from each year's council (together.js).
+export const fundedShare = (T, ward) => T._plan?.funded?.get(ward) ?? 1;
+export function setFunded(T, C) {
+  if (!T._plan) return; const f = new Map();
+  for (const [ward, w] of C.wards) { const due = w.collected + w.owed; f.set(ward, due > 0 ? w.collected / due : 1); }
+  T._plan.funded = f;
 }

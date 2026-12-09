@@ -20,7 +20,8 @@ import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, ne
 import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
 import { rainOn } from '../../world/sky.js';
-import { rateOf as wardRate, KEEP, councilYear } from './council.js';
+import { rateOf as wardRate, councilYear, setFunded } from './council.js';
+import { KEEP, keptOn } from './upkeep.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
@@ -189,11 +190,11 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const host = new Int32Array(m).fill(-1), ce = new Float32Array(m), callers = new Map();
   if (plan) for (const a of A) { const h = homeOf(T, a.p); a.ties = a.link.map(([j, w]) => { const t = walkHours(h, homeOf(T, A[j].p)); return t == null ? null : { j, w, trip: 2 * t, in: 0.5 }; }).filter(Boolean); a.wOf = new Map(a.link); a.wSum = a.link.reduce((x, [, w]) => x + w, 0) || 1; }
   // the booth nearest home, there and back (step 16): plan.booths are the ones the wards put up and kept
-  const booths = plan ? (T._plan.plan.booths || []).map(q => ({ x: q.x, z: q.z, W: T._plan })) : [];
+  const booths = plan ? (T._plan.plan.booths || []).map(q => ({ x: q.x, z: q.z, ward: q.ward, W: T._plan })) : [];
   if (booths.length) for (const a of A) { const h = homeOf(T, a.p); let best = Infinity, at = null; for (const q of booths) { const t = walkHours(h, q); if (t != null && t < best) { best = t; at = q; } } if (at) a.ring = { trip: 2 * best, at }; }
   const meetV = (a, t, b) => social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.w / a.wSum)), talkV = (a, t, b) => social * DRIVE_WEIGHTS.social * relief(b, b * (1 - PHONE.talk * t.w / a.wSum));
   // ring a tie first: the walk to the booth and the fee; if they are in, walk over or just talk, whichever is worth more
-  const ringFirst = (a, strain) => { let best = -Infinity, to = null; if (!a.ring || !a.ties?.length) return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely, s1 = strain + a.ring.trip, fee = -payWorth(a, -PHONE.fee);
+  const ringFirst = (a, strain) => { let best = -Infinity, to = null; if (!a.ring || !a.ties?.length || !keptOn(T, a.ring.at.ward, today)) return [best, to];   /* W4b: the line is cut on the days the rate did not pay */ const b = a.belong + 1 / BELONG.daysToLonely, s1 = strain + a.ring.trip, fee = -payWorth(a, -PHONE.fee);
     for (const t of a.ties) { const v = t.in * Math.max(meetV(a, t, b) - body(s1, t.trip), talkV(a, t, b)) - body(strain, a.ring.trip) - fee; if (v > best) { best = v; to = t; } } return [best, to]; };
   const ring = new Int32Array(m).fill(-1), talked = new Map(), heard = new Uint8Array(m);
   // the households, for their radio: the members of each, the one who pays (the first adult), whether a set stands and till when
@@ -233,12 +234,14 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     return v;
   };
   // where to go out today, for how the body feels now: the place worth most after the walk there and back
-  const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
+  const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { if (!c.shop && c.sq.lot && !keptOn(T, c.sq.lot.ward, today)) continue; /* W4b: a gate shut today */ const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
   // what sitting out on their own street is worth today: only the ties from that street, and no shopping
   // step 17: the cold of going out in today's rain, less what their umbrella keeps off
   const chill = (a, wet, d) => (wet ? RAIN.weight * cost(wet * (a.umb > d ? 1 - UMBRELLA.cover : 1)) : 0);
   const sitOut = (a, at) => { if (!a.spot) return -Infinity; const b = a.belong + 1 / BELONG.daysToLonely; return social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.near, at)))); };
+  let today = 0;                                                       // W4b: the day the kept places are asked about
   for (let d = 0; d < days; d++) {
+    today = d;
     const at = [moonDay(day0 + d), (day0 + d) % YEAR], at2 = [...at, ...at];
     const wet = plan && process.env.RAIN !== '0' ? rainOn(T.seed, Y0 + Math.floor((day0 + d) / YEAR), (day0 + d) % YEAR) : 0;
     let k = 0, sOn = 0, bOn = 0, out = 0, sHere = 0;
@@ -412,6 +415,7 @@ export function townRest(T) {
   // step 17 (D8): where each met ties, by day of the year
   const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
   const council = councilYear(T, R);                                   // 34 W4: the ward rate collected and owed
+  setFunded(T, council);                                               // W4b: next year's kept days run on it
   return (T._rest = { year: T.year, council, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };

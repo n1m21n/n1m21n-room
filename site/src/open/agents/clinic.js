@@ -12,7 +12,8 @@ import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { cost, pickFirst, strainAfter, strainDeficit, BODY } from './laws.js';
 import { isPlan, homeOf, nearestPlace, walkHours } from './reach.js';
 import { stateAt, simMinOf } from '../../world/hours.js';
-import { KINDS, yearlyPrice, purse, gap } from './found.js';
+import { KINDS, yearlyPrice } from './found.js';
+import { purse, gap } from './purse.js';
 
 // an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
 // week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)

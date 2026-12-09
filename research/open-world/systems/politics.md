@@ -13,7 +13,7 @@ Files: `social/econ/politics.js` (the 60-year history: grievance, legitimacy, co
 | politics → society | the rate is set by the ward's people (pop) and its places | built 2026-12-09 |
 | politics → mind | legitimacy from how often people were short (census money want) | built 2026-12-09 |
 | play → politics | at a ward-kept place he reads its board: the rate a head, what came in, what is owed (main.js rateNotice) | built 2026-12-09 |
-| municipal → politics | public places run on what was collected; a shortfall cuts their hours | open |
+| municipal → politics | public places run on what was collected; a shortfall shuts them that share of days (upkeep.js keptOn, gate tests/council.mjs) | built 2026-12-09 |
 | media → politics | the paper prints the rate and the council's year | open |
 | politics → physics, nature, animals, space, buildings, body | roads, drains, strays, zoning, the council office itself | open |
 

@@ -16,7 +16,8 @@
 //   boothRounds(E, T, plan, { years }) -> [{ x, z, lot, ward, year, value }]  (also on plan.booths)
 import { restDays, PHONE } from './together.js';
 import { onPlan, homeOf } from './reach.js';
-import { MEET, purse, gap, yearlyPrice } from './found.js';
+import { MEET, yearlyPrice } from './found.js';
+import { purse, gap } from './purse.js';
 import { cost } from './laws.js';
 import { foundOn, unfound } from '../../world/townplan.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';

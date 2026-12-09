@@ -39,7 +39,10 @@ import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
 import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
-import { keepOf, wardRates } from './agents/council.js';
+import { wardRates, fundedShare } from './agents/council.js';
+import { keepOf, keptOn } from './agents/upkeep.js';
+import { strays, strayAt } from './agents/strays.js';
+import { priceBoard } from '../world/priceboard.js';
 import { strike, joltOf, joltLine } from './agents/jolt.js';
 const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
@@ -1969,6 +1972,8 @@ function hud() {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
   if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
+  if (SPIRAL) strayDogs();
+  if (SPIRAL) priceBoards();                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
@@ -2118,8 +2123,64 @@ function rateNotice() {
     const r = wardRates(TOWN).get(L.ward), c = townRest(TOWN).council?.wards.get(L.ward);
     if (!r) return;
     const legit = c ? ` ${Math.round(100 * c.legit)}% of days paid in full.` : '';
+    if (!keptOn(TOWN, L.ward, day % 365)) return say(`Shut today. Ward ${L.ward}'s rate came in ${Math.round(100 * fundedShare(TOWN, L.ward))}% last year, so its ${L.use} is kept that share of days.`);   // W4b
     return say(`Ward ${L.ward} keeps this ${L.use}: ${money(Math.round(r.perHead))} a head a year for its ${r.places} place${r.places > 1 ? 's' : ''}.${c ? ` This year ${money(Math.round(c.collected))} in, ${money(Math.round(c.owed))} owed.` : ''}${legit}`);
   }
+}
+// 34 W6 (animals): the town's free-roaming dogs within sight (agents/strays.js). Each is where its own hour put it: about
+// its grocer while there is food, lying up in the shade, curled up out of the rain. Its body: a low box dog, coat from
+// its id; standing while out at the food, lying down otherwise. Moves to its spot at a dog's trot.
+const DOGS = new Map(), DOG = { sight: 60, trot: 2.5 };
+const DOG_COATS = ['#B08A5A', '#8A6A44', '#3A332C', '#D8C4A0', '#6E5B48'];
+function makeDog(id) {
+  const g = new THREE.Group(), m = new THREE.MeshLambertMaterial({ color: DOG_COATS[id % DOG_COATS.length] });
+  const add = (w, h, d, x, y, z) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); g.add(b); return b; };
+  const body = add(0.26, 0.24, 0.62, 0, 0.42, 0), head = add(0.2, 0.2, 0.24, 0, 0.58, 0.38), legs = [];
+  for (const [x, z] of [[-0.09, 0.22], [0.09, 0.22], [-0.09, -0.22], [0.09, -0.22]]) legs.push(add(0.07, 0.3, 0.07, x, 0.15, z));
+  add(0.05, 0.05, 0.22, 0, 0.5, -0.38).rotation.x = -0.6;                                      // the tail
+  return { g, body, head, legs, x: 0, z: 0 };
+}
+function poseDog(q, act) {
+  const lie = act !== 'eat';
+  q.body.position.y = lie ? 0.14 : 0.42; q.head.position.y = lie ? 0.2 : 0.58; q.head.position.z = lie ? 0.4 : 0.38;
+  for (const l of q.legs) l.visible = !lie;
+  q.g.scale.setScalar(act === 'shelter' ? 0.9 : 1);                                            // curled up tight
+}
+// 34 W7 (money -> media): a chalk board out front of each founded grocer within sight, reading this year's prices
+// from the economy (world/priceboard.js). Redrawn when the year turns; stands on the road side of the lot.
+const BOARDS = new Map();
+function priceBoards() {
+  const W = TOWN._plan; if (!W?.E || inside) return;
+  const now = new Set();
+  for (const L of W.plan.lots) {
+    if (!L.founded || L.use !== 'grocer' || L.era > TOWN.year) continue;
+    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - H.pos.z) > DOG.sight) continue;
+    now.add(L); let b = BOARDS.get(L);
+    if (b && b.year !== TOWN.year) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); b = null; }
+    if (!b) {
+      const m = priceBoard(TOWN, L); if (!m) continue;
+      const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
+      const x = L.x - nx * out, z = L.z - nz * out; m.position.set(x, groundAt(WORLD, x, z) + 0.45, z); m.rotation.y = Math.atan2(-nx, -nz);
+      scene.add(m); b = { m, year: TOWN.year }; BOARDS.set(L, b);
+    }
+  }
+  for (const [L, b] of BOARDS) if (!now.has(L)) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); BOARDS.delete(L); }
+}
+let dogT = 0;
+function strayDogs() {
+  if (!TOWN._plan || inside) return;
+  const t = performance.now(), dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;
+  const now = new Set(), hq = Math.floor(hour * 4) / 4;
+  for (const d of strays(TOWN)) {
+    if (Math.abs(d.x - H.pos.x) > DOG.sight || Math.abs(d.z - H.pos.z) > DOG.sight) continue;
+    now.add(d.id); let q = DOGS.get(d.id);
+    if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); q.x = d.x; q.z = d.z; }
+    if (q.hq !== hq || q.day !== day) { q.hq = hq; q.day = day; q.at = strayAt(TOWN, d, day % 365, hour); poseDog(q, q.at.act); }
+    const dx = q.at.x - q.x, dz = q.at.z - q.z, dd = Math.hypot(dx, dz), step = Math.min(dd, DOG.trot * dt);
+    if (dd > 1e-3) { q.x += dx / dd * step; q.z += dz / dd * step; q.g.rotation.y = Math.atan2(dx, dz); }
+    q.g.position.set(q.x, groundAt(WORLD, q.x, q.z), q.z);
+  }
+  for (const [id, q] of DOGS) if (!now.has(id)) { scene.remove(q.g); q.g.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); DOGS.delete(id); }
 }
 function roundWalkers() {
   if (!crowdBase) return;
