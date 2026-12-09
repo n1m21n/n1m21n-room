@@ -14,6 +14,7 @@ import { FOUNDED } from '../world/founded.js';
 import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
+import { buildFit, planFit } from '../world/kits/shopfit.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
@@ -152,6 +153,27 @@ export function lotShop(L, b, seed) {
   let best = -1; b.cols.forEach((c, ci) => { if (c.type === 'unit' && c.W > 2.4 && (best < 0 || c.W > b.cols[best].W)) best = ci; });
   if (best < 0) return null;
   const c = b.cols[best]; return { ci: best, x0: c.x0, x1: c.x1, plan: planShop(childSeed(seed, 'shop'), { kind }) };
+}
+// plan 33 step 3: a founded shop is a walk-in. Its door is the shopfront's (shops.js doorAt, the same spot as the street
+// world's shops), its inside the fitted unit behind it (shopfit.js: shelves, counter, the keeper's and a customer's spot),
+// streamed by the interiors runtime like kit A. All in the building's frame. LOT_SITES: as built, for tests and main.js
+export const LOT_SITES = new Map();
+export const lotSiteId = L => `lot:${Math.round(L.x)},${Math.round(L.z)}`;
+export function lotShopDoor(b, sh) {
+  const w = sh.x1 - sh.x0 + 0.1, inner = w - 0.36, doorW = Math.min(1.0, inner * 0.4), dx = (sh.plan.doorAt || 1) * (inner - doorW) / 2;
+  return { x: (sh.x0 + sh.x1) / 2 + dx, z: b.z1 + EDGE, w: doorW };
+}
+export function lotShopFit(b, sh) {
+  const W = sh.x1 - sh.x0, D = b.z1 - b.z0, cx = (sh.x0 + sh.x1) / 2, cz = (b.z0 + b.z1) / 2, P = planFit(sh.plan, W, D);
+  return { W, D, cx, cz, keeper: { x: cx + P.keeper.x, z: cz + P.keeper.z, ry: P.keeper.ry }, talk: { x: cx + P.talk.x, z: cz + P.talk.z },
+    counter: { x: cx + P.counter.x, z: cz + P.counter.z, w: P.counter.w, d: P.counter.d } };
+}
+export function* lotShopInsideSteps(b, sh) {
+  const F = lotShopFit(b, sh), g = new THREE.Group(), fg = buildFit(sh.plan, F.W, F.D, b.FH, { cut: false });
+  fg.position.set(F.cx, 0, F.cz); g.add(fg); yield 'shopfit';
+  const ib = yield* bakeSteps(g); g.traverse(o => o.geometry?.dispose());
+  Object.assign(ib.userData, { shop: sh.plan.kind, name: sh.plan.name, keeper: F.keeper, talk: F.talk });
+  return ib;
 }
 const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
@@ -450,11 +472,16 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
           if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
-          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, shopCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
+          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
+          if (L.shop) {                                                                 // plan 33 step 3: the founded shop's inside streams in
+            const id = lotSiteId(L), sh = L.shop, dr = lotShopDoor(b, sh), anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
+            addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh) }] });
+            LOT_SITES.set(id, { id, L, b, sh, door: dr, fit: lotShopFit(b, sh), at: [L.x + fx * push, L.z + fz * push], ry: kry });
+          }
           if (gl) { const gb = yield* bakeSteps(gl); gl.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); gb.position.copy(bg.position); gb.rotation.y = kry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); bg.userData.glow = null; }   // plan 23 A2: lit windows after dark
           continue;
         }

@@ -606,7 +606,7 @@ export function buildBuilding(b, opts = {}) {
       if (c.type === 'core') { if (withIn || f === 0) buildCore(grp, b, c, f, cut, coreFin); continue; }
       const fitPlan = f === 0 && opts.shopFit?.[ci];
       if (fitPlan && withIn) { const fg = buildFit(fitPlan, c.x1 - c.x0, b.z1 - b.z0, b.FH, { cut }); fg.position.set((c.x0 + c.x1) / 2, y, (b.z0 + b.z1) / 2); grp.add(fg); continue; }
-      if (!withIn && opts.hollow) continue;                                     // kit A: the inside streams in (world/interiors.js)
+      if (!withIn && (opts.hollow || opts.hollowCols?.includes(ci))) continue;   // kit A, a founded shop: the inside streams in (world/interiors.js)
       if (!withIn) {                                                            // facade-only: a dark box so nothing shows through
         grp.add(at(box(c.x1 - c.x0, wallTop, b.D, '#2A2340', { ink: false, unlit: true }), (c.x0 + c.x1) / 2, y + wallTop / 2, 0));
         continue;

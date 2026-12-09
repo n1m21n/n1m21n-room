@@ -18,3 +18,11 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   the lot draw (lot seeds hash the road kind), so junction 4's traffic is a new draw, not broken code. On it an opposed
   turner can't find a gap that shared space accepts and holds a one-lane approach. Two fixes tried and reverted (they
   traded junction 4 for junctions 1 and 2). Next time: make the light cases run over several draws before any fix.
+- Step 3 (walk into a founded grocer): done for grocers and clinics together. towngen.js gives each founded shop lot an
+  interiors site (LOT_SITES; door from the shopfront, inside = shopfit.js from its planShop, streamed like kit A);
+  buildings.js `hollowCols` leaves that column open. main.js: `walkinOf` makes them walk-ins with their trade's hours,
+  `lotKeepers` stands a keeper at the counter while the inside is loaded and the shop is open. Proof:
+  tests/founded-inside.mjs (every founded grocer and clinic with a kit building: door, inside, keeper spot, a clear
+  walk from the street to the counter against the baked boxes) and renders founded-{grocer,clinic}-inside.png in
+  build-cache/review/plan32. Not yet: the keeper is a seeded stranger (the founder is anonymous in found.js: step 6),
+  no talk at the counter in the spiral town (openShop is street-world only), founded shops not on the Tab map.

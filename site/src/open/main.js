@@ -25,7 +25,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -1888,6 +1888,7 @@ function hud() {
   }
   if (!ringDone && playT > RING_AT) {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
+  if (SPIRAL) lotKeepers();                                                                                    // START_HERE step 3
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
@@ -2009,10 +2010,31 @@ function turnTo(x, z) {                                    // radians off the ca
 }
 // at a place he can walk into that is shut: its name and when it opens; at a home: that it is a home
 const WALKIN_ID = new Map(WALKIN.map(f => [f.name === 'town hall' ? 'townhall' : `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, f]));
+// START_HERE step 3: a shop the agents founded is a walk-in too, once its chunk is built (towngen.js LOT_SITES). Its
+// hours are its trade's (hours.js: grocer, clinic); its name the one on its front
+const LOT_F = new Map();
+function walkinOf(id) {
+  const f = WALKIN_ID.get(id); if (f) return f;
+  const q = LOT_SITES.get(id); if (!q) return null;
+  let g = LOT_F.get(id); if (!g) LOT_F.set(id, g = { id, type: q.L.use, name: q.sh.plan.name, x: q.at[0], z: q.at[1], lot: true });
+  return g;
+}
+// the keeper: stands at the counter while the inside is loaded and the shop is open (a person seeded from the lot)
+const KEEPERS = new Map(), _kp = new THREE.Vector3();
+function lotKeepers() {
+  if (!crowdBase) return;
+  for (const [id, k] of KEEPERS) { const S = k.S; if (!S.live.size || !doorState(walkinOf(id)).open) { scene.remove(k.p.g); k.p.g.traverse(m => m.geometry?.dispose?.()); KEEPERS.delete(id); } }
+  for (const S of SITES) {
+    const q = LOT_SITES.get(S.id); if (!q || KEEPERS.has(S.id) || !S.live.size || !doorState(walkinOf(S.id)).open) continue;
+    const kp = q.fit.keeper, p = makePerson(crowdBase, genPerson(hash32(`keeper:${S.id}`), { style: 'everyday', carry: 'none' }));
+    S.anchor.updateWorldMatrix(true, false); _kp.set(kp.x, 0, kp.z).applyMatrix4(S.anchor.matrixWorld);
+    p.g.position.copy(_kp); p.g.rotation.y = q.ry + kp.ry; scene.add(p.g); p.walk(0, 0); KEEPERS.set(S.id, { S, p });
+  }
+}
 const _wl = new THREE.Vector3(), _wm = new THREE.Matrix4();
 function walkinNear(r = 2.5) {                             // the walk-in site (interiors.js) whose box he stands by: { S, f }
   for (const S of SITES) {
-    const f = WALKIN_ID.get(S.id); if (!f || Math.abs(f.x - H.pos.x) > 90 || Math.abs(f.z - H.pos.z) > 90) continue;
+    const f = walkinOf(S.id); if (!f || Math.abs(f.x - H.pos.x) > 90 || Math.abs(f.z - H.pos.z) > 90) continue;
     S.anchor.updateWorldMatrix(true, false); _wl.set(H.pos.x, 0, H.pos.z).applyMatrix4(_wm.copy(S.anchor.matrixWorld).invert());
     const b = S.box; if (_wl.x > b[0] - r && _wl.x < b[3] + r && _wl.z > b[2] - r && _wl.z < b[5] + r) return { S, f };
   }
@@ -2327,7 +2349,7 @@ const world = window.world = {
     loose.push({ live }); mount({ l: loose.at(-1), now: true }); return ride.live;
   },
   unride() { if (!ride) return; const g = ride.live.g; scene.remove(g); scene.add(hero); hero.visible = true; hero.position.copy(g.position); hero.rotation.set(0, ride.h, 0); ride = null; R.rest(); },
-  way: WAY, setPin, mapClick, sites: () => [...SITES].filter(S => WALKIN_ID.has(S.id)).map(S => { const f = WALKIN_ID.get(S.id), d = S.doors[0]; S.anchor.updateWorldMatrix(true, false);
+  way: WAY, setPin, mapClick, sites: () => [...SITES].filter(S => walkinOf(S.id)).map(S => { const f = walkinOf(S.id), d = S.doors[0]; S.anchor.updateWorldMatrix(true, false);
     const p = new THREE.Vector3(d[0], 0, d[2] + 1.2).applyMatrix4(S.anchor.matrixWorld), q = new THREE.Vector3(0, 0, -1).transformDirection(S.anchor.matrixWorld);
     return { id: S.id, name: f.name, x: f.x, z: f.z, door: [p.x, p.z], yaw: Math.atan2(-q.x, -q.z), ...doorState(f) }; }), walkins: () => WALKIN.map(f => ({ name: f.name, x: f.x, z: f.z, ...doorState(f) })), router: ROUTER, shutHere, homeNear, walkinNear,
   mapZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); return MAP_SCALES[mapZoom]; }, get mapView() { return mapView; }, ui,
