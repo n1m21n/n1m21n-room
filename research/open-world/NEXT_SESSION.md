@@ -83,3 +83,17 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   game-on-plan proves it: 16 kept shops shut on 33 of 112 noons, 0 agents inside a shut one. Picture
   tests/lab/tools/opening-days.mjs → build-cache/review/plan32/opening-days-n1m21n.png (open 67% of days). Limits:
   the game opens a kept shop for the whole day when any keeper works (the census is by day too); econ-1 not explained.
+- Step 9 (exchange, 31 T5): prices done for the clinic; wages written as the reason. The clinic is now paid by the
+  visit (clinic.js townSick): its fee is its year's rent and doctor's pay (found.js yearlyPrice) over the visits it
+  gets (its ward's people over the ward's clinics × illnesses a head a year × the share of the ill who come). The
+  share who come is the patients' answer to the fee, so both sides settle at a fixed point (SETTLE, a tool row). Each
+  ill person weighs the fee as the rise in their household's money want after what it already paid this year. econ-1:
+  fee 20 a visit; 685 of 685 illnesses seen (uptake 1.00); 13 of 115 households feel the fee at all, the largest by
+  5.9e-3 against care worth 0.84. Reason visits = illnesses: the fee is a thousandth of a year's needs, and only
+  households below the floor feel money at all. Picture tests/lab/tools/clinic-fee.mjs →
+  build-cache/review/plan32/clinic-fee-econ-1.png. founded-visits passes and checks the fee is priced.
+  Together hours: the lab case fails at 21.8 h vs 48, the same at step 6's commit (372402b), so steps 7-8 did not
+  move it. Reason (scratch diagnosis): purses hold about 0.02 years of needs, so pay is wanted, but nobody on the
+  other side wants a shift covered. A worker takes any length of day, and the body law prices a whole day above its
+  pay. The employer as an agent (offers, a shift to fill, pay per hour) is the missing half of the exchange; that
+  is the next T5 build and was not done here. Opening hours from both sides: step 8 (keepers' days).

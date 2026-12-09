@@ -12,6 +12,7 @@ import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { cost, pickFirst, strainAfter, strainDeficit, BODY } from './laws.js';
 import { isPlan, homeOf, nearestPlace, walkHours } from './reach.js';
 import { stateAt, simMinOf } from '../../world/hours.js';
+import { KINDS, yearlyPrice, purse, gap } from './found.js';
 
 // an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
 // week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)
@@ -33,35 +34,54 @@ export function sittingOn(T, c, day) {
 const ill = DRIVE_WEIGHTS.energy * cost(1);
 const walkCost = h => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(BODY.weekHours, h))) - cost(strainDeficit(strainAfter(BODY.weekHours, 0))));
 
+// step 9 (31 T5, exchange): the clinic is paid by the visit. Its fee is what keeps it open, its year's rent and its
+// doctor's pay (found.js yearlyPrice), over the visits it gets in a year: the people it serves (its ward's people over
+// the ward's clinics) times the illnesses each has a year (the ward's disease over the mean illness) times the share of
+// the ill who come. That share is the patients' answer to the fee, so the two sides settle together (L5): the year is
+// run at a fee, the share who came sets the next fee, until the fee stops moving
+const CLINIC = KINDS.find(k => k.use === 'clinic');
+export const SETTLE = { rounds: 8, tol: 0.01 };                         // tool: a fixed-point search, not behaviour
 export function townSick(T) {
   if (!isPlan(T)) return null;
   if (T._sick?.year === T.year) return T._sick;
+  let u = 1, S = null;
+  for (let k = 0; k < SETTLE.rounds; k++) { S = sickYear(T, u); if (Math.abs(S.uptake - u) < SETTLE.tol) break; u = Math.max(SETTLE.tol, S.uptake); }
+  return (T._sick = S);
+}
+function sickYear(T, uptake) {
   const W = T._plan, E = W.E, wards = E.services?.wards || [], plan = W.plan;
   const byN = new Map(plan.wards.map((w, i) => [w.n, wards[i]])), mean = wards.reduce((s, w) => s + w.disease * w.pop, 0) / Math.max(1, wards.reduce((s, w) => s + w.pop, 0));
+  const L = (SICK.days[0] + SICK.days[1]) / 2, nClin = new Map(); for (const Lt of plan.lots) if (Lt.use === 'clinic') nClin.set(Lt.ward, (nClin.get(Lt.ward) || 0) + 1);
+  const fees = new Map(), feeOf = c => { if (!fees.has(c)) { const w = byN.get(c.lot?.ward), served = (w?.pop || 0) / (nClin.get(c.lot?.ward) || 1), visits = served * ((w?.disease ?? mean) * YEAR / L) * uptake; fees.set(c, visits > 0 ? yearlyPrice(CLINIC) / visits : Infinity); } return fees.get(c); };
+  const spent = new Map(), purses = new Map(), purseOf = h => { if (!purses.has(h.id)) purses.set(h.id, purse(T, h)); return purses.get(h.id); };
+  // what paying the fee costs the household: the rise in its money deficit for the year (the census's money want, felt
+  // by everyone in it), after what it has already paid the clinic this year
+  const feeCost = (h, fee) => { const P = h && purseOf(h); if (!P) return 0; const x = spent.get(h.id) || 0; return P.n * (cost(gap(P.have - x - fee, P.need)) - cost(gap(P.have - x, P.need))); };
   const r = rngFor('sick', T.seed), at = new Map();
-  let ep = 0, went = 0;
+  let ep = 0, went = 0, ill0 = 0, paid = 0;
   for (const p of T.people) {
     if (!isHere(p)) continue;
     const H = E.H.get(p.hh); if (!H?.lot) continue;
     const prev = byN.get(H.lot.ward)?.disease ?? mean, c = clinicOf(T, p), trip = c ? 2 * (walkHours(homeOf(T, p), c) ?? Infinity) : Infinity;
     // who weighs the visit: the person, or for a child a grown-up of the household
     const h = householdOf(T, p), chooser = T.year - p.born >= 15 ? p : h && [...h.members].map(i => T.people[i]).find(q => q !== p && isHere(q) && T.year - q.born >= 15);
-    const k = new Uint8Array(YEAR), L = (SICK.days[0] + SICK.days[1]) / 2;
+    const k = new Uint8Array(YEAR), fee = c ? feeOf(c) : Infinity;
     for (let d = 0; d < YEAR; d++) {
       if (!(r.next() < prev / L)) continue;                           // onsets keep the ward's prevalence: rate = prevalence / mean length
-      const len = Math.round(SICK.days[0] + r.next() * (SICK.days[1] - SICK.days[0])); ep++;
+      const len = Math.round(SICK.days[0] + r.next() * (SICK.days[1] - SICK.days[0])); ep++; if (chooser && isFinite(trip)) ill0++;
       let seen = false;
       for (let j = 0; j < len && d + j < YEAR; j++) {
         k[d + j] |= 1;
         if (seen || !chooser || !isFinite(trip) || !sittingOn(T, c, d + j)) continue;
         const saved = (len - j) * (1 - SICK.treated);                  // the sick days care would take off what is left
-        if (pickFirst(saved * ill - walkCost(trip), tempOf(chooser.traits), r.next())) { k[d + j] |= 2; seen = true; went++; }
+        if (pickFirst(saved * ill - walkCost(trip) - feeCost(h, fee), tempOf(chooser.traits), r.next())) { k[d + j] |= 2; seen = true; went++; paid += fee; if (h) spent.set(h.id, (spent.get(h.id) || 0) + fee); }
       }
       d += len - 1;
     }
     at.set(p.id, k);
   }
-  return (T._sick = { year: T.year, at, episodes: ep, visits: went });
+  const fs = [...fees.values()].filter(isFinite);
+  return { year: T.year, at, episodes: ep, visits: went, uptake: ill0 ? went / ill0 : 0, fee: fs.length ? fs.reduce((s, x) => s + x, 0) / fs.length : 0, paid };
 }
 const bit = (T, id, day, b) => { const k = townSick(T)?.at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 export const sickOn = (T, id, day) => bit(T, id, day, 1);

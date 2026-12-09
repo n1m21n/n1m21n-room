@@ -48,7 +48,10 @@ const KINDS = {
   clinic: { why: (id, day) => sickOn(T, id, day) === true && seesDoctorOn(T, id, day) === true, whyNot: 'were not ill and choosing care that day', busyAt: null, label: 'patients (agents ill that day who chose care)' },
 };
 const S0 = townSick(T);
-console.log(`town ${seed}: ${T.people.length} people · this year ${S0.episodes} illnesses, ${S0.visits} chose to see a doctor`);
+// step 9: the clinic is paid by the visit, at the fee that keeps it open over the visits it gets (settled with the share who come)
+if (!(S0.fee > 0 && isFinite(S0.fee))) fails.push(`clinic fee ${S0.fee}: not priced`);
+if (Math.abs(S0.paid - S0.fee * S0.visits) > 1e-6 * S0.paid + 1e-6 && S0.visits) console.log(`fees paid vary by clinic: ${S0.paid.toFixed(0)} over ${S0.visits} visits`);
+console.log(`town ${seed}: ${T.people.length} people · this year ${S0.episodes} illnesses, ${S0.visits} chose to see a doctor (fee ${S0.fee.toFixed(0)} a visit, uptake ${S0.uptake.toFixed(2)})`);
 const occ = makeOccupancy({ plan, agentsIn: (f, t) => insideAt(T, f.src, Math.floor(t / 1440), (t % 1440) / 60).length });
 const bar = (byHour) => [...byHour].map((n, h) => `${String(h).padStart(2, '0')}:00 ${n.toFixed(2).padStart(6)} ${'#'.repeat(Math.round(n / Math.max(1e-9, ...byHour) * 40))}`).join('\n');
 const run = it => { let r; while (!(r = it.next()).done); return r.value; };

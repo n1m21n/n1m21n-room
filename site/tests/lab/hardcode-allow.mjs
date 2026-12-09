@@ -61,6 +61,7 @@ export const ALLOW = {
   'open/agents/reach.js#WALK': P('comfortable adult walking speed 1.27-1.46 m/s (Bohannon 1997)'),
   'open/agents/clinic.js#SICK': C('an acute illness runs 3-7 days (WHO: acute diarrhoea and colds resolve within a week); care shortens it ~25% (WHO/UNICEF 2004, zinc + ORS)', { check: true }),
   'open/agents/clinic.js#SITTINGS': C('the clinic sittings, the same as hours.js clinic (10-13, 18-21)'),
+  'open/agents/clinic.js#SETTLE': T('the fee and the share who come are searched to a fixed point: at most 8 rounds, stop when the share moves under 0.01'),
   'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
   'open/agents/routes.js': C('ITE Trip Generation: trips attracted in proportion to gross floor area; drivers take the shortest road way'),
   'open/agents/crowded.js#SCHED': C('Small 1982 (AER 72): early ~0.61, late ~2.4 of the value of an hour in the car'),
