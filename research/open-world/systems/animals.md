@@ -18,7 +18,9 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | animals → politics | a ward short on its rate does less catching: up to double the dogs (council.js fundedShare) | built 2026-12-09 |
 | animals → money | homes short of the year's need throw out fewer scraps (purse.js gap) | built 2026-12-09 |
 | media → animals | the paper prints the town's stray count (paper.js) | built 2026-12-09 |
-| physics, body, shared, money, politics, media, space, buildings | a dog in the road, bites and rabies, people feeding them, a ward catching and vaccinating, the paper on a pack | open |
+| animals → space | a home's scraps go to the grocer its people walk to by the streets (reach.js nearestPlace), so the dogs gather where the town actually shops | built 2026-12-09 (35) |
+| mind → animals | a person notices the dogs lying up by the grocer they use; it is the last line of their worries on the person card (temper.js dogsSeen) | built 2026-12-09 (35) |
+| body, shared, buildings | bites and rabies (no bite yet, so nothing for the clinic to treat); people feeding them (no household gives food away yet); dogs sleeping under eaves and in doorways (buildings have no outside shelter spots) | open: no honest channel until those exist |
 
 ## Pillars
 | # | pillar | before | after | evidence |
@@ -26,14 +28,14 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | 1 | Dimensions | 0 | 1 | box dog ~0.6 m long, ~0.6 m tall; no breed sheet |
 | 2 | Location | 0 | 2 | at its own grocer, from the plan |
 | 3 | Look | 0 | 1 | coloured boxes, no fur, no animation |
-| 4 | Interaction | 0 | 0 | none: no collision, no reaction to him |
+| 4 | Interaction | 0 | 1 | run into, a dog takes the knock and runs 8 m clear (scare, dogFear); no reaction to him walking near |
 | 5 | Sound | 0 | 0 | no bark |
 | 6 | Society | 0 | 2 | number by people, food by shops |
 | 7 | Seeds | 0 | 2 | pure from plan and sky |
 | 8 | Time/state | 0 | 2 | hour by hour hunger, sun, rain |
 | 9 | Life | 0 | 2 | they choose their own feeding and resting hours |
-| 10 | Systems | 0 | 1 | 9 of 30 links (map) |
-| 11 | Collision | 0 | 0 | walked through |
+| 10 | Systems | 0 | 1 | 16 of 28 two-way links (map, 35); no feeding, bites or shelter |
+| 11 | Collision | 0 | 1 | cars knock them on the contact bands for an 18 kg body; he still walks through them |
 | 12 | Performance | 0 | 2 | only within 60 m, a quarter-hour decision |
 | 13 | Readability | 0 | 1 | standing vs lying reads; no tell for hunger |
 | 14 | Meaning | 0 | 2 | strays show where people and food are |
@@ -41,5 +43,12 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | 16 | References | 0 | 1 | one population source; no look reference yet |
 | 17 | UI/UX | 0 | 1 | nothing to tap |
 
-Before 0. After 1.24. **Not passing.** Next: a real mesh and walk, a body (collision with him and cars, physics),
+Before 0. After 1.35 (35: Interaction and Collision 0 → 1). **Not passing.** Next: a real mesh and walk, a body (collision with him and cars, physics),
 a bark (sound), people who feed them (shared), the ward's catch-and-vaccinate on the rate (politics).
+
+## Pattern register (rule 8)
+| scale | pattern to see | held back |
+|---|---|---|
+| dog | feeds at the grocer morning and evening, sleeps through the midday heat, shelters from rain | |
+| site | a grocer's dogs follow the homes that walk to it: shut it and they move to where those homes go (tests/knockout.mjs: 77 of 80) | |
+| town | about one dog to 20 people, more in wards short on their rate (up to double) | held back: the ward spread not yet measured |

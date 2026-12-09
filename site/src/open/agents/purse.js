@@ -5,15 +5,24 @@ import { LIVING, LOAN } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { rateDue, owesRate } from './council.js';
 import { YEAR } from '../../world/events.js';
+import { WORK_DAYS } from '../../social/kit.js';
+import { sickDaysKnown } from './clinic.js';
+import { papersKnown } from './together.js';
+import { PAPER } from './paper.js';
 
 // a household's year: what it needs (the floor of living, rent, the loan due, 34 W15: the ward rate and what it still
 // owes from last year: council.js) and what it has (wages and savings)
+// the year's bills before the ward rate: the floor of living, rent and the loan due (together.js charges the rate day by
+// day itself, so it reads this part alone: one sum for both)
+export const billsOf = (T, h, ms) => ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0)
+  + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
 export function purse(T, h) {
   const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) return null;
-  const need = ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0)
-    + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0)
-    + rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id);
-  const have = ms.reduce((s, p) => s + (p.inc || 0) + Math.max(0, p.money), 0) + Math.max(0, h.money);
+  const need = billsOf(T, h, ms)
+    + rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id)
+    + papersKnown(T, h) * PAPER.price;                                   // 35 A (money -> media): the paper it took
+  // 35 A (money -> body): a day down sick is a day's pay lost (most of the town's work is paid by the day worked: a shape)
+  const have = ms.reduce((s, p) => s + (p.inc || 0) * (1 - Math.min(1, sickDaysKnown(T, p.id) / WORK_DAYS)) + Math.max(0, p.money), 0) + Math.max(0, h.money);
   return { n: ms.length, need, have };
 }
 export const gap = (have, need) => Math.max(0, 1 - have / need);

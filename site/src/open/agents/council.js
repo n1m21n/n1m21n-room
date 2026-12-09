@@ -16,7 +16,7 @@ import { isHere } from '../../social/town.js';
 
 import { keepOf } from './upkeep.js';
 import { notice } from './paper.js';
-export { KEEP, keepOf } from './upkeep.js';
+export { keepOf } from './upkeep.js';
 
 function wardPop(T) {
   const W = T._plan, pop = new Map(); if (!W) return pop;

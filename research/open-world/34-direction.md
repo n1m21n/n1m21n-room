@@ -54,13 +54,13 @@ the 17 pillars before it enters the game.
 | # | Layer | What it is | In code now |
 |---|---|---|---|
 | 1 | **Physics** | Bodies, contact, collision, light, sound, weather, water | open/collide, contact, knock, thrown, touch; world/sky |
-| 2 | **Biology** | The body's stores: energy, food, sleep, health, strain, warmth | laws.js BODY, clinic.js sickOn, together.js strain |
-| 3 | **Individual mind** | Drives, value, expectation, learning, emotion, memory (31: L2-L4) | laws.js choose/predict/learn; sim/ (room only) |
-| 4 | **Shared mind** | Ties, conventions, norms, focal points, beliefs about others (L5-L8) | together.js, meet.js, graph.js, kin.js |
+| 2 | **Biology** | The body's stores: energy, food, sleep, health, strain, warmth | laws.js BODY, clinic.js sickOn, together.js strain **35:** the paper's notices and knocks now become a reader's worry (temper.js newsOf); a shut kept place and the dogs at one's grocer too. |
+| 3 | **Individual mind** | Drives, value, expectation, learning, emotion, memory (31: L2-L4) | laws.js choose/predict/learn; sim/ (room only) **35: ledger written** (site/tests/ledger.mjs): ward by ward, in = out + held, scaled from the sim's sample to the ward's people; passes (ward 15: 3000 in, 3000 out, 0 held). |
+| 4 | **Shared mind** | Ties, conventions, norms, focal points, beliefs about others (L5-L8) | together.js, meet.js, graph.js, kin.js **35: knock-out written** (site/tests/knockout.mjs): shut the busiest grocer: 93 homes walk on (median +43 m), 77 of 80 dogs follow, boards and paper move; purses, sick days and mood do not (open links, named). |
 | 5 | **Grounded institutions** | Market, money, wages, prices, tax, the council, clinics, schools, police | found.js, till.js, social/econ/* |
-| 6 | **Media and communication** | Talk, phones, letters, the paper, radio, TV, signs, adverts | together.js bits 9-13, telly.js, jukebox.js |
+| 6 | **Media and communication** | Talk, phones, letters, the paper, radio, TV, signs, adverts | together.js bits 9-13, telly.js, jukebox.js **35:** knockout reports p10/median/p90, not means. Over econ-1..5 still owed: FOUNDED holds one world seed only. |
 | 7 | **Town form** | Buildings and roads as frozen choices (L9) | townplan.js, towngen.js, found.js |
-| 8 | **Play** | What the player sees and does, measured against the best open-world games | main.js, the 17 pillars |
+| 8 | **Play** | What the player sees and does, measured against the best open-world games | main.js, the 17 pillars **35:** register on the animals, media and money cards (person, ward, town; one held back each). |
 
 Spatial awareness is not a layer of its own. It happens where layers 1, 2 and 3 meet. A person **perceives**
 (physics: what is in sight and earshot), **feels** (body: a knock hurts, a crowd tires) and **knows** (mind: a

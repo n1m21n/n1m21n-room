@@ -15,7 +15,7 @@ import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
-import { massOf, band as bandOf, bandPeople, impulse1D, gripFor } from './contact.js';
+import { massOf, band as bandOf, bandPeople, impulse1D, gripFor, personKg, knocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
@@ -37,8 +37,8 @@ import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
-import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
-import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
+import { makeTown, pay, ageOf, nameOf, householdOf } from '../social/town.js';
+import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
 import { wardRates, fundedShare } from './agents/council.js';
 import { keepOf, keptOn } from './agents/upkeep.js';
 import { strays, strayAt, scare, dogFear } from './agents/strays.js';
@@ -46,9 +46,10 @@ import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
 import { edition } from './agents/paper.js';
+import { sickDaysKnown } from './agents/clinic.js';
 import { board } from '../world/signs.js';
 import { strike, joltOf } from './agents/jolt.js';
-import { knockLine } from './agents/temper.js';
+import { knockLine, econOf, newsOf, dogsSeen, shutSeen } from './agents/temper.js';
 const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
@@ -1197,7 +1198,7 @@ function driveStep(dt) {
     if (close > 0.05) {
       const m1 = massOf(L0.kind), m2 = massOf(hitB.kind), [a1, a2] = impulse1D(m1, v1, m2, v2, 0.2), bd = bandOf(close);
       u.addScaledVector(n, a1 - v1); ride.v = u.dot(fwd);
-      townLife.knock(hitB, n.x * (a2 - v2), n.z * (a2 - v2), bd);
+      townLife.knock(hitB, n.x * (a2 - v2), n.z * (a2 - v2), bd); knocked(TOWN, bd, day);   // 35 A: a crash is in tomorrow's paper
       hurtRide(L0, n.x, n.z, close * 2 * m2 / (m1 + m2), { at: new THREE.Vector3(hitB.x, 0, hitB.z) });   // C5: each car takes its share by mass
       if (!hitB.c.two && L0.ride === 'car') hurtCar(hitB.c.m, -n.x, -n.z, close * 2 * m1 / (m1 + m2), { at: p.clone() });
       if (L0.ride !== 'car' && (bd === 'hit' || bd === 'crash')) ride.throw = { band: bd, close, nx: n.x, nz: n.z, v0: vPre, kind: hitB.kind };
@@ -1584,11 +1585,11 @@ function personContact(p, dirVec) {
     const v1 = -(hvx * nx + hvz * nz), v2 = -(b.vx * nx + b.vz * nz), close = v1 - v2;   // along him -> them
     if (close < 0.2 || b.down || now - (_met.get(b.n) || -9) < 0.8) continue;
     _met.set(b.n, now);
-    const [a1, a2] = impulse1D(70, v1, 70, v2, 0.2), bd = bandPeople(close);
+    const mp = personKg(TOWN.people[b.n.pid], TOWN.year), [a1, a2] = impulse1D(70, v1, mp, v2, 0.2), bd = bandPeople(close);   // 35 A: their own weight (contact.js)
     H.speed = Math.max(0, H.speed - Math.max(0, v1 - a1));
     townLife.shove(b, -nx * (a2 - v2), -nz * (a2 - v2), bd, H.pos.x, H.pos.z);
-    strike(TOWN, b.n.pid, bd, nowMin());                                           // 34 W5: they feel it after (jolt.js)
-    contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: 70, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
+    strike(TOWN, b.n.pid, bd, nowMin()); knocked(TOWN, bd, day);                 // 34 W5: they feel it after (jolt.js); 35 A: the paper counts it
+    contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: mp, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
     if (contactLog.length > 50) contactLog.shift();
     if (bd !== 'brush') audio.fx('bump');
   }
@@ -1666,17 +1667,17 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
     if (pinned && close > 0) { ride.v -= close * fn; if (close > 0.05) ride.pin = performance.now(); }   // the car gives it all back: they have nowhere to go (the gates: a pin this frame)
     if (close < 0.05 || now - (_met.get(b.n) || -9) < 0.8) continue;
     _met.set(b.n, now);
-    const m1 = massOf(L0.kind), [a1, a2] = impulse1D(m1, v1, 70, v2, 0.2), bd = bandOf(close);
+    const m1 = massOf(L0.kind), mp = personKg(TOWN.people[b.n.pid], TOWN.year), [a1, a2] = impulse1D(m1, v1, mp, v2, 0.2), bd = bandOf(close);
     let tx = nx * (a2 - v2), tz = nz * (a2 - v2);
     if (pinned) { tx = tz = 0; }                                      // pinned: they go down off the car's side, not into the wall
     if (bd === 'hit' || bd === 'crash' || pinned) { const s = Math.sign(a) || 1, side = Math.abs(a2 - v2) * 0.5; tx += rx * s * side; tz += rz * s * side; }
     townLife.shove(b, tx, tz, bd, p.x, p.z);
-    strike(TOWN, b.n.pid, pinned ? 'hit' : bd, nowMin());                         // 34 W5: pinned against a wall goes down too
+    strike(TOWN, b.n.pid, pinned ? 'hit' : bd, nowMin()); knocked(TOWN, pinned ? 'hit' : bd, day);   // 34 W5: pinned against a wall goes down too
     hurtRide(L0, -nx, -nz, close * 0.45, { at: new THREE.Vector3(b.x, 0, b.z), y: 0.78, glass: close >= 10 });   // C5: a body gives, a thrown one cracks the glass
     ride.v += (a1 - v1) * fn;
     ride.shake = Math.max(ride.shake || 0, Math.min(0.6, close / 20));
     if (bd !== 'brush') audio.fx('bump');
-    contactLog.push({ t: performance.now(), band: bd, close, m1, m2: 70, v1, v2, a1, a2, kind: 'person', mine: L0.kind, who: b.n, pinned });
+    contactLog.push({ t: performance.now(), band: bd, close, m1, m2: mp, v1, v2, a1, a2, kind: 'person', mine: L0.kind, who: b.n, pinned });
     if (contactLog.length > 50) contactLog.shift();
   }
 }
@@ -1978,6 +1979,7 @@ function hud() {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
   if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
+  econDay();                                                                                                   // 35 A: the purse in each mind
   if (SPIRAL) strayDogs();
   if (SPIRAL) priceBoards();
   if (SPIRAL) paperBoards();                                                                                   // 34 W8: the day's paper                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
@@ -2042,10 +2044,13 @@ function personInfo(pid) {
     thoughts.set(pid, th); if (thoughts.size > 64) thoughts.delete(thoughts.keys().next().value);
   }
   const thought = th?.text || null;
-  const worry = concernsOf(TOWN, q)[0] || null;
+  const worry = newsOf(TOWN, q, day) || concernsOf(TOWN, q)[0] || shutSeen(TOWN, q, day % 365) || dogsSeen(TOWN, q) || null;   // 35 A: what they read this morning first; the dogs last
   const pu = h && purse(TOWN, h), g = pu ? gap(pu.have, pu.need) : 0;                 // 34 W12: what the home has against its year's need
   const means = pu ? (g > 0 ? `short ${Math.round(g * 100)}% of the year's need` : pu.have > 1.5 * pu.need ? 'comfortable' : 'gets by') : null;                                    // 34 W9: the first of their concerns
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, worry, emotion, thought, col: FACE[pid % FACE.length] };
+  // 35 A: what the year cost them that the purse now counts: days down sick unpaid (clinic.js) and the paper (together.js)
+  const sd = sickDaysKnown(TOWN, pid), pd = h ? papersKnown(TOWN, h) : 0;
+  const year = [sd && q.inc > 0 ? `${sd} days off sick, unpaid` : sd ? `${sd} days down sick` : null, pd ? `the paper ${pd} days` : null].filter(Boolean).join(' · ') || null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, year, worry, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -2125,6 +2130,14 @@ const ROUNDERS = new Map();
 // reads on its board what it costs each head a year and what the council took in and is owed this year (council.js,
 // from the purses' own days in together.js). Once a day a place, within the distance of a board's reading
 const RATE = { readM: 8, said: new Map(), t: 0 };
+// 35 A (mind -> money): once a day each town person's mind takes in what their household's year is short (temper.js
+// econOf): it raises their stress and, past the rest of the spending, their hunger; their thoughts and mood follow
+let econDayDone = -1;
+function econDay() {
+  if (econDayDone === day) return; econDayDone = day;
+  const n = Math.min(mindLOD.count, TOWN.people.length);
+  for (let i = 0; i < n; i++) { const e = econOf(TOWN, householdOf(TOWN, TOWN.people[i])); if (e) mindLOD.setEcon(i, e); }
+}
 function rateNotice() {
   const W = TOWN._plan; if (!W || performance.now() - RATE.t < 1000) return; RATE.t = performance.now();
   for (const L of W.plan.lots) {

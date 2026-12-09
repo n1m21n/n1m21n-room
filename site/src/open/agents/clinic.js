@@ -88,3 +88,10 @@ function sickYear(T, uptake) {
 const bit = (T, id, day, b) => { const k = townSick(T)?.at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 export const sickOn = (T, id, day) => bit(T, id, day, 1);
 export const seesDoctorOn = (T, id, day) => bit(T, id, day, 2);
+// 35 A (money -> body): the days a person was down sick in the last worked year, read only from what was already worked
+// (never works it: the year's sickness weighs the fee against the purse, so the purse must not ask for it)
+export function sickDaysKnown(T, id) {
+  const S = T._sick; if (!S) return 0;
+  if (!S.days) { S.days = new Map(); for (const [pid, k] of S.at) { let n = 0; for (let d = 0; d < k.length; d++) n += k[d] & 1; if (n) S.days.set(pid, n); } }
+  return S.days.get(id) || 0;
+}

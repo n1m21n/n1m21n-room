@@ -24,6 +24,7 @@ import { strike, joltOf } from './jolt.js';
 import { bandPeople, massOf } from '../contact.js';
 import { fundedShare } from './council.js';
 import { purse, gap } from './purse.js';
+import { nearestPlace } from './reach.js';
 
 export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about 15-20 kg
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
@@ -36,9 +37,13 @@ export function strays(T) {
   // the share of each ward's homes with scraps to spare (not short of the year's need)
   for (const [id, H] of W.E?.H || []) { const h = T.hh.get(id), p = H.lot && h && purse(T, h); if (!p) continue; const s = spare.get(H.lot.ward) || [0, 0]; s[0]++; if (gap(p.have, p.need) <= 0) s[1]++; spare.set(H.lot.ward, s); }
   const spareOf = w => { const s = spare.get(w); return s && s[0] ? s[1] / s[0] : 1; };
+  // 35 A (animals -> space): a home's scraps go to the grocer its people walk to, by the streets (reach.js), not the
+  // nearest in a straight line; a home with no way there by the streets feeds the nearest one it can see
+  const idx = new Map(sites.map((s, i) => [s, i]));
   if (sites.length) for (const L of lots) {
     if (!(L.people > 0) || L.era > T.year) continue;
-    let b = 0, bd = Infinity; sites.forEach((s, i) => { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = i; } });
+    let b = idx.get(nearestPlace(T, SELL.use, L)?.lot);
+    if (b == null) { let bd = Infinity; sites.forEach((s, i) => { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = i; } }); }
     fed[b] += L.people;
   }
   const list = [];

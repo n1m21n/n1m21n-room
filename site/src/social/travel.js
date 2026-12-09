@@ -25,7 +25,7 @@ export function wetShare(T) {
   T._wet = { year: T.year, s: n / 365 }; return T._wet.s;
 }
 
-const WALK_KMH = WALK * 3.6;
+const walkKmh = () => WALK * 3.6;                  // read on use: reach.js loads travel.js before it sets WALK
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
 const normal = r => Math.sqrt(-2 * Math.log(1 - r.f())) * Math.cos(2 * Math.PI * r.f());
 export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways that are a vehicle of one's own
@@ -37,17 +37,17 @@ export function jobKm(T, p) {
   const wp = workplaceOf(T, p); if (wp?.home) return 0;
   if (wp?.chunk) {
     const h = T.hh.get(p.hh), home = isPlan(T) ? homeOf(T, p) : chunkOfKey(h?.home), hrs = walkHours(home, wp.chunk);
-    if (hrs != null) return hrs * WALK_KMH;
+    if (hrs != null) return hrs * walkKmh();
   }
   // a job in the city around: where it is is the person's own (one draw per person and trade)
   return JOB_KM.median * Math.exp(JOB_KM.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
 }
-const hoursBy = (mode, km) => mode === 'walk' ? km / WALK_KMH : km / MODES[mode].kmh + (MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH;
+const hoursBy = (mode, km) => mode === 'walk' ? km / walkKmh() : km / MODES[mode].kmh + (MODES[mode].wait || 0) + (MODES[mode].reach || 0) / walkKmh();
 export function commuteOf(T, p) { const km = jobKm(T, p); return km ? hoursBy(p.mode || 'walk', km) : 0; }
 
 // the hours a trip feels like: walking, cycling and waiting weigh ACTIVE_W times riding
 const feltBy = (mode, km, wet = 0) => { const a = ACTIVE_W * (1 + RAIN_FELT * wet);
-  return mode === 'walk' || mode === 'cycle' ? a * hoursBy(mode, km) : km / MODES[mode].kmh + a * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH); };
+  return mode === 'walk' || mode === 'cycle' ? a * hoursBy(mode, km) : km / MODES[mode].kmh + a * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / walkKmh()); };
 // a year of going to work by `mode`, in tha: the felt hours at what their time is worth, fares or fuel, and the
 // vehicle's yearly instalment (its price over its life)
 function yearCost(mode, km, wageH, price = 0, wet = 0) {

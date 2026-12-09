@@ -9,19 +9,20 @@
 //   restDays(T, { years, social, market, seed }) -> { share, sellers, buyers per day, workers, hoursPerWeek, day0 }
 import { ties } from '../../social/graph.js';
 import { isHere, householdOf } from '../../social/town.js';
+import { billsOf } from './purse.js';
 import { DAY } from '../../social/day.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { rngFor } from '../../sim/rng.js';
 import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS, FULL_MOON, BODY } from './laws.js';
 import { sickOn } from './clinic.js';
 import { YEAR, Y0 } from '../../world/events.js';
-import { LIVING, LOAN, MODES } from '../../social/kit.js';
+import { MODES } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
 import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
 import { rainOn } from '../../world/sky.js';
 import { rateOf as wardRate, councilYear, setFunded } from './council.js';
-import { KEEP, keptOn } from './upkeep.js';
+import { keptOn } from './upkeep.js';
 import { PAPER, RADIO } from './paper.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -30,7 +31,7 @@ export const BELONG = { daysToLonely: 14 };
 // meeting (voice contact eases loneliness less than meeting in person: Teo et al. 2015, Hunt et al. 2018); the booth
 // has a line rent a year, paid by the ward that keeps one (meet.js boothRounds)
 export const PHONE = { fee: 2, talk: 0.5, upkeep: 3000 };
-KEEP.set('booth', PHONE.upkeep);                                      // the ward rate pays the booth's line (council.js)
+export function keepRows() { return [['booth', PHONE.upkeep]]; }    // the ward rate pays the booth's line (council.js)
 // a letter: posted at the post office's box for a stamp, the postman brings it in a few days (local mail, 1-3 days);
 // read, it is a smaller part of a meeting than a talk, felt at both ends the day it arrives
 export const LETTER = { stamp: 5, read: 0.3, days: 3 };
@@ -124,8 +125,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const purses = new Map();
   for (const h of T.hh.values()) {
     const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) continue;
-    const need = ms.reduce((s, q) => s + LIVING.floor * (T.year - q.born < 18 ? LIVING.child : 1), 0)
-      + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
+    const need = billsOf(T, h, ms);                                      // 35 A (society -> money): the purse's own sum
     const pension = ms.filter(q => q.occ === 'retired').reduce((s, q) => s + (q.inc || 0), 0);
     purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), pension,
       rate: isPlan(T) ? wardRate(T, h.id) : 0, paid: 0, owes: 0, days: 0, shortDays: 0 });   // 34 W4: the ward rate a day (council.js)
@@ -429,6 +429,13 @@ export const moodOn = (T, id, day) => { const o = townRest(T).moods.get(id); if 
 export const umbrellaOf = (T, id) => townRest(T).umbrellas.has(id);   // step 17: they own an umbrella
 export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day
 export const paperOn = (T, id, day) => bit(T, id, day, 1 << 12);   // step 16: the morning paper came to their door
+// 35 A (money -> media): the days a household had the paper in the last worked year (read from what was worked, never
+// works it: the purse reads it, and the year's run reads the purse)
+export function papersKnown(T, h) {
+  const R = T._rest; if (!R || !h) return 0;
+  if (!R.papers) { R.papers = new Map(); for (const [hid, hh] of T.hh) { let n = 0; for (let d = 0; d < YEAR; d++) for (const i of hh.members) { const k = R.at.get(i); if (k && k[d] & (1 << 12)) { n++; break; } } if (n) R.papers.set(hid, n); } }
+  return R.papers.get(h.id) || 0;
+}
 export const ringsOn = (T, id, day) => (bit(T, id, day, 1 << 10) ? townRest(T).booth.get(id) ?? null : null);
 export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);
 export const outOn = (T, id, day) => bit(T, id, day, 2);

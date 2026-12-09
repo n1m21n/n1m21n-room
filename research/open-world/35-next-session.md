@@ -112,3 +112,24 @@ const d=require('./data.json');const S=d.systems.map(s=>s.id).filter(x=>x!=='roo
 const miss={};for(const a of S)for(const b of S)if(a!==b&&!has.has(a+'>'+b))(miss[a]??=[]).push(b);
 for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join(' '))"
 ```
+
+## Results (2026-12-09, end of session)
+- **Load order:** upkeep.js KEEP is lazy (`keepTable`, `keepRows` in found.js and together.js); travel.js reads WALK on
+  use. Every agents/*.js, contact.js and travel.js loads as an entry. tests/council.mjs updated to `keepTable()`.
+- **Stream A: 10 links, 115 → 125/210**, each with a counterpart: physics→body (a person's mass from stature and BMI in
+  a knock), media→physics (the paper prints yesterday's knocks and crashes), animals→space (dogs follow the walked-to
+  grocer), money→body (sick days cut pay), money→media (the paper is in the purse), mind→money (the purse gap is mood
+  stress and hunger, fed daily to the mind LOD: setEcon was never called before), mind→media (what a reader takes to
+  heart: newsOf), mind→animals (dogs seen at one's grocer), mind→municipal (a kept place shut today: booths included),
+  municipal→shared (the booth's keep row). together.js now takes its bills from purse.js `billsOf` (one sum). The
+  price board counts homes that walk to it by the streets, the same rule as the dogs.
+  Smoke on the plan town: 79 readers on day 100; stress > 0 for 6% of people (max 1); dogs line for 1397 of 1404.
+- **Stream C:** rule 3 ledger (site/tests/ledger.mjs) and rule 4 knock-out (site/tests/knockout.mjs) written, both pass.
+  34 §6 updated for rules 2, 3, 4, 6, 8.
+- **Stream D:** animals registered (1.35); media card 1.47; money card 1.44 (Collision n/a). None pass; lift lists on cards.
+- **Not done:** Stream B (mental map / T4 crowded) and Stream E (a kit). Of the owed counterparts, the park gate shut
+  and the paper board were already in main.js; the booth line cut is in the sim (together.js ringFirst) with no in-game
+  sign yet; the dogs' food spot and the clinic bench are still owed.
+- Gate: the `together` lab case fails on hours/shared/week, identical at HEAD (pre-existing, not this batch).
+- Next: Stream B rule 7 (the paper and talk as how places get known), then the open links named in the knock-out
+  (a price per shop, a longer walk felt).

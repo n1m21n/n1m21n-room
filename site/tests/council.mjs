@@ -14,13 +14,13 @@ const { makeTown } = await import('../src/social/town.js');
 const { gameOnPlan } = await import('../src/open/agents/game.js');
 const { townRest } = await import('../src/open/agents/together.js');
 const { wardRates, fundedShare } = await import('../src/open/agents/council.js');
-const { KEEP, keptOn } = await import('../src/open/agents/upkeep.js');
+const { keepTable, keptOn } = await import('../src/open/agents/upkeep.js');
 const { YEAR } = await import('../src/world/events.js');
 const fails = [], seed = 'n1m21n', world = toSeed(seed), P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }); P.booths = BOOTHS[world >>> 0] || [];
 const T = makeTown({ seed });
 if (!gameOnPlan(T, P, world)) { console.log('no households file'); process.exit(1); }
 const R = wardRates(T), C = townRest(T).council;
-console.log('kept a year:', [...KEEP].map(([u, k]) => `${u} ${Math.round(k)}`).join(', '));
+console.log('kept a year:', [...keepTable()].map(([u, k]) => `${u} ${Math.round(k)}`).join(', '));
 for (const [w, r] of R) console.log(`ward ${w}: ${r.places} places, keep ${Math.round(r.keep)}, ${Math.round(r.pop)} people, ${r.perHead.toFixed(1)} a head a year`);
 if (!R.size) fails.push('no ward keeps a place on the rate');
 for (const [w, r] of R) if (!(r.pop > 0) || Math.abs(r.perHead * r.pop - r.keep) > 1e-6) fails.push(`ward ${w}: rate is not keep over people`);

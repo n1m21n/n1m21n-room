@@ -16,7 +16,7 @@ import { isHere } from '../../social/town.js';
 import { cost } from './laws.js';
 import { healthCovOf, diseaseNext, recover, sanitationOf, riskOf } from '../../social/econ/city_services.js';
 import { foundOn, unfound } from '../../world/townplan.js';
-import { KEEP } from './upkeep.js';
+import { keepOf } from './upkeep.js';
 import { purse, gap, FOOD_SHARE } from './purse.js';
 import { notice } from './paper.js';
 import { addedRate } from './council.js';
@@ -50,7 +50,7 @@ export const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
 export const MEET = { use: 'ward park', staff: ['guard'], want: 'belonging' };
 // 34 W4: what the council charges the ward a year for each place it keeps (council.js): every kind here but the clinic,
 // which is paid at the door by the visit (clinic.js)
-for (const k of [...KINDS, MEET]) if (k.use !== 'clinic') KEEP.set(k.use, yearlyPrice(k));
+export function keepRows() { return [...KINDS, MEET].filter(k => k.use !== 'clinic').map(k => [k.use, yearlyPrice(k)]); }
 
 export function foundYear(E, T, plan) {
   if (!E.services) return [];
@@ -117,7 +117,7 @@ function foundHealth(E, T, plan) {
     for (const k of KINDS) {
       // 34 W18 (markets -> politics): a place on the rate costs each head what the council would add to the ward's rate
       // for it (council.js, the ward's people on its lots); the clinic is paid at the door, so it is the price over the ward
-      const perHead = KEEP.has(k.use) ? addedRate(T, w.ward, yearlyPrice(k)) : yearlyPrice(k) / w.pop;
+      const perHead = keepOf(k.use) > 0 ? addedRate(T, w.ward, yearlyPrice(k)) : yearlyPrice(k) / w.pop;
       const pay = who.reduce((s, p) => s + p.n * (cost(gap(p.have - perHead * p.n, p.need)) - cost(gap(p.have, p.need))), 0);
       const value = k.relief(w) * n - pay;
       if (value > 0 && (!best || value > best.value)) best = { k, value };

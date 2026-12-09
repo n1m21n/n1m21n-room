@@ -5,6 +5,13 @@
 import { BANDS } from '../contact.js';
 import { MARGIN } from './space.js';
 import { joltLine } from './jolt.js';
+import { purse, gap, FOOD_SHARE } from './purse.js';
+import { news } from './paper.js';
+import { paperOn } from './together.js';
+import { strays } from './strays.js';
+import { homeOf, nearestPlace } from './reach.js';
+import { SELL } from './found.js';
+import { keepOf, keptOn } from './upkeep.js';
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 export function rushOf(person, trip = {}) {
@@ -58,4 +65,44 @@ export function knockLine(traits, j) {
   if (j.since >= 10) return joltLine(j);
   const act = takeContact(traits, j.band, j.fear), hard = j.band !== 'brush' && j.band !== 'bump';
   return LINES[act][hard ? 'high' : 'low'];
+}
+
+// 35 A (mind -> money): what the household's year does to the mind of each in it (mind_lite econ hooks, which nothing
+// fed before). Stress is the share of the year's need it is short (purse.js gap); hunger starts only once the other
+// spending is cut away, since food is the last thing a short household gives up (Engel's law: the food share rises as
+// means fall), so the food goes short by what the gap takes past the rest of the spending.
+export function econOf(T, h) {
+  const P = h && purse(T, h); if (!P) return null;
+  const g = gap(P.have, P.need);
+  return { stress: g, hunger: Math.max(0, (g - (1 - FOOD_SHARE)) / FOOD_SHARE), cold: 0 };
+}
+
+// 35 A (mind -> media): what someone who had the paper this morning (together.js paperOn) takes to heart from it
+// (paper.js news): their own ward named for falling short on its rate, a shop of their ward shut this year, or people
+// knocked down in the street yesterday. Read on the person card as a worry (main.js); null for a non-reader
+export function newsOf(T, p, day) {
+  if (!p || !paperOn(T, p.id, day)) return null;
+  const N = news(T, day), ward = T._plan?.E.H.get(p.hh)?.lot?.ward; if (!N) return null;
+  if (N.rates && N.rates.ward === ward) return `the paper says our ward paid ${Math.round(N.rates.rates * 100)}% of its rates`;
+  const shut = N.shops.find(n => n.close && n.ward === ward); if (shut) return `the paper says the ${shut.use} in our ward shut`;
+  if (N.knocks?.down) return `${N.knocks.down} knocked down in the street, the paper says`;
+  return null;
+}
+
+// 35 A (mind -> animals): the dogs a person sees at their own grocer when they shop (strays.js keeps them to the grocer
+// the homes walk to); read on the person card after their worries (main.js). null where none lie up there
+export function dogsSeen(T, p) {
+  const home = homeOf(T, p), g = home && nearestPlace(T, SELL.use, home); if (!g) return null;
+  const n = strays(T).filter(d => d.site === g.lot).length;
+  return n ? `${n} dog${n > 1 ? 's' : ''} lie up by the ${SELL.use} we use` : null;
+}
+
+// 35 A (mind -> municipal): a kept place of their own ward (a park, a toilet, a booth) left shut today because the ward's
+// rate fell short last year (upkeep.js keptOn); read on the person card among their worries (main.js)
+export function shutSeen(T, p, day) {
+  const ward = T._plan?.E.H.get(p.hh)?.lot?.ward; if (ward == null) return null;
+  const plan = T._plan.plan, L = plan.lots.find(L => L.ward === ward && L.era <= T.year && keepOf(L.use) > 0);
+  const use = L?.use || ((plan.booths || []).some(b => b.ward === ward && b.year <= T.year) ? 'booth' : null);
+  if (!use || keptOn(T, ward, day)) return null;
+  return use === 'booth' ? 'the street phone in our ward is cut off today: the rate fell short' : `the ${use} in our ward is shut today: the rate fell short`;
 }
