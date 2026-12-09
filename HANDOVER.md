@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](research/open-world/33-the-whole-plan.md) (2026-12-09). Start from research/open-world/START_HERE.md.** Kept as history.
+
 # Handover: n1m21n room + open world
 
 ## CURRENT THREAD (2026-12-06): the open world, spiral town. Read this first.

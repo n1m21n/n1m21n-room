@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](33-the-whole-plan.md) (2026-12-09). Start from [START_HERE](START_HERE.md).** Kept as history.
+
 # 29 · Pending work plan (2026-12-08)
 
 Source of truth for the vision: the Claude Doc "The Agent Engine: everything in the town is simulated"

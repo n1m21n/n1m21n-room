@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](33-the-whole-plan.md) (2026-12-09). Start from [START_HERE](START_HERE.md).** Kept as history.
+
 # Plan 27 (draft): the fast loop for every lane
 
 Owner ask 2026-12-08: a test environment that speeds up quality work in every area of the game through iterate → match

@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](33-the-whole-plan.md) (2026-12-09). Start from [START_HERE](START_HERE.md).** Kept as history.
+
 # Doc 19 building programme: wave status (resume here)
 
 Read this first if work stopped (tokens ran out, a session died). Newest on top.

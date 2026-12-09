@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](research/open-world/33-the-whole-plan.md) (2026-12-09). Start from research/open-world/START_HERE.md.** Kept as history.
+
 # n1m21n character: handoff for the next session (written 2026-10-17)
 
 Start here. Then read `BLUEPRINT_REVIEW.md` (review of the two Antigravity blueprints), `SIM_DESIGN.md`, `DATA_SOURCES.md`.

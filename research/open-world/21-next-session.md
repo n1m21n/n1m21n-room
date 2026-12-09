@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](33-the-whole-plan.md) (2026-12-09). Start from [START_HERE](START_HERE.md).** Kept as history.
+
 # Plan 21: handover for the next session (2026-12-07, after C6)
 
 Resume here. The plan is `research/open-world/21-pillar-lift.md`. Section 12 has the status and section 13 the next steps. Done means all 17 pillars at 2 or more and an average of at least 2.5.

@@ -1,3 +1,5 @@
+> **SUPERSEDED by [33-the-whole-plan](research/open-world/33-the-whole-plan.md) (2026-12-09). Start from research/open-world/START_HERE.md.** Kept as history.
+
 # World expansion plan (2026-12-03, draft for sign-off)
 
 The room is done. The world grows outward: a real city, things to do in it, vehicles, then a seeded generator for
