@@ -828,7 +828,7 @@ function onKey(code) {
   if (mv?.id === 'wave' && !ride && !inside) { talkNear(); if (talking?.hold > 0) H.move = 'wave'; }
 }
 // step 17 (D8, 24 M3): wave at the town person nearest him and they answer from their own day (social/talk.js)
-const TALK = { reach: 3, hold: 6 };   // they stop for `hold` seconds; wave again in that time to ask the way
+const TALK = { reach: 3, hold: 6, here: 15 };   // here: m, as talk.js wayOf "right here"   // they stop for `hold` seconds; wave again in that time to ask the way
 let talking = null;
 const _talkP = new THREE.Vector3();
 function talkNear() {
@@ -839,7 +839,10 @@ function talkNear() {
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, H.pos.z, H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
-  bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best; say(r.line);
+  bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
+  // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
+  if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setPin({ x: r.to.x, z: r.to.z, name: `the ${r.to.use}` }); say(r.line + ' (on your map)'); }
+  else say(r.line);
 }
 function say(t) { ui.toast(t); }
 
