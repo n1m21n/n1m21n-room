@@ -37,7 +37,7 @@ import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
-import { makeTown, pay, ageOf, nameOf, householdOf } from '../social/town.js';
+import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
 import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
 import { wardRates, fundedShare } from './agents/council.js';
 import { keepOf, keptOn } from './agents/upkeep.js';
@@ -46,7 +46,8 @@ import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
 import { edition } from './agents/paper.js';
-import { sickDaysKnown } from './agents/clinic.js';
+import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn } from './agents/clinic.js';
+import { placeOf, howKnown } from './agents/known.js';
 import { board } from '../world/signs.js';
 import { strike, joltOf } from './agents/jolt.js';
 import { knockLine, econOf, newsOf, dogsSeen, shutSeen } from './agents/temper.js';
@@ -863,7 +864,7 @@ function talkNear() {
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
   const jl = !again && knockLine(p.traits, joltOf(TOWN, best.pid, nowMin()));  // 34 W5/W10: a blow they still feel comes first, taken by temper
   if (jl) { bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
-  const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, H.pos.z, H.yaw) : talkOf(TOWN, p, day % 365, hour);
+  const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, hpz(), H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
   bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
   // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
@@ -1981,6 +1982,7 @@ function hud() {
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
   econDay();                                                                                                   // 35 A: the purse in each mind
   if (SPIRAL) strayDogs();
+  if (SPIRAL) clinicBenches();                                                                                 // 35 E: who waits at the clinic
   if (SPIRAL) priceBoards();
   if (SPIRAL) paperBoards();                                                                                   // 34 W8: the day's paper                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
@@ -2050,7 +2052,9 @@ function personInfo(pid) {
   // 35 A: what the year cost them that the purse now counts: days down sick unpaid (clinic.js) and the paper (together.js)
   const sd = sickDaysKnown(TOWN, pid), pd = h ? papersKnown(TOWN, h) : 0;
   const year = [sd && q.inc > 0 ? `${sd} days off sick, unpaid` : sd ? `${sd} days down sick` : null, pd ? `the paper ${pd} days` : null].filter(Boolean).join(' · ') || null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, year, worry, emotion, thought, col: FACE[pid % FACE.length] };
+  // 35 B rule 7: the clinic they would go to, and how they came to know of it (known.js)
+  const ck = placeOf(TOWN, 'clinic', q), clinic = ck ? `${Math.round(ck.m / 10) * 10} m off · ${howKnown(ck)}` : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -2130,6 +2134,9 @@ const ROUNDERS = new Map();
 // reads on its board what it costs each head a year and what the council took in and is owed this year (council.js,
 // from the purses' own days in together.js). Once a day a place, within the distance of a board's reading
 const RATE = { readM: 8, said: new Map(), t: 0 };
+// the town plan's frame: the plan's z is the world's less SPIRAL.dz (towngen.js puts every lot at z + dz). The agents
+// (strays, rounds, the plan's lots) speak in the plan's frame; he and the meshes in the world's
+const DZ = SPIRAL?.dz || 0, hpz = () => H.pos.z - DZ;
 // 35 A (mind -> money): once a day each town person's mind takes in what their household's year is short (temper.js
 // econOf): it raises their stress and, past the rest of the spending, their hunger; their thoughts and mood follow
 let econDayDone = -1;
@@ -2141,13 +2148,20 @@ function econDay() {
 function rateNotice() {
   const W = TOWN._plan; if (!W || performance.now() - RATE.t < 1000) return; RATE.t = performance.now();
   for (const L of W.plan.lots) {
-    if (!L.founded || !(keepOf(L.use) > 0) || Math.hypot(L.x - H.pos.x, L.z - H.pos.z) > RATE.readM || RATE.said.get(L) === day) continue;
+    if (!L.founded || !(keepOf(L.use) > 0) || Math.hypot(L.x - H.pos.x, L.z - hpz()) > RATE.readM || RATE.said.get(L) === day) continue;
     RATE.said.set(L, day);
     const r = wardRates(TOWN).get(L.ward), c = townRest(TOWN).council?.wards.get(L.ward);
     if (!r) return;
     const legit = c ? ` ${Math.round(100 * c.legit)}% of days paid in full.` : '';
     if (!keptOn(TOWN, L.ward, day % 365)) return say(`Shut today. Ward ${L.ward}'s rate came in ${Math.round(100 * fundedShare(TOWN, L.ward))}% last year, so its ${L.use} is kept that share of days.`);   // W4b
     return say(`Ward ${L.ward} keeps this ${L.use}: ${money(Math.round(r.perHead))} a head a year for its ${r.places} place${r.places > 1 ? 's' : ''}.${c ? ` This year ${money(Math.round(c.collected))} in, ${money(Math.round(c.owed))} owed.` : ''}${legit}`);
+  }
+  // 35 E: the street phone at a booth the ward keeps (founded.js BOOTHS): on a day the rate leaves unkept its line is
+  // cut (together.js ringFirst finds no tone), and he hears it when he lifts it
+  for (const b of W.plan.booths || []) {
+    if (b.year > TOWN.year || Math.hypot(b.x - H.pos.x, b.z - hpz()) > RATE.readM || RATE.said.get(b) === day) continue;
+    RATE.said.set(b, day);
+    if (!keptOn(TOWN, b.ward, day % 365)) return say(`No tone: the line is cut today. Ward ${b.ward}'s rate came in ${Math.round(100 * fundedShare(TOWN, b.ward))}% last year, so its phone is kept that share of days.`);
   }
 }
 // 34 W6 (animals): the town's free-roaming dogs within sight (agents/strays.js). Each is where its own hour put it: about
@@ -2177,13 +2191,13 @@ function priceBoards() {
   const now = new Set();
   for (const L of W.plan.lots) {
     if (!L.founded || L.use !== 'grocer' || L.era > TOWN.year) continue;
-    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - H.pos.z) > DOG.sight) continue;
+    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - hpz()) > DOG.sight) continue;
     now.add(L); let b = BOARDS.get(L);
     if (b && b.year !== TOWN.year) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); b = null; }
     if (!b) {
       const m = priceBoard(TOWN, L); if (!m) continue;
       const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
-      const x = L.x - nx * out, z = L.z - nz * out; m.position.set(x, groundAt(WORLD, x, z) + 0.45, z); m.rotation.y = Math.atan2(-nx, -nz);
+      const x = L.x - nx * out, z = L.z - nz * out + DZ; m.position.set(x, groundAt(WORLD, x, z) + 0.45, z); m.rotation.y = Math.atan2(-nx, -nz);
       scene.add(m); b = { m, year: TOWN.year }; BOARDS.set(L, b);
     }
   }
@@ -2198,14 +2212,14 @@ function paperBoards() {
   const now = new Set();
   for (const L of W.plan.lots) {
     if (L.use !== 'post office' || L.era > TOWN.year) continue;
-    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - H.pos.z) > DOG.sight) continue;
+    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - hpz()) > DOG.sight) continue;
     now.add(L); let b = PAPERS.get(L);
     if (b && b.day !== day) { dropBoard(b.m); b = null; }
     if (!b) {
       const lines = edition(TOWN, day); if (!lines.length) continue;
       const m = board(lines, { look: 'state', w: 0.7, h: 0.18 * lines.length, px: 80 * lines.length });
       const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
-      const x = L.x - nx * out + Math.cos(L.a) * 1.5, z = L.z - nz * out + Math.sin(L.a) * 1.5;
+      const x = L.x - nx * out + Math.cos(L.a) * 1.5, z = L.z - nz * out + Math.sin(L.a) * 1.5 + DZ;
       m.position.set(x, groundAt(WORLD, x, z) + 1.2, z); m.rotation.y = Math.atan2(-nx, -nz);
       scene.add(m); b = { m, day }; PAPERS.set(L, b);
     }
@@ -2216,17 +2230,18 @@ let dogT = 0;
 function strayDogs() {
   if (!TOWN._plan || inside) return;
   const t = performance.now(), dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;
-  const now = new Set(), hq = Math.floor(hour * 4) / 4;
+  const now = new Set(), hq = Math.floor(hour * 4) / 4; FEED.eat.clear();
   for (const d of strays(TOWN)) {
-    if (Math.abs(d.x - H.pos.x) > DOG.sight || Math.abs(d.z - H.pos.z) > DOG.sight) continue;
+    if (Math.abs(d.x - H.pos.x) > DOG.sight || Math.abs(d.z - hpz()) > DOG.sight) continue;
     now.add(d.id); let q = DOGS.get(d.id);
-    if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); q.x = d.x; q.z = d.z; }
+    if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); q.x = d.x; q.z = d.z + DZ; }
     if (q.hq !== hq || q.day !== day) { q.hq = hq; q.day = day; q.at = strayAt(TOWN, d, day % 365, hour); poseDog(q, q.at.act); }
+    if (q.at.act === 'eat') { const f = FEED.eat.get(d.site) || FEED.eat.set(d.site, []).get(d.site); f.push(q.at); }
     // run into: the knock at his speed, then it keeps clear of him while the fright lasts (agents/strays.js scare)
     const hx = q.x - H.pos.x, hz = q.z - H.pos.z, hd = Math.hypot(hx, hz) || 1;
     if (hd < DOG.touch && !(q.hitT > t - 1000)) { q.hitT = t; scare(TOWN, d, Math.abs(H.speed || 0), nowMin()); }
     const fear = dogFear(TOWN, d, nowMin()), flee = fear > 0.15 && hd < DOG.clear;
-    const tx = flee ? H.pos.x + hx / hd * DOG.clear : q.at.x, tz = flee ? H.pos.z + hz / hd * DOG.clear : q.at.z;
+    const tx = flee ? H.pos.x + hx / hd * DOG.clear : q.at.x, tz = flee ? H.pos.z + hz / hd * DOG.clear : q.at.z + DZ;
     if (flee) poseDog(q, 'eat');                                                 // up on its legs to run
     else if (q.fled) poseDog(q, q.at.act); q.fled = flee;
     const dx = tx - q.x, dz = tz - q.z, dd = Math.hypot(dx, dz), step = Math.min(dd, (flee ? DOG.run : DOG.trot) * dt);
@@ -2234,15 +2249,70 @@ function strayDogs() {
     q.g.position.set(q.x, groundAt(WORLD, q.x, q.z), q.z);
   }
   for (const [id, q] of DOGS) if (!now.has(id)) { scene.remove(q.g); q.g.traverse(o => { o.geometry?.dispose?.(); o.material?.dispose?.(); }); DOGS.delete(id); }
+  feedSpots();
+}
+// 35 E (animals -> space, the counterpart): where a grocer's dogs are fed. While its dogs are out at the food
+// (strayAt 'eat': the shop is open and going hungry costs them more than the sun or rain), the scraps lie where they
+// gather: the middle of their eating spots, a dark patch on the ground. Gone when no dog of it is eating
+const FEED = { eat: new Map(), spots: new Map(), r: 0.45 };
+const feedMat = new THREE.MeshLambertMaterial({ color: '#5A4A3A' }), feedGeo = new THREE.CircleGeometry(1, 10);
+function feedSpots() {
+  for (const [site, at] of FEED.eat) {
+    let m = FEED.spots.get(site);
+    if (!m) { m = new THREE.Mesh(feedGeo, feedMat); m.rotation.x = -Math.PI / 2; m.scale.setScalar(FEED.r); scene.add(m); FEED.spots.set(site, m); }
+    const x = at.reduce((a, p) => a + p.x, 0) / at.length, z = at.reduce((a, p) => a + p.z, 0) / at.length + DZ;
+    m.position.set(x, groundAt(WORLD, x, z) + 0.02, z);
+  }
+  for (const [site, m] of FEED.spots) if (!FEED.eat.has(site)) { scene.remove(m); FEED.spots.delete(site); }
+}
+// 35 E (body -> space, the counterpart): the clinic's waiting bench. The people who see a doctor today (clinic.js
+// seesDoctorOn) and whose clinic it is (clinicOf: the one their household knows, known.js) sit out front through the
+// sitting they go to (sittingOn); a bench seats BENCH.seats, the rest stand by it. Counted once a day
+const BENCH = { seats: 4, w: 2.0, max: 8 }, BENCHES = new Map(), WAITING = { day: -1, by: new Map() };
+const benchMat = new THREE.MeshLambertMaterial({ color: '#6B5A48' });
+function waitingAt(L) {
+  if (WAITING.day !== day) { WAITING.day = day; WAITING.by.clear();
+    for (const p of TOWN.people) { if (!isHere(p) || !seesDoctorOn(TOWN, p.id, day % 365)) continue; const c = clinicOf(TOWN, p); if (!c?.lot) continue;
+      (WAITING.by.get(c.lot) || WAITING.by.set(c.lot, []).get(c.lot)).push(p); } }
+  return WAITING.by.get(L) || [];
+}
+function clinicBenches() {
+  const W = TOWN._plan; if (!W || inside || !crowdBase) return;
+  const now = new Set();
+  for (const L of W.plan.lots) {
+    if (L.use !== 'clinic' || !L.founded || L.era > TOWN.year) continue;
+    if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - hpz()) > DOG.sight) continue;
+    now.add(L); let b = BENCHES.get(L);
+    if (!b) {
+      const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.9;
+      const x = L.x - nx * out, z = L.z - nz * out + DZ, g = new THREE.Group();
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(BENCH.w, 0.06, 0.4), benchMat); seat.position.y = 0.45; g.add(seat);
+      for (const u of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.36), benchMat); leg.position.set(u * (BENCH.w / 2 - 0.1), 0.22, 0); g.add(leg); }
+      g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = Math.atan2(-nx, -nz); scene.add(g);
+      b = { g, key: '', people: [] }; BENCHES.set(L, b);
+    }
+    // who is waiting now: today's sitting, and the hour inside it
+    const s = sittingOn(TOWN, { x: L.x, z: L.z }, day % 365), on = s && hour >= s[0] && hour < s[1];
+    const who = on ? waitingAt(L).slice(0, BENCH.max) : [], key = who.map(p => p.id).join(',');
+    if (key === b.key) continue; b.key = key;
+    for (const q of b.people) { b.g.remove(q.g); q.g.traverse(m => m.geometry?.dispose?.()); } b.people = [];
+    who.forEach((p, i) => {
+      const q = makePerson(crowdBase, genPerson(hash32(`wait:${p.id}`), { style: 'everyday', carry: 'none', fem: p.sex === 'f', age: 'mid' }));
+      if (i < BENCH.seats) { q.g.position.set(-BENCH.w / 2 + (i + 0.5) * BENCH.w / BENCH.seats, 0, 0); q.sit(0.45); }
+      else { q.g.position.set(BENCH.w / 2 + 0.5 + (i - BENCH.seats) * 0.6, 0, 0.3); q.walk(0, 0); }
+      b.g.add(q.g); b.people.push(q);
+    });
+  }
+  for (const [L, b] of BENCHES) if (!now.has(L)) { scene.remove(b.g); b.g.traverse(m => { m.geometry?.dispose?.(); }); BENCHES.delete(L); }
 }
 function roundWalkers() {
   if (!crowdBase) return;
   const now = new Set();
-  roundsOn(TOWN, day).forEach((R, k) => { const w = walkerAt(R, hour); if (!w || Math.hypot(w.x - H.pos.x, w.z - H.pos.z) > 70) return;
+  roundsOn(TOWN, day).forEach((R, k) => { const w = walkerAt(R, hour); if (!w || Math.hypot(w.x - H.pos.x, w.z - hpz()) > 70) return;
     const id = `${day}/${k}`; now.add(id); let q = ROUNDERS.get(id);
     if (!q) { const p = makePerson(crowdBase, genPerson(hash32(`round:${R.kind}:${R.from.x | 0},${R.from.z | 0}`), { style: 'everyday', carry: R.kind === 'post' ? 'satchel' : 'paper', age: 'mid' })); scene.add(p.g); q = { p, x: w.x, z: w.z, ph: 0 }; ROUNDERS.set(id, q); }
     const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7; q.x = w.x; q.z = w.z;
-    q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z), w.z); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
+    q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z + DZ), w.z + DZ); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
   for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
 }
 // step 17 (D8, schedules you can see): a founded shop's shutter is down while its door is shut (doorState: the hours,

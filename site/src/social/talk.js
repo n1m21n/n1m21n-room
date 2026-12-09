@@ -6,6 +6,7 @@ import { nameOf, isHere } from './town.js';
 import { metOn, callsOn, umbrellaOn, moodOn } from '../open/agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { nearestPlace, homeOf, walkHours } from '../open/agents/reach.js';
+import { placeOf } from '../open/agents/known.js';
 
 // what an act sounds like when someone says it of themself (the acts are day.js's own words)
 const NOW = { sleep: 'Can\'t talk, half asleep.', home: 'Just at home today.', work: 'At work.', 'buying': 'Getting a few things.',
@@ -45,7 +46,7 @@ export function talkOf(T, p, day, h) {
 // from where you face, and how far a walk (reach.js walkHours, the town's own walk).
 // (hx, hz) where he stands, yaw where he faces (forward = sin, cos); the plan's x, z are the world's.
 export function wayOf(T, p, day, hx, hz, yaw) {
-  const to = metOn(T, p.id, day) || dayOf(T, p, day).map(s => s.chunk).find(q => q?.use && q.use !== 'home') || nearestPlace(T, 'grocer', homeOf(T, p));
+  const to = metOn(T, p.id, day) || dayOf(T, p, day).map(s => s.chunk).find(q => q?.use && q.use !== 'home') || placeOf(T, 'grocer', p)?.place || nearestPlace(T, 'grocer', homeOf(T, p));   // 35 B: the grocer they know
   if (!to?.use) return { line: 'Sorry, I only know my own street.' };
   const dx = to.x - hx, dz = to.z - hz, m = Math.hypot(dx, dz);
   if (m < 15) return { line: `The ${to.use}? Right here.`, to };

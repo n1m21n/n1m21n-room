@@ -49,6 +49,6 @@ a bark (sound), people who feed them (shared), the ward's catch-and-vaccinate on
 ## Pattern register (rule 8)
 | scale | pattern to see | held back |
 |---|---|---|
-| dog | feeds at the grocer morning and evening, sleeps through the midday heat, shelters from rain | |
+| dog | feeds at the grocer once a day at dusk (measured 35: day 100, hour 19 only), sleeps through the heat, shelters from rain; the scraps patch shows where (main.js feedSpots) | on a day of rain it never eats: full hunger and full wet cost the same and the rule needs hunger to cost more (strays.js strayAt, open) |
 | site | a grocer's dogs follow the homes that walk to it: shut it and they move to where those homes go (tests/knockout.mjs: 77 of 80) | |
 | town | about one dog to 20 people, more in wards short on their rate (up to double) | held back: the ward spread not yet measured |

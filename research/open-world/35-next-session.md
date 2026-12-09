@@ -133,3 +133,22 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
 - Gate: the `together` lab case fails on hours/shared/week, identical at HEAD (pre-existing, not this batch).
 - Next: Stream B rule 7 (the paper and talk as how places get known), then the open links named in the knock-out
   (a price per shop, a longer walk felt).
+
+## Results, second pass (2026-12-09)
+- **Stream B, rule 7 done for clinics and asking the way:** `open/agents/known.js` (walked within 400 m, told by ties,
+  read in the paper for one's own ward, asked). 102 of 487 households walk to a clinic that is not the nearest, a
+  median 274 m further. Person card gains a `clinic` row (distance and how they know it). `site/tests/known.mjs` PASS.
+  No new system pairs on the map: it adds imports to body→mind, shared→mind, mind→shared and mind→space.
+- T4 crowded still open. The lab's `together` case reads 0/NaN after the `hardcode` case in one run (identical at HEAD);
+  run alone it gives the old failing numbers. light@1 and light@4 fail identically at HEAD.
+- **Stream E counterparts (all three owed now built, main.js):** the street phone says "No tone: the line is cut
+  today" on a ward's unkept day (booth notice; this seed's one booth is in a funded ward, so 0 cut days); the dogs'
+  scraps patch at a grocer while its dogs eat (feedSpots); the clinic's waiting bench, four seats and a line, filled
+  from `seesDoctorOn` and the clinic the household knows (clinicBenches: 0-4 a clinic, someone on 30% of clinic-days).
+  Checked headless and by bundling main.js (esbuild); not seen in a browser.
+- **Frame bug fixed:** the plan's z is the world's less `SPIRAL.dz` (-930 m). The rate notice, price boards, paper
+  boards, dogs, post/paper walkers and the way-asking line compared plan positions to his world position, so in game
+  they stood 930 m off. All now go through `DZ`/`hpz()`. Worth one look in a browser when the owner allows a run.
+- **Found, not fixed:** dogs eat only at dusk and never on a day of rain (strayAt: hunger must cost more than wet, and
+  at full both are 1). Logged on the animals card.
+

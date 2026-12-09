@@ -19,7 +19,7 @@ const SYSTEMS = [
   { id: 'animals', name: 'Animals', layer: 1, say: 'Creatures with bodies of their own',
     files: /^(snake|open\/agents\/strays)\.js$/, words: /\b(dog|cow|goat|bird|crow|pigeon|snake)s?\b/g },
   { id: 'mind', name: 'Individual mind', layer: 2, say: 'Drives, value, expectation, learning, emotion, memory',
-    files: /^(sim\/(?!weather|neuro|hazard|posture|life|data\/).*|sim\/data\/(activities|emotions|feel|brain_weights|follow)\.gen|thoughts|thought-lines|routine|moodpanel|open\/(mind_lite|reasons|agents\/(laws|temper)))\.js$/,
+    files: /^(sim\/(?!weather|neuro|hazard|posture|life|data\/).*|sim\/data\/(activities|emotions|feel|brain_weights|follow)\.gen|thoughts|thought-lines|routine|moodpanel|open\/(mind_lite|reasons|agents\/(laws|temper|known)))\.js$/,
     words: /\b(predict|learn|choose|emotion|memory|mood\w*|drive|reward|belong\w*)\b/g },
   { id: 'shared', name: 'Shared mind', layer: 3, say: 'Ties, meetings, conventions, norms, beliefs about others',
     files: /^(open\/agents\/(together|meet|crowded|rounds)|social\/(graph|kin|talk)|society\/.*)\.js$/,

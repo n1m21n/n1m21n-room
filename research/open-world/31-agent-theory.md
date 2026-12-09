@@ -295,6 +295,22 @@ rest needs in the world (places to sit and sleep in the day, shade, chai stalls,
 - So "no week" is the honest prediction for this town on its own. A week needs a ring of places, or an act with a
   real threshold.
 
+### Rule 7 (2026-12-09): what each household knows (34 §6 rule 7, W1 first block)
+- `open/agents/known.js`. A household knows a place of a kind when it is within NEAR (400 m, Perry 1929, a check row)
+  of home by the streets (walked), when a household it is tied to walks past it (told: graph.js ties), when it opened
+  in their own ward and they take the paper (read), or, knowing none, the one a neighbour points to (asked). It goes to
+  the nearest place it knows. Cached per year and per founded count, so a new place is learned the next year.
+- Wired: `clinicOf` (clinic.js: the sick choose and walk to the clinic they know), the way-asking line (talk.js
+  `wayOf`: the grocer they know), and the person card's new `clinic` row (how far, and how they know it: round the
+  corner / a friend uses it / saw it in the paper / a neighbour pointed us).
+- Plan town: 14 clinics, 487 households. The median household knows 4 (p90 6), none knows all. 102 households go to a
+  clinic that is not the nearest on the map, a median 274 m further. Grocers are dense enough that walking covers
+  them: 484 of 487 households walk past their nearest. `site/tests/known.mjs` passes (partial, sourced, matters,
+  no ties gives no told places).
+- Not yet: the market choice in together.js still starts from `marketOf` (the nearest). Moving it onto known.js
+  changes the lab sim's shop candidates; the candidates already add ties' shops, so the gap there is small.
+  T4 crowded is still open (below).
+
 ## 12. Next steps
 - T2b done (above): market and square built, no line-up, stopped after two rounds.
 - T3 done. Next: T4, crowded (plan 30 step 3). Handover, 2026-12-08 (nothing of T4 written yet):

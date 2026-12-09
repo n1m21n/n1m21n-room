@@ -11,6 +11,7 @@ import { rngFor } from '../../sim/rng.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { cost, pickFirst, strainAfter, strainDeficit, BODY } from './laws.js';
 import { isPlan, homeOf, nearestPlace, walkHours } from './reach.js';
+import { placeOf } from './known.js';
 import { stateAt, simMinOf } from '../../world/hours.js';
 import { KINDS, yearlyPrice } from './found.js';
 import { purse, gap } from './purse.js';
@@ -23,7 +24,8 @@ export const SICK = { days: [3, 7], treated: 0.75 };
 export const SITTINGS = [[10, 13], [18, 21]];
 
 const tempOf = t => 0.05 + 0.15 * (t?.N ?? 0.5);                       // the same morning noise as together.js
-export const clinicOf = (T, p) => nearestPlace(T, 'clinic', homeOf(T, p));
+// 35 B rule 7: the nearest clinic the household knows of (known.js), not the nearest on the map
+export const clinicOf = (T, p) => placeOf(T, 'clinic', p)?.place ?? null;
 // the sitting open on a day at a clinic (the first one), or null if it is shut all day
 export function sittingOn(T, c, day) {
   const f = { type: 'clinic', name: 'clinic', x: c.x, z: c.z };
