@@ -133,6 +133,10 @@ export const ALLOW = {
   'world/traffic_graph.js#driverOf': M('one driver\'s temperament within the class range'),
   'world/traffic.js#DRIVER': C('IDM parameters (Treiber), Indo-HCM'), 'world/traffic.js#signalFor': C('IRC:93 signal timing: amber 3 s, all-red 2 s'),
   'world/traffic.js': C('honk, pass and reach distances', { check: true }),
+  'world/traffic.js#SEEP_GAIN': M('a rider weighs moving across its lane: at least 1 m more room ahead is worth the move'),
+  'world/traffic.js#SEEP_STEP': T('places across a lane looked at, every 0.2 m'),
+  'world/traffic.js#SEEP_V': P('feet on the ground, a standing two-wheeler shuffles across at about 0.3 m/s', { check: true }),
+  'world/roadspec.js#PARK_HALF': P('half a parked car (1.8 m wide) and its clearance'),
   'world/townplan.js#HH': C('Census 2011 household size 4.3'), 'world/townplan.js#SPIRAL': S('the town\'s spiral'), 'world/townplan.js#ROAD': C('IRC road widths by class'),
   'world/townplan.js#LOCAL': S('local street reach'), 'world/townplan.js#RADIALS': S('radial bearings'), 'world/townplan.js#CORE_RADIALS': S('market radials'),
   'world/townplan.js#OCC': S('occupancy codes'), 'world/townplan.js#NB': T('band count'), 'world/townplan.js#NW': S('ward count'),
@@ -142,6 +146,7 @@ export const ALLOW = {
   'open/townlife.js#VARS': S('paint variants'), 'open/townlife.js#repaint': S('vehicle paint'), 'open/townlife.js#RIDERS': C('riders per two-wheeler', { check: true }),
   'open/townlife.js#update:clock': T('lane-scan timer'),
   // step 14 (B14): light@k over draws
+  'open/agents/space.js#MARGIN': P('clearance kept round a moving body, 0.25 m a side', { check: true }),
   'open/agents/space.js#gap': C('HCM 2010 Exhibit 19-10 critical headway for a permitted turn across: 4.1 s'),
   'open/townlife.js#update:sneak': M('a sneaker: the head turner standing at the line (within 1.5 m) for a gap when its green ends clears on the change interval (HCM 2010 ch. 18)'),
   'open/townlife.js#update:keep': M('keep clear: one come later to round at a road end stops 1 m behind one waiting in another lane; the head of its lane within 15 m of its start takes its place in the turn order'),

@@ -15,12 +15,12 @@ const NEUTRAL = ['#F4F1E6', '#C9CCD1', '#9A9DA3', '#5E6168', '#1C1B24', '#E9E4D4
 const BRIGHT = ['#E8263F', '#2E3BDB', '#3FC1B0', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#5A22B8', '#8A1F3D', '#2F6F8F'];
 const BIKEPAINT = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8E8', '#E0368F', '#2E9E5B', '#6B4E3A'];
 import { stepLane, driverOf, signalFor } from '../world/traffic.js';
-import { makeSpace } from './agents/space.js';
+import { makeSpace, MARGIN } from './agents/space.js';
 import { driveKnobs } from './agents/temper.js';
 import { makeRoutes } from './agents/routes.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { genPerson, makePersonSteps } from '../crowd.js';
-import { lanes, DENSITY } from '../world/roadspec.js';
+import { lanes, laneBand, DENSITY } from '../world/roadspec.js';
 import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
@@ -278,6 +278,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const endS = dir > 0 ? (T.hi >= T.R.total - 0.5 ? T.R.total : null) : (T.lo <= 0.5 ? 0 : null);
     return endS != null ? roundAt(T, c, endS) : null;
   }
+  // (14c) the side of its lane a turn leaves by, in c.pass's sign (+1 / -1), once within 40 m of it (the reach it slows
+  // for its move); 0 going on
+  function lineUpOf(T, c) {
+    const mv = c.next; if (!mv || mv.straight || !mv.T2 || (mv.a - c.x) * c.dir >= 40) return 0;
+    const p0 = wpos(T, mv.a, c.lat), p3 = wpos(mv.T2, mv.x2, mv.lat2), s = (p3.x - p0.x) * -p0.tz + (p3.z - p0.z) * p0.tx;
+    return s >= 0 ? 1 : -1;
+  }
   // the move's way: a cubic from the lane at x (heading along the road) to the new lane's point; k the handles' length
   function curveOf(T, c, mv, x = mv.a, lat = c.lat) {
     const p0 = wpos(T, x, lat), p3 = wpos(mv.T2, mv.x2, mv.lat2), h0 = [p0.tx * c.dir, p0.tz * c.dir];
@@ -293,7 +300,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const cv = curveOf(T, c, mv, c.x, c.lat + (c.pass || 0));
     T.cars.splice(T.cars.indexOf(c), 1);
     c.pass = 0; c.passTo = null; c.passX = null; c.held = 0; c.next = undefined;
-    turning.push({ c, from: T, lane: c.lane, ox0: c.x, ox: c.x, dir: c.dir, P: cv.P, L: cv.L, u: 0, T2: mv.T2, x2: mv.x2, dir2: mv.dir2, lane2: mv.lane2, lat2: mv.lat2 });
+    turning.push({ c, from: T, lane: c.lane, ox0: c.x, ox: c.x, olat: c.lat + (c.pass || 0), dir: c.dir, P: cv.P, L: cv.L, u: 0, T2: mv.T2, x2: mv.x2, dir2: mv.dir2, lane2: mv.lane2, lat2: mv.lat2 });
     if (mv.round) stats.uturns++; else stats.turns++;
   }
   // riders: people made a step at a time (like the walkers), kept in a pool; a two-wheeler goes out only with one on it
@@ -414,7 +421,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         if (dir > 0 && T.hi >= T.R.total - 0.5) obstacles.push({ x: T.R.total + 0.5, w: 0, stop: true, why: 'end' });
         if (dir < 0 && T.lo <= 0.5) obstacles.push({ x: -0.5, w: 0, stop: true, why: 'end' });
         for (const t of turning) {                                             // one leaving this lane still blocks it for a while (one coming in claims its way in shared space)
-          if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, stop: true, why: 'leaving', by: t.c.id });
+          if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, lw: t.c.wid || (t.c.two ? 0.8 : 1.8), lat: t.olat, stop: true, why: 'leaving', by: t.c.id });   // (14c) where it stands across the lane: one beside it is not held
         }
         // keep clear: one come later to turn round at a road's end stops behind one in another lane already waiting to,
         // out of its sweep (unless that one stands for it)
@@ -422,12 +429,14 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
           for (const h of i < 0 ? q : q.slice(0, i)) if (h.lane !== c.lane && !standsFor(T, h, c) && (h.x - c.x) * c.dir > 0) obstacles.push({ x: h.x - h.dir * (h.len / 2 + 1), w: 0, stop: true, why: 'keep', by: h.id, own: c }); }
         for (const c of cars) { const h = boxHold(T, c, cars); c.bh = h; if (h) obstacles.push({ x: h.s, w: 0, stop: true, why: 'box-full', by: h.by, own: c }); }
         for (const c of cars) { const r = room.get(c.id); if (r != null && r < Infinity) obstacles.push({ x: c.x + c.dir * (c.len / 2 + r), w: 0, stop: true, why: 'space', by: space.by.get(c.id), own: c }); }   // plan 28: shared space
-        for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; }
-        const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true });   // plan 21 C6: honk, then go round
+        for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; c.lineUp = lineUpOf(T, c); }   // (14c) within the reach it slows for its move: it keeps to its turn's side
+        const li = +key.split(':')[1], off = lanesOf(T.R)[li], [bi, bo] = (T.band ??= {})[li] ??= laneBand(T.R, li), sd = -dir;   // plan 33 step 14c: the lane's width, in c.pass
+        const band = [Math.min(sd * (bi - off), sd * (bo - off)) + MARGIN, Math.max(sd * (bi - off), sd * (bo - off)) - MARGIN];   // shared space's margin kept from the lane's edges (else two on either side of a line claim each other's way)
+        const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true, band, side: 2 * MARGIN });   // side by side as far apart as shared space keeps them   // plan 21 C6: honk, then go round
         for (const c of cars) {                                                  // probes: why a slow car stands (tests/lab/probe.mjs)
           if (c.v > 0.3) { c.why = null; continue; }
           let best = Infinity, why = null;
-          for (const o of cars) { if (o === c) continue; const raw = (o.x - c.x) * c.dir, g = (raw + (raw < -0.5 ? T.hi - T.lo : 0)) - (o.len + c.len) / 2; if (g > -0.5 && g < best && g <= c.d.s0 + 1.5) { best = g; why = { k: raw < -0.5 ? 'ring' : 'queue', by: o.id }; } }   // ring: the lane's window wraps, its front follows its back; only a car within his jam distance holds him
+          for (const o of cars) { if (o === c || Math.abs(c.lat + (c.pass || 0) - o.lat - (o.pass || 0)) >= ((c.wid || 1.8) + (o.wid || 1.8)) / 2 + 2 * MARGIN) continue; const raw = (o.x - c.x) * c.dir, g = (raw + (raw < -0.5 ? T.hi - T.lo : 0)) - (o.len + c.len) / 2; if (g > -0.5 && g < best && g <= c.d.s0 + 1.5) { best = g; why = { k: raw < -0.5 ? 'ring' : 'queue', by: o.id }; } }   // ring: the lane's window wraps, its front follows its back; only a car within his jam distance holds him
           for (const o of obstacles) { if (o.own && o.own !== c) continue; const g = (o.x - c.x) * c.dir - c.len / 2 - (o.w || 0) / 2; if (g > -0.6 && g < best) { best = g; why = { k: o.why || '?', by: o.by }; } }
           c.why = why || { k: 'start' };                                        // nothing holds him: he is pulling away
         }
@@ -613,20 +622,24 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         let lim = dir > 0 ? T.R.total - c.x : c.x;                         // its own plan ends where it must stand: a red light, the road's end
         for (const q of T.stops || []) if (q.dir === dir && red(q) && c.sneak !== q) { const g = (q.s - c.x) * dir - c.len / 2; if (g > -0.3) lim = Math.min(lim, Math.max(0, g)); }
         const mv = c.next && !c.next.straight && c.next.T2 === live.get(c.next.T2.k) ? c.next : null, da = mv ? Math.max(0, (mv.a - c.x) * dir) : Infinity;
-        if (mv) mv.cv ||= curveOf(T, c, mv);                                 // plan 30 step 0: its way through the box, claimed ahead
+        if (mv && (!mv.cv || mv.cvp !== (c.pass || 0))) { mv.cv = curveOf(T, c, mv, mv.a, c.lat + (c.pass || 0)); mv.cvp = c.pass || 0; }   // plan 30 step 0: its way through the box, claimed ahead, from where it stands across its lane (14c)
         c.cut = !!mv && !roomAt(mv.T2, mv.lane2, mv.x2, c.len, c);
         if (c.cut) lim = Math.min(lim, da);   // its exit is full: it will stand at its turn, so it claims no box (and its room says nothing of the way across: it goes a tick later, on a room that does)
-        if (c.bh) lim = Math.min(lim, Math.max(0, (c.bh.s - c.x) * dir - c.len / 2));   // the far side is full: he stands at the box's edge
+        if (c.bh) lim = Math.min(lim, Math.max(0, (c.bh.s - c.x) * dir - c.len / 2));
+        // (14c) its lane plan ends at the back of the one it follows in its lane (one it would touch side to side): the lane
+        // keeps them apart there, so the plan claims no way through it (else that one's turn finds its follower in its way)
+        for (const o of T.cars) { if (o === c || o.lane !== c.lane || Math.abs(lat - o.lat - (o.pass || 0)) >= ((c.wid || 1.8) + (o.wid || 1.8)) / 2 + 2 * MARGIN) continue;
+          const g = (o.x - c.x) * dir - (o.len + c.len) / 2; if (g > -0.5) lim = Math.min(lim, Math.max(0, g)); }   // the far side is full: he stands at the box's edge
         out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, group: `${k}|${c.lane}`, yields: da < 40,
           at: d => {
             if (d >= da && da < lim) { const u = (d - da) / mv.cv.L;
               if (u <= 1) { const P = mv.cv.P, [x, z] = bez(P, u), [xa, za] = bez(P, Math.min(1, u + 0.02)), [xb, zb] = bez(P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // at its turn, not yet in: the way across is reserved against it
               const T2 = mv.T2, x = Math.min(T2.R.total, Math.max(0, mv.x2 + mv.dir2 * (u - 1) * mv.cv.L)), p = wpos(T2, x, mv.lat2); return { x: p.x, z: p.z, h: Math.atan2(p.tx * mv.dir2, p.tz * mv.dir2), box: false }; }
-            const held = d >= lim, x = c.x + dir * Math.min(d, lim), p = wpos(T, x, lat); return { x: p.x, z: p.z, h: Math.atan2(p.tx * dir, p.tz * dir), box: !held && inJ(x) }; } }); }
+            const held = d >= lim, x = c.x + dir * Math.min(d, lim), p = wpos(T, x, lat); return { x: p.x, z: p.z, h: Math.atan2(p.tx * dir, p.tz * dir), box: !held && inJ(x), ln: true }; } }); }
     }
     for (const t of turning) { const c = t.c; if (!c.m) continue;
       out.push({ id: c.id, v: c.v, want: Math.min(6, c.d.v0 * 0.55), acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0,
-        group: t.u < 0.5 ? `${t.from.k}|${t.lane}` : undefined,                // still leaving its lane: the lane behind follows it (the lane's own hold), as one line
+        group: undefined,                                                     // (14c) a lane holds bodies side by side: one turning out claims against all of them; the lane behind still stops for it ('leaving')
         at: d => { const u = t.u + d / t.L;
           if (u <= 1) { const [x, z] = bez(t.P, u), [xa, za] = bez(t.P, Math.min(1, u + 0.02)), [xb, zb] = bez(t.P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // just set off (u 0): still at the line, so two let go at once are ordered with the way reserved
           const T2 = t.T2, x = Math.min(T2.R.total, Math.max(0, t.x2 + t.dir2 * (u - 1) * t.L)), p = wpos(T2, x, t.lat2); return { x: p.x, z: p.z, h: Math.atan2(p.tx * t.dir2, p.tz * t.dir2), box: false }; } });

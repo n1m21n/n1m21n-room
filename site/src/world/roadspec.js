@@ -23,6 +23,16 @@ export function lanes(R) {
 }
 // where a parked car stands (offset from the centre line), clear of the outer lane
 export const parkedCar = R => R.w / 2 - (medianW(R) ? 1.0 : 1.2);
+// plan 33 step 14c: the width one lane has ([inner, outer] offsets from the centre line): to the next lane halfway, to the
+// median kerb (or the centre line), and out to the kerb strip (a divided road) or a parked car's side (PARK_HALF: half a
+// parked car's width, 1.8 m, and a clearance)
+const PARK_HALF = 1.0;
+export function laneBand(R, li) {
+  const L = lanes(R), m = medianW(R) / 2, off = L[li];
+  const inner = li > 0 ? (L[li - 1] + off) / 2 : m ? m + 0.3 : 0;
+  const outer = li < L.length - 1 ? (off + L[li + 1]) / 2 : m ? off + (off - inner) : Math.max(off, parkedCar(R) - PARK_HALF);
+  return [inner, outer];
+}
 
 // what is painted, per class: edge lines, lane dashes, a centre line, junction marks (stop line, zebra, arrows)
 export const MARK = {

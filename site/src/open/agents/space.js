@@ -9,6 +9,9 @@
 // Order: in a box first (never strand one there), then the longer it waited, the pushier, the one already rolling.
 // A body never plans to stop inside a box it is not already in: it waits at the edge till the way across is clear.
 // A slow or held body also holds the space it stands in for the whole horizon: it may stop any moment.
+// ln (plan 33 step 14c): a pose on its own lane. One group skips another only where both are on their lane (the lane's
+// own following keeps them apart there, side by side too); a way off the lane (a turn) claims against its own lane's
+// bodies as well. An agent with no ln poses at all (lnAll) skips its group everywhere, as before (lnUse).
 // reserve (opt-in, plan 30 step 0): a way across a box is held for its whole crossing, not only for its moment. A body
 // not yet in the box never goes in across a way another claimed through it, whenever that one will pass: speeds through
 // a turn are never planned exactly, and two crossing ways both in one box stand in each other's way for ever.
@@ -37,13 +40,14 @@ export function depth(a, b) {
 // gap: [lit] HCM 2010 Exhibit 19-10 critical headway for a major-street turn across oncoming traffic, 4.1 s (passenger
 // car): a reserved way held by one not yet in the box holds an entering body only if that one gets there within the
 // gap or before it is through; one already in the box holds its way across, whenever it will pass
-export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, reserve = false, gap = 4.1 } = {}) {
+export const MARGIN = 0.25;                                            // m kept clear round each body's box
+export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN, reserve = false, gap = 4.1 } = {}) {
   const stats = { ticks: 0, held: 0 }, waited = new Map(), by = new Map();          // seconds each body has been held by others: turns come round
   function plan(a) {
     const out = [], vmax = Math.max(a.want, a.v), acc = a.acc ?? 1.5;
     let d = 0, v = Math.max(a.v, 0.5), t = 0;
     for (let k = 0; k < 200; k++, t += step) {
-      const p = a.at(d); out.push({ t, d, x: p.x, z: p.z, h: p.h, box: !!p.box });
+      const p = a.at(d); out.push({ t, d, x: p.x, z: p.z, h: p.h, box: !!p.box, ln: !!p.ln });
       if (t >= horizon && !p.box) break;                                // past the horizon, but never end a plan mid-box
       v = Math.min(vmax, v + acc * step); d += Math.max(v, 1) * step;
     }
@@ -52,7 +56,8 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
   function tick(agents, dt = 0) {
     stats.ticks++;
     const room = new Map(), P = new Map(), held = [], claims = []; by.clear();
-    for (const a of agents) { const s = plan(a); P.set(a.id, s); }
+    const lnUse = new Set();                                             // agents that mark their lane poses (ln)
+    for (const a of agents) { const s = plan(a); P.set(a.id, s); if (s.some(p => p.ln)) lnUse.add(a.id); }
     const inBox = a => P.get(a.id)[0].box;
     const score = a => (inBox(a) ? 100 : 0) + (waited.get(a.id) || 0) + (a.wait || 0) + 2 * (a.push || 0) + (a.v > 1 ? 2 : 0);
     // yields: one whose next move turns across others' way gives way to them before the box ([lit] Vienna Convention on
@@ -60,7 +65,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
     // a gap (above) or as a sneaker (townlife)
     const yields = a => !inBox(a) && !!a.yields;
     const order = [...agents].sort((a, b) => yields(a) - yields(b) || score(b) - score(a) || (a.id < b.id ? -1 : 1));
-    const now = new Map(agents.map(a => { const s = P.get(a.id)[0]; return [a.id, { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hl: a.hl, hw: a.hw }]; }));
+    const now = new Map(agents.map(a => { const s = P.get(a.id)[0]; return [a.id, { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hl: a.hl, hw: a.hw, ln: s.ln }]; }));
     // claims in a grid of G-metre cells (plan 29 step 3.2): a pose looks only at the cells its box can reach. The same
     // first hit as a scan of every claim (the lowest index), so who waits on whom is unchanged
     const G = 8, grid = new Map(), cell = (i, j) => i * 73856093 ^ j * 19349663;
@@ -76,14 +81,14 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
       const L = a.hl + margin, W = a.hw + margin, r = L + W; let best = null;
       for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || []) {
         if (best && c.i >= best.i) continue;
-        if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
+        if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box && (c.inb || c.t < Math.max(gap, s.t + tau)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
         if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
       }
       if (best) return best;
       for (const c of now.values()) {                                    // bodies not planned yet: where they stand
-        if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
+        if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
         if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) return c;
       }
