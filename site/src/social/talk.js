@@ -3,7 +3,7 @@
 // friends they met or the friend they are calling on. No lines by role or chance: every fact comes from the sim.
 import { dayOf } from './day.js';
 import { nameOf, isHere } from './town.js';
-import { metOn, callsOn, umbrellaOn } from '../open/agents/together.js';
+import { metOn, callsOn, umbrellaOn, moodOn } from '../open/agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { nearestPlace, homeOf, walkHours } from '../open/agents/reach.js';
 
@@ -15,6 +15,10 @@ const NOW = { sleep: 'Can\'t talk, half asleep.', home: 'Just at home today.', w
 const NEXT = { work: 'to work', 'meeting friends': 'to meet some friends', 'calling on a friend': 'to see a friend', buying: 'to the shops',
   'seeing the doctor': 'to the doctor', school: 'to school', home: 'home' };
 
+// how they feel coming into the day (together.js moodOn, last night's end): the strongest of them, past `says`, is said
+export const MOOD = { says: 0.5 };
+const FEEL = { alone: 'Haven\'t had much company lately.', broke: 'Money\'s tight this week.', worn: 'Worn out, to be honest.' };
+const FINE = 'Can\'t complain.';
 const at = (chain, h) => chain.find(s => s.t0 <= h && h < s.t1) || chain.at(-1);
 const place = q => q?.use ? `the ${q.use}` : 'the shops';
 
@@ -30,6 +34,8 @@ export function talkOf(T, p, day, h) {
   if (met && h < (chain.find(x => x.act === 'meeting friends')?.t0 ?? 0)) lines.push(`Seeing friends at ${place(met)} later.`);
   else if (met) lines.push(`Saw friends at ${place(met)} today.`);
   if (call != null && !(s.where === 'street' && ahead?.act === 'calling on a friend')) { const f = T.people[call]; if (f) lines.push(h < (chain.find(x => x.act === 'calling on a friend')?.t0 ?? 0) ? `Going round to ${nameOf(f).split(' ')[0]}'s tonight.` : `Was at ${nameOf(f).split(' ')[0]}'s.`); }
+  const md = moodOn(T, p.id, day - 1);
+  if (md) { const [k, v] = Object.entries(md).sort((x, y) => y[1] - x[1])[0]; lines.push(v >= MOOD.says ? FEEL[k] : FINE); }
   if (s.where === 'street' && umbrellaOn(T, p.id, day) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0) lines.push('Glad I brought the umbrella.');
   return { act: s.act, line: lines.join(' ') };
 }

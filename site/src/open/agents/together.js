@@ -376,6 +376,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
       if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0) + (on.get(i)?.trip || 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; if (kept && d >= K0) (a.house.days ||= new Float32Array(keep))[d - K0] = a.house.stock; }
+      // step 17 (D8): how they feel at the day's end, for the kept days (what they say when spoken to, social/talk.js):
+      // alone (belong), short of money, worn out (strain against a full week's work)
+      if (kept && d >= K0) { const o = (a.mood ||= new Uint8Array(keep * 3)), k = (d - K0) * 3, f = x => Math.round(255 * Math.max(0, Math.min(1, x || 0)));
+        o[k] = f(a.belong); o[k + 1] = f(a.purse?.short); o[k + 2] = f(a.strain / BODY.weekHours); }
       if (d >= days - YEAR && a.purse) { felt.money += cost(a.purse.short); felt.md++; }
       if (d >= days - YEAR) { a.fs = (a.fs || 0) + cost(Math.min(1, a.belong)); felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); if (a.ill) { felt.iw++; felt.iwk += !rest[i]; } felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
@@ -397,11 +401,12 @@ export function townRest(T) {
   const shelves = new Map(); for (const [sq, s] of R.shelf || []) if (sq.lot && s.am) shelves.set(`lot:${Math.round(sq.lot.x)},${Math.round(sq.lot.z)}`, s.am);
   // step 16: whom each called on, by day of the year (the evening call, bit 9)
   const calls = new Map(); for (const [k, j] of R.visits || []) { const i = Math.floor(k / YEAR), id = R.ids[i]; (calls.get(id) || calls.set(id, new Map()).get(id)).set(k % YEAR, R.ids[j]); }
+  const moods = new Map(); R.A.forEach((a, i) => { if (a.mood) moods.set(R.ids[i], a.mood); });   // step 17 (D8)
   const booth = new Map(), box = new Map(); R.A.forEach((a, i) => { if (a.ring) booth.set(R.ids[i], { x: a.ring.at.x, z: a.ring.at.z }); if (a.post) box.set(R.ids[i], a.post.at); });
   const post = new Map(); for (const [d, js] of R.posted || []) post.set(d, js.map(j => R.ids[j]));
   // step 17 (D8): where each met ties, by day of the year
   const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
-  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, meets, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null
@@ -414,6 +419,8 @@ export const lettersOn = (T, day) => townRest(T).post.get(((day % YEAR) + YEAR) 
 export const radioIn = (T, hhId) => townRest(T).radios.has(hhId);   // step 16: a set stands in that home
 export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);   // step 16: they had the radio on this evening
 export const metOn = (T, id, day) => (bit(T, id, day, 1 << 15) ? townRest(T).meets.get(id)?.get(((day % YEAR) + YEAR) % YEAR) ?? null : null);   // step 17 (D8): the place (shop or ground) where they found ties that day
+// step 17 (D8): how they felt at the end of that day: { alone, broke, worn } each 0-1, or null for someone not kept
+export const moodOn = (T, id, day) => { const o = townRest(T).moods.get(id); if (!o) return null; const k = (((day % YEAR) + YEAR) % YEAR) * 3; return { alone: o[k] / 255, broke: o[k + 1] / 255, worn: o[k + 2] / 255 }; };
 export const umbrellaOf = (T, id) => townRest(T).umbrellas.has(id);   // step 17: they own an umbrella
 export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day
 export const paperOn = (T, id, day) => bit(T, id, day, 1 << 12);   // step 16: the morning paper came to their door

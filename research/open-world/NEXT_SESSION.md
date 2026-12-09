@@ -334,5 +334,6 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   call on by name, the umbrella out in the rain). Gate tests/talk.mjs (node): 1206 of 1206 answers match dayOf,
   468 of 468 who met friends say so, 420 of 420 calls name the friend. The walker stops and turns to face him for 6 s
   (pedestrians.js talk); a second wave in that time asks the way (talk.js wayOf: the place their day takes them, else
-  their nearest grocer; left / right / straight on from his facing, minutes by reach.js walkHours). Not yet: a reply
-  by mood, follow, shove; visible schedules; nothing seen in a browser yet (ask first).
+  their nearest grocer; left / right / straight on from his facing, minutes by reach.js walkHours). The reply carries how
+  they felt last night (together.js moodOn, kept per day: alone, short of money, worn out; said once past MOOD.says).
+  Not yet: follow, shove; visible schedules; nothing seen in a browser yet (ask first).
