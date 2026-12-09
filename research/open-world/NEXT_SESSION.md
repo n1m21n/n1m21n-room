@@ -129,3 +129,19 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   - Culture (belonging): the only path is the meeting ground (meet.js). After step 10, belonging is low enough that
     no ground pays for itself on econ-1 or the game seed. Temples and halls also serve faith, which is no want yet,
     so handing them over now would empty the town of them.
+- Step 11, decided by what the agents want (owner: "up to you - what do agents want"). Census econ-1, share of felt
+  cost: belonging 33%, larder 25%, warmth 13%, food 11%, money 10%, health 7%, rest 1%.
+  - Education: no daily agent goes to school (together.js has no school trip), so no agent needs a school. Schools
+    stay in the table; the stay-in-school choice is not built.
+  - Culture → belonging, the top want. Diagnosis (scratch bel.mjs, econ-1): 9 of 249 adults have no adult tie in
+    town and feel belonging at 1.0, about a quarter of the row. The rest have about 10 ties but share a shop with 0.8
+    of them (kin live in other wards), so trips meet few ties. Ties come only from kin, building neighbours and
+    coworkers (social/graph.js), and meeting never makes one.
+  - Tried: a tie's home as a place to go (visit; the host meets the visitor too; prior = the tie's weight, learned
+    by going). Agents chose it 0.12 times a person a week and belonging did not move (.1541 → .1609). Under L3 (plan
+    31: belonging relief is the share of all one's ties met) one tie in ten relieves a tenth. Reverted: no agent needs
+    it.
+  - What would move belonging is law-level: (a) friendship from repeated co-presence (Hall 2019: about 50 h together
+    for a casual friend, 90 h for a friend), or (b) satiation in L3 (Baumeister & Leary 1995: a few close bonds meet
+    the need). Both change plan 31's laws, and (a) also needs more co-presence than a 249-adult sample gives. Not done;
+    flagged for the owner.
