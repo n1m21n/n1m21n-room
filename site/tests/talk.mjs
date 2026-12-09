@@ -14,10 +14,10 @@ const { makeTown, isHere, nameOf } = await import('../src/social/town.js');
 const { gameOnPlan } = await import('../src/open/agents/game.js');
 const { dayOf } = await import('../src/social/day.js');
 const { townRest, metOn, callsOn } = await import('../src/open/agents/together.js');
-const { talkOf } = await import('../src/social/talk.js');
+const { talkOf, wayOf } = await import('../src/social/talk.js');
 
 const fails = [], main = fs.readFileSync(new URL('../src/open/main.js', import.meta.url), 'utf8');
-if (!/mv\?\.id === 'wave'[^\n]*talkNear\(\)/.test(main) || !/talkOf\(TOWN, TOWN\.people\[best\.pid\]/.test(main)) fails.push('main.js does not answer a wave with talkOf');
+if (!/mv\?\.id === 'wave'[^\n]*talkNear\(\)/.test(main) || !/talkOf\(TOWN, p, day/.test(main)) fails.push('main.js does not answer a wave with talkOf');
 const seed = 'n1m21n', world = toSeed(seed), P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }); P.booths = BOOTHS[world >>> 0] || [];
 const T = makeTown({ seed });
 if (!gameOnPlan(T, P, world)) { console.log('no households file'); process.exit(1); }
@@ -34,6 +34,9 @@ for (const p of T.people.filter(isHere).filter((_, i) => i % 7 === 0)) for (cons
 console.log(`answers: ${said} of ${asked} (${Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([a, n]) => `${a} ${n}`).join(', ')})`);
 console.log(`met friends that day and say so: ${fr} of ${frN}; called on a friend and name them: ${ca} of ${caN}`);
 for (const l of sample) console.log('  ' + l);
+const { homeOf } = await import('../src/open/agents/reach.js'); let ways = 0, wn = 0;
+for (const p of T.people.filter(isHere).filter((_, i) => i % 50 === 0)) { const h = homeOf(T, p); if (!h) continue; wn++; const w = wayOf(T, p, day, h.x, h.z, 0); if (w?.line) ways++; if (wn <= 4) console.log('  asked the way at their door: ' + w.line); }
+console.log(`ask the way: ${ways} of ${wn} answer`); if (ways < wn) fails.push('someone does not answer the way');
 if (frN && fr < frN) fails.push(`${frN - fr} met friends but do not say so`);
 if (caN && ca < caN) fails.push(`${caN - ca} called on a friend but do not name them`);
 console.log(fails.length ? `FAIL\n  ${fails.join('\n  ')}` : 'PASS');

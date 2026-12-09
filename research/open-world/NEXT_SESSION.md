@@ -332,5 +332,7 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
 - Step 17 D8 talk to anyone (24 M3 part): wave (key 6) near a town walker and they answer from their own day
   (social/talk.js talkOf: the act now or where they are off to, friends met or to meet and where, the friend they
   call on by name, the umbrella out in the rain). Gate tests/talk.mjs (node): 1206 of 1206 answers match dayOf,
-  468 of 468 who met friends say so, 420 of 420 calls name the friend. Not yet: a reply by mood, ask the way, follow,
-  shove, the walker turning to look; visible schedules; nothing seen in a browser yet (ask first).
+  468 of 468 who met friends say so, 420 of 420 calls name the friend. The walker stops and turns to face him for 6 s
+  (pedestrians.js talk); a second wave in that time asks the way (talk.js wayOf: the place their day takes them, else
+  their nearest grocer; left / right / straight on from his facing, minutes by reach.js walkHours). Not yet: a reply
+  by mood, follow, shove; visible schedules; nothing seen in a browser yet (ask first).

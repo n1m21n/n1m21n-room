@@ -50,7 +50,7 @@ import { roundsOn, walkerAt } from './agents/rounds.js';
 import { ridesUnderway, fleetOf } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
-import { talkOf } from '../social/talk.js';
+import { talkOf, wayOf } from '../social/talk.js';
 import { sample as clipAt, clipDur } from './clips.js';
 import { ik2, calibrateHands } from '../acts.js';
 import { findTraverse } from './traverse.js';
@@ -825,17 +825,21 @@ function onKey(code) {
   if (code === 'Space' && !ride && H.onGround && !H.swim && !H.crawl && !H.trav && !H.sit) { if (!startTrav()) { H.vy = 4.6; H.onGround = false; H.move = null; audio.fx('jump'); } }
   const mv = MOVES.find(m => 'Digit' + m.key === code);
   if (mv && !ride) { H.move = H.move === mv.id ? null : mv.id; H.moveT = 0; H.crawl = mv.id === 'crawl' ? !H.crawl : false; if (mv.id === 'crawl') H.move = null; }
-  if (mv?.id === 'wave' && H.move === 'wave' && !inside) talkNear();
+  if (mv?.id === 'wave' && !ride && !inside) { talkNear(); if (talking?.hold > 0) H.move = 'wave'; }
 }
 // step 17 (D8, 24 M3): wave at the town person nearest him and they answer from their own day (social/talk.js)
-const TALK = { reach: 3 };
+const TALK = { reach: 3, hold: 6 };   // they stop for `hold` seconds; wave again in that time to ask the way
+let talking = null;
 const _talkP = new THREE.Vector3();
 function talkNear() {
-  let best = null, bd = TALK.reach;
+  let best = null, bc = null, bd = TALK.reach;
   for (const c of chunks.values()) for (const n of c.people?.people || []) { if (n.pid == null || !n.p?.g) continue;
-    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; } }
-  const r = best && talkOf(TOWN, TOWN.people[best.pid], day % 365, hour);
-  if (r) say(r.line);
+    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; bc = c; } }
+  if (!best) return;
+  const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
+  const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, H.pos.z, H.yaw) : talkOf(TOWN, p, day % 365, hour);
+  if (!r) return;
+  bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best; say(r.line);
 }
 function say(t) { ui.toast(t); }
 

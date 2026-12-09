@@ -130,6 +130,16 @@ export function spawnPeople(st, base, opts = {}) {
       const pos = n.p.g.position; (n.L ??= new THREE.Vector3()).copy(pos); n.Lry = n.p.g.rotation.y;
       const m = mapPt(sh, pos.x, pos.z); pos.set(m.x, Y + m.y, m.z); n.p.g.rotation.y += m.ry;
     }
+    for (const n of P) if (n.hold > 0 && (n.hold -= dt) > 0 && n.face) turnTo(n, dt);   // step 17: face him while they talk (on the ground's frame)
+  }
+  // step 17 (D8): someone he spoke to stops, turns to him and answers; they walk on after `secs`. (wx, wz) is where he
+  // stands in the world; the turn is read in the street's own frame each frame (after the ground mapping)
+  const _w = new THREE.Vector3();
+  function talk(n, secs, wx, wz) { if (!n || n.kind !== 'walk' || n.state !== 'walk') return false; n.hold = secs; n.faceRy = null; n.face = { x: wx, z: wz }; return true; }
+  function turnTo(n, dt) {
+    const pos = n.p.g.position; _w.set(n.face.x, 0, n.face.z); g.worldToLocal(_w);
+    const want = Math.atan2(_w.x - pos.x, _w.z - pos.z), now = n.faceRy ?? n.p.g.rotation.y, d = Math.atan2(Math.sin(want - now), Math.cos(want - now));
+    n.p.g.rotation.y = n.faceRy = now + d * Math.min(1, dt * 6);   // its own turn, kept across frames (step() resets the walk's)
   }
   // Plan 10 A4: people the camera can't see (lod 2, set by the open world) keep walking but strike no poses; far ones
   // (lod 1, past 18 m) pose every other frame. Poses are set from absolute phases, so a skipped frame just holds the last
@@ -248,7 +258,8 @@ export function spawnPeople(st, base, opts = {}) {
       const hero = ctx.hero;                                               // plan 25 C2: walkers see him and step round him
       if (hero && (hero.x - pos.x) * n.dir > -0.4 && Math.abs(hero.x - pos.x) < 2.4 && Math.abs(hero.z - pos.z) < 0.75) want += (pos.z >= hero.z ? 1 : -1) * 0.8;
       if (n.slipT > 0) n.slipT -= dt; else n.off += (want - n.off) * Math.min(1, dt * 2);   // mid-sidestep round a thing: hold the line
-      let v = n.speed;                                                    // plan 10 C3: caught up with someone slower: fall in behind
+      let v = n.hold > 0 ? 0 : n.speed;                                   // step 17: stopped to talk to him (talk())
+      // plan 10 C3: caught up with someone slower: fall in behind
       for (const o of W) if (o !== n && o.state === 'walk' && o.dir === n.dir && o.side === n.side) { const d = (o.p.g.position.x - pos.x) * n.dir; if (d > 0 && d < 1.1 && Math.abs(o.p.g.position.z - pos.z) < 0.5) v = Math.min(v, o.speed * (d < 0.6 ? 0.5 : 0.95)); }
       const px = pos.x, pz = pos.z; pos.x += n.dir * v * dt;
       const zc = n.side * (n.z0 + (n.z1 - n.z0) * n.lane) + n.off, lo = st.road < 6 ? 0.4 : n.z0;
@@ -305,5 +316,5 @@ export function spawnPeople(st, base, opts = {}) {
   update(0);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, onRoad, grow, bump, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
+  return { group: g, people: P, update, add, onRoad, grow, bump, talk, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
 }
