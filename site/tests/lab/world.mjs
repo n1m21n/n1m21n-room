@@ -10,7 +10,7 @@ import { bake } from '../../src/world/parts.js';
 import { buildVehicle, planVehicle } from '../../src/world/kits/vehicles.js';
 import { makeTown } from '../../src/social/town.js';
 import { dayOf } from '../../src/social/day.js';
-import { ridesUnderway } from '../../src/social/travel.js';
+import { ridesUnderway, fleetOf } from '../../src/social/travel.js';
 
 export const SPAWN = [26, -924];
 let W = null;
@@ -18,7 +18,7 @@ let W = null;
 export function town(seed = 'n1m21n') {
   if (W && W.seed === seed) return W;
   const world = toSeed(seed), TN = makeTown({ seed });   // the town's households, whose own vehicles drive the roads (made as main.js makes TOWN: before the town world is set)
-  const T = makeTownWorld(world, { PX: C.PX, PZ: C.PZ, beachZ0: C.BEACH_Z0, farMat: C.farMat, lotState: () => ({ open: true, busy: 0.5 }) });
+  const T = makeTownWorld(world, { PX: C.PX, PZ: C.PZ, beachZ0: C.BEACH_Z0, farMat: C.farMat, lotState: () => ({ open: true, busy: 0.5 }), standingNow: () => fleetOf(TN) });
   C.setTownWorld(T);
   W = { seed, world, T, C, town: TN };
   return W;

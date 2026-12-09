@@ -45,7 +45,7 @@ import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
 import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf } from '../social/day.js';
-import { ridesUnderway } from '../social/travel.js';
+import { ridesUnderway, fleetOf } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { sample as clipAt, clipDur } from './clips.js';
@@ -91,8 +91,10 @@ if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: na
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f) }) : null;
+  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow() }) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
+// step 14b: the town's own vehicles (a kerb or a lot holds only those)
+function parkedNow() { return fleetOf(TOWN); }
 function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365, hour), { seed: Q.get('seed') || 'n1m21n' }); } catch (e) { return { open: true, busy: 0.5 }; } }
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today.
 // Made before the spiral town world is set (step 14b): its home map is read from the street chunks, as found.mjs and

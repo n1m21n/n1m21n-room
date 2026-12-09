@@ -6,13 +6,14 @@
 //   day      a rider's way to work is a leg of their day, on their own vehicle, as long as the ride takes
 //   hours    vehicles are out at the commute hours and none at 3 am
 //   road     every vehicle the game's traffic spawns is a kind the town's households own (lab world, two hours)
+//   parked   every vehicle at a kerb or in a pay-and-park lot is a kind the households own (cells round the lab junctions)
 //   report   ways to work and household ownership next to NHTS 2025 (urban) and HCES 2023-24: a check, not a target
 //   node tests/vehicles.mjs [seed]      exit 1 on any failure
 import { makeTown, alive } from '../src/social/town.js';
 import { dayOf } from '../src/social/day.js';
 import { ridesUnderway, jobKm, commuteOf } from '../src/social/travel.js';
 import { MODES } from '../src/social/kit.js';
-import { traffic, roadSpots } from './lab/world.mjs';
+import { traffic, roadSpots, town } from './lab/world.mjs';
 
 const seed = process.argv[2] || 'n1m21n';
 let pass = 0, fail = 0;
@@ -45,6 +46,13 @@ for (const at of roadSpots(2)) for (const hour of [8.5, 11]) {
 }
 const kinds = Object.keys(seen);
 ok(kinds.length > 0 && kinds.every(k => models.has(k)), `road: spawned ${JSON.stringify(seen)}; owned ${[...models].join(', ')}`);
+
+// parked
+const TW = town(seed).T, still = {};
+for (const [x, z] of roadSpots(4)) for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++)
+  for (const o of TW.parked(TW.ci(x) + di, TW.cj(z) + dj)) still[o.plan.kind] = (still[o.plan.kind] || 0) + 1;
+const sk = Object.keys(still);
+ok(sk.length > 0 && sk.every(k => models.has(k)), `parked: ${JSON.stringify(still)}`);
 
 // report
 const share = {}; for (const p of ws) share[p.mode] = (share[p.mode] || 0) + 1 / ws.length;

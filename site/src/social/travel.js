@@ -94,3 +94,11 @@ export function ridesUnderway(T, day, hour, dayOf) {
   const out = { now: [...now].map(([v, w]) => ({ v, w })), stock };
   T._rides.set(k, out); return out;
 }
+
+// every vehicle the town's households own now, [{ v, w: 1 }]: what a kerb or a lot can hold (no clock: the parked
+// cars are planned inside the people's own day, so who is out this hour cannot be asked from there)
+export function fleetOf(T) {
+  if (T._fleet?.year === T.year) return T._fleet.list;
+  const list = [...T.hh.values()].flatMap(h => (h.fleet || []).map(v => ({ v, w: 1 })));
+  T._fleet = { year: T.year, list }; return list;
+}

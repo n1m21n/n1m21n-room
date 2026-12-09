@@ -239,3 +239,9 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
     two-wheelers, each 0.4 PCU (Indo-HCM 2017), but they still queue single file one per lane slot. Real two-wheelers
     stand two or three abreast at the line and filter up. Next for vehicles: two-wheelers share a lane's width
     (space.js claims by body width, not by lane), not a lower bar.
+  - Parked vehicles too: a kerb bay or a pay-and-park lot holds only kinds the households own (towngen
+    `standingNow`, main.js passes social/travel.js fleetOf(TOWN)), weighed by how many the town owns; with no car in
+    town the car bays and lots stand empty. Not by hour: the parked cars are planned inside the people's own day
+    (reach.js plans chunks), so asking who is out now from there loops. How many stand at a kerb is still dice
+    (backlog towngen.js#parked). tests/vehicles.mjs 7/7 (the new check: every parked kind in the cells round the
+    lab junctions is owned).

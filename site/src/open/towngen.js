@@ -179,7 +179,8 @@ const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', 
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
-export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
+// standingNow() (step 14b): the town's own vehicles, [{ v: { mode, model }, w }] (social/travel.js fleetOf); a kerb or lot holds only those. Unset (tests of the bare plan): the old dice
+export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null }) {
   const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }), dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
   const idx = new Map(), slot = (i, j) => { const k = key(i, j); let e = idx.get(k); if (!e) idx.set(k, e = { roads: new Set(), lots: [], fac: [], water: new Set() }); return e; };
@@ -743,6 +744,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
   // Cars only on the wide roads (14 m and up), where the moving lanes keep clear of the kerb strip
   function parked(i, j) {
     const e = idx.get(key(i, j)), out = []; if (!e) return out;
+    // the town's own vehicles, as [[model, weight]] for a car bay or a kerb strip; null: the old dice
+    const P = standingNow(), standing = car => P && Object.entries(P.reduce((m, o) => { if ((o.v.mode === 'car') === car) m[o.v.model] = (m[o.v.model] || 0) + o.w; return m; }, {}));
     for (const k of e.roads) {
       const R = roads[k]; if (R.kind === 'alley') continue;
       const near = [...e.roads].filter(q => q !== k).map(q => roads[q]);
@@ -758,8 +761,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
           for (const side of [1, -1]) {
             const r = rng(childSeed(world, `park${k},${Math.round(s)},${side}`)); if (!r.chance(R.w >= 14 ? 0.4 : 0.22)) continue;
             const car = R.w >= 14 && r.chance(0.5), d = car ? parkedCar(R) : R.w / 2 + 0.75, x = mx - tz * side * d, z = mz + tx * side * d;
+            const mine = standing(car); if (mine && !mine.length) continue;  // nobody in town owns one to leave here
             if (near.some(q => lineD(x, z, q.pts) < q.w / 2 + 5) || water.some(Wt => lineD(x, z, Wt.pts) < Wt.w / 2 + BANK + 2)) continue;   // clear of junctions and bridges
-            const v = planVehicle(childSeed(world, `pv${k},${Math.round(s)},${side}`), { kind: car ? r.pick(CAR_KINDS) : r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) });   // a car bay holds a car (an unnamed kind could be a bike, left in the kerb strip)
+            const v = planVehicle(childSeed(world, `pv${k},${Math.round(s)},${side}`), { kind: mine ? r.weighted(mine) : car ? r.pick(CAR_KINDS) : r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) });   // a car bay holds a car (an unnamed kind could be a bike, left in the kerb strip)
             const head = side < 0 ? Math.atan2(tx, tz) : Math.atan2(-tx, -tz);
             if (!car) {                                                     // a two-wheeler's four corners stay out of every lane
               const ry = head + side * 0.5, len = v.kind === 'bicycle' ? 1.75 : 1.9, fx = Math.sin(ry), fz = Math.cos(ry);
@@ -777,8 +781,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (const f of e.fac) {
       const L = f.name === 'parking' && own(f, i, j) ? lotOf(f) : null; if (!L) continue;
       const st = lotState ? lotState(L.whole) : { open: true, busy: 0.5 };
-      takenBays(L, Math.round(fillOf(st) * planLot(L).bays.length)).forEach((b, n) => { const [x, z] = toWorld(L, b.x, b.z);
-        out.push({ id: `lot${L.id}:${n}`, plan: planVehicle(childSeed(world, `lot${L.id}:${n}`), {}), x, z, ry: b.ry - L.a, y: 0, lot: L.lot }); });
+      const mine = standing(true); if (mine && !mine.length) continue;    // no one owns a car: the lot stands empty
+      takenBays(L, Math.round(fillOf(st) * planLot(L).bays.length)).forEach((b, n) => { const [x, z] = toWorld(L, b.x, b.z), vs = childSeed(world, `lot${L.id}:${n}`);
+        out.push({ id: `lot${L.id}:${n}`, plan: planVehicle(vs, mine ? { kind: rng(childSeed(vs, 'kind')).weighted(mine) } : {}), x, z, ry: b.ry - L.a, y: 0, lot: L.lot }); });
     }
     return out;
   }

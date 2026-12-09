@@ -155,7 +155,7 @@ export const ALLOW = {
   'world/roadspec.js#DENSITY': B('getting places: which roads the trips take (the split by road kind), felt as delay and stress', 'routes.js trip legs + mind_lite stress', 3),
   'world/roadspec.js': S('lines and surfaces (IRC:35 markings)'),
   'open/main.js#makeTraffic': B('getting places: how many vehicles a grid street carries comes from the trips under way (the vehicles are already households\' own, social/travel.js)', 'day.js trips', 4),
-  'open/towngen.js#parked': B('parked cars are the cars of people at home or visiting', 'occupancy from agents', 5),
+  'open/towngen.js#parked': B('parked cars are the cars of people at home or visiting: which kinds now come from the households\' own fleets (step 14b); how many stand at a kerb is still dice', 'occupancy from agents', 5),
   'open/citygen.js#parkVehicles': B('parked cars are the cars of people at home or visiting', 'occupancy from agents', 5),
   'open/citygen.js#plotBuilding': B('shelter: a plot holds what its owner could afford and needed', 'town.js choices + econ', '4b'),
   'open/citygen.js#planChunk': S('chunk age by distance'), 'open/citygen.js#farMat': S('far window colours'), 'open/citygen.js': S('city layout geometry'),
