@@ -60,3 +60,13 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   Render build-cache/review/plan32/game-grocer-noon.png. The vite build passes. founded-visits, founded-inside and
   founded-built pass. Limits: the street walkers in the spiral town are not yet drawn from these days (only the people
   inside places are); 205 of 211 keepers are founders, because the sampled town has 23 sellers for 197 shops.
+- Step 7 (parks, 33 B): done. Grounds had relief 0 because nobody went: each agent picked a ground alone, so no
+  one met (a coordination failure). Fix by law L7 (a shared cue): the full moon (laws.js FULL_MOON) is the day
+  everyone knows. together.js gives each ground a per-moon-day expectation `metM`; on the full moon it starts at
+  the share of an agent's tie weight whose people know that ground, and it is learned per moon day (L4). 'ward
+  park' joins AGENT_KINDS, so the table no longer builds parks: the agents found them. Census belonging (MEET=0 →
+  with grounds): econ-1 .2506→.1884 (22 grounds), econ-2 .2352→.1663 (7), econ-3 .2633→.1847 (7), econ-4
+  .0983→.1163 (18, rises), econ-5 .1489→.1397 (4); it falls on 4 of 5 seeds. found.mjs regenerated: the game seed
+  keeps 10 grounds. Map: tests/lab/tools/grounds-map.mjs → build-cache/review/plan32/grounds-n1m21n.png.
+  game-on-plan, founded-built and the vite build pass. Limits: park occupancy in the game still comes from the
+  table rows in occupancy.js; dayOf does not show ground visits yet; econ-4 rises (more grounds, thinner meetings).

@@ -45,3 +45,5 @@ export function learn(tables, idx, obs, rate) {
 export const MOON = { synodic: 29.530589, newMoonDay: 12423.76 };
 export const moonDay = day => Math.floor((((day - MOON.newMoonDay) % MOON.synodic) + MOON.synodic) % MOON.synodic);
 export const MOON_DAYS = Math.ceil(MOON.synodic);
+// the full moon: half a synodic month after the new moon (the night everyone can see is lit)
+export const FULL_MOON = Math.round(MOON.synodic / 2);

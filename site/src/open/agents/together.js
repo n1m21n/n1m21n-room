@@ -12,7 +12,7 @@ import { isHere, householdOf } from '../../social/town.js';
 import { DAY } from '../../social/day.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { rngFor } from '../../sim/rng.js';
-import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS } from './laws.js';
+import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS, FULL_MOON } from './laws.js';
 import { YEAR, Y0 } from '../../world/events.js';
 import { LIVING, LOAN } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
@@ -104,12 +104,21 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // there). A meeting place is wherever people end up converging
   // the agents' open grounds count too: one is the nearest ground to a person's home or to a tie's (no shopping there)
   if (plan) for (const a of A) a.gd = nearestPlace(T, MEET.use, homeOf(T, a.p));
+  if (plan) for (const a of A) a.knows = new Set([a.gd, ...a.link.map(([j]) => A[j].gd)].filter(Boolean));   // the grounds near them or a tie
   if (plan) for (const a of A) {
     const home = homeOf(T, a.p), sum = a.link.reduce((s, [, w]) => s + w, 0) || 1, at = new Map();
     for (const sq of [a.sq, a.gd, ...a.link.flatMap(([j]) => [A[j].sq, A[j].gd])]) if (sq && !at.has(sq)) { const t = walkHours(home, sq); if (t != null) at.set(sq, { sq, trip: 2 * t, met: 0, shop: sq.use !== MEET.use }); }
     // the prior: a tie might be at either place it uses (its shop, its ground), so each counts the tie's weight there;
     // what they actually find there is learned by going
     for (const [j, w] of a.link) for (const q of new Set([A[j].sq, A[j].gd])) { const c = at.get(q); if (c) c.met += w / sum; }
+    // a ground has no errand to bring people at the same time, so nobody goes unless they expect their ties to go too
+    // (L7). The full moon is a cue everyone sees and knows their ties see: on that day each expects every tie who knows
+    // the ground (it is a ground near their home or near a tie's) to come; on other days, the prior above. What they find
+    // on each day of the moon is then learned by going (L6), so the cue stands only if people keep turning up
+    for (const c of at.values()) if (!c.shop) {
+      c.metM = new Float32Array(MOON_DAYS).fill(c.met);
+      c.metM[FULL_MOON] = a.link.reduce((s, [j, w]) => s + (A[j].knows.has(c.sq) ? w : 0), 0) / sum;
+    }
     a.cands = [...at.values()]; a.pick = at.get(a.sq) || a.cands[0] || null; a.seenMean = 0.5;
     if (a.house && a.pick) a.house.trip = a.pick.trip;
   }
@@ -128,7 +137,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // what going to the square is worth today, before the trip: friends met + food brought home
   // on the plan, what share of their ties they expect at a place today: what they found there before, scaled by how
   // today's sky cue compares with their usual day
-  const metAt = (a, at, c) => (plan ? (c ? clamp(c.met * clamp(predict(a.seen, at)) / Math.max(0.05, a.seenMean)) : 0) : clamp(predict(a.seen, at)));
+  const metAt = (a, at, c) => (plan ? (c ? clamp((c.metM ? c.metM[at[0]] : c.met) * clamp(predict(a.seen, at)) / Math.max(0.05, a.seenMean)) : 0) : clamp(predict(a.seen, at)));
   const outing = (a, at, c = a.pick) => {
     const b = a.belong + 1 / BELONG.daysToLonely;
     let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - metAt(a, at, c)));
@@ -195,7 +204,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         if (go[i] === 1) for (const [j, w] of a.link) { all += w; got += w * (go[j] === 1 && (plan ? A[j].pick?.sq === a.pick?.sq : A[j].sq === a.sq)); }
         else for (const [j, w] of a.link) { if (A[j].spot !== a.spot) continue; all += w; got += w * (go[j] === 2); }
         const met = all ? got / all : 0, sum = a.link.reduce((s, [, w]) => s + w, 0), metAll = sum ? (met * all) / sum : 0;
-        if (go[i] === 1 && plan && a.pick) { a.pick.met += a.rate * (met - a.pick.met); a.seenMean += a.rate * (met - a.seenMean); }
+        if (go[i] === 1 && plan && a.pick) { a.pick.met += a.rate * (met - a.pick.met); a.seenMean += a.rate * (met - a.seenMean); if (a.pick.metM) a.pick.metM[at[0]] += a.rate * (met - a.pick.metM[at[0]]); }
         if (go[i] === 1 && plan && a.pick && !a.pick.shop && d >= days - YEAR) (a.gu ||= new Map()).set(a.pick.sq, (a.gu.get(a.pick.sq) || 0) + 1);   // plan 32 step 4: which ground, how often (meet.js credits it)
         if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house && (!plan || a.pick?.shop)) learn(a.F, at, fill, a.rate); }
         else { learn(a.near, at, metAll, a.rate); a.near_++; }

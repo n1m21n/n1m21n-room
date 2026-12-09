@@ -134,7 +134,7 @@ export const FACILITIES = [
 // only where the agents founded it in the run (open/agents/found.js), passed back in as opts.founded [{ use, lot }]
 export const AGENT_GROUPS = new Set(['health']);
 // single kinds handed over before the rest of their group: the places that sell food to households
-export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market']);   // 'ward park' joins when the agents found grounds on the game's seed (33 B)
+export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market', 'ward park']);   // 'ward park': the agents found grounds on the game's seed (33 B, full-moon cue)
 export const agentsHold = name => AGENT_KINDS.has(name) || AGENT_GROUPS.has(FACILITIES.find(f => f.name === name)?.group);
 const TABLE = FACILITIES.filter(f => !agentsHold(f.name));
 

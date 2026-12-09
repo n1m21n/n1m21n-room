@@ -50,6 +50,7 @@ export const ALLOW = {
   // ---- plan 31 agent laws (open/agents)
   'open/agents/laws.js#BODY': C('Pencavel 2015 (Economic Journal): output stops rising past ~50 h/week; recovered over 7 nights', { check: true }),
   'open/agents/laws.js#MOON': P('mean synodic month 29.530589 d; new moon 2000-01-06 18:14 UTC'),
+  'open/agents/laws.js#FULL_MOON': P('full moon falls half a synodic month after new moon (the shared cue of law L7)'),
   'open/agents/together.js#BELONG': C('loneliness after two weeks without close ties outside the home', { check: true }),
   'open/agents/together.js#STALL': C('a vegetable or grocery stall sells some tens of kg of food a day (street-vendor surveys put a cart at ~40-80 kg); to check against a cited survey', { check: true }),
   'open/agents/found.js#KINDS': C('what a place the agents can found is: a clinic is run by one doctor (OCCUPATIONS pay) on one rented lot (SITE_RENT), and relieves health through the services model; a single-doctor practice is the common form of a small clinic, to source', { check: true }),
