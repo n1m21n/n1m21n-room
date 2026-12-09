@@ -3,6 +3,35 @@
 The owner asked: are we going the right way? This file answers that and holds the direction so later sessions
 keep it. It sits above 31 (agent theory), 32 (agents hold the city), 33 (the whole plan) and 17 (the pillars).
 
+## 0 · The owner's correction (2026-12-09, read this first)
+
+> "The direction we have to work on is a hyper connected set of systems, all of them to each other, and we make
+> sure each system is of high quality and everything we build crosses high scores in 17 pillars."
+
+This replaces "no leaves" as the goal. The aim is the **full network**:
+
+1. **Every system links to every other, both ways.** There are 15 systems (the complexity map's list; the room
+   studio is left out). That makes 210 directed links. Each link is a **named channel**: what flows, in sim terms.
+   Some examples:
+   - weather → body: wet clothes chill
+   - media → markets: an advert moves footfall
+   - tax → municipal: the clinic's budget
+
+   An import alone does not count. The map's import count is only a proxy until each channel is written down.
+   A pair with no honest channel gets one line saying why, and it stays on the list as a question, not a pass.
+2. **Each system is high quality on its own.** Every system gets a **system card** scored on the 17 pillars
+   (17-quality-pillars.md), and it is held to the same strict rule: every pillar ≥ 2 and an average ≥ 2.5. A pillar
+   that does not apply to a system says why. Systems are scored the same way buildings are.
+3. **Everything we build passes the 17 pillars.** That covers each block, each channel and each thing. No new link
+   is done until the thing it touches still passes.
+
+**How it is measured:** `complexity-map/build.mjs` counts the links present out of 210 and lists every missing pair.
+It reads the system cards' scores from `complexity-map/pillars.json`. The map page shows both. Rerun it after
+every block. The two numbers that must climb are **link coverage** and **systems passing the pillars**.
+
+**Order:** take the system with the most missing links that has a card scoring ≥ 2. Write its missing channels
+in the census order (what the agents want first). The nine priority links in sections 1 and 8 go first.
+
 ## 1 · The short answer
 
 Yes, it is the right direction. It already matches the laws in 31 and the gate in 17. Four things are off, and

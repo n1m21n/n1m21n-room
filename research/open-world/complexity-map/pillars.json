@@ -1,0 +1,78 @@
+{
+ "_note": "System cards on the 17 pillars (17-quality-pillars.md). scores: 17 entries, 0-3, or \"n/a\" with a reason in notes, or null = not scored. card: path of the card. Never round up.",
+ "physics": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "nature": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "body": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "animals": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "mind": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "shared": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "society": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "markets": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "money": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "politics": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "municipal": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "media": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "space": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "buildings": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ },
+ "play": {
+  "card": null,
+  "scores": [null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null,null],
+  "notes": ""
+ }
+}

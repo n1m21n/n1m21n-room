@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Town Complexity Map</title>
-<meta name="claude:search" content="An interactive map of a simulated town's code, sorted into systems from physics and the body up through mind, society, markets, politics, media, buildings and play. Tap a system to see what it reads, what reads it, its files and the links still missing. Also a web of every file, a matrix of links, and a list of gaps. Like a control-room schematic or a dependency graph.">
+<meta name="claude:search" content="An interactive map of how fully a simulated town's systems are linked to each other and how each scores on seventeen quality pillars. The code is sorted into systems from physics and the body up through mind, society, markets, politics, media, buildings and play. Tap a system to see what it reads, what reads it, its files and the links still missing. Also a web of every file, a matrix of links, and a list of gaps. Like a control-room schematic or a dependency graph.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -83,6 +83,11 @@ tbody th{text-align:left}
 thead th{writing-mode:vertical-rl;transform:rotate(180deg);text-align:left;height:150px}
 td.w{outline:2px dashed var(--red);outline-offset:-3px}
 .gaps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:18px}
+.bar{height:8px;background:var(--soft);border-radius:4px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink)}
+.pil{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:2px;margin-top:10px}
+.pil span{text-align:center;font-size:12px;padding:5px 0;background:var(--soft);border-radius:3px;font-variant-numeric:tabular-nums}
+.pil span.lo{color:var(--red)}
+td.m{background:color-mix(in srgb,var(--red) 12%,transparent)}
 .foot{font-size:13px;color:var(--mute);padding:14px max(4vw,16px) 28px}
 @media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}.fig{min-height:560px}}
 @media(max-width:600px){.top{grid-template-columns:minmax(0,1fr)}.fig{min-height:640px}thead th{height:110px}}
@@ -93,7 +98,7 @@ td.w{outline:2px dashed var(--red);outline-offset:-3px}
 <header class="band top">
   <div>
     <h1 id="finding">How the town's systems connect</h1>
-    <p class="lede">Every code file sorted into a system, from Physics at the base to Play at the top. A line means one system's code reads another's. Red dashes are links the direction needs that do not exist yet. Tap a system.</p>
+    <p class="lede">The goal: every system linked to every other, both ways, and every system passing the 17 pillars. Each of the 251 code files is sorted into a system, from Physics at the bottom to Play at the top. A line means one system's code reads another's. Red dashes are missing links. Tap a system to see all of its own.</p>
   </div>
   <div class="figs" id="figs"></div>
 </header>
@@ -115,7 +120,7 @@ td.w{outline:2px dashed var(--red);outline-offset:-3px}
 </section>
 <section class="view" id="v-matrix" hidden>
   <h2>Who reads whom</h2>
-  <p class="lede">Row reads column. The number is how many imports cross. Dashed red cells are links the direction needs and does not have.</p>
+  <p class="lede">Row reads column. The number is how many imports cross. Every empty cell is a missing link (tinted red). Dashed cells are the priority links. The goal is a full table.</p>
   <div class="scroll" id="mx"></div>
 </section>
 <section class="view" id="v-gaps" hidden>
@@ -135,10 +140,18 @@ const inE = id => D.edges.filter(e => e.b === id), outE = id => D.edges.filter(e
 const simReaders = id => inE(id).filter(e => SIM.has(e.a));
 const leaves = D.systems.filter(s => SIM.has(s.id) || s.id === 'physics').filter(s => !simReaders(s.id).length);
 const missing = D.wanted.filter(w => !w.have);
+const CORE = D.systems.filter(s => s.id !== 'room');
+const HAVE = new Set(D.edges.map(e => e.a + '>' + e.b));
+const PAIRS = CORE.flatMap(a => CORE.filter(b => b !== a).map(b => ({ a: a.id, b: b.id, have: HAVE.has(a.id + '>' + b.id), why: (D.wanted.find(w => w.a === a.id && w.b === b.id) || {}).why || '' })));
+const nHave = PAIRS.filter(p => p.have).length, OTHERS = CORE.length - 1;
+const PIL = id => { const r = (D.pillars || {})[id] || {}, all = r.scores || [], sc = all.filter(x => typeof x === 'number'), avg = sc.length ? sc.reduce((a, b) => a + b, 0) / sc.length : null;
+  return { card: r.card, all, n: sc.length, avg, pass: sc.length > 0 && Math.min(...sc) >= 2 && avg >= 2.5 }; };
+const passing = CORE.filter(s => PIL(s.id).pass).length;
+const deg = id => ({ out: PAIRS.filter(p => p.a === id && p.have).length, inn: PAIRS.filter(p => p.b === id && p.have).length });
 const orphans = D.files.filter(f => f.u === 0 && f.s !== 'room' && !/main\.js$|\.gen\.js$|index\.js$/.test(f.f));
 
-$('#finding').textContent = `${missing.length} of ${D.wanted.length} links the town needs are missing, and ${leaves.length} systems feed nothing in the sim`;
-$('#figs').innerHTML = [[D.files.length, 'code files'], [D.systems.length, 'systems'], [D.edges.length, 'links between systems'], [missing.length, 'wanted links missing', 1], [leaves.length, 'systems no sim reads', 1]]
+$('#finding').textContent = `${nHave} of ${PAIRS.length} links between systems exist, and ${passing} of ${CORE.length} systems pass the 17 pillars`;
+$('#figs').innerHTML = [[Math.round(100 * nHave / PAIRS.length) + '%', 'of the full network'], [PAIRS.length - nHave, 'links missing', 1], [`${passing}/${CORE.length}`, 'systems pass 17 pillars', 1], [missing.length, 'priority links missing', 1], [leaves.length, 'systems no sim reads', 1]]
   .map(([n, t, a]) => `<div><b class="${a ? 'alarm' : ''}">${n}</b><span>${t}</span></div>`).join('');
 $('#foot').textContent = `Built ${D.date} from commit ${D.commit} by research/open-world/complexity-map/build.mjs. Lines are imports between files, a first proxy for the real loops. Direction: research/open-world/34-direction.md.`;
 
@@ -171,12 +184,12 @@ function drawMap() {
     const c = !sel ? '' : e.a === sel ? 'out' : e.b === sel ? 'in' : 'dim';
     h += `<path class="edge ${c}" d="${curve(p, q)}" stroke-width="${(1 + Math.log2(e.n) * 0.9).toFixed(1)}" marker-end="url(#ar)" data-e="${e.a}>${e.b}"/>`;
     if (sel && c !== 'dim') lbl.push([(p.x + q.x) / 2, (p.y + q.y) / 2, e.n]); }
-  for (const w of D.wanted) if (!w.have) { const p = P.get(w.a), q = P.get(w.b);
-    h += `<path class="edge want${sel && w.a !== sel && w.b !== sel ? ' dim' : ''}" d="${curve(p, q)}" stroke-width="2" marker-end="url(#ar)"/>`; }
+  for (const w of sel ? PAIRS.filter(p => !p.have && (p.a === sel || p.b === sel)) : missing) { const p = P.get(w.a), q = P.get(w.b);
+    h += `<path class="edge want" d="${curve(p, q)}" stroke-width="${w.why ? 2.4 : 1.2}" marker-end="url(#ar)"/>`; }
   for (const s of D.systems) { const p = P.get(s.id), c = sel === s.id ? 'on' : on && !on.has(s.id) ? 'dim' : '';
     const name = small && s.name.length > 12 ? s.name.split(' ')[0] : s.name;
     h += `<g class="node ${c}" data-id="${s.id}" tabindex="0" role="button" aria-label="${esc(s.name)}"><rect x="${p.x - p.w / 2}" y="${p.y - p.h / 2}" width="${p.w}" height="${p.h}" rx="8" style="stroke:${col(s.id)};stroke-width:${leaves.includes(s) ? 1.2 : 2}"/>`
-      + `<text class="lab" x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-weight="600">${esc(name)}</text></g>`; }
+      + (s.id === 'room' || p.h < 34 ? `<text class="lab" x="${p.x}" y="${p.y + 4}" text-anchor="middle" font-weight="600">${esc(name)}</text>` : `<text class="lab" x="${p.x}" y="${p.y - 2}" text-anchor="middle" font-weight="600">${esc(name)}</text><text class="lab" x="${p.x}" y="${p.y + 12}" text-anchor="middle" style="font-size:11px;fill:var(--mute)">${deg(s.id).out + deg(s.id).inn}/${OTHERS * 2} links · ${PIL(s.id).n ? PIL(s.id).avg.toFixed(1) : 'no card'}</text>`) + `</g>`; }
   for (const [x, y, n] of lbl) h += `<text class="lab" x="${x}" y="${y + 4}" text-anchor="middle">${n}</text>`;
   svg.innerHTML = h;
 }
@@ -188,20 +201,23 @@ function rowsOf(list, f) { return `<ul class="rows">${list.length ? list.map(f).
 function side() {
   const el = $('#side');
   if (!sel) {
-    el.innerHTML = `<div class="card"><h3>Pick a system</h3><p>Tap a box on the map, or one of these.</p>${rowsOf(D.systems.slice().sort((a, b) => b.files - a.files), s => `<li><button data-p="${s.id}">${esc(s.name)}</button><span class="n">${s.files} files</span></li>`)}</div>
-      <div class="card"><h3 class="miss">Missing links</h3>${rowsOf(missing, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}</span><span></span></li>`)}</div>`;
+    el.innerHTML = `<div class="card"><h3>Pick a system</h3><p>Tap a box on the map, or one of these.</p><p>Links: present of the ${OTHERS * 2} each system needs (in and out). Pillars: the system card's average.</p>${rowsOf(CORE.slice().sort((a, b) => (deg(a.id).out + deg(a.id).inn) - (deg(b.id).out + deg(b.id).inn)), s => `<li><button data-p="${s.id}">${esc(s.name)}</button><span class="n">${deg(s.id).out + deg(s.id).inn}/${OTHERS * 2} · ${PIL(s.id).n ? PIL(s.id).avg.toFixed(1) : 'no card'}</span></li>`)}</div>
+      <div class="card"><h3 class="miss">Priority links</h3><p>The first to build, from the direction.</p>${rowsOf(missing, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}</span><span></span></li>`)}</div>`;
     return;
   }
   const s = S.get(sel), fs = D.files.filter(f => f.s === sel).sort((a, b) => b.l - a.l);
   const talks = D.files.filter(f => f.s !== sel && f.t[sel]).sort((a, b) => b.t[sel] - a.t[sel]).slice(0, 8);
-  const want = D.wanted.filter(w => !w.have && (w.a === sel || w.b === sel));
+  const want = sel === 'room' ? [] : PAIRS.filter(p => !p.have && (p.a === sel || p.b === sel)).sort((a, b) => !!b.why - !!a.why), d = deg(sel), pl = PIL(sel);
   el.innerHTML = `<div class="card"><h2>${esc(s.name)}</h2><p>${esc(s.say)}. ${s.files} files, ${s.lines.toLocaleString()} lines.</p>${leaves.includes(s) ? '<p class="miss">Nothing in the sim reads this system.</p>' : ''}</div>
-    ${want.length ? `<div class="card"><h3 class="miss">Missing links</h3>${rowsOf(want, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}: ${esc(w.why)}</span><span></span></li>`)}</div>` : ''}
+    ${sel === 'room' ? '' : `<div class="card"><h3>Network</h3><p>Reads ${d.out} of ${OTHERS} systems. Read by ${d.inn} of ${OTHERS}.</p><div class="bar"><i style="width:${(100 * (d.out + d.inn) / (OTHERS * 2)).toFixed(0)}%"></i></div></div>
+    <div class="card"><h3>17 pillars</h3><p>${pl.card ? `Card: <code>${esc(pl.card)}</code>. ${pl.pass ? 'Passes.' : '<span class="miss">Not passing yet.</span>'}` : '<span class="miss">No system card yet.</span> Write one to start scoring: all pillars at least 2, average at least 2.5.'}</p><div class="pil">${Array.from({ length: 17 }, (_, i) => { const v = pl.all[i]; return `<span title="Pillar ${i + 1}" class="${typeof v === 'number' && v < 2 ? 'lo' : ''}">${v == null ? '·' : esc(v)}</span>`; }).join('')}</div></div>`}
+    ${want.length ? `<div class="card"><h3 class="miss">Missing links (${want.length})</h3><p>Priority ones first. Each needs a named channel: what flows.</p><div class="files">${rowsOf(want, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}${w.why ? `<br><span style="color:var(--mute);font-size:13px">${esc(w.why)}</span>` : ''}</span><span class="n">${w.why ? 'priority' : ''}</span></li>`)}</div></div>` : ''}
     <div class="card"><h3>Reads</h3>${rowsOf(outE(sel).sort((a, b) => b.n - a.n), e => `<li><button data-p="${e.b}">${esc(S.get(e.b).name)}</button><span class="n">${e.n}</span></li>`)}</div>
     <div class="card"><h3>Read by</h3>${rowsOf(inE(sel).sort((a, b) => b.n - a.n), e => `<li><button data-p="${e.a}">${esc(S.get(e.a).name)}</button><span class="n">${e.n}</span></li>`)}</div>
     <div class="card"><h3>Talks about it without importing it</h3><p>Files elsewhere that use this system's words six or more times. Hidden couplings.</p>${rowsOf(talks, f => `<li><code>${esc(f.f)}</code><span class="n">${f.t[sel]}</span></li>`)}</div>
     <div class="card"><h3>Its files</h3><div class="files">${rowsOf(fs, f => `<li><span><code>${esc(f.f)}</code>${f.u === 0 ? ' <span class="miss">unused</span>' : ''}${f.h ? `<br><span style="color:var(--mute);font-size:13px">${esc(f.h)}</span>` : ''}</span><span class="n">${f.l} lines</span></li>`)}</div></div>`;
 }
+$('#gp').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) { location.hash = 'map'; pick(b.dataset.p); } });
 $('#side').addEventListener('click', e => { const b = e.target.closest('[data-p]'); if (b) pick(b.dataset.p); });
 function pick(id) { sel = id === sel ? null : id; drawMap(); side(); }
 
@@ -242,11 +258,11 @@ const webRO = new ResizeObserver(drawWeb); webRO.observe(cv);
 
 // ---------- matrix
 {
-  const ids = D.systems.map(s => s.id), E = new Map(D.edges.map(e => [e.a + '>' + e.b, e.n])), Wn = new Set(missing.map(w => w.a + '>' + w.b));
+  const ids = D.systems.map(s => s.id), E = new Map(D.edges.map(e => [e.a + '>' + e.b, e.n])), Wn = new Set(missing.map(w => w.a + '>' + w.b)), Mi = new Set(PAIRS.filter(p => !p.have).map(p => p.a + '>' + p.b));
   const max = Math.max(...D.edges.map(e => e.n));
   $('#mx').innerHTML = `<table><thead><tr><th></th>${ids.map(b => `<th scope="col">${esc(S.get(b).name)}</th>`).join('')}</tr></thead><tbody>${ids.map(a => `<tr><th scope="row">${esc(S.get(a).name)}</th>${ids.map(b => {
     const n = E.get(a + '>' + b), w = Wn.has(a + '>' + b);
-    return a === b ? '<td style="background:var(--soft)"></td>' : `<td class="${w ? 'w' : ''}" style="${n ? `background:color-mix(in srgb,var(--ink) ${Math.round(8 + 50 * Math.sqrt(n / max))}%,transparent);color:${n / max > 0.3 ? 'var(--panel)' : 'var(--ink)'}` : ''}">${n || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
+    return a === b ? '<td style="background:var(--soft)"></td>' : `<td class="${w ? 'w' : Mi.has(a + '>' + b) ? 'm' : ''}" style="${n ? `background:color-mix(in srgb,var(--ink) ${Math.round(8 + 50 * Math.sqrt(n / max))}%,transparent);color:${n / max > 0.3 ? 'var(--panel)' : 'var(--ink)'}` : ''}">${n || ''}</td>`; }).join('')}</tr>`).join('')}</tbody></table>`;
 }
 
 // ---------- gaps
@@ -255,7 +271,9 @@ const webRO = new ResizeObserver(drawWeb); webRO.observe(cv);
   hiddenC.sort((a, b) => b[2] - a[2]);
   const card = (t, p, body) => `<div class="card"><h3>${t}</h3><p>${p}</p>${body}</div>`;
   $('#gp').innerHTML = [
-    card('<span class="miss">Links the direction needs</span>', 'From 34-direction.md. Each one is a block of work.', rowsOf(D.wanted, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}<br><span style="color:var(--mute);font-size:13px">${esc(w.why)}</span></span><span class="n ${w.have ? '' : 'miss'}">${w.have ? 'done' : 'missing'}</span></li>`)),
+    card('<span class="miss">Missing links, by system</span>', `${PAIRS.length - nHave} of ${PAIRS.length} missing. Out: systems it does not read yet. In: systems that do not read it.`, rowsOf(CORE.slice().sort((a, b) => (deg(a.id).out + deg(a.id).inn) - (deg(b.id).out + deg(b.id).inn)), s => `<li><button data-p="${s.id}">${esc(s.name)}</button><span class="n">out ${OTHERS - deg(s.id).out} · in ${OTHERS - deg(s.id).inn}</span></li>`)),
+    card('17 pillars, per system', `${passing} of ${CORE.length} pass. A system passes with every pillar at least 2 and an average at least 2.5.`, rowsOf(CORE, s => { const p = PIL(s.id); return `<li><span>${esc(s.name)}</span><span class="n ${p.pass ? '' : 'miss'}">${p.n ? `${p.avg.toFixed(2)} (${p.n}/17)` : 'no card'}</span></li>`; })),
+    card('<span class="miss">Priority links</span>', 'From 34-direction.md. Each one is a block of work.', rowsOf(D.wanted, w => `<li><span>${esc(S.get(w.a).name)} → ${esc(S.get(w.b).name)}<br><span style="color:var(--mute);font-size:13px">${esc(w.why)}</span></span><span class="n ${w.have ? '' : 'miss'}">${w.have ? 'done' : 'missing'}</span></li>`)),
     card('Systems no sim reads', 'Only the play layer uses them, so nothing in the town feels them. A leaf.', rowsOf(leaves, s => `<li><span>${esc(s.name)}</span><span class="n">read by ${inE(s.id).length}</span></li>`)),
     card('Hidden couplings', 'A file that works with another system\'s ideas a lot without importing that system. Often a second copy of the same idea (two moneys, two bodies).', rowsOf(hiddenC.slice(0, 14), ([f, t, n]) => `<li><span><code>${esc(f.f)}</code> uses ${esc(S.get(t).name)}</span><span class="n">${n}</span></li>`)),
     card('Files nothing imports', 'Built but not wired in. Room studio files and entry points left out.', rowsOf(orphans, f => `<li><code>${esc(f.f)}</code><span class="n">${f.l} lines</span></li>`)),

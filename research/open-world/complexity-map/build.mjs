@@ -85,8 +85,9 @@ const E = new Map();
 for (const x of F) for (const t of x.imports) { const b = sysOf(t); if (b === x.sys) continue; const k = x.sys + '>' + b; const e = E.get(k) || { a: x.sys, b, n: 0, pairs: [] }; e.n++; if (e.pairs.length < 40) e.pairs.push([x.f, t]); E.set(k, e); }
 let commit = ''; try { commit = execSync('git rev-parse --short HEAD', { cwd: ROOT }).toString().trim(); } catch {}
 const day = new Date(); const date = `${day.getFullYear()}-${String(day.getMonth() + 1).padStart(2, '0')}-${String(day.getDate()).padStart(2, '0')}`;
+let pillars = {}; try { pillars = JSON.parse(fs.readFileSync(path.join(HERE, 'pillars.json'), 'utf8')); } catch {}
 const data = {
-  date, commit,
+  date, commit, pillars,
   systems: ALL.map(s => ({ id: s.id, name: s.name, layer: s.layer, say: s.say,
     files: F.filter(x => x.sys === s.id).length, lines: F.filter(x => x.sys === s.id).reduce((a, x) => a + x.lines, 0) })),
   edges: [...E.values()],
@@ -97,4 +98,5 @@ fs.writeFileSync(path.join(HERE, 'data.json'), JSON.stringify(data));
 const page = fs.readFileSync(path.join(HERE, 'page.html'), 'utf8').replace('/*DATA*/null', JSON.stringify(data).replace(/</g, '\\u003c'));
 fs.writeFileSync(path.join(HERE, 'index.html'), page);
 const by = Object.fromEntries(ALL.map(s => [s.id, F.filter(x => x.sys === s.id).length]));
-console.log(`${F.length} files, ${E.size} system links, ${data.wanted.filter(w => !w.have).length}/${WANTED.length} wanted links missing`); console.log(by);
+const core = SYSTEMS.map(s => s.id), have = [...E.values()].filter(e => core.includes(e.a) && core.includes(e.b)).length;
+console.log(`${F.length} files, ${have}/${core.length * (core.length - 1)} system links present, ${data.wanted.filter(w => !w.have).length}/${WANTED.length} priority links missing`); console.log(by);
