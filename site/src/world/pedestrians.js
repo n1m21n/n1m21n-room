@@ -74,7 +74,7 @@ export function spawnPeople(st, base, opts = {}) {
   const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3 }[it.id] }));
   const lookOf = d => {
     const lane = !d.pid && opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;   // opts.mix: share in lane dress
-    return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}) };
+    return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : d.carry ? { carry: d.carry } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}) };
   };
   const make = (d, made = null) => {
     const p = made || makePerson(base, genPerson(d.seed, lookOf(d)));

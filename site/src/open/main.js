@@ -38,7 +38,8 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
-import { townRest, shelfOn, larderOn, radioIn, radioOn } from './agents/together.js';
+import { townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn } from './agents/together.js';
+import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
@@ -591,7 +592,8 @@ function townCrowd() {
   return crowd;
 }
 const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
-const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id });
+// step 17: someone who went out under their umbrella today (together.js umbrellaOn, a wet day of the one sky) has it up
+const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : {}) });
 function rosterOf(c) {                                  // who of the town is on this core street now
   if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
@@ -1815,9 +1817,10 @@ function windTick(dt, inside) {
 function liveRain() {
   const c = society().summary().climate; if (!c) return 0;
   if (c.disaster && (c.disaster.kind === 'flood' || c.disaster.kind === 'cyclone')) return 1;
-  if (!c.rain) return 0;
+  const rain = rainOn(TOWN.seed, TOWN.year, day % 365);   // step 17: the one sky the town's people weighed today (sky.js)
+  if (!rain) return 0;
   const tm = performance.now() / 60000, show = 0.5 + 0.5 * Math.sin(tm * 0.9 + 1.3) * Math.sin(tm * 0.37);   // showers come and go over minutes
-  return THREE.MathUtils.clamp(c.rain * (0.35 + 0.9 * show), 0, 1);
+  return THREE.MathUtils.clamp(rain * (0.35 + 0.9 * show), 0, 1);
 }
 // where every spatial sound is (audio.js spatial mix): his ears (the camera), the sea and the jungle edge, the nearest
 // cars, and the cafe-radio speakers in the nearest music shops (cafe, records, clothes). Speakers sit in the back

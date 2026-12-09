@@ -156,6 +156,8 @@ export const ALLOW = {
   'open/agents/together.js#WORD': C('hearsay learned at half the weight of seeing (Mobius et al. 2015: people discount second-hand reports)', { check: true }),
   'open/agents/together.js#PAPER': C('a daily paper a few rupees; papers reach doors before 6 am', { check: true }),
   'open/agents/together.js#RADIO': C('a table radio a few hundred rupees, lasting 5-10 years; a voice in the room a small part of company (Jones et al. 2013: parasocial contact eases loneliness a little)', { check: true }),
+  'open/agents/together.js#RAIN': C('warmth has no drive weight in reward.js; the census counts a warmth deficit at 1, so rain on someone out is weighed the same', { check: true }),
+  'open/agents/together.js#UMBRELLA': C('a plain umbrella costs a few days of the floor of living and lasts a few seasons; it keeps most rain off, not the wind-blown spray at the legs', { check: true }),
   'open/towngen.js#radio': M('a table radio 0.38 x 0.18 x 0.25 m on the living room coffee table (the kit\'s own size range)'),
   'open/agents/rounds.js#ROUND': M('the post goes out mid-morning; under a minute at each door'),
   'social/day.js#DAY.ring': C('a local call from a street phone lasts 3-15 minutes'),

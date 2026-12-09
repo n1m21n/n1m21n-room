@@ -19,6 +19,7 @@ import { LIVING, LOAN, MODES } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
 import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
+import { rainOn } from '../../world/sky.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
@@ -41,6 +42,12 @@ export const PAPER = { price: 3, round: 5.5 };
 // in the room, far less than a person). A household keeps a running worth of the evenings in it would have eased and
 // buys a set once that worth over the set's life beats its price; the set lasts its years, then they choose again
 export const RADIO = { price: 400, years: 8, company: 0.1 };
+// step 17 (plan 26 D5): rain. Someone out in it gets wet and cold: felt as a warmth deficit of how hard it rains that
+// day (sky.js), weighed as the census weighs warmth (1: reward.js has no warmth drive). An umbrella keeps most of it
+// off (not the wind-blown spray at the legs), costs a few days of the town's floor of living and lasts a few years;
+// whoever reckons it worth the price buys one, as a household reckons a radio
+export const RAIN = { weight: 1 };
+export const UMBRELLA = { price: 100, years: 3, cover: 0.8 };
 // L4 learning rate and L3 noise come from the person (mind): a steady, open mind learns faster, a nervous one is noisier
 const rateOf = t => 0.05 + 0.1 * (t.O ?? 0.5);
 const tempOf = t => 0.05 + 0.15 * (t.N ?? 0.5);
@@ -170,7 +177,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const dem = H.reduce((t, h) => t + (A[h.a].sq === sq ? h.kg : 0), 0), ks = keeps.get(sq);
     s = { kg: dem, dem, dv: 0, rate: ks ? ks.reduce((t, j) => t + A[j].rate, 0) / ks.length : rateOf({}), sold: 0, asked: 0, days: 0 }; shelf.set(sq, s); return s; };
   const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
-  const rest = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m), paper = new Uint8Array(m);   // go: 0 home, 1 the square, 2 their street
+  const rest = new Uint8Array(m), umb = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m), paper = new Uint8Array(m);   // go: 0 home, 1 the square, 2 their street
   // step 16 (belonging): the evening, when the day's work and errands are done and people are home. A tie's home is a
   // place both already know, so a call needs no cue to bring them together: the caller walks over and meets them if
   // they are in, that is, not out calling on someone themselves. Each person keeps, per tie, the walk to that home and
@@ -204,7 +211,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   let posted = null;                                               // the kept days' deliveries: day -> [reader index]
   const visit = (a, strain) => { let best = -Infinity, to = null; if (!a.ties?.length || process.env.VIS === '0') return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely;
     for (const t of a.ties) { const v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.in * t.w / a.wSum)) - body(strain, t.trip); if (v > best) { best = v; to = t; } } return [best, to]; };
-  const felt = { money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
+  const felt = { chill: 0, wetOut: 0, wetN: 0, dryOut: 0, dryN: 0, umbOut: 0, wetAll: 0, umbs: 0, money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
   // they are on (their home's), the same walk
   const tripOf = a => plan ? (a.pick ? a.pick.trip : 0) : a.house ? a.house.trip : (a.trip ??= 2 * (walkHours(homeOf(T, a.p), marketOf(T, homeOf(T, a.p))) ?? 0));
@@ -225,9 +232,12 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // where to go out today, for how the body feels now: the place worth most after the walk there and back
   const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
   // what sitting out on their own street is worth today: only the ties from that street, and no shopping
+  // step 17: the cold of going out in today's rain, less what their umbrella keeps off
+  const chill = (a, wet, d) => (wet ? RAIN.weight * cost(wet * (a.umb > d ? 1 - UMBRELLA.cover : 1)) : 0);
   const sitOut = (a, at) => { if (!a.spot) return -Infinity; const b = a.belong + 1 / BELONG.daysToLonely; return social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.near, at)))); };
   for (let d = 0; d < days; d++) {
     const at = [moonDay(day0 + d), (day0 + d) % YEAR], at2 = [...at, ...at];
+    const wet = plan && process.env.RAIN !== '0' ? rainOn(T.seed, Y0 + Math.floor((day0 + d) / YEAR), (day0 + d) % YEAR) : 0;
     let k = 0, sOn = 0, bOn = 0, out = 0, sHere = 0;
     for (let i = 0; i < m; i++) {                                     // morning: workers choose how long to work today
       const a = A[i]; rest[i] = 0; hrs[i] = 0;
@@ -256,11 +266,18 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       if (a.purse) a.purse.m += (earn * j) / n;
     }
     const S = sellers ? sOn / sellers : 0;
+    umb.fill(0);
     for (let i = 0; i < m; i++) {                                     // afternoon: who goes to the square
       const a = A[i], strain = (a.ill ? Math.max(a.strain, BODY.weekHours) : a.strain) + hrs[i];
       pickPlace(a, at, strain);
-      const v1 = outing(a, at) - body(strain, tripOf(a)), v2 = sitOut(a, at) - body(strain, a.nearTrip), best = v2 > v1 ? 2 : 1;
+      const ch = chill(a, wet, d), v1 = outing(a, at) - body(strain, tripOf(a)) - ch, v2 = sitOut(a, at) - body(strain, a.nearTrip) - ch, best = v2 > v1 ? 2 : 1;
       go[i] = pickFirst(Math.max(v1, v2), a.temp, r.next()) ? best : 0;
+      if (go[i] && wet && a.umb > d) umb[i] = 1;
+      if (d >= days - YEAR) { if (go[i]) felt.chill += ch / RAIN.weight; if (wet) { felt.wetOut += go[i] === 1; felt.wetN++; felt.umbOut += umb[i]; felt.wetAll += !!go[i]; } else { felt.dryOut += go[i] === 1; felt.dryN++; } }
+      // what an umbrella would be worth to them: the wet kept off, on the share of days they go out; bought when that,
+      // over its years, beats the price
+      if (plan) { const v = wet ? RAIN.weight * (cost(wet) - cost(wet * (1 - UMBRELLA.cover))) * (a.out + 1) / (d + 2) : 0; a.uv = (a.uv || 0) + a.rate * (v - (a.uv || 0));
+        if (a.purse && !(a.umb > d) && a.uv * UMBRELLA.years * YEAR > -payWorth(a, -UMBRELLA.price)) { a.umb = d + UMBRELLA.years * YEAR; if (a.purse) a.purse.m -= UMBRELLA.price; if (d >= days - YEAR) felt.umbs++; } }
       out += go[i] === 1; if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) bOn++;
     }
     const B = H.length ? bOn / H.length : 0;
@@ -332,7 +349,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         s.kg = Math.max(s.kg, s.dem + CUSHION * Math.sqrt(s.dv)); if (kept && d >= K0) (s.am ||= new Float32Array(keep).fill(-1))[d - K0] = s.kg; const f = want > 0 ? Math.min(1, s.kg / want) : 1; s.kg -= f * want; got.set(sq, f);
         s.sold += f * want; s.asked += want; s.days++; const e = want - s.dem; s.dem += s.rate * e; s.dv += s.rate * (e * e - s.dv); } }
     const fillOf = a => (plan ? (opened(shopOf(a.i).sq) ? got.get(shopOf(a.i).sq) ?? 1 : 0) : fill);
-    if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | ((go[i] === 1) << 1) | ((go[i] === 2) << 8) | (Math.round((hrs[i] && hrs[i] - 2 * A[i].commute) / DAY_STEP) << 2) | ((host[i] >= 0) << 9) | ((ring[i] >= 0) << 10) | ((wrote[i] >= 0) << 11) | (paper[i] << 12) | (heard[i] << 13);   // bit 9: called on a tie in the evening
+    if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | ((go[i] === 1) << 1) | ((go[i] === 2) << 8) | (Math.round((hrs[i] && hrs[i] - 2 * A[i].commute) / DAY_STEP) << 2) | ((host[i] >= 0) << 9) | ((ring[i] >= 0) << 10) | ((wrote[i] >= 0) << 11) | (paper[i] << 12) | (heard[i] << 13) | ((umb[i] & (go[i] > 0)) << 14);   // bit 9: called on a tie in the evening
     if (kept && d >= K0) for (let i = 0; i < m; i++) if (host[i] >= 0) (visits ||= new Map()).set(i * keep + d - K0, host[i]);   // whose home   // bits 3-8: hours worked, in steps
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (const P of purses.values()) {                               // the day's bills: paid from the purse, or not (the shortfall is felt)
@@ -363,7 +380,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
   }
   const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
-  return { felt, A, shelf, visits, posted, radios: homesR.filter(h => h.set >= days).map(h => h.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
+  return { felt, A, shelf, visits, posted, radios: homesR.filter(h => h.set >= days).map(h => h.id), umbrellas: A.filter(a => a.umb >= days).map(a => a.p.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }
 
 // the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
@@ -380,7 +397,7 @@ export function townRest(T) {
   const calls = new Map(); for (const [k, j] of R.visits || []) { const i = Math.floor(k / YEAR), id = R.ids[i]; (calls.get(id) || calls.set(id, new Map()).get(id)).set(k % YEAR, R.ids[j]); }
   const booth = new Map(), box = new Map(); R.A.forEach((a, i) => { if (a.ring) booth.set(R.ids[i], { x: a.ring.at.x, z: a.ring.at.z }); if (a.post) box.set(R.ids[i], a.post.at); });
   const post = new Map(); for (const [d, js] of R.posted || []) post.set(d, js.map(j => R.ids[j]));
-  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, radios: new Set(R.radios || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null
@@ -391,7 +408,9 @@ export const postsOn = (T, id, day) => (bit(T, id, day, 1 << 11) ? townRest(T).b
 // step 16: whom the postman brings a letter to that day (person ids)
 export const lettersOn = (T, day) => townRest(T).post.get(((day % YEAR) + YEAR) % YEAR) || [];
 export const radioIn = (T, hhId) => townRest(T).radios.has(hhId);   // step 16: a set stands in that home
-export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);   // step 16: they had the radio on this evening
+export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);
+export const umbrellaOf = (T, id) => townRest(T).umbrellas.has(id);   // step 17: they own an umbrella
+export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day   // step 16: they had the radio on this evening
 export const paperOn = (T, id, day) => bit(T, id, day, 1 << 12);   // step 16: the morning paper came to their door
 export const ringsOn = (T, id, day) => (bit(T, id, day, 1 << 10) ? townRest(T).booth.get(id) ?? null : null);
 export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);

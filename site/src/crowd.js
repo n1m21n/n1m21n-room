@@ -466,6 +466,9 @@ export function* makePersonSteps(baseScene, P) {
   let prop = null;
   if (P.carry === 'cup') { const HL = frame(root, bones.handR); prop = add(HL, new THREE.CylinderGeometry(0.03, 0.022, 0.06, 8), '#B0432E', 0.0, -0.08, 0.04, { ink: 0.003 }); }
   if (P.carry === 'paper') prop = add(HR, new THREE.BoxGeometry(0.01, 0.26, 0.36), '#F4F1E8', 0.02, -0.08, 0.12, { ink: 0.003 });
+  // step 17: an umbrella, held up in front of the chest: the shaft from the hand to above the head, a ribbed canopy
+  if (P.carry === 'umbrella') { add(CH, new THREE.CylinderGeometry(0.012, 0.012, 0.95, 6), '#2B2B33', 0.1, 0.42, 0.2, { ink: 0.002 });
+    add(CH, new THREE.ConeGeometry(0.55, 0.22, 8), C.accent, 0.1, 0.92, 0.2, { ink: 0.008, mat: 'plastic' }); }
   if (P.carry === 'phone') { prop = add(HR, new THREE.BoxGeometry(0.045, 0.09, 0.012), '#141026', 0, -0.07, 0.03, { ink: 0.003 }); }
 
   yield 'person';
@@ -514,7 +517,7 @@ export function* makePersonSteps(baseScene, P) {
       else if (pose === 'pocket') { arm('R', -0.12, 0, o('R') * 0.22, 0.15, 0, 0); more('forearmR', 0, 0, -o('R') * 0.8); }
       else if (pose === 'phone') { arm('R', 0.15, 0, -o('R') * 0.1, 1.5, 0, 0); more('forearmR', 0, 0, -o('R') * 0.35); more('head', 0.35); more('neck', 0.15); }
     },
-    pose: P.carry === 'phone' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
+    pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // his seated pose: the seat (m above ground) carries the hips
     sit(seat = 0.45) {
       const p = POSES.seated;

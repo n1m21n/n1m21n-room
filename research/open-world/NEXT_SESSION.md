@@ -309,3 +309,12 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   old wrap, dot and head covers). Left as written: price calibration notes in social/kit.js (rupee and lakh sources)
   and the research docs, which are history. The founding rerun kept 1 street phone (BOOTHS) and refreshed
   households; calls.mjs: 5 calls from the booth, 6 radio sets stand of 20 owned walk-in homes.
+- Order step 17, first block (plan 26 D5 weather, from the warmth want, #3 in the census): src/world/sky.js rainOn is the
+  one sky (society wet season + a draw per day). together.js weighs it: anyone out in the rain feels a warmth deficit of
+  how hard it rains (RAIN), less what an umbrella keeps off (UMBRELLA); each adult buys one when it beats the price;
+  kept bit 14 = out under it (umbrellaOn, umbrellaOf). Census: warmth row adds the rain chill, rain line added. The game
+  reads the same sky (main.js liveRain), and a walker whose sim went out under an umbrella carries one (crowd.js
+  carry 'umbrella', pedestrians.js passes it). Gate tests/rain.mjs (node): pass. Measured, not tuned: every adult owns
+  an umbrella, so wet days cut walkers only 5-6% (plan 26 asked -40%); 100% of walkers out in rain have one up (asked
+  60%). A shared sky also lines people up: belonging cost 0.052 -> 0.036 with rain on (RAIN=0 gives the old number).
+  Not done in D5: puddles, drips, hawkers covering up, raincoats, play/states.mjs (browser, ask first).

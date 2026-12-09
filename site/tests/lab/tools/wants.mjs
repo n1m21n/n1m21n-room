@@ -53,7 +53,7 @@ const f = R.felt, per = (x, n) => (n ? x / n : 0);
 const rows = [
   ['food (enough to eat)', 'econ: kcal short / need', acc.hunger, DRIVE_WEIGHTS.hunger, 1],
   ['food at home (larder)', 'together: stock vs a trip', per(f.larder, f.hd), DRIVE_WEIGHTS.hunger, 1],
-  ['warmth (fuel, cloth)', 'econ: cold 0 / .5 / 1', acc.cold, null, 1],
+  ['warmth (fuel, cloth, rain)', 'econ: cold 0 / .5 / 1 + together: rain on whoever went out (step 17)', acc.cold + (R.felt.pd ? R.felt.chill / R.felt.pd : 0), null, 1],
   ['shelter (a roof)', 'town: household has no home door', acc.roof, null, 1],
   ['health (not sick)', 'services: ward disease', acc.sick, null, 1],
   ['money (meets the year\'s needs)', 'town: earnings + savings vs floor, rent, loan', per(mC, mN), null, 1],
@@ -74,6 +74,8 @@ const fd = plan.founded || [], byUse = {}; for (const q of fd) { const u = q.use
 if (R.felt.iw) console.log(`ill worker-days: ${R.felt.iw}, worked on ${(100 * R.felt.iwk / R.felt.iw).toFixed(1)}% of them (an ill body pays for work at its limit, clinic.js)`);
 if (R.felt.pd) console.log(`visits to a tie's home (step 16): ${(7 * R.felt.vis / R.felt.pd).toFixed(2)} a week per adult, found them in ${(100 * R.felt.visIn / Math.max(1, R.felt.vis)).toFixed(1)}%`);
 if (R.felt.pd) { const w = x => (7 * x / R.felt.pd).toFixed(2); console.log(`phone and post (step 16): ${(plan.booths || []).length} booths kept; rings ${w(R.felt.ring)} a week per adult (picked up ${(100 * R.felt.ringUp / Math.max(1, R.felt.ring)).toFixed(0)}%), talks ${w(R.felt.talk)}, letters written ${w(R.felt.wrote)}, read ${w(R.felt.read)}; word of mouth ${w(R.felt.heard)} hearings, notice board ${w(R.felt.board)} reads`); }
+if (R.felt.wetN && R.felt.dryN) { const wo = R.felt.wetOut / R.felt.wetN, dz = R.felt.dryOut / R.felt.dryN;
+  console.log(`rain (step 17): ${(100 * R.felt.wetN / (R.felt.wetN + R.felt.dryN)).toFixed(0)}% of person-days wet; out to a place ${(100 * wo).toFixed(1)}% on wet days vs ${(100 * dz).toFixed(1)}% on dry (${(100 * (wo / dz - 1)).toFixed(0)}%); under an umbrella ${(100 * R.felt.umbOut / Math.max(1, R.felt.wetAll)).toFixed(0)}% of those out in rain; ${(R.umbrellas || []).length} umbrellas owned, ${R.felt.umbs} bought this year; rain chill ${(R.felt.chill / R.felt.pd).toFixed(4)} a person-day`); }
 if (R.felt.sv) console.log(`shop trips that found the shop open: ${(100 * R.felt.op / R.felt.sv).toFixed(1)}% (a shop is open on its keepers' days; a shopper may walk on to another); got what they came for: ${(100 * R.felt.so / R.felt.sv).toFixed(1)}%`);
 if (R.H?.length) { const by = {}; for (const h of R.H) by[h.load] = (by[h.load] || 0) + 1; console.log(`what a shopping trip brings home (kg: households): ${Object.entries(by).map(([k, v]) => `${k} kg ${v}`).join(' · ')}`); }
 if (R.shelf?.size) { const S = [...R.shelf.values()], sold = S.reduce((t, s) => t + s.sold, 0), asked = S.reduce((t, s) => t + s.asked, 0); console.log(`shop shelves (real stock, step 15): ${S.length} shops, ${(100 * sold / Math.max(1, asked)).toFixed(1)}% of the kg asked for was on the shelf; kg on the shelves at the end: ${Math.round(S.reduce((t, s) => t + s.kg, 0))}`); }

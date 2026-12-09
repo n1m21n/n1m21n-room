@@ -30,7 +30,7 @@ This version covers every plan still open, in one order.
 | 14 | B14 | **light@1, light@4:** make the light cases run over several draws first, then fix | `node site/tests/lab/run.mjs light` passes |
 | 15 ✓ | 19, 17 | **Homes enterable** (done, see NEXT_SESSION) (19 building programme); shop goods from real stock, not the old bag count (17) | node test: a home door + inside per household lot; till reads stock |
 | 16 ✓ | 33 F | **Plain defaults** (done, see NEXT_SESSION): signs, events.js calendar, worship rooms, crowd dress, the plan's hill temple | grep finds none of the old culture-specific words |
-| 17 | 26 D4-D15 | **Look and life**, each block only when a census want points to it: music/ambience, weather, interiors that work, gaits/stairs, town life, animals, vehicles, water, things to do, camera/HUD, rail, far town | per block, as plan 26 §4 says; offline renders |
+| 17 (D5 part) | 26 D4-D15 | **Look and life**, each block only when a census want points to it (D5 weather first, from the warmth want: one sky, rain chill, umbrellas; see NEXT_SESSION): music/ambience, weather, interiors that work, gaits/stairs, town life, animals, vehicles, water, things to do, camera/HUD, rail, far town | per block, as plan 26 §4 says; offline renders |
 | 18 | 33 G | Older asks (MASTER-PLAN Part A): acts, per-place music, weather from data, metro, circular economy, asset design | only when a census want points to it |
 
 After each step: update NEXT_SESSION.md's progress block, run `node research/open-world/sweep.mjs`, commit, send a picture.
