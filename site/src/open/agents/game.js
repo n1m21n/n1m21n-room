@@ -3,9 +3,11 @@
 // so they run in node (tests/lab/tools/found.mjs) and the game reads what they chose (world/households.js).
 //   gameOnPlan(T, plan, world)   -> true when the town is put on the plan (onPlan), false if the seed has no file
 //   agentsIn(T, clock)           -> (f, simMin) => how many agents are inside f now (world/occupancy.js agentsIn)
-//   keeperOf(T, lot, day, hour)  -> { id } an agent selling there now, { founder } the one who opened it, or null
+//   keeperOf(T, lot, day, hour)  -> { id } an agent selling there now, { founder } the one who opened it, or null (shut)
 import { HOUSEHOLDS } from '../../world/households.js';
 import { onPlan, isPlan } from './reach.js';
+import { keptBy, shutOn } from './together.js';
+export { keptBy };
 import { insideAt } from './visits.js';
 import { whereAt } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
@@ -25,6 +27,7 @@ export const agentsIn = T => (f, t) => (isPlan(T) && f.src ? insideAt(T, f.src, 
 const AT_WORK = new Set(['selling', 'keeping shop']);
 export function keeperOf(T, lot, day, hour) {
   if (isPlan(T)) for (const p of T.people) { if (!isHere(p)) continue; const s = whereAt(T, p, day, hour); if (s && AT_WORK.has(s.act) && s.chunk?.lot === lot) return { id: p.id }; }
+  if (shutOn(T, lot, day)) return null;                               // its keepers are of the town and all rest today: shut
   return lot?.by ? { founder: runnerOf(T, lot) } : null;
 }
 // the one who opened it keeps it while they are of working age: no older than the oldest of the town still at work.

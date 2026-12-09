@@ -70,3 +70,16 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   keeps 10 grounds. Map: tests/lab/tools/grounds-map.mjs → build-cache/review/plan32/grounds-n1m21n.png.
   game-on-plan, founded-built and the vite build pass. Limits: park occupancy in the game still comes from the
   table rows in occupancy.js; dayOf does not show ground visits yet; econ-4 rises (more grounds, thinner meetings).
+- Step 8 (larder, 33 D): done, mixed. The plan filled every shopper by the town-wide share of sellers who opened
+  that day (about 0.49 of each trip's gap). Now a shop is open on its keepers' days: a seller keeps the shop nearest
+  their home; a shop no seller of the sample keeps opens like the town's sellers did that day. A trip to an open shop
+  fills the larder; a shut one fills nothing. Each shopper learns, per shop and per sky cue, whether it is open
+  (L4, L6). A shopper who finds it shut may walk on to another shop they know if the expected food is worth the
+  extra walk (L1, L2). Census larder on 5 seeds: town share → keepers' days → + walk on: econ-1 .1053/.0924/.1189,
+  econ-2 .1101/.1154/.0862, econ-3 .1349/.1228/.1004, econ-4 .1035/.0855/.0659, econ-5 .1088/.0831/.0648; mean
+  .1125 → .0998 → .0872. Falls on 4 of 5 seeds; econ-1 (the default wants seed) rises (fewer shop trips: 28.5k vs
+  34k). Trips that found the shop open: about 49% → 66%. The game: together.js keptBy/shutOn; day.js sends a buyer
+  whose shop is shut that day to the nearest open one; game.js keeperOf returns null (shut) on those days.
+  game-on-plan proves it: 16 kept shops shut on 33 of 112 noons, 0 agents inside a shut one. Picture
+  tests/lab/tools/opening-days.mjs → build-cache/review/plan32/opening-days-n1m21n.png (open 67% of days). Limits:
+  the game opens a kept shop for the whole day when any keeper works (the census is by day too); econ-1 not explained.

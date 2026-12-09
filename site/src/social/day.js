@@ -9,8 +9,8 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS } from '../open/agents/together.js';
-import { marketOf, walkHours, workplaceOf, homeOf, isPlan } from '../open/agents/reach.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn } from '../open/agents/together.js';
+import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
 
@@ -72,6 +72,8 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, homeOf(T, p));   // on the plan: the shop nearest their lot (homeOf; the same street chunk off it)
   const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the market
   const work = site?.site ? chunkOfKey(site.site) : stall;
+  // a shop its keepers left shut today: the shopper walks on to the nearest one open (together.js restDays, step 8)
+  const shop = isPlan(T) && market && shutOn(T, market.lot, day) ? nearestPlaceIf(T, market.use, home, q => !shutOn(T, q.lot, day)) : market;
   // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
   const wp = workplaceOf(T, p), commute = wp?.home ? 0 : wp?.chunk ? walkHours(home, wp.chunk) ?? DAY.commute : DAY.commute;
   const out = [], add = (t0, t1, act, where, chunk = null) => { if (t1 > t0) out.push({ t0, t1, act, where, chunk }); };
@@ -103,20 +105,20 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     const s = 7 + r.range(0, 1.5); at(s - 0.25, 'home', 'home'); street(0.25, 'to the shop', home);
     at(20.5 + r.range(-1, 0.5), 'keeping shop', 'work', work); street(0.25, 'home', home);
   } else if (arch === 'night shift' && works) {
-    at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); street(0.4, 'buying', market || home); street(0.3, 'errand'); }
+    at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); street(0.4, 'buying', shop || home); street(0.3, 'errand'); }
     street(DAY.commute, 'to the night shift'); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - commute, 'home', 'home'); street(commute, 'to work', work || home);
     if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home);
     if (sits && now < 18) street(18 - now, 'sitting out');                    // they chose their own street over the square this afternoon (together.js round 3)
-    if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', market || home); street(0.2, 'errand'); }
+    if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', shop || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
     if (a < 40 && r.chance(DAY.nightOut * (0.5 + t.E) * (kind === 'rest' ? 1.6 : 0.6))) { at(20.5 + r.range(0, 1), 'home', 'home'); street(r.range(1.5, 3), 'night out'); }
   } else if (a >= 5) {                                                     // retired, carers, those looking, rest days
     if (arch === 'retired' && r.chance(0.6)) { at(wake + 0.4, 'home', 'home'); street(r.range(0.6, 1.4), 'morning walk'); }
     // a child does not choose (together.js): they go along on a day a grown-up of their household chose to go out
-    if (went ?? [...h.members].some(id => id !== p.id && outOn(T, id, day) === true && ageOf(T, T.people[id]) >= 15)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', market || home); street(0.25 + r.range(0, 0.6), 'market'); }
+    if (went ?? [...h.members].some(id => id !== p.id && outOn(T, id, day) === true && ageOf(T, T.people[id]) >= 15)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', shop || home); street(0.25 + r.range(0, 0.6), 'market'); }
     // someone who chose to sit out on their own street this afternoon (together.js round 3)
     if (sits && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
     else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }

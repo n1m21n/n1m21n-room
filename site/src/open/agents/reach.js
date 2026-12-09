@@ -42,6 +42,8 @@ function nearestOf(W, use, p) {
   return { place, m: off(W, p) + s.m };
 }
 // the nearest place of a use to a home on the plan (null off the plan or if none stands)
+// the nearest place of a use, in a straight line, that passes ok (a shopper whose shop is shut walks on to the next one)
+export const nearestPlaceIf = (T, use, home, ok) => { if (!isPlan(T) || !home) return null; let best = null, bd = Infinity; for (const q of placesOf(T._plan, use).list) { const d = Math.hypot(q.x - home.x, q.z - home.z); if (d < bd && ok(q)) { bd = d; best = q; } } return best; };
 export const nearestPlace = (T, use, home) => (isPlan(T) && home ? nearestOf(T._plan, use, home)?.place ?? null : null);
 function planMetres(a, b) {
   const W = a.W || b.W;

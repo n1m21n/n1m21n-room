@@ -71,6 +71,7 @@ console.log(`short of money: ${(100 * per(mPoor, mN)).toFixed(1)}% of people`);
 console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
 const fd = plan.founded || [], byUse = {}; for (const q of fd) { const u = q.use ?? 'closed'; byUse[u] = (byUse[u] || 0) + 1; }
+if (R.felt.sv) console.log(`shop trips that found the shop open: ${(100 * R.felt.so / R.felt.sv).toFixed(1)}% (a shop is open on its keepers' days; a shopper may walk on to another)`);
 console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);
 const sell = plan.lots.filter(L => L.founded && L.use === 'grocer'), homes = [...E.H.values()].filter(H => H.lot);
 const walk = homes.map(H => Math.min(...sell.map(L => Math.hypot(L.x - H.lot.x, L.z - H.lot.z)))).sort((a, b) => a - b);

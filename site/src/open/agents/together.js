@@ -57,7 +57,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const m = P.length, day0 = (T.year - Y0) * YEAR + from, days = years * YEAR;
   const kept = keep ? P.map(() => new Uint16Array(keep)) : null, K0 = days - keep;   // the last `keep` days: bit 1 rest, bit 2 out, bit 9 out on the street
   const r = rngFor(seed, T.seed);
-  const A = P.map(p => {
+  const A = P.map((p, i) => {
     const link = [];
     for (const [q, w] of G.get(p.id) || []) if (T.people[q].hh !== p.hh && at0.has(q)) link.push([at0.get(q), w]);
     const h = householdOf(T, p), ms = h ? h.members.size : 1, work = works(p), wp = work ? workplaceOf(T, p) : null;
@@ -65,7 +65,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     // not built yet keeps the old guess and is counted as unmeasured
     const commute = !work ? 0 : wp?.home ? 0 : wp?.chunk ? walkHours(homeOf(T, p), wp.chunk) ?? DAY.commute : DAY.commute;
     return {
-      p, link, work, sells: work && market && SELLS.has(p.occ), commute, unbuilt: work && !wp,
+      i, p, link, work, sells: work && market && SELLS.has(p.occ), commute, unbuilt: work && !wp,
       hours: work ? DAY.workLen[0] + r.next() * (DAY.workLen[1] - DAY.workLen[0]) : 0,
       perDay: ((h ? h.money / ms : 0) + (p.inc || 0)) / YEAR, pay: (p.inc || 0) / YEAR,
       strain: 0, belong: r.next(), seen: [new Float32Array(MOON_DAYS), new Float32Array(YEAR)],
@@ -119,6 +119,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       c.metM = new Float32Array(MOON_DAYS).fill(c.met);
       c.metM[FULL_MOON] = a.link.reduce((s, [j, w]) => s + (A[j].knows.has(c.sq) ? w : 0), 0) / sum;
     }
+    for (const c of at.values()) if (c.shop) c.F = [new Float32Array(MOON_DAYS), new Float32Array(YEAR)];   // whether it is open, learned by going
     a.cands = [...at.values()]; a.pick = at.get(a.sq) || a.cands[0] || null; a.seenMean = 0.5;
     if (a.house && a.pick) a.house.trip = a.pick.trip;
   }
@@ -126,9 +127,12 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = plan ? null : marketOf(T, null), stalls0 = mkt ? stallsAt(T, mkt) : 0;
   // a seller who comes and finds no stall free puts one up (kept from then on), while the street has kerb free for one
   let stalls = stalls0; const room = mkt ? Math.max(stalls0, stallRoom(T.world, mkt[0], mkt[1])) : 0;
+  // step 8 (33 D): a shop is open on the days its keeper opens it. A seller keeps the shop nearest their home; a shop
+  // none of the town's sellers keeps is kept by someone outside the sample, who opens like the sellers of the town did today
+  const keeps = new Map(); if (plan) for (let i = 0; i < m; i++) if (A[i].sells && A[i].sq) (keeps.get(A[i].sq) || keeps.set(A[i].sq, []).get(A[i].sq)).push(i);
   const share = new Float32Array(days), Sd = new Float32Array(days), Bd = new Float32Array(days), Od = new Float32Array(days);
   const rest = new Uint8Array(m), go = new Uint8Array(m), hrs = new Float32Array(m);   // go: 0 home, 1 the square, 2 their street
-  const felt = { money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [] };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
+  const felt = { money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, spent: 0, len: [], sv: 0, so: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
   // they are on (their home's), the same walk
   const tripOf = a => plan ? (a.pick ? a.pick.trip : 0) : a.house ? a.house.trip : (a.trip ??= 2 * (walkHours(homeOf(T, a.p), marketOf(T, homeOf(T, a.p))) ?? 0));
@@ -142,7 +146,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const b = a.belong + 1 / BELONG.daysToLonely;
     let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - metAt(a, at, c)));
     const h = a.house;
-    if (h && (!plan || c?.shop)) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.F, at)) * (h.K - x0), def = x => 1 - x / h.K;
+    if (h && (!plan || c?.shop)) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(plan ? c.F : a.F, at)) * (h.K - x0), def = x => 1 - x / h.K;
       v += DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x1))); }
     return v;
   };
@@ -191,7 +195,17 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const goods = Math.min(sOn, stalls) * STALL.kgPerDay + Math.max(0, sOn - stalls) * CARRY.kg;
     // on the plan a shop opened because its buyers' food pays (found.js), so it holds what they come for on any day its
     // keeper opens it; buyers come in its hours, so what counts is the share of the town's sellers who opened today
-    const fill = plan ? (sellers ? sHere / sellers : 0) : lack > 0 ? Math.min(1, goods / lack) : 1;
+    const fill = plan ? 0 : lack > 0 ? Math.min(1, goods / lack) : 1, open = new Map(), p0 = sellers ? sHere / sellers : 0;
+    const opened = sq => { if (!open.has(sq)) { const ks = keeps.get(sq); open.set(sq, ks ? ks.some(j => !rest[j]) : r.next() < p0); } return open.get(sq); };
+    // a shopper who finds their shop shut may walk on to another shop they know, if the food it is expected to bring is
+    // worth the extra walk to the body (L1, L2); they learn whether each shop they reach was open (L6)
+    const on = new Map();
+    if (plan) for (let i = 0; i < m; i++) { const a = A[i], h = a.house; if (go[i] !== 1 || !h || !a.pick?.shop || opened(a.pick.sq)) continue;
+      const x0 = Math.max(0, h.stock - 1), def = x => 1 - x / h.K, strain = a.strain + hrs[i] + tripOf(a); let best = 0, to = null;
+      for (const c of a.cands) if (c.shop && c !== a.pick) { const v = DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x0 + clamp(predict(c.F, at)) * (h.K - x0)))) - body(strain, c.trip); if (v > best) { best = v; to = c; } }
+      if (to) on.set(i, to); }
+    const shopOf = i => on.get(i) || A[i].pick;
+    const fillOf = a => (plan ? +opened(shopOf(a.i).sq) : fill);
     if (kept && d >= K0) for (let i = 0; i < m; i++) kept[i][d - K0] = rest[i] | ((go[i] === 1) << 1) | ((go[i] === 2) << 8) | (Math.round((hrs[i] && hrs[i] - 2 * A[i].commute) / DAY_STEP) << 2);   // bits 3-8: hours worked, in steps
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (const P of purses.values()) {                               // the day's bills: paid from the purse, or not (the shortfall is felt)
@@ -206,13 +220,13 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         const met = all ? got / all : 0, sum = a.link.reduce((s, [, w]) => s + w, 0), metAll = sum ? (met * all) / sum : 0;
         if (go[i] === 1 && plan && a.pick) { a.pick.met += a.rate * (met - a.pick.met); a.seenMean += a.rate * (met - a.seenMean); if (a.pick.metM) a.pick.metM[at[0]] += a.rate * (met - a.pick.metM[at[0]]); }
         if (go[i] === 1 && plan && a.pick && !a.pick.shop && d >= days - YEAR) (a.gu ||= new Map()).set(a.pick.sq, (a.gu.get(a.pick.sq) || 0) + 1);   // plan 32 step 4: which ground, how often (meet.js credits it)
-        if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house && (!plan || a.pick?.shop)) learn(a.F, at, fill, a.rate); }
+        if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house && (!plan || a.pick?.shop)) { if (on.has(i)) { learn(a.pick.F, at, 0, a.rate); if (d >= days - YEAR) felt.sv++; } learn(plan ? shopOf(i).F : a.F, at, fillOf(a), a.rate); if (d >= days - YEAR) { felt.sv++; felt.so += fillOf(a); } } }
         else { learn(a.near, at, metAll, a.rate); a.near_++; }
         a.belong = b * (1 - metAll); a.out++;
-        if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) { a.house.stock += fill * (a.house.K - a.house.stock); a.house.went++; }
+        if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) { a.house.stock += fillOf(a) * (a.house.K - a.house.stock); a.house.went++; }
       } else a.belong = b;
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
-      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
+      if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0) + (on.get(i)?.trip || 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
       if (d >= days - YEAR && a.purse) { felt.money += cost(a.purse.short); felt.md++; }
       if (d >= days - YEAR) { a.fs = (a.fs || 0) + cost(Math.min(1, a.belong)); felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
@@ -240,3 +254,13 @@ export const outOn = (T, id, day) => bit(T, id, day, 2);
 export const sitsOutOn = (T, id, day) => bit(T, id, day, 256);
 // how long they chose to work that day (hours at the place), or null for someone who does not choose
 export const hoursOn = (T, id, day) => { const R = townRest(T), k = R.works.has(id) && R.at.get(id); return k ? (k[((day % YEAR) + YEAR) % YEAR] >> 2) * DAY_STEP : null; };
+// step 8 (33 D): the shops the town's own sellers keep (each keeps the shop nearest their home, reach.js workplaceOf).
+// restDays opens such a shop on the days one of its keepers works; the game reads the same days from the kept year
+export function keptBy(T) {
+  if (T._keptBy?.year === T.year && T._keptBy.plan === T._plan) return T._keptBy.m;
+  const m = new Map();
+  if (isPlan(T)) for (const p of T.people) if (isHere(p) && SELLS.has(p.occ)) { const L = marketOf(T, homeOf(T, p))?.lot; if (L) (m.get(L) || m.set(L, []).get(L)).push(p.id); }
+  T._keptBy = { year: T.year, plan: T._plan, m }; return m;
+}
+export const shutOn = (T, lot, day) => { const ks = keptBy(T).get(lot); return !!ks && ks.every(id => restsOn(T, id, day) === true); };
+

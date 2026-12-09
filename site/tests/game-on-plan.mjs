@@ -5,6 +5,7 @@
 //   walk     one agent's day goes home -> a founded grocer -> home, every leg on the plan (home = their lot)
 //   noon     a founded grocer has agents inside at noon; the occupancy the game mounts counts the same agents
 //   keeper   every open founded grocer and clinic has a keeper of the town (an agent selling there, or its founder)
+//   shut     a shop the town's sellers keep is shut on the days they all rest, with nobody inside (step 8)
 //   render   the busiest founded grocer with a kit building at noon: its agents and its keeper inside, to a PNG
 //   node tests/game-on-plan.mjs [seed] [--out dir]     exit 1 on any failure
 const ctx = new Proxy({}, { get: (t, k) => typeof k === 'string' && /^[a-z]/.test(k) ? (t[k] ??= function () { return { addColorStop() {}, width: 10, data: new Uint8ClampedArray(4) }; }) : undefined, set: () => true });
@@ -22,7 +23,7 @@ const { makeTownPlan } = await import('../src/world/townplan.js');
 const { FOUNDED } = await import('../src/world/founded.js');
 const { HOUSEHOLDS } = await import('../src/world/households.js');
 const { toSeed } = await import('../src/world/seed.js');
-const { gameOnPlan, agentsIn, keeperOf } = await import('../src/open/agents/game.js');
+const { gameOnPlan, agentsIn, keeperOf, keptBy } = await import('../src/open/agents/game.js');
 const { homeOf } = await import('../src/open/agents/reach.js');
 const { dayOf } = await import('../src/social/day.js');
 const { insideAt } = await import('../src/open/agents/visits.js');
@@ -77,13 +78,20 @@ for (const p of T.people) if (isHere(p) && p.occ && p.occ !== 'retired') oldest 
 for (const L of plan.lots) {
   if (!L.founded || L.open) continue;
   if (!stateAt({ type: L.use, x: L.x, z: L.z }, simMinOf(T.year, DAYS[0], 12)).open) continue;
-  const k = keeperOf(T, L, DAYS[0], 12); if (!k) { none++; continue; }
+  const k = keeperOf(T, L, DAYS[0], 12); if (!k) { if (!keptBy(T).has(L)) none++; continue; }
   keepers++; by[k.id != null ? 'agent' : 'founder']++;
   if (k.founder && T.year - k.founder.born > oldest) fails.push(`keeper of lot ${L.x.toFixed(0)},${L.z.toFixed(0)} is ${T.year - k.founder.born}, older than anyone at work (${oldest})`);
 }
 console.log(`keepers at noon: ${keepers} (${by.agent} agents selling there, ${by.founder} founders or their successors), ${none} open with nobody`);
 if (none) fails.push(`${none} open founded places with no keeper`);
-if (busiest) { const k = keeperOf(T, busiest.L, busiest.day, 12); console.log(`busiest grocer's keeper: ${k.id != null ? `agent ${k.id}` : `founder, ${T.year - k.founder.born}, ${k.founder.fem ? 'woman' : 'man'}`}`); }
+// shut: a shop the town's own sellers keep is open only in their hours (step 8); over the week, how many of its noons it
+// was shut, and whether any agent was inside one while it was shut
+let kNoons = 0, kShut = 0, inShut = 0; // shut = all its keepers rest that day (together.js shutOn)
+for (const [L] of keptBy(T)) for (const D of DAYS) { kNoons++; if (!keeperOf(T, L, D, 12)) { kShut++; inShut += insideAt(T, L, D, 12).length; } }
+console.log(`shops kept by the town's sellers: ${keptBy(T).size}; shut on ${kShut} of ${kNoons} noons; agents inside a shut one: ${inShut}`);
+if (inShut) fails.push(`${inShut} agents inside a shop while its keepers rest`);
+if (!kShut || kShut === kNoons) fails.push(`kept shops shut on ${kShut} of ${kNoons} noons: opening days do not follow the keepers`);
+if (busiest) { const k = keeperOf(T, busiest.L, busiest.day, 12) || { founder: { born: T.year, fem: false } }; console.log(`busiest grocer's keeper: ${k.id != null ? `agent ${k.id}` : `founder, ${T.year - k.founder.born}, ${k.founder.fem ? 'woman' : 'man'}`}`); }
 
 // the render: the founded grocer with a kit building and the most agents inside at noon on any day of the week
 let best = null;
