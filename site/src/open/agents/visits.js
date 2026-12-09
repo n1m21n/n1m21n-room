@@ -8,7 +8,7 @@ import { dayOf } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
 
 // the acts that put someone inside a place (day.js): buying at a shop, seeing the doctor at a clinic (agents/clinic.js)
-const VISITS = new Set(['buying', 'seeing the doctor', 'calling on a friend']);   // step 16: a call, inside the tie's home
+const VISITS = new Set(['buying', 'seeing the doctor', 'calling on a friend', 'meeting friends']);   // step 16: a call, inside the tie's home; step 17: with ties at a shop or ground
 export function visitsOn(T, day) {
   T._visits ??= new Map(); if (T._visits.has(day)) return T._visits.get(day);
   if (T._visits.size > 8) T._visits.clear();

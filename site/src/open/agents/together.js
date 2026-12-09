@@ -208,7 +208,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const tell = (i, j, at2) => { hear(A[i], A[j], at2); hear(A[j], A[i], at2); };
   let d_ = 0;
   const wrote = new Int32Array(m).fill(-1), mail = [];               // mail: [day due, writer, reader]
-  let posted = null;                                               // the kept days' deliveries: day -> [reader index]
+  let posted = null, grounds = null;   // posted: the kept days' deliveries, day -> [reader index]; grounds: the kept days' meetings with ties, i * keep + day -> the place
   const visit = (a, strain) => { let best = -Infinity, to = null; if (!a.ties?.length || process.env.VIS === '0') return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely;
     for (const t of a.ties) { const v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.in * t.w / a.wSum)) - body(strain, t.trip); if (v > best) { best = v; to = t; } } return [best, to]; };
   const felt = { chill: 0, wetOut: 0, wetN: 0, dryOut: 0, dryN: 0, umbOut: 0, wetAll: 0, umbs: 0, money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
@@ -361,6 +361,8 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         let got = 0, all = 0;
         if (go[i] === 1) for (const [j, w] of a.link) { all += w; got += w * (go[j] === 1 && (plan ? A[j].pick?.sq === a.pick?.sq : A[j].sq === a.sq)); }
         else for (const [j, w] of a.link) { if (A[j].spot !== a.spot) continue; all += w; got += w * (go[j] === 2); }
+        // step 17 (D8): where they found ties today, a shop or a ground, for the kept days (bit 15; day.js has them meet there)
+        if (go[i] === 1 && plan && got > 0 && kept && d >= K0 && a.pick) { kept[i][d - K0] |= 1 << 15; (grounds ||= new Map()).set(i * keep + d - K0, a.pick.sq); }
         const met = all ? got / all : 0, sum = a.link.reduce((s, [, w]) => s + w, 0), metAll = sum ? (met * all) / sum : 0;
         if (go[i] === 1 && plan && a.pick) { a.pick.met += a.rate * (met - a.pick.met); a.seenMean += a.rate * (met - a.seenMean); if (a.pick.metM) a.pick.metM[at[0]] += a.rate * (met - a.pick.metM[at[0]]); }
         // step 16: a ground's notice board, where the ward's shops pin whether they open today: whoever came reads it
@@ -380,7 +382,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
   }
   const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
-  return { felt, A, shelf, visits, posted, radios: homesR.filter(h => h.set >= days).map(h => h.id), umbrellas: A.filter(a => a.umb >= days).map(a => a.p.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
+  return { felt, A, shelf, visits, posted, grounds, radios: homesR.filter(h => h.set >= days).map(h => h.id), umbrellas: A.filter(a => a.umb >= days).map(a => a.p.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }
 
 // the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
@@ -397,7 +399,9 @@ export function townRest(T) {
   const calls = new Map(); for (const [k, j] of R.visits || []) { const i = Math.floor(k / YEAR), id = R.ids[i]; (calls.get(id) || calls.set(id, new Map()).get(id)).set(k % YEAR, R.ids[j]); }
   const booth = new Map(), box = new Map(); R.A.forEach((a, i) => { if (a.ring) booth.set(R.ids[i], { x: a.ring.at.x, z: a.ring.at.z }); if (a.post) box.set(R.ids[i], a.post.at); });
   const post = new Map(); for (const [d, js] of R.posted || []) post.set(d, js.map(j => R.ids[j]));
-  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  // step 17 (D8): where each met ties, by day of the year
+  const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
+  return (T._rest = { year: T.year, at, mean, shelves, larders, calls, booth, box, post, meets, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null
@@ -408,9 +412,10 @@ export const postsOn = (T, id, day) => (bit(T, id, day, 1 << 11) ? townRest(T).b
 // step 16: whom the postman brings a letter to that day (person ids)
 export const lettersOn = (T, day) => townRest(T).post.get(((day % YEAR) + YEAR) % YEAR) || [];
 export const radioIn = (T, hhId) => townRest(T).radios.has(hhId);   // step 16: a set stands in that home
-export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);
+export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);   // step 16: they had the radio on this evening
+export const metOn = (T, id, day) => (bit(T, id, day, 1 << 15) ? townRest(T).meets.get(id)?.get(((day % YEAR) + YEAR) % YEAR) ?? null : null);   // step 17 (D8): the place (shop or ground) where they found ties that day
 export const umbrellaOf = (T, id) => townRest(T).umbrellas.has(id);   // step 17: they own an umbrella
-export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day   // step 16: they had the radio on this evening
+export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day
 export const paperOn = (T, id, day) => bit(T, id, day, 1 << 12);   // step 16: the morning paper came to their door
 export const ringsOn = (T, id, day) => (bit(T, id, day, 1 << 10) ? townRest(T).booth.get(id) ?? null : null);
 export const restsOn = (T, id, day) => (townRest(T).works.has(id) ? bit(T, id, day, 1) : null);
@@ -418,7 +423,7 @@ export const outOn = (T, id, day) => bit(T, id, day, 2);
 // sat out on their own street that afternoon (round 3)
 export const sitsOutOn = (T, id, day) => bit(T, id, day, 256);
 // how long they chose to work that day (hours at the place), or null for someone who does not choose
-export const hoursOn = (T, id, day) => { const R = townRest(T), k = R.works.has(id) && R.at.get(id); return k ? (k[((day % YEAR) + YEAR) % YEAR] >> 2) * DAY_STEP : null; };
+export const hoursOn = (T, id, day) => { const R = townRest(T), k = R.works.has(id) && R.at.get(id); return k ? ((k[((day % YEAR) + YEAR) % YEAR] >> 2) & 63) * DAY_STEP : null; };   // bits 2-7 only (the flags above them are other choices)
 // step 8 (33 D): the shops the town's own sellers keep (each keeps the shop nearest their home, reach.js workplaceOf).
 // restDays opens such a shop on the days one of its keepers works; the game reads the same days from the kept year
 export function keptBy(T) {

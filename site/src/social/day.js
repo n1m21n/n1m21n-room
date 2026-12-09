@@ -7,9 +7,12 @@
 //   chain item { t0, t1, act, where, chunk? }   where: home | work | school | shop | street | beach | jungle | country
 //   day 0 = 1 January of T.year
 import { rng, childSeed, hash32 } from '../world/seed.js';
-import { ageOf, householdOf } from './town.js';
+import { ageOf, householdOf, isHere } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn, metOn } from '../open/agents/together.js';
+import { rainOn } from '../world/sky.js';
+import { ties } from './graph.js';
+import { MEET } from '../open/agents/found.js';
 import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
@@ -24,6 +27,7 @@ export const DAY = {
   hours: { beach: [10, 17.5], jungle: [8, 14], country: [9, 16] },
   call: { start: [19, 20.5], stay: [0.75, 2] },
   ring: [0.05, 0.25],                                        // step 16: a local call from the street phone, 3-15 minutes
+  meet: { at: [17, 19], gather: 0.5 },                      // step 17 (D8): ties who met at a place come in the evening errand hours, the hour one per group and day, each within `gather` of it
   post: 0.05,                                                // dropping a letter in the box              // step 16: an evening call on a tie, after supper; how long it lasts
 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -66,8 +70,25 @@ export function outingOf(T, h, day, wet = false) {
   return { where, t0, t1 };
 }
 
+// step 17 (D8): the hour a group of ties who met at a place that day are there: the ties at the place that day joined up
+// (anyone linked through a tie also there), one hour per group from its least id, within the evening errand hours
+function meetHour(T, place, day, id) {
+  T._meet ??= new Map(); let M = T._meet.get(day);
+  if (!M) {
+    if (T._meet.size > 8) T._meet.clear(); M = new Map(); const by = new Map(), G = ties(T);
+    for (const p of T.people) { const q = isHere(p) && metOn(T, p.id, day); if (q) (by.get(q) || by.set(q, []).get(q)).push(p.id); }
+    for (const ids of by.values()) { const set = new Set(ids);
+      for (const s of ids) { if (M.has(s)) continue; const comp = [s]; M.set(s, s);
+        for (let k = 0; k < comp.length; k++) for (const [o] of G.get(comp[k]) || []) if (set.has(o) && !M.has(o)) { M.set(o, s); comp.push(o); }
+        const lo = Math.min(...comp); for (const c of comp) M.set(c, lo); } }
+    T._meet.set(day, M);
+  }
+  return DAY.meet.at[0] + (DAY.meet.at[1] - DAY.meet.at[0]) * hash32(`meet/${Math.round(place.x)},${Math.round(place.z)}/${day}/${M.get(id) ?? id}`) / 4294967296;
+}
+
 // one person's day
-export function dayOf(T, p, day, { wet = false } = {}) {
+// wet: the day's rain from the one sky (world/sky.js) on the plan, so a family outing is not taken in the rain
+export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0 } = {}) {
   const key = `${p.id}/${day}/${wet ? 1 : 0}`; T._days ??= new Map();
   if (T._days.has(key)) return T._days.get(key);
   if (T._days.size > 4000) T._days.clear();
@@ -86,6 +107,14 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
   const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false;
   let now = wake;
+  // step 17 (D8): where they found ties today in the sim (together.js metOn, a shop or a ground): the walk there in the
+  // evening, the time with them, the walk back. The hour is one per group of ties at that place, so they are there together
+  const gd = isPlan(T) && a >= 15 ? metOn(T, p.id, day) : null;
+  let met = false;
+  const meet = () => { met = true; const dw = walkHours(home, gd) ?? 0.2, park = gd.use === MEET.use;
+    at(Math.max(now, meetHour(T, gd, day, p.id) + r.range(0, DAY.meet.gather) - dw), 'home', 'home'); street(dw, park ? 'to the park' : 'to the shops', home);
+    if (!park) street(r.range(0.2, 0.5), 'buying', gd);
+    street(r.range(...DAY.call.stay), 'meeting friends', gd); street(dw, park ? 'home from the park' : 'coming home', home); };
   add(0, wake, 'sleep', 'home', home);
   const street = (dur, act, chunk = home, how = null) => { add(now, now + dur, act, 'street', chunk, how); now += dur; };
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
@@ -109,25 +138,26 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     const s = 7 + r.range(0, 1.5); at(s - 0.25, 'home', 'home'); street(0.25, 'to the shop', home);
     at(20.5 + r.range(-1, 0.5), 'keeping shop', 'work', work); street(0.25, 'home', home);
   } else if (arch === 'night shift' && works) {
-    at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); street(0.4, 'buying', shop || home); street(0.3, 'errand'); }
+    at(19, 'home', 'home'); if (gd) meet(); else if (went) { street(0.3, 'errand'); street(0.4, 'buying', shop || home); street(0.3, 'errand'); }
     street(commute, 'to the night shift', home, mode); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
     at(s - commute, 'home', 'home'); street(commute, 'to work', work || home, mode);
     if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home, mode);
     if (sits && now < 18) street(18 - now, 'sitting out');                    // they chose their own street over the square this afternoon (together.js round 3)
-    if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', shop || home); street(0.2, 'errand'); }
+    if (gd) meet(); else if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', shop || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }
     if (a < 40 && r.chance(DAY.nightOut * (0.5 + t.E) * (kind === 'rest' ? 1.6 : 0.6))) { at(20.5 + r.range(0, 1), 'home', 'home'); street(r.range(1.5, 3), 'night out'); }
   } else if (a >= 5) {                                                     // retired, carers, those looking, rest days
     if (arch === 'retired' && r.chance(0.6)) { at(wake + 0.4, 'home', 'home'); street(r.range(0.6, 1.4), 'morning walk'); }
     // a child does not choose (together.js): they go along on a day a grown-up of their household chose to go out
-    if (went ?? [...h.members].some(id => id !== p.id && outOn(T, id, day) === true && ageOf(T, T.people[id]) >= 15)) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', shop || home); street(0.25 + r.range(0, 0.6), 'market'); }
+    if (!gd && (went ?? [...h.members].some(id => id !== p.id && outOn(T, id, day) === true && ageOf(T, T.people[id]) >= 15))) { at(9.5 + r.range(0, 2), 'home', 'home'); street(0.25, 'to the shops'); street(r.range(0.3, 0.8), 'buying', shop || home); street(0.25 + r.range(0, 0.6), 'market'); }
     // someone who chose to sit out on their own street this afternoon (together.js round 3)
     if (sits && a >= 15) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(1.5, 3.5), 'sitting out'); }
-    else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
-    if (r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
+    else if (!gd && (kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
+    if (!gd && r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
+  if (gd && !met) meet();   // the evening out with ties they chose in the sim stands in for the chance outings above
   // step 16: the evening they chose to call on a tie (together.js): the walk to that home, the call inside, the walk back
   const hid = isPlan(T) && a >= 15 ? callsOn(T, p.id, day) : null, host = hid != null ? T.people[hid] : null, hh = host && homeOf(T, host);
   // step 16: rang ahead from the street phone, or posted a letter (together.js): the walk there, the call or the box, then
@@ -167,7 +197,7 @@ export function crowdAt(T, day, hour, o = {}) {
 }
 // step 12 (31 T4.2): the trips under way, the legs that take someone from one place to another (not those who stay out:
 // sitting, selling, buying, walks and play). Person-hours of travel in the hour round \`hour\`; cached per day and quarter
-export const TRAVEL = new Set(["to a friend's", 'to the phone', 'to the post box', 'to work', 'from work', 'to school', 'from school', 'to college', 'from college', 'to the shop', 'home',
+export const TRAVEL = new Set(["to a friend's", 'to the park', 'home from the park', 'to the phone', 'to the post box', 'to work', 'from work', 'to school', 'from school', 'to college', 'from college', 'to the shop', 'home',
   'to the night shift', 'errand', 'to the shops', 'setting out', 'coming home', 'to the clinic', 'home from the clinic']);
 export function tripsUnderway(T, day, hour, o = {}) {
   const k = `${day}/${Math.round(hour * 4)}`; T._trips ??= new Map(); if (T._trips.has(k)) return T._trips.get(k);

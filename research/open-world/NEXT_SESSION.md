@@ -318,3 +318,15 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   an umbrella, so wet days cut walkers only 5-6% (plan 26 asked -40%); 100% of walkers out in rain have one up (asked
   60%). A shared sky also lines people up: belonging cost 0.052 -> 0.036 with rain on (RAIN=0 gives the old number).
   Not done in D5: puddles, drips, hawkers covering up, raincoats, play/states.mjs (browser, ask first).
+- Order step 17, second block (plan 26 D8 town life, from the belonging want): the sim's meetings with ties now show
+  in the game. together.js keeps bit 15 on a kept day when someone went out and found ties there (a shop or a ward
+  park ground) and metOn(T, id, day) gives the place. social/day.js walks them there in the evening ('to the park' /
+  'to the shops', 'meeting friends', the walk home); ties at one place that day are joined into groups and each group
+  gets one hour (DAY.meet, 5-7 pm), so they arrive together. The meeting replaces the chance afternoon and evening
+  strolls on those days. visits.js counts 'meeting friends' inside the lot, so occupancy and bodies follow. Also fixed
+  hoursOn: it read bits 2-15 as hours once bit 14/15 were set (5000-hour work days); it is now masked to bits 2-7.
+  Gate tests/meet.mjs (node): 8254 person-days over 14 days at 68 places, all walked there, 94% of tie pairs at a place
+  are there together, 730 of 730 places count them. The game town keeps no ward parks: the step 13 run had 39,
+  but since steps 15-16 (calls, phone, post, radio) the wards' rounds drop them (meet.js), so every game meeting is at
+  a shop. That is the agents' answer, not undone; the same code walks people to a park if a seed keeps one. Not done:
+  talk to anyone, visible schedules.
