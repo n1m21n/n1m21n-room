@@ -1,0 +1,114 @@
+# 35 · Next session: fill the gaps, finish agent theory and complexity theory, card every system, build the buildings (2026-12-09)
+
+Read this first, then [34-direction.md](34-direction.md) §0 and §6, then [31-agent-theory.md](31-agent-theory.md) §5 and §12.
+State at writing: commit e039245f, branch `world/music-player`, map **115/210** links, 0/9 priority links missing,
+buildings **18/272** enterable. Nothing pushed, nothing deployed.
+
+## 0 · Rules (unchanged, all of them binding)
+- Repo `~/music videos/n1m21n-room-integrate` (the shell cwd resets: always `cd` there). One heavy node run at a time.
+- Headless only. No browser runs of the game; ask first. Headless Chrome screenshots of the static map page are fine.
+- Agents drive everything: no per-case behaviour. A link is built only when an agent reads it and something changes.
+  **No hollow import-only links.** If a link has no honest use yet, leave it open and say why on the card.
+- Every new constant gets a row in `site/tests/lab/hardcode-allow.mjs` (P/C/S/T/M/B). Cite only sources you are sure of;
+  otherwise tag S and say it is a shape.
+- No culture-specific words. 50/50 split: every sim step gets its in-game counterpart (seen, heard, said or felt).
+- Build over test: `node --check` plus one gate per batch.
+- **Batch the wrap-up** (owner, 2026-12-09): build a big chunk first, then once: rebuild map (`node build.mjs` in
+  complexity-map), `node research/open-world/sweep.mjs`, commit with `git -c user.name=n1m21n commit` and no
+  Claude/Co-Authored-By lines, republish the map artifact (slug e918305e-17f6-4104-a9db-7f7455b7677f, `list_files` first,
+  last version 1796835931-576f), headless PNG of `#matrix`, send it.
+- Technology and Culture systems wait for the owner's yes.
+
+## 1 · Stream A: fill the gaps (95 missing links)
+Census: `cd research/open-world/complexity-map && node build.mjs`, then list missing pairs from data.json (snippet at
+the end). Row = the system whose file imports; column = the system it reads. A file belongs to the first regex that
+matches in build.mjs (note: `social/travel.js` counts as **shared**, not space).
+
+Missing at e039245f:
+
+| Row | n | Missing columns | Honest first ideas (check before building) |
+|---|---|---|---|
+| physics | 11 | body mind shared society markets money politics municipal media space play | contact.js mass of a person from body.js (stature, fat → kg); thrown.js get-up time from jolt hurt/age; knock.js uses space.js `obb`/`depth` instead of its own circles; damage.js repair price from markets |
+| politics | 11 | physics nature body animals mind shared markets money space buildings play | council: flood relief after a downpour (nature); clinic fees capped by legitimacy (body); rate relief for homes deep short (money: watch recursion, purse now calls council) |
+| nature | 9 | physics body animals society markets money politics municipal media | plantinst: street trees kept by upkeep (municipal); weather.js reads physics? only if honest |
+| money | 9 | physics nature body animals mind municipal media buildings play | purse: sick days cut pay (body: **beware recursion**, clinic townSick calls purse); paper bought daily (media); rent from the home lot's building (buildings) |
+| space | 9 | physics nature body animals mind money politics municipal play | reach.js walk speed by age or hurt (body); routes avoid flooded roads (nature); mental map (agent theory rule 7, below) |
+| municipal | 8 | physics body animals mind shared money space play | keptOn: the guard off sick shuts the park (body); kept places draw dogs (animals) |
+| body | 7 | nature animals shared politics media buildings play | heat strain on hot days (nature); dog bites (animals) |
+| mind | 7 | animals money politics municipal media buildings play | worry from the paper's notices (media); money worry from purse gap (money) |
+| buildings | 7 | physics body animals shared society money politics | — |
+| markets | 6 | physics nature body animals shared play | grocer takings fall on rained-off days (nature) |
+| society | 4 | physics animals money media | — |
+| animals | 3 | shared media space | dogs keep off busy roads (space) |
+| shared | 3 | physics animals play | — |
+| media | 1 | physics | the paper prints knocks and crashes of the day (contact log) |
+
+Known traps:
+- **Import cycles.** ES modules: a cycle crashes only when a top-level line reads an import before it is set. Fix by
+  reading on use (see jolt.js `level`, clinic.js `CLINIC`), not by dropping the link. Test each new file as an entry:
+  `node -e "import('./open/agents/X.js')"`. Pre-existing: loading `upkeep.js` first crashes (found.js fills KEEP at
+  load); the game's order avoids it. Fix it properly this time (move the KEEP fill to a lazy `keepOf`).
+- **Recursion.** purse.js → council.js rateDue reads only the cached rates; keep it that way. Anything purse reads must
+  not call purse.
+- **Cost.** purse runs per household (thousands): no O(lots) work inside it.
+
+## 2 · Stream B: finish agent theory (31-agent-theory.md)
+- §12 handover is still open: **T4 crowded** (`open/agents/crowded.js`, Vickrey bottleneck, departure slots by softmax,
+  learn from own trips), demand on roads from trips under way, turns from each trip's route (kills `townlife PTURN`).
+  Gates: light@2-4 pass, traffic@1-4 and space@1-3 stay green, hardcode backlog below 59.
+- **Rule 7 (34 §6): what each person knows.** A mental map of places walked or told about replaces reach.js perfect
+  knowledge for choice. The paper (paper.js `edition`) and talk become how places get known. This is the largest open
+  piece and closes several gaps at once (space ↔ mind, media → mind, shared → space).
+- Write §10 results for each block as it lands; update §12.
+
+## 3 · Stream C: complexity theory (34-direction.md §6, ten rules)
+Turn the "Where we are" column green, one rule at a time:
+- Rule 2 (macro perceivable): every computed macro needs a thing people sense. Done so far: price boards, the paper,
+  person card worry/means. Next: queues, notices on doors.
+- Rule 3 (ledger): council money is a stock now (rates in, keep out). Write the ledger check: town money in = out + held.
+- Rule 4 (knock-out test): `site/tests/knockout.mjs`: shut the busiest grocer or clinic, measure the spread (dogs,
+  purses, boards, paper, sick days). Not written yet.
+- Rule 6 (distributions): report spreads over seeds econ-1..5, not means.
+- Rule 8 (pattern register): three target patterns per system at three scales, one held back. Put them on each card.
+- Rule 9 (consequences): reputation and law are still missing.
+Update the table in 34 §6 when a rule moves.
+
+## 4 · Stream D: card every system on 17 pillars
+Pass bar: every pillar ≥ 2 and average ≥ 2.5 (17-quality-pillars.md, strict 0-3, never round up).
+Scores live in `complexity-map/pillars.json`; cards in `research/open-world/systems/*.md`.
+
+| System | Card | Average |
+|---|---|---|
+| physics | physics.md | 1.76 |
+| politics | politics.md | 1.25 |
+| animals | animals.md exists, **not registered in pillars.json** (fix: set card path and scores) | 1.24 on card |
+| nature, body, mind, shared, society, markets, money, municipal, media, space, buildings, play | none | unscored |
+
+Order: register animals; then write cards for **media** (paper, priceboard) and **money** (purse) since both grew this
+week; then the rest. Each card: what it is, its links table (built/open, with file), its 17 scores with reasons, the
+lift list. Then lift the lowest pillars of each with real builds.
+
+## 5 · Stream E: physical buildings (doc 19, the building programme)
+18 of 272 buildings enterable (sweep.mjs "buildings" bar; kits A.. in 19-building-programme.md). Founded grocers and
+clinics are walk-ins (towngen LOT_SITES, shopfit.js). Next:
+- the next kit by count in the sweep's kit bars; each building type gets an inside, a door, a keeper spot, a clear walk
+  (pattern: tests/founded-inside.mjs);
+- 50/50 counterparts still owed: the council's kept places (park gate shut on unfunded days, booth line cut), the paper
+  board, the dogs' food spot, the clinic's waiting bench filled from `seesDoctorOn`;
+- headless proof renders only (build-cache/review), never a browser run.
+
+## 6 · Suggested order for the session
+1. Fix the upkeep load-order crash; register the animals card. (small)
+2. Stream A: 10-15 links, with idea column as a start, each with a counterpart. (big)
+3. Stream B: rule 7 first block, the mental map, if time; else T4 crowded.
+4. Stream D: media and money cards.
+5. Stream E: one kit or the owed counterparts.
+6. Wrap up once (section 0).
+
+## Census snippet
+```
+cd "research/open-world/complexity-map" && node build.mjs | grep "links present" && node -e "
+const d=require('./data.json');const S=d.systems.map(s=>s.id).filter(x=>x!=='room');const has=new Set(d.edges.map(e=>e.a+'>'+e.b));
+const miss={};for(const a of S)for(const b of S)if(a!==b&&!has.has(a+'>'+b))(miss[a]??=[]).push(b);
+for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join(' '))"
+```

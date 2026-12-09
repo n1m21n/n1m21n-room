@@ -1,5 +1,7 @@
 # Next session (updated 2026-12-09)
 
+**Start with [35-next-session.md](35-next-session.md)**: gaps (115/210), agent theory, complexity theory, system cards, buildings.
+
 Open [START_HERE.md](START_HERE.md) first: it holds the state table, the work order (steps 1-8) and the rules.
 The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes from this file are in git history
 (commit f09e2e1 and before).
