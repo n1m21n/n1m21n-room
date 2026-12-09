@@ -56,6 +56,7 @@ export const ALLOW = {
   'open/agents/found.js#FOOD_SHARE': C('food is ~40% of spending for households near the floor of living (Engel; national expenditure surveys of lower-middle-income countries 39-46%); to source one survey', { check: true }),
   'open/agents/found.js#SELL': C('a food shop keeps BUSINESSES.grocery.margin of what it sells'),
   'world/founded.js#FOUNDED': T('the places the agents founded, written by tests/lab/tools/found.mjs from the run, not by hand'),
+  'world/households.js': T('the plan lot each household chose and each ward\'s disease, written by tests/lab/tools/found.mjs from the run, not by hand'),
   'open/agents/reach.js#WALK': P('comfortable adult walking speed 1.27-1.46 m/s (Bohannon 1997)'),
   'open/agents/clinic.js#SICK': C('an acute illness runs 3-7 days (WHO: acute diarrhoea and colds resolve within a week); care shortens it ~25% (WHO/UNICEF 2004, zinc + ORS)', { check: true }),
   'open/agents/clinic.js#SITTINGS': C('the clinic sittings, the same as hours.js clinic (10-13, 18-21)'),

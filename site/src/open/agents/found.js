@@ -41,6 +41,8 @@ export const gap = (have, need) => Math.max(0, 1 - have / need);
 // Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
 // World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
 export const FOOD_SHARE = 0.4;
+// the trades that sell on their own (together.js reads it from here)
+export const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
 export const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
 // an open ground to meet in, kept by a guard (the gardener the roster also lists has no pay row in OCCUPATIONS yet);
 // what it relieves is belonging, measured by the daily agents themselves (meet.js)
@@ -54,6 +56,16 @@ export function foundYear(E, T, plan) {
 }
 
 const median = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
+
+// who opened it: someone of the plan's people (most of whom are not in the sampled town), so they are drawn like the
+// town's people of that trade that year: the age and sex of one of them (picked by the lot's hash). A town with none of
+// the trade: one of those at work. { born, fem, key } is enough to see them.
+export function founderOf(T, year, lot, trades = SELLS) {
+  const ad = T.people.filter(p => isHere(p) && p.occ && p.occ !== 'retired' && p.born <= year), pool = ad.filter(p => trades.has(p.occ));
+  const from = pool.length ? pool : ad; if (!from.length) return null;
+  const h = (Math.imul((lot + 1) ^ (year << 8), 2654435761) >>> 0) % from.length, q = from[h];
+  return { born: q.born, fem: q.sex === 'f', key: `${lot}@${year}` };
+}
 
 export function sellYear(E, T, plan) {
   const out = [], year = T.year, lots = plan.lots;
@@ -84,7 +96,7 @@ export function sellYear(E, T, plan) {
     if (best < 0 || bv <= 0) continue;
     foundOn(lots[best], SELL.use);
     for (const j of live) near[j] = Math.min(near[j], d2(best, j));
-    const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv) }; plan.founded.push(q); out.push(q);
+    const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv), by: founderOf(T, year, best) }; lots[best].by = q.by; plan.founded.push(q); out.push(q);
   }
   return out;
 }
@@ -114,7 +126,7 @@ function foundHealth(E, T, plan) {
     });
     if (lot < 0) continue;
     foundOn(plan.lots[lot], best.k.use);
-    const q = { use: best.k.use, lot, ward: w.ward, year: T.year, value: +best.value.toFixed(4) };
+    const q = { use: best.k.use, lot, ward: w.ward, year: T.year, value: +best.value.toFixed(4), by: founderOf(T, T.year, lot, new Set(best.k.staff)) }; plan.lots[lot].by = q.by;
     plan.founded.push(q); out.push(q);
   }
   if (out.length) recover(E, plan);

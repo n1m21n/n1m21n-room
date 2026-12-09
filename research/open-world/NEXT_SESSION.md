@@ -45,3 +45,18 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   are short and an ill day costs a lot), so it is a choice in form more than in outcome until there is a fee; there is
   no fee (no sourced price in kit.js yet); care does not yet feed back into the ward's disease; a sick worker who does
   not see a doctor still works the hours together.js chose (sickness is not in together.js).
+- Step 6 (game people on the plan): done. The game's town (makeTown on the game seed) is the census town, the same 549
+  people, so the census run's choices are written to a file and the game reads them, with no economy run in the
+  browser. tests/lab/tools/found.mjs now also writes src/world/households.js (each household's plan lot, each ward's
+  disease). open/agents/game.js `gameOnPlan` calls onPlan from it; main.js calls it after makeTown. occupancy_mount
+  passes `agentsIn` (day of the year), so founded grocers and clinics fill in the game. day.js: on the plan, a person's
+  home legs are their lot (before, home was an old street chunk, so the plan's walk-to-work time was mixed and fell
+  back to the default). found.js names a founder for every founding (`by`: the age and sex of one of the town's people
+  in that trade that year, from those at work). The keeper at the counter is an agent selling there now, else the
+  founder, else a successor once the founder is older than anyone in town at work. SELLS moved to found.js
+  (together.js re-exports it). Proof: tests/game-on-plan.mjs on n1m21n: 109/109 households on a lot; agent 9 goes home →
+  founded grocer 40 m away → home; 105 agent-visits inside founded grocers at noon over a week (it was 0 in the game);
+  occupancy counts = agents; 211 open founded places at noon all have a keeper (6 agents, 205 founders/successors).
+  Render build-cache/review/plan32/game-grocer-noon.png. The vite build passes. founded-visits, founded-inside and
+  founded-built pass. Limits: the street walkers in the spiral town are not yet drawn from these days (only the people
+  inside places are); 205 of 211 keepers are founders, because the sampled town has 23 sellers for 197 shops.

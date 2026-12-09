@@ -340,7 +340,7 @@ export function makeTownPlan(seed, opts = {}) {
   }
 
   // what the agents founded, on the lots they chose (the same lots in the same plan: indices are stable for a seed)
-  for (const q of opts.founded || []) { const L = lots[q.lot]; if (!L) continue; if (q.close) { if (L.founded) unfound(L); } else if (L.use === 'home') foundOn(L, q.use); }
+  for (const q of opts.founded || []) { const L = lots[q.lot]; if (!L) continue; if (q.close) { if (L.founded) unfound(L); } else if (L.use === 'home') { foundOn(L, q.use); if (q.by) L.by = q.by; } }
 
   // bus stops every ~350 m along the spiral, the local streets of the outer turns and the radials, in town
   for (const R of roads.filter(q => q.kind === 'spiral' || q.kind === 'radial' || (q.kind === 'local' && q.pts.length > 150))) for (const q of walk(R.pts, 350)) if (Math.hypot(q.x, q.z) < R_OUT + 60) stops.push({ x: q.x, z: q.z, on: R.kind });
@@ -357,7 +357,7 @@ export function foundOn(L, use) {
   return L;
 }
 // a place the agents closed: the ground floor is a home again
-export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; delete L.open; return L; }
+export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; delete L.open; delete L.by; return L; }
 
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need
 export const NEEDS = {

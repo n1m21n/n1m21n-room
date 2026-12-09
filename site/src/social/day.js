@@ -68,7 +68,7 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   if (T._days.has(key)) return T._days.get(key);
   if (T._days.size > 4000) T._days.clear();
   const r = rng(childSeed(T.seed, `day/${p.id}/${day}`)), a = ageOf(T, p), h = householdOf(T, p), t = p.traits;
-  const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = h ? chunkOfKey(h.home) : null;
+  const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = isPlan(T) ? homeOf(T, p) : h ? chunkOfKey(h.home) : null;   // on the plan: their lot
   const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, homeOf(T, p));   // on the plan: the shop nearest their lot (homeOf; the same street chunk off it)
   const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the market
   const work = site?.site ? chunkOfKey(site.site) : stall;

@@ -21,6 +21,7 @@ import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
+import { gameOnPlan, agentsIn as townAgentsIn, keeperOf } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
@@ -95,7 +96,8 @@ function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365,
 if (SPIRAL) setTownWorld(SPIRAL);
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
-setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');   // the stalls the sellers put up stand on the street
+setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
+if (SPIRAL) gameOnPlan(TOWN, SPIRAL.plan, WORLD);   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
@@ -2019,14 +2021,17 @@ function walkinOf(id) {
   let g = LOT_F.get(id); if (!g) LOT_F.set(id, g = { id, type: q.L.use, name: q.sh.plan.name, x: q.at[0], z: q.at[1], lot: true });
   return g;
 }
-// the keeper: stands at the counter while the inside is loaded and the shop is open (a person seeded from the lot)
+// the keeper: stands at the counter while the inside is loaded and the shop is open
 const KEEPERS = new Map(), _kp = new THREE.Vector3();
 function lotKeepers() {
   if (!crowdBase) return;
   for (const [id, k] of KEEPERS) { const S = k.S; if (!S.live.size || !doorState(walkinOf(id)).open) { scene.remove(k.p.g); k.p.g.traverse(m => m.geometry?.dispose?.()); KEEPERS.delete(id); } }
   for (const S of SITES) {
     const q = LOT_SITES.get(S.id); if (!q || KEEPERS.has(S.id) || !S.live.size || !doorState(walkinOf(S.id)).open) continue;
-    const kp = q.fit.keeper, p = makePerson(crowdBase, genPerson(hash32(`keeper:${S.id}`), { style: 'everyday', carry: 'none' }));
+    // the keeper is a person of the town: an agent selling there now, else the one who opened it (found.js); nobody, no keeper
+    const who = keeperOf(TOWN, q.L, day % 365, hour); if (!who) continue;
+    const ag = who.id != null ? TOWN.people[who.id] : null, age = ag ? ageOf(TOWN, ag) : TOWN.year - who.founder.born;
+    const kp = q.fit.keeper, p = makePerson(crowdBase, genPerson(hash32(ag ? `keeper:${ag.id}` : `founder:${who.founder.key}`), { style: 'everyday', carry: 'none', fem: ag ? ag.sex === 'f' : who.founder.fem, age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
     S.anchor.updateWorldMatrix(true, false); _kp.set(kp.x, 0, kp.z).applyMatrix4(S.anchor.matrixWorld);
     p.g.position.copy(_kp); p.g.rotation.y = q.ry + kp.ry; scene.add(p.g); p.walk(0, 0); KEEPERS.set(S.id, { S, p });
   }
@@ -2421,5 +2426,5 @@ const world = window.world = {
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
 };
-mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
+mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });

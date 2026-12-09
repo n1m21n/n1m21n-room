@@ -16,7 +16,7 @@ import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, l
 import { YEAR, Y0 } from '../../world/events.js';
 import { LIVING, LOAN } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
-import { MEET } from './found.js';
+import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -37,7 +37,7 @@ export const STALL = { kgPerDay: 60 };
 // who sells to the public (by trade)
 // how finely a worker can cut their day: in half hours
 const DAY_STEP = 0.5;
-export const SELLS = new Set(['vendor', 'owner', 'sales']);                                  // lone worker: 47.6 h/week (lab, 2026-12-08)
+export { SELLS };                                                                            // found.js holds it
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
 const adult = T => p => isHere(p) && T.year - p.born >= 15;
