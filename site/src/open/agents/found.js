@@ -14,7 +14,7 @@
 import { SITE_RENT, OCCUPATIONS, LIVING, LOAN, BUSINESSES } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { cost } from './laws.js';
-import { healthCovOf, diseaseNext, recover } from '../../social/econ/city_services.js';
+import { healthCovOf, diseaseNext, recover, sanitationOf, riskOf } from '../../social/econ/city_services.js';
 import { foundOn, unfound } from '../../world/townplan.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
@@ -24,7 +24,15 @@ function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, 
 export const KINDS = [
   { use: 'clinic', staff: ['doctor'], want: 'health',
     relief: w => cost(settle(w.disease, w.risk, w.healthCov)) - cost(settle(w.disease, w.risk, healthCovOf(w.clinics + 1, w.pop))) },
+  // step 11 (33 E, utility): sanitation, which takes disease off at its source (the ward's risk) where a clinic treats it.
+  // Run by one unskilled hand (the roster's attendant and sweeper have no pay row: a labourer's pay is that wage)
+  { use: 'public toilet', staff: ['labourer'], want: 'health', relief: w => sanRelief(w, w.water, w.sewage + 1, w.waste) },
+  { use: 'waste collection point', staff: ['labourer'], want: 'health', relief: w => sanRelief(w, w.water, w.sewage, w.waste + 1) },
 ];
+// what one more sanitation place would take off a ward's disease, settled (the same model the services step runs)
+function sanRelief(w, water, sewage, waste) {
+  return cost(settle(w.disease, w.risk, w.healthCov)) - cost(settle(w.disease, riskOf(sanitationOf(water, sewage, waste), w.other), w.healthCov));
+}
 const mid = ([a, b]) => (a + b) / 2;
 export const yearlyPrice = k => SITE_RENT + k.staff.reduce((s, o) => s + mid(OCCUPATIONS[o].inc), 0);
 

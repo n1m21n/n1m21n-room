@@ -72,13 +72,17 @@ function cover(plan, i) {
     // Coverage ratios in [0, 1] scaled by population
     healthCov: healthCovOf(clinics, pop),
     eduCov: Math.min(1, (schools * 1500) / pop),
-    sanitationCov: Math.min(1, 0.25 + 0.25 * Math.min(2, water) + 0.25 * Math.min(2, sewage) + 0.25 * Math.min(2, waste)),
+    water, sewage, waste,
+    sanitationCov: sanitationOf(water, sewage, waste),
     safetyCov: Math.min(1, 0.2 + (safety * 2500) / pop),
     marketCov: Math.min(1, (market * 1200) / pop),
     cultureCov: Math.min(1, (culture * 1000) / pop),
     transitCov: Math.min(1, transit / 4),
   };
 }
+export const sanitationOf = (water, sewage, waste) => Math.min(1, 0.25 + 0.25 * Math.min(2, water) + 0.25 * Math.min(2, sewage) + 0.25 * Math.min(2, waste));
+// a ward's contagion pressure: its sanitation gap plus what else drives it this year (waste heap, hunger, epidemic)
+export const riskOf = (sanCov, other) => Math.max(0, (1 - sanCov) * 0.22 + other);
 export const healthCovOf = (clinics, pop) => Math.min(1, (clinics * 1800) / pop);
 // one ward's disease next year, given its risk and health cover (the same physics stepCityServices runs)
 export const diseaseNext = (d, risk, healthCov) => Math.max(0, Math.min(0.85, d * 0.45 + risk * (1 - 0.5 * healthCov) - (0.12 + 0.55 * healthCov) * d * 0.5));
@@ -95,6 +99,7 @@ export function attachCityServices(E, plan) {
     // Dynamic yearly state
     disease: 0,          // active infection prevalence [0, 1]
     risk: 0,             // last year's contagion pressure (what a new place would face)
+    other: 0,            // the part of it not from the sanitation gap (heap, hunger, epidemic)
     sickLoad: 0,         // untreated cases
     lastRitesLoad: 0,    // deaths needing cremation/cemetery
     spoilageMul: 1,      // cold storage / market effect on food rot
@@ -130,7 +135,8 @@ export function stepCityServices(E, T) {
     const w = wards[i];
     const meanHunger = wCount[i] ? wHunger[i] / wCount[i] : 0.1;
     // Sanitation gap + waste + hunger + external epidemic shock drive contagion; healthCov suppresses it
-    const risk = Math.max(0, (1 - w.sanitationCov) * 0.22 + heapPerCap * 0.08 + meanHunger * 0.18 + epiShock);
+    w.other = heapPerCap * 0.08 + meanHunger * 0.18 + epiShock;
+    const risk = riskOf(w.sanitationCov, w.other);
     w.risk = risk;
     w.disease = diseaseNext(w.disease, risk, w.healthCov);
     w.sickLoad = Math.round(w.pop * w.disease);

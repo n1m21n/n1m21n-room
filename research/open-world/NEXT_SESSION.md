@@ -107,3 +107,16 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   plus an offset learned only there. Census after the fix: belonging .1150/.1263/.1847/.0956/.1042, larder
   .0533/.0770/.0838/.0527/.0560 (econ-1..5), shop trips that found the shop open 70.8% (econ-1). game-on-plan
   passes. Picture build-cache/review/plan32/step10-health.png.
+- Step 11, group 1 (utility: sanitation → health): 'public toilet' and 'waste collection point' are now AGENT_KINDS,
+  and the table places none. They are found.js KINDS weighed like the clinic. A ward founds one when the disease it
+  takes off at the source is worth more than its rent and a labourer's pay (the roster's attendant and sweeper have
+  no pay row), shared per head as a rise in money want. Relief runs the services' own model: city_services now
+  exports sanitationOf and riskOf, and each ward keeps the counts and the non-sanitation part of its risk. Census
+  'health': econ-1..5 table .0317/.0320/.0285/.0291/.0318 (mean .0306) → agents .0300/.0317/.0292/.0311/.0306
+  (mean .0305); econ-1 with nothing founded .1067. The agents found 3 toilets per seed and no waste point where the
+  table put 15 toilets and a point per ward, so the row holds with far fewer places. Belonging mean .1252 → .1127
+  (noise: the freed lots move shops). Game seed (found.mjs): 203 grocers, 14 clinics, no toilet and no ward park.
+  Grounds stopped paying for themselves once step 10 fixed the shop expectation and belonging fell, so step 7's 10
+  grounds are gone; this is the agents' answer, not undone by hand. occupancy.js rows for toilets stay: nobody walks
+  to a toilet as an agent yet, so its visitors are still the table's. Picture plan32/step11-sanitation.png.
+  Left in step 11: education (money), culture (belonging); measure safety, civic, transport first.
