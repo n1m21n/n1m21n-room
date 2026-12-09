@@ -34,11 +34,28 @@ const SEEN = 60;
 // table (plan 21 A2: one table per road class)
 const CARS = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two]));
 const FOOT = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.walkers]));
-const TWOSHARE = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two ? d.two / (d.cars + d.two) : 1]));
-const TWO = ['scooter', 'scooter', 'motorbike', 'motorbike', 'bicycle'], FOUR = ['hatch', 'hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'];
+// the kinds that ride a two-wheeler's lane, and the rest (each vehicle on the road is a household's own: rideOf below)
+const TWO = ['scooter', 'motorbike', 'bicycle'], FOUR = ['hatch', 'sedan', 'van', 'kei', 'suv'];
+// step 14b: what a trip is driven in is a household's own vehicle (social/travel.js): one ridden in this hour, weighed by
+// the hours of it in the hour, or, when no one is riding, one the town owns. A lane takes only two-wheelers. The town's
+// households stand for the city's: the same household's scooter may be met twice. null: no such vehicle (no trip)
+// the two-wheelers' share of the vehicles out now (of those the town owns when no one rides): the far stand-ins' split
+function twoOf(R) {
+  if (!R) return null;
+  const list = R.now.length ? R.now : R.stock.map(v => ({ v, w: 1 })), all = list.reduce((s, o) => s + o.w, 0);
+  return all ? list.reduce((s, o) => s + (TWO.includes(o.v.model) ? o.w : 0), 0) / all : null;
+}
+function rideOf(R, r, narrow) {
+  if (!R) return null;
+  for (const list of [R.now, R.stock.map(v => ({ v, w: 1 }))]) {
+    const ok = list.filter(o => !narrow || TWO.includes(o.v.model));
+    if (ok.length) return r.weighted(ok.map(o => [o.v, o.w])).model;
+  }
+  return null;
+}
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1 }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1, rides = () => null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
@@ -127,7 +144,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
       const n0 = Math.max(1, Math.round(Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 * scale)), n = Math.round(n0 * trips());
       T.base = (T.base || 0) + n0; T.want += n;
-      for (let q = 0; q < n; q++) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind: R.kind === 'lane' || r.chance(TWOSHARE[R.kind]) ? r.pick(TWO) : r.pick(FOUR), fresh: fresh ? time + 1.5 : 0 });   // fresh: may appear in view only till then (the teleport's first moment)
+      const own = rides();
+      for (let q = 0; q < n; q++) { const kind = rideOf(own, r, R.kind === 'lane'); if (kind) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind, fresh: fresh ? time + 1.5 : 0 }); }   // fresh: may appear in view only till then (the teleport's first moment)
     }
     // A2: the junctions in the window: traffic driving in stops at the painted stop line on red. One signal a junction,
     // shared by both roads: the lower-numbered road has the first half of the cycle, the other the second
@@ -318,7 +336,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         if (dir > 0 ? T.lo <= 0.5 : T.hi >= T.R.total - 0.5) continue;
         const p = at(T.R, x); if (Math.hypot(p.x - hero.x, p.z - hero.z) < SEEN) continue;
         const sd = childSeed(world, `tl${T.k}+${T.made++}`), r = rng(sd);
-        queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * L[li], s: x, seed: sd, kind: T.R.kind === 'lane' || r.chance(TWOSHARE[T.R.kind]) ? r.pick(TWO) : r.pick(FOUR), fresh: false });
+        const kind = rideOf(rides(), r, T.R.kind === 'lane'); if (!kind) continue;
+        queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * L[li], s: x, seed: sd, kind, fresh: false });
       }
       let fresh = 0;                                                           // one road's walk boxes a tick, oldest first
       tm('tick', tk0);
@@ -513,7 +532,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     farClock += dt;
     if (farClock > 0.25) {
       farClock = 0; const t0 = performance.now(), ks = roadsNear(town.index, town.ci(hero.x), town.cj(hero.z), Math.ceil(260 / (town.PX || 120)));
-      const f = far.fill(roads, ks, hero.x, hero.z, time, (k, s, d, isCar) => { const T = live.get(k); return isCar && T && !T.short && s >= T.lo && s <= T.hi; }, world, trips());
+      const f = far.fill(roads, ks, hero.x, hero.z, time, (k, s, d, isCar) => { const T = live.get(k); return isCar && T && !T.short && s >= T.lo && s <= T.hi; }, world, trips(), twoOf(rides()));
       stats.farWalkers = f.walkers; stats.farCars = f.cars; tm('far', t0);
     }
   }

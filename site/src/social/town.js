@@ -17,6 +17,7 @@ import {
 } from './kit.js';
 import { townMap, buildOnPlot } from './homes.js';
 import { marriageBlocked, familiesLinked } from './kin.js';
+import { travelYear } from './travel.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const sig = x => 1 / (1 + Math.exp(-x));
@@ -745,6 +746,7 @@ export function stepYear(T) {
   schoolAndWork(T);
   incomes(T);
   households(T);
+  travelYear(T, pay);                                           // how each worker gets to work; vehicles bought (travel.js)
   bizYear(T);
   choices(T);
   divorces(T);

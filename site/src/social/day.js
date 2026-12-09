@@ -13,6 +13,7 @@ import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn } from '../
 import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
+import { commuteOf } from './travel.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
@@ -75,15 +76,15 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   // a shop its keepers left shut today: the shopper walks on to the nearest one open (together.js restDays, step 8)
   const shop = isPlan(T) && market && shutOn(T, market.lot, day) ? nearestPlaceIf(T, market.use, home, q => !shutOn(T, q.lot, day)) : market;
   // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
-  const wp = workplaceOf(T, p), commute = wp?.home ? 0 : wp?.chunk ? walkHours(home, wp.chunk) ?? DAY.commute : DAY.commute;
-  const out = [], add = (t0, t1, act, where, chunk = null) => { if (t1 > t0) out.push({ t0, t1, act, where, chunk }); };
+  const commute = commuteOf(T, p), mode = p.mode || 'walk';   // the way to work they chose this year (travel.js)
+  const out = [], add = (t0, t1, act, where, chunk = null, how = null) => { if (t1 > t0) out.push(how ? { t0, t1, act, where, chunk, mode: how } : { t0, t1, act, where, chunk }); };
   const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
   const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false;
   let now = wake;
   add(0, wake, 'sleep', 'home', home);
-  const street = (dur, act, chunk = home) => { add(now, now + dur, act, 'street', chunk); now += dur; };
+  const street = (dur, act, chunk = home, how = null) => { add(now, now + dur, act, 'street', chunk, how); now += dur; };
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
   // ill, and they (or a grown-up for a child) chose care today (agents/clinic.js): home, the clinic in its sitting, home
   const doc = isPlan(T) && seesDoctorOn(T, p.id, day) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
@@ -106,11 +107,11 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     at(20.5 + r.range(-1, 0.5), 'keeping shop', 'work', work); street(0.25, 'home', home);
   } else if (arch === 'night shift' && works) {
     at(19, 'home', 'home'); if (went) { street(0.3, 'errand'); street(0.4, 'buying', shop || home); street(0.3, 'errand'); }
-    street(DAY.commute, 'to the night shift'); add(now, 24, 'night shift', 'work', work); now = 24;
+    street(commute, 'to the night shift', home, mode); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
     const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
-    at(s - commute, 'home', 'home'); street(commute, 'to work', work || home);
-    if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home);
+    at(s - commute, 'home', 'home'); street(commute, 'to work', work || home, mode);
+    if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home, mode);
     if (sits && now < 18) street(18 - now, 'sitting out');                    // they chose their own street over the square this afternoon (together.js round 3)
     if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', shop || home); street(0.2, 'errand'); }
     if (r.chance(DAY.stroll * t.E)) { at(Math.max(now, 18.5) + r.range(0, 1), 'home', 'home'); street(r.range(0.4, 1.2), 'evening walk'); }

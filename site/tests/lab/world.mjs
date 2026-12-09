@@ -8,16 +8,19 @@ import { makeTownWorld } from '../../src/open/towngen.js';
 import { makeTownLife } from '../../src/open/townlife.js';
 import { bake } from '../../src/world/parts.js';
 import { buildVehicle, planVehicle } from '../../src/world/kits/vehicles.js';
+import { makeTown } from '../../src/social/town.js';
+import { dayOf } from '../../src/social/day.js';
+import { ridesUnderway } from '../../src/social/travel.js';
 
 export const SPAWN = [26, -924];
 let W = null;
 
 export function town(seed = 'n1m21n') {
   if (W && W.seed === seed) return W;
-  const world = toSeed(seed);
+  const world = toSeed(seed), TN = makeTown({ seed });   // the town's households, whose own vehicles drive the roads (made as main.js makes TOWN: before the town world is set)
   const T = makeTownWorld(world, { PX: C.PX, PZ: C.PZ, beachZ0: C.BEACH_Z0, farMat: C.farMat, lotState: () => ({ open: true, busy: 0.5 }) });
   C.setTownWorld(T);
-  W = { seed, world, T, C };
+  W = { seed, world, T, C, town: TN };
   return W;
 }
 
@@ -32,10 +35,10 @@ const makeCar = (seed, kind) => {
 
 // traffic round a spot: a fresh townLife each call (cases must not share traffic state)
 export function traffic(at = SPAWN, opts = {}) {
-  const { world, T } = town(opts.seed);
+  const { world, T, town: TN } = town(opts.seed);
   // opts.draw: another roll of the traffic's own dice (who drives what, where they start, which way they turn) on the
   // same town; 0 is the game's draw
-  const life = makeTownLife({ world: opts.draw ? childSeed(world, 'draw' + opts.draw) : world, town: T, scene: new THREE.Scene(), makeCar, crowdBase: () => null, groundAt: () => 0, bare: true, load: opts.load ?? null });
+  const life = makeTownLife({ world: opts.draw ? childSeed(world, 'draw' + opts.draw) : world, town: T, scene: new THREE.Scene(), makeCar, crowdBase: () => null, groundAt: () => 0, bare: true, load: opts.load ?? null, rides: () => ridesUnderway(TN, opts.day ?? 2, opts.hour ?? 11, dayOf) });
   const hero = new THREE.Vector3(at[0], 0, at[1]);
   let f = 0; while (f < 1) f = life.prewarm(30);
   return { life, hero, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) life.update(dt, hero, {}); } };

@@ -44,7 +44,8 @@ import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
-import { crowdAt, streetPeople, lookOf, tripsUnderway } from '../social/day.js';
+import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf } from '../social/day.js';
+import { ridesUnderway } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { sample as clipAt, clipDur } from './clips.js';
@@ -93,9 +94,11 @@ const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town i
   makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f) }) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
 function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365, hour), { seed: Q.get('seed') || 'n1m21n' }); } catch (e) { return { open: true, busy: 0.5 }; } }
-if (SPIRAL) setTownWorld(SPIRAL);
-// the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today
+// the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today.
+// Made before the spiral town world is set (step 14b): its home map is read from the street chunks, as found.mjs and
+// world/households.js made it; made after, it found no homes and the game's town had nobody in it
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
+if (SPIRAL) setTownWorld(SPIRAL);
 setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
 if (SPIRAL) gameOnPlan(TOWN, SPIRAL.plan, WORLD);   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
@@ -382,7 +385,7 @@ function bakeParked(c) {
 // step 12 (31 T4.2): the town's trips under way now over a weekday's at 11:00 (the hour roadspec DENSITY was set from):
 // the median of this week's seven days at 11, so five workdays outvote the rest days
 const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderway(TOWN, day - (day % 7) + k, 11)).sort((a, b) => a - b)[3]; return ref > 0 ? tripsUnderway(TOWN, day, hour) / ref : 1; };
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -398,7 +401,9 @@ function makeTraffic(c) {
   const r = rng(childSeed(c.p.seed, 'traffic')), cars = [], g = new THREE.Group();
   const n = r.int(2, 4);
   for (let k = 0; k < n; k++) {
-    const dir = k % 2 ? -1 : 1, live = buildVehicle(planVehicle(childSeed(c.p.seed, 't' + k), { kind: r.pick(['hatch', 'sedan', 'taxi', 'van', 'scooter', 'motorbike']) }));
+    const own = ridesUnderway(TOWN, day, hour, dayOf), list = own.now.length ? own.now : own.stock.map(v => ({ v, w: 1 }));   // a household's own vehicle (social/travel.js)
+    if (!list.length) break;
+    const dir = k % 2 ? -1 : 1, live = buildVehicle(planVehicle(childSeed(c.p.seed, 't' + k), { kind: r.weighted(list.map(o => [o.v, o.w])).model }));
     const baked = bake(live.g); live.g.traverse(m => m.geometry?.dispose());
     const lane = laneZ(st, dir, live.ride !== 'car');                    // plan 10 C2: clear of the parked strip
     baked.position.set(c.p.x + (BUG === 'nondet' ? Math.random() - 0.5 : (k + r.range(0, 0.6)) / n - 0.5) * L, 0, c.p.z + lane); baked.rotation.y = dir > 0 ? Math.PI / 2 : -Math.PI / 2; g.add(baked);

@@ -112,3 +112,39 @@ export const LOAN = { down: 0.2, rate: 0.06, years: 20 };
 // living costs: a floor plus a share of what the household earns per head (richer homes spend more, save more)  [knob]
 export const LIVING = { floor: 7e3, share: 0.4, child: 0.7 };
 export const CONTRIB = 0.75;                                           // share of a wage an earner hands to the household purse
+
+// getting to work (travel.js): each worker takes the way that costs them least over a year, the hours at what their
+// time is worth to them plus fares or fuel plus, if they must buy one, the vehicle's price over its life. Money in tha:
+// 1 tha is about Rs 10 by HOME (a 2bhk at 420e3 tha is a Rs 42 lakh flat), so prices below are Indian rupee prices / 10.
+//   kmh    door-to-door speed in town traffic  [lit] bus 13-16 km/h with stops (MoHUA urban bus speeds); cycle 10-12;
+//          two-wheeler 20-25 and car 15-20 at peak (TomTom Traffic Index 2023, Indian cities)
+//   wait   hours at the stop: half a 15-20 min headway  [lit]
+//   reach  km walked to the stop and from it at the far end  [lit] bus stops serve a 400-500 m walk (MoHUA TOD policy 2017)
+//   perKm  fare, or fuel and upkeep a km  [lit] bus Rs 1-1.5/km; two-wheeler ~45 km/l at Rs 100/l + upkeep ~Rs 2.5/km;
+//          small car ~15 km/l + upkeep ~Rs 7/km
+//   life   years a vehicle is kept before it is worn out  [lit] typical Indian holding periods
+export const MODES = {
+  bus: { kmh: 14, wait: 0.15, reach: 0.9, perKm: 0.12 },
+  cycle: { kmh: 11, perKm: 0, life: 8 },
+  two: { kmh: 22, perKm: 0.25, life: 10 },
+  car: { kmh: 18, perKm: 0.7, life: 12 },
+};
+// what each vehicle costs new, by the game's vehicle kinds  [lit] 2024 ex-showroom: a bicycle Rs 7k, a 110cc scooter
+// ~Rs 85k, a commuter motorbike ~Rs 85k (the same money: which of the two is the buyer's own taste), a kei car ~Rs 4.5 lakh, a hatchback ~Rs 6 lakh, a van ~Rs 7 lakh, a sedan
+// ~Rs 9.5 lakh, a compact SUV ~Rs 14 lakh
+export const MODELS = { cycle: { bicycle: 700 }, two: { scooter: 8.5e3, motorbike: 8.5e3 }, car: { kei: 45e3, hatch: 60e3, van: 70e3, sedan: 95e3, suv: 140e3 } };
+// value of commuting time as a share of the wage  [lit] Small 2012 (Econ. of Transportation): commuting time is worth
+// about half the wage; UK WebTAG uses the same rule
+export const VOT = 0.5;
+// working days a year: a six-day week less public holidays  [lit] Shops and Establishments Acts (one weekly day off)
+export const WORK_DAYS = 300;
+// how far a job in the city around is from home, km: lognormal  [lit-ish, check] urban India: most workers travel
+// 2-10 km (Census 2011 table B-28 bands); checked against NHTS 2025's urban mean of 27 minutes to a fixed workplace
+export const JOB_KM = { median: 5, spread: 0.7 };
+// a vehicle is bought on instalments: its price over its life is paid each year it is kept, and a household takes one
+// on only while all its instalments (home loan included) stay within this share of what it earns  [lit] Indian
+// lenders' FOIR cap of 40-50% of income
+export const FOIR = 0.5;
+// time spent walking, cycling or waiting counts this many times time sat riding  [lit] UK WebTAG A1.3 (walk and wait
+// time weighted 2x in-vehicle time); Wardman, Tight & Page 2007 value cycling time like walking time
+export const ACTIVE_W = 2;

@@ -211,3 +211,31 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
     loops anywhere. The miss: junction 1 draw 6, flow 0.54 (speed settles at about 2.2 m/s after minute 2 and holds
     for 12 minutes: congestion round the dead-end stub of road 7, not a seize-up; the same plateau before the fixes).
     The lab runs draws 0-5. Picture build-cache/review/plan32/light-draws.png.
+- Step 14b (owner: "has the economy progressed so much that they all have cars?"). Vehicles now come from the
+  economy (social/travel.js, run in stepYear after households()). Each year a household weighs, for each worker,
+  walking, the bus, or a bicycle, two-wheeler or car of its own: felt hours (walk, cycle and wait time count 2×,
+  WebTAG) at half the wage (VOT), plus fares or fuel, plus the vehicle's instalment (price over its life). It buys on
+  instalments only while all instalments stay within half its income (FOIR) and takes the dearest model it can carry.
+  The day rides it (day.js legs carry `mode`, the commute is km / speed); ridesUnderway(T, day, hour) gives the
+  vehicles out now. townlife spawns only those (rideOf: one ridden this hour, or one the town owns), main.js
+  makeTraffic too, and the far stand-ins take the owned two-wheeler share. Prices, speeds and rates in kit.js MODES,
+  MODELS, VOT, WORK_DAYS, JOB_KM, FOIR, ACTIVE_W, each with its source row.
+  - Found and fixed: main.js made TOWN after setTownWorld(SPIRAL), which leaves makeTown no homes: the game's town had
+    0 people since the spiral became the default. TOWN is now made first (as found.mjs and game-on-plan make it).
+    The lab world (tests/lab/world.mjs) builds the same town and hands its rides to the traffic.
+  - Result (`node tests/vehicles.mjs`, picture build-cache/review/plan32/vehicles.png): ways to work: two-wheeler 77.6% (NHTS 2025 urban 52.3%), cycle 15.2% (5.8%),
+    walk 3.8% (13.5%), bus 3.3% (bus, auto, train 23%), car 0% (5.7%). Households own a two-wheeler 81%, a bicycle
+    33%, a car 0% (HCES 2023-24 urban: car about 14%). Mean time to work 17.6 min (NHTS urban 27).
+  - Open: no one buys a car because in town traffic a car is no faster than a scooter and the commute is the only
+    use weighed. Cars need the trips that carry a household together (outings, shopping, school runs) and the
+    comfort of a closed car; the bus is too rare because autos and trains are not modelled. JOB_KM is the check row
+    that misses (17.6 vs 27 min).
+  - Backlog 54 → 52 (TWOSHARE, townlife#open). makeTraffic stays backlog for its count (2-4 vehicles a grid street).
+  - tests/town.mjs: 14 fails (13 before: the population bands, stale since step 13). New: mc8 60+ share 0.06 at the
+    band's edge.
+  - Lab after the change (now on real owned traffic: the earlier traffic passes ran with no cars at all):
+    traffic@1-4 pass; light@2, @3 pass; light@1 fails discharge 1077 (bar 1080, draw 0) and flow 0.53 (draw 5);
+    light@4 fails discharge 1034 (draw 2, 79% of queued green behind a turner). Cause: the queues are now mostly
+    two-wheelers, each 0.4 PCU (Indo-HCM 2017), but they still queue single file one per lane slot. Real two-wheelers
+    stand two or three abreast at the line and filter up. Next for vehicles: two-wheelers share a lane's width
+    (space.js claims by body width, not by lane), not a lower bar.

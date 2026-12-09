@@ -1,0 +1,96 @@
+// Getting to work and the household's own vehicles. Nobody here is given a car or a scooter: once a year every
+// household weighs, for each of its workers, what each way to work would cost them over the year (the hours on the road
+// at what their time is worth, kit VOT of their wage, plus fares or fuel, plus a vehicle's price over its life when
+// they would have to buy one) and each takes the cheapest. A vehicle is bought on instalments only within
+// lenders' cap on instalments (pay(), so the books balance) and kept till it wears out; the dearest model it can carry.
+// The day (day.js) rides the way chosen; the road traffic (townlife.js, main.js makeTraffic) drives only these vehicles.
+//   travelYear(T, pay, bills)      the yearly choice, from stepYear (town.js)
+//   jobKm(T, p)                    km from home to work: a place in town, or a job in the city around
+//   commuteOf(T, p)                hours one way, by the way they go
+//   ridesUnderway(T, day, hour)    { now, stock }: the vehicles on the road in that hour, and all the town owns
+import { rng, childSeed } from '../world/seed.js';
+import { MODES, MODELS, VOT, WORK_DAYS, JOB_KM, FOIR, ACTIVE_W } from './kit.js';
+import { workplaceOf, walkHours, homeOf, isPlan, WALK } from '../open/agents/reach.js';
+import { archetypeOf } from './profile.js';
+import { DAY } from './day.js';
+
+const WALK_KMH = WALK * 3.6;
+const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
+const normal = r => Math.sqrt(-2 * Math.log(1 - r.f())) * Math.cos(2 * Math.PI * r.f());
+export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways that are a vehicle of one's own
+
+// who goes out to work each working day
+const commutes = (T, p) => { const a = archetypeOf(T, p); return a === 'worker' || a === 'night shift'; };
+
+export function jobKm(T, p) {
+  const wp = workplaceOf(T, p); if (wp?.home) return 0;
+  if (wp?.chunk) {
+    const h = T.hh.get(p.hh), home = isPlan(T) ? homeOf(T, p) : chunkOfKey(h?.home), hrs = walkHours(home, wp.chunk);
+    if (hrs != null) return hrs * WALK_KMH;
+  }
+  // a job in the city around: where it is is the person's own (one draw per person and trade)
+  return JOB_KM.median * Math.exp(JOB_KM.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
+}
+const hoursBy = (mode, km) => mode === 'walk' ? km / WALK_KMH : km / MODES[mode].kmh + (MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH;
+export function commuteOf(T, p) { const km = jobKm(T, p); return km ? hoursBy(p.mode || 'walk', km) : 0; }
+
+// the hours a trip feels like: walking, cycling and waiting weigh ACTIVE_W times riding
+const feltBy = (mode, km) => mode === 'walk' || mode === 'cycle' ? ACTIVE_W * hoursBy(mode, km)
+  : km / MODES[mode].kmh + ACTIVE_W * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / WALK_KMH);
+// a year of going to work by `mode`, in tha: the felt hours at what their time is worth, fares or fuel, and the
+// vehicle's yearly instalment (its price over its life)
+function yearCost(mode, km, wageH, price = 0) {
+  const trips = 2 * WORK_DAYS, m = MODES[mode] || {};
+  return feltBy(mode, km) * trips * wageH * VOT + km * trips * (m.perKm || 0) + (price ? price / m.life : 0);
+}
+
+export function travelYear(T, pay) {
+  T.nextVeh ??= 0;
+  for (const h of T.hh.values()) {
+    h.fleet = (h.fleet || []).filter(v => T.year - v.bought < MODES[v.mode].life);       // worn out: gone
+    const ms = [...h.members].map(id => T.people[id]).filter(p => p.died == null && p.left == null);
+    for (const p of ms) p.mode = null;
+    for (const v of h.fleet) pay(T, h, 'ext:dealers', v.price / MODES[v.mode].life, 'vehicle');   // this year's instalment
+    const free = new Set(h.fleet), earns = ms.reduce((s, p) => s + (p.earn ?? 0), 0);
+    let spare = FOIR * earns - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment
+    const ws = ms.filter(p => commutes(T, p)).sort((a, b) => (b.earn ?? b.inc ?? 0) - (a.earn ?? a.inc ?? 0));
+    for (const p of ws) {
+      const km = jobKm(T, p); if (!km) { p.mode = 'walk'; continue; }
+      const wageH = (p.earn || p.inc || 0) / (WORK_DAYS * (DAY.workLen[0] + DAY.workLen[1]) / 2);
+      let best = { mode: 'walk', c: yearCost('walk', km, wageH) };
+      const take = o => { if (o.c < best.c) best = o; };
+      take({ mode: 'bus', c: yearCost('bus', km, wageH) });
+      for (const mode of RIDES) {
+        const own = [...free].find(v => v.mode === mode);
+        if (own) { take({ mode, own, c: yearCost(mode, km, wageH) }); continue; }
+        const ps = Object.entries(MODELS[mode]).sort((a, b) => a[1] - b[1]);
+        if (spare >= ps[0][1] / MODES[mode].life) take({ mode, buy: ps, c: yearCost(mode, km, wageH, ps[0][1]) });   // judged at the cheapest model
+      }
+      p.mode = best.mode;
+      let v = best.own;
+      if (best.buy) {
+        const life = MODES[best.mode].life, can = best.buy.filter(([, pr]) => pr / life <= spare), top = can[can.length - 1][1];
+        const [model, price] = rng(childSeed(T.seed, `veh/${T.nextVeh}`)).pick(can.filter(([, pr]) => pr === top));   // the dearest it can carry; between equals, their taste
+        v = { id: T.nextVeh++, mode: best.mode, model, price, bought: T.year }; h.fleet.push(v);
+        pay(T, h, 'ext:dealers', price / life, 'vehicle'); spare -= price / life;
+      }
+      if (v) { free.delete(v); v.rider = p.id; }
+      const m = MODES[best.mode]; if (m?.perKm) pay(T, h, best.mode === 'bus' ? 'ext:transit' : 'ext:fuel', km * 2 * WORK_DAYS * m.perKm, best.mode === 'bus' ? 'fares' : 'fuel');
+    }
+  }
+}
+
+// the vehicles out now: each ridden leg of the hour weighs its vehicle by the hours of it in the hour. `stock` is every
+// vehicle the town owns (for an hour no one rides)
+export function ridesUnderway(T, day, hour, dayOf) {
+  const k = `${day}/${Math.round(hour * 4)}`; T._rides ??= new Map(); if (T._rides.has(k)) return T._rides.get(k);
+  if (T._rides.size > 400) T._rides.clear();
+  const a = hour - 0.5, b = hour + 0.5, now = new Map(), stock = [];
+  for (const h of T.hh.values()) for (const v of h.fleet || []) {
+    stock.push(v);
+    const p = T.people[v.rider]; if (!p || p.died != null || p.left != null || p.mode !== v.mode) continue;
+    for (const s of dayOf(T, p, day)) if (s.mode === v.mode) { const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w > 0) now.set(v, (now.get(v) || 0) + w); }
+  }
+  const out = { now: [...now].map(([v, w]) => ({ v, w })), stock };
+  T._rides.set(k, out); return out;
+}

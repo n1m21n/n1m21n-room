@@ -30,7 +30,8 @@ export function pointAt(R, s, out) {
 
 // every stand-in on roads near (hx, hz) at time t: calls walker(x, z, yaw, k) and car(x, z, yaw, two, k) for each one
 // at a distance in [near, FAR.far]. skip(k, s, d, isCar) says a road's stretch is live (townlife draws the real ones there).
-export function farItems(roads, ks, hx, hz, t, { walker, car, skip = () => false, world = 1, share = 1 } = {}) {
+// twoShare: the two-wheelers' share of the vehicles out now (the households' own, social/travel.js); null: the road's DENSITY split
+export function farItems(roads, ks, hx, hz, t, { walker, car, skip = () => false, world = 1, share = 1, twoShare = null } = {}) {
   const p = { x: 0, z: 0, tx: 0, tz: 0 }; let nw = 0, nc = 0;
   for (const k of ks) {
     const R = roads[k], D = DENSITY[R.kind]; if (!D) continue;
@@ -50,7 +51,7 @@ export function farItems(roads, ks, hx, hz, t, { walker, car, skip = () => false
       }
     }
     if (car && D.cars + D.two) {
-      const ln = lanes(R), per = (D.cars + D.two) / ln.length, n = Math.round(Math.max(1, per * L / 100) * share), sp = L / Math.max(1, n), two = D.two / (D.cars + D.two);
+      const ln = lanes(R), per = (D.cars + D.two) / ln.length, n = Math.round(Math.max(1, per * L / 100) * share), sp = L / Math.max(1, n), two = twoShare ?? D.two / (D.cars + D.two);
       for (const dir of [1, -1]) for (const off of ln) for (let i = 0; i < n && nc < FAR.maxCars; i++) {
         const j = r.f() * 0.6, v = 8 + off * 0.3, isTwo = r.f() < two, lat = -dir * off;          // one pace a lane: no bunching
         const s = ((i + j) * sp + dir * v * t) % L, sw = s < 0 ? s + L : s;
@@ -96,9 +97,9 @@ export function makeFarCrowd(THREE, shared) {
   const group = new THREE.Group(); group.name = 'farcrowd'; group.add(W, C, B);
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), v = new THREE.Vector3(), one = new THREE.Vector3(1, 1, 1), col = new THREE.Color();
   const put = (M, i, x, y, z, yaw, hex) => { q.setFromAxisAngle(up, yaw); m4.compose(v.set(x, y, z), q, one); M.setMatrixAt(i, m4); col.set(hex); M.instanceColor.setXYZ(i, col.r, col.g, col.b); };
-  function fill(roads, ks, hx, hz, t, skip, world, share = 1) {
+  function fill(roads, ks, hx, hz, t, skip, world, share = 1, twoShare = null) {
     let nw = 0, nc = 0, nb = 0;
-    const res = farItems(roads, ks, hx, hz, t, { world, skip, share,
+    const res = farItems(roads, ks, hx, hz, t, { world, skip, share, twoShare,
       walker: (x, z, yaw, k) => put(W, nw++, x, 0.15, z, yaw, COLS[(k * 7 + nw) % COLS.length]),
       car: (x, z, yaw, two, k) => two ? put(B, nb++, x, 0.02, z, yaw, COLS[(k + nb) % COLS.length]) : put(C, nc++, x, 0.02, z, yaw, CARCOL[(k * 3 + nc) % CARCOL.length]) });
     W.count = nw; C.count = nc; B.count = nb;
