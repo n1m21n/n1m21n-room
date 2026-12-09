@@ -338,5 +338,5 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   they felt last night (together.js moodOn, kept per day: alone, short of money, worn out; said once past MOOD.says).
   Schedules you can see: a founded shop has a roll-down shutter (towngen.js lotShutter, SHUTTERS), down while its
   door is shut by the hours or none of its keepers is at work there now (main.js shutters, keeperOf, each quarter hour,
-  within SHUT.near). Gap: a shut-by-keepers shop's door can still be walked in.
+  within SHUT.near). doorState folds the keepers in, so a shut shop also cannot be entered and shows shut on the map.
   Not yet: follow, shove; visible schedules; nothing seen in a browser yet (ask first).

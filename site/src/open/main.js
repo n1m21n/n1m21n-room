@@ -2029,7 +2029,8 @@ let doorKey = -1; const doorCache = new Map();
 function doorState(f) {                                  // { open, opens: 'HH:MM' | null }, kept for the sim's 5 minutes
   const m = simNow(); if ((m / 5 | 0) !== doorKey) { doorKey = m / 5 | 0; doorCache.clear(); }
   let s = doorCache.get(f); if (s) return s;
-  const st = lotStateNow(f), open = st.open !== false; let opens = null;
+  // step 17: a shop the agents founded is open only while one of its keepers is at work there (their own days, keeperOf)
+  const st = lotStateNow(f), L = f.lot && LOT_SITES.get(f.id)?.L, open = st.open !== false && (!L || !!keeperOf(TOWN, L, day % 365, hour)); let opens = null;
   if (!open) try { const k = nextChange(f, m, { seed: Q.get('seed') || 'n1m21n' }); if (k != null) opens = hhmm(m + k); } catch { /* an unknown type */ }
   doorCache.set(f, s = { open, opens }); return s;
 }
@@ -2092,15 +2093,15 @@ function roundWalkers() {
     q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z), w.z); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
   for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
 }
-// step 17 (D8, schedules you can see): a founded shop's shutter is down while its door is shut by the hours or none of
-// its keepers is at work there today and now (the agents' own days, keeperOf). Read each quarter hour, near him only
+// step 17 (D8, schedules you can see): a founded shop's shutter is down while its door is shut (doorState: the hours,
+// and for a founded shop whether one of its keepers is at work there now). Read each quarter hour, near him only
 const SHUT = { near: 150 };   // m: shutters past this are not looked at
 let shutKey = -1;
 function shutters() {
   const k = Math.floor((day * 24 + hour) * 4) * 1e4 + SHUTTERS.size; if (k === shutKey) return; shutKey = k;   // and when a street with shops streams in
   for (const q of SHUTTERS) { if (!q.g.parent) { SHUTTERS.delete(q); continue; }
     if (Math.hypot(q.x - H.pos.x, q.z - H.pos.z) > SHUT.near) continue;
-    const f = walkinOf(lotSiteId(q.lot)); q.g.visible = !(f && doorState(f).open) || !keeperOf(TOWN, q.lot, day % 365, hour); }
+    const f = walkinOf(lotSiteId(q.lot)); q.g.visible = !(f && doorState(f).open); }
 }
 const KEEPERS = new Map(), _kp = new THREE.Vector3();
 function lotKeepers() {
