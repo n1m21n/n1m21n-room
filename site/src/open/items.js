@@ -135,6 +135,7 @@ export const DOCS = {
   prescription: { label: 'prescription', verb: 'show', size: [0.148, 0.0003, 0.21], col: '#FBF8E8', band: '#2E3BDB', blurb: 'for the chemist' },
   ration_card:  { label: 'ration card', verb: 'show', size: [0.1, 0.004, 0.15], col: '#F2643A', band: '#FBF8E8', blurb: 'the household\'s monthly ration' },
   token:        { label: 'token', verb: 'show', size: [0.035, 0.002, 0.035], col: '#C8A24A', band: '#6B4A1E', round: true, blurb: 'your number in the line' },
+  groceries:    { label: 'groceries', verb: 'put away', size: [0.26, 0.3, 0.16], col: '#C8A27A', band: '#2E9E5B', blurb: 'food for the larder at home' },
   certificate:  { label: 'certificate', verb: 'read', size: [0.21, 0.0004, 0.297], col: '#FBF8E8', band: '#B8B5F0', blurb: 'stamped and signed' },
 };
 export const DOC_IDS = Object.keys(DOCS);

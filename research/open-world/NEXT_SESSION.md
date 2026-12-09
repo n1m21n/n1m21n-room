@@ -245,3 +245,57 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
     (reach.js plans chunks), so asking who is out now from there loops. How many stand at a kerb is still dice
     (backlog towngen.js#parked). tests/vehicles.mjs 7/7 (the new check: every parked kind in the cells round the
     lab junctions is owned).
+- Step 14c (cf7fb0a): two-wheelers share a lane's width at the line (space.js claims by body width); every light,
+  traffic, space and hardcode lab case passes.
+- Step 15 (food, end to end; the census's top want was the larder at home, 31% of felt cost).
+  - Sim (together.js restDays): each founded grocer has a shelf in kg. It restocks each open morning to expected demand
+    plus a newsvendor cushion (CUSHION = probit(margin / (margin + loss)), GROCER margin 15%, loss 2% a day; Arrow,
+    Harris & Marschak 1951) and sells off it, so a shopper can find it short. A household brings home what its
+    biggest way of carrying holds (kit.js MODES load: cycle 25 kg, two-wheeler 30 kg, car 100 kg; on foot 12 kg), so
+    its larder holds that many days. The kept year records each shelf by morning (shelfOn) and each household's
+    larder by evening (larderOn).
+  - Census after (wants.mjs): larder 0.0717 → 0.0406 (31% → 19.9% of felt cost). Belonging is now the top want at
+    34.1%. Shops found open 74.2%; got what they came for 72.0%; shelves held 95.3% of the kg asked for. The 12 kg
+    walking load was about 85% of the old larder want. Caveat: the household's vehicle may be out with the commuter.
+    The keepers' wholesale money is not modelled.
+  - Game: every home lot with a kit building is walk-in (towngen.js HOME_SITES, homeInsideSteps; streamed like kit
+    A). Its street door stands open (buildings.js `ajar` when hollow). Its kitchen has a larder spot (use 'open',
+    larder: lot id) at the room plan's own standing spot for the fridge or counter with the most floor round it.
+    main.js onLarder says what the household living there has (game.js householdsAt, together.js larderOn) and takes
+    any groceries from the satchel into it. A founded grocer's counter is a till (till.js FEES.grocer: rice, flour,
+    dal, veg, a week's food) that sells off that morning's sim shelf less what was bought today, and refuses once
+    it is bare.
+  - Room planner fixes found on the way (layout.js, affects every room in the game): the door zone runs a body past
+    the open leaf (PAST 0.6 m); open door leaves are solid in the plan (leafRects); reach floods with a body
+    (BODY 0.22 m), not a point. Before this, about half the row-house kitchens could not be walked into.
+  - Proof: tests/homes-food.mjs (home door, inside, larder and a clear walk from the street to it for every home
+    lot; grocer shelves; a till selling a shelf down to bare; larders for the lived-in households). Picture
+    build-cache/review/plan32/home-larder.png. Also passing: founded-inside, the hardcode case, vite build.
+  - Open: game-on-plan fails "278 households not on a plan lot" (209 of 487 lived-in). It already failed at
+    cf7fb0a, so the households file needs regenerating with found.mjs. Homes on plain blocks (no kit building) are
+    not walk-in. The larder needs a kitchen on the ground floor (none were upstairs in the test).
+- Step 16 (belonging, then talk and news). Evening calls: done (tests/calls.mjs). Then the communication layer:
+  - Phone: together.js PHONE; a lonely person may ring a tie from the nearest street booth (bit 10) before calling
+    or instead of it; a talk counts half a meeting at both ends. Booths are not placed by hand: meet.js boothRounds
+    trials one booth per ward near its lonely people and keeps it only if the felt relief beats its upkeep past the
+    noise bar (Z95). found.mjs saves them as founded.js BOOTHS; towngen.js stands FURN.phone_booth on the nearest walk.
+  - Post: LETTER; a letter is written at home and walked to the post office box (bit 11), read days later at both
+    ends. reach.js PLANNED lets agents walk to the planning table's post offices. day.js: 'to the post box',
+    'posting a letter', 'to the phone', 'on the phone'. lettersOn(T, day) gives the readers (for a postman round).
+  - Word of mouth: WORD.trust; visits, talks and letters pass what each knows about places (met, food) at half weight.
+  - Notice board: every ward park has one (towngen.js, a use point); who comes to the ground learns which shops open.
+  - Census line: "phone and post (step 16)" in wants.mjs. Picture build-cache/review/plan32/talk-pieces.png.
+  - Paper: together.js PAPER; a person keeps a running worth of the walks to a shut shop a paper would have saved
+    and takes it while that beats the price (bit 12, paperOn). A reader learns which shops open and stays home if
+    theirs is shut and no other is worth it.
+  - Rounds: agents/rounds.js roundsOn(T, day): from the nearest post office, the post at 10:00 and the paper at 5:30,
+    nearest door next along the streets (reach.js walkPath). main.js roundWalkers draws each walker near the player
+    (satchel / paper). Proof in tests/calls.mjs ("rounds" line). Map: build-cache/review/plan32/rounds-map.png.
+  - Radio: together.js RADIO; on an evening in, a set is a little company (0.1 of a meeting). Each household keeps a
+    running worth of the evenings it would ease and buys a set when that worth over the set's life beats its price;
+    it lasts its years, then they choose again (bit 13 radioOn, radioIn per household). Result: 485 of 487 homes buy
+    one, because the worth is far above the price, so the choice is not close (worth checking against the era).
+    towngen.js HOME_OWNS.radio puts FURN.radio_set on the living room coffee table of owning homes; using it plays the
+    cafe programme from the set (main.js onRadio, soundSpace speakers). Picture plan32/radio-set.png.
+  - Open: BOOTHS empty until found.mjs is rerun; walkers and the radio sound not yet seen or heard in a browser;
+    only 3 of 20 tested walk-in homes have a household (the stale households file).

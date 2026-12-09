@@ -13,7 +13,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { DOCS } from './items.js';
 
-const G = (id, label, price, o = {}) => ({ id, label, price, gives: o.gives || [], takes: o.takes || [], needs: o.needs || [], why: o.why || 'fees' });
+const G = (id, label, price, o = {}) => ({ id, label, price, gives: o.gives || [], takes: o.takes || [], needs: o.needs || [], why: o.why || 'fees', kg: o.kg || 0 });
 // base prices: a stamp is the cheapest paper; a train ticket about a café meal; a certificate a morning's wage
 export const FEES = {
   'post office': [G('stamp', 'a stamp', 1, { gives: ['stamp'], why: 'post' }), G('inland', 'an inland letter', 2, { gives: ['letter'], why: 'post' }),
@@ -55,6 +55,12 @@ Object.assign(FEES, {
   'office block': [G('pass', 'a visitor\'s pass', 0, { gives: ['token'], why: 'fees' })],
 });
 FEES['town hall'] = FEES['municipal council'];
+// step 15: a grocer the agents founded sells food by weight, from the shelf its keeper stocked that morning (together.js
+// shelfOn): what is sold comes off that shelf, and when it is bare there is none. Base prices ~1 coin a kg of staples
+// (a café meal is 4-7, shopgoods.js), dearer for the fresh
+const KG = (id, label, kg, price) => G(id, label, price, { kg, gives: ['groceries'], why: 'sales' });
+FEES.grocer = [KG('rice', 'a kilo of rice', 1, 1), KG('flour', 'a kilo of flour', 1, 1), KG('dal', 'half a kilo of lentils', 0.5, 1),
+  KG('veg', 'a kilo of vegetables', 1, 2), KG('week', "a week's food for one", 5, 6)];
 // odd jobs: a negative price is a wage; the town (T.pool, or the payee) pays him an hour's casual rate
 const JOB = (id, label, wage) => G(id, label, -wage, { why: 'wages' });
 FEES['post office'].push(JOB('sort', 'sort the evening mail, an hour', 3));
@@ -81,7 +87,8 @@ export function priceLevel(T) {
 
 const lab = id => DOCS[id]?.label || id;
 // T: the town (social/town.js), pay: its pay(); facility: { id, type, name?, since? }; payee: a business, else T.pool
-export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' } }) {
+// stock: { get() -> kg on the shelf or null (not stocked), take(kg) } for goods sold by weight
+export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null }) {
   const s0 = seed ^ hash32(String(facility.id ?? facility.type));
   let lv = null, list = [];
   const fresh = () => { const l = priceLevel(T); if (l !== lv) { lv = l; list = priceList(facility.type, s0, l); } return list; };
@@ -93,6 +100,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       const g = fresh()[k]; if (!g) return { ok: false, why: 'none', say: 'We don\'t do that here.' };
       const miss = [...g.takes, ...g.needs.filter(id => !g.takes.includes(id))].filter((id, i, a) => (satchel.have(id) || 0) < a.filter(x => x === id).length);
       if (miss.length) return { ok: false, why: 'item', say: `You need ${miss.map(id => `a ${lab(id)}`).join(' and ')} for that.`, missing: miss };
+      if (g.kg && stock) { const kg = stock.get(); if (kg == null) return { ok: false, why: 'stock', say: 'Nothing in today, sorry.' }; if (kg < g.kg) return { ok: false, why: 'stock', say: kg < 0.5 ? 'The shelves are bare. More comes in tomorrow.' : `Only ${kg.toFixed(1)} kg left today.` }; }
       if (g.price > 0 && wallet.get() < g.price) return { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
       return { ok: true };
     },
@@ -101,6 +109,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       const g = list[k];
       if (g.price > 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, 'ext:visitor', to, g.price, g.why); }
       else if (g.price < 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, to, 'ext:visitor', -g.price, g.why); }   // a job: the town pays him
+      if (g.kg && stock) stock.take(g.kg);
       for (const id of g.takes) satchel.remove(id, 1);
       for (const id of g.gives) satchel.add(id, 1);
       const gave = [...g.gives]; if (g.price > 0) { satchel.add('receipt', 1); gave.push('receipt'); }
@@ -110,8 +119,9 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
     },
     // for ui.shop(): the counter in the shop card's words
     card(line = '', clerk = { name: 'the clerk', given: 'clerk' }) {
-      return { name: facility.name || facility.type, who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
-        items: fresh().map(g => ({ label: g.label, price: g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: wallet.get() < g.price })), purse: money(wallet.get()), bag: satchel.total() };
+      const kg = stock?.get();
+      return { name: (facility.name || facility.type) + (kg != null ? ` · ${Math.floor(kg)} kg on the shelves` : ''), who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
+        items: fresh().map(g => ({ label: g.label, price: g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: wallet.get() < g.price || (!!g.kg && !!stock && !((stock.get() ?? 0) >= g.kg)) })), purse: money(wallet.get()), bag: satchel.total() };
     },
   };
   return till;

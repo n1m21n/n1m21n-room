@@ -28,7 +28,7 @@ This version covers every plan still open, in one order.
 | 12 | 31 T4.2 | **Cars from trips:** road traffic from the trips under way (roadspec DENSITY, townlife dice) | lab light/traffic cases hold; car count follows the trips |
 | 13 | 31 T6 | **Norms, roles, buildings:** townplan FACILITIES, kit TARGET_POP, LAND from agents | hardcode backlog falls |
 | 14 | B14 | **light@1, light@4:** make the light cases run over several draws first, then fix | `node site/tests/lab/run.mjs light` passes |
-| 15 | 19, 17 | **Homes enterable** (19 building programme); shop goods from real stock, not the old bag count (17) | node test: a home door + inside per household lot; till reads stock |
+| 15 ✓ | 19, 17 | **Homes enterable** (done, see NEXT_SESSION) (19 building programme); shop goods from real stock, not the old bag count (17) | node test: a home door + inside per household lot; till reads stock |
 | 16 | 33 F | **Plain defaults:** signs, events.js calendar, worship rooms, crowd dress, the plan's hill temple | grep finds none of the old culture-specific words |
 | 17 | 26 D4-D15 | **Look and life**, each block only when a census want points to it: music/ambience, weather, interiors that work, gaits/stairs, town life, animals, vehicles, water, things to do, camera/HUD, rail, far town | per block, as plan 26 §4 says; offline renders |
 | 18 | 33 G | Older asks (MASTER-PLAN Part A): acts, per-place music, weather from data, metro, circular economy, asset design | only when a census want points to it |

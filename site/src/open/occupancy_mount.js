@@ -24,10 +24,10 @@ import { makeHouseCrowd, makeWalkers } from '../world/occupancy_view.js';
 
 const OUTDOOR = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
 
-export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0, agentsIn = null } = {}) {
+export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0, agentsIn = null, extra = [] } = {}) {
   if (!plan || (typeof location !== 'undefined' && /[?&]occ=0/.test(location.search))) return null;
   const s4 = s4StateAt(() => clock().year || 1990);
-  const occ = makeOccupancy({ plan, seed, mindLOD, agentsIn, stateAt: (f, t) => s4(f, t) || stubFallback(f, t) });   // agentsIn: the town's agents inside founded shops and clinics (agents/game.js)
+  const occ = makeOccupancy({ plan, seed, mindLOD, agentsIn, extra, stateAt: (f, t) => s4(f, t) || stubFallback(f, t) });   // agentsIn: the town's agents inside founded shops and clinics (agents/game.js)
   const simMin = () => { const c = clock(); return (((c.day || 0) % 365) + 365) % 365 * 1440 + c.hour * 60; };   // day of the year: the agents' days are by day of the year
   const S = { occ, buildings: [], b: null, hn: 0, live: null, crowd: null, walkers: null, scanT: 0, ms: 0, msMax: 0, frames: 0 };
   const v = new THREE.Vector3(), eye = new THREE.Vector3();

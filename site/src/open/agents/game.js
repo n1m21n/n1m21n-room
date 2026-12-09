@@ -21,8 +21,28 @@ export function gameOnPlan(T, plan, world) {
   onPlan(T, { H, services: { wards } }, plan);
   return true;
 }
+// step 15: the households living on a lot ('lot:x,z', towngen.js lotSiteId), from the plan the town is on
+export function householdsAt(T, lotKey) {
+  const W = T._plan; if (!W) return [];
+  if (W.byLot?.sig !== W.E.H.size) { const m = new Map(); for (const [id, H] of W.E.H) if (H.lot) { const k = `lot:${Math.round(H.lot.x)},${Math.round(H.lot.z)}`; (m.get(k) || m.set(k, []).get(k)).push(id); } W.byLot = { sig: W.E.H.size, m }; }
+  return W.byLot.m.get(lotKey) || [];
+}
 // simMin counts minutes from day 0 of the year (occupancy_mount's clock: day % 365)
-export const agentsIn = T => (f, t) => (isPlan(T) && f.src ? insideAt(T, f.src, Math.floor(t / 1440), (t % 1440) / 60).length : 0);
+export const agentsIn = T => (f, t) => {
+  if (!isPlan(T) || !f.src) return 0;
+  const day = Math.floor(t / 1440), hour = (t % 1440) / 60, came = insideAt(T, f.src, day, hour).length;
+  if (f.type !== 'home') return came;
+  // step 16: a home holds the household members whose own day has them in and awake now, and the ties calling on them
+  let n = 0; for (const id of householdsAt(T, `lot:${Math.round(f.src.x)},${Math.round(f.src.z)}`)) for (const pid of T.hh.get(id)?.members || []) {
+    const p = T.people[pid]; if (!isHere(p)) continue; const s = whereAt(T, p, day, hour); if (s && s.act === 'home' && s.chunk && Math.round(s.chunk.x) === Math.round(f.src.x)) n++; }
+  return n + came;
+};
+// step 16: the lived home lots as places for occupancy (world/occupancy.js facilitiesOf leaves homes out)
+export function homePlaces(T) {
+  const W = T._plan; if (!W) return [];
+  const seen = new Map(); for (const H of W.E.H.values()) if (H.lot) seen.set(`${Math.round(H.lot.x)},${Math.round(H.lot.z)}`, H.lot);
+  return [...seen.values()].map(L => ({ id: `home@${Math.round(L.x)},${Math.round(L.z)}`, type: 'home', group: 'home', x: L.x, z: L.z, ward: L.ward, src: L }));
+}
 
 const AT_WORK = new Set(['selling', 'keeping shop']);
 export function keeperOf(T, lot, day, hour) {

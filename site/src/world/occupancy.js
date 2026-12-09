@@ -40,7 +40,7 @@ const STAFF = {
   'bus stand': [['booking clerk', 4], ['enquiry', 2], ['conductor', 9]], 'interstate bus stand': [['booking clerk', 6], ['enquiry', 3], ['conductor', 16]],
   'railway station': [['station master', 1], ['booking clerk', 4], ['porter', 8], ['signalman', 2], ['TC', 5]],
   'jetty and boatyard': [['boatwright', 6]], 'weekly market': [['trader', 80]], 'covered market': [['trader', 50], ['clerk', 1]],
-  grocer: [['owner', 1], ['family', [1, 2]]], chemist: [['chemist', 1]], hotel: [['manager', 1], ['cook', [2, 4]], ['waiter', [2, 6]]],
+  grocer: [['owner', 1], ['family', [1, 2]]], home: [], chemist: [['chemist', 1]], hotel: [['manager', 1], ['cook', [2, 4]], ['waiter', [2, 6]]],
   'hill temple': [['priest', 1], ['helper', 2]], 'place of worship': [['priest', 1], ['helper', [1, 2]]], 'cremation ground': [['attendant', 2]],
   cemetery: [['caretaker', 1]], 'laundry yard': [['launderer', 12]], 'ward park': [['gardener', 1], ['guard', 1]], 'playing field': [['groundsman', 1]],
   stadium: [['staff', 6]], 'botanical garden': [['gardener', 6], ['clerk', 1]], parking: [['attendant', 1]], 'taxi stand': [['driver', 6]],
@@ -71,12 +71,12 @@ const VISIT = {
   chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
   hotel: { rate: 12, stay: 40, need: 'hunger', uses: ['sit', 'buy', 'lie'] }, library: { rate: 8, stay: 60, need: 'focus', uses: ['read', 'sit'] },
   'post office': { rate: 16, stay: 10, need: 'social', uses: ['post', 'buy', 'pay', 'sit'] }, bank: { rate: 14, stay: 15, need: 'focus', uses: ['pay', 'sit'] },
-  clinic: { stay: 20, need: 'energy', uses: ['sit', 'pay'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
+  clinic: { stay: 20, need: 'energy', uses: ['sit', 'pay'] }, home: { stay: 80, need: 'social', uses: ['sit'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
 };
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
 // START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
 // table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
-export const BY_AGENTS = new Set(['grocer', 'clinic']);   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
+export const BY_AGENTS = new Set(['grocer', 'clinic', 'home']);   // step 16: a home holds its household and the ties who called   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
 // a day's shape: share of the peak arrivals by hour of the open day (morning and evening bumps)
 const SHAPE = h => 0.45 + 0.35 * Math.exp(-((h - 11) ** 2) / 4) + 0.3 * Math.exp(-((h - 18.5) ** 2) / 3);
 

@@ -9,7 +9,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn } from '../open/agents/together.js';
 import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
@@ -22,6 +22,9 @@ export const DAY = {
   stroll: 0.45, nightOut: 0.12,                              // chance per workday, scaled by temperament
   outing: { rest: 0.2, vacation: 0.85 },                                 // chance a household goes out on a free day
   hours: { beach: [10, 17.5], jungle: [8, 14], country: [9, 16] },
+  call: { start: [19, 20.5], stay: [0.75, 2] },
+  ring: [0.05, 0.25],                                        // step 16: a local call from the street phone, 3-15 minutes
+  post: 0.05,                                                // dropping a letter in the box              // step 16: an evening call on a tie, after supper; how long it lasts
 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
@@ -125,6 +128,24 @@ export function dayOf(T, p, day, { wet = false } = {}) {
     else if ((kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
     if (r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
+  // step 16: the evening they chose to call on a tie (together.js): the walk to that home, the call inside, the walk back
+  const hid = isPlan(T) && a >= 15 ? callsOn(T, p.id, day) : null, host = hid != null ? T.people[hid] : null, hh = host && homeOf(T, host);
+  // step 16: rang ahead from the street phone, or posted a letter (together.js): the walk there, the call or the box, then
+  // on to the friend's if they were in and asked over, else home
+  const bo = isPlan(T) && a >= 15 ? ringsOn(T, p.id, day) : null, po = !bo && isPlan(T) && a >= 15 ? postsOn(T, p.id, day) : null, q = bo || po;
+  let rang = false;
+  if (q && now < bed - 1) {
+    const Q = { x: q.x, z: q.z, W: T._plan }, dq = walkHours(home, Q) ?? 0.15;
+    at(Math.max(now, r.range(...DAY.call.start) - dq), 'home', 'home'); street(dq, bo ? 'to the phone' : 'to the post box', home);
+    street(bo ? r.range(...DAY.ring) : DAY.post, bo ? 'on the phone' : 'posting a letter', Q);
+    if (bo && hh) rang = true; else street(dq, 'home', home);
+  }
+  if (hh && now < bed - 1) {
+    const H = T._plan.E.H.get(host.hh), dw = walkHours(home, hh) ?? 0.2, t0 = Math.max(now, r.range(...DAY.call.start));
+    if (!rang) at(t0, 'home', 'home'); street(dw, "to a friend's", home);
+    add(now, now + r.range(...DAY.call.stay), 'calling on a friend', 'home', { x: hh.x, z: hh.z, W: hh.W, lot: H.lot }); now = out.at(-1).t1;
+    street(dw, 'home', home);
+  }
   if (now < bed) add(now, bed, 'home', 'home', home);
   add(Math.max(now, bed), 24, 'sleep', 'home', home);
   T._days.set(key, out);
@@ -146,7 +167,7 @@ export function crowdAt(T, day, hour, o = {}) {
 }
 // step 12 (31 T4.2): the trips under way, the legs that take someone from one place to another (not those who stay out:
 // sitting, selling, buying, walks and play). Person-hours of travel in the hour round \`hour\`; cached per day and quarter
-export const TRAVEL = new Set(['to work', 'from work', 'to school', 'from school', 'to college', 'from college', 'to the shop', 'home',
+export const TRAVEL = new Set(["to a friend's", 'to the phone', 'to the post box', 'to work', 'from work', 'to school', 'from school', 'to college', 'from college', 'to the shop', 'home',
   'to the night shift', 'errand', 'to the shops', 'setting out', 'coming home', 'to the clinic', 'home from the clinic']);
 export function tripsUnderway(T, day, hour, o = {}) {
   const k = `${day}/${Math.round(hour * 4)}`; T._trips ??= new Map(); if (T._trips.has(k)) return T._trips.get(k);

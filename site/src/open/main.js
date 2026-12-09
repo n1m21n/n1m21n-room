@@ -21,12 +21,12 @@ import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
-import { gameOnPlan, agentsIn as townAgentsIn, keeperOf } from './agents/game.js';
+import { gameOnPlan, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -38,13 +38,14 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf } from '../social/town.js';
-import { townRest } from './agents/together.js';
+import { townRest, shelfOn, larderOn, radioIn, radioOn } from './agents/together.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
 import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf } from '../social/day.js';
+import { roundsOn, walkerAt } from './agents/rounds.js';
 import { ridesUnderway, fleetOf } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
@@ -1281,7 +1282,33 @@ const prefixOf = (c, lot) => lot.plot || `${c.p.i},${c.p.j}:${c.p.st.lots.indexO
 const CUR = TOWN.lex.currency;
 const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
 // S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
-UW = makeUseWorld({ T: TOWN, pay, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
+// step 15: what he buys at a founded grocer comes off the shelf its keeper stocked this morning (together.js shelfOn)
+const BOUGHT = new Map(), stockOf = p => p.lot ? { get() { const k = shelfOn(TOWN, p.lot, day % 365); return k == null ? null : Math.max(0, k - (BOUGHT.get(`${p.lot}@${day}`) || 0)); },
+  take(kg) { const k = `${p.lot}@${day}`; BOUGHT.set(k, (BOUGHT.get(k) || 0) + kg); } } : null;
+// step 15: a home's larder holds what the household living there has (together.js larderOn, from their own shopping
+// in the sim) plus any groceries he leaves for them
+const LEFT = new Map();
+// step 16: a home's radio set stands where the household bought one in the sim (together.js radioIn); turned on, it
+// plays the town's one programme (the cafe programme, cafe-music.js) from where it stands
+HOME_OWNS.radio = id => householdsAt(TOWN, id).some(h => radioIn(TOWN, h));
+let RADIO_ON = null;
+function onRadio(p) {
+  if (RADIO_ON?.home === p.home) { RADIO_ON = null; return 'You turn the radio off.'; }
+  RADIO_ON = { home: p.home, x: p.pos.x, y: p.pos.y - 0.4, z: p.pos.z };   // the set, on the table in front of where he stands
+  const hs = householdsAt(TOWN, p.home).map(id => TOWN.hh.get(id)).find(q => q?.members.size), on = hs && [...hs.members].some(id => radioOn(TOWN, id, day % 365));
+  return `You turn the radio on: the town's programme.${on ? ' They had it on last evening too.' : ''}`;
+}
+function onLarder(p) {
+  const ids = householdsAt(TOWN, p.larder), h = ids.map(id => TOWN.hh.get(id)).find(q => q?.members.size);
+  if (!h) return 'An empty larder. Nobody lives here now.';
+  const L = larderOn(TOWN, h.id, day % 365), n = h.members.size, give = satchel.have('groceries') || 0;
+  if (give) { satchel.remove('groceries', give); LEFT.set(h.id, (LEFT.get(h.id) || 0) + give); audio.fx('reward'); }
+  const kg = (L ? L.kg : 0) + (LEFT.get(h.id) || 0), fam = TOWN.people[[...h.members][0]]?.family || 'the household', days = kg / (0.7 * n);
+  const left = give ? `You leave ${give === 1 ? 'a bag' : give + ' bags'} of groceries. ` : '';
+  return left + (kg < 0.3 ? `The ${fam} larder is bare. ${n === 1 ? 'Whoever lives here' : `A household of ${n}`} needs to shop today.`
+    : `The ${fam} larder: about ${kg.toFixed(kg < 10 ? 1 : 0)} kg of food, ${days < 1 ? 'less than a day' : `${Math.floor(days)} day${days >= 2 ? 's' : ''}`} for ${n}.${L && L.load > 12 ? ' They bring the shopping home on their own wheels.' : ''}`);
+}
+UW = makeUseWorld({ T: TOWN, pay, stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
   user: { start: p => USER?.start(p), stop: () => USER?.stop() },
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => ERR.onSale(type, good) });
 // plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
@@ -1830,7 +1857,7 @@ function soundSpace() {
     ear: { pos: camera.position, fwd },
     seaPt: { x: cx, y: SEA_Y, z: Math.max(SHORE_Z + 3, cz + 3) },
     junglePt: { x: Math.min(-3.5 * PX, cx - 3), y: groundAt(WORLD, cx, cz) + 2, z: cz },
-    cars: cars.slice(0, 4), speakers: inside && !inside.shop ? [] : spkList,
+    cars: cars.slice(0, 4), speakers: RADIO_ON && Math.hypot(RADIO_ON.x - cx, RADIO_ON.z - cz) < 25 ? [{ x: RADIO_ON.x, y: RADIO_ON.y, z: RADIO_ON.z, occ: inside ? 0 : 0.85, level: 0.6 }] : inside && !inside.shop ? [] : spkList,
   };
 }
 // where he is, for the recorded places in audio.js (street kind, chunk, shop or flat); cached per chunk
@@ -1901,6 +1928,7 @@ function hud() {
   if (!ringDone && playT > RING_AT) {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
   if (SPIRAL) lotKeepers();                                                                                    // START_HERE step 3
+  if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
@@ -2032,6 +2060,19 @@ function walkinOf(id) {
   return g;
 }
 // the keeper: stands at the counter while the inside is loaded and the shop is open
+// step 16: the postman and the paper carrier (agents/rounds.js), each walking the day's round on the streets near him;
+// a walker is drawn only within sight, where the round puts them at this hour
+const ROUNDERS = new Map();
+function roundWalkers() {
+  if (!crowdBase) return;
+  const now = new Set();
+  roundsOn(TOWN, day).forEach((R, k) => { const w = walkerAt(R, hour); if (!w || Math.hypot(w.x - H.pos.x, w.z - H.pos.z) > 70) return;
+    const id = `${day}/${k}`; now.add(id); let q = ROUNDERS.get(id);
+    if (!q) { const p = makePerson(crowdBase, genPerson(hash32(`round:${R.kind}:${R.from.x | 0},${R.from.z | 0}`), { style: 'everyday', carry: R.kind === 'post' ? 'satchel' : 'paper', age: 'mid' })); scene.add(p.g); q = { p, x: w.x, z: w.z, ph: 0 }; ROUNDERS.set(id, q); }
+    const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7; q.x = w.x; q.z = w.z;
+    q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z), w.z); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
+  for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
+}
 const KEEPERS = new Map(), _kp = new THREE.Vector3();
 function lotKeepers() {
   if (!crowdBase) return;
@@ -2436,5 +2477,5 @@ const world = window.world = {
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
 };
-mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
+mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), extra: homePlaces(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });

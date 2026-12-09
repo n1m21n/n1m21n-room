@@ -20,12 +20,15 @@ export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses
 export const isPlan = T => !!T._plan;
 // the places of one use standing now (the agents' shops, their meeting grounds), on the walk graph, with the walk from
 // every street node to the nearest of them (rebuilt when the agents found or close one)
+const PLANNED = new Set(['post office']);
 function placesOf(W, use) {
   const sig = (W.plan.founded || []).length;
   if (W.sig !== sig) { W.sig = sig; W.uses.clear(); }
   if (W.uses.has(use)) return W.uses.get(use);
   W.graph ??= buildWalkGraph(W.plan); const g = W.graph;
   const list = W.plan.lots.filter(Lt => Lt.use === use).map(Lt => ({ x: Lt.x, z: Lt.z, lot: Lt, use, node: g.findNearestNode(Lt.x, Lt.z), W }));
+  // the planning table's own buildings an agent walks to (step 16: the post office's box); the agents' lots come first
+  if (PLANNED.has(use)) for (const f of W.plan.facilities || []) if (f.name === use) list.push({ x: f.x, z: f.z, fac: f, use, node: g.findNearestNode(f.x, f.z), W });
   const P = { list, byNode: new Map(list.map(s => [s.node, s])), field: list.length ? buildFlowField(g, list.map(s => s.node)) : null, near: new Map() };
   W.uses.set(use, P);
   return P;
@@ -53,6 +56,14 @@ function planMetres(a, b) {
   return isFinite(d) ? off(W, a) + d + off(W, b) : null;
 }
 
+// the way along the plan's streets from a to b, as points [[x, z], ...] (a and b included); null off the plan
+export function walkPath(T, a, b) {
+  if (!isPlan(T) || !a || !b) return null; const W = T._plan; W.graph ??= buildWalkGraph(W.plan); const g = W.graph;
+  const t = nodeOf(W, b), f = W.fields.get(t) || W.fields.set(t, buildFlowField(g, [t])).get(t);
+  let n = nodeOf(W, a); if (!isFinite(f.dist[n])) return null;
+  const pts = [[a.x, a.z]]; for (let k = 0; k < 4000; k++) { pts.push([g.nodes[n].x, g.nodes[n].z]); if (f.next[n] === n) break; n = f.next[n]; }
+  pts.push([b.x, b.z]); return pts;
+}
 // a comfortable adult walking pace: 1.27-1.46 m/s (Bohannon 1997, comfortable gait speed, ages 20-79)
 export const WALK = 1.3;
 const key = k => (k ? k.split(':')[0].split(',').map(Number) : null);

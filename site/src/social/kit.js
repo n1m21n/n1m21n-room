@@ -123,11 +123,14 @@ export const CONTRIB = 0.75;                                           // share 
 //   perKm  fare, or fuel and upkeep a km  [lit] bus Rs 1-1.5/km; two-wheeler ~45 km/l at Rs 100/l + upkeep ~Rs 2.5/km;
 //          small car ~15 km/l + upkeep ~Rs 7/km
 //   life   years a vehicle is kept before it is worn out  [lit] typical Indian holding periods
+//   load   kg of shopping it brings home in one trip  [lit] a bicycle rear carrier is rated 25 kg (ISO 11243 class 25);
+//          a scooter or motorbike carries a 25-30 kg sack on the footboard or carrier within its payload (~150 kg with
+//          the rider, makers' spec sheets); a small car's 250-300 l boot holds a month's staples, taken as 100 kg
 export const MODES = {
   bus: { kmh: 14, wait: 0.15, reach: 0.9, perKm: 0.12 },
-  cycle: { kmh: 11, perKm: 0, life: 8 },
-  two: { kmh: 22, perKm: 0.25, life: 10 },
-  car: { kmh: 18, perKm: 0.7, life: 12 },
+  cycle: { kmh: 11, perKm: 0, life: 8, load: 25 },
+  two: { kmh: 22, perKm: 0.25, life: 10, load: 30 },
+  car: { kmh: 18, perKm: 0.7, life: 12, load: 100 },
 };
 // what each vehicle costs new, by the game's vehicle kinds  [lit] 2024 ex-showroom: a bicycle Rs 7k, a 110cc scooter
 // ~Rs 85k, a commuter motorbike ~Rs 85k (the same money: which of the two is the buyer's own taste), a kei car ~Rs 4.5 lakh, a hatchback ~Rs 6 lakh, a van ~Rs 7 lakh, a sedan

@@ -28,7 +28,10 @@ const SAYS = {
 };
 const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk' }, 'town hall': { name: 'Office clerk', given: 'Clerk' } };
 
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, user = null, onSale = null }) {
+//   onLarder(p) -> words                    a home's larder (step 15): what the household has in it (main.js)
+//   onRadio(p) -> words                     a home's radio set (step 16): on or off, the town's programme (main.js)
+//   stockOf(p) -> { get, take } | null      the shelf behind a counter that sells by weight (a founded grocer: main.js)
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -64,7 +67,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   function tillOf(p) {
     const type = p.till || p.facility?.type || p.facility;
-    return tills[type] ||= makeTill({ T, pay, facility: { id: `use:${type}`, type, name: type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type }, wallet, satchel, seed: hash32(type), currency });
+    return tills[p.lot || type] ||= makeTill({ T, pay, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p) });
   }
   function draw(line) { ui.shop(open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' })); }
   function openTill(p) {
@@ -93,6 +96,8 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
         openTill(p); return true;
       }
       if (p.till) { openTill(p); return true; }
+      if (p.larder && onLarder) { user?.start(p); say(onLarder(p)); return true; }
+      if (p.kind === 'radio' && onRadio) { user?.start(p); say(onRadio(p)); return true; }
       user?.start(p); say(p.say ? p.say : p.label && p.label.startsWith(p.kind + ' ') ? `You ${p.label}.` : (SAYS[p.kind] || (() => 'You do it.'))(p));
       return true;
     },

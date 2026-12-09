@@ -10,8 +10,8 @@
 //   world x = plan x;  world z = plan z + dz, so the plan's beach line sits on the old world's beach (BEACH_Z0)
 import * as THREE from 'three';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
-import { FOUNDED } from '../world/founded.js';
-import { rng, childSeed } from '../world/seed.js';
+import { FOUNDED, BOOTHS } from '../world/founded.js';
+import { rng, childSeed, hash32 } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { buildFit, planFit } from '../world/kits/shopfit.js';
@@ -21,7 +21,10 @@ import { poolMesh } from './pools.js';
 import { buildFace } from '../world/civicface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
+import { leafRects } from '../world/layout.js';
 import { STREET_PROPS } from '../world/kits/street.js';
+import { FURN } from '../world/kits/furniture.js';
+import '../world/kits/furniture_public.js';
 import { roadPiece, flagsAt, MAJOR } from '../world/kits/roads.js';
 import { parkedCar, lanes } from '../world/roadspec.js';
 import { streetAsset, streetAssetSteps } from '../world/assets/street.js';
@@ -119,6 +122,46 @@ export function* publicInsideSteps(b, f, fac) {
   return ib;
 }
 
+// step 15: a home is a walk-in. The kit building's own rooms (units.js: living, kitchen, bedrooms, bathroom) stream in
+// behind its street door like kit A's. In each kitchen stands the larder (use 'open', larder: the lot's id): main.js reads
+// what the household living there has in it from the sim (together.js larderOn). HOME_SITES: as built, for tests
+export const HOME_SITES = new Map();
+export function homeLarders(g, id) {
+  const out = [];
+  for (const ug of g.children) for (const rg of ug.children) { const m = rg.userData.room; if (m?.type !== 'kitchen') continue;
+    // the room plan's own standing spots at its food store (fridge, else the counters): the one with the most floor round it
+    const items = m.plan?.items || [], W = m.plan.room.W / 2, D = m.plan.room.D / 2, feet = items.filter(q => q.w && q.d).map(q => { const s = Math.abs(Math.sin(q.ry || 0)) > 0.5, hw = (s ? q.d : q.w) / 2, hd = (s ? q.w : q.d) / 2; return { foot: q.foot || [q.x - hw, q.z - hd, q.x + hw, q.z + hd] }; }).concat(leafRects(m.plan.room).map(foot => ({ foot })));   // a wall rack has no foot in the plan: its own box; the open door leaves
+    const room = (px, pz) => Math.min(W - Math.abs(px), D - Math.abs(pz), ...feet.map(({ foot: [x0, z0, x1, z1] }) => Math.hypot(Math.max(x0 - px, 0, px - x1), Math.max(z0 - pz, 0, pz - z1))));
+    let best = null; for (const it of [...items.filter(q => q.id === 'fridge'), ...items.filter(q => q.id === 'counter')]) for (const [px, pz] of it.approach || []) { const r = room(px, pz); if (!best || r > best.r + 0.05) best = { it, px, pz, r }; }
+    if (!best) continue; const { it, px: ax, pz: az } = best, x = ug.position.x + rg.position.x, z = ug.position.z + rg.position.z;
+    out.push({ kind: 'open', x: x + ax, y: ug.position.y, z: z + az, face: Math.atan2(it.x - ax, it.z - az), larder: id, label: 'look in the larder', say: '' }); }
+  return out;
+}
+// step 16: what the household living in a home owns that shows (main.js sets it from the sim: together.js radioIn)
+export const HOME_OWNS = { radio: () => false };
+export function* homeInsideSteps(b, f, id) {
+  const g = yield* floorInsideSteps(b, f, { detail: false }), use = homeLarders(g, id);
+  // step 16: the ground floor is a live place (occupancy_mount.js): the household in, and the ties who called this evening
+  const frame = f === 0 ? floorFrame(g, b, f) : null, seats = [];
+  if (frame) g.traverse(o => { for (const u of o.userData?.use || []) if (u.kind === 'sit' && o !== g) { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ ...u, x: p.x, y: p.y, z: p.z }); } });
+  const ib = yield* bakeSteps(g);
+  if (use.length) { ib.userData.use = use; registerUse(ib); }
+  if (frame) Object.assign(ib.userData, { facility: 'home', rooms: frame.rooms, portals: frame.portals, occUses: seats });
+  // step 16: the household's radio set, on the living room's coffee table, its own object (a use point: turn it on)
+  if (HOME_OWNS.radio(id)) for (const ug of g.children) for (const rg of ug.children) { const m = rg.userData.room; if (m?.type !== 'living') continue;
+    const ct = (m.plan?.items || []).find(q => q.id === 'coffee_table'); if (!ct) continue;
+    const s = { w: 0.38, d: 0.18, h: 0.25 }, set = FURN.radio_set.make(rng(childSeed(hash32(id), 'radio')), s, {}), ry = (ct.ry || 0) + Math.PI;
+    set.position.set(ug.position.x + rg.position.x + ct.x, ug.position.y + (ct.h || 0.42), ug.position.z + rg.position.z + ct.z); set.rotation.y = ry;
+    set.userData.use = FURN.radio_set.use(s).map(u => ({ ...u, home: id })); set.userData.radio = id; ib.add(set); registerUse(set); break; }
+  for (const ug of g.children) for (const rg of ug.children) {
+    const m = rg.userData.room; if (!m) continue;
+    const d = roomDetail(m.plan, {}); d.position.set(ug.position.x + rg.position.x, ug.position.y, ug.position.z + rg.position.z); ib.add(d);
+    if (due()) yield 'detail:' + m.type;
+  }
+  g.traverse(o => o.geometry?.dispose());
+  return ib;
+}
+
 const FH = 3.1;                                                          // floor to floor (m)
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
 // stage 2: a raised walk each side of every road but a alley: a kerb stone at the road's edge, then paving, 0.15 m up
@@ -168,11 +211,13 @@ export function lotShopFit(b, sh) {
   return { W, D, cx, cz, keeper: { x: cx + P.keeper.x, z: cz + P.keeper.z, ry: P.keeper.ry }, talk: { x: cx + P.talk.x, z: cz + P.talk.z },
     counter: { x: cx + P.counter.x, z: cz + P.counter.z, w: P.counter.w, d: P.counter.d } };
 }
-export function* lotShopInsideSteps(b, sh) {
+export function* lotShopInsideSteps(b, sh, lot = null) {
   const F = lotShopFit(b, sh), g = new THREE.Group(), fg = buildFit(sh.plan, F.W, F.D, b.FH, { cut: false });
   fg.position.set(F.cx, 0, F.cz); g.add(fg); yield 'shopfit';
   const ib = yield* bakeSteps(g); g.traverse(o => o.geometry?.dispose());
   Object.assign(ib.userData, { shop: sh.plan.kind, name: sh.plan.name, keeper: F.keeper, talk: F.talk });
+  // step 15: at a grocer's counter he buys from the shelf the keeper stocked that morning (till.js FEES.grocer, together.js shelfOn)
+  if (sh.plan.kind === 'grocery' && lot) { ib.userData.use = [{ kind: 'buy', x: F.talk.x, y: 0, z: F.talk.z, face: Math.atan2(F.keeper.x - F.talk.x, F.keeper.z - F.talk.z), till: 'grocer', lot, name: sh.plan.name, label: 'buy at the counter' }]; registerUse(ib); }
   return ib;
 }
 const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
@@ -181,7 +226,8 @@ const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE
 
 // standingNow() (step 14b): the town's own vehicles, [{ v: { mode, model }, w }] (social/travel.js fleetOf); a kerb or lot holds only those. Unset (tests of the bare plan): the old dice
 export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null }) {
-  const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }), dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
+  const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }); P.booths = BOOTHS[world >>> 0] || [];
+  const dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
   const idx = new Map(), slot = (i, j) => { const k = key(i, j); let e = idx.get(k); if (!e) idx.set(k, e = { roads: new Set(), lots: [], fac: [], water: new Set() }); return e; };
   // everything in world coords
@@ -389,6 +435,15 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
 
   // plan 21 A1: how far the middle of piece n of road k is from any other road's carriageway (cached on the road)
   const arcOf = R => { if (!R.cum) { const c = [0]; for (let m = 1; m < R.pts.length; m++) c.push(c[m - 1] + Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1])); R.cum = c; R.total = c[c.length - 1]; } return R.cum; };
+  // step 16: the street phones the wards kept (founded.js BOOTHS) stand on the walk nearest their lot: road, piece, side
+  const boothAt = new Map();
+  const placeBooths = () => { if (boothAt.size || !P.booths.length) return;
+    for (const q of P.booths) { const bx = q.x, bz = q.z + dz; let best = Infinity, kk = null;
+      roads.forEach((R, k) => { if (R.kind === 'alley') return; const cum = arcOf(R), total = cum[cum.length - 1];
+        for (let n = 0; n * PIECE < total; n++) { const [ax, az] = along(R, n * PIECE), [cx, cz] = along(R, Math.min(total, (n + 1) * PIECE)), len = Math.hypot(cx - ax, cz - az); if (len < 0.2) continue;
+          const tx = (cx - ax) / len, tz = (cz - az) / len, mx = (ax + cx) / 2, mz = (az + cz) / 2, side = Math.sign(-tz * (bx - mx) + tx * (bz - mz)) || 1, o = R.w / 2 + WALK / 2;
+          const d = Math.hypot(bx - (mx - tz * side * o), bz - (mz + tx * side * o)); if (d < best) { best = d; kk = `${k},${n},${side}`; } } });
+      if (kk) boothAt.set(kk, q); } };
   const along = (R, sv) => { const cum = arcOf(R); let lo = 1, hi = cum.length - 1; while (lo < hi) { const md = (lo + hi) >> 1; if (cum[md] < sv) lo = md + 1; else hi = md; } const t = (sv - cum[lo - 1]) / ((cum[lo] - cum[lo - 1]) || 1); return [R.pts[lo - 1][0] + (R.pts[lo][0] - R.pts[lo - 1][0]) * t, R.pts[lo - 1][1] + (R.pts[lo][1] - R.pts[lo - 1][1]) * t, lo]; };
   function jdist(k, n, major) {                                          // A1: from any other road / a major one
     const R = roads[k], jd = major ? (R.jdM ||= []) : (R.jd ||= []); if (jd[n] !== undefined) return jd[n];
@@ -473,15 +528,22 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
           if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
-          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
+          const home = !L.shop && !L.group && !L.founded && streetDoors(b).length > 0;   // step 15: a home's rooms stream in behind its door
+          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
           if (L.shop) {                                                                 // plan 33 step 3: the founded shop's inside streams in
             const id = lotSiteId(L), sh = L.shop, dr = lotShopDoor(b, sh), anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
-            addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh) }] });
+            addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh, id) }] });
             LOT_SITES.set(id, { id, L, b, sh, door: dr, fit: lotShopFit(b, sh), at: [L.x + fx * push, L.z + fz * push], ry: kry });
+          }
+          if (home) {
+            const id = lotSiteId(L), anchor = new THREE.Object3D(); anchor.name = id + ':home'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
+            addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.3, -1, b.z0 - 0.3, b.x1 + 0.3, b.floors * b.FH + 1, b.z1 + 0.3],
+              floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => homeInsideSteps(b, k, id) })) });
+            HOME_SITES.set(id, { id, L, b, at: [L.x + fx * push, L.z + fz * push], ry: kry });
           }
           if (gl) { const gb = yield* bakeSteps(gl); gl.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); gb.position.copy(bg.position); gb.rotation.y = kry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); bg.userData.glow = null; }   // plan 23 A2: lit windows after dark
           continue;
@@ -607,6 +669,13 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
         for (let k = Math.round(L.w * L.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 1, a - 1), pr.range(-b + 1, b - 1))); }
+        // step 16: the ground's notice board on two posts, where the ward's shops pin whether they open (together.js: who
+        // comes to the ground reads it); its own object so reading it is a use point
+        if (L.use === 'ward park') { const s = { w: 1.2, d: 0.04, h: 0.8 }, nb = new THREE.Group(), br = FURN.notice_board.make(rng(childSeed(world, `board${Math.round(L.x)},${Math.round(L.z)}`)), s, {});
+          br.position.y = 1.0; nb.add(br); for (const x of [-0.65, 0.65]) nb.add(at(box(0.08, 1.95, 0.08, '#6B4A32', { mat: 'wood', ink: 0.006 }), x, 0.975, -0.03));
+          nb.add(at(box(1.5, 0.08, 0.2, '#6B4A32', { mat: 'wood', ink: 0.006 }), 0, 1.95, 0));
+          const [x, z] = P2(0, 0); nb.position.set(x - ox, 0, z - oz); nb.rotation.y = -L.a; nb.userData.use = FURN.notice_board.use(s).map(u => ({ ...u, label: 'the ward notices' })); nb.userData.board = { ward: L.ward };
+          g.add(nb); registerUse(nb); }
       }
       if (greens.children.length) { yield 'towngreen'; g.add(yield* bakeSteps(greens)); greens.traverse(o => o.isMesh && o.geometry.dispose()); }
     }
@@ -672,6 +741,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
             if (due()) yield 'townside';
             const r = rng(childSeed(world, `walk${k},${n},${side}`)), slot = (n + (side > 0 ? 0 : 2)) % 4, market = R.kind === 'spiral' || R.kind === 'radial';
             const put = (o, d, y = WALK_Y, ry = -a + (side > 0 ? Math.PI : 0), clear = 1, to = props) => { const [x2, z2] = off(d); if (nearestRoad(k, x2, z2, false) < clear) return; o.position.set(x2 - ox, y, z2 - oz); o.rotation.y = ry; to.add(o); };
+            placeBooths(); const bq = boothAt.get(`${k},${n},${side}`);
+            if (bq) { const s = { w: 0.95, d: 0.95, h: 2.3 }, B = FURN.phone_booth.make(rng(childSeed(world, `booth${bq.lot}`)), s, {});   // its own object: the handset is a use point (useworld.js)
+              B.userData.use = FURN.phone_booth.use(s); B.userData.booth = bq; put(B, WALK - 0.55, WALK_Y, -a + (side > 0 ? 0 : Math.PI), 0.5, g); if (B.parent) registerUse(B); }
             let pole = null;
             if (side === 1 && n % 4 === 1 && (pole = poleAt(n))) {
               const ry = -pole.a, top = WALK_Y + POLE_H;
@@ -692,7 +764,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
-            else if (slot === 2) {
+            else if (slot === 2 && !bq) {
               if (market && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)
               else if (green && r.chance(0.4)) { const B = streetAsset('bench', r); B.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); put(B, WALK - 0.45, WALK_Y, -a + (side > 0 ? 0 : Math.PI)); }

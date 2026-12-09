@@ -14,6 +14,7 @@
 //   water_cooler     a steel water cooler with two taps
 //   wc_stall         a WC compartment, 0.9 x 1.5, partitions to 2.0
 //   notice_board     a soft board of pinned notices (read)
+//   phone_booth      a street phone in a glass booth, 0.9-1.0 square, 2.2-2.35 high, a door left a little open (call)
 //   cartons, sacks   a store's stacks
 import * as THREE from 'three';
 import { box, cyl, ball, at, flatPic, canvasTex } from '../parts.js';
@@ -256,6 +257,55 @@ export const FURN_PUBLIC = {
       { const b = at(box(s.w, 0.32, 0.03, col, met('x')), 0, 0.64, -s.d / 2 + 0.06); b.rotation.x = -0.12; g.add(b); }
       for (const x of [-1, 0, 1]) { g.add(at(box(0.04, 0.44, 0.04, frame, met()), x * (s.w / 2 - 0.06), 0.22, 0.12)); g.add(at(box(0.04, 0.8, 0.04, frame, met()), x * (s.w / 2 - 0.06), 0.4, -s.d / 2 + 0.05)); }
       for (let k = 0; k < Math.floor(s.w / 0.06); k++) g.add(at(box(0.02, 0.002, s.d - 0.14, '#2A2A30', { ink: false, mat: 'steel' }), -s.w / 2 + 0.05 + k * 0.06, 0.456, 0.02));   // the perforation rows
+      return g;
+    },
+  },
+  // step 16: the street phone the agents put up where a ward's people call ahead and keep up with ties far off
+  // step 16: a table radio (valve-era box set): a wooden case, a cloth speaker grille, a dial window, two knobs
+  radio_set: {
+    size: { w: [0.34, 0.42], d: [0.16, 0.2], h: [0.22, 0.27] }, place: 'free', clear: 0.2,
+    use: s => [{ kind: 'radio', x: 0, z: s.d / 2 + 0.55, face: Math.PI, h: 0.7, label: 'turn on the radio', say: '' }],
+    make(r, s, c) {
+      const g = new THREE.Group(), wood = r.pick(['#6B3F22', '#7A4A2A', '#3E2A1C', '#8C5A33']), hw = s.w / 2, hd = s.d / 2;
+      g.add(at(box(s.w, s.h, s.d, wood, { mat: 'wood', ink: 0.004 }), 0, s.h / 2, 0));
+      g.add(at(box(s.w * 0.5, s.h * 0.62, 0.008, r.pick(['#D9C9A3', '#C8B48A', '#B9A57E']), { mat: 'fabric', ink: 0.002 }), -hw + s.w * 0.3, s.h * 0.5, hd + 0.004));   // the speaker cloth
+      for (let k = 0; k < 4; k++) g.add(at(box(s.w * 0.5, 0.006, 0.006, wood, { ink: 0.001 }), -hw + s.w * 0.3, s.h * (0.28 + k * 0.15), hd + 0.01));   // the grille bars
+      g.add(at(box(s.w * 0.3, s.h * 0.22, 0.008, '#E8DDB8', { ink: 0.002 }), hw - s.w * 0.2, s.h * 0.66, hd + 0.004));   // the dial window
+      g.add(at(box(0.004, s.h * 0.18, 0.01, '#B3262E', {}), hw - s.w * 0.24, s.h * 0.66, hd + 0.01));                          // the needle
+      for (const x of [-0.06, 0.06]) { const k = cyl(0.022, 0.022, 0.02, '#2A2420', { ink: 0.002 }); k.rotation.x = Math.PI / 2; g.add(at(k, hw - s.w * 0.2 + x, s.h * 0.26, hd + 0.01)); }
+      for (const x of [-1, 1]) g.add(at(box(0.03, 0.02, s.d - 0.02, '#2A2420', {}), x * (hw - 0.04), 0.01, 0));            // the feet
+      return g;
+    },
+  },
+  phone_booth: {
+    size: { w: [0.9, 1.0], d: [0.9, 1.0], h: [2.2, 2.35] }, place: 'free', clear: 1.0, tall: true,
+    use: s => [{ kind: 'call', x: 0, z: -s.d / 2 + 0.42, face: Math.PI, h: 1.3, label: 'make a call', say: '' }],
+    make(r, s, c) {
+      const g = new THREE.Group(), frame = r.pick(['#B3262E', '#1F5A8A', '#2F6A4A', '#E2B33C']), m = paint('y'), hw = s.w / 2, hd = s.d / 2, top = s.h - 0.22;
+      g.add(at(box(s.w + 0.08, 0.06, s.d + 0.08, '#8A8A86', { ink: 0.004, mat: 'concrete' }), 0, 0.03, 0));          // the plinth
+      for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(at(box(0.06, top, 0.06, frame, m), x * (hw - 0.03), 0.06 + top / 2, z * (hd - 0.03)));
+      g.add(at(box(s.w, top - 0.1, 0.03, frame, m), 0, 0.06 + (top - 0.1) / 2, -hd + 0.03));                     // the back panel the phone hangs on
+      for (const x of [-1, 1]) {                                                                                  // the sides: a kick panel, glass above
+        g.add(at(box(0.03, 0.55, s.d - 0.1, frame, m), x * (hw - 0.03), 0.06 + 0.275, 0));
+        g.add(at(box(0.01, top - 0.62, s.d - 0.1, '#CFE3F7', { mat: 'glass', ink: false }), x * (hw - 0.03), 0.06 + 0.55 + (top - 0.62) / 2, 0));
+        for (let k = 1; k < 3; k++) g.add(at(box(0.04, 0.03, s.d - 0.1, frame, met('z')), x * (hw - 0.03), 0.06 + 0.55 + k * (top - 0.62) / 3, 0));
+      }
+      { const d = new THREE.Group(); d.position.set(-hw + 0.06, 0.06, hd - 0.03); d.rotation.y = -r.range(0.15, 0.6);   // the door, swung a little open
+        const dw = s.w - 0.12; d.add(at(box(dw, 0.55, 0.03, frame, m), dw / 2, 0.275, 0)); d.add(at(box(dw - 0.08, top - 0.62, 0.01, '#CFE3F7', { mat: 'glass', ink: false }), dw / 2, 0.55 + (top - 0.62) / 2, 0));
+        for (const x of [0.03, dw - 0.03]) d.add(at(box(0.05, top - 0.04, 0.04, frame, m), x, (top - 0.04) / 2, 0));
+        d.add(at(box(dw, 0.05, 0.04, frame, m), dw / 2, top - 0.06, 0)); d.add(at(box(0.03, 0.3, 0.04, STEEL, met()), dw - 0.08, 1.0, 0.04)); g.add(d); }
+      g.add(at(box(s.w + 0.16, 0.08, s.d + 0.16, frame, m), 0, 0.06 + top + 0.04, 0));                           // the roof
+      for (const [z, ry] of [[hd + 0.081, 0], [-hd - 0.081, Math.PI]]) { const sg = flatPic(s.w - 0.1, 0.14, boardTex(['PHONE'], '#FBF8E8', frame, 256, 64)); sg.position.set(0, 0.06 + top + 0.16, z); sg.rotation.y = ry; g.add(sg); }
+      g.add(at(box(s.w - 0.04, 0.16, 0.03, frame, m), 0, 0.06 + top + 0.16, hd + 0.06)); g.add(at(box(s.w - 0.04, 0.16, 0.03, frame, m), 0, 0.06 + top + 0.16, -hd - 0.06));
+      // the phone on the back wall: its case, the handset on its hook, the keys, the coin slot; a shelf and a directory under it
+      const z0 = -hd + 0.06, body = r.pick(['#2A2A2E', '#3A3A40', '#C9CCD6']);
+      g.add(at(box(0.24, 0.36, 0.1, body, met()), 0, 1.35, z0 + 0.05));
+      g.add(at(box(0.06, 0.22, 0.06, '#151518', { ...F, mat: 'plastic' }), -0.15, 1.38, z0 + 0.08));
+      g.add(at(cyl(0.006, 0.006, 0.35, '#151518', { ink: false, mat: 'metal' }, 5), -0.15, 1.12, z0 + 0.1));        // the cord
+      for (let i = 0; i < 12; i++) g.add(at(box(0.03, 0.025, 0.01, '#E8E0CC', { ink: false, mat: 'plastic' }), -0.04 + (i % 3) * 0.045, 1.42 - Math.floor(i / 3) * 0.04, z0 + 0.105));
+      g.add(at(box(0.05, 0.012, 0.01, '#8A8A86', { ink: false, mat: 'metal' }), 0.08, 1.48, z0 + 0.105));
+      g.add(at(box(0.5, 0.03, 0.22, frame, m), 0, 1.05, z0 + 0.11));
+      g.add(at(box(0.2, 0.05, 0.15, r.pick(['#F0E6C4', '#E8D9A8']), paper), 0.1, 1.09, z0 + 0.12));
       return g;
     },
   },

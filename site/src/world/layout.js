@@ -12,6 +12,10 @@
 
 export const CELL = 0.1;
 export const WALLS = ['N', 'E', 'S', 'W'];
+// PAST: one person's passage (0.6 m; Neufert, Architects' Data, the width a single walker needs) past an open door leaf
+export const PAST = 0.6;
+// BODY: a walker's radius on plan (0.22 m: crowd.js's shoulders, the tests' body in _inside-lib.mjs)
+export const BODY = 0.22;
 const FREE = 0, SOLID = 1, KEEP = 2, DOOR = 3;      // DOOR: a doorway's swing, never built on, even overKeep
 
 export const wallLen = (room, w) => (w === 'N' || w === 'S' ? room.W : room.D);
@@ -40,6 +44,17 @@ export function itemPoint(it, lx, lz) {
   return { x: it.x + lx * c + lz * s, z: it.z - lx * s + lz * c };
 }
 
+// the leaves of a room's doors as they stand open (build.js buildDoor: hinged at t0, a pair over 1.3 m, nearly square to
+// the wall, as deep as the leaf is wide): solid strips the planner and anyone choosing a standing spot must keep off
+export function leafRects(room) {
+  const out = [];
+  for (const op of room.openings || []) if (op.kind === 'door' && op.leaf !== false && !op.shutter) {
+    const w = op.t1 - op.t0, lw = w > 1.3 ? w / 2 : w;
+    out.push(wallRect(room, op.wall, op.t0, op.t0 + 0.08, 0, lw));
+    if (w > 1.3) out.push(wallRect(room, op.wall, op.t1 - 0.08, op.t1, 0, lw));
+  }
+  return out;
+}
 export class Plan {
   constructor(room) {
     this.room = room;
@@ -49,10 +64,12 @@ export class Plan {
     this.openings = room.openings || [];                          // { wall, t0, t1, y0, y1, kind: 'door'|'window' }
     for (const op of this.openings) if (op.kind === 'door') {     // doorway + swing zone stay clear
       const sw = op.shutter ? 0.7 : op.t1 - op.t0;                // a rolling shutter has no swing: a strip in front of it
-      this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + 0.1), DOOR);
+      // the leaf stands open into the room, so the way in runs on past its edge: a body's width beyond the swing (PAST)
+      this.mark(wallRect(room, op.wall, op.t0 - 0.05, op.t1 + 0.05, 0, sw + (op.shutter ? 0.1 : PAST)), DOOR);
       // the way in from outside: a clear foyer (door + 0.3 m each side, up to 1.8 m deep) where you stand on arriving
       if (op.entrance) this.mark(wallRect(room, op.wall, op.t0 - 0.3, op.t1 + 0.3, 0, Math.min(1.8, (op.wall === 'N' || op.wall === 'S' ? room.D : room.W) * 0.4)), DOOR);
     }
+    for (const r of leafRects(room)) this.mark(r, SOLID);         // the open leaf itself
   }
   cells([x0, z0, x1, z1]) {
     const { W, D } = this.room, e = 1e-6;
@@ -85,12 +102,20 @@ export class Plan {
     if (!door) { seen.fill(1); return seen; }
     const p = wallToRoom(this.room, door.wall, (door.t0 + door.t1) / 2, 0.15), s = this.cellAt(p.x, p.z);
     if (s < 0 || this.g[s] === SOLID) return seen;
+    // a body, not a point, has to get through: a cell is walked only with no solid within BODY of it (a 0.1 m slot between
+    // a sofa and a table let the flood through and shut half a living room off from whoever walked in)
+    const rr = Math.round(BODY / CELL), roomy = new Uint8Array(this.g.length);
+    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
+      let ok = 1; for (let b = Math.max(0, j - rr); ok && b <= Math.min(this.nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(this.nx - 1, i + rr); a++) if (this.g[b * this.nx + a] === SOLID) { ok = 0; break; }
+      roomy[j * this.nx + i] = ok;
+    }
     const q = [s]; seen[s] = 1;
     while (q.length) {
       const k = q.pop(), i = k % this.nx, j = (k / this.nx) | 0;
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
         const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= this.nx || b >= this.nz) continue;
-        const n = b * this.nx + a; if (!seen[n] && this.g[n] !== SOLID) { seen[n] = 1; q.push(n); }
+        const n = b * this.nx + a; if (seen[n] || this.g[n] === SOLID) continue;
+        seen[n] = 1; if (roomy[n]) q.push(n);                    // a tight cell is reached (an approach at a counter's edge) but not walked on
       }
     }
     return seen;

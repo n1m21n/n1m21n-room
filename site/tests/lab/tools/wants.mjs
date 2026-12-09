@@ -12,7 +12,7 @@ import { NOW_YEAR, START_YEAR, LIVING, LOAN } from '../../../src/social/kit.js';
 import { isHere } from '../../../src/social/town.js';
 import { restDays } from '../../../src/open/agents/together.js';
 import { onPlan } from '../../../src/open/agents/reach.js';
-import { meetRounds } from '../../../src/open/agents/meet.js';
+import { meetRounds, boothRounds } from '../../../src/open/agents/meet.js';
 import { DRIVE_WEIGHTS } from '../../../src/sim/reward.js';
 import { YEAR } from '../../../src/world/events.js';
 
@@ -46,7 +46,7 @@ for (const h of T.hh.values()) {
   const d = Math.max(0, 1 - have / need); mC += d * d * ms.length; mN += ms.length; mPoor += d > 0 ? ms.length : 0;
 }
 // the daily agents live on the plan: their homes are their lots, their shops the ones the agents opened (PLAN=0: the old street town)
-if (process.env.PLAN !== '0' && process.env.FOUND !== '0' && process.env.MEET !== '0') meetRounds(E, T, plan);
+if (process.env.PLAN !== '0' && process.env.FOUND !== '0' && process.env.MEET !== '0') { meetRounds(E, T, plan); if (process.env.BOOTH !== '0') boothRounds(E, T, plan); }
 if (process.env.PLAN !== '0') onPlan(T, E, plan);
 const R = restDays(T, { years: 5, from: -4 * YEAR });
 const f = R.felt, per = (x, n) => (n ? x / n : 0);
@@ -72,7 +72,11 @@ console.log('how long workers chose to work (h: share of worker-days): ' + f.len
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
 const fd = plan.founded || [], byUse = {}; for (const q of fd) { const u = q.use ?? 'closed'; byUse[u] = (byUse[u] || 0) + 1; }
 if (R.felt.iw) console.log(`ill worker-days: ${R.felt.iw}, worked on ${(100 * R.felt.iwk / R.felt.iw).toFixed(1)}% of them (an ill body pays for work at its limit, clinic.js)`);
-if (R.felt.sv) console.log(`shop trips that found the shop open: ${(100 * R.felt.so / R.felt.sv).toFixed(1)}% (a shop is open on its keepers' days; a shopper may walk on to another)`);
+if (R.felt.pd) console.log(`visits to a tie's home (step 16): ${(7 * R.felt.vis / R.felt.pd).toFixed(2)} a week per adult, found them in ${(100 * R.felt.visIn / Math.max(1, R.felt.vis)).toFixed(1)}%`);
+if (R.felt.pd) { const w = x => (7 * x / R.felt.pd).toFixed(2); console.log(`phone and post (step 16): ${(plan.booths || []).length} booths kept; rings ${w(R.felt.ring)} a week per adult (picked up ${(100 * R.felt.ringUp / Math.max(1, R.felt.ring)).toFixed(0)}%), talks ${w(R.felt.talk)}, letters written ${w(R.felt.wrote)}, read ${w(R.felt.read)}; word of mouth ${w(R.felt.heard)} hearings, notice board ${w(R.felt.board)} reads`); }
+if (R.felt.sv) console.log(`shop trips that found the shop open: ${(100 * R.felt.op / R.felt.sv).toFixed(1)}% (a shop is open on its keepers' days; a shopper may walk on to another); got what they came for: ${(100 * R.felt.so / R.felt.sv).toFixed(1)}%`);
+if (R.H?.length) { const by = {}; for (const h of R.H) by[h.load] = (by[h.load] || 0) + 1; console.log(`what a shopping trip brings home (kg: households): ${Object.entries(by).map(([k, v]) => `${k} kg ${v}`).join(' · ')}`); }
+if (R.shelf?.size) { const S = [...R.shelf.values()], sold = S.reduce((t, s) => t + s.sold, 0), asked = S.reduce((t, s) => t + s.asked, 0); console.log(`shop shelves (real stock, step 15): ${S.length} shops, ${(100 * sold / Math.max(1, asked)).toFixed(1)}% of the kg asked for was on the shelf; kg on the shelves at the end: ${Math.round(S.reduce((t, s) => t + s.kg, 0))}`); }
 console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);
 const sell = plan.lots.filter(L => L.founded && L.use === 'grocer'), homes = [...E.H.values()].filter(H => H.lot);
 const walk = homes.map(H => Math.min(...sell.map(L => Math.hypot(L.x - H.lot.x, L.z - H.lot.z)))).sort((a, b) => a - b);

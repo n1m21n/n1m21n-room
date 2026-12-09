@@ -275,7 +275,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
     if (!inner || h.core) {                                            // a flat's own door: its room builds the leaf
       // from the street it is shut; built for the inside (he just came through it) it stands open into the lobby, so the
       // lens can follow him in through the doorway
-      streetLeaf(g, w, h, F, inner, true);
+      streetLeaf(g, w, h, F, inner || h.ajar, true);   // a walk-in building (opts.hollow): its door stands open, the rooms stream in behind
     }
     for (const [x, yy, bw, bh] of [[0, h.y1 + 0.04, w + 0.16, 0.08], [-w / 2 - 0.04, h.y1 / 2, 0.08, h.y1], [w / 2 + 0.04, h.y1 / 2, 0.08, h.y1]])
       g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
@@ -323,7 +323,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
 function brutWindow(g, b, h, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, o = SKIN, R = F.reveal, k = 0.16, C = F.trim;
   if (h.kind === 'door') {
-    if (!inner || h.core) streetLeaf(g, w, h, F, inner, false);
+    if (!inner || h.core) streetLeaf(g, w, h, F, inner || h.ajar, false);
     for (const sx of [-1, 1]) g.add(at(box(k, h.y1, R, C, { mat: 'concrete', ink: 0.006 }), sx * (w / 2 + k / 2), h.y1 / 2, o + R / 2));
     g.add(at(box(w + 1.8, 0.28, 1.5, C, { mat: 'concrete', ink: 0.01 }), 0, h.y1 + 0.14, o + 0.75));
     g.add(at(box(w + 0.6, 0.15, 0.9, '#8C8577', { mat: 'concrete', ink: 0.006 }), 0, -0.05, o + 0.45));
@@ -590,7 +590,7 @@ export function buildBuilding(b, opts = {}) {
     // skin on every side; slab band between floors (brutalist: a projecting slab edge all round)
     if (f > 0 && F.style === 'brutalist') concreteRing(grp, b, y - SLAB, SLAB, F.edge, finish(F.kind, F.trim, F.trim, F.seed + 1));
     for (const s of ['N', 'E', 'S', 'W']) {
-      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, night, lit: night && r.chance(0.55), glow: opts.glow && !h.core && h.kind === 'window' && gr.chance(0.42) ? (gr.chance(0.33) ? '#DCEBFF' : gr.pick(['#F7D774', '#FFC86B', '#F9E1A0'])) : null, curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
+      const sd = side(b, s), hs = holes(b, s, f, opts.shopCols).map(h => ({ ...h, night, ajar: !!opts.hollow && f === 0, lit: night && r.chance(0.55), glow: opts.glow && !h.core && h.kind === 'window' && gr.chance(0.42) ? (gr.chance(0.33) ? '#DCEBFF' : gr.pick(['#F7D774', '#FFC86B', '#F9E1A0'])) : null, curtain: !night && r.chance(0.3) ? r.pick(F.style === 'brutalist' ? ['#E8E2D0', '#D8C8A8', '#B9C4C9', '#C9B8A0'] : ['#F7A39F', '#E2B07A', '#B8B5F0', '#9FC9C0', '#FBF8E8']) : null }));
       if (f <= 2 && !cut) for (const h of hs) if ((h.lit || h.glow) && h.kind !== 'shop') {
         const p = sd.P((h.t0 + h.t1) / 2, 1.2), a = wl[s] ||= { x: 0, y: 0, z: 0, n: 0 };
         a.x += p.x; a.z += p.z; a.y += y + (h.y0 + h.y1) / 2; a.n++;
