@@ -10,7 +10,8 @@ import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf } from './town.js';
 import { archetypeOf } from './profile.js';
 import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS } from '../open/agents/together.js';
-import { marketOf, walkHours, workplaceOf, homeOf } from '../open/agents/reach.js';
+import { marketOf, walkHours, workplaceOf, homeOf, isPlan } from '../open/agents/reach.js';
+import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
@@ -82,7 +83,12 @@ export function dayOf(T, p, day, { wet = false } = {}) {
   add(0, wake, 'sleep', 'home', home);
   const street = (dur, act, chunk = home) => { add(now, now + dur, act, 'street', chunk); now += dur; };
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
-  if (trip && !(works && arch !== 'worker')) {                            // the household's outing (shopkeepers keep the shop)
+  // ill, and they (or a grown-up for a child) chose care today (agents/clinic.js): home, the clinic in its sitting, home
+  const doc = isPlan(T) && seesDoctorOn(T, p.id, day) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
+  const dw = doc ? walkHours(homeOf(T, p), doc) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
+  if (sit && seen + stay <= sit[1]) {
+    at(seen - dw, 'home', 'home'); street(dw, 'to the clinic', home); street(stay, 'seeing the doctor', doc); street(dw, 'home from the clinic', home);
+  } else if (trip && !(works && arch !== 'worker')) {                            // the household's outing (shopkeepers keep the shop)
     at(trip.t0 - 0.3, 'home', 'home'); street(0.3, 'setting out');
     at(trip.t1, 'outing', trip.where, null); street(0.3, 'coming home');
   } else if (arch === 'school' && schoolDay(T, 'primary school', day)) {

@@ -71,12 +71,12 @@ const VISIT = {
   chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
   hotel: { rate: 12, stay: 40, need: 'hunger', uses: ['sit', 'buy', 'lie'] }, library: { rate: 8, stay: 60, need: 'focus', uses: ['read', 'sit'] },
   'post office': { rate: 16, stay: 10, need: 'social', uses: ['post', 'buy', 'pay', 'sit'] }, bank: { rate: 14, stay: 15, need: 'focus', uses: ['pay', 'sit'] },
-  clinic: { rate: 6, stay: 20, need: 'energy', uses: ['sit', 'pay'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
+  clinic: { stay: 20, need: 'energy', uses: ['sit', 'pay'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
 };
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
 // START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
 // table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
-export const BY_AGENTS = new Set(['grocer']);
+export const BY_AGENTS = new Set(['grocer', 'clinic']);   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
 // a day's shape: share of the peak arrivals by hour of the open day (morning and evening bumps)
 const SHAPE = h => 0.45 + 0.35 * Math.exp(-((h - 11) ** 2) / 4) + 0.3 * Math.exp(-((h - 18.5) ** 2) / 3);
 

@@ -1,4 +1,4 @@
-// START_HERE step 4: who is inside a shop the agents opened, at an hour. Nobody is written in: the people inside are
+// START_HERE steps 4-5: who is inside a shop or clinic the agents opened, at an hour. Nobody is written in: the people inside are
 // the agents whose own day (social/day.js dayOf) has them buying at that shop then. Their day comes from what they chose
 // in the sim (together.js: who went out that day, who worked how long), so a shop is busy when its buyers are free and
 // empty when they are asleep.
@@ -7,6 +7,8 @@
 import { dayOf } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
 
+// the acts that put someone inside a place (day.js): buying at a shop, seeing the doctor at a clinic (agents/clinic.js)
+const VISITS = new Set(['buying', 'seeing the doctor']);
 export function visitsOn(T, day) {
   T._visits ??= new Map(); if (T._visits.has(day)) return T._visits.get(day);
   if (T._visits.size > 8) T._visits.clear();
@@ -14,7 +16,7 @@ export function visitsOn(T, day) {
   for (const p of T.people) {
     if (!isHere(p)) continue;
     for (const s of dayOf(T, p, day)) {
-      const lot = s.act === 'buying' && s.chunk?.lot; if (!lot) continue;     // on the plan the place bought at is a lot
+      const lot = VISITS.has(s.act) && s.chunk?.lot; if (!lot) continue;     // on the plan the place visited is a lot
       let a = by.get(lot); if (!a) by.set(lot, a = []); a.push({ id: p.id, t0: s.t0, t1: s.t1 });
     }
   }

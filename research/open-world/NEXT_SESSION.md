@@ -35,3 +35,13 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   2.9 mean hour; every visit chosen; none in a shut shop; occupancy count = agents. Render founded-grocer-noon.png.
   Not yet: the game does not pass agentsIn (occupancy_mount.js) until the game's people are on the plan (step 6), so
   until then a founded grocer in the game shows no customers. The lab still fails 3 of 14, the same 3 as before.
+- Step 5 (clinics): done. Inside as step 3 (own fit-out). Patients are agents (open/agents/clinic.js): each person falls
+  ill at their ward's disease prevalence (city_services.js; onset = prevalence / mean episode, episodes 3-7 days, WHO);
+  each sick day the person, or a grown-up for a child, weighs the sick days care takes off (a quarter, WHO/UNICEF 2004)
+  against the walk with an ill body, and goes to the first open sitting at the nearest founded clinic; that day they
+  stay home. occupancy.js: clinic joins BY_AGENTS, its rate row is gone. Proof: tests/founded-visits.mjs (grocer and
+  clinic): econ-1 has 676 illnesses a year, 654 seen; clinic visits only in sittings, 0 at 3 am, every patient ill and
+  chose; occupancy = agents. Render founded-clinic-1200.png. Honest limits: the choice nearly always says go (walks
+  are short and an ill day costs a lot), so it is a choice in form more than in outcome until there is a fee; there is
+  no fee (no sourced price in kit.js yet); care does not yet feed back into the ward's disease; a sick worker who does
+  not see a doctor still works the hours together.js chose (sickness is not in together.js).

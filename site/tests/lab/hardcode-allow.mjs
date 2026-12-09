@@ -57,6 +57,8 @@ export const ALLOW = {
   'open/agents/found.js#SELL': C('a food shop keeps BUSINESSES.grocery.margin of what it sells'),
   'world/founded.js#FOUNDED': T('the places the agents founded, written by tests/lab/tools/found.mjs from the run, not by hand'),
   'open/agents/reach.js#WALK': P('comfortable adult walking speed 1.27-1.46 m/s (Bohannon 1997)'),
+  'open/agents/clinic.js#SICK': C('an acute illness runs 3-7 days (WHO: acute diarrhoea and colds resolve within a week); care shortens it ~25% (WHO/UNICEF 2004, zinc + ORS)', { check: true }),
+  'open/agents/clinic.js#SITTINGS': C('the clinic sittings, the same as hours.js clinic (10-13, 18-21)'),
   'open/agents/together.js#CARRY': C('a load carried home on foot ~12 kg; ~0.7 kg food a person a day (FAO ~2,300 kcal of staples); a trip to the square ~1 h', { check: true }),
   'open/agents/routes.js': C('ITE Trip Generation: trips attracted in proportion to gross floor area; drivers take the shortest road way'),
   'open/agents/crowded.js#SCHED': C('Small 1982 (AER 72): early ~0.61, late ~2.4 of the value of an hour in the car'),

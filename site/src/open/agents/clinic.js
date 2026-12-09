@@ -1,0 +1,68 @@
+// START_HERE step 5: a clinic's patients are agents. Nobody is sent to the doctor: people fall ill at the rate their
+// ward's disease runs at (city_services.js, the sim's own prevalence), and each sick day the person (or, for a child, a
+// grown-up of the household) weighs what care is worth (the sick days it saves) against the walk there and back with a
+// body that is ill. Whoever finds it worth it goes, on a day the clinic they would walk to is open.
+//   sickOn(T, id, day)        -> true while ill (null off the plan or for someone with no lot)
+//   seesDoctorOn(T, id, day)  -> true on the day they go
+//   clinicOf(T, p)            -> the clinic they would walk to (the nearest one the agents opened), or null
+import { isHere, householdOf } from '../../social/town.js';
+import { YEAR } from '../../world/events.js';
+import { rngFor } from '../../sim/rng.js';
+import { DRIVE_WEIGHTS } from '../../sim/reward.js';
+import { cost, pickFirst, strainAfter, strainDeficit, BODY } from './laws.js';
+import { isPlan, homeOf, nearestPlace, walkHours } from './reach.js';
+import { stateAt, simMinOf } from '../../world/hours.js';
+
+// an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
+// week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)
+export const SICK = { days: [3, 7], treated: 0.75 };
+// a clinic's two sittings (hours.js clinic: 10-13 and 18-21): someone ill goes to the first one open that day (the sooner
+// seen, the more of the illness care takes off; they stay home that day)
+export const SITTINGS = [[10, 13], [18, 21]];
+
+const tempOf = t => 0.05 + 0.15 * (t?.N ?? 0.5);                       // the same morning noise as together.js
+export const clinicOf = (T, p) => nearestPlace(T, 'clinic', homeOf(T, p));
+// the sitting open on a day at a clinic (the first one), or null if it is shut all day
+export function sittingOn(T, c, day) {
+  const f = { type: 'clinic', name: 'clinic', x: c.x, z: c.z };
+  for (const s of SITTINGS) if (stateAt(f, simMinOf(T.year, ((day % YEAR) + YEAR) % YEAR, (s[0] + s[1]) / 2)).open) return s;
+  return null;
+}
+// being ill is a deficit of the body (1 = fully ill, the census's own sick measure); the walk is paid by a body at its
+// limit (no slack while ill): the trip's strain on top of a full week's
+const ill = DRIVE_WEIGHTS.energy * cost(1);
+const walkCost = h => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(BODY.weekHours, h))) - cost(strainDeficit(strainAfter(BODY.weekHours, 0))));
+
+export function townSick(T) {
+  if (!isPlan(T)) return null;
+  if (T._sick?.year === T.year) return T._sick;
+  const W = T._plan, E = W.E, wards = E.services?.wards || [], plan = W.plan;
+  const byN = new Map(plan.wards.map((w, i) => [w.n, wards[i]])), mean = wards.reduce((s, w) => s + w.disease * w.pop, 0) / Math.max(1, wards.reduce((s, w) => s + w.pop, 0));
+  const r = rngFor('sick', T.seed), at = new Map();
+  let ep = 0, went = 0;
+  for (const p of T.people) {
+    if (!isHere(p)) continue;
+    const H = E.H.get(p.hh); if (!H?.lot) continue;
+    const prev = byN.get(H.lot.ward)?.disease ?? mean, c = clinicOf(T, p), trip = c ? 2 * (walkHours(homeOf(T, p), c) ?? Infinity) : Infinity;
+    // who weighs the visit: the person, or for a child a grown-up of the household
+    const h = householdOf(T, p), chooser = T.year - p.born >= 15 ? p : h && [...h.members].map(i => T.people[i]).find(q => q !== p && isHere(q) && T.year - q.born >= 15);
+    const k = new Uint8Array(YEAR), L = (SICK.days[0] + SICK.days[1]) / 2;
+    for (let d = 0; d < YEAR; d++) {
+      if (!(r.next() < prev / L)) continue;                           // onsets keep the ward's prevalence: rate = prevalence / mean length
+      const len = Math.round(SICK.days[0] + r.next() * (SICK.days[1] - SICK.days[0])); ep++;
+      let seen = false;
+      for (let j = 0; j < len && d + j < YEAR; j++) {
+        k[d + j] |= 1;
+        if (seen || !chooser || !isFinite(trip) || !sittingOn(T, c, d + j)) continue;
+        const saved = (len - j) * (1 - SICK.treated);                  // the sick days care would take off what is left
+        if (pickFirst(saved * ill - walkCost(trip), tempOf(chooser.traits), r.next())) { k[d + j] |= 2; seen = true; went++; }
+      }
+      d += len - 1;
+    }
+    at.set(p.id, k);
+  }
+  return (T._sick = { year: T.year, at, episodes: ep, visits: went });
+}
+const bit = (T, id, day, b) => { const k = townSick(T)?.at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
+export const sickOn = (T, id, day) => bit(T, id, day, 1);
+export const seesDoctorOn = (T, id, day) => bit(T, id, day, 2);
