@@ -134,7 +134,7 @@ export const FACILITIES = [
 // only where the agents founded it in the run (open/agents/found.js), passed back in as opts.founded [{ use, lot }]
 export const AGENT_GROUPS = new Set(['health']);
 // single kinds handed over before the rest of their group: the places that sell food to households
-export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market']);
+export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market']);   // 'ward park' joins when the agents found grounds on the game's seed (33 B)
 export const agentsHold = name => AGENT_KINDS.has(name) || AGENT_GROUPS.has(FACILITIES.find(f => f.name === name)?.group);
 const TABLE = FACILITIES.filter(f => !agentsHold(f.name));
 
@@ -353,10 +353,11 @@ export function makeTownPlan(seed, opts = {}) {
 export function foundOn(L, use) {
   const f = FACILITIES.find(q => q.name === use);
   L.use = use; L.group = f?.group; L.founded = true;
+  if (L.group === 'play') L.open = true;                 // plan 33: a ground the agents keep is open land, no building
   return L;
 }
 // a place the agents closed: the ground floor is a home again
-export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; return L; }
+export function unfound(L) { L.use = 'home'; delete L.group; delete L.founded; delete L.open; return L; }
 
 // catchment check (15 section 10): the share of people whose home is within `m` metres (straight line) of each need
 export const NEEDS = {

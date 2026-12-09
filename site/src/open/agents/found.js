@@ -29,19 +29,22 @@ const mid = ([a, b]) => (a + b) / 2;
 export const yearlyPrice = k => SITE_RENT + k.staff.reduce((s, o) => s + mid(OCCUPATIONS[o].inc), 0);
 
 // a household's year: what it needs (the floor of living, rent, the loan due) and what it has (wages and savings)
-function purse(T, h) {
+export function purse(T, h) {
   const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) return null;
   const need = ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0)
     + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
   const have = ms.reduce((s, p) => s + (p.inc || 0) + Math.max(0, p.money), 0) + Math.max(0, h.money);
   return { n: ms.length, need, have };
 }
-const gap = (have, need) => Math.max(0, 1 - have / need);
+export const gap = (have, need) => Math.max(0, 1 - have / need);
 
 // Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
 // World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
 export const FOOD_SHARE = 0.4;
 export const SELL = { use: 'grocer', margin: BUSINESSES.grocery.margin };
+// an open ground to meet in, kept by a guard (the gardener the roster also lists has no pay row in OCCUPATIONS yet);
+// what it relieves is belonging, measured by the daily agents themselves (meet.js)
+export const MEET = { use: 'ward park', staff: ['guard'], want: 'belonging' };
 
 export function foundYear(E, T, plan) {
   if (!E.services) return [];

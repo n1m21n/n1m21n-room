@@ -16,34 +16,37 @@ import { SELLS } from './together.js';
 import { SELL } from './found.js';
 import { buildWalkGraph, buildFlowField } from '../../world/crowd_flow.js';
 
-export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), sig: -1 }; T._markets = null; }
+export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses: new Map(), fields: new Map(), sig: -1 }; T._markets = null; }
 export const isPlan = T => !!T._plan;
-// the shops standing now, the walk graph, and the walk from every street node to its nearest shop (rebuilt when the
-// agents open or close one)
-function shopsOf(T) {
-  const W = T._plan, sig = (W.plan.founded || []).length;
-  if (W.sig === sig) return W;
-  W.sig = sig; W.graph ??= buildWalkGraph(W.plan); const g = W.graph;
-  W.shops = W.plan.lots.filter(Lt => Lt.use === SELL.use).map(Lt => ({ x: Lt.x, z: Lt.z, lot: Lt, node: g.findNearestNode(Lt.x, Lt.z), W, fields: null }));
-  W.byNode = new Map(W.shops.map(s => [s.node, s]));
-  W.field = W.shops.length ? buildFlowField(g, W.shops.map(s => s.node)) : null; W.near = new Map(); W.fields = new Map();
-  return W;
+// the places of one use standing now (the agents' shops, their meeting grounds), on the walk graph, with the walk from
+// every street node to the nearest of them (rebuilt when the agents found or close one)
+function placesOf(W, use) {
+  const sig = (W.plan.founded || []).length;
+  if (W.sig !== sig) { W.sig = sig; W.uses.clear(); }
+  if (W.uses.has(use)) return W.uses.get(use);
+  W.graph ??= buildWalkGraph(W.plan); const g = W.graph;
+  const list = W.plan.lots.filter(Lt => Lt.use === use).map(Lt => ({ x: Lt.x, z: Lt.z, lot: Lt, use, node: g.findNearestNode(Lt.x, Lt.z), W }));
+  const P = { list, byNode: new Map(list.map(s => [s.node, s])), field: list.length ? buildFlowField(g, list.map(s => s.node)) : null, near: new Map() };
+  W.uses.set(use, P);
+  return P;
 }
 const nodeOf = (W, p) => (p.node ??= W.graph.findNearestNode(p.x, p.z));
 const off = (W, p) => Math.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
-// metres from a place to the nearest shop by the streets, and which shop
-function nearestShop(T, p) {
-  const W = shopsOf(T); if (!W.field) return null;
-  const n = nodeOf(W, p); if (W.near.has(n)) { const s = W.near.get(n); return s && { shop: s.shop, m: off(W, p) + s.m }; }
-  const d = W.field.dist[n]; if (!isFinite(d)) { W.near.set(n, null); return null; }
-  let r = n; while (W.field.next[r] !== r) r = W.field.next[r];
-  const shop = W.byNode.get(r), s = { shop, m: d + off(W, shop) }; W.near.set(n, s);
-  return { shop, m: off(W, p) + s.m };
+// metres from a place to the nearest place of a use by the streets, and which one
+function nearestOf(W, use, p) {
+  const P = placesOf(W, use); if (!P.field) return null;
+  const n = nodeOf(W, p); if (P.near.has(n)) { const s = P.near.get(n); return s && { place: s.place, m: off(W, p) + s.m }; }
+  const d = P.field.dist[n]; if (!isFinite(d)) { P.near.set(n, null); return null; }
+  let r = n; while (P.field.next[r] !== r) r = P.field.next[r];
+  const place = P.byNode.get(r), s = { place, m: d + off(W, place) }; P.near.set(n, s);
+  return { place, m: off(W, p) + s.m };
 }
+// the nearest place of a use to a home on the plan (null off the plan or if none stands)
+export const nearestPlace = (T, use, home) => (isPlan(T) && home ? nearestOf(T._plan, use, home)?.place ?? null : null);
 function planMetres(a, b) {
   const W = a.W || b.W;
   if (a === b) return 0;
-  if (b.lot && b.W) { const s = nearestShop({ _plan: W }, a); if (s && s.shop === b) return s.m; }
+  if (b.use) { const s = nearestOf(W, b.use, a); if (s && s.place === b) return s.m; }
   const t = nodeOf(W, b), f = W.fields.get(t) || W.fields.set(t, buildFlowField(W.graph, [t])).get(t), d = f.dist[nodeOf(W, a)];
   return isFinite(d) ? off(W, a) + d + off(W, b) : null;
 }
@@ -60,7 +63,7 @@ export function walkHours(a, b) {
 }
 
 export function marketOf(T, home) {
-  if (isPlan(T)) return home ? nearestShop(T, home)?.shop ?? null : null;   // no one square: each goes to their nearest shop
+  if (isPlan(T)) return nearestPlace(T, SELL.use, home);   // no one square: each goes to their nearest shop
   T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
   // no street was laid out as a market: sellers and buyers still have to meet somewhere, and the one place that costs
   // the whole town least to reach is where they do (the street with the least walk summed over every lived-in home)

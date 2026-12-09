@@ -12,6 +12,7 @@ import { NOW_YEAR, START_YEAR, LIVING, LOAN } from '../../../src/social/kit.js';
 import { isHere } from '../../../src/social/town.js';
 import { restDays } from '../../../src/open/agents/together.js';
 import { onPlan } from '../../../src/open/agents/reach.js';
+import { meetRounds } from '../../../src/open/agents/meet.js';
 import { DRIVE_WEIGHTS } from '../../../src/sim/reward.js';
 import { YEAR } from '../../../src/world/events.js';
 
@@ -45,6 +46,7 @@ for (const h of T.hh.values()) {
   const d = Math.max(0, 1 - have / need); mC += d * d * ms.length; mN += ms.length; mPoor += d > 0 ? ms.length : 0;
 }
 // the daily agents live on the plan: their homes are their lots, their shops the ones the agents opened (PLAN=0: the old street town)
+if (process.env.PLAN !== '0' && process.env.FOUND !== '0' && process.env.MEET !== '0') meetRounds(E, T, plan);
 if (process.env.PLAN !== '0') onPlan(T, E, plan);
 const R = restDays(T, { years: 5, from: -4 * YEAR });
 const f = R.felt, per = (x, n) => (n ? x / n : 0);
@@ -68,7 +70,7 @@ const lt = f.len.reduce((a, b) => a + (b || 0), 0);
 console.log(`short of money: ${(100 * per(mPoor, mN)).toFixed(1)}% of people`);
 console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
 console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
-const fd = plan.founded || [], byUse = {}; for (const q of fd) byUse[q.use] = (byUse[q.use] || 0) + 1;
+const fd = plan.founded || [], byUse = {}; for (const q of fd) { const u = q.use ?? 'closed'; byUse[u] = (byUse[u] || 0) + 1; }
 console.log(`founded by the agents: ${fd.length ? Object.entries(byUse).map(([u, n]) => `${u} ${n}`).join(' · ') + ` (first ${fd[0].year}, last ${fd.at(-1).year})` : 'nothing'}`);
 const sell = plan.lots.filter(L => L.founded && L.use === 'grocer'), homes = [...E.H.values()].filter(H => H.lot);
 const walk = homes.map(H => Math.min(...sell.map(L => Math.hypot(L.x - H.lot.x, L.z - H.lot.z)))).sort((a, b) => a - b);

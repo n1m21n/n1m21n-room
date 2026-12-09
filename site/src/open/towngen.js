@@ -353,7 +353,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
       const line = (pts, lw, col, dash) => { c.strokeStyle = col; c.lineWidth = lw * ppm; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash ? dash.map(d => d * ppm) : []); c.beginPath(); for (const [x, z] of pts) c.lineTo(X(x), Z(z)); c.stroke(); c.setLineDash([]); };
       if (!e) return;
       for (const f of e.fac) poly(f, GREEN[f.name] != null ? '#8FA266' : GROUP_PAD[f.group] || '#D0C8B4', 0.5);
-      for (const L of e.lots) poly(L, L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
+      for (const L of e.lots) poly(L, L.open ? '#8FBF6A' : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
       const rs = [...e.roads].map(k => roads[k]);
@@ -439,6 +439,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
     for (const L of e.lots) {
       if (!own(L, p.i, p.j)) continue;
       const lx = L.x - ox, lz = L.z - oz, ry = -L.a;
+      if (L.open) continue;                                                             // a ground the agents keep: grass and trees (below)
       if (L.use === 'site' || !L.floors) {                                              // an open plot: a low wall round it
         for (const [u, v, ww, dd] of [[0, -L.d / 2, L.w, 0.2], [0, L.d / 2, L.w, 0.2], [-L.w / 2, 0, 0.2, L.d], [L.w / 2, 0, 0.2, L.d]]) {
           const cs = Math.cos(L.a), sn = Math.sin(L.a); solid.add(at(box(ww, 0.9, dd, '#B8AE98', { mat: 'concrete', ink: 0.006 }), lx + cs * u - sn * v, 0.45, lz + sn * u + cs * v, ry)); }
@@ -569,6 +570,15 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState }) {
           for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
         if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 2, a - 2), pr.range(-b + 2, b - 2))); }
+      }
+      for (const L of e.lots) {                                                         // the agents' grounds: trees round the edge, some inside
+        if (!L.open || !own(L, p.i, p.j)) continue;
+        const share = GREEN[L.use] ?? 1, cs = Math.cos(L.a), sn = Math.sin(L.a), P2 = (u, v) => [L.x + cs * u - sn * v, L.z + sn * u + cs * v], a = L.w / 2 - 1.5, b = L.d / 2 - 1.5;
+        for (const [u0, v0, u1, v1] of [[-a, -b, a, -b], [a, -b, a, b], [a, b, -a, b], [-a, b, -a, -b]]) {
+          const n = Math.max(1, Math.floor(Math.hypot(u1 - u0, v1 - v0) / 7));
+          for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
+        }
+        for (let k = Math.round(L.w * L.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 1, a - 1), pr.range(-b + 1, b - 1))); }
       }
       if (greens.children.length) { yield 'towngreen'; g.add(yield* bakeSteps(greens)); greens.traverse(o => o.isMesh && o.geometry.dispose()); }
     }

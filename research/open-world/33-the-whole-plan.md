@@ -100,6 +100,17 @@ The owner's asks, 1–45, and their state are in MASTER-PLAN.md Part A. Open one
   2. The same ward's new ground must add relief on top of the ones it already has.
   3. Rounds end when no ward adds relief.
 
+### Step 4 result (2026-12-09, later)
+
+| Change | What happened |
+|---|---|
+| Credit fix | A ground is credited with the belonging relief of the people who actually met at it. Rounds now end. |
+| Softmax place choice (L3), tried | Belonging got worse on all 5 seeds (.32–.40, up from .14–.23), because people scattered over places. Reverted. |
+| Result, census seeds (table parks kept) | 0–2 grounds kept per seed. Felt belonging falls a little on 4 of 5 seeds (.19→.16, .20→.16, .12→.11, .223→.222). |
+| Result, game seed n1m21n | **0 grounds kept**: nobody walks to a new ground unless their ties do (a coordination problem, L7). |
+| Decision | 'ward park' stays in the table, so the game keeps its parks. The handover waits until the agents found grounds on the game seed. That needs a shared cue (L7), so people try a new place together. |
+| Game | A founded ground lot is open grass with edge trees, with no building and no skyline block. Shop and clinic lots have fronts (step A). |
+
 ## 5 · What "built in the game" must mean from now on
 
 Each step is done only when all four hold:
@@ -118,7 +129,8 @@ Each step is done only when all four hold:
 | # | Work | Done when |
 |---|---|---|
 | A | **Founded lots get their real building.** In towngen, a lot whose use is not home builds that use's kit: shop (shophouse with a ground-floor shop front, counter, keeper), clinic (the health kit), park (open ground). Add the node check and the headless image from section 5. | No founded lot carries a home kit, and there is an image of each use |
-| B | Finish step 4: fix the round end, then commit meeting grounds. Regenerate founded.js so the game has the parks the agents kept. | The game has agent-founded parks, and the census shows belonging lower |
+| A | done 253ed15: shop and clinic fronts, tests/founded-built.mjs, renders in build-cache/review/plan32 | |
+| B | Partly done: rounds end, the credit is fixed, and park lots render as open ground. Next: a shared cue (L7) so ties try a new ground together. Then hand 'ward park' to the agents. | The agents found grounds on the game seed, and belonging falls |
 | C | **The game's people live on the plan** (main.js TOWN on the plan). Household lots and founded places come from a generated file, like founded.js. day.js reads plan homes, the nearest founded shop, and the grounds. | The people you see in the game walk to the shops and parks the agents founded |
 | D | Next wants by the census: the larder (shop keepers' opening days), then the rest of the market group. | Census rows fall |
 | E | Hand over the next groups in census order: utility (sanitation → health), education (money), and culture (belonging, after B). Measure safety, civic and transport before handing them over. Then the fixed tables: POP/SPIRAL, BANDS, coverage constants, occupancy staff, visits and hours. | AGENT_GROUPS covers the table, and the table shrinks to land and roads |

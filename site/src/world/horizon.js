@@ -68,7 +68,7 @@ export function horizonData(T, opt) {
 
   // 1. the town: every lot, then the facilities (parks stay open ground under trees)
   for (const L of T.plan.lots) {
-    if (!L.floors) continue;
+    if (!L.floors || L.open) continue;
     const x = L.x, z = L.z + T.dz, h = L.floors * HZ.floor, w = Math.max(2, L.w - 0.4), d = Math.max(2, L.d - 1.2), wall = hex(L.group ? '#E9D9B4' : ERA_WALL[L.band] || '#E4E1D8');
     block(tileOf(x, z), x, z, w, d, h, -L.a, 0, wall, mul(hex('#9E978A'), 0.95), [ci(x), cj(z)]); stats.lots++;
   }

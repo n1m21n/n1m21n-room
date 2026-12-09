@@ -15,7 +15,8 @@ import { rngFor } from '../../sim/rng.js';
 import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS } from './laws.js';
 import { YEAR, Y0 } from '../../world/events.js';
 import { LIVING, LOAN } from '../../social/kit.js';
-import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan } from './reach.js';
+import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
+import { MEET } from './found.js';
 import { stallRoom } from '../citygen.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -101,10 +102,14 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // on the plan nobody is told where to meet: each may go to their own shop or to any shop their ties use, and learns
   // how many of their ties they find at each (a running mean, started at the share of their ties' weight that shops
   // there). A meeting place is wherever people end up converging
+  // the agents' open grounds count too: one is the nearest ground to a person's home or to a tie's (no shopping there)
+  if (plan) for (const a of A) a.gd = nearestPlace(T, MEET.use, homeOf(T, a.p));
   if (plan) for (const a of A) {
     const home = homeOf(T, a.p), sum = a.link.reduce((s, [, w]) => s + w, 0) || 1, at = new Map();
-    for (const sq of [a.sq, ...a.link.map(([j]) => A[j].sq)]) if (sq && !at.has(sq)) { const t = walkHours(home, sq); if (t != null) at.set(sq, { sq, trip: 2 * t, met: 0 }); }
-    for (const [j, w] of a.link) { const c = at.get(A[j].sq); if (c) c.met += w / sum; }
+    for (const sq of [a.sq, a.gd, ...a.link.flatMap(([j]) => [A[j].sq, A[j].gd])]) if (sq && !at.has(sq)) { const t = walkHours(home, sq); if (t != null) at.set(sq, { sq, trip: 2 * t, met: 0, shop: sq.use !== MEET.use }); }
+    // the prior: a tie might be at either place it uses (its shop, its ground), so each counts the tie's weight there;
+    // what they actually find there is learned by going
+    for (const [j, w] of a.link) for (const q of new Set([A[j].sq, A[j].gd])) { const c = at.get(q); if (c) c.met += w / sum; }
     a.cands = [...at.values()]; a.pick = at.get(a.sq) || a.cands[0] || null; a.seenMean = 0.5;
     if (a.house && a.pick) a.house.trip = a.pick.trip;
   }
@@ -128,7 +133,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const b = a.belong + 1 / BELONG.daysToLonely;
     let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - metAt(a, at, c)));
     const h = a.house;
-    if (h) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.F, at)) * (h.K - x0), def = x => 1 - x / h.K;
+    if (h && (!plan || c?.shop)) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(a.F, at)) * (h.K - x0), def = x => 1 - x / h.K;
       v += DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x1))); }
     return v;
   };
@@ -167,12 +172,12 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       pickPlace(a, at, strain);
       const v1 = outing(a, at) - body(strain, tripOf(a)), v2 = sitOut(a, at) - body(strain, a.nearTrip), best = v2 > v1 ? 2 : 1;
       go[i] = pickFirst(Math.max(v1, v2), a.temp, r.next()) ? best : 0;
-      out += go[i] === 1; if (go[i] === 1 && a.house) bOn++;
+      out += go[i] === 1; if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) bOn++;
     }
     const B = H.length ? bOn / H.length : 0;
     // the square's goods: what the sellers present brought, against what the buyers present lack; everyone who came
     // gets the same share of their shortfall (L5 exchange: no fill is written in, it is goods over wants)
-    let lack = 0; for (let i = 0; i < m; i++) if (go[i] === 1 && A[i].house) lack += Math.max(0, A[i].house.K - A[i].house.stock) * A[i].house.kg;
+    let lack = 0; for (let i = 0; i < m; i++) if (go[i] === 1 && A[i].house && (!plan || A[i].pick?.shop)) lack += Math.max(0, A[i].house.K - A[i].house.stock) * A[i].house.kg;
     if (mkt && sHere > stalls) stalls = Math.min(room, sHere);
     const goods = Math.min(sOn, stalls) * STALL.kgPerDay + Math.max(0, sOn - stalls) * CARRY.kg;
     // on the plan a shop opened because its buyers' food pays (found.js), so it holds what they come for on any day its
@@ -191,16 +196,17 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         else for (const [j, w] of a.link) { if (A[j].spot !== a.spot) continue; all += w; got += w * (go[j] === 2); }
         const met = all ? got / all : 0, sum = a.link.reduce((s, [, w]) => s + w, 0), metAll = sum ? (met * all) / sum : 0;
         if (go[i] === 1 && plan && a.pick) { a.pick.met += a.rate * (met - a.pick.met); a.seenMean += a.rate * (met - a.seenMean); }
-        if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house) learn(a.F, at, fill, a.rate); }
+        if (go[i] === 1 && plan && a.pick && !a.pick.shop && d >= days - YEAR) (a.gu ||= new Map()).set(a.pick.sq, (a.gu.get(a.pick.sq) || 0) + 1);   // plan 32 step 4: which ground, how often (meet.js credits it)
+        if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house && (!plan || a.pick?.shop)) learn(a.F, at, fill, a.rate); }
         else { learn(a.near, at, metAll, a.rate); a.near_++; }
         a.belong = b * (1 - metAll); a.out++;
-        if (go[i] === 1 && a.house) { a.house.stock += fill * (a.house.K - a.house.stock); a.house.went++; }
+        if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) { a.house.stock += fill * (a.house.K - a.house.stock); a.house.went++; }
       } else a.belong = b;
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
       if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; }
       if (d >= days - YEAR && a.purse) { felt.money += cost(a.purse.short); felt.md++; }
-      if (d >= days - YEAR) { felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
+      if (d >= days - YEAR) { a.fs = (a.fs || 0) + cost(Math.min(1, a.belong)); felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
     }
   }
