@@ -1,6 +1,12 @@
 # Next session: the open world's agents (written 2026-12-08)
 
-## 2026-12-09 (latest): plan 32, the agents hold the city
+## 2026-12-09 (latest-2): read 33-the-whole-plan.md first
+- A is done (253ed15): founded shop and clinic lots have fronts in the game. Proof: `node tests/founded-built.mjs`, which also writes renders.
+- Step 4 is part done (a47a546): see 33 section 4. Next is a shared cue (L7), so ties try a new ground together. Then hand 'ward park' to the agents.
+- Then C: put the game's people on the plan.
+- Headless only: no Browser pane, no puppeteer.
+
+## 2026-12-09: plan 32, the agents hold the city
 Read 32-agent-authority.md first.
 
 Done:
