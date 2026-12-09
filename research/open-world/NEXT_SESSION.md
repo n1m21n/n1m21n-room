@@ -97,3 +97,13 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   other side wants a shift covered. A worker takes any length of day, and the body law prices a whole day above its
   pay. The employer as an agent (offers, a shift to fill, pay per hour) is the missing half of the exchange; that
   is the next T5 build and was not done here. Opening hours from both sides: step 8 (keepers' days).
+- Step 10 (close step 5's gaps): care already lowers the ward's disease, because recover() recounts the founded
+  clinics into healthCov. Census 'health' on econ-1: 0.0925 with no places founded, 0.0317 with the agents' 14
+  clinics. Sickness now enters together.js: an ill agent (clinic.js sickOn, on the plan) weighs any work with a body
+  at its limit (strain at least BODY.weekHours), the same price its walk to the clinic pays. So an ill worker works
+  39-41% of ill days on econ-1..5 (1.8-2.2k ill worker-days); no rule tells them to stay home. Also fixed a step 8
+  regression: the per-shop open expectation (c.F) started at zero, so every new shop looked shut and belonging rose
+  (econ-1 0.40 at d479635). Each shop's expectation is now the agent's general one (a.F, learned at every shop)
+  plus an offset learned only there. Census after the fix: belonging .1150/.1263/.1847/.0956/.1042, larder
+  .0533/.0770/.0838/.0527/.0560 (econ-1..5), shop trips that found the shop open 70.8% (econ-1). game-on-plan
+  passes. Picture build-cache/review/plan32/step10-health.png.
