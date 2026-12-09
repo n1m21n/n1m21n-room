@@ -341,4 +341,6 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   within SHUT.near). doorState folds the keepers in, so a shut shop also cannot be entered and shows shut on the map.
   Shove: already there (main.js personContact, walking into someone knocks them by impulse). Follow: asking the
   way (wave twice) pins the place they name on his map (main.js talkNear, setPin).
+  Shopping you can see (from the larder want, #2): a walker whose day had a 'buying' segment already over carries the
+  grocery bag (main.js boughtBy, lookPid; the umbrella wins on a wet day).
   Not yet: a walker who walks along with him; visible schedules; nothing seen in a browser yet (ask first).

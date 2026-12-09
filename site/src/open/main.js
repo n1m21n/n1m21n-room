@@ -594,7 +594,10 @@ function townCrowd() {
 }
 const inCore = p => p.i >= CORE.i[0] && p.i <= CORE.i[1] && p.j >= CORE.j[0] && p.j <= CORE.j[1];
 // step 17: someone who went out under their umbrella today (together.js umbrellaOn, a wet day of the one sky) has it up
-const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : {}) });
+// step 17 (D8, from the larder want): someone whose day had a shop stop before now walks with the shopping in hand
+// (their own chain, social/day.js dayOf: a 'buying' segment already over). The umbrella wins on a wet day
+const boughtBy = id => { const P = TOWN.people[id]; return !!P && dayOf(TOWN, P, day % 365).some(s => s.act === 'buying' && s.t1 <= hour); };
+const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : boughtBy(id) ? { carry: 'veg' } : {}) });
 function rosterOf(c) {                                  // who of the town is on this core street now
   if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
