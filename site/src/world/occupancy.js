@@ -68,12 +68,15 @@ const VISIT = {
   culture: { rate: 6, stay: 30, need: 'social', uses: ['sit', 'pray', 'watch', 'read'] },
   transport: { rate: 20, stay: 15, need: 'social', uses: ['buy', 'sit'] },
   'public toilet': { rate: 30, stay: 4, need: 'bladder', uses: ['wash'] },
-  grocer: { rate: 20, stay: 5, need: 'hunger', uses: ['buy', 'pay'] }, chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
+  chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
   hotel: { rate: 12, stay: 40, need: 'hunger', uses: ['sit', 'buy', 'lie'] }, library: { rate: 8, stay: 60, need: 'focus', uses: ['read', 'sit'] },
   'post office': { rate: 16, stay: 10, need: 'social', uses: ['post', 'buy', 'pay', 'sit'] }, bank: { rate: 14, stay: 15, need: 'focus', uses: ['pay', 'sit'] },
   clinic: { rate: 6, stay: 20, need: 'energy', uses: ['sit', 'pay'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
 };
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
+// START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
+// table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
+export const BY_AGENTS = new Set(['grocer']);
 // a day's shape: share of the peak arrivals by hour of the open day (morning and evening bumps)
 const SHAPE = h => 0.45 + 0.35 * Math.exp(-((h - 11) ** 2) / 4) + 0.3 * Math.exp(-((h - 18.5) ** 2) / 3);
 
@@ -153,7 +156,7 @@ export function assignJobs(facs, { people, seed = 1, posOf, radius = 900 }) {
 }
 
 // ---- the system
-export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null, stateAt = null, people = null, extra = [] } = {}) {
+export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null, stateAt = null, people = null, extra = [], agentsIn = null } = {}) {
   const facs = [...(plan ? facilitiesOf(plan) : []), ...extra], byId = new Map(facs.map(f => [f.id, f]));
   const N = Math.max(mindLOD?.count || 0, Math.round(people ?? plan?.people ?? 1000));
   const posOf = mindLOD ? (i => i < mindLOD.count ? [mindLOD.x[i], mindLOD.z[i]] : null) : null;
@@ -174,7 +177,9 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
     return Math.max(0.3, Math.min(3, k));
   }
   // arrivals a minute at simMin
+  const byAgents = (f, t) => (agentsIn ? agentsIn(f, t) : 0);
   function rate(f, t, s = st(f, t)) {
+    if (BY_AGENTS.has(f.type)) return byAgents(f, t) / visitOf(f).stay;   // arrivals that keep the agents' count inside (Little's law)
     if (!s.open) return 0;
     const v = visitOf(f), hr = (t % DAY) / H;
     // plan 21 C5: a rush (events.js: the money order queue, a vaccination day, visiting hours) brings 2.5 x the people
@@ -205,7 +210,7 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
     const f = typeof fOrId === 'string' ? byId.get(fOrId) : fOrId, s = st(f, t), v = visitOf(f);
     const lam = rate(f, t, s) * v.stay, slot = Math.floor(t / 10);
     const noise = 0.75 + 0.5 * h01(seed, 'count', f.id, slot);
-    return { staff: staffIn(f, t, s).length, visitors: Math.round(lam * noise), seated: Math.round(houseFill(f, t, s) * seats), open: s.open, event: s.event?.name || null };
+    return { staff: staffIn(f, t, s).length, visitors: BY_AGENTS.has(f.type) ? byAgents(f, t) : Math.round(lam * noise), seated: Math.round(houseFill(f, t, s) * seats), open: s.open, event: s.event?.name || null };
   }
   // a visitor's identity: a citizen near the place whose need (motive, 0 = desperate) is lowest, among seeded candidates
   function pickVisitor(f, k) {

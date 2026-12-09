@@ -26,3 +26,12 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   walk from the street to the counter against the baked boxes) and renders founded-{grocer,clinic}-inside.png in
   build-cache/review/plan32. Not yet: the keeper is a seeded stranger (the founder is anonymous in found.js: step 6),
   no talk at the counter in the spiral town (openShop is street-world only), founded shops not on the Tab map.
+  The clinic has its own fit-out in shopfit.js (reception desk, medicine cabinet, waiting bench, couch behind a screen).
+- Step 4 (customers are agents): done for grocers. occupancy.js has no grocer row; `BY_AGENTS` types take their count
+  from `agentsIn(f, simMin)`, which open/agents/visits.js answers from the agents' own days (day.js 'buying' segments at
+  the lot they shop at). day.js now finds that lot from the household's plan lot (homeOf), and a child who makes no
+  choice goes shopping only on a day a grown-up of the household chose to go out (the 55% coin flip is gone). Proof:
+  tests/founded-visits.mjs on econ-1, 1118 visits in a week: 0 inside 21:00-09:00, peak 27 at 11:00, 14 at noon vs a
+  2.9 mean hour; every visit chosen; none in a shut shop; occupancy count = agents. Render founded-grocer-noon.png.
+  Not yet: the game does not pass agentsIn (occupancy_mount.js) until the game's people are on the plan (step 6), so
+  until then a founded grocer in the game shows no customers. The lab still fails 3 of 14, the same 3 as before.
