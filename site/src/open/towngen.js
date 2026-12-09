@@ -558,7 +558,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
               floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => homeInsideSteps(b, k, id) })) });
             HOME_SITES.set(id, { id, L, b, at: [L.x + fx * push, L.z + fz * push], ry: kry });
           }
-          if (gl) { const gb = yield* bakeSteps(gl); gl.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); gb.position.copy(bg.position); gb.rotation.y = kry; gb.visible = false; NIGHT_GLOWS.add(gb); g.add(gb); bg.userData.glow = null; }   // plan 23 A2: lit windows after dark
+          if (gl) { const gb = yield* bakeSteps(gl); gl.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); gb.position.copy(bg.position); gb.rotation.y = kry; gb.visible = false; if (home) gb.userData.home = L; NIGHT_GLOWS.add(gb); g.add(gb); bg.userData.glow = null; }   // step 17: a home's windows light while someone is in and up   // plan 23 A2: lit windows after dark
           continue;
         }
       }

@@ -345,4 +345,6 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   grocery bag (main.js boughtBy, lookPid; the umbrella wins on a wet day).
   Tired gaits (D7, from the rest want): a walker's step, stoop and arm swing follow how worn out the sim says they
   ended yesterday (crowd.js genPerson o.tired, TIRED; main.js tiredOf, moodOn worn), after every draw so faces stay.
+  Windows by household (D15 part): a home lot's night glow lights only while one of its household is in and awake by
+  their own day (towngen.js glow userData.home; main.js setSky litHome via game.js agentsIn, each quarter hour).
   Not yet: a walker who walks along with him; visible schedules; nothing seen in a browser yet (ask first).

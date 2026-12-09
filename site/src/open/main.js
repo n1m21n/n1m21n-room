@@ -237,6 +237,7 @@ function sunDir(h, d) {
 // the moon's phase, 0 new .. 0.5 full; new moon on day 17 (18 Jan 2026), 29.53 days a month
 const moonPhase = () => (((day - 17 + hour / 24) / 29.53) % 1 + 1) % 1;
 const moonState = { dir: new THREE.Vector3(), illum: 0, k: 0 };
+let litKey = -1; const litHome = new Map(), homeIn = townAgentsIn(TOWN);   // step 17: lit homes this quarter hour
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -250,7 +251,11 @@ function setSky() {
   sky.material.uniforms.uSun.value.copy(sun);
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
   if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
-  for (const gl of NIGHT_GLOWS) gl.visible = night > 0.3;
+  // step 17 (D15, windows by household): a home's windows light only while one of its household is in and awake by
+  // their own day (game.js agentsIn, the occupancy count), read each quarter hour
+  const qk = Math.floor((day * 24 + hour) * 4); if (qk !== litKey) { litKey = qk; litHome.clear(); }
+  for (const gl of NIGHT_GLOWS) { const L = gl.userData.home;
+    gl.visible = night > 0.3 && (!L || (litHome.get(L) ?? litHome.set(L, homeIn({ type: 'home', src: L }, day % 365 * 1440 + Math.round(hour * 60)) > 0).get(L))); }
   setPools(THREE.MathUtils.smoothstep(night, 0.25, 0.6));           // the baked lamp pools (pools.js) fade in with the lamps
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
