@@ -120,3 +120,12 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   grounds are gone; this is the agents' answer, not undone by hand. occupancy.js rows for toilets stay: nobody walks
   to a toilet as an agent yet, so its visitors are still the table's. Picture plan32/step11-sanitation.png.
   Left in step 11: education (money), culture (belonging); measure safety, civic, transport first.
+- Step 11, measured before handing over (stopped for the owner's call):
+  - Education (money): no want reaches a school. city_services' eduCov only sets w.skillMul, which nothing reads.
+    Schooling (town.js schoolAndWork) is dice at 15 and 18 (era, household riches, conscientiousness) and never
+    looks at a school. Handed over as it stands, the agents would found no school (zero relief) and every school
+    would leave the town. The missing piece is the household's stay-in-school choice: future pay by education
+    (OCCUPATIONS) against the child's lost wage and the walk to the nearest school in reach.
+  - Culture (belonging): the only path is the meeting ground (meet.js). After step 10, belonging is low enough that
+    no ground pays for itself on econ-1 or the game seed. Temples and halls also serve faith, which is no want yet,
+    so handing them over now would empty the town of them.
