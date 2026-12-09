@@ -7,6 +7,7 @@ This version covers every plan still open, in one order.
 
 | Thing | State |
 |---|---|
+| Direction | `34-direction.md` (2026-12-09, owner asked): the layer stack, the systems network (`net.mjs`), work streams W1-W8, ten complexity rules. Read it before choosing the next block. |
 | The plan | `33-the-whole-plan.md` is the only live plan. Others are reference, done or superseded (list at the bottom). |
 | Founded shops and clinics | Door, fitted inside, keeper at the counter (tests/founded-inside.mjs). Clinic has its own fit-out. |
 | People inside founded shops and clinics | From agents' own days in the sim (visits.js, clinic.js; tests/founded-visits.mjs). **Not yet in the game:** the game's people are still on the old street town, so the game shows none (step 6 fixes it). |
