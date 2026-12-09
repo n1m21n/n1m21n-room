@@ -1,31 +1,39 @@
-# START HERE (written 2026-12-09, end of session)
+# START HERE (updated 2026-12-09, after steps 1-5)
 
-This is the one file to open next session. It comes from an audit of the repo (plans, commits, tests).
+This is the one file to open next session. Steps 1-5 of the old order are done (details in NEXT_SESSION.md).
+This version covers every plan still open, in one order.
 
 ## Where things really stand
 
 | Thing | State |
 |---|---|
-| The plan | `33-the-whole-plan.md` is the only live plan. Everything else is reference or superseded (list at the bottom). |
-| Agent-founded shops and clinics | Exist on the map (197 shops, 14 clinics) and have a shop front. **You cannot go in: no door and no interior.** |
-| People inside shops | **None.** Old street shops have a keeper only. Founded shops have no inside at all. |
-| People inside public buildings (town hall, schools, health centre…) | Yes, but their numbers come from a fixed table, not from agents |
-| Agents' daily lives on the new town | Simulation only. The game's people still use the old street town. |
-| Parks the agents found | Simulation only. The game seed founds 0, so the table parks stay. |
-| Tests | All the main node tests pass. The lab fails 3 of 14: `together` and `light@1` (known failures), and `light@4` (**new**). |
+| The plan | `33-the-whole-plan.md` is the only live plan. Others are reference, done or superseded (list at the bottom). |
+| Founded shops and clinics | Door, fitted inside, keeper at the counter (tests/founded-inside.mjs). Clinic has its own fit-out. |
+| People inside founded shops and clinics | From agents' own days in the sim (visits.js, clinic.js; tests/founded-visits.mjs). **Not yet in the game:** the game's people are still on the old street town, so the game shows none (step 6 fixes it). |
+| Other public buildings (town hall, schools…) | Still counted from the fixed visitor table in occupancy.js |
+| Agents' daily lives on the new town | Sim and node tests only |
+| Parks the agents found | Sim only; the game seed founds 0 |
+| Tests | Main node tests pass. Lab fails 3 of 14, all known: `together` (hours vs ILOSTAT), `light@1`, `light@4` (B14). econ.mjs M2, M4 fail. |
 
-## Next session, in this order. Finish each one before starting the next.
+## The order. Finish each before the next; "keep going" means keep building.
 
-| # | Do | Done when (headless proof) |
-|---|---|---|
-| 1 | **Tidy.** Put a "SUPERSEDED by 33" line at the top of the old plans (list below). Cut NEXT_SESSION.md down to one section. Re-run `node research/open-world/sweep.mjs`. | TRACKER is swept at the current HEAD, and NEXT_SESSION has one block |
-| 2 | **Fix the `light@4` regression** (agents/routes.js, crowded.js) | `node site/tests/lab/run.mjs light` passes, or the reason is written down |
-| 3 | **Walk into a founded grocer.** Give it a door in the spiral town (main.js `nearestDoor` only checks the old street world today) and an interior built from its `planShop`. The keeper stands at the counter. | A new node test finds a door for every founded grocer and clinic, builds the inside, and finds the keeper. An offline render of the inside is sent to the owner. |
-| 4 | **Customers are agents.** The people inside a shop at an hour are the agents who chose that shop at that hour in the sim. Delete the grocer row from the fixed visitor table in occupancy.js. | A node test shows the count inside matches the agents' trips: busy at noon, empty at 3 am. A render with people inside. |
-| 5 | **Clinics the same as 3 and 4** (health kit inside) | Same tests for clinics |
-| 6 | **Game people on the plan** (plan 33 C: main.js `onPlan`, plus a generated household-lot file like founded.js) | The same agent walks home → shop → home in a node run of the game's TOWN |
-| 7 | **Parks:** a shared cue (L7) so friends try a new ground together, then hand 'ward park' to the agents | The game seed founds 1 or more grounds, and belonging falls on 4 of 5 seeds |
-| 8 | Next want from the census (`node site/tests/lab/tools/wants.mjs`) | Census row falls |
+| # | Plan | Do | Done when (headless proof) |
+|---|---|---|---|
+| 6 | 33 C | **Game people on the plan.** main.js calls `onPlan`; a generated household-lot file (like founded.js); the game's occupancy passes `agentsIn` (occupancy_mount.js) so founded shops and clinics fill in the game; the keeper is the founder (found.js names one) | A node run of the game's TOWN: the same agent walks home → shop → home, and a founded grocer has its agents inside at noon |
+| 7 | 33 B | **Parks:** a shared cue (L7) so friends try a new ground together, then hand 'ward park' to the agents | The game seed founds 1+ grounds; belonging falls on 4 of 5 seeds |
+| 8 | 33 D | **Next census want:** the larder (keepers' opening days), then the rest of the market group | `node site/tests/lab/tools/wants.mjs` row falls |
+| 9 | 31 T5 | **Exchange:** wages, prices, opening hours from both sides. Gives the clinic a fee and makes the visit a real choice; moves `together` hours toward 48 | lab `together` hours passes or the reason is written; clinic visits < illnesses for a reason |
+| 10 | 5 limits | **Close step 5's gaps:** care lowers the ward's disease (city_services), sickness enters together.js (an ill worker rests) | census 'health' row falls when clinics are founded |
+| 11 | 33 E | **Hand over the next groups in census order:** utility (sanitation → health), education (money), culture (belonging). Measure safety, civic, transport first | each group: census row falls, its table rows deleted from occupancy.js |
+| 12 | 31 T4.2 | **Cars from trips:** road traffic from the trips under way (roadspec DENSITY, townlife dice) | lab light/traffic cases hold; car count follows the trips |
+| 13 | 31 T6 | **Norms, roles, buildings:** townplan FACILITIES, kit TARGET_POP, LAND from agents | hardcode backlog falls |
+| 14 | B14 | **light@1, light@4:** make the light cases run over several draws first, then fix | `node site/tests/lab/run.mjs light` passes |
+| 15 | 19, 17 | **Homes enterable** (19 building programme); shop goods from real stock, not the old bag count (17) | node test: a home door + inside per household lot; till reads stock |
+| 16 | 33 F | **Plain defaults:** signs, events.js calendar, worship rooms, crowd dress, the plan's hill temple | grep finds none of the old culture-specific words |
+| 17 | 26 D4-D15 | **Look and life**, each block only when a census want points to it: music/ambience, weather, interiors that work, gaits/stairs, town life, animals, vehicles, water, things to do, camera/HUD, rail, far town | per block, as plan 26 §4 says; offline renders |
+| 18 | 33 G | Older asks (MASTER-PLAN Part A): acts, per-place music, weather from data, metro, circular economy, asset design | only when a census want points to it |
+
+After each step: update NEXT_SESSION.md's progress block, run `node research/open-world/sweep.mjs`, commit, send a picture.
 
 ## Rules for every step
 
@@ -55,5 +63,6 @@ This is the one file to open next session. It comes from an audit of the repo (p
 | 26 | D4–D15 |
 | 31 | T4.2, T5, T6 |
 | 32 | step 4 |
+| 33 | B, C, D-G (the order above) |
 
 **REFERENCE:** 00–09, 28 (the rule), sound-list
