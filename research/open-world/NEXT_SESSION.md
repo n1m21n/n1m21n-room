@@ -162,3 +162,12 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   - Allowlist: the DENSITY row is now "which roads the trips take (the split by road kind)". Trips have no route
     yet, so that split stays in the backlog.
   - Next: step 13, norms and buildings (townplan FACILITIES, kit TARGET_POP and LAND from agents).
+- Step 13, measured before building (stopped for the owner's call):
+  - Town size: `migration` brings `targetPop(year) - pop` × 0.3 newcomers a year (kit TARGET_POP 130 → 210 → 300).
+    Room does not bound it: the game seed in 2026 has 297 people, 118 homes (9 empty, 540 beds) and 194 of 202 plots
+    open. Jobs do not bound it either: `startJob` makes a job for anyone looking (85% a year), with no employer. So
+    "in-migration follows jobs and room" needs a labour market first (employers, each job a post someone pays for).
+    That changes the town's size, and with it the plan, households.js, founded.js and every census.
+  - Facilities: under "nothing is built unless an agent wants it", the safety, civic, culture, play and most education
+    kinds have no reader. Taking them off the plan removes the police station, schools, temples, town hall and cinema
+    from the game.
