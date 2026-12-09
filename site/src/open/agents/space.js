@@ -2,7 +2,7 @@
 // moving body, car, bike or walker: each tick a body claims the space it will sweep over the next few seconds, in turn,
 // and stops short of space someone before it already claimed. No per-case yield rules: junctions, merges, turns,
 // zebras, doorways all fall out of it.
-//   agent  { id, x, z, v, want, acc, hl, hw, at(d) -> { x, z, h, box }, group?, push?, wait? }
+//   agent  { id, x, z, v, want, acc, hl, hw, at(d) -> { x, z, h, box }, group?, push?, wait?, yields? }
 //          at(d): its pose d metres on along its own route; box: that pose is in a shared area (a junction, a zebra)
 //          group: bodies in one group skip each other (one lane: car following does that); push 0..1 its temper
 //   tick(agents, dt) -> Map id -> room: metres it may go before it must stand (Infinity: clear)
@@ -34,7 +34,10 @@ export function depth(a, b) {
   return least;
 }
 
-export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, reserve = false } = {}) {
+// gap: [lit] HCM 2010 Exhibit 19-10 critical headway for a major-street turn across oncoming traffic, 4.1 s (passenger
+// car): a reserved way held by one not yet in the box holds an entering body only if that one gets there within the
+// gap or before it is through; one already in the box holds its way across, whenever it will pass
+export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, reserve = false, gap = 4.1 } = {}) {
   const stats = { ticks: 0, held: 0 }, waited = new Map(), by = new Map();          // seconds each body has been held by others: turns come round
   function plan(a) {
     const out = [], vmax = Math.max(a.want, a.v), acc = a.acc ?? 1.5;
@@ -52,7 +55,11 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
     for (const a of agents) { const s = plan(a); P.set(a.id, s); }
     const inBox = a => P.get(a.id)[0].box;
     const score = a => (inBox(a) ? 100 : 0) + (waited.get(a.id) || 0) + (a.wait || 0) + 2 * (a.push || 0) + (a.v > 1 ? 2 : 0);
-    const order = [...agents].sort((a, b) => score(b) - score(a) || (a.id < b.id ? -1 : 1));
+    // yields: one whose next move turns across others' way gives way to them before the box ([lit] Vienna Convention on
+    // Road Traffic 1968 art. 18: a driver turning across oncoming traffic gives way to it); planned after them, it goes on
+    // a gap (above) or as a sneaker (townlife)
+    const yields = a => !inBox(a) && !!a.yields;
+    const order = [...agents].sort((a, b) => yields(a) - yields(b) || score(b) - score(a) || (a.id < b.id ? -1 : 1));
     const now = new Map(agents.map(a => { const s = P.get(a.id)[0]; return [a.id, { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hl: a.hl, hw: a.hw }]; }));
     // claims in a grid of G-metre cells (plan 29 step 3.2): a pose looks only at the cells its box can reach. The same
     // first hit as a scan of every claim (the lowest index), so who waits on whom is unchanged
@@ -63,27 +70,31 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
         const k = cell(i, j), b = grid.get(k); if (b) b.push(c); else grid.set(k, [c]);
       }
     };
-    const hits = (a, s, out) => {
+    // skip(c, s): a claim it already stands in holds it only where going on takes it deeper in (it is no worse off moving
+    // out of one than standing in it; else a body that stopped into another's stand holds that one, and both stand)
+    const hits = (a, s, out, skip = null) => {
       const L = a.hl + margin, W = a.hw + margin, r = L + W; let best = null;
       for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || []) {
         if (best && c.i >= best.i) continue;
         if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
-        if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box)) continue;
+        if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box && (c.inb || c.t < Math.max(gap, s.t + tau)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
-        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw)) best = c;
+        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
       }
       if (best) return best;
       for (const c of now.values()) {                                    // bodies not planned yet: where they stand
         if (c.id === a.id || (a.group != null && c.group === a.group)) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
-        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw)) return c;
+        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) return c;
       }
       return null;
     };
     for (const a of order) {
       now.delete(a.id);
       const S = P.get(a.id), out = !S[0].box; let k = 0, hit = null;
-      while (k < S.length && !(hit = hits(a, S[k], out))) k++;
+      const dp = (s, c, L, W) => depth({ x: s.x, z: s.z, h: s.h, hl: L, hw: W }, c), d0 = new Map();
+      const skip = (c, s, L, W) => { if (!d0.has(c)) d0.set(c, dp(S[0], c, L, W)); const z = d0.get(c); return z > 0 && dp(s, c, L, W) <= z + 1e-3; };
+      while (k < S.length && !(hit = hits(a, S[k], out, skip))) k++;
       let r = Infinity;
       if (k < S.length) {
         by.set(a.id, hit.id);                                           // who it waits on (probes: tests/lab/probe.mjs)
@@ -91,9 +102,9 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = 0.25, 
         if (!S[0].box) while (j >= 0 && S[j].box) j--;                  // never plan to stand in a box he is not in yet
         r = j < 0 ? 0 : S[j].d; stats.held++;
         const stop = S[Math.max(0, j)];
-        for (let i = 0; i <= j; i++) claim({ ...S[i], id: a.id, group: a.group, hl: a.hl, hw: a.hw });
+        for (let i = 0; i <= j; i++) claim({ ...S[i], id: a.id, group: a.group, hl: a.hl, hw: a.hw, inb: !out });
         claim({ ...stop, t: null, id: a.id, group: a.group, hl: a.hl, hw: a.hw });   // stands there from then on
-      } else for (const s of S) claim({ ...s, id: a.id, group: a.group, hl: a.hl, hw: a.hw });
+      } else for (const s of S) claim({ ...s, id: a.id, group: a.group, hl: a.hl, hw: a.hw, inb: !out });
       if (a.v < 1 || r < Infinity) claim({ ...S[0], t: null, id: a.id, group: a.group, hl: a.hl, hw: a.hw });     // slow or held: it may stop where it is
       room.set(a.id, r);
       waited.set(a.id, r < 3 ? (waited.get(a.id) || 0) + dt : r < Infinity ? (waited.get(a.id) || 0) : 0);   // turns build only at the line: first come, first served

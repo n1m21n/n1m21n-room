@@ -2,7 +2,7 @@
 // no GPU and no draw. The town plan, the roads and the traffic are real; meshes are made but never drawn.
 // Made once per process and shared by every case. ~0.5 s.
 import * as THREE from 'three';
-import { toSeed } from '../../src/world/seed.js';
+import { toSeed, childSeed } from '../../src/world/seed.js';
 import * as C from '../../src/open/citygen.js';
 import { makeTownWorld } from '../../src/open/towngen.js';
 import { makeTownLife } from '../../src/open/townlife.js';
@@ -33,7 +33,9 @@ const makeCar = (seed, kind) => {
 // traffic round a spot: a fresh townLife each call (cases must not share traffic state)
 export function traffic(at = SPAWN, opts = {}) {
   const { world, T } = town(opts.seed);
-  const life = makeTownLife({ world, town: T, scene: new THREE.Scene(), makeCar, crowdBase: () => null, groundAt: () => 0, bare: true, load: opts.load ?? null });
+  // opts.draw: another roll of the traffic's own dice (who drives what, where they start, which way they turn) on the
+  // same town; 0 is the game's draw
+  const life = makeTownLife({ world: opts.draw ? childSeed(world, 'draw' + opts.draw) : world, town: T, scene: new THREE.Scene(), makeCar, crowdBase: () => null, groundAt: () => 0, bare: true, load: opts.load ?? null });
   const hero = new THREE.Vector3(at[0], 0, at[1]);
   let f = 0; while (f < 1) f = life.prewarm(30);
   return { life, hero, step: (n, dt = 1 / 30) => { for (let i = 0; i < n; i++) life.update(dt, hero, {}); } };

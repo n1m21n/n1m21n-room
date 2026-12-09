@@ -11,7 +11,7 @@
 import { traffic, overlap } from './world.mjs';
 
 export const SAT = 1800;
-const CHAIN = new Set(['queue', 'ring', 'space', 'touch', 'gave-way', 'joining', 'leaving', 'exit', 'box-full']);
+const CHAIN = new Set(['queue', 'ring', 'space', 'touch', 'gave-way', 'joining', 'leaving', 'exit', 'box-full', 'beside']);
 
 // follow one stopped vehicle's chain to the head of its queue: the head's cause, or 'LOOP' with the chain
 export function headOf(c, byId) {
@@ -26,8 +26,8 @@ export function headOf(c, byId) {
   }
 }
 
-export function watch(at, { secs = 180, every = 15, dt = 1 / 30, onWindow = null, load = null } = {}) {
-  const { life, hero, step } = traffic(at, { load });
+export function watch(at, { secs = 180, every = 15, dt = 1 / 30, onWindow = null, load = null, draw = 0 } = {}) {
+  const { life, hero, step } = traffic(at, { load, draw });
   const pcu = b => b.c.two ? 0.4 : 1, lastX = new Map(), stoodAt = new Map(), still = new Map(), line = new Map();
   const out = { worst: 0, pairs: 0, longest: 0, loops: [], heads: {}, speed: [], lines: line, life };
   for (let t = 0; t < secs; t += every) {

@@ -52,7 +52,8 @@ export const BUGS = [
   ['B10', 'minor', 'anim', 'pose', 'Car seats: 10 warns on hands, feet and head while seated or driving', 'part', 'play/seats'],
   ['B11', 'minor', 'qa', 'test only', 'rideHere in tests can place him inside a parked car', 'open', 'none yet'],
   ['B12', 'major', 'world', 'roads', 'Drivers cannot reach most streets: 191 of 196 cross roads and 64 of 68 local roads stop 6-22 m short of the network (plan 31 T4)', 'open', 'lab crowded / routes.js joined'],
-  ['B14', 'minor', 'vehicles', 'flow', 'light@4 fails since f4fce65 (plain names): the rename re-rolled the lot draw (townplan lot seed hashes the road kind), not a code fault. New draw: one opposed turner on a one-lane approach waits behind its stop line for a gap shared space never gives (the whole way across is reserved), the red then holds it, its lane queues 2+ cycles. Tried (2026-12-09, both reverted): nose into the box after patience (deadlocks: the oncoming car stands in its sweep); give the turn up after patience (light@4 stuck 58 s but flow 0.37, and on the old draw light@1 103 s, light@2 discharge 950). The light cases flip with any re-roll: judge them over several draws, then fix gap acceptance in space.js (peer file, additive)', 'open', 'lab light@4'],
+  ['B14', 'minor', 'vehicles', 'flow', 'light@k now run on 6 draws of the traffic dice (worst draw per gate). Fixed by agent rules: HCM 4.1 s critical gap for reserved ways, turners across planned after those they cross, sneakers on amber/red, one signal timing per junction, first-come rounds at road ends with keep-clear. 10 draws x 4 junctions: 30/40 → 39/40; the miss is J1 d6 flow 0.54 (steady congestion at the road 7 stub, not a seize-up)', 'done', 'lab light@1-4'],
+
   ['B13', 'minor', 'vehicles', 'flow', 'Junction 3 (a T): forced turners wait on a full exit lane, flow sags (light@3); junction 1 one car waits 61.5 s vs 60', 'open', 'lab light@1, light@3'],
 ];
 

@@ -193,3 +193,21 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   - Backlog 56 → 54 (TARGET_POP and the migration gap). Facilities: unchanged, they stay until an agent reads them.
   - Left in step 13: townplan FACILITIES (each kind born from a want: next is schools, since day.js sends children
     to school but no want reads it), townplan LAND/BANDS/POP (the plan's 50,000 is still a table).
+- Step 14 (B14, light@1 and light@4). The light cases now run on 6 rolls of the traffic's own dice (lab world.mjs
+  `traffic(at, { draw })`: childSeed(world, 'draw'+d), the same town; draw 0 is the game's) and each gate reports its
+  worst draw. Fixes, all in the agents' own rules (no per-case code):
+  - space.js: a reserved way across holds an entering body only if its holder gets there within the critical gap
+    (HCM 2010 Exhibit 19-10, 4.1 s) or before the entering one is through; one already in the box holds it always.
+    A claim a body already stands in holds it only where going on takes it deeper in (no self-hold).
+  - space.js `yields`: one turning across others' way is planned after them (Vienna Convention art. 18).
+  - townlife.js sneakers (HCM ch. 18): the head turner standing at the line for a gap as its green ends may still go
+    on red once the way across opens (its room in shared space). traffic.js: a stop may hold all but one (`but`).
+  - townlife.js: one signal a junction times both roads alike (its walk crosses the wider road); before, each road
+    timed it by its own width, so a wide road ran the narrow road's red.
+  - townlife.js road ends: rounds go in the order they came (the head of its lane within 15 m of its start takes its
+    place), a later one in another lane keeps 1 m behind one already waiting (out of its sweep), and the inner car
+    further on goes first. Who waits on whom is followed through chains, so no wait-loop.
+  - Result over 10 draws × 4 junctions (`scratchpad draws` in the commit's picture): 39/40 pass; overlap 0 and no
+    loops anywhere. The miss: junction 1 draw 6, flow 0.54 (speed settles at about 2.2 m/s after minute 2 and holds
+    for 12 minutes: congestion round the dead-end stub of road 7, not a seize-up; the same plateau before the fixes).
+    The lab runs draws 0-5. Picture build-cache/review/plan32/light-draws.png.

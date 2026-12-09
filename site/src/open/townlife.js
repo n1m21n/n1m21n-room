@@ -132,7 +132,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     // A2: the junctions in the window: traffic driving in stops at the painted stop line on red. One signal a junction,
     // shared by both roads: the lower-numbered road has the first half of the cycle, the other the second
     T.stops = (town.stopLines?.(k) || []).filter(q => q.s > lo - 1 && q.s < hi + 1).map(q => {
-      const [a, b] = [k, q.other].sort((x, y) => x - y), sig = signalFor(childSeed(world, `sig${a},${b}`), R.w);
+      const [a, b] = [k, q.other].sort((x, y) => x - y), sig = signalFor(childSeed(world, `sig${a},${b}`), Math.max(R.w, roads[q.other]?.w ?? R.w));   // one signal: both roads time it the same (its walk crosses the wider)
       return { ...q, sig, first: k === a };
     });
     // walkers: a straight street the window's length, its walk the town's walk
@@ -235,6 +235,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     }
     return null;
   }
+  // o stands, through a chain of others standing, for c (who waits on whom: the why each car names)
+  function standsFor(T, o, c) { for (let x = o, n = 0; x && x.v <= 0.3 && n < 12; x = T.cars.find(y => y.id === x.why?.by), n++) if (x.why?.by === c.id) return true; return false; }
   // a dead end (or an end with no way on): round into the other way's lane, starting where the turn still fits
   function roundAt(T, c, endS) {
     const dir = c.dir, L = lanesOf(T.R), li = +c.lane.split(':')[1], dir2 = -dir, lat2 = -dir2 * L[li], k = Math.abs(lat2 - c.lat) * 0.7 + 1.5;
@@ -378,7 +380,16 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         const cars = lanes[key], obstacles = [];
         const w = ride ? 2.2 : 0.8;                                         // on a ride he is as wide as main.js's old lanes take him
         if (!inside && Math.abs(h.lat - cars[0].lat) < 1.9 + w / 2 && h.s > T.lo && h.s < T.hi) obstacles.push({ x: h.s, w, lat: h.lat, why: 'hero' });
-        for (const q of T.stops || []) if (q.dir === cars[0].dir && red(q)) { obstacles.push({ x: q.s, w: 0, stop: true, why: 'red' }); stats.stops++; }   // a red light: wait, never honk or go round
+        // a red light: wait, never honk or go round. A sneaker ([lit] HCM 2010 ch. 18: a turner waiting at the head when
+        // its green ends clears in the change interval, the permitted turn's only way through when the oncoming queue
+        // fills the green): the head car standing at the line for a gap across, as the green ends, may still go when the
+        // way across opens (its room in shared space), till the next green
+        for (const q of T.stops || []) { if (q.dir !== cars[0].dir) continue;
+          const r = red(q), was = (q.was ??= {})[key]; q.was[key] = r;
+          if (!r) { for (const c of cars) if (c.sneak === q) c.sneak = null; continue; }
+          if (was === false) { const up = c => (q.s - c.x) * c.dir - c.len / 2, head = cars.filter(c => up(c) > -0.3).sort((a, b) => up(a) - up(b))[0];
+            if (head && head.v <= 0.3 && up(head) < 1.5 && head.next && !head.next.straight && !head.next.round && head.why?.k === 'space') { head.sneak = q; stats.sneak = (stats.sneak || 0) + 1; } }
+          obstacles.push({ x: q.s, w: 0, stop: true, why: 'red', but: cars.find(c => c.sneak === q) }); stats.stops++; }
         for (const b of T.boxes || []) if (Math.abs(b.z - cars[0].lat) < b.hz + 0.9 + 0.25) obstacles.push({ x: T.mid + b.x, w: 2 * b.hx, lw: 2 * b.hz, lat: b.z, why: 'box' });   // plan 22 R1: a cart or a bike in the lane
         const dir = cars[0].dir;                                               // plan 22 R3: a road's end holds its traffic (they turn off or round before it)
         if (dir > 0 && T.hi >= T.R.total - 0.5) obstacles.push({ x: T.R.total + 0.5, w: 0, stop: true, why: 'end' });
@@ -386,6 +397,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         for (const t of turning) {                                             // one leaving this lane still blocks it for a while (one coming in claims its way in shared space)
           if (t.from === T && t.lane === key && t.u < 0.5) obstacles.push({ x: t.ox, w: t.c.len, stop: true, why: 'leaving', by: t.c.id });
         }
+        // keep clear: one come later to turn round at a road's end stops behind one in another lane already waiting to,
+        // out of its sweep (unless that one stands for it)
+        for (const c of cars) { const q = c.next?.round && T.rq?.[c.dir]; if (!q) continue; const i = q.indexOf(c);
+          for (const h of i < 0 ? q : q.slice(0, i)) if (h.lane !== c.lane && !standsFor(T, h, c) && (h.x - c.x) * c.dir > 0) obstacles.push({ x: h.x - h.dir * (h.len / 2 + 1), w: 0, stop: true, why: 'keep', by: h.id, own: c }); }
         for (const c of cars) { const h = boxHold(T, c, cars); c.bh = h; if (h) obstacles.push({ x: h.s, w: 0, stop: true, why: 'box-full', by: h.by, own: c }); }
         for (const c of cars) { const r = room.get(c.id); if (r != null && r < Infinity) obstacles.push({ x: c.x + c.dir * (c.len / 2 + r), w: 0, stop: true, why: 'space', by: space.by.get(c.id), own: c }); }   // plan 28: shared space
         for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; }
@@ -429,14 +444,24 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
             c.next = undefined; continue;
           }
           if (c.next === undefined || stale(T, c.next)) c.next = planNext(T, c);   // plan 30 step 0: the move is chosen ahead, once
-          const mv = c.next; if (!mv || (c.x - mv.a) * c.dir < 0) continue;
+          const mv = c.next; if (!mv) continue;
+          // the head of its lane near a road's end joins the turns there (its place kept while the way to its start is held)
+          if (mv.round && (c.x - mv.a) * c.dir < 0 && (c.x - mv.a) * c.dir >= -15 && !T.cars.some(o => o !== c && o.lane === c.lane && (o.x - c.x) * c.dir > 0)) { const q = (T.rq ??= {})[c.dir] ??= []; if (!q.includes(c)) q.push(c); }
+          if ((c.x - mv.a) * c.dir < 0) continue;
           if (mv.straight) { c.next = undefined; continue; }                       // past it: the next one
           const sp = room.get(c.id) ?? Infinity;                                 // shared space: its way in is clear (a round at a road's end starts where it stands)
-          const along = mv.round && (T.cars.some(o => o !== c && o.dir === c.dir && +o.lane.split(':')[1] < +c.lane.split(':')[1] && Math.abs(o.x - c.x) < (o.len + c.len) / 2 + 3)   // a round from the kerb lane crosses the inner ones: none beside it,
-            || turning.some(t => t.c !== c && t.from === T && t.T2 === T && t.u < 1 && Math.abs(t.ox0 - c.x) < 20));                                                         // and one at a time at a road's end
+          // a round from the kerb lane crosses the inner ones: it waits for one beside it that is level or further on (the
+          // one further on goes first; one behind waits on it, and one standing for this car's own room waits on it: else the
+          // two stand for good; its own way in must still be clear), and one at a time at a road's end
+          const beside = mv.round ? T.cars.find(o => o !== c && o.dir === c.dir && +o.lane.split(':')[1] < +c.lane.split(':')[1] && Math.abs(o.x - c.x) < (o.len + c.len) / 2 + 3 && (o.x - c.x) * c.dir > -0.5 && !standsFor(T, o, c)) : null;
+          // and in the order they came to it: those standing to come round at a road's end take turns, first come first served
+          let first = null;
+          if (mv.round) { const q = (T.rq ??= {})[c.dir] = ((T.rq[c.dir] || []).filter(o => o.next?.round && T.cars.includes(o) && (o.x - o.next.a) * o.dir >= -15)); if (!q.includes(c)) q.push(c);
+            first = q.find(o => o === c || !standsFor(T, o, c)); if (first === c) first = null; }   // (not one standing, through others, for this car)
+          const along = mv.round && (beside || first || turning.some(t => t.c !== c && t.from === T && t.T2 === T && t.u < 1 && Math.abs(t.ox0 - c.x) < 20));
           if (sp > 0.3 && !along && !c.cut && roomAt(mv.T2, mv.lane2, mv.x2, c.len, c)) go(T, c, mv);   // into the box only with room on the far side
           else if (sp <= 0.3) { c.v = 0; c.why = { k: 'space', by: space.by.get(c.id) }; }
-          else if (along) { c.v = 0; c.why = { k: 'beside' }; }
+          else if (along) { c.v = 0; c.why = { k: 'beside', by: (beside || first)?.id }; }
           else { c.v = 0; const o = fillsAt(mv.T2, mv.lane2, mv.x2, c.len, c);
             c.why = { k: 'exit', by: o?.id }; }                                      // probes: who fills the exit
         }
@@ -567,13 +592,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const jb = (T.junc || []).map(J => [J.s, roads[J.other].w / 2 + 1]), inJ = x => jb.some(([s, r]) => Math.abs(x - s) < r);
       for (const c of T.cars) { if (!c.m) continue; const lat = c.lat + (c.pass || 0), dir = c.dir;
         let lim = dir > 0 ? T.R.total - c.x : c.x;                         // its own plan ends where it must stand: a red light, the road's end
-        for (const q of T.stops || []) if (q.dir === dir && red(q)) { const g = (q.s - c.x) * dir - c.len / 2; if (g > -0.3) lim = Math.min(lim, Math.max(0, g)); }
+        for (const q of T.stops || []) if (q.dir === dir && red(q) && c.sneak !== q) { const g = (q.s - c.x) * dir - c.len / 2; if (g > -0.3) lim = Math.min(lim, Math.max(0, g)); }
         const mv = c.next && !c.next.straight && c.next.T2 === live.get(c.next.T2.k) ? c.next : null, da = mv ? Math.max(0, (mv.a - c.x) * dir) : Infinity;
         if (mv) mv.cv ||= curveOf(T, c, mv);                                 // plan 30 step 0: its way through the box, claimed ahead
         c.cut = !!mv && !roomAt(mv.T2, mv.lane2, mv.x2, c.len, c);
         if (c.cut) lim = Math.min(lim, da);   // its exit is full: it will stand at its turn, so it claims no box (and its room says nothing of the way across: it goes a tick later, on a room that does)
         if (c.bh) lim = Math.min(lim, Math.max(0, (c.bh.s - c.x) * dir - c.len / 2));   // the far side is full: he stands at the box's edge
-        out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, group: `${k}|${c.lane}`,
+        out.push({ id: c.id, v: c.v, want: c.d.v0, acc: c.d.a, hl: c.len / 2, hw: (c.wid || (c.two ? 0.8 : 1.8)) / 2, push: c.push || 0, group: `${k}|${c.lane}`, yields: da < 40,
           at: d => {
             if (d >= da && da < lim) { const u = (d - da) / mv.cv.L;
               if (u <= 1) { const P = mv.cv.P, [x, z] = bez(P, u), [xa, za] = bez(P, Math.min(1, u + 0.02)), [xb, zb] = bez(P, Math.max(0, u - 0.02)); return { x, z, h: Math.atan2(xa - xb, za - zb), box: u > 0 }; }   // at its turn, not yet in: the way across is reserved against it

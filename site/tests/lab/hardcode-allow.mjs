@@ -135,6 +135,11 @@ export const ALLOW = {
   'open/townlife.js#ON': T('streaming radius'), 'open/townlife.js#OFF': T('streaming radius'), 'open/townlife.js#SEEN': T('seen radius'),
   'open/townlife.js#VARS': S('paint variants'), 'open/townlife.js#repaint': S('vehicle paint'), 'open/townlife.js#RIDERS': C('riders per two-wheeler', { check: true }),
   'open/townlife.js#update:clock': T('lane-scan timer'),
+  // step 14 (B14): light@k over draws
+  'open/agents/space.js#gap': C('HCM 2010 Exhibit 19-10 critical headway for a permitted turn across: 4.1 s'),
+  'open/townlife.js#update:sneak': M('a sneaker: the head turner standing at the line (within 1.5 m) for a gap when its green ends clears on the change interval (HCM 2010 ch. 18)'),
+  'open/townlife.js#update:keep': M('keep clear: one come later to round at a road end stops 1 m behind one waiting in another lane; the head of its lane within 15 m of its start takes its place in the turn order'),
+  'tests/lab/cases/traffic.mjs#DRAWS': T('rolls a light case runs'),
 
   // ---- behaviour: the backlog. Each names the need that replaces it, the sim and the plan 30 step
   'open/townlife.js#turnTo:dice': M('from a one-lane road, which lane of the wider road the driver lands in'),

@@ -61,6 +61,7 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
     let ahead = null, ad = Infinity;
     for (const o of obstacles) {
       if (o.own && o.own !== c) continue;                                 // one car's own stop (its claim in shared space) holds only it
+      if (o.but === c) continue;                                          // a stop that holds all but one (a sneaker at a red)
       const d = (o.x - c.x) * dir;
       if (pass && !o.stop && d > -(c.len + o.w) / 2 && d < REACH && d < ad) { ad = d; ahead = o; }
       if (pass && beside(c, o)) continue;
