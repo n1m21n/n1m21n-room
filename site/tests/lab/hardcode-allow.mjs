@@ -163,6 +163,8 @@ export const ALLOW = {
   'social/day.js#DAY.ring': C('a local call from a street phone lasts 3-15 minutes'),
   'social/day.js#DAY.meet': C('ties who met in town come out together in the evening, 5-7 pm, each within half an hour (time-use surveys: socialising peaks after work)'),
   'social/day.js#meet': C('arriving within DAY.meet.gather of the group\'s hour, and 12-30 minutes buying when ties met at a shop'),
+  'social/talk.js#talkOf': S('the day of the year wraps at 365 to read the sky'),
+  'open/main.js#TALK': S('you speak to someone within arm\'s reach and a step'),
   'social/day.js#DAY.post': M('dropping a letter in the box takes a few minutes'),
   'open/agents/reach.js#PLANNED': M('the planning table\'s own buildings an agent walks to: the post office (its box)'),
   'open/towngen.js#booth': M('a street phone booth 0.95 m square, 2.3 m high, on the inner half of the walk (the kit\'s own size range)'),

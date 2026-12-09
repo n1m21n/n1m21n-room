@@ -328,5 +328,9 @@ The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes 
   Gate tests/meet.mjs (node): 8254 person-days over 14 days at 68 places, all walked there, 94% of tie pairs at a place
   are there together, 730 of 730 places count them. The game town keeps no ward parks: the step 13 run had 39,
   but since steps 15-16 (calls, phone, post, radio) the wards' rounds drop them (meet.js), so every game meeting is at
-  a shop. That is the agents' answer, not undone; the same code walks people to a park if a seed keeps one. Not done:
-  talk to anyone, visible schedules.
+  a shop. That is the agents' answer, not undone; the same code walks people to a park if a seed keeps one.
+- Step 17 D8 talk to anyone (24 M3 part): wave (key 6) near a town walker and they answer from their own day
+  (social/talk.js talkOf: the act now or where they are off to, friends met or to meet and where, the friend they
+  call on by name, the umbrella out in the rain). Gate tests/talk.mjs (node): 1206 of 1206 answers match dayOf,
+  468 of 468 who met friends say so, 420 of 420 calls name the friend. Not yet: a reply by mood, ask the way, follow,
+  shove, the walker turning to look; visible schedules; nothing seen in a browser yet (ask first).
