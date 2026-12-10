@@ -42,7 +42,7 @@ export function postsOf(T, scale = 0) {
     for (const q of list.slice(0, list.length - short)) {
       if (h01(T.seed, 'post', q.f.x, q.f.z, q.role, q.i) >= share) continue;   // held by one of the town the sample does not hold
       let best = -1, bd = Infinity; for (let j = 0; j < pool.length; j++) { const [id, x, z] = pool[j]; if (map.has(id)) continue; const d = Math.hypot(x - q.f.x, z - q.f.z); if (d < bd) { bd = d; best = j; } }
-      if (best >= 0) map.set(pool[best][0], { at: { x: q.f.x, z: q.f.z }, fac: q.f.name, role: q.role, nco: POSTS[q.role]?.[1] ?? null });
+      if (best >= 0) map.set(pool[best][0], { at: { x: q.f.x, z: q.f.z }, fac: q.f.name, role: q.role });
     }
   }
   W.posts = { year: T.year, n: T.people.length, map, vacant, posts, named: map.size, scale: sc }; return W.posts;

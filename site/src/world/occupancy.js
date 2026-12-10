@@ -17,20 +17,20 @@ const h01 = (...k) => (hashSeed(...k) >>> 0) / 4294967296;
 
 // ---- section 8: who works there. [role, count] or [role, [min, max]] picked by seed
 export const STAFF = {
-  library: [['librarian', 1], ['clerk', 2], ['peon', 1]], 'ward reading room': [['attendant', 1]],
-  'coaching centre': [['teacher', [2, 6]], ['front desk', 1]], dispensary: [['doctor', 1], ['compounder', 1]],
+  library: [['librarian', 1], ['clerk', 2], ['office helper', 1]], 'ward reading room': [['attendant', 1]],
+  'coaching centre': [['teacher', [2, 6]], ['front desk', 1]], dispensary: [['doctor', 1], ['dispenser', 1]],
   'health centre': [['doctor', 3], ['nurse', 4], ['lab tech', 1]], 'nursing home': [['doctor', 2], ['nurse', 5]],
-  hospital: [['doctor', 8], ['nurse', 18], ['clerk', 6], ['ward boy', 6], ['cook', 2]], clinic: [['doctor', 1], ['assistant', 1]],
-  'vet clinic': [['vet', 1], ['helper', 1]], 'police outpost': [['constable', 2]], 'police station': [['SHO', 1], ['constable', 15], ['writer', 4]],
-  'court and sub-jail': [['judge', 2], ['clerk', 4], ['peon', 2], ['guard', 6]], 'municipal council': [['clerk', 15], ['officer', 6], ['peon', 4]],
-  'district office': [['clerk', 10], ['officer', 3], ['peon', 2]], 'utility offices': [['clerk', 4], ['lineman', 3]],
+  hospital: [['doctor', 8], ['nurse', 18], ['clerk', 6], ['orderly', 6], ['cook', 2]], clinic: [['doctor', 1], ['assistant', 1]],
+  'vet clinic': [['vet', 1], ['helper', 1]], 'police outpost': [['constable', 2]], 'police station': [['station officer', 1], ['constable', 15], ['writer', 4]],
+  'court and sub-jail': [['judge', 2], ['clerk', 4], ['office helper', 2], ['guard', 6]], 'municipal council': [['clerk', 15], ['officer', 6], ['office helper', 4]],
+  'district office': [['clerk', 10], ['officer', 3], ['office helper', 2]], 'utility offices': [['clerk', 4], ['lineman', 3]],
   'post office': [['postmaster', 1], ['counter clerk', [3, 5]], ['sorter', 2], ['postman', [3, 6]]], bank: [['manager', 1], ['cashier', [2, 3]], ['clerk', [2, 4]], ['guard', 1]],
-  'co-op society': [['secretary', 1], ['clerk', 1]], offices: [['staff', [5, 20]]], 'office block': [['staff', 100], ['liftman', 2], ['guard', 2]],
+  'co-op society': [['secretary', 1], ['clerk', 1]], offices: [['staff', [5, 20]]], 'office block': [['staff', 100], ['lift attendant', 2], ['guard', 2]],
   'telephone exchange': [['operator', 4], ['clerk', 3], ['lineman', 3]], 'old age home': [['warden', 2], ['cook', 2]],
   orphanage: [['warden', 1], ['cook', 2], ['teacher', 1]], "women's hostel": [['warden', 1], ['cook', 1]],
-  childcare: [['worker', 1], ['helper', 1]], nursery: [['teacher', [2, 3]]], 'primary school': [['headmaster', 1], ['teacher', 8], ['peon', 1]],
-  'secondary school': [['principal', 1], ['teacher', 25], ['clerk', 2], ['peon', 2]], college: [['principal', 1], ['lecturer', 60], ['clerk', 12], ['peon', 7]],
-  ITI: [['instructor', 18], ['clerk', 4], ['peon', 3]], 'community hall': [['caretaker', 1]],
+  childcare: [['worker', 1], ['helper', 1]], nursery: [['teacher', [2, 3]]], 'primary school': [['headmaster', 1], ['teacher', 8], ['office helper', 1]],
+  'secondary school': [['principal', 1], ['teacher', 25], ['clerk', 2], ['office helper', 2]], college: [['principal', 1], ['lecturer', 60], ['clerk', 12], ['office helper', 7]],
+  ITI: [['instructor', 18], ['clerk', 4], ['office helper', 3]], 'community hall': [['caretaker', 1]],
   cinema: [['clerk', 1], ['projectionist', 1], ['usher', 3]], 'pool, gym and indoor hall': [['coach', 2], ['lifeguard', 1], ['clerk', 1]],
   'fire station': [['fireman', 12], ['officer', 1]], 'bus depot': [['mechanic', 10], ['driver', 20], ['clerk', 2]],
   'tram depot': [['mechanic', 8], ['controller', 2]], 'goods yard': [['porter', 10], ['clerk', 2]], 'wholesale market and cold storage': [['trader', 12], ['porter', 10]],
@@ -80,7 +80,8 @@ const VISIT = {
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
 // START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
 // table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
-export const BY_AGENTS = new Set(['grocer', 'clinic', 'home', 'municipal council']);   // 35 physical: the council's callers are the homes that come to pay the rate (council.js counterAt)   // step 16: a home holds its household and the ties who called   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
+export const BY_AGENTS = new Set(['grocer', 'clinic', 'home', 'municipal council', 'cinema', 'pool, gym and indoor hall']);   // Entertainment r1: the roofed venues' house is the town's goers (agents/fun.js)
+//   // 35 physical: the council's callers are the homes that come to pay the rate (council.js counterAt)   // step 16: a home holds its household and the ties who called   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
 // a day's shape: share of the peak arrivals by hour of the open day (morning and evening bumps)
 const SHAPE = h => 0.45 + 0.35 * Math.exp(-((h - 11) ** 2) / 4) + 0.3 * Math.exp(-((h - 18.5) ** 2) / 3);
 

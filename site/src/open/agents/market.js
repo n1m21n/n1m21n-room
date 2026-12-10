@@ -2,14 +2,14 @@
 // The till sold a kilo of rice for 1 coin and a week's food for 6, against a food budget of 64 a head a week (kit.js
 // FOOD / 52): ten times too cheap for the town's own purses. Now:
 //   - a week's food for one costs what the town spends on food a head a week (FOOD / 52);
-//   - a staple costs its sourced retail price in rupees, turned into tha by the same rupees FOOD stands for (the HCES
-//     food spend a head a month, FOOD_RS), so if the food budget moves, every price moves with it;
+//   - a staple costs its weight's share of the week's food (a kilo is a fifth of a week's basket), so if the food
+//     budget moves, every price moves with it;
 //   - a grocer prices to the homes that walk to it by the streets (reach.js nearestPlace, the same homes whose scraps
 //     feed its dogs): what they spend a head (floor of living plus what they spend above it, town.js wantsOf, held to
 //     what their purse has) over what the town's homes spend a head. A grocer in a poor ward sells cheaper, one in a
 //     well-off ward dearer;
 //   - of every sale the keeper keeps the grocery margin (kit.js BUSINESSES.grocery.margin); the rest is the stock's cost.
-//   GROCER                       the goods: { id, label, kg, rs } or { id, label, kg, week: true }
+//   GROCER                       the goods: { id, label, kg } or { id, label, kg, week: true }
 //   grocerBase(level)            the list at base price (tha) times a level
 //   localLevel(T, lotKey)        this grocer's homes' spending a head over the town's (1 with no plan)
 //   keeperCut(price)             the keeper's share of a sale
@@ -18,20 +18,18 @@ import { wantsOf, isHere } from '../../social/town.js';
 import { purse } from './purse.js';
 import { nearestPlace, isPlan } from './reach.js';
 
-export const FOOD_RS = 2776 * 12;          // the rupees a head a year FOOD stands for: urban India's food spend, Rs 2,776 a month (HCES 2023-24 fact sheet, Statement 1)
-// retail rupees a kilo, 2024 (Department of Consumer Affairs, price monitoring): rice 44.03 and atta 38.82 the year's
-// all-India average (Lok Sabha unstarred question, 2025, table of yearly averages); tur dal 152.68 (all-India average,
-// 17 April 2024); vegetables at onion's 49.98 (all-India average, August 2024)
+// the goods, by weight: the town's food is bought by the kilo, so a kilo of any staple costs a week's food money over the
+// kilos a week's food weighs (the week's basket, below); nothing priced from outside the town
 export const GROCER = [
-  { id: 'rice', label: 'a kilo of rice', kg: 1, rs: 44.03 },
-  { id: 'flour', label: 'a kilo of flour', kg: 1, rs: 38.82 },
-  { id: 'dal', label: 'half a kilo of lentils', kg: 0.5, rs: 152.68 },
-  { id: 'veg', label: 'a kilo of vegetables', kg: 1, rs: 49.98 },
+  { id: 'rice', label: 'a kilo of rice', kg: 1 },
+  { id: 'flour', label: 'a kilo of flour', kg: 1 },
+  { id: 'dal', label: 'half a kilo of lentils', kg: 0.5 },
+  { id: 'veg', label: 'a kilo of vegetables', kg: 1 },
   { id: 'week', label: "a week's food for one", kg: 5, week: true },
 ];
 const WEEKS = 52;
-const tha = rs => rs * FOOD / FOOD_RS;
-export const basePrice = g => (g.week ? FOOD / WEEKS : tha(g.rs * g.kg));
+const WEEK = GROCER.find(g => g.week);
+export const basePrice = g => (FOOD / WEEKS) * g.kg / WEEK.kg;
 export const grocerBase = (level = 1) => GROCER.map(g => ({ ...g, price: basePrice(g) * level }));
 export const keeperCut = price => price * BUSINESSES.grocery.margin;
 

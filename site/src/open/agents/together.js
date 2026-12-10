@@ -26,10 +26,19 @@ import { keptOn } from './upkeep.js';
 import { strays } from './strays.js';
 import { swing } from '../../settings.js';
 import { PAPER, RADIO } from './paper.js';
+import { VENUES } from './venues.js';
+import { BASE_DECAY } from '../../sim/utility.js';
+import { STAFF } from '../../world/occupancy.js';
+import { tradeOfPost } from '../../social/trades.js';
+import { popScale } from './work.js';
+import { stateAt as hoursAt, simMinOf } from '../../world/hours.js';
 const ENV = typeof process !== 'undefined' ? process.env : {};   // lab switches (node A/B runs); none in the browser
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
+// Entertainment r1: the days from a good time to fully bored: belonging's days, in the ratio of the mind's own decay of
+// fun to that of company (sim/utility.js BASE_DECAY), so the two wants keep the pace they keep in one person's head
+export const PLAY = { daysToBored: BELONG.daysToLonely * BASE_DECAY.social / BASE_DECAY.fun };
 // step 16 (communication): a street phone. A local call costs a few coins; a talk on the phone is felt as part of a
 // meeting (voice contact eases loneliness less than meeting in person: Teo et al. 2015, Hunt et al. 2018); the booth
 // has a line rent a year, paid by the ward that keeps one (meet.js boothRounds)
@@ -196,6 +205,27 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // whether they found them in (L6, learned by calling; the prior is a coin), and what staying in brought them (the
   // ties who called, learned on the evenings they stay in). The host feels the call as much as the caller
   const host = new Int32Array(m).fill(-1), ce = new Float32Array(m), callers = new Map();
+  // Entertainment r1: the places to go out to (the plan's), each run by its staff: its fee is their pay over the visits
+  // it has (learned day by day at the agents' own pace), the town's whole share of them (the sample is popScale short)
+  const fun = new Int16Array(m).fill(-1), scale = plan ? popScale(T) : 1;
+  const earn = new Map(); if (plan) { const by = new Map(); for (const p of T.people) if (isHere(p) && p.occ && p.inc > 0) { const e = by.get(p.occ) || [0, 0]; e[0] += p.inc; e[1]++; by.set(p.occ, e); } for (const [k, [x, n]] of by) earn.set(k, x / n); }
+  const VEN = !plan ? [] : (T._plan.plan.facilities || []).filter(f => VENUES[f.name]).map((f, k) => {
+    const pay = (STAFF[f.name] || []).reduce((s, [role, n]) => s + n * (earn.get(tradeOfPost(role)) || 0), 0) / YEAR;
+    // the evening hours it is open (from the end of the working day, DAY.call.start, to midnight), a quarter at a time
+    const open = new Float32Array(YEAR), v = VENUES[f.name], q = 0.25; for (let y = 0; y < YEAR; y++) for (let h = DAY.call.start[0] - 3; h < 24; h += q) { try { if (hoursAt({ name: f.name }, simMinOf(T.year, y, h)).open) open[y] += q; } catch { /* no hours: shut */ } }
+    // what it holds an evening: its floor over a visitor's room, a sitting (a show, or a stay) at a time; in the sample's
+    // people (the sample is popScale short of the town)
+    const stay = v.show || (DAY.call.stay[0] + DAY.call.stay[1]) / 2;
+    return { k, f, v, pay, open, cap: y => (f.area / v.m2) * Math.max(1, open[y] / stay) / scale, n: 0, seen: 0, turn: 0, mark: 1 };
+  });
+  // each agent's places within a walk: the walk there and back, and the share of their ties they expect to find there
+  // (learned by going, as at the grounds; nothing until they go); their fun want starts where their belonging does
+  for (const a of A) { a.play = a.belong; a.ven = [];
+    if (plan) { const home = homeOf(T, a.p); for (const V of VEN) { const w = walkHours(home, V.f); if (w != null) a.ven.push({ V, trip: 2 * w, met: 0 }); } } }
+  // the visits a place expects a day before it has any: everyone in reach, a visit each time they grow fully bored,
+  // shared among the places they reach (the operator's first guess; then what comes)
+  for (const a of A) for (const c of a.ven) c.V.seen += 1 / PLAY.daysToBored / a.ven.length;
+  const feeOf = V => (V.v.council ? 0 : V.mark * V.pay / Math.max(1e-6, V.seen * scale));   // a visit pays its share of the staff's day (the council's grounds are paid from the rates: free at the gate)
   if (plan) for (const a of A) { const h = homeOf(T, a.p); a.ties = a.link.map(([j, w]) => { const t = walkHours(h, homeOf(T, A[j].p)); return t == null ? null : { j, w, trip: 2 * t, in: 0.5 }; }).filter(Boolean); a.wOf = new Map(a.link); a.wSum = a.link.reduce((x, [, w]) => x + w, 0) || 1; }
   // 35 A (shared -> play): how unequal a person's ties are (one close friend over the rest) follows the social slider (settings.js)
   if (plan) for (const a of A) if (a.ties?.length > 1) { const m = a.ties.reduce((x, t) => x + t.w, 0) / a.ties.length; for (const t of a.ties) t.w = Math.max(0, swing('social', t.w, m)); }
@@ -222,10 +252,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   const tell = (i, j, at2) => { hear(A[i], A[j], at2); hear(A[j], A[i], at2); };
   let d_ = 0;
   const wrote = new Int32Array(m).fill(-1), mail = [];               // mail: [day due, writer, reader]
-  let posted = null, grounds = null;   // posted: the kept days' deliveries, day -> [reader index]; grounds: the kept days' meetings with ties, i * keep + day -> the place
+  let posted = null, grounds = null, funs = null;   // posted: the kept days' deliveries, day -> [reader index]; grounds: the kept days' meetings with ties, i * keep + day -> the place
   const visit = (a, strain) => { let best = -Infinity, to = null; if (!a.ties?.length || ENV.VIS === '0') return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely;
     for (const t of a.ties) { const v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.in * t.w / a.wSum)) - body(strain, t.trip); if (v > best) { best = v; to = t; } } return [best, to]; };
-  const felt = { chill: 0, wetOut: 0, wetN: 0, dryOut: 0, dryN: 0, umbOut: 0, wetAll: 0, umbs: 0, money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
+  const felt = { fun: 0, fee: 0, play: 0, turned: 0, chill: 0, wetOut: 0, wetN: 0, dryOut: 0, dryN: 0, umbOut: 0, wetAll: 0, umbs: 0, money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
   // they are on (their home's), the same walk
   const tripOf = a => plan ? (a.pick ? a.pick.trip : 0) : a.house ? a.house.trip : (a.trip ??= 2 * (walkHours(homeOf(T, a.p), marketOf(T, homeOf(T, a.p))) ?? 0));
@@ -299,23 +329,32 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
     const B = H.length ? bOn / H.length : 0;
     // evening: call on a tie, or stay in for whoever calls (worth the ties they expect, a.callIn)
-    callers.clear(); host.fill(-1); ring.fill(-1); wrote.fill(-1); talked.clear(); heard.fill(0); d_ = d;
+    callers.clear(); host.fill(-1); fun.fill(-1); ring.fill(-1); wrote.fill(-1); talked.clear(); heard.fill(0); d_ = d;
     // the post: letters due today are read at both ends
     if (plan) while (mail.length && mail[0][0] <= d) { const [, w, j] = mail.shift(), a = A[w], q = A[j];
       talked.set(w, (talked.get(w) || 0) + LETTER.read * (a.wOf.get(j) || 0) / a.wSum); talked.set(j, (talked.get(j) || 0) + LETTER.read * (q.wOf.get(w) || 0) / q.wSum);
       tell(w, j, at2); if (d >= days - YEAR) felt.read++; if (kept && d >= K0) ((posted ||= new Map()).get(d - K0) || posted.set(d - K0, []).get(d - K0)).push(j); }
-    if (plan) for (let i = 0; i < m; i++) {
-      const a = A[i], strain = (a.ill ? Math.max(a.strain, BODY.weekHours) : a.strain) + hrs[i] + (go[i] === 1 ? tripOf(a) : go[i] === 2 ? a.nearTrip : 0);
+    if (plan) for (let k = 0; k < m; k++) {   // a different first-comer each evening, so a full house is nobody's by index
+      const i = (k + d * 7919) % m, a = A[i], strain = (a.ill ? Math.max(a.strain, BODY.weekHours) : a.strain) + hrs[i] + (go[i] === 1 ? tripOf(a) : go[i] === 2 ? a.nearTrip : 0);
       const [v3, to] = visit(a, strain), b = a.belong + 1 / BELONG.daysToLonely, v0 = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - (a.callIn ?? 0)));
       const [v4, rt] = ringFirst(a, strain), [v5, wt] = write(a, strain), top = Math.max(v3, v4, v5), how = top === v5 ? 2 : top === v4 ? 1 : 0, tie = [to, rt, wt][how];
-      if (tie && pickFirst(top - v0, a.temp, r.next())) {
+      // Entertainment r1: or out to a place: the fun want it ends, the ties expected there, against the walk, the rain on
+      // an open ground and what the fee costs their household; the best place open tonight
+      a.play = Math.min(1, a.play + 1 / PLAY.daysToBored);
+      let v6 = -Infinity, vk = null, vf = -Infinity, kf = null; for (const c of a.ven) { if (!c.V.open[d % YEAR]) continue;   // shut tonight
+        const x = DRIVE_WEIGHTS.fun * relief(a.play, 0) + social * DRIVE_WEIGHTS.social * relief(b, b * (1 - c.met)) - body(strain, c.trip) - (c.V.v.roof ? 0 : chill(a, wet, d)) + payWorth(a, -feeOf(c.V));
+        if (c.V.n >= c.V.cap(d % YEAR)) { if (x > vf) { vf = x; kf = c; } continue; }   // full: the one they wanted, turned away
+        if (x > v6) { v6 = x; vk = c; } }
+      if (kf && vf > Math.max(v6, top) && vf > v0) kf.V.turn++;
+      if (vk && v6 > top && pickFirst(v6 - v0, a.temp, r.next())) { fun[i] = vk.V.k; a.play = 0; vk.V.n++; const fee = feeOf(vk.V); if (a.purse) a.purse.m -= fee; if (a.work) a.strain = strainAfter(a.strain, vk.trip); if (d >= days - YEAR) { felt.fun++; felt.fee += fee; } }
+      else if (tie && pickFirst(top - v0, a.temp, r.next())) {
         if (how === 1) ring[i] = tie.j;
         else if (how === 2) { wrote[i] = tie.j; mail.push([d + LETTER.days, i, tie.j]); if (a.purse) a.purse.m -= LETTER.stamp; if (a.work) a.strain = strainAfter(a.strain, a.post.trip); if (d >= days - YEAR) felt.wrote++; }
         else { host[i] = tie.j; const q = callers.get(tie.j); if (q) q.push(i); else callers.set(tie.j, [i]); } }
     }
     // the rings: whoever is not out calling picks up; the caller then walks over or talks on the line
     if (plan) for (let i = 0; i < m; i++) {
-      if (ring[i] < 0) continue; const a = A[i], t = a.ties.find(q => q.j === ring[i]), j = ring[i], up = host[j] < 0 ? 1 : 0, b = a.belong + 1 / BELONG.daysToLonely;
+      if (ring[i] < 0) continue; const a = A[i], t = a.ties.find(q => q.j === ring[i]), j = ring[i], up = host[j] < 0 && fun[j] < 0 ? 1 : 0, b = a.belong + 1 / BELONG.daysToLonely;
       t.in += a.rate * (up - t.in); if (a.purse) a.purse.m -= PHONE.fee; if (a.work) a.strain = strainAfter(a.strain, a.ring.trip);
       if (d >= days - YEAR) { felt.ring++; felt.ringUp += up; }
       if (!up) continue;
@@ -325,10 +364,18 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     }
     for (let i = 0; i < m; i++) {
       const a = A[i]; ce[i] = 0; if (!plan) continue;
-      if (host[i] >= 0) { const t = a.ties.find(q => q.j === host[i]), home = host[host[i]] < 0 ? 1 : 0; if (ring[i] < 0) t.in += a.rate * (home - t.in); ce[i] = home * t.w / a.wSum; if (home) tell(i, host[i], at2);
+      if (host[i] >= 0) { const t = a.ties.find(q => q.j === host[i]), home = host[host[i]] < 0 && fun[host[i]] < 0 ? 1 : 0; if (ring[i] < 0) t.in += a.rate * (home - t.in); ce[i] = home * t.w / a.wSum; if (home) tell(i, host[i], at2);
         if (a.work) a.strain = strainAfter(a.strain, t.trip); if (d >= days - YEAR) { felt.vis++; felt.visIn += home; } }
+      else if (fun[i] >= 0) { const k = fun[i], c = a.ven.find(q => q.V.k === k), met = Math.min(1, a.ties.reduce((x, t) => x + (fun[t.j] === k ? t.w : 0), 0) / a.wSum);   // Entertainment r1: the ties who chose the same place tonight
+        ce[i] = met; c.met += a.rate * (met - c.met); if (kept && d >= K0) (funs ||= new Map()).set(i * keep + d - K0, k); }
       else { const c = callers.has(i) ? Math.min(1, callers.get(i).reduce((x, j) => x + (a.wOf.get(j) || 0), 0) / a.wSum) : 0; ce[i] = c; a.callIn = (a.callIn ?? 0) + a.rate * (c - (a.callIn ?? 0)); }
     }
+    // the places learn their visits a day (the agents' own mean pace), so the fee follows who comes
+    if (plan) { const lr = A.length ? A.reduce((x, a) => x + a.rate, 0) / A.length : 0; for (const V of VEN) { V.seen += lr * (V.n - V.seen);
+      // a house that turns people away asks more (by the share it turned away), one with room comes back toward its cost
+      // (L5 exchange: the fee clears the seats; no fee is written in)
+      if (!V.v.council) V.mark = Math.max(1, V.mark * (1 + lr * (V.turn / Math.max(1, V.n) - (V.turn ? 0 : 1 - V.n / Math.max(1, V.cap(d % YEAR))))));
+      if (d >= days - YEAR) felt.turned += V.turn; V.n = 0; V.turn = 0; } }
     // the radio: who stayed in this evening hears it if their household has a set; everyone weighs what one would give
     if (plan) { for (const hh of homesR) hh.w = 0;
       for (let i = 0; i < m; i++) { const hh = hhOf[i]; if (!hh) continue; const a = A[i], home = host[i] < 0, b = a.belong + 1 / BELONG.daysToLonely;
@@ -391,9 +438,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
         if (go[i] === 1 && plan && a.pick && !a.pick.shop && d >= days - YEAR) (a.gu ||= new Map()).set(a.pick.sq, (a.gu.get(a.pick.sq) || 0) + 1);   // plan 32 step 4: which ground, how often (meet.js credits it)
         if (go[i] === 1) { learn(a.seen, at, met, a.rate); if (a.house && (!plan || a.pick?.shop)) { if (on.has(i)) { learn(a.pick.F, at2, 0, a.rate); if (d >= days - YEAR) felt.sv++; } learn(plan ? shopOf(i).F : a.F, plan ? at2 : at, fillOf(a), a.rate); if (d >= days - YEAR) { felt.sv++; felt.so += fillOf(a); felt.op += plan ? +opened(shopOf(i).sq) : 1; } } }
         else { learn(a.near, at, metAll, a.rate); a.near_++; }
-        a.belong = b * (1 - metAll) * (1 - ce[i]); a.out++;
+        a.belong = b * (1 - metAll) * (1 - ce[i]); a.play *= (1 - metAll) * (1 - ce[i]); a.out++;   // company is a good time too (Entertainment r1)
         if (go[i] === 1 && a.house && (!plan || a.pick?.shop)) { a.house.stock += fillOf(a) * (a.house.K - a.house.stock); a.house.went++; }
-      } else a.belong = b * (1 - ce[i]);                              // home all day: only the evening
+      } else { a.belong = b * (1 - ce[i]); a.play *= 1 - ce[i]; }                              // home all day: only the evening
       if (a.sells && !rest[i]) { learn(a.S, at, S, a.rate); learn(a.B, at, B, a.rate); a.Sm += 0.01 * (S - a.Sm); a.Bm += 0.01 * (B - a.Bm); }
       if (a.work) { a.strain = strainAfter(a.strain + (go[i] ? tripOf(a) : 0) + (on.get(i)?.trip || 0), hrs[i]); a.worked += hrs[i] && hrs[i] - 2 * a.commute; }
       if (a.house) { a.house.stock = Math.max(0, a.house.stock - 1); if (!a.house.stock) a.house.empty++; if (kept && d >= K0) (a.house.days ||= new Float32Array(keep))[d - K0] = a.house.stock; }
@@ -402,12 +449,12 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       if (kept && d >= K0) { const o = (a.mood ||= new Uint8Array(keep * 3)), k = (d - K0) * 3, f = x => Math.round(255 * Math.max(0, Math.min(1, x || 0)));
         o[k] = f(a.belong); o[k + 1] = f(a.purse?.short); o[k + 2] = f(a.strain / BODY.weekHours); }
       if (d >= days - YEAR && a.purse) { felt.money += cost(a.purse.short); felt.md++; }
-      if (d >= days - YEAR) { a.fs = (a.fs || 0) + cost(Math.min(1, a.belong)); felt.social += cost(Math.min(1, a.belong)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); if (a.ill) { felt.iw++; felt.iwk += !rest[i]; } felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
+      if (d >= days - YEAR) { a.fs = (a.fs || 0) + cost(Math.min(1, a.belong)); felt.social += cost(Math.min(1, a.belong)); felt.play += cost(Math.min(1, a.play || 0)); felt.lonely += a.belong >= 1; felt.pd++; if (a.work) { { const L = Math.round(hrs[i] && hrs[i] - 2 * a.commute); felt.len[L] = (felt.len[L] || 0) + 1; } felt.energy += cost(Math.min(1, strainDeficit(a.strain))); if (a.ill) { felt.iw++; felt.iwk += !rest[i]; } felt.spent += strainDeficit(a.strain) >= 1; felt.wd++; }
         if (a.house) { felt.larder += cost(1 - a.house.stock / a.house.K); felt.hd++; } }
     }
   }
   const hoursPerWeek = n ? W.reduce((s, a) => s + a.worked, 0) / n / (days / 7) : 0;
-  return { felt, A, purses, shelf, visits, posted, grounds, radios: homesR.filter(h => h.set >= days).map(h => h.id), umbrellas: A.filter(a => a.umb >= days).map(a => a.p.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
+  return { felt, A, purses, shelf, visits, posted, grounds, funs, venues: VEN.map(V => ({ f: V.f, fee: feeOf(V), pay: V.pay, seen: V.seen, cap: V.cap(days % YEAR), mark: V.mark })), radios: homesR.filter(h => h.set >= days).map(h => h.id), umbrellas: A.filter(a => a.umb >= days).map(a => a.p.id), stalls, stalls0, room, market: mkt, unbuilt: A.filter(a => a.unbuilt).length, share, kept, ids: P.map(p => p.id), sellers: Sd, buyers: Bd, out: Od, nSellers: sellers, households: H.length, people: m, workers: n, hoursPerWeek, day0, st: W, H };
 }
 
 // the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
@@ -427,11 +474,12 @@ export function townRest(T) {
   const post = new Map(); for (const [d, js] of R.posted || []) post.set(d, js.map(j => R.ids[j]));
   // step 17 (D8): where each met ties, by day of the year
   const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
+  const funs = new Map(); for (const [k, v] of R.funs || []) { const id = R.ids[Math.floor(k / YEAR)]; (funs.get(id) || funs.set(id, new Map()).get(id)).set(k % YEAR, R.venues[v].f); }   // Entertainment r1
   const council = councilYear(T, R);                                   // 34 W4: the ward rate collected and owed
   setFunded(T, council);                                               // W4b: next year's kept days run on it
   const wants = new Map(); for (const [id, Pu] of R.purses || []) if (Pu.want > 0) wants.set(id, { want: Pu.want, spent: Pu.spent });   // 35 money r3
   const payers = new Map(); for (const [id, Pu] of R.purses || []) if (Pu.rate && Pu.days) payers.set(id, Pu.paid / Math.max(1e-9, Pu.paid + Pu.owes));   // 35 physical: who comes to the council counter
-  return (T._rest = { felt: R.felt, year: T.year, council, wants, payers, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  return (T._rest = { felt: R.felt, year: T.year, council, wants, payers, at, mean, shelves, larders, calls, booth, box, post, meets, funs, venues: R.venues, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null

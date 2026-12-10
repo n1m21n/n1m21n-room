@@ -11,7 +11,7 @@ priceBoards, keeperOf; useworld.js tillOf.
 ## Channels
 | with | channel | state |
 |---|---|---|
-| money → markets | a grocer's shelf is priced from the town's food budget (kit.js FOOD, HCES 2023-24 urban Rs 2,776 a head a month): a week's food for one is FOOD / 52 at par (64 tha); rice, flour, dal and vegetables at their DoCA rupee prices turned into tha by the same yardstick | built 2026-12-10 (35 Markets r1) |
+| money → markets | a grocer's shelf is priced from the town's own food budget (kit.js FOOD): a week's food a head is a week of it, a staple its weight's share of that week; no outside prices (owner 2026-12-10) | built 2026-12-10 (35 Markets r1) |
 | society → markets | each grocer's level is what the homes in walking reach of it spend a head on food (purse.js and town.js wantsOf, by ward, weighted by every lot's flats), against the town's mean: 0.34 to 1.44 over 197 grocers, median 1.00 | built 2026-12-10 (35 Markets r1) |
 | markets → money | the keeper's cut of each sale is the grocery margin (kit.js BUSINESSES.grocery.margin 0.2); the counter says it ("8 of it is mine; the rest paid for the stock") | built 2026-12-10 (35 Markets r1) |
 | markets → media | the A-frame on the walk chalks the day's rice and dal, a week's food, how many homes shop there and what ran short (priceboard.js) | built 2026-12-10 (35 Markets r1: prices from the law) |
@@ -47,7 +47,7 @@ priceBoards, keeperOf; useworld.js tillOf.
 | 13 | Readability | 1 | 2 | the A-frame's rice, dal and a week's food; the counter says the keeper's cut; kilos on the shelves in the card's title |
 | 14 | Meaning | 1 | 2 | a week's food now costs a week of the town's food money: what a household spends there matters |
 | 15 | Edge cases | 2 | 2 | shut day: walk on to the next; no plan: level 1; a grocer no homes walk to: level 1, "0 homes"; full line: turn back at the door |
-| 16 | References | 0 | 2 | HCES 2023-24 (MoSPI, Feb 2025); DoCA retail prices (rice 44.03, atta 38.82 Rs/kg 2024 averages; tur dal 152.68; onion 49.98) |
+| 16 | References | 0 | 1 | struck 2026-12-10 (owner): outside prices removed; prices now come from the town's own food money. kit.js FOOD itself still carries a survey figure (legacy, the money system's pass) |
 | 17 | UI/UX | 2 | 2 | the counter card: kilos and prices, purse, bag; E to open and close |
 
 ## Result r1 (2026-12-10)
@@ -73,3 +73,10 @@ real metres. The faults were the people and the lens:
 - his ground in the shop was the sloped street outside (+0.37 m over the shop floor): standY takes the room's floor
 After: hero feet 0.04 on the 0.04 floor, lens 1.74 m (eye line), every probe under him the floor. The stylised head (0.35
 m, about 1.5x a real one) is the art and is left to the owner.
+
+
+## Correction 2026-12-10 (owner)
+Outside numbers are checks at most, never inputs, and the game names nothing national. Removed: the rupee yardstick
+(FOOD_RS) and the four retail rupee prices. A kilo now costs its weight's share of the week's food money. References
+falls to 1, so the average drops below 2.29; Markets r2 lifts it by the agents (the grocer's own cost: stock, rent,
+keeper's time), not by a source.

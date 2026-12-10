@@ -11,6 +11,9 @@ export { keptBy };
 import { insideAt, crowdAt } from './visits.js';
 import { counterAt, clerksOf } from './council.js';
 import { atPost, postLookup } from './work.js';
+import { goersAt } from './fun.js';
+import { VENUES } from './venues.js';
+const ROOFED = new Set(Object.keys(VENUES).filter(k => VENUES[k].roof));
 import { whereAt } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
 import { founderOf, KINDS, SELL, SELLS } from './found.js';
@@ -36,6 +39,7 @@ export const agentsIn = T => (f, t) => {
   if (!isPlan(T) || !f.src) return 0;
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60;
   if (f.type === 'grocer') { const c = crowdAt(T, f.src, day, hour); return c.sample.length + c.more; }   // 35 Markets r1: its statistical homes shop too
+  if (ROOFED.has(f.type)) { const g = goersAt(T, f.src, day, hour, whereAt); return g.sample.length + g.more; }   // Entertainment r1: the town's goers (fun.js)
   const came = insideAt(T, f.src, day, hour).length;
   if (f.type !== 'home') return came;
   // step 16: a home holds the household members whose own day has them in and awake now (any act at home but sleep:

@@ -14,12 +14,10 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
   clinic's doctor can be a labourer on paper, and the town's doctors never go to the clinic.
 - Only keepers and sellers have a place of work (reach.js: "a job in the city: no such place is built yet"). The rest
   earn without going anywhere, so no rush hour, no one at the bus stop for work, no lunch crowd at the cafe.
-- The real catalogue is NCO 2015 (India's National Classification of Occupations: 10 divisions, ~3,600 unit
-  occupations). The town holds the ones its buildings employ: a trade with no building is demand, not a job.
+- A catalogue grows from the buildings the town has: a trade exists because some place needs its work.
 
 ## Plan (r1)
-1. One catalogue: every trade keyed to an NCO 2015 code, with its education bar, pay band (PLFS 2023-24 earnings by
-   occupation division), hours (shift pattern), formal flag, and the building types that employ it. The 71 roles and the
+1. One catalogue: every trade with its education bar, its pay (from what the town's people of that trade earn), hours (shift pattern), formal flag, and the building types that employ it. The 71 roles and the
    22 trades fold into it; an allow row per number with its source.
 2. Jobs come from buildings: each facility on the plan offers its STAFF posts; the yearly history fills them by trade
    and education (applicants who hold the trade, else trained into it), not nearest-first. Posts with no one are
@@ -35,7 +33,7 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
 |---|---|---|
 | work → money | pay from the trade's band, pensions for formal | built (town.js) |
 | work → markets | keepers and their family staff the grocer | built (STAFF grocer, keeperOf) |
-| work → buildings | every building's posts (occupancy.js STAFF, 1,097 in town) go to the town's people of the trade (trades.js POSTS: life trade + NCO 2015 code), nearest home first; the sample holds its share (250 named), the rest are the town's unsampled people of the trade (scale 42.7) | built 2026-12-10 (Work r1: work.js postsOf) |
+| work → buildings | every building's posts (occupancy.js STAFF, 1,097 in town) go to the town's people of the trade (trades.js POSTS: life trade5 code), nearest home first; the sample holds its share (250 named), the rest are the town's unsampled people of the trade (scale 42.7) | built 2026-12-10 (Work r1: work.js postsOf) |
 | work → space | a posted person's workplace is their building (reach.js workplaceOf via T._postOf), so their commute and their day go there | built 2026-12-10 (Work r1) |
 | work → time | a post holder works the building's own days (hours.js: a school shuts Sundays and holidays), not the own-account rest-day choice; 80% of posts at work on a weekday at 11 (was 45%) | built 2026-12-10 (Work r1: day.js postOpen) |
 | work → occupancy | inside a building the roster's places of a role are taken by the named people posted there and at work now (occupancy staffIn mix) | built 2026-12-10 (Work r1) |
@@ -49,8 +47,8 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
 - 821 of the sample's 1,317 at work, 22 trades; 51 building types on the plan, 1,097 posts. The town (56,201) holds
   every trade many times over the posts (teachers 2,219 for 389 posts): posts are 3% of the town's work, as in a real
   town where most work is in shops, homes and the street.
-- Doctors: 15 in the sample = 640 in a town of 56k (India about 0.7 per 1,000: ~40). kit.js shares over-make doctors,
-  lawyers and engineers; a calibration for r2 (PLFS 2023-24 occupation shares).
+- Doctors: 15 in the sample = 640 in a town of 56k, many over the clinic's posts: the life history makes trades with no
+  look at the posts open. r2: a trade is chosen against the posts and pay the town has (agents), not a national share.
 - The posts that most need people are teachers (389), clerks (268) and childcare workers (138).
 
 ## Pillars
@@ -71,10 +69,15 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
 | 13 | Readability | 0 | 1 | nothing in game says who works where yet |
 | 14 | Meaning | 1 | 2 | a job is a place to go and a day shaped by it |
 | 15 | Edge cases | 1 | 2 | a trade with no one: vacant and listed; posts past the town's supply: vacant, last buildings first |
-| 16 | References | 0 | 2 | NCO 2015 codes per post; the sample's census scale |
+| 16 | References | 0 | 1 | struck 2026-12-10 (owner): national codes removed; posts map to the trade whose work it is |
 | 17 | UI/UX | 0 | 1 | none yet |
 
 ## Result r1 (2026-12-10)
 Average after 1.71: not a pass. Lifts for r2: Look (a uniform or tool per trade), Interaction and UI (the council's
 jobs board: the vacancies; ask a worker what they do), Sound (the station's call, the school bell at the post's
-hours), Readability (a name and trade on hover), calibrate trade shares to PLFS 2023-24.
+hours), Readability (a name and trade on hover), trades chosen against the town's own posts and pay.
+
+
+## Correction 2026-12-10 (owner)
+No national classifications or names: the NCO codes are gone, and posts with local names are renamed plainly (office
+helper, orderly, dispenser, station officer, lift attendant). References falls to 1.

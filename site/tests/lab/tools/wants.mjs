@@ -59,6 +59,7 @@ const rows = [
   ['money (meets the year\'s needs)', 'town: earnings + savings vs floor, rent, loan', per(mC, mN), null, 1],
   ['rest (body strain)', 'together: strain / week hours', per(f.energy, f.wd), DRIVE_WEIGHTS.energy, R.workers / R.people],
   ['belonging (friends, kin)', 'together: days since met / 14', per(f.social, f.pd), DRIVE_WEIGHTS.social, 1],
+  ['fun (a good time out, or company)', 'together: days since a good time / PLAY.daysToBored', per(f.play, f.pd), DRIVE_WEIGHTS.fun, 1],
 ].map(([want, from, c, w, share]) => ({ want, from, cost: c * share, w, felt: c * share * (w ?? 1) }));
 rows.sort((a, b) => b.felt - a.felt);
 const total = rows.reduce((s, r) => s + r.felt, 0);
@@ -69,7 +70,7 @@ console.log(`fully deprived, share of person-days: lonely ${(100*per(f.lonely,f.
 const lt = f.len.reduce((a, b) => a + (b || 0), 0);
 console.log(`short of money: ${(100 * per(mPoor, mN)).toFixed(1)}% of people`);
 console.log('how long workers chose to work (h: share of worker-days): ' + f.len.map((c, h) => c ? `${h}h ${(100 * c / lt).toFixed(0)}%` : '').filter(Boolean).join(' · '));
-console.log('not measured: safety, status/respect, fun/play, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
+console.log('not measured: safety, status/respect, hygiene, bladder, focus/mastery, meaning, autonomy, movement (getting places)');
 const fd = plan.founded || [], byUse = {}; for (const q of fd) { const u = q.use ?? 'closed'; byUse[u] = (byUse[u] || 0) + 1; }
 if (R.felt.iw) console.log(`ill worker-days: ${R.felt.iw}, worked on ${(100 * R.felt.iwk / R.felt.iw).toFixed(1)}% of them (an ill body pays for work at its limit, clinic.js)`);
 if (R.felt.pd) console.log(`visits to a tie's home (step 16): ${(7 * R.felt.vis / R.felt.pd).toFixed(2)} a week per adult, found them in ${(100 * R.felt.visIn / Math.max(1, R.felt.vis)).toFixed(1)}%`);

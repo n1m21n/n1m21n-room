@@ -60,7 +60,7 @@ export function willOf(T, h, ms) {
   const paid = T._plan?.funded?.get(w) ?? settle, seen = T._plan?.townFunded != null ? officeFunded(T) : settle;
   return Math.max(0, Math.min(1, WILL.base + WILL.duty * (C - 0.5) + WILL.norm * (paid - 1) + WILL.seen * (seen - 1)));
 }
-export const ROLE_PAY = { officer: 'accountant', peon: 'labourer' };
+export const ROLE_PAY = { officer: 'accountant', 'office helper': 'labourer' };
 const midPay = o => { const r = OCCUPATIONS[ROLE_PAY[o] || o]?.inc; return r ? (r[0] + r[1]) / 2 : 0; };
 export function councilKeep(T) {
   const W = T._plan; if (!W) return 0;

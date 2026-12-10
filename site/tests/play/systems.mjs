@@ -63,6 +63,17 @@ run(async () => {
     R.expect(Object.keys(w.roles).every(k => { const [r, o] = k.split(':'); return r && o; }), 'systems', 'every named post is held by a trade', '');
     if (w.station) { await go(w.station.x, w.station.z); await settle(page); await shot('work-station'); }
   }
+  if (want('entertainment')) {
+    const e = await page.evaluate(async () => { const W = window.world, T = W.agents, { townRest } = await import('/src/open/agents/together.js'), { goersAt } = await import('/src/open/agents/fun.js'), { whereAt } = await import('/src/social/day.js');
+      const R = townRest(T), alive = T.people.filter(p => !p.dead).length, d = W.day ?? 0, out = { visits: +(R.felt.fun / alive).toFixed(1), turned: R.felt.turned, play: +(R.felt.play / Math.max(1, R.felt.pd)).toFixed(3), fees: {}, house: {} };
+      for (const v of R.venues || []) out.fees[v.f.name] = +v.fee.toFixed(1);
+      const cin = (R.venues || []).find(v => v.f.name === 'cinema')?.f; if (cin) { let best = 0; for (let k = 0; k < 7; k++) for (const h of [17, 19.5, 21]) { const g = goersAt(T, cin, d + k, h, whereAt); best = Math.max(best, g.sample.length + g.more); } out.house.cinema = best; out.cin = { x: cin.x, z: cin.z + W.town.dz }; }
+      return out; });
+    if (process.argv.includes('--verbose')) console.log('entertainment', JSON.stringify(e).slice(0, 900));
+    R.expect(e.visits > 0 && e.house.cinema > 0, 'systems', 'people go out by their own fun want, and a cinema has a house in the evening', `${e.visits} visits a head a year; best cinema house in a week ${e.house.cinema}`);
+    R.expect(e.fees.cinema > 0 && e.fees['playing field'] === 0, 'systems', 'a cinema charges its own cost, a council ground is free', JSON.stringify(e.fees));
+    if (e.cin) { await go(e.cin.x, e.cin.z); await settle(page); await shot('entertainment-cinema'); }
+  }
   if (want('council')) {
     const f = await page.evaluate(() => { const W = window.world, f = W.town.plan.facilities.find(f => f.name === 'municipal council'); return f && { x: f.x, z: f.z + W.town.dz }; });
     R.expect(!!f, 'systems', 'council office planned', '');
