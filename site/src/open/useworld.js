@@ -10,6 +10,7 @@
 //     uw.step(dt, pos) -> { x, z, yaw }?    the slot to walk to while he waits in a line (null when free)
 //     uw.shopOpen / uw.buy(k) / uw.close()  the counter card (ui.shop), routed from main's onBuy / onClose
 // Seats ('sit') stay with main.js's own seats; every other verb is here.
+import { localLevel } from './agents/market.js';
 import { collectUse, pickUse, checkUse, promptFor, realState } from './use.js';
 import { makeQueue, HERO } from './queue.js';
 import { makeTill } from './till.js';
@@ -68,7 +69,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   function tillOf(p) {
     const type = p.till || p.facility?.type || p.facility;
-    return tills[p.lot || type] ||= makeTill({ T, pay, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p) });
+    return tills[p.lot || type] ||= makeTill({ T, pay, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
   }
   function draw(line) { ui.shop(open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' })); }
   function openTill(p) {
@@ -77,6 +78,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   const uw = {
     get shopOpen() { return !!open; },
+    get card() { return open ? open.till.card('') : null; },          // what the counter card shows (tests: the boot strips the HUD cards)
     get points() { return points(); },
     queues,
     inLine() { return Object.values(queues).some(q => q.placeOf(HERO) >= 0); },

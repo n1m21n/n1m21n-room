@@ -246,7 +246,7 @@ export function* buildShopSteps(s, w) {
   if (s.kind === 'grocery' && s.crates) {                                                             // the produce trestle, price cards in the heaps
     const len = Math.max(0.9, glassW - 0.2), h = new THREE.Group(); h.position.set(gx, 0, 0.62); g.add(h);
     const fr = B.enter(gx, 0, 0.62, 0), ks = yield* produceStandSteps(B, q, len, len > 1.4 ? 2 : 1); B.leave(fr);
-    for (const k of ks) if (q.chance(0.6)) priceCard(h, `${q.int(1, 6)}.${q.pick(['00', '50', '99'])}`, k.x, k.y, k.z);
+    for (const k of ks) { const c = s.cards?.length && q.chance(0.6) ? s.cards[q.int(0, s.cards.length - 1)] : null; if (c) priceCard(h, c, k.x, k.y, k.z); }   // 35 Markets r2: its own prices, or none
   }
   if (kiosk) B.in(gx, 0, 0.45, 0, () => newsRack(B, q, Math.min(0.9, glassW - 0.1)));
   if (s.kind === 'records' || (kiosk && q.chance(0.4))) aBoard(g, B, q, -dx * 0.3 + (kiosk ? -s.doorAt * 0.2 : 0), 1.05, s);

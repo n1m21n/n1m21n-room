@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, addInk, mesh, hullGeometry } from './look.js';
-import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS } from './body.js';
+import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
@@ -314,6 +314,7 @@ export function makePerson(baseScene, P) {
 // in steps (a few yields between the costly parts), so the open world can build one person over several frames
 export function* makePersonSteps(baseScene, P) {
   const root = skClone(baseScene);
+  if (!P._fit) { P.h *= statureFit(baseScene); P._fit = true; }     // the mesh's own height to the town's real statures (body.js)
   yield 'person';                                                    // plan 10 A1: clone, cloth, merge each a step
   const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true;   // lift: longer legs stand taller
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);

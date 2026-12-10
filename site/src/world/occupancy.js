@@ -69,6 +69,8 @@ const VISIT = {
   transport: { rate: 20, stay: 15, need: 'social', uses: ['buy', 'sit'] },
   'public toilet': { rate: 30, stay: 4, need: 'bladder', uses: ['wash'] },
   chemist: { rate: 8, stay: 5, need: 'energy', uses: ['buy', 'pay'] },
+  // 35 Markets r1: a founded grocer's shoppers queue at its one counter and look along the shelves (towngen lotShopFrame)
+  grocer: { rate: 18, stay: 8, need: 'hunger', uses: ['buy', 'browse'] },
   // 35: a childcare or a nursery's callers are the grown-ups who drop a child off and fetch them: many, and brief
   childcare: { rate: 8, stay: 10, need: 'social', uses: ['sit', 'pay', 'read'] }, nursery: { rate: 8, stay: 10, need: 'social', uses: ['sit', 'pay', 'read'] },
   hotel: { rate: 12, stay: 40, need: 'hunger', uses: ['sit', 'buy', 'lie'] }, library: { rate: 8, stay: 60, need: 'focus', uses: ['read', 'sit'] },

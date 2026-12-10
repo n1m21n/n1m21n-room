@@ -481,3 +481,21 @@ lift in `site/tests/play/systems.mjs` with a new `markets` section and its shots
 - **After Markets:** the other uncarded systems (nature, body, mind, shared, society, municipal, space, buildings,
   play). Technology and Culture still wait for the owner's yes. Animals' own open items: Look 3 (the "eat" shot
   shows a dog with its head up), Edge cases 3, dogs sheltering under eaves.
+
+## Results, fifteenth pass (2026-12-10): Markets and Nature r1, both carded, neither passing yet
+
+Owner, mid-pass: "why do we have such long tests? why arent u working". The play gate boots the whole town (5-10
+min); four reruns went on my own test bugs (site ids are in the world frame: plan z + dz; the boot strips HUD cards;
+?manual=1 runs no rAF; editing src mid-run reloads the page under vite). Rule now: one play run per system at the
+end, check lookups in node first, never touch site/src while a run is going, keep building while it runs.
+- **Markets r1** (`systems/markets.md`, 2.29, all pillars at 2): prices from the town's food budget (a week's food
+  73 tha in play, rice 4), local level per grocer (and the world-frame key bug that had every till at level 1),
+  shoppers inside (24 at 18:30: 9 browsing, 14 in line, 1 buying), the grocery room tone and murmur count, keeper's
+  cut said, the A-frame and the produce cards chalk the grocer's own prices (were dice). Play also showed the shelf
+  sold out by 18:30 ("Nothing in today") while the shelves still look full: that is the r2 Look lift.
+- **Nature r1** (`systems/nature.md`, 2.24, all at 2): a storm gust over a bin's tip blows the loaded street's bins
+  over (play: day 25, 23.8 vs 17.4 m/s); a ward's grounds grow as thick as greenOf; showers on the game clock and seed.
+- Play gate: `tests/play/systems.mjs --only=markets,nature`; shots copied to `build-cache/review/r1-shots/`.
+- **Next:** Markets r2 (stock thins on the shelves with the day's kilos; sold-out told at the card; credit; till
+  slip), then Nature r2 (storm on screen, birds seen, verge colour). Then the next uncarded system (body, mind,
+  shared, society, municipal, space, buildings, play). Technology and Culture wait for the owner's yes.

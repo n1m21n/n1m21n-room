@@ -20,8 +20,13 @@ import { booked, settle as settleFines, due as finesDue, finesSave, finesRestore
 import { spilled, laidDown, struck, stoodUp, onStreet, freshSpots, saveOf, restore as restoreMarks, SAVE_KEY as MARKS_KEY } from './marks.js';
 import { massOf, band as bandOf, bandPeople, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
+import { gustOn, tipGust, greenOf } from './agents/green.js';
+import { grocerBase, localLevel } from './agents/market.js';
+import { priceLevel } from './till.js';
+// [lit] a tipped bin rolls off at a small share of the gust: a bump, not a throw (knock.js bands)
+const BLOWN = 0.08;
 import { spawnPeople } from '../world/pedestrians.js';
-import { loadMan } from '../man.js';
+import { loadMan } from '../man.js'; import { statureFit } from '../body.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
 import { gameOnPlan, staffAt as townStaffAt, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
@@ -41,7 +46,7 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
-import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
+import { papersKnown, townRest, shelfOn, shelfLeft, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
 import { frontWalk, WALK_Y } from '../world/frontage.js';
 import { wardRates, fundedShare, officeOpen, officeDay, councilStands, noticeLines } from './agents/council.js';
 import { keepOf, keptOn, keptWhy, keptShare } from './agents/upkeep.js';
@@ -114,7 +119,7 @@ if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: na
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow() }) : null;
+  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } }) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
 // step 14b: the town's own vehicles (a kerb or a lot holds only those)
 function parkedNow() { return fleetOf(TOWN); }
@@ -407,10 +412,15 @@ function dispose(c, keep = false) {
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 // 35 physics r2: what the street remembers lying in this chunk (marks.js) is laid down as it was; the save carries it
 function layMarks(c) {
-  const down = new Map(onStreet(TOWN, day).down.map(m => [m.id, m])); if (!down.size || !c.kn) return;
+  if (!c.kn) return;
+  const down = new Map(onStreet(TOWN, day).down.map(m => [m.id, m]));
   let two = false;
   for (const it of c.kn.items) { const m = down.get(it.id); if (!m || KN.knocked.has(it.id) || m.type !== it.type) continue; KN.layDown(c, it, { ...m, z: m.z + (TOWN._dz || 0) }); two ||= it.type === 'two'; }
   if (two) bakeParked(c);
+  // 35 nature r1: a storm day's gust (green.js gustOn) that outweighs a bin (tipGust) has blown the street's bins over,
+  // downwind: the same count the paper prints tomorrow, lying where the wind left them. He can stand them back up
+  const gust = gustOn(TOWN, day);
+  if (gust >= tipGust()) for (const it of c.kn.items) if (it.type === 'bin' && !KN.knocked.has(it.id)) KN.knock(c, it, WIND.dir[0] * BLOWN * gust, WIND.dir[1] * BLOWN * gust, 'bump', makeTwo);
 }
 // 35 physics r2 (Interaction): a knocked bin or parked two-wheeler lying still within reach, and standing it back up
 const REACH_DOWN = 1.6;
@@ -929,7 +939,7 @@ const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, 
 const satchel = makeSatchel({ onUse: id => startEat(id), onDoc: id => id === 'paper' ? readNow(true) : say(`${DOCS[id].label}: ${DOCS[id].blurb}`), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
 let eater = null;                                      // makeConsumer, once the body is loaded
 addEventListener('pagehide', () => { satchel.save(); saveMarks(); });
-mountRoomSense({ audio, ui, chunks, hero: () => H.pos, yaw: () => H.yaw });   // S6 + S7: room tones, foley, crowd, signs, the floor plan on the map
+var RSENSE = mountRoomSense({ audio, ui, chunks, hero: () => H.pos, yaw: () => H.yaw, sites: () => [...SITES].flatMap(s => [...s.live.values()]) });   // S6 + S7: room tones, foley, crowd, signs, the floor plan on the map
 let ride = null;                                       // { live, v, steer, h, crank }
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
 const keys = new Set();
@@ -1121,7 +1131,10 @@ function kerbSeat() {
   return best;
 }
 const freeAt = (x, z, feet) => !S3.pushFlat(x, z, feet + 0.08, feet + HEAD_Y, BODY_R * 0.8, _push) && Math.abs(standY(x, z) - feet) < 0.2;
-function standY(x, z) { const base = inside ? inside.yg : groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, H.pos.y, H.pos.y + STEP_UP, base)); }
+// in a streamed walk-in (a founded shop) his ground is that room's floor, not the sloped street outside it (owner
+// 2026-12-10: he stood 0.37 m over the shoppers on the pavement's lift); the floor box itself is found by boxFloor
+const roomBase = (x, z) => { const r = !inside && RSENSE?.room; return r && x >= r.min.x && x <= r.max.x && z >= r.min.z && z <= r.max.z ? r.min.y : null; };
+function standY(x, z) { const base = inside ? inside.yg : roomBase(x, z) ?? groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, H.pos.y, H.pos.y + STEP_UP, base)); }
 // the free floor beside a seat he stands on to sit down and gets up onto: in front of it, else either side, else where he was
 function seatFront(s, from) {
   if (s.kind === 'kerb') return { x: from.x, z: from.z };
@@ -1462,7 +1475,10 @@ const CUR = TOWN.lex.currency;
 const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
 // S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
 // step 15: what he buys at a founded grocer comes off the shelf its keeper stocked this morning (together.js shelfOn)
-const BOUGHT = new Map(), stockOf = p => p.lot ? { get() { const k = shelfOn(TOWN, p.lot, day % 365); return k == null ? null : Math.max(0, k - (BOUGHT.get(`${p.lot}@${day}`) || 0)); },
+// 35 Markets r1: p.lot is the site id (world frame: plan z + dz); the sim keys its shelves by the plan lot
+const planLot = id => { const sh = townRest(TOWN).shelves; if (!sh || sh.has(id) || !TOWN._dz) return id; const [x, z] = id.slice(4).split(',').map(Number);
+  for (const z0 of [Math.round(z - TOWN._dz), Math.round(z + TOWN._dz)]) for (const k of [z0, z0 - 1, z0 + 1]) if (sh.has(`lot:${x},${k}`)) return `lot:${x},${k}`; return id; };   // the rounding may land a metre either side
+const BOUGHT = new Map(), stockOf = p => p.lot ? { get() { const pl = planLot(p.lot); let k = shelfOn(TOWN, pl, day % 365); if (k == null) k = shelfLeft(TOWN, pl, day % 365); /* a keeper at the counter on a shelf-shut day: the shelf as it stands */ return k == null ? null : Math.max(0, k - (BOUGHT.get(`${p.lot}@${day}`) || 0)); },
   take(kg) { const k = `${p.lot}@${day}`; BOUGHT.set(k, (BOUGHT.get(k) || 0) + kg); } } : null;
 // step 15: a home's larder holds what the household living there has (together.js larderOn, from their own shopping
 // in the sim) plus any groceries he leaves for them
@@ -1493,7 +1509,7 @@ UW = makeUseWorld({ T: TOWN, pay, stockOf, onLarder, onRadio, wallet: { get: () 
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } return ERR.onSale(type, good); },
   shut: p => ((p.till || p.facility?.type || p.facility) === 'municipal council' && TOWN._rest && !officeOpen(TOWN, day % 365) ? officeDay(TOWN, null, day % 365) : null),   // 35 politics r1
   greet: p => { const ty = p.till || p.facility?.type || p.facility; if (ty === 'municipal council' && TOWN._rest) return officeDay(TOWN, p.facility?.ward ?? p.ward ?? null, day % 365);
-    if (ty !== 'grocer' || !p.pos) return null; let L = null, bd = 30; for (const q of LOT_SITES.values()) { if (q.L.use !== 'grocer') continue; const d = Math.hypot(q.L.x - p.pos.x, q.L.z - p.pos.z); if (d < bd) { bd = d; L = q.L; } } return L && shopDay(TOWN, L, day); } });   // 35 A: the grocer's day (found.js)
+    if (ty !== 'grocer' || !p.pos) return null; let L = p.lot && LOT_SITES.get(p.lot)?.L, bd = 30; if (!L) for (const q of LOT_SITES.values()) { if (q.L.use !== 'grocer') continue; const d = Math.hypot(q.L.x - p.pos.x, q.L.z + SPIRAL.dz - p.pos.z); if (d < bd) { bd = d; L = q.L; } } return L && shopDay(TOWN, L, day); } });   // 35 Markets r1: its own lot (was a plan-frame search from a world point)   // 35 A: the grocer's day (found.js)
 // plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
 const ERR_PLACES = SPIRAL ? [...new Map([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)).map(f => [f, { name: f.name, x: f.x, z: f.z, id: f.id }])).values()] : [];
 let errT = 0, ringDone = false, ringLast = 0, playT = 0;
@@ -1945,6 +1961,9 @@ function idle(dt) { idleT += dt; R.set('head', Math.sin(idleT * 0.4) * 0.05, Mat
 
 // ------------------------------------------------------------------------------------------------ camera
 const _room = { x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0 };
+function siteRoom(r) {                                  // a streamed room's box as the lens' volume, 0.3 m in like roomOf
+  const e = 0.3; _room.x0 = r.min.x + e; _room.x1 = r.max.x - e; _room.z0 = r.min.z + e; _room.z1 = r.max.z - e; _room.y0 = r.min.y + e; _room.y1 = r.max.y - e; return _room;
+}
 function roomOf(I) {                                   // the floor he is on as a volume, 0.3 m in from its walls, floor and ceiling
   const b = I.lot.b, e = 0.3; let x0 = Infinity, x1 = -Infinity;
   for (const k of b.cols) { x0 = Math.min(x0, k.x0); x1 = Math.max(x1, k.x1); }
@@ -1962,7 +1981,10 @@ function cameraStep(dt, m) {
     if (!cam.drag && Math.abs(ride.v) > 1) cam.yaw += d * Math.min(1, dt * 1.6);
     cam.pitch += ((ride.live.ride === 'car' ? 0.26 : 0.22) - cam.pitch) * Math.min(1, dt * (cam.drag ? 0 : 0.8));
   }
-  camRig.step(cam, dt, { pivot: focus, ctx: ride && !dr ? 'vehicle' : inside ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : null });
+  // a walk-in the interiors runtime streams (a founded shop, kit A) sets no `inside`: the room he stands in (roomsense)
+  // makes it an interior for the lens too, its box the lens' bounds (owner 2026-12-10: the street lens in a shop)
+  const sr = !inside && !ride ? RSENSE?.room : null;
+  camRig.step(cam, dt, { pivot: focus, ctx: ride && !dr ? 'vehicle' : inside || sr ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : sr ? siteRoom(sr) : null });
   // the cockpit: the lens at his eyes, about 0.5 m behind the wheel, looking down the road
   const hb = cockpit && ride && !dr && ride.live.ride === 'car' ? man?.bones?.head : null;
   if (ride?.live.ride === 'car') hero.visible = !hb;          // in the cockpit his own body would fill the lens: hidden, the wheel shows
@@ -2006,8 +2028,8 @@ function liveRain() {
   if (c.disaster && (c.disaster.kind === 'flood' || c.disaster.kind === 'cyclone')) return 1;
   const rain = rainOn(TOWN.seed, TOWN.year, day % 365);   // step 17: the one sky the town's people weighed today (sky.js)
   if (!rain) return 0;
-  const tm = performance.now() / 60000, show = 0.5 + 0.5 * Math.sin(tm * 0.9 + 1.3) * Math.sin(tm * 0.37);   // showers come and go over minutes
-  return THREE.MathUtils.clamp(rain * (0.35 + 0.9 * show), 0, 1);
+  const tm = day * 24 + hour + (TOWN.seed % 97), show = 0.5 + 0.5 * Math.sin(tm * 0.9 + 1.3) * Math.sin(tm * 0.37);   // showers come and go over minutes
+  return THREE.MathUtils.clamp(rain * (0.35 + 0.9 * show), 0, 1);   // 35 nature r1: on the game clock and seed (was the real clock)
 }
 // where every spatial sound is (audio.js spatial mix): his ears (the camera), the sea and the jungle edge, the nearest
 // cars, and the cafe-radio speakers in the nearest music shops (cafe, records, clothes). Speakers sit in the back
@@ -2923,7 +2945,7 @@ async function boot() {
     mark('cars'); }
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   show('waking him up', 0.93); await paint();
-  man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); hero.add(man.root); R = rig(man.bones, man.root, 1);
+  man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); const FIT_H = statureFit(man.root); man.root.scale.setScalar(FIT_H); hero.add(man.root); R = rig(man.bones, man.root, FIT_H);   // he stands the male mean, as the town does
   eater = makeConsumer({ hero, man, R, life, fx: eatFx });
   USER = makeUser({ R, hero, bones: man.bones, man, S3 });
   R.walk(0, 0);
@@ -2935,6 +2957,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
+  get S3() { return S3; },   // tests: what he stands on
   sound: () => audio.report(),
   get plants() { return { ...PLANTS_I.stats, entries: PLANTS_I.entries.size }; },
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },

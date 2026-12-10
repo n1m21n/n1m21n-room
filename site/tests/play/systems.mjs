@@ -8,6 +8,8 @@
 //   bench     the clinic's waiting bench
 //   animals   a grocer's dogs: lying on its walk, solid to him, petted, fed, run off by a knock, guarding their food,
 //             kept at a gate by a household, barking at him at night and answering each other
+//   markets   a founded grocer at the evening rush: a walk-in with the town's shoppers inside (in line and at the
+//             shelves), its room heard as a grocery, its counter's prices at the town's food budget, a week's food bought
 //   node tests/play/systems.mjs [--only=council,debris]   -> build-cache/review/play/systems/*.png + report.json
 import fs from 'node:fs';
 import path from 'node:path';
@@ -196,6 +198,108 @@ run(async () => {
     });
     R.expect(!!night && night.log.some(([i, k]) => i === night.id && k === 'bark'), 'systems', 'at night a dog lying up barks at him', JSON.stringify(night));
     R.expect(!!night && new Set(night.log.filter(([, k]) => k === 'bark').map(([i]) => i)).size > 1, 'systems', `the street answers (${night ? new Set(night.log.map(([i]) => i)).size : 0} dogs barked)`, JSON.stringify(night));
+  }
+  // --- markets: a founded grocer at the evening rush (35 Markets r1)
+  if (want('markets')) {
+    await page.evaluate(() => window.world.setHour(18.5));
+    // the founded grocer with the most homes in walking reach of it: the plan's own flats, nearest grocer each
+    const g = await page.evaluate(() => { const W = window.world, P = W.town.plan, yr = W.sim.year, G = P.lots.filter(L => L.founded && L.use === 'grocer' && L.era <= yr);
+      const n = new Map(); for (const L of P.lots) if (L.flats && L.era <= yr) { let b = null, bd = Infinity; for (const q of G) { const d = Math.hypot(q.x - L.x, q.z - L.z); if (d < bd) { bd = d; b = q; } } if (b) n.set(b, (n.get(b) || 0) + L.flats); }
+      return [...n].sort((a, b) => b[1] - a[1]).slice(0, 5).map(([L, f]) => ({ id: `lot:${Math.round(L.x)},${Math.round(L.z + W.town.dz)}`, x: L.x, z: L.z + W.town.dz, flats: f, of: G.length })); });
+    R.expect(g.length > 0, 'systems', 'a founded grocer in the town', '');
+    // the busiest that has a shopfront wide enough to open (towngen lotShop: a unit over 2.4 m), so a walk-in
+    let site = null, gi = null;
+    for (const c of g) {
+      await go(c.x, c.z);
+      await page.waitForFunction(id => [...window.world.interiors.sites].some(s => s.id === id), { timeout: 25000, polling: 300 }, c.id).catch(() => {});
+      site = await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id); return s && { id: s.id, doors: s.doors }; }, c.id);
+      if (site) { gi = c; break; }
+    }
+    if (g.length) {
+      R.expect(!!site, 'systems', 'the grocer is a walk-in', site ? `${site.id}, ${gi.flats} flats round it, of ${gi.of} grocers` : 'no interiors site in the busiest five');
+      if (site) {
+        const place = (x, z, back) => page.evaluate((id, x, z, back) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
+          const p = new THREE.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
+          const fw = new THREE.Vector3(0, 0, back ? -1 : 1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-fw.x, -fw.z); }, site.id, x, z, back);
+        const [dx, , dz] = site.doors[0];
+        await place(dx, dz + 6, true); await settle(page); await shot('grocer-front');
+        await place(dx, dz + 2, true);
+        await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 60000, polling: 100 }, site.id).catch(() => {});
+        await place(dx, dz - 1.2, true); await page.evaluate(() => window.world.step(30, 1 / 30, false));
+        R.expect(await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id), 'systems', 'the grocer\'s inside built', '');
+        await page.evaluate(() => window.world.step(90, 1 / 30, false));
+        const occ = await page.evaluate(() => { const O = window.world.occupancy, L = O?.live, a = L ? L.agents.filter(a => a.state !== 'out' && !a.ghost) : [];
+          const k = a.filter(a => a.role === 'visitor' && a.use >= 0).map(a => L.uses[a.use]?.kind);
+          return { building: O?.building ?? null, staff: a.filter(a => a.role !== 'visitor').length, visitors: a.filter(a => a.role === 'visitor').length, buying: k.filter(x => x === 'buy').length, browsing: k.filter(x => x === 'browse').length, waiting: a.filter(a => a.then === 'wait' || a.state === 'wait').length, drawn: O?.walkers?.group?.children.length ?? 0 }; });
+        if (process.argv.includes('--verbose')) console.log('grocer occ', JSON.stringify(occ));
+        R.expect(occ.building === 'grocer' && occ.visitors > 0, 'systems', 'shoppers inside the grocer at the evening rush', JSON.stringify(occ));
+        R.expect(occ.staff === 0, 'systems', 'no second keeper drawn over the town\'s own', JSON.stringify(occ));
+        const rs = await page.evaluate(() => window.__roomsense?.tick(0.1));
+        R.expect(rs?.room?.kind === 'grocery', 'systems', 'the room is heard as a grocery (its bed and murmur)', JSON.stringify(rs ?? 'no __roomsense'));
+        const beds = await page.evaluate(() => fetch('/media/amb/places.json').then(r => r.json()).then(p => p.beds.space_grocery?.[0]?.pool || null));
+        R.expect(!!beds?.length, 'systems', 'a grocery bed to play', JSON.stringify(beds));
+        R.expect((rs?.tone?.lastN ?? 0) > 0, 'systems', 'the murmur counts the shoppers in', JSON.stringify(rs?.tone));
+        const look = await page.evaluate(id => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE, [x, , z] = s.doors[0];
+          const e = new T.Vector3(x, 2.3, z - 0.6).applyMatrix4(s.anchor.matrixWorld), a = new T.Vector3(x, 0.8, z - 5).applyMatrix4(s.anchor.matrixWorld); return { eye: [e.x, e.y, e.z], aim: [a.x, a.y, a.z] }; }, site.id);
+        await shot('grocer-inside-plan', look);   // the old overhead record view
+        await page.evaluate(() => window.world.step(45, 1 / 30, true));
+        await shot('grocer-inside');              // what he sees: the game's own lens
+        // stand him mid-room (the door has a step up off the sloped street), then let the lens settle
+        await page.evaluate(() => { const W = window.world, r = window.__roomsense?.room; if (!r) return; W.teleport((r.min.x + r.max.x) / 2, (r.min.z + r.max.z) / 2, W.H.yaw); W.step(60, 1 / 30, true); });
+        await shot('grocer-mid');
+        // scale (owner 2026-12-10: people, the keeper, shelves and roof out of proportion): every height as the game draws it
+        const dims = await page.evaluate(id => { const W = window.world, T = W.THREE, s = [...W.interiors.sites].find(s => s.id === id), f = s.anchor.getWorldPosition(new T.Vector3()).y;
+          const h = o => { const b = new T.Box3().setFromObject(o); return b.isEmpty() ? null : [+(b.min.y - f).toFixed(2), +(b.max.y - f).toFixed(2)]; };
+          const wk = []; W.scene.traverse(o => { if (o.name === 'occupancy:walkers') for (const c of o.children) wk.push(h(c)); });
+          const inside = []; W.scene.traverse(o => { if (o.userData?.shop === 'grocery') inside.push(h(o)); });
+          return { hero: h(W.hero), shoppers: wk.slice(0, 8), interior: inside, camDist: +W.camera.position.distanceTo(W.H.pos).toFixed(2), camY: +(W.camera.position.y - f).toFixed(2), fov: +W.camera.fov.toFixed(1), room: window.__roomsense?.room?.kind ?? null, heroY: +(W.H.pos.y - f).toFixed(3), under: (() => { const d = W.S3?.down?.(W.H.pos.x, W.H.pos.z, W.H.pos.y + 0.4, W.H.pos.y - 1); return d && { y: +(d.y - f).toFixed(3), flags: d.flags }; })(), probes: [-0.3, 0, 0.3].flatMap(ox => [-0.3, 0, 0.3].map(oz => { const d = W.S3?.down?.(W.H.pos.x + ox, W.H.pos.z + oz, W.H.pos.y + 0.6, W.H.pos.y - 1); return d ? +(d.y - f).toFixed(2) : null; })), onGround: W.H.onGround, inside: !!W.inside, heroGroupY: +(W.hero.position.y - f).toFixed(3), heroScale: +(W.hero.children.find(c => c.isBone || c.type === 'Group' || c.isObject3D)?.scale.x ?? 1).toFixed(3) }; }, site.id);
+        console.log('grocer scale', JSON.stringify(dims));
+        R.expect(dims.camY < 2.1 && dims.camY > 1.2, 'systems', 'inside the shop the lens sits at his eye line, not over the heads', JSON.stringify(dims));
+        // the counter: stand at it, open it, read its prices and buy a week's food
+        // a grocer's counter has its line (queue.js): E joins it. Stand at the counter and open its till as the game does at the head of the line
+        const till = await page.evaluate(id => { const W = window.world, p = W.uw.points.find(p => p.till === 'grocer' && p.lot === id); if (!p) return null;
+          W.place(p.pos.x, p.pos.y + 0.05, p.pos.z, p.yaw); W.uw.openCounter(p); return { at: [+p.pos.x.toFixed(1), +p.pos.z.toFixed(1)], lot: p.lot }; }, site.id);
+        const card = await page.evaluate(() => window.world.uw.card?.items.map(g => [g.label, g.price]) ?? null);
+        const greet = await page.evaluate(() => { const c = window.world.uw.card; return c ? { name: c.name, line: c.line } : null; });
+        if (process.argv.includes('--verbose')) console.log('grocer greet', JSON.stringify(greet));
+        R.expect(/kg on the shelves/.test(greet?.name || ''), 'systems', 'the grocer\'s shelf is the town\'s stock (kilos on the shelves)', JSON.stringify(greet));
+        if (process.argv.includes('--verbose')) console.log('grocer till', JSON.stringify(till), JSON.stringify(card));
+        R.expect(!!card?.length, 'systems', 'the grocer\'s counter opens', JSON.stringify({ till, card }));
+        if (card?.length) {
+          const num = t => +String(t || '').replace(/[^0-9.]/g, '');
+          const wk = card.find(([l]) => /week/.test(l || '')), rice = card.find(([l]) => /rice/.test(l || ''));
+          R.expect(!!wk && num(wk[1]) >= 15 && num(wk[1]) <= 200, 'systems', 'a week\'s food costs about a week of the town\'s food budget (64 tha at par)', JSON.stringify(wk));
+          R.expect(!!rice && num(rice[1]) >= 1 && num(rice[1]) < num(wk?.[1]), 'systems', 'rice is priced under a week\'s food', JSON.stringify(rice));
+          await shot('grocer-counter');
+          const k = card.findIndex(([l]) => /week/.test(l || ''));
+          const sale = await page.evaluate(k => { const W = window.world; W.setHour(9.5); W.step(1, 1 / 30, false); W.H.money = Math.max(W.H.money || 0, 500); const r = W.uw.buy(k); return r && { ok: r.ok, say: r.say }; }, k);
+          R.expect(!!sale?.ok && /mine/.test(sale.say || ''), 'systems', 'bought a week\'s food; the keeper says what of it is theirs', JSON.stringify(sale));
+        }
+      }
+    }
+  }
+  // --- nature (35 nature r1): a storm day blows the street's bins over downwind; a ward's grounds grow as green as it runs
+  if (want('nature')) {
+    const st = await page.evaluate(async () => { const W = window.world, G = await import('/src/open/agents/green.js'), T = W.sim, tip = G.tipGust();
+      let d = -1; for (let k = 0; k < 365; k++) if (G.gustOn(T, k) >= tip) { d = k; break; }
+      const gr = G.greenest(T); return { day: d, gust: d >= 0 ? +G.gustOn(T, d).toFixed(1) : 0, tip: +tip.toFixed(1), best: gr?.best, worst: gr?.worst }; });
+    if (process.argv.includes('--verbose')) console.log('nature', JSON.stringify(st));
+    R.expect(st.day >= 0, 'systems', 'a storm in the year that outweighs a bin', JSON.stringify(st));
+    if (st.day >= 0) {
+      await page.evaluate(d => window.world.setDay(d), st.day);
+      await go(26, -924);                                         // a fresh chunk loads on the storm day
+      const down = await page.evaluate(() => { const K = window.world.knock; return K.live.filter(b => b.type === 'bin' && !/^(down|mine):/.test(b.id)).map(b => ({ x: b.obj.position.x, z: b.obj.position.z, ang: +b.ang.toFixed(2) })); });
+      if (process.argv.includes('--verbose')) console.log('blown', down.length, JSON.stringify(down.slice(0, 3)));
+      R.expect(down.length > 0 && down.every(b => b.ang > 1), 'systems', 'the storm has blown the street\'s bins over', JSON.stringify(down.slice(0, 4)));
+      if (down.length) { const b = down[0]; await shot('nature-storm-bin', await camAt(b.x, b.z, 0.6, 3.2, 1.8, 0.2)); }
+    }
+    for (const [tag, w] of [['green', st.best], ['bare', st.worst]]) {
+      if (!w) continue;
+      const L = await page.evaluate(ward => { const W = window.world, L = W.town.plan.lots.find(L => L.ward === ward && L.open); return L && { x: L.x, z: L.z + W.town.dz, use: L.use, a: L.a }; }, w.ward);
+      if (!L) continue;
+      await go(L.x, L.z + 12, Math.PI);
+      await shot(`nature-ground-${tag}`, { eye: [L.x, (await floor(L.x, L.z + 14)) + 9, L.z + 14], aim: [L.x, await floor(L.x, L.z), L.z] });
+    }
   }
   fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));
   return done();

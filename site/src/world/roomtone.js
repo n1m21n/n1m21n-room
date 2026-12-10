@@ -30,6 +30,7 @@ export const KINDS = {
   cell: T('room_cell', 0.55, 0.95, 0.2), courtroom: T('room_fans', 0.45, 0.92, 0.6), chamber: T('room_office', 0.45, 0.95, 0.2),
   vault: T('room_hush', 0.45, 0.99, 0.05), guard_room: T('room_office', 0.45, 0.85, 0.4),
   // P5 trade (shop: shops.js has its own beds)
+  grocery: T(['grocery_a', 'grocery_b'], 0.5, 0.85, 0.8),            // 35 Markets r1: a founded grocer's one room (towngen lotShopFrame)
   stall: null, shed: T('room_shed', 0.5, 0.5, 1), cold_room: T('room_machine', 0.4, 0.97, 0.1), auction: T('room_shed', 0.45, 0.4, 1),
   hotel_lobby: T('room_fans', 0.4, 0.85, 0.6), guest_room: T(['fan_a', 'fan_b'], 0.45, 0.9, 0.2), restaurant: T(['cafe_a', 'cafe_b'], 0.4, 0.8, 0.6),
   // P6 faith and rites (no bells or chant here: those are the building's events, S4)
@@ -52,6 +53,8 @@ const ALIAS = { opd: 'counter_hall', counter: 'counter_hall', officer_cabin: 'ca
   book_stacks: 'stacks', sample_lab: 'lab', auction_floor: 'auction', consult_room: 'consult', operating_theatre: 'theatre', mess_hall: 'mess', big_kitchen: 'kitchen', lockup: 'cell',
   judge_chamber: 'chamber', armoury: 'vault', gatehouse: 'guard_room', garage_bay: 'garage', projection_room: 'projection', changing_room: 'changing',
   hall: 'corridor', wash: 'ablution', music_room: 'classroom', dance_room: 'classroom', exchange: 'machine_hall' };
+// the kinds a shop's room may be, for its acoustics (rooms.js solveBox: the shop's room, not a home's)
+export const SHOP_KINDS = new Set(['shop', 'grocery']);
 export const kindOf = k => (k && (KINDS[k] !== undefined ? k : ALIAS[k])) || null;
 // the town hall's rooms, which name a space and no kind (src/world/kits/townhall.js)
 export const SPACE_KIND = { hall_house: 'auditorium', hall_stage: 'stage', hall_foyer: 'foyer', school_practice: 'music_room', school_dance: 'dance_room',
@@ -150,11 +153,12 @@ export function makeRoomTone(audio) {
     setCrowdSource(fn) { countFn = fn; },
     // per frame: dt, the room he is in ({ kind, space } or null), its people count if the caller knows it
     tick(dt, room) {
-      if (!ready()) return;
       const kind = room ? roomKind(room) : null, K = kind && KINDS[kind];
       const n = Math.max(0, Math.round(room?.count ?? (countFn ? countFn(room) || 0 : 0)));
       const full = K ? K.murmur * 0.5 * (n > 3 ? 1 - Math.exp(-n / 12) : 0) : 0;
-      murmur(full); state.kind = kind; state.n = n; state.level = full; lastN = n;
+      state.kind = kind; state.n = n; state.level = full; lastN = n;   // what the room would play, heard or not (a muted tab, a test)
+      if (!ready()) return;
+      murmur(full);
       // a few people: a cough of cloth, a page, a step, every few seconds (more people, more often; then the murmur covers it)
       if (K && n > 0 && (sparseT -= dt) < 0) {
         sparseT = rnd(3, 9) / Math.min(n, 6);

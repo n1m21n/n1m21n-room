@@ -224,6 +224,20 @@ export function lotShopFit(b, sh) {
   return { W, D, cx, cz, keeper: { x: cx + P.keeper.x, z: cz + P.keeper.z, ry: P.keeper.ry }, talk: { x: cx + P.talk.x, z: cz + P.talk.z },
     counter: { x: cx + P.counter.x, z: cz + P.counter.z, w: P.counter.w, d: P.counter.d } };
 }
+// the shop's one room, its shopfront doorway onto the street, and where a shopper stands: the counter, then a browse
+// spot a metre off the back wall and the wall across from the counter, one per shelf bay [S: SHELF is the bay pitch]
+const SHELF = 1.2;
+export function lotShopFrame(b, sh, F = lotShopFit(b, sh)) {
+  const d = lotShopDoor(b, sh), P = planFit(sh.plan, F.W, F.D), x0 = sh.x0, x1 = sh.x1, z0 = b.z0, z1 = b.z1 + EDGE;
+  const rooms = [{ space: 'shop', kind: sh.plan.kind, box: [x0, 0, z0, x1, b.FH, z1] }];
+  const portals = [{ a: 'street', b: 'shop', at: [d.x, 1.2, d.z], w: d.w }];
+  const occUses = [{ kind: 'buy', x: F.talk.x, y: 0, z: F.talk.z, face: Math.atan2(F.keeper.x - F.talk.x, F.keeper.z - F.talk.z) }];
+  const bz = z0 + 0.3 + 1.0, n = Math.max(1, Math.floor((F.W - 1.6) / SHELF));            // the back wall's bays
+  for (let i = 0; i < n; i++) occUses.push({ kind: 'browse', x: F.cx - (n - 1) * SHELF / 2 + i * SHELF, y: 0, z: bz, face: Math.PI });
+  const wx = F.cx - P.side * (F.W / 2 - 1.0), m = Math.max(0, Math.floor((F.talk.z - bz - 0.6) / SHELF));   // the wall across from the counter
+  for (let i = 1; i <= m; i++) occUses.push({ kind: 'browse', x: wx, y: 0, z: bz + i * SHELF, face: -P.side * Math.PI / 2 });
+  return { rooms, portals, occUses };
+}
 export function* lotShopInsideSteps(b, sh, lot = null) {
   const F = lotShopFit(b, sh), g = new THREE.Group(), fg = buildFit(sh.plan, F.W, F.D, b.FH, { cut: false });
   fg.position.set(F.cx, 0, F.cz); g.add(fg); yield 'shopfit';
@@ -231,6 +245,10 @@ export function* lotShopInsideSteps(b, sh, lot = null) {
   Object.assign(ib.userData, { shop: sh.plan.kind, name: sh.plan.name, keeper: F.keeper, talk: F.talk });
   // step 15: at a grocer's counter he buys from the shelf the keeper stocked that morning (till.js FEES.grocer, together.js shelfOn)
   if (sh.plan.kind === 'grocery' && lot) { ib.userData.use = [{ kind: 'buy', x: F.talk.x, y: 0, z: F.talk.z, face: Math.atan2(F.keeper.x - F.talk.x, F.keeper.z - F.talk.z), till: 'grocer', lot, name: sh.plan.name, label: 'buy at the counter' }]; registerUse(ib); }
+  // 35 Markets r1: the shop is a room the occupancy runtime opens (occupancy_mount.js scan: facility + rooms) and the room
+  // sense hears (roomtone KINDS.grocery: its bed and murmur). The town's shoppers come in at the shopfront door, line up
+  // at the counter (the one 'buy') and look along the shelves while they wait (lotShopFrame)
+  if (sh.plan.kind === 'grocery' && lot) Object.assign(ib.userData, { facility: 'grocer', ...lotShopFrame(b, sh, F) });
   return ib;
 }
 const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
@@ -238,7 +256,13 @@ const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6',
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
 // standingNow() (step 14b): the town's own vehicles, [{ v: { mode, model }, w }] (social/travel.js fleetOf); a kerb or lot holds only those. Unset (tests of the bare plan): the old dice
-export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null }) {
+// [S: a shape] the planting a ground keeps at no green at all: its edge trees and a few hardy bushes
+const BARE = 0.2;
+// greenNow(ward) (35 nature r1): how green the ward runs this year, 0..1 (agents/green.js greenOf: rain, the council's
+// verges, the park keeper, pots, compost, children's feet, dogs). A ground grows that share of its planting. Unset: full
+// cardsNow(lotId) (35 Markets r2): the price cards a founded grocer chalks in its produce heaps, its own prices (market.js
+// grocerBase x localLevel x the town's price level). Unset: no cards (never dice prices)
+export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null, greenNow = () => null, cardsNow = () => null }) {
   const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }); P.booths = BOOTHS[world >>> 0] || [];
   const dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
@@ -558,6 +582,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
           if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
+          if (L.shop?.plan.kind === 'grocery') L.shop.plan.cards = cardsNow(`lot:${Math.round(L.x)},${Math.round(L.z + dz)}`);   // 35 Markets r2
           const home = !L.shop && !L.group && !L.founded && streetDoors(b).length > 0;   // step 15: a home's rooms stream in behind its door
           const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
@@ -703,7 +728,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           const n = Math.max(1, Math.floor(Math.hypot(u1 - u0, v1 - v0) / 7));
           for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
-        for (let k = Math.round(L.w * L.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 1, a - 1), pr.range(-b + 1, b - 1))); }
+        const g = greenNow(L.ward), kept = g == null ? 1 : BARE + (1 - BARE) * g;   // 35 nature r1: a ward kept green grows its ground thick, a trodden dry one thin
+        for (let k = Math.round(L.w * L.d / 60 * share * kept); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 1, a - 1), pr.range(-b + 1, b - 1))); }
         // step 16: the ground's notice board on two posts, where the ward's shops pin whether they open (together.js: who
         // comes to the ground reads it); its own object so reading it is a use point
         if (L.use === 'ward park') { const s = { w: 1.2, d: 0.04, h: 0.8 }, nb = new THREE.Group(), br = FURN.notice_board.make(rng(childSeed(world, `board${Math.round(L.x)},${Math.round(L.z)}`)), s, {});

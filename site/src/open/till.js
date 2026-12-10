@@ -14,6 +14,7 @@ import { rng, childSeed, hash32 } from '../world/seed.js';
 import { DOCS } from './items.js';
 import { swing } from '../settings.js';
 import { PAPER } from './agents/paper.js';
+import { grocerBase, keeperCut } from './agents/market.js';
 
 const G = (id, label, price, o = {}) => ({ id, label, price, gives: o.gives || [], takes: o.takes || [], needs: o.needs || [], why: o.why || 'fees', kg: o.kg || 0 });
 // base prices: a stamp is the cheapest paper; a train ticket about a café meal; a certificate a morning's wage
@@ -69,11 +70,13 @@ Object.assign(FEES, {
 });
 FEES['town hall'] = FEES['municipal council'];
 // step 15: a grocer the agents founded sells food by weight, from the shelf its keeper stocked that morning (together.js
-// shelfOn): what is sold comes off that shelf, and when it is bare there is none. Base prices ~1 coin a kg of staples
-// (a café meal is 4-7, shopgoods.js), dearer for the fresh
+// shelfOn): what is sold comes off that shelf, and when it is bare there is none. 35 Markets r1: the prices come from the
+// town's food money (agents/market.js: a week's food is FOOD / 52, staples their sourced retail rupees in tha); the till
+// scales them by what this grocer's own homes spend (market.js localLevel, makeTill local)
 const KG = (id, label, kg, price) => G(id, label, price, { kg, gives: ['groceries'], why: 'sales' });
-FEES.grocer = [KG('rice', 'a kilo of rice', 1, 1), KG('flour', 'a kilo of flour', 1, 1), KG('dal', 'half a kilo of lentils', 0.5, 1),
-  KG('veg', 'a kilo of vegetables', 1, 2), KG('week', "a week's food for one", 5, 6)];
+// read when first asked: till.js and market.js import each other (through purse.js), so the list is made on first use
+let grocerList = null;
+Object.defineProperty(FEES, 'grocer', { enumerable: true, get: () => (grocerList ??= grocerBase(1).map(g => KG(g.id, g.label, g.kg, g.price))) });
 // odd jobs: a negative price is a wage; the town (T.pool, or the payee) pays him an hour's casual rate
 const JOB = (id, label, wage) => G(id, label, -wage, { why: 'wages' });
 // 35 media r1 (Interaction): the morning paper over the post office counter, at the paper's own price (paper.js PAPER)
@@ -104,10 +107,10 @@ export function priceLevel(T) {
 const lab = id => DOCS[id]?.label || id;
 // T: the town (social/town.js), pay: its pay(); facility: { id, type, name?, since? }; payee: a business, else T.pool
 // stock: { get() -> kg on the shelf or null (not stocked), take(kg) } for goods sold by weight
-export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null }) {
+export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null, local = null }) {
   const s0 = seed ^ hash32(String(facility.id ?? facility.type));
   let lv = null, list = [];
-  const fresh = () => { const l = priceLevel(T); if (l !== lv) { lv = l; list = priceList(facility.type, s0, l); } return list; };
+  const fresh = () => { const l = priceLevel(T) * (local ? local() : 1); if (l !== lv) { lv = l; list = priceList(facility.type, s0, l); } return list; };
   const to = payee || T?.pool || 'ext:town';
   const money = n => `${n} ${n === 1 ? currency.one : currency.many}`;
   const till = {
@@ -131,7 +134,9 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       const gave = [...g.gives]; if (g.price > 0) { satchel.add('receipt', 1); gave.push('receipt'); }
       const said = g.gives.length ? `Here's your ${g.gives.map(lab).join(' and ')}` : g.takes.length ? `I'll take the ${g.takes.map(lab).join(' and ')}` : 'There you are';
       if (g.price < 0) return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, say: `Good work. Here's ${money(-g.price)}.` };
-      return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, say: g.price ? `${said}. That's ${money(g.price)}.` : `${said}.` };
+      // 35 Markets r1 (Meaning): at a grocer, the keeper's share of what he paid (the rest bought the stock)
+      const cut = facility.type === 'grocer' && g.price > 0 ? Math.round(keeperCut(g.price)) : 0;
+      return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, cut, say: g.price ? `${said}. That's ${money(g.price)}.${cut ? ` ${money(cut)} of it is mine; the rest paid for the stock.` : ''}` : `${said}.` };
     },
     // for ui.shop(): the counter in the shop card's words
     card(line = '', clerk = { name: 'the clerk', given: 'clerk' }) {

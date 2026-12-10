@@ -4,7 +4,7 @@
 //   by roomFor), else the street outside by its kind, else open ground.
 import * as THREE from 'three';
 import { roomFor, SPACE } from '../world/spaces.js';
-import { kindOf } from '../world/roomtone.js';
+import { kindOf, SHOP_KINDS } from '../world/roomtone.js';
 
 // every declared room under root, as world boxes (root must already sit where it stays; turns are 0 / 180 degrees or
 // the box is taken around its turned corners)
@@ -25,7 +25,7 @@ export function roomsOf(root) {
 
 function solveBox(r, sp) {
   if (!r) return null;
-  const w = r.max.x - r.min.x, d = r.max.z - r.min.z, h = Math.min(8, r.max.y - r.min.y), kind = r.kind === 'shop' ? 'shop' : r.kind || 'home';
+  const w = r.max.x - r.min.x, d = r.max.z - r.min.z, h = Math.min(8, r.max.y - r.min.y), kind = SHOP_KINDS.has(r.kind) ? 'shop' : r.kind || 'home';
   return { space: sp, key: `room:${kind}:${w.toFixed(1)}x${d.toFixed(1)}x${h.toFixed(1)}`, room: roomFor(kind, w, d, h) };
 }
 const OPEN = new Set(['country', 'jungle', 'beach', 'sea']);   // open ground; 'city' and 'town' have streets

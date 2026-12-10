@@ -219,3 +219,13 @@ export function faceField(B, Q = null, mw = 82) {   // mw: painted mouth half wi
 }
 // head-shape nudges from the face measures, added to the creator's head preset
 export const headFromBody = B => ({ width: B.z.bizygomatic * 0.025 + Math.max(0, B.fat) * 0.02, jaw: B.z.bigonial * 0.06, cheek: Math.max(0, B.fat) * 0.06 });
+
+// relative scale (owner 2026-12-10: people out of proportion with shelves and ceilings): the mesh is modelled at some
+// height of its own (glTF names the bone 'head', its mesh 'head_1') (the crown of its head mesh, hair left out as stature leaves it out); a person of ratio 1 must stand
+// ANSUR's male mean, so every body is drawn at fit x its ratio. Measured from the loaded mesh, once per base
+const FIT = new WeakMap();
+export function statureFit(base) {
+  if (FIT.has(base)) return FIT.get(base);
+  let top = 0; base.traverse(o => { if (o.isMesh && /^head(_\d+)?$/.test(o.name)) { o.geometry.computeBoundingBox(); top = Math.max(top, o.geometry.boundingBox.max.y); } });
+  const f = top > 0 ? ANSUR.stature[0] / 100 / top : 1; FIT.set(base, f); return f;
+}

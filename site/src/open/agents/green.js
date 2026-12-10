@@ -12,6 +12,7 @@
 //   media       the paper names the greenest street by its sign (world/streetsigns.js)
 //   greenOf(T, ward)   -> 0..1 this year (cached per year)
 //   greenest(T)        -> { best: { ward, g, street }, worst: { ward, g } } for the paper
+//   gustOn(T, day)     -> the day's strongest gust (m/s), 0 on no storm
 //   binsDown(T, day)   -> how many of the town's street bins a storm blew over that day (0 on a calm one)
 import { rainOn } from '../../world/sky.js';
 import { YEAR } from '../../world/events.js';
@@ -76,10 +77,13 @@ export function greenest(T) {
 // the gust that tips a bin: drag on its side face (2r wide, h tall) acting at half height, against its weight about
 // the far rim: 0.5 rho v^2 cd (2 r h) (h / 2) = m g r
 export const tipGust = (b = KNOCK.bin) => Math.sqrt(2 * b.m * 9.81 * b.r / (WIND.rho * WIND.cd * 2 * b.r * b.h * b.h / 2));
+// the day's strongest gust (m/s), 0 on a day that is no storm: the paper's count and the street's bins both read it
+export function gustOn(T, day) {
+  const r = rainOn(T.seed, T.year, ((day % YEAR) + YEAR) % YEAR); if (r < WIND.storm) return 0;
+  return WIND.gust[0] + (WIND.gust[1] - WIND.gust[0]) * (r - WIND.storm) / (1 - WIND.storm);
+}
 export function binsDown(T, day) {
   const plan = T._plan?.plan; if (!plan) return 0;
-  const r = rainOn(T.seed, T.year, ((day % YEAR) + YEAR) % YEAR); if (r < WIND.storm) return 0;
-  const gust = WIND.gust[0] + (WIND.gust[1] - WIND.gust[0]) * (r - WIND.storm) / (1 - WIND.storm);
-  if (gust < tipGust()) return 0;
+  if (gustOn(T, day) < tipGust()) return 0;
   return plan.lots.filter(L => L.era <= T.year && L.founded && L.use === 'waste collection point').length;
 }

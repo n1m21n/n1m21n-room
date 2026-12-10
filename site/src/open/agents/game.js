@@ -8,7 +8,7 @@ import { HOUSEHOLDS } from '../../world/households.js';
 import { onPlan, isPlan } from './reach.js';
 import { keptBy, shutOn } from './together.js';
 export { keptBy };
-import { insideAt } from './visits.js';
+import { insideAt, crowdAt } from './visits.js';
 import { counterAt, clerksOf } from './council.js';
 import { whereAt } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
@@ -32,7 +32,9 @@ export function householdsAt(T, lotKey) {
 export const agentsIn = T => (f, t) => {
   if (isPlan(T) && f.type === 'municipal council') return counterAt(T, Math.floor(t / 1440), (t % 1440) / 60);   // 35 physical: the homes that come to pay
   if (!isPlan(T) || !f.src) return 0;
-  const day = Math.floor(t / 1440), hour = (t % 1440) / 60, came = insideAt(T, f.src, day, hour).length;
+  const day = Math.floor(t / 1440), hour = (t % 1440) / 60;
+  if (f.type === 'grocer') { const c = crowdAt(T, f.src, day, hour); return c.sample.length + c.more; }   // 35 Markets r1: its statistical homes shop too
+  const came = insideAt(T, f.src, day, hour).length;
   if (f.type !== 'home') return came;
   // step 16: a home holds the household members whose own day has them in and awake now (any act at home but sleep:
   // getting ready, the paper, resting after a knock; 35 A), and the ties calling on them
@@ -43,6 +45,7 @@ export const agentsIn = T => (f, t) => {
 // 35 physical (politics): the council office's staff inside are its clerks (council.js clerksOf) whose day has them at
 // work there now, each by name (occupancy staffOf: makeLive walks them in at the door and out again)
 export const staffAt = T => (f, t) => {
+  if (isPlan(T) && f.type === 'grocer') return [];                    // 35 Markets r1: main.js stands the keeper of the town's own day at the counter
   if (!isPlan(T) || f.type !== 'municipal council') return null;
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60, out = [];
   for (const [id, c] of clerksOf(T)) { if (Math.hypot(c.at.x - f.x, c.at.z - f.z) > 30) continue; const p = T.people[id]; const s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: c.role }); }

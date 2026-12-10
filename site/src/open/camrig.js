@@ -21,7 +21,9 @@
 //   rig.cut(cam)   the next frame snaps (teleports)
 export const CAM = {
   street: { dist: 4.3, pitch: 0.14, side: 0.42, fov: 55 },
-  interior: { dist: 2.8, pitch: 0.2, side: 0.34, fov: 60 },
+  // inside the lens stays at his eye line (owner 2026-12-10: a lens over the heads looked down on everyone, shrank them
+  // against the shelves and blew his head up): a near-level look, and pulled in it rises at most `top` over his eyes
+  interior: { dist: 2.8, pitch: 0.07, side: 0.34, fov: 60, top: 0.15 },
   vehicle: { dist: 0, pitch: 0.24, side: 0, fov: 58 },    // dist: the vehicle's own (live.camDist)
   sprint: { dist: 0.6, fov: 5 },
   R: 0.22,          // lens radius for the cast (near plane 0.1 at fov 60 is a 0.12 x 0.21 box; this covers it)
@@ -142,8 +144,11 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
       let lift = Math.min(CAM.LIFT * lack, CAM.LIFT_MAX); o.set(0, 1, 0);
       const hUp = S3.ray(camera.position, o, lift + CAM.R); if (hUp) lift = Math.min(lift, hUp.t - CAM.R);
       if (room) lift = Math.min(lift, room.y1 - camera.position.y);
+      if (P.top != null) lift = Math.min(lift, piv.y + P.top - camera.position.y);   // indoors: never over the heads
       lift = Math.max(0, lift); camera.position.y += lift; aimUp = lift * 0.6;
     }
+    // indoors the whole lens (its pitch, the pull-in lift) stays in his eye band: never over the shelf tops and the heads
+    if (P.top != null && camera.position.y > piv.y + P.top) { aimUp = Math.max(0, aimUp - (camera.position.y - piv.y - P.top)); camera.position.y = piv.y + P.top; }
     // the ground (outside it is the terrain, not boxes) and the sea
     if (ctx !== 'interior') { const gy = ground(camera.position.x, camera.position.z); if (camera.position.y < gy + 0.4) camera.position.y = gy + 0.4; }
     if (camera.position.y < seaY + 0.3) camera.position.y = seaY + 0.3;

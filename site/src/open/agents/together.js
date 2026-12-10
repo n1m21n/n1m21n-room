@@ -475,6 +475,10 @@ export function keptBy(T) {
 }
 // step 15: kg of food on a shop's shelf the morning it opened that day (its keeper's restock, above), or null when it
 // was shut or is no shop of the plan. lotKey: 'lot:x,z' as towngen.js lotSiteId names a lot
+// a shop the shelf record has shut that day but whose keeper still came in to sell (game.js keeperOf reads the people's
+// own day, the shelf the restock sim's): what is still on it, the stock of the last morning it was filled
+export const shelfLeft = (T, lotKey, day) => { const a = townRest(T).shelves?.get(lotKey); if (!a) return null; const n = a.length;
+  for (let k = 0; k < n; k++) { const v = a[((((day - k) % n) + n) % n)]; if (v >= 0) return v; } return null; };
 export const shelfOn = (T, lotKey, day) => { const a = townRest(T).shelves?.get(lotKey); if (!a) return null; const v = a[((day % YEAR) + YEAR) % YEAR]; return v < 0 ? null : v; };
 // step 15: a household's larder that evening: { days of food left, kg, holds (days one trip fills), load (kg a trip brings) }
 export const larderOn = (T, hhId, day) => { const L = townRest(T).larders?.get(hhId); if (!L) return null; const d = L.days[((day % YEAR) + YEAR) % YEAR]; return { days: d, kg: d * L.kg, holds: L.K, load: L.load }; };

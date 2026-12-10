@@ -5,7 +5,8 @@
 //   boardLines(T, lot) -> [['en', text]]   cached per lot and year on T._plan.boards
 //   priceBoard(T, lot) -> a board mesh (world/signs.js board), or null off the plan
 import { purse, gap } from '../open/agents/purse.js';
-import { FOOD } from '../social/kit.js';
+import { grocerBase, localLevel } from '../open/agents/market.js';
+import { priceLevel } from '../open/till.js';
 import * as THREE from 'three';
 import { board } from './signs.js';
 import { nearestPlace } from '../open/agents/reach.js';
@@ -32,8 +33,10 @@ function shops(T) {
   return (W.boards = Object.assign(by, { year: T.year }));
 }
 export function boardLines(T, lot) {
-  const r = shops(T).get(lot) || { homes: 0, short: 0 }, day = FOOD / 365;
-  return [['en', `Food, a day: ${day.toFixed(0)}`], ['en', `${r.homes} home${r.homes === 1 ? "" : "s"} shop${r.homes === 1 ? "s" : ""} here`], ['en', `${r.short} short this year`]];
+  const r = shops(T).get(lot) || { homes: 0, short: 0 };
+  // 35 Markets r1: this grocer's own prices (agents/market.js), the till's at the town's price level, before its seeded swing
+  const lv = localLevel(T, `lot:${Math.round(lot.x)},${Math.round(lot.z)}`) * priceLevel(T), P = Object.fromEntries(grocerBase(lv).map(g => [g.id, Math.max(1, Math.round(g.price))]));
+  return [['en', `Rice ${P.rice} · Dal ${P.dal}`], ['en', `A week's food: ${P.week}`], ['en', `${r.homes} home${r.homes === 1 ? "" : "s"} shop${r.homes === 1 ? "s" : ""} here`], ['en', `${r.short} short this year`]];
 }
 // 35 physical (money): the board stands on the pavement as an A-frame: two chalk panels hinged at the top, the same
 // lines on both faces (one to each way along the street), in a timber frame on four legs. Origin on the ground,

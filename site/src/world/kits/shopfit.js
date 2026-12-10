@@ -95,7 +95,7 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
     if (len > 1.2 && xb - xa > 1.0) for (const x of grid(xa + 0.1, xb - 0.1, 1.95, 0.45)) put(x, (za + 0.2 + zEnd) / 2, Math.PI / 2, () => gondola(B, Bf, r, len, Math.min(h, 1.5), { double: true, dep: 0.36, col: L.fix, strip, ends: true }));
     if (produce) {                                                          // the produce island, met first
       const pl = Math.min(1.8, xb - xa - 0.2), px = (xa + xb) / 2, pz = zb - 0.45;
-      put(px, pz, 0, q => { for (const k of produceStand(B, r, pl, 2)) if (r.chance(0.6)) priceCard(q, `${r.int(1, 4)}.${r.pick(['00', '50', '20', '99'])}`, k.x, k.y + 0.12, k.z + 0.12); });
+      put(px, pz, 0, q => { for (const k of produceStand(B, r, pl, 2)) { const c = s.cards?.length && r.chance(0.6) ? s.cards[r.int(0, s.cards.length - 1)] : null; if (c) priceCard(q, c, k.x, k.y + 0.12, k.z + 0.12); } });   // 35 Markets r2: the grocer's own prices
     }
     put(door * (W / 2 - 0.55), D / 2 - 0.75, 0, () => { for (let k = 0; k < 4; k++) B.in(0, 0.01 + k * 0.07, 0, r.range(-0.08, 0.08), () => crate(B, 0.42, 0.3, 0.2, r.pick(['#E8263F', '#2E3BDB', '#2E9E5B']))); });   // stacked baskets
   }

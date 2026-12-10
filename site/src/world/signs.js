@@ -137,12 +137,15 @@ export function signsFor(o) {
   const g = new THREE.Group(); g.name = 'signs'; g.userData.noCollide = true;
   const byName = Object.fromEntries(rooms.map(r => [r.space, r]));
   let doors = 0, exits = 0;
+  // a one-room place (a founded shop): its door is the only way out, plain to see. Exit signs are for buildings of rooms
+  const one = rooms.filter(isIndoor).length < 2;
   for (const q of portals) {
     if (q.w > 3) continue;
     for (const [from, to] of [[q.a, q.b], [q.b, q.a]]) {
       const rf = byName[from], rt = byName[to]; if (!rf || !isIndoor(rf)) continue;     // read from inside a room
       const box = boxAt(rooms, from, q.at); if (!box) continue;
-      const out = !rt || !isIndoor(rt), lines = out ? say(EXIT, scripts.slice(0, 2)) : roomLabel(roomKind(rt), scripts.slice(0, 2));
+      const out = !rt || !isIndoor(rt); if (out && one) continue;
+      const lines = out ? say(EXIT, scripts.slice(0, 2)) : roomLabel(roomKind(rt), scripts.slice(0, 2));
       if (!lines.length) continue;
       const { axis, c, into } = doorWall(box, q.at), m = board(lines, { look: out ? 'exit' : look, w: out ? 0.8 : 1.0, h: out ? 0.24 : 0.28 });
       const top = Math.min(box.box[4] - 0.25, q.at[1] + 1.25);                          // over the door head, under the ceiling
