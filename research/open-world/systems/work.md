@@ -35,11 +35,46 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
 |---|---|---|
 | work → money | pay from the trade's band, pensions for formal | built (town.js) |
 | work → markets | keepers and their family staff the grocer | built (STAFF grocer, keeperOf) |
-| work → buildings | a facility's posts held by people of the trade | open (r1 step 2) |
+| work → buildings | every building's posts (occupancy.js STAFF, 1,097 in town) go to the town's people of the trade (trades.js POSTS: life trade + NCO 2015 code), nearest home first; the sample holds its share (250 named), the rest are the town's unsampled people of the trade (scale 42.7) | built 2026-12-10 (Work r1: work.js postsOf) |
+| work → space | a posted person's workplace is their building (reach.js workplaceOf via T._postOf), so their commute and their day go there | built 2026-12-10 (Work r1) |
+| work → time | a post holder works the building's own days (hours.js: a school shuts Sundays and holidays), not the own-account rest-day choice; 80% of posts at work on a weekday at 11 (was 45%) | built 2026-12-10 (Work r1: day.js postOpen) |
+| work → occupancy | inside a building the roster's places of a role are taken by the named people posted there and at work now (occupancy staffIn mix) | built 2026-12-10 (Work r1) |
+| work → municipal | vacancies: posts whose trade the whole town (sample x scale) cannot fill; today one, the hill shrine's priest (no life trade for it yet) | built 2026-12-10 (Work r1, listed) |
 | work → space | commute: home → workplace on shift; out-of-town work by the station | open (r1 steps 3-4) |
 | work → society | children lean to the parents' trade | built (town.js) |
 | work → bonds | colleagues meet daily: a place where attraction can start | open (Bonds) |
 | work → mind | strain of the hours, the pride or shame of the trade | open |
 
+## Found in r1 (node, seed n1m21n)
+- 821 of the sample's 1,317 at work, 22 trades; 51 building types on the plan, 1,097 posts. The town (56,201) holds
+  every trade many times over the posts (teachers 2,219 for 389 posts): posts are 3% of the town's work, as in a real
+  town where most work is in shops, homes and the street.
+- Doctors: 15 in the sample = 640 in a town of 56k (India about 0.7 per 1,000: ~40). kit.js shares over-make doctors,
+  lawyers and engineers; a calibration for r2 (PLFS 2023-24 occupation shares).
+- The posts that most need people are teachers (389), clerks (268) and childcare workers (138).
+
 ## Pillars
-Not scored yet: scored before r1 build begins.
+| # | pillar | before | after | evidence |
+|---|---|---|---|---|
+| 1 | Dimensions | 1 | 2 | posts counted per building from STAFF; the town's scale (42.7 per sampled person) kept |
+| 2 | Location | 0 | 2 | a teacher works at a school, a TC at the station, nearest their home |
+| 3 | Look | 1 | 1 | the roster's bodies inside; no uniforms, no trade seen on the street |
+| 4 | Interaction | 0 | 1 | none yet: the hero cannot ask for work or see a notice |
+| 5 | Sound | 0 | 0 | none |
+| 6 | Society | 2 | 3 | the two job lists are one; trades from parents (town.js) now lead to a building |
+| 7 | Seeds | 2 | 2 | pure from plan, sample and seed (post shares hashed) |
+| 8 | Time/state | 1 | 2 | the building's days and the year's town |
+| 9 | Life | 1 | 2 | named people at their posts in the school, station, police station at 11 |
+| 10 | Systems | 1 | 2 | money, space, time, occupancy, municipal (above) |
+| 11 | Collision | 2 | 2 | the walkers inside steer round the building's solids (this pass) |
+| 12 | Performance | 2 | 2 | postsOf 2 ms, once a year |
+| 13 | Readability | 0 | 1 | nothing in game says who works where yet |
+| 14 | Meaning | 1 | 2 | a job is a place to go and a day shaped by it |
+| 15 | Edge cases | 1 | 2 | a trade with no one: vacant and listed; posts past the town's supply: vacant, last buildings first |
+| 16 | References | 0 | 2 | NCO 2015 codes per post; the sample's census scale |
+| 17 | UI/UX | 0 | 1 | none yet |
+
+## Result r1 (2026-12-10)
+Average after 1.71: not a pass. Lifts for r2: Look (a uniform or tool per trade), Interaction and UI (the council's
+jobs board: the vacancies; ask a worker what they do), Sound (the station's call, the school bell at the post's
+hours), Readability (a name and trade on hover), calibrate trade shares to PLFS 2023-24.

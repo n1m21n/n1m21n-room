@@ -112,6 +112,7 @@ export function workplaceOf(T, p) {
   if (isPlan(T)) {                                                     // on the plan: a seller keeps the nearest shop; other sites are not on it yet
     if (b && BUSINESSES[b.kind] && !BUSINESSES[b.kind].site) return { home: true };
     if (SELLS.has(p.occ)) { const m = marketOf(T, homeOf(T, p)); return m ? { chunk: m } : null; }
+    const q = T._postOf?.(p); if (q) return { chunk: q.at };          // Work r1: a post at a building of their trade (work.js)
     return null;
   }
   if (b?.site) return { chunk: key(b.site) };

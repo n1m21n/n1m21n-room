@@ -194,12 +194,15 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
   function staffIn(f, t, s = st(f, t)) {
     const R = roster(f.id), hr = (t % DAY) / H, sh = Math.floor(hr / 8), out = [];
     if (!s.open) { if (WATCHED.has(f.type) && R.length) out.push({ ...R[0], role: 'watchman' }); return out; }
-    const own = staffOf?.(f, t); if (own) return own;                // 35 physical: townspeople at their posts (agents/game.js staffAt)
+    const own = staffOf?.(f, t); if (own && !own.mix) return own;    // 35 physical: townspeople at their posts (agents/game.js staffAt)
     for (const p of R) {
       if (p.event && !s.event) continue;
       if (ALWAYS.has(f.type) && p.shift !== sh) continue;
       out.push(p);
     }
+    // Work r1: the town's named people at their post here take the roster's places of their role (the rest are the
+    // town's unsampled people of the trade); one at work today with no roster place of that role on shift still comes
+    if (own?.mix) for (const q of own.mix) { const i = out.findIndex(o => o.role === q.role && !o.named); if (i >= 0) out[i] = { ...q, named: true }; else out.push({ ...q, named: true }); }
     return out;
   }
   // the house's fill for an event, 0..1: doors open -> curtain 0.92 (a full night, seeded), holds, out over 20 min

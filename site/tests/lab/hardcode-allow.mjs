@@ -166,6 +166,7 @@ export const ALLOW = {
   'open/agents/council.js#VISITS': S('a home pays its rate at the council counter in two instalments a year, as much of them as it pays (its paid share); 40% of visits in the weeks before the year end (the property tax rush); 18 min in line and at the window; open 10:00-17:45: a shape'),
   'world/priceboard.js#AFRAME': S('a shop pavement A-frame board: 1 m tall, 0.62 m wide, faces 12 degrees apart, 4 cm timber: a shape'),
   'world/occupancy.js#STEER': S('a walker looks 0.35 m ahead (a stride) and turns by half-radian steps round what fills it; a use point moves at most 1.2 m (one shelf bay) to where a body fits: a shape'),
+  'social/day.js#postOpen': T('a post holder works a day the building is open at any of 9, 11 or 15: three samples of a working day, not a rule'),
   'social/trades.js#POSTS': S('every building post mapped to its life trade and its NCO 2015 unit group (Ministry of Labour 2015), as published'),
   'world/occupancy.js#LINE': S('a line at a counter: first body 1.2 m back, then every 0.7 m, at most 14 standing: a shape (queueing spacing)'),
   'open/agents/council.js#RELIEF': S('a home short on more than half its days has its rate arrears written off at the year\'s last general body meeting, the cost on next year\'s rate: a shape (councils run one-time settlements; the line is ours)'),

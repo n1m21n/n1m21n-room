@@ -10,6 +10,7 @@ import { keptBy, shutOn } from './together.js';
 export { keptBy };
 import { insideAt, crowdAt } from './visits.js';
 import { counterAt, clerksOf } from './council.js';
+import { atPost, postLookup } from './work.js';
 import { whereAt } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
 import { founderOf, KINDS, SELL, SELLS } from './found.js';
@@ -20,6 +21,7 @@ export function gameOnPlan(T, plan, world) {
   for (const [id, i] of Object.entries(F.lots)) { const L = plan.lots[i]; if (L) H.set(+id, { id: +id, lot: L }); }
   const wards = plan.wards.map((w, i) => ({ ward: w.n, disease: F.wards[i]?.[0] ?? 0, pop: F.wards[i]?.[1] ?? 0 }));
   onPlan(T, { H, services: { wards } }, plan);
+  T._postOf = postLookup(T);                                         // Work r1: reach.js workplaceOf reads each one's post
   return true;
 }
 // step 15: the households living on a lot ('lot:x,z', towngen.js lotSiteId), from the plan the town is on
@@ -46,7 +48,11 @@ export const agentsIn = T => (f, t) => {
 // work there now, each by name (occupancy staffOf: makeLive walks them in at the door and out again)
 export const staffAt = T => (f, t) => {
   if (isPlan(T) && f.type === 'grocer') return [];                    // 35 Markets r1: main.js stands the keeper of the town's own day at the counter
-  if (!isPlan(T) || f.type !== 'municipal council') return null;
+  if (!isPlan(T)) return null;
+  if (f.type !== 'municipal council') {                                // Work r1: a building's named staff are the town's people posted there (work.js)
+    const day = Math.floor(t / 1440), hour = (t % 1440) / 60, named = atPost(T, f, whereAt, day, hour);
+    return named.length ? { mix: named } : null;                         // the posts the sample does not hold stay the roster's
+  }
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60, out = [];
   for (const [id, c] of clerksOf(T)) { if (Math.hypot(c.at.x - f.x, c.at.z - f.z) > 30) continue; const p = T.people[id]; const s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: c.role }); }
   return out;

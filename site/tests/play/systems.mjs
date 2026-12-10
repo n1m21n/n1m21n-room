@@ -51,6 +51,18 @@ run(async () => {
   }
 
   // --- council office: its walk-in site and its notice stand
+  // Work r1: the buildings' posts held by the town's people of the trade; at 11 on a weekday they are at them
+  if (want('work')) {
+    const w = await page.evaluate(async () => { const W = window.world, T = W.agents, { postsOf } = await import('/src/open/agents/work.js'), { whereAt } = await import('/src/social/day.js');
+      const P = postsOf(T), d = (W.day ?? 0) - ((W.day ?? 0) % 7) + 1, out = { posts: P.posts, named: P.named, vacant: P.vacant.map(v => v.fac + '/' + v.role), atWork: 0, atPost: 0, roles: {} };
+      for (let k = 0; k < 7; k++) for (const [id, q] of P.map) { const s = whereAt(T, T.people[id], d + k, 11); if (s?.where === 'work') { out.atWork++; if (s.chunk && Math.hypot(s.chunk.x - q.at.x, s.chunk.z - q.at.z) < 1) out.atPost++; } if (!k) out.roles[q.role + ':' + T.people[id].occ] = (out.roles[q.role + ':' + T.people[id].occ] || 0) + 1; }
+      out.atWork = +(out.atWork / 7).toFixed(1); out.atPost = +(out.atPost / 7).toFixed(1);
+      const f = W.town.plan.facilities.find(f => f.name === 'railway station'); out.station = f && { x: f.x, z: f.z + W.town.dz }; return out; });
+    if (process.argv.includes('--verbose')) console.log('work', JSON.stringify(w).slice(0, 900));
+    R.expect(w.named > 0 && w.atPost >= 0.55 * w.named, 'systems', 'the posts are the town\'s people of the trade, and most days most are at them', `${w.atPost} of ${w.named} named at their building at 11:00 on a week's average; ${w.posts} posts in town`);
+    R.expect(Object.keys(w.roles).every(k => { const [r, o] = k.split(':'); return r && o; }), 'systems', 'every named post is held by a trade', '');
+    if (w.station) { await go(w.station.x, w.station.z); await settle(page); await shot('work-station'); }
+  }
   if (want('council')) {
     const f = await page.evaluate(() => { const W = window.world, f = W.town.plan.facilities.find(f => f.name === 'municipal council'); return f && { x: f.x, z: f.z + W.town.dz }; });
     R.expect(!!f, 'systems', 'council office planned', '');

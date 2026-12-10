@@ -2957,7 +2957,8 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
-  get S3() { return S3; },   // tests: what he stands on
+  get S3() { return S3; },
+  get agents() { return TOWN; },                                   // Work r1: the play check reads the town's posts   // tests: what he stands on
   sound: () => audio.report(),
   get plants() { return { ...PLANTS_I.stats, entries: PLANTS_I.entries.size }; },
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
