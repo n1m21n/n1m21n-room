@@ -57,8 +57,9 @@ function rideOf(R, r, narrow) {
 }
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1, rides = () => null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1, rides = () => null, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
+  let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
@@ -76,7 +77,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
   const MS = stats.ms = {}, acc = (what, t0) => { const t = performance.now(); MS[what] = (MS[what] || 0) + t - t0; return t; };   // D0: each part's time, summed (tests/play/frames.mjs)
-  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, touches: [], thrown: [] };
+  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, greet() { return false; }, touches: [], thrown: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
 
@@ -160,7 +161,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (base && FOOT[R.kind]) {
       const st = { seed: childSeed(world, 'townwalk' + k), L: span, road: R.w, front: R.w / 2 + WALK, kind: 'street', items: [], crossing: null };
       ends(T, st);
-      T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
+      T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), faces: who ? n => who(k, n, nearKeys) : null, mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
       T.st = st; group.add(T.people.group);
     }
     return T;
@@ -330,6 +331,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       for (const [k, T] of live) { const d = want.get(k); if (d == null || d > OFF) { close(T); live.delete(k); } }
       const near = [...want].filter(([k, d]) => d < ON && !live.has(k)).sort((a, b) => a[1] - b[1]);
       const jump = hero0 ? Math.hypot(hero.x - hero0.x, hero.z - hero0.z) : Infinity, jumped = jump > 25 || time < 3; hero0 = { x: hero.x, z: hero.z };   // a teleport (or the start): fill at once
+      nearKeys = [...want].filter(([, d]) => d < ON).sort((a, b) => a[1] - b[1]).slice(0, maxRoads).map(([k]) => k);   // the roads he is among: the town's walkers share them
       for (const [k] of near) { if (live.size >= maxRoads) break; const t0 = performance.now(); live.set(k, open(k, hero.x, hero.z, jumped)); tm('open', t0); }
       for (const T of live.values()) follow(T, hero.x, hero.z);
       // plan 22 R3: a road short of its traffic (cars that turned off, or the far end's) gets one at a seam he can't see,
@@ -571,6 +573,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (band === 'hit' || band === 'crash') for (const o of T.people.people)   // plan 25 C3: everyone near turns to look
       if (o !== n && o.Lp && Math.hypot(o.Lp.x - lx, o.Lp.z - lz) < 15 && o.kind !== 'sell') o.look = { t: 3 + (o.seed % 5) * 0.4, o: { x: lx, z: lz } };
   };
+  // collision -> society: two who know each other and meet stop and have a word instead of a stagger (pedestrians.js
+  // talk: stood, facing the other, for secs). The other's world spot, into this street's plan
+  const greet = (b, ox, oz, secs) => { const T = b.T, f = project(T.R, ox, oz); return T.people.talk(b.n, secs, f.s - T.mid, f.lat); };
   // plan 25 C3: a spot in a street's plan that a body would be inside a world solid at (a parked scooter, a pole, a stall)
   const _pf = { x: 0, z: 0 };
   const lyingIn = T => !solids ? null : (lx, lz) => { const S = solids(); if (!S) return false;
@@ -578,7 +583,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // moved out of something this frame (a car's box): the world move, kept in the street's plan too
   const nudge = (b, dx, dz) => {
     const T = b.T, n = b.n, p = at(T.R, T.mid + n.Lp.x);
-    n.Lp.x += dx * p.tx + dz * p.tz; n.Lp.z += -dx * p.tz + dz * p.tx; n.p.g.position.x += dx; n.p.g.position.z += dz;
+    const lz = -dx * p.tz + dz * p.tx; n.Lp.x += dx * p.tx + dz * p.tz; n.Lp.z += lz; n.p.g.position.x += dx; n.p.g.position.z += dz;
+    if (n.kind === 'walk') n.off = (n.off || 0) + lz;   // collision: a walker parted sideways keeps the step (its lane eases back after)
   };
   const cars = () => [...live.values()].flatMap(T => T.cars.map(c => c.m)).concat(turning.map(t => t.c.m));
   // plan 25 C1: every traffic vehicle near (x, z) as a body: where, which way, how big, how fast, what kind
@@ -758,5 +764,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
+  return { setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }

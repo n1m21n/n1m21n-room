@@ -36,7 +36,8 @@ export function planPeople(st, opts = {}) {
   // on the town's streets the seats are not filled by chance: they hold the townspeople sitting out now (day.js, those
   // who chose to rest), the rest of the roster walks
   if (town) opts.who.filter(w => !STAY.has(w.act)).forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
-  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'alley' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */; for (let i = 0; i < n; i++) out.push(walker(st, childSeed(st.seed, 'p' + i), i, r)); }
+  else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'alley' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */, F = opts.faces?.(n) || [];   // faces: townspeople out on this road now (the rest stay passers-by)
+    for (let i = 0; i < n; i++) out.push(walker(st, F[i]?.seed ?? childSeed(st.seed, 'p' + i), i, r, F[i] || null)); }
   for (const it of st.items) {
     if (it.id === 'stall' && (town || r.chance(0.8))) {                  // in town every stall is a spot; only today's sellers fill it                               // a seller behind, sometimes a shopper in front
       const s = Math.sign(it.z);                                            // the cart's front faces the road

@@ -67,8 +67,8 @@ export function makeAudio() {
   }
   // 35 physics Sound: an impact by its band (contact.js: brush, bump, hit, crash; a fall) and what was struck: louder and
   // lower the harder it is; metal rings, a body adds cloth, wood knocks, glass breaks on a hard hit (IMPACT)
-  function impact({ band = 'bump', mat = 'wall', glass = false } = {}) {
-    const [g, rt] = IMPACT.band[band] || IMPACT.band.bump;
+  function impact({ band = 'bump', mat = 'wall', glass = false, gain = 1 } = {}) {
+    const [g0, rt] = IMPACT.band[band] || IMPACT.band.bump, g = g0 * gain;   // gain: the distance's share (a knock across the street is quieter)
     take('bump', 0.5 * g, rt) || tone({ f: 70 * rt, f2: 40 * rt, gain: 0.15 * g, d: 0.15 / rt });
     if (mat === 'metal') { tone({ f: 520 * rt, f2: 470 * rt, type: 'triangle', gain: 0.05 * g, d: 0.3 + 0.4 * g }); tone({ f: 1310 * rt, type: 'triangle', gain: 0.025 * g, d: 0.25 }); }
     if (mat === 'body') take('cloth', 0.5 * g) || hiss({ f: 900, gain: 0.05 * g, d: 0.12 });

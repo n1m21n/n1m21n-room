@@ -6,7 +6,7 @@
 //   ?occ=0 turns it off (frame-time A/B)
 import * as THREE from 'three';
 import { bodyFree } from './solids3d.js';
-import { makeOccupancy, frameOf, stubStateAt as stubFallback } from '../world/occupancy.js';
+import { makeOccupancy, frameOf, stubStateAt as stubFallback, PART_R } from '../world/occupancy.js';
 import { stateAt as hoursAt, simMinOf } from '../world/hours.js';
 
 // S4's stateAt in S5's terms: S5 counts minutes from day 0 (t % 1440 is the time of day), S4 from 1966 with its own
@@ -70,7 +70,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     if (S.b && (S.b.userData.house?.length || 0) !== S.hn) close();   // S1 hands the seats over when it builds the inside (after we opened): open again with them
     if (!S.b && want) open(want);
     if (S.live) {
-      S.live.step(dt, simMin());
+      v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); S.live.step(dt, simMin(), insideOf(S.b, p) ? v : null);   // him too: the people inside step round him
       S.crowd?.update(S.live.house.sat);
       world.camera.getWorldPosition(eye); S.b.worldToLocal(eye);
       S.walkers.update(S.live.agents, S.live.uses, eye, dt);
@@ -91,6 +91,11 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     counts(t = simMin()) { let staff = 0, visitors = 0, seated = 0; for (const f of occ.facs) { const c = occ.counts(f, t, f.type === 'town hall' ? 570 : 0); staff += c.staff; visitors += c.visitors; seated += c.seated; } return { staff, visitors, seated }; },
     rescan: scan,
     // how many of the drawn bodies stand where a body does not fit (inside a shelf, a counter, a wall): the clip count
+    // collision: pairs of people inside closer than two bodies (occupancy PART_R each, less a slop), on one floor
+    overlaps() { if (!S.live) return null; const a = S.live.agents.filter(a => a.state !== 'out' && !a.ghost); let n = 0;
+      for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (Math.abs(a[i].y - a[j].y) < 1 && Math.hypot(a[i].x - a[j].x, a[i].z - a[j].z) < 2 * PART_R - 0.08) n++;
+      let me = 0; { const p = hero(); if (insideOf(S.b, p)) { v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); for (const q of a) if (Math.abs(q.y - v.y) < 1 && Math.hypot(q.x - v.x, q.z - v.z) < 2 * PART_R - 0.08) me++; } }   // and anyone in him
+      return { n: n + me, of: a.length, me }; },
     clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; for (const a of S.live.agents) if (a.state !== 'out' && !a.ghost) { of++; if (!S.free(a.x, a.y, a.z)) n++; } return { n, of }; },
   };
   return world.occupancy;

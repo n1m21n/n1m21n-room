@@ -544,9 +544,12 @@ export function makeMindLOD({
     };
   }
 
+  // a face met in the town's own day (the encounters above): how well i knows j now, its weight faded by time, on the
+  // town graph's scale (graph.js TIE: 1 is a household) so a street brush can weigh it the same way
+  function tieWith(i, j) { const t = liteMap.get(i)?.ties?.get(j); return t ? Math.min(1, decayedTieWeight(t, simMin)) : 0; }   // on its own clock
   return {
     count: N,
-    getState,
+    getState, tieWith,
     tier,
     x,
     z,

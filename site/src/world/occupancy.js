@@ -11,6 +11,7 @@
 //     prefix of a fixed seat order, drawn as a few merged meshes (occupancy_view.js); some of the audience walk in first
 // simMin: minutes since day 0, 00:00 (day = floor(simMin / 1440), Monday = day 0).
 import { hashSeed, rngFor } from '../sim/rng.js';
+import { part } from './bodyspace.js';
 
 const DAY = 1440, H = 60;
 const h01 = (...k) => (hashSeed(...k) >>> 0) / 4294967296;
@@ -267,6 +268,9 @@ export const LINE = { first: 1.2, gap: 0.7, max: 14 };
 // owner 2026-12-10 ("a woman is literally going through the shelves"): free(x, y, z) says whether a body fits there in
 // the building's frame (the game's own solids: shelves, counters, walls). With it a use point inside furniture moves
 // to the nearest spot a body fits, and a walker steers round what is in its way instead of through it [S: STEER]
+// a body's half width for holding apart (the shoulders: BODY.R) and one mass for all (only the share matters) [S: PART_R]
+export const PART_R = 0.25, PART_M = 70;
+const PART_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('part') !== '0';   // ?part=0: the A/B's off side
 export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2 };
 export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false, free = null } = {}) {
   const fits = free ? (x, y, z) => free(x, y, z) : () => true;
@@ -392,7 +396,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     a.x += vx / l * st; a.z += vz / l * st; a.y += (q.y - a.y) * Math.min(1, st / Math.max(d, 1e-3)); a.face = Math.atan2(vx, vz);
     return false;
   }
-  function step(dt, simMin) {
+  function step(dt, simMin, me = null) {   // me: the hero in the building's frame (a body the others part round, his own feet his)
     const dSim = simMin != null && simMin > t ? simMin - t : dt;   // a frozen clock still lets them move at 1 sim-min a second
     t = simMin != null && simMin > t ? simMin : t + dt;
     const s = occ.stateAt(f, t);
@@ -425,6 +429,15 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
       } else if (a.state === 'use' && t >= a.until) leave(a);
     }
     for (let i = agents.length - 1; i >= 0; i--) if (agents[i].state === 'out') agents.splice(i, 1);
+    // collision (systems/collision.md): the soft keep-apart above steers; this holds. Bodies on one floor that still
+    // overlap are parted (a seated or busy one gives less: it is set), and a part that would put one in a shelf is undone
+    if (PART_ON) { const B = []; for (const a of agents) if (!a.ghost && !(a.state === 'use' && a.role === 'audience')) B.push({ uid: a.id, id: a.id, kind: 'person', x: a.x, z: a.z, r: PART_R, m: a.state === 'use' ? 4 * PART_M : PART_M, ref: a });
+      if (me) B.push({ uid: 'hero', id: 'hero', kind: 'person', x: me.x, z: me.z, r: PART_R, m: PART_M, fixed: true, ref: { y: me.y, hero: true } });
+      const floors = new Map(); for (const b of B) { const k = Math.round(b.ref.y / 2.5); let L = floors.get(k); if (!L) floors.set(k, L = []); L.push(b); }
+      for (const L of floors.values()) if (L.length > 1) for (const [b, m] of part(L).moves) { if (b.fixed) continue; const a = b.ref, x = a.x + m.dx, z = a.z + m.dz; if (fits(x, a.y, z)) { a.x = x; a.z = z; stats.parted = (stats.parted || 0) + 1; } } }
+    // and a body that is in a shelf, a counter or a wall after all that (a door swung, a step from a stair) steps out to
+    // the nearest spot it fits, the same search a use point gets (settle): no one ever stands inside the furniture
+    if (free) for (const a of agents) if (!a.ghost && a.state !== 'out' && !fits(a.x, a.y, a.z)) { const u = settle(a); if (u !== a) { a.x = u.x; a.z = u.z; stats.unstuck = (stats.unstuck || 0) + 1; } }
     const live = agents.length, staff = agents.filter(a => a.role !== 'visitor' && a.role !== 'audience').length;
     stats.peak = Math.max(stats.peak, live); stats.staffMax = Math.max(stats.staffMax, staff);
     stats.stuck = agents.filter(a => a.still >= 5).length;

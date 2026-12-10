@@ -130,6 +130,16 @@ export function friendKnocked(T, p, day) {
   const id = k.who.find(i => i !== p.id && (mine.get(i) || 0) >= 0.6);
   return id == null ? null : `${T.people[id].name?.split(' ')[0] || 'one of ours'} was knocked down yesterday`;
 }
+// collision -> society: two who meet on the street and know each other (social/graph.js ties, a year's, cached) have a
+// word: the tie's weight, 0 for strangers. MEET.secs: how long a word is at the closest tie (a household's), the
+// weakest tie a nod of MEET.nod of that [est: a greeting in passing, a few seconds to half a minute]
+export const MEET = { secs: 12, nod: 0.25 };
+export function tieOf(T, a, b) {
+  if (a == null || b == null || a === b || !T?.people) return 0;
+  if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) };
+  return T._ties.G.get(a)?.get(b) || 0;
+}
+export const meetSecs = w => w <= 0 ? 0 : MEET.secs * Math.max(MEET.nod, w);
 // 35 A (physics -> politics): a ward whose rate fell short keeps its roads less: they hold a tyre less well (potholes,
 // loose grit). POTHOLE: the grip lost on a ward that kept nothing [est]
 export const POTHOLE = 0.15;

@@ -18,7 +18,7 @@ import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
 import { CARRY } from './knock.js';
 import { booked, settle as settleFines, due as finesDue, finesSave, finesRestore, FINE } from './fines.js';
 import { spilled, laidDown, struck, stoodUp, onStreet, freshSpots, saveOf, restore as restoreMarks, SAVE_KEY as MARKS_KEY } from './marks.js';
-import { massOf, band as bandOf, bandPeople, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
+import { massOf, band as bandOf, bandPeople, tieOf, meetSecs, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { gustOn, tipGust, greenOf } from './agents/green.js';
 import { grocerBase, localLevel } from './agents/market.js';
@@ -43,6 +43,8 @@ import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
+import { part } from '../world/bodyspace.js';
+import { STEER } from '../world/occupancy.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
@@ -537,7 +539,10 @@ function bakeParked(c) {
 // step 12 (31 T4.2): the town's trips under way now over a weekday's at 11:00 (the hour roadspec DENSITY was set from):
 // the median of this week's seven days at 11, so five workdays outvote the rest days
 const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderway(TOWN, day - (day % 7) + k, 11)).sort((a, b) => a - b)[3]; return ref > 0 ? tripsUnderway(TOWN, day, hour) / ref : 1; };
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+// who walks a town road: the townspeople out walking now (day.js crowdAt), each on one road (their id hashed over the
+// roads he is among, so no one walks two at once), as many as the road's walk holds; the rest of the walk is passers-by
+const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${q.id}`) % keys.length === i).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act })); };
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -2515,6 +2520,56 @@ function dogSay(q, kind, dist, t) {
   // a bark carries: dogs that hear it (DOG.hear) and have not spoken lately answer, a beat later, and theirs carry on
   if (kind === 'bark') for (const o of DOGS.values()) if (o !== q && !o.answerAt && !(o.saidT > t - BARK.gap * 1000) && Math.hypot(o.x - q.x, o.z - q.z) < DOG.hear) o.answerAt = t + BARK.answer * 1000;
 }
+// Collision (research/open-world/systems/collision.md): the street walkers, the cars, the dogs and him in one body
+// space near him, held apart once a frame: a pair that overlaps is parted by the other's share of their masses (a dog
+// gives to a man, a man to a car), anything left in a wall or a solid is pushed out, and a pair that has just met plays
+// its contact (a walk into someone is a brush: a glance and a sway; faster, the stumble the contact band picks).
+// ?part=0 turns it off (A/B)
+const PART_ON = Q.get('part') !== '0', PART_SEEN = new Set(), PART_STATS = { parted: 0, walled: 0, contacts: 0, frames: 0, greet: 0, heard: 0 }, _so = { x: 0, z: 0 };
+function bodiesNear(x, z, r) {
+  const B = [];
+  if (townLife && !inside) {
+    for (const b of townLife.people(x, z, r)) if (!b.part) B.push({ sys: 'street', uid: 's' + b.T.k + ':' + b.n.seed, id: b.n.seed, kind: 'person', x: b.x, z: b.z, r: b.r, vx: b.vx, vz: b.vz,
+      fixed: b.down || b.n.kind === 'sit', ref: b });
+    for (const c of townLife.bodies(x, z, r)) B.push({ sys: 'traffic', uid: 'v' + c.c.id, id: c.c.id, kind: c.kind, x: c.x, z: c.z, hl: c.len / 2, hw: c.wid / 2, ry: c.ry,
+      vx: Math.sin(c.ry) * c.v, vz: Math.cos(c.ry) * c.v, fixed: true, ref: c });
+  }
+  for (const q of DOGS.values()) if (q.at && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r) B.push({ sys: 'dogs', uid: 'd' + q.d.id, id: q.d.id, kind: 'dog', x: q.x, z: q.z, y: q.y, r: DOG.body / 2, vx: 0, vz: 0, ref: q });
+  if (!inside && !ride && !H.swim) B.push({ sys: 'hero', uid: 'h', id: 'h', kind: 'person', x: H.pos.x, z: H.pos.z, y: H.pos.y, r: BODY_R, fixed: true, ref: H });
+  return B;
+}
+// a body inside a solid (a wall, a stall, a parked scooter): the sideways push out, between a step over the ground and its head
+const solidOut = (b, o) => { const feet = b.y ?? groundAt(WORLD, b.x, b.z); return !!S3.pushFlat(b.x, b.z, feet + STEP_UP, feet + (b.kind === 'dog' ? DOG_BODY.hip + 0.15 : HEAD_Y), b.r * 0.8, o); };
+function holdApart() {
+  if (inside) return;
+  const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight), R = part(   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
+    B, { solidOut, seen: PART_SEEN });
+  for (const [b, m] of R.moves) {
+    if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz);
+    else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; q.g.position.x = q.x; q.g.position.z = q.z; }
+  }
+  for (const c of R.contacts) {
+    const { a, b } = c, band = a.hl || b.hl ? bandOf(c.close) : bandPeople(c.close), d = Math.hypot((a.x + b.x) / 2 - H.pos.x, (a.z + b.z) / 2 - H.pos.z);
+    if (a.sys === 'hero' || b.sys === 'hero') continue;                    // him: his own contact code (personContact, carPeople) and its sounds
+    // two who know each other: a word, not a stagger (contact.js tieOf: the town's ties); strangers feel the knock
+    const pa = a.ref?.n?.pid, pb = b.ref?.n?.pid;   // and a face met in the town's day (lod.js tieWith): known by meeting, not only by kin or roof
+    const w = a.sys === 'street' && b.sys === 'street' && pa != null && pb != null ? Math.max(tieOf(TOWN, pa, pb), mindLOD.tieWith(pa % mindLOD.count, pb % mindLOD.count)) : 0;
+    if (a.sys === 'street' && b.sys === 'street') { PART_STATS.ss = (PART_STATS.ss || 0) + 1; if (pa != null && pb != null) PART_STATS.named = (PART_STATS.named || 0) + 1; if (w > 0) { PART_STATS.known = (PART_STATS.known || 0) + 1; if (band !== 'brush') PART_STATS.knownHard = (PART_STATS.knownHard || 0) + 1; } }
+    if (w > 0 && band === 'brush' && townLife.greet(a.ref, b.x, b.z, meetSecs(w)) && townLife.greet(b.ref, a.x, a.z, meetSecs(w))) { PART_STATS.greet++; continue; }
+    for (const [me, o, sg] of [[a, b, -1], [b, a, 1]]) {
+      if (me.sys !== 'street') continue;
+      const share = o.fixed ? 1 : o.m / (me.m + o.m), dv = Math.max(c.close * share, 0.25);   // a glance at least
+      townLife.shove(me.ref, sg * c.nx * dv, sg * c.nz * dv, band, o.x, o.z);
+    }
+    // heard: a body's knock and cloth, louder the harder and the nearer (audio.js impact); a dog trodden on yelps
+    const g = Math.min(1, BARK.ref / Math.max(BARK.ref, d));
+    if (d < DOG.hear && band !== 'brush') audio.fx('bump', { band, mat: a.hl || b.hl ? 'metal' : 'body', gain: g });
+    const dog = a.sys === 'dogs' ? a : b.sys === 'dogs' ? b : null;
+    if (dog) dogSay(dog.ref, band === 'brush' ? 'huff' : 'yelp', d, gameMs);   // brushed past: a huff; knocked: a yelp
+    PART_STATS.heard++;
+  }
+  PART_STATS.parted += R.parted; PART_STATS.walled += R.walled; PART_STATS.contacts += R.contacts.length; PART_STATS.frames++;
+}
 function strayDogs() {
   if (!TOWN._plan || inside) return;
   const t = gameMs, dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;   // its clock is the game's (ms of play)
@@ -2549,7 +2604,12 @@ function strayDogs() {
     if (q.answerAt && t >= q.answerAt) { q.answerAt = 0; dogSay(q, 'bark', hd, t); }
     if (!flee && q.at.act === 'eat' && !q.gift && !ride) { if (hd < DOG.guard * 0.6) dogSay(q, 'bark', hd, t); else if (hd < DOG.guard) dogSay(q, 'growl', hd, t); }
     const dx = tx - q.x, dz = tz - q.z, dd = Math.hypot(dx, dz), step = dd > 0.05 ? Math.min(dd, (flee ? DOG.run : DOG.trot) * dt) : 0;
-    if (step > 0) { q.x += dx / dd * step; q.z += dz / dd * step; q.g.rotation.y = Math.atan2(dx, dz); q.y = null; }
+    if (step > 0) {                                                        // collision: a dog steers round a wall or a stall the way a walker inside does (occupancy STEER), keeping the side it picked
+      let ux = dx / dd, uz = dz / dd; const g0 = q.y ?? groundAt(WORLD, q.x, q.z), clear = (x, z) => !S3.pushFlat(x, z, g0 + STEP_UP, g0 + DOG_BODY.hip + 0.15, DOG.body * 0.4, _so);
+      if (!clear(q.x + ux * STEER.look, q.z + uz * STEER.look)) { const side = q.side || 1;
+        for (const tr of STEER.turns) { const c = Math.cos(tr * side), sn = Math.sin(tr * side), vx = ux * c + uz * sn, vz = -ux * sn + uz * c; if (clear(q.x + vx * STEER.look, q.z + vz * STEER.look)) { ux = vx; uz = vz; if (tr < 0) q.side = -side; break; } } }
+      else q.side ||= 1;
+      q.x += ux * step; q.z += uz * step; q.g.rotation.y = Math.atan2(ux, uz); q.y = null; }
     else if (q.gift || q.petT > t - 3000) q.g.rotation.y = Math.atan2(-hx, -hz);   // it turns to him while he feeds or pets it
     if (q.y == null) q.y = KN.floorAt(q.x, q.z, groundAt(WORLD, q.x, q.z) + 0.5) ?? groundAt(WORLD, q.x, q.z);   // on the walk, not under it
     q.g.position.set(q.x, q.y, q.z);
@@ -2861,6 +2921,8 @@ function frame() {
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
+  if (SPIRAL && PART_ON) holdApart();   // collision: every mover near him held apart, and out of walls (world/bodyspace.js)
+  mk('part');
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   mk('hudui');
@@ -2977,7 +3039,7 @@ const world = window.world = {
   addUse(id, use, x, z, yaw = 0) { const o = new THREE.Group(); o.position.set(x, groundAt(WORLD, x, z), z); o.rotation.y = yaw; o.userData.use = use; scene.add(o); registerUse(o); (this._uses ||= []).push(o); return o; },
   clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
   get user() { return USER; }, useGap: () => USER?.gap(),
-  boneOf: n => man?.bones?.[n], bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
+  boneOf: n => man?.bones?.[n], bodiesNear, partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8) => !S3.pushFlat(x, z, feet + STEP_UP, feet + HEAD_Y, r, _so), bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
