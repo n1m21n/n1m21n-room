@@ -108,6 +108,7 @@ export function genPerson(seed, o = {}) {
       flower: fem && r.chance(0.3) ? r.pick(['#F6E27A', '#E0368F', '#F4F1E8', '#F29A2E']) : null,
       inner: r.pick(['#F4F1E8', '#141026', '#F6E27A', '#B8B5F0', '#E8263F', '#9AD0C2']),
       shoe: r.pick(SHOE),
+      ...o.clothes,                                                                                  // a post's own dress (occupancy_view.js)
       collar: r.chance(0.5) ? accent : top,
     },
     carry: o.carry ?? (everyday ? r.wpick({ none: 4, phone: 1.6, backpack: 1, tote: 1.2, cup: 0.7 }) : r.wpick({ none: 4, satchel: 1, phone: 1.2, backpack: dress === 'wrap' ? 0 : 0.8, veg: 0.8 })),

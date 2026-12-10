@@ -91,6 +91,14 @@ export function makeHouseCrowd(house, { seed = 1, ink = 0.008 } = {}) {
   };
 }
 
+// Work r2: everyone at the same post dresses alike, in the town's own colour for it (seeded): the same cut, a striped
+// top, dark trousers, none of the beads and bands the town wears off duty
+const UNIFORM = ['#2E3BDB', '#1F7A5C', '#E8263F', '#F29A2E', '#3B2BB0', '#2AA198', '#C0568E', '#F4F1E8'];
+const uniformOf = (seed, role) => {
+  const top = UNIFORM[h32(seed, 'uniform', role) % UNIFORM.length], accent = top === '#F4F1E8' ? '#3B2BB0' : '#F4F1E8';
+  return { dress: 'tunic', top, pattern: 'stripe', clothes: { accent, third: top, pants: '#232A8F', pantsPat: null, flare: false, headband: null, beads: null, flower: null } };
+};
+
 // walkers: one body per live agent. body(seed, o) -> crowd.js person (or null while the crowd base loads)
 export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
   const group = new THREE.Group(); group.name = 'occupancy:walkers';
@@ -115,7 +123,8 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         const e = bodyFor(a);
         if (!e.built && body && builds < 1) {                       // one body a frame
           const fem = h32(seed, 'fem', a.mind ?? a.id) & 1;
-          const p = body(h32(seed, 'look', a.mind ?? a.id), { style: STYLE[a.role] || 'everyday', carry: 'none', fem: !!fem });
+          const post = a.role !== 'visitor' && a.role !== 'audience' && a.role !== 'performer';
+          const p = body(h32(seed, 'look', a.mind ?? a.id), { style: STYLE[a.role] || 'everyday', carry: 'none', fem: !!fem, ...(post ? uniformOf(seed, a.role) : null) });
           if (p) { e.p = p; e.g.add(p.g); e.g.remove(e.cap); e.built = true; builds++; }
         }
         const tier0 = rank < near;

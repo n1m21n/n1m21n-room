@@ -331,6 +331,7 @@ export function makeAudio() {
       if (n === 'till') R('till');
       if (n === 'bell' && R('bell')) return;
       if (n === 'horn' && R(s0.ride === 'car' ? 'horn_car' : 'horn_bike')) return;
+      if (n === 'shiftbell') { const g = s0.gain ?? 1; for (let k = 0; k < 7; k++) tone({ t: now() + k * 0.21, f: k % 2 ? 1180 : 1320, type: 'triangle', gain: 0.09 * g, d: 0.45 }); }   // Work r2: a hand bell at the gate
       if (n === 'bell') { tone({ f: 2100, type: 'triangle', gain: 0.07, d: 0.5 }); tone({ t: now() + 0.12, f: 2100, type: 'triangle', gain: 0.06, d: 0.6 }); }
       if (n === 'horn') { tone({ f: 392, type: 'square', gain: 0.05, d: 0.35 }); tone({ f: 494, type: 'square', gain: 0.04, d: 0.35 }); }
       if (n === 'mount') { take('cloth', 0.4) || hiss({ f: 1500, gain: 0.04, d: 0.1 }); }

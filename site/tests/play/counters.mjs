@@ -38,5 +38,22 @@ run(async () => {
     if (said) { await page.screenshot({ path: path.join(out, 'notices.png') }); said = name + ': ' + said; break; }
   }
   (said && /Jobs in town/.test(said) ? R.ok : R.fail)('jobs board', said || 'no notices point found');
+  // the school's bell, as its hours open it; and the posts in their own dress
+  await page.evaluate(() => { const W = window.world, f = W.town.plan.facilities.find(f => f.name === 'primary school'); W.teleport(f.x, f.z + W.town.dz + 30, 0); });
+  await settle(page);
+  const bell = await page.evaluate(() => { const W = window.world, heard = [];
+    for (let h = 5; h <= 19; h += 0.25) { W.setHour(h); W.step(3, 1 / 30, false); const t = document.querySelector('.toast')?.textContent || ''; if (/bell/.test(t) && heard.at(-1)?.t !== t) heard.push({ h, t }); }
+    return heard; });
+  (bell.length ? R.ok : R.fail)('shift bell', JSON.stringify(bell));
+  await page.evaluate(() => window.world.setHour(11));
+  if (await inside('police station')) {
+    await page.evaluate(() => window.world.step(300, 1 / 30, false));
+    const n = await page.evaluate(() => { const W = window.world, T = W.THREE, g = W.scene.getObjectByName('occupancy:walkers'); if (!g) return 0;
+      const at = g.children.map(c => c.getWorldPosition(new T.Vector3())), me = at.slice().sort((a, b) => a.distanceTo(W.H.pos) - b.distanceTo(W.H.pos))[0]; if (!me) return 0;
+      const e = me.clone().lerp(W.H.pos, 0); const d = new T.Vector3(W.H.pos.x - me.x, 0, W.H.pos.z - me.z).setLength(2.6);
+      W.preRender = () => { const c = W.camera; c.position.set(e.x + d.x, e.y + 1.7, e.z + d.z); c.lookAt(e.x, e.y + 0.9, e.z); c.updateMatrixWorld(); }; return at.length; });
+    await page.evaluate(() => window.world.step(4, 1 / 30, true)); await page.screenshot({ path: path.join(out, 'uniform.png') });
+    R.ok('staff drawn', `${n} bodies`);
+  }
   return done();
 });

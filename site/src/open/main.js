@@ -100,7 +100,7 @@ import { mountHours, hoursSolids } from './hoursfx.js';
 import { mountInteriors, SITES } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
-import { mountUse, makeUser } from './use.js';
+import { mountUse, makeUser, realState } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse } from './useworld.js';
 import { showAt } from './agents/fun.js';
@@ -1019,6 +1019,18 @@ function talkNear() {
   else say(r.line);
 }
 function say(t) { ui.toast(t); }
+// Work r2: a school or works rings its bell as its own hours open and shut it, heard fading out to BELL.reach
+const BELL = { reach: 150, at: ['primary school', 'secondary school', 'industrial estate'] };
+const bellWas = new Map(); let bellMin = null;
+function shiftBell() {
+  const t = nowMin(), min = Math.floor(t); if (min === bellMin || !SPIRAL?.plan) return; bellMin = min;
+  for (const f of SPIRAL.plan.facilities) {
+    if (!BELL.at.includes(f.name)) continue;
+    const d = Math.hypot(f.x - H.pos.x, f.z + SPIRAL.dz - H.pos.z); if (d > BELL.reach) { bellWas.delete(f); continue; }
+    const open = !!realState(f.name, t)?.open, was = bellWas.get(f); bellWas.set(f, open);
+    if (was !== undefined && was !== open) { audio.fx('shiftbell', { gain: 1 - d / BELL.reach }); say(`The ${f.name} bell: ${open ? 'in you come' : 'out for the day'}.`); }
+  }
+}
 
 // what E does here: get on / off a vehicle, go in / out of a building, climb the stairs
 function nearestVehicle() {
@@ -2944,6 +2956,7 @@ function frame() {
   if (res.ended && res.ended.reward > 0.01) audio.fx('reward');
   mk('life');
   const near = nearOf(focus.x, focus.z); let sPl;
+  shiftBell();
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)

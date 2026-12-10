@@ -84,7 +84,7 @@ export const ALLOW = {
   'open/agents/together.js#DAY_STEP': M('how finely a worker can cut their day (half hours); the lengths picked are the agents\' own'),
 
   // ---- physics
-  'open/contact.js': P('masses and contact bands'), 'open/ground.js': P('suspension'), 'open/solids3d.js#BODY': P('body sizes'), 'open/solids3d.js#PANEL': P('a sheet under 20 cm thick and over 40 cm across is a panel a thrown body leaves by the side it came'),
+  'open/contact.js': P('masses and contact bands'), 'open/ground.js': P('suspension'), 'open/solids3d.js#BODY': P('body sizes'), 'open/main.js#BELL': S('a hand bell carries about 150 m over a town street; the places that ring one are those that start and end a day by it'), 'world/occupancy_view.js#UNIFORM': S('dye colours a uniform is cut from; which post gets which is the town seed'), 'open/solids3d.js#PANEL': P('a sheet under 20 cm thick and over 40 cm across is a panel a thrown body leaves by the side it came'),
   'open/traverse.js': P('step and furniture clearances'), 'open/use.js': P('reach, stand, lift and contact distances'),
   'world/pedestrians.js#BODY_R': P('shoulder half-width 0.25 m (Fruin)'), 'world/pedestrians.js#CLR': P('hip clearance, plan 26'),
   'world/pedestrians.js#walker': S('lane jitter'), 'world/pedestrians.js#make': S('gait jitter'),
