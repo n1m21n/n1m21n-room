@@ -97,7 +97,7 @@ run(async () => {
   // stills: the first failures as he left them, from behind and above
   for (const [i, b] of fails.slice(0, 6).entries()) {
     await page.evaluate(b => { const W = window.world; W.unride(); W.teleport(b.sx, b.sz); W.rideHere(b.kind, Math.atan2(-b.dx, -b.dz)); W.ride.v = W.ride.live.maxV; W.keys.add('KeyW');
-      for (let k = 0; k < 90; k++) W.step(1, k % 2 ? 0.05 : 1 / 30, false); W.keys.clear(); W.ride.v = 0; W.step(20, 1 / 30, false); W.step(1, 1 / 30, true); }, b);
+      for (let k = 0; k < 90; k++) W.step(1, k % 2 ? 0.05 : 1 / 30, false); W.keys.clear(); if (W.ride) W.ride.v = 0; W.step(20, 1 / 30, false); W.step(1, 1 / 30, true); }, b);
     await page.screenshot({ path: `${out}/fail-${i}-${b.kind}.png` });
   }
   return done();

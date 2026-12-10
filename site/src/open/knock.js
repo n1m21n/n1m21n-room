@@ -145,14 +145,15 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, onS
   // every cell out of every box it is in, the shortest way out in 3D (a wall's face, a kerb's side, a step's top, a car's
   // bonnet it tips onto): the deepest cell moves the whole body, four times over. Into a wall the speed comes back times
   // 0.3; out of a top it stops falling (onTop). Returns whether a top holds it
-  const _c = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0 };
+  const _c = new THREE.Vector3(), _o = { x: 0, y: 0, z: 0 }, _f = { x: 0, y: 0, z: 0 };
   function resolve(b) {
     const C = b.cells, q = b.obj.quaternion, o = b.obj.position; let onTop = false;
     for (let it = 0; it < 4; it++) {
       o.y = b.y; let bx = 0, by = 0, bz = 0, bd = 0;
       for (let i = 0; i < C.length; i += 4) {
         _c.set(C[i], C[i + 1], C[i + 2]).applyQuaternion(q).add(o);
-        if (!S3.push(_c, C[i + 3], _o)) continue;
+        if (b.from) { _f.x = b.from.x; _f.y = _c.y; _f.z = b.from.z; }
+        if (!S3.push(_c, C[i + 3], _o, null, b.from ? _f : null)) continue;
         const d = Math.hypot(_o.x, _o.y, _o.z); if (d <= bd) continue;
         bd = d; bx = _o.x; by = _o.y; bz = _o.z;
       }
@@ -195,6 +196,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, onS
       b.ry += b.spin * dt; b.spin *= Math.max(0, 1 - dt * 2);
       const n = Math.max(1, Math.ceil(Math.hypot(b.vx, b.vz) * dt / 0.1));
       for (let s = 0; s < n; s++) {
+        b.from ||= { x: o.x, z: o.z }; b.from.x = o.x; b.from.z = o.z;         // the side of any panel it is on
         o.x += b.vx * dt / n; o.z += b.vz * dt / n;
         chain(b); if (dirty.size) flush();                                                        // a standing one in its way goes over too (a row of parked bikes)
         pose(b); resolve(b);                                             // a wall, a pole, a shutter, a kerb's side: its own shape out of them

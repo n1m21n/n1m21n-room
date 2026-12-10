@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { BOX_N, moveBoxes } from '../world/parts.js';
 
 const CELL = 2, F = 16;     // per box: centre 3, unit axes 9, half sizes 3, flags 1
+const PANEL = { half: 0.1, wide: 0.2 };   // m: a box this thin one way and at least this wide the other two is a panel
 export function makeSolids() {
   const sets = new Map(); let only = null, stamp = 1, version = 0;   // version: bumps on every add or remove (D0: callers cache against it)
   const cellKey = (i, j) => (i + 32768) * 65536 + (j + 32768);
@@ -132,7 +133,9 @@ export function makeSolids() {
     return best;
   }
   // a sphere out of every box it is in: the sum of the pushes (each box on its own); each normal (and its depth) goes to fn if given
-  function push(p, r, out, fn) {
+  // from: where the thing was a moment ago. A thin upright panel (a signboard, a fence sheet) is thinner than one step of
+  // a thrown body, so the shortest way out can be the far side; with `from`, a ball in a panel leaves by the side it came
+  function push(p, r, out, fn, from) {
     out.x = out.y = out.z = 0; let hits = 0;
     each(p.x - r, p.y - r, p.z - r, p.x + r, p.y + r, p.z + r, (b, i) => {
       const px = p.x - b[i], py = p.y - b[i + 1], pz = p.z - b[i + 2];
@@ -144,8 +147,15 @@ export function makeSolids() {
         const pen = e - Math.abs(u); if (pen < minD) { minD = pen; minA = a; minS = u < 0 ? -1 : 1; }
         qx += ux * c; qy += uy * c; qz += uz * c;
       }
-      let nx, ny, nz, depth;
-      if (inside) { nx = b[i + 3 + minA * 3] * minS; ny = b[i + 4 + minA * 3] * minS; nz = b[i + 5 + minA * 3] * minS; depth = minD + r; }
+      let nx, ny, nz, depth, back = -1, sg = 1;
+      if (from) for (let a = 0; a < 3; a++) {
+        const ux = b[i + 3 + a * 3], uy = b[i + 4 + a * 3], uz = b[i + 5 + a * 3], e = b[i + 12 + a];
+        if (e > PANEL.half || Math.abs(uy) > 0.7 || b[i + 12 + (a + 1) % 3] < PANEL.wide || b[i + 12 + (a + 2) % 3] < PANEL.wide) continue;
+        const was = (from.x - b[i]) * ux + (from.y - b[i + 1]) * uy + (from.z - b[i + 2]) * uz, u = px * ux + py * uy + pz * uz;
+        if (Math.abs(was) > e && u * was < 0 && (inside || Math.hypot(p.x - qx, p.y - qy, p.z - qz) < r)) { back = a; sg = was < 0 ? -1 : 1; }
+      }
+      if (back >= 0) { const ux = b[i + 3 + back * 3], uy = b[i + 4 + back * 3], uz = b[i + 5 + back * 3]; nx = ux * sg; ny = uy * sg; nz = uz * sg; depth = b[i + 12 + back] + r - (px * ux + py * uy + pz * uz) * sg; }
+      else if (inside) { nx = b[i + 3 + minA * 3] * minS; ny = b[i + 4 + minA * 3] * minS; nz = b[i + 5 + minA * 3] * minS; depth = minD + r; }
       else { nx = p.x - qx; ny = p.y - qy; nz = p.z - qz; const d = Math.hypot(nx, ny, nz); if (d >= r) return; nx /= d; ny /= d; nz /= d; depth = r - d; }
       if (fn && !fn(nx, ny, nz, b[i + 15], depth)) return;
       out.x += nx * depth; out.y += ny * depth; out.z += nz * depth; hits++;
