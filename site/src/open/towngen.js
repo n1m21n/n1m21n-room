@@ -618,7 +618,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         const W0 = piece.whole; if (kitA.has(W0) || !own(W0, p.i, p.j)) continue; kitA.add(W0);
       }
       const f = KIT_A && lod === 'full' && PUBLIC[piece.name] ? piece.whole : piece;
-      if (!(f === piece.whole) && !own(f, p.i, p.j) || f.group === 'play') continue;    // parks and fields stay open ground
+      if (!(f === piece.whole) && !own(f, p.i, p.j) || (f.group === 'play' && !(KIT_A && PUBLIC[f.name]))) continue;    // parks and fields stay open ground (a pavilion, a hall or a glasshouse on them is built)
       if (f.name === 'town hall' && HALL_KIT) {                       // its own kit (objects/town-hall.md): front to the square
         const hs = childSeed(world, 'townhall'), T = yield* townHallSteps(hs, { lod, part: 'shell' }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }

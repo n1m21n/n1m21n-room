@@ -90,7 +90,7 @@ export function* planBuildingSteps(seed, opts = {}) {
   const K = BUILDING_KINDS[kind];
   const pub = kind === 'public' ? opts.program : null;              // kit A: a public type's floors from public.js
   const floors = opts.floors ?? (pub ? PUBLIC[pub].floors : r.int(K.floors[0], K.floors[1]));
-  const H = pub ? 3.4 : q(r.range(2.7, 3.0)), FH = H + SLAB;
+  const H = pub ? PUBLIC[pub].H ?? 3.4 : q(r.range(2.7, 3.0)), FH = H + SLAB;
   const unitKind = opts.unitKind || r.pick(K.kinds);
   const hall = unitKind !== '1bhk' && unitKind !== '1rk';
   const D0 = q(hall ? r.range(9.2, 10.4) : r.range(7.6, 8.6)), D = pub ? q(opts.D) : opts.D ? q(Math.min(D0, opts.D)) : D0;   // opts.D: a lot's depth caps it

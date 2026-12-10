@@ -1,0 +1,65 @@
+# Buildings (facilities): system card                     kind: system (34-direction.md section 0)
+
+One line: every place on the town plan stands as what it is, from the street and from inside, furnished for the people
+whose work and visits it holds.
+
+Owner 2026-12-10, after the facility tour: "They look so bad. They don't have interiors. Their exteriors are not even
+properly built ... Nothing has been done until now." Goal item 2: every building designed, exteriors and interiors,
+proved by before and after shots of each.
+
+Files: `world/kits/public.js` (PUBLIC programs: rooms, cells, furnishing), `world/kits/buildings.js` (shell, floors,
+height), `world/layout.js` (the room planner: reach, approach), `world/kits/rooms_*.js` (one planner per room kind),
+`world/civicface.js` (the street face: name board, band, porch, mark), `open/towngen.js` (which plan points get a
+building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tests/civic-face.mjs` (blind test).
+
+## What was there (tour 2026-12-10, 45 shots, build-cache/review/play/tour/)
+- 29 facility types photographed; 9 had an inside: council, district office, court, police station, primary and
+  secondary school, ITI, office block, telephone exchange. All one template (counter, rails, stairs sign).
+- The college opened onto a black void with a green floor.
+- Everything else was a generic block or a shed on a pad: railway station, bus stand and depot, fire station, both
+  markets, industrial estate, cemetery, cremation ground, water works, sewage plant, substation, tram depot, jetty.
+- The stadium was a flat green rectangle. The cinema's plot was ordinary flats. Play facilities were skipped outright.
+- Why: kit A (walk-in public buildings) had programs for 28 office-like types only; every other type fell to the
+  generic shell. Where a program existed, cells were cut to one generic size, so big rooms (a hall, a pool) never fit
+  and fell back to a store.
+
+## Built r1
+- 28 new programs, each its own rooms from what the place is for (who works there in occupancy.js, what is used
+  there in events.js): cinema (auditorium, café, office), community hall (halls, big kitchen), sports complex (pool,
+  sports hall, gym, changing), stadium (two floors: pavilion, changing rooms, gym), playing field (pavilion), common
+  (bandstand), botanical garden (glasshouses), fire station (garage bays, dormitory, mess, control room), railway
+  station (platform, booking hall, waiting rooms), bus stand and interstate bus stand (platforms, kiosks), bus and tram
+  depots (garage bays, workshop), goods yard (sheds, weighbridge), jetty and boatyard, industrial estate (machine halls,
+  workshops), wholesale market (auction floors, cold rooms), slaughterhouse and laundry yard (washing pens), fish
+  landing, recycling yard, water works and sewage plant (plant rooms, sample lab), substation, petrol pump, cremation
+  ground (pyre shelters), cemetery (chapel), hill shrine (prayer hall, sanctum).
+- Height comes from the program (H): a cinema 7.2 m, a sports hall 7.8 m, a station 5 m; offices stay 3.4 m.
+- Cells from the program: each named room gets a cell of its own size range, the biggest first, in whichever band's
+  depth fits it; big rooms (an auditorium, a pool) take their width before anything else. Only what is left is split.
+- A room that needs a blank wall (a screen, a stage, a sanctum) is tried again with that wall's windows closed.
+- Reach by body: an item is reachable when a cell within the walker's own radius is (layout.js allReachable). This
+  replaced the kits' 0.15 m approach offsets, which a 0.3 m walker could never stand on.
+- An entry cell whose own room will not take its doors becomes a lobby (waiting, counter hall) before a store.
+- Each new type has its own street face (civicface.js): who built it and when, name, band colour, porch, mark.
+  civic-face.mjs: 56 types, each signed, each door clear, no two alike.
+- Play facilities are no longer skipped when they have a program.
+
+## Pillars (0-3)                                   before   after (to fill from the tour after shots)
+Dimensions (real sizes, relative scale)              1
+Location (where on the plan, how it sits)            2
+Look (reads as what it is)                           0
+Interaction (walk in, use)                           1
+Sound                                                1
+Society (who works and visits)                       1
+Seeds (each town its own)                            2
+Time (hours, day and night)                          2
+Life (people in it)                                  1
+Systems (links)                                      1
+Collision (bodies in it)                             1
+Performance                                          2
+Readability                                          1
+Meaning                                              1
+Edge cases                                           1
+References                                           0
+UI/UX                                                1
+Average                                              1.12

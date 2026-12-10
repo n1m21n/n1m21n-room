@@ -125,11 +125,12 @@ export function faithRooms({ req, dress, fixtures }) {
         if (!a) return false;
         if (!hangOn(p, r.child('cx'), req, 'wall_plaque', [B], t => -Math.abs(t - a.t) * 4)) return false;
         const side = r.pick([-1, 1]), le = req('lectern', r.child('lect')), lp = f.P(a.t + side * (a.w / 2 + 0.9), FURN.altar.size.d[1] + 0.9);
-        if (!p.commit({ ...le, x: lp.x, z: lp.z, ry: f.ry, needsReach: true, reachLocal: [[0, -le.d / 2 - 0.3]] })) return false;
+        p.commit({ ...le, x: lp.x, z: lp.z, ry: f.ry, needsReach: true, reachLocal: [[0, -le.d / 2 - 0.3]] });   // the lectern where a body still gets round it
         const bw = q(Math.min(3.2, (f.L - 1.0 - 1.0) / 2));
         if (bw < 2.0) return false;
         let rows = 0;
-        for (let o = 2.6 + 0.3; o + 0.3 <= f.ext - 1.2 && rows < 8; o += 1.0) {
+        const pitch = Math.max(1.0, (+FURN.pew.size.d[1] || +FURN.pew.size.d) + 2 * (p.room.body || 0.22) + 0.1);   // a pew and a body's way past it
+        for (let o = 2.6 + 0.3; o + 0.3 <= f.ext - 1.2 && rows < 8; o += pitch) {
           let got = 0;
           for (const s of [-1, 1]) {
             const pw = req('pew', r.child('pw' + rows + s), { w: bw, bw }), at = f.P(f.L / 2 + s * (0.5 + bw / 2), o);
@@ -153,6 +154,7 @@ export function faithRooms({ req, dress, fixtures }) {
         if (n < 3) return false;
         let d = 0;
         for (let k = 0; k < 5 && d < 3; k++) if (p.placeFree(r.child('dl' + k), { ...req('drying_line', r.child('d' + k)), needsReach: true }, { score: spread(p, () => 0) })) d++;
+        for (let k = 0; k < 5 && !d; k++) if (p.placeOnWall(r.child('dw' + k), { ...req('drying_line', r.child('dv' + k)), needsReach: true }, sides(door.wall), { step: 0.05 })) d++;   // a narrow shed: the line along a side wall
         if (!d) return false;
         for (let k = 0; k < r.int(1, 2); k++) p.placeOnWall(r.child('cb' + k), req('cloth_bundles', r.child('c' + k)), r.shuffle(WALLS));
         return true;

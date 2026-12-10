@@ -126,12 +126,13 @@ export class Plan {
   }
   // every placed item's approach cell (middle of its clear zone, or any cell around it) is reachable
   allReachable() {
-    const seen = this.reach();
+    const seen = this.reach(), rr = this.room.body ? Math.round(this.room.body / CELL) : 0;
+    const got = (x, z) => { for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (di * di + dj * dj > rr * rr) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };   // a public walker: within a body of it
     for (const it of this.items) {
       if (!it.approach) continue;
-      if (!it.approach.some(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;
+      if (!it.approach.some(([x, z]) => got(x, z))) return false;
     }
-    for (const it of this.items) if (it.mustReach && !it.mustReach.every(([x, z]) => { const k = this.cellAt(x, z); return k >= 0 && seen[k]; })) return false;   // every one of these (a counter's staff side)
+    for (const it of this.items) if (it.mustReach && !it.mustReach.every(([x, z]) => got(x, z))) return false;   // every one of these (a counter's staff side)
     for (const o of this.openings) if (o.kind === 'door') {                // every doorway (a unit room can have several)
       const p = wallToRoom(this.room, o.wall, (o.t0 + o.t1) / 2, 0.15), k = this.cellAt(p.x, p.z);
       if (k < 0 || !seen[k]) return false;

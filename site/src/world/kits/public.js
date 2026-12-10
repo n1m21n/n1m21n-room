@@ -58,6 +58,39 @@ export const PUBLIC = {
   'ITI': { floors: 2, entry: 'office', landing: 'waiting', rooms: [...R('workshop', 4), ...R('classroom', 2), 'store', ...R('toilet', 2)], fill: ['workshop', 'classroom'], hours: 'term days', uses: 'enrol, pay a fee, watch a trade' },
   'bank': { max: [22, 14], floors: 1, entry: 'counter_hall', landing: 'waiting', rooms: [...R('cabin', 2), 'records', 'store', 'toilet'], fill: ['office', 'store'], hours: '10-16, Sat 10-13', uses: 'deposit, withdraw, ask' },
   'hotel': { max: [30, 14], floors: 3, entry: 'waiting', landing: 'waiting', rooms: ['mess_hall', 'big_kitchen', ...R('guest_room', 14), ...R('toilet', 3)], fill: ['guest_room'], hours: '24 h', uses: 'ask for a room, eat' },
+
+  // Buildings r1 (research/open-world/systems/buildings.md): the facilities that were a shed on a pad or a plain block
+  // get a walk-in building from the same kit, their rooms from the packs no building used (P5 trade, P6 works, P7 faith,
+  // P8 play). big: rooms laid across the back band first, each a cell its own size (a hall, a bay, a pool); deep: the
+  // front band takes the big rooms instead (a fire engine's bay opens on the street); H: the storey (a hall is tall)
+  'cinema': { max: [26, 34], floors: 1, H: 7.2, entry: 'waiting', landing: 'waiting', big: ['auditorium'], rooms: ['auditorium', 'restaurant', 'office', 'toilet'], fill: ['waiting', 'store'], hours: '11:30-24', uses: 'buy a ticket, watch a show, buy a snack' },
+  'community hall': { max: [26, 20], floors: 1, H: 4.6, entry: 'waiting', landing: 'waiting', rooms: ['small_hall', 'small_hall', 'big_kitchen', 'store', 'toilet'], fill: ['small_hall', 'store'], hours: '8-23, by booking', uses: 'book a function, attend, eat' },
+  'pool, gym and indoor hall': { max: [36, 36], floors: 1, H: 7.8, entry: 'counter_hall', landing: 'waiting', big: ['pool', 'sports_hall'], rooms: ['pool', 'sports_hall', 'gym', 'changing_room', 'changing_room', 'office', 'toilet'], fill: ['changing_room', 'store'], hours: '6-21', uses: 'swim, play, train, pay a fee' },
+  'stadium': { max: [34, 16], floors: 2, entry: 'counter_hall', landing: 'waiting', rooms: ['pavilion', 'changing_room', 'changing_room', 'gym', 'office', 'store', 'toilet', 'toilet'], fill: ['changing_room', 'store'], hours: 'match days, 7-19', uses: 'buy a ticket, watch a match, train' },
+  'playing field': { max: [18, 12], floors: 1, entry: 'office', landing: 'waiting', rooms: ['pavilion', 'changing_room', 'toilet'], fill: ['store'], hours: '6-19', uses: 'book the ground, change, play' },
+  'common': { max: [16, 12], floors: 1, entry: 'kiosk', landing: 'waiting', rooms: ['bandstand', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'sit, listen, buy a snack' },
+  'botanical garden': { max: [24, 14], floors: 1, H: 5.2, entry: 'counter_hall', landing: 'waiting', rooms: ['glasshouse', 'glasshouse', 'office', 'store', 'toilet'], fill: ['glasshouse', 'store'], hours: '7-18', uses: 'walk, buy a plant, sit' },
+  'fire station': { max: [30, 20], floors: 2, H: 4.8, deep: true, entry: 'control_room', landing: 'waiting', rooms: ['garage_bay', 'garage_bay', 'dormitory', 'mess_hall', 'office', 'store', 'toilet'], fill: ['dormitory', 'store'], hours: '24 h', uses: 'report a fire, ask' },
+  'railway station': { max: [34, 20], floors: 1, H: 5, entry: 'counter_hall', landing: 'waiting', rooms: ['platform', 'platform', 'waiting', 'waiting', 'control_room', 'office', 'kiosk', 'store', 'toilet'], fill: ['waiting', 'store'], hours: '24 h, booking 8-20', uses: 'buy a ticket, wait, ask' },
+  'bus stand': { max: [30, 18], floors: 1, H: 4.4, entry: 'counter_hall', landing: 'waiting', rooms: ['platform', 'waiting', 'waiting', 'kiosk', 'kiosk', 'office', 'toilet'], fill: ['waiting'], hours: '5-23', uses: 'buy a ticket, wait, ask' },
+  'interstate bus stand': { max: [32, 18], floors: 1, H: 4.4, entry: 'counter_hall', landing: 'waiting', rooms: ['platform', 'platform', 'waiting', 'restaurant', 'kiosk', 'office', 'toilet'], fill: ['waiting'], hours: '24 h', uses: 'buy a ticket, wait, eat' },
+  'bus depot': { max: [34, 24], floors: 1, H: 6, big: ['garage_bay', 'garage_bay'], entry: 'office', landing: 'waiting', rooms: ['garage_bay', 'garage_bay', 'workshop', 'mess_hall', 'store', 'toilet'], fill: ['store'], hours: '24 h', uses: 'ask, apply for a pass' },
+  'tram depot': { max: [32, 24], floors: 1, H: 6, big: ['garage_bay', 'garage_bay'], entry: 'control_room', landing: 'waiting', rooms: ['garage_bay', 'garage_bay', 'workshop', 'store', 'toilet'], fill: ['store'], hours: '24 h', uses: 'ask' },
+  'goods yard': { max: [26, 16], floors: 1, H: 5.4, entry: 'office', landing: 'waiting', rooms: ['shed', 'shed', 'weighbridge', 'store', 'toilet'], fill: ['shed', 'store'], hours: '6-22', uses: 'book a load, collect, pay' },
+  'jetty and boatyard': { max: [24, 16], floors: 1, H: 5.4, entry: 'office', landing: 'waiting', rooms: ['shed', 'workshop', 'store', 'toilet'], fill: ['shed', 'store'], hours: '6-18', uses: 'hire a boat, ask, buy' },
+  'industrial estate': { max: [34, 20], floors: 1, H: 6, entry: 'office', landing: 'waiting', rooms: ['machine_hall', 'machine_hall', 'workshop', 'workshop', 'store', 'toilet'], fill: ['workshop', 'store'], hours: '8-20', uses: 'ask for work, buy, deliver' },
+  'wholesale market and cold storage': { max: [34, 20], floors: 1, H: 5.4, entry: 'office', landing: 'waiting', rooms: ['auction_floor', 'auction_floor', 'cold_room', 'cold_room', 'stall', 'stall', 'weighbridge', 'toilet'], fill: ['stall', 'store'], hours: '4-14', uses: 'bid, buy in bulk, store' },
+  'slaughterhouse': { max: [24, 14], floors: 1, H: 4.6, entry: 'office', landing: 'waiting', rooms: ['washing_pens', 'washing_pens', 'cold_room', 'store', 'toilet'], fill: ['washing_pens', 'store'], hours: '4-12', uses: 'buy, deliver' },
+  'fish landing': { max: [22, 14], floors: 1, H: 4.6, entry: 'office', landing: 'waiting', rooms: ['auction_floor', 'cold_room', 'cold_room', 'stall', 'toilet'], fill: ['stall', 'store'], hours: '5-11', uses: 'bid, buy fish' },
+  'laundry yard': { max: [22, 14], floors: 1, H: 4.2, entry: 'office', landing: 'waiting', rooms: ['washing_pens', 'washing_pens', 'shed', 'store', 'toilet'], fill: ['washing_pens', 'store'], hours: '6-18', uses: 'give washing, collect' },
+  'dump and recycling yard': { max: [24, 14], floors: 1, H: 5.4, entry: 'office', landing: 'waiting', rooms: ['shed', 'shed', 'weighbridge', 'store', 'toilet'], fill: ['shed', 'store'], hours: '6-18', uses: 'sell scrap, deliver' },
+  'water works': { max: [26, 16], floors: 1, H: 5.4, entry: 'control_room', landing: 'waiting', rooms: ['machine_hall', 'plant_room', 'sample_lab', 'store', 'toilet'], fill: ['plant_room', 'store'], hours: '24 h, office 10-17', uses: 'complain, ask' },
+  'sewage treatment plant': { max: [24, 14], floors: 1, H: 5.4, entry: 'control_room', landing: 'waiting', rooms: ['plant_room', 'plant_room', 'sample_lab', 'store', 'toilet'], fill: ['plant_room', 'store'], hours: '24 h', uses: 'ask' },
+  'substation': { max: [20, 13], floors: 1, H: 5.4, entry: 'control_room', landing: 'waiting', rooms: ['machine_hall', 'store', 'toilet'], fill: ['store'], hours: '24 h', uses: 'report a fault' },
+  'petrol pump': { max: [12, 11.5], floors: 1, entry: 'office', landing: 'waiting', rooms: ['store', 'toilet'], fill: ['store'], hours: '6-23', uses: 'fill up, pump air, pay' },
+  'cremation ground': { max: [22, 14], floors: 1, H: 4.6, entry: 'waiting', landing: 'waiting', rooms: ['pyre_shelter', 'pyre_shelter', 'small_hall', 'office', 'toilet'], fill: ['pyre_shelter'], hours: 'dawn to dusk', uses: 'mourn, register, pay' },
+  'cemetery': { max: [16, 13], floors: 1, H: 4.2, entry: 'office', landing: 'waiting', rooms: ['small_hall', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'mourn, register, visit' },
+  'hill shrine': { max: [16, 14], floors: 1, H: 4.6, entry: 'prayer_hall', landing: 'waiting', rooms: ['sanctum', 'store'], fill: ['prayer_hall', 'store'], hours: 'dawn to night', uses: 'pray, sit' },
 };
 export const PUBLIC_TYPES = Object.keys(PUBLIC);
 // the footprint a type's building takes on a plot w x d (m, rooms only: the core and skin go round it)
@@ -84,8 +117,9 @@ function split(r, L, want, lo) {
 // the cells (shared by every floor): rects in unit coords, which band, which outside walls
 function cells(r, P, { W, D, entrance }) {
   const Dc = D - DH - 2 * T;
-  const big = P.rooms.some(k => size(k).D[0] > 6.2) || size(P.entry).D[0] > 5;
-  let Df = q(Math.min(Dc - 3.4, Math.max(size(P.entry).D[0] + 0.2, big ? Dc * 0.55 : Dc * r.range(0.46, 0.54))));
+  const big = P.rooms.some(k => size(k).D[0] > 6.2) || size(P.entry).D[0] > 5, bigs = P.big || [];
+  const bigD = bigs.length ? Math.max(...bigs.map(k => size(k).D[0])) + 0.2 : 0;   // the back band as deep as its deepest big room
+  let Df = bigs.length ? q(Math.max(size(P.entry).D[0] + 0.2, Math.min(Dc - bigD, Dc * 0.4))) : q(Math.min(Dc - 3.4, Math.max(size(P.entry).D[0] + 0.2, big ? Dc * (P.deep ? 0.6 : 0.55) : Dc * r.range(0.46, 0.54))));
   const Db = q(Dc - Df);
   if (Df < 3.4 || Db < 3.4) return null;
   const x0 = -W / 2, z0 = -D / 2, zh = z0 + Db + T, zf = zh + DH + T, coreE = entrance === 'E';
@@ -93,10 +127,14 @@ function cells(r, P, { W, D, entrance }) {
   // front band: the entry cell at the core end, then the rest
   const ew = q(Math.min(W * 0.45, Math.max(size(P.entry).W[0] + 0.3, r.span(size(P.entry).W))));
   // the program's big rooms (a courtroom, a machine hall, a ward) each get a cell their size first, while they fit
-  let rest = W - ew - T; const fw = [];
-  for (const k of P.rooms.filter(k => size(k).W[0] >= 7 && size(k).D[0] <= Df + 0.3)) {
-    const w = q(Math.min(size(k).W[1], Math.max(size(k).W[0] + 0.2, r.span(size(k).W) * 0.9)));
-    if (rest - w - T >= 3.2 || Math.abs(rest - w) < 0.6) { fw.push(Math.min(w, rest)); rest -= w + T; } if (rest < 3.2) break;
+  let rest = W - ew - T; const fw = [], placed = [...bigs];
+  const across = (k, Db) => { const s = size(k), ok = R => Db >= R[0] - 0.3 && Db <= R[1] + 4; return ok(s.D) ? s.W : ok(s.W) ? s.D : null; };   // its width in a band this deep
+  const own = P.rooms.filter(k => k !== 'toilet' && k !== P.entry).sort((a, b) => size(b).W[0] * size(b).D[0] - size(a).W[0] * size(a).D[0]);
+  for (const k of own) {
+    if (placed.filter(x => x === k).length >= P.rooms.filter(x => x === k).length) continue;
+    const R = across(k, Df); if (!R) continue;
+    const w = q(Math.min(R[1], Math.max(R[0] + 0.2, r.span(R) * 0.9)));
+    if (rest - w - T >= 3.2 || Math.abs(rest - w) < 0.6) { fw.push(Math.min(w, rest)); rest -= w + T; placed.push(k); } if (rest < 3.2) break;
   }
   if (rest >= 3.2) fw.push(...split(r, rest, r.range(5.2, 7.5), 3.2)); else if (fw.length) fw[fw.length - 1] = q(fw[fw.length - 1] + rest + T);
   r.shuffle(fw);
@@ -105,7 +143,22 @@ function cells(r, P, { W, D, entrance }) {
   let x = x0;
   front.forEach((w, i) => { out.push({ band: 'front', entry: coreE ? i === front.length - 1 : i === 0, rect: { x0: x, x1: x + w, z0: zf, z1: z0 + D } }); x += w + T; });
   // back band: rooms; the far end (away from the core) a narrow cell for a toilet
-  const tw = q(r.range(3.2, 3.8)), bw = split(r, W - tw - T, r.range(4.6, 7), 3.2), back = coreE ? [tw, ...bw] : [...bw, tw];
+  const tw = q(r.range(3.2, 3.8)); let bw;
+  if (bigs.length) {                                       // the big rooms, each its own width while they fit; the rest split
+    let left = W - tw - T; bw = [];
+    for (const k of bigs) { const w = q(Math.min(size(k).W[1], Math.max(size(k).W[0] + 0.2, left / Math.max(1, bigs.length - bw.length) - T))); if (left - w >= -0.05) { bw.push(Math.min(w, left)); left -= w + T; } }
+    if (left >= 3.2) bw.push(...split(r, left, r.range(4.6, 7), 3.2)); else if (bw.length) bw[bw.length - 1] = q(bw[bw.length - 1] + left + T);
+  } else {                                                 // the rooms the front band did not take, each its own width
+    let left = W - tw - T; bw = [];
+    for (const k of own) {
+      if (placed.filter(x => x === k).length >= P.rooms.filter(x => x === k).length) continue;
+      const R = across(k, Db); if (!R) continue;
+      const w = q(Math.min(R[1], Math.max(R[0] + 0.2, r.span(R) * 0.9)));
+      if (left - w - T >= 3.2 || Math.abs(left - w) < 0.6) { bw.push(Math.min(w, left)); left -= w + T; placed.push(k); } if (left < 3.2) break;
+    }
+    if (left >= 3.2) bw.push(...split(r, left, r.range(4.6, 7), 3.2)); else if (bw.length) bw[bw.length - 1] = q(bw[bw.length - 1] + left + T); else bw.push(left);
+  }
+  const back = coreE ? [tw, ...bw] : [...bw, tw];
   x = x0;
   back.forEach((w, i) => { out.push({ band: 'back', wet: coreE ? i === 0 : i === back.length - 1, rect: { x0: x, x1: x + w, z0, z1: z0 + Db } }); x += w + T; });
   const hall = { band: 'hall', rect: { x0, x1: x0 + W, z0: zh, z1: zh + DH } };
@@ -190,7 +243,7 @@ export function planPublicFloor(seed, opts = {}) {
 // the same, stepped (a room's furniture plan is a few ms, a floor 10-35 ms): yields after a room once the build clock is due
 export function* planPublicFloorSteps(seed, opts = {}) {
   const P = PUBLIC[opts.type]; if (!P) throw new Error('no public program ' + opts.type);
-  const ls = opts.layoutSeed ?? seed, H = opts.H ?? 3.4, nf = opts.floors ?? P.floors, f = opts.floor ?? 0;
+  const ls = opts.layoutSeed ?? seed, H = opts.H ?? P.H ?? 3.4, nf = opts.floors ?? P.floors, f = opts.floor ?? 0;
   const fixed = opts.layoutAttempt != null;                       // floors above the first keep floor 0's layout
   for (const a of fixed ? [opts.layoutAttempt] : Array.from({ length: 12 }, (_, k) => k)) {
     const r = rng(childSeed(ls, 'public#' + a)), L = layout(r, P, { ...opts, W: q(opts.W), D: q(opts.D) });
@@ -206,8 +259,11 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       const openings = () => c.openings.filter(o => !(o.street && f > 0)).map(o => ({ ...o }));
       let plan = null, type = want;
       for (const salt of ['', '#1', '#2']) {
-        for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
-          try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings(), home, body: WALKER }); type = k; break; } catch (e) { /* next kind */ }
+        for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : c.entry ? ['waiting', 'counter_hall', ...P.fill, 'store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
+          for (const blank of [false, true]) {               // its windows, then a blank wall
+            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, body: WALKER }); type = k; break; } catch (e) { /* next */ }
+          }
+          if (plan) break;
         }
         if (plan) break;
       }
