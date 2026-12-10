@@ -24,7 +24,10 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | media → animals | the paper prints the town's stray count (paper.js) | built 2026-12-09 |
 | animals → space | a home's scraps go to the grocer its people walk to by the streets (reach.js nearestPlace), so the dogs gather where the town actually shops | built 2026-12-09 (35) |
 | mind → animals | a person notices the dogs lying up by the grocer they use; it is the last line of their worries on the person card (temper.js dogsSeen) | built 2026-12-09 (35) |
-| body, shared, buildings | bites and rabies (no bite yet, so nothing for the clinic to treat); people feeding them (no household gives food away yet); dogs sleeping under eaves and in doorways (buildings have no outside shelter spots) | open: no honest channel until those exist |
+| money → animals | a household with a dog's year of food to spare (FOOD by its energy against an adult's) keeps the dog at its gate, sets the food aside (purse.js spend) and puts it out after dark (214 of 4164 dogs in play) | built 2026-12-10 (35) |
+| animals → body → municipal | a ward's dogs bite at ~0.7 a dog a year; the bitten take the vaccine course at the clinic (clinic.js bites) | built (35 A) |
+| animals → sound | after dark a dog lying up barks at a stranger within 6 m (not at him once he has fed or petted it); dogs that hear it answer, and theirs carry on | built 2026-12-10 (35) |
+| buildings | dogs sleeping under eaves and in doorways (buildings have no outside shelter spots) | open |
 
 ## Pillars
 | # | pillar | before | after | evidence |
@@ -33,12 +36,12 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | 2 | Location | 2 | 3 | lies up by a feeding home, eats along its grocer's walk, walks between by the streets; no two in one spot |
 | 3 | Look | 1 | 2 | the world's toon material and ink line, five coats; lying, standing, trot, run; ears and tail move |
 | 4 | Interaction | 1 | 3 | pet (E), feed from the satchel (G, writes the sim's hunger), solid, knock and flee, warns him off its food |
-| 5 | Sound | 0 | 2 | yelp, growl, bark, huff, by distance; no night barking, no dog answering dog |
+| 5 | Sound | 0 | 3 | yelp, growl, bark, huff, by distance; after dark a street's dogs bark at a stranger and answer each other (7 dogs from one) |
 | 6 | Society | 2 | 3 | count by people, lie up at the homes whose scraps feed them, fewer scraps from short purses, ward rate |
 | 7 | Seeds | 2 | 2 | pure from plan, sky and his feeding |
 | 8 | Time/state | 2 | 3 | hourly hunger with his feeding remembered, fright that fades, sun and rain, meals spread by each dog's nerve |
 | 9 | Life | 2 | 3 | each dog its own home, nerve, walk and flight; a shop's dogs no longer move as one (76 of 135 at the first dusk meal hour) |
-| 10 | Systems | 1 | 2 | 21 links (map); no bites to the clinic, no household feeding them |
+| 10 | Systems | 1 | 3 | 20 built channels (above): people, shops, hours, sun and rain, money, council, paper, clinic, his hands; households keep gate dogs |
 | 11 | Collision | 1 | 3 | solid to him and to each other, knocked by cars, flight steers round walls |
 | 12 | Performance | 2 | 2 | every frame within 60 m (was four times a second, at 40% speed), shared shapes and ink hulls |
 | 13 | Readability | 1 | 3 | rest, eat (head down), fear (ears back, tail tucked), glad (wag), hunger (tail low) all read |
@@ -47,13 +50,12 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | 16 | References | 1 | 2 | WHO/WSPA 1990 (one dog to about 20 people); Muybridge 1887 (the trot as a diagonal pair gait) |
 | 17 | UI/UX | 1 | 2 | E and G on the prompt, a line on screen for each |
 
-Before 0. After 2.41 (35, 2026-12-10, play gate tests/play/systems.mjs animals, 145 checks). Every pillar at 2 or more; the
-average is short of 2.5. Next: Sound 3 (night barking, a dog answering a dog), Systems 3 (bites to the clinic, a household
-that feeds its gate dog), Edge cases 3.
+Before 0. After 2.53 (35, 2026-12-10, play gate tests/play/systems.mjs animals, 149 checks). **Passing**: every pillar
+at 2 or more, average over 2.5. Next: Edge cases 3, Look 3 (fur, a breed sheet), shelter under eaves.
 
 ## Pattern register (rule 8)
 | scale | pattern to see | held back |
 |---|---|---|
-| dog | feeds at the grocer once a day at dusk (measured 35: day 100, hour 19 only), sleeps through the heat, shelters from rain; the scraps patch shows where (main.js feedSpots) | fixed 2026-12-10: a tie between hunger and wet now goes to food, dog 0 eats on 13 of 14 wet days; all dogs still eat in the same hour |
+| dog | lies up by a feeding home, walks to its grocer by the streets to eat around dusk, sleeps through the heat, shelters from rain; a kept dog eats at its gate after dark; at night it barks at strangers | fixed 2026-12-10: a tie between hunger and wet goes to food (dog 0 eats on 13 of 14 wet days); each dog's nerve spreads the meal (76 of 135 at the first dusk hour) |
 | site | a grocer's dogs follow the homes that walk to it: shut it and they move to where those homes go (tests/knockout.mjs: 77 of 80) | |
 | town | about one dog to 20 people, more in wards short on their rate (up to double) | held back: the ward spread not yet measured |

@@ -6,7 +6,8 @@
 //   debris    a crash heap stored on the street is drawn there
 //   dogs      the dogs are out round a grocer
 //   bench     the clinic's waiting bench
-//   animals   a grocer's dogs: lying on its walk, solid to him, petted, fed, run off by a knock, guarding their food
+//   animals   a grocer's dogs: lying on its walk, solid to him, petted, fed, run off by a knock, guarding their food,
+//             kept at a gate by a household, barking at him at night and answering each other
 //   node tests/play/systems.mjs [--only=council,debris]   -> build-cache/review/play/systems/*.png + report.json
 import fs from 'node:fs';
 import path from 'node:path';
@@ -181,6 +182,20 @@ run(async () => {
       R.expect(g && (g.kind === 'growl' || g.kind === 'bark'), 'systems', 'a dog at its food growls at him', JSON.stringify(g));
       await shot('dog-eat', await camAt(eater.x, eater.z, Math.PI / 3, 2.4, 1.4, 0.3));
     }
+    // a household with a dog's year of food to spare keeps the dog at its gate: it eats there after dark
+    const kept = await page.evaluate(() => { const L = window.world.sim._plan.strays.list; return [L.filter(d => d.keeper != null).length, L.length]; });
+    R.expect(kept[0] > 0 && kept[0] < kept[1], 'systems', `some households keep their gate dog (${kept[0]} of ${kept[1]} dogs)`);
+    const late = await page.evaluate(() => { const W = window.world, seen = []; for (let h = 18; h <= 23; h++) { W.setHour(h + 0.2); W.step(2, 1 / 30, false); for (const d of W.dogs()) if (d.keeper != null) seen.push([d.act, d.atHome, h]); } return seen; });
+    R.expect(late.some(([a, h]) => a === 'eat' && h), 'systems', `a kept dog eats at its gate in the evening (${late.filter(([a, h]) => a === 'eat' && h).length} dog-hours of ${late.length})`, JSON.stringify(late.slice(0, 12)));
+    // at night a dog lying up barks at a stranger coming near, and the street answers
+    const night = await page.evaluate(() => {
+      const W = window.world; W.setHour(23.2); W.step(2, 1 / 30, false); W.dogLog = [];
+      const d = W.dogs().find(d => d.lying && !d.fled && d.id !== W.dogPet && d.id !== W.dogFed); if (!d) return null;
+      W.teleport(d.x + 3, d.z, 0); W.step(90, 1 / 30, false);
+      return { id: d.id, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
+    });
+    R.expect(!!night && night.log.some(([i, k]) => i === night.id && k === 'bark'), 'systems', 'at night a dog lying up barks at him', JSON.stringify(night));
+    R.expect(!!night && new Set(night.log.filter(([, k]) => k === 'bark').map(([i]) => i)).size > 1, 'systems', `the street answers (${night ? new Set(night.log.map(([i]) => i)).size : 0} dogs barked)`, JSON.stringify(night));
   }
   fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));
   return done();

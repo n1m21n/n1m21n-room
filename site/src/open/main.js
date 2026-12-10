@@ -2332,7 +2332,7 @@ function rateNotice() {
 // deep chest, a tapered waist, a neck and a head with a snout, pricked ears and a tail; legs in two joints, the hind ones
 // bent at the hock. Built from a few shared shapes per coat. keep: how close he can stand to one (his half-width and
 // its); pet: how close to reach down to one; guard: how close to a dog at its food before it warns him off; hear: m
-const DOGS = new Map(), DOG = { sight: 60, trot: 2.5, run: 8, touch: 0.7, clear: 8, keep: 0.55, pet: 1.3, guard: 2.5, hear: 25, body: 0.45 };
+const DOGS = new Map(), DOG = { sight: 60, trot: 2.5, run: 8, touch: 0.7, clear: 8, keep: 0.55, pet: 1.3, guard: 2.5, hear: 25, body: 0.45, ward: 6 };
 const DOG_COATS = ['#B08A5A', '#8A6A44', '#3A332C', '#D8C4A0', '#6E5B48'];
 // the shape, in metres in its own frame (+z its nose, ground at 0): hip and shoulder joint height, leg lengths, where
 // the four legs hang, where the head and tail join
@@ -2484,11 +2484,14 @@ function fleeTo(q, hx, hz, hd) {
 }
 // 35 Animals (Sound): a dog's voice, heard falling off with distance (1/r, from 2 m) out to DOG.hear. A yelp when it is
 // knocked; a growl, then a bark, when he comes too close to it at its food; each dog at most once in BARK.gap seconds
-const BARK = { gap: 6, ref: 2 };
+const BARK = { gap: 6, ref: 2, answer: 0.8 };
 function dogSay(q, kind, dist, t) {
   if (dist > DOG.hear || q.saidT > t - BARK.gap * 1000) return; q.saidT = t;
   audio.fx('dog', { kind, gain: Math.min(1, BARK.ref / Math.max(BARK.ref, dist)) });
-  world.dogSaid = { kind, at: +(t / 1000).toFixed(1) };
+  world.dogSaid = { kind, at: +(t / 1000).toFixed(1), id: q.d.id };
+  (world.dogLog ||= []).push(world.dogSaid); if (world.dogLog.length > 40) world.dogLog.shift();
+  // a bark carries: dogs that hear it (DOG.hear) and have not spoken lately answer, a beat later, and theirs carry on
+  if (kind === 'bark') for (const o of DOGS.values()) if (o !== q && !o.answerAt && !(o.saidT > t - BARK.gap * 1000) && Math.hypot(o.x - q.x, o.z - q.z) < DOG.hear) o.answerAt = t + BARK.answer * 1000;
 }
 function strayDogs() {
   if (!TOWN._plan || inside) return;
@@ -2518,6 +2521,10 @@ function strayDogs() {
     const [tx, tz] = flee ? q.ft : q.gift ? [q.x, q.z] : q.path?.length ? q.path[0] : [q.at.x, q.at.z + DZ];
     q.fled = flee;
     // at its food it warns him off: a growl at DOG.guard, a bark if he keeps coming (not a dog he has just fed)
+    // after dark a dog lying up keeps its street: it barks at him coming near unless it knows him (he has fed it this year
+    // or petted it); others answer (dogSay)
+    if (isNight && !flee && q.at.act !== 'eat' && hd < DOG.ward && fedAgo(TOWN, d, at) == null && !q.petT) dogSay(q, 'bark', hd, t);
+    if (q.answerAt && t >= q.answerAt) { q.answerAt = 0; dogSay(q, 'bark', hd, t); }
     if (!flee && q.at.act === 'eat' && !q.gift && !ride) { if (hd < DOG.guard * 0.6) dogSay(q, 'bark', hd, t); else if (hd < DOG.guard) dogSay(q, 'growl', hd, t); }
     const dx = tx - q.x, dz = tz - q.z, dd = Math.hypot(dx, dz), step = dd > 0.05 ? Math.min(dd, (flee ? DOG.run : DOG.trot) * dt) : 0;
     if (step > 0) { q.x += dx / dd * step; q.z += dz / dd * step; q.g.rotation.y = Math.atan2(dx, dz); q.y = null; }
@@ -2933,7 +2940,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, sim: TOWN, props: () => ({ boards: [...BOARDS.values()].map(b => b.m), papers: [...PAPERS.values()].map(b => b.m), benches: [...BENCHES.values()].map(b => b.g), dogs: [...DOGS.values()].map(d => d.g || d.m || d.mesh).filter(Boolean) }), dogs: () => [...DOGS.values()].map(q => ({ id: q.d.id, x: q.x, z: q.z, y: q.y, there: q.at ? Math.hypot(q.at.x - q.x, q.at.z + DZ - q.z) < 0.3 : false, path: q.path?.length ?? 0, act: q.act, fled: !!q.fled, gift: !!q.gift, hunger: q.at?.hunger, tail: q.tail.rotation.x, wag: q.tail.rotation.z, lying: q.trunk.position.y < -0.1 })), nearDog: () => nearDog()?.d.id ?? null, petDog: () => { const q = nearDog(); return q ? (petDog(q), true) : false; }, feedDog: () => { const q = nearDog(); return q ? (feedDog(q), true) : false; }, satchel, marks: { struck: a => struck(TOWN, { day, ...a }), onStreet: () => onStreet(TOWN, day), draw: () => { marksSig = ''; drawMarks(); }, group: marksG }, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
+  ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, sim: TOWN, props: () => ({ boards: [...BOARDS.values()].map(b => b.m), papers: [...PAPERS.values()].map(b => b.m), benches: [...BENCHES.values()].map(b => b.g), dogs: [...DOGS.values()].map(d => d.g || d.m || d.mesh).filter(Boolean) }), dogs: () => [...DOGS.values()].map(q => ({ id: q.d.id, keeper: q.d.keeper ?? null, atHome: !!q.at?.atHome, x: q.x, z: q.z, y: q.y, there: q.at ? Math.hypot(q.at.x - q.x, q.at.z + DZ - q.z) < 0.3 : false, path: q.path?.length ?? 0, act: q.act, fled: !!q.fled, gift: !!q.gift, hunger: q.at?.hunger, tail: q.tail.rotation.x, wag: q.tail.rotation.z, lying: q.trunk.position.y < -0.1 })), nearDog: () => nearDog()?.d.id ?? null, petDog: () => { const q = nearDog(); return q ? (petDog(q), true) : false; }, feedDog: () => { const q = nearDog(); return q ? (feedDog(q), true) : false; }, satchel, marks: { struck: a => struck(TOWN, { day, ...a }), onStreet: () => onStreet(TOWN, day), draw: () => { marksSig = ''; drawMarks(); }, group: marksG }, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

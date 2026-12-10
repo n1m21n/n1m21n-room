@@ -23,7 +23,9 @@ import { spansOn } from '../../world/hours.js';
 import { strike, joltOf } from './jolt.js';
 import { bandPeople, massOf } from '../contact.js';
 import { fundedShare } from './council.js';
-import { purse, gap } from './purse.js';
+import { purse, gap, spend } from './purse.js';
+import { FOOD } from '../../social/kit.js';
+import { KCAL } from '../../social/econ/econ.js';
 import { nearestPlace } from './reach.js';
 import { BITE, bites } from './clinic.js';
 import { roadNames } from '../../world/streetsigns.js';
@@ -34,6 +36,11 @@ import { frontWalk, STAND_ALONG, WALK, KERB } from '../../world/frontage.js';
 export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about 15-20 kg
 // along: how far past the gate's stand a dog lies up (m); into: across the walk, as a share of its width; gap: a dog's
 // length, between dogs lined up at the food or lying up (m); tries: how far along a walk it looks for a free spot, in dogs
+// 35 Animals (money -> animals): a dog's year of food, priced as a person's (kit.js FOOD) by the energy it needs against an
+// adult's (econ.js KCAL, a week): the usual veterinary estimate, resting need 70 kcal x kg^0.75 and an intact adult's
+// upkeep 1.8 times that, for its 18 kg (contact.js massOf)
+export const DOG_KCAL = { rest: 70, upkeep: 1.8 };
+export const dogYearFood = () => FOOD * DOG_KCAL.upkeep * DOG_KCAL.rest * massOf('dog') ** 0.75 / (KCAL.adult / 7);
 const LIE = { along: 2.5, into: [0.3, 0.8], gap: 0.7, tries: 12 }, BOLD = 0.5;
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
 
@@ -43,7 +50,13 @@ export function strays(T) {
   const lots = W.plan.lots, sites = lots.filter(L => L.founded && L.use === SELL.use && L.era <= T.year);
   const fed = new Float64Array(sites.length), spare = new Map();
   // the share of each ward's homes with scraps to spare (not short of the year's need)
-  for (const [id, H] of W.E?.H || []) { const h = T.hh.get(id), p = H.lot && h && purse(T, h); if (!p) continue; const s = spare.get(H.lot.ward) || [0, 0]; s[0]++; if (gap(p.have, p.need) <= 0) s[1]++; spare.set(H.lot.ward, s); }
+  const inLot = new Map();   // each lot's households and what they have over the year's need
+  for (const [id, H] of W.E?.H || []) { const h = T.hh.get(id), p = H.lot && h && purse(T, h); if (!p) continue; const s = spare.get(H.lot.ward) || [0, 0]; s[0]++; if (gap(p.have, p.need) <= 0) s[1]++; spare.set(H.lot.ward, s);
+    (inLot.get(H.lot) || inLot.set(H.lot, []).get(H.lot)).push({ h, over: p.have - p.need }); }
+  // 35 Animals (shared): a household with a dog's year of food to spare takes in the dog at its gate, one dog to a
+  // household (the one with most to spare first); it sets the food aside (purse.js spend) and puts it out after dark
+  const keep = dogYearFood(), kept = new Set();
+  const keeperOf = L => { let best = null; for (const o of inLot.get(L) || []) if (!kept.has(o.h) && o.over >= keep && (!best || o.over > best.over)) best = o; if (!best) return null; kept.add(best.h); spend(T, best.h, keep); return best.h.id; };
   const spareOf = w => { const s = spare.get(w); return s && s[0] ? s[1] / s[0] : 1; };
   // 35 A (animals -> space): a home's scraps go to the grocer its people walk to, by the streets (reach.js), not the
   // nearest in a straight line; a home with no way there by the streets feeds the nearest one it can see
@@ -72,7 +85,7 @@ export function strays(T) {
         if (!w || !list.some(o => Math.hypot(o.x - w.x, o.z - w.z) < LIE.gap)) break;
       }
       const e = frontWalk(W.plan.roads, s, { along: (k & 2 ? 1 : -1) * (STAND_ALONG + LIE.gap * (k >> 2)), into: into(k & 1) });
-      if (w && e) { list.push({ id: list.length, site: s, ward: s.ward, home, x: w.x, z: w.z, ex: e.x, ez: e.z }); continue; }
+      if (w && e) { list.push({ id: list.length, site: s, ward: s.ward, home, x: w.x, z: w.z, ex: e.x, ez: e.z, keeper: keeperOf(home) }); continue; }
       const a = 2 * Math.PI * hash(s.x, s.z, k, 1), rr = 2 + 4 * hash(s.x, s.z, k, 2);
       list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * Math.cos(a), z: s.z + rr * Math.sin(a) });
     }
@@ -91,7 +104,7 @@ export const fedAgo = (T, dog, at) => { const f = T._dogFed?.get(T.year + ':' + 
 export function strayAt(T, dog, doy, hour, ago = null) {
   const wet = rainOn(T.seed, T.year ?? Y0, doy);   // the day's rain (0 dry .. 1 a downpour)
   // a day back and today up to the hour: hunger is the hours since it last ate over a day (capped at fully hungry)
-  let since = 0, act = 'rest';
+  let since = 0, act = 'rest', atHome = false;
   const year = T.year ?? Y0, open = d => { try { return spansOn(dog.site.use, year, d).spans; } catch { return []; } }, o0 = open((doy + 364) % 365), o1 = open(doy);
   const kf = ago != null && ago < 24 ? Math.floor(hour - ago) : null;   // the hour he fed it, if in the last day
   // each dog its own nerve: one braves the sun or the wet for food sooner than another, so a shop's dogs do not all
@@ -100,15 +113,15 @@ export function strayAt(T, dog, doy, hour, ago = null) {
   for (let k = -24; k <= Math.floor(hour); k++) {
     if (k === kf) since = 0;
     const h = ((k % 24) + 24) % 24, d = k < 0 ? (doy + 364) % 365 : doy, w = k < 0 ? rainOn(T.seed, year, d) : wet;
-    const food = (k < 0 ? o0 : o1).some(([a, b]) => h + 0.5 > a && h + 0.5 < b);
+    const shop = (k < 0 ? o0 : o1).some(([a, b]) => h + 0.5 > a && h + 0.5 < b), home = dog.keeper != null && h + 0.5 > sunset(d), food = shop || home;
     const hunger = Math.min(1, since / 24), out = Math.min(1, sunUp(d, h + 0.5) + w);
     // eat if going hungry costs at least as much as being out now (35: at full hunger in a downpour both are 1, and a
     // dog that would rather starve than get wet never ate on a day of rain; a hungry dog goes out in it)
-    if (food && hunger > 0 && cost(hunger) * bold >= cost(out)) { act = 'eat'; since = 0; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
+    if (food && hunger > 0 && cost(hunger) * bold >= cost(out)) { act = 'eat'; since = 0; atHome = home; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
   }
   if (kf != null) since = Math.min(since, Math.floor(hour) - kf);   // fed this hour: not hungry now
-  const s = dog.site, at = act !== 'eat' ? { x: dog.x, z: dog.z } : dog.ex != null ? { x: dog.ex, z: dog.ez } : { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 };
-  return { ...at, act, hunger: Math.min(1, since / 24) };
+  const s = dog.site, at = act !== 'eat' || atHome ? { x: dog.x, z: dog.z } : dog.ex != null ? { x: dog.ex, z: dog.ez } : { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 };
+  return { ...at, act, hunger: Math.min(1, since / 24), atHome: act === 'eat' && atHome };
 }
 
 // the knock lands as a person's would, scaled by how much lighter a dog is than a person (contact.js massOf)
