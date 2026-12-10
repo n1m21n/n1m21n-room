@@ -51,6 +51,16 @@ run(async () => {
               const got = (s - 1) / n; if (got > share + 0.001) { share = got; top = i; } });
             return top; }, near, eyes);
           await shot(slug(f.name) + '-a-front', { eye: eyes[best], aim }); }
+        { // from across the street: far enough back to take in the roof and what stands on it
+          const spots = [[6, 24, 5], [-8, 24, 5], [3, 20, 6], [-3, 20, 6], [10, 28, 9], [-10, 28, 9], [2, 30, 12]];
+          const [aim, near, ...eyes] = await toWorld([[dx, 4.5, dz], [dx, 5, dz + 4], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz])]);
+          const best = await page.evaluate((from, list) => { const W = window.world; let top = 0, share = -1;
+            list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.5); let s = 1;
+              for (; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (!W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) break; }
+              const got = (s - 1) / n; if (got > share + 0.001) { share = got; top = i; } });
+            return share > 0.97 ? top : -1; }, near, eyes);
+          const [high] = await toWorld([[dx + 3, 17, dz + 22]]);          // hemmed in on every side: over the heads of the neighbours
+          await shot(slug(f.name) + '-a-street', { eye: best < 0 ? high : eyes[best], aim }); }
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
         await place(dx, dz - 3.2); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);

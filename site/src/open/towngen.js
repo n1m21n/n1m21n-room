@@ -41,6 +41,7 @@ import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit } from '../world/kits/pads.js';
+import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
 import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
@@ -628,7 +629,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         const W0 = piece.whole; if (kitA.has(W0) || !own(kitAFoot(W0) || W0, p.i, p.j)) continue; kitA.add(W0);   // 35 buildings r2: owned by the chunk it stands in (a campus pushes it to the road, 75 m from its centre: the centre's chunk went far while he stood at the door, and took the inside with it)
       }
       const f = KIT_A && lod === 'full' && PUBLIC[piece.name] ? piece.whole : piece;
-      if (!(f === piece.whole) && !own(f, p.i, p.j) || (f.group === 'play' && !(KIT_A && PUBLIC[f.name]))) continue;    // parks and fields stay open ground (a pavilion, a hall or a glasshouse on them is built)
+      if (!(f === piece.whole) && !own(f, p.i, p.j) || (f.group === 'play' && !(KIT_A && PUBLIC[f.name]))) {    // parks and fields stay open ground (a pavilion, a hall or a glasshouse on them is built)
+        if (f.name === 'tot lot' && lod === 'full' && own(f, p.i, p.j)) solid.add(at(playSet(childSeed(world, `play:${Math.round(f.x)},${Math.round(f.z)}`)), f.x - ox, 0, f.z - oz, -f.a));
+        continue;
+      }
       if (f.name === 'town hall' && HALL_KIT) {                       // its own kit (objects/town-hall.md): front to the square
         const hs = childSeed(world, 'townhall'), T = yield* townHallSteps(hs, { lod, part: 'shell' }), ry = f.z - dz >= 0 ? 0 : Math.PI, hx = f.x - ox, hz = f.z - oz;
         for (const [x, y, z, face] of T.seats) { const o = new THREE.Object3D(); o.position.set(x, y, z); o.userData.use = [{ kind: 'sit', face }]; T.solid.add(o); }
@@ -655,6 +659,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           const own = b.cols.find(c => c.unit0)?.unit0.home?.char; if (own) paintFront(b.facade, own);   // 35 r3: painted in its own hue, as its rooms are
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
           raw.add(buildFace(f.name, b, world));                                     // plan 21 C1: board, band, porch and mark
+          raw.add(landmarks(f.name, b, world));                                     // what the place is, read from across the street
           raw.add(roomFace(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
           raw.add(frontDetail(b, bs));                                       // 35 buildings r3: shades, grilles, flower boxes, the forecourt
           { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
@@ -697,7 +702,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       }
       // the plain block, where padOf puts its core (kit A's facilities at far detail: the kit's own footprint, once)
       const M = mainOf(piece); if (M.f !== piece) { if (!own(M.f, p.i, p.j) || (f !== M.f && kitA.has(M.f))) continue; kitA.add(M.f); }
-      const [mx, mz] = toWorld(M.f, M.u, M.v), fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2, hgt = fl * FH + 0.6;
+      const [mx, mz] = toWorld(M.f, M.u, M.v);
+      if (f.name.endsWith('water tank')) { solid.add(at(waterTower(childSeed(world, `tank:${Math.round(f.x)},${Math.round(f.z)}`)), mx - ox, 0, mz - oz, -M.f.a)); continue; }   // a tank on its legs, not a block
+      const fl = f.name === 'hospital' ? 4 : f.name.includes('school') || f.name === 'college' ? 3 : 2, hgt = fl * FH + 0.6;
       solid.add(at(tiledBox(M.w, hgt, M.d, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), mx - ox, hgt / 2, mz - oz, -M.f.a));
     }
     // plan 21 A5: the pads round them: walls and gates, sheds, yards, vehicles, trees (pads.js), each by its own chunk

@@ -23,7 +23,7 @@ export const ALLOW = {
   'open/mind_lite.js': S('memory slots of one mind'), 'open/knock.js': S('knock poses'),
   'world/finishes.js': S('floor and wall finishes, wear marks'), 'world/materials.js': S('material shaders'),
   'world/palette.js': S('colour schemes'), 'world/fakerooms.js': S('window-room atlas cells'), 'world/horizon.js': S('far skyline'),
-  'world/plantinst.js': S('plant instancing'), 'world/roomtone.js': S('room tone and foley'), 'world/civicface.js': S('civic signboards'),
+  'world/plantinst.js': S('plant instancing'), 'world/roomtone.js': S('room tone and foley'), 'world/civicface.js': S('civic signboards'), 'world/landmarks.js': S('shapes of the things outside each building'),
   'world/signs.js': S('sign script: one plain script'), 'world/streetsigns.js': S('street signs'),
   'world/interiors.js': S('interior streaming'), 'world/layout.js': S('room layout grid and openings'), 'world/parts.js': S('mesh part merging'),
   'world/footprint.js': S('parking strip width'), 'world/parkinglot.js': C('IRC:SP:12 parking bay 2.6 x 5 m, 6 m aisle'),

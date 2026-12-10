@@ -52,6 +52,7 @@ for r in rows:
     s = slug(r['name'])
     front = png(s + '-a-front') or png(s + '-a-outside')
     shots = [(front, 'front, walking up')] if front else []
+    if png(s + '-a-street'): shots.insert(0, (png(s + '-a-street'), 'from across the street'))
     if r.get('rooms'):
         for nm in r['rooms']:
             f = png(nm)
