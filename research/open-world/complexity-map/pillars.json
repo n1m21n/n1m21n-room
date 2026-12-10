@@ -391,29 +391,7 @@
   ],
   "notes": "Carded 2026-12-11: marriage matching, compatibility and divorce exist in the yearly history (town.js); no courtship, no moving bond, nothing on the street. Average 0.88. Building r1: households and couples walk together, attraction, courting at venues, a bond that moves."
  },
- "work": {
-  "card": "research/open-world/systems/work.md",
-  "scores": [
-   2,
-   2,
-   1,
-   1,
-   0,
-   3,
-   2,
-   2,
-   2,
-   2,
-   2,
-   2,
-   1,
-   2,
-   2,
-   1,
-   1
-  ],
-  "notes": "r1 2026-12-10: one trade list, posts from buildings (1,097), the town fills them by trade, a vacancy when none can; national codes struck. Average 1.71, not passing. Lift: Look (uniform, tool), Sound, Interaction (ask for work), Readability."
- },
+ "work": {"card": "research/open-world/systems/work.md", "scores": [2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2], "notes": "r2 2026-12-11: uniform per post (seen in play), shift bell at school and works (played 7:30 in, 13:00 out), jobs board at the notices (played), a worker says their post. Average 2.00, not passing. Lift: References, trades chosen against the town's posts, commute on the street."},
  "entertainment": {
   "card": "research/open-world/systems/entertainment.md",
   "scores": [

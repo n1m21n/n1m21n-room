@@ -78,6 +78,12 @@ jobs board: the vacancies; ask a worker what they do), Sound (the station's call
 hours), Readability (a name and trade on hover), trades chosen against the town's own posts and pay.
 
 
+## Result r2 (2026-12-11)
+Played (tests/play/counters.mjs): the notices give filled posts and the top three wanted; the primary school bell rings
+at 7:30 (in) and 13:00 (out); the police counter staff wear one striped top (screenshot). A worker's line now names
+their post (node talk test passes, not played). Moved: Look 1→2, Interaction 1→2, Sound 0→2, Readability 1→2,
+UI/UX 1→2. Average 2.00: not a pass. Next: References, trades chosen against the town's posts, the commute seen.
+
 ## Correction 2026-12-10 (owner)
 No national classifications or names: the NCO codes are gone, and posts with local names are renamed plainly (office
 helper, orderly, dispenser, station officer, lift attendant). References falls to 1.
