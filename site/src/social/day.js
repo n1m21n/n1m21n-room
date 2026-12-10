@@ -115,9 +115,10 @@ export const READY = ['wake_up', 'shower', 'meal'].reduce((a, c) => a + CHAINS[c
 
 // one person's day
 // wet: the day's rain from the one sky (world/sky.js) on the plan, so a family outing is not taken in the rain
-export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0 } = {}) {
+// freeFrom: answer only the hour this person's day is done with them, before any date (a date asks it of the partner)
+export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0, freeFrom = false } = {}) {
   const key = `${p.id}/${day}/${wet ? 1 : 0}`; T._days ??= new Map();
-  if (T._days.has(key)) return T._days.get(key);
+  if (!freeFrom && T._days.has(key)) return T._days.get(key);
   if (T._days.size > 4000) T._days.clear();
   const r = rng(childSeed(T.seed, `day/${p.id}/${day}`)), a = ageOf(T, p), h = householdOf(T, p), t = p.traits;
   const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = isPlan(T) ? homeOf(T, p) : h ? chunkOfKey(h.home) : null;   // on the plan: their lot
@@ -147,12 +148,23 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   let met = false;
   // Entertainment r1: the place they chose to go out to this evening (together.js): the walk there, the next show (a
   // cinema runs its feature back to back from opening) or their stay, and home before the place shuts
-  const fun = isPlan(T) && !hurt ? venueOn(T, p.id, day) : null;
-  const goOut = (f, from = now) => { const v = VENUES[f.name], at = { x: f.x, z: f.z }, dw = walkHoursOn(T, p, home, at, day) ?? 0.2, d = ((day % 365) + 365) % 365;
+  // Bonds r1/r2: two courting, or a couple whose bond still draws them out of the house together, have an evening on as
+  // many days as the bond is strong (married: and as the two are outgoing). One draw for the two (the couple's own
+  // seed), so both come out at the one hour; the hour is the evening errand hours (DAY.meet). If either of them chose a
+  // night out (venueOn), the two go there together; otherwise they walk
+  let date = null;
+  { const m = a >= 16 && !hurt ? (p.court != null ? T.people[p.court] : p.spouse != null ? T.people[p.spouse] : null) : null;
+    if (m && isHere(m) && (m.court === p.id || m.spouse === p.id) && p.bond != null && !(isPlan(T) && restsAfterKnock(T, m.id, day))) {
+      const rc = rng(childSeed(T.seed, `date/${Math.min(p.id, m.id)}/${day}`)), t0 = rc.range(...DAY.meet.at), len = rc.range(0.4, 1.2);   // the stroll's own length
+      const lo = Math.min(p.id, m.id), hi = Math.max(p.id, m.id);
+      if (rc.chance((p.bond + (m.bond ?? p.bond)) / 2 * (p.court != null ? 1 : (t.E + m.traits.E) / 2))) date = { m, t0, len, f: isPlan(T) ? venueOn(T, lo, day) ?? venueOn(T, hi, day) : null };
+    } }
+  const fun = isPlan(T) && !hurt && !date?.f ? venueOn(T, p.id, day) : null;
+  const goOut = (f, from = now, stay = 0) => { const v = VENUES[f.name], at = { x: f.x, z: f.z }, dw = walkHoursOn(T, p, home, at, day) ?? 0.2, d = ((day % 365) + 365) % 365;
     const open = h => { try { return hoursAt({ name: f.name }, simMinOf(T.year, d, h)).open; } catch { return false; } };
-    let t0 = Math.max(from, 16) + dw; if (v.show) { let o = 6; while (o < 24 && !open(o)) o += 0.25; t0 = o + Math.ceil(Math.max(0, t0 - o) / v.show) * v.show; }
-    let t1 = t0 + (v.show || r.range(...DAY.call.stay)); while (t1 > t0 && !open(t1 - 0.05)) t1 -= 0.25;
-    if (t1 <= t0 + 0.25 || t1 + dw > 24) return false;
+    let t0 = Math.max(from, 16) + (stay ? 0 : dw); if (v.show) { let o = 6; while (o < 24 && !open(o)) o += 0.25; t0 = o + Math.ceil(Math.max(0, t0 - o) / v.show) * v.show; }
+    let t1 = t0 + (v.show || stay || r.range(...DAY.call.stay)); while (t1 > t0 && !open(t1 - 0.05)) t1 -= 0.25;
+    if (t1 <= t0 + 0.25 || t1 + dw > 24 || (stay && now > t0 - dw)) return false;
     at_(t0 - dw); street(dw, `to the ${f.name}`, home); street(t1 - t0, v.act, at); street(dw, 'coming home', home); return true; };
   const at_ = t => at(Math.max(now, t), 'home', 'home');
   const meet = () => { met = true; const dw = walkHoursOn(T, p, home, gd, day) ?? 0.2, park = gd.use === MEET.use;   // 35 A: the day's walk (reach.js)
@@ -208,13 +220,12 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
     else if (!gd && (kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
     if (!gd && r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
-  // Bonds r1: two courting, or a couple whose bond still draws them out of the house together: an evening walk side by
-  // side, on as many evenings as the bond is strong (married: and as the two are outgoing). One draw for the two (the
-  // couple's own seed), so both are on the street at the one hour; the hour is the evening errand hours (DAY.meet)
-  { const m = a >= 16 && !hurt ? (p.court != null ? T.people[p.court] : p.spouse != null ? T.people[p.spouse] : null) : null;
-    if (m && isHere(m) && (m.court === p.id || m.spouse === p.id) && p.bond != null) {
-      const rc = rng(childSeed(T.seed, `date/${Math.min(p.id, m.id)}/${day}`)), t0 = rc.range(...DAY.meet.at), len = rc.range(0.4, 1.2);   // the stroll's own length (above)
-      if (rc.chance(p.bond * (p.court != null ? 1 : (t.E + m.traits.E) / 2)) && now <= t0) { at(t0, 'home', 'home'); street(len, p.court != null ? 'out courting' : 'out together'); } } }
+  if (freeFrom) return now;
+  if (date) { const n = out.length, theirs = dayOf(T, date.m, day, { wet, freeFrom: true });
+    // it is on only if each is free in time to walk there
+    const reach = (q, f) => walkHoursOn(T, q, homeOf(T, q), f, day) ?? 0.2, there = date.f && now + reach(p, date.f) <= date.t0 && theirs + reach(date.m, date.f) <= date.t0;
+    if (!(there && goOut(date.f, date.t0, date.len)) && Math.max(now, theirs) <= date.t0) { at(date.t0, 'home', 'home'); street(date.len, p.court != null ? 'out courting' : 'out together'); }
+    for (const q of out.slice(n)) if (q.where === 'street') q.with = date.m.id; }
   if (gd && !met) meet();   // the evening out with ties they chose in the sim stands in for the chance outings above
   // 35 A (shared -> physics, animals): a close tie knocked down or bitten yesterday: they go round this evening (meet.js visitOn)
   const vo = isPlan(T) && a >= 15 && !hurt ? visitOn(T, p, day) : null, vis = vo?.q, vh = vis && homeOf(T, vis);

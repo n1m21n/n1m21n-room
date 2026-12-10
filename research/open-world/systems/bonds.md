@@ -79,3 +79,14 @@ both partners out at the one hour.
 ## Pillars (0-3)                    before
 Dimensions 1 · Location 1 · Look 0 · Interaction 0 · Sound 0 · Society 2 · Seeds 2 · Time 1 · Life 1 · Systems 1 ·
 Collision 0 · Performance 2 · Readability 1 · Meaning 1 · Edge cases 1 · References 1 · UI/UX 0 · average 0.88
+
+## Built r2 (2026-12-11, social/day.js, social/talk.js)
+- A date: the pair's evening goes to the venue either of them chose (cinema, gym, field), same place, same hour; if
+  neither wants out, they walk. It is on only when both are free in time to get there.
+- Said: a person met on it says "I'm out with X"; earlier in the day, "Seeing X this evening".
+- Node (tests/bonds-date.mjs, one week): 360 walks and 132 venue outings marked, both there in 492 of 492.
+
+## Pillars r2
+Dimensions 2 · Location 2 · Look 1 · Interaction 2 · Sound 0 · Society 2 · Seeds 2 · Time 2 · Life 2 · Systems 2 ·
+Collision 1 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · References 1 · UI/UX 1 · average 1.65
+Not a pass. Next: a couple seen in play (Look, Collision), a sound, References.

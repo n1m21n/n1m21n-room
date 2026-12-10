@@ -368,29 +368,7 @@
   ],
   "notes": "r2 2026-12-11: one body space for walkers, dogs, cars and him; parting by mass share, out of walls, contact heard; inside, him a body and a step-out from solids; town-road walkers are townspeople. Street pairs 8 to 0, inside 0 overlap, 0 in solids. Average 2.00: NOT passing, Society 1 waits on Bonds (households and couples together)."
  },
- "bonds": {
-  "card": "research/open-world/systems/bonds.md",
-  "scores": [
-   1,
-   1,
-   0,
-   0,
-   0,
-   2,
-   2,
-   1,
-   1,
-   1,
-   0,
-   2,
-   1,
-   1,
-   1,
-   1,
-   0
-  ],
-  "notes": "Carded 2026-12-11: marriage matching, compatibility and divorce exist in the yearly history (town.js); no courtship, no moving bond, nothing on the street. Average 0.88. Building r1: households and couples walk together, attraction, courting at venues, a bond that moves."
- },
+ "bonds": {"card": "research/open-world/systems/bonds.md", "scores": [2, 2, 1, 2, 0, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1], "notes": "r2 2026-12-11: dates at venues, both there (node, 492 of 492 in a week), a person says who they are out with. Average 1.65, not passing. Lift: Look and Collision need a played couple, Sound, UI, References."},
  "work": {"card": "research/open-world/systems/work.md", "scores": [2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2], "notes": "r2 2026-12-11: uniform per post (seen in play), shift bell at school and works (played 7:30 in, 13:00 out), jobs board at the notices (played), a worker says their post. Average 2.00, not passing. Lift: References, trades chosen against the town's posts, commute on the street."},
  "entertainment": {
   "card": "research/open-world/systems/entertainment.md",

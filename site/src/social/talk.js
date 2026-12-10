@@ -34,6 +34,10 @@ export function talkOf(T, p, day, h) {
   else lines.push(NOW[s.act] || 'Just passing.');
   const job = T._plan && postOf(T, p);   // Work r2: their post, in their own words
   if (job) lines.splice(1, 0, `I'm ${/^[aeiou]/i.test(job.role) ? 'an' : 'a'} ${job.role} at the ${job.fac}.`);
+  // Bonds r2: who they are out with, or seeing later
+  const later = chain.slice(i + 1).find(x => x.with != null);
+  if (s.with != null) lines.push(`I'm out with ${friend(s.with)}.`);
+  else if (later) lines.push(`Seeing ${friend(later.with)} this evening.`);
   const met = metOn(T, p.id, day), call = callsOn(T, p.id, day);
   if (met && h < (chain.find(x => x.act === 'meeting friends')?.t0 ?? 0)) lines.push(`Seeing friends at ${place(met)} later.`);
   else if (met) lines.push(`Saw friends at ${place(met)} today.`);
