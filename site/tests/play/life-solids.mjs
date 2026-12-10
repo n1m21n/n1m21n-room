@@ -4,7 +4,7 @@
 // that is ever inside a solid counts once. Bar: 0 cars, 0 walkers inside a solid. Stills of the first failures go to
 // build-cache/review/play/life-solids/.
 //   node tests/play/life-solids.mjs [--spots=6] [--secs=40]
-import { boot, settle, SPAWN } from './lib.mjs';
+import { boot, settle, SPAWN, giveCars } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const NS = +(arg('spots') || 6), SECS = +(arg('secs') || 40);
@@ -13,6 +13,7 @@ run(async () => {
   const { page, out, R, done } = await boot('life-solids');
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
+  if (arg('cars') !== '0') await giveCars(page);
   // spots: on the walk of the roads nearest the spawn, one per road, the middle of a straight-ish stretch
   const spots = await page.evaluate(NS => {
     const W = window.world, T = W.town, h = W.H.pos, out = [], seen = new Set();

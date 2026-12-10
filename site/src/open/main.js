@@ -546,7 +546,7 @@ const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderwa
 // Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
 const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
 const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -917,6 +917,12 @@ function fallStep(dt) {
 function camShake(k) { cam.shake = Math.max(cam.shake || 0, k); }
 let shakeAmp = 0;                                        // the lens offset's size this frame (tests/play/settings.mjs)
 const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
+function parkedCars(x0, z0, x1, z1) {   // [x, z, ry, length, width] of the parked cars in a box of the world
+  const [i0, j0] = chunkOf(x0, z0), [i1, j1] = chunkOf(x1, z1), out = [];
+  for (let i = Math.min(i0, i1); i <= Math.max(i0, i1); i++) for (let j = Math.min(j0, j1); j <= Math.max(j0, j1); j++)
+    for (const v of planChunk(WORLD, i, j).vehicles || []) if (!taken.has(v.id) && !['bicycle', 'scooter', 'motorbike'].includes(v.plan.kind) && v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) out.push([v.x, v.z, v.ry, v.plan.len, 1.8]);
+  return out;
+}
 function solidsNear(x, z) {
   if (inside) return inside.solids;
   const [ci, cj] = chunkOf(x, z), out = [];

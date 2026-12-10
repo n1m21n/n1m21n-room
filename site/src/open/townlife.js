@@ -57,7 +57,8 @@ function rideOf(R, r, narrow) {
 }
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, bare = false, load = null, trips = () => 1, rides = () => null, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+const BEND = 0.15;   // metres a box drawn on the window's straight plan can be off its car where the road curves
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
@@ -127,6 +128,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       out.push({ x: h.s - T.mid, z: h.lat, hx: ea, hz: el });
     });
     T.walk = out.filter(b => Math.abs(b.z) + b.hz > half - 0.3);
+    // parked cars are the street's own list, not S3 boxes: walkers keep out of the ones reaching onto the walks
+    for (const [cx, cz, ry, len, wid] of parked?.(x0 - far, z0 - far, x1 + far, z1 + far) || []) {
+      const h = project(R, cx, cz, Math.max(1, m0 - 1), Math.min(R.pts.length, m1 + 2)); if (h.s < T.lo - 5 || h.s > T.hi + 5) continue;
+      const p = at(R, h.s), c = Math.abs(Math.sin(ry) * p.tx + Math.cos(ry) * p.tz), s = Math.sqrt(Math.max(0, 1 - c * c));
+      const hx = (len * c + wid * s) / 2 + BEND, hz = (len * s + wid * c) / 2 + BEND;
+      if (Math.abs(h.lat) - hz <= far && Math.abs(h.lat) + hz > half - 0.3) T.walk.push({ x: h.s - T.mid, z: h.lat, hx, hz });
+    }
     T.boxes = out; T.walkAge = 0;
     return out;
   }

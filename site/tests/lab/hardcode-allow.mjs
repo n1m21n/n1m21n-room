@@ -163,6 +163,7 @@ export const ALLOW = {
   'open/townlife.js#ON': T('streaming radius'), 'open/townlife.js#OFF': T('streaming radius'), 'open/townlife.js#SEEN': T('seen radius'),
   'open/townlife.js#VARS': S('paint variants'), 'open/townlife.js#repaint': S('vehicle paint'), 'open/townlife.js#RIDERS': C('riders per two-wheeler', { check: true }),
   'open/townlife.js#update:clock': T('lane-scan timer'),
+  'open/townlife.js#BEND': T('how far a walk box on a bent road can sit off the parked car it stands for'),
   // step 14 (B14): light@k over draws
   'world/layout.js#PAST': C("Neufert, Architects' Data: one person's passage, 0.6 m, kept past an open door leaf"),
   'world/pedestrians.js#PASS': P('two people of about one weight, restitution 0.2 for a body (as contact.js impulse1D), within 0.6 m centre to centre (two shoulder widths, Neufert)', { check: true }),

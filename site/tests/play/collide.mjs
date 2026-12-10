@@ -6,7 +6,7 @@
 //   node tests/play/collide.mjs [--secs=10] [--part=0] [--noin]   -> build-cache/review/play/collide/*.png + collide.json
 import fs from 'node:fs';
 import path from 'node:path';
-import { boot, settle } from './lib.mjs';
+import { boot, settle, giveCars } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 const SECS = +(arg('secs') || 10), FPS = 30;
 
@@ -53,6 +53,7 @@ run(async () => {
     for (const n of ['bus stand', 'wholesale market and cold storage', 'cinema', 'municipal council', 'primary school']) { const q = F.find(f => f.name === n); if (q) L.push({ name: n, x: q.x, z: q.z + dz }); }
     L.push({ name: 'start', x: W.H.pos.x, z: W.H.pos.z }); return L; });
   await page.evaluate(() => window.world.setHour(17));
+  if (arg('cars') !== '0') await giveCars(page);
   const per = {};
   for (const s of spots) {
     await page.evaluate((x, z) => window.world.teleport(x, z, 0), s.x, s.z); await settle(page); await frame(30, s.name);
