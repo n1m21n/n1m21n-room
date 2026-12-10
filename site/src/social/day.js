@@ -13,7 +13,10 @@ import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, r
 import { rainOn } from '../world/sky.js';
 import { ties } from './graph.js';
 import { MEET } from '../open/agents/found.js';
-import { marketOf, walkHours, walkHoursOf, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
+import { marketOf, walkHours, walkHoursOf, walkHoursOn, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
+import { restsAfterKnock } from '../open/contact.js';
+import { strays } from '../open/agents/strays.js';
+import { visitOn } from '../open/agents/meet.js';
 import { seesDoctorOn, clinicOf, sittingOn, bittenOn } from '../open/agents/clinic.js';
 import { PAPER } from '../open/agents/paper.js';
 import { schoolSpans } from '../world/events.js';
@@ -24,7 +27,10 @@ import { purse, gap, rainedOff } from '../open/agents/purse.js';
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
 export const DAY = {
-  workStart: [8, 10], workLen: [8, 9.5], commute: 0.4, ready: 1, schoolT: [8, 14],
+  workStart: [8, 10],
+  // 35 A (society -> animals): a child is walked to school by a grown-up where DOGS_ROAD.n or more street dogs lie up
+  // within DOGS_ROAD.m m of home [est]
+  dogsRoad: { m: 50, n: 2 }, workLen: [8, 9.5], commute: 0.4, ready: 1, schoolT: [8, 14],
   stroll: 0.45, nightOut: 0.12,                              // chance per workday, scaled by temperament
   outing: { rest: 0.2, vacation: 0.85 },                                 // chance a household goes out on a free day
   hours: { beach: [10, 17.5], jungle: [8, 14], country: [9, 16] },
@@ -57,6 +63,7 @@ export function kindOfDay(T, day, h = null, p = null) {
 }
 // a house with no workers is free every day; it goes out as often a year as a working house does
 const freeRate = (T, h) => ([...h.members].some(id => restsOn(T, id, 0) !== null) ? 1 : townRest(T).mean);
+const dogsNear = (T, home) => { if (!isPlan(T) || !home) return 0; let n = 0; for (const g of strays(T)) if (Math.hypot(g.x - home.x, g.z - home.z) < DAY.dogsRoad.m) n++; return n; };
 const schoolDay = (T, type, day) => schoolSpans(type, T.year, ((day % 365) + 365) % 365).length > 0;
 
 // where a household goes when it goes out: kids pull to the beach, the young and curious to the jungle, elders to the country
@@ -113,14 +120,15 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   // a rider who learned to leave early gets up for it: an hour to get ready (DAY.ready) before they go (35 B, T4.2)
   const ru = isPlan(T) && (arch === 'worker') ? rushOf(T, p) : null; if (ru) wake = Math.min(wake, ru.leave - DAY.ready);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
+  const hurt = isPlan(T) && restsAfterKnock(T, p.id, day);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
-  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false && !(isPlan(T) && rainedOff(T, p, day));   // 35 A: a site rained off
+  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false && !(isPlan(T) && rainedOff(T, p, day)) && !hurt;   // 35 A: a site rained off; down after a crash
   let now = wake;
   // step 17 (D8): where they found ties today in the sim (together.js metOn, a shop or a ground): the walk there in the
   // evening, the time with them, the walk back. The hour is one per group of ties at that place, so they are there together
   const gd = isPlan(T) && a >= 15 ? metOn(T, p.id, day) : null;
   let met = false;
-  const meet = () => { met = true; const dw = walkHoursOf(T, p, home, gd) ?? 0.2, park = gd.use === MEET.use;
+  const meet = () => { met = true; const dw = walkHoursOn(T, p, home, gd, day) ?? 0.2, park = gd.use === MEET.use;   // 35 A: the day's walk (reach.js)
     at(Math.max(now, meetHour(T, gd, day, p.id) + r.range(0, DAY.meet.gather) - dw), 'home', 'home'); street(dw, park ? 'to the park' : 'to the shops', home);
     if (!park) street(r.range(0.2, 0.5), 'buying', gd);
     street(r.range(...DAY.call.stay), 'meeting friends', gd); street(dw, park ? 'home from the park' : 'coming home', home); };
@@ -129,14 +137,16 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
   // ill, and they (or a grown-up for a child) chose care today (agents/clinic.js): home, the clinic in its sitting, home
   const doc = isPlan(T) && (seesDoctorOn(T, p.id, day) || bittenOn(T, p.id, day)) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
-  const dw = doc ? walkHoursOf(T, p, homeOf(T, p), doc) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
+  const dw = doc ? walkHoursOn(T, p, homeOf(T, p), doc, day) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
   if (sit && seen + stay <= sit[1]) {
     at(seen - dw, 'home', 'home'); street(dw, 'to the clinic', home); street(stay, 'seeing the doctor', doc); street(dw, 'home from the clinic', home);
+  } else if (hurt) {                                                        // 35 A (society -> physics): down after a crash (contact.js)
+    at(Math.max(now, 21), 'resting after the knock', 'home');
   } else if (trip && !(works && arch !== 'worker')) {                            // the household's outing (shopkeepers keep the shop)
     at(trip.t0 - 0.3, 'home', 'home'); street(0.3, 'setting out');
     at(trip.t1, 'outing', trip.where, null); street(0.3, 'coming home');
   } else if (arch === 'school' && schoolDay(T, 'primary school', day)) {
-    at(DAY.schoolT[0] - 0.4, 'home', 'home'); street(0.4, 'to school');
+    at(DAY.schoolT[0] - 0.4, 'home', 'home'); street(0.4, dogsNear(T, home) >= DAY.dogsRoad.n ? 'walked to school, past the dogs' : 'to school');
     at(DAY.schoolT[1] + r.range(0, 1), 'school', 'school', null); street(0.4, 'from school');
     if (r.chance(0.3 + 0.4 * t.E)) street(r.range(0.6, 1.8), 'playing out');
   } else if (arch === 'college' && schoolDay(T, 'college', day)) {
@@ -170,6 +180,9 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
     if (!gd && r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
   if (gd && !met) meet();   // the evening out with ties they chose in the sim stands in for the chance outings above
+  // 35 A (shared -> physics, animals): a close tie knocked down or bitten yesterday: they go round this evening (meet.js visitOn)
+  const vo = isPlan(T) && a >= 15 && !hurt ? visitOn(T, p, day) : null, vis = vo?.q, vh = vis && homeOf(T, vis);
+  if (vh) { const vw = walkHoursOn(T, p, home, vh, day) ?? 0.2; at(Math.max(now, 18 + r.range(0, 1)), 'home', 'home'); street(vw, 'to see a friend', home); street(r.range(0.5, 1), `visiting ${vis.name?.split(' ')[0] || 'a friend'}, ${vo.why}`, vh); street(vw, 'coming home', home); }
   // step 16: the evening they chose to call on a tie (together.js): the walk to that home, the call inside, the walk back
   const hid = isPlan(T) && a >= 15 ? callsOn(T, p.id, day) : null, host = hid != null ? T.people[hid] : null, hh = host && homeOf(T, host);
   // step 16: rang ahead from the street phone, or posted a letter (together.js): the walk there, the call or the box, then

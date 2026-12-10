@@ -31,7 +31,7 @@ const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk'
 //   onLarder(p) -> words                    a home's larder (step 15): what the household has in it (main.js)
 //   onRadio(p) -> words                     a home's radio set (step 16): on or off, the town's programme (main.js)
 //   stockOf(p) -> { get, take } | null      the shelf behind a counter that sells by weight (a founded grocer: main.js)
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null }) {
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -71,7 +71,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   function draw(line) { ui.shop(open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' })); }
   function openTill(p) {
-    open = { p, till: tillOf(p) }; ui.prompt([]); draw('Yes? What will it be?');
+    open = { p, till: tillOf(p) }; ui.prompt([]); draw(greet(p) || 'Yes? What will it be?');   // 35 A: the counter's day (main.js greet)
     user?.start(p);
   }
   const uw = {

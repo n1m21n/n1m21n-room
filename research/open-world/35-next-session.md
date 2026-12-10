@@ -197,3 +197,55 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
   short households) waits on a wear amount in the look: today's wear variants are patterns, not degrees.
   Missing links: 81 -> 77.
 
+## Results, fourth pass (2026-12-10): every missing link closed (77 -> 0)
+- **One batch closes the rest of Stream A.** Each link has a use the town feels and a place it shows in game.
+  `site/tests/links-c.mjs` checks them on the plan town, and links-a and links-b still pass. Census: total 0.
+- **New hubs, so one honest use serves several systems:**
+  - `world/fabric.js` (buildings): rooms (moved from temper.js) and the floor a household lives on.
+    - Stairs: a slow walker (Studenski 2011) on an upper floor, or anyone on wet stairs.
+    - Ground floors take water in a downpour. Fully kept drains back up only at the sky's top; a short rate lowers that.
+      312 floods on the first storm day.
+    - Old owned flats put by a repair fund in the purse (WEAR 30 years, FIX per m2).
+    - A dog at the gate.
+    - Kin or friends within 40 m (190 people).
+    - It all shows in the person card's worry and family lines.
+  - `green.js` (nature): verges by ward, 0.56..0.72.
+    - Rain, funding and park keep add to them; pot plants on homes not short, and grocers' compost, add a little.
+    - Children's feet and the dogs' digging take some back.
+    - Bins tip in a storm gust over 17.4 m/s: drag on the bin against its weight, Beaufort gusts.
+  - `council.js asksOn` (politics): each ward raises what touches most of it (knocks, sickness, dogs, bare verges,
+    a short rate, crowding, a far clinic or grocer). It goes in the paper weekly. Funding swings with the politics slider.
+- **Links by the systems they serve:**
+  - **physics:**
+    - A crash costs 5 hurt days' pay (purse), keeps the person home the next day (day.js), and a close tie goes round
+      that evening (meet.js visitOn).
+    - The street's repair comes out of the ward's keep (upkeep mendOf).
+  - **body:**
+    - Onsets rise with crowding inside each ward, with the ward total kept: 3.26 a year crowded against 1.36 roomy
+      (WHO housing guidelines 2018).
+    - Close ties call on the sick (callersOn).
+    - The clinic card names its street and today's walk.
+  - **animals:**
+    - Each dose of the bite course costs half a day's pay.
+    - Word of a bite reaches the ties (145 people).
+    - Dogs are placed by street.
+    - A child near dogs is walked to school (101).
+    - A close tie calls round the day after a bite (8 visits).
+  - **space:** `walkHoursOn` slows the walk for rain (Cham & Redfern), potholes, a waste detour and dogs near the door.
+    A household not short rides part of a long trip.
+  - **markets:**
+    - `found.js shopDay` gives the counter's line: a sick keeper, rain, a crash outside, dogs, the slate.
+    - Till prices swing with the trade slider.
+  - **money:** need adds repairs and a private waste bill where the ward's point is not kept. Income swings with the
+    economy slider. The lost days add hurt and dose days.
+  - **every system -> play** (`settings.js swing`): climate, economy, trade, social, politics and mind sliders scale the
+    town's own swings. Vol 1 leaves everything as measured.
+- **Dormant on this seed, real elsewhere:** the only founded town has no ward park and no waste point.
+  - The park-held-by-a-pack rule (together.js) and storm bins (green.js) have nothing to act on here.
+  - shared -> animals stands on the bite visit, which does fire.
+  - Dogs sit at 185 of 190 grocers, so a pack at a counter is normal there and is not used to turn meetings away.
+- **Fixes found by the test:**
+  - Street names were objects (`{en}`) in four places.
+  - The verge formula floored at 0: children per lot and dogs per hundred were far over scale.
+  - `reach.js nodeOf` could run before the walk graph existed, now that the purse asks for it.
+- Missing links: 77 -> 0.

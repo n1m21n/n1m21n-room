@@ -17,7 +17,7 @@
 //   strayAt(T, dog, doy, hour)   -> { x, z, act: 'eat' | 'rest' | 'shelter', hunger }
 import { cost } from './laws.js';
 import { rainOn } from '../../world/sky.js';
-import { sunrise, sunset, Y0 } from '../../world/events.js';
+import { sunrise, sunset, Y0, YEAR } from '../../world/events.js';
 import { SELL } from './found.js';
 import { spansOn } from '../../world/hours.js';
 import { strike, joltOf } from './jolt.js';
@@ -25,6 +25,10 @@ import { bandPeople, massOf } from '../contact.js';
 import { fundedShare } from './council.js';
 import { purse, gap } from './purse.js';
 import { nearestPlace } from './reach.js';
+import { BITE, bites } from './clinic.js';
+import { roadNames } from '../../world/streetsigns.js';
+import { lineD } from '../../world/townplan.js';
+import { ties } from '../../social/graph.js';
 
 export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about 15-20 kg
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
@@ -82,3 +86,25 @@ export function strayAt(T, dog, doy, hour) {
 // the knock lands as a person's would, scaled by how much lighter a dog is than a person (contact.js massOf)
 export const scare = (T, dog, speed, at) => strike(T, 'dog' + dog.id, bandPeople(speed * Math.sqrt(massOf('person') / massOf('dog'))), at);
 export const dogFear = (T, dog, at) => joltOf(T, 'dog' + dog.id, at)?.fear || 0;
+
+// 35 A (money -> animals): each dose of a bite's course is a trip to the clinic's sitting, DOSE.day of a working day lost
+// [est]; read only from the year's bites already drawn (purse.js must not draw them: they count the dogs, which read purses)
+export const DOSE = { day: 0.5 };
+export const doseDaysKnown = (T, id) => (T._bites?.year === T.year && T._bites.m.has(id) ? BITE.doses.length * DOSE.day : 0);
+// 35 A (animals -> media): the street a dog lies up on, by the street signs' own names (world/streetsigns.js)
+export function dogStreet(T, dog) {
+  const plan = T._plan?.plan; if (!plan || !dog) return null;
+  const names = (plan._names ||= roadNames(plan.roads)); let best = -1, bd = Infinity;
+  plan.roads.forEach((R, i) => { const d = lineD(dog.x, dog.z, R.pts); if (d < bd) { bd = d; best = i; } });
+  return best >= 0 ? names[best]?.en ?? null : null;
+}
+// 35 A (animals -> shared): word of a bite goes round the ties (social/graph.js): someone close to them (a sibling's tie
+// or closer) was bitten this year; the person card says so
+// 35 A (shared -> animals): bitten the day before (clinic.js bites), so a close tie calls round (meet.js visitOn)
+export function bitYesterday(T, id, day) { const d0 = bites(T)?.get(id); return d0 != null && d0 === ((day - 1) % YEAR + YEAR) % YEAR; }
+export function heardBite(T, p) {
+  const B = bites(T); if (!B?.size) return null;
+  if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) };
+  for (const [id, w] of T._ties.G.get(p.id) || []) if (w >= 0.6 && id !== p.id && B.has(id)) return `${T.people[id]?.name?.split(' ')[0] || 'one of ours'} was bitten by a street dog this year`;
+  return null;
+}

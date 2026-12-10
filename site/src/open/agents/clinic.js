@@ -14,9 +14,15 @@ import { isPlan, homeOf, nearestPlace, walkHoursOf } from './reach.js';
 import { placeOf } from './known.js';
 import { stateAt, simMinOf } from '../../world/hours.js';
 import { KINDS, yearlyPrice } from './found.js';
-import { purse, gap } from './purse.js';
+import { purse, gap, shortCost } from './purse.js';
 import { rainOn } from '../../world/sky.js';
 import { strays } from './strays.js';
+import { fundedShare } from './council.js';
+import { swing } from '../../settings.js';
+import { crowdOf } from '../../world/fabric.js';
+import { roadNames } from '../../world/streetsigns.js';
+import { lineD } from '../../world/townplan.js';
+import { ties } from '../../social/graph.js';
 
 // an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
 // week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)
@@ -26,13 +32,22 @@ export const SICK = { days: [3, 7], treated: 0.75 };
 // al. 2014, Int J Epidemiol, heavy rain and diarrhoea; Levy et al. 2016, Environ Sci Technol, review). The ward's yearly
 // prevalence is kept: the onset rate is scaled by the day's weight over the year's mean weight
 export const RAIN_SICK = { rr: 1.3, days: 7 };
-export function wetWeight(T) {
-  if (T._wetW?.year === T.year) return T._wetW.w;
+// 35 A (body -> politics): the rain's excess risk grows where the ward's drains go uncleared: at a funded share f the excess
+// is (2 - f) of the full rate's (fundedShare, council.js). (body -> play): the rain's hold follows the climate slider
+export function wetWeight(T, f = 1) {
+  const key = Math.round(Math.max(0, Math.min(1, f)) * 20) / 20;
+  if (T._wetW?.year !== T.year) T._wetW = { year: T.year, m: new Map() };
+  if (T._wetW.m.has(key)) return T._wetW.m.get(key);
+  const rr = 1 + Math.max(0, swing('climate', RAIN_SICK.rr, 1) - 1) * (2 - key);
   const w = new Float64Array(YEAR); let last = -Infinity, s = 0;
-  for (let d = 0; d < YEAR; d++) { if (rainOn(T.seed, T.year, d) > 0) last = d; w[d] = d - last < RAIN_SICK.days ? RAIN_SICK.rr : 1; s += w[d]; }
+  for (let d = 0; d < YEAR; d++) { if (rainOn(T.seed, T.year, d) > 0) last = d; w[d] = d - last < RAIN_SICK.days ? rr : 1; s += w[d]; }
   for (let d = 0; d < YEAR; d++) w[d] *= YEAR / s;
-  T._wetW = { year: T.year, w }; return w;
+  T._wetW.m.set(key, w); return w;
 }
+// 35 A (body -> buildings): illness passes more in a crowded home. [lit] WHO Housing and Health Guidelines (2018), ch. 3:
+// household crowding raises the risk of respiratory and stomach infections. Onset scales by (people per room)^k, set
+// against the ward's mean so the ward keeps its prevalence [est k]
+export const CROWD_SICK = { k: 0.5 };
 // a clinic's two sittings (hours.js clinic: 10-13 and 18-21): someone ill goes to the first one open that day (the sooner
 // seen, the more of the illness care takes off; they stay home that day)
 export const SITTINGS = [[10, 13], [18, 21]];
@@ -74,8 +89,15 @@ function sickYear(T, uptake) {
   const spent = new Map(), purses = new Map(), purseOf = h => { if (!purses.has(h.id)) purses.set(h.id, purse(T, h)); return purses.get(h.id); };
   // what paying the fee costs the household: the rise in its money deficit for the year (the census's money want, felt
   // by everyone in it), after what it has already paid the clinic this year
-  const feeCost = (h, fee) => { const P = h && purseOf(h); if (!P) return 0; const x = spent.get(h.id) || 0; return P.n * (cost(gap(P.have - x - fee, P.need)) - cost(gap(P.have - x, P.need))); };
-  const r = rngFor('sick', T.seed), at = new Map(), wetW = wetWeight(T);
+  const feeCost = (h, fee) => (h ? shortCost(purseOf(h), fee, spent.get(h.id) || 0) : 0);   // 35 A: purse.js shortCost (money -> mind)
+  const r = rngFor('sick', T.seed), at = new Map();
+  // crowding's weight per home, and its mean per ward (CROWD_SICK)
+  const cw = new Map(), wardW = new Map();
+  for (const p of T.people) {
+    if (!isHere(p)) continue; const H = E.H.get(p.hh); if (!H?.lot) continue;
+    if (!cw.has(p.hh)) { const h = T.hh.get(p.hh), c = h && crowdOf(T, h); cw.set(p.hh, c && c.rooms ? (Math.max(1, c.n) / c.rooms) ** CROWD_SICK.k : 1); }
+    const s = wardW.get(H.lot.ward) || [0, 0]; s[0] += cw.get(p.hh); s[1]++; wardW.set(H.lot.ward, s);
+  }
   let ep = 0, went = 0, ill0 = 0, paid = 0;
   for (const p of T.people) {
     if (!isHere(p)) continue;
@@ -83,9 +105,9 @@ function sickYear(T, uptake) {
     const prev = byN.get(H.lot.ward)?.disease ?? mean, c = clinicOf(T, p), trip = c ? 2 * (walkHoursOf(T, p, homeOf(T, p), c) ?? Infinity) : Infinity;   // at their own pace (gait.js)
     // who weighs the visit: the person, or for a child a grown-up of the household
     const h = householdOf(T, p), chooser = T.year - p.born >= 15 ? p : h && [...h.members].map(i => T.people[i]).find(q => q !== p && isHere(q) && T.year - q.born >= 15);
-    const k = new Uint8Array(YEAR), fee = c ? feeOf(c) : Infinity;
+    const k = new Uint8Array(YEAR), fee = c ? feeOf(c) : Infinity, wetW = wetWeight(T, fundedShare(T, H.lot.ward)), ws = wardW.get(H.lot.ward), crowd = ws ? cw.get(p.hh) / (ws[0] / ws[1]) : 1;
     for (let d = 0; d < YEAR; d++) {
-      if (!(r.next() < prev / L * wetW[d])) continue;                // onsets keep the ward's prevalence: rate = prevalence / mean length, by the rain (wetWeight)
+      if (!(r.next() < prev / L * wetW[d] * crowd)) continue;                // onsets keep the ward's prevalence: rate = prevalence / mean length, by the rain (wetWeight)
       const len = Math.round(SICK.days[0] + r.next() * (SICK.days[1] - SICK.days[0])); ep++; if (chooser && isFinite(trip)) ill0++;
       let seen = false;
       for (let j = 0; j < len && d + j < YEAR; j++) {
@@ -135,4 +157,20 @@ export function bites(T) {
 export function bittenOn(T, id, day) {
   const B = bites(T); if (!B) return null; const d0 = B.get(id); if (d0 == null) return false;
   const d = ((day % YEAR) + YEAR) % YEAR; return BITE.doses.includes(d - d0);
+}
+
+// 35 A (body -> shared): the close ties (a sibling's tie or closer, social/graph.js) who call on someone down sick today,
+// from other homes and well themselves; the person card counts them
+export function callersOn(T, id, day) {
+  const p = T.people[id]; if (!p || !sickOn(T, id, day)) return 0;
+  if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) };
+  let n = 0; for (const [j, w] of T._ties.G.get(id) || []) { const q = T.people[j]; if (w >= 0.6 && q && q.hh !== p.hh && isHere(q) && !sickOn(T, j, day)) n++; }
+  return n;
+}
+// 35 A (body -> media): the street the clinic stands on, by the street signs' names: the card says where it is
+export function clinicStreet(T, c) {
+  const plan = T._plan?.plan; if (!plan || !c) return null;
+  const names = (plan._names ||= roadNames(plan.roads)); let best = -1, bd = Infinity;
+  plan.roads.forEach((R, i) => { const d = lineD(c.x, c.z, R.pts); if (d < bd) { bd = d; best = i; } });
+  return best >= 0 ? names[best]?.en ?? null : null;
 }

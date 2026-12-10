@@ -5,6 +5,18 @@
 import { STRAY } from './agents/strays.js';
 import { rainOn } from '../world/sky.js';
 import { ANSUR } from '../body.js';
+import { householdOf, isHere } from '../social/town.js';
+import { OCCUPATIONS, WORK_DAYS } from '../social/kit.js';
+import { priceLevel } from './till.js';
+import { spend } from './agents/purse.js';
+import { takeContact } from './agents/temper.js';
+import { ties } from '../social/graph.js';
+import { fundedShare } from './agents/council.js';
+import { HEALTH_KINDS } from '../social/econ/city_services.js';
+import { nearestPlaceIf, placesNow } from './agents/reach.js';
+import { roadNames } from '../world/streetsigns.js';
+import { lineD } from '../world/townplan.js';
+import { swing } from '../settings.js';
 
 // kg: real kerb weights (a kei car 800, a saloon 1250, an SUV 1900; a scooter 110 + rider; a person 70)
 export const MASS = {
@@ -27,12 +39,68 @@ export function personKg(p, year) {
 }
 // 35 A (media -> physics): the day's knocks the town took, kept by day (main.js logs each blow on a person; the paper
 // prints yesterday's: paper.js). Only the bands from a hit up: a person put down or a crash
-export function knocked(T, band, day) {
-  if (band !== 'hit' && band !== 'crash') return;
-  const K = (T._knocks ||= new Map()), k = K.get(day) || { down: 0, crash: 0 };
-  if (band === 'crash') k.crash++; else k.down++; K.set(day, k);
-  if (K.size > 8) K.delete(K.keys().next().value);
+// 35 A: o = { pid: the town person knocked (or riding the town ride that crashed), at: {x, z} where }; with them the
+// knock reaches the rest of the town (each step below says which system):
+//   society  their household is noted (k.who), and who they are to the paper's count
+//   mind     whether they make a row of it (temper.js takeContact on their own traits): the paper counts the rows
+//   space    the nearest place that will see to them (reach.js), by how bad: a hit to the clinic, a crash to the hospital
+//   municipal  which places those are: the town's health kinds (city_services.js HEALTH_KINDS), least to most
+//   media    the street it happened on, by its sign name (streetsigns.js), for the paper
+//   markets  a crashed ride's repair: a mechanic's hours at the mechanic's day pay and the town's price level (till.js)
+//   money    paid by the rider's household (purse.js spend); what it cannot pay it owes
+//   play     the fortune slider (settings.js) sets how far luck moves that bill
+export const REPAIR = { hours: { hit: 3, crash: 16 }, day: 8 };   // [est] a mechanic's hours to put a ride right
+export function repairBill(T, band, u = 0.5) {
+  const h = REPAIR.hours[band]; if (!h) return 0;
+  const [a, b] = OCCUPATIONS.mechanic.inc, perH = (a + b) / 2 / (WORK_DAYS * REPAIR.day);
+  return Math.max(0, Math.round(h * perH * priceLevel(T) * swing('fortune', 1 + (u - 0.5) * 0.5)));
 }
+export const CARE = { hit: ['dispensary', 'clinic', 'health centre'], crash: ['hospital', 'nursing home', 'health centre', 'clinic'] };
+export function careFor(T, band, at) {
+  if (!at) return null;
+  for (const use of CARE[band] || []) { if (!HEALTH_KINDS.includes(use) || !placesNow(T, use).length) continue; const c = nearestPlaceIf(T, use, at, () => true); if (c) return { use, place: c }; }
+  return null;
+}
+export function streetAt(T, at) {
+  const plan = T._plan?.plan; if (!plan || !at) return null;
+  const names = (plan._names ||= roadNames(plan.roads)); let best = -1, bd = Infinity;
+  plan.roads.forEach((R, i) => { const d = lineD(at.x, at.z, R.pts); if (d < bd) { bd = d; best = i; } });
+  return best >= 0 && bd < 30 ? names[best]?.en ?? null : null;
+}
+export function knocked(T, band, day, o = {}) {
+  if (band !== 'hit' && band !== 'crash') return;
+  const K = (T._knocks ||= new Map()), k = K.get(day) || { down: 0, crash: 0, rows: 0, who: [], care: [], streets: [], paid: 0, crashed: [] };
+  if (band === 'crash') k.crash++; else k.down++; K.set(day, k);
+  // 35 A (municipal -> physics): a crash breaks the street (kerb, post, rail); the ward mends it out of its keep (upkeep.js)
+  const cw = band === 'crash' && o.at ? T._plan?.plan?.wardOf?.(o.at.x, o.at.z) : null;
+  if (cw != null) { if (T._mend?.year !== T.year) T._mend = { year: T.year, m: new Map() }; T._mend.m.set(cw, (T._mend.m.get(cw) || 0) + repairBill(T, band, 0.5)); }
+  if (K.size > 8) K.delete(K.keys().next().value);
+  const p = o.pid != null ? T.people?.[o.pid] : null; if (!p || !isHere(p)) return k;
+  const h = householdOf(T, p);
+  k.who.push(p.id); if (band === 'crash') k.crashed.push(p.id);
+  if (T._hurt?.year !== T.year) T._hurt = { year: T.year, m: new Map() }; T._hurt.m.set(p.id, (T._hurt.m.get(p.id) || 0) + HURT[band]);
+  if (takeContact(p.traits || p.big5 || {}, band, 0) === 'shout') k.rows++;
+  const c = careFor(T, band, o.at); if (c) k.care.push({ id: p.id, ...c });
+  const st = streetAt(T, o.at); if (st) k.streets.push(st);
+  if (o.ride) k.paid += spend(T, h, repairBill(T, band, ((p.id * 2654435761) >>> 0) / 2 ** 32));
+  return k;
+}
+// 35 A (physics -> body via space): they are seen to that day at the place careFor gave (main.js shows them on its bench)
+export const caredOn = (T, id, day) => !!T._knocks?.get(day)?.care.some(c => c.id === id);
+// 35 A (physics -> shared): someone they are close to (social/graph.js, a tie of a sibling's or closer) was put down
+// yesterday: they say so on their card (main.js worries). The ties are a year's, cached
+export function friendKnocked(T, p, day) {
+  const k = T._knocks?.get(day - 1); if (!k?.who.length) return null;
+  if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) };
+  const mine = T._ties.G.get(p.id); if (!mine) return null;
+  const id = k.who.find(i => i !== p.id && (mine.get(i) || 0) >= 0.6);
+  return id == null ? null : `${T.people[id].name?.split(' ')[0] || 'one of ours'} was knocked down yesterday`;
+}
+// 35 A (physics -> politics): a ward whose rate fell short keeps its roads less: they hold a tyre less well (potholes,
+// loose grit). POTHOLE: the grip lost on a ward that kept nothing [est]
+export const POTHOLE = 0.15;
+export const gripAt = (T, x, z, wet) => { const w = T?._plan?.plan?.wardOf?.(x, z); return gripFor(wet) * (1 - POTHOLE * (1 - (w == null ? 1 : fundedShare(T, w)))); };
+export const mendOf = (T, ward) => (T._mend?.year === T.year && T._mend.m.get(ward)) || 0;
 export const knocksOn = (T, day) => T._knocks?.get(day) || null;
 // 34 W14 (physics -> nature): a wet road holds a tyre or a sliding body at about 0.6 of its dry grip (dry asphalt
 // 0.7-0.8, wet 0.4-0.5: Wallman and Astrom 2001, VTI friction review). Any rain wets it; a downpour floods it a little more.
@@ -58,3 +126,10 @@ export function impulse1D(m1, v1, m2, v2, e = 0.2) {
 
 // a body hits a fixed solid (wall, building, tree): only the mover's normal speed changes
 export const intoFixed = (vn, e = 0.2) => -vn * e;
+
+// 35 A (money -> physics, society -> physics): a knock that puts someone down costs them days: HURT working days by band
+// [est] a hard knock a day off; a crash's sprain or fracture about a working week (purse.js takes them off the year's pay;
+// social/day.js keeps them home after a crash)
+export const HURT = { hit: 1, crash: 5 };
+export const hurtDaysKnown = (T, id) => (T._hurt?.year === T.year && T._hurt.m.get(id)) || 0;
+export function restsAfterKnock(T, id, day) { for (let d = day - HURT.crash + 1; d < day; d++) if (T._knocks?.get(d)?.crashed?.includes(id)) return true; return false; }

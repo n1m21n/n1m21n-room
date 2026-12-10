@@ -10,6 +10,12 @@ import { sickDaysKnown } from './clinic.js';
 import { papersKnown } from './together.js';
 import { PAPER } from './paper.js';
 import { rainOn } from '../../world/sky.js';
+import { cost } from './laws.js';
+import { hurtDaysKnown } from '../contact.js';
+import { doseDaysKnown } from './strays.js';
+import { keptShare, hasKept } from './upkeep.js';
+import { upkeepOf } from '../../world/fabric.js';
+import { swing } from '../../settings.js';
 
 // a household's year: what it needs (the floor of living, rent, the loan due, 34 W15: the ward rate and what it still
 // owes from last year: council.js) and what it has (wages and savings)
@@ -21,10 +27,13 @@ export function purse(T, h) {
   const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) return null;
   const need = billsOf(T, h, ms)
     + rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id)
-    + papersKnown(T, h) * PAPER.price;                                   // 35 A (money -> media): the paper it took
+    + papersKnown(T, h) * PAPER.price                                    // 35 A (money -> media): the paper it took
+    + upkeepOf(T, h) + wasteBill(T, h);                                  // 35 A (money -> buildings, municipal)
   // 35 A (money -> body): a day down sick is a day's pay lost (most of the town's work is paid by the day worked: a shape)
   // 35 A (money -> nature): a building site stops in heavy rain, and a labourer paid by the day is not paid (rainedOff)
-  const have = ms.reduce((s, p) => s + (p.inc || 0) * (1 - Math.min(1, (sickDaysKnown(T, p.id) + rainedDays(T, p)) / WORK_DAYS)) + Math.max(0, p.money), 0) + Math.max(0, h.money);
+  // 35 A (money -> physics, animals): days down after a knock (contact.js) and the bite course's clinic trips (strays.js)
+  const lost = p => sickDaysKnown(T, p.id) + rainedDays(T, p) + hurtDaysKnown(T, p.id) + doseDaysKnown(T, p.id);
+  const have = ms.reduce((s, p) => s + incOf(T, p) * (1 - Math.min(1, lost(p) / WORK_DAYS)) + Math.max(0, p.money), 0) + Math.max(0, h.money);
   return { n: ms.length, need, have };
 }
 export const gap = (have, need) => Math.max(0, 1 - have / need);
@@ -43,3 +52,30 @@ function rainedDays(T, p) {
 // Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
 // World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
 export const FOOD_SHARE = 0.4;
+
+// 35 A (physics -> money): a bill paid out of a household's money now (a repair after a knock: contact.js): its own
+// purse first, then its members', what it cannot pay it owes (h.owes, read by the person card). Returns what was paid.
+export function spend(T, h, amt) {
+  if (!h || !(amt > 0)) return 0;
+  let left = amt; const take = o => { const t = Math.min(left, Math.max(0, o.money || 0)); o.money -= t; left -= t; };
+  take(h); for (const i of h.members) { if (left <= 0) break; const p = T.people[i]; if (p && isHere(p)) take(p); }
+  if (left > 0) h.owes = (h.owes || 0) + left;
+  return amt - left;
+}
+
+// 35 A (money -> play): how far a wage sits from the town's mean wage follows the economy slider (settings.js)
+function incOf(T, p) {
+  if (!(p.inc > 0)) return 0;
+  if (T._incM?.year !== T.year) { let s = 0, n = 0; for (const q of T.people) if (isHere(q) && q.inc > 0) { s += q.inc; n++; } T._incM = { year: T.year, m: n ? s / n : 0 }; }
+  return Math.max(0, swing('economy', p.inc, T._incM.m));
+}
+// 35 A (money -> municipal): on the days a ward's waste point is not cleared (upkeep.js) a household pays a private
+// collector: PRIVATE.waste a year at none cleared [est]
+export const PRIVATE = { waste: 60 };
+function wasteBill(T, h) {
+  const ward = T._plan?.E.H.get(h.id)?.lot?.ward; if (ward == null || !hasKept(T, ward, 'waste collection point')) return 0;
+  return PRIVATE.waste * (1 - keptShare(T, ward, 'waste collection point'));
+}
+// 35 A (money -> mind): what paying amt out of a household's year costs it, felt by everyone in it: the rise in its money
+// deficit's cost (laws.js), after what it already paid. clinic.js weighs the fee with it
+export const shortCost = (P, amt, paid = 0) => (P ? P.n * (cost(gap(P.have - paid - amt, P.need)) - cost(gap(P.have - paid, P.need))) : 0);

@@ -11,8 +11,10 @@ import { paperOn } from './together.js';
 import { strays } from './strays.js';
 import { homeOf, nearestPlace } from './reach.js';
 import { SELL } from './found.js';
-import { keepOf, keptOn } from './upkeep.js';
+import { keepOf, keptWhy } from './upkeep.js';
 import { owesRate, rateDue } from './council.js';
+import { ROOMS, roomsOf } from '../../world/fabric.js';
+import { swing } from '../../settings.js';
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 export function rushOf(person, trip = {}) {
@@ -52,7 +54,8 @@ export const ANGER = { complain: 0.15, shout: 0.45 };
 export function takeContact(traits = {}, band = 'bump', fear = 0) {
   const i = BANDS.findIndex(([b]) => b === band), level = Math.max(0, i) / (BANDS.length - 1);
   if (fear > 0.5 && level > 0.5) return 'shaken';
-  const anger = level * (1.5 - (traits.A ?? 0.5)) * (0.5 + (traits.N ?? 0.5));
+  // 35 A (mind -> play): how far a temper runs from the town's middle follows the mind slider (settings.js)
+  const anger = swing('mind', level * (1.5 - (traits.A ?? 0.5)) * (0.5 + (traits.N ?? 0.5)), level);
   return anger > ANGER.shout ? 'shout' : anger > ANGER.complain ? 'complain' : 'shrug';
 }
 const LINES = {
@@ -104,8 +107,9 @@ export function shutSeen(T, p, day) {
   const ward = T._plan?.E.H.get(p.hh)?.lot?.ward; if (ward == null) return null;
   const plan = T._plan.plan, L = plan.lots.find(L => L.ward === ward && L.era <= T.year && keepOf(L.use) > 0);
   const use = L?.use || ((plan.booths || []).some(b => b.ward === ward && b.year <= T.year) ? 'booth' : null);
-  if (!use || keptOn(T, ward, day)) return null;
-  return use === 'booth' ? 'the street phone in our ward is cut off today: the rate fell short' : `the ${use} in our ward is shut today: the rate fell short`;
+  const why = use && keptWhy(T, ward, day, use); if (!why) return null;
+  const cause = { sick: 'its hand is off sick', rain: 'its hand is rained off', mend: 'the money went on mending the street', rate: 'the rate fell short' }[why];
+  return use === 'booth' ? `the street phone in our ward is cut off today: ${cause}` : `the ${use} in our ward is shut today: ${cause}`;
 }
 
 // 35 A (mind -> politics): a household behind on its ward rate (council.js owesRate, carried from the years it could not
@@ -116,4 +120,16 @@ export function owedSeen(T, p) {
   const month = rateDue(T, h.id, n) * 30; if (!(month > 0)) return 'we are behind on the ward rate';
   const m = Math.round(owed / month);
   return m >= 1 ? `we owe the ward ${m} month${m > 1 ? 's' : ''} of rate` : 'we are behind on the ward rate';
+}
+
+// 35 A (mind -> buildings): a household packed into its flat worries about it. Rooms from the flat's floor area by the
+// band it was built in (world/fabric.js roomsOf): ROOMS.share of it is living rooms (the rest kitchen, bath, stair) of at
+// least ROOMS.m2 each (the building code's least habitable room). Over ROOMS.over to a room they feel it: a felt mark,
+// below UN-Habitat's more-than-three (severe), which no household of this town reaches (the most is six in a two-room core flat).
+export { ROOMS, roomsOf };                                            // the rooms themselves are world/fabric.js's
+export function crowdSeen(T, p) {
+  const h = T.hh?.get(p.hh); if (!h) return null;
+  const rooms = roomsOf(T, h); if (!rooms) return null;
+  const n = [...h.members].filter(i => T.people[i] && T.people[i].died == null && T.people[i].left == null).length;
+  return n / rooms > ROOMS.over ? `${n} of us in ${rooms === 1 ? 'one room' : rooms + ' rooms'}` : null;
 }

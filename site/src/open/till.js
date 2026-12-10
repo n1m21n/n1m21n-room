@@ -12,6 +12,7 @@
 // unless a business runs it (payee). Prices are the nation's currency at 2026 value (social/kit.js), like the café's.
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { DOCS } from './items.js';
+import { swing } from '../settings.js';
 
 const G = (id, label, price, o = {}) => ({ id, label, price, gives: o.gives || [], takes: o.takes || [], needs: o.needs || [], why: o.why || 'fees', kg: o.kg || 0 });
 // base prices: a stamp is the cheapest paper; a train ticket about a café meal; a certificate a morning's wage
@@ -71,9 +72,10 @@ FEES['municipal council'].push(JOB('survey', 'count a ward for the survey, a mor
 FEES['town hall tickets'] = [G('ticket', "a ticket for tonight's show", 4, { gives: ['ticket'], why: 'tickets' }), G('pass', "a season pass", 20, { gives: ['ticket'], why: 'tickets' })];
 
 // level: the town's price level (priceLevel), 1 at the first look
+// 35 A (markets -> play): how far one counter's price sits from another's follows the trade slider (settings.js)
 export function priceList(type, seed = 0, level = 1) {
   const r = rng(childSeed(seed >>> 0, `till/${type}`));
-  return (FEES[type] || []).map(g => ({ ...g, price: g.price ? Math.sign(g.price) * Math.max(1, Math.round(Math.abs(g.price) * r.range(0.85, 1.15) * level)) : 0 }));
+  return (FEES[type] || []).map(g => ({ ...g, price: g.price ? Math.sign(g.price) * Math.max(1, Math.round(Math.abs(g.price) * Math.max(0.1, swing('trade', r.range(0.85, 1.15), 1)) * level)) : 0 }));
 }
 // prices move with the ledger: the town's mean wage (social/town.js pays it each year) over the mean wage the first time a
 // till asked, in steps of 5%, held to 0.5-2. No town: 1

@@ -22,6 +22,9 @@ import { cost } from './laws.js';
 import { foundOn, unfound } from '../../world/townplan.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { YEAR } from '../../world/events.js';
+import { knocksOn } from '../contact.js';
+import { ties } from '../../social/graph.js';
+import { bitYesterday } from './strays.js';
 
 // a ward's people and its felt belonging in the last year (sampled adults)
 function byWard(T, E, R) {
@@ -107,4 +110,17 @@ export function boothRounds(E, T, plan, { years = 5, seed = 'booth' } = {}) {
     stand(t, on) { if (on) plan.booths.push(t); else plan.booths.splice(plan.booths.indexOf(t), 1); },
     drop(t) { has.delete(t.ward); },
   });
+}
+
+// 35 A (shared -> physics): someone close to them (a sibling's tie or closer, social/graph.js) from another home was
+// knocked down yesterday (contact.js): they go round that evening (social/day.js lays the walk and the visit)
+// or bitten by a street dog yesterday (strays.js bitYesterday): the same call. -> { q, why } or null
+export function visitOn(T, p, day) {
+  if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) };
+  const mine = T._ties.G.get(p.id); if (!mine) return null;
+  const close = i => i !== p.id && (mine.get(i) || 0) >= 0.6 && T.people[i] && T.people[i].hh !== p.hh;
+  const k = knocksOn(T, day - 1), id = k?.who.find(close);
+  if (id != null) return { q: T.people[id], why: 'knocked down yesterday' };
+  for (const [i] of mine) if (close(i) && bitYesterday(T, i, day)) return { q: T.people[i], why: 'bitten by a dog yesterday' };
+  return null;
 }

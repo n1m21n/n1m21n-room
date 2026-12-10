@@ -2,6 +2,7 @@
 //   body -> animals   clinic.js bites: bites follow the ward's dogs (~0.7 a dog a year); each bitten goes for the doses
 //   space -> mind     reach.js marketOf: a shopper goes to the grocer they know (known.js), not always the nearest
 //   society -> media  day.js: a reader reads the paper at home after it comes
+//   mind -> buildings temper.js crowdSeen: a household over three to a room (rooms from its flat's area) says so
 //   money -> nature   purse.js rainedOff: a labourer loses a heavy-rain day's pay, and stays home that day (day.js)
 //   node tests/links-a.mjs [seed]     exit 1 on any failure
 const ctx = new Proxy({}, { get: (t, k) => typeof k === 'string' && /^[a-z]/.test(k) ? (t[k] ??= function () { return { addColorStop() {}, width: 10, data: new Uint8ClampedArray(4) }; }) : undefined });
@@ -61,4 +62,14 @@ for (const p of lab) { const d = heavy.find(d => D.dayOf(T, p, d) && !TO.restsOn
 const h0 = lab.length && (() => { const p = lab[0], h = householdOf(T, p); const a = PU.purse(T, h).have, w = PU.RAINED.wet; PU.RAINED.wet = 2; delete T._rained; const b = PU.purse(T, h).have; PU.RAINED.wet = w; delete T._rained; return [a, b]; })();
 console.log(`rained   ${heavy.length} heavy-rain days; ${lab.length} labourers; on such a day ${home} stay home, ${out} go to work; one household's year ${h0 ? Math.round(h0[0]) + ' against ' + Math.round(h0[1]) + ' without it' : '-'}`);
 if (!heavy.length || !lab.length || out || !home || !(h0[0] < h0[1])) fails.push('rained');
+// crowding: households over ROOMS.over to a room, by era, and their line
+const TM = await import('../src/open/agents/temper.js');
+const byBand = new Map(); let packed = 0, said = 0, wrongC = 0, eg = null;
+for (const h of hs) { const ms = [...h.members].map(i => T.people[i]).filter(isHere); const r = TM.roomsOf(T, h); if (!r || !ms.length) continue;
+  const n = [...h.members].filter(i => T.people[i] && T.people[i].died == null && T.people[i].left == null).length, over = n / r > TM.ROOMS.over;
+  const band = T._plan.E.H.get(h.id).lot.band, e = byBand.get(band) || [0, 0]; e[0]++; if (over) e[1]++; byBand.set(band, e);
+  const line = TM.crowdSeen(T, ms[0]); if (over) { packed++; if (line) { said++; eg = eg || line; } } else if (line) wrongC++; }
+console.log(`crowd    ${packed} households over ${TM.ROOMS.over} to a room, ${said} say so (e.g. "${eg}"), ${wrongC} wrongly; by era ` + [...byBand].sort((a, b) => a[0] - b[0]).map(([b, [n, o]]) => `${b}:${o}/${n}`).join(' '));
+const core = byBand.get(0), late = [...byBand].filter(([b]) => b >= 3).reduce((a, [, [n, o]]) => [a[0] + n, a[1] + o], [0, 0]);
+if (!packed || said !== packed || wrongC || !(core && late[0] && core[1] / core[0] > late[1] / late[0])) fails.push('crowd');
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'PASS'); process.exit(fails.length ? 1 : 0);

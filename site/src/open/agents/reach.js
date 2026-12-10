@@ -18,6 +18,14 @@ import { gaitOf } from './gait.js';
 import { placeOf } from './known.js';
 import { ageOf } from '../../social/town.js';
 import { buildWalkGraph, buildFlowField } from '../../world/crowd_flow.js';
+import { rainOn } from '../../world/sky.js';
+import { YEAR } from '../../world/events.js';
+import { gripFor } from '../contact.js';
+import { strays } from './strays.js';
+import { purse, gap } from './purse.js';
+import { fundedShare } from './council.js';
+import { keptOn, hasKept } from './upkeep.js';
+import { swing } from '../../settings.js';
 
 export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses: new Map(), fields: new Map(), sig: -1 }; T._markets = null; }
 export const isPlan = T => !!T._plan;
@@ -36,7 +44,7 @@ function placesOf(W, use) {
   W.uses.set(use, P);
   return P;
 }
-const nodeOf = (W, p) => (p.node ??= W.graph.findNearestNode(p.x, p.z));
+const nodeOf = (W, p) => (p.node ??= (W.graph ??= buildWalkGraph(W.plan)).findNearestNode(p.x, p.z));
 const off = (W, p) => Math.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
 // metres from a place to the nearest place of a use by the streets, and which one
 function nearestOf(W, use, p) {
@@ -131,4 +139,28 @@ export function seatsAt(T, c) {
   const k = c + ''; T._seats ??= new Map();
   if (!T._seats.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._seats.set(k, st ? st.items.filter(i => SITS.has(i.id)).length : 0); }
   return T._seats.get(k);
+}
+
+// 35 A · the walk on a given day: the walker's own pace (walkHoursOf), then what the day lays on it.
+//   physics, nature  a wet street is walked slower: WALK_DAY.wet of the grip lost (contact.js gripFor) comes off the pace.
+//                    [lit] gait on slippery floors: shorter, slower steps (Cham & Redfern 2002, Gait Posture 15:159;
+//                    Cappellini et al. 2010, J Neurophysiol 103:746)
+//   play             the weather's hold on the walk follows the climate slider (settings.js)
+//   politics         a broken footpath in a ward its rate kept short: up to WALK_DAY.pothole longer at none paid
+//   municipal        an uncleared waste point in the ward they walk to: the long way round it (WALK_DAY.waste hours)
+//   animals          each street dog lying up within WALK_DAY.near m of where they go: a wary minute round it
+//   money            a household not short of its year takes a shared ride for a walk's part past WALK_DAY.rideOver
+//                    hours, at WALK_DAY.ride of the time [est: a shared auto at about 2.5x walking pace]
+// day.js lays the meeting, the clinic and the visit on it; the person card shows the clinic's walk today
+export const WALK_DAY = { wet: 0.3, pothole: 0.1, waste: 0.05, dog: 1 / 60, near: 15, rideOver: 0.5, ride: 0.4 };
+export function walkHoursOn(T, p, a, b, day) {
+  let h = walkHoursOf(T, p, a, b); if (h == null || !isPlan(T) || !b) return h;
+  const doy = ((day % YEAR) + YEAR) % YEAR, W = T._plan;
+  h /= 1 - Math.max(0, Math.min(0.9, swing('climate', WALK_DAY.wet * (1 - gripFor(rainOn(T.seed, T.year, doy))), 0)));
+  const ward = W.plan.wardOf?.(b.x, b.z);
+  if (ward != null) { h *= 1 + WALK_DAY.pothole * (1 - fundedShare(T, ward)); if (hasKept(T, ward, 'waste collection point') && !keptOn(T, ward, day, 'waste collection point')) h += WALK_DAY.waste; }
+  for (const g of strays(T)) if (Math.hypot(g.x - b.x, g.z - b.z) < WALK_DAY.near) h += WALK_DAY.dog;
+  const hh = p && T.hh?.get(p.hh), P = hh && purse(T, hh);
+  if (P && gap(P.have, P.need) <= 0 && h > WALK_DAY.rideOver) h = WALK_DAY.rideOver + (h - WALK_DAY.rideOver) * WALK_DAY.ride;
+  return h;
 }

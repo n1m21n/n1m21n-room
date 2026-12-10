@@ -23,6 +23,8 @@ import { stallRoom } from '../citygen.js';
 import { rainOn } from '../../world/sky.js';
 import { rateOf as wardRate, councilYear, setFunded } from './council.js';
 import { keptOn } from './upkeep.js';
+import { strays } from './strays.js';
+import { swing } from '../../settings.js';
 import { PAPER, RADIO } from './paper.js';
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -31,7 +33,10 @@ export const BELONG = { daysToLonely: 14 };
 // meeting (voice contact eases loneliness less than meeting in person: Teo et al. 2015, Hunt et al. 2018); the booth
 // has a line rent a year, paid by the ward that keeps one (meet.js boothRounds)
 export const PHONE = { fee: 2, talk: 0.5, upkeep: 3000 };
-export function keepRows() { return [['booth', PHONE.upkeep]]; }    // the ward rate pays the booth's line (council.js)
+export function keepRows() { return [['booth', PHONE.upkeep]]; }
+// 35 A (shared -> animals): a pack lying up in the ward park (PARK_DOGS.n or more within PARK_DOGS.near m of its gate) and
+// ties meet elsewhere [est: a pack is three or more; the park's gate area]
+export const PARK_DOGS = { n: 3, near: 20 };    // the ward rate pays the booth's line (council.js)
 // a letter: posted at the post office's box for a stamp, the postman brings it in a few days (local mail, 1-3 days);
 // read, it is a smaller part of a meeting than a talk, felt at both ends the day it arrives
 export const LETTER = { stamp: 5, read: 0.3, days: 3 };
@@ -184,12 +189,14 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // ties who called, learned on the evenings they stay in). The host feels the call as much as the caller
   const host = new Int32Array(m).fill(-1), ce = new Float32Array(m), callers = new Map();
   if (plan) for (const a of A) { const h = homeOf(T, a.p); a.ties = a.link.map(([j, w]) => { const t = walkHours(h, homeOf(T, A[j].p)); return t == null ? null : { j, w, trip: 2 * t, in: 0.5 }; }).filter(Boolean); a.wOf = new Map(a.link); a.wSum = a.link.reduce((x, [, w]) => x + w, 0) || 1; }
+  // 35 A (shared -> play): how unequal a person's ties are (one close friend over the rest) follows the social slider (settings.js)
+  if (plan) for (const a of A) if (a.ties?.length > 1) { const m = a.ties.reduce((x, t) => x + t.w, 0) / a.ties.length; for (const t of a.ties) t.w = Math.max(0, swing('social', t.w, m)); }
   // the booth nearest home, there and back (step 16): plan.booths are the ones the wards put up and kept
   const booths = plan ? (T._plan.plan.booths || []).map(q => ({ x: q.x, z: q.z, ward: q.ward, W: T._plan })) : [];
   if (booths.length) for (const a of A) { const h = homeOf(T, a.p); let best = Infinity, at = null; for (const q of booths) { const t = walkHours(h, q); if (t != null && t < best) { best = t; at = q; } } if (at) a.ring = { trip: 2 * best, at }; }
   const meetV = (a, t, b) => social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.w / a.wSum)), talkV = (a, t, b) => social * DRIVE_WEIGHTS.social * relief(b, b * (1 - PHONE.talk * t.w / a.wSum));
   // ring a tie first: the walk to the booth and the fee; if they are in, walk over or just talk, whichever is worth more
-  const ringFirst = (a, strain) => { let best = -Infinity, to = null; if (!a.ring || !a.ties?.length || !keptOn(T, a.ring.at.ward, today)) return [best, to];   /* W4b: the line is cut on the days the rate did not pay */ const b = a.belong + 1 / BELONG.daysToLonely, s1 = strain + a.ring.trip, fee = -payWorth(a, -PHONE.fee);
+  const ringFirst = (a, strain) => { let best = -Infinity, to = null; if (!a.ring || !a.ties?.length || !keptOn(T, a.ring.at.ward, today, 'booth')) return [best, to];   /* W4b: the line is cut on the days the rate did not pay */ const b = a.belong + 1 / BELONG.daysToLonely, s1 = strain + a.ring.trip, fee = -payWorth(a, -PHONE.fee);
     for (const t of a.ties) { const v = t.in * Math.max(meetV(a, t, b) - body(s1, t.trip), talkV(a, t, b)) - body(strain, a.ring.trip) - fee; if (v > best) { best = v; to = t; } } return [best, to]; };
   const ring = new Int32Array(m).fill(-1), talked = new Map(), heard = new Uint8Array(m);
   // the households, for their radio: the members of each, the one who pays (the first adult), whether a set stands and till when
@@ -229,7 +236,8 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     return v;
   };
   // where to go out today, for how the body feels now: the place worth most after the walk there and back
-  const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { if (!c.shop && c.sq.lot && !keptOn(T, c.sq.lot.ward, today)) continue; /* W4b: a gate shut today */ const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
+  const pd = new Map(), parkDogs = L => { if (!pd.has(L)) { let n = 0; for (const g of strays(T)) if (Math.hypot(g.x - L.x, g.z - L.z) < PARK_DOGS.near) n++; pd.set(L, n); } return pd.get(L); };
+  const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { if (!c.shop && c.sq.lot && !keptOn(T, c.sq.lot.ward, today, c.sq.lot.use)) continue; /* W4b: a gate shut today */ if (c.sq.lot?.use === MEET.use && parkDogs(c.sq.lot) >= PARK_DOGS.n) continue; /* 35 A (shared -> animals): dogs hold the park */ const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
   // what sitting out on their own street is worth today: only the ties from that street, and no shopping
   // step 17: the cold of going out in today's rain, less what their umbrella keeps off
   const chill = (a, wet, d) => (wet ? RAIN.weight * cost(wet * (a.umb > d ? 1 - UMBRELLA.cover : 1)) : 0);

@@ -20,6 +20,12 @@ import { keepOf } from './upkeep.js';
 import { purse, gap, FOOD_SHARE } from './purse.js';
 import { notice } from './paper.js';
 import { addedRate } from './council.js';
+import { sickOn } from './clinic.js';
+import { rainOn } from '../../world/sky.js';
+import { YEAR } from '../../world/events.js';
+import { knocksOn, streetAt } from '../contact.js';
+import { strays } from './strays.js';
+import { ties } from '../../social/graph.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -137,4 +143,28 @@ function foundHealth(E, T, plan) {
   }
   if (out.length) recover(E, plan);
   return out;
+}
+
+// 35 A · a grocer's day at its counter, as the one who walks in hears it (main.js greets with it, useworld.js):
+//   body     the keeper (the grown-up of a trade who lives on the lot) is down sick today (clinic.js): another minds it
+//   nature   a downpour (SHOP_DAY.rain and over) keeps buyers in
+//   physics  a crash out on its street yesterday (contact.js, by the street's name)
+//   animals  SHOP_DAY.dogs or more street dogs lying up within SHOP_DAY.near m, waiting on the scraps (strays.js)
+//   shared   the keeper's close ties from other homes buy on the slate (social/graph.js)
+export const SHOP_DAY = { rain: 0.5, dogs: 2, near: 8 };
+function keeperOf(T, L) {
+  const W = T._plan; if (!W) return null; let any = null;
+  for (const [id, H] of W.E.H) { if (H.lot !== L) continue; for (const i of T.hh.get(id)?.members || []) { const p = T.people[i]; if (!p || !isHere(p) || T.year - p.born < 18) continue; if (SELLS.has(p.occ)) return p; any ||= p; } }
+  return any;
+}
+export function shopDay(T, L, day) {
+  if (!L || !T._plan) return null;
+  const k = keeperOf(T, L), out = [];
+  if (k && sickOn(T, k.id, day)) out.push(`${k.name?.split(' ')[0] || 'The keeper'} is down sick; I am minding the counter.`);
+  if (rainOn(T.seed, T.year, ((day % YEAR) + YEAR) % YEAR) >= SHOP_DAY.rain) out.push('Quiet today, the rain keeps people in.');
+  const st = streetAt(T, L), kn = knocksOn(T, day - 1); if (st && kn?.crash && kn.streets.includes(st)) out.push(`There was a crash out on ${st} yesterday.`);
+  let dogs = 0; for (const g of strays(T)) if (Math.hypot(g.x - L.x, g.z - L.z) < SHOP_DAY.near) dogs++;
+  if (dogs >= SHOP_DAY.dogs) out.push(`Mind the ${dogs} dogs by the door, they wait for scraps.`);
+  if (k) { if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) }; let n = 0; for (const [j, w] of T._ties.G.get(k.id) || []) if (w >= 0.6 && T.people[j]?.hh !== k.hh && isHere(T.people[j])) n++; if (n) out.push(`${n} regular${n > 1 ? 's' : ''} buy on the slate here.`); }
+  return out.length ? out.join(' ') : null;
 }

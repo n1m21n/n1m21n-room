@@ -34,6 +34,11 @@ export const settings = {
   all: () => clone(state),
 };
 
+// 35 A (every system -> play): how far the player has set a pillar of the town to swing (the world tab: 0 rigid, 1 as
+// measured, 3 chaos). The town's agents scale their own swings by it: swing(k, x, mean) moves x from its mean by the slider
+export const volOf = k => { const v = settings.get('world.vol.' + k); return Number.isFinite(v) ? v : 1; };
+export const swing = (k, x, mean = 1) => mean + volOf(k) * (x - mean);
+
 // ---------------- the panel ----------------
 const CSS = `
 .setgear svg{width:18px;height:18px;fill:none;stroke:var(--ink);stroke-width:1.8;stroke-linejoin:round}

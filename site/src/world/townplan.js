@@ -346,7 +346,7 @@ export function makeTownPlan(seed, opts = {}) {
   for (const R of roads.filter(q => q.kind === 'spiral' || q.kind === 'radial' || (q.kind === 'local' && q.pts.length > 150))) for (const q of walk(R.pts, 350)) if (Math.hypot(q.x, q.z) < R_OUT + 60) stops.push({ x: q.x, z: q.z, on: R.kind });
   for (const W of wards) { W.people = 0; W.lots = 0; }
   for (const L of lots) { const W = wards[L.ward - 1]; if (W) { W.people += L.people; W.lots++; } }
-  return { G: opts.debug ? G : undefined, seed, people, spiral: { ...SPIRAL, TMAX, R_OUT, LOCAL }, land: LAND, radials: RADIALS, bands: BANDS, roads, lots, facilities, stops, wards, missing };
+  return { G: opts.debug ? G : undefined, wardOf, seed, people, spiral: { ...SPIRAL, TMAX, R_OUT, LOCAL }, land: LAND, radials: RADIALS, bands: BANDS, roads, lots, facilities, stops, wards, missing };
 }
 
 // a home lot becomes a place the agents founded on its ground floor (flats above stay, as on the table's lot uses)

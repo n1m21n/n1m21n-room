@@ -11,7 +11,7 @@ const SYSTEMS = [
     files: /^(physics|open\/(collide|contact|damage|knock|thrown|touch|solids3d|traverse|ground))\.js$/,
     words: /\b(collide|collision|impulse|contact|knock|gravity|velocity|solids?)\b/g },
   { id: 'nature', name: 'Nature and weather', layer: 0, say: 'Sky, sun, rain, seasons, trees, water',
-    files: /^(world\/(sky|plantinst|horizon)|sim\/weather|open\/nature|nature|nature-sound)\.js$/,
+    files: /^(world\/(sky|plantinst|horizon)|sim\/weather|open\/(nature|agents\/green)|nature|nature-sound)\.js$/,
     words: /\b(rainOn|rain|wet|monsoon|sunDir|season|tree|river)\b/g },
   { id: 'body', name: 'Body', layer: 1, say: 'Energy, food, sleep, strain, health, warmth',
     files: /^(body|sim\/(neuro|hazard|posture|life)|open\/(consume|agents\/(clinic|jolt|gait)))\.js$/,
