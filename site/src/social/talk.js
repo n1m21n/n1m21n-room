@@ -7,6 +7,7 @@ import { metOn, callsOn, umbrellaOn, moodOn } from '../open/agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { nearestPlace, homeOf, walkHours } from '../open/agents/reach.js';
 import { placeOf } from '../open/agents/known.js';
+import { postOf } from '../open/agents/work.js';
 
 // what an act sounds like when someone says it of themself (the acts are day.js's own words)
 const NOW = { sleep: 'Can\'t talk, half asleep.', home: 'Just at home today.', work: 'At work.', 'buying': 'Getting a few things.',
@@ -31,6 +32,8 @@ export function talkOf(T, p, day, h) {
   const friend = id => nameOf(T.people[id]).split(' ')[0];
   if (s.where === 'street' && ahead) lines.push(ahead.act === 'calling on a friend' && callsOn(T, p.id, day) != null ? `Off to ${friend(callsOn(T, p.id, day))}'s.` : `Off ${NEXT[ahead.act]}.`);
   else lines.push(NOW[s.act] || 'Just passing.');
+  const job = T._plan && postOf(T, p);   // Work r2: their post, in their own words
+  if (job) lines.splice(1, 0, `I'm ${/^[aeiou]/i.test(job.role) ? 'an' : 'a'} ${job.role} at the ${job.fac}.`);
   const met = metOn(T, p.id, day), call = callsOn(T, p.id, day);
   if (met && h < (chain.find(x => x.act === 'meeting friends')?.t0 ?? 0)) lines.push(`Seeing friends at ${place(met)} later.`);
   else if (met) lines.push(`Saw friends at ${place(met)} today.`);

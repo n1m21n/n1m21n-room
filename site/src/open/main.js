@@ -103,6 +103,8 @@ import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse, makeUser } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse } from './useworld.js';
+import { showAt } from './agents/fun.js';
+import { jobsBoard } from './agents/work.js';
 import { makeErrands } from './errands.js';
 import { dent, lampOut, crack, makeSmoke } from './damage.js';
 import { throwBody, placeBody } from './thrown.js';
@@ -1511,7 +1513,8 @@ function onLarder(p) {
   return left + (kg < 0.3 ? `The ${fam} larder is bare. ${n === 1 ? 'Whoever lives here' : `A household of ${n}`} needs to shop today.`
     : `The ${fam} larder: about ${kg.toFixed(kg < 10 ? 1 : 0)} kg of food, ${days < 1 ? 'less than a day' : `${Math.floor(days)} day${days >= 2 ? 's' : ''}`} for ${n}.${L && L.load > 12 ? ' They bring the shopping home on their own wheels.' : ''}`);
 }
-UW = makeUseWorld({ T: TOWN, pay, stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
+const showOf = p => { const type = p.till || p.facility?.type || p.facility; return TOWN._plan ? showAt(TOWN, type, p.pos.x, p.pos.z - (SPIRAL?.dz || 0), day) : null; };
+UW = makeUseWorld({ T: TOWN, pay, showOf, onNotice: () => (TOWN._plan ? jobsBoard(TOWN) : null), stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
   user: { start: p => USER?.start(p), stop: () => USER?.stop() },
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } return ERR.onSale(type, good); },
   shut: p => ((p.till || p.facility?.type || p.facility) === 'municipal council' && TOWN._rest && !officeOpen(TOWN, day % 365) ? officeDay(TOWN, null, day % 365) : null),   // 35 politics r1

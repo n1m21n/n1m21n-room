@@ -345,6 +345,7 @@ export const ALLOW = {
   'world/kits/buildings.js#buildBuilding': B('a lit window is someone at home and awake', 'day.js plans per person', 2),
   'world/kits/street.js#tierMat': B('a lit window is someone at home and awake', 'day.js plans per person', 2),
   'world/kits/buildings.js#planBuildingSteps': B('shelter: house kind is what its builder needed and could pay', 'town.js choices', '4b'),
+  'open/agents/fun.js#filmOn': S('a week\'s film: five shapes of title, the places in it coined in the town\'s own tongue'),
   'world/frontdetail.js#FD': S('a front made by hand: paint full when new and greyed with age, a sunshade a forearm deep past the window by a hand, grille bars a head apart, the door way kept as wide as the widest porch, a pot, a bench and a bin at body size, a 26 inch bicycle parked a handlebar apart'),
   'world/frontdetail.js#potPlant': S('a potted plant: two to four leaf clumps a hand across, in greens'),
   'world/frontdetail.js#frontDetail': S('what each building does to its own front, drawn from its character and seed (older ones shade their windows, those with means bar them and grow flowers, the kept ones have more pots; a board where people queue, bikes for the rooms it has, benches where there is waiting, posters where there is a hall of seats, a clock where people are due); sizes are furniture to body scale'),

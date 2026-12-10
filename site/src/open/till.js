@@ -85,6 +85,9 @@ FEES['post office'].push(JOB('sort', 'sort the evening mail, an hour', 3));
 FEES.library.push(JOB('shelve', 'shelve the returns, an hour', 2));
 FEES['municipal council'].push(JOB('survey', 'count a ward for the survey, a morning', 8));
 
+// Entertainment r2: the gate of the sports hall; its price and the cinema's are the venue's own (showOf, main.js)
+FEES['pool, gym and indoor hall'] = [G('ticket', 'an evening in the hall', 0, { gives: ['ticket'], why: 'tickets' })];
+
 // the town hall's ticket window: tonight's show, and a pass for the term's recitals
 FEES['town hall tickets'] = [G('ticket', "a ticket for tonight's show", 4, { gives: ['ticket'], why: 'tickets' }), G('pass', "a season pass", 20, { gives: ['ticket'], why: 'tickets' })];
 
@@ -107,10 +110,19 @@ export function priceLevel(T) {
 const lab = id => DOCS[id]?.label || id;
 // T: the town (social/town.js), pay: its pay(); facility: { id, type, name?, since? }; payee: a business, else T.pool
 // stock: { get() -> kg on the shelf or null (not stocked), take(kg) } for goods sold by weight
-export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null, local = null }) {
+export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null, local = null, show = null }) {
   const s0 = seed ^ hash32(String(facility.id ?? facility.type));
   let lv = null, list = [];
-  const fresh = () => { const l = priceLevel(T) * (local ? local() : 1); if (l !== lv) { lv = l; list = priceList(facility.type, s0, l); } return list; };
+  let shown = '';
+  const fresh = () => {
+    const l = priceLevel(T) * (local ? local() : 1), s = show?.(), k = s ? `${Math.round(s.fee)}/${s.title}` : '';
+    if (l !== lv || k !== shown) {
+      lv = l; shown = k; list = priceList(facility.type, s0, l);
+      // a ticket costs what the town's goers pay at this house tonight (its staff's pay over its visits; together.js)
+      if (s) list = list.map(g => g.id === 'ticket' ? { ...g, label: s.title ? `a ticket for "${s.title}"` : g.label, price: s.fee > 0 ? Math.max(1, Math.round(s.fee)) : 0 } : g);
+    }
+    return list;
+  };
   const to = payee || T?.pool || 'ext:town';
   const money = n => `${n} ${n === 1 ? currency.one : currency.many}`;
   const till = {

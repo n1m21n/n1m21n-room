@@ -32,7 +32,7 @@ const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk'
 //   onLarder(p) -> words                    a home's larder (step 15): what the household has in it (main.js)
 //   onRadio(p) -> words                     a home's radio set (step 16): on or off, the town's programme (main.js)
 //   stockOf(p) -> { get, take } | null      the shelf behind a counter that sells by weight (a founded grocer: main.js)
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null, shut = () => null }) {
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, showOf = () => null, onNotice = () => null, onLarder = null, onRadio = null, shut = () => null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -69,7 +69,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   function tillOf(p) {
     const type = p.till || p.facility?.type || p.facility;
-    return tills[p.lot || type] ||= makeTill({ T, pay, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
+    return tills[p.lot || type] ||= makeTill({ T, pay, show: () => showOf(p), facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
   }
   function draw(line) { ui.shop(open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' })); }
   function openTill(p) {
@@ -101,6 +101,8 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
       if (p.till) { openTill(p); return true; }
       if (p.larder && onLarder) { user?.start(p); say(onLarder(p)); return true; }
       if (p.kind === 'radio' && onRadio) { user?.start(p); say(onRadio(p)); return true; }
+      const note = p.kind === 'read' && /notices/.test(p.label || '') ? onNotice(p) : null;
+      if (note) { user?.start(p); say(note); return true; }
       user?.start(p); say(p.say ? p.say : p.label && p.label.startsWith(p.kind + ' ') ? `You ${p.label}.` : (SAYS[p.kind] || (() => 'You do it.'))(p));
       return true;
     },

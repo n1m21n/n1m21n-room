@@ -61,3 +61,12 @@ export function atPost(T, f, whereAt, day, hour) {
     const p = T.people[id], s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: q.role }); }
   return out;
 }
+
+// the jobs board: what the town's buildings employ, and the posts no one in town can fill
+export function jobsBoard(T) {
+  const P = postsOf(T);
+  if (!P.posts) return 'No work is posted.';
+  const open = P.vacant.slice().sort((a, b) => b.open - a.open).slice(0, 3).map(v => `${v.open} ${v.role} at the ${v.fac}`);
+  const held = P.posts - P.vacant.reduce((n, v) => n + v.open, 0);
+  return `Jobs in town: ${held} of ${P.posts} posts filled. ${open.length ? 'Wanted: ' + open.join(', ') + '.' : 'Nothing going today.'}`;
+}
