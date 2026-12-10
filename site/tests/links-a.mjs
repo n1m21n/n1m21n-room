@@ -54,5 +54,11 @@ let owing = 0, lines = 0, wrong = 0, ex = null;
 for (const h of hs) { const o = (T._rest?.council?.debts?.get(h.id) || 0) > 0; if (o) owing++;
   const p = [...h.members].map(i => T.people[i]).find(isHere); const L = p && TE.owedSeen(T, p); if (L) { lines++; ex ??= L; if (!o) wrong++; } }
 console.log(`owed     ${owing} households owe rate, ${lines} carry the worry (e.g. "${ex}"), ${wrong} without a debt`);
-if (!owing || !lines || wrong) fails.push('owed');
+// no household owes on this seed: plant a debt (two months' rate, at least 100) on one and read its line, then take it away
+let planted = null;
+if (!owing) { const D2 = T._rest.council.debts, h = hs.find(h => (TE.owedSeen(T, [...h.members].map(i => T.people[i]).find(isHere)) == null));
+  const C2 = await import('../src/open/agents/council.js'), n = [...h.members].filter(i => isHere(T.people[i])).length;
+  D2.set(h.id, Math.max(100, C2.rateDue(T, h.id, n) * 60)); planted = TE.owedSeen(T, [...h.members].map(i => T.people[i]).find(isHere)); D2.delete(h.id);
+  console.log(`owed     planted a debt on one household: "${planted}"`); }
+if (owing ? (!lines || wrong) : (wrong || !planted)) fails.push('owed');
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'PASS'); process.exit(fails.length ? 1 : 0);

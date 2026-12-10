@@ -68,6 +68,8 @@ export const ALLOW = {
   'open/agents/crowded.js#rateOf': M('learning rate from openness, same as together.js'),
   'open/agents/crowded.js#tempOf': M('choice noise from neuroticism, in hours of felt cost'),
   'open/agents/crowded.js#commute': T('slot grid, run length and the middle-90% span used to measure the rush'),
+  'open/agents/clinic.js#BITE': C('~0.7 bites a dog a year (Sudarshan et al. 2007, national rabies survey); vaccine doses days 0, 3, 7, 14, 28 (WHO 2018)'),
+  'open/agents/purse.js#RAINED': S('an estimate: building labour stops on the heavier half of rainy days'),
   'open/agents/clinic.js#RAIN_SICK': C('~1.3x illness risk in the week after rain (Carlton et al. 2014 IJE; Levy et al. 2016 review); yearly prevalence kept'),
   'open/agents/gait.js#GAIT': C('comfortable gait speed by decade, men / women (Bohannon & Williams Andrews 2011, Physiotherapy)'),
   'open/agents/temper.js#owedSeen': S('a month of rate as 30 days, for the worry line'),

@@ -113,7 +113,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const ms = [...h.members].map(id => T.people[id]).filter(adult(T));
     const shopper = ms.find(q => !works(q)) || ms[0];
     if (!shopper) return null;
-    const mk = marketOf(T, homeOf(T, shopper)), trip = 2 * (walkHours(homeOf(T, shopper), mk) ?? 0);
+    const mk = marketOf(T, homeOf(T, shopper), shopper), trip = 2 * (walkHours(homeOf(T, shopper), mk) ?? 0);
     // step 15: a household that owns a vehicle brings the shop home on it, so one trip fills more of the larder (kit.js
     // MODES load); without one, what the shopper carries on foot
     const load = Math.max(CARRY.kg, ...(h.fleet || []).map(v => MODES[v.mode]?.load || 0));
@@ -136,7 +136,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // where each goes to buy and meet: on the street town everyone shares the one square; on the plan (plan 32) each goes to
   // the shop nearest their home and meets there only the ties who use the same shop
   const plan = isPlan(T);
-  for (const a of A) a.sq = plan ? marketOf(T, homeOf(T, a.p)) : 0;
+  for (const a of A) a.sq = plan ? marketOf(T, homeOf(T, a.p), a.p) : 0;   // the grocer they know (known.js)
   // on the plan nobody is told where to meet: each may go to their own shop or to any shop their ties use, and learns
   // how many of their ties they find at each (a running mean, started at the share of their ties' weight that shops
   // there). A meeting place is wherever people end up converging

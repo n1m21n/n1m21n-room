@@ -46,7 +46,7 @@ import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
 import { edition } from './agents/paper.js';
-import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn } from './agents/clinic.js';
+import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn, bittenOn } from './agents/clinic.js';
 import { placeOf, howKnown } from './agents/known.js';
 import { board } from '../world/signs.js';
 import { strike, joltOf } from './agents/jolt.js';
@@ -2272,7 +2272,7 @@ const BENCH = { seats: 4, w: 2.0, max: 8 }, BENCHES = new Map(), WAITING = { day
 const benchMat = new THREE.MeshLambertMaterial({ color: '#6B5A48' });
 function waitingAt(L) {
   if (WAITING.day !== day) { WAITING.day = day; WAITING.by.clear();
-    for (const p of TOWN.people) { if (!isHere(p) || !seesDoctorOn(TOWN, p.id, day % 365)) continue; const c = clinicOf(TOWN, p); if (!c?.lot) continue;
+    for (const p of TOWN.people) { if (!isHere(p) || !(seesDoctorOn(TOWN, p.id, day % 365) || bittenOn(TOWN, p.id, day % 365))) continue;   // 35 A: a dog bite's dose day too const c = clinicOf(TOWN, p); if (!c?.lot) continue;
       (WAITING.by.get(c.lot) || WAITING.by.set(c.lot, []).get(c.lot)).push(p); } }
   return WAITING.by.get(L) || [];
 }

@@ -15,6 +15,7 @@ import { BUSINESSES } from '../../social/kit.js';
 import { SELLS } from './together.js';
 import { SELL } from './found.js';
 import { gaitOf } from './gait.js';
+import { placeOf } from './known.js';
 import { ageOf } from '../../social/town.js';
 import { buildWalkGraph, buildFlowField } from '../../world/crowd_flow.js';
 
@@ -81,8 +82,10 @@ export function walkHours(a, b) {
 // 35 A (space -> body): the walk at this person's own pace (gait.js, by age and sex) rather than the town's mean WALK
 export const walkHoursOf = (T, p, a, b) => { const h = walkHours(a, b); return h == null || !p ? h : h * WALK / gaitOf(ageOf(T, p), p.sex); };
 
-export function marketOf(T, home) {
-  if (isPlan(T)) return nearestPlace(T, SELL.use, home);   // no one square: each goes to their nearest shop
+export function marketOf(T, home, p = null) {
+  // no one square: each goes to their shop; 35 A (space -> mind): a shopper goes to the grocer they know (known.js, rule
+  // 7: walked, told, read or asked), which is not always the nearest on the map; a seller's stall stays by the nearest
+  if (isPlan(T)) return (p && placeOf(T, SELL.use, p)?.place) || nearestPlace(T, SELL.use, home);
   T._markets ??= [...new Set(T.map.sites.filter(s => s.market).map(s => s.chunk + ''))].map(k => k.split(',').map(Number));
   // no street was laid out as a market: sellers and buyers still have to meet somewhere, and the one place that costs
   // the whole town least to reach is where they do (the street with the least walk summed over every lived-in home)

@@ -178,3 +178,22 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
     has only one such household.
 - **Left open, with reason:** markets -> nature (rain does not cut a grocer's year; food is bought on another day).
   Missing links: 85 -> 81.
+- **Stream A, second batch, four links** (`site/tests/links-b.mjs` PASS):
+  - body -> animals (`clinic.js` BITE, bites, bittenOn): ~0.7 bites a dog a year over the ward's people (Sudarshan 2007),
+    each bitten person makes the five vaccine trips (WHO days 0, 3, 7, 14, 28). 53 bitten this year against 49 expected;
+    258 of 262 dose days are a walk to the clinic. On the clinic bench in game. High (about 4% a year) because this town
+    keeps one dog per 20 people, twice the national ratio.
+  - space -> mind (`reach.js marketOf(T, home, p)`): a shopper goes to the grocer they know (known.js), in the day and in
+    the shop/meeting sim (together.js). 27 of 482 households shop away from their nearest grocer.
+  - society -> media (`day.js`, `PAPER.read`): a paper reader reads it at home after the round, half an hour or what is
+    left of that time at home. Shows as the act "reading the paper".
+  - money -> nature (`purse.js RAINED`, rainedOff): a labourer is not paid on a day of heavy rain (51 days this year) and
+    stays home that day. One labourer's household: 134,806 a year against 142,849.
+  - Test fix: no household owes rate on this seed now, so links-a plants a debt to read the worry line.
+- **Left open, with reasons:** politics (11) and physics (10). politics.js is a closed engine on the economy's own state;
+  council.js has one act, the ward rate, and its missing links would need a new policy the town chooses (shop rates, rate
+  relief: relief would loop through the purse). Physics is motion (contact, throws, dents) with no person or price behind
+  most of it; get-up time by age is honest but needs a person on the thrown body first. buildings -> money (worn fronts on
+  short households) waits on a wear amount in the look: today's wear variants are patterns, not degrees.
+  Missing links: 81 -> 77.
+

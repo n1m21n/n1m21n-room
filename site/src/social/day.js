@@ -9,16 +9,17 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf, isHere } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn, metOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn, metOn, paperOn } from '../open/agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { ties } from './graph.js';
 import { MEET } from '../open/agents/found.js';
 import { marketOf, walkHours, walkHoursOf, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
-import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
+import { seesDoctorOn, clinicOf, sittingOn, bittenOn } from '../open/agents/clinic.js';
+import { PAPER } from '../open/agents/paper.js';
 import { schoolSpans } from '../world/events.js';
 import { commuteOf } from './travel.js';
 import { rushOf } from '../open/agents/crowded.js';
-import { purse, gap } from '../open/agents/purse.js';
+import { purse, gap, rainedOff } from '../open/agents/purse.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
@@ -100,7 +101,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   if (T._days.size > 4000) T._days.clear();
   const r = rng(childSeed(T.seed, `day/${p.id}/${day}`)), a = ageOf(T, p), h = householdOf(T, p), t = p.traits;
   const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = isPlan(T) ? homeOf(T, p) : h ? chunkOfKey(h.home) : null;   // on the plan: their lot
-  const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, homeOf(T, p));   // on the plan: the shop nearest their lot (homeOf; the same street chunk off it)
+  const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, homeOf(T, p), p);   // 35 A: the grocer they know (known.js)   // on the plan: the shop nearest their lot (homeOf; the same street chunk off it)
   const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the market
   const work = site?.site ? chunkOfKey(site.site) : stall;
   // a shop its keepers left shut today: the shopper walks on to the nearest one open (together.js restDays, step 8)
@@ -113,7 +114,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const ru = isPlan(T) && (arch === 'worker') ? rushOf(T, p) : null; if (ru) wake = Math.min(wake, ru.leave - DAY.ready);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
-  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false;
+  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false && !(isPlan(T) && rainedOff(T, p, day));   // 35 A: a site rained off
   let now = wake;
   // step 17 (D8): where they found ties today in the sim (together.js metOn, a shop or a ground): the walk there in the
   // evening, the time with them, the walk back. The hour is one per group of ties at that place, so they are there together
@@ -127,7 +128,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const street = (dur, act, chunk = home, how = null) => { add(now, now + dur, act, 'street', chunk, how); now += dur; };
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
   // ill, and they (or a grown-up for a child) chose care today (agents/clinic.js): home, the clinic in its sitting, home
-  const doc = isPlan(T) && seesDoctorOn(T, p.id, day) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
+  const doc = isPlan(T) && (seesDoctorOn(T, p.id, day) || bittenOn(T, p.id, day)) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
   const dw = doc ? walkHoursOf(T, p, homeOf(T, p), doc) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
   if (sit && seen + stay <= sit[1]) {
     at(seen - dw, 'home', 'home'); street(dw, 'to the clinic', home); street(stay, 'seeing the doctor', doc); street(dw, 'home from the clinic', home);
@@ -189,6 +190,13 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   }
   if (now < bed) add(now, bed, 'home', 'home', home);
   add(Math.max(now, bed), 24, 'sleep', 'home', home);
+  // 35 A (society -> media): the paper came this morning (together.js paperOn): they read it at home in the first time at
+  // home after it comes (paper.js PAPER.round), for PAPER.read or what is left of that time at home
+  if (isPlan(T) && a >= 15 && paperOn(T, p.id, ((day % 365) + 365) % 365)) {
+    const i = out.findIndex(q => q.act === 'home' && q.t1 > PAPER.round + 0.05);
+    if (i >= 0) { const q = out[i], t0 = Math.max(q.t0, PAPER.round), t1 = Math.min(q.t1, t0 + PAPER.read);
+      out.splice(i, 1, ...[{ ...q, t1: t0 }, { ...q, t0, t1, act: 'reading the paper' }, { ...q, t0: t1 }].filter(x => x.t1 - x.t0 > 1e-9)); }
+  }
   T._days.set(key, out);
   return out;
 }

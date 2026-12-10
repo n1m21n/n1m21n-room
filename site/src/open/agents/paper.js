@@ -18,7 +18,8 @@ import { knocksOn } from '../contact.js';
 // step 16: the morning paper, brought to the door from the post office before the day starts. It prints which shops
 // open today, so a reader whose shop is shut does not walk there. Nobody is told to take it: a person keeps a running
 // worth of it (the walks to a shut shop it would have saved) and takes it while that beats the price
-export const PAPER = { price: 3, round: 5.5 };
+// read: hours a reader spends on it, about half an hour (an estimate; readership surveys put daily reading at 20-40 min)
+export const PAPER = { price: 3, round: 5.5, read: 0.5 };
 // step 16: a radio set in the home, tuned to the town's one programme. On an evening in, it is a little company (a voice
 // in the room, far less than a person). A household keeps a running worth of the evenings in it would have eased and
 // buys a set once that worth over the set's life beats its price; the set lasts its years, then they choose again

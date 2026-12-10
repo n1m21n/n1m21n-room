@@ -16,6 +16,7 @@ import { stateAt, simMinOf } from '../../world/hours.js';
 import { KINDS, yearlyPrice } from './found.js';
 import { purse, gap } from './purse.js';
 import { rainOn } from '../../world/sky.js';
+import { strays } from './strays.js';
 
 // an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
 // week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)
@@ -109,4 +110,29 @@ export function sickDaysKnown(T, id) {
   const S = T._sick; if (!S) return 0;
   if (!S.days) { S.days = new Map(); for (const [pid, k] of S.at) { let n = 0; for (let d = 0; d < k.length; d++) n += k[d] & 1; if (n) S.days.set(pid, n); } }
   return S.days.get(id) || 0;
+}
+
+// 35 A (body -> animals): bitten by a street dog. [lit] Sudarshan et al. 2007 (Int J Infect Dis, the national rabies
+// survey): ~17.4 million bites a year from ~25 million dogs, ~0.7 bites per dog a year. Here the ward's own dogs (strays.js)
+// over the ward's people: more dogs, more bites. Everyone bitten goes for the vaccine course; [lit] WHO Essen schedule,
+// doses on days 0, 3, 7, 14 and 28 (WHO 2018 position paper), each a trip to the clinic on its sitting day.
+//   bites(T) -> Map id -> first-dose day (this year);  bittenOn(T, id, day) -> a dose day today (null off the plan)
+export const BITE = { perDog: 0.7, doses: [0, 3, 7, 14, 28] };
+export function bites(T) {
+  if (!isPlan(T)) return null;
+  if (T._bites?.year === T.year) return T._bites.m;
+  const plan = T._plan.plan, pop = new Map(), dogs = new Map(), m = new Map();
+  for (const L of plan.lots) if (L.era <= T.year && L.people > 0) pop.set(L.ward, (pop.get(L.ward) || 0) + L.people);
+  for (const d of strays(T)) dogs.set(d.ward, (dogs.get(d.ward) || 0) + 1);
+  const r = rngFor('bite', T.seed, T.year);
+  for (const p of T.people) {
+    if (!isHere(p)) continue; const ward = T._plan.E.H.get(p.hh)?.lot?.ward; if (ward == null || !pop.get(ward)) continue;
+    const q = BITE.perDog * (dogs.get(ward) || 0) / pop.get(ward);   // a year's chance
+    if (r.next() < q) m.set(p.id, Math.floor(r.next() * YEAR));
+  }
+  T._bites = { year: T.year, m }; return m;
+}
+export function bittenOn(T, id, day) {
+  const B = bites(T); if (!B) return null; const d0 = B.get(id); if (d0 == null) return false;
+  const d = ((day % YEAR) + YEAR) % YEAR; return BITE.doses.includes(d - d0);
 }
