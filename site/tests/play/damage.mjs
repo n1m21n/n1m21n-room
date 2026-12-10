@@ -58,7 +58,8 @@ run(async () => {
         if (W.solidsNear(sx, sz).some(q => sx > q[0] - 2.6 && sx < q[2] + 2.6 && sz > q[1] - 2.6 && sz < q[3] + 2.6)) return null;
         for (const y of [0.35, 0.9]) for (const w of [-1, 0, 1]) {            // the face is the first thing met, the whole width
           const hit = S3.ray({ x: sx - hz * w, y: sy + y, z: sz + hx * w }, { x: hx, y: 0, z: hz }, 14);
-          if (!hit) return null; if (w === 0 && Math.abs(hit.t - L) > 0.3) return null; if (hit.t < L - (ang ? 1.6 : 0.3)) return null;
+          const flat = L - w * (-hz * t.dx + hx * t.dz) / (hx * t.dx + hz * t.dz);   // where a flat wall would be on this line
+          if (!hit || Math.abs(hit.t - flat) > 0.3) return null;               // a pipe, a step in the wall or a corner would take the blow at its own angle
         }
         W.unride(); W.teleport(sx, sz); W.step(2, 1 / 30, false);
         const h = Math.atan2(hx, hz), live = W.rideHere(kind, h); W.keys.clear(); W.step(1, 1 / 30, false);
@@ -77,7 +78,7 @@ run(async () => {
       still('before-11'); still('before-11');
       const pre = snap(), t0 = performance.now();
       let hitF = -1, f = 0, vmaxStall = -1e9, vminStall = 1e9, stallSeen = 0, back = 0;
-      for (; f < 120; f++) { if (hitF < 0) W.ride.v = v; W.step(1, 1 / 30, false); if (hitF < 0 && W.ride.wall >= t0) hitF = f; if (hitF >= 0 && f > hitF + 12) break; }
+      for (const end = Math.max(120, Math.ceil(330 / v)); f < end; f++) { if (hitF < 0) W.ride.v = v; W.step(1, 1 / 30, false); if (hitF < 0 && W.ride.wall >= t0) hitF = f; if (hitF >= 0 && f > hitF + 12) break; }
       const D = g.userData.damage, rec = D?.dents[0] || null, post = snap();
       still('after-11');
       // per vertex: how far it moved, and the pre position's distance to the struck spot
