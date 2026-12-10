@@ -113,7 +113,8 @@ export function publicRooms({ req, dress, fixtures }) {
           const pt = wallToRoom(p.room, dw, tt, o);
           if (p.commit({ ...req('office_desk', r.child('d' + i + '_' + j)), x: pt.x, z: pt.z, ry })) placed++;
         }
-        if (placed < 2) return false;
+        if (!placed && p.placeOnWall(r.child('dw'), req('office_desk', r.child('dw')), r.shuffle(WALLS))) placed++;   // doors on three sides: the one table goes against a wall
+        if (!placed) return false;   // an office is wherever one clerk's table goes
         let alm = 0;
         for (let k = 0; k < r.int(1, 3); k++) if (p.placeOnWall(r.child('al' + k), req('almirah', r.child('a' + k)), r.shuffle(WALLS), { pref: (tt, w) => (w === dw ? -1 : 0) })) alm++;
         if (!alm && !p.placeOnWall(r.child('rr0'), req('records_rack', r.child('rr0')), r.shuffle(WALLS))) return false;   // files on a wall: a cupboard, or a rack where no cupboard goes
@@ -186,10 +187,10 @@ export function publicRooms({ req, dress, fixtures }) {
           const t = best.a + st.w * (i + 0.5), pt = wallToRoom(p.room, best.w, t, st.d / 2);
           if (p.commit({ ...st, seed: st.seed + i, x: pt.x, z: pt.z, ry: pt.ry, wall: best.w, t })) got++;
         }
-        if (got < 2) return false;
+        if (!got) return false;   // a narrow wall takes one stall
         let bs = 0;
         for (let k = 0; k < 3; k++) if (p.placeOnWall(r.child('bs' + k), req('basin', r.child('b' + k)), r.shuffle(WALLS.filter(w => w !== best.w)), { pref: (t, w) => (p.items.some(f => f.id === 'basin' && f.wall === w) ? 1 : 0) })) bs++;
-        if (bs < 2) return false;
+        if (bs < Math.min(2, got)) return false;
         if (r.chance(0.6)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS));
         const tl = req('tube_light', r.child('tube')); p.placeHang(r, { ...tl, y: 2.4 }, r.shuffle(WALLS));
         return true;

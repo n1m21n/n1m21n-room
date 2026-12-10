@@ -108,3 +108,17 @@ export function plinthCol(hex) {
 export function ribCol(hex) {
   const c = new THREE.Color(hex), hsl = {}; c.getHSL(hsl); c.setHSL(hsl.h, Math.min(1, hsl.s * 1.05), hsl.l * 0.62); return '#' + c.getHexString();
 }
+
+// a steel railing run of length len along x, height h, centred: square posts at ~2.4 m, a top and a bottom rail, flat bars
+// at 0.12 m (a child's head does not pass: the common municipal grille). A gate leaf (gate: true) adds a mid rail and a
+// diagonal brace, as a hung leaf has
+const RAILS = new Map();
+export function railGeo(len, h, gate = false) {
+  const k = `${len.toFixed(2)},${h.toFixed(2)},${gate}`; if (RAILS.has(k)) return RAILS.get(k);
+  const gs = [], n = Math.max(1, Math.round(len / 2.4)), bars = Math.max(2, Math.floor(len / 0.12));
+  for (let i = 0; i <= n; i++) gs.push(B(0.05, h, 0.05, -len / 2 + i * len / n, 0, 0));
+  gs.push(B(len, 0.04, 0.04, 0, h / 2 - 0.02, 0), B(len, 0.04, 0.04, 0, -h / 2 + 0.06, 0));
+  for (let i = 1; i < bars; i++) gs.push(B(0.016, h - 0.1, 0.016, -len / 2 + i * len / bars, 0.02, 0));
+  if (gate) { gs.push(B(len, 0.04, 0.04, 0, 0, 0)); const d = Math.hypot(len, h * 0.9), br = B(d, 0.035, 0.035, 0, 0, 0); br.rotateZ(Math.atan2(h * 0.9, len)); gs.push(br); }
+  const g = mergeGeometries(gs, false); g.computeBoundingBox(); g.computeBoundingSphere(); RAILS.set(k, g); return g;
+}

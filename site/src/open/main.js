@@ -2582,6 +2582,15 @@ function holdApart(dt) {
   }
   PART_STATS.parted += R.parted; PART_STATS.walled += R.walled; PART_STATS.contacts += R.contacts.length; PART_STATS.frames++;
 }
+// where a dog means to be, moved to the nearest clear ground when the town put it inside a solid (a stall, a wall's
+// footing, a parked scooter): rings a body wide out to DOG.clear, the first clear point wins (agents/strays.js does
+// not know the drawn solids; the world does)
+function dogClear(x, z) {
+  const free = (a, b) => { const g = groundAt(WORLD, a, b); return !S3.pushFlat(a, b, g + STEP_UP, g + DOG_BODY.hip + 0.15, DOG.body * 0.5, _so); };
+  if (free(x, z)) return [x, z];
+  for (let rr = DOG.body; rr <= DOG.clear; rr += DOG.body) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; if (free(px, pz)) return [px, pz]; }
+  return [x, z];
+}
 function strayDogs() {
   if (!TOWN._plan || inside) return;
   const t = gameMs, dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;   // its clock is the game's (ms of play)
@@ -2591,10 +2600,10 @@ function strayDogs() {
     let q = DOGS.get(d.id); const seen = (x, z) => x != null && Math.abs(x - H.pos.x) <= DOG.sight && Math.abs(z - hpz()) <= DOG.sight;
     if (!seen(d.x, d.z) && !seen(d.ex, d.ez) && !(q && seen(q.x, q.z - DZ))) continue;
     now.add(d.id);
-    if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); const a = strayAt(TOWN, d, day % 365, hour, fedAgo(TOWN, d, at)); q.x = a.x; q.z = a.z + DZ; }   // it comes into view where it is
+    if (!q) { q = makeDog(d.id); DOGS.set(d.id, q); scene.add(q.g); const a = strayAt(TOWN, d, day % 365, hour, fedAgo(TOWN, d, at)); [q.x, q.z] = dogClear(a.x, a.z + DZ); }   // it comes into view where it is
     q.d = d;
     if (q.hq !== hq || q.day !== day) {
-      q.hq = hq; q.day = day; q.at = strayAt(TOWN, d, day % 365, hour, fedAgo(TOWN, d, at)); poseDog(q, q.at.act);
+      q.hq = hq; q.day = day; q.at = strayAt(TOWN, d, day % 365, hour, fedAgo(TOWN, d, at)); { const [cx, cz] = dogClear(q.at.x, q.at.z + DZ); q.at = { ...q.at, x: cx, z: cz - DZ }; } poseDog(q, q.at.act);
       // a trip further than across its own walk goes by the streets (agents/reach.js walkPath), not through the houses
       const far = Math.hypot(q.at.x - q.x, q.at.z + DZ - q.z) > DOG.clear;
       q.path = far ? walkPath(TOWN, { x: q.x, z: q.z - DZ }, { x: q.at.x, z: q.at.z })?.slice(1).map(([x, z]) => [x, z + DZ]) : null;
@@ -2623,6 +2632,8 @@ function strayDogs() {
       else q.side ||= 1;
       q.x += ux * step; q.z += uz * step; q.g.rotation.y = Math.atan2(ux, uz); q.y = null; }
     else if (q.gift || q.petT > t - 3000) q.g.rotation.y = Math.atan2(-hx, -hz);   // it turns to him while he feeds or pets it
+    if (!step && !(q.lookT > t)) { q.lookT = t + 1000; const [cx, cz] = dogClear(q.x, q.z);   // still, and a wall has since streamed in where it stands: it steps out, and that is its spot
+      if (cx !== q.x || cz !== q.z) { q.x = cx; q.z = cz; q.y = null; q.at = { ...q.at, x: cx, z: cz - DZ }; q.path = null; } }
     if (q.y == null) q.y = KN.floorAt(q.x, q.z, groundAt(WORLD, q.x, q.z) + 0.5) ?? groundAt(WORLD, q.x, q.z);   // on the walk, not under it
     q.g.position.set(q.x, q.y, q.z);
     // its body is solid to him: he cannot walk through it (it is knocked first, above, if he comes at it fast)
@@ -3051,7 +3062,7 @@ const world = window.world = {
   addUse(id, use, x, z, yaw = 0) { const o = new THREE.Group(); o.position.set(x, groundAt(WORLD, x, z), z); o.rotation.y = yaw; o.userData.use = use; scene.add(o); registerUse(o); (this._uses ||= []).push(o); return o; },
   clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
   get user() { return USER; }, useGap: () => USER?.gap(),
-  boneOf: n => man?.bones?.[n], bodiesNear, partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8) => !S3.pushFlat(x, z, feet + STEP_UP, feet + HEAD_Y, r, _so), bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
+  boneOf: n => man?.bones?.[n], bodiesNear, partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)

@@ -19,7 +19,9 @@ import { buildFit, planFit } from '../world/kits/shopfit.js';
 import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
+import { hoursFor } from '../world/hours.js';
 import { buildFace } from '../world/civicface.js';
+import { frontDetail, paintFront } from '../world/frontdetail.js';
 import { roomFace } from '../world/roomface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
@@ -40,7 +42,7 @@ import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit } from '../world/kits/pads.js';
 import { standsKit } from '../world/kits/stands.js';
-import { containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
+import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
@@ -339,6 +341,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a, push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), c = Math.cos(ry), s = Math.sin(ry);
     return [f.x + Math.sin(ry) * push + d[0] * c + d[2] * s, f.z + Math.cos(ry) * push - d[0] * s + d[2] * c];
   }
+  // how much a place keeps its front shut: a yard of goods or machines (works) or a night watch on what it holds; a place
+  // that wants the public in shows its front (hours.js: its kind and its watch)
+  const guardOf = name => { const h = hoursFor(name); return !h ? 0.5 : (h.kind === 'works' ? 0.6 : 0) + (h.watch ? 0.3 : 0); };
   const PADS = new Map();
   function padOf(piece) {
     if (PADS.has(piece)) return PADS.get(piece);
@@ -348,7 +353,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(M.f, M.u + a * M.w / 2, M.v + b * M.d / 2); cs.push(toLocal(piece, x, z)); }
       const core = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
       const door = KIT_A && PUBLIC[piece.name] ? kitADoor(piece.whole) : null, gate = door && toLocal(piece, door[0], door[1]);
-      P = { core, main: M, ...padKit(piece, { core, gate, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`) }) };
+      P = { core, main: M, ...padKit(piece, { core, gate, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`), guard: guardOf(piece.name) }) };
     }
     PADS.set(piece, P); return P;
   }
@@ -386,6 +391,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       put(geoPart(G.coping, '#A9A497', { mat: 'concrete', ink: 0.01 }, () => boxHull(len + 0.02, 0.1, 0.34, 0, q.h / 2 - 0.05, 0)), q.y).rotation.y = ry;
       solidBox();
     }
+    else if (q.t === 'rail') { const len = q.along ? q.w : q.d;
+      put(geoPart(railGeo(len, q.h, q.gate), q.col, { mat: 'metal', ink: 0.004 }, () => boxHull(len, q.h, 0.06)), q.y).rotation.y = q.along ? 0 : Math.PI / 2;
+      solidBox(); }
     else if (q.t === 'lamp') { put(box(1.2, 0.05, 0.06, '#F4F8FF', { ink: false, unlit: true }), q.y - 0.03); put(box(1.26, 0.04, 0.1, '#8A8F96', { mat: 'metal', ink: 0.004 }), q.y + 0.02); }   // a tube light (its pool: padLights)
     else if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
     else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
@@ -644,9 +652,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;     // the nearer road (the same side its pad's gate takes)
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
           yield 'kitA';
+          const own = b.cols.find(c => c.unit0)?.unit0.home?.char; if (own) paintFront(b.facade, own);   // 35 r3: painted in its own hue, as its rooms are
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
-          raw.add(buildFace(f.name, b));                                     // plan 21 C1: board, band, porch and mark
+          raw.add(buildFace(f.name, b, world));                                     // plan 21 C1: board, band, porch and mark
           raw.add(roomFace(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
+          raw.add(frontDetail(b, bs));                                       // 35 buildings r3: shades, grilles, flower boxes, the forecourt
           { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
             const dl = raw.userData.lights = raw.userData.lights || [];
             for (const [x, z, , h] of streetDoorSpans(b)) { const top = Math.min(h, 2.4) + 0.68;

@@ -13,6 +13,9 @@
 import { rng } from '../seed.js';
 
 export const PAD = { wall: 2.2, inset: 3.2, gate: 7, apron: 3, bare: 20, seg: 18 };
+// a front that invites: a sill wall to a seated knee and a railing to a raised hand (2026-12 owner: the solid wall hid
+// every building); the pull to show off the front against the pull to guard it decides which an owner builds
+export const FENCE = { sill: 0.75, rail: 1.75, open: 0.5 };
 const SHED = ['#B8B2A6', '#9FA8A3', '#C9BFA8', '#A9B4BF', '#BFB3A0'], ROOF = ['#7E8A93', '#8F969A', '#A2573F', '#6F7F8C'];
 // container liveries as they look after years at sea: faded, never brand-new (no logos: generic colours only)
 const BOXC = ['#B0473A', '#2E5F86', '#C98F2E', '#3D6B4F', '#6E7F8C', '#C76A34', '#58616B', '#8C3B33', '#1F4466', '#D2C9B4', '#7A8A5C', '#A55C2E'];
@@ -135,8 +138,10 @@ const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[
 // the gate stands in front of the main building's street door (gate: [u, v], when the caller knows it and it is on this
 // run's side), else in line with the main building: the middle of the core's span along the run; kept a half gate from
 // the run's ends. No core, or a core across this run, the run's middle
-export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true } = {}) {
+export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1 } = {}) {
   const r = rng(seed), o = { parts: [], plants: [], cells: [], wallCol: WALLC[f.group] || '#D4D0C6' };
+  // show against guard: what it holds (guard 0..1, the caller's: a night watch, a works yard) against its means to show off
+  const show = r.range(0.3, 1) * (1 - guard), railed = show > FENCE.open * (1 - show);
   const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;
   // the compound wall, in pieces (each built by the chunk it stands in), a gate gap on the road side
   if (walls) {
@@ -148,10 +153,14 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
       for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L;
         const segs = gap ? [[a, Math.min(b, mid0)], [Math.max(a, mid1), b]] : [[a, b]];
         for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
-          o.parts.push({ t: 'cwall', u, v, y: PAD.wall / 2, w: alongU ? s1 - s0 : 0.25, h: PAD.wall, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true }); } }
+          const lowW = gap && railed, h = lowW ? FENCE.sill : PAD.wall;
+          o.parts.push({ t: 'cwall', u, v, y: h / 2, w: alongU ? s1 - s0 : 0.25, h, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true });
+          if (lowW) o.parts.push({ t: 'rail', u, v, y: FENCE.sill + (FENCE.rail - FENCE.sill) / 2, w: alongU ? s1 - s0 : 0.06, h: FENCE.rail - FENCE.sill, d: alongU ? 0.06 : s1 - s0, along: alongU, col: '#2F3A40', mat: 'steel', wall: true }); } }
       if (gap) { const c = gc, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
-        o.parts.push({ t: 'box', u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 1.0, w: alongU ? PAD.gate / 2 - 0.2 : 0.08, h: 1.8, d: alongU ? 0.08 : PAD.gate / 2 - 0.2, col: '#3E4A52', mat: 'steel', small: true }); } };
+        // the gate: two grille leaves, one swung back against the wall inside (open by day: the place is in use), one shut
+        o.parts.push({ t: 'rail', gate: true, u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 0.95, w: alongU ? PAD.gate / 2 - 0.2 : 0.06, h: 1.8, d: alongU ? 0.06 : PAD.gate / 2 - 0.2, along: alongU, col: '#3E4A52', mat: 'steel', small: true });
+        o.parts.push({ t: 'rail', gate: true, u: u + (alongU ? PAD.gate / 2 + 0.7 : -Math.sign(v0) * (PAD.gate / 4)), v: v + (alongU ? -Math.sign(v0) * (PAD.gate / 4) : PAD.gate / 2 + 0.7), y: 0.95, w: alongU ? 0.06 : PAD.gate / 2 - 0.2, h: 1.8, d: alongU ? PAD.gate / 2 - 0.2 : 0.06, along: !alongU, col: '#3E4A52', mat: 'steel', small: true }); } };
     run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));
     run(-hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, gates.includes(-1));
     run(-hw + 0.3, -hd + 0.3, -hw + 0.3, hd - 0.3, false);

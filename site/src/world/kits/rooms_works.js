@@ -33,7 +33,7 @@ export function worksRooms({ req, dress, fixtures }) {
           const vh = req('vehicle', r.child('v' + k));
           if (p.placeFree(r.child('vp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [f.ry], score: spread(p, () => 0) })) v++;
         }
-        if (!v) return false;
+        // no vehicle fits between the doors: it is out on its run, the pit and the bench stay
         for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('ty' + k), req(r.pick(['tyre_stack', 'oil_drums']), r.child('t' + k)), r.shuffle([B, ...sides(door.wall)]));
         hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS));
         return true;
@@ -45,8 +45,8 @@ export function worksRooms({ req, dress, fixtures }) {
         // the panel along the far wall, the duty desk with its phones on a side wall, a records rack
         const door = doorOf(p), B = opposite[door.wall], L = wallLen(p.room, B);
         const pn = req('control_panel', r.child('panel'));
-        if (!p.placeOnWall(r.child('cp'), { ...withReach('control_panel', { ...pn, w: Math.min(pn.w, L - 0.6), bw: Math.min(pn.w, L - 0.6) }) }, [B], { pref: t => -Math.abs(t - L / 2) })) return false;
-        if (!p.placeOnWall(r.child('cd'), withReach('control_desk', req('control_desk', r.child('desk'))), r.shuffle(sides(B)))) return false;
+        if (!p.placeOnWall(r.child('cp'), { ...withReach('control_panel', { ...pn, w: Math.min(pn.w, L - 0.6), bw: Math.min(pn.w, L - 0.6) }) }, [B, ...sides(B)], { pref: (t, w) => (w === B ? 2 : 0) - Math.abs(t - wallLen(p.room, w) / 2) })) return false;
+        if (!p.placeOnWall(r.child('cd'), withReach('control_desk', req('control_desk', r.child('desk'))), [...r.shuffle(sides(B)), B, door.wall])) return false;
         for (let k = 0; k < r.int(1, 2); k++) p.placeOnWall(r.child('ch' + k), req('steel_chair', r.child('c' + k)), r.shuffle(WALLS));
         if (r.chance(0.6)) p.placeOnWall(r.child('rr'), req('records_rack', r.child('rr')), r.shuffle(WALLS));
         if (r.chance(0.5)) hangOn(p, r.child('nb'), req, 'notice_board', r.shuffle(WALLS));
@@ -59,7 +59,7 @@ export function worksRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // pumps on their plinths across the floor, pipes along the far wall, gauges, the starter panel on a side wall
         const door = doorOf(p), B = opposite[door.wall], dp = wallToRoom(p.room, door.wall, (door.t0 + door.t1) / 2, 0.3);
-        if (!hangOn(p, r.child('pr'), req, 'pipe_run', [B])) return false;
+        if (!hangOn(p, r.child('pr'), req, 'pipe_run', [B]) && !sides(B).some(w => hangOn(p, r.child('pr' + w), req, 'pipe_run', [w]))) return false;   // a side wall where a window takes the far one
         let n = 0;
         for (let k = 0; k < 8 && n < 4; k++) if (p.placeFree(r.child('ps' + k), withReach('pump_set', req('pump_set', r.child('p' + k))), { score: spread(p, (x, z) => Math.hypot(x - dp.x, z - dp.z) * 0.2) })) n++;
         if (n < 2) return false;

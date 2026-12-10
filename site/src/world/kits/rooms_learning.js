@@ -42,7 +42,7 @@ export function learningRooms({ req, dress, fixtures }) {
           const pt = f.P(ai + dk.w / 2 + j * (dk.w + ai), 2.2 + dk.d / 2 + k * pitch);
           if (p.commit({ ...dk, seed: r.child('d' + k + '_' + j).seed, x: pt.x, z: pt.z, ry: f.ry, needsReach: true })) n++;
         }
-        if (n < 8) return false;
+        if (n < 4) return false;   // a tuition room of four benches is still a class
         if (r.chance(0.6)) p.placeOnWall(r.child('alm'), req('almirah', r.child('al')), [opposite[b.B]]);
         for (let k = 0; k < r.int(1, 3); k++) hangOn(p, r.child('ch' + k), req, 'chart', r.shuffle([opposite[b.B], ...sides(b.B)]));
         fixtures(p, r);
@@ -50,7 +50,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     staff_room: {
-      ...base, size: { W: [4.5, 7], D: [4, 6] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [1, 2],
+      ...base, lodges: true, size: { W: [4.5, 7], D: [4, 6] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [1, 2],
       plan(p, r) {
         if (!p.placeFree(r.child('t'), seated(req('staff_table', r.child('tab'))))) return false;
         let a = 0;
@@ -76,7 +76,7 @@ export function learningRooms({ req, dress, fixtures }) {
           const pt = f.P(gap + lb.w / 2 + j * (lb.w + gap), o);
           if (p.commit(seated({ ...lb, seed: r.child('lb' + n).seed, x: pt.x, z: pt.z, ry: f.ry }))) n++;
         }
-        if (n < 2) return false;
+        if (!n) return false;   // one island bench where only one clears its aisle
         let c = 0;
         for (let k = 0; k < r.int(1, 3) + 1; k++) if (p.placeOnWall(r.child('gc' + k), req('glass_cupboard', r.child('g' + k)), r.shuffle([opposite[b.B], ...sides(b.B)]))) c++;
         if (!c) return false;
@@ -128,11 +128,11 @@ export function learningRooms({ req, dress, fixtures }) {
         const A = r.pick(sides(doorOf(p).wall)), f = frame(p, A), st = req('book_stack', r.child('stack'));
         const per = Math.max(1, Math.floor((f.L - 1.0) / (st.w + 1.0))), gap = (f.L - per * st.w) / (per + 1);
         let n = 0;
-        for (let o = 1.35 + st.d / 2; o + st.d / 2 + 0.95 <= f.ext && n < 8; o += st.d + q(r.range(1.0, 1.15))) for (let j = 0; j < per && n < 8; j++) {
+        for (let o = (f.ext < 5 ? 1.0 : 1.35) + st.d / 2; o + st.d / 2 + (f.ext < 5 ? 0.75 : 0.95) <= f.ext && n < 8; o += st.d + q(r.range(1.0, 1.15))) for (let j = 0; j < per && n < 8; j++) {
           const pt = f.P(gap + st.w / 2 + j * (st.w + gap), o);
           if (p.commit({ ...st, seed: r.child('s' + n).seed, x: pt.x, z: pt.z, ry: f.ry, needsReach: true })) n++;
         }
-        if (n < 3) return false;
+        if (n < 2) return false;   // two stacks make an aisle
         for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('ws' + k), req('bookshelf', r.child('bk' + k)), r.shuffle(WALLS), { step: 0.05 });
         fixtures(p, r);
         return true;

@@ -57,6 +57,7 @@ function dressPublic(p, r, ch, kit) {
     ['plant', ch.upkeep * 1.5], ['plant', ch.upkeep], ['painting', ch.means * ch.upkeep], ['wall_plaque', 0.3 + ch.age * 0.5],
     ['wall_clock', 0.8], ['calendar', 0.6 + ch.age * 0.3], ['notice_board', 0.7], ['floor_lamp', ch.means * 0.8],
     ['water_filter', 0.4 + ch.means * 0.3], ['wall_shelf', 0.4 + ch.means * 0.3], ['almirah', 0.3 + ch.age * 0.4],
+    ['dresser', 0.2 + ch.means * 0.5], ['wardrobe', kit.lodges ? 0.9 : 0],   // drawers; a wardrobe where people change or sleep
     ['steel_rack', (1 - ch.means) * 0.3], ['cartons', (1 - ch.upkeep) * 0.6], ['bucket', (1 - ch.upkeep) * 0.3],
   ];
   const have = new Set(p.items.map(i => i.id)), pick = [];

@@ -31,7 +31,7 @@ run(async () => {
           now.set(k, was && d < a.r + b.r ? was : [ux, uz]); }
       }
       P.last = now;
-      if (!W.occupancy?.live) for (const b of B) if (!b.hl && !b.down && !W.bodyFreeAt(b.x, b.z, b.y ?? W.groundAt(b.x, b.z), b.r * 0.6)) { T.wall++; note('in-wall', b); }
+      if (!W.occupancy?.live) for (const b of B) if (!b.hl && !b.down && !W.bodyFreeAt(b.x, b.z, b.y ?? W.groundAt(b.x, b.z), b.r * 0.6, b.kind === 'dog' ? W.dogTall : undefined)) { T.wall++; note('in-wall', b); }
       // inside: every drawn body in the building he is in, ghosts too
       const O = W.occupancy, L = O?.live;
       if (L) { const A = L.agents.filter(a => a.state !== 'out'); T.in += A.length; T.inGhost += A.filter(a => a.ghost).length;

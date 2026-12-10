@@ -4,7 +4,7 @@
 //     read at 30 m (the main line's letters at least 0.15 m: about 1/200 of the distance);
 //   - a colour band along the front at the parapet and the plinth (the colour the department paints its buildings);
 //   - a porch: a portico on columns (courts, hospitals, councils), a flat slab canopy, an arch gate or none;
-//   - a mark you see before you read: the red cross lamp, the blue police lamp, the red letter box, a tricolour on a pole,
+//   - a mark you see before you read: the red cross lamp, the blue police lamp, the red letter box, the town's flag on a pole,
 //     a radio mast, the scales, a green cross.
 // No two types share all of (band, porch, mark, board look): the blind test (tests/civic-face.mjs) checks that, and that
 // every board sits over a street door and every porch leaves the door clear.
@@ -16,6 +16,7 @@ import * as THREE from 'three';
 import { box, cyl, at } from './parts.js';
 import { board, scriptsFor } from './signs.js';
 import { streetDoors } from './kits/buildings.js';
+import { rng, childSeed } from './seed.js';
 
 const N = en => ({ en });
 export const FACE = {
@@ -87,7 +88,7 @@ export function faceOf(type) {
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 
-export function buildFace(type, b) {
+export function buildFace(type, b, town = 'town') {
   const F = faceOf(type), g = new THREE.Group(); g.name = 'civic:' + type;
   if (!F) return g;
   g.userData.face = { type, band: F.band, porch: F.porch, mark: F.mark, look: F.look, scripts: F.scripts };
@@ -134,9 +135,10 @@ export function buildFace(type, b) {
     g.add(at(cyl(0.28, 0.3, 1.25, '#C2201F', { mat: 'paint' }), side, 0.62, front + 1.2));
     g.add(at(cyl(0.32, 0.32, 0.12, '#C2201F', { mat: 'paint' }), side, 1.3, front + 1.2));
   } else if (F.mark === 'flag') {
-    const fx = cx, fz = front - 1.2, h = 5;                // a pole on the roof, the tricolour
+    const fx = cx, fz = front - 1.2, h = 5;                // a pole on the roof, the town's own flag
+    const fr = rng(childSeed(town, 'flag')), hue = fr.range(0, 360), cols = [0, 1, 2].map(i => '#' + new THREE.Color().setHSL(((hue + i * fr.range(90, 150)) % 360) / 360, 0.65, i === 1 ? 0.88 : 0.42).getHexString());
     g.add(at(cyl(0.05, 0.06, h, '#D8D8D8', { mat: 'metal' }), fx, top + h / 2, fz));
-    ['#FF9933', '#F7F7F2', '#138808'].forEach((c, i) => g.add(nocol(at(box(1.5, 0.33, 0.02, c, { mat: 'fabric' }), fx + 0.8, top + h - 0.25 - i * 0.33, fz))));
+    cols.forEach((c, i) => g.add(nocol(at(box(1.5, 0.33, 0.02, c, { mat: 'fabric' }), fx + 0.8, top + h - 0.25 - i * 0.33, fz))));
   } else if (F.mark === 'mast') {
     const fx = b.x1 - 1.5, fz = (b.z0 + b.z1) / 2, h = 12;  // the radio mast on the roof, red and white
     for (let k = 0; k < 6; k++) g.add(at(box(0.35, h / 6, 0.35, k % 2 ? '#F2F2F2' : '#C8322A', { mat: 'metal' }), fx, top + h / 12 + k * h / 6, fz));

@@ -20,8 +20,8 @@ export function orderRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the bars across the room facing the door, the gate (left open) at one end; the cell behind, the corridor in front
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
-        const cell = q(r.range(1.9, 2.4)), gap = 0.95, Lc = q(L - gap);
-        if (ext - cell - 0.12 < 1.0 || Lc < 2.4) return false;
+        const cell = q(r.range(1.9, 2.4)), gap = L < 3.1 ? 0.7 : 0.95, Lc = q(L - gap);
+        if (ext - cell - 0.12 < 1.0 || Lc < 1.95) return false;   // a platform's length and a step: the narrowest cell a body lies down in
         const atStart = r.chance(0.5), t = atStart ? gap + Lc / 2 : Lc / 2, pt = wallToRoom(p.room, back, t, cell + 0.06);
         const gp = wallToRoom(p.room, back, atStart ? gap / 2 : Lc + gap / 2, cell + 0.06);
         const flap = (gp.x - pt.x) * Math.cos(pt.ry) - (gp.z - pt.z) * Math.sin(pt.ry) < 0 ? -1 : 1;

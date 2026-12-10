@@ -42,7 +42,15 @@ run(async () => {
         const toWorld = (pts) => page.evaluate((id, pts) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE; s.anchor.updateWorldMatrix(true, false);
           return pts.map(([x, y, z]) => { const v = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); return [v.x, v.y + y, v.z]; }); }, site.id, pts);
         await place(dx, dz + 3);
-        { const [eye, aim] = await toWorld([[dx + 2.5, 1.7, dz + 13], [dx, 3.2, dz]]); await shot(slug(f.name) + '-a-front', { eye, aim }); }
+        { // the front shot: of several places to stand, the first from which the whole way to the door is open air
+          const spots = [[2.5, 13, 1.7], [-3.5, 13, 1.7], [6, 11, 1.7], [-7, 11, 1.7], [2.5, 9, 1.7], [-2.5, 9, 1.7], [4, 17, 2.4], [-6, 17, 2.4], [8, 15, 5], [-8, 15, 5], [2, 7, 1.7], [3, 20, 7]];
+          const [aim, near, ...eyes] = await toWorld([[dx, 3.2, dz], [dx, 2.4, dz + 2.2], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz])]);
+          const best = await page.evaluate((from, list) => { const W = window.world; let top = 0, share = -1;
+            list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.35); let s = 1;
+              for (; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (!W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) break; }
+              const got = (s - 1) / n; if (got > share + 0.001) { share = got; top = i; } });
+            return top; }, near, eyes);
+          await shot(slug(f.name) + '-a-front', { eye: eyes[best], aim }); }
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
         await place(dx, dz - 3.2); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);

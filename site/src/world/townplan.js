@@ -32,6 +32,7 @@ export const BANDS = [
 ];
 const NB = BANDS.length - 1;
 const ROAD = { arm: [12, 18, 18, 24, 24], local: 9, radial: 18, cross: 8, alley: 3, lane: 7, highway: 24 };
+const APPROACH = 16;                                                   // how far a public building's front is looked at for its road: a deep lot and a footway
 export const LOCAL = SPIRAL.GAP / 2;                                  // the local street runs this far out from each arm
 
 // the land (15 section 2), drawn for a 430 m town and scaled to this one
@@ -324,6 +325,25 @@ export function makeTownPlan(seed, opts = {}) {
       }
     }
   }
+
+  // a public building keeps its front on the street: a house that stands between its front and its road is not built.
+  // Walking out from the front, strip by strip, until the road: whatever is stood on first goes. The front is the side
+  // whose road is nearer (towngen frontOf, the same rule)
+  const roadGap = (x, z) => { let best = Infinity; for (const R of roads) for (let k = 1; k < R.pts.length; k++) {
+    const [ax, az] = R.pts[k - 1], vx = R.pts[k][0] - ax, vz = R.pts[k][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
+    best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t) - R.w / 2); } return best; };
+  const hidden = new Set();
+  for (const f of facilities) {
+    const c = Math.cos(f.a), s = Math.sin(f.a), at = (u, v) => [f.x + c * u - s * v, f.z + s * u + c * v];
+    const sg = roadGap(...at(0, f.d / 2)) <= roadGap(...at(0, -f.d / 2)) ? 1 : -1;
+    const near = lots.filter(L => Math.hypot(L.x - f.x, L.z - f.z) < Math.hypot(f.w, f.d) / 2 + APPROACH + Math.hypot(L.w, L.d) / 2);
+    for (let u = -f.w / 2 + 1; u <= f.w / 2 - 1; u += 2) for (let k = 0.5; k < APPROACH; k += 1) {
+      const [x, z] = at(u, sg * (f.d / 2 + k)); if (roadGap(x, z) <= 0) break;
+      for (const L of near) { const lc = Math.cos(L.a), ls = Math.sin(L.a), dx = x - L.x, dz = z - L.z;
+        if (Math.abs(dx * lc + dz * ls) < L.w / 2 && Math.abs(-dx * ls + dz * lc) < L.d / 2) hidden.add(L); }
+    }
+  }
+  for (let i = lots.length - 1; i >= 0; i--) if (hidden.has(lots[i])) lots.splice(i, 1);
 
   // people: a lot holds floors x flats per floor (floor area by the era's flat size), 4.3 to a household
   const HH = 4.3; let people = 0;
