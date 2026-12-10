@@ -17,6 +17,7 @@ import { paperOn, radioOn, moodOn } from './together.js';
 import { MIDI_PIECES } from '../../sim/data/midi.gen.js';
 import { knocksOn } from '../contact.js';
 import { greenest, binsDown } from './green.js';
+import { placesNow } from './reach.js';
 
 // step 16: the morning paper, brought to the door from the post office before the day starts. It prints which shops
 // open today, so a reader whose shop is shut does not walk there. Nobody is told to take it: a person keeps a running
@@ -51,6 +52,9 @@ export function edition(T, day) {
   out.push(['en', `${sick} down sick, ${doc} to see a doctor`], ['en', `${plan.lots.filter(L => L.use === SELL.use && L.era <= T.year).length} grocers, some ${strays(T).length} stray dogs`]);
   if (rn) out.push(['en', `Ward ${rn.ward} paid ${Math.round(rn.rates * 100)}% of its rates in ${rn.year}`]);   // the council's notice (council.js)
   if (read) out.push(['en', `${read} took this paper yesterday`]);
+  // 35 media r2 (society -> media): the town's own count, the people living here, born and died this year (social/town.js)
+  { const born = T.people.filter(p => p.born === T.year && p.left == null).length, died = T.people.filter(p => p.died === T.year).length;
+    out.push(['en', `${here.length} living in the town; ${born} born, ${died} died this year`]); }
   const kn = knocksOn(T, y);   // 35 A (media -> physics): yesterday's knocks in the street (contact.js)
   if (kn?.down) out.push(['en', `${kn.down} knocked down in the street yesterday`]);
   if (kn?.crash) out.push(['en', `${kn.crash} crash${kn.crash > 1 ? 'es' : ''} on the roads yesterday`]);
@@ -64,7 +68,11 @@ export function edition(T, day) {
   const ask = day % 7 === 3 && asksOn(T, day)[0];   // 35 A (politics): the week's council column, the loudest ask
   if (ask) out.push(['en', `Council: ward ${ask.ward} asks about ${ASK_WORDS[ask.about]} (${Math.round(ask.share * 100)}% of it)`]);
   if (moonDay(day) === FULL_MOON) out.push(['en', 'Full moon tonight']);
-  if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`], ['en', `Ward rates came in ${Math.round(paid * 100)}%`]);
+  if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`]);
+  // 35 media r2: the rate as the council funded each ward this year (council.js setFunded), the lowest named
+  const fw = [...(W.funded || new Map())].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
+  if (fw.length) out.push(['en', `Ward rates came in ${Math.round(fw.reduce((t, [, f]) => t + f, 0) / fw.length * 100)}%; lowest ward ${fw[0][0]}, ${Math.round(fw[0][1] * 100)}%`]);
+  else if (kept.length) out.push(['en', `Ward rates came in ${Math.round(paid * 100)}%`]);
   return out;
 }
 
@@ -99,4 +107,50 @@ export function programmeOn(T, day) {
   const top = Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
   const v = { feel: { listeners: n, alone, broke, worn, top }, list };
   T._prog = { year: T.year, day: d, v }; return v;
+}
+
+// 35 media r1 (Dimensions, Look): the paper as it is pinned up at the post office: the front page and the second page
+// side by side, each the size of a broadsheet's front page (305 x 578 mm, Wikipedia "Broadsheet": the US front page),
+// newsprint grey-white with black ink, its middle at eye height on a stand of the same width
+export const PAGE = { w: 0.305, h: 0.578, eye: 1.5, stand: { w: 0.7, d: 0.06, h: 1.85 } };
+// the edition laid on the two pages: the masthead heads the first, the rest split in two
+export function pagesOf(lines) {
+  if (!lines?.length) return [];
+  const [head, ...rest] = lines, half = Math.ceil(rest.length / 2);
+  return [[head, ...rest.slice(0, half)], rest.length > half ? [['en', `${head[1]}, page 2`], ...rest.slice(half)] : null].filter(Boolean);
+}
+// 35 media r1 (Sound): a home radio heard through its window. A household that had the set on this evening (together.js
+// radioOn, the sim's evening in) plays the town's programme from home between 18 and 22 h (the sim's evening in; radio
+// surveys put the day's listening in the morning and the afternoon drive, falling after 18 h: Nielsen 2014, so only a
+// home's own evening set is heard, not a street of them); the nearest few within reach, nearest first. at: plan frame
+export const WINDOW_RADIO = { from: 18, to: 22, reach: 30, most: 2 };
+export function radiosHeard(T, day, hour, at) {
+  const W = T._plan; if (!W || !at || !(hour >= WINDOW_RADIO.from && hour < WINDOW_RADIO.to)) return [];
+  const out = [];
+  for (const [id, H] of W.E.H) {
+    if (!H.lot) continue; const e = Math.hypot(H.lot.x - at.x, H.lot.z - at.z); if (e > WINDOW_RADIO.reach) continue;
+    const h = T.hh.get(id); if (!h?.members?.size) continue;
+    if ([...h.members].some(pid => radioOn(T, pid, day))) out.push({ hh: id, x: H.lot.x, z: H.lot.z, e });
+  }
+  return out.sort((a, b) => a.e - b.e || String(a.hh).localeCompare(String(b.hh))).slice(0, WINDOW_RADIO.most);
+}
+// 35 media r1 (Interaction, Edge): the paper he bought, read later. It is that day's edition, named so when it is old;
+// a town with no plan or no post office yet prints nothing
+export function readPaper(T, boughtDay, today) {
+  const W = T._plan; if (!W) return null;
+  if (!standsOf(T).length) return null;
+  const d = Number.isFinite(boughtDay) && boughtDay <= today ? boughtDay : today, lines = edition(T, d); if (!lines.length) return null;   // a day ahead of today (a clock set back) reads as today's
+  const age = today - d;
+  return { lines, age, note: age <= 0 ? "today's paper" : age === 1 ? "yesterday's paper" : `a paper ${age} days old` };
+}
+// 35 media r1: where the paper is pinned up: one stand out front of each post office (the planning table's facility or
+// an agents' lot), on its street side (the face nearer the street node the walkers reach it by), 1 m out, facing the
+// street. Plan frame: { key, x, z, ry }
+export function standsOf(T) {
+  const W = T._plan; if (!W) return [];
+  return placesNow(T, 'post office').filter(q => !q.lot || q.lot.era == null || q.lot.era <= T.year).map(q => {
+    const f = q.fac || q.lot, a = f.a || 0, out = (f.d || 8) / 2 + 1, nx = -Math.sin(a), nz = Math.cos(a), g = W.graph?.nodes[q.node];
+    const s = !g || Math.hypot(q.x + nx * out - g.x, q.z + nz * out - g.z) <= Math.hypot(q.x - nx * out - g.x, q.z - nz * out - g.z) ? 1 : -1;
+    return { key: `paper:${Math.round(q.x)},${Math.round(q.z)}`, x: q.x + nx * out * s, z: q.z + nz * out * s, ry: Math.atan2(nx * s, nz * s) };
+  });
 }

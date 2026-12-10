@@ -159,7 +159,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (base && FOOT[R.kind]) {
       const st = { seed: childSeed(world, 'townwalk' + k), L: span, road: R.w, front: R.w / 2 + WALK, kind: 'street', items: [], crossing: null };
       ends(T, st);
-      T.people = spawnPeople(st, base, { lazy: true, boxes: () => T.walk, walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
+      T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
       T.st = st; group.add(T.people.group);
     }
     return T;
@@ -743,8 +743,19 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const s0 = childSeed(world, 'proto' + kind) >>> 0, seed = s0 - (s0 % VARS) + +v, made = makeCar(seed, kind);
       made.two = TWO.includes(kind); made.kind = kind; made.key = key; proto.set(key, made); }
     return 1 - todo.length / ALL; };
+  // 35 physics r2 (Life): walkers step round the pieces of a fresh knock (marks.js freshSpots, world points from main.js),
+  // as boxes on the window's walk beside the solids'
+  let spots = [], spotsV = 0;
+  const setSpots = l => { spots = l || []; spotsV++; };
+  function spotBoxes(T) {
+    if (!spots.length) return T.walk || [];
+    if (T.spotKey === spotsV + ':' + T.boxKey) return T.spotBoxes; T.spotKey = spotsV + ':' + T.boxKey;
+    const add = [];
+    for (const q of spots) { const h = project(T.R, q.x, q.z); if (h.s < T.lo - 5 || h.s > T.hi + 5 || Math.abs(Math.abs(h.lat) - T.R.w / 2) > q.r + WALK) continue; add.push({ x: h.s - T.mid, z: h.lat, hx: q.r, hz: q.r, spot: true }); }
+    return (T.spotBoxes = (T.walk || []).concat(add));
+  }
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
+  return { setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
 }

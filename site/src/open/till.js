@@ -13,6 +13,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { DOCS } from './items.js';
 import { swing } from '../settings.js';
+import { PAPER } from './agents/paper.js';
 
 const G = (id, label, price, o = {}) => ({ id, label, price, gives: o.gives || [], takes: o.takes || [], needs: o.needs || [], why: o.why || 'fees', kg: o.kg || 0 });
 // base prices: a stamp is the cheapest paper; a train ticket about a café meal; a certificate a morning's wage
@@ -75,6 +76,8 @@ FEES.grocer = [KG('rice', 'a kilo of rice', 1, 1), KG('flour', 'a kilo of flour'
   KG('veg', 'a kilo of vegetables', 1, 2), KG('week', "a week's food for one", 5, 6)];
 // odd jobs: a negative price is a wage; the town (T.pool, or the payee) pays him an hour's casual rate
 const JOB = (id, label, wage) => G(id, label, -wage, { why: 'wages' });
+// 35 media r1 (Interaction): the morning paper over the post office counter, at the paper's own price (paper.js PAPER)
+FEES['post office'].push(G('paper', 'the morning paper', PAPER.price, { gives: ['paper'], why: 'post' }));
 FEES['post office'].push(JOB('sort', 'sort the evening mail, an hour', 3));
 FEES.library.push(JOB('shelve', 'shelve the returns, an hour', 2));
 FEES['municipal council'].push(JOB('survey', 'count a ward for the survey, a morning', 8));

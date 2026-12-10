@@ -21,33 +21,39 @@ The map's media system also holds music, sfx, room tone and signage; this card s
 | media → physics | yesterday's knocks and crashes in the street (contact.js knocksOn) | built 2026-12-09 (35) |
 | mind → media | a reader takes their own ward's rate, a shut shop in their ward, or yesterday's knocks to heart: first line of their worries (temper.js newsOf) | built 2026-12-09 (35) |
 | space → media | the board counts the homes that walk to that grocer by the streets (reach.js), the same ones whose scraps feed its dogs | built 2026-12-09 (35) |
-| society, nature, buildings, play | the town's own population line, the weather forecast, notices on doors, a paper he can buy | open: a forecast needs weather people can plan on (nature is exogenous); door notices wait for Stream E kits; buying it waits for the post office till |
-| media → mind (beliefs) | the paper and talk as how places get known (rule 7, mental map) | open: needs the mental map (35 §2) |
+| society → media | the town's own count: people living here, born and died this year (paper.js edition, social/town.js) | built 2026-12-10 (35 media r2) |
+| nature → media | the week's garden column (greenest and barest verges) and a storm's bins blown over (green.js) | built (35 A) |
+| buildings → media | the paper is pinned on a stand out front of each post office, on its street side (paper.js standsOf, the planning table's facilities); before this the board looked for post-office lots that the plan does not have and was never drawn | built 2026-12-10 (35 media r1) |
+| play → media | he buys the paper at the post office counter (till.js), reads it off the stand or out of the satchel (E, ui.read), turns a home radio on | built 2026-12-10 (35 media r1) |
+| media → mind (beliefs) | a household knows a grocer because it read of it opening in its ward (known.js how 'read', "saw it in the paper") | built (35 B) |
+| media → room / sound | a home that had its set on this evening is heard through its window, 18-22 h, the nearest two within 30 m (paper.js radiosHeard, main.js soundSpace) | built 2026-12-10 (35 media r1) |
+| media → physics (collision) | the stand is a solid box he walks round (solids3d) | built 2026-12-10 (35 media r1) |
+| open | a weather forecast (nature is exogenous: nothing to forecast from), notices on doors (Stream E kits) | open |
 
-22 of 28 directed links on the map (35).
+30 of 30 directed links on the map (2026-12-10); the table above lists the real use of each the card scores.
 
 ## Pillars
 | # | pillar | before | after | evidence |
 |---|---|---|---|---|
-| 1 | Dimensions | – | 1 | board 0.7 m wide, line height 0.18 m (main.js); no real chalkboard or newsprint size cited |
-| 2 | Location | – | 2 | a board out front of every founded grocer; the paper pinned at post offices within sight |
-| 3 | Look | – | 1 | flat text on a sign; no chalk, no newsprint layout, no radio set in homes |
-| 4 | Interaction | – | 1 | read by walking up; cannot buy, pick up, or tune anything |
-| 5 | Sound | – | 0 | the radio is company in the sim only; nothing heard |
-| 6 | Society | – | 2 | who reads is each person's own running worth; radios bought by worth; boards read the homes' purses |
-| 7 | Seeds | – | 2 | pure from the plan, the year and the day |
-| 8 | Time/state | – | 2 | a daily edition, yesterday's knocks, boards redrawn each year |
-| 9 | Life | – | 2 | readers skip walks to a shut shop; what they read becomes their worry |
-| 10 | Systems | – | 2 | 22 of 28 directed links |
-| 11 | Collision | – | 1 | the board is a sign mesh; not checked as a solid |
-| 12 | Performance | – | 2 | boards cached per year, the edition built once a day for boards in sight |
-| 13 | Readability | – | 2 | short plain lines with one number each |
-| 14 | Meaning | – | 2 | the town's macro made visible (rule 2): shortfall, rates, sickness, shops |
-| 15 | Edge cases | – | 1 | off the plan there is nothing; a year with no notices prints little; no paper on a day the post is shut is not handled |
-| 16 | References | – | 1 | the paper's price and round are shapes; no circulation or reading-share source |
-| 17 | UI/UX | – | 1 | nothing to tap; text size on a tablet untested |
+| 1 | Dimensions | 1 | 2 | each page a broadsheet front page, 305 x 578 mm (Wikipedia "Broadsheet"), two side by side, middle at 1.5 m eye height, on a 0.7 x 1.85 m stand (paper.js PAGE; media-paper PASS) |
+| 2 | Location | 2 | 2 | a stand out front of every post office, on its street side (standsOf, three in the n1m21n town); the grocer boards out front of each grocer. Before r1 the board looked for post-office lots the plan does not have and was never drawn |
+| 3 | Look | 1 | 2 | newsprint grey-white with black ink on a dark stand, masthead first, two pages; grocer boards still a flat sign, no chalk |
+| 4 | Interaction | 1 | 2 | buy the paper at the post office counter (till.js, 3 coins, PAPER.price), read it off the stand (E) or out of the satchel; turn a home radio on. Cannot fold, hand on, or tune |
+| 5 | Sound | 0 | 2 | homes with the set on this evening are heard through their windows 18-22 h, muffled, the nearest two within 30 m (radiosHeard); a set he turns on plays the day's programme. Synthesised and filtered, no recorded radio take |
+| 6 | Society | 2 | 3 | measured, not scripted: across 16 wards readership falls where the ward is broke (Spearman -0.64; short wards read 1.6% of days, easy ones 7.3%): each person keeps the paper only while it beats its price out of their own purse (media-town PASS) |
+| 7 | Seeds | 2 | 3 | the same seed prints the same paper, stands and window radios byte for byte (media-town); everything pure from plan, year and day |
+| 8 | Time/state | 2 | 3 | a daily edition (days differ), the council column on the same weekday every week, yesterday's knocks, a bought paper stays its own day and says how old it is; the day he bought it is saved |
+| 9 | Life | 2 | 3 | last year 27,400 paper-days, 3,650 of them (13.3%) saved the reader a walk to a shut shop; readers take a shut shop or their ward's rate to heart (temper.js newsOf). In this dense town no grocer is known only from the paper (walked and told come first) |
+| 10 | Systems | 2 | 3 | 30 of 30 directed links on the map, each with a real use in the channel table; open: a forecast (no weather to forecast from), door notices |
+| 11 | Collision | 1 | 2 | the stand is a solid box: walking into it pushes him 0.32 m off, 2.8 m away he is free (media-paper); grocer boards are not solid |
+| 12 | Performance | 2 | 3 | measured warm: the edition 0.63 ms, built once a day per stand in sight; stands 0.002 ms; window radios 0.03 ms every 2 s (media-town) |
+| 13 | Readability | 2 | 3 | short plain lines with one number each; the masthead heads the page; E opens the whole paper as a card with what paper it is (today's, yesterday's, n days old) |
+| 14 | Meaning | 2 | 3 | the town's macro reaches the people in it: the ward rates with the lowest ward named, the town's count of living, born and died, the shortfall, the sick, the knocks; and the short wards are the ones that stop reading |
+| 15 | Edge cases | 1 | 3 | no plan or no post office prints nothing and says so; a paper dated ahead of today (clock set back) or with a bad day reads as today's; no radio at a NaN hour or with no place; a home with no one in it plays nothing; an empty edition draws no stand; the till/fines import cycle broken (media-paper PASS) |
+| 16 | References | 1 | 2 | broadsheet front page (Wikipedia "Broadsheet"); radio listening peaks morning and afternoon drive and falls after 18 h (Nielsen 2014), so only a home's own evening set is heard. The paper's price and readership share still estimates (check: true) |
+| 17 | UI/UX | 1 | 2 | E prompts "read the paper", on touch a tap (ui CODE), the card closes with E, Escape or a tap; the satchel shows the paper as a doc to read. Text size on a tablet not measured |
 
-Average 1.47 (25 / 17). **Not passing** (Dimensions, Look, Interaction, Sound, Collision, Edge, References, UI under 2).
+After media rounds 1-2 (2026-12-10): [2,2,2,2,2,3,3,3,3,3,2,3,3,3,3,2,2] = 43/17 = **2.53: PASSES** (every pillar 2 or more, average 2.5 or more). Still 2, with what 3 would need: Dimensions and Look (a chalk grocer board at a cited size), Location, Interaction (fold, hand on, tune), Sound (a recorded radio take), Collision (solid grocer boards), References (a source for the paper's price and readership share), UI/UX (a touch-size check).
 
 ## Lift list
 1. Sound: a radio heard from open windows in the evening, from homes that own one (RADIO, together.js).

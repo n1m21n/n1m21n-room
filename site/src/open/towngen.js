@@ -694,7 +694,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     }
     // the walks: pieces at fixed arc length along each road (the same in every chunk), each built by the chunk holding
     // its middle. A piece inside another road's carriageway is left out, so junctions stay open
-    const props = new THREE.Group(), paved = new THREE.Group(), knock = new THREE.Group();
+    const props = new THREE.Group(), paved = new THREE.Group(), knock = new THREE.Group(); const stallPts = [];
     // plan 23 A2 night: a town lamp lights for real (Block N). Props are baked, which drops userData, so the bulbs are
     // gathered here (props-local, = the baked group's frame) and handed to the baked group after
     const lampLights = [], lightLamp = o => { o.updateMatrixWorld(true); let q = null;
@@ -778,7 +778,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
             else if (slot === 2 && !bq) {
-              if (market && R.w >= 14 && r.chance(0.55)) put(yield* streetAssetSteps('stall', r), -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5);   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
+              if (market && R.w >= 14 && r.chance(0.55)) { const S = yield* streetAssetSteps('stall', r); put(S, -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5); if (S.parent) stallPts.push({ x: S.position.x + ox, z: S.position.z + oz, ry: S.rotation.y, id: `${key(p.i, p.j)}:stall${stallPts.length}` }); }   // 35 physics r2: a ride into it spills it (marks.js spilled)   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)
               else if (green && r.chance(0.4)) { const B = streetAsset('bench', r); B.userData.use = [-0.42, 0.42].map(x => ({ kind: 'sit', x, z: 0.04, face: 0 })); put(B, WALK - 0.45, WALK_Y, -a + (side > 0 ? 0 : Math.PI)); }
             }
@@ -820,6 +820,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     if (paved.children.length) { yield 'townroads'; g.add(yield* bakeSteps(paved, { ground: true })); paved.traverse(o => o.isMesh && o.geometry.dispose()); }
     if (props.children.length) { yield 'townprops'; const B = yield* bakeSteps(props); B.userData.lights = lampLights; g.add(B); const PM = poolMesh(lampLights, WALK_Y + 0.02); if (PM) g.add(PM); props.traverse(o => o.isMesh && o.geometry.dispose()); }
     knock.children.forEach((o, i) => { o.userData.knock = { kind: 'bin', id: `bin${i}` }; });
+    g.userData.stalls = stallPts;
     g.userData.knock = knock.children.slice();   // plan 25 C4: knocked over and come back at the next chunk load (main.js bakeKnock)
     if (solid.children.length) { const SB = yield* bakeSteps(solid); if (padLights.length) { SB.userData.lights = padLights; const PM = poolMesh(padLights, 0.04); if (PM) g.add(PM); } g.add(SB); solid.traverse(o => o.geometry?.dispose()); }
     return g;

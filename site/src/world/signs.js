@@ -47,7 +47,7 @@ export const COUNTER = { en: 'Counter' };
 export function scriptsFor() { return ['en']; }
 // the board colours: central offices white on blue, municipal and state cream with brown letters (the town hall's
 // own), private black on yellow; an exit sign green
-const LOOK = { central: ['#1F3F78', '#F4F1E8'], state: ['#EFE6D2', '#3A2E26'], municipal: ['#EFE6D2', '#3A2E26'], private: ['#F2C641', '#1E1A16'], exit: ['#1E7A46', '#F4F1E8'], bus: ['#C8322A', '#F4F1E8'], chalk: ['#2E3430', '#EDEBE3'] };
+const LOOK = { newsprint: ['#ECE9E0', '#1E1E1E'], central: ['#1F3F78', '#F4F1E8'], state: ['#EFE6D2', '#3A2E26'], municipal: ['#EFE6D2', '#3A2E26'], private: ['#F2C641', '#1E1A16'], exit: ['#1E7A46', '#F4F1E8'], bus: ['#C8322A', '#F4F1E8'], chalk: ['#2E3430', '#EDEBE3'] };
 const FONT = { en: '"Arial Black", Arial, sans-serif' };
 
 // a board: the lines (one per script, the first one biggest) on a coloured plate; returns a mesh w x h metres

@@ -7,7 +7,7 @@ const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;',
 export const ZONE_COL = { city: '#E0368F', beach: '#F6E27A', sea: '#2E3BDB', jungle: '#2FB59A', country: '#9BCB5E' };
 const NEEDS = ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'];
 
-const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
+const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF', G: 'KeyG' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
@@ -21,8 +21,9 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   const left = $('div', 'lt'); left.append(home, sign, clock);
   // top right: the purse
   const wallet = $('span', 'pill wallet', '<i class="coin"></i><b></b><small></small>');
-  const errand = $('span', 'pill errand', ''); errand.style.display = 'none';      // plan 21 B6: the errand on the phone (J)
-  const right = $('div', 'rt'); right.append(wallet, errand);
+  const errand = $('span', 'pill errand', ''); errand.style.display = 'none';
+  const dues = $('span', 'pill errand dues', ''); dues.style.display = 'none';        // 35 physics r3: what he owes for his knocks, and where to pay
+  const right = $('div', 'rt'); right.append(wallet, errand, dues);
   chrome.append(left, right);
   const needs = $('div', 'card needs', '<h3></h3><div class="meters"></div>');
   const meters = needs.querySelector('.meters');
@@ -40,6 +41,9 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   keys.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) { keys.hidden = true; onKey(b.dataset.code); } });
   prompt.addEventListener('click', e => { const b = e.target.closest('[data-code]'); if (b) onKey(b.dataset.code); });
   const shop = $('div', 'card shop'); shop.hidden = true;
+  // 35 media r1: a page he reads (the paper off the board or out of the satchel): the lines, what paper it is, a done button
+  const read = $('div', 'card shop read'); read.hidden = true;
+  read.addEventListener('click', e => { if (e.target.closest('.done')) read.hidden = true; });
   shop.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) onBuy(+b.dataset.k); else if (e.target.closest('.done')) onClose(); });
   // plan 22 R4: a click on the map drops a pin (on a pin: takes it away), + and - zoom
   const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="z" data-z="1" aria-label="zoom in">+</button><button class="z" data-z="-1" aria-label="zoom out">−</button><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
@@ -58,7 +62,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   mini.title = 'map'; mini.addEventListener('click', () => ui.map(true));
   // plan 22 R4: the way to the pin (or the errand): an arrow turned to the road ahead as he sees it, the place, the metres left
   const guide = $('div', 'pill guide', '<i class="arr">↑</i><span></span>'); guide.hidden = true;
-  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, map, tag, person, fps, mini, guide);
+  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, read, map, tag, person, fps, mini, guide);
 
   let toastT = 0, mapOn = false, last = {};
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
@@ -72,6 +76,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
         clock.classList.toggle('night', night);
       });
     },
+    dues(text) { set('dues', text, v => { dues.textContent = v; dues.style.display = v ? '' : 'none'; }); },
     errand(text) { set('errand', text, v => { errand.textContent = v; errand.style.display = v ? '' : 'none'; }); },
     wallet(text, bag) { set('wallet', text + bag, () => { wallet.querySelector('b').textContent = text; wallet.querySelector('small').textContent = bag ? `bag ${bag}` : ''; }); },
     needs(label, m) {
@@ -92,6 +97,13 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
     tick(dt) { if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on'); },
     fps(v) { if (debug) fps.textContent = `${v | 0} fps`; },
     // s: { name, who, since, kind, line, items: [{ label, price }], purse, bag } | null
+    read(r) {
+      if (!r) { read.hidden = true; return; }
+      read.innerHTML = `<div class="shead"><b>${esc(r.lines[0][1])}</b><span>${esc(r.note)}</span></div><div class="items">${r.lines.slice(1).map(l => `<p class="say">${esc(l[1])}</p>`).join('')}</div>` +
+        `<div class="sfoot"><span></span><button class="done"><kbd>E</kbd>${touch() ? 'close' : 'done'}</button></div>`;
+      read.hidden = false;
+    },
+    get reading() { return !read.hidden; },
     shop(s) {
       if (!s) { shop.hidden = true; return; }
       shop.innerHTML = `<div class="shead"><b>${esc(s.name)}</b><span>${esc(s.who)} · ${esc(s.kind)}${s.since ? ` since ${s.since}` : ""}</span></div>` +

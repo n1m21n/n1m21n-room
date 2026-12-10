@@ -15,7 +15,14 @@ export const KNOCK = {
   two: { m: 120, r: 0.42, h: 1.1, fall: 1.38, mu: 0.75 },
 };
 
-export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, grip = () => 1 }) {   // grip: the road's share of dry grip (contact.js gripFor)
+export const CARRY = { most: 25, hand: 0.55, up: 0.35, throw: 7, lob: 2.5 };   // kg he lifts; held this far ahead and above the hip; a throw's m/s ahead and up
+// 35 physics r3 (Seeds): a knock's spin is drawn from the thing and the blow, not the clock: the same knock turns the same way
+export function draw(id, vx, vz) {
+  let h = 2166136261; const k = `${id}:${Math.round(vx * 100)}:${Math.round(vz * 100)}`;
+  for (let i = 0; i < k.length; i++) h = Math.imul(h ^ k.charCodeAt(i), 16777619);
+  h = Math.imul(h ^ (h >>> 15), 2246822519); return ((h ^ (h >>> 13)) >>> 0) / 2 ** 32;
+}
+export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, onSettle, grip = () => 1 }) {   // onSettle(b): it lies still (marks.js laidDown)   // grip: the road's share of dry grip (contact.js gripFor)
   const knocked = new Set(), live = [], here = new Map();   // here: the chunks whose standing ones are out (key -> chunk)
   let wake = 0;
 
@@ -74,7 +81,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, gri
       ang: it.type === 'two' ? 0.12 : 0, w: 0, y: obj.position.y, settled: false, t: 0, pts, cells, x0: it.x, z0: it.z, band };
     if (it.type === 'bin') { b.dx = vx / sp; b.dz = vz / sp; }
     else { const rx = Math.cos(it.ry), rz = -Math.sin(it.ry), s = Math.sign(vx * rx + vz * rz) || 1; b.dx = rx * s; b.dz = rz * s; }   // a bike goes over to the side it was pushed
-    if (band === 'hit' || band === 'crash') { b.vy = Math.min(it.type === 'bin' ? 4.5 : 2.5, sp * (it.type === 'bin' ? 0.3 : 0.15)); b.spin = (Math.random() - 0.5) * Math.min(8, sp); }
+    if (band === 'hit' || band === 'crash') { b.vy = Math.min(it.type === 'bin' ? 4.5 : 2.5, sp * (it.type === 'bin' ? 0.3 : 0.15)); b.spin = (draw(it.id, vx, vz) - 0.5) * Math.min(8, sp); }
     b.w = it.type === 'bin' ? 1.5 + sp * 0.4 : 0.8 + sp * 0.2;
     pose(b); live.push(b); wake++;
     if (c.kn && it.type === 'bin') dirty.add(c);                         // D0: rebaked once at the frame's step, not once a bin (a row goes over in one frame)
@@ -182,7 +189,7 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, gri
   function step(dt) {
     flush();
     for (const b of live) {
-      if (b.settled) continue;
+      if (b.settled || b.carried) continue;
       const k = KNOCK[b.type], o = b.obj.position; b.t += dt;
       if (b.ang < k.fall) { b.w += G * 1.6 * Math.sin(b.ang + 0.15) * dt; b.ang = Math.min(k.fall, b.ang + b.w * dt); }   // tips like a stick about its base
       b.ry += b.spin * dt; b.spin *= Math.max(0, 1 - dt * 2);
@@ -209,13 +216,46 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, gri
         if (v <= dv) b.vx = b.vz = 0; else { b.vx *= 1 - dv / v; b.vz *= 1 - dv / v; }
       }
       o.y = b.y;
-      if (ground && b.ang >= k.fall && Math.hypot(b.vx, b.vz) < 0.03) {   // still: solid again, to him and the car's walls
-        b.settled = true; b.vx = b.vz = b.vy = 0; b.spin = 0; b.obj.updateMatrixWorld(true);
-        const w = new THREE.Group(); w.add(b.obj.clone()); const B = bake(w); S3.add('knock:' + b.id, B); B.traverse(m => m.geometry?.dispose());
-      }
+      if (ground && b.ang >= k.fall && Math.hypot(b.vx, b.vz) < 0.03) { settle(b); onSettle?.(b); }   // still: solid again, to him and the car's walls
     }
   }
   // out of every box where it stands now (the car just pushed it)
   function fit(b) { pose(b); resolve(b); }
-  return { fit, floorAt, knocked, live, chunkIn, chunkOut, bakeChunk, knock, step, circles, rouse, KNOCK, get wake() { return wake; } };
+  function settle(b) {
+    b.settled = true; b.vx = b.vz = b.vy = 0; b.spin = 0; b.obj.updateMatrixWorld(true);
+    const w = new THREE.Group(); w.add(b.obj.clone()); const B = bake(w); S3.add('knock:' + b.id, B); B.traverse(m => m.geometry?.dispose());
+  }
+  // 35 physics round 2: one the street remembers lying (marks.js) is laid down as it was when its chunk comes in, still
+  function layDown(c, it, m) {
+    const b = knock(c, it, 0, 0, 'brush', makeTwo), o = b.obj.position;
+    o.x = m.x; o.z = m.z; b.ry = m.ry; b.dx = m.dx; b.dz = m.dz; b.ang = KNOCK[b.type].fall; pose(b);
+    b.y = support(b); o.y = b.y; resolve(b); settle(b); return b;
+  }
+  // stand one back up: it leaves the live bodies and stands where it was (a bin goes back into its chunk's bake)
+  function right(b) {
+    const i = live.indexOf(b); if (i < 0) return false;
+    live.splice(i, 1); drop(b); knocked.delete(b.id); wake++;
+    const c = here.get(b.chunk); if (c?.kn && b.type === 'bin') dirty.add(c);
+    return true;
+  }
+  // 35 physics round 3 (Interaction): a bin is light enough to lift (CARRY.most kg); held upright at his hands, set down
+  // standing, or thrown: a live body again with his throw's velocity, tipping as it lands
+  function lift(b) {
+    if (!b || b.carried || KNOCK[b.type].m > CARRY.most) return false;
+    b.carried = true; b.settled = false; S3.remove('knock:' + b.id); b.ang = 0; b.vx = b.vz = b.vy = 0; b.spin = 0; pose(b); return true;
+  }
+  function hold(b, x, y, z, ry) { const o = b.obj.position; o.set(x, y, z); b.y = y; b.ry = ry; b.ang = 0; pose(b); b.obj.updateMatrixWorld(true); }
+  function toss(b, vx, vz, vy = 0) {
+    if (!b?.carried) return null;
+    b.carried = false; const sp = Math.hypot(vx, vz);
+    if (sp < 0.2) {                                                       // set down: it stands where he put it
+      const i = live.indexOf(b); if (i >= 0) live.splice(i, 1); drop(b); knocked.delete(b.id); wake++;
+      const c = here.get(b.chunk), it = c?.kn?.items.find(q => q.id === b.id);
+      if (it) { it.x = b.obj.position.x; it.z = b.obj.position.z; it.o.position.set(it.x - c.g.position.x, it.y, it.z - c.g.position.z); it.ry = b.ry; it.o.rotation.y = b.ry; dirty.add(c); }
+      return 'down';
+    }
+    b.vx = vx; b.vz = vz; b.vy = vy; b.dx = vx / sp; b.dz = vz / sp; b.ang = 0.25; b.w = 1.5 + sp * 0.4; b.band = bandOf(sp); b.spin = (draw(b.id, vx, vz) - 0.5) * 3; wake++;
+    return 'thrown';
+  }
+  return { lift, hold, toss, layDown, right, fit, floorAt, knocked, live, chunkIn, chunkOut, bakeChunk, knock, step, circles, rouse, KNOCK, get wake() { return wake; } };
 }

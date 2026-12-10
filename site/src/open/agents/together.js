@@ -419,7 +419,7 @@ export function townRest(T) {
   const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
   const council = councilYear(T, R);                                   // 34 W4: the ward rate collected and owed
   setFunded(T, council);                                               // W4b: next year's kept days run on it
-  return (T._rest = { year: T.year, council, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  return (T._rest = { felt: R.felt, year: T.year, council, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null

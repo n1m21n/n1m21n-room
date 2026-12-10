@@ -130,6 +130,7 @@ export const DOCS = {
   ticket:       { label: 'ticket', verb: 'show', size: [0.04, 0.0004, 0.07], col: '#F6E27A', band: '#E0368F', blurb: 'a ride or a seat' },
   stamp:        { label: 'stamp', verb: 'stick', size: [0.025, 0.0003, 0.03], col: '#E8263F', band: '#FBF8E8', blurb: 'postage for one letter' },
   letter:       { label: 'letter', verb: 'post', size: [0.14, 0.001, 0.09], col: '#9AD0C2', band: '#2E3BDB', blurb: 'an inland letter to send' },
+  paper:        { label: 'morning paper', verb: 'read', size: [0.305, 0.002, 0.578], col: '#ECE9E0', band: '#1E1E1E', blurb: "the town's morning paper" },
   receipt:      { label: 'receipt', verb: 'read', size: [0.058, 0.0003, 0.12], col: '#FBF8E8', band: '#3A3550', blurb: 'proof you paid' },
   book:         { label: 'library book', verb: 'read', size: [0.15, 0.025, 0.22], col: '#2E9E5B', band: '#F1E9D2', blurb: 'due back in two weeks' },
   prescription: { label: 'prescription', verb: 'show', size: [0.148, 0.0003, 0.21], col: '#FBF8E8', band: '#2E3BDB', blurb: 'for the chemist' },

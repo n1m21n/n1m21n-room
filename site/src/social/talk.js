@@ -37,7 +37,8 @@ export function talkOf(T, p, day, h) {
   if (call != null && !(s.where === 'street' && ahead?.act === 'calling on a friend')) { const f = T.people[call]; if (f) lines.push(h < (chain.find(x => x.act === 'calling on a friend')?.t0 ?? 0) ? `Going round to ${nameOf(f).split(' ')[0]}'s tonight.` : `Was at ${nameOf(f).split(' ')[0]}'s.`); }
   const md = moodOn(T, p.id, day - 1);
   if (md) { const [k, v] = Object.entries(md).sort((x, y) => y[1] - x[1])[0]; lines.push(v >= MOOD.says ? FEEL[k] : FINE); }
-  if ((T._owed?.year === T.year && T._owed.m.get(p.hh)) > 0) lines.push('You knocked our two-wheeler over and never paid for it.');   // 35 physics Society (contact.js parkedKnocked)
+  if ((T._owed?.year === T.year && T._owed.m.get(p.hh)) > 0) lines.push(T._owed.what?.get(p.hh) === 'stall' ? 'You ran into our stall and never paid for the goods.' : 'You knocked our two-wheeler over and never paid for it.');   // 35 physics Society (contact.js parkedKnocked)
+  if (T._fines?.cases.some(c => c.pid === p.id && c.paid < c.base)) lines.push('You ran me down, and the fine is still not paid.');   // 35 physics r3 Society (open/fines.js)
   if (s.where === 'street' && umbrellaOn(T, p.id, day) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0) lines.push('Glad I brought the umbrella.');
   return { act: s.act, line: lines.join(' ') };
 }

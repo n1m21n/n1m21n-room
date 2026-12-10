@@ -11,6 +11,7 @@
 //   addedRate(T, ward, price) -> what one more place of that yearly price adds per head a year (found.js weighs it)
 //   councilYear(T, R)     -> { collected, owed, wards: Map ward -> { collected, owed, legit } } from a restDays run
 //   fundedShare(T, ward)  -> the share of last year's rate that came in (upkeep.js keeps the places on it)
+import { finesFor } from '../fines.js';
 import { YEAR } from '../../world/events.js';
 import { isHere } from '../../social/town.js';
 
@@ -78,7 +79,7 @@ export const owesRate = (T, hid) => T._rest?.council?.debts?.get(hid) || 0;
 export const fundedShare = (T, ward) => { const f = T._plan?.funded?.get(ward); return f == null ? 1 : Math.max(0, Math.min(1, swing('politics', f, 1))); };
 export function setFunded(T, C) {
   if (!T._plan) return; const f = new Map();
-  for (const [ward, w] of C.wards) { const due = w.collected + w.owed; f.set(ward, due > 0 ? w.collected / due : 1); }
+  for (const [ward, w] of C.wards) { const due = w.collected + w.owed; f.set(ward, due > 0 ? Math.min(1, (w.collected + finesFor(T, ward)) / due) : 1); }   // 35 physics r3: the year's fines count with the rate (fines.js)
   T._plan.funded = f;
   // 34 W15 (politics -> media): the council puts the ward that paid least in the paper, when it fell short
   let worst = null; for (const [ward, s] of f) if (s < SHORT && (!worst || s < worst[1])) worst = [ward, s];

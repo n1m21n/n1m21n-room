@@ -302,3 +302,34 @@ The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-societ
   - Interaction, with pushing a stalled ride and picking up a knocked bin;
   - Systems and Edge, with saving knocked props and mid-knock state;
   - a knockable stall, so markets → physics is real.
+
+## Results, sixth pass (2026-12-10): physics round 2
+
+- New `open/marks.js` holds what a knock leaves on the street: fallen bins and two-wheelers where they settled, glass, plastic or spilled-goods pieces, and crash scuffs. A two-wheeler is stood up by its owner the next day. Pieces and bins wait for the ward's sweeper: 1 day when funded, up to 7 as funding falls (council.js fundedShare). Scuffs last 30 days.
+- Save: marks, wary roads and the owed amounts (with what each is for) go to localStorage `n1m21n.world.marks.v1` once a game day and on pagehide. They are restored at start, and knock.js `layDown` lays the props back down as chunks load.
+- Walkers step round fresh pieces (townlife.js spotBoxes). Pressing E beside a fallen bin or two-wheeler stands it up (main.js standBack, knock.js right).
+- Market stalls (towngen.js `g.userData.stalls`) spill when a ride runs into one at hit or crash speed. The nearest vendor household loses half a day's takings, paid from your purse; the rest is held and they say "our stall" (talk.js).
+- Tests: physics-marks.mjs and physics-laydown.mjs PASS. Hardcode rows added for SWEEP, SCUFF_DAYS, DEBRIS, SPILL, REACH_DOWN, MARKS_NEAR and STALL_R.
+- Physics after round 2: [3,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2], average 2.24. **Not passing after two rounds**: this was reported to the owner, who decides whether to do a round 3 or move to the next system.
+- Still open: a body mid-flight is not saved; stalls are not solid (a ride passes through after the spill); household money is still deeply negative (−1,088,154 for one vendor), the same item as before.
+
+## Results, seventh pass (2026-12-10): physics round 3. Physics PASSES
+
+- Interaction: G lifts a fallen bin (25 kg at most), carries it at his hands; E sets it down standing (back in the chunk bake there), G throws it (knock.js lift/hold/toss).
+- Society: new `open/fines.js`. A hit on a person seen by a walker within 12 m, or any crash, is booked; the fine is 3 or 10 of the police outpost's fine line × price level, paid at the outpost's till (oldest first), doubling after 30 days. Paid fines count with the ward's rate in council setFunded, so they fund the sweeper. The struck say it till paid.
+- Readability: a dues pill beside the wallet (fines with the nearest outpost's distance; what households hold).
+- Seeds: knock spin is drawn from the prop id and the blow (knock.js draw), not Math.random.
+- Edge: bodies mid-flight or carried are saved lying where they are; malformed saves are dropped whole, bad entries skipped.
+- Tests: physics-fines.mjs (new), physics-laydown.mjs (carry, throw, seeded spin) PASS; hardcode rows FINE, CARRY.
+- Physics: [3,2,2,3,2,3,3,3,3,3,2,2,3,2,3,2,2] = 43/17 = 2.53. **Passes the 17 pillars** (1/15 systems).
+
+## Results, eighth pass (2026-12-10): media rounds 1-2. Media PASSES
+
+- Found: the paper board looked for 'post office' lots, but post offices are the planning table's facilities, so it was never drawn. Now `paper.js standsOf` puts a stand out front of each post office on its street side.
+- Dimensions, Look, Collision: two newsprint pages, each a broadsheet front page (305 x 578 mm), on a solid 0.7 x 1.85 m stand (S3 box).
+- Interaction, UI: the post office counter sells the morning paper (PAPER.price) into the satchel as a doc; E reads it off the stand or the satchel in a reading card (ui.read); a bought paper keeps its day and says how old it is.
+- Sound: homes with the set on this evening are heard through their windows 18-22 h (paper.js radiosHeard, main.js soundSpace).
+- Society -> media: the town's count (living, born, died) in the edition; the rates line now reads the council's funded shares (it printed nothing before in a town with no kept lots).
+- Measured (tests/media-town.mjs): readership against ward brokenness, Spearman -0.64 (1.6% vs 7.3% of days); 13.3% of paper-days saved a walk to a shut shop; same seed same paper; edition 0.63 ms.
+- Fixed an import cycle till.js -> paper.js -> council.js -> fines.js -> till.js (fines reads its line lazily). together.js townRest now keeps the year's `felt` totals.
+- Media: [2,2,2,2,2,3,3,3,3,3,2,3,3,3,3,2,2] = 43/17 = 2.53. **Passes the 17 pillars** (2/15 systems: physics, media).

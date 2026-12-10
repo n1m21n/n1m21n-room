@@ -77,7 +77,7 @@ export function parkedKnocked(T, band, { at, u = 0.5, pay = () => 0 } = {}) {
   const h = ownerOfParked(T, at); if (!h) return null;
   const bill = Math.max(1, Math.round(repairBill(T, band, u))), paid = Math.max(0, Math.min(bill, pay(bill) || 0)), short = bill - paid;
   h.money = (h.money || 0) + paid;
-  if (short > 0) { if (T._owed?.year !== T.year) T._owed = { year: T.year, m: new Map() }; T._owed.m.set(h.id, (T._owed.m.get(h.id) || 0) + short); }
+  if (short > 0) { if (T._owed?.year !== T.year) T._owed = { year: T.year, m: new Map() }; T._owed.m.set(h.id, (T._owed.m.get(h.id) || 0) + short); (T._owed.what ||= new Map()).set(h.id, 'two'); }
   return { hh: h.id, bill, paid, short };
 }
 export const owedTo = (T, hh) => (T._owed?.year === T.year && T._owed.m.get(hh)) || 0;
