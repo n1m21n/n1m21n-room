@@ -244,7 +244,11 @@ function incomes(T) {
   for (const h of T.hh.values()) {
     const ms = members(T, h); if (!ms.length) continue;
     const bills = billsOf(T, h, ms) + (h.trav || 0);                     // 35 money r1: and a month of them kept in hand (BUFFER), debt worked down (DEBT_PAY)
-    let gap = bills * (1 + BUFFER) + Math.max(0, -h.money) * DEBT_PAY - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
+    // 35 money r2: and what they would spend above the floor, a share of what their trades pay a head (LIVING.share): with
+    // the floor alone nine in ten spent exactly the floor (consumption Gini 0.07 against the HCES 2023-24 urban 0.284)
+    const kids = ms.reduce((s, q) => s + (ageOf(T, q) < 18 ? LIVING.child : 1), 0), full = ms.reduce((s, q) => s + (q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner' ? q.inc || 0 : q.earn ?? 0), 0);
+    const wants = LIVING.share * full / ms.length * kids;
+    let gap = (bills + wants) * (1 + BUFFER) + Math.max(0, -h.money) * DEBT_PAY - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
     for (const q of ms.filter(q => q.inc && q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner').sort((a, b) => b.inc - a.inc)) {
       const share = Math.max(0, Math.min(1, gap / q.inc)); q.share = share; q.earn = Math.round(q.inc * share); gap -= q.earn;
       if (q.earn) pay(T, 'ext:wages', q, q.earn, 'wage');

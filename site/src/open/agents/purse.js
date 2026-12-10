@@ -55,7 +55,7 @@ function rainedDays(T, p) {
 
 // Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
 // World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
-export const FOOD_SHARE = 0.4;
+export const FOOD_SHARE = 0.397;                                       // food's share of urban spending, 39.68% (HCES 2023-24 fact sheet, Statement 1) (35 money r2)
 
 // 35 A (physics -> money): a bill paid out of a household's money now (a repair after a knock: contact.js): its own
 // purse first, then its members', what it cannot pay it owes (h.owes, read by the person card). Returns what was paid.

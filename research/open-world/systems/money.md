@@ -56,16 +56,10 @@ After money round 1 (2026-12-10): [2,2,2,2,2,3,2,3,2,3,2,2,3,2,3,1,2], Collision
 The debt bug, found and fixed: the history run spent 40% of income above the floor whatever the purse held, read last year's pay as this year's, kept the year's travel out of the bills and never pulled members' savings to clear the household's debt. Nine homes in ten ended in debt (median -246,762) and the purse clipped it to 0. Now 15%, median +4,069; the books still balance to the coin. town.mjs: 939 passed, 14 failed (was 938/15; the failures are its population band of 250-350 people, which the town outgrew before this change). econ.mjs M4 and M8 fail the same before and after.
 Round 2 needs: References to 2 (a source for the floor of living and the food share), and four more 3s (Seeds, Life, Readability, UI are the nearest).
 
-## Lift list
-1. Edge: the ledger check (rule 3: town money in = out + held) and debt kept as debt, not clipped.
-2. Readability and UI: a household's purse on the person card (needs, bills, what is left), the same numbers the sim uses.
-3. Sound: a till bell and coins when he pays.
-4. Location: wages paid at the workplace on pay day, rent paid at the door.
-5. Systems: rent from the building (buildings), repair bills for knocked things (physics).
-
-## Pattern register (rule 8)
-| scale | pattern to see | held back |
-|---|---|---|
-| person | a sick week shows as a shorter purse, then a worry | |
-| ward | a ward with falling wages goes short on its rate, its park shuts, its dogs grow | |
-| town | the share of homes short follows a skewed spread, not a bell (rule 6: spread over econ-1..5) | held back: not yet measured |
+Money round 2 (2026-12-10): the town against MoSPI's HCES 2023-24 fact sheet (urban India).
+- Found: earners worked only for the floor of living, so 9 in 10 spent exactly the floor; consumption Gini 0.07 against the survey's 0.284. The floor (7e3, Rs 5,833 a month) sat near the urban median, not a floor.
+- Fixed: the floor is the urban poorest 5% (Rs 2,376 a month = 2,851 tha); earners also work for what their home spends above it (LIVING.share 0.4, left untuned); food a head is the survey's urban mean (FOOD, Rs 2,776 a month) for grocers' takings and the price boards; FOOD_SHARE 0.397 from the survey.
+- Result over 5 seeds (money-hces.mjs): mean Rs 7,574-7,970 a head a month (survey 6,996), Gini 0.257-0.269 (0.284), poorest 5% Rs 2,049-2,166 (2,376), richest 5% Rs 17,108-18,184 (20,310). Debt 6% of homes, wealth Gini 0.69 (was 0.90), books exact.
+- Rescored: Dimensions 3 (every money size in rupees against one survey, level and both tails), Seeds 3 (each of 5 seeds lands in the survey band, each different), References 2 (floor, food, food share sourced; BUFFER, DEBT_PAY [est] and HOME, PLOT, SITE_RENT, BUSINESSES still check: true).
+- [3,2,2,2,2,3,3,3,2,3,n/a,2,3,2,3,2,2] = 39/16 = **2.44: not passing**. Every pillar is at 2 or more; the average is short by one point.
+- Round 3 needs one more 3. Nearest: Life (the day sim's purse counts only the floor, so a home that wants more does not work more days: make together.js restDays read the same wants), then Interaction (haggling or credit at a till), then UI (check the purse line at iPad size).

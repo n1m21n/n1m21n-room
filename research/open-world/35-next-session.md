@@ -355,3 +355,12 @@ The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-societ
 - use-queue now counts 5 post office lines (the paper).
 - town.mjs: 939/14 (was 938/15; its population band of 250-350 predates this). econ.mjs M4 and M8 fail the same before and after.
 - Money: 36/16 = 2.25. References is 1. Round 2 needs a source for the floor of living and the food share, and four more 3s.
+
+## Results, tenth pass (2026-12-10): money round 2, checked against the national consumption survey. Money 2.44, not yet passing
+
+- Source: MoSPI HCES 2023-24 fact sheet (urban India): mean MPCE Rs 6,996, Gini 0.284, poorest 5% Rs 2,376, richest 5% Rs 20,310, food 39.68%.
+- Found: earners worked only to cover the floor, so nine in ten spent exactly the floor (consumption Gini 0.07). The floor was near the urban median.
+- Fixed: floor = poorest 5% (2,851 tha), earners work for their home's wants too (share 0.4 unchanged), FOOD and FOOD_SHARE from the survey feed the grocers and price boards.
+- New test money-hces.mjs: 5 seeds, mean +8 to +14%, Gini 0.257-0.269, both tails near the survey. money-debt: 6% in debt, wealth Gini 0.69.
+- found.mjs re-run: 510 foundings, 223 grocers and 15 clinics standing.
+- Money 39/16 = 2.44. One more 3 needed; Life is nearest (restDays' purse should count the home's wants).

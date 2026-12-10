@@ -4,8 +4,8 @@
 // year) and how many of its homes are short of their year's need. A ward where wages fall reads it on the board.
 //   boardLines(T, lot) -> [['en', text]]   cached per lot and year on T._plan.boards
 //   priceBoard(T, lot) -> a board mesh (world/signs.js board), or null off the plan
-import { purse, gap, FOOD_SHARE } from '../open/agents/purse.js';
-import { LIVING } from '../social/kit.js';
+import { purse, gap } from '../open/agents/purse.js';
+import { FOOD } from '../social/kit.js';
 import { board } from './signs.js';
 import { nearestPlace } from '../open/agents/reach.js';
 
@@ -21,7 +21,7 @@ function shops(T) {
   return (W.boards = Object.assign(by, { year: T.year }));
 }
 export function boardLines(T, lot) {
-  const r = shops(T).get(lot) || { homes: 0, short: 0 }, day = LIVING.floor * FOOD_SHARE / 365;
+  const r = shops(T).get(lot) || { homes: 0, short: 0 }, day = FOOD / 365;
   return [['en', `Food, a day: ${day.toFixed(0)}`], ['en', `${r.homes} home${r.homes === 1 ? "" : "s"} shop${r.homes === 1 ? "s" : ""} here`], ['en', `${r.short} short this year`]];
 }
 export function priceBoard(T, lot) {

@@ -109,8 +109,13 @@ export const PLOT = { price: 60e3, house: 180e3, shop: 120e3, years: 1 };
 export const LAND = { bungalow: 1.6, house: 1.4, walkup: 1.0, block: 1.05 };
 export const LOAN = { down: 0.2, rate: 0.06, years: 20 };
 
-// living costs: a floor plus a share of what the household earns per head (richer homes spend more, save more)  [knob]
-export const LIVING = { floor: 7e3, share: 0.4, child: 0.7 };
+// living costs: a floor plus a share of what the household earns per head (richer homes spend more, save more).
+// 35 money r2: the floor is what the poorest twentieth of urban India spends a head, Rs 2,376 a month (HCES 2023-24 fact
+// sheet, fractile class 0-5%) = 2,851 tha a year. It was 7e3 (Rs 5,833, near the urban median) and, with earners working
+// only for the floor, nine in ten spent exactly it. With share 0.4 (left as it was) the town's spending a head comes out
+// at a mean of Rs 7,650-8,180 against the survey's 6,996 and a Gini of 0.245-0.257 against 0.284 (money-hces.mjs, 5 seeds)
+export const LIVING = { floor: 2851, share: 0.4, child: 0.7 };
+export const FOOD = 3331;                                              // food a head a year: urban India's mean, Rs 2,776 a month (HCES 2023-24 fact sheet, Statement 1) (35 money r2)
 export const BUFFER = 1 / 12;                                          // a month of the year's bills kept in hand, worked for when short [est] (35 money r1)
 export const DEBT_PAY = 0.25;                                          // share of a household's debt its earners work off in a year [est] (35 money r1)
 export const CONTRIB = 0.75;                                           // share of a wage an earner hands to the household purse

@@ -187,13 +187,13 @@
  "money": {
   "card": "research/open-world/systems/money.md",
   "scores": [
-   2,
+   3,
    2,
    2,
    2,
    2,
    3,
-   2,
+   3,
    3,
    2,
    3,
@@ -202,10 +202,10 @@
    3,
    2,
    3,
-   1,
+   2,
    2
   ],
-  "notes": "Round 1 2026-12-10: the debt bug fixed (9 homes in 10 in debt, median -246,762, clipped to 0 by the purse; now 15%, median +4,069, books exact). Purse parts on the person card; till sound was there. 36/16 = 2.25, not passing: References 1. Test money-debt."
+  "notes": "Round 2 2026-12-10: checked against MoSPI HCES 2023-24 (urban): floor = poorest 5% (Rs 2,376/mo), earners work for wants too; mean Rs 7.6-8.0k vs 6,996, Gini 0.26-0.27 vs 0.284 over 5 seeds (money-hces). Debt 6%. 39/16 = 2.44, not passing: needs one more 3 (Life: day sim work days should read the home's wants)."
  },
  "politics": {
   "card": "research/open-world/systems/politics.md",

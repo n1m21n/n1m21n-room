@@ -91,8 +91,8 @@ fail('fabric', up > 0 && stairs > 0 && stairs < up && nb > 0 && damp > 0);
 const S = T._sick, dense = [0, 0], roomy = [0, 0];
 for (const p of here) { const c = FA.crowdOf(T, T.hh.get(p.hh)); if (!c) continue; const k = S.at.get(p.id); if (!k) continue; let on = 0; for (let d = 0; d < 365; d++) if (k[d] & 1 && (d === 0 || !(k[d - 1] & 1))) on++; const g = c.n / c.rooms > FA.ROOMS.over ? dense : c.n / c.rooms <= 1 ? roomy : null; if (g) { g[0] += on; g[1]++; } }
 let sickP = null, sd = -1; for (let d = 0; d < 365 && !sickP; d++) { sickP = here.find(p => CL.sickOn(T, p.id, d) && CL.callersOn(T, p.id, d) > 0); if (sickP) sd = d; }
-const cs = CL.clinicStreet(T, CL.clinicOf(T, here[0]));
-console.log(`body     onsets a person a year: crowded ${(dense[0] / dense[1]).toFixed(2)} vs roomy ${(roomy[0] / roomy[1]).toFixed(2)}; ${sickP ? `${CL.callersOn(T, sickP.id, sd)} called on a sick person day ${sd}` : 'nobody called'}; clinic on ${cs}`);
+const knowsClinic = here.filter(p => CL.clinicOf(T, p)), cs = CL.clinicStreet(T, CL.clinicOf(T, knowsClinic[0]));   // 35 money r2: the first who knows one (here[0] knew none after the re-run)
+console.log(`body     onsets a person a year: crowded ${(dense[0] / dense[1]).toFixed(2)} vs roomy ${(roomy[0] / roomy[1]).toFixed(2)}; ${sickP ? `${CL.callersOn(T, sickP.id, sd)} called on a sick person day ${sd}` : 'nobody called'}; clinic on ${cs} (${knowsClinic.length} of ${here.length} know one)`);
 fail('body', dense[1] && roomy[1] && dense[0] / dense[1] > roomy[0] / roomy[1] && sickP && cs);
 
 // animals hub

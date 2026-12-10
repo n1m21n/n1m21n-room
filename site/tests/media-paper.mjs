@@ -54,7 +54,8 @@ for (let d = 1; d < 120 && !hh; d++) for (const [id, H] of T._plan.E.H) { const 
 const eve = hh ? PA.radiosHeard(T, d0, 20, hh.at) : [], noon = hh ? PA.radiosHeard(T, d0, 12, hh.at) : [], far = hh ? PA.radiosHeard(T, d0, 20, { x: hh.at.x + 500, z: hh.at.z + 500 }) : [];
 const again = hh ? PA.radiosHeard(T, d0, 20, hh.at) : [];
 console.log(`radio    day ${d0}: at a home with the set on, 20 h: ${eve.length} heard (${eve.map(r => r.e.toFixed(1) + ' m').join(', ')}); 12 h: ${noon.length}; 500 m off: ${far.length}; same twice: ${JSON.stringify(eve) === JSON.stringify(again)}`);
-fail('radio', hh && eve.some(r => r.hh === hh.id) && eve.length <= PA.WINDOW_RADIO.most && eve.every(r => r.e <= PA.WINDOW_RADIO.reach) && !noon.length && !far.length && JSON.stringify(eve) === JSON.stringify(again));
+fail('radio', hh && eve.some(r => r.hh === hh.id) && eve.length <= PA.WINDOW_RADIO.most && eve.every(r => r.e <= PA.WINDOW_RADIO.reach) && !noon.length && !far.some(r => r.hh === hh.id) &&   // 35 money r2: the set is not heard 500 m off (another home's may be)
+   JSON.stringify(eve) === JSON.stringify(again));
 // solid
 const S3 = makeSolids(), g = new THREE.Group(), S = PA.PAGE.stand; g.position.set(10, 0, 10); g.rotation.y = 0.6;
 g.boxes = [0, S.h / 2, -S.d / 2, S.w / 2, 0, 0, 0, S.h / 2, 0, 0, 0, S.d / 2 + 0.02, 0]; S3.add('paper:t', g);

@@ -11,7 +11,7 @@
 // the rent and what the seller earns already; a shop whose buyers have gone elsewhere and no longer pays is closed.
 // Buyers go to the nearest seller (straight line between lots: the ranking, not the walk, is what decides).
 //   foundYear(E, T, plan)  -> [{ use, lot, ward, year, value } | { close, lot, year }] this year (also on plan.founded)
-import { SITE_RENT, OCCUPATIONS, LIVING, LOAN, BUSINESSES } from '../../social/kit.js';
+import { SITE_RENT, OCCUPATIONS, LIVING, LOAN, BUSINESSES, FOOD } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { cost } from './laws.js';
 import { healthCovOf, diseaseNext, recover, sanitationOf, riskOf } from '../../social/econ/city_services.js';
@@ -81,7 +81,7 @@ export function sellYear(E, T, plan) {
   const out = [], year = T.year, lots = plan.lots;
   // lived-in lots this year (built by now), each with its people and what they spend on food a year
   const live = []; for (let i = 0; i < lots.length; i++) { const L = lots[i]; if (L.era <= year && L.people > 0) live.push(i); }
-  const spend = LIVING.floor * FOOD_SHARE;
+  const spend = FOOD;                                                   // 35 money r2: the survey's food a head (it was the floor x the food share)
   const sellers = []; for (let i = 0; i < lots.length; i++) if (lots[i].founded && lots[i].use === SELL.use) sellers.push(i);
   const d2 = (a, b) => (lots[a].x - lots[b].x) ** 2 + (lots[a].z - lots[b].z) ** 2;
   // what each seller earns: the margin on the food its nearest buyers buy
