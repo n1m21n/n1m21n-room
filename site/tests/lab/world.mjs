@@ -16,7 +16,7 @@ export const SPAWN = [26, -924];
 let W = null;
 
 export function town(seed = 'n1m21n') {
-  if (W && W.seed === seed) return W;
+  if (W && W.seed === seed) { C.setTownWorld(W.T); return W; }   // set again: a case may have left the street town on
   const world = toSeed(seed), TN = makeTown({ seed });   // the town's households, whose own vehicles drive the roads (made as main.js makes TOWN: before the town world is set)
   const T = makeTownWorld(world, { PX: C.PX, PZ: C.PZ, beachZ0: C.BEACH_Z0, farMat: C.farMat, lotState: () => ({ open: true, busy: 0.5 }), standingNow: () => fleetOf(TN) });
   C.setTownWorld(T);

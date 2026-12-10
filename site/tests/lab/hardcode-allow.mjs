@@ -68,6 +68,8 @@ export const ALLOW = {
   'open/agents/crowded.js#rateOf': M('learning rate from openness, same as together.js'),
   'open/agents/crowded.js#tempOf': M('choice noise from neuroticism, in hours of felt cost'),
   'open/agents/crowded.js#commute': T('slot grid, run length and the middle-90% span used to measure the rush'),
+  'open/agents/crowded.js#LANE': C('saturation flow ~1800 pcu per lane-hour (HCM 2010)'),
+  'open/agents/crowded.js#PCU': C('car units on an urban road: two-wheeler and cycle 0.5, car 1 (IRC:106-1990)'),
 
   'open/agents/together.js#DAY_STEP': M('how finely a worker can cut their day (half hours); the lengths picked are the agents\' own'),
 

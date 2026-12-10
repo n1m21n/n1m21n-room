@@ -71,8 +71,9 @@ export function strayAt(T, dog, doy, hour) {
     const h = ((k % 24) + 24) % 24, d = k < 0 ? (doy + 364) % 365 : doy, w = k < 0 ? rainOn(T.seed, year, d) : wet;
     const food = (k < 0 ? o0 : o1).some(([a, b]) => h + 0.5 > a && h + 0.5 < b);
     const hunger = Math.min(1, since / 24), out = Math.min(1, sunUp(d, h + 0.5) + w);
-    // eat if going hungry costs more than being out now
-    if (food && cost(hunger) > cost(out)) { act = 'eat'; since = 0; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
+    // eat if going hungry costs at least as much as being out now (35: at full hunger in a downpour both are 1, and a
+    // dog that would rather starve than get wet never ate on a day of rain; a hungry dog goes out in it)
+    if (food && hunger > 0 && cost(hunger) >= cost(out)) { act = 'eat'; since = 0; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
   }
   const s = dog.site, at = act === 'eat' ? { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 } : { x: dog.x, z: dog.z };
   return { ...at, act, hunger: Math.min(1, since / 24) };

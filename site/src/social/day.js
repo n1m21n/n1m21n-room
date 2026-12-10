@@ -17,11 +17,12 @@ import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
 import { commuteOf } from './travel.js';
+import { rushOf } from '../open/agents/crowded.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
 export const DAY = {
-  workStart: [8, 10], workLen: [8, 9.5], commute: 0.4, schoolT: [8, 14],
+  workStart: [8, 10], workLen: [8, 9.5], commute: 0.4, ready: 1, schoolT: [8, 14],
   stroll: 0.45, nightOut: 0.12,                              // chance per workday, scaled by temperament
   outing: { rest: 0.2, vacation: 0.85 },                                 // chance a household goes out on a free day
   hours: { beach: [10, 17.5], jungle: [8, 14], country: [9, 16] },
@@ -102,7 +103,9 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
   const commute = commuteOf(T, p), mode = p.mode || 'walk';   // the way to work they chose this year (travel.js)
   const out = [], add = (t0, t1, act, where, chunk = null, how = null) => { if (t1 > t0) out.push(how ? { t0, t1, act, where, chunk, mode: how } : { t0, t1, act, where, chunk }); };
-  const wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
+  let wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
+  // a rider who learned to leave early gets up for it: an hour to get ready (DAY.ready) before they go (35 B, T4.2)
+  const ru = isPlan(T) && (arch === 'worker') ? rushOf(T, p) : null; if (ru) wake = Math.min(wake, ru.leave - DAY.ready);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
   const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false;
@@ -141,8 +144,11 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
     at(19, 'home', 'home'); if (gd) meet(); else if (went) { street(0.3, 'errand'); street(0.4, 'buying', shop || home); street(0.3, 'errand'); }
     street(commute, 'to the night shift', home, mode); add(now, 24, 'night shift', 'work', work); now = 24;
   } else if (works) {
-    const s = r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
-    at(s - commute, 'home', 'home'); street(commute, 'to work', work || home, mode);
+    // 35 B (T4.2): a rider to a job out of town keeps their employer's start, and leaves when they learned to (crowded.js
+    // townRush: the queue at their way out is in the ride); everyone else, today's start
+    const s = ru ? ru.want : r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
+    if (ru) { at(ru.leave, 'home', 'home'); street(ru.free + ru.delay, 'to work', work || home, mode); }
+    else { at(s - commute, 'home', 'home'); street(commute, 'to work', work || home, mode); }
     if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home, mode);
     if (sits && now < 18) street(18 - now, 'sitting out');                    // they chose their own street over the square this afternoon (together.js round 3)
     if (gd) meet(); else if (went) { street(0.2, 'errand'); street(r.range(0.2, 0.5), 'buying', shop || home); street(0.2, 'errand'); }

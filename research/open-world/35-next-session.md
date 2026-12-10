@@ -139,8 +139,18 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
   read in the paper for one's own ward, asked). 102 of 487 households walk to a clinic that is not the nearest, a
   median 274 m further. Person card gains a `clinic` row (distance and how they know it). `site/tests/known.mjs` PASS.
   No new system pairs on the map: it adds imports to body→mind, shared→mind, mind→shared and mind→space.
-- T4 crowded still open. The lab's `together` case reads 0/NaN after the `hardcode` case in one run (identical at HEAD);
-  run alone it gives the old failing numbers. light@1 and light@4 fail identically at HEAD.
+- **T4.2 the town's own rush:** `crowded.js townRush` learns each out-of-town rider's departure at the way out nearest
+  home (radial ends, highway ends; lanes x 1800 pcu/h). 729 riders, peak 8:30-9:00, peak/mean 1.93, queues under 1.1
+  min. Counterpart: `day.js` sends riders off at that hour (and wakes them for it), so trips under way, and the cars
+  townlife puts on roads, follow the learned rush. `site/tests/rush.mjs` PASS. Left as tables: `roadspec DENSITY`,
+  `events RUSH` (office queues, not the commute).
+- **Lab order leak fixed:** `citygen setTownWorld` is module-global; the `hardcode` case's street town switched it off
+  for every case after. `world.mjs` now resets it on a cache hit and `hardcode.mjs` clears it after use. `together`
+  then gives its real numbers.
+- **The `together` case was never green on its last three bars** (bisected): `shared` and `week` have failed since it
+  was written (bb1af13); `hours` fell below its bar of 48 at fa681a5 (43.0), to 21.8 at dd656a9 ("work only the
+  share bills need"), and has read 24.78 since bb4d4ad. An open target, not a regression. light@1 (flow 0.56) and
+  light@4 (stuck 72 s) fail identically at HEAD.
 - **Stream E counterparts (all three owed now built, main.js):** the street phone says "No tone: the line is cut
   today" on a ward's unkept day (booth notice; this seed's one booth is in a funded ward, so 0 cut days); the dogs'
   scraps patch at a grocer while its dogs eat (feedSpots); the clinic's waiting bench, four seats and a line, filled
@@ -149,6 +159,7 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
 - **Frame bug fixed:** the plan's z is the world's less `SPIRAL.dz` (-930 m). The rate notice, price boards, paper
   boards, dogs, post/paper walkers and the way-asking line compared plan positions to his world position, so in game
   they stood 930 m off. All now go through `DZ`/`hpz()`. Worth one look in a browser when the owner allows a run.
-- **Found, not fixed:** dogs eat only at dusk and never on a day of rain (strayAt: hunger must cost more than wet, and
-  at full both are 1). Logged on the animals card.
+- **Dogs and rain fixed:** a dog never ate on a day of rain (strayAt wanted hunger to cost more than wet; at full both
+  are 1). Now a tie goes to food: dog 0 eats on 13 of 14 wet days. All dogs still eat at one hour (19 on day 100, 18
+  on day 200), since they share the sun and the grocers' hours; left as is.
 

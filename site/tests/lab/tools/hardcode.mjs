@@ -89,6 +89,7 @@ export function tagOf(s) {
 export async function needs() {
   const tp = await import(path.join(SRC, 'world/townplan.js')), tg = await import(path.join(SRC, 'open/towngen.js'));
   (await import('../world.mjs')).town();                                     // PUBLIC_SITES and INSIDES fill as the town builds
+  (await import(path.join(SRC, 'open/citygen.js'))).setTownWorld(null);    // and leave the street town as it was (the together case builds one)
   const names = [...tp.FACILITIES.map(f => f.name ?? f[0]), ...Object.keys(tg.PUBLIC_SITES || {}), ...Object.keys(tg.INSIDES || {})];
   return [...new Set(names)].map(name => {
     const e = NEEDS[name]; if (!e) return { name, ok: false, why: 'no need named' };

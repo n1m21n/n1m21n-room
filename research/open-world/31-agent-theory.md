@@ -194,7 +194,7 @@ in the car).
 | road with room for all | - | - | - | 0.1 min |
 
 The textbook rush grows on its own and flattens when delay hurts more (M6 passes). Not yet wired to the town's
-own commuters (T4.2: the town has ~350 people; the far crowd's numbers must be settled first).
+own commuters (T4.2, done 2026-12-10 below).
 
 **T4.3 turns from routes (`open/agents/routes.js`, in `townlife.js`).** The `PTURN = 0.35` dice is gone. Each driver
 goes to a lot drawn by floor area (ITE) and turns where the shortest road way turns. Finding: the drivable network is
@@ -216,6 +216,25 @@ of it (bug B12). Agents want to reach those streets: the next piece of world to 
   junction 3 and pushed junction 1 to 125 s. Removed. No bar was moved.
 - Left for T4.2: cars on a road from trips under way (`roadspec DENSITY`, `townlife update:dice`, `open`), and
   `events RUSH`.
+
+**T4.2 the town's own rush (2026-12-10, `crowded.js townRush`, test `site/tests/rush.mjs`).** The sim's riders to
+jobs out of town (two-wheeler, cycle, car; walkers, bus riders and in-town jobs do not queue) each keep one employer
+start (8-10) and leave by the way out nearest home: the 8 radials' outer ends and the highway's two ends. Each way out is
+a Vickrey bottleneck of its lanes at 1800 pcu/h (HCM), two-wheelers 0.5 pcu (IRC:106), every rider standing for
+plan people / sim people (~40). `commute()` learns each one's departure over 200 days.
+
+| Seed n1m21n | Value |
+|---|---|
+| Riders queuing at a way out | 729 of 1393 commuters |
+| Leaving per half hour from 6:30 | 1 · 12 · 120 · 180 · 201 · 158 · 57 |
+| Peak over mean | 1.93, busiest 8:30-9:00 |
+| Median queue at a way out | 0.3-1.1 min, longest at the way out with the most riders |
+
+The queues are short: eight radials are a lot of road for 56,000 people. Nobody was told when the rush is. The day
+(`day.js`) now sends each rider off at their learned hour and wakes them an hour before (`DAY.ready`), so
+`tripsUnderway` (and the cars `townlife.js` puts on a road) rise and fall with it: 0 at 6:00, 130 person-hours in the
+peak hour, day 100. Still a table: `roadspec DENSITY` (the split of those trips by road kind), and `events RUSH`, which
+are office queues (bill days, OPD mornings), not the commute; they wait on the service-queue work.
 
 ## Wants census (2026-12-08)
 
