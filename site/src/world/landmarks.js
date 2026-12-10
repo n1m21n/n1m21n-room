@@ -20,7 +20,7 @@ export const LANDMARKS = {
   'library': ['book'], 'ward reading room': ['book', 'benches'], 'post office': ['envelope'], 'bank': ['coin'], 'hotel': ['blade'],
   'coaching centre': ['hoarding'], 'office block': ['hoarding'], 'hospital': ['ambulance'], 'health centre': ['ambulance'],
   'nursing home': ['benches'], 'vet clinic': ['paw'], 'police station': ['barrier', 'jeep'], 'police outpost': ['barrier'],
-  'petrol pump': ['pumps', 'totem'], 'substation': ['transformer'], 'water works': ['tower'], 'sewage treatment plant': ['pipes'],
+  'petrol pump': ['pumps', 'totem'], 'substation': ['transformer'], 'water works': ['tower'], 'sewage treatment plant': ['pipes'], 'sewage pumping station': ['pipes'],
   'cremation ground': ['chimney', 'woodpile'], 'slaughterhouse': ['chimney'], 'laundry yard': ['washing', 'chimney'],
   'cemetery': ['obelisk', 'headstones'], 'botanical garden': ['glasshouse', 'pots'], 'common': ['pots', 'benches'],
   'bus stand': ['stopsign', 'benches'], 'interstate bus stand': ['stopsign', 'benches'], 'bus depot': ['stopsign', 'tyres'],

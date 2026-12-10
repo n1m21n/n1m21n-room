@@ -73,6 +73,7 @@ export const FACE = {
   'dump and recycling yard': { owner: 'municipal', year: 1981, name: N('Recycling Yard'), band: '#616161', porch: 'none', mark: 'none' },
   'water works':        { owner: 'municipal', year: 1934, name: N('Water Works'), band: '#0288D1', porch: 'portico', mark: 'meter' },
   'sewage treatment plant': { owner: 'municipal', year: 1991, name: N('Sewage Treatment Plant'), band: '#6D6E3A', porch: 'none', mark: 'meter' },
+  'sewage pumping station': { owner: 'municipal', year: 1988, name: N('Sewage Pumping Station'), band: '#6D6E3A', porch: 'none', mark: 'meter' },
   'substation':         { owner: 'state', year: 1967, name: N('Electricity Substation'), band: '#FBC02D', porch: 'none', mark: 'meter' },
   'petrol pump':        { owner: 'private', year: 1977, name: N('Filling Station'), band: '#D84315', porch: 'drive', mark: 'none' },
   'cremation ground':   { owner: 'municipal', year: 1929, name: N('Cremation Ground'), band: '#5D5D5D', porch: 'arch', mark: 'none' },
