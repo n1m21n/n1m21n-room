@@ -130,19 +130,28 @@ export function publicRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the officer's table across the room, his back to the far wall, two visitor chairs in front of it
         const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
-        const dk = req('officer_desk', r.child('desk'));
-        const o = ext - 0.9 - dk.d / 2 - 0.05, tt = L / 2 + r.jitter(0.25), pt = wallToRoom(p.room, dw, tt, o);
-        const desk = p.commit({ ...dk, x: pt.x, z: pt.z, ry });
-        if (!desk) return false;
-        let seats = 0;
-        for (const side of [-1, 1]) {
-          const cp = itemPoint(desk, side * 0.38, -desk.d / 2 - 0.4);
-          if (p.commit({ ...req('steel_chair', r.child('vc' + side)), clear: 0, needsReach: true, x: cp.x, z: cp.z, ry })) seats++;
+        const dk = req('officer_desk', r.child('desk')), tt = L / 2 + r.jitter(0.25);
+        // in a shallow cabin the officer sits closer to the wall behind, so the visitors' chairs stay clear of the door
+        let desk = null;
+        // and in a narrow one the table goes up against a side wall, leaving one way round instead of two half ones
+        const side0 = r.chance(0.5) ? 1 : -1, across = [tt, ...[side0, -side0].map(k => L / 2 + k * (L / 2 - dk.w / 2 - 0.03))];
+        // two visitor chairs; one, in a cabin too small for the second to clear the door
+        for (const [need, t1, clear] of [2, 1].flatMap(n => across.flatMap(t1 => [dk.clear, dk.clear - 0.15, dk.clear - 0.25].map(c => [n, t1, c])))) {
+          const s0 = p.snapshot(), pt = wallToRoom(p.room, dw, t1, ext - clear - dk.d / 2 - 0.05);
+          const d0 = p.commit({ ...dk, clear, x: pt.x, z: pt.z, ry });
+          if (!d0) continue;
+          let seats = 0;
+          for (const side of [-1, 1]) {
+            const cp = itemPoint(d0, side * 0.38, -d0.d / 2 - 0.4);
+            if (p.commit({ ...req('steel_chair', r.child('vc' + side)), clear: 0, needsReach: true, x: cp.x, z: cp.z, ry })) seats++;
+          }
+          if (seats >= need) { desk = { ...d0, t0: t1 }; break; }
+          p.restore(s0);
         }
-        if (seats < 2) return false;                                      // the card: two visitor chairs
+        if (!desk) return false;
         if (r.chance(0.7)) p.placeOnWall(r, req('almirah', r.child('al')), r.shuffle(WALLS), { pref: (t2, w) => (w === dw ? -1 : 0) });
         const far = opposite[dw];
-        p.placeHang(r, { ...req('painting', r.child('photo')), y: 1.75 }, [far], { pref: t2 => -Math.abs(t2 - (wallLen(p.room, far) - tt)) });   // the photograph over his chair
+        p.placeHang(r, { ...req('painting', r.child('photo')), y: 1.75 }, [far], { pref: t2 => -Math.abs(t2 - (wallLen(p.room, far) - desk.t0)) });   // the photograph over his chair
         fixtures(p, r, ['calendar']);
         return true;
       },
