@@ -429,7 +429,8 @@ export function townRest(T) {
   const council = councilYear(T, R);                                   // 34 W4: the ward rate collected and owed
   setFunded(T, council);                                               // W4b: next year's kept days run on it
   const wants = new Map(); for (const [id, Pu] of R.purses || []) if (Pu.want > 0) wants.set(id, { want: Pu.want, spent: Pu.spent });   // 35 money r3
-  return (T._rest = { felt: R.felt, year: T.year, council, wants, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  const payers = new Map(); for (const [id, Pu] of R.purses || []) if (Pu.rate && Pu.days) payers.set(id, Pu.paid / Math.max(1e-9, Pu.paid + Pu.owes));   // 35 physical: who comes to the council counter
+  return (T._rest = { felt: R.felt, year: T.year, council, wants, payers, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null

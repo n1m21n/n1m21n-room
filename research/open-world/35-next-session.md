@@ -386,3 +386,17 @@ The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-societ
   - At 47% collected the office opens 175 of 365 days; the council needs its other income (state grants) next.
   - The notices have not been read at iPad size.
 - Next: the next lowest system on the matrix (Technology and Culture still wait for the owner's yes).
+
+## Results, twelfth pass (2026-12-10): the physical round for the four passing systems
+Owner asked "Build physical first" (the 50/50 rule had slipped to sim-only for money and politics). Built:
+- Politics: a line at the council counter (occupancy.js LINE), callers from the homes that pay (council.js counterAt,
+  VISITS; the March rush fills it), and the 25 clerks are townspeople who walk in from home (council.js clerksOf,
+  day.js, game.js staffAt). tests/politics-counter.mjs PASS.
+- Money: grocer A-frame chalkboards by hand (priceboard.js AFRAME), coins and notes on every till (shopgoods.js).
+  tests/physical-props.mjs PASS.
+- Physics: debris shards / panel pieces / produce with thickness, size and tilt (main.js drawMarks).
+- Media: nothing new this pass (its stands, paper and radios were built before).
+Gates: council, politics-refs, politics-society, knockout, media-town, money-life, founded-inside PASS; town.mjs the
+same 15 failures. Built count: 4 new kinds of object (line, walking clerks, A-frame, change dish), 1 restyled (debris).
+Not seen in the game yet (no browser run): the pillar scores stay as they were until the owner looks.
+Next: coins in the hand when paying; then Animals (1.35).

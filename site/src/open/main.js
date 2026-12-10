@@ -24,7 +24,7 @@ import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
 import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
-import { gameOnPlan, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
+import { gameOnPlan, staffAt as townStaffAt, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
@@ -47,7 +47,7 @@ import { keepOf, keptOn, keptWhy, keptShare } from './agents/upkeep.js';
 import { strays, strayAt, scare, dogFear, heardBite } from './agents/strays.js';
 import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
-import { priceBoard } from '../world/priceboard.js';
+import { priceBoard, dropPriceBoard } from '../world/priceboard.js';
 import { edition, programmeOn, PAGE, pagesOf, radiosHeard, readPaper, standsOf } from './agents/paper.js';
 import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn, bittenOn, callersOn, clinicStreet, sickOn } from './agents/clinic.js';
 import { walkHoursOn, homeOf as homeOfP } from './agents/reach.js';
@@ -443,6 +443,11 @@ let marksTick = 0;
 const MARKS_NEAR = 150, marksG = new THREE.Group(); scene.add(marksG); let marksSig = '';
 const MARK_MAT = { glass: new THREE.MeshLambertMaterial({ color: 0xbfd8e0, transparent: true, opacity: 0.8 }), plastic: new THREE.MeshLambertMaterial({ color: 0x2a2a2c }), produce: new THREE.MeshLambertMaterial({ color: 0xc9772e }),
   scuff: new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.35, depthWrite: false }) };
+// 35 physical (physics): each stuff breaks its own way: glass in thin sharp three-sided shards, a body panel in thick
+// bent pieces, produce in squashed rounds; every piece its own size and tilt (seeded by where it lies), so a heap reads
+// as broken things, not as chips
+const shard = (pts, depth) => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2); };   // flat on the ground, y 0 to depth
+const BITS = { glass: shard([[-0.04, -0.02], [0.05, -0.01], [-0.01, 0.045]], 0.005), plastic: shard([[-0.05, -0.03], [0.04, -0.035], [0.06, 0.01], [0.01, 0.03], [-0.045, 0.02]], 0.016), produce: new THREE.SphereGeometry(0.035, 8, 6).scale(1, 0.55, 1).translate(0, 0.019, 0) };
 const BIT = new THREE.BoxGeometry(0.06, 0.012, 0.045), SCUFF = new THREE.PlaneGeometry(0.22, 1).rotateX(-Math.PI / 2);
 function drawMarks() {
   const S = onStreet(TOWN, day), dz = TOWN._dz || 0, px = H.pos.x, pz = H.pos.z;
@@ -453,8 +458,9 @@ function drawMarks() {
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
   for (const mat of ['glass', 'plastic', 'produce']) {
     const bits = debris.filter(d => d.mat === mat).flatMap(d => d.bits); if (!bits.length) continue;
-    const im = new THREE.InstancedMesh(BIT, MARK_MAT[mat], bits.length);
-    bits.forEach(([x, z, r], i) => { const wz = z + dz; im.setMatrixAt(i, m4.compose(at.set(x, groundAt(WORLD, x, wz) + 0.012, wz), q.setFromEuler(e.set(0, r, 0)), one)); });
+    const im = new THREE.InstancedMesh(BITS[mat] || BIT, MARK_MAT[mat], bits.length), sc = new THREE.Vector3();
+    bits.forEach(([x, z, r], i) => { const wz = z + dz, k = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, big = 0.6 + 0.9 * k, tilt = mat === 'produce' ? 0 : (k - 0.5) * 0.35;
+      im.setMatrixAt(i, m4.compose(at.set(x, groundAt(WORLD, x, wz) + 0.002, wz), q.setFromEuler(e.set(tilt, r * 2, tilt * 0.6)), sc.set(big, mat === 'plastic' ? 0.7 + 0.6 * k : 1, big))); });
     marksG.add(im);
   }
   if (scuffs.length) {
@@ -2335,15 +2341,15 @@ function priceBoards() {
     if (!L.founded || L.use !== 'grocer' || L.era > TOWN.year) continue;
     if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - hpz()) > DOG.sight) continue;
     now.add(L); let b = BOARDS.get(L);
-    if (b && b.year !== TOWN.year) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); b = null; }
+    if (b && b.year !== TOWN.year) { scene.remove(b.m); dropPriceBoard(b.m); b = null; }
     if (!b) {
       const m = priceBoard(TOWN, L); if (!m) continue;
       const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
-      const x = L.x - nx * out, z = L.z - nz * out + DZ; m.position.set(x, groundAt(WORLD, x, z) + 0.45, z); m.rotation.y = Math.atan2(-nx, -nz);
+      const x = L.x - nx * out, z = L.z - nz * out + DZ; m.position.set(x, groundAt(WORLD, x, z), z); m.rotation.y = Math.atan2(-nx, -nz) + Math.PI / 2;   // 35 physical: an A-frame on the pavement, its faces up and down the street
       scene.add(m); b = { m, year: TOWN.year }; BOARDS.set(L, b);
     }
   }
-  for (const [L, b] of BOARDS) if (!now.has(L)) { scene.remove(b.m); b.m.geometry?.dispose?.(); b.m.material?.map?.dispose?.(); b.m.material?.dispose?.(); BOARDS.delete(L); }
+  for (const [L, b] of BOARDS) if (!now.has(L)) { scene.remove(b.m); dropPriceBoard(b.m); BOARDS.delete(L); }
 }
 // 34 W8 (media): the day's paper pinned up outside each post office within sight (agents/paper.js edition): what
 // opened and shut, which kept places the rate leaves shut today, how much rate came in. Redrawn each new day.
@@ -2905,5 +2911,5 @@ const world = window.world = {
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
 };
-mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), extra: homePlaces(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
+mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), staffOf: townStaffAt(TOWN), extra: homePlaces(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });

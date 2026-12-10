@@ -309,6 +309,17 @@ export function till(B, Bf, r, w, { body = '#8C5A3C', top = '#FBF8E8', face = nu
     B.box('#141026', 0.26, 0.18, 0.02, [0, 0.3, -0.08], [-0.45, 0, 0]); B.box('#3FC1B0', 0.22, 0.14, 0.004, [0, 0.302, -0.067], [-0.45, 0, 0]);
   });
   B.box('#141026', 0.08, 0.02, 0.15, [w / 2 - 0.25, H + 0.01, 0.12], [0.2, 0, 0]); B.box('#3A3550', 0.07, 0.11, 0.02, [w / 2 - 0.25, H + 0.07, 0.07], [0.3, 0, 0]);   // card reader
+  // 35 physical (money): the change on the counter: a steel dish of coins by the register (a few stacked, the rest
+  // spilled flat) and a short pile of folded notes under a coin, on the customer side of the top
+  B.in(-w / 2 + 0.62, H, 0.12, 0, () => {
+    B.cyl(CHROME, 0.075, 0.06, 0.012, [0, 0.006, 0], [0, 0, 0], 16); B.cyl('#9AA0A6', 0.068, 0.068, 0.002, [0, 0.012, 0], [0, 0, 0], 16);
+    const COIN = ['#C9A33A', '#B8BCC2', '#C08A4A', '#B8BCC2'];
+    for (let i = 0; i < 9; i++) { const a = r.f() * Math.PI * 2, d = Math.sqrt(r.f()) * 0.05, c = COIN[Math.floor(r.f() * COIN.length)], rad = 0.009 + r.f() * 0.004; B.cyl(c, rad, rad, 0.0018, [Math.cos(a) * d, 0.015 + (i % 3) * 0.0025, Math.sin(a) * d], [(r.f() - 0.5) * 0.2, 0, (r.f() - 0.5) * 0.2], 12); }
+    for (let k = 0; k < 4; k++) B.cyl('#B8BCC2', 0.011, 0.011, 0.0018, [0.03, 0.015 + k * 0.0022, -0.03], [0, 0, 0], 12);
+    const NOTE = ['#8E7AA8', '#C7A35A', '#6F9A7A'];
+    for (let k = 0; k < 3; k++) B.box(NOTE[Math.floor(r.f() * NOTE.length)], 0.12, 0.002, 0.06, [0.16, 0.001 + k * 0.0021, 0.0 + (r.f() - 0.5) * 0.01], [0, (r.f() - 0.5) * 0.3, 0]);
+    B.cyl('#C9A33A', 0.012, 0.012, 0.0018, [0.16, 0.0085, 0], [0, 0, 0], 12);
+  });
   B.in(w / 2 - 0.55, 0, D / 2 + 0.02, 0, () => {                             // the gum rack, hung on the customer side
     for (let k = 0; k < 3; k++) { B.box(CHROME, 0.32, 0.01, 0.08, [0, 0.5 + k * 0.13, 0.04]); for (let i = 0; i < 5; i++) { const c = pickCell(r, 'sweet'); B.box(ATLAS.bg[c], 0.05, 0.1, 0.012, [-0.12 + i * 0.06, 0.56 + k * 0.13, 0.05], [-0.3, 0, 0]); } }
   });

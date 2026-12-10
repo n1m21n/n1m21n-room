@@ -78,7 +78,7 @@ const VISIT = {
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
 // START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
 // table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
-export const BY_AGENTS = new Set(['grocer', 'clinic', 'home']);   // step 16: a home holds its household and the ties who called   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
+export const BY_AGENTS = new Set(['grocer', 'clinic', 'home', 'municipal council']);   // 35 physical: the council's callers are the homes that come to pay the rate (council.js counterAt)   // step 16: a home holds its household and the ties who called   // step 5: a clinic's patients are the agents who chose care (open/agents/clinic.js)
 // a day's shape: share of the peak arrivals by hour of the open day (morning and evening bumps)
 const SHAPE = h => 0.45 + 0.35 * Math.exp(-((h - 11) ** 2) / 4) + 0.3 * Math.exp(-((h - 18.5) ** 2) / 3);
 
@@ -158,7 +158,7 @@ export function assignJobs(facs, { people, seed = 1, posOf, radius = 900 }) {
 }
 
 // ---- the system
-export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null, stateAt = null, people = null, extra = [], agentsIn = null } = {}) {
+export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null, stateAt = null, people = null, extra = [], agentsIn = null, staffOf = null } = {}) {
   const facs = [...(plan ? facilitiesOf(plan) : []), ...extra], byId = new Map(facs.map(f => [f.id, f]));
   const N = Math.max(mindLOD?.count || 0, Math.round(people ?? plan?.people ?? 1000));
   const posOf = mindLOD ? (i => i < mindLOD.count ? [mindLOD.x[i], mindLOD.z[i]] : null) : null;
@@ -192,6 +192,7 @@ export function makeOccupancy({ plan, seed = 1, mindLOD = null, services = null,
   function staffIn(f, t, s = st(f, t)) {
     const R = roster(f.id), hr = (t % DAY) / H, sh = Math.floor(hr / 8), out = [];
     if (!s.open) { if (WATCHED.has(f.type) && R.length) out.push({ ...R[0], role: 'watchman' }); return out; }
+    const own = staffOf?.(f, t); if (own) return own;                // 35 physical: townspeople at their posts (agents/game.js staffAt)
     for (const p of R) {
       if (p.event && !s.event) continue;
       if (ALWAYS.has(f.type) && p.shift !== sh) continue;
@@ -254,6 +255,9 @@ export function frameOf(ud, { uses = [], seats = [] } = {}) {
 // frame: { uses: [{ kind, x, y, z, face, room?, staffOnly?, via? }], doors: [{ x, y, z }], rooms: [{ space, box }],
 //          portals: [{ a, b, at, w }], house?: [[x, y, z, face, aisleX]] }
 // o: { cap (walking bodies at once), speed (m/s), t0 (simMin) }
+// 35 physical: a line at a counter: the first body 1.2 m back from it, then one every 0.7 m (a person's queueing
+// spacing), at most 14 standing (the rest turn back at the door) [S: a shape]
+export const LINE = { first: 1.2, gap: 0.7, max: 14 };
 export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1 } = {}) {
   const uses = frame.uses.map((u, i) => ({ ...u, i, by: -1 })), doors = frame.doors.length ? frame.doors : [{ x: 0, y: 0, z: 0 }];
   const rooms = frame.rooms || [], portals = frame.portals || [], house = frame.house || [];
@@ -274,7 +278,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     pts.push({ x: q.x, y: q.y, z: q.z });
     return pts;
   }
-  const agents = [], stats = { arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, ghosted: 0, rerouted: 0 };
+  const agents = [], stats = { queued: 0, lineMax: 0, arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, ghosted: 0, rerouted: 0 };
   const openDoors = () => { const o = doors.filter(d => !shut.has(d.portal)); return o.length ? o : doors; };
   let t = t0, k = 0, acc = 0, nextId = 1;
   // house: seats claimed in a fixed order (front rows first, seeded within bands of 3 m), released in reverse. sat[i]
@@ -285,7 +289,15 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   const mk = (role, mind, at, extra = {}) => { const od = openDoors(), d = od[k++ % od.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, ghost: false, door: d, ...extra }; agents.push(a); return a; };
   const goTo = (a, q, then) => { a.goal = q; a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
   const freeUse = (kinds, staff) => { const c = uses.filter(u => u.by < 0 && !!u.staffOnly === !!staff && (!kinds || kinds.includes(u.kind))); return c.length ? c[Math.floor(h01(seed, 'pick', t, c.length, nextId) * c.length)] : null; };
-  const leave = a => { if (a.use >= 0) uses[a.use].by = -1; a.use = -1; goTo(a, { ...a.door }, 'gone'); };
+  // 35 physical: one line a building, behind the counter nearest the doors, a body every LINE.gap m toward the door;
+  // when a visitor's place frees, the head of the line takes it and the rest step up
+  const line = [], COUNTERS = new Set(['pay', 'post', 'buy']);
+  const lineHead = kinds => { let best = null, bd = Infinity; for (const u of uses) if (!u.staffOnly && COUNTERS.has(u.kind) && kinds.includes(u.kind)) { const d = Math.min(...doors.map(o => Math.hypot(o.x - u.x, o.z - u.z))); if (d < bd) { bd = d; best = u; } } return best; };
+  const slotOf = (c, i) => { let d0 = doors[0], dd = Infinity; for (const o of doors) { const e = Math.hypot(o.x - c.x, o.z - c.z); if (e < dd) { dd = e; d0 = o; } }
+    const L = Math.max(1e-3, dd), k = Math.min(LINE.first + LINE.gap * i, Math.max(0, L - 0.6)); return { x: c.x + (d0.x - c.x) / L * k, y: c.y, z: c.z + (d0.z - c.z) / L * k }; };
+  const stepUp = () => { const c = line.length && lineHead(line[0].kinds); if (!c) return; line.forEach((a, i) => goTo(a, slotOf(c, i), 'wait')); };
+  const serve = () => { while (line.length) { const a = line[0], u = freeUse(a.kinds, false); if (!u) break; line.shift(); u.by = a.id; a.use = u.i; goTo(a, u, 'use'); } stepUp(); };
+  const leave = a => { const was = a.use; if (a.use >= 0) uses[a.use].by = -1; a.use = -1; const q = line.indexOf(a); if (q >= 0) line.splice(q, 1); goTo(a, { ...a.door }, 'gone'); if (was >= 0 || q >= 0) serve(); };
 
   // staff: one agent a post on duty, at a staff-only or 'work' use, else a room middle
   function syncStaff(s) {
@@ -306,7 +318,12 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   function visitorArrives(s) {
     if (live() >= cap) { stats.refusedFull++; return; }
     const v = occ.visitOf(f), u = freeUse(v.uses, false);
-    if (!u) { stats.refusedFull++; return; }
+    if (!u) {                                             // 35 physical: every counter and bench taken: stand in line for the counter
+      const c = lineHead(v.uses); if (!c || line.length >= LINE.max) { stats.refusedFull++; return; }
+      const a = mk('visitor', occ.pickVisitor(f, nextId)); stats.arrived++; stats.queued++;
+      a.stay = v.stay * (0.5 + h01(seed, 'stay', a.id)); a.kinds = v.uses; line.push(a); goTo(a, slotOf(c, line.length - 1), 'wait');
+      stats.lineMax = Math.max(stats.lineMax, line.length); return;
+    }
     const a = mk('visitor', occ.pickVisitor(f, nextId)); u.by = a.id; a.use = u.i; stats.arrived++;
     a.stay = v.stay * (0.5 + h01(seed, 'stay', a.id));
     goTo(a, u, 'use');
@@ -362,6 +379,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
         if (walk(a, dt)) {
           if (a.then === 'gone') { a.state = 'out'; if (a.role === 'visitor') stats.left++; continue; }
           if (a.then === 'seat') { if (a.seat >= 0) { H$.sat[a.seat] = 1; H$.filled++; } a.state = 'out'; continue; }
+          if (a.then === 'wait') { a.state = 'wait'; const c = lineHead(a.kinds); if (c) a.face = Math.atan2(c.x - a.x, c.z - a.z); continue; }   // 35 physical: in line, facing the counter
           a.state = a.then === 'use' ? 'use' : 'post'; const u = uses[a.use]; if (u) a.face = u.face ?? a.face;
           a.until = t + (a.role === 'visitor' ? a.stay : 1e9);
         } else {
@@ -394,5 +412,5 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
       goTo(a, goal, then); stats.rerouted++;
     }
   }
-  return { agents, uses, stats, house: H$, step, get t() { return t; }, route, roomAt, block, get shut() { return [...shut]; } };
+  return { agents, uses, stats, house: H$, line, step, get t() { return t; }, route, roomAt, block, get shut() { return [...shut]; } };
 }

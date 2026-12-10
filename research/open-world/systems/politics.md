@@ -128,3 +128,19 @@ Round 3, nearest first:
 | 16 | References | 2 | 3 | rate a head in the City Finance Portal small-city band; collection settles at 46-48% against Karnal's 47%; the mechanism's shape from IMPRI |
 
 [2,2,2,2,2,3,2,3,3,3,n/a,2,3,3,3,3,2] = 40/16 = **2.50: passes**. Every pillar is at 2 or more.
+
+## Physical round (35, 2026-12-10): the counter's line and the clerks who walk in
+Built, not just simulated (owner: "Build physical first"):
+- **Line at the counter** (world/occupancy.js makeLive, LINE): when every window and bench is taken, a visitor stands
+  in one line behind the counter nearest the door, a body every 0.7 m toward the door, facing the window; the head
+  takes the first window that frees, the rest step up; at most 14 stand, the rest turn back.
+- **Who comes** (council.js counterAt, VISITS): the council's callers are no longer a flat rate. Each home comes to pay
+  its rate twice a year, as many of those visits as its paid share (together.js townRest .payers); 40% of them in the
+  property-tax rush (doy 59-89). March weekdays: 54 in the office at the busiest hour, July 23; halve what homes pay and
+  the year's visits go 419 -> 189.
+- **Clerks are townspeople** (council.js clerksOf, day.js, game.js staffAt): the office's 25 posts (STAFF) go to the
+  nearest townspeople of each trade with no shop of their own. They walk from home before 10:00 and leave after 17:45
+  on the days the rate paid for, and stay home on the others; the staff inside are those of them at work now, by name.
+  Two weeks: 99 walks in, 125 home days on unpaid days, 9 inside at noon on an open day.
+- Test: tests/politics-counter.mjs (rush, will, line, clerks). PASS.
+Scores unchanged: Look and Interaction stay 2 until the hall is seen in the game (no browser run this round).

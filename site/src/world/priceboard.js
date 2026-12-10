@@ -6,6 +6,7 @@
 //   priceBoard(T, lot) -> a board mesh (world/signs.js board), or null off the plan
 import { purse, gap } from '../open/agents/purse.js';
 import { FOOD } from '../social/kit.js';
+import * as THREE from 'three';
 import { board } from './signs.js';
 import { nearestPlace } from '../open/agents/reach.js';
 
@@ -24,8 +25,26 @@ export function boardLines(T, lot) {
   const r = shops(T).get(lot) || { homes: 0, short: 0 }, day = FOOD / 365;
   return [['en', `Food, a day: ${day.toFixed(0)}`], ['en', `${r.homes} home${r.homes === 1 ? "" : "s"} shop${r.homes === 1 ? "s" : ""} here`], ['en', `${r.short} short this year`]];
 }
+// 35 physical (money): the board stands on the pavement as an A-frame: two chalk panels hinged at the top, the same
+// lines on both faces (one to each way along the street), in a timber frame on four legs. Origin on the ground,
+// the front face toward +z.
+export const AFRAME = { h: 1.0, w: 0.62, spread: 0.21, wood: 0.04, colour: 0x6B4A2E };   // [S: a shop's pavement board]
+let WOOD = null;
 export function priceBoard(T, lot) {
   if (!T._plan?.E?.H) return null;
-  const m = board(boardLines(T, lot), { look: 'chalk', w: 0.6, h: 0.8, px: 320 }); m.userData.prices = true;
-  return m;
+  const lines = boardLines(T, lot), g = new THREE.Group(), A = AFRAME, L = A.h / Math.cos(A.spread);
+  WOOD ??= new THREE.MeshStandardMaterial({ color: A.colour, roughness: 0.85 });
+  for (const s of [1, -1]) {
+    const face = board(lines, { look: 'chalk', w: A.w - 2 * A.wood, h: L * 0.8, px: 320, hand: true });
+    face.position.set(0, A.h - L * 0.45 * Math.cos(A.spread), s * L * 0.45 * Math.sin(A.spread) + s * 0.012);
+    face.rotation.set(-s * A.spread, s > 0 ? 0 : Math.PI, 0); g.add(face);
+    const leg = new THREE.BoxGeometry(A.wood, L, A.wood);
+    for (const x of [-1, 1]) { const m = new THREE.Mesh(leg, WOOD); m.position.set(x * (A.w - A.wood) / 2, A.h / 2, s * L / 2 * Math.sin(A.spread)); m.rotation.x = s * A.spread; g.add(m); }
+    for (const t of [0.1, 0.9]) { const m = new THREE.Mesh(new THREE.BoxGeometry(A.w, A.wood * 0.8, A.wood * 0.6), WOOD); m.position.set(0, A.h - L * t * Math.cos(A.spread), s * L * t * Math.sin(A.spread)); m.rotation.x = s * A.spread; g.add(m); }
+  }
+  g.userData.prices = true; g.userData.sign = lines.map(l => l[1]).join(' / '); g.userData.noCollide = true;
+  return g;
+}
+export function dropPriceBoard(g) {                     // geometry and textures (the wood stays: it is shared)
+  g.traverse(o => { o.geometry?.dispose?.(); if (o.material && o.material !== WOOD) { o.material.map?.dispose?.(); o.material.dispose?.(); } });
 }

@@ -51,7 +51,7 @@ const LOOK = { newsprint: ['#ECE9E0', '#1E1E1E'], central: ['#1F3F78', '#F4F1E8'
 const FONT = { en: '"Arial Black", Arial, sans-serif' };
 
 // a board: the lines (one per script, the first one biggest) on a coloured plate; returns a mesh w x h metres
-export function board(lines, { look = 'municipal', w = 1.1, h = 0.3, px = 360 } = {}) {
+export function board(lines, { look = 'municipal', w = 1.1, h = 0.3, px = 360, hand = false } = {}) {
   const [bg, fg] = LOOK[look] || LOOK.municipal, W = Math.round(px * w / h * 0.5) * 2, Hpx = px;
   const tex = canvasTex(W, Hpx, (g, cw, ch) => {
     g.fillStyle = bg; g.fillRect(0, 0, cw, ch); g.strokeStyle = fg; g.globalAlpha = 0.6; g.lineWidth = ch * 0.025; g.strokeRect(ch * 0.04, ch * 0.04, cw - ch * 0.08, ch - ch * 0.08); g.globalAlpha = 1;
@@ -61,8 +61,17 @@ export function board(lines, { look = 'municipal', w = 1.1, h = 0.3, px = 360 } 
     lines.forEach(([lang, text], i) => {
       const lh = (ch * 0.8) * wt[i] / tot; let fs = lh * (lang === 'en' ? 0.62 : 0.72);
       g.font = `700 ${fs}px ${FONT[lang]}`; const m = g.measureText(text).width; if (m > cw * 0.9) { fs *= cw * 0.9 / m; g.font = `700 ${fs}px ${FONT[lang]}`; }
-      g.fillText(text, cw / 2, y + lh * (lang === 'en' ? 0.52 : 0.56)); y += lh;
+      if (hand) {                                       // 35 physical: chalk by hand: each line a little off level, the stroke dry and broken
+        const yy = y + lh * 0.52, k = text.length + i * 7; g.save(); g.translate(cw / 2, yy); g.rotate(((k * 37) % 11 - 5) * 0.004);
+        g.globalAlpha = 0.85; g.fillText(text, 0, 0); g.globalAlpha = 0.35; g.fillText(text, fs * 0.02, fs * 0.015); g.restore(); g.globalAlpha = 1;
+      } else g.fillText(text, cw / 2, y + lh * (lang === 'en' ? 0.52 : 0.56));
+      y += lh;
     });
+    if (hand) {                                         // old chalk wiped off and not quite gone: faint smears, seeded by the text
+      let q = lines.reduce((a, l) => (a * 31 + l[1].length) >>> 0, 7); const rnd = () => ((q = (Math.imul(q, 1664525) + 1013904223) >>> 0) / 4294967296);
+      g.fillStyle = fg; for (let k = 0; k < 14; k++) { g.globalAlpha = 0.04 + rnd() * 0.05; g.beginPath(); g.ellipse(rnd() * cw, rnd() * ch, cw * (0.08 + rnd() * 0.15), ch * (0.015 + rnd() * 0.03), rnd() - 0.5, 0, Math.PI * 2); g.fill(); }
+      g.globalAlpha = 1;
+    }
   }, false);
   const m = flatPic(w, h, tex); m.userData.sign = lines.map(l => l[1]).join(' / '); m.userData.noCollide = true;
   return m;

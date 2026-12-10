@@ -81,3 +81,12 @@ Money round 3 (2026-12-10): Life, and References against sources.
 - Rescored: Life 2 -> 3 (a paired causal run, and the card line). References stays 2: ours now stands beside every reference, but rent, tenure and the shop sizes miss by 2x and more.
 - [3,2,2,2,2,3,3,3,3,3,n/a,2,3,2,3,2,2] = 40/16 = **2.50: passes**. Every pillar at 2 or more; average 2.50. Systems passing: physics, media, money (3 of 15).
 - Open for money: References to 3 needs the housing round (rent share, tenure) and the shop sizes.
+
+## Physical round (35, 2026-12-10): the A-frame and the change on the counter
+- **A-frame chalkboard** (world/priceboard.js AFRAME, signs.js board hand): the grocer's board now stands on the
+  pavement as two chalk panels hinged at the top in a timber frame on four legs, 1.0 m tall, faces 12° apart, the same
+  lines on both faces, set across the pavement so they read up and down the street. The chalk is by hand: each line a
+  little off level, a dry double stroke, faint smears of old chalk. tests/physical-props.mjs: 20 of 20 built right.
+- **Change on the counter** (world/kits/shopgoods.js till): a steel dish of coins by the register (some stacked, the
+  rest spilled), a short pile of folded notes under a coin. On every till (grocers, chemists, kiosks).
+Not yet: coins in the hand when he pays. Scores unchanged until seen in the game.

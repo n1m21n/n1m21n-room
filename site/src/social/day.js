@@ -19,6 +19,7 @@ import { strays } from '../open/agents/strays.js';
 import { visitOn } from '../open/agents/meet.js';
 import { seesDoctorOn, clinicOf, sittingOn, bittenOn } from '../open/agents/clinic.js';
 import { PAPER } from '../open/agents/paper.js';
+import { clerkPost, officeOpen } from '../open/agents/council.js';
 import { schoolSpans } from '../world/events.js';
 import { commuteOf } from './travel.js';
 import { rushOf } from '../open/agents/crowded.js';
@@ -117,7 +118,8 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const arch = archetypeOf(T, p), kind = kindOfDay(T, day, h), home = isPlan(T) ? homeOf(T, p) : h ? chunkOfKey(h.home) : null;   // on the plan: their lot
   const site = p.biz != null ? T.biz[p.biz] : null, market = marketOf(T, homeOf(T, p), p);   // 35 A: the grocer they know (known.js)   // on the plan: the shop nearest their lot (homeOf; the same street chunk off it)
   const stall = !site?.site && SELLS.has(p.occ) ? market : null;               // a seller with no shop of their own sells in the market
-  const work = site?.site ? chunkOfKey(site.site) : stall;
+  const post = isPlan(T) && !site?.site && !stall ? clerkPost(T, p) : null;   // 35 physical: a post at the council office (council.js clerksOf)
+  const work = site?.site ? chunkOfKey(site.site) : post ? post.at : stall;
   // a shop its keepers left shut today: the shopper walks on to the nearest one open (together.js restDays, step 8)
   const shop = isPlan(T) && market && shutOn(T, market.lot, day) ? nearestPlaceIf(T, market.use, home, q => !shutOn(T, q.lot, day)) : market;
   // the walk to work is the walk between the two real places (reach.js), the same one the rest-day choice paid for
@@ -129,7 +131,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
   const hurt = isPlan(T) && restsAfterKnock(T, p.id, day);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
-  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false && !(isPlan(T) && rainedOff(T, p, day)) && !hurt;   // 35 A: a site rained off; down after a crash
+  const trip = outingOf(T, h, day, wet), works = (arch === 'shopkeeper' || arch === 'night shift' || arch === 'worker') && rests === false && !(isPlan(T) && rainedOff(T, p, day)) && !hurt && !(post && !officeOpen(T, ((day % 365) + 365) % 365));   // 35 A: a site rained off; down after a crash
   let now = wake;
   // step 17 (D8): where they found ties today in the sim (together.js metOn, a shop or a ground): the walk there in the
   // evening, the time with them, the walk back. The hour is one per group of ties at that place, so they are there together
@@ -169,7 +171,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   } else if (works) {
     // 35 B (T4.2): a rider to a job out of town keeps their employer's start, and leaves when they learned to (crowded.js
     // townRush: the queue at their way out is in the ride); everyone else, today's start
-    const s = ru ? ru.want : r.range(...DAY.workStart), len = hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // the length they chose (plan 31)
+    const s = post ? 10 - r.range(0.1, 0.5) : ru ? ru.want : r.range(...DAY.workStart), len = post ? 18 - s : hoursOn(T, p.id, day) || r.range(...DAY.workLen);   // a clerk is at the window before it opens (10:00) and leaves after it shuts (17:45)   // the length they chose (plan 31)
     if (ru) { at(ru.leave, 'home', 'home'); street(ru.free + ru.delay, 'to work', work || home, mode); }
     else { at(s - commute, 'home', 'home'); street(commute, 'to work', work || home, mode); }
     if (stall) street(len, 'selling', stall); else at(s + len, 'work', 'work', work); street(commute, 'from work', work || home, mode);

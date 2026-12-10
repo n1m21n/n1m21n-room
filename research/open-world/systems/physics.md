@@ -58,3 +58,8 @@ Before (2026-12-09): average 1.8. After (2026-12-10, round 1): every pillar 2 or
 After round 2 (2026-12-10): Time/state, Life and Systems reach 3 (Dimensions was 3). Scores [3,2,2,2,2,2,2,3,3,3,2,2,2,2,2,2,2], average 38/17 = **2.24. Not passing** after two rounds; reported to the owner per the two-round rule. The cheapest next 3s, each needing real work: Interaction (pick up and carry a prop), Society (a police report and a fine), Look (decals and worn props), Edge cases (save a body mid-flight), Sound (recorded takes), Readability (an on-screen bill and a marks legend).
 
 After round 3 (2026-12-10): Interaction, Society, Seeds, Readability and Edge cases reach 3. Scores [3,2,2,3,2,3,3,3,3,3,2,2,3,2,3,2,2], 43/17 = **2.53: PASSES** (every pillar 2 or more, average 2.5 or more). Still 2, with what 3 would need: Location (plan lookups by grid, not a spatial index of marks), Look (flat chips, no decals), Sound (synthesised, no recorded takes), Collision (stalls are not solid), Performance (no frame budget measured for marks), Meaning, References (no AA+ source for the fine scale), UI/UX (no touch test of the G button).
+
+## Physical round (35, 2026-12-10): debris with shape and thickness
+- main.js drawMarks: glass breaks in thin three-sided shards (5 mm), a body panel in thick bent five-sided pieces
+  (16 mm), produce in squashed rounds; every piece its own size (0.6-1.5x) and tilt, seeded by where it lies.
+  Replaces the one flat chip for every stuff. Scores unchanged until seen in the game.

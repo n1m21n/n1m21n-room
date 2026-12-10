@@ -9,6 +9,7 @@ import { onPlan, isPlan } from './reach.js';
 import { keptBy, shutOn } from './together.js';
 export { keptBy };
 import { insideAt } from './visits.js';
+import { counterAt, clerksOf } from './council.js';
 import { whereAt } from '../../social/day.js';
 import { isHere } from '../../social/town.js';
 import { founderOf, KINDS, SELL, SELLS } from './found.js';
@@ -29,6 +30,7 @@ export function householdsAt(T, lotKey) {
 }
 // simMin counts minutes from day 0 of the year (occupancy_mount's clock: day % 365)
 export const agentsIn = T => (f, t) => {
+  if (isPlan(T) && f.type === 'municipal council') return counterAt(T, Math.floor(t / 1440), (t % 1440) / 60);   // 35 physical: the homes that come to pay
   if (!isPlan(T) || !f.src) return 0;
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60, came = insideAt(T, f.src, day, hour).length;
   if (f.type !== 'home') return came;
@@ -37,6 +39,14 @@ export const agentsIn = T => (f, t) => {
   let n = 0; for (const id of householdsAt(T, `lot:${Math.round(f.src.x)},${Math.round(f.src.z)}`)) for (const pid of T.hh.get(id)?.members || []) {
     const p = T.people[pid]; if (!isHere(p)) continue; const s = whereAt(T, p, day, hour); if (s && s.where === 'home' && s.act !== 'sleep' && s.chunk && Math.round(s.chunk.x) === Math.round(f.src.x)) n++; }
   return n + came;
+};
+// 35 physical (politics): the council office's staff inside are its clerks (council.js clerksOf) whose day has them at
+// work there now, each by name (occupancy staffOf: makeLive walks them in at the door and out again)
+export const staffAt = T => (f, t) => {
+  if (!isPlan(T) || f.type !== 'municipal council') return null;
+  const day = Math.floor(t / 1440), hour = (t % 1440) / 60, out = [];
+  for (const [id, c] of clerksOf(T)) { if (Math.hypot(c.at.x - f.x, c.at.z - f.z) > 30) continue; const p = T.people[id]; const s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: c.role }); }
+  return out;
 };
 // step 16: the lived home lots as places for occupancy (world/occupancy.js facilitiesOf leaves homes out)
 export function homePlaces(T) {

@@ -29,7 +29,7 @@ import { takeContact } from './temper.js';
 import { ties } from '../../social/graph.js';
 import { SELL } from './found.js';
 import { purse, gap } from './purse.js';
-import { nearestPlace, walkHours, placesNow } from './reach.js';
+import { nearestPlace, walkHours, placesNow, homeOf } from './reach.js';
 import { crowdOf, ROOMS, GATE } from '../../world/fabric.js';
 import { STAFF } from '../../world/occupancy.js';
 import { OCCUPATIONS, SITE_RENT } from '../../social/kit.js';
@@ -231,3 +231,54 @@ export function noticeLines(T, day) {
   out.push(['en', n === 0 ? 'General body meets tonight, 6 pm. Open to the public' : n < 40 ? `General body meets in ${n} day${n > 1 ? 's' : ''}, 6 pm. Open to the public` : 'General body: 1st and 3rd Wednesday, 6 pm']);
   return out;
 }
+
+// 35 physical (politics): who stands at the council counter. The rate is a bill a home pays at the counter in
+// instalments (VISITS.year a year, half-yearly); a home comes for the share of them it means to and can pay (the
+// purse's paid share, townRest .payers), so a town that puts its rate off has a short queue. VISITS.rush of the visits
+// fall in the weeks before the year's end (events.js property tax rush, doy 59-89); the rest any open day. A visit is
+// an hour of the open day; it stays VISITS.stay min (in line and at the window). The sampled homes stand for the town
+// (scaled by the plan's census over the sample's people). Deterministic per home, visit and year.
+//   counterAt(T, day, hour) -> people in the council office at that hour (occupancy's visitors: game.js agentsIn)
+export const VISITS = { year: 2, rush: 0.4, stay: 18, open: [10, 17.75] };   // [S: a shape; half-yearly instalments are usual]
+function counterYear(T) {
+  const W = T._plan, R = T._rest; if (!W || !R?.payers) return null;
+  if (W.counter?.year === T.year && W.counter.R === R) return W.counter;
+  const days = new Map(); let people = 0;
+  for (const [id, share] of R.payers) {
+    const h = T.hh.get(id); people += h ? [...h.members].filter(i => isHere(T.people[i])).length : 0;
+    const n = Math.round(share * VISITS.year), k0 = (Math.imul(String(id).split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261), 2654435761) >>> 0);
+    for (let v = 0; v < n; v++) {
+      const r = j => (Math.imul(k0 ^ (T.year * 7919 + v * 104729 + j * 15485863), 2246822519) >>> 0) / 4294967296;
+      let d = r(1) < VISITS.rush ? 59 + Math.floor(r(2) * 31) : Math.floor(r(2) * YEAR);
+      for (let k = 0; k < 7 && (d % 7 === 6 || !officeOpen(T, d)); k++) d = (d + 1) % YEAR;   // Sunday, or a day nobody sits at the window: the next
+      const at = VISITS.open[0] + r(3) * (VISITS.open[1] - VISITS.open[0] - VISITS.stay / 60);
+      (days.get(d) || days.set(d, []).get(d)).push(at);
+    }
+  }
+  let pop = 0; for (const r of wardRates(T).values()) pop += r.pop;
+  return (W.counter = { year: T.year, R, days, scale: people > 0 && pop > 0 ? pop / people : 1 });
+}
+export function counterAt(T, day, hour) {
+  const C = counterYear(T); if (!C) return 0;
+  const a = C.days.get(((day % YEAR) + YEAR) % YEAR); if (!a) return 0;
+  let n = 0; for (const h of a) if (hour >= h && hour < h + VISITS.stay / 60) n++;
+  return Math.round(n * C.scale);
+}
+
+// 35 physical (politics): the office's staff are townspeople. Each post (occupancy.js STAFF) goes to the town's people
+// of its trade (ROLE_PAY, else the post's own name) with no shop of their own, nearest the office first; a person holds
+// one post. They walk in from home on the days the rate paid for (officeOpen) and stay home on the others (day.js), and
+// the office's staff inside are the ones of them at work now (staffAt, occupancy staffOf).
+export function clerksOf(T) {
+  const W = T._plan; if (!W) return new Map();
+  if (W.clerks?.year === T.year && W.clerks.n === T.people.length) return W.clerks.map;
+  const map = new Map();
+  for (const q of placesNow(T, 'municipal council')) for (const [role, k] of STAFF['municipal council'] || []) {
+    const occ = ROLE_PAY[role] || role, n = Array.isArray(k) ? Math.round((k[0] + k[1]) / 2) : k;
+    const c = [];
+    for (const p of T.people) { if (!isHere(p) || p.occ !== occ || p.biz != null || map.has(p.id)) continue; const h = homeOf(T, p); if (h) c.push([p.id, Math.hypot(h.x - q.x, h.z - q.z)]); }
+    c.sort((a, b) => a[1] - b[1]); for (const [id] of c.slice(0, n)) map.set(id, { at: q, role });
+  }
+  W.clerks = { year: T.year, n: T.people.length, map }; return map;
+}
+export const clerkPost = (T, p) => clerksOf(T).get(p.id) ?? null;
