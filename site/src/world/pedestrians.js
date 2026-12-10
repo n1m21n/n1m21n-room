@@ -67,6 +67,23 @@ export function planPeople(st, opts = {}) {
   return out;
 }
 
+// 35 physics Edge (crowds): a body staggering into one standing passes the push on. Two people of a weight, restitution
+// PASS.e: the one struck takes (1 + e) / 2 of the closing speed and the pusher keeps (1 - e) / 2; the struck one goes a
+// band lower (a body gives where a car does not). Within PASS.r centre to centre, closing faster than PASS.min, once each
+export const PASS = { r: 0.6, min: 0.6, e: 0.2 };
+const LOWER = { crash: 'hit', hit: 'bump', bump: 'brush', brush: null };
+export function passOn(B, x, z, others) {
+  const out = []; if (!LOWER[B.band]) return out;
+  for (const o of others) {
+    if (B.hit?.has(o.id)) continue;
+    const dx = o.x - x, dz = o.z - z, d = Math.hypot(dx, dz); if (d > PASS.r || d < 1e-3) continue;
+    const vn = (B.vx * dx + B.vz * dz) / d; if (vn <= PASS.min) continue;
+    const ux = dx / d, uz = dz / d, give = vn * (1 + PASS.e) / 2, keep = vn * (1 - PASS.e) / 2;
+    B.vx += (keep - vn) * ux; B.vz += (keep - vn) * uz; (B.hit ||= new Set()).add(o.id);
+    out.push({ id: o.id, vx: ux * give, vz: uz * give, band: LOWER[B.band] });
+  }
+  return out;
+}
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
   const own = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                      // plan 10 C3: the footprints walkers keep out of
@@ -147,6 +164,7 @@ export function spawnPeople(st, base, opts = {}) {
   // plan 25 C2: a knock. vx, vz: the speed it took (m/s, the street's plan); band: brush / bump / hit / crash; fx, fz:
   // where it came from. A brush is a look and a step; a bump a stagger, arms out; a hit or a crash puts them down, they
   // lie a moment and get up. They never end inside a thing: the push stops at it.
+  let chains = 0;
   function bump(n, vx, vz, band, fx, fz) {
     if (n.kind === 'sit') return;
     if (n.bump && (n.bump.band === 'hit' || n.bump.band === 'crash') && band !== 'crash') return;   // already down
@@ -158,6 +176,8 @@ export function spawnPeople(st, base, opts = {}) {
   function stagger(n, q, dt, blocked) {
     const B = n.bump, down = B.band === 'hit' || B.band === 'crash', k = Math.exp(-(down ? 2.5 : 5) * dt), pos = q.g.position, px = pos.x, pz = pos.z; B.t += dt;   // down: thrown, they slide further
     pos.x += B.vx * dt; pos.z += B.vz * dt; B.vx *= k; B.vz *= k;
+    { const near = P.filter(o => o !== n && !o.bump && o.kind !== 'sit' && o.p && Math.abs(o.p.g.position.x - pos.x) < PASS.r && Math.abs(o.p.g.position.z - pos.z) < PASS.r).map(o => ({ id: o, x: o.p.g.position.x, z: o.p.g.position.z }));
+      for (const h of near.length ? passOn(B, pos.x, pos.z, near) : []) { bump(h.id, h.vx, h.vz, h.band, pos.x, pos.z); chains++; } }   // 35 physics Edge: a crowd passes the push on
     // a body lying from (x, z) toward (ux, uz) is clear of the street's boxes and the world's solids (C3: not through a parked scooter)
     const free = (x, z, ux, uz) => [0, 0.45, 0.85].every(u => { const bx = x + ux * u, bz = z + uz * u;
       return !boxes.some(b => Math.abs(bx - b.x) < b.hx + 0.15 && Math.abs(bz - b.z) < b.hz + 0.15) && !((u > 0 || down) && blocked?.(bx, bz)); });
@@ -316,5 +336,5 @@ export function spawnPeople(st, base, opts = {}) {
   update(0);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, onRoad, grow, bump, talk, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
+  return { group: g, people: P, update, add, onRoad, grow, bump, talk, get chains() { return chains; }, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
 }

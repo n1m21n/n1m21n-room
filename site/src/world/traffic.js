@@ -63,7 +63,7 @@ const touch = (a0, a1, wa, b, wb, k = CLEAR) => { const [b0, b1] = sideOf(b); re
 // with a place across the lane): the test every move across uses
 const alongside = (c, L, dir, cars, obstacles, pad) => cars.some(o => o !== c && Math.abs((o.x - c.x) * dir) < (o.len + c.len) / 2 + 0.3 && Math.abs(latOf(o) - L) < (widOf(o) + widOf(c)) / 2 + pad && Math.abs(latOf(o) - L) < Math.abs(latOf(o) - latOf(c)) + 1e-9)
   || obstacles.some(o => o.lat != null && Math.abs((o.x - c.x) * dir) < (o.w + c.len) / 2 + 0.3 && Math.abs(o.lat - L) < ((o.lw ?? o.w) + widOf(c)) / 2 + pad && Math.abs(o.lat - L) < Math.abs(o.lat - latOf(c)) + 1e-9);
-export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obstacles = [], pass = false, band = null, side = CLEAR } = {}) {   // side: the clearance kept side to side in a lane
+export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obstacles = [], pass = false, band = null, side = CLEAR, wary = 1 } = {}) {   // wary: drivers' wish-speed share past a fresh crash (contact.js WARY)   // side: the clearance kept side to side in a lane
   const n = cars.length, span = x1 - x0, ledger = { stops: 0, minGap: Infinity, honks: 0, passing: 0, seep: 0 };
   if (!n) return ledger;
   const ord = cars.map((c, k) => k).sort((a, b) => (cars[a].x - cars[b].x) * dir);   // rear to front
@@ -125,7 +125,7 @@ export function stepLane(cars, dir, x0, x1, dt, { stop = null, red = false, obst
         if (!alongside(c, (c.lat || 0) + p1, dir, cars, obstacles, Math.max(0.05, side - 0.2))) c.pass = p1; if (!c.passTo && Math.abs(c.pass) < 0.01) { c.pass = 0; c.passTo = null; } }
       if (c.pass && !c.seep) ledger.passing++;
     }
-    acc[k] = idm(c.d, c.v, gap, dv);
+    acc[k] = idm(wary < 1 ? { ...c.d, v0: c.d.v0 * wary } : c.d, c.v, gap, dv);
   }
   for (let k = 0; k < n; k++) {
     const c = cars[ord[k]], was = c.v;

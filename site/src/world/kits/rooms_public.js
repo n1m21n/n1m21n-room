@@ -36,7 +36,7 @@ export function publicRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the counter runs across the room, wall to wall, facing the door; one end is the staff's gap
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
-        const staff = q(r.range(1.9, 2.3)), gap = q(r.range(0.95, 1.2)), Lc = q(L - gap);
+        const staff = q(r.range(1.9, 2.3)), gap = q(r.range(1.15, 1.35)), Lc = q(L - gap);   // 35: a 0.95 m gap left him 0.4 m past the wall's skirting and the flap
         if (ext - staff - 0.6 < 3.0 || Lc < 3.0) return false;
         const atStart = r.chance(0.5), t = atStart ? gap + Lc / 2 : Lc / 2, pt = wallToRoom(p.room, back, t, staff + 0.3);
         const ci = req('counter_grille', r.child('counter'), { w: Lc, bw: Lc });
@@ -53,8 +53,10 @@ export function publicRooms({ req, dress, fixtures }) {
         const tb = req('token_board', r.child('token'));
         p.placeHang(r, { ...tb, y: r.range(...FURN.token_board.at) }, [back], { pref: tt => -Math.abs(tt - t) });
         // the lanes: a rail at each window edge, running back from the counter
-        const rl = q(Math.min(2.8, ext - staff - 0.6 - 1.6)), rails = [];
-        if (rl >= 1.6) for (let i = 0; i <= n; i++) {
+        // (35: the rails go over the keep-clear, so they stop a door leaf's swing and a body short of the door wall: a rail
+        // that ended 1.45 m from it left 0.55 m past the open street door, and the lanes beyond it were walled off)
+        const rl = q(Math.min(2.8, ext - staff - 0.6 - 2.1)), rails = [];
+        if (rl >= 1.2) for (let i = 0; i <= n; i++) {
           const rp = itemPoint(counter, -Lc / 2 + Lc * i / n + (i === 0 ? 0.05 : i === n ? -0.05 : 0), 0.3 + 0.15 + rl / 2);
           const got = p.commit({ ...req('queue_rail', r.child('rail' + i)), w: 0.06, bw: 0.06, d: rl, bd: rl, x: rp.x, z: rp.z, ry: counter.ry, overKeep: true });
           if (got) rails.push(got);

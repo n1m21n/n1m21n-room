@@ -54,6 +54,17 @@ Object.assign(FEES, {
   orphanage: [G('give', 'a gift for the children', 5, { why: 'gifts' })],
   "women's hostel": [G('room', 'a bed for the night', 6, { why: 'rent' })],
   'office block': [G('pass', 'a visitor\'s pass', 0, { gives: ['token'], why: 'fees' })],
+  // 35: the schools, the classes and the hotel (world/kits/public.js): a month's fee, a form, a room
+  'coaching centre': [G('form', 'an enrolment form', 1, { gives: ['certificate'], why: 'fees' }), G('month', "a month's classes", 8, { needs: ['certificate'], why: 'fees' })],
+  childcare: [G('register', 'register a child', 0, { gives: ['certificate'], why: 'fees' })],
+  nursery: [G('form', 'an admission form', 1, { gives: ['certificate'], why: 'fees' }), G('month', "a month's fee", 5, { needs: ['certificate'], why: 'fees' })],
+  'primary school': [G('form', 'an admission form', 0, { gives: ['certificate'], why: 'fees' }), G('leaving', 'a leaving certificate', 1, { gives: ['certificate'], why: 'fees' })],
+  'secondary school': [G('form', 'an admission form', 1, { gives: ['certificate'], why: 'fees' }), G('term', "a term's fee", 6, { needs: ['certificate'], why: 'fees' }),
+    G('leaving', 'a leaving certificate', 2, { gives: ['certificate'], why: 'fees' })],
+  college: [G('form', 'an admission form', 2, { gives: ['certificate'], why: 'fees' }), G('term', "a term's fee", 15, { needs: ['certificate'], why: 'fees' }),
+    G('card', 'a reader\'s card for the college library', 1, { gives: ['token'], why: 'library' })],
+  ITI: [G('form', 'an admission form', 1, { gives: ['certificate'], why: 'fees' }), G('term', "a term's fee in a trade", 10, { needs: ['certificate'], why: 'fees' })],
+  hotel: [G('room', 'a room for the night', 12, { gives: ['token'], why: 'rent' }), G('meal', 'a meal in the dining hall', 5, { why: 'sales' })],
 });
 FEES['town hall'] = FEES['municipal council'];
 // step 15: a grocer the agents founded sells food by weight, from the shelf its keeper stocked that morning (together.js

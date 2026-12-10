@@ -191,6 +191,7 @@ export function planRoom(type, seed, opts = {}) {
     const r = rng(childSeed(seed, `${type}#${attempt}`));
     const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };
+    if (opts.body) room.body = opts.body;                        // a walker wider than the plan's own (public floors: WALKER)
     room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath, tall: !!kit.public });
     if (kit.shutter && !opts.openings) {                         // a shop front: the door becomes a rolling shutter across the wall
       const d = room.openings.find(o => o.kind === 'door'), L = wallLen(room, d.wall);

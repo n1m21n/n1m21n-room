@@ -12,7 +12,7 @@ import { placeOf } from '../open/agents/known.js';
 const NOW = { sleep: 'Can\'t talk, half asleep.', home: 'Just at home today.', work: 'At work.', 'buying': 'Getting a few things.',
   'meeting friends': 'Out with friends.', 'calling on a friend': 'Visiting a friend.', 'sitting out': 'Sitting out a while.',
   'evening walk': 'Out for a walk.', 'morning walk': 'Out for a walk.', 'out in town': 'Just out in town.', school: 'School.',
-  'seeing the doctor': 'At the doctor\'s.' };
+  'seeing the doctor': 'At the doctor\'s.', 'getting ready': 'Only just up, getting ready.', 'reading the paper': 'Reading the paper.' };
 const NEXT = { work: 'to work', 'meeting friends': 'to meet some friends', 'calling on a friend': 'to see a friend', buying: 'to the shops',
   'seeing the doctor': 'to the doctor', school: 'to school', home: 'home' };
 
@@ -37,6 +37,7 @@ export function talkOf(T, p, day, h) {
   if (call != null && !(s.where === 'street' && ahead?.act === 'calling on a friend')) { const f = T.people[call]; if (f) lines.push(h < (chain.find(x => x.act === 'calling on a friend')?.t0 ?? 0) ? `Going round to ${nameOf(f).split(' ')[0]}'s tonight.` : `Was at ${nameOf(f).split(' ')[0]}'s.`); }
   const md = moodOn(T, p.id, day - 1);
   if (md) { const [k, v] = Object.entries(md).sort((x, y) => y[1] - x[1])[0]; lines.push(v >= MOOD.says ? FEEL[k] : FINE); }
+  if ((T._owed?.year === T.year && T._owed.m.get(p.hh)) > 0) lines.push('You knocked our two-wheeler over and never paid for it.');   // 35 physics Society (contact.js parkedKnocked)
   if (s.where === 'street' && umbrellaOn(T, p.id, day) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0) lines.push('Glad I brought the umbrella.');
   return { act: s.act, line: lines.join(' ') };
 }

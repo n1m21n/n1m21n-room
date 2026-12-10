@@ -24,6 +24,7 @@ import { lanes, laneBand, DENSITY } from '../world/roadspec.js';
 import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
+import { WARY } from './contact.js';
 
 const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
@@ -432,7 +433,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; c.lineUp = lineUpOf(T, c); }   // (14c) within the reach it slows for its move: it keeps to its turn's side
         const li = +key.split(':')[1], off = lanesOf(T.R)[li], [bi, bo] = (T.band ??= {})[li] ??= laneBand(T.R, li), sd = -dir;   // plan 33 step 14c: the lane's width, in c.pass
         const band = [Math.min(sd * (bi - off), sd * (bo - off)) + MARGIN, Math.max(sd * (bi - off), sd * (bo - off)) - MARGIN];   // shared space's margin kept from the lane's edges (else two on either side of a line claim each other's way)
-        const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true, band, side: 2 * MARGIN });   // side by side as far apart as shared space keeps them   // plan 21 C6: honk, then go round
+        const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true, band, side: 2 * MARGIN, wary: wary.has(T.k) ? WARY.slow : 1 });   // side by side as far apart as shared space keeps them   // plan 21 C6: honk, then go round
         for (const c of cars) {                                                  // probes: why a slow car stands (tests/lab/probe.mjs)
           if (c.v > 0.3) { c.why = null; continue; }
           let best = Infinity, why = null;
@@ -742,5 +743,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const s0 = childSeed(world, 'proto' + kind) >>> 0, seed = s0 - (s0 % VARS) + +v, made = makeCar(seed, kind);
       made.two = TWO.includes(kind); made.kind = kind; made.key = key; proto.set(key, made); }
     return 1 - todo.length / ALL; };
-  return { prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
+  // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
+  let wary = new Set();
+  const setWary = s => { wary = s; };
+  return { setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, touches, group, thrown, turning };
 }

@@ -16,6 +16,10 @@ export const WALLS = ['N', 'E', 'S', 'W'];
 export const PAST = 0.6;
 // BODY: a walker's radius on plan (0.22 m: crowd.js's shoulders, the tests' body in _inside-lib.mjs)
 export const BODY = 0.22;
+// WALKER: the player's own radius (solids3d BODY.R 0.3 m; PAST's 0.6 m passage), asked of the public floors' rooms (35):
+// at BODY the planner passed 0.45-0.6 m slots he could not get through, and shut the corridor off from the street door of
+// some ground-floor halls (insides.mjs). Homes keep BODY: at WALKER a third of the furnished packs no longer plan
+export const WALKER = 0.3;
 const FREE = 0, SOLID = 1, KEEP = 2, DOOR = 3;      // DOOR: a doorway's swing, never built on, even overKeep
 
 export const wallLen = (room, w) => (w === 'N' || w === 'S' ? room.W : room.D);
@@ -104,7 +108,7 @@ export class Plan {
     if (s < 0 || this.g[s] === SOLID) return seen;
     // a body, not a point, has to get through: a cell is walked only with no solid within BODY of it (a 0.1 m slot between
     // a sofa and a table let the flood through and shut half a living room off from whoever walked in)
-    const rr = Math.round(BODY / CELL), roomy = new Uint8Array(this.g.length);
+    const rr = Math.round((this.room.body || BODY) / CELL), roomy = new Uint8Array(this.g.length);
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
       let ok = 1; for (let b = Math.max(0, j - rr); ok && b <= Math.min(this.nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(this.nx - 1, i + rr); a++) if (this.g[b * this.nx + a] === SOLID) { ok = 0; break; }
       roomy[j * this.nx + i] = ok;

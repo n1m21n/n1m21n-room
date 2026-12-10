@@ -32,9 +32,10 @@ export const agentsIn = T => (f, t) => {
   if (!isPlan(T) || !f.src) return 0;
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60, came = insideAt(T, f.src, day, hour).length;
   if (f.type !== 'home') return came;
-  // step 16: a home holds the household members whose own day has them in and awake now, and the ties calling on them
+  // step 16: a home holds the household members whose own day has them in and awake now (any act at home but sleep:
+  // getting ready, the paper, resting after a knock; 35 A), and the ties calling on them
   let n = 0; for (const id of householdsAt(T, `lot:${Math.round(f.src.x)},${Math.round(f.src.z)}`)) for (const pid of T.hh.get(id)?.members || []) {
-    const p = T.people[pid]; if (!isHere(p)) continue; const s = whereAt(T, p, day, hour); if (s && s.act === 'home' && s.chunk && Math.round(s.chunk.x) === Math.round(f.src.x)) n++; }
+    const p = T.people[pid]; if (!isHere(p)) continue; const s = whereAt(T, p, day, hour); if (s && s.where === 'home' && s.act !== 'sleep' && s.chunk && Math.round(s.chunk.x) === Math.round(f.src.x)) n++; }
   return n + came;
 };
 // step 16: the lived home lots as places for occupancy (world/occupancy.js facilitiesOf leaves homes out)

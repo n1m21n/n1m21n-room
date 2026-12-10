@@ -4,7 +4,7 @@
 // cafe to the next does not restart the piece. Each speaker is a spatial source (spatial.js): from the street the music
 // leaks out muffled through the door; inside you can tell which corner each speaker is in.
 //   Clair de Lune (Debussy, 1905) and Gymnopedie No. 1 (Satie, 1888): public-domain works; files in public/media/midi.
-// Slot: drop a licensed file at public/media/midi/cafe-extra.mid and list it in PLAYLIST to add a third piece.
+// PLAYLIST is the opening programme; the town's day programme replaces it (open/agents/paper.js programmeOn, setPlaylist).
 import { makeVoices } from './instruments/voices.js';
 
 export const PLAYLIST = [
@@ -49,12 +49,13 @@ export function parseMidi(buf) {
 export function makeCafeProgram(ctx) {
   const bus = ctx.createGain(); bus.gain.value = 0;
   const voices = makeVoices(ctx, bus);
-  const pieces = []; let total = 0, loading = null, on = false, lastSched = 0, title = '';
+  let pieces = [], total = 0, loading = null, on = false, lastSched = 0, title = '', list = PLAYLIST;
+  // fetch and read a list; swap it in only once something in it read (the old list plays till then)
+  const fetchAll = xs => Promise.all(xs.map(x => fetch(x.file).then(r => r.arrayBuffer()).then(parseMidi).then(m => ({ ...x, ...m })).catch(() => null)))
+    .then(ms => { const ps = []; let t = 0; for (const m of ms) if (m && m.length) ps.push({ ...m, at: t }), t += m.length + GAP; if (t && xs === list) { pieces = ps; total = t; lastSched = 0; } });
   function load() {
     if (loading) return loading;
-    loading = Promise.all(PLAYLIST.map(x => fetch(x.file).then(r => r.arrayBuffer()).then(parseMidi).then(m => ({ ...x, ...m })).catch(() => null)))
-      .then(list => { for (const m of list) if (m && m.length) pieces.push({ ...m, at: total }), total += m.length + GAP; });
-    voices.load('piano');
+    loading = fetchAll(list); voices.load('piano');
     return loading;
   }
   // where in the program we are now (wall clock): { piece, pos }
@@ -76,6 +77,12 @@ export function makeCafeProgram(ctx) {
   }
   return {
     bus, load, tick, where,
+    // 35 A: the day's programme (paper.js programmeOn): a new list starts loading at once; the old one plays till it is in
+    setPlaylist(next) {
+      if (!next?.length || next.map(x => x.file).join() === list.map(x => x.file).join()) return null;
+      list = next; loading = fetchAll(list); return loading;
+    },
+    get playlist() { return list; },
     get title() { return title; },
     setOn(x, level = 0.7) { on = x; if (x) load(); bus.gain.setTargetAtTime(x ? level : 0, ctx.currentTime, 0.4); if (!x) lastSched = 0; },
   };

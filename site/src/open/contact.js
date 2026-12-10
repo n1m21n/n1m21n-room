@@ -61,6 +61,38 @@ export function careFor(T, band, at) {
   for (const use of CARE[band] || []) { if (!HEALTH_KINDS.includes(use) || !placesNow(T, use).length) continue; const c = nearestPlaceIf(T, use, at, () => true); if (c) return { use, place: c }; }
   return null;
 }
+// 35: the game hands world points; the plan's z is the world's less the town's dz (towngen.js puts the plan at z + dz;
+// main.js sets T._dz). Every plan lookup here takes planAt first
+export const planAt = (T, at) => (at && T?._dz ? { x: at.x, z: at.z - T._dz } : at);
+// 35 physics Society: a parked two-wheeler is someone's. Knock one over hard (hit or crash) and the household nearest
+// that owns one comes out; you pay its repair (repairBill) out of what you carry, into their purse. What you cannot pay
+// they hold against you for the year (T._owed; talk.js has them say it)
+export function ownerOfParked(T, at) {
+  const E = T._plan?.E, p = planAt(T, at); if (!E || !p) return null; let best = null, bd = Infinity;
+  for (const [id, H] of E.H) { const h = T.hh?.get(id); if (!h || !H.lot || !(h.fleet || []).some(v => v.mode !== 'car')) continue; const d = Math.hypot(H.lot.x - p.x, H.lot.z - p.z); if (d < bd) { bd = d; best = h; } }
+  return best;
+}
+export function parkedKnocked(T, band, { at, u = 0.5, pay = () => 0 } = {}) {
+  if (band !== 'hit' && band !== 'crash') return null;
+  const h = ownerOfParked(T, at); if (!h) return null;
+  const bill = Math.max(1, Math.round(repairBill(T, band, u))), paid = Math.max(0, Math.min(bill, pay(bill) || 0)), short = bill - paid;
+  h.money = (h.money || 0) + paid;
+  if (short > 0) { if (T._owed?.year !== T.year) T._owed = { year: T.year, m: new Map() }; T._owed.m.set(h.id, (T._owed.m.get(h.id) || 0) + short); }
+  return { hh: h.id, bill, paid, short };
+}
+export const owedTo = (T, hh) => (T._owed?.year === T.year && T._owed.m.get(hh)) || 0;
+// 35 physics Life: where someone was knocked down or crashed, drivers go carefully for a week after (WARY: the days and
+// their share of the wish-speed); the road indices of the plan, by day (knocked keeps them in k.roads)
+export const WARY = { days: 7, slow: 0.75 };
+export function waryRoads(T, day) {
+  const out = new Set(); for (const [d, k] of T._knocks || []) if (day - d >= 0 && day - d < WARY.days) for (const r of k.roads || []) out.add(r);
+  return out;
+}
+function roadAt(T, at) {
+  const plan = T._plan?.plan; if (!plan || !at) return -1; let best = -1, bd = Infinity;
+  plan.roads.forEach((R, i) => { const d = lineD(at.x, at.z, R.pts); if (d < bd) { bd = d; best = i; } });
+  return bd < 30 ? best : -1;
+}
 export function streetAt(T, at) {
   const plan = T._plan?.plan; if (!plan || !at) return null;
   const names = (plan._names ||= roadNames(plan.roads)); let best = -1, bd = Infinity;
@@ -68,8 +100,10 @@ export function streetAt(T, at) {
   return best >= 0 && bd < 30 ? names[best]?.en ?? null : null;
 }
 export function knocked(T, band, day, o = {}) {
+  if (o.at) o = { ...o, at: planAt(T, o.at) };
   if (band !== 'hit' && band !== 'crash') return;
-  const K = (T._knocks ||= new Map()), k = K.get(day) || { down: 0, crash: 0, rows: 0, who: [], care: [], streets: [], paid: 0, crashed: [] };
+  const K = (T._knocks ||= new Map()), k = K.get(day) || { down: 0, crash: 0, rows: 0, who: [], care: [], streets: [], paid: 0, crashed: [], roads: [] };
+  { const ri = roadAt(T, o.at); if (ri >= 0 && !k.roads.includes(ri)) k.roads.push(ri); }
   if (band === 'crash') k.crash++; else k.down++; K.set(day, k);
   // 35 A (municipal -> physics): a crash breaks the street (kerb, post, rail); the ward mends it out of its keep (upkeep.js)
   const cw = band === 'crash' && o.at ? T._plan?.plan?.wardOf?.(o.at.x, o.at.z) : null;
@@ -99,7 +133,7 @@ export function friendKnocked(T, p, day) {
 // 35 A (physics -> politics): a ward whose rate fell short keeps its roads less: they hold a tyre less well (potholes,
 // loose grit). POTHOLE: the grip lost on a ward that kept nothing [est]
 export const POTHOLE = 0.15;
-export const gripAt = (T, x, z, wet) => { const w = T?._plan?.plan?.wardOf?.(x, z); return gripFor(wet) * (1 - POTHOLE * (1 - (w == null ? 1 : fundedShare(T, w)))); };
+export const gripAt = (T, x, z, wet) => { const w = T?._plan?.plan?.wardOf?.(x, z - (T?._dz || 0)); return gripFor(wet) * (1 - POTHOLE * (1 - (w == null ? 1 : fundedShare(T, w)))); };
 export const mendOf = (T, ward) => (T._mend?.year === T.year && T._mend.m.get(ward)) || 0;
 export const knocksOn = (T, day) => T._knocks?.get(day) || null;
 // 34 W14 (physics -> nature): a wet road holds a tyre or a sliding body at about 0.6 of its dry grip (dry asphalt

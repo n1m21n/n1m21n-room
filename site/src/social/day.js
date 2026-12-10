@@ -23,6 +23,8 @@ import { schoolSpans } from '../world/events.js';
 import { commuteOf } from './travel.js';
 import { rushOf } from '../open/agents/crowded.js';
 import { purse, gap, rainedOff } from '../open/agents/purse.js';
+import { CHAINS } from '../sim/data/world.gen.js';
+import { ACTIVITIES } from '../sim/data/activities.gen.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
@@ -30,7 +32,7 @@ export const DAY = {
   workStart: [8, 10],
   // 35 A (society -> animals): a child is walked to school by a grown-up where DOGS_ROAD.n or more street dogs lie up
   // within DOGS_ROAD.m m of home [est]
-  dogsRoad: { m: 50, n: 2 }, workLen: [8, 9.5], commute: 0.4, ready: 1, schoolT: [8, 14],
+  dogsRoad: { m: 50, n: 2 }, workLen: [8, 9.5], commute: 0.4, schoolT: [8, 14],
   stroll: 0.45, nightOut: 0.12,                              // chance per workday, scaled by temperament
   outing: { rest: 0.2, vacation: 0.85 },                                 // chance a household goes out on a free day
   hours: { beach: [10, 17.5], jungle: [8, 14], country: [9, 16] },
@@ -100,6 +102,11 @@ function meetHour(T, place, day, id) {
   return DAY.meet.at[0] + (DAY.meet.at[1] - DAY.meet.at[0]) * hash32(`meet/${Math.round(place.x)},${Math.round(place.z)}/${day}/${M.get(id) ?? id}`) / 4294967296;
 }
 
+// 35 A (society -> room): getting up and ready takes anyone in town as long as it takes the man in his own sim: the steps
+// of his wake_up chain, his wash (shower chain) and breakfast (meal chain), each at its usual minutes (activities.gen.js
+// baseMinutes; a step he may skip at half). About an hour; in-game they are 'getting ready' at home first thing (talk.js).
+export const READY = ['wake_up', 'shower', 'meal'].reduce((a, c) => a + CHAINS[c].steps.reduce((b, s) => b + (ACTIVITIES[s.act]?.baseMinutes || 0) * (s.optional ? 0.5 : 1), 0), 0) / 60;
+
 // one person's day
 // wet: the day's rain from the one sky (world/sky.js) on the plan, so a family outing is not taken in the rain
 export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0 } = {}) {
@@ -117,8 +124,8 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const commute = commuteOf(T, p), mode = p.mode || 'walk';   // the way to work they chose this year (travel.js)
   const out = [], add = (t0, t1, act, where, chunk = null, how = null) => { if (t1 > t0) out.push(how ? { t0, t1, act, where, chunk, mode: how } : { t0, t1, act, where, chunk }); };
   let wake = arch === 'night shift' ? 14 : arch === 'retired' ? 5.5 + r.range(0, 1) : arch === 'shopkeeper' ? 6.5 : a < 25 ? 7.5 + r.range(0, 1) : 6.5 + r.range(0, 1);
-  // a rider who learned to leave early gets up for it: an hour to get ready (DAY.ready) before they go (35 B, T4.2)
-  const ru = isPlan(T) && (arch === 'worker') ? rushOf(T, p) : null; if (ru) wake = Math.min(wake, ru.leave - DAY.ready);
+  // a rider who learned to leave early gets up for it: the time to get ready (READY) before they go (35 B, T4.2)
+  const ru = isPlan(T) && (arch === 'worker') ? rushOf(T, p) : null; if (ru) wake = Math.min(wake, ru.leave - READY);
   const bed = a < 12 ? 20.5 : a < 25 ? 23 + r.range(0, 1) : 22 + r.range(0, 1);
   const hurt = isPlan(T) && restsAfterKnock(T, p.id, day);
   const rests = restsOn(T, p.id, day), went = outOn(T, p.id, day), sits = sitsOutOn(T, p.id, day);
@@ -203,6 +210,10 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   }
   if (now < bed) add(now, bed, 'home', 'home', home);
   add(Math.max(now, bed), 24, 'sleep', 'home', home);
+  // 35 A (society -> room): the first time at home after waking goes on getting ready (READY), or what there is of it
+  { const i = out.findIndex(q => q.act === 'home' && q.t0 >= wake - 1e-9);
+    if (i >= 0 && out[i].t0 - wake < 0.25) { const q = out[i], t1 = Math.min(q.t1, q.t0 + READY);
+      out.splice(i, 1, ...[{ ...q, t1, act: 'getting ready' }, { ...q, t0: t1 }].filter(x => x.t1 - x.t0 > 1e-9)); } }
   // 35 A (society -> media): the paper came this morning (together.js paperOn): they read it at home in the first time at
   // home after it comes (paper.js PAPER.round), for PAPER.read or what is left of that time at home
   if (isPlan(T) && a >= 15 && paperOn(T, p.id, ((day % 365) + 365) % 365)) {

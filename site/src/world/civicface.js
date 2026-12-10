@@ -37,6 +37,17 @@ export const FACE = {
   'old age home':       { owner: 'private', year: 1983, name: N('Elder Care Home'), band: '#C77A2E', porch: 'arch', mark: 'none' },
   'orphanage':          { owner: 'private', year: 1952, name: N('Children\'s Home'), band: '#D9822B', porch: 'arch', mark: 'flag' },
   "women's hostel":     { owner: 'private', year: 1977, name: N("Working Women's Hostel"), band: '#9A4F7A', porch: 'arch', mark: 'none' },
+  // 35: the rest of the corridor buildings (world/kits/public.js): schools behind an arch gate, the flag over the state's
+  'ward reading room':  { owner: 'municipal', year: 1968, name: N('Ward Reading Room'), band: '#2E6B4F', porch: 'canopy', mark: 'lamp' },
+  'coaching centre':    { owner: 'private', year: 1996, name: N('Bright Future Classes'), band: '#E0A21E', porch: 'canopy', mark: 'none' },
+  'childcare':          { owner: 'municipal', year: 1985, name: N('Ward Childcare Centre'), band: '#E07B9A', porch: 'none', mark: 'none' },
+  'nursery':            { owner: 'private', year: 1990, name: N('Little Steps Nursery'), band: '#7FB3D5', porch: 'canopy', mark: 'none' },
+  'primary school':     { owner: 'municipal', year: 1955, name: N('Municipal Primary School'), band: '#B5452B', porch: 'arch', mark: 'flag' },
+  'secondary school':   { owner: 'state', year: 1962, name: N('Government High School'), band: '#7A3B2E', porch: 'arch', mark: 'flag' },
+  'college':            { owner: 'private', year: 1971, name: N('Arts, Science & Commerce College'), band: '#5A2E6E', porch: 'portico', mark: 'flag' },
+  'ITI':                { owner: 'state', year: 1980, name: N('Industrial Training Institute'), band: '#4A5A2A', porch: 'canopy', mark: 'none' },
+  'bank':               { owner: 'private', year: 1974, name: N('Town Co-operative Bank'), band: '#1F5F8B', porch: 'canopy', mark: 'none' },
+  'hotel':              { owner: 'private', year: 1987, name: N('Hotel Station View'), band: '#8B2E5A', porch: 'canopy', mark: 'none' },
 };
 export const LOOK_OF = { central: 'central', state: 'state', municipal: 'municipal', private: 'private' };
 export function faceOf(type) {

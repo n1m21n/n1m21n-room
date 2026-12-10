@@ -17,6 +17,7 @@ import { rng, childSeed } from '../seed.js';
 import { planRoom, ROOMS } from './rooms.js';
 import { scheme as makeScheme } from '../palette.js';
 import { due } from '../parts.js';
+import { WALKER } from '../layout.js';
 
 const T = 0.12, DH = 1.8;
 const q = v => Math.round(v * 10) / 10;
@@ -43,6 +44,20 @@ export const PUBLIC = {
   'old age home': { floors: 2, entry: 'waiting', landing: 'waiting', rooms: [...R('dormitory', 2), 'mess_hall', 'big_kitchen', 'office', ...R('toilet', 2)], fill: ['dormitory', 'waiting', 'store'], hours: '24 h, visits 10-18', uses: 'visit, eat, play carrom' },
   'orphanage': { floors: 2, entry: 'office', landing: 'waiting', rooms: [...R('dormitory', 2), 'classroom', 'mess_hall', 'big_kitchen', ...R('toilet', 2)], fill: ['dormitory', 'classroom', 'store'], hours: '24 h, visits 10-17', uses: 'visit, donate, play' },
   "women's hostel": { floors: 3, entry: 'office', landing: 'waiting', rooms: [...R('dormitory', 3), 'mess_hall', 'big_kitchen', 'waiting', ...R('toilet', 3)], fill: ['dormitory', 'store'], hours: '24 h, curfew 21:30', uses: 'visiting room' },
+  // 35 (doc 19 kit A rest, kit B, kit E hotel, the bank): the corridor plan fits any building of rooms off a corridor; its
+  // hours are already world/hours.js's (kit B from events.js SCHOOL). Halls whose one room outgrows a band (cinema,
+  // community hall, indoor hall: auditorium, sports_hall) wait for kit C's own shape. The hotel's own lobby and restaurant
+  // (rooms_trade.js) plan in no room yet (pack-p5 0/10, open): it takes a waiting room and a dining hall till they do.
+  'ward reading room': { max: [17, 12], floors: 1, entry: 'reading_room', landing: 'waiting', rooms: ['stacks', 'toilet'], fill: ['reading_room', 'stacks'], hours: '7-11, 16-20', uses: 'read the paper, sit' },
+  'coaching centre': { max: [22, 14], floors: 2, entry: 'waiting', landing: 'waiting', rooms: [...R('classroom', 4), 'office', 'toilet'], fill: ['classroom'], hours: '7-21, Sun 8-12', uses: 'ask, enrol, attend a class' },
+  'childcare': { max: [17, 12], floors: 1, entry: 'waiting', landing: 'waiting', rooms: [...R('creche', 2), 'big_kitchen', 'toilet'], fill: ['creche'], hours: 'school days, mornings', uses: 'drop a child, collect, ask' },
+  'nursery': { max: [20, 13], floors: 1, entry: 'waiting', landing: 'waiting', rooms: [...R('creche', 2), 'classroom', 'office', 'toilet'], fill: ['creche'], hours: 'school days, mornings', uses: 'drop a child, collect, pay a fee' },
+  'primary school': { max: [30, 18], floors: 2, entry: 'office', landing: 'waiting', rooms: [...R('classroom', 6), 'staff_room', 'reading_room', 'store', ...R('toilet', 2)], fill: ['classroom'], hours: 'school days', uses: 'pay a fee, meet a teacher, collect' },
+  'secondary school': { floors: 3, entry: 'office', landing: 'waiting', rooms: [...R('classroom', 9), ...R('lab', 2), 'staff_room', 'reading_room', 'stacks', ...R('toilet', 3)], fill: ['classroom'], hours: 'school days', uses: 'pay a fee, meet a teacher, collect' },
+  'college': { floors: 3, entry: 'counter_hall', landing: 'waiting', rooms: [...R('classroom', 8), ...R('lab', 3), 'reading_room', 'stacks', 'staff_room', 'records', ...R('toilet', 3)], fill: ['classroom', 'lab'], hours: 'term days', uses: 'enrol, pay a fee, read' },
+  'ITI': { floors: 2, entry: 'office', landing: 'waiting', rooms: [...R('workshop', 4), ...R('classroom', 2), 'store', ...R('toilet', 2)], fill: ['workshop', 'classroom'], hours: 'term days', uses: 'enrol, pay a fee, watch a trade' },
+  'bank': { max: [22, 14], floors: 1, entry: 'counter_hall', landing: 'waiting', rooms: [...R('cabin', 2), 'records', 'store', 'toilet'], fill: ['office', 'store'], hours: '10-16, Sat 10-13', uses: 'deposit, withdraw, ask' },
+  'hotel': { max: [30, 14], floors: 3, entry: 'waiting', landing: 'waiting', rooms: ['mess_hall', 'big_kitchen', ...R('guest_room', 14), ...R('toilet', 3)], fill: ['guest_room'], hours: '24 h', uses: 'ask for a room, eat' },
 };
 export const PUBLIC_TYPES = Object.keys(PUBLIC);
 // the footprint a type's building takes on a plot w x d (m, rooms only: the core and skin go round it)
@@ -53,7 +68,9 @@ export function publicSize(type, w, d) {
 
 const size = k => ROOMS[k].size;
 // can kind k be planned into a cell W x D (a little under its smallest, a fair way over its largest)
-const fits = (k, W, D) => { const s = size(k); return W >= s.W[0] - 0.3 && D >= s.D[0] - 0.3 && W <= s.W[1] + 4 && D <= s.D[1] + 4; };
+const fits0 = (k, W, D) => { const s = size(k); return W >= s.W[0] - 0.3 && D >= s.D[0] - 0.3 && W <= s.W[1] + 4 && D <= s.D[1] + 4; };
+// 35: or turned a quarter (a classroom 5.3 wide and 8.6 deep is a classroom across the corridor)
+const fits = (k, W, D) => fits0(k, W, D) || fits0(k, D, W);
 
 // split a band of length L into cells near `want` wide (walls of T between)
 function split(r, L, want, lo) {
@@ -190,7 +207,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       let plan = null, type = want;
       for (const salt of ['', '#1', '#2']) {
         for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
-          try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings(), home }); type = k; break; } catch (e) { /* next kind */ }
+          try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings(), home, body: WALKER }); type = k; break; } catch (e) { /* next kind */ }
         }
         if (plan) break;
       }

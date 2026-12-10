@@ -38,6 +38,9 @@ const ST = await import('../src/open/agents/strays.js');
 const FO = await import('../src/open/agents/found.js');
 const TI = await import('../src/open/till.js');
 const ME = await import('../src/open/agents/meet.js');
+const PA = await import('../src/open/agents/paper.js');
+const TK = await import('../src/social/talk.js');
+const GA = await import('../src/open/agents/game.js');
 const { settings } = await import('../src/settings.js');
 const { ties } = await import('../src/social/graph.js');
 const { rainOn } = await import('../src/world/sky.js');
@@ -124,5 +127,17 @@ console.log(`shared   ${packed.size} parks held by a pack; ${met} meetings, ${at
 const B2 = CL.bites(T); let bv = 0, bd = 0; for (const [id, d0] of B2) { for (const [j, w] of G.get(id) || []) { const q = T.people[j]; if (w < 0.6 || !q || q.hh === T.people[id].hh || !isHere(q) || ageOf(T, q) < 15) continue; const v = ME.visitOn(T, q, d0 + 1); if (v?.why === 'bitten by a dog yesterday') { bv++; if (D.dayOf(T, q, d0 + 1).some(c => /bitten by a dog yesterday$/.test(c.act))) bd++; } break; } }
 console.log(`shared   ${bv} close ties call on someone bitten the day before; ${bd} of those days show the visit`);
 fail('park', atPack === 0); fail('bitevisit', bv > 0 && bd > 0);
+
+// media -> room: the radio's programme from his profiled pieces, to how its listeners ended last evening
+TO.townRest(T); const pg = [10, 200].map(d => PA.programmeOn(T, d)), MP = (await import('../src/sim/data/midi.gen.js')).MIDI_PIECES;
+const lonelyOf = l => l.reduce((a, x) => a + (MP[x.id].suits?.lonely || 0), 0) / l.length;
+const allPieces = Object.keys(MP).filter(id => /^(gen-|guitar-gen-|aguado|bwv)/.test(id)), lonelyAll = allPieces.reduce((a, id) => a + (MP[id].suits?.lonely || 0), 0) / allPieces.length;
+console.log(`room     radio: ${pg[0].feel.listeners} listeners, feel ${pg[0].feel.top}; day 10 "${pg[0].list[0].title}", day 200 "${pg[1].list[0].title}"; 'lonely' fit ${lonelyOf(pg[0].list).toFixed(2)} vs ${lonelyAll.toFixed(2)} for all`);
+fail('radio', pg[0].list.length === PA.PROGRAMME.pieces && pg[0].feel.listeners > 0 && pg[0].list.every(x => MP[x.id]) && pg[0].list.map(x => x.id).join() !== pg[1].list.map(x => x.id).join());
+// society -> room: getting up takes his own morning (READY); they are at home for it, so the house holds them (lit window)
+let gr = 0, grIn = 0, grSaid = 0; for (const p of here.slice(0, 600)) { if (ageOf(T, p) < 5) continue; const s = D.dayOf(T, p, day).find(x => x.act === 'getting ready'); if (!s) continue; gr++;
+  const h = (s.t0 + s.t1) / 2, L = lotOf(p); if (GA.agentsIn(T)({ type: 'home', src: L }, day * 1440 + Math.round(h * 60)) > 0) grIn++; if (/getting ready/.test(TK.talkOf(T, p, day, h)?.line || '')) grSaid++; }
+console.log(`room     getting ready ${(D.READY * 60).toFixed(0)} min (his wake_up + wash + meal chains): ${gr} of 600 do it at home; ${grIn} homes hold them then; ${grSaid} say so`);
+fail('ready', D.READY > 0.5 && D.READY < 1.5 && gr > 300 && grIn === gr && grSaid === gr);
 
 console.log(fails.length ? 'FAIL ' + fails.join(', ') : 'PASS'); process.exit(fails.length ? 1 : 0);

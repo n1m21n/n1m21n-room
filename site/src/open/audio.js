@@ -18,8 +18,12 @@ import { makeSpatialMix } from '../spatial.js';
 import { makeCafeProgram } from '../cafe-music.js';
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
+// 35 physics Sound: each band's [gain, playback rate] (a crash is loudest and lowest), and the glass's shards
+export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 0.85], fall: [0.75, 0.85], crash: [1, 0.7] }, shards: 6 };
+
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
+  let progList = null;
   let ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
@@ -36,7 +40,7 @@ export function makeAudio() {
     seaSrc = sp.source({ ref: 30, send: 0.08 }); jungleSrc = sp.source({ ref: 24, send: 0.1 });
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5, seaSrc.input), leaves: noiseBed('highpass', 3500, 0.6, jungleSrc.input) };
     cars = Array.from({ length: 4 }, () => carVoice());
-    cafe = makeCafeProgram(ctx);
+    cafe = makeCafeProgram(ctx); if (progList) cafe.setPlaylist(progList);
     spk = Array.from({ length: 6 }, () => { const s = sp.source({ ref: 1.6, send: 0.3 }); cafe.bus.connect(s.input); s.level = 0; return s; });
     settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); if (fxOut) set(fxOut.gain, st.sound.sfx ?? 1); });
     eng = engine();
@@ -60,6 +64,16 @@ export function makeAudio() {
   function tone({ t = now(), f = 440, f2 = f, type = 'sine', gain = 0.1, a = 0.003, d = 0.2 } = {}) {
     const o = ctx.createOscillator(); o.type = type; o.frequency.setValueAtTime(f, t); if (f2 !== f) o.frequency.exponentialRampToValueAtTime(f2, t + a + d);
     const g = ctx.createGain(); env(g, t, gain, a, d); o.connect(g).connect(fxOut); o.start(t); o.stop(t + a + d + 0.05);
+  }
+  // 35 physics Sound: an impact by its band (contact.js: brush, bump, hit, crash; a fall) and what was struck: louder and
+  // lower the harder it is; metal rings, a body adds cloth, wood knocks, glass breaks on a hard hit (IMPACT)
+  function impact({ band = 'bump', mat = 'wall', glass = false } = {}) {
+    const [g, rt] = IMPACT.band[band] || IMPACT.band.bump;
+    take('bump', 0.5 * g, rt) || tone({ f: 70 * rt, f2: 40 * rt, gain: 0.15 * g, d: 0.15 / rt });
+    if (mat === 'metal') { tone({ f: 520 * rt, f2: 470 * rt, type: 'triangle', gain: 0.05 * g, d: 0.3 + 0.4 * g }); tone({ f: 1310 * rt, type: 'triangle', gain: 0.025 * g, d: 0.25 }); }
+    if (mat === 'body') take('cloth', 0.5 * g) || hiss({ f: 900, gain: 0.05 * g, d: 0.12 });
+    if (mat === 'wood') tone({ f: 220 * rt, f2: 170 * rt, type: 'square', gain: 0.03 * g, d: 0.08 });
+    if (glass || (band === 'crash' && mat === 'metal')) for (let k = 0; k < IMPACT.shards; k++) hiss({ t: now() + 0.02 + k * 0.035 * (1 + (k % 3) * 0.4), f: 5200 + 900 * (k % 4), type: 'highpass', gain: 0.04 * g, d: 0.05 });
   }
   function take(n, gain = 0.5, rate = 1) {
     const l = takes[n]; if (!l?.length) return false;
@@ -222,6 +236,9 @@ export function makeAudio() {
     get muted() { return muted; },
     // the graph, for modules that add their own sounds (src/world/roomtone.js); null until sound has started
     hooks() { return ctx && rec.bus ? { ctx, fxOut, inBus: rec.bus.in.g, roomIn: sp.roomIn, sp, rec } : null; },
+    // 35 A: the day's radio programme (paper.js programmeOn); kept till the sound starts
+    programme(list) { progList = list; cafe?.setPlaylist(list); },
+    get onAir() { return cafe?.title || progList?.[0]?.title || null; },
     report() { return ctx ? { state: ctx.state, spatial: sp ? { mode: sp.mode, sources: sp.count, room: sp.room, portal: sp.portal } : null, cafe: cafe ? cafe.title : null, ...rec.report(), texture: tex ? Object.fromEntries(['brown', 'crackle', 'dust', 'wind'].map(k => [k, +tex[k].g.gain.value.toFixed(4)])) : null } : { state: 'off' }; },
     setMuted(m) { muted = m; try { localStorage.setItem(KEY, m ? 'off' : 'on'); } catch { /* */ } if (out) set(out.gain, m ? 0 : 0.85 * settings.get('sound.master')); },
     // s: { dt, zone, near: {city, sea, jungle} 0..1, night, hour, mode: 'walk'|'ride', speed, ride, gas, onGround, surface, moving, dancing,
@@ -322,7 +339,7 @@ export function makeAudio() {
       if (n === 'jump') hiss({ f: 800, f2: 1600, gain: 0.03, d: 0.12 });
       if (n === 'land') { take('step', 0.55, 0.8) || tone({ f: 90, f2: 50, gain: 0.08, d: 0.08 }); }
       if (n === 'punch') { hiss({ f: 500, f2: 2000, gain: 0.06, d: 0.08 }); }
-      if (n === 'bump') { take('bump', 0.5) || tone({ f: 70, f2: 40, gain: 0.15, d: 0.15 }); }
+      if (n === 'bump') impact(s0);
       if (n === 'splash') { hiss({ f: 1200, f2: 300, gain: 0.12, d: 0.4, q: 0.4 }); }
       if (n === 'stairs') { for (let k = 0; k < 4; k++) setTimeout(() => take('step', 0.4), k * 170); }
       if (n === 'bite') { if (s0.drink) { hiss({ f: 900, f2: 400, gain: 0.025, d: 0.22, q: 0.6 }); tone({ t: now() + 0.25, f: 180, f2: 120, gain: 0.04, d: 0.12 }); } else { hiss({ f: 2400, f2: 1800, gain: 0.05, d: 0.05, q: 0.3 }); hiss({ t: now() + 0.07, f: 1800, f2: 1200, gain: 0.04, d: 0.05, q: 0.3 }); tone({ t: now() + 0.55, f: 150, f2: 100, gain: 0.04, d: 0.1 }); } }

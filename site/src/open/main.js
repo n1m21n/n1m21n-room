@@ -15,7 +15,7 @@ import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
 import { buildVehicle, planVehicle } from '../world/kits/vehicles.js';
-import { massOf, band as bandOf, bandPeople, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked } from './contact.js';
+import { massOf, band as bandOf, bandPeople, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js';
@@ -45,7 +45,7 @@ import { strays, strayAt, scare, dogFear, heardBite } from './agents/strays.js';
 import { purse, gap } from './agents/purse.js';
 import { concernsOf } from '../social/profile.js';
 import { priceBoard } from '../world/priceboard.js';
-import { edition } from './agents/paper.js';
+import { edition, programmeOn } from './agents/paper.js';
 import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn, bittenOn, callersOn, clinicStreet, sickOn } from './agents/clinic.js';
 import { walkHoursOn, homeOf as homeOfP } from './agents/reach.js';
 import { shopDay } from './agents/found.js';
@@ -121,7 +121,7 @@ function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365,
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 if (SPIRAL) setTownWorld(SPIRAL);
 setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
-if (SPIRAL) gameOnPlan(TOWN, SPIRAL.plan, WORLD);   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
+if (SPIRAL) { gameOnPlan(TOWN, SPIRAL.plan, WORLD); TOWN._dz = SPIRAL.dz; }   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
@@ -725,7 +725,7 @@ function hurtCar(root, nx, nz, close, o = {}) {
 function hurtRide(L0, nx, nz, close, o) {
   if (L0.ride !== 'car') return null;
   const r = hurtCar(L0.g, nx, nz, close, o);
-  if (r && close >= 10) { ride.stall = 2.5; audio.fx('bump'); }      // the engine stalls; it turns over again by itself
+  if (r && close >= 10) { ride.stall = 2.5; audio.fx('bump', { band: 'crash', mat: 'metal' }); }      // the engine stalls; it turns over again by itself
   return r;
 }
 // plan 25 C6: thrown. One kit for every thrown body (him, a town rider): the floor under a point (a kerb's top, a step),
@@ -756,13 +756,13 @@ function throwOff(T) {
   FALL = throwBody({ x: hp.x, y: hp.y + 0.35, z: hp.z, vx: fx * sp, vz: fz * sp, vy: T.band === 'crash' ? 3.2 : 2.2, yaw: ride.h, band: T.band, len: 1.6, ...FALLKIT });
   FALL.cause = T;
   ride = null; R.rest(); H.move = null; H.land = null; H.onGround = true; H.vy = 0; H.speed = 0;
-  audio.fx('bump'); camShake(Math.min(1, Math.abs(T.v0) / 12));
+  audio.fx('bump', { band: T.band, mat: 'body' }); camShake(Math.min(1, Math.abs(T.v0) / 12));
 }
 // a fall from a height (C6, by how high): under 1.1 m nothing, to 2.5 m the landing crouch, past 2.5 m down (lies a moment)
 function fallDown(h) {
   FALL = throwBody({ x: H.pos.x, y: H.pos.y, z: H.pos.z, vx: Math.sin(H.yaw) * H.speed * 0.4, vz: Math.cos(H.yaw) * H.speed * 0.4, vy: -0.1, yaw: H.yaw, band: h > 4 ? 'crash' : 'fall', len: 1.6, ...FALLKIT });
   FALL.phase = 'slide'; FALL.t = 0; FALL.pitch = 0; FALL.drop = h; hero.rotation.order = 'YXZ';
-  H.land = null; H.speed = 0; audio.fx('bump'); camShake(Math.min(1, h / 6));
+  H.land = null; H.speed = 0; audio.fx('bump', { band: h > 4 ? 'crash' : 'fall', mat: 'body' }); camShake(Math.min(1, h / 6));
 }
 const _fq = new THREE.Quaternion(), _fe = new THREE.Euler(0, 0, 0, 'YXZ');
 function fallStep(dt) {
@@ -1208,7 +1208,7 @@ function driveStep(dt) {
       hurtRide(L0, n.x, n.z, close * 2 * m2 / (m1 + m2), { at: new THREE.Vector3(hitB.x, 0, hitB.z) });   // C5: each car takes its share by mass
       if (!hitB.c.two && L0.ride === 'car') hurtCar(hitB.c.m, -n.x, -n.z, close * 2 * m1 / (m1 + m2), { at: p.clone() });
       if (L0.ride !== 'car' && (bd === 'hit' || bd === 'crash')) ride.throw = { band: bd, close, nx: n.x, nz: n.z, v0: vPre, kind: hitB.kind };
-      if (bd !== 'brush') audio.fx('bump');
+      if (bd !== 'brush') audio.fx('bump', { band: bd, mat: 'metal' });
       ride.shake = Math.max(ride.shake || 0, Math.min(1, close / 14));
       contactLog.push({ t: performance.now(), band: bd, close, m1, m2, v1, v2, a1, a2, kind: hitB.kind, mine: L0.kind, who: hitB.c });
       if (contactLog.length > 50) contactLog.shift();
@@ -1221,7 +1221,7 @@ function driveStep(dt) {
     ride.wall = performance.now();                    // the gates: a wall touched this frame
     { const c = Math.abs(ride.v) * Math.max(0, head); if (c > 1.5) hurtRide(L0, n.x, n.z, c);   // C5: a fixed solid takes nothing, the car all of it
       if (L0.ride !== 'car' && c >= 4 && !ride.throw) ride.throw = { band: bandOf(c), close: c, nx: n.x, nz: n.z, v0: ride.v, kind: 'wall' }; }   // C6: two wheels throw him
-    if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump'); ride.v *= -0.25; }
+    if (Math.abs(ride.v) > 3 && head > 0.5) { audio.fx('bump', { band: bandOf(Math.abs(ride.v) * head), mat: 'wall' }); ride.v *= -0.25; }
     else ride.v *= head > 0.5 ? 0.3 : 1 - 0.5 * Math.max(0, head);
   }
   // the sea stops wheels
@@ -1349,7 +1349,8 @@ function onRadio(p) {
   if (RADIO_ON?.home === p.home) { RADIO_ON = null; return 'You turn the radio off.'; }
   RADIO_ON = { home: p.home, x: p.pos.x, y: p.pos.y - 0.4, z: p.pos.z };   // the set, on the table in front of where he stands
   const hs = householdsAt(TOWN, p.home).map(id => TOWN.hh.get(id)).find(q => q?.members.size), on = hs && [...hs.members].some(id => radioOn(TOWN, id, day % 365));
-  return `You turn the radio on: the town's programme.${on ? ' They had it on last evening too.' : ''}`;
+  const P = programmeOn(TOWN, day % 365), feel = { lonely: 'for the lonely evenings', anxious: 'for a town short of money', sad: 'for a heavy week', drowsy: 'for a worn-out town', calm: 'for a tired town', content: 'for an easy evening' }[P.feel.top];
+  return `You turn the radio on: ${audio.onAir || P.list[0]?.title || "the town's programme"}, ${feel}.${on ? ' They had it on last evening too.' : ''}`;
 }
 function onLarder(p) {
   const ids = householdsAt(TOWN, p.larder), h = ids.map(id => TOWN.hh.get(id)).find(q => q?.members.size);
@@ -1598,7 +1599,7 @@ function personContact(p, dirVec) {
     strike(TOWN, b.n.pid, bd, nowMin()); knocked(TOWN, bd, day, { pid: b.n.pid, at: { x: b.x, z: b.z } });                 // 34 W5: they feel it after (jolt.js); 35 A: the paper counts it
     contactLog.push({ t: performance.now(), band: bd, close, m1: 70, m2: mp, v1, v2, a1, a2, kind: 'person', mine: 'person', who: b.n });
     if (contactLog.length > 50) contactLog.shift();
-    if (bd !== 'brush') audio.fx('bump');
+    if (bd !== 'brush') audio.fx('bump', { band: bd, mat: 'body' });
   }
 }
 // plan 25 C3: his ride (a turned box) into people (capsules). They are moved out of the box at once (never inside it);
@@ -1627,8 +1628,10 @@ function carProps(p, f, L0) {
       if (it.type === 'two') bakeParked(c);                             // its standing copy out first: it must not meet itself
       b.obj.position.x += nx * (depth + 0.02); b.obj.position.z += nz * (depth + 0.02); KN.fit(b);
       ride.v += (a1 - v1) * fn; ride.shake = Math.max(ride.shake || 0, Math.min(0.5, v1 / 25));
-      audio.fx('bump'); log(it, bd, v1, m2, v1, 0, a1, a2);
+      audio.fx('bump', { band: bd, mat: it.type === 'two' || /bin|bollard|drum|lamp|pole/.test(it.type || '') ? 'metal' : 'wood' }); log(it, bd, v1, m2, v1, 0, a1, a2);
       hurtRide(L0, -nx, -nz, v1 * (it.type === 'two' ? 0.6 : 0.25), { at: new THREE.Vector3(it.x, 0, it.z), y: it.type === 'two' ? 0.5 : 0.45 });
+      if (it.type === 'two') { const r = parkedKnocked(TOWN, bd, { at: { x: it.x, z: it.z }, u: ((String(it.id).length * 2654435761 + Math.round(it.x * 7)) >>> 0) / 2 ** 32, pay: bill => { const t = Math.min(bill, Math.max(0, H.money)); H.money -= t; return t; } });   // 35 physics Society
+        if (r) say(r.short > 0 ? `Its owner runs out: ${money(r.bill)} for the damage. You have ${money(r.paid)}; they won't forget it.` : `Its owner runs out. You pay ${money(r.paid)} for the damage.`); }
       break;
     }
   }
@@ -1683,7 +1686,7 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
     hurtRide(L0, -nx, -nz, close * 0.45, { at: new THREE.Vector3(b.x, 0, b.z), y: 0.78, glass: close >= 10 });   // C5: a body gives, a thrown one cracks the glass
     ride.v += (a1 - v1) * fn;
     ride.shake = Math.max(ride.shake || 0, Math.min(0.6, close / 20));
-    if (bd !== 'brush') audio.fx('bump');
+    if (bd !== 'brush') audio.fx('bump', { band: bd, mat: 'body', glass: close >= 10 });
     contactLog.push({ t: performance.now(), band: bd, close, m1, m2: mp, v1, v2, a1, a2, kind: 'person', mine: L0.kind, who: b.n, pinned });
     if (contactLog.length > 50) contactLog.shift();
   }
@@ -2150,6 +2153,8 @@ const DZ = SPIRAL?.dz || 0, hpz = () => H.pos.z - DZ;
 let econDayDone = -1;
 function econDay() {
   if (econDayDone === day) return; econDayDone = day;
+  audio.programme?.(programmeOn(TOWN, day % 365).list);                                     // 35 A (media -> room): the radio's day
+  townLife?.setWary?.(waryRoads(TOWN, day));                                                 // 35 physics Life: drivers go carefully past a fresh crash
   const n = Math.min(mindLOD.count, TOWN.people.length);
   for (let i = 0; i < n; i++) { const e = econOf(TOWN, householdOf(TOWN, TOWN.people[i])); if (e) mindLOD.setEcon(i, e); }
 }

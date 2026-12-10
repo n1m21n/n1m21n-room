@@ -5,6 +5,7 @@
 // yesterday (together.js), the town's grocers (found.js), its stray dogs (strays.js) and a full moon (laws.js). A plan loaded already founded (world/founded.js) prints from the year on each founded lot. The post office pins up the day's paper (main.js paperBoards).
 //   notice(plan, q)          a seller's notice of opening or shutting, printed the year it happens
 //   edition(T, day)          -> [['en', text]] the day's front page
+//   programmeOn(T, day)      -> { feel, list: [{ id, file, title }] } the radio's pieces today, for how its listeners felt
 import { SELL } from './found.js';
 import { keepOf, keptOn, dogsAtWaste } from './upkeep.js';
 import { YEAR } from '../../world/events.js';
@@ -12,7 +13,8 @@ import { fundedShare, asksOn, ASK_WORDS } from './council.js';
 import { sickOn, seesDoctorOn } from './clinic.js';
 import { strays } from './strays.js';
 import { moonDay, FULL_MOON } from './laws.js';
-import { paperOn } from './together.js';
+import { paperOn, radioOn, moodOn } from './together.js';
+import { MIDI_PIECES } from '../../sim/data/midi.gen.js';
 import { knocksOn } from '../contact.js';
 import { greenest, binsDown } from './green.js';
 
@@ -64,4 +66,37 @@ export function edition(T, day) {
   if (moonDay(day) === FULL_MOON) out.push(['en', 'Full moon tonight']);
   if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`], ['en', `Ward rates came in ${Math.round(paid * 100)}%`]);
   return out;
+}
+
+// 35 A (media -> room): the radio's programme is chosen from his own profiled pieces (sim/data/midi.gen.js, each scored
+// for the feelings it suits), to how the town's listeners ended last evening (together.js moodOn over those who had
+// the radio on): alone -> lonely, broke -> anxious and sad, worn -> drowsy and calm, the rest content. Heard in the
+// cafes, the music shops and any home radio (cafe-music.js), and named when he turns a set on.
+// ON_AIR: only what the town may broadcast: public-domain editions and the project's own pieces (media/midi/CREDITS.txt)
+const ON_AIR = /^(aguado|bwv|archangelsky|lobe|mit_|spirit|aminor|spanish|clair|curious|dazed|happy|tired|uneasy|gen-|guitar-gen-)/;
+export const PROGRAMME = { pieces: 8, vary: 0.05 };
+const hash = (s, d) => { let h = 2166136261 ^ d; for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619); return ((h >>> 0) % 1000) / 1000; };
+export function pieceTitle(id) {
+  const a = id.split('__')[0];
+  let m = /^aguado-op(\d+)n(\d+)$/.exec(a); if (m) return `Aguado, Op. ${+m[1]} No. ${+m[2]}`;
+  m = /^aguadoop(\d+)no(\d+)$/.exec(a); if (m) return `Aguado, Op. ${m[1]} No. ${m[2]}`;
+  m = /^bwv-?(\w+?)(?:_.*)?$/.exec(a); if (m) return `Bach, BWV ${m[1]}`;
+  m = /^guitar-gen-(\d+)$/.exec(a); if (m) return `Guitar piece No. ${+m[1]}`;
+  m = /^gen-(\d+)$/.exec(a); if (m) return `Piano piece No. ${+m[1]}`;
+  return a.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+}
+export function programmeOn(T, day) {
+  const d = ((day % YEAR) + YEAR) % YEAR;
+  if (T._prog?.day === d && T._prog.year === T.year) return T._prog.v;
+  let n = 0, alone = 0, broke = 0, worn = 0;
+  for (const p of T.people) { if (!radioOn(T, p.id, d - 1)) continue; const m = moodOn(T, p.id, d - 1); if (!m) continue; n++; alone += m.alone; broke += m.broke; worn += m.worn; }
+  if (n) { alone /= n; broke /= n; worn /= n; }
+  const w = { lonely: alone, anxious: broke, sad: (alone + broke) / 2, drowsy: worn, calm: worn / 2, content: Math.max(0, 1 - Math.max(alone, broke, worn)) };
+  const ws = Object.values(w).reduce((a, b) => a + b, 0) || 1;
+  const list = Object.entries(MIDI_PIECES).filter(([id]) => ON_AIR.test(id))
+    .map(([id, P]) => ({ id, file: '/media/midi/' + P.file, title: pieceTitle(id), s: Object.entries(w).reduce((a, [e, x]) => a + x * (P.suits?.[e] || 0), 0) / ws + PROGRAMME.vary * hash(id, d) }))
+    .sort((a, b) => b.s - a.s).slice(0, PROGRAMME.pieces).map(({ id, file, title }) => ({ id, file, title }));
+  const top = Object.entries(w).sort((a, b) => b[1] - a[1])[0][0];
+  const v = { feel: { listeners: n, alone, broke, worn, top }, list };
+  T._prog = { year: T.year, day: d, v }; return v;
 }

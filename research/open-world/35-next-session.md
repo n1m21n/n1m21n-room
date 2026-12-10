@@ -15,8 +15,8 @@ buildings **18/272** enterable. Nothing pushed, nothing deployed.
 - Build over test: `node --check` plus one gate per batch.
 - **Batch the wrap-up** (owner, 2026-12-09): build a big chunk first, then once: rebuild map (`node build.mjs` in
   complexity-map), `node research/open-world/sweep.mjs`, commit with `git -c user.name=n1m21n commit` and no
-  Claude/Co-Authored-By lines, republish the map artifact (slug e918305e-17f6-4104-a9db-7f7455b7677f, `list_files` first,
-  last version 1796835931-576f), headless PNG of `#matrix`, send it.
+  Claude/Co-Authored-By lines, republish the map artifact (slug 78e31647-b431-46b5-a55f-7fe84c53794b on this account since 2026-12-10; the old
+  e918305e-... is not reachable here; `list_files` first), headless PNG of `#matrix`, send it.
 - Technology and Culture systems wait for the owner's yes.
 
 ## 1 · Stream A: fill the gaps (95 missing links)
@@ -249,3 +249,56 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
   - The verge formula floored at 0: children per lot and dogs per hundred were far over scale.
   - `reach.js nodeOf` could run before the walk graph existed, now that the purse asks for it.
 - Missing links: 77 -> 0.
+
+## Results, fifth pass (2026-12-10): ten new public buildings, physics round 1 on the pillars
+
+**Buildings (stream E).** Kit A got ten new types:
+- ward reading room
+- coaching centre
+- childcare
+- nursery
+- primary school
+- secondary school
+- college
+- ITI
+- bank
+- hotel
+
+Each new type has:
+- a face (civicface.js), so civic-face passes with 28 types, no two alike;
+- fees (till.js), so kita-till passes;
+- callers (occupancy.js). Childcare and nursery are drop-off and pick-up. kita-people passes with 23 types.
+
+`fits` in public.js now turns the plan to fit. The public floors' rooms are planned for the player's own body: WALKER 0.3 m (layout.js). The 0.22 m planner body is kept for homes, because setting it to 0.3 everywhere broke pack-p6 (236 fails) and pack-p7 (123 fails). This change fixed the ward reading room on seed #2.
+
+**Physics, round 1 on the 17 pillars** (systems/physics.md). Every pillar is now 2 or more. The average is 2.06, which does **not pass**: it must be 2.5. What was lifted:
+- **Sound:** an impact sounds by band and material (audio.js impact).
+- **Society:** a knocked parked two-wheeler is its owner's bill. Whatever you can't pay, they hold for the year and say when you talk to them (contact.js parkedKnocked, talk.js).
+- **Life:** for 7 days, a road where someone was hit is driven at 0.75 of the speed (contact.js WARY, traffic.js stepLane `wary`).
+- **Edge:** a staggering body passes the push on to the next person (pedestrians.js passOn), and wet grip is tested.
+
+The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-society.mjs and physics-edge.mjs.
+
+**Bug fixed: the plan frame.** The game passes world points, and the town plan sits at z + dz (dz = −930 m on the main seed). contact.js was reading wards, streets and grip at the world point, 930 m off. Now `planAt` subtracts `T._dz`, which main.js sets from SPIRAL.dz.
+
+**Open, each with its reason**
+- **Counter-hall reach on seed #2** (core on the east): post office, utility offices and bank. The flood reaches only the core and the public east side. The lanes west of the rails, and the street-door foyer, are cut off. This failed before this pass. Shortening the rails and widening the gap did not fix it, so the counter_hall plan needs its lanes laid out from the door side.
+- **Hotel lobby and restaurant:** the planner fails in pack-p5 (the guest_room lie point; no layout for the restaurant). This also failed before this pass.
+- **Kit C halls** need their own shape. Today they reuse the kit A unit column.
+- **12 room cells** have no honest use yet, so they stay empty rather than being filled with import-only links:
+  - into the room from physics, nature, animals, shared, markets, money, politics, municipal and space;
+  - from the room to money, politics and municipal.
+- **Gameplay counterparts still owed:**
+  - the park gate shut on unfunded days;
+  - the booth line cut;
+  - the paper board;
+  - the dogs' food spot;
+  - the clinic bench.
+- **Household money:** in physics-society, lot 2's household purse reads −1,986,493. Something keeps charging a household with nothing. Check purse.js `spend` and `owes` across years.
+- **Physics, round 2:** eight more pillars must reach 3 (the AA+ reference) before physics passes. Candidates:
+  - Sound, with recorded takes;
+  - Life, with walkers keeping off the spot;
+  - Look, with scuffs and debris that stay;
+  - Interaction, with pushing a stalled ride and picking up a knocked bin;
+  - Systems and Edge, with saving knocked props and mid-knock state;
+  - a knockable stall, so markets → physics is real.
