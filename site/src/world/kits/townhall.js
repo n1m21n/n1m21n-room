@@ -458,6 +458,47 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
     const sb = memo('softboard', () => softboardTex(rng(childSeed(seed, 'softboard'))));
     for (const [x0, x1, z0, z1] of [[ix0, cx0, -11, -4], [ix0, cx0, -4, 3], [ix0, cx0, 3, sz1 - WT], [-17, ix1, sz0 + WT, -12.2]])
       tgt.add(at(tiledBox(x1 - x0 - 0.15, 0.02, z1 - z0 - 0.15, sb, 0.6, { mat: 'plaster', ink: false }), (x0 + x1) / 2, CEIL - 0.015, (z0 + z1) / 2));   // above the tube lights' fittings
+    // each of the three rooms furnished its own way by the seed: panelling, a curtained window, a store cupboard or open shelves,
+    // framed programmes, a plant in the corner and a bench by the wall
+    for (const [i, [z0, z1]] of [[-11, -4], [-4, 3], [3, sz1 - WT]].entries()) {
+      const fr = rng(childSeed(seed, 'room' + i)), a = z0 + 0.09, b = z1 - 0.09, wide = cx0 - ix0;
+      const dado = fr.pick(['#7B5434', '#46705F', '#8A4B3A', '#4F6E8C', '#9A7B45']), cloth = fr.pick(['#B8452E', '#2F5DA8', '#3E7A52', '#8E4A7A', '#C98A2E']), wood = fr.pick(['#5A3A24', '#6B4A2E', '#8A6440']);
+      const dh = fr.range(0.85, 1.25);
+      for (const [z, side] of [[a, 1], [b, -1]]) {
+        S(wide - 0.1, dh, 0.03, dado, ix0 + wide / 2, FL + dh / 2, z, { mat: 'wood', ink: false });
+        S(wide - 0.1, 0.06, 0.06, wood, ix0 + wide / 2, FL + dh + 0.03, z + side * 0.015, { mat: 'wood', ink: 0.003 });
+      }
+      if (i < 2) {   // the dance room's west wall is its mirror
+        const wz = (z0 + z1) / 2 + fr.range(-1.2, 1.2);
+        S(0.04, 1.3, 1.8, '#9FC3D4', ix0 + 0.03, FL + 1.85, wz, { mat: 'glass', ink: 0.004 });
+        S(0.06, 0.05, 2.5, wood, ix0 + 0.1, FL + 2.62, wz, { mat: 'wood', ink: false });
+        for (const sd of [-1, 1]) for (let f = 0; f < 3; f++) S(0.05 + (f % 2) * 0.03, 1.75, 0.13, cloth, ix0 + 0.1, FL + 1.73, wz + sd * (0.95 + f * 0.12), { mat: 'fabric', ink: 0.003 });
+      }
+      const cx = ix0 + fr.range(1, 2.2);
+      if (fr.chance(0.5)) {   // a two-door cupboard
+        S(1.1, 1.85, 0.45, wood, cx, FL + 0.925, a + 0.25, { mat: 'wood', ink: 0.005 });
+        S(0.02, 1.7, 0.01, '#2B2018', cx, FL + 0.93, a + 0.485, { ink: false });
+        for (const dx of [-0.09, 0.09]) S(0.04, 0.16, 0.03, '#C9A45C', cx + dx, FL + 1.0, a + 0.49, { mat: 'metal', ink: false });
+      } else {                // open shelves of cases and books
+        for (const y of [0.05, 0.6, 1.15, 1.7]) S(1.5, 0.05, 0.36, wood, cx, FL + y, a + 0.21, { mat: 'wood', ink: 0.004 });
+        for (const dx of [-0.75, 0.75]) S(0.05, 1.75, 0.36, wood, cx + dx, FL + 0.875, a + 0.21, { mat: 'wood', ink: 0.004 });
+        for (const y of [0.075, 0.625, 1.175]) for (let x = -0.68; x < 0.55;) { const w = fr.range(0.07, 0.26), h = fr.range(0.18, 0.44); S(w, h, 0.24, fr.pick(['#B05A3C', '#4F6E8C', '#C9B27A', '#3A2E26', '#46705F']), cx + x + w / 2, FL + y + h / 2, a + 0.22, { ink: 0.003 }); x += w + fr.range(0.01, 0.12); }
+      }
+      const n = fr.int(2, 4), px = cx + 1.5;
+      for (let k = 0; k < n; k++) {
+        const w = fr.range(0.45, 0.8), h = fr.range(0.55, 0.95), x = px + k * 1.15, y = FL + 1.95 + fr.range(-0.1, 0.12);
+        if (x + w > cx0 - 0.3) break;
+        S(w + 0.08, h + 0.08, 0.03, wood, x, y, a + 0.03, { mat: 'wood', ink: 0.004 }); S(w, h, 0.02, '#F1E9D4', x, y, a + 0.05, { ink: false });
+        S(w * 0.7, h * fr.range(0.3, 0.6), 0.01, fr.pick(['#B8452E', '#2F5DA8', '#3E7A52', '#C98A2E']), x, y + h * 0.08, a + 0.065, { ink: false });
+      }
+      const gx = ix0 + 0.4, gz = b - 0.4;   // the corner plant
+      tgt.add(at(cyl(0.2, 0.15, 0.38, fr.pick(['#B5623C', '#7A7A72', '#4F6E8C']), { ink: 0.004 }), gx, FL + 0.19, gz));
+      for (let k = 0, m = fr.int(3, 6); k < m; k++) tgt.add(at(ball(fr.range(0.13, 0.26), fr.pick(['#3E7A42', '#4F8F4A', '#2F6638']), { ink: 0.004 }, 1, 1.15, 1), gx + fr.range(-0.12, 0.12), FL + 0.55 + k * 0.13, gz + fr.range(-0.12, 0.12)));
+      const bx = ix0 + fr.range(2.4, 5.5), bl = fr.range(1.4, 2.4);
+      S(bl, 0.06, 0.36, wood, bx, FL + 0.42, b - 0.24, { mat: 'wood', ink: 0.004 }).userData.noStep = true;
+      for (const dx of [-bl / 2 + 0.1, bl / 2 - 0.1]) S(0.06, 0.39, 0.32, '#3A2E26', bx + dx, FL + 0.195, b - 0.24, { mat: 'metal', ink: false }).userData.noStep = true;
+      for (let k = 0, m = fr.int(0, 3); k < m; k++) S(fr.range(0.24, 0.42), fr.range(0.16, 0.3), 0.24, fr.pick(['#3A2E26', '#8A4B3A', '#2F5DA8']), bx - bl / 2 + 0.25 + k * 0.48, FL + 0.57, b - 0.24, { mat: 'fabric', ink: 0.004 });
+    }
     // tube lights, on while the school is open
     for (const [x, z] of TUBES) {
       S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });

@@ -6,6 +6,8 @@ import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
+// the town hall is hand-built (kits/townhall.js), not a planned floor: its rooms as that kit declares them (x0 z0 x1 z1, floor height)
+const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -11, -17, 11, -11, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
 
 run(async () => {
   const { page, out, R, done } = await boot('tour', { hour: 11 });
@@ -27,24 +29,24 @@ run(async () => {
       await go(f.x, f.z);
       const r = Math.max(f.w, f.d), g = await page.evaluate((x, z) => window.world.groundAt(x, z), f.x, f.z);
       await shot(slug(f.name) + '-a-outside', { eye: [f.x + r * 0.9, g + r * 0.6 + 8, f.z + r * 0.9], aim: [f.x, g + 2, f.z] });
-      const pre = 'fac:' + f.name + ':';
+      const hand = HAND[f.name], pre = hand ? hand.site : 'fac:' + f.name + ':';
       await page.waitForFunction(p => [...window.world.interiors.sites].some(s => s.id.startsWith(p)), { timeout: 12000, polling: 300 }, pre).catch(() => {});
       const site = await page.evaluate(p => { const W = window.world; let best = null, bd = Infinity;
         for (const s of W.interiors.sites) if (s.id.startsWith(p)) { s.anchor.updateWorldMatrix(true, false); const v = new W.THREE.Vector3().setFromMatrixPosition(s.anchor.matrixWorld), dd = Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z); if (dd < bd) { bd = dd; best = s; } }
         return best && { id: best.id, doors: best.doors }; }, pre);
       row.walkIn = !!site;
       if (site && site.doors?.length) {
-        const place = (x, z) => page.evaluate((id, x, z) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE;
-          s.anchor.updateWorldMatrix(true, false); const p = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = p.y + 0.2;   // the site's own floor, not the sea's
-          const fw = new T.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-fw.x, -fw.z); }, site.id, x, z);
-        const [dx, , dz] = site.doors[0];
+        const place = (x, z, y = 0) => page.evaluate((id, x, z, y) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE;
+          s.anchor.updateWorldMatrix(true, false); const p = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = p.y + y + 0.2;   // the site's own floor, not the sea's
+          const fw = new T.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-fw.x, -fw.z); }, site.id, x, z, y);
+        const [dx, , dz] = site.doors[0], fs_ = hand?.front || 1;   // which way the front faces in the site's frame
         // the front as you walk up to it: at the door's own frame, a few steps out, at eye height
         const toWorld = (pts) => page.evaluate((id, pts) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE; s.anchor.updateWorldMatrix(true, false);
           return pts.map(([x, y, z]) => { const v = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); return [v.x, v.y + y, v.z]; }); }, site.id, pts);
-        await place(dx, dz + 3);
+        await place(dx, dz + 3 * fs_);
         { // the front shot: of several places to stand, the first from which the whole way to the door is open air
           const spots = [[2.5, 13, 1.7], [-3.5, 13, 1.7], [6, 11, 1.7], [-7, 11, 1.7], [2.5, 9, 1.7], [-2.5, 9, 1.7], [4, 17, 2.4], [-6, 17, 2.4], [8, 15, 5], [-8, 15, 5], [2, 7, 1.7], [3, 20, 7]];
-          const [aim, near, ...eyes] = await toWorld([[dx, 3.2, dz], [dx, 2.4, dz + 2.2], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz])]);
+          const [aim, near, ...eyes] = await toWorld([[dx, 3.2, dz], [dx, 2.4, dz + 2.2 * fs_], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz * fs_])]);
           const best = await page.evaluate((from, list) => { const W = window.world; let top = 0, share = -1;
             list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.35); let s = 1;
               for (; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (!W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) break; }
@@ -53,28 +55,28 @@ run(async () => {
           await shot(slug(f.name) + '-a-front', { eye: eyes[best], aim }); }
         { // from across the street: far enough back to take in the roof and what stands on it
           const spots = [[6, 24, 5], [-8, 24, 5], [3, 20, 6], [-3, 20, 6], [10, 28, 9], [-10, 28, 9], [2, 30, 12]];
-          const [aim, near, ...eyes] = await toWorld([[dx, 4.5, dz], [dx, 5, dz + 4], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz])]);
+          const [aim, near, ...eyes] = await toWorld([[dx, 4.5, dz], [dx, 5, dz + 4 * fs_], ...spots.map(([sx, sz, y]) => [dx + sx, y, dz + sz * fs_])]);
           const best = await page.evaluate((from, list) => { const W = window.world; let top = 0, share = -1;
             list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.5); let s = 1;
               for (; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (!W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) break; }
               const got = (s - 1) / n; if (got > share + 0.001) { share = got; top = i; } });
             return share > 0.97 ? top : -1; }, near, eyes);
-          const [high] = await toWorld([[dx + 3, 17, dz + 22]]);          // hemmed in on every side: over the heads of the neighbours
+          const [high] = await toWorld([[dx + 3, 17, dz + 22 * fs_]]);          // hemmed in on every side: over the heads of the neighbours
           await shot(slug(f.name) + '-a-street', { eye: best < 0 ? high : eyes[best], aim }); }
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
-        await place(dx, dz - 3.2); await page.evaluate(() => window.world.step(60, 1 / 30, false));
+        await place(dx, dz - 3.2 * fs_); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);
         row.people = await page.evaluate(() => { const L = window.world.occupancy?.live; return L ? L.agents.filter(a => a.state !== 'out' && !a.ghost).length : 0; });
         await shot(slug(f.name) + '-b-inside');
         // every ground-floor room: stand in it, look across it from its door side corner at eye height
-        const rooms = await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id), b = s.plan; if (!b) return [];
+        const rooms = hand ? hand.rooms.map(([type, x0, z0, x1, z1, y]) => ({ type, x0, z0, x1, z1, y })) : await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id), b = s.plan; if (!b) return [];
           return b.cols.filter(c => c.type === 'unit' && c.unit0).flatMap(c => c.unit0.rooms.map(m => ({ type: m.type, x0: m.rect.x0 + (c.ox || 0), x1: m.rect.x1 + (c.ox || 0), z0: m.rect.z0, z1: m.rect.z1 }))); }, site.id);
         row.rooms = [];
         for (const [i, m] of rooms.entries()) {
           if (m.type === 'hall' && (m.x1 - m.x0) * (m.z1 - m.z0) > 200) continue;
           const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2, ix = Math.min(0.5, (m.x1 - m.x0) / 4), iz = Math.min(0.5, (m.z1 - m.z0) / 4);
-          await place(cx, cz); await page.evaluate(() => window.world.step(20, 1 / 30, false));
-          const [eye, aim] = await toWorld([[m.x0 + ix, 1.65, m.z1 - iz], [m.x1 - ix, 0.9, m.z0 + iz]]);
+          await place(cx, cz, m.y); await page.evaluate(() => window.world.step(20, 1 / 30, false));
+          const y = m.y || 0, [eye, aim] = await toWorld([[m.x0 + ix, y + 1.65, m.z1 - iz], [m.x1 - ix, y + 0.9, m.z0 + iz]]);
           const name = `${slug(f.name)}-c${String(i).padStart(2, '0')}-${m.type}`; await shot(name, { eye, aim }); row.rooms.push(name);
         }
       }
