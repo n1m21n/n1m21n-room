@@ -260,8 +260,16 @@ export function frameOf(ud, { uses = [], seats = [] } = {}) {
 // 35 physical: a line at a counter: the first body 1.2 m back from it, then one every 0.7 m (a person's queueing
 // spacing), at most 14 standing (the rest turn back at the door) [S: a shape]
 export const LINE = { first: 1.2, gap: 0.7, max: 14 };
-export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false } = {}) {
-  const uses = frame.uses.map((u, i) => ({ ...u, i, by: -1 })), doors = frame.doors.length ? frame.doors : [{ x: 0, y: 0, z: 0 }];
+// owner 2026-12-10 ("a woman is literally going through the shelves"): free(x, y, z) says whether a body fits there in
+// the building's frame (the game's own solids: shelves, counters, walls). With it a use point inside furniture moves
+// to the nearest spot a body fits, and a walker steers round what is in its way instead of through it [S: STEER]
+export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2 };
+export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false, free = null } = {}) {
+  const fits = free ? (x, y, z) => free(x, y, z) : () => true;
+  const settle = u => { if (fits(u.x, u.y, u.z)) return u;
+    for (let r = 0.15; r <= STEER.spot; r += 0.15) for (let k = 0; k < 12; k++) { const a = k / 12 * Math.PI * 2, x = u.x + Math.sin(a) * r, z = u.z + Math.cos(a) * r; if (fits(x, u.y, z)) return { ...u, x, z }; }
+    return null; };
+  const uses = frame.uses.map(settle).filter(Boolean).map((u, i) => ({ ...u, i, by: -1 })), doors = frame.doors.length ? frame.doors : [{ x: 0, y: 0, z: 0 }];
   const rooms = frame.rooms || [], portals = frame.portals || [], house = frame.house || [];
   const roomAt = (x, y, z) => { let best = null, bv = Infinity; for (const r of rooms) { const b = r.box; if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && y >= b[1] - 1.2 && y <= b[4]) { const v = (b[3] - b[0]) * (b[5] - b[2]); if (v < bv) { bv = v; best = r.space; } } } return best; };
   // blocked doorways (S1 door state: a door locked, a jammed shutter, a cordon): portal indices the routes go round
@@ -289,7 +297,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   const topY = house.reduce((m, s) => Math.max(m, s[1]), 0);
   const H$ = { order, claimed: 0, filled: 0, want: 0, sat: new Uint8Array(house.length) };
   const mk = (role, mind, at, extra = {}) => { const od = openDoors(), d = od[k++ % od.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, ghost: false, door: d, ...extra }; agents.push(a); return a; };
-  const goTo = (a, q, then) => { a.goal = q; a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
+  const goTo = (a, q, then) => { q = settle(q) || q; a.goal = q; a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
   const freeUse = (kinds, staff) => { const c = uses.filter(u => u.by < 0 && !!u.staffOnly === !!staff && (!kinds || kinds.includes(u.kind))); return c.length ? c[Math.floor(h01(seed, 'pick', t, c.length, nextId) * c.length)] : null; };
   // 35 physical: one line a building, behind the counter nearest the doors, a body every LINE.gap m toward the door;
   // when a visitor's place frees, the head of the line takes it and the rest step up
@@ -368,7 +376,15 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
       const ex = a.x - b.x, ez = a.z - b.z, e = Math.hypot(ex, ez);
       if (e < 0.6 && e > 1e-4 && Math.abs(a.y - b.y) < 1) { vx += ex / e * (0.6 - e) * 2; vz += ez / e * (0.6 - e) * 2; }
     }
-    const l = Math.hypot(vx, vz) || 1, st = Math.min(d, speed * dt);
+    let l = Math.hypot(vx, vz) || 1; const st = Math.min(d, speed * dt);
+    // steer: if a body would not fit a little ahead, turn toward this walker's own side first (it keeps the side it
+    // picked while the way is shut, so it goes round a shelf end instead of dithering), then the other
+    if (free && !fits(a.x + vx / l * STEER.look, a.y, a.z + vz / l * STEER.look)) {
+      const side = a.side || 1; let ok = false;
+      for (const tr of STEER.turns) { const c = Math.cos(tr * side), sn = Math.sin(tr * side), ux = (vx * c + vz * sn) / l, uz = (-vx * sn + vz * c) / l;
+        if (fits(a.x + ux * STEER.look, a.y, a.z + uz * STEER.look)) { vx = ux; vz = uz; l = 1; ok = true; if (tr < 0) a.side = -side; break; } }
+      if (!ok) return false;                              // boxed in this frame: hold (the stuck clock counts it)
+    } else a.side = a.side || (a.id % 2 ? 1 : -1);
     a.x += vx / l * st; a.z += vz / l * st; a.y += (q.y - a.y) * Math.min(1, st / Math.max(d, 1e-3)); a.face = Math.atan2(vx, vz);
     return false;
   }

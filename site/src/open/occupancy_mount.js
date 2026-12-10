@@ -5,6 +5,7 @@
 // It ticks itself: world.onFrame is wrapped so main.js needs no tick line, and anyone else setting onFrame still runs.
 //   ?occ=0 turns it off (frame-time A/B)
 import * as THREE from 'three';
+import { bodyFree } from './solids3d.js';
 import { makeOccupancy, frameOf, stubStateAt as stubFallback } from '../world/occupancy.js';
 import { stateAt as hoursAt, simMinOf } from '../world/hours.js';
 
@@ -24,7 +25,7 @@ import { makeHouseCrowd, makeWalkers } from '../world/occupancy_view.js';
 
 const OUTDOOR = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
 
-export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0, agentsIn = null, extra = [], staffOf = null } = {}) {
+export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0, agentsIn = null, extra = [], staffOf = null, solids = null } = {}) {
   if (!plan || (typeof location !== 'undefined' && /[?&]occ=0/.test(location.search))) return null;
   const s4 = s4StateAt(() => clock().year || 1990);
   const occ = makeOccupancy({ plan, seed, mindLOD, agentsIn, extra, staffOf, stateAt: (f, t) => s4(f, t) || stubFallback(f, t) });   // agentsIn: the town's agents inside founded shops and clinics (agents/game.js)
@@ -46,7 +47,10 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     if (!f) return;
     const frame = frameOf(b.userData, { uses: b.userData.occUses || [] });   // plan 21 B4: a kit A floor hands its use points over
     S.hn = b.userData.house?.length || 0;
-    S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed, warm: true });   // he walks in mid-day: the day already under way
+    // a body fits where the game's own solids leave room (the hero's test, solids3d.js bodyFree), read in the world
+    const w3 = new THREE.Vector3(); b.updateMatrixWorld(true);
+    const free = solids ? (x, y, z) => { const S3 = solids(); if (!S3) return true; w3.set(x, y, z); b.localToWorld(w3); return bodyFree(S3, w3.x, w3.z, w3.y); } : null;
+    S.free = free; S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed, warm: true, free });   // he walks in mid-day: the day already under way
     if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }
     S.walkers = makeWalkers({ body, seed, near: low ? 8 : 12 }); b.add(S.walkers.group);
   }
@@ -86,6 +90,8 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     get ms() { return +S.ms.toFixed(3); }, get msMax() { return +S.msMax.toFixed(2); }, resetMs() { S.msMax = 0; },
     counts(t = simMin()) { let staff = 0, visitors = 0, seated = 0; for (const f of occ.facs) { const c = occ.counts(f, t, f.type === 'town hall' ? 570 : 0); staff += c.staff; visitors += c.visitors; seated += c.seated; } return { staff, visitors, seated }; },
     rescan: scan,
+    // how many of the drawn bodies stand where a body does not fit (inside a shelf, a counter, a wall): the clip count
+    clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; for (const a of S.live.agents) if (a.state !== 'out' && !a.ghost) { of++; if (!S.free(a.x, a.y, a.z)) n++; } return { n, of }; },
   };
   return world.occupancy;
 }

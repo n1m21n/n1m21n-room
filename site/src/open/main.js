@@ -3065,5 +3065,5 @@ const world = window.world = {
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },
   get moon() { return moonState; },
 };
-mountOccupancy(world, { plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), staffOf: townStaffAt(TOWN), extra: homePlaces(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
+mountOccupancy(world, { solids: () => S3, plan: SPIRAL?.plan, dz: SPIRAL?.dz, seed: WORLD, mindLOD, agentsIn: townAgentsIn(TOWN), staffOf: townStaffAt(TOWN), extra: homePlaces(TOWN), hero: () => H.pos, clock: () => ({ hour, day, year: TOWN.year }), low: LOW, body: (sd, o) => crowdBase && makePerson(crowdBase, genPerson(sd, o)) });   // S5 people in buildings (world/occupancy.js)
 boot().catch(e => { document.getElementById('curtain').textContent = 'could not start: ' + e.message; console.error(e); });

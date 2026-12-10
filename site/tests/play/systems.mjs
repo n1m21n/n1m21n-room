@@ -234,6 +234,9 @@ run(async () => {
         if (process.argv.includes('--verbose')) console.log('grocer occ', JSON.stringify(occ));
         R.expect(occ.building === 'grocer' && occ.visitors > 0, 'systems', 'shoppers inside the grocer at the evening rush', JSON.stringify(occ));
         R.expect(occ.staff === 0, 'systems', 'no second keeper drawn over the town\'s own', JSON.stringify(occ));
+        const clip = await page.evaluate(() => window.world.occupancy?.clipped?.());
+        if (process.argv.includes('--verbose')) console.log('grocer clip', JSON.stringify(clip));
+        R.expect(clip && clip.n === 0, 'systems', 'no shopper stands inside a shelf, the counter or a wall', JSON.stringify(clip));
         const rs = await page.evaluate(() => window.__roomsense?.tick(0.1));
         R.expect(rs?.room?.kind === 'grocery', 'systems', 'the room is heard as a grocery (its bed and murmur)', JSON.stringify(rs ?? 'no __roomsense'));
         const beds = await page.evaluate(() => fetch('/media/amb/places.json').then(r => r.json()).then(p => p.beds.space_grocery?.[0]?.pool || null));
