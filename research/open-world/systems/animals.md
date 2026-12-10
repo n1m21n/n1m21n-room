@@ -12,7 +12,11 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | animals → municipal | the grocer's hours (world/hours.js) are when scraps come out | built 2026-12-09 |
 | animals → nature | the sun's height drives them into shade at midday; a downpour keeps them under cover | built 2026-12-09 |
 | animals → mind | the same cost law as people's (laws.js cost): hunger against heat and wet | built 2026-12-09 |
-| play → animals | dogs within 60 m drawn standing at the food or lying up | built 2026-12-09 |
+| play → animals | dogs within 60 m drawn as jointed bodies in the world's toon look: lying up, trotting (a diagonal gait), running, head down at the food | built 2026-12-10 (35) |
+| play → animals | E pets a dog (it wags, turns to him), G gives it food from his satchel: the sim's hunger resets for the day (strays.js feed) | built 2026-12-10 (35) |
+| animals → sound | a yelp when knocked, a growl or bark guarding its food, a huff when petted, louder the nearer he is (audio.js dog) | built 2026-12-10 (35) |
+| animals → space | a dog lies up on the walk in front of one of the homes that feed its shop, comes to the shop's walk to eat (lined up, a dog's length apart) and walks between by the streets (reach.js walkPath) | built 2026-12-10 (35) |
+| animals ↔ body | solid to him and to each other; a knocked dog runs off where it can get to (FALLKIT.free), stays if hemmed in | built 2026-12-10 (35) |
 | animals → physics | a dog run into takes the knock for its 18 kg and runs to 8 m clear (strays.js scare, main.js) | built 2026-12-09 |
 | animals → body | the same fright law as a person's, half gone in 30 sim minutes (jolt.js) | built 2026-12-09 |
 | animals → politics | a ward short on its rate does less catching: up to double the dogs (council.js fundedShare) | built 2026-12-09 |
@@ -25,26 +29,27 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 ## Pillars
 | # | pillar | before | after | evidence |
 |---|---|---|---|---|
-| 1 | Dimensions | 0 | 1 | box dog ~0.6 m long, ~0.6 m tall; no breed sheet |
-| 2 | Location | 0 | 2 | at its own grocer, from the plan |
-| 3 | Look | 0 | 1 | coloured boxes, no fur, no animation |
-| 4 | Interaction | 0 | 1 | run into, a dog takes the knock and runs 8 m clear (scare, dogFear); no reaction to him walking near |
-| 5 | Sound | 0 | 0 | no bark |
-| 6 | Society | 0 | 2 | number by people, food by shops |
-| 7 | Seeds | 0 | 2 | pure from plan and sky |
-| 8 | Time/state | 0 | 2 | hour by hour hunger, sun, rain |
-| 9 | Life | 0 | 2 | they choose their own feeding and resting hours |
-| 10 | Systems | 0 | 1 | 16 of 28 two-way links (map, 35); no feeding, bites or shelter |
-| 11 | Collision | 0 | 1 | cars knock them on the contact bands for an 18 kg body; he still walks through them |
-| 12 | Performance | 0 | 2 | only within 60 m, a quarter-hour decision |
-| 13 | Readability | 0 | 1 | standing vs lying reads; no tell for hunger |
-| 14 | Meaning | 0 | 2 | strays show where people and food are |
-| 15 | Edge cases | 0 | 1 | indoors: hidden; no shop: no dogs |
-| 16 | References | 0 | 1 | one population source; no look reference yet |
-| 17 | UI/UX | 0 | 1 | nothing to tap |
+| 1 | Dimensions | 1 | 2 | jointed body ~0.6 m long, 0.4 m at the hip, 18 kg (contact.js); no breed sheet |
+| 2 | Location | 2 | 3 | lies up by a feeding home, eats along its grocer's walk, walks between by the streets; no two in one spot |
+| 3 | Look | 1 | 2 | the world's toon material and ink line, five coats; lying, standing, trot, run; ears and tail move |
+| 4 | Interaction | 1 | 3 | pet (E), feed from the satchel (G, writes the sim's hunger), solid, knock and flee, warns him off its food |
+| 5 | Sound | 0 | 2 | yelp, growl, bark, huff, by distance; no night barking, no dog answering dog |
+| 6 | Society | 2 | 3 | count by people, lie up at the homes whose scraps feed them, fewer scraps from short purses, ward rate |
+| 7 | Seeds | 2 | 2 | pure from plan, sky and his feeding |
+| 8 | Time/state | 2 | 3 | hourly hunger with his feeding remembered, fright that fades, sun and rain, meals spread by each dog's nerve |
+| 9 | Life | 2 | 3 | each dog its own home, nerve, walk and flight; a shop's dogs no longer move as one (76 of 135 at the first dusk meal hour) |
+| 10 | Systems | 1 | 2 | 21 links (map); no bites to the clinic, no household feeding them |
+| 11 | Collision | 1 | 3 | solid to him and to each other, knocked by cars, flight steers round walls |
+| 12 | Performance | 2 | 2 | every frame within 60 m (was four times a second, at 40% speed), shared shapes and ink hulls |
+| 13 | Readability | 1 | 3 | rest, eat (head down), fear (ears back, tail tucked), glad (wag), hunger (tail low) all read |
+| 14 | Meaning | 2 | 2 | strays show where people live and where food is |
+| 15 | Edge cases | 1 | 2 | hemmed in: stays; spot taken: next along; no walk: round the site; rain: shelter; indoors: hidden |
+| 16 | References | 1 | 2 | WHO/WSPA 1990 (one dog to about 20 people); Muybridge 1887 (the trot as a diagonal pair gait) |
+| 17 | UI/UX | 1 | 2 | E and G on the prompt, a line on screen for each |
 
-Before 0. After 1.35 (35: Interaction and Collision 0 → 1). **Not passing.** Next: a real mesh and walk, a body (collision with him and cars, physics),
-a bark (sound), people who feed them (shared), the ward's catch-and-vaccinate on the rate (politics).
+Before 0. After 2.41 (35, 2026-12-10, play gate tests/play/systems.mjs animals, 145 checks). Every pillar at 2 or more; the
+average is short of 2.5. Next: Sound 3 (night barking, a dog answering a dog), Systems 3 (bites to the clinic, a household
+that feeds its gate dog), Edge cases 3.
 
 ## Pattern register (rule 8)
 | scale | pattern to see | held back |

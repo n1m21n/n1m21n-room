@@ -29,8 +29,12 @@ import { BITE, bites } from './clinic.js';
 import { roadNames } from '../../world/streetsigns.js';
 import { lineD } from '../../world/townplan.js';
 import { ties } from '../../social/graph.js';
+import { frontWalk, STAND_ALONG, WALK, KERB } from '../../world/frontage.js';
 
 export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about 15-20 kg
+// along: how far past the gate's stand a dog lies up (m); into: across the walk, as a share of its width; gap: a dog's
+// length, between dogs lined up at the food or lying up (m); tries: how far along a walk it looks for a free spot, in dogs
+const LIE = { along: 2.5, into: [0.3, 0.8], gap: 0.7, tries: 12 }, BOLD = 0.5;
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
 
 export function strays(T) {
@@ -43,20 +47,34 @@ export function strays(T) {
   const spareOf = w => { const s = spare.get(w); return s && s[0] ? s[1] / s[0] : 1; };
   // 35 A (animals -> space): a home's scraps go to the grocer its people walk to, by the streets (reach.js), not the
   // nearest in a straight line; a home with no way there by the streets feeds the nearest one it can see
-  const idx = new Map(sites.map((s, i) => [s, i]));
+  const idx = new Map(sites.map((s, i) => [s, i])), feeders = sites.map(() => []);
   if (sites.length) for (const L of lots) {
     if (!(L.people > 0) || L.era > T.year) continue;
     let b = idx.get(nearestPlace(T, SELL.use, L)?.lot);
     if (b == null) { let bd = Infinity; sites.forEach((s, i) => { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = i; } }); }
-    fed[b] += L.people;
+    fed[b] += L.people; feeders[b].push(L);
   }
   const list = [];
   sites.forEach((s, i) => {
     // whole dogs: the fraction left over is a dog on the lot's own draw, so the town's count stays people / STRAY.people
     const want = fed[i] / STRAY.people * (0.5 + 0.5 * spareOf(s.ward)) * (2 - fundedShare(T, s.ward)), n = Math.floor(want) + (hash(s.x, s.z, T.year) < want % 1 ? 1 : 0);
+    // 35 Animals: a dog lies up on the walk in front of one of the homes that feed its shop (one with more people in it
+    // more often: more scraps, more of a welcome), either side of its gate and clear of it (world/frontage.js), and comes
+    // to the shop only to eat: there they line up along its walk, two deep, a dog's length apart, either side of the way
+    // in. With no walk (no road in front): round the site, as before
+    const F = feeders[i];
     for (let k = 0; k < n; k++) {
-      const a = 2 * Math.PI * hash(s.x, s.z, k, 1), r = 2 + 4 * hash(s.x, s.z, k, 2);   // where it lies up: round the site's front
-      list.push({ id: list.length, site: s, ward: s.ward, x: s.x + r * Math.cos(a), z: s.z + r * Math.sin(a) });
+      let r = hash(s.x, s.z, k, 5) * fed[i], home = F[F.length - 1] || s; for (const L of F) { r -= L.people; if (r <= 0) { home = L; break; } }
+      const side = hash(s.x, s.z, k, 3) < 0.5 ? -1 : 1, into = f => (WALK - KERB) * (LIE.into[0] + (LIE.into[1] - LIE.into[0]) * f);
+      // a spot another dog already lies in is taken: it lies a dog's length further along
+      let w = null; for (let t = 0; t < LIE.tries; t++) {
+        w = frontWalk(W.plan.roads, home, { along: side * (STAND_ALONG + LIE.along * hash(s.x, s.z, k, 2) + LIE.gap * t), into: into(hash(s.x, s.z, k, 4)) });
+        if (!w || !list.some(o => Math.hypot(o.x - w.x, o.z - w.z) < LIE.gap)) break;
+      }
+      const e = frontWalk(W.plan.roads, s, { along: (k & 2 ? 1 : -1) * (STAND_ALONG + LIE.gap * (k >> 2)), into: into(k & 1) });
+      if (w && e) { list.push({ id: list.length, site: s, ward: s.ward, home, x: w.x, z: w.z, ex: e.x, ez: e.z }); continue; }
+      const a = 2 * Math.PI * hash(s.x, s.z, k, 1), rr = 2 + 4 * hash(s.x, s.z, k, 2);
+      list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * Math.cos(a), z: s.z + rr * Math.sin(a) });
     }
   });
   W.strays = { year: T.year, list };
@@ -66,20 +84,30 @@ export function strays(T) {
 // how hot it is out in the open: the sun's height through the day, 0 at sunrise and sunset, 1 at noon
 const sunUp = (doy, h) => { const r = sunrise(doy), s = sunset(doy); return h <= r || h >= s ? 0 : Math.sin(Math.PI * (h - r) / (s - r)); };
 
-export function strayAt(T, dog, doy, hour) {
+// 35 Animals (play -> animals): food he gives a dog is a meal like one at the shop: the hours since cap its hunger
+export function feed(T, dog, at) { (T._dogFed ||= new Map()).set(T.year + ':' + dog.id, at); }
+export const fedAgo = (T, dog, at) => { const f = T._dogFed?.get(T.year + ':' + dog.id); return f == null || at < f ? null : (at - f) / 60; };
+
+export function strayAt(T, dog, doy, hour, ago = null) {
   const wet = rainOn(T.seed, T.year ?? Y0, doy);   // the day's rain (0 dry .. 1 a downpour)
   // a day back and today up to the hour: hunger is the hours since it last ate over a day (capped at fully hungry)
   let since = 0, act = 'rest';
   const year = T.year ?? Y0, open = d => { try { return spansOn(dog.site.use, year, d).spans; } catch { return []; } }, o0 = open((doy + 364) % 365), o1 = open(doy);
+  const kf = ago != null && ago < 24 ? Math.floor(hour - ago) : null;   // the hour he fed it, if in the last day
+  // each dog its own nerve: one braves the sun or the wet for food sooner than another, so a shop's dogs do not all
+  // go to eat in the same hour (BOLD: the spread of how much hunger weighs against being out, round the town's 1)
+  const bold = 1 + BOLD * (2 * hash(dog.id, 7) - 1);
   for (let k = -24; k <= Math.floor(hour); k++) {
+    if (k === kf) since = 0;
     const h = ((k % 24) + 24) % 24, d = k < 0 ? (doy + 364) % 365 : doy, w = k < 0 ? rainOn(T.seed, year, d) : wet;
     const food = (k < 0 ? o0 : o1).some(([a, b]) => h + 0.5 > a && h + 0.5 < b);
     const hunger = Math.min(1, since / 24), out = Math.min(1, sunUp(d, h + 0.5) + w);
     // eat if going hungry costs at least as much as being out now (35: at full hunger in a downpour both are 1, and a
     // dog that would rather starve than get wet never ate on a day of rain; a hungry dog goes out in it)
-    if (food && hunger > 0 && cost(hunger) >= cost(out)) { act = 'eat'; since = 0; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
+    if (food && hunger > 0 && cost(hunger) * bold >= cost(out)) { act = 'eat'; since = 0; } else { act = w > 0 ? 'shelter' : 'rest'; since++; }
   }
-  const s = dog.site, at = act === 'eat' ? { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 } : { x: dog.x, z: dog.z };
+  if (kf != null) since = Math.min(since, Math.floor(hour) - kf);   // fed this hour: not hungry now
+  const s = dog.site, at = act !== 'eat' ? { x: dog.x, z: dog.z } : dog.ex != null ? { x: dog.ex, z: dog.ez } : { x: s.x + (dog.x - s.x) * 0.3, z: s.z + (dog.z - s.z) * 0.3 };
   return { ...at, act, hunger: Math.min(1, since / 24) };
 }
 

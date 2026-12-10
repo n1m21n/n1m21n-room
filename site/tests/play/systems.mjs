@@ -6,6 +6,7 @@
 //   debris    a crash heap stored on the street is drawn there
 //   dogs      the dogs are out round a grocer
 //   bench     the clinic's waiting bench
+//   animals   a grocer's dogs: lying on its walk, solid to him, petted, fed, run off by a knock, guarding their food
 //   node tests/play/systems.mjs [--only=council,debris]   -> build-cache/review/play/systems/*.png + report.json
 import fs from 'node:fs';
 import path from 'node:path';
@@ -118,6 +119,67 @@ run(async () => {
         R.expect(c.at == null || c.at > c.L - 0.6, 'systems', k + ' clear from the road', c.at == null ? 'nothing in the way' : `hit ${c.at.toFixed(2)} m of ${c.L.toFixed(2)}: ${c.ch.join(' < ')}`);
       }
       if (process.argv.includes('--verbose')) { console.log(k, JSON.stringify(o), 'bearing', best, 'edge', be); await shot(k + '-top', { eye: [o.x + 0.01, (await floor(o.x, o.z)) + 6, o.z], aim: [o.x, await floor(o.x, o.z), o.z] }); }
+    }
+  }
+  // --- animals: a grocer's dogs, played with (35 Animals lift)
+  if (want('animals')) {
+    const dogs = () => page.evaluate(() => window.world.dogs());
+    // the grocer that feeds the most dogs (agents/strays.js), on a dry day (on a wet one they are all curled up out of the rain)
+    await page.evaluate(() => window.world.step(5, 1 / 30, false));
+    const f = await page.evaluate(() => { const W = window.world, n = new Map(); for (const d of W.sim._plan.strays.list) n.set(d.site, (n.get(d.site) || 0) + 1);
+      const s = [...n].sort((a, b) => b[1] - a[1])[0][0]; return { x: s.x, z: s.z + W.town.dz }; });
+    await go(f.x + 6, f.z); await page.evaluate(() => window.world.step(90, 1 / 30, false));
+    for (let k = 0; k < 52 && (await dogs()).some(d => d.act === 'shelter'); k++) await page.evaluate(() => { window.world.setDay(window.world.day + 7); window.world.step(2, 1 / 30, false); });
+    let D = await dogs(); const near = D;
+    R.expect(near.length > 0, 'systems', 'dogs drawn round the grocer', `${near.length}`);
+    let close = 0; for (let i = 0; i < D.length; i++) for (let j = i + 1; j < D.length; j++) if (Math.hypot(D[i].x - D[j].x, D[i].z - D[j].z) < 0.4) close++;
+    R.expect(close === 0, 'systems', 'no dog stands inside another', `${close} pairs`);
+    const lyers = near.filter(d => d.act !== 'eat' && d.there);
+    for (const d of lyers) { const e = await edgeOf(d.x, d.z); R.expect(e >= KERB - 0.05 && e <= WALK + 0.05, 'systems', `dog ${d.id} lies on the walk`, `${e.toFixed(2)} m past the road edge`); }
+    R.expect(lyers.every(d => d.lying), 'systems', 'resting dogs lie down', JSON.stringify(lyers.map(d => [d.id, d.act, d.lying])));
+    const d0 = lyers[0] || near[0];
+    if (d0) {
+      // from the road, low, close: the body reads as a dog
+      let best = 0, be = Infinity; for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4, e = await edgeOf(d0.x + Math.sin(a) * 2, d0.z + Math.cos(a) * 2); if (e < be) { be = e; best = a; } }
+      const side = best + Math.PI / 2;
+      await page.evaluate(([x, z]) => window.world.teleport(x, z, 0), [d0.x - Math.sin(best) * 2.5, d0.z - Math.cos(best) * 2.5]); await settle(page);
+      await shot('dog-lying', await camAt(d0.x, d0.z, best + 0.5, 1.8, 1.0, 0.25));
+      // solid: put him on top of it and he is pushed off to its edge
+      const col = await page.evaluate(([x, z, id]) => { const W = window.world; W.teleport(x + 0.15, z, 0); W.step(10, 1 / 30, false); const p = W.H.pos, d = W.dogs().find(g => g.id === id) || { x, z }; return Math.hypot(p.x - d.x, p.z - d.z); }, [d0.x, d0.z, d0.id]);
+            R.expect(col > 0.45, 'systems', 'a dog is solid to him', `he ends ${col.toFixed(2)} m from its middle`);
+      // pet it: E beside it; it wags
+      await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 0.9, z + Math.cos(a) * 0.9, 0); }, [d0.x, d0.z, best]);
+      await page.evaluate(() => window.world.step(5, 1 / 30, false));
+      const pet = await page.evaluate(() => { const W = window.world, n = W.nearDog(), ok = W.petDog(); W.step(10, 1 / 30, false); return { n, ok, d: W.dogs().find(d => d.id === n) }; });
+      R.expect(pet.ok && Math.abs(pet.d?.wag ?? 0) > 0.05, 'systems', 'pet a dog: it wags', JSON.stringify(pet));
+      await shot('dog-pet', await camAt(d0.x, d0.z, best + 0.9, 2.2, 1.4, 0.3));
+      // feed it: G with a sandwich in the satchel; it stands and eats there, and its hunger goes
+      const fed = await page.evaluate(() => { const W = window.world; W.satchel.add('sandwich', 1); const before = W.satchel.have('sandwich'), n = W.nearDog(), ok = W.feedDog(); W.step(15, 1 / 30, false); return { ok, before, after: W.satchel.have('sandwich'), d: W.dogs().find(d => d.id === n) }; });
+      R.expect(fed.ok && fed.after === fed.before - 1 && fed.d?.gift && fed.d.hunger === 0 && !fed.d.lying, 'systems', 'feed a dog: it eats and is not hungry', JSON.stringify(fed));
+      await shot('dog-fed', await camAt(d0.x, d0.z, best + 0.9, 2.2, 1.4, 0.3));
+      await page.evaluate(() => window.world.step(240, 1 / 30, false));   // the gift eaten
+      // run into it: it yelps, runs clear, tail tucked
+      // he runs straight at it from 2 m (W held, the camera turned so ahead is the dog)
+      await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 2, z + Math.cos(a) * 2, 0); W.cam.yaw = Math.atan2(Math.sin(a), Math.cos(a)); W.dogSaid = null; }, [d0.x, d0.z, best]);
+      await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); for (let k = 0; k < 6; k++) await page.evaluate(() => window.world.step(5, 1 / 30, false)); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+      await page.evaluate(() => window.world.step(20, 1 / 30, false));
+      const fl = await page.evaluate(id => { const W = window.world; return { said: W.dogSaid, d: W.dogs().find(d => d.id === id) }; }, d0.id);
+      R.expect(fl.said?.kind === 'yelp' && fl.d?.fled && fl.d.tail < -3, 'systems', 'a dog run into yelps and runs off, tail tucked', JSON.stringify(fl));
+      await shot('dog-flee', await camAt(fl.d.x, fl.d.z, best, 3.5, 1.6, 0.3));
+    }
+    // at its food at dusk it warns him off
+    // they come in from the homes by the streets: wait (up to two game minutes) for one to reach its place at the food
+    // dusk's meal: the first hour from late afternoon its dogs go to eat (the hour moves with the season's sunset)
+    const dusk = await page.evaluate(([x, z]) => { const W = window.world; W.teleport(x + 6, z, 0); for (let h = 17; h <= 22; h++) { W.setHour(h + 0.2); W.step(1, 1 / 30, false); if (W.dogs().some(d => d.act === 'eat')) return h + 0.2; } return null; }, [f.x, f.z]);
+    await page.evaluate(h => { window.world.setHour(h ?? 19.2); window.world.step(60, 1 / 30, false); }, dusk);
+    const split = await page.evaluate(() => { const D = window.world.dogs(); return [D.filter(d => d.act === 'eat').length, D.length]; });
+    R.expect(split[0] > 0 && split[0] < split[1], 'systems', `a shop's dogs do not all eat in the same hour (${split[0]} of ${split[1]} eating at ${dusk}h)`);
+    let eater = null; const trail = []; for (let k = 0; k < 12 && !eater; k++) { await page.evaluate(() => window.world.step(300, 1 / 30, false)); D = await dogs(); eater = D.find(d => d.act === 'eat' && d.there); trail.push([+(await page.evaluate(() => window.world.hour ?? null))?.toFixed?.(2), D.length, D.filter(d => d.act === 'eat').length, D.filter(d => d.path).length]); }
+    R.expect(!!eater, 'systems', 'dogs out at the food at dusk', `${dusk}h ${JSON.stringify(trail)}`);
+    if (eater) {
+      const g = await page.evaluate(([x, z]) => { const W = window.world; W.step(200, 1 / 30, false); { const e = W.dogs().find(d => d.act === 'eat' && d.there); if (e) { x = e.x; z = e.z; } } W.teleport(x + 1.2, z, 0); W.dogSaid = null; W.step(10, 1 / 30, false); return W.dogSaid || { none: true, p: [W.H.pos.x - x, W.H.pos.z - z], d: W.dogs().filter(d => d.act === 'eat').map(d => [d.id, +Math.hypot(d.x - W.H.pos.x, d.z - W.H.pos.z).toFixed(2), d.gift, d.fled]).sort((a, b) => a[1] - b[1]).slice(0, 3) }; }, [eater.x, eater.z]);
+      R.expect(g && (g.kind === 'growl' || g.kind === 'bark'), 'systems', 'a dog at its food growls at him', JSON.stringify(g));
+      await shot('dog-eat', await camAt(eater.x, eater.z, Math.PI / 3, 2.4, 1.4, 0.3));
     }
   }
   fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));

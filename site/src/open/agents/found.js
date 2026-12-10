@@ -163,7 +163,7 @@ export function shopDay(T, L, day) {
   if (k && sickOn(T, k.id, day)) out.push(`${k.name?.split(' ')[0] || 'The keeper'} is down sick; I am minding the counter.`);
   if (rainOn(T.seed, T.year, ((day % YEAR) + YEAR) % YEAR) >= SHOP_DAY.rain) out.push('Quiet today, the rain keeps people in.');
   const st = streetAt(T, L), kn = knocksOn(T, day - 1); if (st && kn?.crash && kn.streets.includes(st)) out.push(`There was a crash out on ${st} yesterday.`);
-  let dogs = 0; for (const g of strays(T)) if (Math.hypot(g.x - L.x, g.z - L.z) < SHOP_DAY.near) dogs++;
+  let dogs = 0; for (const g of strays(T)) if (g.site === L || Math.hypot(g.x - L.x, g.z - L.z) < SHOP_DAY.near) dogs++;   // 35 Animals: its own dogs come to its door to eat
   if (dogs >= SHOP_DAY.dogs) out.push(`Mind the ${dogs} dogs by the door, they wait for scraps.`);
   if (k) { if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) }; let n = 0; for (const [j, w] of T._ties.G.get(k.id) || []) if (w >= 0.6 && T.people[j]?.hh !== k.hh && isHere(T.people[j])) n++; if (n) out.push(`${n} regular${n > 1 ? 's' : ''} buy on the slate here.`); }
   return out.length ? out.join(' ') : null;
