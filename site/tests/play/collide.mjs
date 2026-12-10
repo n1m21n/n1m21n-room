@@ -72,7 +72,7 @@ run(async () => {
     await page.evaluate(() => window.world.setHour(11));
     const ins = await page.evaluate(() => { const W = window.world, dz = W.town.dz, P = W.town.plan, L = [];
       for (const n of ['post office', 'municipal council', 'health centre', 'police station']) { const q = P.facilities.find(f => f.name === n); if (q) L.push({ name: n, x: q.x, z: q.z + dz, pre: 'fac:' }); }
-      const g = P.lots.find(L => L.founded && L.use === 'grocer'); if (g) L.push({ name: 'grocer', x: g.x, z: g.z + dz, pre: `lot:${Math.round(g.x)},${Math.round(g.z + dz)}` });
+      const g = P.lots.find(L => L.founded && L.use === 'grocer' && L.w > 5.5 && L.d > 8); if (g) L.push({ name: 'grocer', x: g.x, z: g.z + dz, pre: `lot:${Math.round(g.x)},${Math.round(g.z + dz)}` });
       return L; });
     for (const c of ins) {
       await page.evaluate((x, z) => window.world.teleport(x, z, 0), c.x, c.z); await settle(page);
