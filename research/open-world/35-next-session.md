@@ -15,8 +15,8 @@ buildings **18/272** enterable. Nothing pushed, nothing deployed.
 - Build over test: `node --check` plus one gate per batch.
 - **Batch the wrap-up** (owner, 2026-12-09): build a big chunk first, then once: rebuild map (`node build.mjs` in
   complexity-map), `node research/open-world/sweep.mjs`, commit with `git -c user.name=n1m21n commit` and no
-  Claude/Co-Authored-By lines, republish the map artifact (slug 78e31647-b431-46b5-a55f-7fe84c53794b on this account since 2026-12-10; the old
-  e918305e-... is not reachable here; `list_files` first), headless PNG of `#matrix`, send it.
+  Claude/Co-Authored-By lines, republish the map artifact (titled "Town Complexity Map"; the slug depends on the account: 78e31647-... on one,
+  e918305e-17f6-4104-a9db-7f7455b7677f on the other, republished 2026-12-10 eleventh pass; find it with list_artifacts query "map", `list_files` first), headless PNG of `#matrix`, send it.
 - Technology and Culture systems wait for the owner's yes.
 
 ## 1 · Stream A: fill the gaps (95 missing links)
