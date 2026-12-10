@@ -453,3 +453,31 @@ Commits f91f9ab, c50a45d.
   n1m21n-room/site/node_modules, which has the same devDependencies.
 - Open: Edge cases 3, Look 3 (fur, a breed sheet), dogs sheltering under eaves.
 - Next: the next lowest system on the matrix, using the same loop (fix, play gate, shots, card).
+
+## Next: Markets (surveyed 2026-12-10, no card yet, nothing built)
+
+Same loop as Animals: write `systems/markets.md`, score the 17 pillars honestly, lift them with real builds, and prove each
+lift in `site/tests/play/systems.mjs` with a new `markets` section and its shots.
+- **What exists:**
+  - Sim: the agents found grocers (found.js sellYear: margin against rent, nearest-seller buyers). shopDay greets
+    you with the day's news (sick keeper, rain, crash, dogs, credit to friends).
+  - Days: people's days carry a 'buying' trip to the grocer they know (day.js); on a shut day they walk on to the
+    next one.
+  - Play: you buy by weight at a founded grocer's counter. The till is useworld.js / till.js FEES.grocer, the stock
+    comes off the morning's shelf (together.js shelfOn, main.js stockOf/BOUGHT), and counters have queues (queue.js).
+    The old city shops (main.js setupShop, shopfit.js GOODS) are a second, hand-priced shop system.
+- **Faults found (first principles):**
+  1. Grocer prices are about 10x too cheap for the town's own money. A week's food for one costs 6 tha at the till,
+     but the town's food budget is FOOD/52 = 64 tha (kit.js FOOD 3331 a head a year; 1 tha = Rs 10). Derive the
+     prices from FOOD and energy content, with the grocery margin (kit.js BUSINESSES.grocery.margin 0.2); allow rows
+     for any shape numbers.
+  2. Two shop systems: shopfit GOODS are hand-set base prices ±15% (hardcode backlog: satchel.js#PRICE "prices from
+     the econ market"). Decide whether the old city shops read the same price law.
+  3. To check in play: whether a founded grocer is a walk-in (interiors site), and whether the 'buying' townspeople
+     show up inside or in its queue. The probe was started, not run. It needs `world.step(5)` first, because
+     `strays.list` is lazy.
+- **Likely low pillars:** Sound (only the door and till fx), Life (only the keeper is inside), References (no
+  sourced prices).
+- **After Markets:** the other uncarded systems (nature, body, mind, shared, society, municipal, space, buildings,
+  play). Technology and Culture still wait for the owner's yes. Animals' own open items: Look 3 (the "eat" shot
+  shows a dog with its head up), Edge cases 3, dogs sheltering under eaves.
