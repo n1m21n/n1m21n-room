@@ -30,6 +30,8 @@ export const shared = {
   // Block D sun shadow (makeSunShadow): depth from the sun over the near ring; 0 = off (the room)
   uShadow: { value: null }, uShadowM: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowP: { value: new THREE.Vector4(1 / 2048, 40, 0, 0) },
   uBounce: { value: new THREE.Color(0, 0, 0) },
+  // indoors the sun never reaches a face, so the room he is in gets its own fill (open/main.js): the box x0, z0, x1, z1 and how strong
+  uInBox: { value: new THREE.Vector4() }, uInFill: { value: 0 },
   // Block N: the nearest night lights (open/lights.js picks them each frame). uLP xyz = position, w = reach (0 = off);
   // uLC rgb = colour times strength, w = cone (cos of the pool's edge below a street head; 0 = all round). uNL = how many
   uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
@@ -243,6 +245,7 @@ export const toonFrag = /* glsl */`
   uniform float uDbg;
   uniform highp sampler3D uPrA; uniform highp sampler3D uPrB; uniform vec4 uPrP; uniform vec4 uPrC; uniform vec2 uPrY; uniform vec4 uPrRef; uniform vec3 uPrRefT;
   uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
+  uniform vec4 uInBox; uniform float uInFill;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
   uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
   // Block N lamps: inverse-square from a 2 m core, windowed to zero at the reach; a street head only lights the cone
@@ -444,8 +447,12 @@ export const toonFrag = /* glsl */`
     shade = mix(shade, mix(shade * 0.8 + uSkyCol * base * 0.55, base * mix(vec3(0.6), uSkyCol, 0.45), uShadowOn), uHemi * clamp(n.y * 0.5 + 0.5, 0.0, 1.0));
     vec3 pg = probeGain(vW, n);                                    // plan 13: bounce and enclosure, mostly in the shade
     shade *= pg;
+    // the room's own light: its true colours, a touch brighter on what faces up, a little shaping from the key side
+    float inF = uInFill * step(uInBox.x, vW.x) * step(vW.x, uInBox.z) * step(uInBox.y, vW.z) * step(vW.z, uInBox.w);
+    shade = mix(shade, base * (0.9 + 0.1 * n.y + 0.07 * key), inF);
+    shade = mix(shade, vec3(0.8, 0.78, 0.72) * (0.55 + 0.45 * base), inF * smoothstep(0.85, 0.98, -n.y));   // a ceiling is limewashed
     vec3 c = mix(shade, base * uSunCol * mix(vec3(1.0), pg, 0.3), lit);
-    c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0);                                                   // undersides darker (no sky)
+    c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0) * (1.0 - inF);                                                   // undersides darker (no sky)
     c += uBounce * base * clamp(0.35 - n.y * 0.45, 0.0, 1.0) * (1.0 - lit);
     c *= ct;                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
     if (uReal > 0.0) {
@@ -474,7 +481,7 @@ export const toonFrag = /* glsl */`
     // plan 23 A2: night was day through blue glass. Open-world nights (GTA V, Watch Dogs) are a low, cool, greyed moonlit
     // base under warm pools: so the base drops further and loses colour, and the lamps (below, untinted) carry the frame
     { float lum = dot(c, vec3(0.3, 0.5, 0.2)); vec3 nc = mix(c, vec3(lum), 0.45) * vec3(0.26, 0.29, 0.48) + vec3(0.012, 0.012, 0.03);
-      c = mix(c, nc, uNight); }
+      c = mix(c, nc, uNight * (1.0 - inF)); }
     if (uNL > 0) c += base * lamps(vW, nb);                                   // Block N: lamp light is not tinted by the night
     c = air(c, vW);
     if (uDbg > 0.5) c = uDbg < 1.5 ? albedo : uDbg < 2.5 ? vec3(lit) : uDbg < 3.5 ? n * 0.5 + 0.5 : uDbg > 4.5 ? pg * 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0);

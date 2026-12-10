@@ -1427,6 +1427,13 @@ function driveStep(dt) {
 
 // ------------------------------------------------------------------------------------------------ inside
 const EDGE = 0.17;
+// indoor fill: daylight through the windows by day, lamps and tubes after dark (night runs 0..0.72)
+const FILL_DAY = 0.8, FILL_NIGHT = 0.62;
+function roomLight(night) {
+  const r = inside ? inside.rect : world.interiors?.here();
+  shared.uInFill.value = r ? THREE.MathUtils.lerp(FILL_DAY, FILL_NIGHT, night / 0.72) : 0;
+  if (r) shared.uInBox.value.set(r[0] - EDGE, r[1] - EDGE, r[2] + EDGE, r[3] + EDGE);
+}
 function enter(d, f) {
   const { c, lot } = d, b = lot.b;
   if (f > b.floors - 1) f = 0;
@@ -2911,7 +2918,7 @@ function frame() {
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
   mk('sky');
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
-  shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside);
+  shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside); roomLight(night);
   mk('wet');
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }
@@ -2982,7 +2989,7 @@ function frame() {
   world.preRender?.();
   showInsides();
   // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
-  const expWant = (inside ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
+  const expWant = (inside || shared.uInFill.value ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
   exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;
   if (drawFrame) {                                     // Block N: the nearest night lights for this frame
     lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);

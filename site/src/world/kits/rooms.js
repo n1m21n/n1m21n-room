@@ -65,6 +65,10 @@ function dressPublic(p, r, ch, kit) {
   dress(p, r, pick);
 }
 
+// a public building's corridor (the room has a walker's body): one thing every few metres of wall, what people wait
+// beside and read on the way
+export const CORRIDOR = { every: 2.2, things: ['bench_steel', 'notice_board', 'wall_plaque', 'painting', 'water_cooler', 'chart', 'wall_clock', 'notice_board', 'bench_steel', 'plant'] };
+
 export const ROOMS = {
   bedroom: {
     size: { W: [3.0, 4.6], D: [3.0, 4.2] }, floors: ['planks', 'carpet', 'terrazzo', 'planks', 'lino'], walls: ['plaster', 'plaster', 'stripe', 'pattern'],
@@ -180,6 +184,8 @@ export const ROOMS = {
       if (r.chance(0.4)) p.placeOnWall(r, req('bookshelf', r.child('bk'), { d: 0.28, bd: 0.28 }), r.shuffle(WALLS));
       fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'painting', 'painting', 'wall_shelf', 'rug']).slice(0, r.int(2, 4)));
+      if (p.room.body) { const n = Math.round(Math.max(p.room.W, p.room.D) / CORRIDOR.every), d = r.child('corridor'), L = d.shuffle(CORRIDOR.things);
+        dress(p, d, Array.from({ length: n }, (_, i) => L[i % L.length])); }
       return true;
     },
   },

@@ -145,7 +145,16 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     if (ms > 0.05) { stats.sliceMs.push(+ms.toFixed(2)); if (stats.sliceMs.length > 600) stats.sliceMs.shift(); }
     return live;
   }
-  return { tick, stats, sites, get job() { return job && { id: job.site.id, floor: job.k }; },
+  // the walk-in he stands in, as a flat world rectangle x0, z0, x1, z1 (null: he is out): the picture lights that room
+  function here() {
+    for (const s of sites) if (s.d === 0 && s.floor != null && s.live.size) {
+      const [x0, , z0, x1, , z1] = s.box, c = [[x0, z0], [x1, z0], [x0, z1], [x1, z1]].map(([x, z]) => _v.set(x, 0, z).applyMatrix4(s.anchor.matrixWorld).clone());
+      const xs = c.map(p => p.x), zs = c.map(p => p.z);
+      return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+    }
+    return null;
+  }
+  return { tick, stats, sites, here, get job() { return job && { id: job.site.id, floor: job.k }; },
     live: () => [...sites].filter(s => s.live.size).map(s => ({ id: s.id, floors: [...s.live.keys()], d: +s.d.toFixed(1) })) };
 }
 
