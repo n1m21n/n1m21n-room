@@ -55,7 +55,9 @@ Each crowd avoided only its own kind, in its own frame:
   fail; play-collide 12 checks 0 fail 1 warn (a pedestrian pair on 2 of 3420 frames).
 - Market stalls: 52 of 52 probed are solid.
 - Two of one household on the same errand walk side by side (pedestrians.js PAIR), the start of the Bonds lift for
-  Society. Not yet re-measured, so the score stays 1.
+  Society.
+- A word in passing: the greeting no longer needs a touch (the sidestep keeps people from touching). Census r3:
+  0 overlapping pairs, 0 in a solid, 26 meetings, 1 greeting.
 
 ## Channels
 | with | channel | state |
@@ -76,7 +78,7 @@ Each crowd avoided only its own kind, in its own frame:
 | 3 | Look | 0 | 2 | a brush is a glance and a sway, a bump a stagger, a hit a fall (the street's own bump); inside, a line keeps its spacing (inside-post-office.png) |
 | 4 | Interaction | 2 | 2 | him: personContact, carPeople, dog keep; inside, people step round him (r2: he is a fixed body in the indoor pass) |
 | 5 | Sound | 0 | 2 | every contact heard: 224 of 224 (overlap run r2), band and material through audio.fx bump |
-| 6 | Society | 0 | 1 | street walkers are now residents (66 of 66 brushes between named townspeople); a brush with someone known is a word (greet), but 0 of 66 knew each other: ties are kin, roof and work only. Lifts with Bonds (friends, couples walking together) |
+| 6 | Society | 0 | 2 | two who know each other and pass within 2.2 m stop for a word (26 meetings in the r3 census, 1 between two who know each other); a household out on one errand walks side by side (1 pair among 18 walkers at 18:00, 0.87 m apart) |
 | 7 | Seeds | 2 | 2 | pure pass, no dice |
 | 8 | Time/state | 1 | 2 | pairs in touch kept frame to frame: a meeting plays once, not every frame |
 | 9 | Life | 1 | 2 | dogs part from people and walls; a dog yelps or huffs when knocked |
@@ -88,4 +90,4 @@ Each crowd avoided only its own kind, in its own frame:
 | 15 | Edge cases | 1 | 2 | a part into a shelf is undone; anyone left in a solid steps out to the nearest free spot; ghosts only after 2 sim-min stuck |
 | 16 | References | 1 | 2 | Helbing and Molnár social force (1995) for the steer, position-based parting by mass share (Müller et al. 2007); no outside numbers |
 | 17 | UI/UX | 2 | 2 | nothing to read |
-| | average | 1.18 | 2.00 | fails the pass only on Society (1): waits on Bonds |
+| | average | 1.18 | 2.06 | every pillar is 2 or more; the card does NOT pass yet: the average must reach 2.5 |

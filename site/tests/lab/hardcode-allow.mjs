@@ -189,6 +189,7 @@ export const ALLOW = {
   'world/roomface.js#RF': S('the outside read off the rooms: a platform shade at a bus roof\'s height and a lying body\'s depth with posts a span apart, a work canopy a cart deep, a verandah two passing bodies wide, a shutter a lorry high, a clerestory a window strip tall, a flue clear of a body on the roof, a tank a toilet block\'s day of water'),
   'world/pedestrians.js#PAIR': S('two of one household walking together: side by side, centre to centre two bodies\' half widths (the street body, townlife.js r 0.25) and a hand\'s gap'),
   'open/contact.js#MEET': T('a greeting when two who know each other brush: 12 s for the closest tie (weight 1), a nod (a quarter of that) for the faintest; the hold scales with the tie, social/graph.js TIE'),
+  'open/main.js#NOD': P('speaking distance: two passing closer than this can stop for a word without raising their voices (the far edge of a talk held on foot)'),
   'world/bodyspace.js#PART': T('collision pass: a 2 m grid cell (more than two bodies across), two rounds so a push passed on settles, 1 cm slop so resting contact does not jitter'),
   'social/day.js#postOpen': T('a post holder works a day the building is open at any of 9, 11 or 15: three samples of a working day, not a rule'),
   'social/trades.js#POSTS': S('every building post mapped to the life trade whose work it is'),

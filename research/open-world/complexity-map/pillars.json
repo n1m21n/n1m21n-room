@@ -353,7 +353,7 @@
    2,
    2,
    2,
-   1,
+   2,
    2,
    2,
    2,
@@ -366,10 +366,54 @@
    2,
    2
   ],
-  "notes": "r2 2026-12-11: one body space for walkers, dogs, cars and him; parting by mass share, out of walls, contact heard; inside, him a body and a step-out from solids; town-road walkers are townspeople. Street pairs 8 to 0, inside 0 overlap, 0 in solids. Average 2.00: NOT passing, Society 1 waits on Bonds (households and couples together)."
+  "notes": "r3 2026-12-11: real-play gates with cars; walkers and dogs round parked cars; those who know each other stop for a word in passing; households walk together. Census 0 overlap, 0 in solids. Average 2.06: NOT passing, the average must reach 2.5."
  },
- "bonds": {"card": "research/open-world/systems/bonds.md", "scores": [2, 2, 1, 2, 0, 2, 2, 2, 2, 2, 1, 2, 2, 2, 2, 1, 1], "notes": "r2 2026-12-11: dates at venues, both there (node, 492 of 492 in a week), a person says who they are out with. Average 1.65, not passing. Lift: Look and Collision need a played couple, Sound, UI, References."},
- "work": {"card": "research/open-world/systems/work.md", "scores": [2, 2, 2, 2, 2, 3, 2, 2, 2, 2, 2, 2, 2, 2, 2, 1, 2], "notes": "r2 2026-12-11: uniform per post (seen in play), shift bell at school and works (played 7:30 in, 13:00 out), jobs board at the notices (played), a worker says their post. Average 2.00, not passing. Lift: References, trades chosen against the town's posts, commute on the street."},
+ "bonds": {
+  "card": "research/open-world/systems/bonds.md",
+  "scores": [
+   2,
+   2,
+   1,
+   2,
+   0,
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   2,
+   2,
+   2,
+   2,
+   1,
+   1
+  ],
+  "notes": "r2 2026-12-11: dates at venues, both there (node, 492 of 492 in a week), a person says who they are out with. Average 1.65, not passing. Lift: Look and Collision need a played couple, Sound, UI, References."
+ },
+ "work": {
+  "card": "research/open-world/systems/work.md",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   3,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   2
+  ],
+  "notes": "r2 2026-12-11: uniform per post (seen in play), shift bell at school and works (played 7:30 in, 13:00 out), jobs board at the notices (played), a worker says their post. Average 2.00, not passing. Lift: References, trades chosen against the town's posts, commute on the street."
+ },
  "entertainment": {
   "card": "research/open-world/systems/entertainment.md",
   "scores": [

@@ -2575,9 +2575,28 @@ function bodiesNear(x, z, r) {
 }
 // a body inside a solid (a wall, a stall, a parked scooter): the sideways push out, between a step over the ground and its head
 const solidOut = (b, o) => { const feet = b.y ?? groundAt(WORLD, b.x, b.z); return !!S3.pushFlat(b.x, b.z, feet + STEP_UP, feet + (b.kind === 'dog' ? DOG_BODY.hip + 0.15 : HEAD_Y), b.r * 0.8, o); };
+// two who know each other and pass within speaking distance stop for a word (Society): once a meeting, the longer the
+// closer the tie (contact.js meetSecs). They need not touch: the sidestep below keeps most people from ever brushing
+const NOD = { reach: 2.2 }, NODDED = new Set();
+const knows = (pa, pb) => Math.max(tieOf(TOWN, pa, pb), mindLOD.tieWith(pa % mindLOD.count, pb % mindLOD.count));
+function nodPassing(B) {
+  const S = B.filter(b => b.sys === 'street' && !b.fixed && b.ref.n.pid != null), near = new Set();
+  for (let i = 0; i < S.length; i++) for (let j = i + 1; j < S.length; j++) {
+    const a = S[i], b = S[j];
+    if (Math.hypot(a.x - b.x, a.z - b.z) > NOD.reach || a.ref.n.mate === b.ref.n.seed) continue;   // out together already: no greeting
+    PART_STATS.passes = (PART_STATS.passes || 0) + 1;
+    const k = a.uid < b.uid ? a.uid + b.uid : b.uid + a.uid; near.add(k);
+    if (NODDED.has(k)) continue;
+    NODDED.add(k); PART_STATS.met = (PART_STATS.met || 0) + 1;
+    const w = knows(a.ref.n.pid, b.ref.n.pid);
+    if (w > 0 && townLife.greet(a.ref, b.x, b.z, meetSecs(w)) && townLife.greet(b.ref, a.x, a.z, meetSecs(w))) PART_STATS.nod = (PART_STATS.nod || 0) + 1;
+  }
+  for (const k of NODDED) if (!near.has(k)) NODDED.delete(k);
+}
 function holdApart(dt) {
   if (inside) return;
   const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight);   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
+  nodPassing(B);
   // first they see each other coming (bodyspace.js avoid): a sidestep begun early, across streets and round cars and
   // dogs and him; two on one street are pedestrians.js's own (it steers those)
   for (const [b, m] of avoid(B, dt, (a, o) => a.sys === 'street' && o.sys === 'street' && a.ref.T === o.ref.T)) {
@@ -2594,7 +2613,7 @@ function holdApart(dt) {
     if (a.sys === 'hero' || b.sys === 'hero') continue;                    // him: his own contact code (personContact, carPeople) and its sounds
     // two who know each other: a word, not a stagger (contact.js tieOf: the town's ties); strangers feel the knock
     const pa = a.ref?.n?.pid, pb = b.ref?.n?.pid;   // and a face met in the town's day (lod.js tieWith): known by meeting, not only by kin or roof
-    const w = a.sys === 'street' && b.sys === 'street' && pa != null && pb != null ? Math.max(tieOf(TOWN, pa, pb), mindLOD.tieWith(pa % mindLOD.count, pb % mindLOD.count)) : 0;
+    const w = a.sys === 'street' && b.sys === 'street' && pa != null && pb != null ? knows(pa, pb) : 0;
     if (a.sys === 'street' && b.sys === 'street') { PART_STATS.ss = (PART_STATS.ss || 0) + 1; if (pa != null && pb != null) PART_STATS.named = (PART_STATS.named || 0) + 1; if (w > 0) { PART_STATS.known = (PART_STATS.known || 0) + 1; if (band !== 'brush') PART_STATS.knownHard = (PART_STATS.knownHard || 0) + 1; } }
     if (w > 0 && band === 'brush' && townLife.greet(a.ref, b.x, b.z, meetSecs(w)) && townLife.greet(b.ref, a.x, a.z, meetSecs(w))) { PART_STATS.greet++; continue; }
     for (const [me, o, sg] of [[a, b, -1], [b, a, 1]]) {
