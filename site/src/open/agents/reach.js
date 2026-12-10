@@ -27,7 +27,7 @@ import { fundedShare } from './council.js';
 import { keptOn, hasKept } from './upkeep.js';
 import { swing } from '../../settings.js';
 
-export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses: new Map(), fields: new Map(), sig: -1 }; T._markets = null; }
+export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses: new Map(), fields: new Map(), sig: -1 }; T._markets = null; T._rest = null; }   // a year worked out off the plan is not this town's
 export const isPlan = T => !!T._plan;
 // the places of one use standing now (the agents' shops, their meeting grounds), on the walk graph, with the walk from
 // every street node to the nearest of them (rebuilt when the agents found or close one)

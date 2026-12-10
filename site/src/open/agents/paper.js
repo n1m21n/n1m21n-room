@@ -18,6 +18,7 @@ import { MIDI_PIECES } from '../../sim/data/midi.gen.js';
 import { knocksOn } from '../contact.js';
 import { greenest, binsDown } from './green.js';
 import { placesNow } from './reach.js';
+import { frontWalk, STAND_ALONG } from '../../world/frontage.js';
 
 // step 16: the morning paper, brought to the door from the post office before the day starts. It prints which shops
 // open today, so a reader whose shop is shut does not walk there. Nobody is told to take it: a person keeps a running
@@ -149,9 +150,9 @@ export function readPaper(T, boughtDay, today) {
 // street. Plan frame: { key, x, z, ry }
 export function standsOf(T) {
   const W = T._plan; if (!W) return [];
-  return placesNow(T, 'post office').filter(q => !q.lot || q.lot.era == null || q.lot.era <= T.year).map(q => {
-    const f = q.fac || q.lot, a = f.a || 0, out = (f.d || 8) / 2 + 1, nx = -Math.sin(a), nz = Math.cos(a), g = W.graph?.nodes[q.node];
-    const s = !g || Math.hypot(q.x + nx * out - g.x, q.z + nz * out - g.z) <= Math.hypot(q.x - nx * out - g.x, q.z - nz * out - g.z) ? 1 : -1;
-    return { key: `paper:${Math.round(q.x)},${Math.round(q.z)}`, x: q.x + nx * out * s, z: q.z + nz * out * s, ry: Math.atan2(nx * s, nz * s) };
-  });
+  if (W.paperStands?.year === T.year && W.paperStands.sig === W.sig) return W.paperStands.list;                // the stands move only when a year's places do
+  return (W.paperStands = { year: T.year, list: placesNow(T, 'post office').filter(q => !q.lot || q.lot.era == null || q.lot.era <= T.year).map(q => {
+    const f = q.fac || q.lot, w = frontWalk(W.plan.roads, { x: q.x, z: q.z, a: f.a, d: f.d }, { along: STAND_ALONG }); if (!w) return null;
+    return { key: `paper:${Math.round(q.x)},${Math.round(q.z)}`, x: w.x, z: w.z, ry: w.ry };
+  }).filter(Boolean) }, W.paperStands.sig = W.sig, W.paperStands).list;
 }

@@ -26,6 +26,7 @@ import { keptOn } from './upkeep.js';
 import { strays } from './strays.js';
 import { swing } from '../../settings.js';
 import { PAPER, RADIO } from './paper.js';
+const ENV = typeof process !== 'undefined' ? process.env : {};   // lab switches (node A/B runs); none in the browser
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
 export const BELONG = { daysToLonely: 14 };
@@ -222,7 +223,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   let d_ = 0;
   const wrote = new Int32Array(m).fill(-1), mail = [];               // mail: [day due, writer, reader]
   let posted = null, grounds = null;   // posted: the kept days' deliveries, day -> [reader index]; grounds: the kept days' meetings with ties, i * keep + day -> the place
-  const visit = (a, strain) => { let best = -Infinity, to = null; if (!a.ties?.length || process.env.VIS === '0') return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely;
+  const visit = (a, strain) => { let best = -Infinity, to = null; if (!a.ties?.length || ENV.VIS === '0') return [best, to]; const b = a.belong + 1 / BELONG.daysToLonely;
     for (const t of a.ties) { const v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - t.in * t.w / a.wSum)) - body(strain, t.trip); if (v > best) { best = v; to = t; } } return [best, to]; };
   const felt = { chill: 0, wetOut: 0, wetN: 0, dryOut: 0, dryN: 0, umbOut: 0, wetAll: 0, umbs: 0, money: 0, md: 0, energy: 0, social: 0, larder: 0, wd: 0, pd: 0, hd: 0, lonely: 0, vis: 0, visIn: 0, ring: 0, ringUp: 0, talk: 0, wrote: 0, read: 0, heard: 0, board: 0, paper: 0, saved: 0, radio: 0, sets: 0, spent: 0, len: [], sv: 0, so: 0, op: 0, iw: 0, iwk: 0 };   // felt cost (L2, deficit² capped at 1 = fully deprived), per person-day, last year
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
@@ -253,7 +254,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   for (let d = 0; d < days; d++) {
     today = d;
     const at = [moonDay(day0 + d), (day0 + d) % YEAR], at2 = [...at, ...at];
-    const wet = plan && process.env.RAIN !== '0' ? rainOn(T.seed, Y0 + Math.floor((day0 + d) / YEAR), (day0 + d) % YEAR) : 0;
+    const wet = plan && ENV.RAIN !== '0' ? rainOn(T.seed, Y0 + Math.floor((day0 + d) / YEAR), (day0 + d) % YEAR) : 0;
     let k = 0, sOn = 0, bOn = 0, out = 0, sHere = 0;
     for (let i = 0; i < m; i++) {                                     // morning: workers choose how long to work today
       const a = A[i]; rest[i] = 0; hrs[i] = 0;

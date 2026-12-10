@@ -33,6 +33,7 @@ import { nearestPlace, walkHours, placesNow, homeOf } from './reach.js';
 import { crowdOf, ROOMS, GATE } from '../../world/fabric.js';
 import { STAFF } from '../../world/occupancy.js';
 import { OCCUPATIONS, SITE_RENT } from '../../social/kit.js';
+import { frontWalk, STAND_ALONG } from '../../world/frontage.js';
 export { keepOf } from './upkeep.js';
 
 function wardPop(T) {
@@ -211,11 +212,11 @@ export function asksOn(T, day) {
 //   noticeLines(T, day)   -> [['en', text]]
 export function councilStands(T) {
   const W = T._plan; if (!W) return [];
-  return placesNow(T, 'municipal council').map(q => {
-    const f = q.fac || q.lot, a = f.a || 0, out = (f.d || 8) / 2 + 1.4, nx = -Math.sin(a), nz = Math.cos(a), g = W.graph?.nodes[q.node];
-    const s = !g || Math.hypot(q.x + nx * out - g.x, q.z + nz * out - g.z) <= Math.hypot(q.x - nx * out - g.x, q.z - nz * out - g.z) ? 1 : -1;
-    return { key: `council:${Math.round(q.x)},${Math.round(q.z)}`, x: q.x + nx * out * s, z: q.z + nz * out * s, ry: Math.atan2(nx * s, nz * s) };
-  });
+  if (W.noticeStands?.year === T.year && W.noticeStands.sig === W.sig) return W.noticeStands.list;
+  return (W.noticeStands = { year: T.year, list: placesNow(T, 'municipal council').map(q => {
+    const f = q.fac || q.lot, w = frontWalk(W.plan.roads, { x: q.x, z: q.z, a: f.a, d: f.d }, { along: STAND_ALONG }); if (!w) return null;
+    return { key: `council:${Math.round(q.x)},${Math.round(q.z)}`, x: w.x, z: w.z, ry: w.ry };
+  }).filter(Boolean) }, W.noticeStands.sig = W.sig, W.noticeStands).list;
 }
 const meets = d => { const doy = ((d % YEAR) + YEAR) % YEAR; return d % 7 === 2 && [1, 3].includes(nthSaturday(doy)); };
 export function noticeLines(T, day) {
@@ -243,20 +244,24 @@ export const VISITS = { year: 2, rush: 0.4, stay: 18, open: [10, 17.75] };   // 
 function counterYear(T) {
   const W = T._plan, R = T._rest; if (!W || !R?.payers) return null;
   if (W.counter?.year === T.year && W.counter.R === R) return W.counter;
-  const days = new Map(); let people = 0;
+  let people = 0;
+  for (const [id] of R.payers) { const h = T.hh.get(id); people += h ? [...h.members].filter(i => isHere(T.people[i])).length : 0; }
+  let pop = 0; for (const r of wardRates(T).values()) pop += r.pop;
+  // a sampled home stands for `scale` homes of the town (the plan's census over the sample's people). Each of them keeps
+  // its own day and hour, so the town's callers spread over the year instead of arriving `scale` at a time
+  const scale = people > 0 && pop > 0 ? pop / people : 1, days = new Map();
   for (const [id, share] of R.payers) {
-    const h = T.hh.get(id); people += h ? [...h.members].filter(i => isHere(T.people[i])).length : 0;
     const n = Math.round(share * VISITS.year), k0 = (Math.imul(String(id).split('').reduce((a, c) => Math.imul(a ^ c.charCodeAt(0), 16777619), 2166136261), 2654435761) >>> 0);
-    for (let v = 0; v < n; v++) {
-      const r = j => (Math.imul(k0 ^ (T.year * 7919 + v * 104729 + j * 15485863), 2246822519) >>> 0) / 4294967296;
+    const copies = Math.floor(scale) + ((k0 % 1000) / 1000 < scale - Math.floor(scale) ? 1 : 0);
+    for (let c = 0; c < copies; c++) for (let v = 0; v < n; v++) {
+      const r = j => (Math.imul(k0 ^ (T.year * 7919 + v * 104729 + j * 15485863 + c * 32452843), 2246822519) >>> 0) / 4294967296;
       let d = r(1) < VISITS.rush ? 59 + Math.floor(r(2) * 31) : Math.floor(r(2) * YEAR);
       for (let k = 0; k < 7 && (d % 7 === 6 || !officeOpen(T, d)); k++) d = (d + 1) % YEAR;   // Sunday, or a day nobody sits at the window: the next
       const at = VISITS.open[0] + r(3) * (VISITS.open[1] - VISITS.open[0] - VISITS.stay / 60);
       (days.get(d) || days.set(d, []).get(d)).push(at);
     }
   }
-  let pop = 0; for (const r of wardRates(T).values()) pop += r.pop;
-  return (W.counter = { year: T.year, R, days, scale: people > 0 && pop > 0 ? pop / people : 1 });
+  return (W.counter = { year: T.year, R, days, scale: 1 });
 }
 export function counterAt(T, day, hour) {
   const C = counterYear(T); if (!C) return 0;

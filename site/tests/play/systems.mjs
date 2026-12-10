@@ -1,0 +1,125 @@
+// 35 (owner 2026-12-10: "take screenshots in the gameplay to verify we actually build it and it's there"): for each
+// system that passes its pillars, go to what it built in the real game and check it is there, then shoot it.
+//   council   the council office is a walk-in (its interiors site builds), its notice stand stands on the street side
+//   aframe    a grocer's chalkboard stands on the footpath, not the road
+//   paper     the paper stand stands at a post office
+//   debris    a crash heap stored on the street is drawn there
+//   dogs      the dogs are out round a grocer
+//   bench     the clinic's waiting bench
+//   node tests/play/systems.mjs [--only=council,debris]   -> build-cache/review/play/systems/*.png + report.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { boot, settle } from './lib.mjs';
+import { arg, run } from '../lib/harness.mjs';
+import { WALK, KERB } from '../../src/world/frontage.js';
+
+const ONLY = (arg('only') || '').split(',').filter(Boolean), want = k => !ONLY.length || ONLY.includes(k);
+
+run(async () => {
+  const { page, out, R, done } = await boot('systems', { hour: 11 });
+  const shot = async (name, cam) => {
+    if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
+      W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld(); }; }, cam);
+    await page.evaluate(() => window.world.step(4, 1 / 30, true));
+    const file = path.join(out, name + '.png'); await page.screenshot({ path: file }); await page.evaluate(() => { window.world.preRender = null; });
+    return file;
+  };
+  const go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw), x, z, yaw ?? 0); await settle(page); await page.evaluate(() => window.world.step(30, 1 / 30, false)); };
+  // a camera h m over the ground, d m out from a point along its facing ry, looking at it y m over its ground
+  const floor = (x, z) => page.evaluate((x, z) => { const W = window.world, g = W.groundAt(x, z); return W.knock.floorAt ? W.knock.floorAt(x, z, g + 1) : g; }, x, z);
+  const camAt = async (x, z, ry, d = 4, h = 1.7, y = 0.9) => { const ex = x + Math.sin(ry) * d, ez = z + Math.cos(ry) * d; return { eye: [ex, await floor(ex, ez) + h, ez], aim: [x, await floor(x, z) + y, z] }; };
+
+  // how far past the nearest road's edge (not an alley) a world point stands: on the walk is KERB..WALK (frontage.js)
+  const edgeOf = (x, z) => page.evaluate((x, z) => { const W = window.world, pz = z - W.town.dz; let m = Infinity;
+    for (const R of W.town.plan.roads) { if (R.kind === 'alley') continue; const P = R.pts; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((x - ax) * ex + (pz - az) * ez) / (ex * ex + ez * ez || 1)));
+      m = Math.min(m, Math.hypot(x - ax - ex * t, pz - az - ez * t) - R.w / 2); } } return m; }, x, z);
+  // --- debris: a crash heap one metre ahead of him, on the street he stands on
+  if (want('debris')) {
+    await go(26, -924);
+    // on the carriageway nearest him (a crash leaves its pieces where the vehicles met, not in a hedge)
+    const r = await page.evaluate(() => { const W = window.world, p = W.H.pos, dz = W.town.dz, before = W.marks.onStreet().debris.length; let c = null, bd = Infinity;
+      for (const R of W.town.plan.roads) { if (R.kind === 'alley') continue; const P = R.pts; for (let i = 1; i < P.length; i++) { const [ax, az] = P[i - 1], [bx, bz] = P[i], ex = bx - ax, ez = bz - az, t = Math.max(0, Math.min(1, ((p.x - ax) * ex + (p.z - dz - az) * ez) / (ex * ex + ez * ez || 1))), x = ax + ex * t, z = az + ez * t + dz, d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; c = [x, z]; } } }
+      const d = W.marks.struck({ at: { x: c[0], z: c[1] }, band: 'crash', mat: 'glass', seed: 7 }); W.marks.struck({ at: { x: c[0] + 0.3, z: c[1] + 0.3 }, band: 'crash', mat: 'plastic', seed: 8 }); W.marks.draw();
+      return { stored: !!d, before, after: W.marks.onStreet().debris.length, ward: d?.ward ?? null, drawn: W.marks.group.children.reduce((s, m) => s + (m.count || 0), 0), at: c, dz: W.sim._dz }; });
+    R.expect(r.drawn > 0, 'systems', 'debris drawn', JSON.stringify(r)); if (process.argv.includes('--verbose')) console.log('debris', JSON.stringify(r));
+    const y = await page.evaluate((x, z) => window.world.knock.floorAt(x, z, window.world.groundAt(x, z) + 1), r.at[0], r.at[1]);
+    await shot('debris', { eye: [r.at[0] - 1.6, y + 1.9, r.at[1] + 1.6], aim: [r.at[0], y, r.at[1]] });
+  }
+
+  // --- council office: its walk-in site and its notice stand
+  if (want('council')) {
+    const f = await page.evaluate(() => { const W = window.world, f = W.town.plan.facilities.find(f => f.name === 'municipal council'); return f && { x: f.x, z: f.z + W.town.dz }; });
+    R.expect(!!f, 'systems', 'council office planned', '');
+    if (f) {
+      await go(f.x, f.z);
+      await page.waitForFunction(() => [...window.world.interiors.sites].some(s => s.id.startsWith('fac:municipal council:')), { timeout: 40000, polling: 300 }).catch(() => {});
+      const site = await page.evaluate(() => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:municipal council:')); return s && { id: s.id, doors: s.doors }; });
+      R.expect(!!site, 'systems', 'council office is a walk-in', site ? site.id : 'no interiors site');
+      const stand = await page.evaluate(() => { const W = window.world; let best = null; W.scene.traverse(o => { if (o.userData?.key && /council|notice/i.test(String(o.userData.key))) best = { x: o.position.x, z: o.position.z, ry: o.rotation.y, key: o.userData.key }; }); return best; });
+      R.expect(!!stand, 'systems', 'council notice stand drawn', JSON.stringify(stand));
+      if (stand) { const e = await edgeOf(stand.x, stand.z); R.expect(e >= KERB - 0.05 && e <= WALK + 0.05, 'systems', 'council notice on the walk', `${e.toFixed(2)} m past the road edge`); }
+      if (stand) await shot('council-notice', await camAt(stand.x, stand.z, stand.ry, 3.2, 1.7, 1.3));
+      if (site) {
+        const place = (x, z, back) => page.evaluate((id, x, z, back) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
+          const p = new THREE.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
+          const fw = new THREE.Vector3(0, 0, back ? -1 : 1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-fw.x, -fw.z); }, site.id, x, z, back);
+        const [dx, , dz] = site.doors[0];
+        await place(dx, dz + 7, true); await settle(page); await shot('council-front');
+        const top = await page.evaluate(id => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE, [x, , z] = s.doors[0];
+          const a = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld), b = new T.Vector3(x, 0, z + 18).applyMatrix4(s.anchor.matrixWorld); return { eye: [b.x, 14, b.z], aim: [a.x, 0, a.z] }; }, site.id);
+        await shot('council-above', top);
+        await place(dx, dz + 3, true);
+        await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 60000, polling: 100 }, site.id).catch(() => {});
+        await place(dx, dz - 3.2, true); await page.evaluate(() => window.world.step(30, 1 / 30, false));
+        const inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);
+        R.expect(inside, 'systems', 'council ground floor built', '');
+        await page.evaluate(() => window.world.step(90, 1 / 30, false));
+        const occ = await page.evaluate(() => { const O = window.world.occupancy, L = O?.live, a = L ? L.agents.filter(a => a.state !== 'out' && !a.ghost) : [];
+          return { building: O?.building ?? null, staff: a.filter(a => a.role !== 'visitor').length, visitors: a.filter(a => a.role === 'visitor').length, in: a.length, states: [...new Set(a.map(a => a.state))].join(','), drawn: O?.walkers?.group?.children.length ?? 0 }; });
+        if (process.argv.includes('--verbose')) console.log('uses', await page.evaluate(() => JSON.stringify(window.world.occupancy.live.uses.map(u => [u.kind, u.staffOnly ? 'S' : '', u.room || '', +u.x.toFixed(1), +u.z.toFixed(1), u.by >= 0 ? 'by' : '']).filter(u => u[0] === 'work' && Math.abs(u[4] - 3.1) < 4 && u[3] < -4))));
+        if (process.argv.includes('--verbose')) console.log('counter', await page.evaluate(() => { const T = window.world.sim, C = T._plan?.counter; if (!C) return 'no counter year; payers ' + (T._rest?.payers?.size ?? 'none');
+          let v = 0, d = 0; for (const a of C.days.values()) { v += a.length; d++; } return `visits ${v} on ${d} days, scale ${C.scale.toFixed(1)}, payers ${T._rest.payers.size}, day ${window.world.occupancy.live.t / 1440 | 0}: ${C.days.get(window.world.occupancy.live.t / 1440 | 0)?.length ?? 0}`; }));
+        if (process.argv.includes('--verbose')) console.log('rate', await page.evaluate(() => { const O = window.world.occupancy.occ, f = O.facs.find(f => f.type === 'municipal council'), L = window.world.occupancy.live;
+          return [10.5, 11, 12, 13, 15].map(h => { const t = Math.floor(L.t ?? 0) - (Math.floor(L.t ?? 0) % 1440) + h * 60; return h + ':' + (O.rate(f, t) * O.visitOf(f).stay).toFixed(1); }).join(' ') + ' t=' + L.t; }));
+        if (process.argv.includes('--verbose')) console.log('occ', JSON.stringify(occ), await page.evaluate(() => JSON.stringify((window.world.occupancy?.live?.agents || []).slice(0, 14).map(a => ({ r: a.role, s: a.state, u: a.use?.kind || a.goal?.kind, p: a.pos ? [+a.pos.x?.toFixed?.(1), +a.pos.z?.toFixed?.(1)] : a.x != null ? [+a.x.toFixed(1), +a.z.toFixed(1)] : null })))), await page.evaluate(() => JSON.stringify((window.world.occupancy?.live?.uses || []).map(u => u.kind).reduce((m, k) => (m[k] = (m[k] || 0) + 1, m), {}))));
+        R.expect(occ.building === 'municipal council' && occ.in > 0, 'systems', 'council has people inside on an open day', JSON.stringify(occ));
+        await shot('council-inside');
+        const win = await page.evaluate(id => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), L = W.occupancy.live, M = W.occupancy.walkers?.group?.parent?.matrixWorld, T = W.THREE;
+          const c = L?.uses.filter(u => u.kind === 'buy')[1]; if (!c || !M) return null; const w = L.uses.find(u => u.staffOnly && Math.hypot(u.x - c.x, u.z - c.z) < 2) || c;
+          const dx = c.x - w.x, dz = c.z - w.z, l = Math.hypot(dx, dz) || 1, P = (x, y, z) => new T.Vector3(x, y, z).applyMatrix4(M);
+          const e = P(c.x + dx / l * 1.2, c.y + 1.6, c.z + dz / l * 1.2), a = P(w.x, w.y + 1.3, w.z); return { eye: [e.x, e.y, e.z], aim: [a.x, a.y, a.z] }; }, site.id);
+        if (win) await shot('council-window', win);
+      }
+    }
+  }
+
+  // --- paper stand at a post office, a grocer's A-frame, the dogs, the clinic bench: read from the game's own prop maps
+  for (const [k, fac, kind] of [['paper', 'post office', 'papers'], ['aframe', 'grocer', 'boards'], ['bench', 'clinic', 'benches'], ['dogs', 'grocer', 'dogs']]) {
+    if (!want(k)) continue;
+    const f = await page.evaluate(t => { const W = window.world, y = W.sim.year, f = W.town.plan.facilities.find(f => f.name === t) || W.town.plan.lots.find(l => l.use === t && l.founded && l.era <= y); return f && { x: f.x, z: f.z + W.town.dz }; }, fac);
+    if (!f) { R.expect(false, 'systems', k + ' place', 'no ' + fac); continue; }
+    await go(f.x + 6, f.z);
+    await page.evaluate(() => window.world.step(60, 1 / 30, false));
+    const o = await page.evaluate((kind, x, z) => { const W = window.world, all = W.props()[kind]; let best = null, bd = 1e9;
+      for (const g of all) { const p = g.getWorldPosition(new W.THREE.Vector3()), d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; best = { x: p.x, z: p.z, ry: g.rotation.y, d, n: all.length }; } }
+      return best; }, kind, f.x, f.z);
+    R.expect(!!o && o.d < 60, 'systems', k + ' drawn', JSON.stringify(o));
+    if (o && k !== 'dogs') { const e = await edgeOf(o.x, o.z); R.expect(e >= KERB - 0.05 && e <= WALK + 0.05, 'systems', k + ' on the walk', `${e.toFixed(2)} m past the road edge (walk ${KERB}..${WALK})`); }
+    if (o) {                                       // he stands by it (the cutaway fades whatever is between the camera and him)
+      // from the road: of eight bearings round it, the one whose camera spot lies furthest out over the road, a little high
+      let best = 0, be = Infinity; for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4, e = await edgeOf(o.x + Math.sin(a) * 3, o.z + Math.cos(a) * 3); if (e < be) { be = e; best = a; } }
+      // he stands just past it, away from the road and a little to one side, in the shot but not in front of it
+      await page.evaluate(([x, z]) => window.world.teleport(x, z, 0), [o.x - Math.sin(best) * 0.9 + Math.cos(best) * 1.2, o.z - Math.cos(best) * 0.9 - Math.sin(best) * 1.2]); await settle(page);
+      await shot(k, await camAt(o.x, o.z, best, 3, 3.6, k === 'dogs' ? 0.3 : 0.6));   // high enough to see over a van parked at the kerb
+      if (k !== 'dogs') {                          // seen from the road: nothing solid between the road and it (a block drawn over the walk boxed the A-frame in)
+        const c = await page.evaluate(([x, z, a]) => { const W = window.world, T = W.THREE, g = W.groundAt(x, z), to = new T.Vector3(x, g + 0.6, z), from = new T.Vector3(x + Math.sin(a) * 3, g + 1, z + Math.cos(a) * 3), d = to.clone().sub(from), L = d.length();
+          const h = new T.Raycaster(from, d.normalize(), 0, L).intersectObjects(W.scene.children, true).find(h => h.object.visible && h.object.material && !h.object.material.transparent);
+          let ch = []; for (let q = h?.object; q && ch.length < 6; q = q.parent) ch.push((q.name || q.type) + ':' + Object.keys(q.userData || {}).slice(0, 4).join('/')); return { L, at: h ? h.distance : null, ch }; }, [o.x, o.z, best]);
+        R.expect(c.at == null || c.at > c.L - 0.6, 'systems', k + ' clear from the road', c.at == null ? 'nothing in the way' : `hit ${c.at.toFixed(2)} m of ${c.L.toFixed(2)}: ${c.ch.join(' < ')}`);
+      }
+      if (process.argv.includes('--verbose')) { console.log(k, JSON.stringify(o), 'bearing', best, 'edge', be); await shot(k + '-top', { eye: [o.x + 0.01, (await floor(o.x, o.z)) + 6, o.z], aim: [o.x, await floor(o.x, o.z), o.z] }); }
+    }
+  }
+  fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));
+  return done();
+});

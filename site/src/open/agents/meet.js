@@ -25,6 +25,7 @@ import { YEAR } from '../../world/events.js';
 import { knocksOn } from '../contact.js';
 import { ties } from '../../social/graph.js';
 import { bitYesterday } from './strays.js';
+const ENV = typeof process !== 'undefined' ? process.env : {};   // lab switches (node A/B runs); none in the browser
 
 // a ward's people and its felt belonging in the last year (sampled adults)
 function byWard(T, E, R) {
@@ -61,7 +62,7 @@ function rounds(E, T, plan, { years, seed, propose, stand, drop, price }) {
       const perHead = price / n, who = [...purses.values()].filter(p => p.ward === t.ward);
       const ppl = who.reduce((s, p) => s + p.n, 0) || 1;
       const pay = who.reduce((s, p) => s + p.n * (cost(gap(p.have - perHead * p.n, p.need)) - cost(gap(p.have, p.need))), 0) / ppl;
-      const value = relief - pay - Z95 * se; if (process.env.MEET_DEBUG) console.error(`${seed} ward ${t.ward} lot ${t.lot}: relief ${relief.toFixed(4)} pay ${pay.toFixed(5)} se ${se.toFixed(4)} (before ${(b.felt / b.n).toFixed(3)}, n ${b.n})`);
+      const value = relief - pay - Z95 * se; if (ENV.MEET_DEBUG) console.error(`${seed} ward ${t.ward} lot ${t.lot}: relief ${relief.toFixed(4)} pay ${pay.toFixed(5)} se ${se.toFixed(4)} (before ${(b.felt / b.n).toFixed(3)}, n ${b.n})`);
       if (value > 0) { t.year = T.year; t.value = +value.toFixed(4); stand(t, true); kept.push(t); any++; } else drop(t);
     }
     if (!any) break;

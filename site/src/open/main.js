@@ -42,6 +42,7 @@ import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
 import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
+import { frontWalk, WALK_Y } from '../world/frontage.js';
 import { wardRates, fundedShare, officeOpen, officeDay, councilStands, noticeLines } from './agents/council.js';
 import { keepOf, keptOn, keptWhy, keptShare } from './agents/upkeep.js';
 import { strays, strayAt, scare, dogFear, heardBite } from './agents/strays.js';
@@ -123,8 +124,10 @@ function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365,
 // world/households.js made it; made after, it found no homes and the game's town had nobody in it
 const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
 if (SPIRAL) setTownWorld(SPIRAL);
-setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
+// 35 physical: on the plan before its year is worked out (townRest): read before, the year had no ward rate in it, so
+// no home owed the council anything and nobody ever came to its counter
 if (SPIRAL) { gameOnPlan(TOWN, SPIRAL.plan, WORLD); TOWN._dz = SPIRAL.dz; }
+setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
 try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMarks(TOWN, j); finesRestore(TOWN, j?.fines); } catch { /* none saved */ }   // 35 physics r2: the street as you left it   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
@@ -448,7 +451,10 @@ const MARK_MAT = { glass: new THREE.MeshLambertMaterial({ color: 0xbfd8e0, trans
 // as broken things, not as chips
 const shard = (pts, depth) => { const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); return new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }).rotateX(-Math.PI / 2); };   // flat on the ground, y 0 to depth
 const BITS = { glass: shard([[-0.04, -0.02], [0.05, -0.01], [-0.01, 0.045]], 0.005), plastic: shard([[-0.05, -0.03], [0.04, -0.035], [0.06, 0.01], [0.01, 0.03], [-0.045, 0.02]], 0.016), produce: new THREE.SphereGeometry(0.035, 8, 6).scale(1, 0.55, 1).translate(0, 0.019, 0) };
+const SPRAY = { glass: 8, plastic: 2, produce: 1, r: 0.25 };   // [S] slivers drawn per stored piece, and how far they spray from it (m)
 const BIT = new THREE.BoxGeometry(0.06, 0.012, 0.045), SCUFF = new THREE.PlaneGeometry(0.22, 1).rotateX(-Math.PI / 2);
+// what a mark lies on: the walk, a ramp or the road, whichever is the top surface there (the knocked props' floor)
+const markFloor = (x, z) => { const g = groundAt(WORLD, x, z); return KN.floorAt ? KN.floorAt(x, z, g + 1) : g; };
 function drawMarks() {
   const S = onStreet(TOWN, day), dz = TOWN._dz || 0, px = H.pos.x, pz = H.pos.z;
   const debris = S.debris.filter(d => Math.hypot(d.x - px, d.z + dz - pz) < MARKS_NEAR), scuffs = S.scuffs.filter(q => Math.hypot(q.x - px, q.z + dz - pz) < MARKS_NEAR);
@@ -457,15 +463,19 @@ function drawMarks() {
   townLife?.setSpots?.(freshSpots(TOWN, day).map(q => ({ ...q, z: q.z + dz })));              // walkers step round them
   const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), one = new THREE.Vector3(1, 1, 1), at = new THREE.Vector3();
   for (const mat of ['glass', 'plastic', 'produce']) {
-    const bits = debris.filter(d => d.mat === mat).flatMap(d => d.bits); if (!bits.length) continue;
+    // a stored piece (marks.js) stands for where a piece came to rest; glass shatters, so each glass piece is drawn as a
+    // spray of slivers round it, a panel as a piece and a chip, produce as itself (seeded by where it lies, so it holds still)
+    const per = SPRAY[mat] || 1, bits = debris.filter(d => d.mat === mat).flatMap(d => d.bits).flatMap(([x, z, r]) => {
+      const out = [[x, z, r]]; for (let j = 1; j < per; j++) { const h = Math.abs(Math.sin(x * 91.7 + z * 37.3 + j * 12.9) * 43758.5453) % 1, a = h * 6.283, d = SPRAY.r * Math.sqrt((h * 7.31) % 1); out.push([x + Math.cos(a) * d, z + Math.sin(a) * d, r + j]); }
+      return out; }); if (!bits.length) continue;
     const im = new THREE.InstancedMesh(BITS[mat] || BIT, MARK_MAT[mat], bits.length), sc = new THREE.Vector3();
-    bits.forEach(([x, z, r], i) => { const wz = z + dz, k = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, big = 0.6 + 0.9 * k, tilt = mat === 'produce' ? 0 : (k - 0.5) * 0.35;
-      im.setMatrixAt(i, m4.compose(at.set(x, groundAt(WORLD, x, wz) + 0.002, wz), q.setFromEuler(e.set(tilt, r * 2, tilt * 0.6)), sc.set(big, mat === 'plastic' ? 0.7 + 0.6 * k : 1, big))); });
+    bits.forEach(([x, z, r], i) => { const wz = z + dz, top = markFloor(x, wz), k = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1, big = 0.6 + 0.9 * k, tilt = mat === 'produce' ? 0 : (k - 0.5) * 0.35;
+      im.setMatrixAt(i, m4.compose(at.set(x, top + 0.002, wz), q.setFromEuler(e.set(tilt, r * 2, tilt * 0.6)), sc.set(big, mat === 'plastic' ? 0.7 + 0.6 * k : 1, big))); });
     marksG.add(im);
   }
   if (scuffs.length) {
     const im = new THREE.InstancedMesh(SCUFF, MARK_MAT.scuff, scuffs.length);
-    scuffs.forEach((k, i) => { const wz = k.z + dz; im.setMatrixAt(i, m4.compose(at.set(k.x, groundAt(WORLD, k.x, wz) + 0.008, wz), q.setFromEuler(e.set(0, k.ry, 0)), new THREE.Vector3(1, 1, k.len))); });
+    scuffs.forEach((k, i) => { const wz = k.z + dz; im.setMatrixAt(i, m4.compose(at.set(k.x, markFloor(k.x, wz) + 0.008, wz), q.setFromEuler(e.set(0, k.ry, 0)), new THREE.Vector3(1, 1, k.len))); });
     marksG.add(im);
   }
 }
@@ -2344,8 +2354,8 @@ function priceBoards() {
     if (b && b.year !== TOWN.year) { scene.remove(b.m); dropPriceBoard(b.m); b = null; }
     if (!b) {
       const m = priceBoard(TOWN, L); if (!m) continue;
-      const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.6;
-      const x = L.x - nx * out, z = L.z - nz * out + DZ; m.position.set(x, groundAt(WORLD, x, z), z); m.rotation.y = Math.atan2(-nx, -nz) + Math.PI / 2;   // 35 physical: an A-frame on the pavement, its faces up and down the street
+      const w = frontWalk(W.plan.roads, L); if (!w) { dropPriceBoard(m); continue; }
+      const x = w.x, z = w.z + DZ; m.position.set(x, groundAt(WORLD, x, z) + WALK_Y, z); m.rotation.y = w.ry + Math.PI / 2;   // 35 physical: an A-frame on the walk (frontage.js), its faces up and down the street
       scene.add(m); b = { m, year: TOWN.year }; BOARDS.set(L, b);
     }
   }
@@ -2373,7 +2383,7 @@ function paperBoards() {
       const post = new THREE.Mesh(new THREE.BoxGeometry(S.w, S.h, S.d), STAND_MAT); post.position.set(0, S.h / 2, -S.d / 2 - 0.005); g.add(post);
       pages.forEach((lines, i) => { const m = board(lines, { look: 'newsprint', w: PAGE.w, h: PAGE.h, px: 64 * lines.length }); m.position.set((i - (pages.length - 1) / 2) * (PAGE.w + 0.03), PAGE.eye, 0); g.add(m); });
       g.boxes = [0, S.h / 2, -S.d / 2, S.w / 2, 0, 0, 0, S.h / 2, 0, 0, 0, S.d / 2 + 0.02, 0];
-      const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = q.ry;
+      const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z) + WALK_Y, z); g.rotation.y = q.ry;
       g.userData.key = q.key; scene.add(g); S3.add(q.key, g);
       b = { m: g, day, x, z }; PAPERS.set(q.key, b);
     }
@@ -2389,7 +2399,7 @@ function paperBoards() {
       const post = new THREE.Mesh(new THREE.BoxGeometry(S.w / 2, S.h, S.d), STAND_MAT); post.position.set(0, S.h / 2, -S.d / 2 - 0.005); g.add(post);
       const m = board(lines, { look: 'newsprint', w: PAGE.w, h: PAGE.h, px: 64 * lines.length }); m.position.set(0, PAGE.eye, 0); g.add(m);
       g.boxes = [0, S.h / 2, -S.d / 2, S.w / 4, 0, 0, 0, S.h / 2, 0, 0, 0, S.d / 2 + 0.02, 0];
-      const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = q.ry;
+      const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z) + WALK_Y, z); g.rotation.y = q.ry;
       g.userData.key = q.key; scene.add(g); S3.add(q.key, g);
       b = { m: g, day, x, z, council: true }; PAPERS.set(q.key, b);
     }
@@ -2463,11 +2473,11 @@ function clinicBenches() {
     if (Math.abs(L.x - H.pos.x) > DOG.sight || Math.abs(L.z - hpz()) > DOG.sight) continue;
     now.add(L); let b = BENCHES.get(L);
     if (!b) {
-      const side = L.side || 1, nx = -Math.sin(L.a) * side, nz = Math.cos(L.a) * side, out = (L.d || 8) / 2 + 0.9;
-      const x = L.x - nx * out, z = L.z - nz * out + DZ, g = new THREE.Group();
+      const w = frontWalk(W.plan.roads, L); if (!w) continue;
+      const x = w.x, z = w.z + DZ, g = new THREE.Group();
       const seat = new THREE.Mesh(new THREE.BoxGeometry(BENCH.w, 0.06, 0.4), benchMat); seat.position.y = 0.45; g.add(seat);
       for (const u of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.36), benchMat); leg.position.set(u * (BENCH.w / 2 - 0.1), 0.22, 0); g.add(leg); }
-      g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = Math.atan2(-nx, -nz); scene.add(g);
+      g.position.set(x, groundAt(WORLD, x, z) + WALK_Y, z); g.rotation.y = w.ry; scene.add(g);
       b = { g, key: '', people: [] }; BENCHES.set(L, b);
     }
     // who is waiting now: today's sitting, and the hour inside it
@@ -2809,7 +2819,7 @@ const world = window.world = {
   get horizon() { return HORIZON && { ...HORIZON.stats, on: HORIZON.group.visible }; },
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
-  ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
+  ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, sim: TOWN, props: () => ({ boards: [...BOARDS.values()].map(b => b.m), papers: [...PAPERS.values()].map(b => b.m), benches: [...BENCHES.values()].map(b => b.g), dogs: [...DOGS.values()].map(d => d.g || d.m || d.mesh).filter(Boolean) }), marks: { struck: a => struck(TOWN, { day, ...a }), onStreet: () => onStreet(TOWN, day), draw: () => { marksSig = ''; drawMarks(); }, group: marksG }, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
   get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {

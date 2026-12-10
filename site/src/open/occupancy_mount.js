@@ -46,7 +46,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     if (!f) return;
     const frame = frameOf(b.userData, { uses: b.userData.occUses || [] });   // plan 21 B4: a kit A floor hands its use points over
     S.hn = b.userData.house?.length || 0;
-    S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed });
+    S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed, warm: true });   // he walks in mid-day: the day already under way
     if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }
     S.walkers = makeWalkers({ body, seed, near: low ? 8 : 12 }); b.add(S.walkers.group);
   }

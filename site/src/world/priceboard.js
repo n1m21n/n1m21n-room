@@ -10,15 +10,25 @@ import * as THREE from 'three';
 import { board } from './signs.js';
 import { nearestPlace } from '../open/agents/reach.js';
 
+// 35 physical debt (the board read "0 homes shop here" at a third of the grocers): the homes are the town's, not the
+// agent sample's. Every lot standing this year counts its flats to the grocer it walks to by the streets (reach.js,
+// the one its scraps and dogs go to too); how many of them are short is the share of the sampled homes of its ward that
+// are (the sample stands for its ward; a ward with none sampled, the town's share)
 function shops(T) {
   const W = T._plan; if (W.boards?.year === T.year) return W.boards;
   const lots = W.plan.lots, sites = lots.filter(L => L.founded && L.use === 'grocer' && L.era <= T.year), by = new Map(sites.map(s => [s, { homes: 0, short: 0 }]));
+  const walkTo = L => { let b = nearestPlace(T, 'grocer', L)?.lot; if (!by.has(b)) { b = null; let bd = Infinity; for (const s of sites) { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = s; } } } return b; };
+  const ward = new Map(), all = [0, 0];
   for (const [id, H] of W.E.H) {
     const L = H.lot, h = T.hh.get(id), p = L && h && purse(T, h); if (!p) continue;
-    // 35: the grocer its people walk to by the streets (reach.js), the same one its scraps and its dogs go to (strays.js)
-    let b = nearestPlace(T, 'grocer', L)?.lot; if (!by.has(b)) { b = null; let bd = Infinity; for (const s of sites) { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = s; } } }
-    if (!b) continue; const r = by.get(b); r.homes++; if (gap(p.have, p.need) > 0) r.short++;
+    const r = ward.get(L.ward) || ward.set(L.ward, [0, 0]).get(L.ward), sh = gap(p.have, p.need) > 0 ? 1 : 0; r[0]++; r[1] += sh; all[0]++; all[1] += sh;
   }
+  for (const L of lots) {
+    if (!(L.flats > 0) || (L.era ?? 0) > T.year) continue;
+    const b = walkTo(L); if (!b) continue;
+    const s = ward.get(L.ward) || all, r = by.get(b); r.homes += L.flats; r.short += L.flats * s[1] / Math.max(1, s[0]);
+  }
+  for (const r of by.values()) r.short = Math.round(r.short);
   return (W.boards = Object.assign(by, { year: T.year }));
 }
 export function boardLines(T, lot) {

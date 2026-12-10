@@ -254,11 +254,11 @@ export function frameOf(ud, { uses = [], seats = [] } = {}) {
 // ---- the building the hero is in: tier 0/1 agents in the building's frame
 // frame: { uses: [{ kind, x, y, z, face, room?, staffOnly?, via? }], doors: [{ x, y, z }], rooms: [{ space, box }],
 //          portals: [{ a, b, at, w }], house?: [[x, y, z, face, aisleX]] }
-// o: { cap (walking bodies at once), speed (m/s), t0 (simMin) }
+// o: { cap (walking bodies at once), speed (m/s), t0 (simMin), warm (opened mid-day: staff at posts, visitors in) }
 // 35 physical: a line at a counter: the first body 1.2 m back from it, then one every 0.7 m (a person's queueing
 // spacing), at most 14 standing (the rest turn back at the door) [S: a shape]
 export const LINE = { first: 1.2, gap: 0.7, max: 14 };
-export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1 } = {}) {
+export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false } = {}) {
   const uses = frame.uses.map((u, i) => ({ ...u, i, by: -1 })), doors = frame.doors.length ? frame.doors : [{ x: 0, y: 0, z: 0 }];
   const rooms = frame.rooms || [], portals = frame.portals || [], house = frame.house || [];
   const roomAt = (x, y, z) => { let best = null, bv = Infinity; for (const r of rooms) { const b = r.box; if (x >= b[0] && x <= b[3] && z >= b[2] && z <= b[5] && y >= b[1] - 1.2 && y <= b[4]) { const v = (b[3] - b[0]) * (b[5] - b[2]); if (v < bv) { bv = v; best = r.space; } } } return best; };
@@ -299,20 +299,27 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   const serve = () => { while (line.length) { const a = line[0], u = freeUse(a.kinds, false); if (!u) break; line.shift(); u.by = a.id; a.use = u.i; goTo(a, u, 'use'); } stepUp(); };
   const leave = a => { const was = a.use; if (a.use >= 0) uses[a.use].by = -1; a.use = -1; const q = line.indexOf(a); if (q >= 0) line.splice(q, 1); goTo(a, { ...a.door }, 'gone'); if (was >= 0 || q >= 0) serve(); };
 
+  // 35 physical: the posts behind a public counter (a staff use within reach across it): a caller is served only at a
+  // manned window, so these are filled before any desk further in, the window nearest the door first
+  const reach = 2;                                           // [S: across a counter, an arm's reach each side]
+  const windows = uses.filter(w => w.staffOnly && uses.some(c => !c.staffOnly && COUNTERS.has(c.kind) && Math.hypot(c.x - w.x, c.z - w.z) < reach))
+    .sort((p, q) => Math.min(...doors.map(o => Math.hypot(o.x - p.x, o.z - p.z))) - Math.min(...doors.map(o => Math.hypot(o.x - q.x, o.z - q.z))));
   // staff: one agent a post on duty, at a staff-only or 'work' use, else a room middle
   function syncStaff(s) {
     const want = occ.staffIn(f, t, s), have = agents.filter(a => a.role !== 'visitor' && a.role !== 'audience' && a.state !== 'out');
     for (const a of have) if (!want.some(p => p.id === a.mind && p.role === a.role)) { if (a.then !== 'gone') leave(a); }
     for (const p of want) if (!have.some(a => a.mind === p.id && a.role === p.role)) {
       if (live() >= cap - Math.ceil(cap / 4)) break;           // a quarter of the bodies kept for visitors (a 100-desk office block)
-      const u = freeUse(['work'], true) || freeUse(null, true) || freeUse(['work'], false);
-      const a = mk(p.role, p.id);
-      if (u) { u.by = a.id; a.use = u.i; goTo(a, u, 'use'); }
-      else {                                                // no post free: stand somewhere in a staff room (else any room inside)
+      const u = windows.find(w => w.by < 0) || freeUse(['work'], true) || freeUse(null, true) || freeUse(['work'], false);
+      let spot = null;
+      if (!u) {                                             // no post free: stand somewhere in a staff room (else any room inside)
         const staffRooms = rooms.filter(q => uses.some(u => u.staffOnly && u.room === q.space)), inner = rooms.filter(q => !OUTDOOR.has(q.space));
-        const pool = staffRooms.length ? staffRooms : inner, r = pool[Math.floor(h01(seed, 'room', a.mind) * pool.length)], b = r?.box;
-        goTo(a, b ? { x: b[0] + 0.8 + h01(seed, 'px', a.mind) * Math.max(0, b[3] - b[0] - 1.6), y: b[1], z: b[2] + 0.8 + h01(seed, 'pz', a.mind) * Math.max(0, b[5] - b[2] - 1.6) } : { ...a.door }, 'post');
+        const pool = staffRooms.length ? staffRooms : inner, r = pool[Math.floor(h01(seed, 'room', p.id) * pool.length)], b = r?.box;
+        spot = b ? { x: b[0] + 0.8 + h01(seed, 'px', p.id) * Math.max(0, b[3] - b[0] - 1.6), y: b[1], z: b[2] + 0.8 + h01(seed, 'pz', p.id) * Math.max(0, b[5] - b[2] - 1.6) } : null;
       }
+      const a = mk(p.role, p.id, warm ? u || spot : null);     // opened mid-shift: already at the post (they came in before he did)
+      if (u) { u.by = a.id; a.use = u.i; goTo(a, u, 'use'); }
+      else goTo(a, spot || { ...a.door }, 'post');
     }
   }
   function visitorArrives(s) {
@@ -320,11 +327,11 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     const v = occ.visitOf(f), u = freeUse(v.uses, false);
     if (!u) {                                             // 35 physical: every counter and bench taken: stand in line for the counter
       const c = lineHead(v.uses); if (!c || line.length >= LINE.max) { stats.refusedFull++; return; }
-      const a = mk('visitor', occ.pickVisitor(f, nextId)); stats.arrived++; stats.queued++;
-      a.stay = v.stay * (0.5 + h01(seed, 'stay', a.id)); a.kinds = v.uses; line.push(a); goTo(a, slotOf(c, line.length - 1), 'wait');
+      const sl = slotOf(c, line.length), a = mk('visitor', occ.pickVisitor(f, nextId), warm ? sl : null); stats.arrived++; stats.queued++;
+      a.stay = v.stay * (0.5 + h01(seed, 'stay', a.id)); a.kinds = v.uses; line.push(a); goTo(a, sl, 'wait');
       stats.lineMax = Math.max(stats.lineMax, line.length); return;
     }
-    const a = mk('visitor', occ.pickVisitor(f, nextId)); u.by = a.id; a.use = u.i; stats.arrived++;
+    const a = mk('visitor', occ.pickVisitor(f, nextId), warm ? u : null); u.by = a.id; a.use = u.i; stats.arrived++;
     a.stay = v.stay * (0.5 + h01(seed, 'stay', a.id));
     goTo(a, u, 'use');
   }
@@ -368,6 +375,10 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     t = simMin != null && simMin > t ? simMin : t + dt;
     const s = occ.stateAt(f, t);
     syncStaff(s); syncHouse(s);
+    // 35 physical: he walks into a building mid-day, not at its opening: the visitors already in are the steady state,
+    // arrivals a minute x the minutes one stays (Little's law, L = lambda W), each at the use or the place in line
+    // it would have reached. Only on the first step; after that they come in through the door
+    if (warm) { if (s.open) { const v = occ.visitOf(f), n = Math.min(cap, Math.round(occ.rate(f, t, s) * v.stay)); for (let i = 0; i < n; i++) visitorArrives(s); } warm = false; }
     if (!s.open) for (const a of agents) if (a.role === 'visitor' && a.then !== 'gone') leave(a);   // closing time: everyone out
     acc += occ.rate(f, t, s) * dSim;
     while (acc >= 1) { acc -= 1; visitorArrives(s); }

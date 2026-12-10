@@ -8,6 +8,7 @@
 // Walkers are pedestrians.js people on a straight street the window's length, its walk the town's 1.8 m walk.
 // A window follows him along the road; what falls out of the back comes in at the front, WIN metres off (in the haze).
 import * as THREE from 'three';
+import { WALK, WALK_Y } from '../world/frontage.js';
 import { rng, childSeed } from '../world/seed.js';
 import { streetPaint } from '../world/kits/cars.js';
 import { lineD } from '../world/townplan.js';
@@ -26,7 +27,7 @@ import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
 import { WARY } from './contact.js';
 
-const WALK = 1.8, WALK_Y = 0.15, WIN = 90, ON = 40, OFF = 70;
+const WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
 // far crowd have it); a car takes a junction's other road when its driver's way lies there (plan 31 T4: routes.js, no
 // turn dice), always at its road's end, or turns round at a dead end; VARS models of each kind, each its own seed

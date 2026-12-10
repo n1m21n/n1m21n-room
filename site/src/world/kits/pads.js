@@ -132,18 +132,24 @@ const G = {
 // --------------------------------------------------------------------------------------------- the pad
 const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 // f: { name, group, w, d }; core: [u0, v0, u1, v1] the main building (left as it is); front: +1 / -1 (gate side), 0 both
-export function padKit(f, { core = null, front = 1, seed = 1, walls = true } = {}) {
+// the gate stands in front of the main building's street door (gate: [u, v], when the caller knows it and it is on this
+// run's side), else in line with the main building: the middle of the core's span along the run; kept a half gate from
+// the run's ends. No core, or a core across this run, the run's middle
+export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true } = {}) {
   const r = rng(seed), o = { parts: [], plants: [], cells: [], wallCol: WALLC[f.group] || '#D4D0C6' };
   const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;
   // the compound wall, in pieces (each built by the chunk it stands in), a gate gap on the road side
   if (walls) {
     const gates = front ? [front] : [1, -1];
     const run = (u0, v0, u1, v1, gap) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(L / PAD.seg)), alongU = Math.abs(u1 - u0) > Math.abs(v1 - v0);
-      for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L; const mid0 = L / 2 - PAD.gate / 2, mid1 = L / 2 + PAD.gate / 2;
+      const atDoor = gate && alongU && Math.sign(gate[1]) === Math.sign(v0) && gate[0] > Math.min(u0, u1) && gate[0] < Math.max(u0, u1);
+      const cu = atDoor ? (gate[0] - u0) * Math.sign(u1 - u0) : core && alongU && core[0] < Math.max(u0, u1) && core[2] > Math.min(u0, u1) && !(core[1] < v0 + 0.5 && core[3] > v0 - 0.5) ? ((core[0] + core[2]) / 2 - u0) * Math.sign(u1 - u0) : L / 2;
+      const gc = L <= PAD.gate + 0.6 ? L / 2 : Math.min(L - PAD.gate / 2 - 0.3, Math.max(PAD.gate / 2 + 0.3, cu)), mid0 = gc - PAD.gate / 2, mid1 = gc + PAD.gate / 2;
+      for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L;
         const segs = gap ? [[a, Math.min(b, mid0)], [Math.max(a, mid1), b]] : [[a, b]];
         for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
           o.parts.push({ t: 'cwall', u, v, y: PAD.wall / 2, w: alongU ? s1 - s0 : 0.25, h: PAD.wall, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true }); } }
-      if (gap) { const c = L / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+      if (gap) { const c = gc, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
         o.parts.push({ t: 'box', u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 1.0, w: alongU ? PAD.gate / 2 - 0.2 : 0.08, h: 1.8, d: alongU ? 0.08 : PAD.gate / 2 - 0.2, col: '#3E4A52', mat: 'steel', small: true }); } };
     run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));

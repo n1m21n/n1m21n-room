@@ -10,6 +10,7 @@
 //   world x = plan x;  world z = plan z + dz, so the plan's beach line sits on the old world's beach (BEACH_Z0)
 import * as THREE from 'three';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
+import { WALK, KERB, WALK_Y } from '../world/frontage.js';
 import { FOUNDED, BOOTHS } from '../world/founded.js';
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
@@ -166,7 +167,7 @@ const FH = 3.1;                                                          // floo
 const EDGE = 0.17, GAP = 0.25;                                           // wall + skin round the rooms; a gap between neighbours
 // stage 2: a raised walk each side of every road but a alley: a kerb stone at the road's edge, then paving, 0.15 m up
 // (the old street's walk). A lot whose setback is narrower than the walk has its building stepped back to clear it
-const WALK = 1.8, KERB = 0.25, WALK_Y = 0.15, PIECE = 6;
+const PIECE = 6;                                         // WALK, KERB: world/frontage.js (props a place puts out stand on it)
 // D3: the electric pole (an 8 m PSC pole) and its wires: [across offset, height, sag, colour]; the low black ones are phone and cable TV
 const POLE_H = 8, WIRE_U = [-0.6, -0.2, 0.2, 0.6], WIRES = [[-0.6, 7.76, 0.3, '#3A3A3C'], [-0.2, 7.76, 0.3, '#3A3A3C'], [0.2, 7.76, 0.3, '#3A3A3C'], [0.6, 7.76, 0.3, '#3A3A3C'], [-0.1, 5.6, 0.7, '#141416'], [0.12, 5.3, 0.9, '#141416']];
 const inset = L => L.road === 'alley' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
@@ -296,6 +297,22 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     if (piece.w * piece.d > 4000) { const W = Math.min(piece.w - 8, 36), D = Math.min(piece.d - 8, 14); return { f: piece, u: 0, v: s * (piece.d / 2 - D / 2 - 5), w: W, d: D, s }; }
     return { f: piece, u: 0, v: 0, w: Math.max(3, piece.w - 3), d: Math.max(3, Math.min(piece.d - 4, 18)), s };
   }
+  // 35 physical debt: a kit A building's plan, once per facility. Its pad's gate stands in front of its street door (the
+  // entry is at one end of the front, not the middle), and the build below uses the same plan
+  const KITA_PLAN = new Map();
+  const kitAId = f => `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`;
+  function kitAPlan(f) {
+    if (KITA_PLAN.has(f)) return KITA_PLAN.get(f);
+    const { W, D } = publicSize(f.name, f.w, f.d); let b = null;
+    try { b = planBuilding(childSeed(world, kitAId(f)), { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { /* the build reports it */ }
+    KITA_PLAN.set(f, b); return b;
+  }
+  // its street door in the world: the frame the build puts it in (ry to the nearer road, pushed to the front)
+  function kitADoor(f) {
+    const b = kitAPlan(f), d = b && streetDoors(b)[0]; if (!d) return null;
+    const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a, push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), c = Math.cos(ry), s = Math.sin(ry);
+    return [f.x + Math.sin(ry) * push + d[0] * c + d[2] * s, f.z + Math.cos(ry) * push - d[0] * s + d[2] * c];
+  }
   const PADS = new Map();
   function padOf(piece) {
     if (PADS.has(piece)) return PADS.get(piece);
@@ -304,7 +321,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       const M = mainOf(piece), cs = [];
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(M.f, M.u + a * M.w / 2, M.v + b * M.d / 2); cs.push(toLocal(piece, x, z)); }
       const core = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
-      P = { core, main: M, ...padKit(piece, { core, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`) }) };
+      const door = KIT_A && PUBLIC[piece.name] ? kitADoor(piece.whole) : null, gate = door && toLocal(piece, door[0], door[1]);
+      P = { core, main: M, ...padKit(piece, { core, gate, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`) }) };
     }
     PADS.set(piece, P); return P;
   }
@@ -562,9 +580,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           continue;
         }
       }
-      const hgt = L.floors * FH, bw = Math.max(2, L.w - 0.4), bd = Math.max(2, L.d - 1.2), col = L.group ? '#E9D9B4' : ERA_WALL[L.band] || '#E4E1D8';
-      solid.add(at(tiledBox(bw, hgt, bd, farMat(col), 3, { mat: 'plaster', ink: 0.02 }), lx, hgt / 2, lz, ry));
-      solid.add(at(box(bw + 0.2, 0.35, bd + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), lx, hgt + 0.17, lz, ry));   // the parapet
+      // the plain block (far away, or a lot no kit building fits): its front set back off the walk like a kit building's
+      // (inset, EDGE), its back 0.6 m in from the lot's back, so the walk and what stands on it are never inside it
+      const fr = L.side === 1 ? Math.PI - L.a : -L.a, sb = inset(L) + EDGE, mid = (0.6 - sb) / 2, bx = lx + Math.sin(fr) * mid, bz = lz + Math.cos(fr) * mid;
+      const hgt = L.floors * FH, bw = Math.max(2, L.w - 0.4), bd = Math.max(2, L.d - 0.6 - sb), col = L.group ? '#E9D9B4' : ERA_WALL[L.band] || '#E4E1D8';
+      solid.add(at(tiledBox(bw, hgt, bd, farMat(col), 3, { mat: 'plaster', ink: 0.02 }), bx, hgt / 2, bz, ry));
+      solid.add(at(box(bw + 0.2, 0.35, bd + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), bx, hgt + 0.17, bz, ry));   // the parapet
     }
     const kitA = new Set();                                                              // kit A facilities built in this chunk (one per facility)
     for (const piece of e.fac) {
@@ -589,8 +610,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         continue;
       }
       if (KIT_A && lod === 'full' && PUBLIC[f.name]) {                // kit A (public.js): a walk-in building, its front to the nearest road
-        const id = `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, bs = childSeed(world, id), { W, D } = publicSize(f.name, f.w, f.d);
-        let b = null; try { b = yield* planBuildingSteps(bs, { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); }
+        const id = kitAId(f), bs = childSeed(world, id), { W, D } = publicSize(f.name, f.w, f.d);
+        let b = KITA_PLAN.get(f) ?? null;
+        if (!KITA_PLAN.has(f)) { try { b = yield* planBuildingSteps(bs, { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); } KITA_PLAN.set(f, b); }
         if (b) {
           const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;     // the nearer road (the same side its pad's gate takes)
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;

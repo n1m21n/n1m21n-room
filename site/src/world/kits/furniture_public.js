@@ -20,6 +20,7 @@ import * as THREE from 'three';
 import { box, cyl, ball, at, flatPic, canvasTex } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { FURN, STEEL, almirah, legs, handle } from './furniture.js';
+import { glass } from '../assets/kit.js';
 
 export const F = { ink: 0.006 }, W = { ink: 0.008 };
 export const met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), wood = (axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
@@ -102,9 +103,8 @@ export const FURN_PUBLIC = {
       for (let i = 0; i < n; i++) {
         const x0 = edges[i] + 0.025, x1 = edges[i + 1] - 0.025, cx = (x0 + x1) / 2, pw = x1 - x0;
         g.add(at(box(pw, 0.03, 0.04, frame, met('x')), cx, y0, 0));                    // the rail over the pass slot
-        if (screen === 'glass') g.add(at(box(pw, y1 - y0 - 0.03, 0.008, '#CFE3F7', { mat: 'glass', ink: false }), cx, (y0 + y1) / 2, 0));
+        if (screen === 'glass') g.add(at(glass(pw, y1 - y0 - 0.03, 0.008), cx, (y0 + y1) / 2, 0));   // see-through: the clerk is seen behind it
         else for (let k = 1; k * 0.1 < pw; k++) g.add(at(box(0.012, y1 - y0, 0.012, frame, { ink: false, mat: 'metal' }), x0 + k * 0.1, (y0 + y1) / 2, 0));
-        { const h = at(cyl(0.09, 0.09, 0.008, '#CFE3F7', { mat: 'glass', ink: 0.003 }, 16), cx, y0 + 0.35, 0.006); h.rotation.x = Math.PI / 2; g.add(h); }   // the speaking hole
         const num = flatPic(0.32, 0.2, boardTex([String(i + 1)], '#1F3A5A')); num.position.set(cx, y1 + 0.16, 0.035); g.add(num);
         g.add(at(box(0.34, 0.22, 0.02, frame, met('x')), cx, y1 + 0.16, 0.02));
         // the clerk's side: a stool, a register, a stamp; the public's side: a worn patch where hands rest
@@ -113,9 +113,6 @@ export const FURN_PUBLIC = {
         files(g, cx - 0.25, s.h, -0.12, r.child('f' + i), r.int(1, 4), 0.3, 0.22);
         g.add(at(box(0.07, 0.04, 0.05, PAL.ink, { ...F, mat: 'wood' }), cx + 0.2, s.h + 0.02, -0.12));
         g.add(at(box(pw * 0.6, 0.002, 0.18, '#8A7A62', { ink: false, mat: 'lino' }), cx, s.h + 0.001, s.d / 2 - 0.1));
-        if (i === n - 1 && r.chance(0.6)) {                                          // the last window shut today
-          const cl = flatPic(0.4, 0.14, boardTex(['CLOSED'], '#9E2A2B')); cl.position.set(cx, y0 + 0.2, 0.03); g.add(cl); g.userData.closed = [i + 1];
-        }
       }
       return g;
     },
