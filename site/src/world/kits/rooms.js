@@ -46,6 +46,24 @@ function fixtures(p, r0, extra = []) {
   dress(p, r.child('fx'), [...(r.chance(0.55) ? ['wall_clock'] : []), ...(r.chance(0.4) ? ['calendar'] : []), ...extra]);
 }
 
+// a public room's small things, from its building's character and its own size (no list per room): a cared-for place
+// has plants, pictures and a clock; one with means has lamps and a cooler; a worn one has cartons and a bucket.
+// DRESS: how many things a square metre carries and the odds each family is wanted; the allow row says why
+export const DRESS = { perM2: 0.12, max: 9, wet: ['bucket', 'plant'] };
+function dressPublic(p, r, ch, kit) {
+  const area = p.room.W * p.room.D, n = Math.min(DRESS.max, Math.round(area * DRESS.perM2 * (0.5 + ch.upkeep)));
+  if (kit.wet) { dress(p, r.child('wet'), r.shuffle(DRESS.wet).slice(0, 1)); return; }
+  const want = [                                                             // [id, how much this building wants it]
+    ['plant', ch.upkeep * 1.5], ['plant', ch.upkeep], ['painting', ch.means * ch.upkeep], ['wall_plaque', 0.3 + ch.age * 0.5],
+    ['wall_clock', 0.8], ['calendar', 0.6 + ch.age * 0.3], ['notice_board', 0.7], ['floor_lamp', ch.means * 0.8],
+    ['water_filter', 0.4 + ch.means * 0.3], ['wall_shelf', 0.4 + ch.means * 0.3], ['almirah', 0.3 + ch.age * 0.4],
+    ['steel_rack', (1 - ch.means) * 0.3], ['cartons', (1 - ch.upkeep) * 0.6], ['bucket', (1 - ch.upkeep) * 0.3],
+  ];
+  const have = new Set(p.items.map(i => i.id)), pick = [];
+  for (const [id, w] of r.shuffle(want)) if (pick.length < n && FURN[id] && r.f() < w && !(have.has(id) && FURN[id].place !== 'hang' && id !== 'plant')) pick.push(id);
+  dress(p, r, pick);
+}
+
 export const ROOMS = {
   bedroom: {
     size: { W: [3.0, 4.6], D: [3.0, 4.2] }, floors: ['planks', 'carpet', 'terrazzo', 'planks', 'lino'], walls: ['plaster', 'plaster', 'stripe', 'pattern'],
@@ -193,6 +211,10 @@ export function planRoom(type, seed, opts = {}) {
     const room = { W, D, H };
     if (opts.body) room.body = opts.body;                        // a walker wider than the plan's own (public floors: WALKER)
     room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath, tall: !!kit.public });
+    if (kit.shutter && opts.openings) {                          // a stall on a hall: its door is the whole wall it opens on, shuttered
+      const d = room.openings.find(o => o.kind === 'door'), L = d && wallLen(room, d.wall);
+      if (d && !d.street) { room.openings = room.openings.filter(o => o === d || o.wall !== d.wall); Object.assign(d, { t0: 0.2, t1: q(L - 0.2), y1: Math.min(2.7, q(H - 0.4)), shutter: true }); }
+    }
     if (kit.shutter && !opts.openings) {                         // a shop front: the door becomes a rolling shutter across the wall
       const d = room.openings.find(o => o.kind === 'door'), L = wallLen(room, d.wall);
       Object.assign(d, { t0: 0.2, t1: q(L - 0.2), y1: Math.min(2.7, q(H - 0.4)), shutter: true });
@@ -201,7 +223,11 @@ export function planRoom(type, seed, opts = {}) {
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;
     let c = makeScheme(r.child('scheme'));
-    if (kit.look) { c = { ...c }; return { type, seed, attempt, room, scheme: c, ...kit.look(r.child('look'), c, kit), items: p.items, plan: p, public: !!kit.public, noFan: !!kit.noFan }; }   // a pack's own look (P1: distemper over a dado)
+    if (kit.look) {
+      c = { ...c }; const lk = kit.look(r.child('look'), c, kit, opts, room);
+      if (kit.public && !kit.bare) dressPublic(p, r.child('dresspub'), lk.char, kit);
+      return { type, seed, attempt, room, scheme: c, ...lk, items: p.items, plan: p, public: !!kit.public, noFan: !!kit.noFan };
+    }   // a pack's own look (P1: distemper over a dado)
     const fr = r.child('finish');
     const home = opts.home;                                     // a unit's shared look: one scheme, one main floor, one paint
     if (home) { c = { ...home.scheme }; if (type === 'bedroom' || type === 'study') { const hr = r.child('own'); c.fabric = hr.pick([c.fabric, c.fabric2, c.accent2]); c.accent2 = hr.pick([c.accent2, c.accent, c.fabric2]); } }

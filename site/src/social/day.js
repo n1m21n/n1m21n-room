@@ -208,6 +208,13 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
     else if (!gd && (kind !== 'workday' || rests) && r.chance(0.3 + 0.4 * t.E)) { at(13 + r.range(0, 2.5), 'home', 'home'); street(r.range(0.8, 2.2), a < 15 ? 'playing out' : 'out in town'); }
     if (!gd && r.chance(0.35 + 0.4 * t.E)) { at(16.5 + r.range(0, 2), 'home', 'home'); street(r.range(0.6, 1.8), arch === 'carer' ? 'out with the kids' : 'evening walk'); }
   }
+  // Bonds r1: two courting, or a couple whose bond still draws them out of the house together: an evening walk side by
+  // side, on as many evenings as the bond is strong (married: and as the two are outgoing). One draw for the two (the
+  // couple's own seed), so both are on the street at the one hour; the hour is the evening errand hours (DAY.meet)
+  { const m = a >= 16 && !hurt ? (p.court != null ? T.people[p.court] : p.spouse != null ? T.people[p.spouse] : null) : null;
+    if (m && isHere(m) && (m.court === p.id || m.spouse === p.id) && p.bond != null) {
+      const rc = rng(childSeed(T.seed, `date/${Math.min(p.id, m.id)}/${day}`)), t0 = rc.range(...DAY.meet.at), len = rc.range(0.4, 1.2);   // the stroll's own length (above)
+      if (rc.chance(p.bond * (p.court != null ? 1 : (t.E + m.traits.E) / 2)) && now <= t0) { at(t0, 'home', 'home'); street(len, p.court != null ? 'out courting' : 'out together'); } } }
   if (gd && !met) meet();   // the evening out with ties they chose in the sim stands in for the chance outings above
   // 35 A (shared -> physics, animals): a close tie knocked down or bitten yesterday: they go round this evening (meet.js visitOn)
   const vo = isPlan(T) && a >= 15 && !hurt ? visitOn(T, p, day) : null, vis = vo?.q, vh = vis && homeOf(T, vis);

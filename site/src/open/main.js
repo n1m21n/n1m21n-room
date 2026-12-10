@@ -43,7 +43,7 @@ import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
-import { part } from '../world/bodyspace.js';
+import { part, avoid } from '../world/bodyspace.js';
 import { STEER } from '../world/occupancy.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
@@ -541,7 +541,9 @@ function bakeParked(c) {
 const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderway(TOWN, day - (day % 7) + k, 11)).sort((a, b) => a - b)[3]; return ref > 0 ? tripsUnderway(TOWN, day, hour) / ref : 1; };
 // who walks a town road: the townspeople out walking now (day.js crowdAt), each on one road (their id hashed over the
 // roads he is among, so no one walks two at once), as many as the road's walk holds; the rest of the walk is passers-by
-const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${q.id}`) % keys.length === i).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act })); };
+// Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
+const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
+const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
 const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), solids: () => S3, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
@@ -2234,7 +2236,11 @@ function personInfo(pid) {
   // 35 money r1: where the home's year goes, biggest first, and what it has against it (purse.js parts; nothing rounded away)
   const k = n => n >= 1e4 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`;
   const spend = pu ? `needs ${k(pu.need)} this year: ${Object.entries(pu.parts).filter(([, v]) => v >= 1).sort((x, y) => y[1] - x[1]).map(([n, v]) => `${n} ${k(v)}`).join(' · ')}; has ${k(pu.have)}${pu.debt ? `, owes ${k(pu.debt)}` : ''}` : null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, spend, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
+  // Bonds r1: who they are with, and how it stands (social/bonds.js): the bond as the couple's years have moved it
+  const mate = q.spouse != null ? TOWN.people[q.spouse] : q.court != null && TOWN.people[q.court]?.court === pid ? TOWN.people[q.court] : null;
+  const feel = b => b == null ? '' : b > 0.75 ? ', close' : b > 0.5 ? ', steady' : b > 0.3 ? ', drifting' : ', strained';
+  const bond = mate ? `${q.spouse != null ? 'married to' : 'courting'} ${nameOf(mate)}${feel(q.bond)}` : q.exes?.length ? `on their own, ${q.exes.length} before` : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, bond, means, spend, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
@@ -2535,15 +2541,21 @@ function bodiesNear(x, z, r) {
       vx: Math.sin(c.ry) * c.v, vz: Math.cos(c.ry) * c.v, fixed: true, ref: c });
   }
   for (const q of DOGS.values()) if (q.at && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r) B.push({ sys: 'dogs', uid: 'd' + q.d.id, id: q.d.id, kind: 'dog', x: q.x, z: q.z, y: q.y, r: DOG.body / 2, vx: 0, vz: 0, ref: q });
-  if (!inside && !ride && !H.swim) B.push({ sys: 'hero', uid: 'h', id: 'h', kind: 'person', x: H.pos.x, z: H.pos.z, y: H.pos.y, r: BODY_R, fixed: true, ref: H });
+  if (!inside && !ride && !H.swim) B.push({ sys: 'hero', uid: 'h', id: 'h', kind: 'person', x: H.pos.x, z: H.pos.z, y: H.pos.y, r: BODY_R, vx: Math.sin(H.yaw) * (H.speed || 0), vz: Math.cos(H.yaw) * (H.speed || 0), fixed: true, ref: H });   // his pace: the others see him coming
   return B;
 }
 // a body inside a solid (a wall, a stall, a parked scooter): the sideways push out, between a step over the ground and its head
 const solidOut = (b, o) => { const feet = b.y ?? groundAt(WORLD, b.x, b.z); return !!S3.pushFlat(b.x, b.z, feet + STEP_UP, feet + (b.kind === 'dog' ? DOG_BODY.hip + 0.15 : HEAD_Y), b.r * 0.8, o); };
-function holdApart() {
+function holdApart(dt) {
   if (inside) return;
-  const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight), R = part(   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
-    B, { solidOut, seen: PART_SEEN });
+  const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight);   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
+  // first they see each other coming (bodyspace.js avoid): a sidestep begun early, across streets and round cars and
+  // dogs and him; two on one street are pedestrians.js's own (it steers those)
+  for (const [b, m] of avoid(B, dt, (a, o) => a.sys === 'street' && o.sys === 'street' && a.ref.T === o.ref.T)) {
+    if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz); else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; }
+    b.x += m.dx; b.z += m.dz; PART_STATS.steered = (PART_STATS.steered || 0) + 1;
+  }
+  const R = part(B, { solidOut, seen: PART_SEEN });
   for (const [b, m] of R.moves) {
     if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz);
     else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; q.g.position.x = q.x; q.g.position.z = q.z; }
@@ -2921,7 +2933,7 @@ function frame() {
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
-  if (SPIRAL && PART_ON) holdApart();   // collision: every mover near him held apart, and out of walls (world/bodyspace.js)
+  if (SPIRAL && PART_ON) holdApart(dt);   // collision: every mover near him held apart, and out of walls (world/bodyspace.js)
   mk('part');
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();

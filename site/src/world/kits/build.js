@@ -67,7 +67,7 @@ function buildWindow(room, o, plan, r, grp, stubbed) {
   for (const [x, y, bw, bh] of [[0, o.y0 + 0.03, w, 0.06], [0, o.y1 - 0.03, w, 0.06], [-w / 2 + 0.03, o.y0 + h / 2, 0.06, h], [w / 2 - 0.03, o.y0 + h / 2, 0.06, h], [0, o.y0 + h / 2, 0.04, h], ...(h > 1 ? [[0, o.y0 + h * 0.62, w, 0.04]] : [])])
     g.add(at(box(bw, bh, T + 0.02, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));
   g.add(at(box(w + 0.1, 0.04, T / 2 + 0.12, frame, { mat: 'paint', ink: 0.005 }), 0, o.y0 - 0.02, T / 2 + 0.04));                 // sill
-  if (plan.type !== 'bathroom' && plan.type !== 'kitchen' && !plan.public && r.chance(0.7)) {                                    // curtains, bunched at the sides
+  if (plan.type !== 'bathroom' && plan.type !== 'kitchen' && (plan.public ? plan.curtains && r.chance(0.85) : r.chance(0.7))) {                                    // curtains, bunched at the sides
     const cc = r.pick([c.fabric, c.fabric2, c.accent2, PAL.cream]), ch = Math.min(room.H - 0.1, o.y1 + 0.15) - Math.max(0.05, o.y0 - 0.3);
     g.add(at(box(w + 0.5, 0.025, 0.025, PAL.ink, { mat: 'metal', ink: false }), 0, o.y1 + 0.17, T / 2 + 0.08));
     for (const sx of [-1, 1]) for (let k = 0; k < 3; k++)

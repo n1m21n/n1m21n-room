@@ -147,7 +147,7 @@ export function playRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the booth: a counter with its grille off the back wall, the seller behind it, a board of times
         const B = opposite[doorOf(p).wall], kc = req('kiosk_counter', r.child('kc'));
-        if (!p.placeOnWall(r.child('kcp'), { ...kc, gap: FURN.kiosk_counter.gap, reachLocal: usesReach('kiosk_counter', kc) }, [B], { pref: t => -Math.abs(t - wallLen(p.room, B) / 2) })) return false;
+        if (!p.placeOnWall(r.child('kcp'), { ...kc, gap: FURN.kiosk_counter.gap, reachLocal: usesReach('kiosk_counter', kc) }, [B, ...sides(B)], { pref: (t, w) => (w === B ? 2 : 0) - Math.abs(t - wallLen(p.room, w) / 2) })) return false;   // the back wall, or a side where a window takes the back
         hangOn(p, r.child('nb'), req, 'notice_board', r.shuffle(sides(B)));
         return true;
       },

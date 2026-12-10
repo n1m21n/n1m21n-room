@@ -300,27 +300,27 @@
   "notes": ""
  },
  "buildings": {
-  "card": null,
+  "card": "research/open-world/systems/buildings.md",
   "scores": [
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null,
-   null
+   1,
+   2,
+   0,
+   1,
+   1,
+   1,
+   2,
+   2,
+   1,
+   1,
+   1,
+   2,
+   1,
+   1,
+   1,
+   0,
+   1
   ],
-  "notes": ""
+  "notes": "Carded 2026-12-11 from the facility tour: 9 of 51 walk-ins before. r1: 28 facility programs, a street face each, walk-ins 44 of 51. After scores wait for the second tour."
  },
  "play": {
   "card": null,
@@ -344,5 +344,97 @@
    null
   ],
   "notes": ""
+ },
+ "collision": {
+  "card": "research/open-world/systems/collision.md",
+  "scores": [
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   2,
+   2,
+   2,
+   2,
+   3,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2
+  ],
+  "notes": "r2 2026-12-11: one body space for walkers, dogs, cars and him; parting by mass share, out of walls, contact heard; inside, him a body and a step-out from solids; town-road walkers are townspeople. Street pairs 8 to 0, inside 0 overlap, 0 in solids. Average 2.00: NOT passing, Society 1 waits on Bonds (households and couples together)."
+ },
+ "bonds": {
+  "card": "research/open-world/systems/bonds.md",
+  "scores": [
+   1,
+   1,
+   0,
+   0,
+   0,
+   2,
+   2,
+   1,
+   1,
+   1,
+   0,
+   2,
+   1,
+   1,
+   1,
+   1,
+   0
+  ],
+  "notes": "Carded 2026-12-11: marriage matching, compatibility and divorce exist in the yearly history (town.js); no courtship, no moving bond, nothing on the street. Average 0.88. Building r1: households and couples walk together, attraction, courting at venues, a bond that moves."
+ },
+ "work": {
+  "card": "research/open-world/systems/work.md",
+  "scores": [
+   2,
+   2,
+   1,
+   1,
+   0,
+   3,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   2,
+   2,
+   1,
+   1
+  ],
+  "notes": "r1 2026-12-10: one trade list, posts from buildings (1,097), the town fills them by trade, a vacancy when none can; national codes struck. Average 1.71, not passing. Lift: Look (uniform, tool), Sound, Interaction (ask for work), Readability."
+ },
+ "entertainment": {
+  "card": "research/open-world/systems/entertainment.md",
+  "scores": [
+   2,
+   2,
+   1,
+   1,
+   0,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   1,
+   2,
+   2,
+   2,
+   1
+  ],
+  "notes": "r1 2026-12-11: going out chosen by the fun want, priced by the place's own staff pay over its visits; outside prices struck. Average 1.65, not passing. Lift: Sound (house murmur), Look (cinema full), Interaction (buy a ticket), Readability (what is showing)."
  }
 }

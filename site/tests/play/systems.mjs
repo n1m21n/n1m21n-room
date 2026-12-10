@@ -74,6 +74,25 @@ run(async () => {
     R.expect(e.fees.cinema > 0 && e.fees['playing field'] === 0, 'systems', 'a cinema charges its own cost, a council ground is free', JSON.stringify(e.fees));
     if (e.cin) { await go(e.cin.x, e.cin.z); await settle(page); await shot('entertainment-cinema'); }
   }
+  if (want('bonds')) {
+    // Bonds r1: the town's couples and the courting, the bond each holds now, and two walking side by side on a road
+    const b = await page.evaluate(async () => { const W = window.world, T = W.agents, here = T.people.filter(p => p.died == null && p.left == null);
+      const wed = here.filter(p => p.spouse != null), court = here.filter(p => p.court != null), bs = wed.map(p => p.bond).filter(x => x != null).sort((a, c) => a - c);
+      const H = T.history.slice(-20), sum = k => H.reduce((s, r) => s + (r[k] || 0), 0);
+      return { couples: wed.length / 2, courting: court.length / 2, q: [0.1, 0.5, 0.9].map(f => bs[Math.floor(bs.length * f)]), love: sum('love'), wed20: sum('marriages'), div20: sum('divorces'), parted: sum('parted') }; });
+    if (process.argv.includes('--verbose')) console.log('bonds', JSON.stringify(b));
+    R.expect(b.courting > 0 && b.love > 0, 'systems', 'people court whoever they meet and are drawn to, and some marry the one they courted', `${b.courting} courting now; ${b.love} of ${b.wed20} marriages in 20 years from courting; ${b.parted} parted`);
+    R.expect(b.q[0] < b.q[2] - 0.2, 'systems', 'a couple\'s bond is their own: it spreads with their years together', `bond q10/50/90 ${b.q.join(' / ')}`);
+    let seen = null; const stat = [];
+    for (const h of [18.5, 19.2, 20]) { await page.evaluate(h => window.world.setHour(h), h);
+      for (let k = 0; k < 6 && !seen; k++) { await page.evaluate(() => window.world.step(40, 1 / 30, false));
+        seen = await page.evaluate(() => { const L = window.world.townLife?.walkers?.() || []; const m = L.filter(n => n.mate != null && n.apart != null && n.apart < 1.2); if (!m.length) return null; const n = m[0]; n.g.getWorldPosition(window.world.H.pos.clone()); const v = new window.world.THREE.Vector3(); n.g.getWorldPosition(v); return { n: m.length / 2, x: v.x, z: v.z, act: n.act, apart: +n.apart.toFixed(2) }; }); }
+      if (seen) break;
+      stat.push(await page.evaluate(h => { const L = window.world.townLife?.walkers?.() || [], m = L.filter(n => n.mate != null), ap = m.map(n => n.apart).filter(x => x != null).sort((a, b) => a - b); return { h, walkers: L.length, withMate: m.length, apart: ap.slice(0, 4).map(x => +x.toFixed(1)), acts: [...new Set(m.map(n => n.act))].slice(0, 4) }; }, h));
+      await page.evaluate(() => { const W = window.world, L = W.townLife?.walkers?.() || []; if (L.length) { const v = new W.THREE.Vector3(); L[Math.floor(L.length / 2)].g.getWorldPosition(v); W.teleport(v.x + 30, v.z, 0); } }); }
+    R.expect(!!seen, 'systems', 'two of one home, or two courting, walk a road side by side', seen ? `${seen.n} pairs in reach, ${seen.apart} m apart (${seen.act})` : 'none seen ' + JSON.stringify(stat));
+    if (seen) { await page.evaluate(s => { const W = window.world; W.teleport(s.x + 3, s.z + 3, 0); }, seen); await page.evaluate(() => window.world.step(4, 1 / 30, false)); await shot('bonds-pair', { eye: [seen.x + 4, 3, seen.z + 4], aim: [seen.x, 1, seen.z] }); }
+  }
   if (want('council')) {
     const f = await page.evaluate(() => { const W = window.world, f = W.town.plan.facilities.find(f => f.name === 'municipal council'); return f && { x: f.x, z: f.z + W.town.dz }; });
     R.expect(!!f, 'systems', 'council office planned', '');

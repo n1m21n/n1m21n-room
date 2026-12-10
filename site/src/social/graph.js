@@ -22,6 +22,7 @@ export function ties(T) {
     add(a, b, w);
   }
   for (const p of here) {
+    if (p.court != null && T.people[p.court]?.court === p.id) add(p.id, p.court, p.bond ?? TIE.cowork);   // Bonds r1: courting, as strong as the bond
     if (p.spouse != null) { add(p.id, p.spouse, TIE.spouse); for (const [k, w] of [...G.get(p.spouse) || []]) if (w >= TIE.sibling && k !== p.id) add(p.id, k, TIE.inlaw); }
   }
   // neighbours: same building; coworkers: same shop

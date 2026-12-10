@@ -79,7 +79,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
   }
 
   // S6's crowd murmur follows the people inside: walkers in, plus the seated house
-  const people = () => S.live ? S.live.agents.filter(a => a.state !== 'out' && !a.ghost).length + (S.live.house?.filled || 0) : 0;
+  const people = () => S.live ? S.live.agents.filter(a => a.state !== 'out').length + (S.live.house?.filled || 0) : 0;
   if (typeof window !== 'undefined') { const hook = () => window.__roomsense?.setCrowdSource(people); hook(); setTimeout(hook, 0); }
   let other = world.onFrame || null;                // compose with whatever else sets onFrame
   const mine = dt => { tick(dt); other?.(dt); };
@@ -92,11 +92,11 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     rescan: scan,
     // how many of the drawn bodies stand where a body does not fit (inside a shelf, a counter, a wall): the clip count
     // collision: pairs of people inside closer than two bodies (occupancy PART_R each, less a slop), on one floor
-    overlaps() { if (!S.live) return null; const a = S.live.agents.filter(a => a.state !== 'out' && !a.ghost); let n = 0;
+    overlaps() { if (!S.live) return null; const a = S.live.agents.filter(a => a.state !== 'out'); let n = 0;
       for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (Math.abs(a[i].y - a[j].y) < 1 && Math.hypot(a[i].x - a[j].x, a[i].z - a[j].z) < 2 * PART_R - 0.08) n++;
       let me = 0; { const p = hero(); if (insideOf(S.b, p)) { v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); for (const q of a) if (Math.abs(q.y - v.y) < 1 && Math.hypot(q.x - v.x, q.z - v.z) < 2 * PART_R - 0.08) me++; } }   // and anyone in him
       return { n: n + me, of: a.length, me }; },
-    clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; for (const a of S.live.agents) if (a.state !== 'out' && !a.ghost) { of++; if (!S.free(a.x, a.y, a.z)) n++; } return { n, of }; },
+    clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; for (const a of S.live.agents) if (a.state !== 'out') { of++; if (!S.free(a.x, a.y, a.z)) n++; } return { n, of }; },
   };
   return world.occupancy;
 }

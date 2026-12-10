@@ -127,7 +127,8 @@ export class Plan {
   // every placed item's approach cell (middle of its clear zone, or any cell around it) is reachable
   allReachable() {
     const seen = this.reach(), rr = this.room.body ? Math.round(this.room.body / CELL) : 0;
-    const got = (x, z) => { for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (di * di + dj * dj > rr * rr) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };   // a public walker: within a body of it
+    const ru = Math.max(rr, Math.round(BODY / CELL));             // a use point: a body standing within its own half width of it can use it
+    const got = (x, z, rr = ru) => { for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (di * di + dj * dj > rr * rr) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };   // a public walker: within a body of it
     for (const it of this.items) {
       if (!it.approach) continue;
       if (!it.approach.some(([x, z]) => got(x, z))) return false;

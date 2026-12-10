@@ -13,18 +13,49 @@ export const doorOf = p => p.openings.find(o => o.kind === 'door');
 export const depthFrom = (room, w) => (w === 'N' || w === 'S' ? room.D : room.W);      // how far the room runs away from wall w
 export const sides = w => (w === 'N' || w === 'S' ? ['E', 'W'] : ['N', 'S']);
 
-// the look of a government room: pale distemper over an oil-paint dado (or glazed tile to 1.5 m where it is wet)
-const DISTEMPER = ['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2', '#E6E0D0'];
-const DADO = ['#5E8C6A', '#6F8494', '#8C6A4E', '#4F7A7A', '#7A8C5E', '#5A6E8C'];
-const FLOORS = { terrazzo: ['#C9BFA6', '#8E857A'], concrete: ['#9E4A35', '#B5533C'], tiles: ['#A9B59A', '#8E9A80'], checker: ['#E8E0CC', '#6A6A60'], lino: ['#8E857A', '#6A6A60'] };
-export function look(fr, c, kit) {
-  const wallA = fr.pick(DISTEMPER), dado = fr.pick(DADO), fk = fr.pick(kit.floors), [fa, fb] = FLOORS[fk] || FLOORS.terrazzo;
-  c.wall = wallA; c.trim = dado;
+// the look of a public room, read off its building and itself (no list of rooms): the building carries a character
+// (planPublicFloorSteps: a hue of its own, its age, its upkeep, its means), every room takes that and its own traits
+// (wet, size, how much it is lived in) and picks its paint, its lower wall, its floor colours and its dressing.
+// LOOK: the ranges that turn those traits into colour; the allow row says why each one
+export const LOOK = {
+  wallL: [0.6, 0.86], wallS: [0.22, 0.68], dadoL: [0.3, 0.48], dadoS: [0.18, 0.5],   // a pale distemper over a deep oil dado
+  roomHue: 40, accentHue: [120, 200], fade: 0.55,                                     // rooms drift round their building's hue; age greys the paint
+  dadoY: [0.9, 1.4], tileY: [1.2, 2.1], bigRoom: 40,                                   // a dado's height; tiled to a hand's or a head's height; a hall
+};
+const hsl = (h, s, l) => {                                                              // -> '#rrggbb' (h degrees, s l 0..1)
+  h = ((h % 360) + 360) % 360; const k = n => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
+  const f = n => Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1)))).toString(16).padStart(2, '0');
+  return '#' + f(0) + f(8) + f(4);
+};
+// a building's character, once (planPublicFloorSteps; units.js may pass one): hue, age, upkeep, means, all 0..1 but hue
+export function character(r, given = {}) {
+  return { hue: given.hue ?? r.range(0, 360), age: given.age ?? r.f(), upkeep: given.upkeep ?? r.f(), means: given.means ?? r.f(), ...given };
+}
+export function look(fr, c, kit, opts = {}, room = null) {
+  const ch = opts.home?.char || character(fr.child('char')), L = LOOK;
+  const hue = ch.hue + fr.range(-L.roomHue, L.roomHue), dull = 1 - ch.age * L.fade * (1 - ch.upkeep);
+  const area = room ? room.W * room.D : 20, big = area > L.bigRoom;
+  const wallA = hsl(hue, fr.range(...L.wallS) * dull, fr.range(...L.wallL));
+  const dh = hue + fr.pick([0, 180]) + fr.range(-30, 30), dado = hsl(dh, fr.range(...L.dadoS) * dull, fr.range(...L.dadoL));
+  c.wall = wallA; c.trim = dado; c.wall2 = hsl(hue + fr.range(...L.accentHue), fr.range(...L.wallS), fr.range(...L.wallL));
+  c.fabric = hsl(hue + fr.range(...L.accentHue), 0.45 * dull + 0.1, 0.5); c.fabric2 = hsl(hue + 180, 0.35 * dull + 0.1, 0.42);
+  // the wall: a room that is cared for and has means is papered or panelled; a hall is bare or brick; the rest distemper
+  const w = { plaster: 0.8 + ch.age * 1.4, stripe: ch.means * ch.upkeep * 3 * (big ? 0.3 : 1), pattern: ch.upkeep * (1 - ch.age) * 2 * (big ? 0.3 : 1),
+    panel: ch.means * 1.5, brick: big ? 1.2 + ch.age : 0.2, board: big ? 0.8 : 0.1 };
+  const tot = Object.values(w).reduce((a, b) => a + b, 0); let x = fr.f() * tot, wk = 'plaster';
+  for (const [k, v] of Object.entries(w)) { if ((x -= v) < 0) { wk = k; break; } }
+  if (kit.wet) wk = 'plaster';
+  const wa = wk === 'brick' ? hsl(fr.range(8, 30), 0.45 * dull + 0.1, fr.range(0.42, 0.62)) : wk === 'board' ? hsl(hue, 0.06, fr.range(0.62, 0.78)) : wk === 'panel' ? hsl(fr.pick([hue, fr.range(18, 34)]), fr.range(0.15, 0.45) * dull, fr.range(0.4, 0.7)) : wallA;
+  const fk = fr.pick(kit.floors), fh = fr.pick([hue, hue + 180, fr.range(20, 45)]);
+  const fa = fk === 'concrete' ? hsl(fr.range(0, 30), 0.25 * dull, fr.range(0.38, 0.55)) : hsl(fh, fr.range(0.06, 0.3) * dull, fr.range(0.5, 0.75)), fb = hsl(fh + fr.range(-20, 20), 0.12, fr.range(0.3, 0.5));
+  // the lower wall: wet rooms tile to a head; else a painted dado, a tile dado or a wooden wainscot, or none on brick
+  const dk = kit.wet ? 'tile' : wk === 'brick' || wk === 'board' ? null : fr.pick(['plaster', 'plaster', 'tile', ch.means > 0.5 ? 'panel' : 'plaster', ch.age > 0.6 ? null : 'plaster']);
+  const band = !dk ? null : dk === 'tile' ? { kind: 'tile', a: hsl(hue + fr.range(-40, 40), fr.range(0.05, 0.3), fr.range(0.72, 0.9)), b: '#FBF8E8', y0: 0, y1: q(kit.wet ? fr.range(...L.tileY) : fr.range(...L.dadoY)), seed: fr.int(1, 1e6), all: true }
+    : { kind: dk, a: dk === 'panel' ? hsl(fr.range(18, 32), 0.4, fr.range(0.3, 0.45)) : dado, b: dado, y0: 0, y1: q(fr.range(...L.dadoY)), seed: fr.int(1, 1e6), all: true };
   return {
     floor: { kind: fk, a: fa, b: fb, seed: fr.int(1, 1e6) },
-    wall: { kind: 'plaster', a: wallA, b: wallA, seed: fr.int(1, 1e6) },
-    band: kit.wet ? { kind: 'tile', a: fr.pick(['#FBF8E8', '#DCE6EA', '#E8E0CC']), b: '#FBF8E8', y0: 0, y1: 1.5, seed: fr.int(1, 1e6), all: true }
-      : { kind: 'plaster', a: dado, b: dado, y0: 0, y1: q(fr.range(1.1, 1.3)), seed: fr.int(1, 1e6), all: true },
+    wall: { kind: wk, a: wa, b: wk === 'stripe' || wk === 'pattern' ? c.wall2 : wa, seed: fr.int(1, 1e6) },
+    band, char: ch, curtains: ch.upkeep * (0.5 + ch.means) > 0.35,
   };
 }
 export const base = { H: [3.2, 3.6], look, public: true };
@@ -75,7 +106,7 @@ export function publicRooms({ req, dress, fixtures }) {
         // tables in rows facing the door (the clerk looks at whoever comes in), almirahs on the walls
         const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
         const want = r.int(2, 6), dk = req('office_desk', r.child('desk'));
-        const cols = Math.max(1, Math.floor((L - 0.6) / (dk.w + 0.9))), rows = Math.max(1, Math.floor((ext - 1.6 - 0.5) / (dk.d + 0.8 + 0.7)));
+        const cols = Math.max(1, Math.floor((L - 0.6) / (dk.w + 0.9))), rows = Math.max(1, Math.floor((ext - 0.7 - 1.7 - dk.d) / (dk.d + 1.5)) + 1);   // a row while its chair still clears the far wall
         let placed = 0;
         for (let j = 0; j < rows && placed < want; j++) for (let i = 0; i < cols && placed < want; i++) {
           const tt = (L - cols * (dk.w + 0.9)) / 2 + (dk.w + 0.9) * (i + 0.5) + r.jitter(0.1), o = 1.7 + dk.d / 2 + j * (dk.d + 1.5);
@@ -85,8 +116,8 @@ export function publicRooms({ req, dress, fixtures }) {
         if (placed < 2) return false;
         let alm = 0;
         for (let k = 0; k < r.int(1, 3); k++) if (p.placeOnWall(r.child('al' + k), req('almirah', r.child('a' + k)), r.shuffle(WALLS), { pref: (tt, w) => (w === dw ? -1 : 0) })) alm++;
-        if (!alm) return false;
-        if (r.chance(0.4)) p.placeOnWall(r, req('records_rack', r.child('rr')), r.shuffle(WALLS));
+        if (!alm && !p.placeOnWall(r.child('rr0'), req('records_rack', r.child('rr0')), r.shuffle(WALLS))) return false;   // files on a wall: a cupboard, or a rack where no cupboard goes
+        if (alm && r.chance(0.4)) p.placeOnWall(r, req('records_rack', r.child('rr')), r.shuffle(WALLS));
         if (r.chance(0.6)) { const wf = req('water_filter', r.child('wf')); p.placeHang(r, { ...wf, y: r.range(...FURN.water_filter.at) }, r.shuffle(WALLS)); }
         if (r.chance(0.6)) p.placeHang(r, { ...req('notice_board', r.child('nb')), y: r.range(...FURN.notice_board.at) }, r.shuffle(WALLS));
         fixtures(p, r);

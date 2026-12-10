@@ -30,14 +30,24 @@ function stoolAt(l, r) {
   const s = Math.sign(l.zf) || 1;
   return { kind: 'sit', stool: r.pick(['#C8203A', '#2E9E5B', '#2E3BDB', '#E8E4D8']), x: l.x + r.range(-0.3 * l.w, 0.3 * l.w), z: l.zf - s * r.range(0.45, 0.7), ry: s > 0 ? Math.PI : 0, perch: 0.42 };
 }
-const STAY = new Set(['sitting out', 'selling', 'buying']);   // acts that keep a person at one spot (day.js)
+const STAY = new Set(['sitting out', 'selling', 'buying']);
+// Bonds (systems/bonds.md): two of one household out on the same errand walk together: side by side, shoulder to
+// shoulder (two bodies' half widths, townlife.js r 0.25, and a hand's gap), one pace, the slower one's [S: PAIR]
+export const PAIR = { gap: 0.55 };   // acts that keep a person at one spot (day.js)
 export function planPeople(st, opts = {}) {
   const r = rng(childSeed(st.seed, 'people')), out = [], town = !!opts.who, seats = [];
   // on the town's streets the seats are not filled by chance: they hold the townspeople sitting out now (day.js, those
   // who chose to rest), the rest of the roster walks
   if (town) opts.who.filter(w => !STAY.has(w.act)).forEach((w, i) => out.push(walker(st, w.seed, i, r, w)));
   else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'alley' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */, F = opts.faces?.(n) || [];   // faces: townspeople out on this road now (the rest stay passers-by)
-    for (let i = 0; i < n; i++) out.push(walker(st, F[i]?.seed ?? childSeed(st.seed, 'p' + i), i, r, F[i] || null)); }
+    for (let i = 0; i < n; i++) out.push(walker(st, F[i]?.seed ?? childSeed(st.seed, 'p' + i), i, r, F[i] || null));
+    for (let i = 1; i < n; i++) { const a = F[i - 1], b = F[i], A = out[i - 1];
+      if (!a || !b || a.hh == null || a.hh !== b.hh || a.act !== b.act || A.mate != null) continue;
+      const w = A.z1 - A.z0, dl = PAIR.gap / w;                             // the partner a gap across the walk (its lane: the walk's width share)
+      if (dl > 1) continue;                                                  // a walk too narrow for two abreast: they go one behind the other
+      if (A.lane + dl > 1 && A.lane - dl < 0) { A.lane = (1 - dl) / 2; A.z = A.side * (A.z0 + w * A.lane); }   // no room beside where the first one walks: the two share the walk, each a step off its middle
+      const lane = A.lane + dl <= 1 ? A.lane + dl : A.lane - dl;
+      out[i] = { ...out[i], x: A.x, z: A.side * (A.z0 + w * lane), side: A.side, dir: A.dir, lane, z0: A.z0, z1: A.z1, mate: A.seed }; A.mate = out[i].seed; } }
   for (const it of st.items) {
     if (it.id === 'stall' && (town || r.chance(0.8))) {                  // in town every stall is a spot; only today's sellers fill it                               // a seller behind, sometimes a shopper in front
       const s = Math.sign(it.z);                                            // the cart's front faces the road
@@ -73,6 +83,9 @@ export function planPeople(st, opts = {}) {
 // band lower (a body gives where a car does not). Within PASS.r centre to centre, closing faster than PASS.min, once each
 export const PASS = { r: 0.6, min: 0.6, e: 0.2 };
 const LOWER = { crash: 'hit', hit: 'bump', bump: 'brush', brush: null };
+// a touch's answer in the body (radians at the peak): the spine leans off it and twists the touched shoulder away; a
+// brush is that at half; front / behind is a touch within ~70 degrees of the facing or the back [S: REACT]
+export const REACT = { lean: 0.25, twist: 0.45, brush: 0.5, front: 0.35 };
 export function passOn(B, x, z, others) {
   const out = []; if (!LOWER[B.band]) return out;
   for (const o of others) {
@@ -111,6 +124,7 @@ export function spawnPeople(st, base, opts = {}) {
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
     const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
+    if (n.mate != null) { const m = P.find(o => o.seed === n.mate); if (m) { const v = Math.min(m.speed, n.speed); m.speed = n.speed = v; m.with = n; n.with = m; } }   // one pace: the slower one's
     P.push(n); return n;
   };
   // opts.lazy: people are made a few at a time by grow() (the open world calls it every frame within a budget), so a
@@ -191,7 +205,16 @@ export function spawnPeople(st, base, opts = {}) {
     if (B.band === 'brush' || B.band === 'bump') {
       const a = Math.sin(Math.min(1, B.t / B.T) * Math.PI), sp = Math.hypot(B.vx, B.vz);
       n.ph += dt * (2.4 + sp * 3); q.walk(n.ph, Math.min(1, sp * 1.5));
-      if (B.band === 'bump') { q.set('upperarmL', 0.25 * a, 0, 0.95 * a); q.set('upperarmR', 0.25 * a, 0, -0.95 * a); q.set('forearmL', 0.3 * a); q.set('forearmR', 0.3 * a); q.more('spine', -0.15 * a); }
+      // the body answers where the touch came from (look: its angle off their facing). Met from in front they lean
+      // back and the hands come up between them; from behind they lurch on and the arms go out ahead to catch; from a
+      // side the touched shoulder turns away and the arms go wide. A brush is the shoulder and the glance only, smaller
+      const fr = Math.cos(look), sd = Math.sin(look), g = B.band === 'bump' ? 1 : REACT.brush;
+      q.more('spine', -REACT.lean * fr * a * g, -REACT.twist * sd * a * g, 0);
+      if (B.band === 'bump') {
+        if (fr > REACT.front) { q.set('upperarmL', -1.1 * a, 0.2 * a, 0.3 * a); q.set('upperarmR', -1.1 * a, -0.2 * a, -0.3 * a); q.set('forearmL', 1.5 * a); q.set('forearmR', 1.5 * a); }
+        else if (fr < -REACT.front) { q.set('upperarmL', -0.8 * a, 0, 0.35 * a); q.set('upperarmR', -0.8 * a, 0, -0.35 * a); q.set('forearmL', 0.3 * a); q.set('forearmR', 0.3 * a); }
+        else { q.set('upperarmL', 0.25 * a, 0, 0.95 * a); q.set('upperarmR', 0.25 * a, 0, -0.95 * a); q.set('forearmL', 0.3 * a); q.set('forearmR', 0.3 * a); }
+      }
       q.set('head', 0.05, THREE.MathUtils.clamp(look, -1.1, 1.1));
     } else {                                                               // down: fall with the push, lie, get up
       if (B.t === dt || B.dir == null) {

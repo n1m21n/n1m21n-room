@@ -271,7 +271,7 @@ export const LINE = { first: 1.2, gap: 0.7, max: 14 };
 // a body's half width for holding apart (the shoulders: BODY.R) and one mass for all (only the share matters) [S: PART_R]
 export const PART_R = 0.25, PART_M = 70;
 const PART_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('part') !== '0';   // ?part=0: the A/B's off side
-export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2 };
+export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2, squeeze: 2 };
 export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false, free = null } = {}) {
   const fits = free ? (x, y, z) => free(x, y, z) : () => true;
   const settle = u => { if (fits(u.x, u.y, u.z)) return u;
@@ -296,7 +296,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     pts.push({ x: q.x, y: q.y, z: q.z });
     return pts;
   }
-  const agents = [], stats = { queued: 0, lineMax: 0, arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, ghosted: 0, rerouted: 0 };
+  const agents = [], stats = { queued: 0, lineMax: 0, arrived: 0, left: 0, stuckMax: 0, stuck: 0, peak: 0, staffMax: 0, refusedFull: 0, squeezed: 0, rerouted: 0 };
   const openDoors = () => { const o = doors.filter(d => !shut.has(d.portal)); return o.length ? o : doors; };
   let t = t0, k = 0, acc = 0, nextId = 1;
   // house: seats claimed in a fixed order (front rows first, seeded within bands of 3 m), released in reverse. sat[i]
@@ -304,7 +304,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   const order = house.map((s, i) => i).sort((i, j) => (Math.floor(Math.abs(house[i][2] - 6.8) / 3) - Math.floor(Math.abs(house[j][2] - 6.8) / 3)) || (h01(seed, 'seat', i) - h01(seed, 'seat', j)));
   const topY = house.reduce((m, s) => Math.max(m, s[1]), 0);
   const H$ = { order, claimed: 0, filled: 0, want: 0, sat: new Uint8Array(house.length) };
-  const mk = (role, mind, at, extra = {}) => { const od = openDoors(), d = od[k++ % od.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, ghost: false, door: d, ...extra }; agents.push(a); return a; };
+  const mk = (role, mind, at, extra = {}) => { const od = openDoors(), d = od[k++ % od.length]; const a = { id: nextId++, role, mind, x: (at || d).x, y: (at || d).y, z: (at || d).z, face: 0, state: 'walk', path: [], use: -1, until: 0, prog: Infinity, still: 0, squeeze: false, door: d, ...extra }; agents.push(a); return a; };
   const goTo = (a, q, then) => { q = settle(q) || q; a.goal = q; a.path = route(a, q); a.state = 'walk'; a.then = then; a.prog = Infinity; a.still = 0; };
   const freeUse = (kinds, staff) => { const c = uses.filter(u => u.by < 0 && !!u.staffOnly === !!staff && (!kinds || kinds.includes(u.kind))); return c.length ? c[Math.floor(h01(seed, 'pick', t, c.length, nextId) * c.length)] : null; };
   // 35 physical: one line a building, behind the counter nearest the doors, a body every LINE.gap m toward the door;
@@ -379,7 +379,7 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     const dx = q.x - a.x, dz = q.z - a.z, d = Math.hypot(dx, dz);
     if (d < 0.15) { a.x = q.x; a.y = q.y; a.z = q.z; a.path.shift(); a.prog = Infinity; a.still = 0; return !a.path.length; }
     let vx = dx / d, vz = dz / d;
-    if (!a.ghost) for (const b of agents) {               // keep a body's width from the others (not through them)
+    for (const b of agents) {                            // keep a body's width from the others (not through them, ever)
       if (b === a || b.state === 'out' || b.state === 'use' && b.role === 'audience') continue;
       const ex = a.x - b.x, ez = a.z - b.z, e = Math.hypot(ex, ez);
       if (e < 0.6 && e > 1e-4 && Math.abs(a.y - b.y) < 1) { vx += ex / e * (0.6 - e) * 2; vz += ez / e * (0.6 - e) * 2; }
@@ -422,8 +422,11 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
         } else {
           const q2 = a.path[0], after = q2 ? Math.hypot(q2.x - a.x, q2.z - a.z) : 0;
           if (q2 === q && after > before - 0.02 * dt) a.still += dSim; else a.still = 0;
-          if (a.still > 2 && !a.ghost) { a.ghost = true; stats.ghosted++; }   // blocked 2 sim-min: walk through (never stuck)
-          if (a.still === 0 && a.ghost && !a.path.length) a.ghost = false;
+          // held up a while: it says excuse me. It stays a body, but in the part below the ones in its way give it room
+          // (they step aside, as people do), and held up twice as long it gives up this waypoint for the next one
+          if (a.still > STEER.squeeze && !a.squeeze) { a.squeeze = true; stats.squeezed++; }
+          if (a.still > 2 * STEER.squeeze && a.path.length > 1) { a.path.shift(); a.still = 0; stats.rerouted++; }
+          if (a.still === 0 && a.squeeze) a.squeeze = false;
           stats.stuckMax = Math.max(stats.stuckMax, a.still);
         }
       } else if (a.state === 'use' && t >= a.until) leave(a);
@@ -431,13 +434,13 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
     for (let i = agents.length - 1; i >= 0; i--) if (agents[i].state === 'out') agents.splice(i, 1);
     // collision (systems/collision.md): the soft keep-apart above steers; this holds. Bodies on one floor that still
     // overlap are parted (a seated or busy one gives less: it is set), and a part that would put one in a shelf is undone
-    if (PART_ON) { const B = []; for (const a of agents) if (!a.ghost && !(a.state === 'use' && a.role === 'audience')) B.push({ uid: a.id, id: a.id, kind: 'person', x: a.x, z: a.z, r: PART_R, m: a.state === 'use' ? 4 * PART_M : PART_M, ref: a });
+    if (PART_ON) { const B = []; for (const a of agents) if (a.state !== 'out' && !(a.state === 'use' && a.role === 'audience')) B.push({ uid: a.id, id: a.id, kind: 'person', x: a.x, z: a.z, r: PART_R, m: a.state === 'use' || a.squeeze ? 4 * PART_M : PART_M, ref: a });
       if (me) B.push({ uid: 'hero', id: 'hero', kind: 'person', x: me.x, z: me.z, r: PART_R, m: PART_M, fixed: true, ref: { y: me.y, hero: true } });
       const floors = new Map(); for (const b of B) { const k = Math.round(b.ref.y / 2.5); let L = floors.get(k); if (!L) floors.set(k, L = []); L.push(b); }
       for (const L of floors.values()) if (L.length > 1) for (const [b, m] of part(L).moves) { if (b.fixed) continue; const a = b.ref, x = a.x + m.dx, z = a.z + m.dz; if (fits(x, a.y, z)) { a.x = x; a.z = z; stats.parted = (stats.parted || 0) + 1; } } }
     // and a body that is in a shelf, a counter or a wall after all that (a door swung, a step from a stair) steps out to
     // the nearest spot it fits, the same search a use point gets (settle): no one ever stands inside the furniture
-    if (free) for (const a of agents) if (!a.ghost && a.state !== 'out' && !fits(a.x, a.y, a.z)) { const u = settle(a); if (u !== a) { a.x = u.x; a.z = u.z; stats.unstuck = (stats.unstuck || 0) + 1; } }
+    if (free) for (const a of agents) if (a.state !== 'out' && !fits(a.x, a.y, a.z)) { const u = settle(a); if (u && u !== a) { a.x = u.x; a.z = u.z; stats.unstuck = (stats.unstuck || 0) + 1; } }
     const live = agents.length, staff = agents.filter(a => a.role !== 'visitor' && a.role !== 'audience').length;
     stats.peak = Math.max(stats.peak, live); stats.staffMax = Math.max(stats.staffMax, staff);
     stats.stuck = agents.filter(a => a.still >= 5).length;

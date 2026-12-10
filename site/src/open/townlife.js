@@ -741,7 +741,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     }
   }
   // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
-  const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
+  const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, pid: n.pid ?? null, act: n.act ?? null, mate: n.with ? (n.with.pid ?? -1) : null, apart: n.with?.p?.g && n.p.g ? n.p.g.position.distanceTo(n.with.p.g.position) : null, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
   // D0 (plan 26): every model built behind the loading card, a few per frame, so no car is built while he plays (each is
   // a 15-90 ms job, a hitch on its own). Returns the share done
   const todo = [...new Set([...TWO, ...FOUR])].flatMap(kind => Array.from({ length: VARS }, (_, v) => kind + ':' + v)), ALL = todo.length;

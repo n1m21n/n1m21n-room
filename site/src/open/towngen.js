@@ -20,6 +20,7 @@ import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, stree
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
 import { buildFace } from '../world/civicface.js';
+import { roomFace } from '../world/roomface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { leafRects } from '../world/layout.js';
@@ -38,6 +39,7 @@ import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit } from '../world/kits/pads.js';
+import { standsKit } from '../world/kits/stands.js';
 import { containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
 
@@ -615,7 +617,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     const kitA = new Set();                                                              // kit A facilities built in this chunk (one per facility)
     for (const piece of e.fac) {
       if (KIT_A && lod === 'full' && PUBLIC[piece.name]) {                              // a kit A facility: one building at its centre, not one per piece
-        const W0 = piece.whole; if (kitA.has(W0) || !own(W0, p.i, p.j)) continue; kitA.add(W0);
+        const W0 = piece.whole; if (kitA.has(W0) || !own(kitAFoot(W0) || W0, p.i, p.j)) continue; kitA.add(W0);   // 35 buildings r2: owned by the chunk it stands in (a campus pushes it to the road, 75 m from its centre: the centre's chunk went far while he stood at the door, and took the inside with it)
       }
       const f = KIT_A && lod === 'full' && PUBLIC[piece.name] ? piece.whole : piece;
       if (!(f === piece.whole) && !own(f, p.i, p.j) || (f.group === 'play' && !(KIT_A && PUBLIC[f.name]))) continue;    // parks and fields stay open ground (a pavilion, a hall or a glasshouse on them is built)
@@ -644,6 +646,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           yield 'kitA';
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
           raw.add(buildFace(f.name, b));                                     // plan 21 C1: board, band, porch and mark
+          raw.add(roomFace(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
           { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
             const dl = raw.userData.lights = raw.userData.lights || [];
             for (const [x, z, , h] of streetDoorSpans(b)) { const top = Math.min(h, 2.4) + 0.68;
@@ -654,8 +657,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           yield 'kitA';
           const hb = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           hb.position.set(hx, 0.15, hz); hb.rotation.y = ry; hb.userData.facility = f; g.add(hb);   // up at the walk's height, as the lot buildings (its floor clear of the ground)
+          if (PUBLIC[f.name].stands) {                                    // an open-air ground: its stands round the field, short of the pavilion (stands.js)
+            yield 'kitA'; const st = standsKit({ w: f.w, d: f.d, seed: childSeed(world, 'stands:' + id), gap: f.d / 2 - push - b.z0 + 6 });
+            const sb = yield* bakeSteps(st); st.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); sb.position.set(f.x - ox, 0, f.z - oz); sb.rotation.y = ry; g.add(sb);
+          }
           const anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
-          addSite({ id, anchor, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
+          addSite({ id, anchor, plan: b, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],
             floors: Array.from({ length: b.floors }, (_, k) => ({ y0: k ? k * b.FH : -1, y1: (k + 1) * b.FH, steps: () => publicInsideSteps(b, k, { id, type: f.name, name: f.name }) })) });
           PUBLIC_SITES.set(id, { id, b, f, at: [f.x + Math.sin(ry) * push, f.z + Math.cos(ry) * push], ry });
           { // plan 21 B3: shut by its hours (hoursfx.js): the street doors closed, a padlock, a CLOSED board; the doorway locked
@@ -929,5 +936,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf: f => kitAFoot(f.whole || f), spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
 }

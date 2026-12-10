@@ -44,6 +44,14 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
   civic-face.mjs: 56 types, each signed, each door clear, no two alike.
 - Play facilities are no longer skipped when they have a program.
 
+## Built r2 (2026-12-11)
+- Interiors no longer vanish as you walk in. A kit A building is owned by the map tile its footprint stands on, not the tile
+  of its plan centre. A campus pushes its building to the road, up to 75 m from the centre; standing at the door, the
+  centre's tile dropped to far detail and took the inside with it (seen on the college: live at the door, gone 6 m in).
+- Buildings sized from their own rooms. publicSize works out the depth the deepest big room needs and the width the rooms
+  need laid side by side over the floors, and grows the building to that, bounded by the lot. Rooms that found no cell
+  before (fish landing auction floor, substation machine hall, cemetery hall, common bandstand) now fit.
+
 ## Pillars (0-3)                                   before   after (to fill from the tour after shots)
 Dimensions (real sizes, relative scale)              1
 Location (where on the plan, how it sits)            2

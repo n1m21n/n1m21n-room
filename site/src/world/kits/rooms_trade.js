@@ -141,14 +141,15 @@ export function tradeRooms({ req, dress, fixtures }) {
         if (!cc) return false;
         hangOn(p, r.child('mb'), req, 'menu_board', [cc.wall, ...sides(door.wall)], (t, w) => (w === cc.wall ? 1 - Math.abs(t - cc.t) : 0));
         if (!p.placeOnWall(r.child('bs'), req('basin', r.child('basin')), r.shuffle([door.wall, ...sides(door.wall)]), { pref: near })) return false;
+        // the back row's chairs a body's width off the wall, so a diner reaches them
         const B = opposite[door.wall], L = wallLen(p.room, B), ext = depthFrom(p.room, B), t0 = req('cafe_table', r.child('t'));
         const pt = q(t0.w + 1.0), po = q(t0.d + 0.6), nt = Math.floor((L - 0.6) / pt), a = (L - nt * pt) / 2;
         let n = 0;
-        for (let o = 0.4 + t0.d / 2; o + t0.d / 2 <= ext - 1.4; o += po) for (let i = 0; i < nt; i++) {
+        for (let o = 0.75 + t0.d / 2; o + t0.d / 2 <= ext - 1.4; o += po) for (let i = 0; i < nt; i++) {
           const it = req('cafe_table', r.child('t' + n + o.toFixed(1) + i), { w: t0.w, bw: t0.w, d: t0.d, bd: t0.bd }), at = wallToRoom(p.room, B, a + pt * (i + 0.5), o);
           if (p.commit(seated({ ...it, x: at.x, z: at.z, ry: at.ry }))) n++;
         }
-        if (n < 4) return false;
+        if (n < Math.max(2, nt)) return false;                          // at least a full row of tables across the room
         if (r.chance(0.5)) p.placeOnWall(r.child('wc'), req(r.pick(['water_cooler', 'fridge']), r.child('wc')), r.shuffle(WALLS));
         fixtures(p, r, ['wall_clock']);
         return true;

@@ -1,10 +1,10 @@
 // Tour: every facility type on the plan, once: an outside shot from above, and if it is a walk-in, a shot inside.
-//   node tests/play/tour.mjs [--only=cinema,grocer]   -> build-cache/review/play/tour/*.png + tour.json
+//   node tests/play/tour.mjs [--only=cinema;grocer]   -> build-cache/review/play/tour/*.png + tour.json
 import fs from 'node:fs';
 import path from 'node:path';
 import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
-const ONLY = (arg('only') || '').split(',').filter(Boolean);
+const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 
 run(async () => {
@@ -17,7 +17,7 @@ run(async () => {
   };
   const go = async (x, z) => { await page.evaluate((x, z) => window.world.teleport(x, z, 0), x, z); await settle(page); await page.evaluate(() => window.world.step(30, 1 / 30, false)); };
   const facs = await page.evaluate(() => { const W = window.world, seen = new Set(), L = [];
-    for (const f of W.town.plan.facilities) { if (seen.has(f.name)) continue; seen.add(f.name); L.push({ name: f.name, x: f.x, z: f.z + W.town.dz, w: f.w || 20, d: f.d || 20, a: f.a || 0 }); }
+    for (const f of W.town.plan.facilities) { if (seen.has(f.name)) continue; seen.add(f.name); const F = W.town.footOf?.(f); L.push({ name: f.name, x: F ? F.x : f.x, z: (F ? F.z : f.z) + W.town.dz, w: f.w || 20, d: f.d || 20, a: f.a || 0 }); }
     return L; });
   const rows = [];
   for (const f of facs) {
@@ -30,20 +30,35 @@ run(async () => {
       const pre = 'fac:' + f.name + ':';
       await page.waitForFunction(p => [...window.world.interiors.sites].some(s => s.id.startsWith(p)), { timeout: 12000, polling: 300 }, pre).catch(() => {});
       const site = await page.evaluate(p => { const W = window.world; let best = null, bd = Infinity;
-        for (const s of W.interiors.sites) if (s.id.startsWith(p)) { const v = new W.THREE.Vector3().setFromMatrixPosition(s.anchor.matrixWorld), dd = Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z); if (dd < bd) { bd = dd; best = s; } }
+        for (const s of W.interiors.sites) if (s.id.startsWith(p)) { s.anchor.updateWorldMatrix(true, false); const v = new W.THREE.Vector3().setFromMatrixPosition(s.anchor.matrixWorld), dd = Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z); if (dd < bd) { bd = dd; best = s; } }
         return best && { id: best.id, doors: best.doors }; }, pre);
       row.walkIn = !!site;
       if (site && site.doors?.length) {
         const place = (x, z) => page.evaluate((id, x, z) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE;
-          const p = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
+          s.anchor.updateWorldMatrix(true, false); const p = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = p.y + 0.2;   // the site's own floor, not the sea's
           const fw = new T.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-fw.x, -fw.z); }, site.id, x, z);
         const [dx, , dz] = site.doors[0];
+        // the front as you walk up to it: at the door's own frame, a few steps out, at eye height
+        const toWorld = (pts) => page.evaluate((id, pts) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE; s.anchor.updateWorldMatrix(true, false);
+          return pts.map(([x, y, z]) => { const v = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); return [v.x, v.y + y, v.z]; }); }, site.id, pts);
         await place(dx, dz + 3);
+        { const [eye, aim] = await toWorld([[dx + 2.5, 1.7, dz + 13], [dx, 3.2, dz]]); await shot(slug(f.name) + '-a-front', { eye, aim }); }
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
         await place(dx, dz - 3.2); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);
         row.people = await page.evaluate(() => { const L = window.world.occupancy?.live; return L ? L.agents.filter(a => a.state !== 'out' && !a.ghost).length : 0; });
         await shot(slug(f.name) + '-b-inside');
+        // every ground-floor room: stand in it, look across it from its door side corner at eye height
+        const rooms = await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id), b = s.plan; if (!b) return [];
+          return b.cols.filter(c => c.type === 'unit' && c.unit0).flatMap(c => c.unit0.rooms.map(m => ({ type: m.type, x0: m.rect.x0 + (c.ox || 0), x1: m.rect.x1 + (c.ox || 0), z0: m.rect.z0, z1: m.rect.z1 }))); }, site.id);
+        row.rooms = [];
+        for (const [i, m] of rooms.entries()) {
+          if (m.type === 'hall' && (m.x1 - m.x0) * (m.z1 - m.z0) > 200) continue;
+          const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2, ix = Math.min(0.5, (m.x1 - m.x0) / 4), iz = Math.min(0.5, (m.z1 - m.z0) / 4);
+          await place(cx, cz); await page.evaluate(() => window.world.step(20, 1 / 30, false));
+          const [eye, aim] = await toWorld([[m.x0 + ix, 1.65, m.z1 - iz], [m.x1 - ix, 0.9, m.z0 + iz]]);
+          const name = `${slug(f.name)}-c${String(i).padStart(2, '0')}-${m.type}`; await shot(name, { eye, aim }); row.rooms.push(name);
+        }
       }
     } catch (e) { row.error = String(e.message || e).slice(0, 160); }
     rows.push(row); console.log(JSON.stringify(row));

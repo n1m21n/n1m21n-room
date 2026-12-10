@@ -18,6 +18,7 @@ import {
 import { townMap, buildOnPlot } from './homes.js';
 import { marriageBlocked, familiesLinked } from './kin.js';
 import { travelYear } from './travel.js';
+import { courtYear, bondYear, drawTo } from './bonds.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const sig = x => 1 / (1 + Math.exp(-x));
@@ -71,7 +72,7 @@ function newPerson(T, o) {
     mother: o.mother ?? null, father: o.father ?? null, spouse: null, exes: [], kids: [],
     hh: null, edu: o.edu ?? 0, eduDone: o.eduDone ?? false, occ: o.occ ?? null, inc: 0, lastInc: 0, care: 0,
     money: 0, biz: null, job: null, traits: o.traits || traitsFrom(r), health: +Math.exp(r.jitter(0.35)).toFixed(3),
-    orient: r.chance(0.03) ? 'same' : 'straight', desired: null, compat: null,
+    orient: r.chance(0.03) ? 'same' : 'straight', desired: null, compat: null, court: null, bond: null,
     origin: o.origin, arrived: T.year, life: [],
   };
   T.people.push(p);
@@ -403,6 +404,8 @@ function marry(T, r, a, b) {
   a.spouse = b.id; b.spouse = a.id;
   const compat = 1 - (Math.abs(a.traits.A - b.traits.A) + Math.abs(a.traits.C - b.traits.C) + Math.abs(a.traits.E - b.traits.E)) / 3;
   a.compat = b.compat = +compat.toFixed(3);
+  a.bond = b.bond = a.court === b.id && a.bond != null ? a.bond : +Math.min(drawTo(T, a, b), drawTo(T, b, a)).toFixed(3) || a.compat;   // Bonds r1: what they courted to, or what each was drawn to at the match
+  a.court = b.court = null;
   const tfr = eraOf('tfr', T.year), want = Math.round(clamp(tfr * (0.7 + 0.5 * (a.traits.A + b.traits.A) / 2) + r.jitter(1.2), 0, 6));
   a.desired = b.desired = want;
   note(T, a, 'married', { to: b.id }); note(T, b, 'married', { to: a.id });
@@ -447,6 +450,7 @@ function marriages(T) {
   for (const p of r.shuffle(seekers)) {
     if (p.spouse != null || !isHere(p)) continue;
     const a = ageOf(T, p), wantSex = p.orient === 'same' ? p.sex : p.sex === 'm' ? 'f' : 'm';
+    { const c = p.court != null ? T.people[p.court] : null; if (c && isHere(c) && c.spouse == null && c.court === p.id) { marry(T, r, p, c); T.row.marriages++; T.row.love = (T.row.love || 0) + 1; continue; } }   // Bonds r1: the one they court
     const sameComm = !r.chance(inter);
     const pool = single.filter(q => q !== p && q.spouse == null && isHere(q) && q.sex === wantSex && q.orient === p.orient && ageOf(T, q) >= MIN_MARRY[q.sex] && (!sameComm || q.comm === p.comm));
     let best = null, bestS = -1;
@@ -468,7 +472,7 @@ function divorces(T) {
   for (const p of alive(T)) {
     if (p.spouse == null || p.spouse < p.id) continue;
     const q = T.people[p.spouse], r = R(T, 'div' + p.id);
-    if (!r.chance(eraOf('divorce', T.year) * (1.6 - (p.compat ?? 0.6)))) continue;
+    if (!r.chance(eraOf('divorce', T.year) * (1.6 - (p.bond ?? p.compat ?? 0.6)))) continue;   // Bonds r1: the bond as it is now, not as it was at the wedding
     p.spouse = q.spouse = null; p.exes.push(q.id); q.exes.push(p.id);
     note(T, p, 'divorced', { from: q.id }); note(T, q, 'divorced', { from: p.id });
     // the one who moved in leaves: back to their parents' household if it's here, else a home of their own
@@ -770,7 +774,9 @@ export function stepYear(T) {
   travelYear(T, pay);                                           // how each worker gets to work; vehicles bought (travel.js)
   bizYear(T);
   choices(T);
+  bondYear(T);
   divorces(T);
+  courtYear(T);
   marriages(T);
   births(T);
   housing(T);

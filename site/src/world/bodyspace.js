@@ -61,3 +61,38 @@ export function part(bodies, { solidOut = null, seen = null } = {}) {
   if (seen) { seen.clear(); for (const k of now) seen.add(k); }
   return { moves, contacts, parted, walled };
 }
+
+// Anticipation (Karamouzas, Skinner & Guy 2014, "Universal power law governing pedestrian interactions": people steer
+// by the time to collision, not the distance): each walker reads, for every body near it, when they would be closest
+// at their speeds now and how near; one that would come within two bodies (and a margin) inside the look ahead is
+// steered off, harder the sooner and the deeper. Only the sideways part (the pace along is the walker's own), at most
+// a share of its own speed: a sidestep begun early, not a shove after. A vehicle is three circles along its length.
+// same(a, b): pairs another system already steers (two on one street: pedestrians.js). Returns Map(body -> {dx, dz}).
+// [S: SEE]
+export const SEE = { ahead: 2, range: 5, margin: 0.12, k: 0.7 };
+export function avoid(bodies, dt, same = () => false) {
+  const moves = new Map();
+  for (const a of bodies) {
+    if (a.fixed || a.hl) continue;
+    const sa = Math.hypot(a.vx || 0, a.vz || 0); if (sa < 0.2) continue;
+    const hx = a.vx / sa, hz = a.vz / sa; let s = 0;
+    for (const b of bodies) {
+      if (b === a || (a.ride != null && a.ride === b.id) || (b.ride != null && b.ride === a.id) || same(a, b)) continue;
+      if (Math.abs(b.x - a.x) > SEE.range + (b.hl || 0) || Math.abs(b.z - a.z) > SEE.range + (b.hl || 0)) continue;
+      const pts = b.hl ? [-1, 0, 1].map(u => { const o = u * Math.max(0, b.hl - b.hw); return [b.x + Math.sin(b.ry) * o, b.z + Math.cos(b.ry) * o, b.hw]; }) : [[b.x, b.z, b.r]];
+      for (const [bx, bz, br] of pts) {
+        const px = bx - a.x, pz = bz - a.z, vx = (a.vx || 0) - (b.vx || 0), vz = (a.vz || 0) - (b.vz || 0), vv = vx * vx + vz * vz;
+        if (vv < 1e-4) continue;
+        const t = (px * vx + pz * vz) / vv; if (t <= 0 || t > SEE.ahead) continue;
+        const ox = vx * t - px, oz = vz * t - pz, d = Math.hypot(ox, oz), need = a.r + br + SEE.margin;   // a less b when closest
+        if (d >= need) continue;
+        const side = d > 1e-3 ? (ox * -hz + oz * hx) / d : (a.id ?? 0) % 2 ? 1 : -1;   // dead ahead: their own side
+        s += (side >= 0 ? 1 : -1) * (1 - d / need) * (1 - t / SEE.ahead);
+      }
+    }
+    const step = Math.max(-1, Math.min(1, s)) * SEE.k * sa * dt;
+    if (Math.abs(step) > 1e-4) moves.set(a, { dx: -hz * step, dz: hx * step });
+  }
+  return moves;
+}
+
