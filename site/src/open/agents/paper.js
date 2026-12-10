@@ -9,7 +9,7 @@
 import { SELL } from './found.js';
 import { keepOf, keptOn, dogsAtWaste } from './upkeep.js';
 import { YEAR } from '../../world/events.js';
-import { fundedShare, asksOn, ASK_WORDS } from './council.js';
+import { fundedShare, asksOn, ASK_WORDS, reliefLine } from './council.js';
 import { sickOn, seesDoctorOn } from './clinic.js';
 import { strays } from './strays.js';
 import { moonDay, FULL_MOON } from './laws.js';
@@ -67,6 +67,7 @@ export function edition(T, day) {
   const bins = binsDown(T, y); if (bins) out.push(['en', `Storm yesterday: ${bins} street bin${bins > 1 ? 's' : ''} blown over`]);
   const ask = day % 7 === 3 && asksOn(T, day)[0];   // 35 A (politics): the week's council column, the loudest ask
   if (ask) out.push(['en', `Council: ward ${ask.ward} asks about ${ASK_WORDS[ask.about]} (${Math.round(ask.share * 100)}% of it)`]);
+  const rel = day % 7 === 3 && reliefLine(T); if (rel) out.push(['en', rel]);   // 35 politics r2: the general body's write-off
   if (moonDay(day) === FULL_MOON) out.push(['en', 'Full moon tonight']);
   if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`]);
   // 35 media r2: the rate as the council funded each ward this year (council.js setFunded), the lowest named

@@ -117,7 +117,8 @@ export const LOAN = { down: 0.2, rate: 0.06, years: 20 };
 export const LIVING = { floor: 2851, share: 0.4, child: 0.7 };
 export const FOOD = 3331;                                              // food a head a year: urban India's mean, Rs 2,776 a month (HCES 2023-24 fact sheet, Statement 1) (35 money r2)
 export const BUFFER = 1 / 12;                                          // a month of the year's bills kept in hand, worked for when short [est] (35 money r1)
-export const DEBT_PAY = 0.25;                                          // share of a household's debt its earners work off in a year [est] (35 money r1)
+export const DEBT_PAY = 0.5;                                           // a home in debt pays it down at up to half its income a year: RBI's cap on a household's loan repayments, 50% of its income (Master Direction on microfinance loans, 2022) (35 money r3; was a quarter of the debt [est])
+export const WANTS = { weight: 0.4 };                                  // a coin short of a want felt at this share of a coin short of the floor: LIVING.share, the share of pay a home puts above it [shape] (35 money r3)
 export const CONTRIB = 0.75;                                           // share of a wage an earner hands to the household purse
 
 // getting to work (travel.js): each worker takes the way that costs them least over a year, the hours at what their

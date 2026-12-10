@@ -58,7 +58,8 @@ console.log(`perf     edition ${tE.toFixed(2)} ms (once a day per stand), stands
 fail('perf: under 4 ms once a day, under 1 ms every 2 s', tE < 4 && tS < 1 && tR < 1);
 // seeds
 const ref = JSON.stringify([PA.edition(T, day), PA.standsOf(T), PA.radiosHeard(T, day, 20, at)]);
-const [T2] = town('n1m21n'); const same = T2 && JSON.stringify([PA.edition(T2, day), PA.standsOf(T2), PA.radiosHeard(T2, day, 20, at)]) === ref;
+const [T2] = town('n1m21n'); if (T2) TG.townRest(T2);   // the same year run on both (35 politics r3: a short ward's notice comes out of it)
+const same = T2 && JSON.stringify([PA.edition(T2, day), PA.standsOf(T2), PA.radiosHeard(T2, day, 20, at)]) === ref;
 const [T3] = town('another'), other = T3 ? JSON.stringify(PA.standsOf(T3)) !== JSON.stringify(PA.standsOf(T)) : null;
 console.log(`seeds    same seed, same paper, stands and radios: ${same}; seed 'another': ${T3 ? 'its stands differ ' + other : 'no households file, its plan: ' + town('another')[1].facilities.filter(f => f.name === 'post office').length + ' post offices'}`);
 fail('seeds', same && other !== false);

@@ -364,3 +364,25 @@ The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-societ
 - New test money-hces.mjs: 5 seeds, mean +8 to +14%, Gini 0.257-0.269, both tails near the survey. money-debt: 6% in debt, wealth Gini 0.69.
 - found.mjs re-run: 510 foundings, 223 grocers and 15 clinics standing.
 - Money 39/16 = 2.44. One more 3 needed; Life is nearest (restDays' purse should count the home's wants).
+
+## Results, eleventh pass (2026-12-10): money round 3 (PASSES), politics rounds 1-3 (PASSES)
+
+- Money r3, Life: restDays' purse now carries the home's wants (town.js wantsOf, the same wants incomes works for). On paired runs a home that wants more works more days: Spearman 0.44, 17.4 → 19.3 h/week (money-life.mjs). DEBT_PAY is now the RBI cap (C). Money 40/16 = **2.50, passes**.
+- Politics r1: the council office is paid by a town rate, its roster at trade pay plus rent (council.js councilKeep). Rs 200 a head, inside the City Finance Portal small-city band Rs 189-571. The clerks are paid only out of what came in, so the window is shut on the unpaid share of days (officeOpen, useworld.js shut).
+- Politics r2:
+  - The year's last general body meeting writes off the arrears of homes that could not pay on most days (RELIEF, S), and next year's rate carries it.
+  - The paper prints it.
+  - New politics-society.mjs: unpaid rate, write-off and burden by income fifth.
+  - A council notice board stands at the office door; E reads it (councilStands, noticeLines; reach.js lists the planned office as a place).
+- Politics r3:
+  - Homes with the cash put the rate off unless they mean to pay. Whether they do comes from duty (conscientiousness), what the ward paid last year, and the office's open share (willOf, WILL, C).
+  - Collection settles at 48 → 47 → 46 → 46% against Karnal MC's 47% (2024-25).
+  - Edge cases for will and the write-off. The rate cache is keyed on the write-off.
+  - Politics 40/16 = **2.50, passes**.
+- media-town.mjs: its seeds check compared a town that had run its rest year against one that had not. A short ward's notice exposed this once collection fell. It now runs both.
+- found.mjs re-run: 557 foundings, 214 grocers and 15 clinics standing.
+- Gates: council, politics-refs, politics-society, money-hces, money-debt, money-life and media-town pass. town.mjs is 938/15, the same as after money r3 (the time limit, the population band and mc10's plot cap). The hardcode tool finds no unlisted constants.
+- Open:
+  - At 47% collected the office opens 175 of 365 days; the council needs its other income (state grants) next.
+  - The notices have not been read at iPad size.
+- Next: the next lowest system on the matrix (Technology and Culture still wait for the owner's yes).

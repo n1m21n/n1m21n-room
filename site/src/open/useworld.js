@@ -31,7 +31,7 @@ const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk'
 //   onLarder(p) -> words                    a home's larder (step 15): what the household has in it (main.js)
 //   onRadio(p) -> words                     a home's radio set (step 16): on or off, the town's programme (main.js)
 //   stockOf(p) -> { get, take } | null      the shelf behind a counter that sells by weight (a founded grocer: main.js)
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null }) {
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, onLarder = null, onRadio = null, shut = () => null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -61,6 +61,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   // checkUse, plus S4's parts: a counter that belongs to one part of the building (the office) is shut when that part is
   function check(p) {
     const c = checkUse(p, ctx());
+    const why = c.ok && shut(p); if (why) return { ok: false, why: 'closed', short: 'closed', say: why };   // 35 politics r1: no clerk paid today
     if (!c.ok || !p.part || simMin() == null) return c;
     let st = null; try { st = realState(p.facility, simMin()); } catch { /* no S4 for it */ }
     return st?.parts && st.parts[p.part] === false ? { ok: false, why: 'closed', short: 'closed', say: `The ${p.part} is shut just now.` } : c;

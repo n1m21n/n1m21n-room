@@ -41,8 +41,8 @@ import { makeTownLife } from './townlife.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
-import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn } from './agents/together.js';
-import { wardRates, fundedShare } from './agents/council.js';
+import { papersKnown, townRest, shelfOn, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
+import { wardRates, fundedShare, officeOpen, officeDay, councilStands, noticeLines } from './agents/council.js';
 import { keepOf, keptOn, keptWhy, keptShare } from './agents/upkeep.js';
 import { strays, strayAt, scare, dogFear, heardBite } from './agents/strays.js';
 import { purse, gap } from './agents/purse.js';
@@ -1025,7 +1025,7 @@ function use() {
   const v = nearestVehicle(); if (v) return mount(v);
   const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
   const kd = nearestDown(); if (kd) return standBack(kd);                                       // 35 physics r2
-  if (nearPaper()) return readNow(false);                                                       // 35 media r1
+  { const pb = nearPaper(); if (pb) return pb.council ? ui.read({ lines: noticeLines(TOWN, day), note: 'pinned up at the council office' }) : readNow(false); }   // 35 media r1; 35 politics r2: the council's notices
   const st = nearestSeat(); if (st) return sitDown(st);
   const sh = shutHere(); if (sh) return say(shutSay(sh));                                        // plan 22 R4
   if (SPIRAL && !walkinNear() && homeNear()) return say('A private home · the places you can go in are green on your map (Tab)');
@@ -1473,7 +1473,9 @@ function onLarder(p) {
 UW = makeUseWorld({ T: TOWN, pay, stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
   user: { start: p => USER?.start(p), stop: () => USER?.stop() },
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } return ERR.onSale(type, good); },
-  greet: p => { if ((p.till || p.facility?.type || p.facility) !== 'grocer' || !p.pos) return null; let L = null, bd = 30; for (const q of LOT_SITES.values()) { if (q.L.use !== 'grocer') continue; const d = Math.hypot(q.L.x - p.pos.x, q.L.z - p.pos.z); if (d < bd) { bd = d; L = q.L; } } return L && shopDay(TOWN, L, day); } });   // 35 A: the grocer's day (found.js)
+  shut: p => ((p.till || p.facility?.type || p.facility) === 'municipal council' && TOWN._rest && !officeOpen(TOWN, day % 365) ? officeDay(TOWN, null, day % 365) : null),   // 35 politics r1
+  greet: p => { const ty = p.till || p.facility?.type || p.facility; if (ty === 'municipal council' && TOWN._rest) return officeDay(TOWN, p.facility?.ward ?? p.ward ?? null, day % 365);
+    if (ty !== 'grocer' || !p.pos) return null; let L = null, bd = 30; for (const q of LOT_SITES.values()) { if (q.L.use !== 'grocer') continue; const d = Math.hypot(q.L.x - p.pos.x, q.L.z - p.pos.z); if (d < bd) { bd = d; L = q.L; } } return L && shopDay(TOWN, L, day); } });   // 35 A: the grocer's day (found.js)
 // plan 21 B6: errands on the phone (J): the town's places by type, each step a sale at one of their counters
 const ERR_PLACES = SPIRAL ? [...new Map([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)).map(f => [f, { name: f.name, x: f.x, z: f.z, id: f.id }])).values()] : [];
 let errT = 0, ringDone = false, ringLast = 0, playT = 0;
@@ -2120,7 +2122,7 @@ function hud() {
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
     : up ? up
     : kd ? [['E', `stand the ${kd.type === 'bin' ? 'bin' : 'two-wheeler'} back up`], ...(kd.type === 'bin' ? [['G', 'pick it up']] : [])]
-    : np ? [['E', 'read the paper']]
+    : np ? [['E', np.council ? 'read the council notices' : 'read the paper']]
     : sh ? [['E', `${sh.name}: shut${sh.opens ? ' till ' + sh.opens : ''}`]]
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
@@ -2176,7 +2178,9 @@ function personInfo(pid) {
   const means = pu ? (g > 0 ? `short ${Math.round(g * 100)}% of the year's need` : pu.have > 1.5 * pu.need ? 'comfortable' : 'gets by') : null;                                    // 34 W9: the first of their concerns
   // 35 A: what the year cost them that the purse now counts: days down sick unpaid (clinic.js) and the paper (together.js)
   const sd = sickDaysKnown(TOWN, pid), pd = h ? papersKnown(TOWN, h) : 0;
-  const year = [sd && q.inc > 0 ? `${sd} days off sick, unpaid` : sd ? `${sd} days down sick` : null, pd ? `the paper ${pd} days` : null].filter(Boolean).join(' · ') || null;
+  // 35 money r3 (Life): what the home spent above the floor this year, of what it wanted (together.js wantsKept)
+  const wk = h ? wantsKept(TOWN, h.id) : null, kk = n => n >= 1e4 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`;
+  const year = [sd && q.inc > 0 ? `${sd} days off sick, unpaid` : sd ? `${sd} days down sick` : null, pd ? `the paper ${pd} days` : null, wk ? `spent ${kk(wk.spent)} of the ${kk(wk.want)} it wanted above the floor` : null].filter(Boolean).join(' · ') || null;
   // 35 B rule 7: the clinic they would go to, and how they came to know of it (known.js)
   const ck = placeOf(TOWN, 'clinic', q), cst = ck && clinicStreet(TOWN, ck.place), cw = ck && walkHoursOn(TOWN, q, homeOfP(TOWN, q), ck.place, day), cn = sickOn(TOWN, pid, day) ? callersOn(TOWN, pid, day) : 0;
   // 35 A: where it is (body -> media), the walk there today (space), who called while they are down (body -> shared)
@@ -2292,7 +2296,7 @@ function rateNotice() {
     if (why === 'rain') return say(`Shut today: too wet to work, the ${L.use}'s hand is rained off.`);
     if (why === 'mend') return say(`Shut today. Ward ${L.ward} spent part of its keep mending the street after a crash.`);
     if (why) return say(`Shut today. Ward ${L.ward}'s rate came in ${Math.round(100 * fundedShare(TOWN, L.ward))}% last year, so its ${L.use} is kept ${Math.round(100 * keptShare(TOWN, L.ward, L.use))}% of days.`);
-    return say(`Ward ${L.ward} keeps this ${L.use}: ${money(Math.round(r.perHead))} a head a year for its ${r.places} place${r.places > 1 ? 's' : ''}.${c ? ` This year ${money(Math.round(c.collected))} in, ${money(Math.round(c.owed))} owed.` : ''}${legit}`);
+    return say(`Ward ${L.ward} keeps this ${L.use}: ${money(Math.round(r.perHead))} a head a year, ${money(Math.round(r.keep / r.pop))} for its ${r.places} place${r.places > 1 ? 's' : ''} and ${money(Math.round(r.town / r.pop))} for the council office.${c ? ` This year ${money(Math.round(c.collected))} in, ${money(Math.round(c.owed))} owed.` : ''}${legit}`);
   }
   // 35 E: the street phone at a booth the ward keeps (founded.js BOOTHS): on a day the rate leaves unkept its line is
   // cut (together.js ringFirst finds no tone), and he hears it when he lifts it
@@ -2366,6 +2370,22 @@ function paperBoards() {
       const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = q.ry;
       g.userData.key = q.key; scene.add(g); S3.add(q.key, g);
       b = { m: g, day, x, z }; PAPERS.set(q.key, b);
+    }
+  }
+  // 35 politics r2: the council's notice board, on the same stand, redrawn each day
+  for (const q of councilStands(TOWN)) {
+    if (Math.abs(q.x - H.pos.x) > DOG.sight || Math.abs(q.z + dz - H.pos.z) > DOG.sight) continue;
+    now.add(q.key); let b = PAPERS.get(q.key);
+    if (b && b.day !== day) { dropStand(b.m); b = null; }
+    if (!b) {
+      const lines = noticeLines(TOWN, day); if (!lines.length) continue;
+      const g = new THREE.Group(), S = PAGE.stand;
+      const post = new THREE.Mesh(new THREE.BoxGeometry(S.w / 2, S.h, S.d), STAND_MAT); post.position.set(0, S.h / 2, -S.d / 2 - 0.005); g.add(post);
+      const m = board(lines, { look: 'newsprint', w: PAGE.w, h: PAGE.h, px: 64 * lines.length }); m.position.set(0, PAGE.eye, 0); g.add(m);
+      g.boxes = [0, S.h / 2, -S.d / 2, S.w / 4, 0, 0, 0, S.h / 2, 0, 0, 0, S.d / 2 + 0.02, 0];
+      const x = q.x, z = q.z + dz; g.position.set(x, groundAt(WORLD, x, z), z); g.rotation.y = q.ry;
+      g.userData.key = q.key; scene.add(g); S3.add(q.key, g);
+      b = { m: g, day, x, z, council: true }; PAPERS.set(q.key, b);
     }
   }
   for (const [k, b] of PAPERS) if (!now.has(k)) { dropStand(b.m); PAPERS.delete(k); }

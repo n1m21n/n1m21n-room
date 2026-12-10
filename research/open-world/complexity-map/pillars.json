@@ -195,7 +195,7 @@
    3,
    3,
    3,
-   2,
+   3,
    3,
    "n/a",
    2,
@@ -205,30 +205,30 @@
    2,
    2
   ],
-  "notes": "Round 2 2026-12-10: checked against MoSPI HCES 2023-24 (urban): floor = poorest 5% (Rs 2,376/mo), earners work for wants too; mean Rs 7.6-8.0k vs 6,996, Gini 0.26-0.27 vs 0.284 over 5 seeds (money-hces). Debt 6%. 39/16 = 2.44, not passing: needs one more 3 (Life: day sim work days should read the home's wants)."
+  "notes": "Round 3 2026-12-10: Life 2->3 (the day sim purse reads the same wants as the history run; paired run 17.4->19.3 h/week, rise against want/need Spearman 0.44, money-life.mjs). DEBT_PAY from the RBI 50% repayment cap. References stays 2: ours beside HCES rent share, Census tenure, ANAROCK yields, ASUSE shop sizes (money-refs.mjs); rent and tenure OFF (housing equilibrium, open). 40/16 = 2.50, passes. Round 2 2026-12-10: checked against MoSPI HCES 2023-24 (urban): floor = poorest 5% (Rs 2,376/mo), earners work for wants too; mean Rs 7.6-8.0k vs 6,996, Gini 0.26-0.27 vs 0.284 over 5 seeds (money-hces). Debt 6%. 39/16 = 2.44, not passing: needs one more 3 (Life: day sim work days should read the home's wants)."
  },
  "politics": {
   "card": "research/open-world/systems/politics.md",
   "scores": [
    2,
-   1,
-   0,
-   1,
-   0,
    2,
    2,
    2,
-   1,
-   1,
+   2,
+   3,
+   2,
+   3,
+   3,
+   3,
    "n/a",
    2,
-   1,
-   2,
-   1,
-   1,
-   1
+   3,
+   3,
+   3,
+   3,
+   2
   ],
-  "notes": "Collision n/a: the council has no body of its own yet. Built 2026-12-09: ward rate (council.js). Lift next: Look, Sound, Interaction, Life, References."
+  "notes": "Round 3 2026-12-10 (35 politics r3): PASSES 40/16 = 2.50. Homes with the cash put the rate off unless they mean to (duty, the ward last year, the office open share: council.js willOf); collection settles 48-46% against Karnal MC 47% (2024-25); a day put off is not a day short, so the write-off goes only to homes that could not pay; edge cases for will, no write-off, a write-off ten offices big. Open: the office opens 175 days at 47% collected, needs state grants. Round 2 2026-12-10 (35 politics r2): the general body writes off the arrears of homes short most of the year and next year's rate carries it (Life, Meaning); arrears by income fifth measured and gated, poorest 47% behind vs 0%, all let off in the poorest fifth (politics-society.mjs); a council notice board at the office door read with E (Readability). Collection 96% vs Karnal 47% OFF, open. 38/16 = 2.38. Round 1 2026-12-10 (35 politics r1): re-audited (office, face, room tones, counter, events were built after the card) and the council office now paid by a town rate (its roster at trade pay): Rs 200 a head, inside the City Finance Portal small-city band Rs 189-571 (politics-refs.mjs). The window is empty on the days the rate did not pay for. 34/16 = 2.13, not passing. Collision n/a: the council has no body of its own yet. Built 2026-12-09: ward rate (council.js). Lift next: Look, Sound, Interaction, Life, References."
  },
  "municipal": {
   "card": null,

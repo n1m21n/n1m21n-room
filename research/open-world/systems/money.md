@@ -27,6 +27,7 @@ Game: the person card's means, the grocer boards, the till (open/till.js) where 
 | money → space | each earner's commute: bus fare, fuel, a vehicle bought only out of room in the budget, and none while in debt (social/travel.js); the year's travel is next year's bill (h.trav) | built; the debt rule 2026-12-10 (35 money r1) |
 | money → society | a renting home whose full week of pay cannot meet the floor and the rent moves to a cheaper home that fits, before it is priced out of town (town.js housing) | built 2026-12-10 (35 money r1) |
 | money → mind | stress feeds back into what a person spends: above the floor a home spends its share of income only out of what the bills and a month's buffer leave (town.js households) | built 2026-12-10 (35 money r1) |
+| money → life | a home works days for what it wants above the floor as well as for the floor: the day sim's purse reads the same wants as the history run (town.js wantsOf, together.js payWorth), and the person card says how much of it the home spent | built 2026-12-10 (35 money r3) |
 | open | technology and culture (wait for the owner) | open |
 
 28 of 28 directed links on the map with the other built systems (2026-12-10), each with a use above.
@@ -63,3 +64,20 @@ Money round 2 (2026-12-10): the town against MoSPI's HCES 2023-24 fact sheet (ur
 - Rescored: Dimensions 3 (every money size in rupees against one survey, level and both tails), Seeds 3 (each of 5 seeds lands in the survey band, each different), References 2 (floor, food, food share sourced; BUFFER, DEBT_PAY [est] and HOME, PLOT, SITE_RENT, BUSINESSES still check: true).
 - [3,2,2,2,2,3,3,3,2,3,n/a,2,3,2,3,2,2] = 39/16 = **2.44: not passing**. Every pillar is at 2 or more; the average is short by one point.
 - Round 3 needs one more 3. Nearest: Life (the day sim's purse counts only the floor, so a home that wants more does not work more days: make together.js restDays read the same wants), then Interaction (haggling or credit at a till), then UI (check the purse line at iPad size).
+
+Money round 3 (2026-12-10): Life, and References against sources.
+- Life: the day sim's purse (together.js restDays) counted only the floor, so a home that wanted more did not work more days. It now reads town.js wantsOf, the same wants incomes works for: a coin short of a want is felt at 0.4 of a coin short of the floor (WANTS.weight, a shape), and a home spends out of its wants day by day above a month's buffer. Paired run, same earners with and without (money-life.mjs, n1m21n, 821 earners): town 17.4 -> 19.3 h/week; the rise against want/need, Spearman 0.44; lowest quarter +0.7 h/week, highest +3.8; floor shortfall 0.0188 -> 0.0190 (unchanged); homes spent 5.1% of what they wanted. The person card's year line says "spent Xk of the Yk it wanted above the floor". A year of rest 7-13 s.
+- DEBT_PAY sourced: a home in debt pays up to half its income a year (RBI Master Direction on microfinance loans, 2022: repayments capped at 50% of household income); was a quarter of the debt [est]. Same cap in the purse (purse.js). money-debt: 5% of homes in debt, wealth Gini 0.65, books exact; money-hces still passes on all 5 seeds (mean Rs 7,613-8,186, Gini 0.252-0.265).
+- BUFFER (a month of bills in hand) not replaced: no sure source found. It stays a shape (S).
+- Ours beside each reference (money-refs.mjs, 5 seeds; OFF = outside the band, open):
+  - rent share of spending about 50% against HCES 2023-24 urban 6.58% (MoSPI press note): OFF
+  - homes owned 4% against Census 2011 urban 69.2% (Housing in India compendium): OFF
+  - HOME rental yields 4.48-4.52% against ANAROCK Q1 2024 2.9-4.45%: OFF, just above
+  - shop gross output Rs 13.2 lakh a year against ASUSE 2023-24 Rs 4.92 lakh per establishment: OFF (2.7x)
+  - value added a worker Rs 3.0 lakh against ASUSE Rs 1.50 lakh: OFF (2.0x)
+  - start capital Rs 3.4-3.8 lakh against ASUSE fixed assets Rs 3.24 lakh per establishment: in band
+- Found: rent is not set by HOME but by the housing equilibrium. Newcomers come and renters leave at rent <= (1 - HOUSING.origin) x pay, so rent settles near 46% of pay whatever HOME says (rebasing HOME tripled the town and rent share went back to 50%; origin 0.70, the PLFS rural/urban pay ratio, shrank it and left the share at 43%). HOUSING.origin 0.54 is a rural/urban MPCE ratio used as a pay ratio, though urban MPCE already includes rent. Fixing it needs a housing round (ownership, the origin rule), not a money constant. PLOT and SITE_RENT have no sure source yet (no construction-cost table read).
+- town.mjs 938 passed, 15 failed (baseline 939/14): the one new failure is mc10 building 112 of 203 plots (cap is half); the rest is the old population band and the 3 s budget. media-town passes.
+- Rescored: Life 2 -> 3 (a paired causal run, and the card line). References stays 2: ours now stands beside every reference, but rent, tenure and the shop sizes miss by 2x and more.
+- [3,2,2,2,2,3,3,3,3,3,n/a,2,3,2,3,2,2] = 40/16 = **2.50: passes**. Every pillar at 2 or more; average 2.50. Systems passing: physics, media, money (3 of 15).
+- Open for money: References to 3 needs the housing round (rent share, tenure) and the shop sizes.

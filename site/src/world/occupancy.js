@@ -16,7 +16,7 @@ const DAY = 1440, H = 60;
 const h01 = (...k) => (hashSeed(...k) >>> 0) / 4294967296;
 
 // ---- section 8: who works there. [role, count] or [role, [min, max]] picked by seed
-const STAFF = {
+export const STAFF = {
   library: [['librarian', 1], ['clerk', 2], ['peon', 1]], 'ward reading room': [['attendant', 1]],
   'coaching centre': [['teacher', [2, 6]], ['front desk', 1]], dispensary: [['doctor', 1], ['compounder', 1]],
   'health centre': [['doctor', 3], ['nurse', 4], ['lab tech', 1]], 'nursing home': [['doctor', 2], ['nurse', 5]],

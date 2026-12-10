@@ -31,7 +31,7 @@ export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses
 export const isPlan = T => !!T._plan;
 // the places of one use standing now (the agents' shops, their meeting grounds), on the walk graph, with the walk from
 // every street node to the nearest of them (rebuilt when the agents found or close one)
-const PLANNED = new Set(['post office']);
+const PLANNED = new Set(['post office', 'municipal council']);   // 35 politics r2: the council office's notice board
 function placesOf(W, use) {
   const sig = (W.plan.founded || []).length;
   if (W.sig !== sig) { W.sig = sig; W.uses.clear(); }

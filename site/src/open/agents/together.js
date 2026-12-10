@@ -8,7 +8,7 @@
 // buyers present shared among the sellers present. Both sides learn who turns up from the same sky cues.
 //   restDays(T, { years, social, market, seed }) -> { share, sellers, buyers per day, workers, hoursPerWeek, day0 }
 import { ties } from '../../social/graph.js';
-import { isHere, householdOf } from '../../social/town.js';
+import { isHere, householdOf, wantsOf } from '../../social/town.js';
 import { billsOf } from './purse.js';
 import { DAY } from '../../social/day.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
@@ -16,12 +16,12 @@ import { rngFor } from '../../sim/rng.js';
 import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS, FULL_MOON, BODY } from './laws.js';
 import { sickOn } from './clinic.js';
 import { YEAR, Y0 } from '../../world/events.js';
-import { MODES } from '../../social/kit.js';
+import { MODES, BUFFER, WANTS } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
 import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
 import { rainOn } from '../../world/sky.js';
-import { rateOf as wardRate, councilYear, setFunded } from './council.js';
+import { rateOf as wardRate, councilYear, setFunded, willOf } from './council.js';
 import { keptOn } from './upkeep.js';
 import { strays } from './strays.js';
 import { swing } from '../../settings.js';
@@ -92,6 +92,7 @@ const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 // of doors can go there instead, a short walk; there they meet only the ties who live on that street and came out too.
 // Which one is worth more is the person's own guess of who will be there (learned, as at the square).
 //   near: 'built' (the street plan's seats), 'all' (every home street has one), 'none' (lab ablations)
+const hashKey = id => { const t = String(id); let k = 2166136261; for (let i = 0; i < t.length; i++) k = Math.imul(k ^ t.charCodeAt(i), 16777619); return k >>> 0; };
 export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest', from = 0, keep = 0, ahead = 7, near = 'built' } = {}) {
   const G = ties(T), P = T.people.filter(adult(T)), at0 = new Map(P.map((p, i) => [p.id, i]));
   const m = P.length, day0 = (T.year - Y0) * YEAR + from, days = years * YEAR;
@@ -132,8 +133,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) continue;
     const need = billsOf(T, h, ms);                                      // 35 A (society -> money): the purse's own sum
     const pension = ms.filter(q => q.occ === 'retired').reduce((s, q) => s + (q.inc || 0), 0);
-    purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), pension,
-      rate: isPlan(T) ? wardRate(T, h.id) : 0, paid: 0, owes: 0, days: 0, shortDays: 0 });   // 34 W4: the ward rate a day (council.js)
+    // 35 money r3 (Life): and what the home would spend above the floor (town.js wantsOf, the same wants incomes works
+    // for): a home that wants more works more days for it, and spends it only out of what the bills and a month leave
+    purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), want: globalThis.process?.env?.WANTS === '0' ? 0 : wantsOf(T, h, ms), spent: 0, pension,
+      rate: isPlan(T) ? wardRate(T, h.id) : 0, will: isPlan(T) ? willOf(T, h, ms) : 1, key: hashKey(h.id), paid: 0, owes: 0, days: 0, shortDays: 0, putOff: 0 });   // 34 W4: the ward rate a day (council.js)
   }
   for (const a of A) a.purse = purses.get(a.p.hh) || null;
   // the person's own street, if there is somewhere on it to sit out; the walk is the in-street walk there and back
@@ -168,7 +171,11 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     a.cands = [...at.values()]; a.candBy = at; a.pick = at.get(a.sq) || a.cands[0] || null; a.seenMean = 0.5;
     if (a.house && a.pick) a.house.trip = a.pick.trip;
   }
-  const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR)), payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) : 0);
+  // 35 money r3 (Life): two tiers. The floor (bills) is felt first, as before; what is left over the week's bills goes to
+  // the week's wants, felt at WANTS.weight of the floor (a coin short of food weighs more than a coin short of a want)
+  const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR));
+  const wanted = (P, x = 0) => (P.want > 0 ? Math.max(0, 1 - Math.max(0, P.m + x - P.need * ahead / YEAR) / (P.want * ahead / YEAR)) : 0);
+  const payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) + WANTS.weight * relief(wanted(a.purse), wanted(a.purse, x)) : 0);
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = plan ? null : marketOf(T, null), stalls0 = mkt ? stallsAt(T, mkt) : 0;
   // a seller who comes and finds no stall free puts one up (kept from then on), while the street has kerb free for one
   let stalls = stalls0; const room = mkt ? Math.max(stalls0, stallRoom(T.world, mkt[0], mkt[1])) : 0;
@@ -363,8 +370,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (const P of purses.values()) {                               // the day's bills: paid from the purse, or not (the shortfall is felt)
       const bill = P.need / YEAR; P.m += P.pension / YEAR; P.short = Math.max(0, 1 - P.m / bill); P.m = Math.max(0, P.m - bill);
+      { const w = Math.min(P.want / YEAR, Math.max(0, P.m - P.need * BUFFER)); P.m -= w; if (d >= days - YEAR) P.spent += w; }   // 35 money r3: the wants, out of what is left over a month in hand
       // 34 W4: then the ward rate, if the purse still holds it; if not it is owed (the council's year, council.js)
-      if (P.rate) { const last = d >= days - YEAR; if (P.m >= P.rate) { P.m -= P.rate; if (last) P.paid += P.rate; } else if (last) { P.owes += P.rate; P.shortDays++; } if (last) P.days++; }
+      if (P.rate) { const last = d >= days - YEAR, means = (Math.imul(P.key ^ (d + 1), 2654435761) >>> 0) / 4294967296 < P.will;   // 35 politics r3: a home that can pay may put it off (council.js willOf)
+        if (P.m >= P.rate && means) { P.m -= P.rate; if (last) P.paid += P.rate; } else if (last) { P.owes += P.rate; if (P.m >= P.rate) P.putOff++; else P.shortDays++; } if (last) P.days++; }
     }
     for (let i = 0; i < m; i++) {
       const a = A[i], b = a.belong + 1 / BELONG.daysToLonely;
@@ -419,7 +428,8 @@ export function townRest(T) {
   const meets = new Map(); for (const [k, sq] of R.grounds || []) { const id = R.ids[Math.floor(k / YEAR)]; (meets.get(id) || meets.set(id, new Map()).get(id)).set(k % YEAR, sq); }
   const council = councilYear(T, R);                                   // 34 W4: the ward rate collected and owed
   setFunded(T, council);                                               // W4b: next year's kept days run on it
-  return (T._rest = { felt: R.felt, year: T.year, council, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
+  const wants = new Map(); for (const [id, Pu] of R.purses || []) if (Pu.want > 0) wants.set(id, { want: Pu.want, spent: Pu.spent });   // 35 money r3
+  return (T._rest = { felt: R.felt, year: T.year, council, wants, at, mean, shelves, larders, calls, booth, box, post, meets, moods, radios: new Set(R.radios || []), umbrellas: new Set(R.umbrellas || []), works: new Set(R.st.map(a => a.p.id)), stalls: R.market ? { [R.market + '']: R.stalls } : {} });
 }
 const bit = (T, id, day, b) => { const k = townRest(T).at.get(id); return k ? !!(k[((day % YEAR) + YEAR) % YEAR] & b) : null; };
 // step 16: the tie they called on that evening (a person id), or null
@@ -434,6 +444,8 @@ export const radioOn = (T, id, day) => bit(T, id, day, 1 << 13);   // step 16: t
 export const metOn = (T, id, day) => (bit(T, id, day, 1 << 15) ? townRest(T).meets.get(id)?.get(((day % YEAR) + YEAR) % YEAR) ?? null : null);   // step 17 (D8): the place (shop or ground) where they found ties that day
 // step 17 (D8): how they felt at the end of that day: { alone, broke, worn } each 0-1, or null for someone not kept
 export const moodOn = (T, id, day) => { const o = townRest(T).moods.get(id); if (!o) return null; const k = (((day % YEAR) + YEAR) % YEAR) * 3; return { alone: o[k] / 255, broke: o[k + 1] / 255, worn: o[k + 2] / 255 }; };
+// 35 money r3 (Life): what the home wanted above the floor this year and what it spent of it ({ want, spent } tha), or null
+export const wantsKept = (T, hhId) => townRest(T).wants?.get(hhId) || null;
 export const umbrellaOf = (T, id) => townRest(T).umbrellas.has(id);   // step 17: they own an umbrella
 export const umbrellaOn = (T, id, day) => bit(T, id, day, 1 << 14);  // step 17: out in the rain under it that day
 export const paperOn = (T, id, day) => bit(T, id, day, 1 << 12);   // step 16: the morning paper came to their door

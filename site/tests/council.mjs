@@ -22,8 +22,10 @@ if (!gameOnPlan(T, P, world)) { console.log('no households file'); process.exit(
 const R = wardRates(T), C = townRest(T).council;
 console.log('kept a year:', [...keepTable()].map(([u, k]) => `${u} ${Math.round(k)}`).join(', '));
 for (const [w, r] of R) console.log(`ward ${w}: ${r.places} places, keep ${Math.round(r.keep)}, ${Math.round(r.pop)} people, ${r.perHead.toFixed(1)} a head a year`);
-if (!R.size) fails.push('no ward keeps a place on the rate');
-for (const [w, r] of R) if (!(r.pop > 0) || Math.abs(r.perHead * r.pop - r.keep) > 1e-6) fails.push(`ward ${w}: rate is not keep over people`);
+if (![...R.values()].some(r => r.places > 0)) console.log('note: no ward keeps a place on this seed (no booth, toilet, waste point or park founded); the rate is the council office alone');
+// 35 politics r1: every ward with people pays its share of the council office
+for (const [w, r] of R) if (r.pop > 0 && !(r.town > 0)) fails.push(`ward ${w}: no share of the council office`);
+for (const [w, r] of R) if (!(r.pop > 0) || Math.abs(r.perHead * r.pop - r.keep - r.town) > 1e-6) fails.push(`ward ${w}: rate is not keep (places and the council's share) over people`);
 for (const [w, c] of C.wards) console.log(`ward ${w}: in ${Math.round(c.collected)}, owed ${Math.round(c.owed)}, paid in full ${(100 * c.legit).toFixed(0)}% of days`);
 console.log(`council year: in ${Math.round(C.collected)}, owed ${Math.round(C.owed)}`);
 if (R.size && !(C.collected + C.owed > 0)) fails.push('nothing collected or owed though wards keep places');

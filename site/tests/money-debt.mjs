@@ -27,8 +27,10 @@ const P = W.map(v => Math.max(0, v)), tot = P.reduce((s, v) => s + v, 0); let g 
 const gini = g / (n * tot), top = P.slice(Math.floor(n * 0.9)).reduce((s, v) => s + v, 0) / tot;
 console.log(`spread   wealth Gini ${gini.toFixed(2)}, top tenth holds ${(100 * top).toFixed(0)}%`);
 fail('spread: skewed, not flat, not one family', gini > 0.3 && gini < 0.9 && top < 0.9);
-const hd = debt[0]; const pu = hd && purse(T, hd), pu0 = hd && (() => { const m = hd.money; hd.money = 0; const r = purse(T, hd); hd.money = m; return r; })();
+const earning = h => [...h.members].some(i => isHere(T.people[i]) && T.people[i].inc > 0);   // 35 money r3: debt is paid at up to half the home's pay (RBI), so a home with no pay owes but is billed nothing
+const hd = debt.find(earning) || debt[0], idle = debt.find(h => !earning(h)); const pu = hd && purse(T, hd), pu0 = hd && (() => { const m = hd.money; hd.money = 0; const r = purse(T, hd); hd.money = m; return r; })();
 console.log(`purse    a home ${hd ? Math.round(worth(hd)) : '-'} in debt needs ${pu ? Math.round(pu.need) : '-'} this year, ${pu0 ? Math.round(pu0.need) : '-'} with it cleared`);
 fail('purse: debt is a bill', !hd || (pu && pu0 && pu.need > pu0.need));
+if (idle) { const q = purse(T, idle); console.log(`purse    a home with no pay ${Math.round(worth(idle))} in debt: shown owing ${q ? Math.round(q.debt) : '-'}, billed ${q ? Math.round(q.parts.debt) : '-'} this year`); fail('purse: a home with no pay still shows its debt', q && q.debt > 0); }
 console.log(fails.length ? `FAIL ${fails.length}:\n  ${fails.join('\n  ')}` : 'PASS money debt: debt is the exception, worked off, counted, and the books balance');
 process.exit(fails.length ? 1 : 0);

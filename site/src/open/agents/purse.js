@@ -31,7 +31,7 @@ export function purse(T, h) {
     rate: rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id),
     paper: papersKnown(T, h) * PAPER.price,                              // 35 A (money -> media): the paper it took
     upkeep: upkeepOf(T, h) + wasteBill(T, h),                            // 35 A (money -> buildings, municipal)
-    debt: Math.max(0, -h.money) * DEBT_PAY + (h.owes || 0) };            // 35 money r1: debt is a bill (this year's share of it), not clipped to nothing
+    debt: Math.min(Math.max(0, -h.money), DEBT_PAY * ms.reduce((s, p) => s + incOf(T, p), 0)) + (h.owes || 0) };   // 35 money r1: debt is a bill, not clipped to nothing; r3: paid at up to half the home's pay (RBI)
   const need = Object.values(parts).reduce((t, v) => t + v, 0);                                  // 35 A (money -> buildings, municipal)
   // 35 A (money -> body): a day down sick is a day's pay lost (most of the town's work is paid by the day worked: a shape)
   // 35 A (money -> nature): a building site stops in heavy rain, and a labourer paid by the day is not paid (rainedOff)

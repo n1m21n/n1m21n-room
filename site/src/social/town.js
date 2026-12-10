@@ -235,6 +235,14 @@ function billsOf(T, h, ms) {
   return ms.reduce((s, q) => s + LIVING.floor * (ageOf(T, q) < 18 ? LIVING.child : 1), 0)
     + (h.owns ? 0 : T.map.byKey.get(h.home)?.rent || 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
 }
+// 35 money r3: what a home would spend above the floor this year: a share (LIVING.share) of what its trades pay a head,
+// for each head (a child counts LIVING.child). incomes works for it, and the day sim's purse (together.js) aims at it
+// a home's full pay: each earner's trade at the body's full week (staff, owners and pensioners what they were paid)
+const fullPay = (T, ms) => ms.reduce((s, q) => s + (q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner' ? q.inc || 0 : q.earn ?? 0), 0);
+export function wantsOf(T, h, ms) {
+  const heads = ms.reduce((s, q) => s + (ageOf(T, q) < 18 ? LIVING.child : 1), 0);
+  return ms.length ? LIVING.share * fullPay(T, ms) / ms.length * heads : 0;
+}
 function incomes(T) {
   for (const p of alive(T)) {
     if (p.job == null && p.occ !== 'owner') p.earn = 0;                 // 35 money r1: last year's pay is not this year's (it was kept, and read as income)
@@ -243,12 +251,11 @@ function incomes(T) {
   }
   for (const h of T.hh.values()) {
     const ms = members(T, h); if (!ms.length) continue;
-    const bills = billsOf(T, h, ms) + (h.trav || 0);                     // 35 money r1: and a month of them kept in hand (BUFFER), debt worked down (DEBT_PAY)
+    const bills = billsOf(T, h, ms) + (h.trav || 0);                     // 35 money r1: and a month of them kept in hand (BUFFER), debt worked down (DEBT_PAY: up to half the home's full pay, 35 money r3)
     // 35 money r2: and what they would spend above the floor, a share of what their trades pay a head (LIVING.share): with
     // the floor alone nine in ten spent exactly the floor (consumption Gini 0.07 against the HCES 2023-24 urban 0.284)
-    const kids = ms.reduce((s, q) => s + (ageOf(T, q) < 18 ? LIVING.child : 1), 0), full = ms.reduce((s, q) => s + (q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner' ? q.inc || 0 : q.earn ?? 0), 0);
-    const wants = LIVING.share * full / ms.length * kids;
-    let gap = (bills + wants) * (1 + BUFFER) + Math.max(0, -h.money) * DEBT_PAY - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
+    const wants = wantsOf(T, h, ms);
+    let gap = (bills + wants) * (1 + BUFFER) + Math.min(Math.max(0, -h.money), DEBT_PAY * fullPay(T, ms)) - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
     for (const q of ms.filter(q => q.inc && q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner').sort((a, b) => b.inc - a.inc)) {
       const share = Math.max(0, Math.min(1, gap / q.inc)); q.share = share; q.earn = Math.round(q.inc * share); gap -= q.earn;
       if (q.earn) pay(T, 'ext:wages', q, q.earn, 'wage');
