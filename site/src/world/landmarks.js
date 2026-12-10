@@ -49,6 +49,19 @@ export function waterTower(seed, h = 9) {
   const r = rng(seed), g = new THREE.Group();
   tank(g, 0, h, 0, r.range(2, 2.6), r.range(2.4, 3.2), r.pick(['#D6D0C2', '#C9C2B4', '#B4B9BC']));
   bar(g, 0.14, h, 0.14, '#4E5559', 0, h / 2, 0);                       // the riser pipe
+  // a ladder up one side, the pump house at its foot with the main running to it, the valve wheel and the keeper's board
+  const side = r.pick([-1, 1]);
+  for (const q of [-0.22, 0.22]) bar(g, 0.05, h + 1.6, 0.05, '#C9A22E', q, (h + 1.6) / 2, 2.05);
+  for (let y = 0.4; y < h + 1.4; y += 0.35) g.add(nocol(at(box(0.44, 0.04, 0.04, '#C9A22E', M), 0, y, 2.05)));
+  const px = side * 4.6, wall = r.pick(['#D9C9A8', '#B9CBB4', '#C9B0A0', '#AFC0CC']), roof = r.pick(['#8A4B3A', '#5E6366', '#46705F']);
+  bar(g, 2.6, 2.4, 2.2, wall, px, 1.2, 0, C); bar(g, 2.9, 0.18, 2.5, roof, px, 2.49, 0, P);
+  bar(g, 0.9, 1.9, 0.05, r.pick(['#2E7DB8', '#3C8C55', '#7A5230']), px - 0.55, 0.95, 1.12, P);
+  bar(g, 0.7, 0.6, 0.05, '#2E3A44', px + 0.65, 1.5, 1.12, P); for (const q of [-0.18, 0, 0.18]) bar(g, 0.03, 0.6, 0.03, '#9AA0A4', px + 0.65 + q, 1.5, 1.16);
+  bar(g, 0.9, 0.32, 0.04, '#F1E6C8', px - 0.55, 2.18, 1.13, P);
+  bar(g, Math.abs(px) - 1.3, 0.26, 0.26, '#2E7DB8', side * (Math.abs(px) - 1.3) / 2, 0.35, -0.5, P);
+  bar(g, 0.12, 0.5, 0.12, '#4E5559', side * 1.7, 0.7, -0.5);
+  g.add(nocol(at(disc(0.28, 0.07, '#C0392B'), side * 1.7, 1.0, -0.42)));
+  for (let k = 0, n = r.int(1, 3); k < n; k++) g.add(at(cyl(0.3, 0.3, 0.85, r.pick(['#2F6E9E', '#B5442E', '#5E6366']), M, 14), px + side * 1.9, 0.43, -0.7 + k * 0.7));
   return g;
 }
 export function playSet(seed) {
@@ -64,6 +77,12 @@ export function playSet(seed) {
   // the see-saw
   bar(g, 0.25, 0.4, 0.4, '#5E5A52', 3.4, 0.2, 0);
   const plank = bar(g, 2.2, 0.08, 0.25, c[4], 3.4, 0.45, 0, W); plank.rotation.z = r.pick([-1, 1]) * 0.18;
+  // the sand pit in its kerb, and two benches for whoever is minding them
+  g.add(nocol(at(box(2.6, 0.04, 2.2, '#D9C28A', C), 0.4, 0.02, 2.9)));
+  for (const q of [-1, 1]) { g.add(nocol(at(box(2.76, 0.16, 0.14, c[5], P), 0.4, 0.08, 2.9 + q * 1.15))); g.add(nocol(at(box(0.14, 0.16, 2.44, c[5], P), 0.4 + q * 1.38, 0.08, 2.9))); }
+  for (let k = 0, n = r.int(3, 6); k < n; k++) g.add(nocol(at(ball(r.range(0.09, 0.16), r.pick(BRIGHT), P), 0.4 + r.range(-1, 1), 0.12, 2.9 + r.range(-0.8, 0.8))));
+  const wood = r.pick(['#8A6440', '#6B4A2E', '#3C8C55']);
+  for (const x of [-2.4, 2.4]) { bar(g, 1.6, 0.07, 0.42, wood, x, 0.44, -3.2, W); bar(g, 1.6, 0.36, 0.06, wood, x, 0.78, -3.42, W); for (const q of [-0.68, 0.68]) bar(g, 0.07, 0.42, 0.38, '#3A3E42', x + q, 0.21, -3.2); }
   return g;
 }
 

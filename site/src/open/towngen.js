@@ -475,6 +475,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
 
   // the chunk's ground, painted from the plan: yards, plinths, facility pads, water, walks and roads
   const openLand = e => !e || (!e.lots.length && !e.fac.length);
+  const PLAY_CLEAR = 7;   // m: the play set and its benches (landmarks.js playSet) reach this far from the middle
   const GREEN = { 'ward park': 1, 'botanical garden': 1, common: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
   function groundTex(i, j, ppm) {
     const e = idx.get(key(i, j)), x0 = i * PX - PX / 2, z0 = j * PZ - PZ / 2, w = Math.round(PX * ppm), h = Math.round(PZ * ppm);
@@ -743,7 +744,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
           const n = Math.max(1, Math.floor(Math.hypot(u1 - u0, v1 - v0) / 7));
           for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
-        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 2, a - 2), pr.range(-b + 2, b - 2))); }
+        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; const kind = pr.pick(['broadleaf', 'bush', 'bush', 'grass']), u = pr.range(-a + 2, a - 2), v = pr.range(-b + 2, b - 2);
+          if (!(f.name === 'tot lot' && Math.hypot(u, v) < PLAY_CLEAR)) grow(kind, ...P2(u, v)); }   // nothing planted on the swings and slide
       }
       for (const L of e.lots) {                                                         // the agents' grounds: trees round the edge, some inside
         if (!L.open || !own(L, p.i, p.j)) continue;

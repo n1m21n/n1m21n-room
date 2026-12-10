@@ -35,6 +35,15 @@ run(async () => {
         for (const s of W.interiors.sites) if (s.id.startsWith(p)) { s.anchor.updateWorldMatrix(true, false); const v = new W.THREE.Vector3().setFromMatrixPosition(s.anchor.matrixWorld), dd = Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z); if (dd < bd) { bd = dd; best = s; } }
         return best && { id: best.id, doors: best.doors }; }, pre);
       row.walkIn = !!site;
+      if (!site) {   // an open place (a lot, a tank compound, a play ground): as someone walking up sees it, from the clearest of eight sides
+        const eyes = [...Array(8).keys()].map(i => { const a = i * Math.PI / 4, k = Math.min(r * 0.55, 22) + 4; return [f.x + Math.cos(a) * k, g + 3, f.z + Math.sin(a) * k]; });
+        const best = await page.evaluate((from, list) => { const W = window.world; let top = 0, share = -1;
+          list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.5); let free = 0;
+            for (let s = 1; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) free++; }
+            if (free / n > share + 0.001) { share = free / n; top = i; } });
+          return top; }, [f.x, g + 3, f.z], eyes);
+        await shot(slug(f.name) + '-a-front', { eye: eyes[best], aim: [f.x, g + 2, f.z] });
+      }
       if (site && site.doors?.length) {
         const place = (x, z, y = 0) => page.evaluate((id, x, z, y) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE;
           s.anchor.updateWorldMatrix(true, false); const p = new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = p.y + y + 0.2;   // the site's own floor, not the sea's

@@ -55,6 +55,14 @@ const G = {
     o.parts.push({ t: 'gable', u: cu, v: sv, y: 0, w, h, d, along, col, roof: r.pick(ROOF) });
     const fw = Math.min(5, (along ? d : w) * 0.4);   // a roller door on its yard side
     o.parts.push({ t: 'box', u: cu + (along ? 0 : w / 2 + 0.05), v: sv + (along ? d / 2 + 0.05 : 0), y: 2.4, w: along ? fw : 0.1, h: 4.8, d: along ? 0.1 : fw, col: '#5E6366', mat: 'metal' });
+    // the long wall that faces the yard: high windows either side of the door, a small door, the unit's board, drums and pallets
+    const L = along ? w : d, half = (along ? d : w) / 2 + 0.07, face = (s, y, a, h, t, c, mat, off = half) => o.parts.push({ t: 'box', u: cu + (along ? s : off), v: sv + (along ? off : s), y, w: along ? a : t, h, d: along ? t : a, col: c, mat, small: true });
+    for (const sd of [-1, 1]) for (let s = fw / 2 + 2; s + 0.8 < L / 2; s += 3.4) { face(sd * s, h - 1.7, 1.5, 1.1, 0.08, '#2E3A44', 'metal'); face(sd * s, h - 2.32, 1.75, 0.12, 0.2, '#8C8F90', 'concrete'); }
+    if (L / 2 > fw / 2 + 1.6) face(fw / 2 + 0.9, 1.05, 0.95, 2.1, 0.09, r.pick(BOXC), 'metal');
+    face(0, 5.35, Math.min(fw, 4), 0.7, 0.1, r.pick(['#F1E6C8', '#E0A82E', '#D9D2C2']), 'paint');
+    for (let k = 0, n = r.int(2, 5); k < n; k++) { const s = -(fw / 2 + 0.9 + k * 0.85); if (-s > L / 2 - 0.4) break;
+      if (r.chance(0.5)) face(s, 0.45, 0.65, 0.9, 0.65, r.pick(BOXC), 'metal', half + 0.45);
+      else for (let m = 0, t = r.int(2, 5); m < t; m++) face(s, 0.09 + m * 0.18, 0.75, 0.13, 0.75, '#A9784E', 'wood', half + 0.5); }
     if (yard) G.trucks(o, r, cu, cv + rd / 2 - 4.6, w * 0.6, 9.2);
   },
   containers(o, r, cu, cv, rw, rd) {
