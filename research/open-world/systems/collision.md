@@ -48,6 +48,15 @@ Each crowd avoided only its own kind, in its own frame:
 - A face met counts: tieOf is joined by lod.js tieWith (the encounter ties of the town's own day, faded by time).
 - Census counters (world.partStats): ss (walker with walker), named, known, knownHard.
 
+## Built r3 (2026-12-11): real play, not only the census
+- Street walkers go round parked cars (they walked through them before). Dogs too.
+- Gates run with cars on the road (no household owns one in this town, so the gate hands some out): play-contact
+  111 checks 0 fail 2 warn; play-damage 52 checks 0 fail; vehicles-solid 7 checks 0 fail; life-solids 4 checks 0
+  fail; play-collide 12 checks 0 fail 1 warn (a pedestrian pair on 2 of 3420 frames).
+- Market stalls: 52 of 52 probed are solid.
+- Two of one household on the same errand walk side by side (pedestrians.js PAIR), the start of the Bonds lift for
+  Society. Not yet re-measured, so the score stays 1.
+
 ## Channels
 | with | channel | state |
 |---|---|---|
