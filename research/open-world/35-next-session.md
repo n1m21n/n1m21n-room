@@ -400,3 +400,24 @@ Gates: council, politics-refs, politics-society, knockout, media-town, money-lif
 same 15 failures. Built count: 4 new kinds of object (line, walking clerks, A-frame, change dish), 1 restyled (debris).
 Not seen in the game yet (no browser run): the pillar scores stay as they were until the owner looks.
 Next: coins in the hand when paying; then Animals (1.35).
+
+## Results, thirteenth pass: the one browser run (owner yes, 2026-12-10)
+
+Ran the game once (vite integrate-vite, `world.html?day=72&hour=11&tier=low&dpr=1`). World z = plan z − 930.09 (BEACH_Z0 130 − LAND.beach 1060.09). Scores NOT changed: nothing seen earns a Look 3.
+
+Seen:
+- **Council (plan 118,72 → world 117.9,−858)**: the compound shows a plain brick office block behind a blank compound wall. The portico/flag/name-board front did not read from the street side we stood on. The notice stand is there but stands against the blank wall, unlit and hard to read. Did not get inside: `world.nearestDoor()` found no door anywhere round the block (checked 5 spots), so the counter line and clerks were NOT seen.
+- **Grocer A-frame (world 103.6,−789.3)**: reads as an A-frame chalkboard with chalk text. Faults: the timber frame renders near-black (0x6B4A2E goes dark in shade), it stands on the road side of the kerb, and the wall behind is blank, with no shop front read.
+- **Crash heap**: `struck()` called from the console stored 2 heaps (glass, plastic) on day 72 beside the player, but `drawMarks` drew nothing (marks group empty, no errors, frame loop running ~9 fps, served code current). Unsolved: suspect the heap's `ward` is null (planAt got world coords; `T._dz` is undefined) or the distance filter. Next time, test it headless first: call onStreet + the drawMarks filter in node with a real crash position from hurtRide.
+
+Fixes to make (code first, headless checks):
+1. The council door: why nearestDoor finds none; make the counter hall enterable. Put the notice stand at the gate, facing the street.
+2. Price board: footpath placement (inside the kerb, by the shop door), and a lighter frame colour or a lit material.
+3. Debris draw: find why a stored heap isn't drawn.
+4. Then one more owner-approved browser run to score Look.
+
+## Broad view for the next sessions
+- 4/15 pass (physics, media, money, politics) but only on sim pillars; **Look is 2 everywhere and the built world lags the sim.** Do a "physical debt" pass across all four before new systems: door reachability, placement on footpaths, readable boards, debris drawing, coins in the hand when paying.
+- Add a headless "can the player reach it" test: every facility a system leans on must have a door nearestDoor finds, and every prop must stand on the footpath. That would have caught 2 of today's 3 faults without a browser.
+- Then the matrix order: Animals (1.35), then the ten uncarded systems. Technology and Culture still wait for the owner's yes.
+- Keep browser runs rare and planned: a list of spots in world coords, the hero hidden for close shots, one run.
