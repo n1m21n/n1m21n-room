@@ -30,3 +30,14 @@ export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', kee
 export const settle = (page, n = 400) => page.evaluate(n => { const W = window.world; for (let k = 0; k < n; k += 10) { W.step(10, 1 / 30, false); if (![...W.chunks.values()].some(c => c.building) && !W.fading) return k; } return n; }, n);
 
 export const seed = () => arg('seed') || 'n1m21n';
+
+// no household in the town can afford a car, so the road holds none: for the car contact checks, every other vehicle a
+// household owns is turned into a car and the roads are made again
+export const giveCars = page => page.evaluate(() => {
+  const W = window.world, K = ['hatch', 'sedan', 'van', 'suv', 'kei']; let i = 0;
+  for (const h of W.sim.hh.values()) for (const v of h.fleet || []) if (i++ % 2 === 0) v.model = K[(i >> 1) % K.length];
+  W.sim._rides?.clear(); W.sim._fleet = null;
+  const { x, z } = W.H.pos;
+  W.teleport(x + 700, z); W.step(300, 1 / 30, false); W.teleport(x, z); for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k += 10) W.step(10, 1 / 30, false);
+  W.step(300, 1 / 30, false);
+});

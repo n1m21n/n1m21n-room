@@ -7,7 +7,7 @@
 // down. Bars: never closer than his 0.3 + their 0.25 m less 5 cm, the people's band (walk: brush, run: bump), the knocked
 // walker takes the impulse's speed, one put down lies and is up again in time, nobody ends in a box.
 //   node tests/play/contact.mjs [--kinds=sedan,suv] [--speeds=5,12,20] [--cars=0] [--people=0] [--props=0]
-import { boot, settle } from './lib.mjs';
+import { boot, settle, giveCars } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const KINDS = (arg('kinds') || 'sedan').split(','), SPEEDS = (arg('speeds') || '5,12,20').split(',').map(Number), SIDES = ['front', 'side', 'back'];
@@ -253,14 +253,14 @@ async function props(page, R, out) {
     R.expect(r.rest.sink <= 0.03 && r.rest.gap <= 0.05, tag + ':rests', `at rest: deepest in ${(r.rest.sink * 100).toFixed(1)} cm, lowest point ${(r.rest.gap * 100).toFixed(1)} cm above the ground`, JSON.stringify(r.rest.at));
     R.expect(!r.inSolid, tag + ':solid', r.inSolid ? 'ended inside a solid' : 'clear of every solid');
   }
-  // the chunk rebuilt from far off: the last one knocked stands again where it was
+  // the chunk rebuilt from far off: the street remembers it (marks.js), so it lies there still, once
   const back = await page.evaluate(async () => {
     const W = window.world, K = W.knock, c4 = window.__c4; if (!c4) return null;
-    W.unride(); W.teleport(c4.x + 900, c4.z + 900); for (let k = 0; k < 400 && [...W.chunks.values()].some(c => c.building); k++) W.step(1, 1 / 30, false); W.step(30, 1 / 30, false);
+    W.unride(); W.teleport(c4.x + 3000, c4.z + 3000); for (let k = 0; k < 400 && [...W.chunks.values()].some(c => c.building); k++) W.step(1, 1 / 30, false); W.step(30, 1 / 30, false);   // past the far ring, so the chunk is let go, not just dimmed
     W.teleport(c4.x + 3, c4.z + 3); for (let k = 0; k < 600 && ([...W.chunks.values()].some(c => c.building) || ![...W.chunks.values()].some(c => c.kn?.items.some(i => i.id === c4.id))); k++) W.step(1, 1 / 30, false);
-    return { knocked: K.knocked.has(c4.id), live: K.live.some(b => b.id === c4.id), standing: [...W.chunks.values()].some(c => c.kn?.items.some(i => i.id === c4.id)) };
+    return { knocked: K.knocked.has(c4.id), live: K.live.filter(b => b.id === c4.id).length, standing: [...W.chunks.values()].some(c => c.kn?.items.some(i => i.id === c4.id)) };
   });
-  if (back) R.expect(!back.knocked && !back.live && back.standing, 'car>prop:returns', `after a reload: knocked ${back.knocked}, lying ${back.live}, standing ${back.standing}`);
+  if (back) R.expect(back.knocked && back.live === 1 && back.standing, 'car>prop:remembered', `after a reload: knocked ${back.knocked}, lying ${back.live}, in its chunk ${back.standing}`);
 }
 
 run(async () => {
@@ -290,6 +290,7 @@ run(async () => {
     };
   });
 
+  if (arg('cars') !== '0') await giveCars(page);
   let total = 0;
   if (arg('cars') !== '0') for (const kind of KINDS) for (const side of SIDES) for (const v of SPEEDS) {
     const r = await page.evaluate(([kind, side, v, E, spot]) => {
@@ -298,7 +299,12 @@ run(async () => {
       const all = TL.bodies(W.H.pos.x, W.H.pos.z, 120).filter(b => b.T && !b.c.two && b.len > 3);
       if (!all.length) return { skip: 'no traffic car near' };
       all.sort((p, q) => Math.hypot(p.x - W.H.pos.x, p.z - W.H.pos.z) - Math.hypot(q.x - W.H.pos.x, q.z - W.H.pos.z));
-      const b = all[0], c = b.c; c.hit = { t: 999, va: 0, vl: 0 }; c.v = 0;
+      const open = b => {                                    // nose or tail: no other vehicle stands in his run at it
+        if (side === 'side') return true;
+        const s = side === 'front' ? 1 : -1, f = [Math.sin(b.ry) * s, Math.cos(b.ry) * s];
+        return [1, 2.5, 4, 6, 8, 10, 12].every(d => !TL.bodies(b.x + f[0] * (b.len / 2 + d), b.z + f[1] * (b.len / 2 + d), 3.2).some(q => q.c !== b.c));
+      };
+      const b = all.find(open) || all[0], c = b.c; c.hit = { t: 999, va: 0, vl: 0 }; c.v = 0;
       const held = TL.bodies(b.x, b.z, 30).filter(q => q.c !== c && !q.c.hit); for (const q of held) { q.c.hit = { t: 999, va: 0, vl: 0 }; q.c.v = 0; }   // the rest hold still: one pair at a time
       W.step(3, 1 / 30, false);
       const tg = () => ({ x: c.m.position.x, z: c.m.position.z, h: c.m.rotation.y, hw: b.wid / 2, hl: b.len / 2 });

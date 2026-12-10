@@ -7,7 +7,7 @@
 //  4. the scooter: his head tips at most 25 degrees from how it sits standing (owner still: face down on the scooter).
 // Stills go to build-cache/review/play/vehicles-solid/.
 //   node tests/play/vehicles-solid.mjs [--secs=40]
-import { boot, settle, SPAWN } from './lib.mjs';
+import { boot, settle, SPAWN, giveCars } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const SECS = +(arg('secs') || 40);
@@ -27,6 +27,7 @@ run(async () => {
     };
   });
 
+  await giveCars(page);
   // 1. traffic against traffic
   const tr = await page.evaluate(SECS => {
     const W = window.world, T = W.town, h = W.H.pos, spots = [], seen = new Set(), ci = T.ci(h.x), cj = T.cj(h.z);
