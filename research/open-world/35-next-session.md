@@ -421,3 +421,35 @@ Fixes to make (code first, headless checks):
 - Add a headless "can the player reach it" test: every facility a system leans on must have a door nearestDoor finds, and every prop must stand on the footpath. That would have caught 2 of today's 3 faults without a browser.
 - Then the matrix order: Animals (1.35), then the ten uncarded systems. Technology and Culture still wait for the owner's yes.
 - Keep browser runs rare and planned: a list of spots in world coords, the hero hidden for close shots, one run.
+
+## Results, fourteenth pass (2026-12-10): Animals, system by system with in-game shots. Animals PASSES
+
+Owner: "work system by system, they pass all pillars, and take screenshots in the gameplay". Play gate:
+`node site/tests/play/systems.mjs --only=animals` (149 checks; shots in build-cache/review/play/systems/dog-*.png).
+Commits f91f9ab, c50a45d.
+- Bodies: jointed dogs in the world's toon material and ink line (they had drawn pure black in Lambert). Lie, stand,
+  trot (diagonal pairs), run; head down at the food; ears back and tail tucked in fear; wag when petted; tail low
+  when hungry.
+- Place: a dog lies up on the walk by one of the homes that feed its grocer, with no two dogs in one spot (strays.js LIE).
+  It walks to the grocer by the streets (reach.js walkPath) and eats lined up along its walk. About 135 dogs had been
+  piled on one door.
+- Hands: E pets a dog; G gives it food from the satchel, which resets the sim's hunger for the day (strays.js feed).
+  Dogs are solid to him and to each other. A knocked dog yelps and runs off round walls. An eating dog growls, then
+  barks.
+- Two real bugs found by the shots:
+  - Dogs updated inside hud(), so four times a second at 40% speed. They now update every frame.
+  - A dog was drawn only if its lie-up spot was in sight, so dogs coming to eat were missing. Either end of its walk
+    now counts.
+- Life: each dog has its own nerve (BOLD, B), so 76 of 135 eat at the first dusk hour, not all of them.
+- Systems: a household with a dog's year of food to spare keeps the dog at its gate. The food is priced as FOOD
+  scaled by the dog's energy need, 70 kcal x kg^0.75 x 1.8 (DOG_KCAL, C), against KCAL.adult. It comes out of the
+  household's purse (spend), and the dog eats at the gate after dark. In play, 214 of 4164 dogs are kept.
+- Sound: yelp, growl, bark and huff, by distance. After dark a dog lying up barks at a stranger within 6 m, and the
+  street answers (one bark set off 7 dogs).
+- Pillars 1.35 → 2.53, **passes**: [2,3,2,3,3,3,2,3,3,3,3,2,3,2,2,2,2].
+- Gates: knockout, links-b, links-c and money-hces pass. The paper's "took" count moved 68 → 60 because some
+  households now spend on a dog.
+- Local only: site/node_modules was a symlink into the removed n1m21n-room-acoustics worktree. It now points at
+  n1m21n-room/site/node_modules, which has the same devDependencies.
+- Open: Edge cases 3, Look 3 (fur, a breed sheet), dogs sheltering under eaves.
+- Next: the next lowest system on the matrix, using the same loop (fix, play gate, shots, card).

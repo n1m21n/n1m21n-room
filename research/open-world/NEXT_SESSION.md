@@ -1,13 +1,14 @@
-# Next session (updated 2026-12-09)
+# Next session (updated 2026-12-10)
 
-**Start with [35-next-session.md](35-next-session.md)**: gaps (115/210), agent theory, complexity theory, system cards, buildings.
+**Start with [35-next-session.md](35-next-session.md)**, its last Results pass (fourteenth: Animals passes). Work goes system by
+system: fix the faults, pass every pillar, prove it in play with `site/tests/play/systems.mjs --only=<system>` and its shots.
 
 Open [START_HERE.md](START_HERE.md) first: it holds the state table, the work order (steps 1-8) and the rules.
 The only live plan is [33-the-whole-plan.md](33-the-whole-plan.md). Older notes from this file are in git history
 (commit f09e2e1 and before).
 
 - Repo `~/music videos/n1m21n-room-integrate`, branch `world/p23-a`. Not pushed, not deployed (ask the owner first).
-- Headless only: node checks plus offline renders. No Browser pane, no puppeteer.
+- Node checks first. In-game proof: the headless play gates in site/tests/play (puppeteer, Metal GPU); no Browser pane.
 - Lab: `cd site && node tests/lab/run.mjs [case ...]`. Census: `node tests/lab/tools/wants.mjs`.
   Founded lots: `node tests/lab/tools/found.mjs` (`--check` for staleness), proof `node tests/founded-built.mjs`.
 - Every new constant gets an allowlist row in `site/tests/lab/hardcode-allow.mjs`; hardcode case stays at 0 unreviewed.
