@@ -2181,7 +2181,10 @@ function personInfo(pid) {
   const ck = placeOf(TOWN, 'clinic', q), cst = ck && clinicStreet(TOWN, ck.place), cw = ck && walkHoursOn(TOWN, q, homeOfP(TOWN, q), ck.place, day), cn = sickOn(TOWN, pid, day) ? callersOn(TOWN, pid, day) : 0;
   // 35 A: where it is (body -> media), the walk there today (space), who called while they are down (body -> shared)
   const clinic = ck ? `${Math.round(ck.m / 10) * 10} m off${cst ? ' on ' + cst : ''}${cw != null ? `, ${Math.max(1, Math.round(cw * 60))} min walk today` : ''} · ${howKnown(ck)}${cn ? ` · down sick, ${cn} called round` : ''}` : null;
-  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
+  // 35 money r1: where the home's year goes, biggest first, and what it has against it (purse.js parts; nothing rounded away)
+  const k = n => n >= 1e4 ? `${Math.round(n / 1e3)}k` : `${Math.round(n)}`;
+  const spend = pu ? `needs ${k(pu.need)} this year: ${Object.entries(pu.parts).filter(([, v]) => v >= 1).sort((x, y) => y[1] - x[1]).map(([n, v]) => `${n} ${k(v)}`).join(' · ')}; has ${k(pu.have)}${pu.debt ? `, owes ${k(pu.debt)}` : ''}` : null;
+  return { id: pid, name: nameOf(q), age: a, job, work, home, family, means, spend, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
 }
 function personStep() {
   if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }

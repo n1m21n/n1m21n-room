@@ -114,7 +114,7 @@ const D = describeUse(P); ok(D.length === 4 && D.every(d => d.verb && d.pose && 
 }
 ok(Object.keys(FEES).every(t => priceList(t, 3).every(g => (g.price >= 0 || g.why === 'wages') && g.gives.every(d => DOCS[d]) && g.needs.every(d => DOCS[d]))), 'every fee table names real documents (a negative price only as a wage)');
 ok(JSON.stringify(priceList('post office', 9)) === JSON.stringify(priceList('post office', 9)), 'prices are seeded');
-ok(describeTill('post office').length === 4, 'gate evidence: the post office till lists 4 lines with flows (3 goods, an hour sorting mail)');
+ok(describeTill('post office').length === 5, 'gate evidence: the post office till lists 5 lines with flows (3 goods, the morning paper (35 media r1), an hour sorting mail)');
 ok(stateAt('hospital', at(6, 3)).open && !stateAt('post office', at(6, 11)).open, 'hours stub: hospital always, post office shut Sunday');
 
 console.log(`\n${n - fails}/${n} passed`);

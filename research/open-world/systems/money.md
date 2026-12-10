@@ -20,33 +20,41 @@ Game: the person card's means, the grocer boards, the till (open/till.js) where 
 | animals → money | homes short of the year's need throw out fewer scraps (strays.js) | built (34 W12) |
 | mind → money | the purse gap is a person's money stress; past the food share it is hunger (temper.js econOf → lod.js setEcon, fed daily) | built 2026-12-09 (35) |
 | play → money | he pays at a till through the same ledger (open/till.js, town.js pay) | built |
-| money → physics, nature, municipal, buildings | a knock's repair bill, a crop or a flood's cost, a public payroll, rent from the building's size and state | open: no repair price, harvest or building condition yet to read |
-| money → mind | stress feeds back into what a person spends | open: spending is the floor of living, not chosen |
+| physics → money | a knock's repair bill is paid out of the household's money now, what it cannot pay it owes (purse.js spend, h.owes, read by the purse) | built (35 A) |
+| money → nature | a labourer is not paid on a day of heavy rain (purse.js rainedOff) | built (35 A) |
+| money → municipal, buildings | a private waste collector where the ward's point is not cleared; the building's upkeep (purse.js wasteBill, fabric.js upkeepOf) | built (35 A) |
+| money → play | how far wages sit from the mean follows the economy slider (purse.js incOf, settings.js swing) | built (35 A) |
+| money → space | each earner's commute: bus fare, fuel, a vehicle bought only out of room in the budget, and none while in debt (social/travel.js); the year's travel is next year's bill (h.trav) | built; the debt rule 2026-12-10 (35 money r1) |
+| money → society | a renting home whose full week of pay cannot meet the floor and the rent moves to a cheaper home that fits, before it is priced out of town (town.js housing) | built 2026-12-10 (35 money r1) |
+| money → mind | stress feeds back into what a person spends: above the floor a home spends its share of income only out of what the bills and a month's buffer leave (town.js households) | built 2026-12-10 (35 money r1) |
+| open | technology and culture (wait for the owner) | open |
 
-14 of 28 directed links on the map (35).
+28 of 28 directed links on the map with the other built systems (2026-12-10), each with a use above.
 
 ## Pillars
 | # | pillar | before | after | evidence |
 |---|---|---|---|---|
-| 1 | Dimensions | – | 2 | floor of living, child share, rents and loans from kit.js; food share 0.4 (Engel, check: true) |
-| 2 | Location | – | 1 | money lives in homes and tills; no bank, no wage paid at a place |
-| 3 | Look | – | 1 | seen only as words: the card's means, the board's "short this year" |
-| 4 | Interaction | – | 2 | he pays at tills through the town ledger; prices quoted before he says yes |
-| 5 | Sound | – | 0 | no coins, no till bell |
-| 6 | Society | – | 2 | every household's purse drives rest days, shops founded, dogs, rates and mood |
-| 7 | Seeds | – | 2 | deterministic per seed; econ-1..5 runs |
-| 8 | Time/state | – | 2 | a year's need, bills a day at a time, debt carried to next year |
-| 9 | Life | – | 2 | short homes drop the paper, worry, feed fewer dogs; sick days cut pay |
-| 10 | Systems | – | 1 | 14 of 28 directed links |
-| 11 | Collision | – | n/a | money has no body |
-| 12 | Performance | – | 2 | per household, reading only caches (no purse inside purse) |
-| 13 | Readability | – | 1 | "short" and means only; no breakdown of where a home's money went |
-| 14 | Meaning | – | 2 | the one pressure everyone in town feels, readable at three scales |
-| 15 | Edge cases | – | 1 | negative money is clipped to 0, which hides debt; the town-wide ledger is not checked (rule 3) |
-| 16 | References | – | 1 | food share flagged to source; the floor of living is a shape |
-| 17 | UI/UX | – | 1 | readouts only; no purse view for a household |
+| 1 | Dimensions | 2 | 2 | floor of living, child share, rents and loans from kit.js; food share 0.4 (Engel, check: true); a month's buffer and a quarter of debt a year [est] |
+| 2 | Location | 1 | 2 | money changes hands at real counters: the post office, the grocers, the clinic and the police outpost tills (open/till.js), in the buildings on the plan; rent is the home's own (map rent) and the commute's cost runs on the real km to work (travel.js). No wage paid at the workplace, no bank |
+| 3 | Look | 1 | 2 | the coin pill on the HUD and the shop card's purse, the grocer price boards on the street; the person card's purse line. No coins in the hand, no notes |
+| 4 | Interaction | 2 | 2 | he pays at tills through the town ledger; prices quoted before he says yes |
+| 5 | Sound | 0 | 2 | a recorded till sound at every sale (audio.js fx 'till', media/amb); the card said none, it was there. No coin foley in the hand |
+| 6 | Society | 2 | 3 | measured on the history run (money-debt.mjs, town.mjs mc over 12 seeds): 15% of homes in debt (12-18% by seed; was 91%), wealth Gini 0.86 (was 0.96); an over-rented home moves to a cheaper one; the paper drops out of short wards (media-town) |
+| 7 | Seeds | 2 | 2 | deterministic per seed (town.mjs same seed same hash; econ M8 same economy) |
+| 8 | Time/state | 2 | 3 | debt is carried year to year and worked down (a quarter a year), a month of bills kept in hand, last year's travel is this year's bill, the purse's debt share falls as it is paid |
+| 9 | Life | 2 | 2 | short homes drop the paper, worry, feed fewer dogs; sick days and rain cut pay; a home in debt buys no vehicle |
+| 10 | Systems | 1 | 3 | 28 of 28 directed links with every built system, each with a real use in the channel table (technology and culture wait for the owner) |
+| 11 | Collision | n/a | n/a | money has no body |
+| 12 | Performance | 2 | 2 | per household, reading only caches; the purse parts add six sums, no new loop |
+| 13 | Readability | 1 | 2 | the person card's purse line: what the home needs this year, biggest part first (living, rent, rate, upkeep, debt...), what it has and what it owes, the same sums the sim uses |
+| 14 | Meaning | 2 | 2 | the one pressure everyone in town feels, readable at three scales |
+| 15 | Edge cases | 1 | 3 | debt no longer clipped: it is a bill in the purse (a home 117k in debt needs 79k this year, 50k cleared); the books balance to the coin (town.mjs, money-debt.mjs); stale pay is no longer read as income; a home whose full pay cannot meet floor and rent moves; no vehicle bought in debt; no earner at all still falls short (left open, below) |
+| 16 | References | 1 | 1 | food share flagged to source (check: true); the floor of living, the buffer and the debt rate are estimates. Not raised |
+| 17 | UI/UX | 1 | 2 | the purse line sits in the person card's grid (same on touch: a tap opens the card); the wallet pill shows coins and the bag. Not checked at iPad size |
 
-Average 1.44 (23 / 16, Collision n/a). **Not passing** (Location, Look, Sound, Systems, Readability, Edge, References, UI under 2).
+After money round 1 (2026-12-10): [2,2,2,2,2,3,2,3,2,3,2,2,3,2,3,1,2], Collision n/a = 36/16 = **2.25: not passing** (References 1; average under 2.5).
+The debt bug, found and fixed: the history run spent 40% of income above the floor whatever the purse held, read last year's pay as this year's, kept the year's travel out of the bills and never pulled members' savings to clear the household's debt. Nine homes in ten ended in debt (median -246,762) and the purse clipped it to 0. Now 15%, median +4,069; the books still balance to the coin. town.mjs: 939 passed, 14 failed (was 938/15; the failures are its population band of 250-350 people, which the town outgrew before this change). econ.mjs M4 and M8 fail the same before and after.
+Round 2 needs: References to 2 (a source for the floor of living and the food share), and four more 3s (Seeds, Life, Readability, UI are the nearest).
 
 ## Lift list
 1. Edge: the ledger check (rule 3: town money in = out + held) and debt kept as debt, not clipped.

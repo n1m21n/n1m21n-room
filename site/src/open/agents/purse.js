@@ -1,7 +1,7 @@
 // 34 W7 · money: a household's purse for the year, the gap between what it has and what it needs (felt squared by the
 // laws.js cost), and the share of it that goes on food. Everything that charges or pays a household reads it here
 // (founding, the clinic's fees, the meeting place, the grocers' boards).
-import { LIVING, LOAN } from '../../social/kit.js';
+import { LIVING, LOAN, DEBT_PAY } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { rateDue, owesRate } from './council.js';
 import { YEAR } from '../../world/events.js';
@@ -25,16 +25,20 @@ export const billsOf = (T, h, ms) => ms.reduce((s, p) => s + LIVING.floor * (T.y
   + (!h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
 export function purse(T, h) {
   const ms = [...h.members].map(i => T.people[i]).filter(isHere); if (!ms.length) return null;
-  const need = billsOf(T, h, ms)
-    + rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id)
-    + papersKnown(T, h) * PAPER.price                                    // 35 A (money -> media): the paper it took
-    + upkeepOf(T, h) + wasteBill(T, h);                                  // 35 A (money -> buildings, municipal)
+  // 35 money r1: the parts, named, so the person card shows where the year's money goes (the same sums the sim uses)
+  const rent = !h.owns ? T.map.byKey.get(h.home)?.rent || 0 : 0, loan = h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0;
+  const parts = { living: billsOf(T, h, ms) - rent - loan, rent, loan,
+    rate: rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id),
+    paper: papersKnown(T, h) * PAPER.price,                              // 35 A (money -> media): the paper it took
+    upkeep: upkeepOf(T, h) + wasteBill(T, h),                            // 35 A (money -> buildings, municipal)
+    debt: Math.max(0, -h.money) * DEBT_PAY + (h.owes || 0) };            // 35 money r1: debt is a bill (this year's share of it), not clipped to nothing
+  const need = Object.values(parts).reduce((t, v) => t + v, 0);                                  // 35 A (money -> buildings, municipal)
   // 35 A (money -> body): a day down sick is a day's pay lost (most of the town's work is paid by the day worked: a shape)
   // 35 A (money -> nature): a building site stops in heavy rain, and a labourer paid by the day is not paid (rainedOff)
   // 35 A (money -> physics, animals): days down after a knock (contact.js) and the bite course's clinic trips (strays.js)
   const lost = p => sickDaysKnown(T, p.id) + rainedDays(T, p) + hurtDaysKnown(T, p.id) + doseDaysKnown(T, p.id);
   const have = ms.reduce((s, p) => s + incOf(T, p) * (1 - Math.min(1, lost(p) / WORK_DAYS)) + Math.max(0, p.money), 0) + Math.max(0, h.money);
-  return { n: ms.length, need, have };
+  return { n: ms.length, need, have, parts, debt: Math.max(0, -h.money) };
 }
 export const gap = (have, need) => Math.max(0, 1 - have / need);
 

@@ -129,7 +129,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
       if (!p) { person.hidden = true; tag.hidden = true; last.person = null; return; }
       set('person', p.id, () => {
         person.innerHTML = `<div class="phead"><i class="face" style="background:${p.col}"></i><div><b>${esc(p.name)}</b><span>${esc(p.age)} · ${esc(p.job)}</span></div></div>` +
-          `<div class="pgrid">${[['home', p.home], ['work', p.work], ['family', p.family], ['means', p.means], ['last year', p.year], ['clinic', p.clinic], ['worry', p.worry]].filter(r => r[1]).map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div>`;
+          `<div class="pgrid">${[['home', p.home], ['work', p.work], ['family', p.family], ['means', p.means], ['purse', p.spend], ['last year', p.year], ['clinic', p.clinic], ['worry', p.worry]].filter(r => r[1]).map(([k, v]) => `<span>${k}</span><b>${esc(v)}</b>`).join('')}</div>`;
         tag.textContent = p.name.split(' ')[0];
       });
       person.hidden = false;

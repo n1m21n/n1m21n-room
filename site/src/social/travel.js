@@ -61,9 +61,10 @@ export function travelYear(T, pay) {
     h.fleet = (h.fleet || []).filter(v => T.year - v.bought < MODES[v.mode].life);       // worn out: gone
     const ms = [...h.members].map(id => T.people[id]).filter(p => p.died == null && p.left == null);
     for (const p of ms) p.mode = null;
-    for (const v of h.fleet) pay(T, h, 'ext:dealers', v.price / MODES[v.mode].life, 'vehicle');   // this year's instalment
+    let trav = 0; const out = (to, amt, why) => { trav += pay(T, h, to, amt, why); };   // 35 money r1: the year's travel, kept as next year's bill (h.trav)
+    for (const v of h.fleet) out('ext:dealers', v.price / MODES[v.mode].life, 'vehicle');   // this year's instalment
     const free = new Set(h.fleet), earns = ms.reduce((s, p) => s + (p.earn ?? 0), 0);
-    let spare = FOIR * earns - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment
+    let spare = h.money < 0 ? 0 : FOIR * earns - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment (none while in debt: 35 money r1)
     const ws = ms.filter(p => commutes(T, p)).sort((a, b) => (b.earn ?? b.inc ?? 0) - (a.earn ?? a.inc ?? 0));
     for (const p of ws) {
       const km = jobKm(T, p); if (!km) { p.mode = 'walk'; continue; }
@@ -83,11 +84,12 @@ export function travelYear(T, pay) {
         const life = MODES[best.mode].life, can = best.buy.filter(([, pr]) => pr / life <= spare), top = can[can.length - 1][1];
         const [model, price] = rng(childSeed(T.seed, `veh/${T.nextVeh}`)).pick(can.filter(([, pr]) => pr === top));   // the dearest it can carry; between equals, their taste
         v = { id: T.nextVeh++, mode: best.mode, model, price, bought: T.year }; h.fleet.push(v);
-        pay(T, h, 'ext:dealers', price / life, 'vehicle'); spare -= price / life;
+        out('ext:dealers', price / life, 'vehicle'); spare -= price / life;
       }
       if (v) { free.delete(v); v.rider = p.id; }
-      const m = MODES[best.mode]; if (m?.perKm) pay(T, h, best.mode === 'bus' ? 'ext:transit' : 'ext:fuel', km * 2 * WORK_DAYS * m.perKm, best.mode === 'bus' ? 'fares' : 'fuel');
+      const m = MODES[best.mode]; if (m?.perKm) out(best.mode === 'bus' ? 'ext:transit' : 'ext:fuel', km * 2 * WORK_DAYS * m.perKm, best.mode === 'bus' ? 'fares' : 'fuel');
     }
+    h.trav = trav;
   }
 }
 

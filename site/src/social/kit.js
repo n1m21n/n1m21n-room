@@ -111,6 +111,8 @@ export const LOAN = { down: 0.2, rate: 0.06, years: 20 };
 
 // living costs: a floor plus a share of what the household earns per head (richer homes spend more, save more)  [knob]
 export const LIVING = { floor: 7e3, share: 0.4, child: 0.7 };
+export const BUFFER = 1 / 12;                                          // a month of the year's bills kept in hand, worked for when short [est] (35 money r1)
+export const DEBT_PAY = 0.25;                                          // share of a household's debt its earners work off in a year [est] (35 money r1)
 export const CONTRIB = 0.75;                                           // share of a wage an earner hands to the household purse
 
 // getting to work (travel.js): each worker takes the way that costs them least over a year, the hours at what their

@@ -188,24 +188,24 @@
   "card": "research/open-world/systems/money.md",
   "scores": [
    2,
-   1,
-   1,
-   2,
-   0,
    2,
    2,
    2,
    2,
-   1,
+   3,
+   2,
+   3,
+   2,
+   3,
    "n/a",
    2,
-   1,
+   3,
    2,
+   3,
    1,
-   1,
-   1
+   2
   ],
-  "notes": "Carded 2026-12-09 (35): purse and econ. Collision n/a: money has no body. Average 1.44, not passing. Lift next: ledger check, debt kept, purse view, till sound."
+  "notes": "Round 1 2026-12-10: the debt bug fixed (9 homes in 10 in debt, median -246,762, clipped to 0 by the purse; now 15%, median +4,069, books exact). Purse parts on the person card; till sound was there. 36/16 = 2.25, not passing: References 1. Test money-debt."
  },
  "politics": {
   "card": "research/open-world/systems/politics.md",
@@ -274,7 +274,7 @@
    2,
    2
   ],
-  "notes": "Rounds 1-2 2026-12-10: the paper on a solid broadsheet-size stand at each post office (it was never drawn before), bought at the counter and read; home radios heard through windows; readership falls in short wards (Spearman -0.64), 13.3% of paper-days save a walk; same-seed replay; perf measured. Average 2.53: PASSES. Tests media-paper, media-town."
+  "notes": "Rounds 1-2 2026-12-10: the paper on a solid broadsheet-size stand at each post office (it was never drawn before), bought at the counter and read; home radios heard through windows; short wards read under half as often (2.1% vs 6.2% of days), 13.2% of paper-days save a walk; same-seed replay; perf measured. Average 2.53: PASSES. Tests media-paper, media-town."
  },
  "space": {
   "card": null,

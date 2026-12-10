@@ -155,6 +155,8 @@ export const ALLOW = {
   // step 14 (B14): light@k over draws
   'world/layout.js#PAST': C("Neufert, Architects' Data: one person's passage, 0.6 m, kept past an open door leaf"),
   'world/pedestrians.js#PASS': P('two people of about one weight, restitution 0.2 for a body (as contact.js impulse1D), within 0.6 m centre to centre (two shoulder widths, Neufert)', { check: true }),
+  'social/kit.js#BUFFER': S('a household keeps a month of its bills in hand and its earners work for it when short (buffer-stock saving); without it nine homes in ten ran into debt'),
+  'social/kit.js#DEBT_PAY': S("a quarter of a household's debt is worked off in a year, inside the body's week"),
   'open/fines.js#FINE': S("a hit on a person costs three of the outpost's traffic-fine lines, a crash ten; booked when someone within 12 m saw it; doubles once after 30 days unpaid"),
   'open/knock.js#CARRY': S('a 25 kg most one lifts and carries (a street bin, not a two-wheeler); held half a metre ahead at the hip; an overarm throw about 7 m/s, 2.5 m/s up'),
   'open/marks.js#SWEEP': S('a street sweeper comes the next day in a fully funded ward, later as its funding falls, never after a week'),

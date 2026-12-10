@@ -333,3 +333,25 @@ The new tests all pass: tests/impact-sound.mjs, physics-life.mjs, physics-societ
 - Measured (tests/media-town.mjs): readership against ward brokenness, Spearman -0.64 (1.6% vs 7.3% of days); 13.3% of paper-days saved a walk to a shut shop; same seed same paper; edition 0.63 ms.
 - Fixed an import cycle till.js -> paper.js -> council.js -> fines.js -> till.js (fines reads its line lazily). together.js townRest now keeps the year's `felt` totals.
 - Media: [2,2,2,2,2,3,3,3,3,3,2,3,3,3,3,2,2] = 43/17 = 2.53. **Passes the 17 pillars** (2/15 systems: physics, media).
+
+## Results, ninth pass (2026-12-10): money round 1, the debt bug. Money 2.25, not yet passing
+
+- Found: 438 of 487 households were in debt (median -246,762, deepest -3.1M) and the purse clipped debt to 0, so nothing in the game saw it. The books balanced: no money lost or made, it was owed to the outside.
+- Causes, each traced on single homes (town.js `pay` gained an `onPay` trace hook):
+  1. 40% of income was spent above the floor whatever the purse held.
+  2. Last year's pay was read as this year's income.
+  3. The year's travel was not in the bills.
+  4. Members' savings never cleared the household's debt.
+  5. An over-rented home never moved.
+- Fixed in town.js `incomes` and `households`, travel.js and kit.js:
+  - BUFFER: a month of bills kept in hand [est];
+  - DEBT_PAY: a quarter of debt worked off a year [est];
+  - h.trav;
+  - no vehicle bought while in debt;
+  - downsizing.
+- Now 15% of homes in debt, 12-18% over 12 seeds (was 91%), median +4,069, Gini 0.86 (was 0.96). The books are still exact.
+- purse.js counts debt as a bill and returns named parts; the person card shows a purse line.
+- found.mjs was re-run: founded.js and households.js are regenerated. The town's one street phone (ward 15) was not voted up in the new run, so no ward keeps a place and no rate is printed. That is emergent, and not forced back.
+- use-queue now counts 5 post office lines (the paper).
+- town.mjs: 939/14 (was 938/15; its population band of 250-350 predates this). econ.mjs M4 and M8 fail the same before and after.
+- Money: 36/16 = 2.25. References is 1. Round 2 needs a source for the floor of living and the food share, and four more 3s.
