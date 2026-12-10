@@ -917,6 +917,7 @@ function fallStep(dt) {
 function camShake(k) { cam.shake = Math.max(cam.shake || 0, k); }
 let shakeAmp = 0;                                        // the lens offset's size this frame (tests/play/settings.mjs)
 const loose = [], contactLog = [];   // contactLog: plan 25, the last contacts (tests/play/contact.mjs)                                      // vehicles he left lying about: { live, x, z, h }
+const CAR_REACH = 3;   // a parked car whose centre is this far off can still reach the spot (half of the longest, and a bit)
 function parkedCars(x0, z0, x1, z1) {   // [x, z, ry, length, width] of the parked cars in a box of the world
   const [i0, j0] = chunkOf(x0, z0), [i1, j1] = chunkOf(x1, z1), out = [];
   for (let i = Math.min(i0, i1); i <= Math.max(i0, i1); i++) for (let j = Math.min(j0, j1); j <= Math.max(j0, j1); j++)
@@ -2606,8 +2607,11 @@ function holdApart(dt) {
 // where a dog means to be, moved to the nearest clear ground when the town put it inside a solid (a stall, a wall's
 // footing, a parked scooter): rings a body wide out to DOG.clear, the first clear point wins (agents/strays.js does
 // not know the drawn solids; the world does)
+const inCar = (L, x, z, r) => L.some(([cx, cz, ry, len, wid]) => { const s = Math.sin(ry), c = Math.cos(ry), dx = x - cx, dz = z - cz; return Math.abs(dx * s + dz * c) < len / 2 + r && Math.abs(dx * c - dz * s) < wid / 2 + r; });
+const carsRound = (x, z, r) => parkedCars(x - r - CAR_REACH, z - r - CAR_REACH, x + r + CAR_REACH, z + r + CAR_REACH);
 function dogClear(x, z) {
-  const free = (a, b) => { const g = groundAt(WORLD, a, b); return !S3.pushFlat(a, b, g + STEP_UP, g + DOG_BODY.hip + 0.15, DOG.body * 0.5, _so); };
+  const P = carsRound(x, z, DOG.clear);
+  const free = (a, b) => { const g = groundAt(WORLD, a, b); return !inCar(P, a, b, DOG.body * 0.5) && !S3.pushFlat(a, b, g + STEP_UP, g + DOG_BODY.hip + 0.15, DOG.body * 0.5, _so); };
   if (free(x, z)) return [x, z];
   for (let rr = DOG.body; rr <= DOG.clear; rr += DOG.body) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; if (free(px, pz)) return [px, pz]; }
   return [x, z];
@@ -2647,7 +2651,7 @@ function strayDogs() {
     if (!flee && q.at.act === 'eat' && !q.gift && !ride) { if (hd < DOG.guard * 0.6) dogSay(q, 'bark', hd, t); else if (hd < DOG.guard) dogSay(q, 'growl', hd, t); }
     const dx = tx - q.x, dz = tz - q.z, dd = Math.hypot(dx, dz), step = dd > 0.05 ? Math.min(dd, (flee ? DOG.run : DOG.trot) * dt) : 0;
     if (step > 0) {                                                        // collision: a dog steers round a wall or a stall the way a walker inside does (occupancy STEER), keeping the side it picked
-      let ux = dx / dd, uz = dz / dd; const g0 = q.y ?? groundAt(WORLD, q.x, q.z), clear = (x, z) => !S3.pushFlat(x, z, g0 + STEP_UP, g0 + DOG_BODY.hip + 0.15, DOG.body * 0.4, _so);
+      let ux = dx / dd, uz = dz / dd; const g0 = q.y ?? groundAt(WORLD, q.x, q.z), P = carsRound(q.x, q.z, STEER.look), clear = (x, z) => !inCar(P, x, z, DOG.body * 0.4) && !S3.pushFlat(x, z, g0 + STEP_UP, g0 + DOG_BODY.hip + 0.15, DOG.body * 0.4, _so);
       if (!clear(q.x + ux * STEER.look, q.z + uz * STEER.look)) { const side = q.side || 1;
         for (const tr of STEER.turns) { const c = Math.cos(tr * side), sn = Math.sin(tr * side), vx = ux * c + uz * sn, vz = -ux * sn + uz * c; if (clear(q.x + vx * STEER.look, q.z + vz * STEER.look)) { ux = vx; uz = vz; if (tr < 0) q.side = -side; break; } } }
       else q.side ||= 1;

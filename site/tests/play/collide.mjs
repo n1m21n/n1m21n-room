@@ -16,7 +16,7 @@ run(async () => {
   await page.evaluate(() => {
     const W = window.world;
     const inBox = (c, b, pad) => { const dx = c.x - b.x, dz = c.z - b.z, s = Math.sin(b.ry), co = Math.cos(b.ry), u = dx * s + dz * co, v = dx * co - dz * s; return Math.abs(u) < b.hl + pad && Math.abs(v) < b.hw + pad; };
-    W._probe = { last: new Map(), tot: { pp: 0, pd: 0, ph: 0, pc: 0, cc: 0, wall: 0, thru: 0, frames: 0, in: 0, inGhost: 0, inThru: 0, inClip: 0, inHero: 0, seen: 0 }, worst: [] };
+    W._probe = { last: new Map(), tot: { pp: 0, pd: 0, ph: 0, pc: 0, cc: 0, wall: 0, park: 0, thru: 0, frames: 0, in: 0, inGhost: 0, inThru: 0, inClip: 0, inHero: 0, seen: 0 }, worst: [] };
     W._probeFrame = (tag) => {
       const P = W._probe, T = P.tot, B = W.bodiesNear(W.H.pos.x, W.H.pos.z, 30), now = new Map(); T.frames++; T.seen += B.length;
       const note = (k, a, b) => { if (P.worst.length < 40) P.worst.push([tag, k, a.sys, b?.sys, +a.x.toFixed(1), +a.z.toFixed(1)]); P.hit = true; };
@@ -32,6 +32,8 @@ run(async () => {
       }
       P.last = now;
       if (!W.occupancy?.live) for (const b of B) if (!b.hl && !b.down && !W.bodyFreeAt(b.x, b.z, b.y ?? W.groundAt(b.x, b.z), b.r * 0.6, b.kind === 'dog' ? W.dogTall : undefined)) { T.wall++; note('in-wall', b); }
+      if (!W.occupancy?.live) for (const b of B) { if (b.hl || b.down || b.ride) continue;   // parked cars are the street's own list
+        if (W.solidsNear(b.x, b.z).some(q => { if (!q.o) return false; const [cx, cz, sx, sz, hw, hl] = q.o, dx = b.x - cx, dz = b.z - cz; return Math.abs(dx * sx + dz * sz) < hl && Math.abs(dx * sz - dz * sx) < hw; })) { T.park++; note('in-parked', b); } }
       // inside: every drawn body in the building he is in, ghosts too
       const O = W.occupancy, L = O?.live;
       if (L) { const A = L.agents.filter(a => a.state !== 'out'); T.in += A.length; T.inGhost += A.filter(a => a.ghost).length;
@@ -99,7 +101,7 @@ run(async () => {
   fs.writeFileSync(path.join(out, 'collide.json'), JSON.stringify({ tot: P.tot, per, worst: P.worst }, null, 1));
   const T = P.tot;
   R.expect(T.frames > 0, 'collide', `${T.frames} frames played`);
-  for (const [k, lab] of [['pp', 'person in person'], ['pd', 'dog in a body'], ['ph', 'him in a body'], ['pc', 'body in a car'], ['cc', 'car in a car'], ['wall', 'body in a wall'], ['thru', 'walked through'], ['inGhost', 'indoor ghosts (walk through)'], ['inThru', 'indoor walked through'], ['inClip', 'indoor in furniture']])
+  for (const [k, lab] of [['pp', 'person in person'], ['pd', 'dog in a body'], ['ph', 'him in a body'], ['pc', 'body in a car'], ['cc', 'car in a car'], ['wall', 'body in a wall'], ['park', 'body in a parked car'], ['thru', 'walked through'], ['inGhost', 'indoor ghosts (walk through)'], ['inThru', 'indoor walked through'], ['inClip', 'indoor in furniture']])
     (T[k] ? R.warn : R.ok)('collide', `${lab}: ${T[k]} body-frames of ${T.frames}`);
   console.log(JSON.stringify(T));
   console.log(JSON.stringify(P.worst.slice(0, 20)));
