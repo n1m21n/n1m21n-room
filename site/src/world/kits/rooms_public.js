@@ -60,6 +60,9 @@ export function look(fr, c, kit, opts = {}, room = null) {
 }
 export const base = { H: [3.2, 3.6], look, public: true };
 
+// a store's stock: one rack every so many metres of wall; past a small room, aisles of racks and stacks on the floor
+export const STOCK = { wallEvery: 3.2, small: 14, rowM2: 9, wallGap: 2, aisle: 2.4, bay: 2, gapOdds: 0.25 };
+
 export function publicRooms({ req, dress, fixtures }) {
   const P = {
     counter_hall: {
@@ -208,10 +211,20 @@ export function publicRooms({ req, dress, fixtures }) {
     store: {
       ...base, H: [3.0, 3.4], size: { W: [2.5, 4.5], D: [2.5, 4] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
       plan(p, r) {
+        // stock follows the room: racks along the walls, rows out on the floor of a big one, cartons and sacks between
+        const { W, D } = p.room, wallRacks = Math.max(r.int(2, 4), Math.round(2 * (W + D) / STOCK.wallEvery)), rows = Math.max(0, Math.floor((W * D - STOCK.small) / STOCK.rowM2));
         let n = 0;
-        for (let k = 0; k < 5 && n < r.int(2, 4); k++) if (p.placeOnWall(r.child('s' + k), req('store_rack', r.child('r' + k)), r.shuffle(WALLS))) n++;
+        for (let k = 0; k < wallRacks + 3 && n < wallRacks; k++) if (p.placeOnWall(r.child('s' + k), req('store_rack', r.child('r' + k)), r.shuffle(WALLS))) n++;
         if (n < 1) return false;
-        for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('c' + k), req('cartons', r.child('ct' + k)), r.shuffle(WALLS));
+        const along = W > D, L = Math.max(W, D), S = Math.min(W, D);            // aisles run the short way, a walk between them
+        for (let u = -L / 2 + STOCK.wallGap; rows && u <= L / 2 - STOCK.wallGap; u += STOCK.aisle)
+          for (let v = -S / 2 + STOCK.wallGap + 0.4; v <= S / 2 - STOCK.wallGap - 0.4; v += STOCK.bay) {
+            const rr = r.child(`aisle${u.toFixed(1)}:${v.toFixed(1)}`);
+            if (rr.chance(STOCK.gapOdds)) continue;                             // sold, sent out or not yet in
+            const it = req(rr.pick(['store_rack', 'store_rack', 'store_rack', 'cartons', 'sacks']), rr);
+            p.commit({ ...it, x: along ? u : v, z: along ? v : u, ry: along ? Math.PI / 2 : 0 });
+          }
+        for (let k = 0; k < r.int(1, 3) + rows; k++) p.placeOnWall(r.child('c' + k), req('cartons', r.child('ct' + k)), r.shuffle(WALLS));
         if (r.chance(0.6)) p.placeOnWall(r, req('sacks', r.child('sk')), r.shuffle(WALLS));
         const tl = req('tube_light', r.child('tube')); p.placeHang(r, { ...tl, y: 2.4 }, r.shuffle(WALLS));
         return true;

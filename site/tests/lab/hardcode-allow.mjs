@@ -165,6 +165,7 @@ export const ALLOW = {
   'open/townlife.js#update:clock': T('lane-scan timer'),
   'open/main.js#FILL_DAY': C('picture: how bright a room reads by day, judged from tour stills'),
   'open/main.js#FILL_NIGHT': C('picture: how bright a lamp-lit room reads after dark'),
+  'world/kits/rooms_public.js#STOCK': S('how full a store is: rack spacing along walls, the walk left by the walls, aisle and bay spacing and the share of empty bays, so stock follows the room the planner made'),
   'world/kits/rooms.js#CORRIDOR': S('how thickly a public corridor is hung and furnished: one thing per few metres of its own length, drawn by the building seed'),
   'open/main.js#CAR_REACH': T('search margin: half the longest parked car'),
   'open/townlife.js#BEND': T('how far a walk box on a bent road can sit off the parked car it stands for'),
