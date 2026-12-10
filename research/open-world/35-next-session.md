@@ -163,3 +163,18 @@ for(const[k,v]of Object.entries(miss))console.log(k.padEnd(10),v.length,v.join('
   are 1). Now a tie goes to food: dog 0 eats on 13 of 14 wet days. All dogs still eat at one hour (19 on day 100, 18
   on day 200), since they share the sun and the grocers' hours; left as is.
 
+## Results, third pass (2026-12-10)
+- **T4.2 and the lab fixes:** see the second pass above (commit fabdf9b).
+- **Stream A, four links, each with its use and its counterpart** (`site/tests/links-a.mjs` PASS):
+  - body -> nature (`clinic.js` RAIN_SICK, wetWeight): falling ill is ~1.3x more likely in the week after rain (Carlton
+    2014; Levy 2016), the yearly total kept. Measured: 4.37 against 3.15 onsets per 1000 person-days; 2071 episodes against
+    2101 without it. Seen in game through the paper's sick count and the clinic bench.
+  - society -> money (`day.js` outingOf): a household short of what it needs goes out less, in the share it is short.
+    2.7% of rest days out with enough, 1.4% for the 28 households short by over a fifth. Seen as who is at home.
+  - space -> body (new `open/agents/gait.js`, `reach.js walkHoursOf`): walking speed by age and sex (Bohannon & Williams
+    Andrews 2011). Over-70s take 1.12x the town-mean time to the clinic, people in their 30s 0.94x; used for the clinic
+    walk in the day and in the choice to see a doctor, and the walk to meet friends.
+  - mind -> politics (`temper.js owedSeen`): a household behind on its ward rate says so on the person card. This seed
+    has only one such household.
+- **Left open, with reason:** markets -> nature (rain does not cut a grocer's year; food is bought on another day).
+  Missing links: 85 -> 81.

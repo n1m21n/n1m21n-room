@@ -14,7 +14,7 @@ const SYSTEMS = [
     files: /^(world\/(sky|plantinst|horizon)|sim\/weather|open\/nature|nature|nature-sound)\.js$/,
     words: /\b(rainOn|rain|wet|monsoon|sunDir|season|tree|river)\b/g },
   { id: 'body', name: 'Body', layer: 1, say: 'Energy, food, sleep, strain, health, warmth',
-    files: /^(body|sim\/(neuro|hazard|posture|life)|open\/(consume|agents\/(clinic|jolt)))\.js$/,
+    files: /^(body|sim\/(neuro|hazard|posture|life)|open\/(consume|agents\/(clinic|jolt|gait)))\.js$/,
     words: /\b(strain|hunger|sleep|energy|sick\w*|health|BODY|warmth|chill)\b/g },
   { id: 'animals', name: 'Animals', layer: 1, say: 'Creatures with bodies of their own',
     files: /^(snake|open\/agents\/strays)\.js$/, words: /\b(dog|cow|goat|bird|crow|pigeon|snake)s?\b/g },

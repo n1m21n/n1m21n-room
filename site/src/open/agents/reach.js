@@ -14,6 +14,8 @@ import { PX, PZ, L, planChunk } from '../citygen.js';
 import { BUSINESSES } from '../../social/kit.js';
 import { SELLS } from './together.js';
 import { SELL } from './found.js';
+import { gaitOf } from './gait.js';
+import { ageOf } from '../../social/town.js';
 import { buildWalkGraph, buildFlowField } from '../../world/crowd_flow.js';
 
 export function onPlan(T, E, plan) { T._plan = { E, plan, homes: new Map(), uses: new Map(), fields: new Map(), sig: -1 }; T._markets = null; }
@@ -75,6 +77,9 @@ export function walkHours(a, b) {
   const m = a[0] === b[0] && a[1] === b[1] ? L / 3 : Math.abs(a[0] - b[0]) * PX + Math.abs(a[1] - b[1]) * PZ;
   return m / WALK / 3600;
 }
+
+// 35 A (space -> body): the walk at this person's own pace (gait.js, by age and sex) rather than the town's mean WALK
+export const walkHoursOf = (T, p, a, b) => { const h = walkHours(a, b); return h == null || !p ? h : h * WALK / gaitOf(ageOf(T, p), p.sex); };
 
 export function marketOf(T, home) {
   if (isPlan(T)) return nearestPlace(T, SELL.use, home);   // no one square: each goes to their nearest shop

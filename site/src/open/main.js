@@ -50,7 +50,7 @@ import { sickDaysKnown, clinicOf, seesDoctorOn, sittingOn } from './agents/clini
 import { placeOf, howKnown } from './agents/known.js';
 import { board } from '../world/signs.js';
 import { strike, joltOf } from './agents/jolt.js';
-import { knockLine, econOf, newsOf, dogsSeen, shutSeen } from './agents/temper.js';
+import { knockLine, econOf, newsOf, dogsSeen, shutSeen, owedSeen } from './agents/temper.js';
 const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim minutes, for what a blow leaves (jolt.js)
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
@@ -2046,7 +2046,7 @@ function personInfo(pid) {
     thoughts.set(pid, th); if (thoughts.size > 64) thoughts.delete(thoughts.keys().next().value);
   }
   const thought = th?.text || null;
-  const worry = newsOf(TOWN, q, day) || concernsOf(TOWN, q)[0] || shutSeen(TOWN, q, day % 365) || dogsSeen(TOWN, q) || null;   // 35 A: what they read this morning first; the dogs last
+  const worry = newsOf(TOWN, q, day) || concernsOf(TOWN, q)[0] || owedSeen(TOWN, q) || shutSeen(TOWN, q, day % 365) || dogsSeen(TOWN, q) || null;   // 35 A: what they read this morning first; the dogs last
   const pu = h && purse(TOWN, h), g = pu ? gap(pu.have, pu.need) : 0;                 // 34 W12: what the home has against its year's need
   const means = pu ? (g > 0 ? `short ${Math.round(g * 100)}% of the year's need` : pu.have > 1.5 * pu.need ? 'comfortable' : 'gets by') : null;                                    // 34 W9: the first of their concerns
   // 35 A: what the year cost them that the purse now counts: days down sick unpaid (clinic.js) and the paper (together.js)

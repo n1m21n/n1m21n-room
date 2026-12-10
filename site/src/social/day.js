@@ -13,11 +13,12 @@ import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, r
 import { rainOn } from '../world/sky.js';
 import { ties } from './graph.js';
 import { MEET } from '../open/agents/found.js';
-import { marketOf, walkHours, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
+import { marketOf, walkHours, walkHoursOf, workplaceOf, homeOf, isPlan, nearestPlaceIf } from '../open/agents/reach.js';
 import { seesDoctorOn, clinicOf, sittingOn } from '../open/agents/clinic.js';
 import { schoolSpans } from '../world/events.js';
 import { commuteOf } from './travel.js';
 import { rushOf } from '../open/agents/crowded.js';
+import { purse, gap } from '../open/agents/purse.js';
 
 // [lit-ish] time-use shape (urban time-use surveys): work 8-9 h from 8-10, school 8-14, most errands 10-12 and 17-19,
 // evening walks 17-20, outings on rest days 9-17. [knob] the outing rates below
@@ -58,11 +59,15 @@ const freeRate = (T, h) => ([...h.members].some(id => restsOn(T, id, 0) !== null
 const schoolDay = (T, type, day) => schoolSpans(type, T.year, ((day % 365) + 365) % 365).length > 0;
 
 // where a household goes when it goes out: kids pull to the beach, the young and curious to the jungle, elders to the country
+const shortOf = (T, h) => { if (!isPlan(T)) return 0; if (T._short?.year !== T.year) T._short = { year: T.year, m: new Map() };
+  const M = T._short.m; if (!M.has(h.id)) { const P = purse(T, h); M.set(h.id, P ? gap(P.have, P.need) : 0); } return M.get(h.id); };
 export function outingOf(T, h, day, wet = false) {
   if (!h || wet) return null;
   const kind = kindOfDay(T, day, h); if (kind === 'workday') return null;
   const r = rng(childSeed(T.seed, `out/${h.id}/${day}`)), ms = [...h.members].map(id => T.people[id]);
-  const warm = warmth(day), p = DAY.outing[kind] * (kind === 'rest' ? freeRate(T, h) : 1) * (0.45 + 0.55 * warm);
+  // 35 A (society -> money): a day out costs (fares, food out); a household short of what it needs goes out less, in
+  // the share it is short (purse.js gap: 0 has enough .. 1 has nothing), the first spending cut when money is short
+  const warm = warmth(day), p = DAY.outing[kind] * (kind === 'rest' ? freeRate(T, h) : 1) * (0.45 + 0.55 * warm) * (1 - shortOf(T, h));
   if (!r.chance(p)) return null;
   const kids = ms.filter(q => ageOf(T, q) < 15).length, young = ms.filter(q => { const a = ageOf(T, q); return a >= 15 && a < 35; }), old = ms.filter(q => ageOf(T, q) >= 60).length;
   const curious = young.reduce((s, q) => s + q.traits.O, 0);
@@ -114,7 +119,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   // evening, the time with them, the walk back. The hour is one per group of ties at that place, so they are there together
   const gd = isPlan(T) && a >= 15 ? metOn(T, p.id, day) : null;
   let met = false;
-  const meet = () => { met = true; const dw = walkHours(home, gd) ?? 0.2, park = gd.use === MEET.use;
+  const meet = () => { met = true; const dw = walkHoursOf(T, p, home, gd) ?? 0.2, park = gd.use === MEET.use;
     at(Math.max(now, meetHour(T, gd, day, p.id) + r.range(0, DAY.meet.gather) - dw), 'home', 'home'); street(dw, park ? 'to the park' : 'to the shops', home);
     if (!park) street(r.range(0.2, 0.5), 'buying', gd);
     street(r.range(...DAY.call.stay), 'meeting friends', gd); street(dw, park ? 'home from the park' : 'coming home', home); };
@@ -123,7 +128,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   const at = (t1, act, where, chunk = home) => { add(now, t1, act, where, chunk); now = Math.max(now, t1); };
   // ill, and they (or a grown-up for a child) chose care today (agents/clinic.js): home, the clinic in its sitting, home
   const doc = isPlan(T) && seesDoctorOn(T, p.id, day) ? clinicOf(T, p) : null, sit = doc && sittingOn(T, doc, day);
-  const dw = doc ? walkHours(homeOf(T, p), doc) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
+  const dw = doc ? walkHoursOf(T, p, homeOf(T, p), doc) ?? 0 : 0, stay = r.range(0.3, 0.8), seen = sit && Math.max(sit[0] + r.range(0, sit[1] - sit[0] - stay), now + dw);
   if (sit && seen + stay <= sit[1]) {
     at(seen - dw, 'home', 'home'); street(dw, 'to the clinic', home); street(stay, 'seeing the doctor', doc); street(dw, 'home from the clinic', home);
   } else if (trip && !(works && arch !== 'worker')) {                            // the household's outing (shopkeepers keep the shop)

@@ -68,6 +68,9 @@ export const ALLOW = {
   'open/agents/crowded.js#rateOf': M('learning rate from openness, same as together.js'),
   'open/agents/crowded.js#tempOf': M('choice noise from neuroticism, in hours of felt cost'),
   'open/agents/crowded.js#commute': T('slot grid, run length and the middle-90% span used to measure the rush'),
+  'open/agents/clinic.js#RAIN_SICK': C('~1.3x illness risk in the week after rain (Carlton et al. 2014 IJE; Levy et al. 2016 review); yearly prevalence kept'),
+  'open/agents/gait.js#GAIT': C('comfortable gait speed by decade, men / women (Bohannon & Williams Andrews 2011, Physiotherapy)'),
+  'open/agents/temper.js#owedSeen': S('a month of rate as 30 days, for the worry line'),
   'open/agents/crowded.js#LANE': C('saturation flow ~1800 pcu per lane-hour (HCM 2010)'),
   'open/agents/crowded.js#PCU': C('car units on an urban road: two-wheeler and cycle 0.5, car 1 (IRC:106-1990)'),
 

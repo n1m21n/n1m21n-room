@@ -10,15 +10,28 @@ import { YEAR } from '../../world/events.js';
 import { rngFor } from '../../sim/rng.js';
 import { DRIVE_WEIGHTS } from '../../sim/reward.js';
 import { cost, pickFirst, strainAfter, strainDeficit, BODY } from './laws.js';
-import { isPlan, homeOf, nearestPlace, walkHours } from './reach.js';
+import { isPlan, homeOf, nearestPlace, walkHoursOf } from './reach.js';
 import { placeOf } from './known.js';
 import { stateAt, simMinOf } from '../../world/hours.js';
 import { KINDS, yearlyPrice } from './found.js';
 import { purse, gap } from './purse.js';
+import { rainOn } from '../../world/sky.js';
 
 // an acute illness (fever, a stomach bug, a cough) runs 3-7 days (WHO: acute diarrhoea and colds resolve within a
 // week); care shortens it by a quarter (WHO/UNICEF 2004 joint statement: zinc + ORS shortens an episode ~25%)
 export const SICK = { days: [3, 7], treated: 0.75 };
+// 35 A (body -> nature): falling ill follows the rain. Stomach and fever illness run higher in the week after rain
+// (standing water, fouled wells and drains): [lit, approximate] ~1.3x the risk in the week after a rainy day (Carlton et
+// al. 2014, Int J Epidemiol, heavy rain and diarrhoea; Levy et al. 2016, Environ Sci Technol, review). The ward's yearly
+// prevalence is kept: the onset rate is scaled by the day's weight over the year's mean weight
+export const RAIN_SICK = { rr: 1.3, days: 7 };
+export function wetWeight(T) {
+  if (T._wetW?.year === T.year) return T._wetW.w;
+  const w = new Float64Array(YEAR); let last = -Infinity, s = 0;
+  for (let d = 0; d < YEAR; d++) { if (rainOn(T.seed, T.year, d) > 0) last = d; w[d] = d - last < RAIN_SICK.days ? RAIN_SICK.rr : 1; s += w[d]; }
+  for (let d = 0; d < YEAR; d++) w[d] *= YEAR / s;
+  T._wetW = { year: T.year, w }; return w;
+}
 // a clinic's two sittings (hours.js clinic: 10-13 and 18-21): someone ill goes to the first one open that day (the sooner
 // seen, the more of the illness care takes off; they stay home that day)
 export const SITTINGS = [[10, 13], [18, 21]];
@@ -61,17 +74,17 @@ function sickYear(T, uptake) {
   // what paying the fee costs the household: the rise in its money deficit for the year (the census's money want, felt
   // by everyone in it), after what it has already paid the clinic this year
   const feeCost = (h, fee) => { const P = h && purseOf(h); if (!P) return 0; const x = spent.get(h.id) || 0; return P.n * (cost(gap(P.have - x - fee, P.need)) - cost(gap(P.have - x, P.need))); };
-  const r = rngFor('sick', T.seed), at = new Map();
+  const r = rngFor('sick', T.seed), at = new Map(), wetW = wetWeight(T);
   let ep = 0, went = 0, ill0 = 0, paid = 0;
   for (const p of T.people) {
     if (!isHere(p)) continue;
     const H = E.H.get(p.hh); if (!H?.lot) continue;
-    const prev = byN.get(H.lot.ward)?.disease ?? mean, c = clinicOf(T, p), trip = c ? 2 * (walkHours(homeOf(T, p), c) ?? Infinity) : Infinity;
+    const prev = byN.get(H.lot.ward)?.disease ?? mean, c = clinicOf(T, p), trip = c ? 2 * (walkHoursOf(T, p, homeOf(T, p), c) ?? Infinity) : Infinity;   // at their own pace (gait.js)
     // who weighs the visit: the person, or for a child a grown-up of the household
     const h = householdOf(T, p), chooser = T.year - p.born >= 15 ? p : h && [...h.members].map(i => T.people[i]).find(q => q !== p && isHere(q) && T.year - q.born >= 15);
     const k = new Uint8Array(YEAR), fee = c ? feeOf(c) : Infinity;
     for (let d = 0; d < YEAR; d++) {
-      if (!(r.next() < prev / L)) continue;                           // onsets keep the ward's prevalence: rate = prevalence / mean length
+      if (!(r.next() < prev / L * wetW[d])) continue;                // onsets keep the ward's prevalence: rate = prevalence / mean length, by the rain (wetWeight)
       const len = Math.round(SICK.days[0] + r.next() * (SICK.days[1] - SICK.days[0])); ep++; if (chooser && isFinite(trip)) ill0++;
       let seen = false;
       for (let j = 0; j < len && d + j < YEAR; j++) {

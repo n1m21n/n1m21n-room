@@ -12,6 +12,7 @@ import { strays } from './strays.js';
 import { homeOf, nearestPlace } from './reach.js';
 import { SELL } from './found.js';
 import { keepOf, keptOn } from './upkeep.js';
+import { owesRate, rateDue } from './council.js';
 const cl = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 
 export function rushOf(person, trip = {}) {
@@ -105,4 +106,14 @@ export function shutSeen(T, p, day) {
   const use = L?.use || ((plan.booths || []).some(b => b.ward === ward && b.year <= T.year) ? 'booth' : null);
   if (!use || keptOn(T, ward, day)) return null;
   return use === 'booth' ? 'the street phone in our ward is cut off today: the rate fell short' : `the ${use} in our ward is shut today: the rate fell short`;
+}
+
+// 35 A (mind -> politics): a household behind on its ward rate (council.js owesRate, carried from the years it could not
+// pay) carries it as a worry: how many months of rate it owes (or only that it is behind, under a month). On the person card (main.js), after their own concerns
+export function owedSeen(T, p) {
+  const h = T.hh?.get(p.hh), owed = h ? owesRate(T, h.id) : 0; if (!(owed > 0)) return null;
+  const n = [...h.members].filter(i => T.people[i] && T.people[i].died == null && T.people[i].left == null).length || 1;
+  const month = rateDue(T, h.id, n) * 30; if (!(month > 0)) return 'we are behind on the ward rate';
+  const m = Math.round(owed / month);
+  return m >= 1 ? `we owe the ward ${m} month${m > 1 ? 's' : ''} of rate` : 'we are behind on the ward rate';
 }
