@@ -302,25 +302,25 @@
  "buildings": {
   "card": "research/open-world/systems/buildings.md",
   "scores": [
-   1,
-   2,
-   0,
-   1,
-   1,
-   1,
    2,
    2,
    1,
    1,
    1,
+   1,
+   2,
+   2,
    2,
    1,
+   1,
+   1,
+   2,
    1,
    1,
    0,
    1
   ],
-  "notes": "Carded 2026-12-11 from the facility tour: 9 of 51 walk-ins before. r1: 28 facility programs, a street face each, walk-ins 44 of 51. After scores wait for the second tour."
+  "notes": "After tour 2026-12-11 (51 buildings, 549 shots): avg 1.29, fails. Below 2: look, interaction, sound, society, systems, collision, performance, meaning, edges, references, ui."
  },
  "play": {
   "card": null,

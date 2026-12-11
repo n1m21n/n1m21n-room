@@ -52,22 +52,25 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
   need laid side by side over the floors, and grows the building to that, bounded by the lot. Rooms that found no cell
   before (fish landing auction floor, substation machine hall, cemetery hall, common bandstand) now fit.
 
-## Pillars (0-3)                                   before   after (to fill from the tour after shots)
-Dimensions (real sizes, relative scale)              1
-Location (where on the plan, how it sits)            2
-Look (reads as what it is)                           0
-Interaction (walk in, use)                           1
-Sound                                                1
-Society (who works and visits)                       1
-Seeds (each town its own)                            2
-Time (hours, day and night)                          2
-Life (people in it)                                  1
-Systems (links)                                      1
-Collision (bodies in it)                             1
-Performance                                          2
-Readability                                          1
-Meaning                                              1
-Edge cases                                           1
-References                                           0
-UI/UX                                                1
-Average                                              1.12
+## Pillars (0-3), scored from the tour of 2026-12-11
+
+| Pillar | before | after | evidence |
+|---|---|---|---|
+| Dimensions | 1 | 2 | rooms and heights come from each program; shed sacks resized; no cited sizes yet |
+| Location | 2 | 2 | on its plan point and road; two houses built through the post office removed |
+| Look | 0 | 1 | interiors varied and furnished; fronts signed but most share one long flat-roofed block; parking, tanks, tot lot still bare; night not shot |
+| Interaction | 1 | 1 | walk in works; 23 facility types have no counter to use |
+| Sound | 1 | 1 | no ambient bed per facility checked |
+| Society | 1 | 1 | staff and visitors present; prices missing where there is no counter |
+| Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room (454 room shots) |
+| Time | 2 | 2 | opening hours and the watchman; night look not checked |
+| Life | 1 | 2 | people at work in most rooms in the tour shots |
+| Systems | 1 | 1 | occupancy and events feed rooms; counters, supply and bonds thin |
+| Collision | 1 | 1 | furniture is solid; walking every room not yet proved in play |
+| Performance | 2 | 1 | not measured since the rooms were filled, so not counted as good |
+| Readability | 1 | 2 | every built front has its name, porch and mark |
+| Meaning | 1 | 1 | one line per place on the card only |
+| Edge cases | 1 | 1 | closed hours handled; crowded, blocked door and night not listed |
+| References | 0 | 0 | none quoted |
+| UI/UX | 1 | 1 | no touch pass on facility prompts |
+| **Average** | 1.12 | **1.29** | fails: needs every pillar 2+ and 2.5 average |
