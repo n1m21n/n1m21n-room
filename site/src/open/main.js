@@ -3252,7 +3252,7 @@ const world = window.world = {
     return { w, h, px };
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
-  wet: WET, wind: WIND, rainFx: RAIN_FX, birds: BIRDS, standBack,   // 35 nature r2
+  wet: WET, wind: WIND, rainFx: RAIN_FX, birds: BIRDS, grounds: SPIRAL?.openGrounds, standBack,   // 35 nature r2
   acoustic: () => { acAt = 0; return acousticNow(soundPlace(H.pos.x, H.pos.z)); },   // the room he is heard in (tests/play/cinema.mjs)
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms

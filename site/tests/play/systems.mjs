@@ -347,7 +347,9 @@ run(async () => {
     }
     for (const [tag, w] of [['green', st.best], ['bare', st.worst]]) {
       if (!w) continue;
-      const L = await page.evaluate(ward => { const W = window.world, L = W.town.plan.lots.find(L => L.ward === ward && L.open); return L && { x: L.x, z: L.z + W.town.dz, use: L.use, a: L.a }; }, w.ward);
+      // the ward's biggest open ground
+      const L = await page.evaluate(ward => window.world.grounds(0, window.world.town.dz, 2000).filter(g => g.ward === ward).sort((a, b) => b.w * b.d - a.w * a.d)[0] || null, w.ward);
+      R.expect(!!L, 'systems', `the ${tag} ward has a ground to look at`, `ward ${w.ward}`);
       if (!L) continue;
       await go(L.x, L.z + 12, Math.PI);
       await shot(`nature-ground-${tag}`, { eye: [L.x, (await floor(L.x, L.z + 14)) + 9, L.z + 14], aim: [L.x, await floor(L.x, L.z), L.z] });
