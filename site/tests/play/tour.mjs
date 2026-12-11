@@ -111,9 +111,13 @@ run(async () => {
         }
       }
     } catch (e) { row.error = String(e.message || e).slice(0, 160); }
-    rows.push(row); console.log(JSON.stringify(row));
+    // what the walk so far holds on the graphics card and the heap, and whether the card has given up (all white from then on)
+    row.mem = await page.evaluate(() => { const r = window.world.renderer, i = r.info; return { lost: r.getContext().isContextLost(), geo: i.memory.geometries, tex: i.memory.textures, prog: i.programs?.length, heapMB: Math.round((performance.memory?.usedJSHeapSize || 0) / 1e6) }; });
+    rows.push(row); console.log(JSON.stringify({ name: row.name, mem: row.mem, inside: row.inside, error: row.error }));
   }
   fs.writeFileSync(path.join(out, 'tour.json'), JSON.stringify(rows, null, 1));
+  const dead = rows.find(r => r.mem?.lost);
+  (dead ? R.fail : R.ok)('the picture lasts the whole walk', dead ? `graphics context lost at ${dead.name} (building ${rows.indexOf(dead) + 1} of ${rows.length})` : `${rows.length} buildings, never lost`);
   R.ok('tour', `${rows.length} facility types; walk-in ${rows.filter(r => r.walkIn).length}; built inside ${rows.filter(r => r.inside).length}`);
   return done();
 });
