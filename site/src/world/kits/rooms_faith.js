@@ -138,7 +138,7 @@ export function faithRooms({ req, dress, fixtures }) {
           }
           if (got) rows++;
         }
-        if (rows < 2) return false;
+        if (rows < 2 || p.items.filter(it => it.id === 'pew').length < 4) return false;
         light(p, r, req);
         dress(p, r, r.shuffle(['painting', 'plant']).slice(0, r.int(0, 2)));
         return true;

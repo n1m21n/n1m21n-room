@@ -135,7 +135,7 @@ export function careRooms({ req, dress, fixtures }) {
       plan(p, r) {
         const [a, b] = byLength(p).filter((w, i, all) => i === 0 || w === opposite[all[0]]).slice(0, 2);
         const n = bedRows(p, r, req, 'iron_cot', [a, b], r.range(1.6, 1.8), 16);
-        if (n < 2) return false;
+        if (n < 4) return false;
         for (let k = 0; k < r.int(0, 2); k++) p.placeOnWall(r.child('al' + k), req('almirah', r.child('a' + k)), r.shuffle(sides(a)));
         fixtures(p, r);
         return true;
