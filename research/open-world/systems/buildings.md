@@ -73,10 +73,13 @@ inward you read the troubles the town met first; walking outward, the ones it is
 | door width | "Door openings shall provide a clear width of 32 inches (815 mm) minimum" ([Access Board ch. 4](https://www.access-board.gov/ada/chapter/ch04/)) | public doors 1.0 and 1.2 m (public.js) |
 | counter height | "36 inches (915 mm) high maximum above the finish floor" ([Access Board ch. 9](https://www.access-board.gov/ada/chapter/ch09/)) | counter_grille 0.9 m (was 1.02) |
 | aisles between book stacks | "minimum clear aisle width of 42 in (1065 mm) preferred where possible" ([library checklist](https://corada.com/documents/ufas/chapter-8)) | 1.0 m or more: over the 915 mm minimum, under the preferred |
+| use of a front hall | "the entrance to the facility and gathering/waiting space for the visiting public" ([UFC 4-730-10](https://buildingcriteria2.tpub.com/ufc_4_730_10/ufc_4_730_100055.htm)) | the street door opens into a counter hall or waiting room with benches |
+| layout round the front hall | "The lobby should be adjacent to the administrative component of the facility" ([UFC 4-730-10](https://buildingcriteria2.tpub.com/ufc_4_730_10/ufc_4_730_100055.htm)) | offices open off the same hall |
+| a classroom | "primary and secondary teaching walls, a teacher's station" ([CPS classroom standard](https://www.cps.edu/sites/design-and-construction/new-construction-guidelines/elementary-schools/core-classroom-teaching-stations/pre-k-8-classroom/)) | a board wall, the teacher's table before it, charts on the others |
 | how a built world should feel | "a real consistency of quality, rather than pockets of excellence" ([GTA V art director](https://mcvuk.com/?p=80936)) | not met: large rooms still sparse |
 
-Quoted from search results on 2026-12-11. Still missing: sources for layout and use of the other kinds of room, and
-our shots set beside the reference.
+Quoted from search results on 2026-12-11. Still missing: sources for most other kinds of room, and our shots set beside
+the reference.
 
 ## Pillars (0-3), rescored 2026-12-11 from play runs
 
@@ -97,6 +100,6 @@ our shots set beside the reference.
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
 | Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
-| References | 0 | 1 | door, counter, aisle and one game quote above; most room kinds unsourced, no side-by-side |
+| References | 0 | 2 | size, layout, use and one game quote above; many room kinds unsourced, no side-by-side |
 | UI/UX | 1 | 2 | keys on a laptop; on phone and iPad sizes the counter card, reading card and door prompt have 44 px+ buttons, no key hints, on screen (touch-cards.mjs 6/6); not tried on a real device |
-| **Average** | 1.29 | **1.82** | fails: needs every pillar 2+ and 2.5 average |
+| **Average** | 1.29 | **1.88** | fails: needs every pillar 2+ and 2.5 average |
