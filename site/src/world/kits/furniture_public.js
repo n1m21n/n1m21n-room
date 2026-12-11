@@ -1,7 +1,7 @@
 // Room pack P1, public (research/open-world/objects/pack-p1-public.md): the furniture of the town's offices and counters.
 // Same contract as furniture.js (size ranges, place, clear, tall, use, make); importing this file adds the pieces to FURN.
 // Sizes and their references are in the card, section 1 and 16:
-//   counter_grille   the long counter across a counter hall: 1.02 m top, a screen to 2.1 m with a pass slot per window
+//   counter_grille   the long counter across a counter hall: 0.9 m top (a seated caller reaches it), a screen to 2.1 m with a pass slot per window
 //   queue_rail       steel posts and rails, 0.95 m, between the lanes in front of the windows
 //   token_board      TOKEN / COUNTER, hung above the counter on the staff side
 //   office_desk      a clerk's table, 1.2-1.5 x 0.75, files tied in red cloth, the clerk's chair behind
@@ -79,7 +79,7 @@ export function steelChair(r, s, col, cushion) {
 export const FURN_PUBLIC = {
   // ------------------------------------------------------------------ counter hall
   counter_grille: {
-    size: { w: [3.0, 11.0], d: 0.6, h: 1.02 }, place: 'run', clear: 1.0, tall: true,
+    size: { w: [3.0, 11.0], d: 0.6, h: 0.9 }, place: 'run', clear: 1.0, tall: true,
     // each window: the public buys at the front (it is the head of a line), the clerk works behind it
     use: s => Array.from({ length: windowsOf(s.w) }, (_, i) => [
       { kind: 'buy', x: windowX(s.w, i), z: s.d / 2 + 0.35, face: Math.PI, h: s.h, queue: `w${i + 1}`, window: i + 1 },

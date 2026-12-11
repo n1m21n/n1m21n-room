@@ -59,11 +59,30 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 - The parking lot is baked: its finishing had made it 700 draw calls. Measured against the code before r3, laptop door,
   room, street and drive frames are level or better.
 
+## Why the town has them
+The town is a spiral that grew from its old core as people could pay for it (15-spiral-town-plan.md section 1), so
+every building is an answer to a need somebody had: a clinic because people fell ill, a police station because crime
+rose, a sewer because open drains made them ill. A building is the town spending its own money, materials and labour
+on one of its troubles, and keeping it open is a choice made again every year. That is why a counter says who runs the
+place and what goes with it if it shuts: the work of the people inside, and a longer walk for everyone else. Walking
+inward you read the troubles the town met first; walking outward, the ones it is meeting now.
+
+## References
+| For | Source says | Ours |
+|---|---|---|
+| door width | "Door openings shall provide a clear width of 32 inches (815 mm) minimum" ([Access Board ch. 4](https://www.access-board.gov/ada/chapter/ch04/)) | public doors 1.0 and 1.2 m (public.js) |
+| counter height | "36 inches (915 mm) high maximum above the finish floor" ([Access Board ch. 9](https://www.access-board.gov/ada/chapter/ch09/)) | counter_grille 0.9 m (was 1.02) |
+| aisles between book stacks | "minimum clear aisle width of 42 in (1065 mm) preferred where possible" ([library checklist](https://corada.com/documents/ufas/chapter-8)) | 1.0 m or more: over the 915 mm minimum, under the preferred |
+| how a built world should feel | "a real consistency of quality, rather than pockets of excellence" ([GTA V art director](https://mcvuk.com/?p=80936)) | not met: large rooms still sparse |
+
+Quoted from search results on 2026-12-11. Still missing: sources for layout and use of the other kinds of room, and
+our shots set beside the reference.
+
 ## Pillars (0-3), rescored 2026-12-11 from play runs
 
 | Pillar | r2 | now | evidence |
 |---|---|---|---|
-| Dimensions | 2 | 2 | rooms and heights come from each program; no cited sizes yet |
+| Dimensions | 2 | 2 | rooms and heights come from each program; doors and counters checked against a cited standard |
 | Location | 2 | 2 | on its plan point and road |
 | Look | 1 | 1 | own roofs, walls and grounds; large rooms sparse, town hall foyer plain; night shot and fixed (tubes lit while open, windows dark) |
 | Interaction | 1 | 2 | 57 of 57 types sell and serve at a counter (kita-till, kita-use), counters.mjs 4/4 in play |
@@ -76,8 +95,8 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 | Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check still flags 6 rails |
 | Performance | 1 | 1 | now measured: laptop room 8.9 ms (good); street 26.5 ms and door 23.3 ms miss 16.7; phone misses everywhere, as before r3 |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
-| Meaning | 1 | 1 | one line per place on the card only |
+| Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
 | Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
-| References | 0 | 0 | none quoted |
+| References | 0 | 1 | door, counter, aisle and one game quote above; most room kinds unsourced, no side-by-side |
 | UI/UX | 1 | 1 | no touch pass on facility prompts |
-| **Average** | 1.29 | **1.59** | fails: needs every pillar 2+ and 2.5 average |
+| **Average** | 1.29 | **1.71** | fails: needs every pillar 2+ and 2.5 average |
