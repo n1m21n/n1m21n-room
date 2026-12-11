@@ -112,7 +112,24 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       if (posture) posture.applyToSpec(rawSpec, { dt, t, pos, heading: st.heading, speed: 0, seated: sp });
       lay.set({ valence: 0.5, fatigue: 0, arousal: posture?.state.arousal ?? 0.5, exertion: st.ex || 0 }); lay.step(dt); st.ex = (st.ex || 0) * Math.exp(-dt / 6);   // he is still catching his breath when he sits
       rawSpec.layers = lay;
-      const spec = st.spec = applyAct(man, rawSpec);
+      let spec = st.spec = applyAct(man, rawSpec);
+      if (sunk(0) || sunk(1)) {                                     // soles never inside the floor: tip the sunk foot's pitch whichever way lifts its lowest point, then lift its target for what is left
+        const fk = rawSpec.fk = { ...(rawSpec.fk || {}) }, ik = rawSpec.ik = { ...(rawSpec.ik || {}) };
+        for (const k of [0, 1]) {
+          const n = k ? 'footR' : 'footL'; let d0 = soleMin(k);
+          for (let it = 0; it < 6 && d0 < -0.001; it++) {
+            const base = fk[n] ? fk[n].slice() : [0, 0, 0]; let best = null;
+            for (const dp of [0.15, -0.15, 0.04, -0.04]) { fk[n] = [base[0] + dp, base[1], base[2]]; spec = applyAct(man, rawSpec); const m = soleMin(k); if (!best || m > best.m) best = { m, f: fk[n] }; }
+            if (best.m <= d0 + 0.0005) { fk[n] = base; break; }
+            fk[n] = best.f; d0 = best.m;
+          }
+          for (let it = 0; it < 3 && d0 < -0.001; it++) {
+            const cur = ik[n], a = Array.isArray(cur) ? cur.slice() : (() => { const w = B[n].getWorldPosition(new THREE.Vector3()), l = man.root.worldToLocal(w.clone()); return [l.x, w.y, l.z]; })();
+            a[1] -= d0 + 0.001; ik[n] = a; spec = applyAct(man, rawSpec); d0 = soleMin(k);
+          }
+        }
+        spec = st.spec = applyAct(man, rawSpec);
+      }
       if (spec.face) { const sh = posture ? posture.shownFace(spec.face) : spec.face; if (sh !== sp.faceNow) { man.face(sh); sp.faceNow = sh; } }
       const k = Math.min(1, sp.t / 0.4), kk = k * k * (3 - 2 * k);           // ease in from the pose he walked up in
       if (kk < 1 && sp.from) {
@@ -514,11 +531,19 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   // feet never sink into the floor: lift the root so the lowest sole point rests on it (checked on the soles'
   // lowest rest-pose vertices, skinned for this frame)
   const soles = []; man.root.traverse(o => { if (o.isSkinnedMesh && /^sole/.test(o.name) && o.layers.mask & 1) soles.push(o); });
+  soles.sort((a, b) => (a.name < b.name ? -1 : 1));                 // soleL, soleR: index 0 left, 1 right
   const low = soles.map(m => {
     const p = m.geometry.attributes.position, ids = [...Array(p.count).keys()].sort((i, j) => p.getY(i) - p.getY(j));
     return ids.filter((_, k) => k % 3 === 0).slice(0, 40);              // a spread over the tread
   });
   const sv = new THREE.Vector3();
+  const sunk = k => soleMin(k) < -0.001;
+  function soleMin(k) {                                             // lowest world y of one sole (0 left, 1 right), whole tread: the toe tilts down in seated poses
+    man.root.updateMatrixWorld(true);
+    const m = soles[k]; if (!m) return 0; let min = Infinity;
+    for (let i = 0, n = m.geometry.attributes.position.count; i < n; i++) { m.getVertexPosition(i, sv); min = Math.min(min, sv.applyMatrix4(m.matrixWorld).y); }
+    return min;
+  }
   function plant() {
     man.root.updateMatrixWorld(true);
     let min = Infinity;
