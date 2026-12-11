@@ -336,12 +336,14 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   // entry is at one end of the front, not the middle), and the build below uses the same plan
   const KITA_PLAN = new Map();
   const kitAId = f => `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`;
-  function kitAPlan(f) {
+  function* kitAPlanSteps(f) {
     if (KITA_PLAN.has(f)) return KITA_PLAN.get(f);
-    const { W, D } = publicSize(f.name, f.w, f.d); let b = null;
-    try { b = planBuilding(childSeed(world, kitAId(f)), { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { /* the build reports it */ }
-    KITA_PLAN.set(f, b); return b;
+    const id = kitAId(f), { W, D } = publicSize(f.name, f.w, f.d); let b = null;
+    try { b = yield* planBuildingSteps(childSeed(world, id), { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); }
+    if (!KITA_PLAN.has(f)) KITA_PLAN.set(f, b);                    // someone may have needed it whole in between
+    return KITA_PLAN.get(f);
   }
+  function kitAPlan(f) { const it = kitAPlanSteps(f); let s; while (!(s = it.next()).done); return s.value; }
   // its street door in the world: the frame the build puts it in (ry to the nearer road, pushed to the front)
   function kitADoor(f) {
     const b = kitAPlan(f), d = b && streetDoors(b)[0]; if (!d) return null;
@@ -606,6 +608,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   // one chunk, in its own frame (the caller puts the group at the chunk centre)
   function* build(p, lod) {
     const e = idx.get(key(p.i, p.j)), g = new THREE.Group(), solid = new THREE.Group(), ox = p.x, oz = p.z;
+    // the ground paints each nearby plot's drive from its door, so those buildings are planned first, a room at a time,
+    // not all inside one frame
+    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const f of idx.get(key(p.i + a, p.j + c))?.fac || [])
+      if (KIT_A && PUBLIC[f.name] && !PADS.has(f)) yield* kitAPlanSteps(f.whole);
     // the top face's uv runs 0..PX along x and PZ..0 along z (tiledBox, in metres). The toon shader reads raw uv (no
     // texture repeat), so the uvs are scaled to 0..1: one copy of the picture over the chunk
     const tex = groundTex(p.i, p.j, lod === 'full' ? 4 : 1.5);
@@ -692,8 +698,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       }
       if (KIT_A && lod === 'full' && PUBLIC[f.name]) {                // kit A (public.js): a walk-in building, its front to the nearest road
         const id = kitAId(f), bs = childSeed(world, id), { W, D } = publicSize(f.name, f.w, f.d);
-        let b = KITA_PLAN.get(f) ?? null;
-        if (!KITA_PLAN.has(f)) { try { b = yield* planBuildingSteps(bs, { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); } KITA_PLAN.set(f, b); }
+        const b = yield* kitAPlanSteps(f);
         if (b) {
           const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;     // the nearer road (the same side its pad's gate takes)
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
