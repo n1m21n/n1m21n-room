@@ -19,7 +19,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 
 export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onTap, rooms = [], posture = null, beats = null }) {
   const pos = new THREE.Vector3(-0.6, 0, 1.2);
-  const st = { turnTo: null, heading: Math.PI, speed: 0, phase: 0, yaw: 0.25, pitch: 0.38, dist: 3.8, view: 'third', seated: null, frozen: false, bumps: 0, blocked: false, faceNow: 'neutral' };
+  const st = { tick0: 0, turnTo: null, heading: Math.PI, speed: 0, phase: 0, yaw: 0.25, pitch: 0.38, dist: 3.8, view: 'third', seated: null, frozen: false, bumps: 0, blocked: false, faceNow: 'neutral' };
   const loco = makeLoco(man);
   // anim/graph.js: mocap gait cycles on a speed blend space + foot lock; loco.js stays as the idle and the fallback until the cycles have loaded
   const lay = makeLayers();   // breathing + exertion layer (anim/layers.js): shoulders and chest breathe, harder and faster after a run
@@ -111,7 +111,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       const rawSpec = beats ? beats.spec(sp, dt, t, act) : act(sp.t, t, sp);   // beats.js: now and then a small beat on top (a sip, a stretch)
       if (posture) posture.applyToSpec(rawSpec, { dt, t, pos, heading: st.heading, speed: 0, seated: sp });
       lay.set({ valence: 0.5, fatigue: 0, arousal: posture?.state.arousal ?? 0.5, exertion: st.ex || 0 }); lay.step(dt); st.ex = (st.ex || 0) * Math.exp(-dt / 6);   // he is still catching his breath when he sits
-      rawSpec.layers = lay; rawSpec.layerWeight = 0.5;
+      rawSpec.layers = lay; rawSpec.layerWeight = 0.5; rawSpec.dt = dt; rawSpec.tick = ++st.tick0;   // dt + a per-frame tick: fingers ease with their own timing (acts.js handShape)
       let spec = st.spec = applyAct(man, rawSpec);
       if (sunk(0) || sunk(1)) {                                     // soles never inside the floor: tip the sunk foot's pitch whichever way lifts its lowest point, then lift its target for what is left
         const fk = rawSpec.fk = { ...(rawSpec.fk || {}) }, ik = rawSpec.ik = { ...(rawSpec.ik || {}) };

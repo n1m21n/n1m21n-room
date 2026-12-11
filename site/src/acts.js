@@ -104,12 +104,26 @@ export function shapeHand(Bn, side, g) {                          // curl is loc
   const sg = side === 'L' ? -1 : 1, G = typeof g === 'string' ? GRIPS[g] : g;
   FING.forEach((f, i) => {
     const fan = (i - 1.5) * 0.04;                          // little spread so the fingers fan, not stack
-    Bn[f + '1' + side].rotateZ(sg * G.f[0] * (1 + i * 0.06)).rotateX(fan); Bn[f + '2' + side].rotateZ(sg * G.f[1]);
+    Bn[f + '1' + side].rotateZ(sg * (G.fa?.[i] ?? G.f[0]) * (1 + i * 0.06)).rotateX(fan); Bn[f + '2' + side].rotateZ(sg * (G.fb?.[i] ?? G.f[1]));
   });
   Bn['thb1' + side].rotateZ(sg * G.t[0]); Bn['thb2' + side].rotateZ(sg * G.t[1]);
 }
+// per-finger timing: a hand changing grip does not close as one block. Each finger eases to its target with its own time constant
+// (index first, little finger trailing, thumb in between), so a fist rolls shut and a hand opens from the thumb side. Needs spec.dt and a
+// spec.tick that changes once per frame (applyAct may run several times in a frame); without them the hand snaps, as before.
+const HAND = new WeakMap(), FTAU = [0.05, 0.065, 0.085, 0.11], TTAU = 0.07;
+function handShape(Bn, side, g, spec) {
+  const G = typeof g === 'string' ? GRIPS[g] : g, key = HAND.get(Bn) || (HAND.set(Bn, {}), HAND.get(Bn)), st = key[side];
+  if (!spec.dt || spec.tick === undefined || !st) { key[side] = { tick: spec.tick, fa: FING.map(() => G.f[0]), fb: FING.map(() => G.f[1]), t: [...G.t] }; return G; }
+  if (st.tick !== spec.tick) {
+    st.tick = spec.tick; const k = i => 1 - Math.exp(-Math.min(spec.dt, 0.1) / FTAU[i]), kt = 1 - Math.exp(-Math.min(spec.dt, 0.1) / TTAU);
+    FING.forEach((_, i) => { st.fa[i] += (G.f[0] - st.fa[i]) * k(i); st.fb[i] += (G.f[1] - st.fb[i]) * k(i); });
+    st.t[0] += (G.t[0] - st.t[0]) * kt; st.t[1] += (G.t[1] - st.t[1]) * kt;
+  }
+  return { f: G.f, fa: st.fa, fb: st.fb, t: st.t };
+}
 function resetFingers(Bn, side) { for (const f of [...FING, 'thb']) for (const i of '12') Bn[f + i + side].quaternion.copy(Bn[f + i + side].userData.rest); }
-export function relaxHands(Bn, g = 'relax') { if (!Bn.idx1L) return; for (const sd of 'LR') { resetFingers(Bn, sd); shapeHand(Bn, sd, g); } }
+export function relaxHands(Bn, g = 'relax') { if (!Bn.idx1L) return; HAND.delete(Bn); for (const sd of 'LR') { resetFingers(Bn, sd); shapeHand(Bn, sd, g); } }
 
 // extra finger curl on top of whatever grip is set (emotion: tension curls, tremor flickers)
 export function curlFingers(Bn, amt) {
@@ -133,16 +147,21 @@ export function shrug(Bn, sd, target, rootQ, extra = 0) {
   b.parent.getWorldQuaternion(qp).invert();
   b.quaternion.copy(qp.multiply(q)); b.updateMatrixWorld(true);
 }
+const SOFT_KNEE = 0.09;                                              // radians of thigh flexion for a standing act (about 5 degrees at the knee)
 export function applyAct(man, spec) {
   if (!calib) calibrate(man);
   const Bn = man.bones;
   for (const b of Object.values(Bn)) b.quaternion.copy(b.userData.rest);
   const cl = spec.clip && getClip(spec.clip.name);                    // a clip from src/clips/ lays its deltas first; fk / ik / grip still go on top
   const cr = cl ? applyClip(man, cl, spec.clip.t, { weight: spec.clip.weight ?? 1, bones: spec.clip.bones, root: false }) : null;
-  const yy = (spec.y || 0) + (cr && spec.clip.root !== false ? cr.y : 0);
+  // soft knees: a standing act that says nothing about its legs gets a slight give (locked straight knees read as a statue). Thigh
+  // forward k, shin back 2k, foot forward k keeps the shank vertical and the foot flat; the hips sink 1.55 (1 - cos k) (measured on this rig) to stay on the floor
+  const legs = ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'], knee = spec.knee ?? (spec.lie || cr || spec.ik?.footL || spec.ik?.footR || legs.some(n => spec.fk?.[n]) ? 0 : SOFT_KNEE);
+  const yy = (spec.y || 0) + (cr && spec.clip.root !== false ? cr.y : 0) - 1.55 * (1 - Math.cos(knee));
   for (const [n, b] of Object.entries(Bn)) { const v = spec.fk?.[n]; if (v) b.quaternion.multiply(q.setFromEuler(e.set(v[0], v[1], v[2]))); }
+  if (knee) for (const sd of ['L', 'R']) { Bn['thigh' + sd].quaternion.multiply(q.setFromEuler(e.set(knee, 0, 0))); Bn['shin' + sd].quaternion.multiply(q.setFromEuler(e.set(-2 * knee, 0, 0))); Bn['foot' + sd].quaternion.multiply(q.setFromEuler(e.set(knee, 0, 0))); }
   if (spec.layers) spec.layers.apply(man, 0, spec.layerWeight ?? 1);   // breathing + mood posture (src/anim/layers.js), under fk / ik
-  for (const sd of ['L', 'R']) if (Bn.idx1L) shapeHand(Bn, sd, spec.grip?.['hand' + sd] || 'relax');
+  for (const sd of ['L', 'R']) if (Bn.idx1L) shapeHand(Bn, sd, handShape(Bn, sd, spec.grip?.['hand' + sd] || 'relax', spec));
   curlFingers(Bn, spec.fingers);
   man.root.position.y = yy;
   man.root.updateMatrixWorld(true);
