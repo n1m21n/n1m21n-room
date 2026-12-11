@@ -7,7 +7,8 @@
 //                         bond moves with the year (seen often or not); a fall past what either will bear, they part
 //                         (their C: the careless part at a small fall, the careful hold on)
 //   bondYear(T)           a couple's bond moves toward what their year gives: their fit, the days together, the strain
-//   seenOf(T, p, q)       0..1 how much of the year the two are near: one home 1, one building or one shop a share
+//   seenOf(T, p, q)       0..1 how much of the year the two are near: one home 1; one house, one shop or one place of
+//                         work (a post at a public building: open/agents/work.js) a share
 // The step: a bond moves BOND.halfLife of the way to what the year gives (a year to go half the way, as a mood settles
 // over its own half-life: sim/utility.js); what a person keeps is their own (their C: careful people keep a bond longer).
 import { rng, childSeed } from '../world/seed.js';
@@ -27,18 +28,21 @@ export function drawTo(T, p, q) {
   return +(age * (alike(p, q) * (1 - p.traits.O) + p.traits.O) * (0.5 + p.traits.E / 2)).toFixed(3);   // the open are drawn by difference too; the outgoing act on it
 }
 
-// the places two people share a year: one home, one building, one shop
+// the places two people share a year: one home, one house, one shop, one public building they work in
 function placesOf(T) {
   const lot = new Map(), shop = new Map();
   for (const h of T.hh.values()) { const home = T.map.byKey.get(h.home); if (!home) continue; const k = `${home.chunk}:${home.lot}`; for (const id of h.members) lot.set(id, k); }
   for (const b of T.biz) if (b.open) for (const id of [b.owner, ...b.staff]) shop.set(id, b);
-  return { lot, shop };
+  const post = new Map();
+  if (T._postOf) for (const p of T.people) { if (!isHere(p)) continue; const w = T._postOf(p); if (w) post.set(p.id, `${w.at.x},${w.at.z}`); }
+  return { lot, shop, post };
 }
 export function seenOf(T, p, q, P = placesOf(T)) {
   if (p.hh != null && p.hh === q.hh) return 1;
   let s = 0;
   if (P.lot.get(p.id) && P.lot.get(p.id) === P.lot.get(q.id)) s = Math.max(s, (p.traits.soc + q.traits.soc) / 2);   // neighbours meet as often as they go out to meet
   if (P.shop.get(p.id) && P.shop.get(p.id) === P.shop.get(q.id)) s = Math.max(s, 1 - 1 / (1 + P.shop.get(p.id).staff.length));   // a small shop: every day side by side
+  if (P.post.get(p.id) && P.post.get(p.id) === P.post.get(q.id)) s = Math.max(s, (p.traits.soc + q.traits.soc) / 2);   // colleagues: as often as they stop to talk
   return s;
 }
 
@@ -46,8 +50,8 @@ const move = (b, to) => +(b + BOND.halfLife * (to - b)).toFixed(3);
 
 export function courtYear(T) {
   const r = rng(childSeed(T.seed, 'court' + T.year)), P = placesOf(T), here = T.people.filter(isHere);
-  const byLot = new Map(), byShop = new Map();
-  for (const p of here) { const k = P.lot.get(p.id); if (k) (byLot.get(k) || byLot.set(k, []).get(k)).push(p); const s = P.shop.get(p.id); if (s) (byShop.get(s) || byShop.set(s, []).get(s)).push(p); }
+  const byLot = new Map(), byShop = new Map(), byPost = new Map(), into = (m, k, p) => { if (k) (m.get(k) || m.set(k, []).get(k)).push(p); };
+  for (const p of here) { into(byLot, P.lot.get(p.id), p); into(byShop, P.shop.get(p.id), p); into(byPost, P.post.get(p.id), p); }
   const free = p => isHere(p) && p.spouse == null && ageOf(T, p) >= 16;
   T.row.courting = 0; T.row.parted = 0;
   // the courting go on, or part
@@ -62,7 +66,7 @@ export function courtYear(T) {
   // the unattached meet the people round them, and court whoever they are most drawn to, if drawn back
   for (const p of r.shuffle(here.filter(p => free(p) && p.court == null))) {
     if (p.court != null) continue;
-    const round = new Set([...(byLot.get(P.lot.get(p.id)) || []), ...(byShop.get(P.shop.get(p.id)) || [])]);
+    const round = new Set([...(byLot.get(P.lot.get(p.id)) || []), ...(byShop.get(P.shop.get(p.id)) || []), ...(byPost.get(P.post.get(p.id)) || [])]);
     let best = null, bs = 0;
     for (const q of round) {
       if (q === p || !free(q) || q.court != null || p.exes.includes(q.id) || marriageBlocked(T.people, p.id, q.id)) continue;

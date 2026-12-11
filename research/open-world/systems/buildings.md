@@ -91,7 +91,7 @@ our shots set beside the reference.
 | Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room |
 | Time | 2 | 2 | opening hours and the watchman; open places lit at night, shut ones dim (tour --hour=21) |
 | Life | 2 | 2 | people at work in most rooms |
-| Systems | 1 | 1 | counters feed money; supply and bonds thin |
+| Systems | 1 | 2 | counters feed money; a grocer's shelf runs down as he buys; posts give people work; colleagues at one building are tied and can court (949 ties in the test town, graph.js); supply to other counters not modelled |
 | Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check still flags 6 rails |
 | Performance | 1 | 1 | now measured: laptop room 8.9 ms (good); street 26.5 ms and door 23.3 ms miss 16.7; phone misses everywhere, as before r3 |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
@@ -99,4 +99,4 @@ our shots set beside the reference.
 | Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
 | References | 0 | 1 | door, counter, aisle and one game quote above; most room kinds unsourced, no side-by-side |
 | UI/UX | 1 | 1 | no touch pass on facility prompts |
-| **Average** | 1.29 | **1.71** | fails: needs every pillar 2+ and 2.5 average |
+| **Average** | 1.29 | **1.76** | fails: needs every pillar 2+ and 2.5 average |

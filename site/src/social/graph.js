@@ -25,11 +25,16 @@ export function ties(T) {
     if (p.court != null && T.people[p.court]?.court === p.id) add(p.id, p.court, p.bond ?? TIE.cowork);   // Bonds r1: courting, as strong as the bond
     if (p.spouse != null) { add(p.id, p.spouse, TIE.spouse); for (const [k, w] of [...G.get(p.spouse) || []]) if (w >= TIE.sibling && k !== p.id) add(p.id, k, TIE.inlaw); }
   }
-  // neighbours: same building; coworkers: same shop
+  // neighbours: same building; coworkers: same shop, or posts in one public building
   const byLot = new Map();
   for (const h of T.hh.values()) { const home = T.map.byKey.get(h.home); if (!home) continue; const k = `${home.chunk}:${home.lot}`; if (!byLot.has(k)) byLot.set(k, []); byLot.get(k).push(...h.members); }
   for (const ms of byLot.values()) for (const a of ms) for (const b of ms) if (a < b) add(a, b, TIE.neighbour);
   for (const b of T.biz) if (b.open) { const ms = [b.owner, ...b.staff]; for (const a of ms) for (const c of ms) if (a < c) add(a, c, TIE.cowork); }
+  if (T._postOf) {
+    const at = new Map();
+    for (const p of here) { const w = T._postOf(p); if (!w) continue; const k = `${w.at.x},${w.at.z}`; (at.get(k) || at.set(k, []).get(k)).push(p.id); }
+    for (const ms of at.values()) for (const a of ms) for (const c of ms) if (a < c) add(a, c, TIE.cowork);
+  }
   return G;
 }
 
