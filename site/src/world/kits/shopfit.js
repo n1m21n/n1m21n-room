@@ -84,15 +84,15 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
     const doors = W > 4.5 ? 3 : 2, cw = doors * 0.7;
     put(side * (W / 2 - 0.12 - cw / 2), -D / 2 + 0.46, 0, q => chiller(B, Bf, q, r, doors, { head: s.bg, word: r.pick(['COLD DRINKS', 'DAIRY', 'FRESH', 'CHILLED']) }));
     const bl = W - 0.3 - cw - 0.1;                                          // the back wall bay beside the chiller
-    if (bl > 0.8) put(-side * (W / 2 - 0.15 - bl / 2), -D / 2 + 0.1, 0, () => { gondola(B, Bf, r, bl, 1.9, { double: false, dep: 0.42, col: L.fix, strip }); backing(bl, 1.9); });
+    if (bl > 0.8) put(-side * (W / 2 - 0.15 - bl / 2), -D / 2 + 0.1, 0, () => { gondola(B, Bf, r, bl, 1.9, { double: false, dep: 0.42, col: L.fix, strip, fill: s.fill }); backing(bl, 1.9); });
     const dl = zb - back - 0.6;                                             // the door-side wall bay
-    if (dl > 0.9) onWall(door, (back + 0.6 + zb) / 2, () => { gondola(B, Bf, r, dl, h, { double: false, dep: 0.38, col: L.fix, strip }); backing(dl, h); }, 0.1);
+    if (dl > 0.9) onWall(door, (back + 0.6 + zb) / 2, () => { gondola(B, Bf, r, dl, h, { double: false, dep: 0.38, col: L.fix, strip, fill: s.fill }); backing(dl, h); }, 0.1);
     const sl = zc0 - back - 0.6;                                            // the counter-side wall bay, behind the till
-    if (sl > 0.9) onWall(side, (back + 0.6 + zc0) / 2, () => { gondola(B, Bf, r, sl, h, { double: false, dep: 0.38, col: L.fix, strip }); backing(sl, h); }, 0.1);
+    if (sl > 0.9) onWall(side, (back + 0.6 + zc0) / 2, () => { gondola(B, Bf, r, sl, h, { double: false, dep: 0.38, col: L.fix, strip, fill: s.fill }); backing(sl, h); }, 0.1);
     sideTill({ body: L.fix });
     const produce = W >= 3.4, zEnd = produce ? zb - 1.25 : zb - 0.3, len = zEnd - (za + 0.2);
     // aisles: double gondolas with end caps, running toward the street
-    if (len > 1.2 && xb - xa > 1.0) for (const x of grid(xa + 0.1, xb - 0.1, 1.95, 0.45)) put(x, (za + 0.2 + zEnd) / 2, Math.PI / 2, () => gondola(B, Bf, r, len, Math.min(h, 1.5), { double: true, dep: 0.36, col: L.fix, strip, ends: true }));
+    if (len > 1.2 && xb - xa > 1.0) for (const x of grid(xa + 0.1, xb - 0.1, 1.95, 0.45)) put(x, (za + 0.2 + zEnd) / 2, Math.PI / 2, () => gondola(B, Bf, r, len, Math.min(h, 1.5), { double: true, dep: 0.36, col: L.fix, strip, ends: true, fill: s.fill }));
     if (produce) {                                                          // the produce island, met first
       const pl = Math.min(1.8, xb - xa - 0.2), px = (xa + xb) / 2, pz = zb - 0.45;
       put(px, pz, 0, q => { for (const k of produceStand(B, r, pl, 2)) { const c = s.cards?.length && r.chance(0.6) ? s.cards[r.int(0, s.cards.length - 1)] : null; if (c) priceCard(q, c, k.x, k.y + 0.12, k.z + 0.12); } });   // 35 Markets r2: the grocer's own prices

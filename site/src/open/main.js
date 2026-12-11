@@ -36,7 +36,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -1541,6 +1541,8 @@ const planLot = id => { const sh = townRest(TOWN).shelves; if (!sh || sh.has(id)
   for (const z0 of [Math.round(z - TOWN._dz), Math.round(z + TOWN._dz)]) for (const k of [z0, z0 - 1, z0 + 1]) if (sh.has(`lot:${x},${k}`)) return `lot:${x},${k}`; return id; };   // the rounding may land a metre either side
 const BOUGHT = new Map(), stockOf = p => p.lot ? { get() { const pl = planLot(p.lot); let k = shelfOn(TOWN, pl, day % 365); if (k == null) k = shelfLeft(TOWN, pl, day % 365); /* a keeper at the counter on a shelf-shut day: the shelf as it stands */ return k == null ? null : Math.max(0, k - (BOUGHT.get(`${p.lot}@${day}`) || 0)); },
   take(kg) { const k = `${p.lot}@${day}`; BOUGHT.set(k, (BOUGHT.get(k) || 0) + kg); } } : null;
+// 35 Markets r3: the shelves in the room show it: what is left today over the most this grocer ever has in
+SHELF_FILL.of = lot => { const a = townRest(TOWN).shelves?.get(planLot(lot)), kg = stockOf({ lot }).get(), most = a ? Math.max(...a) : 0; return kg == null || most <= 0 ? null : kg / most; };
 // step 15: a home's larder holds what the household living there has (together.js larderOn, from their own shopping
 // in the sim) plus any groceries he leaves for them
 const LEFT = new Map();

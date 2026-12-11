@@ -261,7 +261,7 @@ export function* produceStandSteps(B, r, len, tiers = 2, col = KRAFT) {
 }
 
 // gondola: double (two faces back to back) or a wall bay (one face, back panel), shelves with a price strip, goods
-export function gondola(B, Bf, r, len, h, { double = true, dep = 0.4, set = 'grocery', col = '#E6E1D3', strip = '#F4D35E', ends = false } = {}) {
+export function gondola(B, Bf, r, len, h, { double = true, dep = 0.4, set = 'grocery', col = '#E6E1D3', strip = '#F4D35E', ends = false, fill = 1 } = {}) {
   const sides = double ? [1, -1] : [1], spine = 0.05, rows = Math.max(2, Math.round((h - 0.22) / 0.34));
   Bf.box(IRON, len, 0.12, double ? dep * 2 + spine : dep + spine, [0, 0.06, double ? 0 : dep / 2 - spine / 2 + 0.02]);   // the toe plinth
   Bf.box(col, len, h, spine, [0, h / 2, double ? 0 : -spine / 2]);                                                      // the spine
@@ -271,7 +271,10 @@ export function gondola(B, Bf, r, len, h, { double = true, dep = 0.4, set = 'gro
       const y = 0.14 + k * (h - 0.2) / rows, room = (h - 0.2) / rows - 0.03, z0 = spine / 2;
       Bf.box(col, len - 0.06, 0.022, dep, [0, y, z0 + dep / 2 - (k === 0 ? 0 : 0.04 * (rows - k) / rows)]);
       B.box(strip, len - 0.06, 0.035, 0.006, [0, y - 0.004, z0 + dep + 0.003]);
-      faceRow(B, r, -len / 2 + 0.05, len / 2 - 0.05, y + 0.011, z0 + dep - 0.01, dep, room, set);
+      // 35 Markets r3: what has sold is a gap. fill: the share of the shelf's stock still there; each row empties from
+      // one end, some sooner than others
+      const w = len - 0.1, left = fill >= 1 ? 1 : Math.max(0, Math.min(1, fill * (0.7 + 0.6 * ((k * 5 + (sd > 0 ? 0 : 2)) % 7) / 6)));
+      if (w * left > 0.12) faceRow(B, r, -len / 2 + 0.05, -len / 2 + 0.05 + w * left, y + 0.011, z0 + dep - 0.01, dep, room, set);
     }
   });
   if (ends && double) for (const sx of [-1, 1]) B.in(sx * len / 2, 0, 0, sx * Math.PI / 2, () => {           // end caps facing the aisle

@@ -248,8 +248,12 @@ export function lotShopFrame(b, sh, F = lotShopFit(b, sh)) {
   for (let i = 1; i <= m; i++) occUses.push({ kind: 'browse', x: wx, y: 0, z: bz + i * SHELF, face: -P.side * Math.PI / 2 });
   return { rooms, portals, occUses };
 }
+// 35 Markets r3: the share of a grocer's stock still on its shelves now (main.js sets it from the keeper's morning
+// stocking less what has sold); unknown: full
+export const SHELF_FILL = { of: () => null };
 export function* lotShopInsideSteps(b, sh, lot = null) {
-  const F = lotShopFit(b, sh), g = new THREE.Group(), fg = buildFit(sh.plan, F.W, F.D, b.FH, { cut: false });
+  const fill = (sh.plan.kind === 'grocery' && lot ? SHELF_FILL.of(lot) : null) ?? 1;
+  const F = lotShopFit(b, sh), g = new THREE.Group(), fg = buildFit({ ...sh.plan, fill }, F.W, F.D, b.FH, { cut: false });
   fg.position.set(F.cx, 0, F.cz); g.add(fg); yield 'shopfit';
   const ib = yield* bakeSteps(g); g.traverse(o => o.geometry?.dispose());
   Object.assign(ib.userData, { shop: sh.plan.kind, name: sh.plan.name, keeper: F.keeper, talk: F.talk });
