@@ -83,6 +83,9 @@ export function careRooms({ req, dress, fixtures }) {
         if (r.chance(0.5)) p.placeOnWall(r.child('fr'), req('fridge', r.child('fr')), [back, ...sides(back)]);
         if (r.chance(0.6)) p.placeOnWall(r.child('bn'), req('bench_steel', r.child('bn')), r.shuffle([door.wall, ...sides(back)]));
         hangOn(p, r.child('cross'), req, 'cross_board', r.shuffle([back, ...sides(back)]));
+        // the rest of the stock round the walls: cartons waiting to be shelved, cupboards, the papers pinned up
+        for (const [k, id] of ['glass_cupboard', 'cartons', 'steel_rack', 'cartons', 'water_cooler'].entries()) p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(WALLS));
+        for (const [k, id] of ['notice_board', 'chart', 'wall_shelf', 'calendar'].entries()) if (FURN[id].at) hangOn(p, r.child('h' + k), req, id, r.shuffle(WALLS));
         fixtures(p, r);
         return true;
       },
@@ -105,6 +108,8 @@ export function careRooms({ req, dress, fixtures }) {
         if (!p.placeOnWall(r.child('ss'), req('scrub_sink', r.child('sink')), r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) * 0.3 })) return false;
         if (r.chance(0.7)) p.placeOnWall(r.child('gc'), req('glass_cupboard', r.child('gc')), r.shuffle(WALLS));
         if (p.items.some(i => !['ot_table', 'anaesthesia_machine', 'instrument_trolley'].includes(i.id) && ring(i.x, i.z))) return false;
+        // up on the walls, clear of the team's ring: the film viewer, the shelves, the charts
+        for (const [k, id] of ['xray_viewer', 'wall_shelf', 'chart', 'wall_shelf', 'chart'].entries()) if (FURN[id].at) hangOn(p, r.child('h' + k), req, id, r.shuffle(WALLS));
         fixtures(p, r, ['wall_clock']);
         return true;
       },
@@ -163,6 +168,11 @@ export function careRooms({ req, dress, fixtures }) {
         if (r.chance(0.7)) p.placeOnWall(r.child('sk'), req('sacks', r.child('sk')), r.shuffle(WALLS));
         if (r.chance(0.6)) p.placeOnWall(r.child('sr'), req('store_rack', r.child('sr')), r.shuffle(WALLS));
         if (r.chance(0.4)) p.placeOnWall(r.child('fr'), req('fridge', r.child('fr')), r.shuffle(WALLS));
+        // a big kitchen carries more the bigger it is: a second table, stores along the walls, the day's rota
+        const big = Math.floor(p.room.W * p.room.D / 15);
+        if (big > 1) p.placeFree(r.child('pt2'), { ...req('prep_table', r.child('prep2')), needsReach: true }, { rys: [0, Math.PI / 2] });
+        for (let k = 0; k < big + 1; k++) { const id = r.pick(['store_rack', 'sacks', 'crate_stack', 'oil_drums', 'steel_rack']); p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(WALLS)); }
+        for (const [k, id] of ['wall_shelf', 'notice_board', 'wall_shelf', 'calendar'].entries()) if (FURN[id].at) hangOn(p, r.child('h' + k), req, id, r.shuffle(WALLS));
         fixtures(p, r);
         return true;
       },

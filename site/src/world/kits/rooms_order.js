@@ -75,6 +75,9 @@ export function orderRooms({ req, dress, fixtures }) {
         }
         if (rows < 2) return false;
         if (r.chance(0.6)) p.placeOnWall(r.child('al'), req('almirah', r.child('al')), [B]);
+        // down the side walls: the files, a bench for those waiting to be called, the boards and frames
+        for (const [k, id] of ['records_rack', 'bench_steel', 'almirah', 'bench_steel', 'water_cooler', 'records_rack'].entries()) p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(sides(B)));
+        for (const [k, id] of ['notice_board', 'wall_plaque', 'painting', 'wall_plaque', 'calendar'].entries()) if (FURN[id]?.at) p.placeHang(r.child('h' + k), { ...req(id, r.child('h' + k)), y: r.range(...FURN[id].at) }, r.shuffle(WALLS));
         fixtures(p, r, ['wall_clock']);
         return true;
       },

@@ -49,7 +49,7 @@ function fixtures(p, r0, extra = []) {
 // a public room's small things, from its building's character and its own size (no list per room): a cared-for place
 // has plants, pictures and a clock; one with means has lamps and a cooler; a worn one has cartons and a bucket.
 // DRESS: how many things a square metre carries and the odds each family is wanted; the allow row says why
-export const DRESS = { perM2: 0.12, max: 9, wet: ['bucket', 'plant'] };
+export const DRESS = { perM2: 0.12, max: 9, wet: ['bucket', 'plant'], big: 50, hangEvery: 4, hung: ['painting', 'wall_plaque', 'notice_board', 'chart', 'calendar', 'wall_shelf', 'painting'] };
 function dressPublic(p, r, ch, kit) {
   const area = p.room.W * p.room.D, n = Math.min(DRESS.max, Math.round(area * DRESS.perM2 * (0.5 + ch.upkeep)));
   if (kit.wet) { dress(p, r.child('wet'), r.shuffle(DRESS.wet).slice(0, 1)); return; }
@@ -63,6 +63,11 @@ function dressPublic(p, r, ch, kit) {
   const have = new Set(p.items.map(i => i.id)), pick = [];
   for (const [id, w] of r.shuffle(want)) if (pick.length < n && FURN[id] && r.f() < w && !(have.has(id) && FURN[id].place !== 'hang' && id !== 'plant')) pick.push(id);
   dress(p, r, pick);
+  // a big room's walls run long: past the small things, something hangs every few metres of them
+  if (area > DRESS.big) {
+    const kinds = r.shuffle(DRESS.hung).filter(id => FURN[id]?.place === 'hang'), m = Math.floor(2 * (p.room.W + p.room.D) / DRESS.hangEvery * (0.5 + ch.upkeep / 2));
+    dress(p, r.child('walls'), Array.from({ length: m }, (_, k) => kinds[k % kinds.length]));
+  }
 }
 
 // a public building's corridor (the room has a walker's body): one thing every few metres of wall, what people wait

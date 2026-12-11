@@ -201,7 +201,7 @@ export function publicRooms({ req, dress, fixtures }) {
         let best = null;
         for (const w of WALLS) if (w !== door.wall) for (const [a, b] of p.wallSpans(w, 9)) if (!best || b - a > best.b - best.a) best = { w, a, b };
         if (!best) return false;
-        const st = req('wc_stall', r.child('stall')), n = Math.min(4, Math.floor((best.b - best.a) / st.w));
+        const st = req('wc_stall', r.child('stall')), n = Math.min(p.room.W * p.room.D > 30 ? 8 : 4, Math.floor((best.b - best.a) / st.w));
         let got = 0;
         for (let i = 0; i < n; i++) {
           const t = best.a + st.w * (i + 0.5), pt = wallToRoom(p.room, best.w, t, st.d / 2);
@@ -212,6 +212,9 @@ export function publicRooms({ req, dress, fixtures }) {
         for (let k = 0; k < 3; k++) if (p.placeOnWall(r.child('bs' + k), req('basin', r.child('b' + k)), r.shuffle(WALLS.filter(w => w !== best.w)), { pref: (t, w) => (p.items.some(f => f.id === 'basin' && f.wall === w) ? 1 : 0) })) bs++;
         if (bs < Math.min(2, got)) return false;
         if (r.chance(0.6)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS));
+        // a big washroom has somewhere to sit and put things down, and more along its walls
+        if (p.room.W * p.room.D > 30) for (const [k, id] of ['bench_steel', 'locker_bank', 'water_filter', 'bucket', 'bench_steel'].entries()) p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(WALLS));
+        for (const [k, id] of ['towel_rail', 'notice_board', 'towel_rail'].entries()) if (FURN[id]?.at) p.placeHang(r.child('h' + k), { ...req(id, r.child('h' + k)), y: r.range(...FURN[id].at) }, r.shuffle(WALLS));
         const tl = req('tube_light', r.child('tube')); p.placeHang(r, { ...tl, y: 2.4 }, r.shuffle(WALLS));
         return true;
       },
