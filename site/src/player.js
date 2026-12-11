@@ -111,7 +111,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       const rawSpec = beats ? beats.spec(sp, dt, t, act) : act(sp.t, t, sp);   // beats.js: now and then a small beat on top (a sip, a stretch)
       if (posture) posture.applyToSpec(rawSpec, { dt, t, pos, heading: st.heading, speed: 0, seated: sp });
       lay.set({ valence: 0.5, fatigue: 0, arousal: posture?.state.arousal ?? 0.5, exertion: st.ex || 0 }); lay.step(dt); st.ex = (st.ex || 0) * Math.exp(-dt / 6);   // he is still catching his breath when he sits
-      rawSpec.layers = lay;
+      rawSpec.layers = lay; rawSpec.layerWeight = 0.5;
       let spec = st.spec = applyAct(man, rawSpec);
       if (sunk(0) || sunk(1)) {                                     // soles never inside the floor: tip the sunk foot's pitch whichever way lifts its lowest point, then lift its target for what is left
         const fk = rawSpec.fk = { ...(rawSpec.fk || {}) }, ik = rawSpec.ik = { ...(rawSpec.ik || {}) };

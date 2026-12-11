@@ -214,7 +214,7 @@ export const ACTS = {
   stool: (u, t) => ({
     y: -0.12, face: 'calm',
     fk: { thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08], spine: [0.04 + S(t * 1.6) * 0.01, 0, 0], head: [0, S(t * 0.4) * 0.15, 0] },
-    ik: { ...sitLegs(0.1, 0.445, 0.11), handL: onKnee('L', 0.005), handR: onKnee('R', -0.005) },
+    ik: { ...sitLegs(0.09, 0.445, 0.09), handL: onKnee('L', 0.005), handR: onKnee('R', -0.005) },
     hand: { handL: KNEE_HAND, handR: KNEE_HAND },
     pole: { handL: [0.5, -0.3, -0.3], handR: [-0.5, -0.3, -0.3] },
   }),
@@ -556,7 +556,7 @@ export const ACTS = {
       y: -0.12,
       face: now(t, 0.2, 0.3) ? 'curious' : 'calm', palette: true,
       fk: { spine: [-0.06, 0, 0], neck: [-0.04, 0, 0], head: [-0.05, S(t * 0.3) * 0.12, 0.08 + S(t * 0.21) * 0.05], thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08] },
-      ik: { ...sitLegs(0.1, 0.445, 0.11), handR: [-0.03, -0.1, 0.13], handL: lerp3([0.24, 0.88, 0.05], [0.26, 0.95, 0.12], k) },
+      ik: { ...sitLegs(0.09, 0.445, 0.09), handR: [-0.03, -0.1, 0.13], handL: lerp3([0.24, 0.88, 0.05], [0.26, 0.95, 0.12], k) },
       follow: { handR: 'head' },
       hand: { handR: [[0.1, 1, 0.3], [0, 0.4, -1]], handL: [[0.2, 0, 1], [0, 1, 0]] },
       grip: { handR: 'cup', handL: 'flat' },
@@ -564,7 +564,7 @@ export const ACTS = {
     };
     const { canvas: C } = EASEL, cyc = (t % EASEL.dipEvery) / EASEL.dipEvery, dip = pal ? (cyc > 0.82 ? Math.sin((cyc - 0.82) / 0.18 * Math.PI) : 0) : 0;
     const rate = stage === 'sketch' ? 1.6 : stage === 'render' ? 0.7 : 1, lift = Math.max(0, S(t * 2.2 * rate)) ** 6 * 0.035;
-    const ty = C.y + S(t * 0.5 * rate + 1) * C.h * 0.36, tx = S(t * 0.83 * rate) * C.w * 0.34 + S(t * 2.9 * rate) * 0.03;
+    const ty = C.y + S(t * 0.5 * rate + 1) * C.h * 0.24, tx = S(t * 0.83 * rate) * C.w * 0.34 + S(t * 2.9 * rate) * 0.03;
     const onC = [tx, ty, C.z + (ty - C.y) * C.tilt - lift];
     const tipAt = lerp3(onC, EASEL.dab, dip), F = lerp3(EASEL.F, EASEL.dabF, dip);
     const H = heldAt(tipAt, F, EASEL.N, TOOLS.paint.reach);
@@ -572,7 +572,7 @@ export const ACTS = {
       y: -0.12,
       face: dip > 0.5 ? 'curious' : now(t, 0.17, 0.75) ? 'delighted' : 'calm', paint: k > 0.5, palette: pal,
       fk: { thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08], spine: [0.05 + 0.06 * dip, 0, 0], neck: [0.04, 0, 0], head: [0.06 + (ty - C.y) * -0.3 + 0.2 * dip, tx * -0.6 + 0.25 * dip, 0] },
-      ik: { ...sitLegs(0.1, 0.445, 0.11), handR: lerp3([-0.24, 0.88, 0.05], H.at, k), handL: pal ? lerp3([0.24, 0.88, 0.05], EASEL.palette, k) : [0.22, 0.88, 0.04] },
+      ik: { ...sitLegs(0.09, 0.445, 0.09), handR: lerp3([-0.24, 0.88, 0.05], H.at, k), handL: pal ? lerp3([0.24, 0.88, 0.05], EASEL.palette, k) : [0.22, 0.88, 0.04] },
       hand: { handR: mixH([[0, -1, 0], [1, 0, 0]], H.hand, k), handL: pal ? mixH([[0, -1, 0], [-1, 0, 0]], EASEL.paletteH, k) : [[0, -1, 0], [-1, 0, 0]] },
       grip: { handR: k > 0.5 ? 'hold' : 'relax', handL: pal ? 'flat' : 'relax' },
       pole: { handR: [-0.45, -0.55, -0.1], handL: [0.5, -0.5, -0.2] },
@@ -680,7 +680,7 @@ export const PHONE = { ring: 1.6, table: 0.72, on: [0, 0.73, 0.37], ear: [-0.19,
 export const WATER = { P: 4.5, stool: [-0.32, 0.64, 0.24], y: 0.98, z: 0.42, carryH: [[0, -1, 0], [1, 0, 0]], pourH: [[0, -0.75, -0.65], [1, 0, 0]] };
 // easel: canvas centre EASEL.canvas (w x h, its top leaning back `tilt` m per m), palette on the left palm, brush in the right
 export const EASEL = {
-  canvas: { y: 1.32, z: 0.64, w: 0.6, h: 0.74, tilt: 0.1 }, dipEvery: 9, dab: [0.2, 1.06, 0.34], dabF: [0.4, -0.5, 0.8],
+  canvas: { y: 1.32, z: 0.64, w: 0.6, h: 0.74, tilt: 0.1 }, dipEvery: 9, dab: [0.14, 1.08, 0.42], dabF: [0.4, -0.5, 0.8],
   F: [-0.1, 0.25, 1], N: [0.75, -0.6, 0], palette: [0.27, 1.0, 0.3], paletteH: [[-0.2, 0, 1], [0, 1, 0]],
 };
 // desk writing: the sheet lies in front of him on the desk (chair frame), top surface WRITE.y
