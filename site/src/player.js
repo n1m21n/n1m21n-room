@@ -7,6 +7,7 @@ import { ACTS, applyAct, relaxHands, curlFingers } from './acts.js';
 import { makeLoco } from './loco.js';
 import { makeLayers } from './anim/layers.js';
 import { makeGraph } from './anim/graph.js';
+import { toePass } from './anim/toes.js';
 
 const R = 0.26;                                       // body radius for collisions
 const WALK = 1.7, RUN = 3.4;                          // m/s
@@ -524,6 +525,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     man.root.rotation.y = st.heading + (st.seated && st.spec?.turn || 0);
     man.root.rotation.x = st.seated && (st.seated.pose === 'lying' || (ACTS[st.seated.act] && st.spec?.lie)) ? -Math.PI / 2 : 0;
     anim(dt, t);
+    toePass(man.bones, st.seated?.pose === 'lying' ? 0 : 1);        // after the legs are final: the forefoot stays flat while the heel lifts
     if (st.seated) man.root.position.y += 0;                         // pose() set the seated drop
     cam(dt);
   }

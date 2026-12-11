@@ -8,6 +8,7 @@
 // genPerson(seed, overrides) is deterministic: the same seed is the same person.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addToes } from './anim/toes.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, addInk, mesh } from './look.js';
@@ -115,6 +116,7 @@ export async function loadCrowdBase() {
   if (base) return base;
   base = (async () => {
     const gltf = await new GLTFLoader().loadAsync('/media/man/man.glb');
+    addToes(gltf.scene);
     return gltf.scene;
   })();
   return base;
