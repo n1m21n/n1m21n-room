@@ -44,7 +44,8 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 **Buildings** (first)
 - Look 1: view the latest tour shots (roof crowns, foyers, plant rooms, town hall inside shot) and fix what reads
   badly. Done 2026-12-11, not yet seen in play: toilet stall hardware, a furnished weighbridge cabin, no wall boards
-  behind vehicles or pumps.
+  behind vehicles or pumps. Name boards on one-storey fronts now sit above the porch (were hidden under it).
+  The tour now photographs under a dry sky. Cloud run 48829913587 (tour, profile, rooms-walk, nature) covers these.
 - Performance 1: street and doorway over 16.7 ms; phones miss everywhere.
 - Rescore in `systems/buildings.md` with evidence, republish the review page.
 
