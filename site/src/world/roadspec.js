@@ -7,7 +7,7 @@
 //
 // References (research/open-world/21-pillar-lift.md, fundamental 1): IRC:86 urban arterials (3.5 m lanes, 1.2-2 m
 // raised median, kerb 0.15 m), IRC:35 markings (0.15 m edge lines, 3 m dash / 4.5 m gap lane lines, 0.2 m stop line,
-// zebra bars 0.5 m on 0.5 m), and a weekday 11:00 Indian arterial for the counts.
+// zebra bars 0.5 m on 0.5 m), and a busy weekday 11:00 arterial for the counts.
 
 export const KINDS = ['highway', 'spiral', 'radial', 'local', 'cross', 'lane', 'alley'];
 
@@ -59,7 +59,7 @@ export const SURFACE = {
 };
 
 // how busy, per 100 m of road (A2): cars and two-wheelers per direction, walkers on both walks together, vendors and
-// parked vehicles per side. Set from a weekday 11:00 Indian street of each class
+// parked vehicles per side. Set from a busy weekday 11:00 street of each class
 export const DENSITY = {
   highway: { cars: 5, two: 4, walkers: 3, vendors: 0, parked: 0.1 },
   spiral:  { cars: 4.5, two: 6, walkers: 22, vendors: 1.5, parked: 0.4 },

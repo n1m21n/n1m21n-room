@@ -40,7 +40,7 @@ const FLOOR = {
     for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) { g.fillStyle = (i + j) % 2 ? c.a : c.b; g.fillRect(i * tw, j * tw, tw, tw); }
     ink(g, 1.6, 0.6); for (let i = 0; i <= n; i++) { wob(g, i * tw, 0, i * tw, S, r, 0.6); wob(g, 0, i * tw, S, i * tw, r, 0.6); }
   },
-  terrazzo(g, r, c) {                           // the Indian / mid-century chip floor
+  terrazzo(g, r, c) {                           // the mid-century chip floor
     g.fillStyle = c.a; g.fillRect(0, 0, S, S);
     for (let i = 0; i < 260; i++) {
       g.fillStyle = r.pick([c.b, PAL.white, shade(c.a, -0.3), PAL.ink, c.b]);

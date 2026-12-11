@@ -3,7 +3,7 @@
 //                    0.278 m pitch, 36 mm deep), corner posts and castings, top and bottom rails, a roof, and a door end
 //                    with two leaves, four locking bars each side of the split and their keepers. One geometry, cached;
 //                    the colour is the part's material (painted steel, so wear shows bare metal at the edges).
-//   compoundWall()   an Indian compound wall run: a plinth band (darker, the rain-splash zone), the plastered body,
+//   compoundWall()   a compound wall run: a plinth band (darker, the rain-splash zone), the plastered body,
 //                    pilasters every ~3 m standing proud of both faces, and a precast coping that overhangs and drips.
 // Both are centred like a box part (y = their centre). Measures: ISO 668 for the box; wall from common municipal
 // compound-wall drawings (230 mm brick, 2.1-2.4 m high, piers at 3 m, 50 mm coping overhang).

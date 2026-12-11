@@ -352,7 +352,7 @@ export const FURN_PUBLIC = {
       g.add(at(box(s.w, 0.04, 0.04, pc, m), 0, s.h - 0.02, s.d / 2 - 0.02));
       const door = new THREE.Group(); door.position.set(-s.w / 2 + 0.05, 0, s.d / 2 - 0.02); door.rotation.y = -r.range(0.5, 1.2);
       door.add(at(box(s.w - 0.1, 1.75, 0.03, pc, m), (s.w - 0.1) / 2, 0.2 + 0.875, 0)); door.add(at(box(0.05, 0.03, 0.03, '#C9CCD6', met()), s.w - 0.2, 1.05, 0.03)); g.add(door);
-      // an Indian pan or a western seat, a tap and a mug
+      // a squat pan or a seat, a tap and a mug
       if (r.chance(0.6)) { g.add(at(box(0.45, 0.06, 0.65, PAL.white, { ...F, mat: 'glaze' }), 0, 0.03, -0.05)); g.add(at(box(0.25, 0.01, 0.4, '#CFE3F7', { ink: false, mat: 'glaze' }), 0, 0.062, -0.05)); for (const x of [-0.17, 0.17]) g.add(at(box(0.11, 0.02, 0.25, PAL.white, { ...F, mat: 'glaze' }), x, 0.07, 0.15)); }
       else { g.add(at(cyl(0.14, 0.12, 0.38, PAL.white, { ...F, mat: 'glaze' }, 16), 0, 0.19, -s.d / 2 + 0.4)); g.add(at(ball(0.2, PAL.white, { ...F, mat: 'glaze' }, 1, 0.3, 1.3), 0, 0.4, -s.d / 2 + 0.42)); g.add(at(box(0.38, 0.36, 0.17, PAL.white, { ...F, mat: 'glaze' }), 0, 0.6, -s.d / 2 + 0.09)); }
       g.add(at(box(0.03, 0.03, 0.1, '#C9CCD6', met('z')), s.w / 2 - 0.15, 0.6, -s.d / 2 + 0.05));

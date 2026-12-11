@@ -74,7 +74,7 @@ function bicycle(v, L) {
   }
   if (v.basket) fork.add(at(box(0.36, 0.22, 0.26, '#E2B07A', { mat: 'wood', ink: 0.006 }), 0, 0.62, 0.02));
   g.add(at(box(0.1, 0.04, 0.3, DARK, { mat: 'steel', ink: 0.004 }), 0, R + 0.38, -wb / 2 - 0.02));   // rear rack
-  // the Indian roadster's dress: mudguards over both wheels, a chain guard over the drive side, a kickstand, a bell, a reflector
+  // the roadster's dress: mudguards over both wheels, a chain guard over the drive side, a kickstand, a bell, a reflector
   const r = rng(childSeed(v.seed, 'cycle')), guard = r.chance(0.7) ? c : r.pick([METAL, DARK]);
   const MG = fuse(), FG = fuse(), CG = fuse();
   fender(MG, R, -wb / 2, R + 0.03, Math.PI * 0.35, Math.PI * 1.08, 0.06);

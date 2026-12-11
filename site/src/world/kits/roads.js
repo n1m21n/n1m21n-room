@@ -50,7 +50,7 @@ export function roadPiece(R, { len, n, inJ = false, nearJ = false, approach = 0,
     const l = len + 0.05;
     for (const sd of [1, -1]) out.solid.push([0, sd * (m - 0.1), l, 0.2, 0.2, 0.1, '#BDB6A8', 'concrete', 0]);
     out.solid.push([0, 0, l, 2 * m - 0.4, 0.16, 0.08, '#6E6248', 'soil', 0]);
-    // a clipped hedge in runs with gaps (bougainvillea / duranta on an Indian median): boxes, not grown plants, which cost
+    // a clipped hedge in runs with gaps (bougainvillea / duranta on a median): boxes, not grown plants, which cost
     // thousands of vertices each
     for (const [u0, u1] of [[-len / 2 + 0.3, -0.4], [0.4, len / 2 - 0.3]]) if (r.chance(0.8)) {
       const hh = r.range(0.45, 0.7); out.plants.push([(u0 + u1) / 2, 0, u1 - u0, 2 * m - 0.7, hh, 0.16 + hh / 2, r.pick(['#5B7A36', '#4F6E33', '#66853C']), 'leaf', 0]);
@@ -69,7 +69,7 @@ export function shade(hex, f) {
 
 // the junction flags for piece n of a road N pieces long. dAny(q) / dMajor(q): how far piece q's middle is from any other
 // road's carriageway / from a major one's (not a lane or a alley: a lane's mouth gets no zebra and no median opening,
-// left in and left out as on an Indian arterial). ends: [start, end] the road begins / ends at a major road, so the
+// left in and left out as on a busy arterial). ends: [start, end] the road begins / ends at a major road, so the
 // first / last piece is an approach even when no piece of it lies inside the other carriageway.
 //   inJ (no paint), nearJ (the median breaks), approach / arrow (the piece before a junction, and the one before that)
 export const MAJOR = R => R.kind !== 'lane' && R.kind !== 'alley';

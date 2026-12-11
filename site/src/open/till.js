@@ -71,7 +71,7 @@ Object.assign(FEES, {
 FEES['town hall'] = FEES['municipal council'];
 // step 15: a grocer the agents founded sells food by weight, from the shelf its keeper stocked that morning (together.js
 // shelfOn): what is sold comes off that shelf, and when it is bare there is none. 35 Markets r1: the prices come from the
-// town's food money (agents/market.js: a week's food is FOOD / 52, staples their sourced retail rupees in tha); the till
+// town's food money (agents/market.js: a week's food is FOOD / 52, a staple its weight's share of that week); the till
 // scales them by what this grocer's own homes spend (market.js localLevel, makeTill local)
 const KG = (id, label, kg, price) => G(id, label, price, { kg, gives: ['groceries'], why: 'sales' });
 // read when first asked: till.js and market.js import each other (through purse.js), so the list is made on first use

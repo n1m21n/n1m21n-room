@@ -15,7 +15,7 @@ import { GLASS_LAYER } from '../../look.js';
 const CABIN = ['#2A2530', '#3B3F4A', '#4E3B2E', '#8C7B6A', '#6E2630', '#C9B79A'], DASH = '#1A1720';
 let CAR_GLASS = null, CAR_SCREEN = null;
 const TYRE = '#1E1A2E', DARK = '#26232F', GLASS = '#2B3560', LAMP = '#FBF8E8', TAIL = '#E8263F', AMBER = '#F2A23A';
-// paint (plan 24 V2): the shares on Indian streets (white about 4 in 10, silver and grey 1 in 4, then red, blue, black,
+// paint (plan 24 V2): the shares on the town's streets (white about 4 in 10, silver and grey 1 in 4, then red, blue, black,
 // brown), each with its finish: s solid under clearcoat, m metallic. The town's brights stay, but rare, as on a real road.
 const PAINT = [
   ['#F2F0EA', 14, 's'], ['#E6E2D6', 5, 's'], ['#ECEEF0', 4, 'm'],                       // whites: plain, cream, pearl
