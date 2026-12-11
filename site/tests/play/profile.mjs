@@ -44,11 +44,20 @@ try {
     const per = v => +(v / Math.max(1, frames)).toFixed(2);
     const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [per(v), k]);
     const mid = i => { const a = times.map(t => t[i]).sort((x, y) => x - y); return +(a[a.length >> 1] || 0).toFixed(1); };
-    report[name] = { frames, fps: +(frames / SECS).toFixed(1), busyPerFrame: per(all), update: mid(0), render: mid(1), self: top(self, 40), files: top(file, 20), under: top(total, 40) };
+    // who asks for the matrix work and the scene walk: the nearest of our own functions above each such sample
+    const who = new Map();
+    for (let i = 0; i < profile.samples.length; i++) {
+      const n = byId.get(profile.samples[i]), fn = n.callFrame.functionName;
+      if (!/^(updateMatrixWorld|updateWorldMatrix|multiplyMatrices|projectObject|traverseVisible|traverse)$/.test(fn)) continue;
+      let id = parent.get(n.id); while (id != null && !/\/src\//.test(byId.get(id).callFrame.url)) id = parent.get(id);
+      const k = `${fn} <- ${id == null ? '?' : keyOf(byId.get(id))[0]}`; who.set(k, (who.get(k) || 0) + (profile.timeDeltas[i] || 0) / 1000);
+    }
+    report[name] = { who: top(who, 15), frames, fps: +(frames / SECS).toFixed(1), busyPerFrame: per(all), update: mid(0), render: mid(1), self: top(self, 40), files: top(file, 20), under: top(total, 40) };
     console.log(`\n== ${name}: ${report[name].fps} fps, busy ${report[name].busyPerFrame} ms/frame, update ${report[name].update}, render ${report[name].render}`);
     console.log('-- by file (ms per frame)'); for (const [v, k] of report[name].files) console.log(`${v}\t${k}`);
     console.log('-- own time (ms per frame)'); for (const [v, k] of report[name].self) console.log(`${v}\t${k}`);
     console.log('-- with everything called (ms per frame)'); for (const [v, k] of report[name].under) console.log(`${v}\t${k}`);
+    console.log('-- who walks the scene (ms per frame)'); for (const [v, k] of report[name].who) console.log(`who ${v}\t${k}`);
   };
 
   await sample('street', () => { const W = window.world; W.teleport(26, -924, 0); W.keys.add('ShiftLeft'); W.keys.add('KeyW'); },
@@ -56,6 +65,20 @@ try {
   await sample('drive', () => { const W = window.world; W.keys.clear(); W.teleport(26, -924, 0); W.rideHere('sedan'); W.keys.add('KeyW'); },
     k => { const W = window.world; W.keys.delete('KeyA'); W.keys.delete('KeyD'); if (k % 8 === 2) W.keys.add('KeyA'); if (k % 8 === 6) W.keys.add('KeyD'); });
   await sample('standing', () => { const W = window.world; W.keys.clear(); W.unride(); W.teleport(26, -924, 0); });
+
+  // what is in the scene: objects under each kind of thing put in it, how many are shown, how many have nothing to draw
+  report.census = await page.evaluate(() => {
+    const scene = [...window.world.chunks.values()].find(c => c.g?.parent).g.parent, kinds = {};
+    for (const top of scene.children) {
+      const key = `${top.name.split(':')[0] || top.type}${top.userData.still ? ' (still)' : ''}`;
+      const k = kinds[key] ||= { tops: 0, objects: 0, shown: 0, meshes: 0, bare: 0 };
+      k.tops++; top.traverse(o => { k.objects++; if (o.isMesh || o.isSprite || o.isPoints || o.isLine) k.meshes++; else if (!o.children.length) k.bare++; });
+      if (top.visible) top.traverseVisible(() => k.shown++);
+    }
+    return kinds;
+  });
+  console.log('\n== what is in the scene');
+  for (const [k, v] of Object.entries(report.census).sort((a, b) => b[1].shown - a[1].shown).slice(0, 25)) console.log(`census ${k.padEnd(28)} tops ${v.tops}  objects ${v.objects}  shown ${v.shown}  meshes ${v.meshes}  empty ${v.bare}`);
 
   // one thing off at a time, same view. quality 0 all on; 1 one pixel per css pixel; 2 no sun shadow; 3 no far ink
   report.off = [];
