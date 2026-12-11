@@ -171,8 +171,11 @@ ${ogExtra}<meta name="twitter:card" content="summary_large_image">
 ${oembed ? `<link rel="alternate" type="application/json+oembed" title="${esc(title)}" href="${SITE}${url}oembed.json">\n` : ''}${md ? `<link rel="alternate" type="text/markdown" title="This page as Markdown" href="${url}index.md">\n` : ''}<link rel="alternate" type="text/plain" title="Plain-text guide for language models" href="/llms.txt">
 <link rel="alternate" type="text/plain" title="Full catalogue for language models" href="/llms-full.txt">
 ${CFG.ga4_id ? ga(CFG.ga4_id) : ''}<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/music/music.css?v=${VER}">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
+<noscript><link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet"></noscript>
+${url === '/music/' ? '<link rel="preload" href="/music/player.json" as="fetch" crossorigin>\n' : ''}<link rel="stylesheet" href="/music/music.css?v=${VER}">
 ${jsonld ? ld(jsonld) : ''}
 ${crumbs(trail, url)}
 </head>
@@ -190,7 +193,7 @@ ${body}
 `;
 }
 
-const sleeve = (a, size = 400, lazy = true) => `<img class="cover" src="/${esc(a.cover[size])}" alt="${esc(a.title)} cover" width="${size}" height="${size}"${lazy ? ' loading="lazy"' : ''}>`;
+const sleeve = (a, size = 400, lazy = true, priority = false) => `<img class="cover" src="/${esc(a.cover[size])}" alt="${esc(a.title)} cover" width="${size}" height="${size}" decoding="async"${lazy ? ' loading="lazy"' : ''}${priority ? ' fetchpriority="high"' : ''}>`;
 const record = a => `<div class="record" aria-hidden="true"><div class="disc"><span class="lbl"><img src="/${esc(a.cover['400'])}" alt=""></span></div></div>`;
 const dlIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4h2v9l3.5-3.5 1.4 1.4L12 16.8 6.1 10.9l1.4-1.4L11 13zM5 18h14v2H5z"/></svg>';
 const playIcon = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5l13 7.5-13 7.5z"/></svg>';
@@ -229,7 +232,7 @@ function albumPage(a, i) {
 <h1>${esc(a.title)}</h1>
 <p class="by">${esc(a.artist)}</p>
 <div class="acts"><button class="btn primary" type="button" data-play="${a.id}/1">${playIcon} Play</button>
-<button class="btn" type="button" data-shuffle="${a.id}">Shuffle</button></div>
+<button class="btn" type="button" data-shuffle="${a.id}">Shuffle</button>${a.links?.spotify ? `\n<a class="btn" href="${esc(a.links.spotify)}" target="_blank" rel="noopener" data-ext="spotify">Spotify</a>` : ''}</div>
 </div>
 </section>
 <section class="tracks"><h2 class="sr">Tracks</h2>
@@ -277,7 +280,7 @@ function trackPage(a, t) {
 <p class="by">${esc(artistLine(t))}</p>
 <audio class="native" controls preload="none" src="/${esc(t.src)}"></audio>
 <div class="acts"><button class="btn primary" type="button" data-play="${a.id}/${t.n}">${playIcon} Play</button>
-${d ? `<a class="btn" href="${DL}/${d.file}" download>${dlIcon} Download <small>${quality(d)}, ${(d.bytes / 1e6).toFixed(1)} MB</small></a>` : ''}</div>
+${d ? `<a class="btn" href="${DL}/${d.file}" download>${dlIcon} Download <small>${quality(d)}, ${(d.bytes / 1e6).toFixed(1)} MB</small></a>` : ''}${t.links?.spotify ? `\n<a class="btn" href="${esc(t.links.spotify)}" target="_blank" rel="noopener" data-ext="spotify">Spotify</a>` : ''}</div>
 </div>
 </section>
 <div class="cols"><section class="facts"><h2>Details</h2>
@@ -305,7 +308,7 @@ function libraryPage() {
 <h1>Music</h1>
 <div class="crate" id="crate" aria-label="record crate"></div>
 <h2>Releases</h2>
-<ul class="grid" id="grid">${albums.map(a => `<li data-a="${a.id}"><a href="${albumUrl(a)}">${sleeve(a)}<b>${esc(a.title)}</b><span>${a.released.slice(0, 4)} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}${a.channel !== 'official' ? ' · special edition' : ''}</span></a></li>`).join('')}</ul>
+<ul class="grid" id="grid">${albums.map((a, i) => `<li data-a="${a.id}"><a href="${albumUrl(a)}">${sleeve(a, 400, i >= 4, i < 4)}<b>${esc(a.title)}</b><span>${a.released.slice(0, 4)} · ${a.tracks.length} track${a.tracks.length > 1 ? 's' : ''}${a.channel !== 'official' ? ' · special edition' : ''}</span></a></li>`).join('')}</ul>
 <h2>All tracks</h2>
 <ol class="list index" id="index">${albums.flatMap(a => a.tracks.map(t => trackRow(a, t, true))).join('')}</ol>
 </section>`;
@@ -318,21 +321,17 @@ function libraryPage() {
 // ---------- artist bio (/bio/): the owner's own text, catalog/bio.txt
 const BIO = fs.readFileSync(path.join(CAT, 'bio.txt'), 'utf8').trim().split('\n\n');
 const socials = rd(path.join(PUB, 'data', 'links.json')).socials;
+const timeline = rd(path.join(PUB, 'data', 'links.json')).timeline.slice().sort((a, b) => a.from - b.from);
+const timelineYear = p => `${p.from}${p.to ? `–${String(p.to).slice(2)}` : ''}`;
 const elsewhere = [...socials.map(s => [s.label, s.url]), ['Wikidata', IDENTITY[0]], ['MusicBrainz', IDENTITY[1]]];
 const reviews = albums.flatMap(a => (a.press || []).map(p => ({ ...p, album: a })));
-const WORK = [
-  ['Music', '/music/', `${albums.length} releases, ${albums.reduce((s, a) => s + a.tracks.length, 0)} tracks, to play and download`],
-  ['Visuals', '/art/', 'artworks and moving images since 2020'],
-  ['Software', INFINITE.url, 'Infinite, a free, open-source audiovisual workstation'],
-];
 function bioPage() {
   const link = s => esc(s).replace(/https:\/\/[^\s<]+[^\s<.,]/g, u => `<a href="${u}">${u}</a>`);
   const body = `<section class="doc">
 <h1>Naman (n1m21n)</h1>
 ${BIO.map(p => `<p>${link(p)}</p>`).join('\n')}
-<h2>One person</h2>
-<p>Naman, n1m21n and Naman Soni are the same person.</p>
-<ul>${WORK.map(([k, u, d]) => `<li>${k}: <a href="${u}">${d}</a></li>`).join('')}</ul>
+<h2>Timeline</h2>
+<ul>${timeline.map(p => `<li>${timelineYear(p)} — ${p.url ? `<a href="${esc(p.url)}" rel="noopener">${esc(p.label)}</a>` : esc(p.label)}${p.first_release ? ` (first release: ${esc(p.first_release)})` : ''}</li>`).join('')}</ul>
 <h2>Releases</h2>
 <ul>${albums.map(a => `<li><a href="${albumUrl(a)}">${esc(a.title)}</a>, ${a.released.slice(0, 4)}, ${kindLabel(a)}</li>`).join('')}</ul>
 ${reviews.length ? `<h2>Press</h2>\n<ul>${reviews.map(p => `<li><a href="${esc(p.url)}" rel="noopener">${esc(p.title)}</a>, ${esc(p.publication)}, ${p.date}</li>`).join('')}</ul>` : ''}
@@ -347,9 +346,8 @@ const bioMd = () => `# Naman (n1m21n)
 
 ${BIO.join('\n\n')}
 
-## One person
-Naman, n1m21n and Naman Soni are the same person.
-${WORK.map(([k, u, d]) => `- ${k}: [${d}](${u.startsWith('/') ? SITE + u : u})`).join('\n')}
+## Timeline
+${timeline.map(p => `- ${timelineYear(p)} — ${p.url ? `[${p.label}](${p.url})` : p.label}${p.first_release ? ` (first release: ${p.first_release})` : ''}`).join('\n')}
 
 ## Releases
 ${albums.map(a => `- [${a.title}](${SITE}${albumUrl(a)}), ${a.released}`).join('\n')}
@@ -363,8 +361,9 @@ const ART = rd(path.join(PUB, 'data', 'art.json')).halls;
 function artPage() {
   const works = ART.flatMap(h => h.works);
   const name = w => w.caption?.split('\n')[0].trim() || `Artwork, ${w.date}`;
-  // a filled wall of pictures, no visible text: each one opens its gallery room; captions live in alt and the JSON-LD
-  const tile = w => `<a href="/?hall=${w.hall}" style="--r:${(w.w / w.h).toFixed(3)}"><img src="${w.img}" alt="${esc(`${w.caption ? w.caption.replace(/\s+/g, ' ') : `Artwork, ${w.date}`} (artwork by Naman, n1m21n, ${w.date})`)}" loading="lazy" width="${w.w}" height="${w.h}"></a>`;
+  // a filled wall of pictures, no visible text: each one opens its Instagram post (or gallery room fallback); captions live in alt and the JSON-LD
+  const thumb = src => src.startsWith('/media/art/') ? `/media/art-thumb/${src.slice('/media/art/'.length)}` : src;
+  const tile = (w, i) => `<a href="${esc(w.url || `/?hall=${w.hall}`)}"${w.url ? ' target="_blank" rel="noopener noreferrer"' : ''} style="--r:${(w.w / w.h).toFixed(3)}"><img src="${thumb(w.img)}" alt="${esc(`${w.caption ? w.caption.replace(/\s+/g, ' ') : `Artwork, ${w.date}`} (artwork by Naman, n1m21n, ${w.date})`)}" ${i < 8 ? 'fetchpriority="high"' : 'loading="lazy"'} decoding="async" width="${w.w}" height="${w.h}"></a>`;
   const body = `<section class="art">
 <h1 class="sr">Art by Naman (n1m21n)</h1>
 <div class="wall">${[...ART].reverse().flatMap(h => [...h.works].reverse()).map(tile).join('\n')}</div>

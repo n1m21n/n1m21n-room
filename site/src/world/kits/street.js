@@ -205,7 +205,7 @@ function tree(r, look, it = {}) {
     g.add(at(box(1.2, 0.05, 1.2, '#3A3646', { mat: 'steel', ink: 0.005 }), 0, 0.025, 0));
     for (let k = -0.45; k <= 0.46; k += 0.15) g.add(at(box(0.03, 0.012, 1.1, '#24212E', { mat: 'steel', ink: false }), k, 0.056, 0));
   }
-  if (pit === 'ring') { g.add(at(cyl(0.62, 0.66, 0.42, r.pick(['#A8543A', '#B5654A', '#C9C2B0']), { mat: 'clay', ink: 0.006 }, 16), 0, 0.21, 0)); g.add(at(cyl(0.54, 0.54, 0.02, '#5E4A3A', { mat: 'soil', ink: false }, 16), 0, 0.41, 0)); }
+  if (pit === 'ring') { g.add(at(cyl(0.62, 0.66, 0.42, r.pick(['#A8543A', '#B5654A', '#C9C2B0']), { mat: 'clay', ink: 0.006 }, 16), 0, 0.21, 0)); g.add(at(cyl(0.54, 0.54, 0.02, '#5E4A3A', { mat: 'soil', ink: false }, 16), 0, 0.418, 0)); }   // soil top 8 mm over the rim top (it was level with it: z-fight)
   if (pit === 'paved') g.add(at(cyl(0.3, 0.3, 0.012, '#4E4838', { mat: 'paving', ink: false }, 12), 0, 0.006, 0));
   const y0 = pit === 'ring' ? 0.42 : 0.06;
   if (state === 'stump') g.add(at(cyl(0.16, 0.2, 0.35, '#6E5640', { mat: 'bark', ink: 0.006 }, 10), 0, y0 + 0.17, 0));

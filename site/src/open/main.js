@@ -582,7 +582,7 @@ const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low:
     return { m, len: Math.max(sz.z, live.len || 0), wid: Math.max(sz.x, live.wid || 0), ride: live.ride, seat: live.seat, bars: live.bars, pegs: live.pegs, pedals: live.pedals, wheel, paint: plan.paint }; } }) : null;
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
-  const st = c.p.st; if (!st || st.road < 6) return null;
+  const st = c.p.st; if (!st || st.road < (BUG ? 4.4 : 6)) return null;   // planted-bug runs also get cars on the narrower streets: the town has no 6 m road now, and the car detectors need cars to prove themselves
   const r = rng(childSeed(c.p.seed, 'traffic')), cars = [], g = new THREE.Group();
   const n = r.int(2, 4);
   for (let k = 0; k < n; k++) {
@@ -3194,7 +3194,7 @@ const world = window.world = {
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, sim: TOWN, props: () => ({ boards: [...BOARDS.values()].map(b => b.m), papers: [...PAPERS.values()].map(b => b.m), benches: [...BENCHES.values()].map(b => b.g), dogs: [...DOGS.values()].map(d => d.g || d.m || d.mesh).filter(Boolean) }), dogs: () => [...DOGS.values()].map(q => ({ id: q.d.id, keeper: q.d.keeper ?? null, atHome: !!q.at?.atHome, x: q.x, z: q.z, y: q.y, there: q.at ? Math.hypot(q.at.x - q.x, q.at.z + DZ - q.z) < 0.3 : false, path: q.path?.length ?? 0, act: q.act, fled: !!q.fled, gift: !!q.gift, hunger: q.at?.hunger, tail: q.tail.rotation.x, wag: q.tail.rotation.z, lying: q.trunk.position.y < -0.1 })), nearDog: () => nearDog()?.d.id ?? null, petDog: () => { const q = nearDog(); return q ? (petDog(q), true) : false; }, feedDog: () => { const q = nearDog(); return q ? (feedDog(q), true) : false; }, satchel, marks: { struck: a => struck(TOWN, { day, ...a }), onStreet: () => onStreet(TOWN, day), draw: () => { marksSig = ''; drawMarks(); }, group: marksG }, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
-  get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
+  pending() { const p = pendingAround(H.pos.x, H.pos.z); return p.miss + p.full + (job ? 1 : 0); }, get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {
     const g = lookMesh(new THREE.BoxGeometry(w, h, d), '#C9B79C');

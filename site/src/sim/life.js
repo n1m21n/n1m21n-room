@@ -49,5 +49,16 @@ export function makeLife({ seed = LIFE_SEED, epochMs = LIFE_EPOCH_MS, checkpoint
     const acts = {}; for (const e of ev) if (e.kind === 'act') acts[e.act] = (acts[e.act] || 0) + 1;
     return { fromMin: Math.round(t0), toMin: Math.round(c.time.tMin), topActs: Object.entries(acts).sort((a, b) => b[1] - a[1]).slice(0, 5), notable: ev.filter(e => e.kind !== 'act' && e.kind !== 'outcome').slice(-8), emotion: c.emotion.current, days: c.days.slice(-3) };
   }
-  return { at, since, setEvents, get core() { return core; }, fresh };
+  // the same replay as at(), in small slices so a page that is already drawing doesn't freeze while he catches up
+  async function catchUp({ step = 6 * 60, budget = 12 } = {}) {
+    const target = storyMinutesAt(Date.now(), epochMs);
+    let t = Math.max(core.time.tMin, best(target)?.tMin || 0), from = performance.now();
+    while (t < target) {
+      t = Math.min(target, t + step);
+      at(epochMs + t * 60000);
+      if (performance.now() - from > budget) { await new Promise(r => setTimeout(r, 0)); from = performance.now(); }
+    }
+    return at();
+  }
+  return { at, since, setEvents, catchUp, get core() { return core; }, fresh };
 }

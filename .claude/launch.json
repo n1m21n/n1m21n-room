@@ -1,0 +1,68 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "room-static",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "5180",
+        "--directory",
+        "/Users/namansoni/music videos/n1m21n-room"
+      ],
+      "port": 5180
+    },
+    {
+      "name": "room-vite",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/namansoni/music videos/n1m21n-room/site",
+        "run",
+        "dev"
+      ],
+      "port": 5181
+    },
+    {
+      "name": "room-dist",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/namansoni/music videos/n1m21n-room/site",
+        "run",
+        "preview"
+      ],
+      "port": 5182
+    },
+    {
+      "name": "epm2-timing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8766",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/Users/namansoni/music videos/ek-pinjare-mai-2/timing"
+      ],
+      "port": 8766
+    },
+    {
+      "name": "integrate-vite",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "--prefix",
+        "/Users/namansoni/music videos/n1m21n-room-integrate/site",
+        "vite",
+        "/Users/namansoni/music videos/n1m21n-room-integrate/site",
+        "--port",
+        "5241",
+        "--host",
+        "127.0.0.1"
+      ],
+      "port": 5241
+    }
+  ]
+}

@@ -15,10 +15,10 @@ import { PAL, skyTex } from './textures.js';
 import { istNow } from './routine.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 
-export const CITY = { x: 18, z: 40, w: 36, d: 32 };
+import { CITY, CITY_ENTRY } from './city-at.js';
+export { CITY, CITY_ENTRY };
 const X0 = CITY.x - CITY.w / 2, X1 = CITY.x + CITY.w / 2;
 const Z0 = CITY.z - CITY.d / 2, Z1 = CITY.z + CITY.d / 2;
-export const CITY_ENTRY = { x: CITY.x, z: CITY.z + 8.5, heading: Math.PI };
 
 const LX = CITY.x;                 // lane centre line
 const WX = 14.6, EX = 21.4;        // facade lines, west and east (lane 6.8 m)
