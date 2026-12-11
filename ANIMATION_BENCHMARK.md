@@ -68,8 +68,20 @@ scale, T-pose -> rest, heading removed, FK grounding). `site/tools/video2bvh.py`
 the weak axis, so mocap is the library source).
 
 Library: 74 CMU clips (walks and mood walks, run/jog, turns, stairs, jumps, sit/stand/lie, bend/lift/pick up, wash, sweep, mop,
-drink, ladder, reach, stretch, gestures) from `cmu.manifest.json`, 7.5 MB lazy keyframes, 18 KB index. Each has source + licence.
-`tools/clip_check.mjs` is the per-clip gate: 74 clips, 1 hard failure (`climb_ladder`: 11.5 cm penetration; the feet climb rungs, so the FK floor fit is not meaningful and the
-clip needs its own ground handling), most of the rest carry slide/penetration warnings from the retarget not pinning feet.
-Still to do from the plan: tagged layers (breathing / mood), contact IK on clips (feet, props, seats; fixes the clip_check
-warnings), a state graph with automatic blends. Library growth: dressing, carrying, doors, more transitions and mood variants.
+drink, ladder, reach, stretch, gestures) from `cmu.manifest.json`, 8.3 MB lazy keyframes, 18 KB index. Each has source + licence.
+
+Importer steps and what each fixed (measured by `tools/clip_check.mjs --all` on the puppet):
+
+| step | what it fixed |
+|---|---|
+| retarget as world motion (`c_parent * R * c^-1`) | arms hung 84 deg out from the body in every clip (the old formula kept the file's T-pose angle); a walk's arm is now ~27 deg from vertical |
+| despike | one-frame ankle flips of up to 180 deg (and junk first/last frames); the largest leg jump per frame fell from 180 to 44 deg |
+| ground (`--ground track` for walks) | hips floating or sinking where the capture floor drifts; locomotion float warnings gone |
+| contact IK (`pinFeet`) | planted feet skated and soles sank: median skate 10 cm -> 4 cm, median penetration 1.8 -> 0.3 cm |
+
+Whole library: warnings 67 of 74 clips before, 18 after (56 clean). Left: `climb_ladder` (8.6 cm penetration: the feet climb rungs, so the
+floor fit does not suit it and it needs its own handling), a few gesture/wash/mop clips that pivot or shuffle their feet (skate 6-9 cm),
+seated clips flagged "float" (feet dangle by design), and "balance" on some mood walks (lean/hips outside the feet's support).
+Contact sheets: `clip_check --sheet` (the camera travels with him).
+Still to do from the plan: tagged layers (breathing / mood), props and seats through IK (hands to the bottle, hips to the stool), a state graph with
+automatic blends. Library growth: dressing, carrying, doors, more transitions and mood variants; repo size at a few hundred clips (~30 MB).

@@ -9,8 +9,8 @@
 //     facing +z / -z or +x all land in our body frame (+z forward, +y up, +x his left). No flags to get wrong.
 //  3. Map joints to our bones by name (CMU, Mixamo, Biped, Unreal-ish aliases; or a --map override).
 //  4. The mocap rest pose is rarely ours (T-pose vs arms hanging). For each bone, c = the swing that turns the
-//     mocap bone's rest direction (towards its child joint) into ours. The file's local rotation R becomes c * R * c^-1: the same motion
-//     expressed against our rest pose. End bones (hand, foot, head) reuse their parent's c.
+//     mocap bone's rest direction (towards its child joint) into ours. The file's local rotation R becomes c_parent * R * c^-1: the same
+//     world motion expressed against our rest pose (a file's arm hanging is our arm hanging, whatever the file's rest pose). End bones (hand, foot, head) reuse their parent's c.
 //  5. Store each bone's motion relative to its parent (so the parent's own turn never leaks into it), in the body frame, the form the puppet
 //     applies (rig.json holds our rest skeleton). Hip translation is scaled by leg length and heading of the first frame
 //     is removed, so every clip starts facing +z at the origin.
@@ -161,7 +161,9 @@ export function retarget(bvh, rig, opt = {}) {
     // each bone's motion RELATIVE TO ITS PARENT in the file (parent's own turn excluded), carried into our rest frame by c
     for (const b of names) {
       const Rrel = anc[b] ? W[map[anc[b]]].clone().invert().multiply(W[map[b]]) : W[map[b]].clone();
-      let lq = c[b].clone().multiply(qM.clone().multiply(Rrel).multiply(qMi)).multiply(c[b].clone().invert());
+      // our bone's world turn is  R_world * c^-1  (c^-1 swings OUR rest direction onto the file's, so a file's hanging arm lands on our hanging arm,
+      // not 80 degrees away from it); relative to the parent that is  c_parent * Rrel * c^-1
+      let lq = (anc[b] ? c[anc[b]].clone() : new Q()).multiply(qM.clone().multiply(Rrel).multiply(qMi)).multiply(c[b].clone().invert());
       if (b === 'hips') lq.premultiply(unyaw);
       const prev = local[b][f - 1]; if (prev && prev.dot(lq) < 0) lq.set(-lq.x, -lq.y, -lq.z, -lq.w);
       local[b].push(lq);

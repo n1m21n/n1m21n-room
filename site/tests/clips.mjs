@@ -24,7 +24,7 @@ run(async () => {
   const c = make();
   R.ok('clip validates', validateClip(c).length === 0, validateClip(c).join('; '));
   R.ok('60 fps file resampled to 30 fps', c.fps === 30 && c.frames === 16, `${c.fps} fps ${c.frames} frames`);
-  R.ok('only moving bones are stored', Object.keys(c.bones).sort().join() === 'forearmL,head,hips,upperarmL', Object.keys(c.bones).join());
+  R.ok('moving bones are stored', ['forearmL', 'head', 'hips', 'upperarmL'].every(b => c.bones[b]), Object.keys(c.bones).join());
   let flips = 0; for (const a of Object.values(c.bones)) for (let f = 1; f < c.frames; f++) { let d = 0; for (let k = 0; k < 4; k++) d += a[f * 4 + k] * a[(f - 1) * 4 + k]; if (d < 0) flips++; }
   R.ok('quaternions are continuous (no sign flips)', flips === 0, `${flips} flips`);
   R.ok('scale: file leg length -> ours (0.815 m)', Math.abs(c.meta.scale - 0.815 / 15) < 1e-3, c.meta.scale);
@@ -56,9 +56,10 @@ run(async () => {
     const headYaw = () => { const dq = B.head.getWorldQuaternion(new THREE.Quaternion()).multiply(q0.head.clone().invert()); const f = new THREE.Vector3(0, 0, 1).applyQuaternion(dq); return THREE.MathUtils.radToDeg(Math.atan2(f.x, f.z)); };
     K.applyClip(d.man, clip, T); root.updateMatrixWorld(true);
     out.armFwd = ang(dir('upperarmL', 'forearmL'), new THREE.Vector3(0, 0, 1));
-    out.bend = ang(dir('upperarmL', 'forearmL'), dir('forearmL', 'handL')) - restBend;
+    out.bend = ang(dir('upperarmL', 'forearmL'), dir('forearmL', 'handL'));          // the file's arm is straight, so its 90 deg bend is 90 deg in the world
     out.headYaw = headYaw();
     out.armFree = ang(dir('upperarmR', 'forearmR'), dir('upperarmR', 'forearmR'));   // placeholder
+    { const wc = await K.ensure('walk_calm_a'); rest(); K.applyClip(d.man, wc, 0); root.updateMatrixWorld(true); out.walkArm = ang(dir('upperarmL', 'forearmL'), new THREE.Vector3(0, -1, 0)); }
     rest(); out.armRest = ang(dir('upperarmL', 'forearmL'), new THREE.Vector3(0, -1, 0));
     // weight: halfway between rest and full
     rest(); K.applyClip(d.man, clip, T, { weight: 0.5 }); const half = ang(dir('upperarmL', 'forearmL'), up0);
@@ -81,7 +82,8 @@ run(async () => {
     rest(); return out;
   }, c);
   R.ok('arm raised: upper arm points forward (his +z)', m.armFwd < 6, `${m.armFwd.toFixed(1)}° off forward`);
-  R.ok('elbow bend carried over (+90° on the rest bend)', Math.abs(m.bend - 90) < 6, `${m.bend.toFixed(1)}°`);
+  R.ok('a real walk keeps the arms hanging (not out like the file\'s T-pose)', m.walkArm < 45, `${m.walkArm.toFixed(0)}° from straight down`);
+  R.ok('elbow bend carried over (90° in the world)', Math.abs(m.bend - 90) < 6, `${m.bend.toFixed(1)}°`);
   R.ok('head turn carried over, to his left (+40°)', Math.abs(m.headYaw - 40) < 4, `${m.headYaw.toFixed(1)}°`);
   R.ok('weight 0.5 lands between rest and full', m.half > 5 && m.half < m.full - 5, `rest 0 < ${m.half.toFixed(0)} < ${m.full.toFixed(0)}`);
   R.ok('bone mask: arm stays, head turns', m.maskArm < 0.5 && Math.abs(m.maskHead - 40) < 4, `arm ${m.maskArm.toFixed(2)}° head ${m.maskHead.toFixed(0)}°`);

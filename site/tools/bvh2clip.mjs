@@ -8,7 +8,8 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { parseBVH, retarget } from '../src/anim/bvh.js';
-import { validateClip, LICENSES, compact, groundClip } from '../src/anim/clips.js';
+import { validateClip, LICENSES, compact, groundClip, despike } from '../src/anim/clips.js';
+import { pinFeet } from '../src/anim/contact.js';
 
 const a = process.argv.slice(2), file = a.find(x => !x.startsWith('--') && /\.bvh$/i.test(x));
 const opt = k => { const i = a.indexOf('--' + k); return i < 0 ? undefined : (a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[i + 1]); };
@@ -36,7 +37,13 @@ const clip = retarget(bvh, rig, {
   source: { license: opt('license'), ...(opt('title') ? { title: opt('title') } : {}), ...(opt('url') ? { url: opt('url') } : {}), ...(opt('author') ? { author: opt('author') } : {}) },
 });
 const ground = opt('ground') !== 'none';
-const grounded = ground ? groundClip(clip, rig) : clip;
+const ds = despike(clip);
+if (ds.fixed) console.log(`  despike: ${ds.fixed} bone-frames repaired`);
+const g0 = ground ? groundClip(ds.clip, rig, { track: opt('ground') === 'track' }) : ds.clip;
+// contact IK: pin planted feet, lift sunk soles (--feet none to skip)
+const pf = opt('feet') !== 'none' ? pinFeet(g0, rig) : { clip: g0, report: null };
+const grounded = pf.clip;
+if (pf.report) console.log(`  feet: ${pf.report.pinned} contact frames pinned, ${pf.report.lifted} sunk frames lifted`);
 const bad = validateClip(grounded);
 if (bad.length) { console.error(`✗ ${name}:\n  - ${bad.join('\n  - ')}\n  licences: ${LICENSES.join(', ')}`); process.exit(1); }
 const unmapped = ['hips', 'spine', 'neck', 'head', 'upperarmL', 'upperarmR', 'forearmL', 'forearmR', 'thighL', 'thighR', 'shinL', 'shinR'].filter(b => !clip.meta.mapped[b]);

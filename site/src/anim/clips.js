@@ -59,6 +59,34 @@ export function validateClip(c) {
   return bad;
 }
 
+// repair capture glitches: a bone that jumps more than `jump` degrees for a few frames and then comes back (an ankle flipped by
+// a bad marker frame) is re-interpolated across the gap; junk at the very start (a calibration pose) is replaced by the first good frame
+export function despike(c, { jump = 45, back = 75, maxRun = 8 } = {}) {
+  const ang = (a, i, b, j) => { let d = 0; for (let k = 0; k < 4; k++) d += a[i * 4 + k] * b[j * 4 + k]; return 2 * Math.acos(Math.min(1, Math.abs(d))) * 180 / Math.PI; };
+  const bones = {}; let fixed = 0;
+  for (const [n, src] of Object.entries(c.bones)) {
+    const a = Array.from(src), N = a.length / 4;
+    for (let f = 1; f < N; f++) {
+      if (ang(a, f - 1, a, f) <= jump) continue;
+      let g = -1; for (let k = 1; k <= maxRun && f + k < N; k++) if (ang(a, f - 1, a, f + k) < back) { g = f + k; break; }
+      if (g > 0) {                                                  // a spike: f .. g-1 are wrong, between the good frames f-1 and g
+        const q0 = new Q(a[(f - 1) * 4], a[(f - 1) * 4 + 1], a[(f - 1) * 4 + 2], a[(f - 1) * 4 + 3]), q1 = new Q(a[g * 4], a[g * 4 + 1], a[g * 4 + 2], a[g * 4 + 3]), o = new Q();
+        if (q0.dot(q1) < 0) { q1.x *= -1; q1.y *= -1; q1.z *= -1; q1.w *= -1; }
+        for (let h = f; h < g; h++) { o.copy(q0).slerp(q1, (h - f + 1) / (g - f + 1)); a.splice(h * 4, 4, o.x, o.y, o.z, o.w); fixed++; }
+        f = g;
+      } else if (f >= N - maxRun) {                                  // junk at the very end: hold the last good frame
+        for (let h = f; h < N; h++) { a.splice(h * 4, 4, a[(f - 1) * 4], a[(f - 1) * 4 + 1], a[(f - 1) * 4 + 2], a[(f - 1) * 4 + 3]); fixed++; }
+        break;
+      } else if (f <= maxRun) {                                      // junk at the start: hold the first stable frame
+        for (let h = 0; h < f; h++) { a.splice(h * 4, 4, a[f * 4], a[f * 4 + 1], a[f * 4 + 2], a[f * 4 + 3]); fixed++; }
+      }
+    }
+    for (let f = 1; f < N; f++) { let d = 0; for (let k = 0; k < 4; k++) d += a[f * 4 + k] * a[(f - 1) * 4 + k]; if (d < 0) for (let k = 0; k < 4; k++) a[f * 4 + k] *= -1; }
+    bones[n] = a;
+  }
+  return { clip: { ...c, bones }, fixed };
+}
+
 // smaller on disk: numbers to 3 places, bones that never leave rest (within half a degree) dropped, root to a millimetre
 export function compact(c, tol = 0.5) {
   const out = { ...c, bones: {} }, cos = Math.cos(tol * Math.PI / 360), r = x => Math.round(x * 1e3) / 1e3;
@@ -88,10 +116,14 @@ export function ankleHeights(c, rig) {
   }
   return out;
 }
-export function groundClip(c, rig) {
+export function groundClip(c, rig, { track = false, win = 0.7 } = {}) {
   const ys = ankleHeights(c, rig), rest = rig.bones.footL.pos[1], sorted = [...ys].sort((a, b) => a - b), floor = sorted[Math.floor(sorted.length * 0.08)];
-  const root = Array.from(c.root || new Array(c.frames * 3).fill(0));
-  for (let f = 0; f < c.frames; f++) { root[f * 3 + 1] = +((c.root?.[f * 3 + 1] ?? 0) + (rest - floor)).toFixed(3); }
+  const root = Array.from(c.root || new Array(c.frames * 3).fill(0)), N = c.frames, r = Math.max(1, Math.round(win * c.fps));
+  // track: a walking take whose hip height drifts (uneven capture floor, heavy steps) is re-levelled per frame: the floor under
+  // frame f is the 5th percentile of the lower ankle within +-win seconds, as long as that stays within 15 cm of the global floor
+  const env = ys.map((_, f) => { if (!track) return floor; const w = ys.slice(Math.max(0, f - r), Math.min(N, f + r + 1)).sort((a, b) => a - b); return Math.min(floor + 0.15, Math.max(floor - 0.15, w[Math.floor(w.length * 0.05)])); });
+  const sm = track ? env.map((_, f) => { let s = 0, k = 0; for (let j = Math.max(0, f - r); j <= Math.min(N - 1, f + r); j++) { s += env[j]; k++; } return s / k; }) : env;
+  for (let f = 0; f < N; f++) { root[f * 3 + 1] = +((c.root?.[f * 3 + 1] ?? 0) + (rest - sm[f])).toFixed(3); }
   return { ...c, root };
 }
 

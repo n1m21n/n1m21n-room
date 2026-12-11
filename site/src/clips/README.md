@@ -74,12 +74,15 @@ use in research and commercial projects worldwide" (licence tag `CMU-free`). The
 
 * `cmu.manifest.json`: one entry per clip (take, frame range, tags, loop). `node tools/import_cmu.mjs [--only a,b] [--force] [--data <dir>]`
   runs `bvh2clip` for each and rebuilds the index. Re-running is idempotent.
-* `bvh2clip` grounds each clip by forward kinematics on our rig (the 8th percentile of the lower ankle becomes the floor),
-  drops a leading calibration frame, and stores a compact form (3-decimal quaternions, bones that never leave rest omitted).
+* `bvh2clip` pipeline: retarget (a file's world motion lands on our rest pose: its hanging arm is our hanging arm) -> `despike`
+  (capture glitches such as an ankle flipped for a few frames are re-interpolated) -> ground by forward kinematics on our rig (8th
+  percentile of the lower ankle is the floor; `--ground track` re-levels a walking take per frame; the importer uses it for
+  locomotion) -> contact IK `src/anim/contact.js` (`pinFeet`: finds floor contacts, pins each planted foot to one spot, lifts any
+  sole below the floor, and re-solves thigh/shin; `--feet none` skips it) -> compact (3-decimal quaternions, still bones omitted).
 * `node tools/clip_index.mjs` validates `data/` and rewrites `index.json` (exit 1 on a bad clip).
 * `node tools/clip_check.mjs --all [--sheet --out=DIR]` measures every clip on the puppet (floor penetration, planted-foot
   slide, floating, balance) and writes a fixed 12-frame contact sheet per clip. It exits 1 on a hard failure
-  (NaN or penetration over 8 cm). Slide and penetration warnings are what contact IK (next step) is for.
+  (NaN or penetration over 8 cm). Skate = how far a foot wanders inside one sustained floor contact (warn > 6 cm).
 
 Every clip keeps its `source` (title, url, licence). Clips from a research-only dataset (e.g. Bandai Namco) are fine for a personal
 project but must carry their own licence tag so they can be swapped out before any commercial release.
