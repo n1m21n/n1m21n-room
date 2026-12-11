@@ -248,6 +248,9 @@ export class Plan {
       if (this.openings.some(o => o.wall === c.w && hit(o.t0, o.t1) && o.y0 < y1 && o.y1 > y0)) continue;
       if (this.hang[c.w].some(h => hit(h.t0, h.t1) && h.y0 < y1 + 0.05 && h.y1 > y0 - 0.05)) continue;
       if (this.items.some(f => f.wall === c.w && !f.flat && hit(f.t - f.w / 2, f.t + f.w / 2) && f.h > y0 - 0.05)) continue;
+      // nor behind something standing out on the floor (a vehicle, a pump): there is no getting up to it to read
+      const front = wallToRoom(this.room, c.w, c.t, 0.55);
+      if (this.items.some(f => !f.wall && !f.flat && f.foot && f.h > 0.9 && front.x > f.foot[0] - 0.2 && front.x < f.foot[2] + 0.2 && front.z > f.foot[1] - 0.2 && front.z < f.foot[3] + 0.2)) continue;
       this.hang[c.w].push({ t0, t1, y0, y1 });
       const p = wallToRoom(this.room, c.w, c.t, it.d / 2);
       const got = { ...it, x: p.x, z: p.z, ry: p.ry, wall: c.w, t: c.t, hung: true };
