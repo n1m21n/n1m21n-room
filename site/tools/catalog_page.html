@@ -30,7 +30,7 @@ a{color:var(--acc)}#err{color:var(--bad);padding:10px 24px}
 <dialog id="dlg"><div id="dbody"></div><div style="text-align:right;margin-top:10px"><button class="chip" onclick="dlg.close()">close</button></div></dialog>
 <script>
 const ORDER=['pose','poses','act','acts','idle','locomotion','gesture','emote','reaction','transition'];
-const LABEL={poses:'base poses (POSES)',acts:'hand-written acts (ACTS, shown without props)',act:'clips · act',idle:'clips · idle',locomotion:'clips · locomotion',gesture:'clips · gesture',emote:'clips · emote',reaction:'clips · reaction',transition:'clips · transition',pose:'clips · pose'};
+const LABEL={poses:'base poses (POSES)',acts:'hand-written acts (ACTS, played at their real station; stand-in seat where none)',act:'clips · act',idle:'clips · idle',locomotion:'clips · locomotion',gesture:'clips · gesture',emote:'clips · emote',reaction:'clips · reaction',transition:'clips · transition',pose:'clips · pose'};
 const state={g:'all',q:'',warn:false,data:{}};let anim=[];const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function status(it){const c=it.chk;if(!c)return['#555','no check (hand-written / still)'];const w=c.warn||[];if(w.some(x=>/FAIL|NaN/.test(x)))return['var(--bad)',w.join(', ')];if(w.length)return['var(--warn)',w.join(', ')];return['var(--ok)','clip_check pass']}
