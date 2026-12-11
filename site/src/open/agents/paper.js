@@ -7,6 +7,8 @@
 //   edition(T, day)          -> [['en', text]] the day's front page
 //   programmeOn(T, day)      -> { feel, list: [{ id, file, title }] } the radio's pieces today, for how its listeners felt
 import { SELL } from './found.js';
+import { townRest } from './together.js';
+import { filmOn } from './fun.js';
 import { keepOf, keptOn, dogsAtWaste } from './upkeep.js';
 import { YEAR } from '../../world/events.js';
 import { fundedShare, asksOn, ASK_WORDS, reliefLine } from './council.js';
@@ -71,6 +73,8 @@ export function edition(T, day) {
   const rel = day % 7 === 3 && reliefLine(T); if (rel) out.push(['en', rel]);   // 35 politics r2: the general body's write-off
   if (moonDay(day) === FULL_MOON) out.push(['en', 'Full moon tonight']);
   if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`]);
+  // 35 A (entertainment -> media): the week's picture at each cinema (fun.js filmOn, the same title its counter sells)
+  { const on = [...new Set(townRest(T).venues.filter(v => v.f.name === 'cinema').map(v => filmOn(T, v.f, day)))]; if (on.length) out.push(['en', `At the pictures this week: ${on.join('; ')}`]); }
   // 35 media r2: the rate as the council funded each ward this year (council.js setFunded), the lowest named
   const fw = [...(W.funded || new Map())].sort((p, q) => p[1] - q[1] || p[0] - q[0]);
   if (fw.length) out.push(['en', `Ward rates came in ${Math.round(fw.reduce((t, [, f]) => t + f, 0) / fw.length * 100)}%; lowest ward ${fw[0][0]}, ${Math.round(fw[0][1] * 100)}%`]);
