@@ -6,10 +6,11 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 
 - `main` holds the combined work (website plus open world), merged 2026-12-11. New work: branch from `main`.
 - `world/p23-a` is the same line of work and the previous working branch.
-- Merge check, run 48821301228: cinema, couple, counters, debris, markets, profile and rooms-walk passed; `nature`
-  had not got a machine yet at merge time, so check it. Run 48829913587 (tour, profile, rooms-walk, nature) photographs the
-  buildings and measures speed after the latest fixes. See both with `gh run view <id>`; screenshots and numbers are
-  kept 14 days. Next step after it ends: look at the tour shots, compare draw calls with 1209, rescore buildings.
+- Merge check: all eight passed (`nature` in run 48829913587, the rest in 48821301228).
+- Latest speed (run 48829913587): walking 24.3 fps (27.2 ms busy), driving 27.1 fps (23.3 ms), standing 24.3 fps
+  (31.4 ms). Draw calls about 1180, from 1209: no clear gain yet.
+- The `tour` (photos of every building) never got a machine there. Runs 48831944295 and 48831751940 were queued
+  after the merge; when one finishes its tour, look at the shots and rescore buildings.
 - The review page (every building, front and rooms) belongs to the previous account. Build your own with
   `review_page.py` and publish it privately, then note the link here.
 
