@@ -337,6 +337,13 @@ run(async () => {
       if (process.argv.includes('--verbose')) console.log('blown', down.length, JSON.stringify(down.slice(0, 3)));
       R.expect(down.length > 0 && down.every(b => b.ang > 1), 'systems', 'the storm has blown the street\'s bins over', JSON.stringify(down.slice(0, 4)));
       if (down.length) { const b = down[0]; await shot('nature-storm-bin', await camAt(b.x, b.z, 0.6, 3.2, 1.8, 0.2)); }
+      // r2: the rain falls on screen, and a bin he stands up in the gale goes over again
+      const wet = await page.evaluate(() => { const W = window.world; W.step(300, 1 / 30, false); return { rain: +(W.wet.rain || 0).toFixed(2), falling: W.rainFx.mesh.visible, drops: W.rainFx.mesh.geometry.drawRange.count / 2 }; });
+      R.expect(wet.rain <= 0.03 || wet.falling, 'systems', 'when it rains, rain falls', JSON.stringify(wet));
+      await shot('nature-storm-street');
+      const again = await page.evaluate(() => { const W = window.world, K = W.knock, b = K.live.find(b => b.type === 'bin' && b.settled && !/^(down|mine):/.test(b.id)); if (!b) return null;
+        W.standBack(b); const up = !K.knocked.has(b.id); W.step(150, 1 / 30, false); return { up, over: K.knocked.has(b.id) }; });
+      R.expect(!again || (again.up && again.over), 'systems', 'a bin stood up in the gale blows over again', JSON.stringify(again));
     }
     for (const [tag, w] of [['green', st.best], ['bare', st.worst]]) {
       if (!w) continue;
@@ -344,6 +351,20 @@ run(async () => {
       if (!L) continue;
       await go(L.x, L.z + 12, Math.PI);
       await shot(`nature-ground-${tag}`, { eye: [L.x, (await floor(L.x, L.z + 14)) + 9, L.z + 14], aim: [L.x, await floor(L.x, L.z), L.z] });
+    }
+    // r2: birds on a green ground on a dry day: they come down to eat, and go up when he walks in among them
+    const dry = await page.evaluate(async () => { const W = window.world, { rainOn } = await import('/src/world/sky.js'), T = W.sim; for (let k = 0; k < 365; k++) if (!rainOn(T.seed, T.year, k)) { W.setDay(k); return k; } return null; });
+    const park = await page.evaluate(() => { const W = window.world, P = W.town.plan, f = P.facilities.find(f => f.name === 'ward park') || P.facilities.find(f => f.name === 'common'); return f && { x: f.x, z: f.z + W.town.dz }; });
+    if (dry != null && park) {
+      await go(park.x + 30, park.z);
+      const far = await page.evaluate(() => { const W = window.world; W.step(900, 1 / 30, false); const L = W.birds.list; return { n: L.length, grass: L.filter(b => b.state === 'grass').length, at: L.find(b => b.state === 'grass') || null }; });
+      R.expect(far.n > 0 && far.grass > 0, 'systems', 'birds by the park, some down eating', JSON.stringify(far));
+      if (far.at) {
+        await shot('nature-birds', { eye: [far.at.x + 2.5, far.at.y + 1.3, far.at.z + 2.5], aim: [far.at.x, far.at.y + 0.2, far.at.z] });
+        const near = await page.evaluate(at => { const W = window.world; W.teleport(at.x, at.z); W.step(8, 1 / 30, false); return W.birds.list.filter(b => b.state === 'fly').length; }, far.at);
+        R.expect(near > 0, 'systems', 'they go up when he walks in', `${near} in the air`);
+        await shot('nature-birds-up', { eye: [far.at.x + 6, far.at.y + 2.5, far.at.z + 6], aim: [far.at.x, far.at.y + 2, far.at.z] });
+      }
     }
   }
   fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));
