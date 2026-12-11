@@ -588,6 +588,7 @@ function oembedData(a, t) {
 
 // ---------- write
 function write(rel, s) { const f = path.join(PUB, rel); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, typeof s === 'string' ? s : JSON.stringify(s)); }
+fs.mkdirSync(OUT, { recursive: true });                       // not there in a fresh clone: it is all made here
 for (const d of fs.readdirSync(OUT, { withFileTypes: true })) if (d.isDirectory()) fs.rmSync(path.join(OUT, d.name), { recursive: true });
 const urls = ['/music/', '/music/catalogue/', '/bio/', '/art/'];
 write('bio/index.html', bioPage()); write('bio/index.md', bioMd());

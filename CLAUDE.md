@@ -3,6 +3,29 @@
 Two things live here: the website (naman.infinitedevices.org: the 3D room, music, art) and an open-world town game
 built on it. **Read [STATE.md](STATE.md) first**: goals, scores, what is open.
 
+## Start here on a fresh cloud machine
+
+Everything needed to continue is in this repository. Clone, then:
+
+```bash
+bash tools/cloud-setup.sh
+```
+
+(Node 22+. It runs `npm ci`, generates the music pages and runs one quick check. About a minute.)
+
+| You can, on a Linux cloud machine | You can't |
+|---|---|
+| edit all code; run every node check in `site/tests/*.mjs` | run the play tests locally (they need a GPU): push and let GitHub run them |
+| bundle the site: `cd site && node music/build.mjs && npx vite build` | `npm run build` to the end: its last checks need the download MP3s on the owner's Mac |
+| run play tests on GitHub and download their screenshots | deploy the website (needs the owner's Mac and OK) |
+| use the 3D and animation skills in `.claude/skills/` | see gallery pictures, full TV episodes or playlist audio (see "Not in the repository") |
+
+The game loads without the missing media: the gallery walls stay empty and those sounds and videos don't play.
+
+`.claude/skills/` holds model-3d, sim-3d, anim-3d, environment-design, camera-language, colour-and-light,
+character-design, character-animation, scene-animation and design-style. Where one names another skill that isn't
+there (such as film-studio), carry on without it.
+
 ## Layout
 
 - `site/`: the web app (three.js, Vite). `site/catalog/` is the source of the music pages.
@@ -40,13 +63,16 @@ built on it. **Read [STATE.md](STATE.md) first**: goals, scores, what is open.
 `.github/workflows/game-tests.yml` runs play gates on a GitHub Mac (it has a GPU).
 
 1. Edit `.github/game-run`: one gate name per line (a file `site/tests/play/<name>.mjs`), `#` for comments.
-2. Commit and push to a branch the workflow lists (`main` or `world/p23-a`).
+2. Commit and push to `main`, `world/p23-a` or any `claude/*` branch. The run starts when `game-run` changed.
 3. `gh run list --limit 5`, then `gh run view <id>`; stills: `gh run download <id> -n <gate> -D <empty folder>`.
 
 Usual gates: `profile` (frame rate, 5 min), `markets`, `nature`, `cinema`, `couple`, `debris`, `counters` (2-5 min),
 `rooms-walk` (20 min), `tour` (every building, front and rooms, 25-40 min).
 
-- A new push cancels a run still waiting in the queue, not one that has started.
+- A new push does not cancel earlier runs.
+- GitHub's Mac queue can be long. A job marked cancelled with no steps never got a machine:
+  `gh run rerun <id> --failed`.
+- Without `gh`, use the repository's Actions tab or the GitHub tools your session has.
 - Runner speed varies a lot: compare frame times only within one run; compare draw calls across runs.
 - Logs are readable only after a job ends.
 - The art pictures are not in the repo; the workflow swaps in an empty art list.
@@ -71,11 +97,12 @@ publish a new private one and note its link in STATE.md).
 |---|---|---|
 | `site/public/media/art/` (110 MB), `art-thumb/` | large | `tools/export_art.py` on the owner's Mac |
 | `site/public/media/tv/*.mp4` full episodes (76 MB) | large | owner's Mac (posters and previews are here) |
-| `site/public/media/playlist/` (100 MB) | large, other artists' music | `site/public/media/playlist` fetch script, owner only |
+| `site/public/media/playlist/*.m4a` (100 MB) | large, other artists' music | owner only; never commit it |
 | `assets/third_party/` (160 MB) | downloadable packs | see `assets/third_party/README.md` |
 | `handover/` | private notes | owner's Mac only |
 | `fwa-submission/` (90 MB), `game-reels/*.mp4` | large outputs | regenerate (`game-reels/tool/`) |
-| `build-cache/`, `.venv/`, `data/raw/` | generated or 9 GB of raw data | rebuild |
+| `build-cache/`, `.venv/`, `data/raw/` | generated or 9 GB of raw data | rebuild (download MP3s are in `build-cache/dl` on the Mac) |
+| `site/public/music/`, `bio/`, `art/index.html` | generated | `node site/music/build.mjs` |
 
 ## Website build and deploy
 

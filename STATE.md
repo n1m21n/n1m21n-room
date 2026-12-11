@@ -1,5 +1,17 @@
 # State, 2026-12-11
 
+Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
+
+## Branches and tests now
+
+- `main` holds the combined work (website plus open world), merged 2026-12-11. New work: branch from `main`.
+- `world/p23-a` is the same line of work and the previous working branch.
+- GitHub run 48821301228 was the merge check; run 48829913587 (tour, profile, rooms-walk, nature) photographs the
+  buildings and measures speed after the latest fixes. See both with `gh run view <id>`; screenshots and numbers are
+  kept 14 days. Next step after it ends: look at the tour shots, compare draw calls with 1209, rescore buildings.
+- The review page (every building, front and rooms) belongs to the previous account. Build your own with
+  `review_page.py` and publish it privately, then note the link here.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,
@@ -65,7 +77,7 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 - Card at 2.06; needs watching in play to lift it.
 
 **Room checks** (`tests/pack-p1..p8.mjs`, node only)
-- p3, p4, p6, p8 pass; p5 has 1 left (one hotel lobby seat out of reach), p7 3 (the vehicle is out where none fits,
+- p3, p4, p5, p6, p8 pass; p7 has 3 left (the vehicle is out where none fits,
   by design). p1 11 (mostly small cabins with one visitor chair, as designed), p2 24 (a few small labs, stacks and
   classrooms hold fewer benches than asked).
 
