@@ -1,0 +1,118 @@
+# LOOK BENCHMARK — lighting, sky, time of day, weather, final image
+
+Scoreboard for the "AAA+" render pass. Lane: **rendering, lighting, atmosphere only** (new files `site/src/atmosphere.js`,
+`site/src/post.js`, `site/src/shadowmap.js`, `site/tests/look.mjs`, plus narrow hooks in `look.js` / `main.js`). Not touched:
+building generation, system cards, animation, the sim.
+
+Every effect has a switch (see **Switches**) and `?fx=off` must reproduce today's picture exactly (criterion F1).
+
+## What "AAA+" means here
+
+The signed-off art direction is the riso room: flat 2-band toon fills, boiling ink hulls, misregistered plates, paper grain
+(`look.js`, BRIEF D5). Photoreal PBR would break that and undo a decision the owner already made. So the bar is the
+**stylised-AAA bar**: the way *Spider-Verse*, *Arcane*, *Hi-Fi Rush*, *Sable*, *Genshin Impact*, *Ghibli* backgrounds and
+*Alto's Odyssey* are lit. They are flat-shaded and still have a **physically motivated** sun and sky, coloured shadows,
+atmospheric depth, exposure that follows where you stand, bloom on lights, a graded final image and weather that changes the
+whole frame. Each criterion is measured against a real reference (photograph or game) for its *behaviour*, drawn in the room's
+language (hard terminator + banded shade, ink lines, paper).
+
+State on `main` at the start (2026-12-11), measured by reading `site/src`:
+
+| Area | Before |
+|---|---|
+| Light | one fixed key direction `uKeyDir`; one hard band; `uNight` multiplies fills toward indigo; lamp = one banded pool |
+| Sky | 4 painted canvas textures (dawn/day/dusk/night) swapped on the hour; sun/moon fixed in the texture |
+| Shadows | none (no shadow map, no contact shadows, no AO) |
+| Fog / depth | none |
+| Weather | sim has `clear/breezy/overcast/rain/storm` but nothing on screen shows it |
+| Tone map / grade | none: `outputColorSpace` only; paper composite writes straight to screen |
+| Bloom | none; emissive things are flat colour |
+| Exposure | none; room, nature and city share the same values |
+| Perf | 4 render passes (fill, depth-only, cut sprites, ink) + 1 composite, adaptive DPR |
+
+## Switches
+
+* `?fx=off` — everything below disabled: the pre-benchmark picture.
+* `?fx=-bloom,-ao,-shadow,-fog,-grade,-sky,-weather,-exposure` — subtract individual effects.
+* `?fx=+bloom` style adds are accepted after `off`: `?fx=off,+shadow` turns on only shadows.
+* `?tod=17.5` — pin the hour (IST decimal). `?weather=clear|breezy|overcast|rain|storm|fog` — pin the weather.
+* Runtime: `dev.atmo` (`state`, `setHour`, `setWeather`, `fx.set(name, bool)`), `dev.post`.
+
+## Criteria
+
+Status key: ✅ pass (test green) · 🟡 partial · ⬜ not started. Updated as work lands; the last column is the check that
+decides it (`node tests/look.mjs` = headless pixel/numeric checks; "unit" = pure-function checks in the same file; "still" =
+screenshot saved in `build-cache/review/look/` and inspected).
+
+### A. Light and time of day
+
+| ID | Criterion | Target / reference | Check | Status |
+|---|---|---|---|---|
+| A1 | Sun follows the real solar path for Delhi (28.6°N): elevation, azimuth, day length by date | Noon equinox elevation 61.4° ±1.5; sunrise/sunset within ±20 min of tables; summer solstice noon ≈ 85° | unit | ⬜ |
+| A2 | Sun colour follows colour temperature: ~2000 K at the horizon → ~5800 K at noon, golden hour warm, blue hour cool | Photography: golden hour 3500-4500 K, noon 5500 K, blue hour 9000-12000 K sky | unit (colour monotonic, R/B ratio) | ⬜ |
+| A3 | Continuous 24 h cycle: no popping at phase edges (dawn 5/7, dusk 17/19 steps in old code) | max frame-to-frame Δ of key colour, exposure, sky average under 1.5 % at 1 min steps | unit | ⬜ |
+| A4 | Sky is continuous gradient zenith→horizon (Rayleigh-like), sun and moon discs at their true position, glow around sun, twilight band, stars fade in below −6° | Reference: Sable / Alto's Odyssey sky ramps; twilight belt of Venus | still ×6 (05:30 07:00 12:00 17:45 18:30 22:00) + unit on texture | ⬜ |
+| A5 | Moon: phase from the date, lights the room cool at night (not just "darker") | moonlight 4100 K-ish blue-white, 3 % of sun | unit | ⬜ |
+| A6 | Shadow colour is physical: tinted by the sky (blue by day, orange-warm key + cool shadow at sunset, deep indigo at night); hue gap lit↔shadow and value ratio in range | Hue gap 15-70°, shadow/lit luminance 0.35-0.75 by day | unit + still | ⬜ |
+| A7 | Interior light: window sun patch / sky fill reads on the floor by day, lamp warm pool by night (existing lamp), both with correct colour temperature | still day/night | still | ⬜ |
+
+### B. Shadows and occlusion
+
+| ID | Criterion | Target / reference | Check | Status |
+|---|---|---|---|---|
+| B1 | Real sun shadow map covering the player's surroundings, toon-banded (hard terminator + anti-aliased soft edge), receivers and casters cover room, props, man | – | look.mjs: shadow of a test box lands where the sun ray says (±2 px) | ⬜ |
+| B2 | No shadow acne on lit flat floor | stddev of the lit-floor shadow term < 0.01 over 40 k px | look.mjs debug view | ⬜ |
+| B3 | No peter-panning: shadow touches the caster's foot | gap at contact ≤ 2 px at 1280×800 | look.mjs | ⬜ |
+| B4 | Shadows stable under camera move and character animation (texel-snapped, no shimmer) | shadow-term change < 0.5 % of px for a 0.1 px camera nudge | look.mjs | ⬜ |
+| B5 | Penumbra widens with sun low / overcast softens to nothing | blur radius monotonic in overcast factor | unit | ⬜ |
+| B6 | Ambient occlusion in creases (floor/wall, under furniture): screen-space, tinted by shade colour not black | contact crease darker than open floor by ≥ 8 % and halo-free (no bright outlines at depth edges) | look.mjs | ⬜ |
+
+### C. Atmosphere, weather, exposure
+
+| ID | Criterion | Target / reference | Check | Status |
+|---|---|---|---|---|
+| C1 | Height-attenuated exponential fog + aerial perspective: colour = sky horizon colour, far ink lines lighten | Reference: Zelda BotW / Journey depth haze; luminance of the same red patch at 3 m vs 40 m differs by ≥ 12 % toward the fog colour | look.mjs | ⬜ |
+| C2 | Weather drives the whole frame: clear, breezy, overcast, rain, storm (+ fog). Overcast flattens light (no hard shadow, cool, desaturated); rain adds streaks, wet darkening, window rain; storm adds lightning flashes | Reference: Red Dead 2 overcast; Ghibli rain | still ×5 + unit | ⬜ |
+| C3 | Weather comes from the sim (`weather.at(t).kind`) so what he feels and what the visitor sees agree; URL pin for review | – | unit wiring + still | ⬜ |
+| C4 | Interior vs exterior exposure: eye adapts (smooth 1-2 s) when moving between the room and the lane/nature; inside by day is darker than outside, outside at night darker than inside with the lamp | exposure(out,day) < exposure(in,day); ease time constant 0.4-1.5 s | look.mjs | ⬜ |
+| C5 | Rain only on the outside (city, nature), muffled inside; wetness tint on the ground in the lane | outdoor factor eased | still | ⬜ |
+
+### D. Final image
+
+| ID | Criterion | Target / reference | Check | Status |
+|---|---|---|---|---|
+| D1 | Filmic tone curve (soft shoulder, no clipped highlights) blended so the signed-off palette stays recognisable | Palette drift (mean ΔE of 8 key swatches vs `?fx=off`) ≤ 6 at noon, ≤ 10 at golden hour | look.mjs | ⬜ |
+| D2 | Colour grade per time of day (split-toning: warm highlights / cool shadows at dusk, teal-blue night, desaturated overcast) | grade lookup monotonic, bounded | unit + still | ⬜ |
+| D3 | Bloom on emissive/bright things (lamp shade, LEDs, TV, string lights, sun disc, windows at night), threshold knee, half-res chain, no bloom on paper white by day | bright patch spill radius 4-24 px; flat wall area unaffected (Δ < 1 %) | look.mjs | ⬜ |
+| D4 | Vignette + subtle lens falloff, never visible on the HUD | corner/centre luminance 0.8-0.95 | look.mjs | ⬜ |
+| D5 | Grain/paper pass stays last, riso misregistration preserved | `?fx=off` equals baseline | F1 | ⬜ |
+
+### E. Performance
+
+| ID | Criterion | Target | Check | Status |
+|---|---|---|---|---|
+| E1 | Added GPU cost budget on a mid laptop (Iris Xe / M1 class) at 1080p, DPR 1: total frame ≤ 16.6 ms, new passes ≤ 4 ms | cost model: ≤ 5 extra full-res-equivalent passes; shadow map ≤ 2048², bloom half-res chain; relative software-GL frame time ≤ 1.6× baseline | look.mjs reports ms in SwiftShader (relative) + `renderer.info` | ⬜ |
+| E2 | Auto-degrade: if adaptive DPR is at its floor and frames are still slow, drop AO then bloom then shadow resolution, restore when calm | – | look.mjs forced-slow | ⬜ |
+| E3 | No per-frame allocations in the new code, no new GL resources after boot | – | code review + `renderer.info.memory` stable over 300 frames | ⬜ |
+
+### F. Safety
+
+| ID | Criterion | Check | Status |
+|---|---|---|---|
+| F1 | `?fx=off` is pixel-identical to the pre-change render (same still, same seed) | look.mjs diff = 0 | ⬜ |
+| F2 | Each switch really disables only its own effect | look.mjs toggles | ⬜ |
+| F3 | Zero new console errors, on desktop and the touch profile; shader compile logs clean | look.mjs | ⬜ |
+| F4 | Existing test suites still pass | `npm test` | ⬜ |
+
+## Method
+
+* **Hours of the day** (A): unit tests on `atmosphere.js` (pure, no GL) + six stills in the room, six in the lane.
+* **Pixel tests** (B, C, D): `site/tests/look.mjs` boots the game headless (SwiftShader), pins hour/weather, renders and reads
+  pixels back. Same harness as the other suites; run with `CHROME=<chromium> node tests/look.mjs --url=<dev server>`.
+* **Reference**: the behaviours above are modelled on photographs (golden/blue hour colour temperatures, overcast softbox light)
+  and the games named; the numeric targets are what those references measure, scaled to the room's flat style.
+
+## Log
+
+* 2026-12-11 — scoreboard written from a read of `look.js`, `main.js`, `room.js`, `city.js`, `nature.js`, `textures.js`,
+  `camera-director.js`; baseline stills captured.

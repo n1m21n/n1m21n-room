@@ -42,6 +42,8 @@ import { makeErrands } from './errands/playback.js';
 import { makeFeed } from './errands/feed.js';
 import { makeBeats, moodClass, withBreaks, TABLE as BEAT_TABLE } from './beats.js';
 import { PAL, skyTex } from './textures.js';
+import { makeAtmosphere } from './atmosphere.js';
+import { makeLook } from './post.js';
 
 const sfx = makeSfx();
 const boot = window.boot || { step() {}, ready() {} };            // loading screen (index.html)
@@ -54,7 +56,9 @@ let DPR_MIN = Math.min(DPR_MAX, TOUCH ? 1.5 : 1);
 let dpr = DPR_MAX;
 renderer.setPixelRatio(dpr);
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-const comp = makeCompositor(renderer, { samples: TOUCH ? 2 : 4 });
+const atmo = makeAtmosphere({ shared });                          // sun, sky, weather (atmosphere.js); ?fx=off turns the whole look pass off
+const look = makeLook({ renderer, shared, atmo, touch: TOUCH });  // shadows, fog, AO, bloom, grade (post.js)
+const comp = makeCompositor(renderer, { samples: TOUCH ? 2 : 4, fx: look.hooks });
 const scene = new THREE.Scene();
 scene.background = new THREE.Color('#0A0618');
 const camera = new THREE.PerspectiveCamera(50, 1, 0.05, 120);
@@ -652,7 +656,7 @@ const sim = {
     },
   },
 };
-window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, posed, secondary, city, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
+window.dev = { atmo, look, get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, posed, secondary, city, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
 let near = null;
 function pickStation() {
   const p = player.pos, h = player.st.heading;
@@ -780,6 +784,11 @@ function hudClock() {
 const skyPhase = h => h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night';
 const skies = {}; let lastSky = '';
 function hudSky() {
+  if (atmo.fx.sky) {                                              // the window and the kitchen window show the live sky (atmosphere.js / post.js)
+    const t = look.sky.texture;
+    for (const m of [annex.sky, win.userData.sky]) if (m.material.uniforms.uMap.value !== t) m.material.uniforms.uMap.value = t;
+    lastSky = ''; return;
+  }
   const ph = skyPhase(istNow().h); if (ph === lastSky) return; lastSky = ph;
   annex.sky.material.uniforms.uMap.value = win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph);
 }
@@ -913,5 +922,6 @@ renderer.setAnimationLoop(() => {
   if (w !== lastWhere) { lastWhere = w; hudPlace(w); }
   hudClock(); hudSky();
   sfx.tick(dt, { piece, player, emotion: posture.state, musicPlaying: !audio.paused, hard: w !== 'the room', night: night(), pressed: telly.TV.pressed, tvOn: telly.on, portal: portals.busy, doors: doors.all, nature: { scene: nature.scene, level: nature.inside(player.pos) ? 1 : 0 } });
+  { const pp = player.pos; atmo.setOutdoor(city.inside(pp) || nature.inside(pp)); atmo.update(dt); look.update(dt, raw, pp); }
   comp.render(scene, camera);
 });

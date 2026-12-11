@@ -15,6 +15,13 @@ export const shared = {
   uWarm: { value: new THREE.Color('#FFD27A') },
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
   uBlink: { value: 0 }, uLid: { value: null },            // defaults: a face (man.js, crowd.js) brings its own pair
+  // atmosphere.js (LOOK_BENCHMARK.md): the defaults below reproduce the pre-atmosphere picture exactly
+  uKeyCol: { value: new THREE.Color(1, 1, 1) },          // colour + amount of the key light (sun / moon) on the lit band
+  uAmbCol: { value: new THREE.Color(0.92, 0.9, 1.08) },  // tint of the shade band (the sky's fill)
+  uShadeK: { value: 1 },                                 // how far the shade band departs from the lit band (overcast flattens it)
+  uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, 1, 0) },
+  uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 0.0005 },
+  uShadowBias: { value: 0.0008 }, uShadowNB: { value: 0.02 }, uShadowSoft: { value: 0.5 }, uShadowAmt: { value: 1 }, uShadowDbg: { value: 0 },
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -115,10 +122,37 @@ export const toonFrag = /* glsl */`
   uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
   uniform vec3 uKeyDir; uniform vec3 uLampPos; uniform float uLamp; uniform vec3 uShadeCol; uniform vec3 uWarm; uniform float uNight;
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
+  uniform vec3 uKeyCol; uniform vec3 uAmbCol; uniform float uShadeK;
+  uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform float uShadowTexel; uniform float uShadowBias;
+  uniform float uShadowNB; uniform float uShadowSoft; uniform float uShadowAmt; uniform float uShadowDbg;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
   ${cutGLSL}
+  // the sun's shadow map (shadowmap.js): normal-offset + slope-scaled bias against acne, 12-tap Vogel disc, then banded like the terminator
+  float sunVis(vec3 wp, vec3 n, float ndl){
+    if (uShadowOn < 0.5) return 1.0;
+    float sl = clamp(sqrt(max(1.0 - ndl * ndl, 0.0)) / max(ndl, 0.2), 0.0, 3.0);
+    vec4 sc = uShadowMat * vec4(wp + n * uShadowNB * (0.6 + 0.5 * sl), 1.0);
+    vec3 q = sc.xyz / sc.w * 0.5 + 0.5;
+    if (q.x < 0.0 || q.x > 1.0 || q.y < 0.0 || q.y > 1.0 || q.z > 1.0) return 1.0;
+    float z = q.z - uShadowBias;
+    vec3 gx = dFdx(q), gy = dFdy(q);                                 // receiver-plane depth: each tap's depth is corrected for the slope under it
+    float det = gx.x * gy.y - gx.y * gy.x;
+    vec2 gz = abs(det) > 1e-12 ? vec2(gy.y * gx.z - gx.y * gy.z, gx.x * gy.z - gy.x * gx.z) / det : vec2(0.0);
+    gz = clamp(gz, vec2(-0.5), vec2(0.5));
+    float r = uShadowTexel * (1.2 + uShadowSoft * 3.0);
+    float rot = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
+    float s = 0.0;
+    for (int i = 0; i < 12; i++) {
+      float a = float(i) * 2.39996 + rot, rr = sqrt((float(i) + 0.5) / 12.0);
+      vec2 o = vec2(cos(a), sin(a)) * rr * r;
+      s += step(z + dot(o, gz), texture2D(uShadowMap, q.xy + o).r);
+    }
+    s /= 12.0;
+    float edge = 0.18 + 0.3 * uShadowSoft * 0.5;
+    return mix(1.0, smoothstep(0.5 - edge, 0.5 + edge, s), uShadowAmt);
+  }
   void main(){
     if (cut()) discard;
     vec3 base = uColor;
@@ -131,8 +165,12 @@ export const toonFrag = /* glsl */`
     vec3 n = normalize(vN);
     float key = dot(n, uKeyDir);
     float lit = smoothstep(0.02, 0.08, key);                       // one hard terminator: light plane / shadow plane
-    vec3 shade = mix(base, uShadeCol, uShadeAmt) * vec3(0.92, 0.9, 1.08);   // hue-shifted toward indigo
-    vec3 c = mix(shade, base, lit);
+    float vis = lit > 0.0 ? sunVis(vW, n, key) : 1.0;
+    if (uShadowDbg > 1.5) { gl_FragColor = vec4(vec3(vis), 1.0); return; }          // debug 2: the cast shadow alone (tests/look.mjs)
+    if (uShadowDbg > 0.5) { gl_FragColor = vec4(vec3(lit * vis), 1.0); return; }
+    lit *= vis;
+    vec3 shade = mix(base, uShadeCol, uShadeAmt * uShadeK) * uAmbCol;   // hue-shifted toward indigo (the sky's fill)
+    vec3 c = mix(shade, base * uKeyCol, lit);
     vec3 L = uLampPos - vW; float d = length(L);
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
@@ -234,10 +272,13 @@ const compFrag = /* glsl */`
     gl_FragColor = vec4(c, 1.0);
   }`;
 
-export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 samples (the ink hulls still read clean)
+// fx (post.js, optional): { depth: true -> the fill plate keeps a depth texture, before(scene, camera) -> runs ahead of the plates
+// (the sun's shadow map), present(ctx) -> returns true if it composited the plates itself (fog, AO, sky, bloom, grade) }
+export function makeCompositor(renderer, { samples = 4, fx = null } = {}) {   // phones: 2 samples (the ink hulls still read clean)
   const size = new THREE.Vector2();
   const mk = () => new THREE.WebGLRenderTarget(1, 1, { samples, type: THREE.HalfFloatType });
   const rtF = mk(), rtK = mk();
+  if (fx?.depth) { rtF.depthTexture = new THREE.DepthTexture(1, 1); rtF.depthTexture.type = THREE.UnsignedIntType; }
   const quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const mat = new THREE.ShaderMaterial({
     uniforms: {
@@ -256,8 +297,9 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
   let inked = null, age = 0; const skipped = [];
 
   return {
-    mat,
+    mat, rtF, rtK, quadScene, quadCam,
     render(scene, camera) {
+      fx?.before?.(scene, camera);
       renderer.getDrawingBufferSize(size);
       if (rtF.width !== size.x || rtF.height !== size.y) { rtF.setSize(size.x, size.y); rtK.setSize(size.x, size.y); }
       mat.uniforms.uRes.value.copy(size);
@@ -284,6 +326,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       scene.background = bg; renderer.autoClear = ac;
       camera.layers.set(0);
       renderer.setRenderTarget(null);
+      if (fx?.present?.({ rtF, rtK, mat, quadScene, quadCam, camera, size, scene })) return;
       renderer.render(quadScene, quadCam);
     },
   };
