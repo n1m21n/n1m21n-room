@@ -70,7 +70,7 @@ export function councilKeep(T) {
 }
 export function wardRates(T) {
   const W = T._plan; if (!W) return new Map();
-  const sig = `${W.plan.lots.reduce((s, L) => s + (L.founded ? 1 : 0), 0)}:${W.plan.booths?.length || 0}:${W.relief && W.relief.year < T.year ? Math.round(W.relief.sum) : 0}`;   // r2: and last year's write-off
+  const sig = `${W.plan.founded?.length || 0}:${W.plan.booths?.length || 0}:${W.relief && W.relief.year < T.year ? Math.round(W.relief.sum) : 0}`;   // r2: and last year's write-off
   if (W.rates?.year === T.year && W.rates.sig === sig) return W.rates.m;
   const pop = wardPop(T), m = new Map();
   const add = (ward, use) => { const r = m.get(ward) || { places: 0, keep: 0, pop: pop.get(ward) || 0, perHead: 0 }; r.places++; r.keep += keepOf(use); m.set(ward, r); };
