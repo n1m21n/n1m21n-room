@@ -180,6 +180,8 @@ export const ROOMS = {
   hall: {
     size: { W: [1.5, 2.2], D: [2.6, 4.2] }, floors: ['terrazzo', 'planks', 'tiles', 'checker'], walls: ['plaster', 'stripe', 'pattern'], windows: [0, 1],
     plan(p, r) {
+      // a corridor keeps everything that stands on the floor to one long side: two things face to face closed it
+      if (p.room.body) { const any = p.placeOnWall.bind(p), side = r.child('side').pick(longWalls(p)); p.placeOnWall = (rr, it, walls, o) => any(rr, it, [side], o); }
       p.placeOnWall(r, req('dresser', r.child('cons'), { d: 0.35, bd: 0.35 }), r.shuffle(WALLS));
       if (r.chance(0.4)) p.placeOnWall(r, req('bookshelf', r.child('bk'), { d: 0.28, bd: 0.28 }), r.shuffle(WALLS));
       fixtures(p, r);

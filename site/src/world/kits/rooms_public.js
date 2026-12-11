@@ -70,7 +70,9 @@ export function publicRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the counter runs across the room, wall to wall, facing the door; one end is the staff's gap
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
-        const staff = q(r.range(1.9, 2.3)), gap = q(r.range(1.15, 1.35)), Lc = q(L - gap);   // 35: a 0.95 m gap left him 0.4 m past the wall's skirting and the flap
+        // a door in the back wall swings into the clerks' side: a body has to fit between the open leaf and the stools
+        const slim = r.range(1.9, 2.3), roomy = p.room.openings.some(o => o.kind === 'door' && o.wall === back) ? Math.max(slim, Math.min(slim + 0.5, ext - 3.6)) : slim;
+        const staff = q(roomy), gap = q(r.range(1.15, 1.35)), Lc = q(L - gap);   // 35: a 0.95 m gap left him 0.4 m past the wall's skirting and the flap
         if (ext - staff - 0.6 < 3.0 || Lc < 3.0) return false;
         const atStart = r.chance(0.5), t = atStart ? gap + Lc / 2 : Lc / 2, pt = wallToRoom(p.room, back, t, staff + 0.3);
         const ci = req('counter_grille', r.child('counter'), { w: Lc, bw: Lc });

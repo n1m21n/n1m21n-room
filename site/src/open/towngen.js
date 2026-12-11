@@ -383,6 +383,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       return axes.every(n => Math.abs((A.x - B.x) * n[0] + (A.z - B.z) * n[1]) < reach(A, n) + reach(B, n) - LOT_GRAZE); });
   }
   // does pad part q (world centre wx, wz; its piece's frame) cross the footprint? samples along its long side
+  // 35: would a plant here (its crown reaches CROWN_ROOM) come through a walk-in public building's walls or rooms?
+  const CROWN_ROOM = 2.2;
+  const inBuilding = (x, z) => WHOLES.some(f => { const F = kitAFoot(f); if (!F) return false;
+    const cr = Math.cos(F.ry), sr = Math.sin(F.ry), dx = x - F.x, dz2 = z - F.z;
+    return Math.abs(dx * cr - dz2 * sr) < F.hw - YARD_X + CROWN_ROOM && Math.abs(dx * sr + dz2 * cr) < F.hd - YARD_Z + CROWN_ROOM; });
+  const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a planted trunk takes, for the same test
   function pierces(F, piece, q, wx, wz) {
     const ca = Math.cos(piece.a), sa = Math.sin(piece.a), long = q.w >= q.d, L = long ? q.w : q.d, n = Math.max(1, Math.ceil(L / 0.5));
     const du = long ? [ca, sa] : [-sa, ca], cr = Math.cos(F.ry), sr = Math.sin(F.ry);
@@ -736,7 +742,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
         solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'canopy' }); }
-      for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
+      for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (foot && pierces(foot, piece, TRUNK, wx, wz)) continue;   // 35: no tree growing up through the walk-in building
+        if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
     }
     if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid
       const tb = []; g.userData.plants = chunkPlants(padPlants, it => (it.seed % 628) / 100, { boxes: lod === 'full' ? tb : null });
@@ -748,7 +755,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     if (lod === 'full') {
       const greens = new THREE.Group(), pr = rng(childSeed(world, 'green' + key(p.i, p.j)));
       const clear = (x, z, m = 1.5) => [...e.roads].every(k => lineD(x, z, roads[k].pts) > roads[k].w / 2 + WALK + m) && [...e.water].every(k => lineD(x, z, water[k].pts) > water[k].w / 2 + BANK + 1);
-      const grow = (id, x, z, sc = 1) => { if (!clear(x, z)) return; const seed = pr.int(1, 1e6), o = plant(id, seed, plantHeight(id, seed) * sc), m = o.g || o; m.position.set(x - ox, 0, z - oz); m.rotation.y = pr.range(0, 6.28); greens.add(m); };
+      const grow = (id, x, z, sc = 1) => { if (!clear(x, z) || inBuilding(x, z)) return; const seed = pr.int(1, 1e6), o = plant(id, seed, plantHeight(id, seed) * sc), m = o.g || o; m.position.set(x - ox, 0, z - oz); m.rotation.y = pr.range(0, 6.28); greens.add(m); };
       if (openLand(e)) {
         for (let gk = pr.int(3, 5); gk > 0; gk--) {
           const gx = ox + pr.range(-PX / 2 + 6, PX / 2 - 6), gz = oz + pr.range(-PZ / 2 + 5, PZ / 2 - 5);
