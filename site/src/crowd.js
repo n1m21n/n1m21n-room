@@ -125,9 +125,13 @@ export function genPerson(seed, o = {}) {
 export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 30% slower, about half the swing, bent over
 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
+// the open world paints shirts at half size, as it does faces (setFacePx): people are small there
+let TEE_PX = 256;
+export const setTeePx = n => { TEE_PX = n; };
 function teeTex(C, seed, p = C.pattern) {
-  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? 128 : 256;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
+  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? Math.min(128, TEE_PX) : TEE_PX;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
   const g = cv.getContext('2d', { willReadFrequently: true }), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];   // D0: read back below; a CPU canvas keeps that off the GPU
+  if (p !== 'tiedye') g.scale(cv.width / 256, cv.height / 256);   // the prints are drawn on a 256 square; tie-dye goes pixel by pixel
   g.fillStyle = a; g.fillRect(0, 0, 256, 256);
   g.fillStyle = b;
   if (p === 'tiedye') {                            // a spiral of soft bands from a crumpled centre
