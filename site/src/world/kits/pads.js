@@ -171,6 +171,7 @@ const G = {
 // --------------------------------------------------------------------------------------------- the pad
 const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[3];
 // f: { name, group, w, d }; core: [u0, v0, u1, v1] the main building (left as it is); front: +1 / -1 (gate side), 0 both
+const CROWN = 3;   // half a yard tree's crown, metres
 // the gate stands in front of the main building's street door (gate: [u, v], when the caller knows it and it is on this
 // run's side), else in line with the main building: the middle of the core's span along the run; kept a half gate from
 // the run's ends. No core, or a core across this run, the run's middle
@@ -231,6 +232,8 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
     if (Math.min(rw, rd) < 7 && ['shed', 'buses', 'field', 'containers', 'tanks', 'block'].includes(kind)) kind = rw * rd > 40 ? 'trees' : 'cars';
     o.cells.push({ R, kind }); G[kind](o, r, (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rw, rd);
   }
+  // the way from the street to the front is kept open: no tree whose crown would stand between the road and the name board
+  if (core && front) o.plants = o.plants.filter(p => !(p.u > core[0] - CROWN && p.u < core[2] + CROWN && (front > 0 ? p.v > core[3] : p.v < core[1])));
   return o;
 }
 // a part's footprint [u0, v0, u1, v1] in the pad's frame (the checks, and what counts as covered ground)
