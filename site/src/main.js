@@ -783,7 +783,17 @@ function hudClock() {
 // the window follows India time: dawn 5-7, day 7-17, dusk 17-19, night after
 const skyPhase = h => h >= 5 && h < 7 ? 'dawn' : h >= 7 && h < 17 ? 'day' : h >= 17 && h < 19 ? 'dusk' : 'night';
 const skies = {}; let lastSky = '';
+// the city's painted dome gives way to the live sky (post.js draws it behind everything); its lamps and night tint follow the hour
+const cityDome = (() => { let d = null; city.group.traverse(o => { if (o.isMesh && o.geometry?.type === 'SphereGeometry' && o.geometry.parameters.radius === 52) d = o; }); return d; })();
+let cityPh = '';
+function cityLook() {
+  if (cityDome) cityDome.visible = !atmo.fx.sky;
+  const S = atmo.state; if (!S) return;
+  const ph = !atmo.fx.sun ? '' : S.elDeg > 8 ? 'day' : S.elDeg > -3 ? (S.hour < 12 ? 'dawn' : 'dusk') : 'night';
+  if (ph !== cityPh) { cityPh = ph; city.setPhase(ph || null); }
+}
 function hudSky() {
+  cityLook();
   if (atmo.fx.sky) {                                              // the window and the kitchen window show the live sky (atmosphere.js / post.js)
     const t = look.sky.texture;
     for (const m of [annex.sky, win.userData.sky]) if (m.material.uniforms.uMap.value !== t) m.material.uniforms.uMap.value = t;
@@ -873,7 +883,7 @@ boot.ready(() => {
   }
 });
 const clock = new THREE.Clock();
-let tick = -1, lastWhere = '', boilNow = false;
+let tick = -1, lastWhere = '', boilNow = false, wxPoll = 0;
 renderer.setAnimationLoop(() => {
   const raw = clock.getDelta(), dt = Math.min(raw, 0.05), t = clock.elapsedTime;
   adapt(raw);
@@ -922,6 +932,8 @@ renderer.setAnimationLoop(() => {
   if (w !== lastWhere) { lastWhere = w; hudPlace(w); }
   hudClock(); hudSky();
   sfx.tick(dt, { piece, player, emotion: posture.state, musicPlaying: !audio.paused, hard: w !== 'the room', night: night(), pressed: telly.TV.pressed, tvOn: telly.on, portal: portals.busy, doors: doors.all, nature: { scene: nature.scene, level: nature.inside(player.pos) ? 1 : 0 } });
-  { const pp = player.pos; atmo.setOutdoor(city.inside(pp) || nature.inside(pp)); atmo.update(dt); look.update(dt, raw, pp); }
+  { const pp = player.pos; atmo.setOutdoor(city.inside(pp) || nature.inside(pp));
+    if ((wxPoll -= dt) <= 0) { wxPoll = 5; try { const c = activeCore(), w = c?.weather?.at(c.time.tMin); if (w?.kind) atmo.followWeather(w.kind); } catch { /* the life is still loading */ } }   // what he feels is what the window shows
+    atmo.update(dt); look.update(dt, raw, pp); }
   comp.render(scene, camera);
 });

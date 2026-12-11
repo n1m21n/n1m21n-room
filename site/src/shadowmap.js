@@ -18,9 +18,17 @@ export function makeSunShadow({ renderer, shared, size = 2048, radius = 9, depth
   // walls (userData.wall) never cast: the diorama's walls are cut away from the camera, so a wall shadow would flicker with the view
   const noCast = o => o.userData.noShadow || o.userData.wall || o.isSprite || o.isPoints || o.isLine
     || !o.material?.uniforms?.uColor || o.material.transparent || o.material.uniforms.uUnlit?.value > 0.5;
+  // too small to throw a shadow anyone would see (under ~5 cm across): not worth a draw call. Skinned parts are judged by their rest bounds, so they stay.
+  const sph = new THREE.Sphere(), sv = new THREE.Vector3();
+  const tiny = o => { if (o.isSkinnedMesh) return false; const g = o.geometry; if (!g) return false; if (!g.boundingSphere) g.computeBoundingSphere(); sph.copy(g.boundingSphere).applyMatrix4(o.matrixWorld); return sph.radius < 0.025; };
   function rescan(scene) {
     hide = [];
-    scene.traverse(o => { if (o.isMesh && !o.isInstancedMesh && o.layers.test(cam.layers) && noCast(o)) hide.push(o); else if (o.isInstancedMesh && o.layers.test(cam.layers) && o.userData.noShadow) hide.push(o); });
+    scene.updateMatrixWorld();
+    scene.traverse(o => {
+      if (!o.isMesh || !o.layers.test(cam.layers)) return;
+      if (o.isInstancedMesh) { if (o.userData.noShadow) hide.push(o); return; }
+      if (noCast(o) || tiny(o)) hide.push(o);
+    });
   }
   const api = {
     rt, cam, get size() { return size; }, get texel() { return texelW; }, get nHidden() { return hide.length; },

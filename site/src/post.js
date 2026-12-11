@@ -68,7 +68,7 @@ const SKY_CHUNK = /* glsl */`
       vec3 cl = mix(vec3(1.0), uSunCol * 0.5 + 0.55, 0.5) * (0.5 + 0.5 * uDay);
       cl = mix(cl, uZenith * 0.85 + 0.2, shadeBand * 0.55);
       cl = mix(cl, uHorizon, smoothstep(0.35, 0.0, h) * 0.6);
-      cl *= mix(0.55, 1.0, uDay);
+      cl *= mix(0.55, 1.0, uDay) * mix(1.0, 0.66, clamp(uCloud, 0.0, 1.0));
       c = mix(c, cl, body * smoothstep(0.015, 0.12, h) * (0.55 + 0.45 * uCloud));
     }
     return c;
@@ -91,7 +91,7 @@ const compFx = /* glsl */`
   uniform vec3 uPaper; uniform vec3 uInk; uniform float uCoverage; uniform float uGrain;
   uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform vec2 uNearFar; uniform float uProjY;
   uniform vec3 uFogCol; uniform float uFogDens;
-  uniform float uSkyOn; uniform float uFogOn; uniform float uAoOn; uniform float uAoK; uniform vec3 uAoCol;
+  uniform float uSkyOn; uniform float uFogOn; uniform float uAoOn; uniform float uAoK; uniform vec3 uAoCol; uniform int uAoTaps;
   uniform float uRain; uniform float uWet; uniform float uOutdoor; uniform float uFlash; uniform float uStorm;
   varying vec2 vUv;
   float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031 + uSeed * 0.0137); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -133,14 +133,15 @@ const compFx = /* glsl */`
         vec2 gz = vec2(dFdx(z), dFdy(z));
         float steep = 1.0 - smoothstep(0.12, 0.4, max(abs(gz.x), abs(gz.y)));
         float occ = 0.0;
-        for (int i = 0; i < 12; i++) {
-          float ang = float(i) * 2.39996 + rot, rr = sqrt((float(i) + 0.5) / 12.0);
+        float nt = float(uAoTaps);
+        for (int i = 0; i < uAoTaps; i++) {
+          float ang = float(i) * 2.39996 + rot, rr = sqrt((float(i) + 0.5) / nt);
           vec2 op = vec2(cos(ang), sin(ang)) * rr * r;
           float zs = linZ(texture2D(tDepth, fuv + op * px).r);
           float dz = z + dot(op, gz) - zs;                        // > 0: the neighbour is nearer than the plane through this pixel
           occ += smoothstep(0.025, 0.12, dz) * (1.0 - smoothstep(0.3, 0.8, dz));
         }
-        occ = occ / 12.0 * steep;
+        occ = occ / nt * steep;
         col = mix(col, col * uAoCol, clamp(occ * uAoK * 1.6, 0.0, 0.8));
       }
       if (uFogOn > 0.5) {
@@ -294,7 +295,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
 
   // ---- degrade governor (E2)
   const gov = { sum: 0, n: 0, best: 1, level: 0, calm: 0, slow: 0 };
-  const LEVELS = ['full', 'no-ao', 'no-bloom', 'shadow-1/2']; // each level adds one cut
+  const LEVELS = ['full', 'fewer taps', 'no-ao', 'no-bloom', 'shadow-1/2'];   // each level adds one cut
   function govern(raw) {
     if (raw > 0.25) return;
     gov.best = Math.min(gov.best * 1.0005, raw); gov.sum += raw; gov.n++;
@@ -302,9 +303,9 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
     const avg = gov.sum / gov.n, beat = Math.max(gov.best, 1 / 120); gov.sum = gov.n = 0;
     if (avg > beat * 1.45 && avg > 1 / 50) { gov.calm = 0; if (++gov.slow >= 2 && gov.level < LEVELS.length - 1) { gov.level++; gov.slow = 0; } }
     else { gov.slow = 0; if (avg < beat * 1.12 && ++gov.calm >= 6 && gov.level > 0) { gov.level--; gov.calm = 0; } }
-    shadow.every = gov.level >= 3 ? 2 : 1;
+    shadow.every = gov.level >= 4 ? 2 : 1;
   }
-  const on = n => fx[n] && !(n === 'ao' && gov.level >= 1) && !(n === 'bloom' && gov.level >= 2);
+  const on = n => fx[n] && !(n === 'ao' && gov.level >= 2) && !(n === 'bloom' && gov.level >= 3);
 
   const hooks = {
     depth: true,
@@ -320,7 +321,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
           uniforms: {
             ...skyU, ...base.uniforms, tDepth: U(null), uInvProj: U(new THREE.Matrix4()), uCamWorld: U(new THREE.Matrix4()), uNearFar: U(new THREE.Vector2()), uProjY: U(1),
             uFogCol: U(new THREE.Vector3()), uFogDens: U(0),
-            uSkyOn: U(1), uFogOn: U(1), uAoOn: U(1), uAoK: U(2.6), uAoCol: U(new THREE.Vector3(0.45, 0.46, 0.72)),
+            uSkyOn: U(1), uFogOn: U(1), uAoOn: U(1), uAoK: U(2.6), uAoTaps: U(12), uAoCol: U(new THREE.Vector3(0.45, 0.46, 0.72)),
             uRain: U(0), uWet: U(0), uOutdoor: U(0), uFlash: U(0), uStorm: U(0),
           },
           vertexShader: VERT, fragmentShader: compFx, depthTest: false, depthWrite: false,
@@ -334,7 +335,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
       u.uFogCol.value.set(...S.fogCol); u.uFogDens.value = S.fogDens;
       u.uSkyOn.value = on('sky') ? 1 : 0; u.uFogOn.value = on('fog') ? 1 : 0; u.uAoOn.value = on('ao') ? 1 : 0;
       const w = atmo.wx; u.uRain.value = on('weather') ? w.rain : 0; u.uWet.value = on('weather') ? w.wet : 0; u.uOutdoor.value = atmo.outdoor; u.uFlash.value = on('weather') ? atmo.flash : 0;
-      u.uAoCol.value.set(0.42 + 0.1 * S.day, 0.44 + 0.1 * S.day, 0.7);
+      u.uAoCol.value.set(0.42 + 0.1 * S.day, 0.44 + 0.1 * S.day, 0.7); u.uAoTaps.value = gov.level >= 1 ? 6 : 12; shared.uShadowTaps.value = gov.level >= 1 ? 7 : 12;
 
       if (!needPost) { quad.material = compMat; renderer.setRenderTarget(null); renderer.render(qs, qc); return true; }
       ensure(W, H);

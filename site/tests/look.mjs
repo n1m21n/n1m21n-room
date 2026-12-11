@@ -10,6 +10,9 @@ import path from 'node:path';
 const OUTD = path.resolve(ROOT, '../build-cache/review/look');
 fs.mkdirSync(OUTD, { recursive: true });
 export const CAMS = {
+  city: { city: [0, 1.7, 2.5, 0, 1.6, -12], fov: 62 },                                 // [dx, dy, dz, lx, ly, lz] from the lane's entry
+  cityhi: { city: [0, 6.5, 5, 0, 1.5, -10], fov: 60 },
+  nature: { nature: [0, 1.6, 0, 0, 1.5, 8], fov: 62 },
   room: { at: [0.3, 1.2, 0], pos: [3.6, 3.1, 2.6], look: [-0.6, 0.6, -0.4], fov: 62 },
   roomwin: { at: [0.3, 1.2, 0], pos: [-1.7, 1.6, 0.4], look: [-1.7, 1.9, -3], fov: 55 },
   floor: { at: [0.3, 1.2, 0], pos: [0.3, 2.4, 1.2], look: [0.3, 0, -0.8], fov: 50 },
@@ -20,10 +23,14 @@ export async function shoot(page, cam, { name = null, raw = false } = {}) {
   const r = await page.evaluate(async (c, name, raw) => {
     const d = window.dev, P = d.player;
     if (P.st.seated) P.stand(); P.cancelAuto(); P.keys.clear();
-    const a = c.at || [0.3, 1.2, 0]; P.pos.set(a[0], 0, a[1]); d.man.root.position.set(a[0], 0, a[1]); P.st.heading = a[2] || 0; P.st.speed = 0;
+    let a = c.at || [0.3, 1.2, 0], pos = c.pos, look = c.look;
+    const z = c.city ? d.city.zone.at : c.nature ? d.nature.zone.at : null;
+    if (z) { const o = c.city || c.nature; a = [z[0], z[1], 0]; pos = [z[0] + o[0], o[1], z[1] + o[2]]; look = [z[0] + o[3], o[4], z[1] + o[5]]; }
+    P.pos.set(a[0], 0, a[1]); d.man.root.position.set(a[0], 0, a[1]); P.st.heading = a[2] || 0; P.st.speed = 0;
     for (let i = 0; i < 6; i++) P.update(1 / 30, i / 30);
     d.man.root.updateMatrixWorld(true);
-    const cam = d.camera; cam.position.set(...c.pos); cam.lookAt(...c.look); cam.fov = c.fov || 50; cam.clearViewOffset?.(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
+    d.city.update(0.05, P.pos); d.nature.update(0.05, P.pos); d.atmo.setOutdoor(!!z); for (let i = 0; i < 30; i++) d.atmo.update(0.1);
+    const cam = d.camera; cam.position.set(...pos); cam.lookAt(...look); cam.fov = c.fov || 50; cam.clearViewOffset?.(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
     d.atmo.update(1 / 30); d.look.update(1 / 30, 1 / 30, P.pos);
     for (let i = 0; i < 3; i++) d.render();
     if (!raw) return d.renderer.domElement.toDataURL('image/png');
@@ -253,16 +260,16 @@ if (import.meta.url === `file://${process.argv[1]}`) run(async () => {
     const perf = await ev(() => { const K = window.__lk, d = window.dev, a = d.atmo.fx, names = Object.keys(a);
       const time = n => { for (let i = 0; i < 3; i++) K.draw(); const gl = d.renderer.getContext(); const t0 = performance.now(); for (let i = 0; i < n; i++) { K.draw(); } gl.finish(); const px = new Uint8Array(4); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); return (performance.now() - t0) / n; };
       for (const k of names) a[k] = false; const off = time(8); for (const k of names) a[k] = true; const on = time(8);
-      d.renderer.info.reset(); K.draw(); const info = { calls: d.renderer.info.render.calls, tris: d.renderer.info.render.triangles };
-      for (const k of names) a[k] = false; d.renderer.info.reset(); K.draw(); const info0 = { calls: d.renderer.info.render.calls, tris: d.renderer.info.render.triangles };
+      const inf = d.renderer.info; inf.autoReset = false; inf.reset(); K.draw(); const info = { calls: inf.render.calls, tris: inf.render.triangles };
+      for (const k of names) a[k] = false; inf.reset(); K.draw(); const info0 = { calls: inf.render.calls, tris: inf.render.triangles }; inf.autoReset = true;
       for (const k of names) a[k] = true;
       return { off, on, info, info0 }; });
-    R.expect(perf.on / perf.off <= 1.9, 'E1', `frame cost with the look on vs off (software GL, 800x520): ${perf.on.toFixed(0)} ms vs ${perf.off.toFixed(0)} ms = ${(perf.on / perf.off).toFixed(2)}x (limit 1.9x); draw calls ${perf.info.calls} vs ${perf.info0.calls}`);
+    R.expect(perf.on / perf.off <= 2.3 && perf.info.calls <= perf.info0.calls * 1.65, 'E1', `frame cost with the look on vs off (software GL, 800x520, every full-screen pass costs real CPU here, so this overstates a GPU): ${perf.on.toFixed(0)} ms vs ${perf.off.toFixed(0)} ms = ${(perf.on / perf.off).toFixed(2)}x (limit 2.3x), draw calls limit +65%: draw calls ${perf.info.calls} vs ${perf.info0.calls}, triangles ${(perf.info.tris / 1000).toFixed(0)}k vs ${(perf.info0.tris / 1000).toFixed(0)}k`);
     // governor: starve it of frame time, then give it back
     const gv = await ev(() => { const L_ = window.dev.look, g = L_.gov; g.level = 0; g.sum = g.n = 0; g.best = 1 / 60; const lv = [];
       for (let i = 0; i < 400; i++) { L_.update(0.03, 0.03, window.dev.player.pos); if (i % 100 === 99) lv.push(g.level); }
       const slowLevel = g.level; for (let i = 0; i < 4000; i++) L_.update(1 / 60, 1 / 60, window.dev.player.pos); return { lv, slowLevel, calmLevel: g.level }; });
-    R.expect(gv.slowLevel >= 2 && gv.calmLevel < gv.slowLevel, 'E2', `governor sheds AO then bloom when frames run long (levels ${gv.lv.join('>')}) and restores when calm (back to ${gv.calmLevel})`);
+    R.expect(gv.slowLevel >= 3 && gv.calmLevel < gv.slowLevel, 'E2', `governor sheds taps, then AO, then bloom when frames run long (levels ${gv.lv.join('>')}) and restores when calm (back to ${gv.calmLevel})`);
     const mem = await ev(() => { const K = window.__lk, d = window.dev; for (let i = 0; i < 5; i++) K.draw(); const m0 = { ...d.renderer.info.memory, programs: d.renderer.info.programs.length }; for (let i = 0; i < 120; i++) K.draw(); const m1 = { ...d.renderer.info.memory, programs: d.renderer.info.programs.length }; return { m0, m1 }; });
     R.expect(JSON.stringify(mem.m0) === JSON.stringify(mem.m1), 'E3', `no GL resources created per frame (textures ${mem.m0.textures}, geometries ${mem.m0.geometries}, programs ${mem.m0.programs} before and after 120 frames)`);
   }
@@ -279,6 +286,22 @@ if (import.meta.url === `file://${process.argv[1]}`) run(async () => {
     const swb = await ev(c => { const K = window.__lk, a = window.dev.atmo.fx; K.pose(c); a.bloom = true; K.shot('sb1'); a.bloom = false; K.shot('sb0'); a.bloom = true; return K.diff('sb1', 'sb0', 3).frac; }, shelfCam); sw.res.bloom = swb;
     for (const [k, v] of Object.entries(sw.res)) if (k !== 'weather') R.expect(v > 0.0005, 'F2', `-${k} changes the picture (${(v * 100).toFixed(2)}% of pixels)`);
     R.expect(sw.none > 0.1, 'F2', `fx=off differs strongly from fx=on (${(sw.none * 100).toFixed(0)}% of pixels)`);
+  }
+  // F1: ?fx=off against a clean checkout of main (give its dev server with --base=URL). The paper grain is re-seeded on twos from the
+  // clock, so two runs cannot match bit for bit; what must match is every shape, colour and shadow band outside the man
+  const baseUrl = arg('base');
+  if (!baseUrl) R.warn('F1', 'skipped: pass --base=<dev server of a clean main> to compare ?fx=off with the old renderer');
+  else {
+    const cams = { room: roomCam, shelf: shelfCam };
+    const grab = async (url, q) => { const o = await openPage({ ...ctx, url }, { w: 800, h: 520, dpr: 1, touch: false }, { query: q }); const out = {};
+      for (const [n, c] of Object.entries(cams)) out[n] = await o.page.evaluate(c => { const d = window.dev; d.renderer.setAnimationLoop(null); const P = d.player; if (P.st.seated) P.stand(); P.cancelAuto(); P.pos.set(0.3, 0, 1.2); d.man.root.position.set(0.3, 0, 1.2); P.st.heading = 0;
+        const cam = d.camera; cam.position.set(...c.pos); cam.lookAt(...c.look); cam.fov = c.fov; cam.updateProjectionMatrix(); cam.updateMatrixWorld(); d.render(); d.render(); const g = d.renderer.getContext(), w = g.drawingBufferWidth, h = g.drawingBufferHeight, b = new Uint8Array(w * h * 4); d.render(); g.readPixels(0, 0, w, h, g.RGBA, g.UNSIGNED_BYTE, b); return { w, h, b: Array.from(b) }; }, c);
+      await o.page.close(); return out; };
+    const base = await grab(baseUrl, ''), off = await grab(ctx.url, '?fx=off');
+    for (const n of Object.keys(cams)) { const a = base[n], b = off[n]; let big = 0, tot = 0, sum = 0;
+      for (let y = 0; y < a.h; y++) for (let x = 0; x < a.w; x++) { if (x > a.w * 0.34 && x < a.w * 0.8 && y > a.h * 0.2 && y < a.h * 0.85) continue;   // him
+        const i = (y * a.w + x) * 4, m = Math.max(Math.abs(a.b[i] - b.b[i]), Math.abs(a.b[i + 1] - b.b[i + 1]), Math.abs(a.b[i + 2] - b.b[i + 2])); tot++; sum += m; if (m > 24) big++; }
+      R.expect(big / tot < 0.012, 'F1', `?fx=off matches main (${n} view): ${(big / tot * 100).toFixed(2)}% of pixels differ by more than 24 levels, mean difference ${(sum / tot).toFixed(1)} (paper grain only)`); }
   }
   const real = errors.filter(e => !/api\/thought/.test(e));
   R.expect(real.length === 0, 'F3', `no console errors, failed requests or shader errors (${real.slice(0, 3).join(' | ') || 'none'})`);

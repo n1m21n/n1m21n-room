@@ -21,7 +21,7 @@ export const shared = {
   uShadeK: { value: 1 },                                 // how far the shade band departs from the lit band (overcast flattens it)
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, 1, 0) },
   uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 0.0005 },
-  uShadowBias: { value: 0.0008 }, uShadowNB: { value: 0.02 }, uShadowSoft: { value: 0.5 }, uShadowAmt: { value: 1 }, uShadowDbg: { value: 0 },
+  uShadowBias: { value: 0.0008 }, uShadowNB: { value: 0.02 }, uShadowSoft: { value: 0.5 }, uShadowAmt: { value: 1 }, uShadowDbg: { value: 0 }, uShadowTaps: { value: 12 },
 };
 
 // skinning chunks are no-ops on plain meshes (USE_SKINNING is defined only for SkinnedMesh)
@@ -124,7 +124,7 @@ export const toonFrag = /* glsl */`
   uniform float uShadeAmt; uniform float uRestUV; uniform vec2 uRestScale;
   uniform vec3 uKeyCol; uniform vec3 uAmbCol; uniform float uShadeK;
   uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform float uShadowTexel; uniform float uShadowBias;
-  uniform float uShadowNB; uniform float uShadowSoft; uniform float uShadowAmt; uniform float uShadowDbg;
+  uniform float uShadowNB; uniform float uShadowSoft; uniform float uShadowAmt; uniform float uShadowDbg; uniform int uShadowTaps;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
@@ -144,12 +144,13 @@ export const toonFrag = /* glsl */`
     float r = uShadowTexel * (1.2 + uShadowSoft * 3.0);
     float rot = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
     float s = 0.0;
-    for (int i = 0; i < 12; i++) {
-      float a = float(i) * 2.39996 + rot, rr = sqrt((float(i) + 0.5) / 12.0);
+    float nt = float(uShadowTaps);
+    for (int i = 0; i < uShadowTaps; i++) {
+      float a = float(i) * 2.39996 + rot, rr = sqrt((float(i) + 0.5) / nt);
       vec2 o = vec2(cos(a), sin(a)) * rr * r;
       s += step(z + dot(o, gz), texture2D(uShadowMap, q.xy + o).r);
     }
-    s /= 12.0;
+    s /= nt;
     float edge = 0.18 + 0.3 * uShadowSoft * 0.5;
     return mix(1.0, smoothstep(0.5 - edge, 0.5 + edge, s), uShadowAmt);
   }

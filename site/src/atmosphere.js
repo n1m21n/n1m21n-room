@@ -118,7 +118,9 @@ export function lightAt(hour, wx = WEATHER.clear, ms = Date.UTC(2026, 11, 11, 6)
   const keyCol = mixv(moonRGB.map(v => v * moonAmt * 1.55), sunRGB.map(v => v * sunAmt), keyIsSun);
   // overcast: the key washes out into the sky; the band contrast falls and the colour goes cool grey
   const grey = mixv(keyCol, [0.78, 0.8, 0.86].map(v => v * (0.55 + 0.45 * day)), 0.75 * cloud);
-  const sky = skyColors(elDeg);
+  const sky0 = skyColors(elDeg);
+  const gray = (c, k) => mixv(c, [0.5, 0.54, 0.62].map(v => v * (0.28 + 0.72 * day) * k), 0.72 * cloud);     // overcast: the sky goes a flat, darker grey-blue
+  const sky = { zenith: gray(sky0.zenith, 0.85), horizon: gray(sky0.horizon, 1.2) };
   const ambBase = [0.92, 0.9, 1.08];                         // the room's signed-off shade tint
   const ambSky = sky.zenith.map(v => 0.55 + 0.9 * v);
   const amb = mixv(mixv(ambBase, ambSky, 0.3 * day + 0.2 * twi), [0.74, 0.76, 0.95], (1 - day) * 0.5).map((v, i) => v * lerp(0.8, 1, day) * lerp(1, [0.98, 1, 1.02][i], cloud));
