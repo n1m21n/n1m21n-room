@@ -100,6 +100,9 @@ export function worksRooms({ req, dress, fixtures }) {
         if (!hangOn(p, r.child('ck'), req, 'station_clock', [B], t => -Math.abs(t - L / 2))) return false;
         hangOn(p, r.child('tt'), req, 'timetable', r.shuffle([B, ...sides(door.wall)]));
         if (r.chance(0.6)) p.placeOnWall(r.child('wc'), req('water_cooler', r.child('wc')), r.shuffle(sides(door.wall)));
+        // what waiting people read, and what they leave about
+        for (const [k, id] of ['notice_board', 'timetable', 'wall_plaque', 'chart'].entries()) if (FURN[id]) hangOn(p, r.child('h' + k), req, id, r.shuffle([B, ...sides(door.wall)]));
+        for (const [k, id] of r.shuffle(['cartons', 'cartons', 'plant', 'plant', 'bucket', 'water_filter']).slice(0, r.int(3, 5)).entries()) p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle([B, ...sides(door.wall)]));
         return true;
       },
     },
