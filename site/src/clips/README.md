@@ -1,7 +1,8 @@
 # Clips: animation as data
 
-Every `*.json` in this folder is one animation. Vite bundles them, `src/anim/clips.js` loads and validates them at
-start-up (a bad file fails loudly), and nothing else needs touching:
+Every `data/<name>.json` in this folder is one animation. `index.json` (tags + source, no frames, ~90 KB) is bundled; a
+clip's frames are fetched the first time it is used (`ensure(name)`), validated on load (a bad file fails loudly), and
+nothing else needs touching:
 
 * a clip tagged `"category": "act"` becomes an act by its name (`ACTS[name]`, see the end of `src/acts.js`);
 * any act can lay a clip as its base: `{ clip: { name: 'wave', t: u }, fk: {...}, ik: {...} }` (fk / ik / grip go on top);
@@ -23,7 +24,21 @@ Rotations are LOCAL, in the BODY frame (+z forward, +y up, +x his left), relativ
 spring bones and `grip` shapes keep running). `hips` carries the whole-body turn. Categories and moods are listed in
 `clips.js` (`CATEGORIES`, `MOODS`).
 
-## Adding one
+## Add a clip in 5 lines
+
+```
+# 1. one line in cmu.manifest.json (take id from cmu-mocap-index-text.txt):
+#    {"take": "13_09", "name": "drink_soda", "category": "act", "mood": ["calm"], "prop": ["bottle"]}
+node tools/import_cmu.mjs --only drink_soda        # 2. retarget, despike, ground, pin feet (contact IK), compact, re-index
+CHROME=... node tools/clip_check.mjs drink_soda    # 3. penetration / skate / float / balance on the real puppet
+node tests/budget.mjs                              # 4. licence + size budget (gzip <= 20 MB, clip <= 400 KB, index <= 300 KB)
+# 5. a non-CMU BVH (or video -> bvh): node tools/bvh2clip.mjs f.bvh --name x --category act --license CC0 --title ... --url ...
+```
+
+`tools/cmu_pick.py` appends many takes at once by keyword rules (`--dry` to preview). Gait loops: add `"cycle": true` and the
+importer cuts the best left-plant to left-plant loop (`src/anim/cycle.js`). Same checks for every source.
+
+## Adding one (details)
 
 * Hand-keyed or exported from a DCC: write the JSON (the validator tells you what is wrong).
 * Motion capture: `node tools/bvh2clip.mjs file.bvh --name wave --category gesture --mood delighted --license CMU-free --title "..." --url "..." [--from 2 --to 5] [--loop] [--fps 30]`
