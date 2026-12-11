@@ -1,0 +1,60 @@
+# Character animation: benchmark and round log
+
+Goal: the puppet's locomotion and posing should hold up against what shipped AAA games do, within a rig of 41 bones, no toe bone and a 0.815 m leg. This file says what we measured ourselves against, what is built, how it is tested, and what is next.
+
+## References studied (what each taught us)
+
+| Source | Idea taken |
+|---|---|
+| Ubisoft, [Fitting the World: A Biomechanical Approach to Foot IK](https://gdcvault.com/play/1023009/Fitting-the-World-A-Biomechanical) (GDC) | foot IK should preserve the authored motion; the pelvis moves first, then the leg is solved |
+| Guerrilla, [Player traversal mechanics in Horizon Zero Dawn](https://www2.slideshare.net/guerrillagames/player-traversal-mechanics-in-the-vast-world-of-horizon-zero-dawn) | animation decides WHEN a foot moves, code decides WHERE it goes; two-bone IK plus a pelvis adjustment |
+| Valve, [The Right Foot in the Wrong Place](https://history.siggraph.org/wp-content/uploads/2022/06/2021-Talks-Heuvel_The-Right-Foot-in-the-Wrong-Place.pdf) (Half-Life: Alyx) | predict each coming footstep's position from the motion, then correct it |
+| Rune Skovbo Johansen, [Dynamic Walking with Semi-Procedural Animation](https://blog.runevision.com/2009/03/) (GDC 2009) | planted feet in world space, swing foot arcs from lift to a predicted landing, gait clock tied to speed |
+| Clavet, [Motion Matching and the Road to Next-Gen Animation](https://www.gdcvault.com/play/1022985/Motion-Matching-and-The-Road) (For Honor) | the target quality: start, stop and turn transitions that need no hand-built clips. We have no mocap database, so the same outcome is built procedurally (start with the rear foot, finish the swing on a stop, step in to turn) |
+| Meta, [Character animation in Dead and Buried](https://developers.meta.com/horizon/blog/developer-perspectives-character-animation-in-dead-and-buried/) | footstep-driven procedural locomotion: feet stay planted until a step is triggered |
+
+Only abstracts and summaries of these were read, not the talks themselves; the implementation is our own, written from those ideas.
+
+## What a high-end locomotion layer has, and where we are
+
+| Feature | Status |
+|---|---|
+| Gait clock on distance, not time (no skating) | done: `loco.js`, steps/s grows with speed |
+| Feet locked in the world through stance | done: ankle target fixed, legs solved by two-bone IK |
+| Heel strike, flat, heel lift (roll about heel then toe tip); toe-first peel and clearance arc in swing | done |
+| Landing predicted from velocity | done |
+| Pelvis height solved from leg reach (dips at double support, soft knees) | done |
+| Pelvis yaw / roll, chest counter-twist, lateral sway over the stance foot, banking into curves | done |
+| Start with the rear foot, finish the swing on a stop, closing step | done |
+| Turn on the spot with steps | done |
+| Idle weight shift (contrapposto) | done |
+| Ease out of an act (stand-up) | done: 0.45 s blend |
+| Footstep sound on heel strike | unchanged: `sfx.js` reads the gait phase, which now touches down on the heel |
+| Toe bone, per-finger timing | open (rig / acts) |
+| Soft knees and weight shift inside standing acts (fridge, tea, wardrobe) | open |
+| Crowd people use the new gait | open: `crowd.js` still has the old sine walk (scaled bodies, needs `loco.js` made scale-aware) |
+| Terrain / stair foot placement | not needed yet: floors are flat |
+
+## The benchmark: `node tests/gait.mjs`
+
+Measured on the live rig in a browser; 20 checks.
+
+| Measure | Bar | Round 1 |
+|---|---|---|
+| Foot reaches its locked target (walk) | worst < 20 mm, mean < 4 mm | 6.5 mm / 1.1 mm |
+| Same at a run | worst < 30 mm | 10.6 mm |
+| Pelvis bob in a walk | 3-12 cm | 7.5 cm |
+| Soles under the floor | none (> -6 mm) | 4 mm clear |
+| Cadence / step length at walk | 1.8-3.2 steps/s, 0.5-1.0 m | 2.5 steps/s, 0.78 m |
+| Run is faster in both | yes | 3.1 steps/s, 1.34 m |
+| Foot lifts after the key | < 300 ms | 33 ms |
+| After a stop: both feet down, square to the body | yes | 0.07 rad |
+| Turn 120 degrees on the spot | >= 2 steps, feet square and under the body | 3 steps, 0.07 rad, 0.10 m |
+| Idle pelvis stays within 5 cm, weight shifts | yes | yes |
+| Largest one-frame bone turn leaving an act | < 20 degrees | 13 degrees |
+
+## Notes for the next round
+
+- The leg is short for the speed (0.815 m at 1.7 m/s), so the cadence is brisk and the pelvis bob is on the high side of natural. Lowering `WALK` in `player.js` would settle it, but it changes how long every trip takes, so it was left alone.
+- The first stand-up frame can still turn a bone 13 degrees; a longer blend or an act-specific exit pose would remove it.
+- Running the suite needs a Chrome (`CHROME=...`) and a stub `site/public/data/art.json` (the real one comes from `tools/export_art.py`).

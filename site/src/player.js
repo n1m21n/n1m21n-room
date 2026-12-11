@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { fading } from './look.js';
 import { POSES } from './man.js';
 import { ACTS, applyAct, relaxHands, curlFingers } from './acts.js';
+import { makeLoco } from './loco.js';
 
 const R = 0.26;                                       // body radius for collisions
 const WALK = 1.7, RUN = 4.2;                          // m/s
@@ -17,6 +18,7 @@ const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onTap, rooms = [], posture = null, beats = null }) {
   const pos = new THREE.Vector3(-0.6, 0, 1.2);
   const st = { turnTo: null, heading: Math.PI, speed: 0, phase: 0, yaw: 0.25, pitch: 0.38, dist: 3.8, view: 'third', seated: null, frozen: false, bumps: 0, blocked: false, faceNow: 'neutral' };
+  const loco = makeLoco(man);
   const keys = new Set();
   const move = new THREE.Vector2();                 // touch joystick (x right, y forward)
   addEventListener('keydown', ev => { if (!ev.metaKey && !ev.ctrlKey) keys.add(ev.code); });
@@ -95,6 +97,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     const set = (n, x, y = 0, z = 0) => { const b = B[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
     if (st.seated) {
       const sp = st.seated, act = ACTS[sp.act];
+      st.wasSeated = true;
       if (!act) { man.pose(sp.pose || 'seated'); relaxHands(B); return; }
       sp.t = (sp.t || 0) + dt;
       sp.tt = (sp.tt || 0) + dt * (sp.tempo || 1);     // act clock at his emotional tempo (acts.js hands, sfx.js strums share it)
@@ -111,41 +114,32 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     }
     const walk = WALK * (posture?.state.gait || 1);
     const sp = st.speed, a = Math.min(sp / walk, 1), run = THREE.MathUtils.clamp((sp - walk) / (RUN - walk), 0, 1);
-    st.phase += dt * (sp > 0.05 ? 2.4 + sp * 1.6 : 0);
-    const s = Math.sin(st.phase), c = Math.cos(st.phase);
-    const amp = a * (0.5 + 0.35 * run);
-    for (const [side, sg] of [['L', 1], ['R', -1]]) {
-      const ss = s * sg;
-      set('thigh' + side, ss * amp * 0.9 + run * 0.15);
-      set('shin' + side, -(0.08 + Math.max(0, Math.sin(st.phase * sg + 1.3)) * (0.5 + 0.7 * run)) * a);
-      set('foot' + side, (Math.max(0, -ss) * 0.25 - Math.max(0, ss) ** 3 * 0.22) * a);   // toe-off behind, heel strike (toe up) in front
-      set('upperarm' + side, -ss * amp * 0.8, 0, (side === 'L' ? 1 : -1) * (0.04 + 0.16 * run) + (posture?.state.deltas['upperarm' + side]?.[2] || 0));   // +z on the left = out: hands clear the thighs
-      set('forearm' + side, 0.15 + (0.25 + 0.9 * run) * a + Math.max(0, -ss) * 0.2 * a);
-      const lag = -Math.sin(st.phase - 0.7) * sg * amp * 0.8;                     // where the arm was a beat ago: the wrist trails it
-      set('hand' + side, -0.1 - (lag + ss * amp * 0.8) * 0.35);
-      set('shoulder' + side, 0);
-    }
     const pState = posture ? posture.step(dt, t, { pos, heading: st.heading, speed: sp, seated: null }) : null;
-    const breathe = pState ? 0 : Math.sin(t * 1.6) * 0.02 * (1 - a);
-    const dHips  = pState ? pState.deltas.hips  : [0, 0, 0];
-    const dSpine = pState ? pState.deltas.spine : [breathe, 0, 0];
-    const dChest = pState ? pState.deltas.chest : [-breathe, 0, 0];
-    const dNeck  = pState ? pState.deltas.neck  : [0, 0, 0];
-    const dHead  = pState ? pState.deltas.head  : [0, 0, 0];
     // lean into a start, rock back on a stop (smoothed acceleration)
     st.acc = (st.acc || 0) + ((sp - (st.lastSp ?? sp)) / Math.max(dt, 1e-3) - (st.acc || 0)) * Math.min(1, dt * 6); st.lastSp = sp;
     const lean = THREE.MathUtils.clamp(st.acc * 0.035, -0.08, 0.1);
-    // pelvis: yaw with the stride, and drops on the swinging leg's side as the other one takes his weight
-    set('hips', dHips[0] * (1 - a), s * 0.08 * a + dHips[1] * (1 - a), c * 0.05 * a + dHips[2] * (1 - a));
-    set('spine', 0.04 + run * 0.12 + lean + dSpine[0] * (1 - a * 0.5), -s * 0.06 * a + dSpine[1] * (1 - a), dSpine[2] * (1 - a));
-    set('chest', 0.02 + run * 0.08 + dChest[0] * (1 - a * 0.5), -s * 0.08 * a + dChest[1] * (1 - a), dChest[2] * (1 - a));
-    set('neck', -run * 0.1 + dNeck[0] * (1 - a * 0.5), dNeck[1] * (1 - a), dNeck[2] * (1 - a));
-    // the head stays level and looks where he goes: it undoes the torso's twist, roll and the start / stop lean
-    set('head', -run * 0.08 - lean * 0.7 + Math.sin(t * 0.7) * 0.02 * (1 - a) + dHead[0] * (1 - a), s * 0.12 * a + Math.sin(t * 0.37) * 0.08 * (1 - a) + dHead[1] * (1 - a), -c * 0.04 * a + dHead[2] * (1 - a));
+    if (st.wasSeated) { loco.invalidate(); st.wasSeated = false; }
+    // planted-foot gait (loco.js): legs, pelvis, spine, head; it returns the feet's swing so the arms swing with them
+    const g = loco.update({ x: pos.x, z: pos.z, heading: st.heading, speed: sp, run, dt, t, lean, breath: pState ? 0 : Math.sin(t * 1.6) * 0.02 * (1 - a), post: pState ? pState.deltas : null });
+    const s = g.sFoot, amp = a * (0.5 + 0.35 * run);
+    st.phase = loco.state.phase;
+    for (const [side, sg] of [['L', 1], ['R', -1]]) {
+      const ss = s * sg;
+      set('upperarm' + side, -ss * amp * 0.8, 0, (side === 'L' ? 1 : -1) * (0.04 + 0.16 * run) + (posture?.state.deltas['upperarm' + side]?.[2] || 0));   // +z on the left = out: hands clear the thighs
+      set('forearm' + side, 0.15 + (0.25 + 0.9 * run) * a + Math.max(0, -ss) * 0.2 * a);
+      const lag = -Math.sin(Math.asin(THREE.MathUtils.clamp(s, -1, 1)) - 0.7 + 0) * sg * amp * 0.8;                     // the wrist trails the arm's swing
+      set('hand' + side, -0.1 - (lag * 0.5 + ss * amp * 0.8) * 0.35);
+      set('shoulder' + side, 0);
+    }
     if (pState?.face) { const sh = posture.shownFace(pState.face); if (sh !== st.faceNow) { man.face(sh); st.faceNow = sh; } }
-    man.root.position.y = -Math.abs(s) * 0.025 * a * (1 + run);                 // lowest with the legs apart, highest passing over the planted foot
     relaxHands(B, run > 0.5 ? 'fist' : 'relax');
     if (pState) curlFingers(B, pState.deltas.fingers + pState.deltas.fingersT);
+    if (st.outOf) {                                                 // ease out of the act: slerp from where the act left every bone
+      const o = st.outOf; o.t += dt; const k = Math.min(1, o.t / 0.45), kk = k * k * (3 - 2 * k);
+      for (const [n, b] of Object.entries(B)) b.quaternion.slerpQuaternions(o.from[n], b.quaternion.clone(), kk);
+      man.root.position.y = o.y + (man.root.position.y - o.y) * kk;
+      if (k >= 1) st.outOf = null;
+    }
     plant();
   }
 
@@ -507,7 +501,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
 
   function sit(spot) {                                              // spot: { x, z, heading, pose?, out? }
     cancelAuto();
-    spot.t = 0; spot.tt = 0; spot.faceNow = null; st.spec = null;
+    spot.t = 0; spot.tt = 0; spot.faceNow = null; st.spec = null; st.outOf = null;
     spot.from = Object.fromEntries(Object.entries(man.bones).map(([n, b]) => [n, b.quaternion.clone()])); spot.fromY = man.root.position.y;
     st.seated = spot; pos.set(spot.x, 0, spot.z); st.heading = spot.heading; st.speed = 0;
     if (ACTS[spot.act]) st.spec = ACTS[spot.act](0, 0, spot);             // lie / turn known from the first frame
@@ -515,6 +509,8 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   }
   function stand() {
     const s = st.seated; if (!s) return;   // already up (a door push ending after Esc / a tap stood him up)
+    // stand-up anticipation: the last seated pose is kept and blended into the walk / idle pose over 0.45 s
+    st.outOf = { from: Object.fromEntries(Object.entries(man.bones).map(([n, b]) => [n, b.quaternion.clone()])), y: man.root.position.y, t: 0 };
     st.seated = null; st.spec = null; man.pose('stand'); man.root.rotation.x = 0; man.face('neutral');
     s.leave?.(s);
     if (s.out) pos.set(s.out[0], 0, s.out[1]);
@@ -523,5 +519,5 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   }
   function cycleView() { st.view = VIEWS[(VIEWS.indexOf(st.view) + 1) % VIEWS.length]; if (st.view === 'first') st.pitch = 0; else st.pitch = 0.38; return st.view; }
 
-  return { pos, st, keys, update, sit, stand, goTo, cancelAuto, auto, cycleView, POSES, dbg: { cuts, orb, facing, room: () => here, sides: () => sides, attached, unitOf } };   // dbg: tests/walls.mjs
+  return { pos, st, keys, loco, update, sit, stand, goTo, cancelAuto, auto, cycleView, POSES, dbg: { cuts, orb, facing, room: () => here, sides: () => sides, attached, unitOf } };   // dbg: tests/walls.mjs
 }
