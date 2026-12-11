@@ -34,7 +34,7 @@ const STREET = { alley: 'alley', lane: 'lane', local: 'lane', cross: 'lane', mai
 const NO_WALLS = new Set(['alley', 'lane', 'main_street', 'square', 'fields', 'street', 'platform', 'bandstand', 'pavilion', 'shed', 'stall', 'washing_pens', 'pyre_shelter']);
 export function underRoof(p, chunks) {
   for (const c of chunks) for (const r of c.rooms || []) {
-    if (r.portal || NO_WALLS.has(r.space)) continue;
+    if (r.portal || NO_WALLS.has(r.space.split('/').pop().split(':')[0])) continue;   // a site's rooms are named site/space:n (main.js liveRooms)
     if (p.x >= r.min.x && p.x <= r.max.x && p.y >= r.min.y - 1 && p.y <= r.max.y && p.z >= r.min.z && p.z <= r.max.z) return true;
   }
   return false;

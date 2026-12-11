@@ -2152,12 +2152,13 @@ const ROOMS_ON = Q.get('rooms') !== '0'; let acAt = 0, acSpace = null;
 // a site's rooms, named by the site (two post offices both have a counter_hall:0); the street stays the street
 const siteRooms = (site, g) => { const n = s => s === 'street' ? s : `${site.id}/${s}`;
   return roomsOf(g).map(r => r.portal ? { ...r, a: n(r.a), b: n(r.b) } : { ...r, space: n(r.space) }); };
+const liveRooms = () => { const live = []; for (const site of SITES) for (const g of site.live.values()) if (g.userData.rooms) live.push({ rooms: g.userData.acRooms ??= siteRooms(site, g) }); return live; };
 function acousticNow(sp) {
   if (!ROOMS_ON || !settings.get('sound.rooms')) return null;
   const t = performance.now(); if (t - acAt < 250 && acSpace) return acSpace; acAt = t;
   const st = SPIRAL && sp.zone === 'town' ? SPIRAL.streetAt(H.pos.x, H.pos.z)?.kind : sndAt.kind;
   // plan 21 C4: the live insides' rooms too (kit A floors: towngen floorFrame), each read once per built floor
-  const live = []; for (const site of SITES) for (const g of site.live.values()) if (g.userData.rooms) live.push({ rooms: g.userData.acRooms ??= siteRooms(site, g) });
+  const live = liveRooms();
   return (acSpace = acousticSpace(H.pos, live.length ? [...chunks.values(), ...live] : chunks.values(), inside, st || sp.street, sp.zone));
 }
 function soundPlace(x, z) {
@@ -3049,7 +3050,7 @@ function frame() {
   mk('alley');
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   mk('camera');
-  RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside || underRoof(camera.position, chunks.values()));
+  RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside || underRoof(camera.position, chunks.values()) || underRoof(camera.position, liveRooms()));
   if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night,
     dropped: eater?.active ? { x: H.pos.x + Math.sin(H.yaw) * CRUMBS_AHEAD, z: H.pos.z + Math.cos(H.yaw) * CRUMBS_AHEAD } : null }); }
   blowTick(dt);
