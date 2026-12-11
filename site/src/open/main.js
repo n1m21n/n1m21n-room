@@ -1442,7 +1442,7 @@ function roomLight(night) {
 function enter(d, f) {
   const { c, lot } = d, b = lot.b;
   if (f > b.floors - 1) f = 0;
-  if (inside?.g) { scene.remove(inside.g); inside.g.traverse(m => m.geometry?.dispose()); }
+  if (inside?.g) { scene.remove(inside.g); release(inside.g); }
   dropShop();
   const facade = c.g.children.find(o => o.userData?.lot === lot) || c.g.getObjectByProperty?.('name', `building:${b.kind}:${b.seed}`);
   if (facade) facade.visible = false;
@@ -1499,7 +1499,7 @@ function stairs(dir) {
 }
 function leave() {
   dropShop();
-  scene.remove(inside.g); inside.g.traverse(m => m.geometry?.dispose());
+  scene.remove(inside.g); release(inside.g);
   S3.remove('inside'); S3.only(null);
   if (inside.facade) inside.facade.visible = true;
   inside = null; audio.fx('door'); say('outside');
