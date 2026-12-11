@@ -109,9 +109,9 @@ export function tradeRooms({ req, dress, fixtures }) {
           if (c) {
             for (const side of [-1, 1]) {
               const ac = req('armchair', r.child('ac' + side)), ap = itemPoint(c, side * (c.w / 2 + 0.55 + ac.d / 2), 0);
-              if (p.commit({ ...ac, overKeep: true, x: ap.x, z: ap.z, ry: c.ry - side * Math.PI / 2 })) a++;
+              if (p.commit({ ...ac, overKeep: true, reachLocal: [[0, ac.d / 2 + 0.2]], x: ap.x, z: ap.z, ry: c.ry - side * Math.PI / 2 })) a++;
             }
-            if (!a) { const ac = req('armchair', r.child('ac0')), ap = itemPoint(c, 0, c.d / 2 + 0.55 + ac.d / 2); if (p.commit({ ...ac, overKeep: true, x: ap.x, z: ap.z, ry: c.ry + Math.PI })) a++; }
+            if (!a) { const ac = req('armchair', r.child('ac0')), ap = itemPoint(c, 0, c.d / 2 + 0.55 + ac.d / 2); if (p.commit({ ...ac, overKeep: true, reachLocal: [[0, ac.d / 2 + 0.2]], x: ap.x, z: ap.z, ry: c.ry + Math.PI })) a++; }
           }
           if (a) break;
           p.restore(snap);
