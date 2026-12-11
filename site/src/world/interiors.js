@@ -88,7 +88,7 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     // bake keeps them apart) the meshes; never an ink hull
     const dl = []; g.traverse(o => { const d = o.userData.detail; if (d && !o.parent?.isMesh && !(o.isMesh && o.parent?.userData.detail && !o.userData.near)) dl.push([o, new THREE.Box3(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])).applyMatrix4(o.matrixWorld).expandByScalar(o.userData.near ?? DETAIL_NEAR)]); });
     g.userData.details = dl;
-    scene.add(g); site.live.set(k, g); stats.built++;
+    g.userData.still = true; scene.add(g); site.live.set(k, g); stats.built++;
     return true;
   }
 

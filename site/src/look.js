@@ -1,6 +1,7 @@
 // "riso room" look: flat 2-band toon fills (fill plate) + boiling ink hulls (ink plate),
 // composited like lib/riso.py Plates.compose: fill plate misregistered, uneven coverage, paper, grain.
 import * as THREE from 'three';
+import { hideUnseen, showAgain } from './world/cull.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT_IDS, MAT_GLSL } from './world/materials.js';
 
@@ -814,11 +815,12 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
   })));
   const depthOnly = windy(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));   // both sides: a curtain seen from behind still hides the ink beyond it
   const black = new THREE.Color(0, 0, 0);
-  let inked = null, age = 0; const skipped = [];
+  let inked = null, age = 0; const skipped = [], unseen = [];
 
   return {
     mat,
     render(scene, camera) {
+      hideUnseen(scene, camera, unseen);
       renderer.getDrawingBufferSize(size);
       if (rtF.width !== size.x || rtF.height !== size.y) { rtF.setSize(size.x, size.y); rtK.setSize(size.x, size.y); rtS.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2)); rtB.forEach((r, i) => r.setSize(Math.max(1, Math.ceil(size.x / 2 ** (i + 1))), Math.max(1, Math.ceil(size.y / 2 ** (i + 1))))); }
       mat.uniforms.uRes.value.copy(size);
@@ -860,17 +862,16 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       else { scene.overrideMaterial = depthOnly; renderer.render(scene, camera); scene.overrideMaterial = null; }
       for (const o of skipped) o.visible = true; skipped.length = 0;
       const ac = renderer.autoClear; renderer.autoClear = false;
-      camera.layers.set(CUT_LAYER);                     // sprites hide the ink behind them, keep their own ink
+      camera.layers.set(CUT_LAYER); camera.layers.enable(INK_LAYER);   // sprites hide the ink behind them, keep their own ink; the hulls draw in the same walk (depth sorts them)
       if (!inked || ++age > 60) { inked = []; age = 0; scene.traverse(o => { if (o.userData.inkMat) inked.push(o); }); }   // rescan once a second
       const swaps = inked.map(o => { const m = o.material; o.material = o.userData.inkMat; return m; });
       renderer.render(scene, camera);
       inked.forEach((o, i) => { o.material = swaps[i]; });
-      camera.layers.set(INK_LAYER);
-      renderer.render(scene, camera);
       scene.background = bg; renderer.autoClear = ac;
       camera.layers.set(0);
       renderer.setRenderTarget(null);
       renderer.render(quadScene, quadCam);
+      showAgain(unseen);
     },
   };
 }
@@ -882,7 +883,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
 // depth pass only. k: smallest radius per metre past 5 m (sun 0.035 = 0.35 m at 15 m, 1.2 m at 40 m); everything within ~5 m casts
 const _sp = new THREE.Sphere(), _hid = [];
 function renderCasters(renderer, scene, cam, focus, k) {
-  _hid.length = 0;
+  _hid.length = 0; hideUnseen(scene, cam, _hid);
   scene.traverseVisible(o => {
     if (!o.isMesh || o.isInstancedMesh || o.isBatchedMesh || !o.geometry) return;
     const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere();

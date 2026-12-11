@@ -25,7 +25,7 @@ export const ALLOW = {
   'world/palette.js': S('colour schemes'), 'world/fakerooms.js': S('window-room atlas cells'), 'world/horizon.js': S('far skyline'),
   'world/plantinst.js': S('plant instancing'), 'world/roomtone.js': S('room tone and foley'), 'world/civicface.js': S('civic signboards'), 'world/landmarks.js': S('shapes of the things outside each building'),
   'world/signs.js': S('sign script: one plain script'), 'world/streetsigns.js': S('street signs'),
-  'world/interiors.js': S('interior streaming'), 'world/layout.js': S('room layout grid and openings'), 'world/parts.js': S('mesh part merging'),
+  'world/interiors.js': S('interior streaming'), 'world/cull.js': S('which town blocks are out of view'), 'world/stillcache.js': S('matrices kept for things that have not moved'), 'world/layout.js': S('room layout grid and openings'), 'world/parts.js': S('mesh part merging'),
   'world/footprint.js': S('parking strip width'), 'world/parkinglot.js': C('IRC:SP:12 parking bay 2.6 x 5 m, 6 m aisle'),
   'social/names.js': S('names, syllables, belief names'), 'social/homes.js': S('town chunk bounds'),
 

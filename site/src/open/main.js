@@ -7,6 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
+import '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat } from '../world/parts.js';
@@ -154,6 +155,7 @@ DETAIL_TIER.low = LOW;                                 // plan 20 T10: half the 
 const QDPR = LOW ? { fast: 1, auto: 1, sharp: 2 } : { fast: 1, auto: 1.5, sharp: 2 };
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[settings.get('look.quality')] || 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.debug.checkShaderErrors = Q.has('test');   // asking the driver after every new shader stalls the frame it appears in
 renderer.info.autoReset = false;   // counted per frame over every pass (shadow, contact, fill, ink, composite); reset in frame()
 const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
 comp.mat.uniforms.uTone.value = 1;                     // Block D: filmic shoulder + eye adaptation (exposure eased in frame())
@@ -735,6 +737,7 @@ function placeChunk(p, lod, g, night, ms) {
   }
   if (p.zone === 'town' && lod === 'full') { bakeParked(c); KN.chunkIn(c, twoOf(c)); layMarks(c); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
   if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
+  g.userData.still = true; if (c.parked) c.parked.userData.still = true;
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   startFade(g, ghost);
   for (const o of [c.parked, c.kn?.baked, c.traffic?.group]) if (o) startFade(o, null);   // its parked cars, bins and traffic come in with it
