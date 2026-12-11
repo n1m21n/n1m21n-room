@@ -96,16 +96,25 @@ export function tradeRooms({ req, dress, fixtures }) {
         const rd = offWall(p, r, req, 'reception_desk', [B, ...sides(door.wall)], (t, w) => (w === B ? 2 - Math.abs(t - LB / 2) * 0.5 : 0));
         if (!rd) return false;
         hangOn(p, r.child('kr'), req, 'key_rack', [rd.wall], t => -Math.abs(t - rd.t) * 3);
+        // the lounge set goes down whole or not at all: where the chairs find no room the sofa moves along the wall,
+        // and with no room at the table's ends one chair faces the sofa across it
         const sofa = req('sofa', r.child('sofa'));
-        const s = p.placeOnWall(r.child('so'), sofa, sides(rd.wall).concat(rd.wall === B ? [] : [B]).filter(w => w !== door.wall), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) / 2) * 0.5 });
-        if (!s) return false;
-        const ct = req('coffee_table', r.child('ct')), cp = itemPoint(s, 0, s.d / 2 + 0.65 + ct.d / 2);   // room to walk in between and sit down
-        const c = p.commit({ ...ct, w: Math.min(ct.w, s.w - 0.3), bw: Math.min(ct.w, s.w - 0.3), x: cp.x, z: cp.z, ry: s.ry });
-        if (!c) return false;
         let a = 0;
-        for (const side of [-1, 1]) {
-          const ac = req('armchair', r.child('ac' + side)), ap = itemPoint(c, side * (c.w / 2 + 0.35 + ac.d / 2), 0);
-          if (p.commit({ ...ac, overKeep: true, x: ap.x, z: ap.z, ry: c.ry - side * Math.PI / 2 })) a++;
+        for (const at of [0.5, 0.3, 0.7]) {
+          const snap = p.snapshot(), n = at === 0.5 ? '' : at;
+          const s = p.placeOnWall(r.child('so' + n), sofa, sides(rd.wall).concat(rd.wall === B ? [] : [B]).filter(w => w !== door.wall), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) * at) * 0.5 });
+          if (!s) { p.restore(snap); continue; }
+          const ct = req('coffee_table', r.child('ct')), cp = itemPoint(s, 0, s.d / 2 + 0.65 + ct.d / 2);   // room to walk in between and sit down
+          const c = p.commit({ ...ct, w: Math.min(ct.w, s.w - 0.3), bw: Math.min(ct.w, s.w - 0.3), x: cp.x, z: cp.z, ry: s.ry });
+          if (c) {
+            for (const side of [-1, 1]) {
+              const ac = req('armchair', r.child('ac' + side)), ap = itemPoint(c, side * (c.w / 2 + 0.55 + ac.d / 2), 0);
+              if (p.commit({ ...ac, overKeep: true, x: ap.x, z: ap.z, ry: c.ry - side * Math.PI / 2 })) a++;
+            }
+            if (!a) { const ac = req('armchair', r.child('ac0')), ap = itemPoint(c, 0, c.d / 2 + 0.55 + ac.d / 2); if (p.commit({ ...ac, overKeep: true, x: ap.x, z: ap.z, ry: c.ry + Math.PI })) a++; }
+          }
+          if (a) break;
+          p.restore(snap);
         }
         if (!a) return false;
         if (r.chance(0.5)) p.placeOnWall(r.child('bn'), req('bench_steel', r.child('bn')), r.shuffle(WALLS));
