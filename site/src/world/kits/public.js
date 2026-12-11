@@ -144,7 +144,7 @@ function cells(r, P, { W, D, entrance }) {
     if (placed.filter(x => x === k).length >= P.rooms.filter(x => x === k).length) continue;
     const R = across(k, Df); if (!R) continue;
     const w = q(Math.min(R[1], Math.max(R[0] + 0.2, r.span(R) * 0.9)));
-    if (rest - w - T >= 3.2 || Math.abs(rest - w) < 0.6) { fw.push(Math.min(w, rest)); rest -= w + T; placed.push(k); } if (rest < 3.2) break;
+    if (rest - w - T >= 3.2 || Math.abs(rest - w) < 0.6) { const u = Math.min(w, rest); fw.push(u); rest -= u + T; placed.push(k); } if (rest < 3.2) break;
   }
   if (rest >= 3.2) fw.push(...split(r, rest, r.range(5.2, 7.5), 3.2)); else if (fw.length) fw[fw.length - 1] = q(fw[fw.length - 1] + rest + T);
   r.shuffle(fw);
@@ -156,7 +156,7 @@ function cells(r, P, { W, D, entrance }) {
   const tw = q(r.range(3.2, 3.8)); let bw;
   if (bigs.length) {                                       // the big rooms, each its own width while they fit; the rest split
     let left = W - tw - T; bw = [];
-    for (const k of bigs) { const w = q(Math.min(size(k).W[1], Math.max(size(k).W[0] + 0.2, left / Math.max(1, bigs.length - bw.length) - T))); if (left - w >= -0.05) { bw.push(Math.min(w, left)); left -= w + T; } }
+    for (const k of bigs) { const w = q(Math.min(size(k).W[1], Math.max(size(k).W[0] + 0.2, left / Math.max(1, bigs.length - bw.length) - T))); if (left - w >= -0.05) { const u = Math.min(w, left); bw.push(u); left -= u + T; } }
     if (left >= 3.2) bw.push(...split(r, left, r.range(4.6, 7), 3.2)); else if (bw.length) bw[bw.length - 1] = q(bw[bw.length - 1] + left + T);
   } else {                                                 // the rooms the front band did not take, each its own width
     let left = W - tw - T; bw = [];
@@ -164,7 +164,7 @@ function cells(r, P, { W, D, entrance }) {
       if (placed.filter(x => x === k).length >= P.rooms.filter(x => x === k).length) continue;
       const R = across(k, Db); if (!R) continue;
       const w = q(Math.min(R[1], Math.max(R[0] + 0.2, r.span(R) * 0.9)));
-      if (left - w - T >= 3.2 || Math.abs(left - w) < 0.6) { bw.push(Math.min(w, left)); left -= w + T; placed.push(k); } if (left < 3.2) break;
+      if (left - w - T >= 3.2 || Math.abs(left - w) < 0.6) { const u = Math.min(w, left); bw.push(u); left -= u + T; placed.push(k); } if (left < 3.2) break;
     }
     if (left >= 3.2) bw.push(...split(r, left, r.range(4.6, 7), 3.2)); else if (bw.length) bw[bw.length - 1] = q(bw[bw.length - 1] + left + T); else bw.push(left);
   }

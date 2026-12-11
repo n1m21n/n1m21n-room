@@ -109,8 +109,12 @@ export class Plan {
     // a body, not a point, has to get through: a cell is walked only with no solid within BODY of it (a 0.1 m slot between
     // a sofa and a table let the flood through and shut half a living room off from whoever walked in)
     const rr = Math.round((this.room.body || BODY) / CELL), roomy = new Uint8Array(this.g.length);
+    // on a public floor a wall counts too: near one the body stands pushed off it, so a slot between a wall and a bench
+    // has to be as wide as a gap between two benches
+    const off = (v, n) => this.room.body ? Math.max(rr, Math.min(n - 1 - rr, v)) : v;
     for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
-      let ok = 1; for (let b = Math.max(0, j - rr); ok && b <= Math.min(this.nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(this.nx - 1, i + rr); a++) if (this.g[b * this.nx + a] === SOLID) { ok = 0; break; }
+      const ci = off(i, this.nx), cj = off(j, this.nz);
+      let ok = 1; for (let b = Math.max(0, cj - rr); ok && b <= Math.min(this.nz - 1, cj + rr); b++) for (let a = Math.max(0, ci - rr); a <= Math.min(this.nx - 1, ci + rr); a++) if (this.g[b * this.nx + a] === SOLID) { ok = 0; break; }
       roomy[j * this.nx + i] = ok;
     }
     const q = [s]; seen[s] = 1;
