@@ -80,3 +80,20 @@ Outside numbers are checks at most, never inputs, and the game names nothing nat
 (FOOD_RS) and the four retail rupee prices. A kilo now costs its weight's share of the week's food money. References
 falls to 1, so the average drops below 2.29; Markets r2 lifts it by the agents (the grocer's own cost: stock, rent,
 keeper's time), not by a source.
+
+
+## r4 (2026-12-11): in play, and the references (checks, never inputs)
+Built since r1 and checked in play (cloud systems run, 18 checks, 0 fail): the slate (credit up to what the keeper has
+made from him), sold out told on the card with when the shelves fill. Since that run: the debt is saved with his purse
+(node check: owed 12 survives a rebuilt till). Shelves thin with the day's stock (built, not yet seen in a shot).
+
+| what | reference | ours | verdict |
+|---|---|---|---|
+| clear way in the shop | ADA guide for small businesses (ada.gov): "a 36 inch wide accessible route" (0.91 m) | insides gate: cramped 0 % | meets it where the gate measures; shop aisles not measured one by one |
+| counter height | 2010 ADA, U.S. Access Board ch. 9: accessible counter section at most 36 in (0.91 m); checkout 38 in (0.97 m) | 0.95 m | between the two: right for a checkout, 4 cm high for the accessible section |
+| reach to shelves | 2010 ADA 308: top of reach 48 in (1.22 m) | shelves 1.5-1.9 m | top shelves are the keeper's to reach, as in a counter shop |
+| how it plays | Red Dead Redemption 2 general store (Twinfinite): you walk in and pick items up to look at them | walk in, queue, buy from the counter card | ours lacks handling the goods: the Interaction lift to 3 |
+
+Score change: References 1 -> 2. Total 39 / 17 = **2.29: every pillar at 2 or more, NOT passing (needs 2.5)**.
+Lifts left, in order: Interaction (take a packet off the shelf), Look (stock thinning seen in a shot, day and night),
+Readability (till slip), Seeds (3 seeds side by side).

@@ -25,23 +25,25 @@
  },
  "nature": {
   "card": "research/open-world/systems/nature.md",
-  "scores": [2,
-2,
-3,
-2,
-2,
-3,
-3,
-3,
-2,
-3,
-2,
-2,
-2,
-2,
-3,
-2,
-2],
+  "scores": [
+   2,
+   2,
+   3,
+   2,
+   2,
+   3,
+   3,
+   3,
+   2,
+   3,
+   2,
+   2,
+   2,
+   2,
+   3,
+   2,
+   2
+  ],
   "notes": "r1 2026-12-10: storm gust blows street bins over in play; ward green grows its grounds thick or thin; showers on the game clock and seed. Average 2.24, every pillar at 2: NOT passing. Lift next: Look (storm on screen), Life (birds seen), Readability (verge colour), Edge cases."
  },
  "body": {
@@ -180,7 +182,7 @@
    2,
    2
   ],
-  "notes": "r1 2026-12-10: grocer prices from the town food budget (DoCA, HCES), shoppers inside (24 at 18:30 in play), grocery room tone, keeper cut said, A-frame prices, own price cards; local level fixed for world-frame site ids. Average 2.29, every pillar at 2: NOT passing. Lift next: Look (stock thins on the shelves), Interaction (credit), Readability (till slip), Edge cases (sold out told), Seeds."
+  "notes": "r4 2026-12-11: slate and sold-out checked in play (18/18), debt saved across reload, ADA and RDR2 references on the card. Average 2.29, every pillar at 2: NOT passing. Lift next: Interaction (take goods off the shelf), Look, Readability, Seeds."
  },
  "money": {
   "card": "research/open-world/systems/money.md",
