@@ -127,3 +127,11 @@ Look 1 → 2, the rest as r2 · average 1.94
   furniture, in every public building).
 - Sound stays 1: the house is now heard at its door in play, but the hall has no acoustics of its own (18-room-acoustics.md
   is not built) and buying a ticket makes no sound.
+
+## Pillars r4 (2026-12-11)
+Sound 1 → 2, the rest as r3 · average 2.00
+
+- Sound 2: the hall is heard with its own echo in play (tests/play/cinema.mjs, "heard in the hall as: auditorium"),
+  the house is heard at its door, and buying a ticket makes its own sound. Not judged by ear.
+
+Every pillar is now 2 or more. Not a pass: the average needs 2.5, so nine pillars have to reach 3.
