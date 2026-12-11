@@ -21,6 +21,12 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 - Entertainment -> founding built in node: a game room (`playYear` in found.js; front and inside are the shop kit's
   `game room`). Not yet seen in play. Needs `tests/lab/tools/found.mjs` re-run (slow) so founded.js lists it.
 
+- Owner's rule (2026-12-11): run the GitHub play tests only when necessary (for example once before asking for a merge),
+  not after every change. Check things in node first. Start-up was 3x slower with 57 game rooms (council rates scanned
+  every lot per call); fixed and the profile job loaded again (run 48896523528; its tour job may still be running).
+- `research/open-world/complexity-map/STATUS.md` (made by `status.mjs`): the pillar table and the system-to-system
+  links. 5 of 20 systems pass; body, mind, shared, society, municipal, space, play and room have no card yet.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,

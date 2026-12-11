@@ -4,6 +4,7 @@
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url)), P = JSON.parse(fs.readFileSync(path.join(HERE, 'pillars.json'), 'utf8')), D = JSON.parse(fs.readFileSync(path.join(HERE, 'data.json'), 'utf8'));
 const NAMES = ['Dim', 'Loc', 'Look', 'Inter', 'Sound', 'Soc', 'Seed', 'Time', 'Life', 'Sys', 'Coll', 'Perf', 'Read', 'Mean', 'Edge', 'Ref', 'UI'];
+const key = (a, b) => [a, b].sort().join('|');
 const ids = D.systems.map(s => s.id), out = [];
 const num = v => typeof v === 'number';
 out.push('# Status: pillars and links', '', `Built from pillars.json and data.json (${D.date}, ${D.commit}). Pass = every scored pillar 2+ and average 2.5+ (17-quality-pillars.md). A blank cell is not scored: nothing is assumed.`, '');
@@ -21,10 +22,19 @@ out.push('', `${pass} of ${ids.length} systems pass; ${scored} have a card.`, ''
 const W = D.wanted, have = W.filter(w => w.have), miss = W.filter(w => !w.have);
 out.push('## Wanted links (34-direction.md)', '', `${have.length} built, ${miss.length} not.`, '');
 for (const w of miss) out.push(`- NOT BUILT ${w.a} -> ${w.b}: ${w.why}`);
+// the cards' own channel tables: "| a → b | what | built ... |" (a cell with 'built' in the last column is built)
+const SYS = '../systems', built = new Set(), planned = new Set(); const idset = new Set(ids);
+for (const f of fs.readdirSync(path.join(HERE, SYS))) if (f.endsWith('.md')) for (const line of fs.readFileSync(path.join(HERE, SYS, f), 'utf8').split('\n')) {
+  const c = line.split('|').map(x => x.trim()); if (c.length < 4 || !c[1].includes('→')) continue;
+  const parts = c[1].replace(/\*/g, '').split('→').map(x => x.trim().split(/\s+/)[0].toLowerCase()), ok = /built/i.test(c.slice(3).join(' '));
+  for (let i = 0; i + 1 < parts.length; i++) if (idset.has(parts[i]) && idset.has(parts[i + 1])) (ok ? built : planned).add(key(parts[i], parts[i + 1]));
+}
+out.push('', `Card channel tables: ${built.size} system pairs have a built link; ${[...planned].filter(k => !built.has(k)).length} more are listed but not built.`);
 // all pairs: a code import either way, or a wanted link built
-const key = (a, b) => [a, b].sort().join('|'), edge = new Map(); for (const e of D.edges) edge.set(key(e.a, e.b), (edge.get(key(e.a, e.b)) || 0) + e.n);
+const edge = new Map(); for (const e of D.edges) edge.set(key(e.a, e.b), (edge.get(key(e.a, e.b)) || 0) + e.n);
 for (const w of have) if (!edge.has(key(w.a, w.b))) edge.set(key(w.a, w.b), 0);
-out.push('', '## System to system (file imports either way; 0 = a wanted link built another way; . = none)', '', `| | ${ids.join(' | ')} |`, `|--|${ids.map(() => '--').join('|')}|`);
+for (const k of built) if (!edge.has(k)) edge.set(k, 0);
+out.push('', '## System to system (file imports either way; 0 = a link a card or the wanted list records as built, not seen in imports; . = none)', '', `| | ${ids.join(' | ')} |`, `|--|${ids.map(() => '--').join('|')}|`);
 const none = [];
 for (const a of ids) { out.push(`| ${a} | ${ids.map(b => { if (a === b) return '-'; const n = edge.get(key(a, b)); if (n == null) { if (a < b) none.push(`${a} - ${b}`); return '.'; } return n; }).join(' | ')} |`); }
 out.push('', `${none.length} of ${ids.length * (ids.length - 1) / 2} pairs have no link yet:`, '', none.join('; '), '');

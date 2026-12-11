@@ -52,31 +52,33 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 9 built, 0 not.
 
 
-## System to system (file imports either way; 0 = a wanted link built another way; . = none)
+Card channel tables: 78 system pairs have a built link; 11 more are listed but not built.
+
+## System to system (file imports either way; 0 = a link a card or the wanted list records as built, not seen in imports; . = none)
 
 | | physics | collision | nature | body | animals | mind | shared | society | bonds | work | entertainment | markets | money | politics | municipal | media | space | buildings | play | room |
 |--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
 | physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | . | . | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 13 | 3 |
-| collision | 1 | - | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | . | . | 1 | . |
-| nature | 2 | . | - | 2 | 2 | 3 | 3 | 4 | . | . | . | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 1 |
+| collision | 1 | - | . | . | 0 | 0 | . | 1 | . | . | . | . | . | . | . | . | . | 0 | 1 | . |
+| nature | 2 | . | - | 2 | 2 | 3 | 3 | 4 | . | . | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 1 |
 | body | 2 | . | 2 | - | 3 | 11 | 2 | 3 | . | . | . | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 4 |
-| animals | 2 | . | 2 | 3 | - | 2 | 3 | 3 | . | . | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 1 |
-| mind | 2 | . | 3 | 11 | 2 | - | 15 | 3 | . | 1 | . | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 10 | 21 |
+| animals | 2 | 0 | 2 | 3 | - | 2 | 3 | 3 | . | . | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 1 |
+| mind | 2 | 0 | 3 | 11 | 2 | - | 15 | 3 | . | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 10 | 21 |
 | shared | 2 | . | 3 | 2 | 3 | 15 | - | 18 | 1 | 3 | 2 | 3 | 4 | 2 | 3 | 2 | 9 | 3 | 6 | 1 |
 | society | 4 | 1 | 4 | 3 | 3 | 3 | 18 | - | 2 | 4 | 6 | 5 | 4 | 7 | 5 | 2 | 14 | 5 | 11 | 10 |
-| bonds | . | . | . | . | . | . | 1 | 2 | - | . | . | . | . | . | . | . | 1 | . | . | . |
-| work | . | . | . | . | . | 1 | 3 | 4 | . | - | 1 | 1 | . | 1 | . | . | 1 | . | 1 | . |
-| entertainment | . | . | . | . | . | . | 2 | 6 | . | 1 | - | . | . | . | . | 1 | . | . | 1 | . |
+| bonds | . | . | . | . | . | . | 1 | 2 | - | . | 0 | . | . | . | . | . | 1 | . | . | . |
+| work | . | . | . | . | . | 1 | 3 | 4 | . | - | 1 | 1 | 0 | 1 | 0 | . | 1 | 0 | 1 | . |
+| entertainment | . | . | 0 | . | . | 0 | 2 | 6 | 0 | 1 | - | . | 0 | . | 0 | 1 | 0 | 0 | 1 | . |
 | markets | 2 | . | 2 | 3 | 2 | 4 | 3 | 5 | . | 1 | . | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 6 |
-| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | . | . | . | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 1 |
+| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | . | 0 | 0 | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 1 |
 | politics | 2 | . | 2 | 2 | 2 | 2 | 2 | 7 | . | 1 | . | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 2 |
-| municipal | 2 | . | 2 | 2 | 2 | 2 | 3 | 5 | . | . | . | 4 | 2 | 2 | - | 2 | 3 | 7 | 4 | . |
+| municipal | 2 | . | 2 | 2 | 2 | 2 | 3 | 5 | . | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 7 | 4 | . |
 | media | 2 | . | 3 | 2 | 2 | 2 | 2 | 2 | . | . | 1 | 4 | 2 | 2 | 2 | - | 7 | 8 | 14 | 9 |
-| space | 2 | . | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | . | 3 | 3 | 2 | 3 | 7 | - | 59 | 14 | 5 |
-| buildings | 3 | . | 12 | 3 | 4 | 5 | 3 | 5 | . | . | . | 7 | 2 | 3 | 7 | 8 | 59 | - | 59 | 25 |
+| space | 2 | . | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 3 | 3 | 2 | 3 | 7 | - | 59 | 14 | 5 |
+| buildings | 3 | 0 | 12 | 3 | 4 | 5 | 3 | 5 | . | 0 | 0 | 7 | 2 | 3 | 7 | 8 | 59 | - | 59 | 25 |
 | play | 13 | 1 | 7 | 6 | 2 | 10 | 6 | 11 | . | 1 | 1 | 9 | 2 | 2 | 4 | 14 | 14 | 59 | - | 39 |
 | room | 3 | . | 1 | 4 | 1 | 21 | 1 | 10 | . | . | . | 6 | 1 | 2 | . | 9 | 5 | 25 | 39 | - |
 
-53 of 190 pairs have no link yet:
+40 of 190 pairs have no link yet:
 
-physics - work; collision - nature; collision - mind; collision - shared; collision - work; collision - entertainment; collision - markets; collision - money; collision - politics; collision - municipal; collision - media; collision - space; collision - room; nature - work; body - collision; body - bonds; body - work; body - entertainment; animals - collision; animals - bonds; animals - work; animals - entertainment; bonds - physics; bonds - collision; bonds - nature; bonds - mind; bonds - work; bonds - entertainment; bonds - markets; bonds - money; bonds - politics; bonds - municipal; bonds - media; bonds - buildings; bonds - play; bonds - room; entertainment - physics; entertainment - nature; entertainment - mind; entertainment - markets; entertainment - money; entertainment - politics; entertainment - municipal; entertainment - space; entertainment - room; money - work; municipal - work; municipal - room; media - work; buildings - collision; buildings - work; buildings - entertainment; room - work
+physics - work; collision - nature; collision - shared; collision - work; collision - entertainment; collision - markets; collision - money; collision - politics; collision - municipal; collision - media; collision - space; collision - room; nature - work; body - collision; body - bonds; body - work; body - entertainment; animals - bonds; animals - work; animals - entertainment; bonds - physics; bonds - collision; bonds - nature; bonds - mind; bonds - work; bonds - markets; bonds - money; bonds - politics; bonds - municipal; bonds - media; bonds - buildings; bonds - play; bonds - room; entertainment - physics; entertainment - markets; entertainment - politics; entertainment - room; municipal - room; media - work; room - work
