@@ -12,6 +12,8 @@ const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -8.
 
 run(async () => {
   const { page, out, R, done } = await boot(arg('hour') ? 'tour-h' + arg('hour') : 'tour', { hour: +(arg('hour') || 11) });   // --hour=21: the night sheet, beside the day one
+  // a dry sky for the review sheet: under the day's rain every front photographs near black
+  await page.evaluate(() => { const W = window.world; Object.assign(W.wet, { rain: 0, hold: 0, at: 1e9 }); W.step(480, 1 / 30, false); });
   const shot = async (name, cam) => {
     if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
       W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld();
