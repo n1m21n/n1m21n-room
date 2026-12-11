@@ -225,8 +225,10 @@ function tree(r, look, it = {}) {
 }
 function bin(r) {
   const g = new THREE.Group(), c = r.pick(['#2E9E5B', '#2A1A9E', '#F2643A', '#5A4A6E']);
-  g.add(at(cyl(0.24, 0.21, 0.85, c, { mat: 'plastic', ink: 0.006 }, 12), 0, 0.425, 0));
-  g.add(at(cyl(0.26, 0.26, 0.05, PAL.ink, { mat: 'plastic', ink: 0.004 }, 12), 0, 0.87, 0));
+  // a footed drum with two raised bands and a rolled lip, under a domed lid with a knob (two meshes, as before)
+  const turned = pts => new THREE.LatheGeometry(pts.map(([x, y]) => new THREE.Vector2(x, y)), 14);
+  g.add(geoPart(turned([[0.001, 0], [0.19, 0], [0.19, 0.05], [0.215, 0.07], [0.222, 0.24], [0.24, 0.25], [0.241, 0.29], [0.226, 0.3], [0.238, 0.6], [0.256, 0.61], [0.257, 0.65], [0.242, 0.66], [0.248, 0.82], [0.275, 0.83], [0.275, 0.86], [0.001, 0.86]]), c, { mat: 'plastic', ink: 0.006 }));
+  g.add(geoPart(turned([[0.001, 0.855], [0.27, 0.855], [0.26, 0.9], [0.18, 0.95], [0.06, 0.975], [0.045, 1.0], [0.001, 1.01]]), PAL.ink, { mat: 'plastic', ink: 0.004 }));
   return g;
 }
 function bollard(r) {
