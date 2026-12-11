@@ -37,7 +37,7 @@ export const STAFF = {
   'tram depot': [['mechanic', 8], ['controller', 2]], 'goods yard': [['porter', 10], ['clerk', 2]], 'wholesale market and cold storage': [['trader', 12], ['porter', 10]],
   slaughterhouse: [['butcher', 8]], 'fish landing': [['fisher', 15], ['auctioneer', 1]], 'water works': [['operator', 6]],
   'sewage pumping station': [['operator', [1, 2]]], 'sewage treatment plant': [['operator', 5]], substation: [['operator', 3]],
-  'dump and recycling yard': [['ragpicker', 8], ['kabadiwala', 1]], 'industrial estate': [['worker', 120]], 'petrol pump': [['attendant', 3], ['cashier', 1]],
+  'dump and recycling yard': [['ragpicker', 8], ['scrap dealer', 1]], 'industrial estate': [['worker', 120]], 'petrol pump': [['attendant', 3], ['cashier', 1]],
   'bus stand': [['booking clerk', 4], ['enquiry', 2], ['conductor', 9]], 'interstate bus stand': [['booking clerk', 6], ['enquiry', 3], ['conductor', 16]],
   'railway station': [['station master', 1], ['booking clerk', 4], ['porter', 8], ['signalman', 2], ['TC', 5]],
   'jetty and boatyard': [['boatwright', 6]], 'weekly market': [['trader', 80]], 'covered market': [['trader', 50], ['clerk', 1]],

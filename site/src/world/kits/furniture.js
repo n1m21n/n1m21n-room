@@ -87,7 +87,7 @@ function slippers(g, x, z, ry, col) {
   g.add(at(p, x, 0, z, ry));
 }
 
-// steel almirah (the Godrej cupboard): grey steel, two doors, a long handle and a lock, a ridge on top
+// steel almirah: grey steel, two doors, a long handle and a lock, a ridge on top
 export const STEEL = '#A9AEBE';
 export function almirah(r, s, c) {
   const g = new THREE.Group(), col = r.pick([STEEL, STEEL, '#8FA39A', '#B9A98E']), m = met('y'), w = Math.min(s.w, 1.0), h = Math.min(s.h, 1.95);

@@ -7,7 +7,7 @@
 //   office_desk      a clerk's table, 1.2-1.5 x 0.75, files tied in red cloth, the clerk's chair behind
 //   officer_desk     the officer's table: glass top, a call bell, a high-back chair with a white towel
 //   steel_chair      a visitor's chair, tubular steel
-//   almirah          the Godrej-type steel cupboard, 0.91 x 0.48 x 1.98
+//   almirah          the steel cupboard, 0.91 x 0.48 x 1.98
 //   records_rack     slotted-angle racks of files and red cloth bundles (bastas)
 //   store_rack       the same rack with cartons and tins
 //   bench_steel      a three-seat perforated steel bench

@@ -47,7 +47,7 @@ export function tradeRooms({ req, dress, fixtures }) {
       plan(p, r) {
         const door = doorOf(p), dp = doorPoint(p), near = (t, w) => -p.doorDist(w, t) * 0.3;
         if (!p.placeOnWall(r.child('sc'), req('platform_scale', r.child('scale')), sides(door.wall), { pref: near })) return false;
-        if (!p.placeOnWall(r.child('dk'), req('office_desk', r.child('munim')), r.shuffle([...sides(door.wall), door.wall]), { pref: near })) return false;
+        if (!p.placeOnWall(r.child('dk'), req('office_desk', r.child('clerk')), r.shuffle([...sides(door.wall), door.wall]), { pref: near })) return false;
         let n = 0;
         for (let k = 0; k < 10 && n < 6; k++) if (p.placeFree(r.child('ss' + k), req('sack_stack', r.child('s' + k)), { score: spread(p, (x, z) => Math.hypot(x - dp.x, z - dp.z) * 0.3) })) n++;
         if (n < 3) return false;

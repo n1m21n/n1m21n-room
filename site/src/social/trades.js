@@ -18,7 +18,7 @@ export const POSTS = {
   usher: 'staff', coach: 'teacher', lifeguard: 'guard', fireman: 'police',
   mechanic: 'mechanic', driver: 'driver', controller: 'clerk', porter: 'labourer',
   trader: 'vendor', butcher: 'vendor', fisher: 'vendor', auctioneer: 'sales',
-  ragpicker: 'labourer', kabadiwala: 'vendor', 'booking clerk': 'clerk', enquiry: 'clerk',
+  ragpicker: 'labourer', 'scrap dealer': 'vendor', 'booking clerk': 'clerk', enquiry: 'clerk',
   conductor: 'staff', 'station master': 'clerk', signalman: 'mechanic', TC: 'clerk',
   boatwright: 'mechanic', owner: 'owner', family: 'owner', chemist: 'nurse',
   waiter: 'staff', priest: [null, '2636'], launderer: 'domestic', gardener: 'domestic',
