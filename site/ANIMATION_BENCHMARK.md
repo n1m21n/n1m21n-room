@@ -1,0 +1,2 @@
+
+**Catalogue artifact** — every clip / pose / act with looping previews, tags, source, licence and clip_check result: https://claude.ai/artifact/WqxQ5mnZNSXT4NCdGSoRpG (slug f1aedcc0-793c-4306-b88b-9d92dd5923b5). Rebuild: `clip_check.mjs --all --sheet --out=D`, `catalog_shots.mjs --out=S`, `catalog.py --sheets D --shots S --out P`, copy `tools/catalog_page.html` to `P/index.html`, republish the same slug.
