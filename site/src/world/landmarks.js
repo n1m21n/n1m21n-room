@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import { box, cyl, ball, at, geoPart } from './parts.js';
 import { streetDoors } from './kits/buildings.js';
 import { rng, childSeed } from './seed.js';
+import { board } from './signs.js';
 
 export const LANDMARKS = {
   'cinema': ['posters', 'marquee', 'bulbs'], 'fire station': ['bays', 'watchtower'], 'hill shrine': ['spire', 'bells'],
@@ -101,6 +102,10 @@ export function playSet(seed) {
     bar(g, x1 === x0 ? 0.06 : L, 0.06, x1 === x0 ? L : 0.06, c[0], (x0 + x1) / 2, R.fence, (z0 + z1) / 2, P); };
   const l = R.cx - R.w / 2, rt = R.cx + R.w / 2, back = R.cz - R.d / 2, fr = R.cz + R.d / 2;
   rail(l, back, rt, back); rail(l, back, l, fr); rail(rt, back, rt, fr); rail(l, fr, R.cx - R.way / 2, fr); rail(R.cx + R.way / 2, fr, rt, fr);
+  // its name on an arch over the way in
+  for (const q of [-1, 1]) bar(g, 0.1, 2.5, 0.1, c[1], R.cx + q * (R.way / 2 + 0.05), 1.25, fr, P);
+  bar(g, R.way + 0.5, 0.5, 0.08, c[2], R.cx, 2.55, fr, P);
+  const name = board([['en', 'PLAY GROUND']], { look: 'municipal', w: R.way + 0.3, h: 0.38, px: 128 }); name.position.set(R.cx, 2.55, fr + 0.05); g.add(name);
   // a climbing frame: four uprights, bars across at each rung
   const fx = -4.6, hi = r.range(1.5, 1.9);
   for (const a of [-0.6, 0.6]) for (const q of [-0.6, 0.6]) bar(g, 0.07, hi, 0.07, c[4], fx + a, hi / 2, 2.6 + q, P);
