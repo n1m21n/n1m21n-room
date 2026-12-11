@@ -20,6 +20,8 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: site
+      - name: stand-in for the art list (made from the owner's own files, not in the repo)
+        run: echo '{"halls":[]}' > site/public/data/art.json
       - name: ${{ matrix.gate }}
         working-directory: site
         env:
