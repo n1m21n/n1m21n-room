@@ -133,7 +133,7 @@ export const duration = c => c.loop ? c.frames / c.fps : Math.max(0, c.frames - 
 const qa = new Q(), qb = new Q();
 function at(c, t) {                                          // frame pair + blend for time t
   const n = c.frames; if (n === 1) return [0, 0, 0];
-  let x = t * c.fps;
+  let x = Math.round(t * c.fps * 1e6) / 1e6;                // f / fps * fps can land a hair under f and pick frame f-1
   if (c.loop) x = ((x % n) + n) % n; else x = Math.min(Math.max(x, 0), n - 1);
   const i = Math.floor(x), j = c.loop ? (i + 1) % n : Math.min(i + 1, n - 1);
   return [i, j, x - i];

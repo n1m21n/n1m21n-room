@@ -21,7 +21,8 @@ for (const e of M.clips) {
   if (e.mood?.length) args.push('--mood', e.mood.join(','));
   if (e.prop?.length) args.push('--prop', e.prop.join(','));
   if (e.loop) args.push('--loop');
-  if (e.category === 'locomotion' && !/stairs|jump|ladder/.test(e.name)) args.push('--ground', 'track');   // re-level a walking take's floor per frame
+  if (e.ground) args.push('--ground', e.ground);
+  else if (e.category === 'locomotion' && !/stairs|jump|ladder/.test(e.name)) args.push('--ground', 'track');   // re-level a walking take's floor per frame
   try { execFileSync('node', args, { stdio: 'pipe' }); ok++; } catch (x) { failed.push(`${e.name}: ${String(x.stderr || x.message).split('\n').slice(0, 3).join(' | ')}`); }
 }
 console.log(`imported ${ok}, already there ${skipped}, failed ${failed.length}`); failed.forEach(f => console.log('  ✗', f));
