@@ -85,3 +85,17 @@ seated clips flagged "float" (feet dangle by design), and "balance" on some mood
 Contact sheets: `clip_check --sheet` (the camera travels with him).
 Still to do from the plan: tagged layers (breathing / mood), props and seats through IK (hands to the bottle, hips to the stool), a state graph with
 automatic blends. Library growth: dressing, carrying, doors, more transitions and mood variants; repo size at a few hundred clips (~30 MB).
+
+
+## Goal and done criteria (the owner's standing goal: keep going until it is perfect)
+
+Character animation, interaction and posing in the room at a professional AAA+ benchmark, with adding animations easy and cheap.
+Each criterion has a number or a test; a box is ticked only when the check passes. Worked in this order.
+
+- [ ] **C1 Clean clips.** `node tools/clip_check.mjs --all` reports 0 warnings and 0 hard failures on every clip, `climb_ladder`, pivots and mood walks included (no loosening thresholds to get there; skate <= 6 cm, penetration <= 4 cm, float, balance as defined in the tool).
+- [ ] **C2 Layers.** A breathing layer and a mood posture layer, additive, on top of any clip or act; test: layer on/off changes only the intended bones, weight 0 is a no-op, no pop when switched (max per-frame bone step < 5 deg).
+- [ ] **C3 Props and seats through IK.** Hand-to-prop (cup, broom, bag) and hips/feet-to-seat solved at runtime on clips; test: hand within 2 cm of the prop grip and hips within 2 cm of the seat for the whole contact; feet stay planted.
+- [ ] **C4 State graph.** One graph drives idle / walk / run / turn / stop / sit / stand / interact with automatic, authored-length blends; test: across every legal edge, max joint angle step per frame < 25 deg, root speed continuous, feet never skate > 6 cm during a blend.
+- [ ] **C5 Library.** >= 300 distinct actions counting variants (movement, transitions, daily life, mood variants), each with source and licence, each passing C1.
+- [ ] **C6 Repo size.** keyframe data within a stated budget (<= 20 MB in git, lazy-loaded, nothing loaded until used), enforced by a test.
+- [ ] **C7 Easy to add.** One manifest line + one command imports, grounds, pins feet, checks and indexes a clip; `src/clips/README.md` shows it in 5 lines; a non-CMU source (video or another BVH) goes through the same checks.
