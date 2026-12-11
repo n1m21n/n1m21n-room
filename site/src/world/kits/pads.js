@@ -199,7 +199,15 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 2.92, w: 0.76, h: 0.24, d: 0.76, col: trim, mat: 'concrete', wall: true, small: true });   // the pier caps
         // the gate: two grille leaves, one swung back against the wall inside (open by day: the place is in use), one shut
         o.parts.push({ t: 'rail', gate: true, u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 0.95, w: alongU ? PAD.gate / 2 - 0.2 : 0.06, h: 1.8, d: alongU ? 0.06 : PAD.gate / 2 - 0.2, along: alongU, col: '#3E4A52', mat: 'steel', small: true });
-        o.parts.push({ t: 'rail', gate: true, u: u + (alongU ? PAD.gate / 2 + 0.7 : -Math.sign(v0) * (PAD.gate / 4)), v: v + (alongU ? -Math.sign(v0) * (PAD.gate / 4) : PAD.gate / 2 + 0.7), y: 0.95, w: alongU ? 0.06 : PAD.gate / 2 - 0.2, h: 1.8, d: alongU ? PAD.gate / 2 - 0.2 : 0.06, along: !alongU, col: '#3E4A52', mat: 'steel', small: true }); } };
+        // the open leaf folds back on whichever side has room inside the plot and clear of the building
+        const leaf = PAD.gate / 2 - 0.2, in_ = -Math.sign(alongU ? v0 : u0);
+        for (const side of [1, -1]) {
+          const along = gc + side * (PAD.gate / 2 + 0.7), lu = alongU ? u + side * (PAD.gate / 2 + 0.7) : u + in_ * PAD.gate / 4, lv = alongU ? v + in_ * PAD.gate / 4 : v + side * (PAD.gate / 2 + 0.7);
+          const w = alongU ? 0.06 : leaf, d = alongU ? leaf : 0.06;
+          if (along < 0 || along > L || (core && overlap([lu - w / 2, lv - d / 2, lu + w / 2, lv + d / 2], core))) continue;
+          o.parts.push({ t: 'rail', gate: true, u: lu, v: lv, y: 0.95, w, h: 1.8, d, along: !alongU, col: '#3E4A52', mat: 'steel', small: true });
+          break;
+        } } };
     run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));
     run(-hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, gates.includes(-1));
     run(-hw + 0.3, -hd + 0.3, -hw + 0.3, hd - 0.3, false);

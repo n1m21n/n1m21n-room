@@ -95,7 +95,7 @@ the reference.
 | Time | 2 | 2 | opening hours and the watchman; open places lit at night, shut ones dim (tour --hour=21) |
 | Life | 2 | 2 | people at work in most rooms |
 | Systems | 1 | 2 | counters feed money; a grocer's shelf runs down as he buys; posts give people work; colleagues at one building are tied and can court (949 ties in the test town, graph.js); supply to other counters not modelled |
-| Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check still flags 6 rails |
+| Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check passes (the open gate leaf no longer stands in the building or off the plot) |
 | Performance | 1 | 1 | now measured: laptop room 8.9 ms (good); street 26.5 ms and door 23.3 ms miss 16.7; phone misses everywhere, as before r3 |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
