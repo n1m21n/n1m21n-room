@@ -41,6 +41,7 @@ import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit } from '../world/kits/pads.js';
+import { paintGrounds, walkPlants } from '../world/grounds.js';
 import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
 import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
@@ -348,6 +349,12 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   // how much a place keeps its front shut: a yard of goods or machines (works) or a night watch on what it holds; a place
   // that wants the public in shows its front (hours.js: its kind and its watch)
   const guardOf = name => { const h = hoursFor(name); return !h ? 0.5 : (h.kind === 'works' ? 0.6 : 0) + (h.watch ? 0.3 : 0); };
+  // how far it is from a plot's gate, straight out, to the walk of a road (0: it opens onto one, or none is near)
+  function driveReach(g) {
+    for (let k = 0; k <= 80; k += 2) { const [x, z] = toWorld(g.f, g.gate[0], g.gate[1] + g.s * k);
+      for (const q of idx.get(key(ci(x), cj(z)))?.roads || []) if (lineD(x, z, roads[q].pts) < roads[q].w / 2 + WALK) return k; }
+    return 0;
+  }
   const PADS = new Map();
   function padOf(piece) {
     if (PADS.has(piece)) return PADS.get(piece);
@@ -357,7 +364,14 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(M.f, M.u + a * M.w / 2, M.v + b * M.d / 2); cs.push(toLocal(piece, x, z)); }
       const core = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
       const door = KIT_A && PUBLIC[piece.name] ? kitADoor(piece.whole) : null, gate = door && toLocal(piece, door[0], door[1]);
-      P = { core, main: M, ...padKit(piece, { core, gate, front: M.f === piece ? M.s : frontOf(piece), seed: childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`), guard: guardOf(piece.name) }) };
+      const side = M.f === piece ? M.s : frontOf(piece), ps = childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`);
+      P = { core, main: M, ...padKit(piece, { core, gate, front: side, seed: ps, guard: guardOf(piece.name) }) };
+      // the grounds (world/grounds.js): the walk runs from the gate the wall left open; the drive on from it to the road
+      const mine = core[2] - core[0] > 0 && Math.abs((core[0] + core[2]) / 2) < piece.w / 2;
+      const gu = gate ? gate[0] : mine ? (core[0] + core[2]) / 2 : 0;
+      P.ground = { f: piece, core: mine ? core : null, gate: [Math.max(-piece.w / 2 + 4, Math.min(piece.w / 2 - 4, gu)), side * piece.d / 2], s: side, reach: 0, seed: ps };
+      P.ground.reach = driveReach(P.ground);
+      P.plants.push(...walkPlants(P.ground, ps));
     }
     PADS.set(piece, P); return P;
   }
@@ -507,6 +521,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       const line = (pts, lw, col, dash) => { c.strokeStyle = col; c.lineWidth = lw * ppm; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash ? dash.map(d => d * ppm) : []); c.beginPath(); for (const [x, z] of pts) c.lineTo(X(x), Z(z)); c.stroke(); c.setLineDash([]); };
       if (!e) return;
       for (const f of e.fac) poly(f, GREEN[f.name] != null ? '#8FA266' : GROUP_PAD[f.group] || '#D0C8B4', 0.5);
+      // each plot's own ground; a neighbour chunk's too, whose drive may reach into this one
+      const near = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of idx.get(key(i + a, j + b))?.fac || []) near.add(f);
+      if (ppm >= 3) for (const f of near) { const G = GREEN[f.name] == null && padOf(f)?.ground; if (G) paintGrounds(c, (u, v) => { const [x, z] = toWorld(f, u, v); return [X(x), Z(z)]; }, ppm, G, G.seed); }
       for (const L of e.lots) poly(L, L.open ? '#8FBF6A' : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
@@ -982,5 +999,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf: f => kitAFoot(f.whole || f), spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
+  // where a facility's walk-in building stands, given a plan facility or a piece of one; back in the plan's frame (z less dz)
+  function footOf(f) {
+    const W = f.whole || WHOLES.find(w => w.name === f.name && w.x === f.x && Math.abs(w.z - dz - f.z) < 0.01), F = W && kitAFoot(W);
+    return F ? { ...F, z: F.z - dz } : null;
+  }
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
 }

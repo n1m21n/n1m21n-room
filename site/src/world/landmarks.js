@@ -62,8 +62,18 @@ export function waterTower(seed, h = 9) {
   bar(g, 0.12, 0.5, 0.12, '#4E5559', side * 1.7, 0.7, -0.5);
   g.add(nocol(at(disc(0.28, 0.07, '#C0392B'), side * 1.7, 1.0, -0.42)));
   for (let k = 0, n = r.int(1, 3); k < n; k++) g.add(at(cyl(0.3, 0.3, 0.85, r.pick(['#2F6E9E', '#B5442E', '#5E6366']), M, 14), px + side * 1.9, 0.43, -0.7 + k * 0.7));
+  g.add(nocol(at(box(13, 0.05, 8, r.pick(['#A9A59B', '#9C968A', '#B1AA9C']), C), side * 0.8, 0.025, 0.6)));
+  const sx = -side * 4.4;
+  bar(g, 3.2, 0.7, 2.4, '#B7B2A6', sx, 0.35, -0.4, C);
+  for (const q of [-0.8, 0.8]) g.add(nocol(at(cyl(0.38, 0.38, 0.08, '#4E5559', M, 16), sx + q, 0.74, -0.4)));
+  bar(g, 2.6, 0.3, 0.55, '#8F8A80', sx, 0.15, 3.2, C); bar(g, 2.6, 0.1, 0.1, '#2E7DB8', sx, 0.95, 2.98, P);
+  for (const q of [-1.2, 1.2]) bar(g, 0.1, 0.95, 0.1, '#4E5559', sx + q, 0.47, 2.98);
+  for (let k = 0, n = r.int(2, 5); k < n; k++) { const x = sx - 0.9 + 1.8 * k / Math.max(1, n - 1); g.add(nocol(at(box(0.07, 0.07, 0.22, '#C9A22E', M), x, 0.9, 3.1)));
+    if (r.chance(0.6)) g.add(at(cyl(0.16, 0.13, 0.32, r.pick(BRIGHT), { mat: 'plastic' }, 12), x, 0.46, 3.25)); }
   return g;
 }
+// the play ground's own size (m): inside the clear ring towngen keeps round it
+const PLAYGROUND = { cx: 0, cz: 0.2, w: 12.4, d: 8.6, fence: 0.7, picket: 0.9, way: 2 };
 export function playSet(seed) {
   const r = rng(seed), g = new THREE.Group(), c = r.shuffle([...BRIGHT]);
   // swings: an A-frame each end, a top bar, two seats on ropes
@@ -82,6 +92,23 @@ export function playSet(seed) {
   for (const q of [-1, 1]) { g.add(nocol(at(box(2.76, 0.16, 0.14, c[5], P), 0.4, 0.08, 2.9 + q * 1.15))); g.add(nocol(at(box(0.14, 0.16, 2.44, c[5], P), 0.4 + q * 1.38, 0.08, 2.9))); }
   for (let k = 0, n = r.int(3, 6); k < n; k++) g.add(nocol(at(ball(r.range(0.09, 0.16), r.pick(BRIGHT), P), 0.4 + r.range(-1, 1), 0.12, 2.9 + r.range(-0.8, 0.8))));
   const wood = r.pick(['#8A6440', '#6B4A2E', '#3C8C55']);
+  // the soft floor under it all, in the ward's two colours, and a low fence round it with the way in at the front
+  const R = PLAYGROUND, floor = r.pick(['#B4604A', '#4E7E8C', '#6E8A4A', '#8A6A9A']);
+  g.add(nocol(at(box(R.w, 0.03, R.d, floor, C), R.cx, 0.015, R.cz)));
+  for (let k = 0, n = r.int(5, 9); k < n; k++) g.add(nocol(at(cyl(r.range(0.3, 0.7), 0.7, 0.012, r.pick(BRIGHT), C, 14), R.cx + r.range(-R.w / 2 + 0.8, R.w / 2 - 0.8), 0.036 + k * 0.001, R.cz + r.range(-R.d / 2 + 0.8, R.d / 2 - 0.8))));
+  const rail = (x0, z0, x1, z1) => { const L = Math.hypot(x1 - x0, z1 - z0), n = Math.max(1, Math.round(L / R.picket));
+    for (let k = 0; k <= n; k++) bar(g, 0.07, R.fence, 0.07, c[k % 3], x0 + (x1 - x0) * k / n, R.fence / 2, z0 + (z1 - z0) * k / n, P);
+    bar(g, x1 === x0 ? 0.06 : L, 0.06, x1 === x0 ? L : 0.06, c[0], (x0 + x1) / 2, R.fence, (z0 + z1) / 2, P); };
+  const l = R.cx - R.w / 2, rt = R.cx + R.w / 2, back = R.cz - R.d / 2, fr = R.cz + R.d / 2;
+  rail(l, back, rt, back); rail(l, back, l, fr); rail(rt, back, rt, fr); rail(l, fr, R.cx - R.way / 2, fr); rail(R.cx + R.way / 2, fr, rt, fr);
+  // a climbing frame: four uprights, bars across at each rung
+  const fx = -4.6, hi = r.range(1.5, 1.9);
+  for (const a of [-0.6, 0.6]) for (const q of [-0.6, 0.6]) bar(g, 0.07, hi, 0.07, c[4], fx + a, hi / 2, 2.6 + q, P);
+  for (let y = 0.5; y <= hi; y += 0.45) { for (const q of [-0.6, 0.6]) bar(g, 1.2, 0.05, 0.05, c[5], fx, y, 2.6 + q, P); for (const a of [-0.6, 0.6]) bar(g, 0.05, 0.05, 1.2, c[5], fx + a, y, 2.6, P); }
+  // a roundabout: a disc on a post with rails to hang on to
+  const mx = 4.4;
+  g.add(at(cyl(1, 1, 0.1, c[2], P, 18), mx, 0.35, 2.5), at(cyl(0.1, 0.1, 0.9, '#4A4A4A', M, 8), mx, 0.55, 2.5));
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.4; bar(g, 0.05, 0.6, 0.05, c[3], mx + Math.cos(a) * 0.85, 0.7, 2.5 + Math.sin(a) * 0.85, P); }
   for (const x of [-2.4, 2.4]) { bar(g, 1.6, 0.07, 0.42, wood, x, 0.44, -3.2, W); bar(g, 1.6, 0.36, 0.06, wood, x, 0.78, -3.42, W); for (const q of [-0.68, 0.68]) bar(g, 0.07, 0.42, 0.38, '#3A3E42', x + q, 0.21, -3.2); }
   return g;
 }
