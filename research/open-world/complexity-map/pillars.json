@@ -373,9 +373,9 @@
   "scores": [
    2,
    2,
-   1,
    2,
-   1,
+   2,
+   2,
    2,
    2,
    2,
@@ -389,7 +389,7 @@
    2,
    2
   ],
-  "notes": "r3 2026-12-11: pairs planned side by side (1200, no overlap), a talking sound near them, card fits phone and iPad, references. Average 1.88, not passing. Lift: Look and Sound need a couple seen and heard in play."
+  "notes": "r4 2026-12-11: a couple watched in play (tests/play/couple.mjs): pair 30 of 30 s, never overlapping, talk played 6 times. Look, Sound 1→2. r3 2026-12-11: pairs planned side by side (1200, no overlap), a talking sound near them, card fits phone and iPad, references. Average 1.88, not passing. Lift: Look and Sound need a couple seen and heard in play."
  },
  "work": {
   "card": "research/open-world/systems/work.md",

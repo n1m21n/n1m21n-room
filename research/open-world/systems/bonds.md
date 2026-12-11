@@ -111,3 +111,13 @@ Collision 2 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · Re
 - UI/UX 2: the person card with the bond line fits a phone and an iPad (tests/touch-cards.mjs).
 
 Not a pass. Next: a couple seen and heard in play (Look, Sound).
+
+## Pillars r4 (2026-12-11)
+Dimensions 2 · Location 2 · Look 2 · Interaction 2 · Sound 2 · Society 2 · Seeds 2 · Time 2 · Life 2 · Systems 2 ·
+Collision 2 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · References 2 · UI/UX 2 · average 2.00
+
+Seen in play (tests/play/couple.mjs, GitHub's Mac): a pair on the street at 18:30, together 30 of 30 seconds, gap
+0.63 m at first, at most 1.42 m, never overlapping (closest 0.06 m past touching), their talk played 6 times. Look at
+2: they walk and face the way as a pair; in two of three stills a third walker or a wall shares the frame.
+
+Every pillar is 2 or more; not yet the 2.5 average.
