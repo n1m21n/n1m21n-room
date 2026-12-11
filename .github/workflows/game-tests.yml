@@ -1,0 +1,33 @@
+# The play gates on GitHub's Mac (it has a GPU; the owner's laptop does not have to run them).
+# To run them: change .github/game-run and push. Reports and stills come back as artifacts.
+name: game tests
+on:
+  push:
+    branches: [world/p23-a]
+    paths: [.github/workflows/game-tests.yml, .github/game-run]
+jobs:
+  play:
+    runs-on: macos-latest
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        gate: [frames, tour, rooms-walk, counters]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: site
+      - name: ${{ matrix.gate }}
+        working-directory: site
+        env:
+          CI: ""          # empty: harness.mjs then draws on the GPU, not in software
+        run: node tests/play/${{ matrix.gate }}.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ${{ matrix.gate }}
+          path: build-cache/review/
+          retention-days: 14
