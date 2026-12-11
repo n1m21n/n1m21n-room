@@ -13,7 +13,9 @@ run(async () => {
   const { page, out, R, done } = await boot('tour', { hour: 11 });
   const shot = async (name, cam) => {
     if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
-      W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld(); }; }, cam);
+      W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld();
+        // an inside draws by where the camera is (interiors.js tick, run on the game's camera): ask again for this one
+        for (const s of W.interiors.sites) for (const g of s.live.values()) { g.visible = g.userData.bb.containsPoint(eye); if (g.visible) for (const [o, b] of g.userData.details) o.visible = b.containsPoint(eye); } }; }, cam);
     await page.evaluate(() => window.world.step(4, 1 / 30, true));
     await page.screenshot({ path: path.join(out, name + '.png') }); await page.evaluate(() => { window.world.preRender = null; });
   };
@@ -85,7 +87,17 @@ run(async () => {
           if (m.type === 'hall' && (m.x1 - m.x0) * (m.z1 - m.z0) > 200) continue;
           const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2, ix = Math.min(0.5, (m.x1 - m.x0) / 4), iz = Math.min(0.5, (m.z1 - m.z0) / 4);
           await place(cx, cz, m.y); await page.evaluate(() => window.world.step(20, 1 / 30, false));
-          const y = m.y || 0, [eye, aim] = await toWorld([[m.x0 + ix, y + 1.65, m.z1 - iz], [m.x1 - ix, y + 0.9, m.z0 + iz]]);
+          // from whichever of the four corners sees furthest across the room (a stack, a truck or an open door can fill
+          // one): by what is drawn, so a door leaf with no solid counts too; three rays, to the aim and either side of it
+          const y = m.y || 0, xs = [[m.x0 + ix, m.x1 - ix], [m.x1 - ix, m.x0 + ix]], zs = [[m.z1 - iz, m.z0 + iz], [m.z0 + iz, m.z1 - iz]];
+          const W4 = await toWorld(zs.flatMap(([ez, az]) => xs.flatMap(([ex, ax]) => [[ex, y + 1.65, ez], [ax, y + 0.9, az]])));
+          const pick = await page.evaluate(L => { const W = window.world, T = W.THREE, meshes = []; let top = 0, far = -1;
+            W.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) meshes.push(o); });
+            for (let i = 0; i < L.length; i += 2) { const e = new T.Vector3(...L[i]), d = new T.Vector3(...L[i + 1]).sub(e), len = d.length(); let sum = 0;
+              for (const turn of [-0.3, 0, 0.3]) { const dir = d.clone().normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn), h = new T.Raycaster(e, dir, 0.01, len).intersectObjects(meshes, false)[0]; sum += h ? h.distance : len; }
+              if (sum / 3 > far + 0.2) { far = sum / 3; top = i; } }
+            return top; }, W4);
+          const eye = W4[pick], aim = W4[pick + 1];
           const name = `${slug(f.name)}-c${String(i).padStart(2, '0')}-${m.type}`; await shot(name, { eye, aim }); row.rooms.push(name);
         }
       }

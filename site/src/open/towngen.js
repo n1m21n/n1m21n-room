@@ -626,10 +626,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     }
     const kitA = new Set();                                                              // kit A facilities built in this chunk (one per facility)
     for (const piece of e.fac) {
-      if (KIT_A && lod === 'full' && PUBLIC[piece.name]) {                              // a kit A facility: one building at its centre, not one per piece
-        const W0 = piece.whole; if (kitA.has(W0) || !own(kitAFoot(W0) || W0, p.i, p.j)) continue; kitA.add(W0);   // 35 buildings r2: owned by the chunk it stands in (a campus pushes it to the road, 75 m from its centre: the centre's chunk went far while he stood at the door, and took the inside with it)
+      const kit = KIT_A && PUBLIC[piece.name];
+      if (kit) {                                                                       // a kit A facility: one building at its centre, not one per piece
+        const W0 = piece.whole; if (kitA.has(W0) || !own(kitAFoot(W0) || W0, p.i, p.j)) continue; kitA.add(W0);   // 35 buildings r2: owned by the chunk it stands in (a campus pushes it to the road, 75 m from its centre: the centre's chunk went far while he stood at the door, and took the inside with it). Near or far, the same chunk: else a far neighbour stands its plain block through the walk-in building
       }
-      const f = KIT_A && lod === 'full' && PUBLIC[piece.name] ? piece.whole : piece;
+      const f = kit ? piece.whole : piece;
       if (!(f === piece.whole) && !own(f, p.i, p.j) || (f.group === 'play' && !(KIT_A && PUBLIC[f.name]))) {    // parks and fields stay open ground (a pavilion, a hall or a glasshouse on them is built)
         if (f.name === 'tot lot' && lod === 'full' && own(f, p.i, p.j)) solid.add(at(playSet(childSeed(world, `play:${Math.round(f.x)},${Math.round(f.z)}`)), f.x - ox, 0, f.z - oz, -f.a));
         continue;
@@ -701,7 +702,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
         const L = lotOf(f); if (!L) continue;
         const o = buildLot(L, { booth: L.booth }); o.position.set(L.x - ox, 0, L.z - oz); o.rotation.y = -L.a; g.add(o); continue;
       }
-      // the plain block, where padOf puts its core (kit A's facilities at far detail: the kit's own footprint, once)
+      if (kit) {                                                      // far off: a plain block on the walk-in building's own footprint
+        const F = kitAFoot(f), hgt = 2 * FH + 0.6;
+        solid.add(at(tiledBox(2 * F.hw - 3, hgt, 2 * F.hd - 1, farMat(GROUP_WALL[f.group] || '#E2DED4'), 3, { mat: 'plaster', ink: 0.02 }), F.x - ox, hgt / 2, F.z - oz, F.ry)); continue;
+      }
+      // the plain block, where padOf puts its core
       const M = mainOf(piece); if (M.f !== piece) { if (!own(M.f, p.i, p.j) || (f !== M.f && kitA.has(M.f))) continue; kitA.add(M.f); }
       const [mx, mz] = toWorld(M.f, M.u, M.v);
       if (f.name.endsWith('water tank')) { solid.add(at(waterTower(childSeed(world, `tank:${Math.round(f.x)},${Math.round(f.z)}`)), mx - ox, 0, mz - oz, -M.f.a)); continue; }   // a tank on its legs, not a block
@@ -712,7 +717,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     const padPlants = [], padLights = [];
     for (const piece of e.fac) {
       const P = padOf(piece); if (!P) continue;
-      const foot = lod === 'full' ? kitAFoot(piece.whole || piece) : null;
+      const foot = kitAFoot(piece.whole || piece);
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
         solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'canopy' }); }
