@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 
 const Q = THREE.Quaternion, V = THREE.Vector3;
+const E = THREE.Euler;
 
 // licences a clip may carry. Anything else fails validation, so nothing of unknown origin reaches the game.
 export const LICENSES = ['own', 'CC0', 'CC-BY-4.0', 'CC-BY-3.0', 'CMU-free', 'MIT'];
@@ -141,7 +142,7 @@ function at(c, t) {                                          // frame pair + ble
 export function sampleBone(c, name, t, out = new Q()) {
   const a = c.bones[name]; if (!a) return null;
   const [i, j, k] = at(c, t);
-  qa.set(a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3]); qb.set(a[j * 4], a[j * 4 + 1], a[j * 4 + 2], a[j * 4 + 3]);
+  qa.set(a[i * 4], a[i * 4 + 1], a[i * 4 + 2], a[i * 4 + 3]).normalize(); qb.set(a[j * 4], a[j * 4 + 1], a[j * 4 + 2], a[j * 4 + 3]).normalize();   // stored to 3 decimals: not exactly unit
   return out.copy(qa).slerp(qb, k);
 }
 export function sampleRoot(c, t, out = new V()) {
@@ -186,6 +187,16 @@ export function applyClip(man, c, t, { weight = 1, additive = false, bones = nul
   if (root) man.root.position.y += r.y * weight;
   man.root.updateMatrixWorld(true);
   return r;
+}
+
+// lay a small body-frame rotation (x pitch fwd, y turn left, z roll to his left; radians) ON TOP of a bone, scaled by weight:
+// the primitive for procedural layers (src/anim/layers.js)
+const de = new E();
+export function addBodyDelta(man, name, x, y, z, weight = 1) {
+  const b = man.bones[name]; if (!b || weight === 0) return;
+  const { Rr, Rrinv } = bodyFrame(man);
+  cq.copy(Rrinv[name]).multiply(dq.setFromEuler(de.set(x * weight, y * weight, z * weight))).multiply(Rr[name]);
+  b.quaternion.multiply(cq);
 }
 
 // an act (src/acts.js ACTS entry) made from a clip: ACTS.name = clipAct('wave'); extra = fk / ik / face to add on top

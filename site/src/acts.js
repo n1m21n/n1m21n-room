@@ -141,6 +141,7 @@ export function applyAct(man, spec) {
   const cr = cl ? applyClip(man, cl, spec.clip.t, { weight: spec.clip.weight ?? 1, bones: spec.clip.bones, root: false }) : null;
   const yy = (spec.y || 0) + (cr && spec.clip.root !== false ? cr.y : 0);
   for (const [n, b] of Object.entries(Bn)) { const v = spec.fk?.[n]; if (v) b.quaternion.multiply(q.setFromEuler(e.set(v[0], v[1], v[2]))); }
+  if (spec.layers) spec.layers.apply(man, 0, spec.layerWeight ?? 1);   // breathing + mood posture (src/anim/layers.js), under fk / ik
   for (const sd of ['L', 'R']) if (Bn.idx1L) shapeHand(Bn, sd, spec.grip?.['hand' + sd] || 'relax');
   curlFingers(Bn, spec.fingers);
   man.root.position.y = yy;
