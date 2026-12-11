@@ -415,6 +415,26 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       for (const dx of [-0.5, 0.5]) seats.push([bx + dx, FY, -15.85, 0]);
     }
     for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); }
+    // the foyer's walls and floor dressed, each town hall its own: teak panelling under a rail between the stairs, a
+    // painted mural high over the notice board, two framed programmes, potted palms and a runner in from the middle doors
+    { const fr = rng(childSeed(seed, 'foyer')), wz = -11.15 - 0.02, teak = fr.pick(['#6B4A2E', '#5A3A24', '#7B5434', '#4E3626']), rail = fr.pick(['#D4AF37', '#8A6A3A', '#3A2E26']);
+      for (const sd of [-1, 1]) {
+        const x0 = 2.15, x1 = SX - 0.05, wm = sd * (x0 + x1) / 2;
+        S(x1 - x0, 1.05, 0.04, teak, wm, FY + 0.525, wz, { mat: 'wood', ink: 0.004 }); S(x1 - x0, 0.06, 0.07, rail, wm, FY + 1.08, wz - 0.01, { mat: 'metal', ink: false });
+        for (let x = x0 + 0.3; x < x1; x += 0.65) S(0.45, 0.7, 0.012, '#8A6440', sd * x, FY + 0.52, wz - 0.026, { mat: 'wood', ink: 0.003 });
+        S(1.04, 1.44, 0.04, rail, sd * 3.75, FY + 2.15, wz, { mat: 'wood', ink: 0.004 });
+        pics.push({ tex: memo(seed + 'prog' + sd, () => posterTex(rng(childSeed(seed, 'prog' + sd)))), w: 0.9, h: 1.3, x: sd * 3.75, y: FY + 2.15, z: wz - 0.03, ry: Math.PI });
+      }
+      S(6.7, 1.84, 0.05, teak, 0, FY + 3.85, wz, { mat: 'wood', ink: 0.006 });
+      pics.push({ tex: memo(seed + 'foymural', () => muralTex(rng(childSeed(seed, 'foymural')))), w: 6.4, h: 1.6, x: 0, y: FY + 3.85, z: wz - 0.035, ry: Math.PI });
+      const pot = fr.pick(['#B5562F', '#2E5D4B', '#3C5A7A', '#8E5A2B']);
+      for (const x of [-4.8, -2.65, 2.65, 4.8]) {
+        tgt.add(at(cyl(0.22, 0.16, 0.42, pot, { mat: 'paint', ink: 0.005 }), x, FY + 0.21, -11.45));
+        for (let k = 0, n = fr.int(5, 8); k < n; k++) tgt.add(at(ball(0.1 + fr.f() * 0.09, fr.pick(['#4F7A3A', '#3F6A34', '#6A8F3F']), { ink: 0.003 }), x + (fr.f() - 0.5) * 0.28, FY + 0.55 + fr.f() * 0.6, -11.45 + (fr.f() - 0.5) * 0.14));
+      }
+      const run = finish('carpet', fr.pick(['#7A2E2E', '#2E4A5D', '#3F5A34', '#6A3A5A']), '#2E2018', childSeed(seed, 'throwr') % 1000);
+      tgt.add(at(tiledBox(1.9, 0.012, 3.9, run.tex, run.tile, { ink: false }), 0, FY + 0.006, -14.2));
+    }
 
     if (due()) yield 'hall';
     // the school: a lobby and the office at the front, a corridor down the east side, the drum, vocal and dance rooms
