@@ -63,7 +63,7 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 - Card at 2.06; needs watching in play to lift it.
 
 **Room checks** (`tests/pack-p1..p8.mjs`, node only)
-- p8 passes; p3, p4, p5, p6 have 1 to 6 left. Left: p1 33 (second toilet stall, second office desk), p2 24 (a few labs,
+- p8 passes; p3, p4, p5, p6 have 1 to 6 left. Left: p1 11 (mostly small cabins with one visitor chair, as designed), p2 24 (a few labs,
   stacks and classrooms hold fewer benches than asked), p7 15.
 
 **Cleanup**

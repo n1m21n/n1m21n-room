@@ -207,7 +207,9 @@ export function publicRooms({ req, dress, fixtures }) {
           const t = best.a + st.w * (i + 0.5), pt = wallToRoom(p.room, best.w, t, st.d / 2);
           if (p.commit({ ...st, seed: st.seed + i, x: pt.x, z: pt.z, ry: pt.ry, wall: best.w, t })) got++;
         }
-        if (!got) return false;   // a narrow wall takes one stall
+        // a narrow wall takes one stall: the second goes where else it fits
+        if (got < 2 && p.placeOnWall(r.child('stall2'), { ...st, seed: st.seed + n + 1 }, r.shuffle(WALLS.filter(w => w !== door.wall)))) got++;
+        if (!got) return false;
         let bs = 0;
         for (let k = 0; k < 3; k++) if (p.placeOnWall(r.child('bs' + k), req('basin', r.child('b' + k)), r.shuffle(WALLS.filter(w => w !== best.w)), { pref: (t, w) => (p.items.some(f => f.id === 'basin' && f.wall === w) ? 1 : 0) })) bs++;
         if (bs < Math.min(2, got)) return false;
