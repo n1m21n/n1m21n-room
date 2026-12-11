@@ -15,9 +15,12 @@ run(async () => {
     if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
       W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld();
         // an inside draws by where the camera is (interiors.js tick, run on the game's camera): ask again for this one
-        for (const s of W.interiors.sites) for (const g of s.live.values()) { g.visible = g.userData.bb.containsPoint(eye); if (g.visible) for (const [o, b] of g.userData.details) o.visible = b.containsPoint(eye); } }; }, cam);
+        for (const s of W.interiors.sites) for (const g of s.live.values()) { g.visible = g.userData.bb.containsPoint(eye); if (g.visible) for (const [o, b] of g.userData.details) o.visible = b.containsPoint(eye); }
+        // a passer-by right against the lens hides the room: left out of the picture
+        const at = new T.Vector3(); W.scene.traverse(o => { if (o.name !== 'occupancy:walkers') return; for (const w of o.children) { w.getWorldPosition(at); at.y = eye.y;
+          if (at.distanceTo(eye) < 1.8) { w.visible = false; (W.__hid || (W.__hid = [])).push(w); } } }); }; }, cam);
     await page.evaluate(() => window.world.step(4, 1 / 30, true));
-    await page.screenshot({ path: path.join(out, name + '.png') }); await page.evaluate(() => { window.world.preRender = null; });
+    await page.screenshot({ path: path.join(out, name + '.png') }); await page.evaluate(() => { const W = window.world; W.preRender = null; for (const w of W.__hid || []) w.visible = true; W.__hid = []; });
   };
   const go = async (x, z) => { await page.evaluate((x, z) => window.world.teleport(x, z, 0), x, z); await settle(page); await page.evaluate(() => window.world.step(30, 1 / 30, false)); };
   const facs = await page.evaluate(() => { const W = window.world, seen = new Set(), L = [];
