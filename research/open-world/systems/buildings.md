@@ -68,7 +68,7 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 | Look | 1 | 1 | own roofs, walls and grounds; large rooms sparse, town hall foyer plain; night shot and fixed (tubes lit while open, windows dark) |
 | Interaction | 1 | 2 | 57 of 57 types sell and serve at a counter (kita-till, kita-use), counters.mjs 4/4 in play |
 | Sound | 1 | 2 | 64 room beds, every sound file present; per-use foley and crowd murmur (roomtone.js); not judged by ear |
-| Society | 1 | 1 | staff, prices and day jobs everywhere; owner and what is lost on closure not modelled |
+| Society | 1 | 2 | staff, prices, day jobs; every counter card says who runs the place, the jobs there and how far the next one is if it shuts (standing.mjs, 61 kinds); cultural role thin; not yet seen in play |
 | Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room |
 | Time | 2 | 2 | opening hours and the watchman; open places lit at night, shut ones dim (tour --hour=21) |
 | Life | 2 | 2 | people at work in most rooms |
@@ -77,7 +77,7 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 | Performance | 1 | 1 | now measured: laptop room 8.9 ms (good); street 26.5 ms and door 23.3 ms miss 16.7; phone misses everywhere, as before r3 |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 1 | one line per place on the card only |
-| Edge cases | 1 | 1 | closed hours handled; crowded, blocked door and night not listed |
+| Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
 | References | 0 | 0 | none quoted |
 | UI/UX | 1 | 1 | no touch pass on facility prompts |
-| **Average** | 1.29 | **1.47** | fails: needs every pillar 2+ and 2.5 average |
+| **Average** | 1.29 | **1.59** | fails: needs every pillar 2+ and 2.5 average |

@@ -9,6 +9,8 @@
 //   closed   the errand's way picks an open place when one is open; a rush is never in shut hours
 //   night    shut with him inside: the staff warn him at closing, the watchman lets him out (the doorway stays free),
 //            the watch lamp gate is on and kit A's room lamps carry no gate (never black)
+//   counter  a full line, a taken seat and a missing paper are each refused with words; short of money, or leaving the
+//            line, nothing is paid and nothing is taken
 //   node tests/edge-cases.mjs        exit 1 on any failure
 const ctx = new Proxy({}, { get: (t, k) => typeof k === 'string' && /^[a-z]/.test(k) ? (t[k] ??= function () { return { addColorStop() {}, width: 10, data: new Uint8ClampedArray(4) }; }) : undefined, set: () => true });
 globalThis.document = { createElement: () => ({ width: 0, height: 0, getContext: () => ctx, style: {} }) };
@@ -197,6 +199,26 @@ for (const [w, label] of [[0.8, 'on foot'], [2.2, 'on a scooter']]) {
     hero = { x: inside.x + 200, z: inside.z }; look(s + 0.2, 'he has left'); if (!added.has(key)) fail('night: not locked once he is out');
     console.log(`\nnight: ${ty} closes ${c.toFixed(2)}, shut ${s.toFixed(2)}\n  ` + out.join('\n  '));
   }
+}
+
+// ---------------------------------------------------------------------------------------------- 6. at a counter
+{
+  const { makeQueue, HERO } = await import('../src/open/queue.js');
+  const { makeTill } = await import('../src/open/till.js');
+  const q = makeQueue({ id: 'c', cap: 2 }); q.join('a'); q.join('b');
+  const full = checkUse({ kind: 'buy', queue: 'c' }, { queues: { c: q } });
+  if (full.why !== 'full' || !full.say) fail('counter: a full line is not refused');
+  const seat = checkUse({ kind: 'sit', who: 'a' }, {});
+  if (seat.why !== 'full' || !seat.say) fail('counter: a taken seat is not refused');
+  let money = 0; const bag = {}, satchel = { have: id => bag[id] || 0, add: (id, k = 1) => { bag[id] = (bag[id] || 0) + k; }, remove: (id, k = 1) => { bag[id] -= k; } };
+  const till = makeTill({ T: null, pay: null, facility: { id: 'e', type: 'post office' }, wallet: { get: () => money, set: v => { money = v; } }, satchel });
+  const poor = till.ring(0);
+  if (poor.ok || poor.why !== 'money' || !poor.say || money !== 0 || Object.keys(bag).length) fail('counter: sold to an empty purse');
+  money = 100; const paper = till.ring(2);                 // registering a letter needs the letter and the stamp
+  if (paper.ok || paper.why !== 'item' || money !== 100) fail('counter: took money without the papers');
+  q.leave('a'); q.join(HERO); q.leave(HERO);
+  if (q.placeOf(HERO) >= 0 || money !== 100) fail('counter: leaving the line cost something');
+  console.log(`\ncounter: full "${full.say}" · seat "${seat.say}" · purse "${poor.say}" · papers "${paper.say}"`);
 }
 
 if (fails.length) { console.log(`\nFAIL ${fails.length}:\n  ` + fails.join('\n  ')); process.exit(1); }
