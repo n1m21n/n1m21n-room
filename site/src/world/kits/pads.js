@@ -10,7 +10,7 @@
 //   plants  { id, u, v, h, seed }    trees (drawn by the plant instancer, world/plantinst.js)
 // small parts (vehicles, graves, gate leaves) are left out at far detail. tests/pad-check.mjs rasterises every pad and
 // checks no stretch of bare ground over PAD.bare m is left.
-import { rng } from '../seed.js';
+import { rng, childSeed } from '../seed.js';
 
 export const PAD = { wall: 2.2, inset: 3.2, gate: 7, apron: 3, bare: 20, seg: 18 };
 // a front that invites: a sill wall to a seated knee and a railing to a raised hand (2026-12 owner: the solid wall hid
@@ -19,7 +19,35 @@ export const FENCE = { sill: 0.75, rail: 1.75, open: 0.5 };
 const SHED = ['#B8B2A6', '#9FA8A3', '#C9BFA8', '#A9B4BF', '#BFB3A0'], ROOF = ['#7E8A93', '#8F969A', '#A2573F', '#6F7F8C'];
 // container liveries as they look after years at sea: faded, never brand-new (no logos: generic colours only)
 const BOXC = ['#B0473A', '#2E5F86', '#C98F2E', '#3D6B4F', '#6E7F8C', '#C76A34', '#58616B', '#8C3B33', '#1F4466', '#D2C9B4', '#7A8A5C', '#A55C2E'];
-const WALLC = { education: '#D8CFB6', health: '#E4DED4', safety: '#C9CED6', civic: '#D4D0C6', utility: '#A9A090', market: '#D8C6A0', culture: '#D9CCB8', transport: '#B9B4AA' };
+// compound wall paint: what each kind of place can be seen in, one picked by its own seed
+const WALLC = {
+  education: ['#D8CFB6', '#C9D6C2', '#E2C9A0', '#C4D2DC'], health: ['#E4DED4', '#D2E0DA', '#E6D6CC'], safety: ['#C9CED6', '#C2B8A2', '#B9C4B4'],
+  civic: ['#D4D0C6', '#D9C2A8', '#C6CBC0'], utility: ['#A9A090', '#B08A74', '#97A09C'], market: ['#D8C6A0', '#C99A7A', '#BFC49A'],
+  culture: ['#D9CCB8', '#CBB4C4', '#B4C6C0', '#DDBB90'], transport: ['#B9B4AA', '#A8B2BC', '#C4AE8E'],
+};
+const TRIM = ['#8A4B3A', '#4E6A78', '#5E7A4A', '#6A5A78', '#E4DED0'];            // copings and the band along the foot
+const PRINT = ['#F4F1E6', '#F2E49A', '#CFE3F7', '#F7C6C0', '#D4EFC4'], DAUB = ['#D7442E', '#E8A21E', '#2E7DB8', '#3C8C55', '#8E4A9E', '#E06A8A'];
+export const COPE = { h: 0.12, over: 0.06, dado: 0.5, face: 0.03, bill: 0.32, art: 1 };
+// what the outer face of a street wall carries: a coping and a foot band, and on some lengths what that place puts up
+// (children's paintings at a school, bills where people pass to shop or see a show, a creeper where it is kept green)
+function dress(o, r, f, seg, trim) {
+  const { u, v, len, h, out } = seg, C = COPE, vf = v + out * (0.125 + C.face / 2);
+  const flat = (du, y, w, hh, col, mat = 'paint', t = C.face) => o.parts.push({ t: 'box', u: u + du, v: vf, y, w, h: hh, d: t, col, mat, wall: true, small: true });
+  o.parts.push({ t: 'box', u, v, y: h + C.h / 2, w: len, h: C.h, d: 0.25 + 2 * C.over, col: trim, mat: 'concrete', wall: true, small: true });
+  flat(0, C.dado / 2, len - 0.04, C.dado, trim);
+  if (len < 3 || h < 1.5) return;
+  const pick = r.f(), mid = C.dado + (h - C.dado) / 2;
+  if (f.group === 'education' && pick < 0.7) for (let x = -len / 2 + 0.8; x < len / 2 - 0.8; x += C.art * 1.3) {
+    flat(x, mid, C.art, Math.min(C.art, h - C.dado - 0.2), r.pick(PRINT));
+    for (let k = r.int(2, 4); k > 0; k--) o.parts.push({ t: 'box', u: u + x + r.range(-0.3, 0.3), v: vf + out * (0.01 + k * 0.004), y: mid + r.range(-0.25, 0.25), w: r.range(0.18, 0.45), h: r.range(0.15, 0.4), d: 0.01, col: r.pick(DAUB), mat: 'paint', wall: true, small: true });
+  } else if ((f.group === 'market' || f.group === 'culture' || f.group === 'transport') && pick < 0.6) {
+    for (let x = -len / 2 + 0.5, n = r.int(2, 7); n > 0 && x < len / 2 - 0.5; n--, x += r.range(C.bill, C.bill * 2.4))
+      flat(x, mid + r.range(-0.12, 0.12), C.bill, C.bill * r.range(1.1, 1.5), r.pick(r.chance(0.7) ? PRINT : DAUB), 'paper', C.face + r.range(0, 0.012));
+  } else if (pick < 0.45) {
+    const leaf = r.pick(['#4E7A38', '#628E42', '#3E6E4A']), x0 = r.range(-len / 4, len / 4);
+    for (let k = r.int(8, 18); k > 0; k--) flat(x0 + r.range(-len / 4, len / 4), h - r.range(0.05, h * 0.55), r.range(0.25, 0.6), r.range(0.18, 0.4), leaf, 'leaf', C.face + r.range(0, 0.04));
+  } else flat(0, mid, len - 0.6, (h - C.dado) * 0.55, r.pick(TRIM), 'paint', 0.012);   // a painted panel
+}
 
 // what fills a pad: [kind, weight] by facility name, then by group
 const BY_NAME = {
@@ -147,7 +175,8 @@ const overlap = (a, b) => a[0] < b[2] && b[0] < a[2] && a[1] < b[3] && b[1] < a[
 // run's side), else in line with the main building: the middle of the core's span along the run; kept a half gate from
 // the run's ends. No core, or a core across this run, the run's middle
 export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1 } = {}) {
-  const r = rng(seed), o = { parts: [], plants: [], cells: [], wallCol: WALLC[f.group] || '#D4D0C6' };
+  const r = rng(seed), wr = rng(childSeed(seed, 'wall')), trim = wr.pick(TRIM);
+  const o = { parts: [], plants: [], cells: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
   // show against guard: what it holds (guard 0..1, the caller's: a night watch, a works yard) against its means to show off
   const show = r.range(0.3, 1) * (1 - guard), railed = show > FENCE.open * (1 - show);
   const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;
@@ -163,9 +192,11 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
         for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
           const lowW = gap && railed, h = lowW ? FENCE.sill : PAD.wall;
           o.parts.push({ t: 'cwall', u, v, y: h / 2, w: alongU ? s1 - s0 : 0.25, h, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true });
+          if (gap && alongU) dress(o, wr, f, { u, v, len: s1 - s0, h, out: Math.sign(v0) }, trim);
           if (lowW) o.parts.push({ t: 'rail', u, v, y: FENCE.sill + (FENCE.rail - FENCE.sill) / 2, w: alongU ? s1 - s0 : 0.06, h: FENCE.rail - FENCE.sill, d: alongU ? 0.06 : s1 - s0, along: alongU, col: '#2F3A40', mat: 'steel', wall: true }); } }
       if (gap) { const c = gc, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
+        for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 2.92, w: 0.76, h: 0.24, d: 0.76, col: trim, mat: 'concrete', wall: true, small: true });   // the pier caps
         // the gate: two grille leaves, one swung back against the wall inside (open by day: the place is in use), one shut
         o.parts.push({ t: 'rail', gate: true, u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 0.95, w: alongU ? PAD.gate / 2 - 0.2 : 0.06, h: 1.8, d: alongU ? 0.06 : PAD.gate / 2 - 0.2, along: alongU, col: '#3E4A52', mat: 'steel', small: true });
         o.parts.push({ t: 'rail', gate: true, u: u + (alongU ? PAD.gate / 2 + 0.7 : -Math.sign(v0) * (PAD.gate / 4)), v: v + (alongU ? -Math.sign(v0) * (PAD.gate / 4) : PAD.gate / 2 + 0.7), y: 0.95, w: alongU ? 0.06 : PAD.gate / 2 - 0.2, h: 1.8, d: alongU ? PAD.gate / 2 - 0.2 : 0.06, along: !alongU, col: '#3E4A52', mat: 'steel', small: true }); } };
