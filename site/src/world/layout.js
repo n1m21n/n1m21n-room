@@ -150,6 +150,32 @@ export class Plan {
     }
     return true;
   }
+  // before the flood, which walks the whole room: beside each point the new piece must have reached, is there any floor a
+  // walker could get to at all? Most pieces turned down are turned down for that (a chair's back against the wall, a
+  // desk's staff side too tight), and it shows in a few cells. true: the flood is sure to turn it down
+  noRoomBy(it) {
+    const door = this.openings.find(o => o.kind === 'door');
+    if (!door || (!it.approach && !it.mustReach)) return false;
+    const { g, nx, nz } = this, body = this.room.body, rr = Math.round((body || BODY) / CELL), ru = Math.max(body ? Math.round(body / CELL) : 0, Math.round(BODY / CELL));
+    const p = wallToRoom(this.room, door.wall, (door.t0 + door.t1) / 2, 0.15), s = this.cellAt(p.x, p.z);
+    const walked = (i, j) => {                                   // as reach(): the way in, or a body's room round the cell
+      if (i < 0 || j < 0 || i >= nx || j >= nz || g[j * nx + i] === SOLID) return false;
+      if (j * nx + i === s) return true;
+      if (body) { i = Math.max(rr, Math.min(nx - 1 - rr, i)); j = Math.max(rr, Math.min(nz - 1 - rr, j)); }
+      for (let b = Math.max(0, j - rr); b <= Math.min(nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(nx - 1, i + rr); a++) if (g[b * nx + a] === SOLID) return false;
+      return true;
+    };
+    const open = ([x, z]) => {
+      for (let dj = -ru; dj <= ru; dj++) for (let di = -ru; di <= ru; di++) {
+        const k = di * di + dj * dj > ru * ru ? -1 : this.cellAt(x + di * CELL, z + dj * CELL);
+        if (k < 0 || g[k] === SOLID) continue;
+        const i = k % nx, j = (k / nx) | 0;
+        if (walked(i, j) || walked(i + 1, j) || walked(i - 1, j) || walked(i, j + 1) || walked(i, j - 1)) return true;
+      }
+      return false;
+    };
+    return (!!it.approach && !it.approach.some(open)) || (!!it.mustReach && !it.mustReach.every(open));
+  }
   snapshot() { return { g: this.g.slice(), n: this.items.length }; }
   restore(s) { this.g = s.g; this.items.length = s.n; }
 
@@ -166,7 +192,7 @@ export class Plan {
     it.foot = foot;
     if (it.reachLocal) it.mustReach = it.reachLocal.map(([u, v]) => { const p = itemPoint(it, u, v); return [p.x, p.z]; });   // points of its own that must stay reached (a chair's back, the librarian's place)
     this.items.push(it);
-    if (!this.allReachable()) { this.restore(snap); return null; }
+    if (this.noRoomBy(it) || !this.allReachable()) { this.restore(snap); return null; }
     return it;
   }
 
