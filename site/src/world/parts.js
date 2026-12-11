@@ -42,7 +42,8 @@ export function release(g) {
     for (const m of [].concat(o.material || [])) {
       const t = m.uniforms?.uMap?.value; if (!t) continue;
       t.dispose();
-      if (m.userData.key && MATS.get(m.userData.key) === m) { MATS.delete(m.userData.key); MATS_SET.delete(m); m.dispose(); }
+      if (o.userData?.ownTex) m.dispose();                       // a chunk's own ground
+      else if (m.userData.key && MATS.get(m.userData.key) === m) { MATS.delete(m.userData.key); MATS_SET.delete(m); m.dispose(); }
     }
   });
 }

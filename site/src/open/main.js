@@ -10,7 +10,7 @@ import * as THREE from 'three';
 import { updateShown } from '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
-import { bake, STEP, tmat } from '../world/parts.js';
+import { bake, STEP, tmat, release } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
@@ -391,7 +391,7 @@ function fadeMats(g, v) {
 }
 function endFade(F) {
   for (const [o, m, n] of F.in) { o.material = m; n.dispose(); }
-  if (F.old) { scene.remove(F.old); F.old.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }
+  if (F.old) { scene.remove(F.old); release(F.old); }
   for (const [, , n] of F.out) n.dispose();
   const k = fades.indexOf(F); if (k >= 0) fades.splice(k, 1);
 }
@@ -413,7 +413,7 @@ function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old alley is kept, never disposed
-  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') o.traverse(m => { m.geometry?.dispose(); if (m.userData?.ownTex) { m.material.map?.dispose(); m.material.dispose(); } }); }   // people share the crowd base's geometry: never dispose it
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') release(o); }   // people share the crowd base's geometry: never dispose it
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
