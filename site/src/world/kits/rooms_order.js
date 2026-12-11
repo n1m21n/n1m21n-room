@@ -65,7 +65,7 @@ export function orderRooms({ req, dress, fixtures }) {
         const g0 = bto + req('bar_table', r.child('bt0')).d + 0.75, bw = q(Math.min(3.2, (f.L - 1.0 - 1.2) / 2));
         if (bw < 2.0) return false;
         let rows = 0;
-        for (let o = g0 + 0.25; o + 0.25 <= f.ext - 1.1 && rows < 5; o += q(r.range(0.95, 1.05))) {
+        for (let o = g0 + 0.25; o + 0.25 <= f.ext - 1.1 && rows < 5; o += q(r.range(1.1, 1.2))) {
           let got = 0;
           for (const s of [-1, 1]) {
             const cb = req('court_bench', r.child('cb' + rows + s), { w: bw, bw }), at = f.P(f.L / 2 + s * (0.5 + bw / 2), o);
@@ -73,7 +73,7 @@ export function orderRooms({ req, dress, fixtures }) {
           }
           if (got) rows++;
         }
-        if (rows < 2) return false;
+        if (rows < 2 || p.items.filter(it => it.id === 'court_bench').length < 4) return false;
         if (r.chance(0.6)) p.placeOnWall(r.child('al'), req('almirah', r.child('al')), [B]);
         // down the side walls: the files, a bench for those waiting to be called, the boards and frames
         for (const [k, id] of ['records_rack', 'bench_steel', 'almirah', 'bench_steel', 'water_cooler', 'records_rack'].entries()) p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(sides(B)));

@@ -9,6 +9,7 @@
 // genPerson(seed, overrides) is deterministic: the same seed is the same person.
 import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { addToes } from './anim/toes.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, addInk, mesh, hullGeometry } from './look.js';
@@ -17,6 +18,7 @@ import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
 import { relaxHands, ik2 } from './acts.js';
+import { get, ensure, applyClip, sampleRoot } from './anim/clips.js';
 
 // ---------------------------------------------------------------- seeded random
 export function rng(seed) {
@@ -123,9 +125,13 @@ export function genPerson(seed, o = {}) {
 export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 30% slower, about half the swing, bent over
 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
+// the open world paints shirts at half size, as it does faces (setFacePx): people are small there
+let TEE_PX = 256;
+export const setTeePx = n => { TEE_PX = n; };
 function teeTex(C, seed, p = C.pattern) {
-  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? 128 : 256;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
+  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? Math.min(128, TEE_PX) : TEE_PX;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
   const g = cv.getContext('2d', { willReadFrequently: true }), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];   // D0: read back below; a CPU canvas keeps that off the GPU
+  if (p !== 'tiedye') g.scale(cv.width / 256, cv.height / 256);   // the prints are drawn on a 256 square; tie-dye goes pixel by pixel
   g.fillStyle = a; g.fillRect(0, 0, 256, 256);
   g.fillStyle = b;
   if (p === 'tiedye') {                            // a spiral of soft bands from a crumpled centre
@@ -176,11 +182,13 @@ export async function loadCrowdBase() {
   if (base) return base;
   base = (async () => {
     const gltf = await new GLTFLoader().loadAsync('/media/man/man.glb');
+    addToes(gltf.scene);
     return gltf.scene;
   })();
   return base;
 }
 
+const CYC = ['cycle_walk_slow', 'cycle_walk', 'cycle_walk_brisk'];
 const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 
 // a group on a bone whose axes are the model's (x right, y up, z forward) at rest: rigid add-ons are placed in plain model space
@@ -540,6 +548,20 @@ export function* makePersonSteps(baseScene, P) {
       else if (pose === 'phone') { arm('R', 0.15, 0, -o('R') * 0.1, 1.5, 0, 0); more('forearmR', 0, 0, -o('R') * 0.35); more('head', 0.35); more('neck', 0.15); }
     },
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
+    // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
+    gait(speed, dt) {
+      const cy = CYC.map(get); if (cy.some(c => !c)) { CYC.forEach(ensure); return this.walk(this._u = ((this._u || 0) + dt * (2.4 + speed * 1.6)), Math.min(1, speed / 1.1)); }
+      const m = cy.map(c => ({ c, v: Math.hypot(...c.meta.cycle.travel) / c.meta.cycle.period, d: Math.hypot(...c.meta.cycle.travel), T: c.meta.cycle.period }));
+      const sp = Math.min(Math.max(speed, 0.3), m[2].v * 1.15); let i = 0; while (i < 1 && sp > m[i + 1].v) i++;
+      const a = m[i], b = m[i + 1], k = Math.min(1, Math.max(0, (sp - a.v) / (b.v - a.v)));
+      this._g = ((this._g || 0) + speed * dt / (a.d * (1 - k) + b.d * k)) % 1;
+      for (const bn of Object.values(bones)) bn.quaternion.copy(bn.userData.rest);
+      root.position.y = 0;
+      applyClip(person, a.c, this._g * a.T, { weight: 1, root: false });
+      if (k > 0) applyClip(person, b.c, this._g * b.T, { weight: k, root: false });
+      const ya = sampleRoot(a.c, this._g * a.T).y, yb = sampleRoot(b.c, this._g * b.T).y; root.position.y = (ya + (yb - ya) * k) * P.h;
+      more('spine', ST); more('neck', -ST * 0.5);
+    },
     // his seated pose: the seat (m above ground) carries the hips
     sit(seat = 0.45) {
       const p = POSES.seated;

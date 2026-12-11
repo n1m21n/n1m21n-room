@@ -7,11 +7,13 @@ import { arg, run } from '../lib/harness.mjs';
 const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 // the town hall is hand-built (kits/townhall.js), not a planned floor: its rooms as that kit declares them (x0 z0 x1 z1, floor height)
-// look: the shot from inside the door, as [eye, aim]; the game's own camera behind him ends up in the hall's front wall
-const HAND = { 'town hall': { site: 'townhall', front: -1, look: [[-7.6, 2.5, -14.2], [6, 1.9, -15.4]], rooms: [['foyer', -8.3, -17, 9.2, -12.8, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
+// its entry shot is the foyer's own room shot: the game's camera behind him ends up in the hall's front wall
+const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -8.3, -17, 9.2, -12.8, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
 
 run(async () => {
   const { page, out, R, done } = await boot(arg('hour') ? 'tour-h' + arg('hour') : 'tour', { hour: +(arg('hour') || 11) });   // --hour=21: the night sheet, beside the day one
+  // a dry sky for the review sheet: under the day's rain every front photographs near black
+  await page.evaluate(() => { const W = window.world; Object.assign(W.wet, { rain: 0, hold: 0, at: 1e9 }); W.step(480, 1 / 30, false); });
   const shot = async (name, cam) => {
     if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
       W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld();
@@ -89,8 +91,7 @@ run(async () => {
         await place(dx, dz - 3.2 * fs_); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);
         row.people = await page.evaluate(() => { const L = window.world.occupancy?.live; return L ? L.agents.filter(a => a.state !== 'out' && !a.ghost).length : 0; });
-        const look = hand?.look && await toWorld(hand.look);
-        await shot(slug(f.name) + '-b-inside', look ? { eye: look[0], aim: look[1] } : undefined);
+        if (!hand) await shot(slug(f.name) + '-b-inside');
         // every ground-floor room: stand in it, look across it from its door side corner at eye height
         const rooms = hand ? hand.rooms.map(([type, x0, z0, x1, z1, y]) => ({ type, x0, z0, x1, z1, y })) : await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id), b = s.plan; if (!b) return [];
           return b.cols.filter(c => c.type === 'unit' && c.unit0).flatMap(c => c.unit0.rooms.map(m => ({ type: m.type, x0: m.rect.x0 + (c.ox || 0), x1: m.rect.x1 + (c.ox || 0), z0: m.rect.z0, z1: m.rect.z1 }))); }, site.id);
@@ -115,6 +116,7 @@ run(async () => {
             return top; }, W4);
           const eye = W4[pick], aim = W4[pick + 1];
           const name = `${slug(f.name)}-c${String(i).padStart(2, '0')}-${m.type}`; await shot(name, { eye, aim }); row.rooms.push(name);
+          if (hand && i === 0) fs.copyFileSync(path.join(out, name + '.png'), path.join(out, slug(f.name) + '-b-inside.png'));
         }
       }
     } catch (e) { row.error = String(e.message || e).slice(0, 160); }

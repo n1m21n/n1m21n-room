@@ -196,6 +196,7 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
           if (gap && alongU) dress(o, wr, f, { u, v, len: s1 - s0, h, out: Math.sign(v0) }, trim);
           if (lowW) o.parts.push({ t: 'rail', u, v, y: FENCE.sill + (FENCE.rail - FENCE.sill) / 2, w: alongU ? s1 - s0 : 0.06, h: FENCE.rail - FENCE.sill, d: alongU ? 0.06 : s1 - s0, along: alongU, col: '#2F3A40', mat: 'steel', wall: true }); } }
       if (gap) { const c = gc, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
+        if (alongU) o.arch ||= { u, v, out: Math.sign(v0) };       // where a name goes up over the gate, facing the road
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
         for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 2.92, w: 0.76, h: 0.24, d: 0.76, col: trim, mat: 'concrete', wall: true, small: true });   // the pier caps
         // the gate: two grille leaves, one swung back against the wall inside (open by day: the place is in use), one shut

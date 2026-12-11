@@ -25,3 +25,7 @@ source of [naman.infinitedevices.org](https://naman.infinitedevices.org).
 
 - `site/`: the web app (three.js, Vite); `site/catalog/` is the source of truth for the music pages
 - `tools/`: asset pipelines
+
+## Working on this repository
+
+See [CLAUDE.md](CLAUDE.md) and [STATE.md](STATE.md).

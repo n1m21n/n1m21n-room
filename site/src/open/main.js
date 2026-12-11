@@ -29,11 +29,12 @@ import { priceLevel } from './till.js';
 const BLOWN = 0.08;
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js'; import { statureFit } from '../body.js';
-import { loadCrowdBase, genPerson, makePerson } from '../crowd.js';
+import { loadCrowdBase, genPerson, makePerson, setTeePx } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
 import { gameOnPlan, staffAt as townStaffAt, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
+setTeePx(128);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL } from './towngen.js';
@@ -576,13 +577,22 @@ const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low:
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
   makeCar: (seed, kind) => { const plan = planVehicle(seed, { kind }), live = buildVehicle(plan), crank = live.crank;
     if (crank) crank.removeFromParent();                   // plan 22 R2: a bicycle's crank stays its own group (it turns), the rest is one bake
-    const m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); if (crank) { crank.name = 'crank'; m.add(crank); }
+    const m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); if (crank) m.add(bakeCrank(crank));
     const sz = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());   // plan 22 R1: its real footprint (+z is forward), for the lane's gaps and boxes
     let wheel = null; if (live.grips && live.wheelMesh) { live.g.updateMatrixWorld(true); wheel = live.grips.map(p => live.g.worldToLocal(live.wheelMesh.localToWorld(new THREE.Vector3(...p))).toArray()); }   // plan 24 V1: the driver's hands, in the car's frame
     return { m, len: Math.max(sz.z, live.len || 0), wid: Math.max(sz.x, live.wid || 0), ride: live.ride, seat: live.seat, bars: live.bars, pegs: live.pegs, pedals: live.pedals, wheel, paint: plan.paint }; } }) : null;
+// speed: a crank's disc, arms and pedals merged by material (it turns as one piece); the two arms stay as empty
+// groups, which the rider's feet follow (townlife.js)
+function bakeCrank(crank) {
+  const turn = new THREE.Group(); turn.name = 'crank'; turn.position.copy(crank.position); crank.position.set(0, 0, 0);
+  const arms = crank.children.filter(o => o.isGroup).map(a => { const g = new THREE.Group(); g.rotation.copy(a.rotation); return g; });
+  const one = bake(crank); crank.traverse(o => o.geometry?.dispose());
+  turn.add(...one.children.filter(o => o.isMesh), ...arms);
+  return turn;
+}
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
-  const st = c.p.st; if (!st || st.road < 6) return null;
+  const st = c.p.st; if (!st || st.road < (BUG ? 4.4 : 6)) return null;   // planted-bug runs also get cars on the narrower streets: the town has no 6 m road now, and the car detectors need cars to prove themselves
   const r = rng(childSeed(c.p.seed, 'traffic')), cars = [], g = new THREE.Group();
   const n = r.int(2, 4);
   for (let k = 0; k < n; k++) {
@@ -2715,11 +2725,27 @@ function dogClear(x, z) {
   for (let rr = DOG.body; rr <= DOG.clear; rr += DOG.body) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; if (free(px, pz)) return [px, pz]; }
   return [x, z];
 }
+// the town's dogs by square of ground (a sight across), built once for the year's list, so a frame looks at the ones
+// round him and the ones already out, not at every dog in the town
+const DOG_GRID = new WeakMap();
+function dogsRound(list) {
+  let G = DOG_GRID.get(list);
+  if (!G) {
+    G = { cells: new Map(), ids: new Map() };
+    const put = (d, x, z) => { if (x == null) return; const k = `${Math.floor(x / DOG.sight)},${Math.floor(z / DOG.sight)}`; (G.cells.get(k) || G.cells.set(k, []).get(k)).push(d); };
+    for (const d of list) { G.ids.set(d.id, d); put(d, d.x, d.z); put(d, d.ex, d.ez); }
+    DOG_GRID.set(list, G);
+  }
+  const out = new Set(), cx = Math.floor(H.pos.x / DOG.sight), cz = Math.floor(hpz() / DOG.sight);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of G.cells.get(`${cx + i},${cz + j}`) || []) out.add(d);
+  for (const id of DOGS.keys()) { const d = G.ids.get(id); if (d) out.add(d); }
+  return [...out].sort((a, b) => a.id - b.id);
+}
 function strayDogs() {
   if (!TOWN._plan || inside) return;
   const t = gameMs, dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;   // its clock is the game's (ms of play)
   const now = new Set(), hq = Math.floor(hour * 4) / 4, at = nowMin(); FEED.eat.clear();
-  for (const d of strays(TOWN)) {
+  for (const d of dogsRound(strays(TOWN))) {
     // in sight if where it lies up, where it eats, or where it is now is (it walks between the two by the streets)
     let q = DOGS.get(d.id); const seen = (x, z) => x != null && Math.abs(x - H.pos.x) <= DOG.sight && Math.abs(z - hpz()) <= DOG.sight;
     if (!seen(d.x, d.z) && !seen(d.ex, d.ez) && !(q && seen(q.x, q.z - DZ))) continue;
@@ -3194,7 +3220,7 @@ const world = window.world = {
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, jukebox: JUKE, audio, camShake, get shakeAmp() { return shakeAmp; }, get playT() { return playT; }, contactLog, smoke: SMOKE, hurtCar, get fall() { return FALL; }, fallDown: h => fallDown(h), FALLKIT, groundPose, knock: KN, sim: TOWN, props: () => ({ boards: [...BOARDS.values()].map(b => b.m), papers: [...PAPERS.values()].map(b => b.m), benches: [...BENCHES.values()].map(b => b.g), dogs: [...DOGS.values()].map(d => d.g || d.m || d.mesh).filter(Boolean) }), dogs: () => [...DOGS.values()].map(q => ({ id: q.d.id, keeper: q.d.keeper ?? null, atHome: !!q.at?.atHome, x: q.x, z: q.z, y: q.y, there: q.at ? Math.hypot(q.at.x - q.x, q.at.z + DZ - q.z) < 0.3 : false, path: q.path?.length ?? 0, act: q.act, fled: !!q.fled, gift: !!q.gift, hunger: q.at?.hunger, tail: q.tail.rotation.x, wag: q.tail.rotation.z, lying: q.trunk.position.y < -0.1 })), nearDog: () => nearDog()?.d.id ?? null, petDog: () => { const q = nearDog(); return q ? (petDog(q), true) : false; }, feedDog: () => { const q = nearDog(); return q ? (feedDog(q), true) : false; }, satchel, marks: { struck: a => struck(TOWN, { day, ...a }), onStreet: () => onStreet(TOWN, day), draw: () => { marksSig = ''; drawMarks(); }, group: marksG }, bakeParked: c => bakeParked(c), THREE, H, publicSites: PUBLIC_SITES, life, heroCore, mindLOD, thoughtBank, chunks, solids3d: S3, town: SPIRAL, townLife, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null, comp,
-  get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
+  pending() { const p = pendingAround(H.pos.x, H.pos.z); return p.miss + p.full + (job ? 1 : 0); }, get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   // plan 22 R2 test hooks: a block in the box world (and drawn), the traverse in front of him, start one, its state
   addBlock(id, x, z, w, d, h, yaw = 0, y = null) {
     const g = lookMesh(new THREE.BoxGeometry(w, h, d), '#C9B79C');

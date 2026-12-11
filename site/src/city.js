@@ -15,10 +15,10 @@ import { PAL, skyTex } from './textures.js';
 import { istNow } from './routine.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 
-export const CITY = { x: 18, z: 40, w: 36, d: 32 };
+import { CITY, CITY_ENTRY } from './city-at.js';
+export { CITY, CITY_ENTRY };
 const X0 = CITY.x - CITY.w / 2, X1 = CITY.x + CITY.w / 2;
 const Z0 = CITY.z - CITY.d / 2, Z1 = CITY.z + CITY.d / 2;
-export const CITY_ENTRY = { x: CITY.x, z: CITY.z + 8.5, heading: Math.PI };
 
 const LX = CITY.x;                 // lane centre line
 const WX = 14.6, EX = 21.4;        // facade lines, west and east (lane 6.8 m)
@@ -780,7 +780,7 @@ export function buildCity({ solid, embed = null }) {
       pos.z += n.dir * n.speed * dt * tight;
       pos.x = THREE.MathUtils.clamp(LX + n.lane + n.off, WX + 0.75, EX - 0.75);
       n.ph += dt * (2.4 + n.speed * 1.6) * tight;
-      q.walk(n.ph, Math.min(1, n.speed / 1.1) * tight);
+      q.gait(n.speed * tight, dt);
       if (n.phone) { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? 0 : Math.PI;
       if (d < 1.8 && !n.nodded) { n.nodded = true; n.nod = 0.7; q.face('content'); }

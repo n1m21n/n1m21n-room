@@ -12,6 +12,7 @@ const frame = (p, B) => ({ L: wallLen(p.room, B), ext: depthFrom(p.room, B), ry:
 const spread = (p, base) => (x, z) => { let m = 3; for (const i of p.items) if (i.foot) m = Math.min(m, Math.hypot(x - (i.foot[0] + i.foot[2]) / 2, z - (i.foot[1] + i.foot[3]) / 2)); return m + base(x, z); };
 const usesReach = (id, it) => (FURN[id].use ? FURN[id].use({ w: it.bw, d: it.bd, h: it.h }) : []).map(u => [u.x, u.z]);
 const withReach = (id, it) => ({ ...it, needsReach: true, reachLocal: usesReach(id, it) });
+const fromFront = it => ({ ...it, needsReach: true, reachLocal: [[0, (it.bd ?? it.d) / 2 + 0.15]] });   // a seat is sat on from in front
 
 export function worksRooms({ req, dress, fixtures }) {
   return {
@@ -32,6 +33,11 @@ export function worksRooms({ req, dress, fixtures }) {
         for (let k = 0; k < 4 && v < 2; k++) {
           const vh = req('vehicle', r.child('v' + k));
           if (p.placeFree(r.child('vp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [f.ry], score: spread(p, () => 0) })) v++;
+        }
+        // none of the long ones fits: a short one, in whichever way round it goes
+        for (let k = 0; k < 4 && !v; k++) {
+          const vh = { ...req('vehicle', r.child('short' + k)), w: 2.2, d: k < 2 ? 5.5 : 4.8 };
+          if (p.placeFree(r.child('sp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [k % 2 ? f.ry + Math.PI / 2 : f.ry], score: spread(p, () => 0) })) v++;
         }
         // no vehicle fits between the doors: it is out on its run, the pit and the bench stay
         for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('ty' + k), req(r.pick(['tyre_stack', 'oil_drums']), r.child('t' + k)), r.shuffle([B, ...sides(door.wall)]));
@@ -119,8 +125,13 @@ export function worksRooms({ req, dress, fixtures }) {
         if (!p.placeOnWall(r.child('dk'), req('office_desk', r.child('desk')), r.shuffle(WALLS), { pref: (t, w) => (p.under(w, t) ? 2 : 0) - p.doorDist(w, t) * -0.1 })) return false;
         const d = p.items.find(i => i.id === 'office_desk');
         if (!hangOn(p, r.child('wd'), req, 'weigh_display', r.shuffle(WALLS), (t, w) => (w === d.wall ? 1 : 0))) return false;
-        if (r.chance(0.7)) p.placeOnWall(r.child('rr'), req('records_rack', r.child('rr')), r.shuffle(WALLS));
-        if (r.chance(0.5)) p.placeOnWall(r.child('ch'), req('steel_chair', r.child('ch')), r.shuffle(WALLS));
+        p.placeOnWall(r.child('rr'), req('records_rack', r.child('rr')), r.shuffle(WALLS));
+        p.placeOnWall(r.child('ch'), fromFront(req('steel_chair', r.child('ch'))), r.shuffle(WALLS));
+        // where the drivers wait for their slip, and what the clerk keeps by him through a shift
+        const extra = r.child('extra');
+        for (const [k, id] of extra.shuffle(['bench_steel', 'water_filter', 'cartons', 'plant', 'bucket', 'sacks']).slice(0, extra.int(3, 5)).entries()) p.placeOnWall(extra.child('f' + k), id === 'bench_steel' ? fromFront(req(id, extra.child('i' + k))) : req(id, extra.child('i' + k)), extra.shuffle(WALLS));
+        for (const [k, id] of extra.shuffle(['notice_board', 'wall_clock', 'chart']).entries()) if (FURN[id]) hangOn(p, extra.child('h' + k), req, id, extra.shuffle(WALLS));
+        hangOn(p, extra.child('tube'), req, 'tube_light', extra.shuffle(WALLS));
         fixtures(p, r, ['calendar']);
         return true;
       },

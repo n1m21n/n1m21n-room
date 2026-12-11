@@ -1,0 +1,60 @@
+{
+  "episodes": [
+    {
+      "ep": "01",
+      "id": "ek-pinjare-mai",
+      "title": "ek pinjare mai (एक पिंजरे में)",
+      "album": "andhera",
+      "duration": 162,
+      "uploadDate": "2026-12-06",
+      "video": "/media/tv/ek-pinjare-mai.mp4",
+      "poster": "/media/tv/ek-pinjare-mai.jpg",
+      "preview": "/media/tv/ek-pinjare-mai-preview.mp4",
+      "trackUrl": "/music/andhera/ek-pinjare-mai/",
+      "spotify": "https://open.spotify.com/track/3hmEBkJn00ICbhSTCwuPUM",
+      "youtube": "https://www.youtube.com/watch?v=OGRqzdGSR4M"
+    },
+    {
+      "ep": "02",
+      "id": "antaryami",
+      "title": "antaryami (अंतर्यामी)",
+      "album": "naraka",
+      "duration": 164,
+      "uploadDate": "2026-12-04",
+      "video": "/media/tv/antaryami.mp4",
+      "poster": "/media/tv/antaryami.jpg",
+      "preview": "/media/tv/antaryami-preview.mp4",
+      "trackUrl": "/music/naraka/antaryami/",
+      "spotify": "https://open.spotify.com/track/4bx11MI5R5w7N6maRINmTf",
+      "youtube": "https://www.youtube.com/watch?v=nQwcQXRCXHU"
+    },
+    {
+      "ep": "03",
+      "id": "yahi-hu-mai",
+      "title": "yahi hu mai (यही हूँ मैं)",
+      "album": "naraka",
+      "duration": 156,
+      "uploadDate": "2026-12-04",
+      "video": "/media/tv/yahi-hu-mai.mp4",
+      "poster": "/media/tv/yahi-hu-mai.jpg",
+      "preview": "/media/tv/yahi-hu-mai-preview.mp4",
+      "trackUrl": "/music/naraka/yahi-hu-mai/",
+      "spotify": "https://open.spotify.com/track/5UCLKI5HzBQyHWW0RHDvI1",
+      "youtube": "https://www.youtube.com/watch?v=RepRtNESIg4"
+    },
+    {
+      "ep": "04",
+      "id": "khatam",
+      "title": "khatam (ख़त्म)",
+      "album": "naraka",
+      "duration": 195,
+      "uploadDate": "2026-12-01",
+      "video": "/media/tv/khatam.mp4",
+      "poster": "/media/tv/khatam.jpg",
+      "preview": "/media/tv/khatam-preview.mp4",
+      "trackUrl": "/music/naraka/khatam/",
+      "spotify": "https://open.spotify.com/track/11kh83sxt188LvgQj2Cvlt",
+      "youtube": "https://www.youtube.com/watch?v=KmTAStR-z8Q"
+    }
+  ]
+}

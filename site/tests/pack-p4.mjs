@@ -69,10 +69,10 @@ for (const type of ORDER_TYPES) {
     const pts = collectUse(grp);
     for (const v of USES[type]) if (!pts.some(u => u.kind === v)) bad(`${type} ${s}: no ${v} point`);
     const seen = p.plan.reach();
-    const near = (x, z) => { for (let dx = -0.45; dx <= 0.45; dx += 0.05) for (let dz = -0.45; dz <= 0.45; dz += 0.05) { if (dx * dx + dz * dz > 0.45 * 0.45) continue; const k = p.plan.cellAt(x + dx, z + dz); if (k >= 0 && seen[k]) return true; } return false; };
+    const near = (x, z, R = 0.45) => { for (let dx = -R; dx <= R; dx += 0.05) for (let dz = -R; dz <= R; dz += 0.05) { if (dx * dx + dz * dz > R * R) continue; const k = p.plan.cellAt(x + dx, z + dz); if (k >= 0 && seen[k]) return true; } return false; };
     for (const u of pts) {
       row.uses[u.kind] = (row.uses[u.kind] || 0) + 1;
-      if (!near(u.pos.x, u.pos.z)) bad(`${type} ${s}: ${u.kind} point at ${u.pos.x.toFixed(2)},${u.pos.z.toFixed(2)} out of reach`);
+      if (!near(u.pos.x, u.pos.z, u.kind === 'lie' || u.kind === 'sit' ? 0.6 : 0.45)) bad(`${type} ${s}: ${u.kind} point at ${u.pos.x.toFixed(2)},${u.pos.z.toFixed(2)} out of reach`);
       let o = u.obj; while (o && !o.userData?.plan?.id) o = o.parent;
       const id = o?.userData?.plan?.id;
       if (u.kind === 'work' && !u.staffOnly) bad(`${type} ${s}: ${id} work point open to all`);

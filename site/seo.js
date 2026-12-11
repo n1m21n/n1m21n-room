@@ -235,6 +235,11 @@ const sitemap = () => `<?xml version="1.0" encoding="UTF-8"?>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
+  <url>
+    <loc>${SITE}/tv/</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.9</priority>
+  </url>
 ${musicUrls().map(u => `  <url>
     <loc>${SITE}${u}</loc>
     <lastmod>${lastmod(u)}</lastmod>

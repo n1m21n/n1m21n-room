@@ -73,7 +73,7 @@ both partners out at the one hour.
 | bonds → body | age; children wanted |
 | bonds → media | matrimonials |
 | bonds → municipal | marriage registration |
-| nature → bonds | rain spoils a park date |
+| nature → bonds | rain calls off an evening walk unless one of the two has an umbrella (social/day.js). Built; checked in node only (bonds-date 516 of 516), not yet watched in play |
 | culture → bonds | customs and community rules (waits for the owner's yes on Culture) |
 
 ## Pillars (0-3)                    before

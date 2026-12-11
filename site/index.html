@@ -112,7 +112,7 @@
   #tvp { position:fixed; left:calc(var(--edge) + env(safe-area-inset-left)); bottom:calc(var(--edge) + env(safe-area-inset-bottom)); width:min(340px, calc(100vw - 2 * var(--edge))); box-sizing:border-box; background:var(--paper); color:var(--ink); border:2px solid var(--ink); border-radius:12px; padding:10px; box-shadow:5px 5px 0 var(--pink); font:400 12px 'DM Mono',monospace; z-index:6; }
   #tvp button { font:inherit; color:var(--ink); background:none; border:0; cursor:pointer; padding:0; }
   #tvp .tscr { position:relative; aspect-ratio:4/3; width:100%; margin:0 auto; background:#0B0B0B; border:2px solid var(--ink); border-radius:10px / 14px; overflow:hidden; }
-  #tvp .tscr img { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
+  #tvp .tscr img, #tvp .tscr video { position:absolute; inset:0; width:100%; height:100%; object-fit:contain; }
   #tvp .tscr::after { content:''; position:absolute; inset:0; pointer-events:none; background:repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px), radial-gradient(ellipse at center, transparent 60%, rgba(0,0,0,.45)); }
   #tvp .snow { position:absolute; inset:-50%; display:none; background:repeating-radial-gradient(circle at 17% 32%, #ddd 0 1px, #222 1px 2px, #888 2px 3px); animation:snow .2s steps(4) infinite; }
   #tvp.off .snow { display:block; } #tvp.off .tscr img { display:none; }
@@ -354,6 +354,7 @@
   #boot .disc i::after { content:''; position:absolute; left:50%; top:50%; width:16%; height:16%; transform:translate(-50%,-50%); border-radius:50%; background:var(--paper); border:1.5px solid var(--ink); }
   #boot h1 { margin:0; font:800 64px/.85 'Bricolage Grotesque',sans-serif; font-stretch:75%; letter-spacing:-0.03em; position:relative; }
   #boot h1 b { color:var(--blue); mix-blend-mode:multiply; } #boot h1 span { position:absolute; left:3px; top:-2px; color:var(--pink); mix-blend-mode:multiply; }
+  #boot .bsub { margin:-10px 0 0; font:500 13px 'DM Mono',monospace; letter-spacing:.32em; text-indent:.32em; text-transform:uppercase; }
   #boot .bwait { width:100%; display:grid; gap:8px; }
   #boot .bbar { height:12px; border:2px solid var(--ink); border-radius:999px; overflow:hidden; background:var(--paper); }
   #boot .bbar i { display:block; height:100%; width:100%; transform-origin:left; transform:scaleX(0); background:repeating-linear-gradient(-45deg, var(--pink) 0 8px, #c42a7a 8px 16px); }
@@ -374,14 +375,6 @@
   #enter, #tomusic { background:transparent; color:var(--ink); text-align:center; }   /* equal choices: neither is highlighted */
   #enter:not(:disabled):hover, #tomusic:hover { transform:translate(-1px,-1px); box-shadow:3px 3px 0 var(--pink); }
   #enter:focus-visible, #tomusic:focus-visible { outline:3px solid var(--blue); outline-offset:3px; }
-  #boot .bhist { width:100%; display:grid; gap:7px; text-align:left; font:400 11px/1.35 'DM Mono',monospace; }
-  #boot .bhist .yr { display:flex; justify-content:space-between; align-items:baseline; }
-  #boot .bhist .yr b { font:800 30px/1 'Bricolage Grotesque',sans-serif; font-stretch:75%; color:var(--blue); font-variant-numeric:tabular-nums; }
-  #boot .bhist .pil { display:grid; grid-template-columns:repeat(7, 1fr); gap:4px; }
-  #boot .bhist .pil span { display:flex; flex-direction:column; gap:3px; align-items:center; font-size:9px; opacity:.75; }
-  #boot .bhist .pil i { width:100%; height:26px; border:1.5px solid var(--ink); border-radius:5px; background:linear-gradient(to top, var(--pink) var(--v, 0%), var(--paper) 0); transition:--v .3s; }
-  #boot .bhist .news { min-height:2.7em; font-style:italic; }
-  #boot.ready .bhist .news { font-style:normal; }
   #boot .err { color:#E8263F; }
   @media (max-width:700px) {
     #boot { padding:calc(18px + env(safe-area-inset-top)) 14px calc(18px + env(safe-area-inset-bottom)); }
@@ -391,6 +384,12 @@
   @media (prefers-reduced-motion:reduce) { #boot .bg, #boot .disc, #enter { animation:none !important; } #boot { transition:none; } }
   [hidden] { display:none !important; }
 </style>
+<!-- the room's own files, fetched while the scripts load -->
+<link rel="preload" href="/media/man/man.glb" as="fetch" crossorigin>
+<link rel="preload" href="/data/art.json" as="fetch" crossorigin>
+<link rel="preload" href="/data/music.json" as="fetch" crossorigin>
+<link rel="preload" href="/data/thoughts.json" as="fetch" crossorigin>
+<link rel="preload" href="/data/links.json" as="fetch" crossorigin>
 </head>
 <body>
 <div id="boot" role="dialog" aria-modal="true" aria-label="n1m21n portfolio">
@@ -398,7 +397,7 @@
   <div class="bcard">
     <div class="disc"><i></i></div>
     <h1><b>n1m21n</b><span aria-hidden="true">n1m21n</span></h1>
-    <div class="bhist" id="bhist" hidden><div class="yr"><span>the town, since 1966</span><b id="byear">1966</b></div><div class="pil" id="bpil"></div><p class="news" id="bnews"></p></div>
+    <p class="bsub">portfolio</p>
     <div class="bwait"><div class="bbar"><i id="bootbar"></i></div><p class="bmsg"><span id="bootmsg"></span><span id="bootpc">0%</span></p></div>
     <div class="bgo">
       <button id="enter" disabled>enter the room →</button>
@@ -446,16 +445,6 @@ window.boot = (() => {
   addEventListener('unhandledrejection', () => { if (!cb && !el.hidden) fail(); });
   return {
     step(p, text) { target = Math.max(target, p); if (text) msg.textContent = text + '…'; },
-    // the town's history replaying (society/live.js warm): year, fraction, summary with instability per pillar
-    history(year, f, sm) {
-      const h = document.getElementById('bhist'), pil = document.getElementById('bpil'); h.hidden = false;
-      document.getElementById('byear').textContent = year;
-      const I = sm?.instability || {}, names = { climate: 'sky', economy: 'money', trade: 'trade', social: 'people', politics: 'power', fortune: 'luck', mind: 'mood' };
-      if (!pil.children.length) pil.innerHTML = Object.keys(names).map(k => `<span data-k="${k}"><i></i>${names[k]}</span>`).join('');
-      for (const sp of pil.children) sp.querySelector('i').style.background = `linear-gradient(to top, var(--pink) ${Math.round(Math.min(1, I[sp.dataset.k] || 0) * 100)}%, var(--paper) 0)`;
-      const ev = sm?.events?.at?.(-1); if (ev) document.getElementById('bnews').textContent = `${year}: ${ev.text || ev.kind || ev}`;
-    },
-    news(text) { const n = document.getElementById('bnews'); if (n && text) n.textContent = 'today: ' + text; },
     ready(f) { cb = f; target = 1; btn.disabled = false; el.classList.add('ready'); },   // no auto-focus: its ring would single out one choice
   };
 })();

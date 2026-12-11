@@ -9,7 +9,7 @@
 import { rng, childSeed, hash32 } from '../world/seed.js';
 import { ageOf, householdOf, isHere } from './town.js';
 import { archetypeOf } from './profile.js';
-import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn, metOn, paperOn } from '../open/agents/together.js';
+import { townRest, restsOn, outOn, sitsOutOn, hoursOn, SELLS, shutOn, callsOn, ringsOn, postsOn, metOn, paperOn, umbrellaOn } from '../open/agents/together.js';
 import { rainOn } from '../world/sky.js';
 import { ties } from './graph.js';
 import { MEET } from '../open/agents/found.js';
@@ -224,7 +224,8 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   if (date) { const n = out.length, theirs = dayOf(T, date.m, day, { wet, freeFrom: true });
     // it is on only if each is free in time to walk there
     const reach = (q, f) => walkHoursOn(T, q, homeOf(T, q), f, day) ?? 0.2, there = date.f && now + reach(p, date.f) <= date.t0 && theirs + reach(date.m, date.f) <= date.t0;
-    if (!(there && goOut(date.f, date.t0, date.len)) && Math.max(now, theirs) <= date.t0) { at(date.t0, 'home', 'home'); street(date.len, p.court != null ? 'out courting' : 'out together'); }
+    const dry = !wet || umbrellaOn(T, p.id, day) || umbrellaOn(T, date.m.id, day);   // nature -> bonds: rain calls off a walk unless one of them has an umbrella
+    if (!(there && goOut(date.f, date.t0, date.len)) && dry && Math.max(now, theirs) <= date.t0) { at(date.t0, 'home', 'home'); street(date.len, p.court != null ? 'out courting' : 'out together'); }
     for (const q of out.slice(n)) if (q.where === 'street') q.with = date.m.id; }
   if (gd && !met) meet();   // the evening out with ties they chose in the sim stands in for the chance outings above
   // 35 A (shared -> physics, animals): a close tie knocked down or bitten yesterday: they go round this evening (meet.js visitOn)

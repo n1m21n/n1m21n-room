@@ -41,7 +41,7 @@ free citizen); `open/agents/reach.js` workplaceOf (where a worker goes: only sel
 | work → space | commute: home → workplace on shift; out-of-town work by the station | open (r1 steps 3-4) |
 | work → society | children lean to the parents' trade | built (town.js) |
 | work → bonds | colleagues meet daily: a place where attraction can start | open (Bonds) |
-| work → mind | strain of the hours, the pride or shame of the trade | open |
+| work → mind | strain of the hours against a full week (together.js moods.worn); said when met: "Worn out, to be honest." (talk.js) | built (strain); pride in the trade not built |
 
 ## Found in r1 (node, seed n1m21n)
 - 821 of the sample's 1,317 at work, 22 trades; 51 building types on the plan, 1,097 posts. The town (56,201) holds

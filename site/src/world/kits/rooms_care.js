@@ -20,7 +20,8 @@ function bedRows(p, r, req, id, walls, pitch, max) {
     const L = wallLen(p.room, w), it0 = req(id, r.child(id + w)), pt = q(Math.max(it0.w + 0.1, pitch)), k = Math.floor((L - 0.2) / pt), a = (L - k * pt) / 2;
     for (let i = 0; i < k && n < max; i++) {
       const t = a + pt * (i + 0.5), it = req(id, r.child(id + w + i), { w: it0.w, bw: it0.w, d: it0.d, bd: it0.d }), at = wallToRoom(p.room, w, t, it.d / 2);
-      if (p.commit({ ...it, x: at.x, z: at.z, ry: at.ry, wall: w, t })) n++;
+      const lie = FURN[id].use(it).find(u => u.kind === 'lie');              // the side he gets in from stays walkable
+      if (p.commit({ ...it, x: at.x, z: at.z, ry: at.ry, wall: w, t, reachLocal: [[Math.sign(lie.x) * (it.w / 2 + 0.15), lie.z]] })) n++;
     }
   }
   return n;
@@ -134,7 +135,7 @@ export function careRooms({ req, dress, fixtures }) {
       plan(p, r) {
         const [a, b] = byLength(p).filter((w, i, all) => i === 0 || w === opposite[all[0]]).slice(0, 2);
         const n = bedRows(p, r, req, 'iron_cot', [a, b], r.range(1.6, 1.8), 16);
-        if (n < 2) return false;
+        if (n < 4) return false;
         for (let k = 0; k < r.int(0, 2); k++) p.placeOnWall(r.child('al' + k), req('almirah', r.child('a' + k)), r.shuffle(sides(a)));
         fixtures(p, r);
         return true;
@@ -163,14 +164,16 @@ export function careRooms({ req, dress, fixtures }) {
       plan(p, r) {
         const door = doorOf(p);
         if (!p.placeOnWall(r.child('cr'), req('cooking_range', r.child('range')), r.shuffle(WALLS.filter(w => w !== door.wall)), { pref: (t, w) => p.doorDist(w, t) * 0.2 })) return false;
-        if (!p.placeFree(r.child('pt'), { ...req('prep_table', r.child('prep')), needsReach: true }, { rys: [0, Math.PI / 2] })) return false;
+        // both cooks' places at a table, one on each long side, stay walkable
+        const prep = id => { const t = req('prep_table', r.child(id)); return { ...t, needsReach: true, reachLocal: [[-t.w / 4, t.d / 2 + 0.3], [t.w / 4, -t.d / 2 - 0.3]] }; };
+        if (!p.placeFree(r.child('pt'), prep('prep'), { rys: [0, Math.PI / 2] })) return false;
         if (!p.placeOnWall(r.child('wt'), req('wash_trough', r.child('wt')), r.shuffle(WALLS))) return false;
         if (r.chance(0.7)) p.placeOnWall(r.child('sk'), req('sacks', r.child('sk')), r.shuffle(WALLS));
         if (r.chance(0.6)) p.placeOnWall(r.child('sr'), req('store_rack', r.child('sr')), r.shuffle(WALLS));
         if (r.chance(0.4)) p.placeOnWall(r.child('fr'), req('fridge', r.child('fr')), r.shuffle(WALLS));
         // a big kitchen carries more the bigger it is: a second table, stores along the walls, the day's rota
         const big = Math.floor(p.room.W * p.room.D / 15);
-        if (big > 1) p.placeFree(r.child('pt2'), { ...req('prep_table', r.child('prep2')), needsReach: true }, { rys: [0, Math.PI / 2] });
+        if (big > 1) p.placeFree(r.child('pt2'), prep('prep2'), { rys: [0, Math.PI / 2] });
         for (let k = 0; k < big + 1; k++) { const id = r.pick(['store_rack', 'sacks', 'crate_stack', 'oil_drums', 'steel_rack']); p.placeOnWall(r.child('x' + k), req(id, r.child('x' + k)), r.shuffle(WALLS)); }
         for (const [k, id] of ['wall_shelf', 'notice_board', 'wall_shelf', 'calendar'].entries()) if (FURN[id].at) hangOn(p, r.child('h' + k), req, id, r.shuffle(WALLS));
         fixtures(p, r);

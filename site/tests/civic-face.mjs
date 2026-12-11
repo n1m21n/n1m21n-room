@@ -32,6 +32,7 @@ for (const name of Object.keys(PUBLIC)) {
   if (cap < 0.15) fail(`${name}: main letters ${cap.toFixed(2)} m, under 0.15 (unread at 30 m)`);
   if (Math.abs(nb.position.x - dx) > 0.5) fail(`${name}: board ${Math.abs(nb.position.x - dx).toFixed(1)} m off the door`);
   if (nb.position.z < b.z1) fail(`${name}: board behind the front`);
+  if (F.porch === 'canopy' && nb.position.y - bh / 2 < Math.min(b.FH - 0.35, 3.1) + 0.06) fail(`${name}: board under its canopy`);
   if (lines.map(l => l[0]).join() !== F.scripts.join()) fail(`${name}: board scripts ${lines.map(l => l[0])} not ${F.scripts}`);
   // the door's way: 1.2 m wide, 2.1 high, from the wall 2.5 m out
   const way = new THREE.Box3(new THREE.Vector3(dx - 0.6, 0.05, Math.max(dz, b.z1) + 0.15), new THREE.Vector3(dx + 0.6, 2.1, Math.max(dz, b.z1) + 2.5)), bb = new THREE.Box3();

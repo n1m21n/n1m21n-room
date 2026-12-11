@@ -3,7 +3,7 @@
 name: game tests
 on:
   push:
-    branches: [world/p23-a]
+    branches: [main, world/p23-a, "claude/**"]      # claude/**: cloud sessions work on these
     paths: [.github/workflows/game-tests.yml, .github/game-run]
 jobs:
   pick:
@@ -29,7 +29,7 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: site
-      - name: stand-in for the art list (made from the owner's own files, not in the repo)
+      - name: empty art list (the pictures themselves are not in the repo)
         run: echo '{"halls":[]}' > site/public/data/art.json
       - name: ${{ matrix.gate }}
         working-directory: site

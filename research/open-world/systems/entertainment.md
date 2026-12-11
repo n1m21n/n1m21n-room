@@ -49,7 +49,7 @@ the price is the place's own cost.
 | entertainment → space | the walk there and back (walkHours); people on the street to and from | built r1 |
 | entertainment → buildings | the cinema and the gym are filled by the town's goers (agentsIn) | built r1 |
 | entertainment → municipal | council grounds paid from the rates, free at the gate | built r1 (fee); rates not yet charged for them |
-| entertainment → bonds | a date at the cinema or in the gardens | open (Bonds) |
+| entertainment → bonds | a date at the cinema, gym or field (social/day.js) | built with Bonds r2; both there 516 of 516 (tests/bonds-date.mjs) |
 | entertainment → sound | the house's murmur (roomtone.js), the film through the wall (main.js filmsHeard) | built r3 (not yet heard in play) |
 | entertainment → media | what is showing, in the paper (paper.js: "At the pictures this week", same title the counter sells) | built, seen in node |
 | entertainment → founding | a club, a game room or a fair founded when its takings cover its costs (found.js) | open |

@@ -24,6 +24,7 @@ import { buildFace } from '../world/civicface.js';
 import { frontDetail, paintFront } from '../world/frontdetail.js';
 import { roomFace } from '../world/roomface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
+import { board } from '../world/signs.js';
 import { roomDetail } from '../world/kits/detail.js';
 import { leafRects } from '../world/layout.js';
 import { STREET_PROPS } from '../world/kits/street.js';
@@ -40,7 +41,7 @@ import { registerHours } from './hoursfx.js';
 import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
-import { padKit } from '../world/kits/pads.js';
+import { padKit, PAD } from '../world/kits/pads.js';
 import { paintGrounds, walkPlants } from '../world/grounds.js';
 import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
@@ -410,7 +411,25 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   const inBuilding = (x, z) => WHOLES.some(f => { const F = kitAFoot(f); if (!F) return false;
     const cr = Math.cos(F.ry), sr = Math.sin(F.ry), dx = x - F.x, dz2 = z - F.z;
     return Math.abs(dx * cr - dz2 * sr) < F.hw - YARD_X + CROWN_ROOM && Math.abs(dx * sr + dz2 * cr) < F.hd - YARD_Z + CROWN_ROOM; });
-  const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a planted trunk takes, for the same test
+  // a tall tree between a walk-in public building and its street hides the name over its door: the ground out from its
+  // front (FRONT_VIEW, past the walk to the kerb) and a crown's width past each end (FRONT_SIDE) is kept low
+  const FRONT_VIEW = 18, FRONT_SIDE = 2, FRONT_LOW = 2;
+  const hidesFront = (x, z) => WHOLES.some(f => { const F = kitAFoot(f); if (!F) return false;
+    const cr = Math.cos(F.ry), sr = Math.sin(F.ry), dx = x - F.x, dz2 = z - F.z, out = dx * sr + dz2 * cr - (F.hd - YARD_Z);
+    return out > 0 && out < FRONT_VIEW && Math.abs(dx * cr - dz2 * sr) < F.hw - YARD_X + FRONT_SIDE; });
+  // the arch over a gate: a post on each pier and the name between them, read from the road (the board's two faces are the
+// returned group; the posts and backing go in with the chunk's solids). ARCH: its foot on the pier tops, clear of a lorry
+const ARCH = { foot: 3.04, w: 6.4, h: 0.8, post: 0.16, t: 0.12 };
+function gateArch(name, solid, x, z, ry) {
+  const A = ARCH, M = { mat: 'metal', ink: 0.008 }, c = Math.cos(ry), s = Math.sin(ry), y = A.foot + 0.3 + A.h / 2, g = new THREE.Group();
+  for (const q of [-1, 1]) { const d = q * (PAD.gate / 2 + 0.3); solid.add(at(box(A.post, y + A.h / 2 - A.foot, A.post, '#3E4A52', M), x + c * d, (A.foot + y + A.h / 2) / 2, z - s * d, ry));
+    solid.add(at(box((PAD.gate + 0.6 - A.w) / 2, 0.08, 0.08, '#3E4A52', M), x + c * q * (PAD.gate + 0.6 + A.w) / 4, y, z - s * q * (PAD.gate + 0.6 + A.w) / 4, ry)); }
+  solid.add(at(box(A.w, A.h, A.t, '#24402F', { mat: 'paint', ink: 0.008 }), x, y, z, ry));
+  for (const side of [1, -1]) { const b = board([['en', name.toUpperCase()]], { look: 'municipal', w: A.w - 0.2, h: A.h - 0.16, px: 128 });
+    b.position.set(x + s * side * (A.t / 2 + 0.01), y, z + c * side * (A.t / 2 + 0.01)); b.rotation.y = ry + (side < 0 ? Math.PI : 0); g.add(b); }
+  g.name = 'gate name'; return g;
+}
+const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a planted trunk takes, for the same test
   function pierces(F, piece, q, wx, wz) {
     const ca = Math.cos(piece.a), sa = Math.sin(piece.a), long = q.w >= q.d, L = long ? q.w : q.d, n = Math.max(1, Math.ceil(L / 0.5));
     const du = long ? [ca, sa] : [-sa, ca], cr = Math.cos(F.ry), sr = Math.sin(F.ry);
@@ -780,11 +799,14 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     for (const piece of e.fac) {
       const P = padOf(piece); if (!P) continue;
       const foot = kitAFoot(piece.whole || piece);
+      // a place with no walk-in building has no door to carry its name: it goes up on an arch over the gate
+      if (P.arch && lod === 'full' && !(KIT_A && PUBLIC[piece.name])) { const [wx, wz] = toWorld(piece, P.arch.u, P.arch.v);
+        if (ci(wx) === p.i && cj(wz) === p.j) { const ry = -piece.a + (P.arch.out < 0 ? Math.PI : 0), sign = gateArch(piece.name, solid, wx - ox, wz - oz, ry); g.add(sign); } }
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
         solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'canopy' }); }
       for (const t of P.plants) { const [wx, wz] = toWorld(piece, t.u, t.v); if (foot && pierces(foot, piece, TRUNK, wx, wz)) continue;   // 35: no tree growing up through the walk-in building
-        if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: t.h, seed: t.seed }); }
+        if (ci(wx) === p.i && cj(wz) === p.j) padPlants.push({ id: t.id, x: wx - ox, z: wz - oz, y: 0, h: hidesFront(wx, wz) ? Math.min(t.h, FRONT_LOW) : t.h, seed: t.seed }); }
     }
     if (padPlants.length) {                                  // trees by the plant instancer (world/plantinst.js), their trunks solid
       const tb = []; g.userData.plants = chunkPlants(padPlants, it => (it.seed % 628) / 100, { boxes: lod === 'full' ? tb : null });
@@ -918,7 +940,10 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
             // piece, kerb trees on the two between, and on the third a bin, a bench or (a market road) a stall on the road's edge.
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
-            else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) put(STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), KERB + 0.45, WALK_Y, r.range(0, 6.28));
+            else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) {
+              const tree = STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), turn = r.range(0, 6.28);   // drawn either way, so the rest of the road is unchanged
+              if (!hidesFront(...off(KERB + 0.45))) put(tree, KERB + 0.45, WALK_Y, turn);
+            }
             else if (slot === 2 && !bq) {
               if (market && R.w >= 14 && r.chance(0.55)) { const S = yield* streetAssetSteps('stall', r); put(S, -0.8, 0, -a + (side > 0 ? 0 : Math.PI), 3.5); if (S.parent) stallPts.push({ x: S.position.x + ox, z: S.position.z + oz, ry: S.rotation.y, id: `${key(p.i, p.j)}:stall${stallPts.length}` }); }   // 35 physics r2: a ride into it spills it (marks.js spilled)   // plan 22 R1: a cart in the road stands clear of a junction mouth (turning traffic), and within the 2 m kerb strip, push bars and all (roadspec lanes)
               else if (r.chance(0.35)) put(STREET_PROPS.bin(r), KERB + 0.3, WALK_Y, undefined, 1, knock);   // plan 25 C4: a bin is knocked over (main.js knock)

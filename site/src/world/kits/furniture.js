@@ -549,7 +549,7 @@ export const FURN = {
   },
   shower: {
     size: { w: [0.8, 1.0], d: [0.8, 1.0], h: 2.0 }, place: 'corner', clear: 0.5, tall: true,
-    use: s => [{ kind: 'wash', x: 0, z: 0, face: 0 }],
+    use: s => [{ kind: 'wash', x: 0, z: s.d / 2 - 0.25, face: 0 }],   // stood just inside the tray's lip, the head behind
     make(r, s, c) {
       const g = new THREE.Group();
       g.add(at(box(s.w, 0.08, s.d, PAL.white, glaze), 0, 0.04, 0));

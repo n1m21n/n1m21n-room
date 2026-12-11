@@ -21,7 +21,7 @@ import { makeReading } from './reading.js';
 import { makeTelly } from './telly.js';
 import { makePortals } from './portal.js';
 import { buildNature, NATURE_ENTRY, SCENE_DOT } from './nature.js';
-import { buildCity, CITY_ENTRY } from './city.js';
+import { CITY_ENTRY, inCity } from './city-at.js';
 import { makeDoors } from './doors.js';
 import { makeSfx } from './sfx.js';
 import { songFor } from './instruments/engine.js';
@@ -43,8 +43,6 @@ import { makeFeed } from './errands/feed.js';
 import { makeBeats, moodClass, withBreaks, TABLE as BEAT_TABLE } from './beats.js';
 import { PAL, skyTex } from './textures.js';
 import { settings, mountSettings } from './settings.js';
-import { society, warmSociety } from './society/live.js';
-import { headline as socHeadline } from './society/society.js';
 
 const sfx = makeSfx();
 const boot = window.boot || { step() {}, ready() {} };            // loading screen (index.html)
@@ -108,8 +106,7 @@ const annex = buildAnnex({ walls, solid });                   // bathroom + kitc
 scene.add(annex.group);
 const nature = buildNature({ walls, solid });                 // endless peaceful nature expanse, west of the house (portal)
 scene.add(nature.group);
-const city = buildCity({ solid });                            // procedural external city with shops & NPCs, south of the house (portal)
-scene.add(city.group);
+let city = null;                                              // the lane south of the house: not built until he goes there (loadCity)
 
 boot.step(0.5, 'waking him up');
 const man = await loadMan();
@@ -124,23 +121,44 @@ const utility = makeUtilityAI();
 const simCore = makeSimCore({ seed: 2026, storage: makeStorage(), instability: { enabled: false }, gridBounds: { minX: -6, maxX: 46, minZ: -21, maxZ: 9 } });
 let simAway = null, simDoing = null, simSaved = 0;
 // THE SHARED CHARACTER: one canonical life, a pure function of (seed, real clock), identical for every visitor.
-// THE TOWN: sixty years of history replayed before the life is made (the loader draws the years); his mind reads it
-boot.step(0.55, 'replaying the town since 1966');
-let histSeen = 0;
-await warmSociety((y, f, sm) => { const H = society().history, big = H.slice(histSeen).filter(h => h.sev >= 0.3 || ['war', 'crash', 'peace'].includes(h.kind)).at(-1); histSeen = H.length; boot.history?.(y, f, { ...sm, events: big ? [big] : [] }); });
-boot.news?.(socHeadline(society().summary()));
-let lifeImpl = makeLife({ society: society() });                                         // swapped for a checkpointed one once life.json loads
-const simLife = { at: ms => lifeImpl.at(ms), since: (a, b) => lifeImpl.since(a, b), setEvents: l => lifeImpl.setEvents(l), get core() { return lifeImpl.core; } };
+// THE TOWN (its history, and the life that reads it) is not part of opening the room: loadTown() brings it in once you are inside.
+// Until then he follows the clock's plan and the panels read this tab's own core.
+let lifeImpl = null;
+const simLife = { at: ms => (lifeImpl ? lifeImpl.at(ms) : simCore), since: (a, b) => lifeImpl?.since(a, b) ?? null, setEvents: l => lifeImpl?.setEvents(l), get core() { return lifeImpl?.core ?? null; } };
 const nudges = makeNudges({ onChange: list => simLife.setEvents(list) });          // visitors' pushes join the one shared life
-fetch(import.meta.env.BASE_URL + 'sim/life.json').then(r => r.ok ? r.json() : null).then(cp => { if (cp) { lifeImpl = makeLife({ checkpoints: cp, society: society() }); lifeImpl.setEvents(nudges.events); } }).catch(() => {});
-try {
-  const last = +localStorage.getItem('n1m21n.lastVisit') || 0;
-  simAway = last ? simLife.since(last) : null;
-  localStorage.setItem('n1m21n.lastVisit', String(Date.now()));
-} catch (e) { console.warn('sim life failed', e); }
+let townLoading = null, settingsUI = null;
+// the world (/world) is its own page: fetch its files while you are in the room, so switching to it is quick
+function prefetchWorld() {
+  const net = navigator.connection;
+  if (net?.saveData || /2g/.test(net?.effectiveType || '')) return;
+  fetch('/world').then(r => (r.ok ? r.text() : '')).then(html => {
+    for (const el of new DOMParser().parseFromString(html, 'text/html').querySelectorAll('script[src^="/assets/"], link[rel="modulepreload"][href^="/assets/"]'))
+      fetch(el.getAttribute('src') || el.getAttribute('href'), { priority: 'low' }).then(r => r.arrayBuffer()).catch(() => {});
+  }).catch(() => {});
+}
+function loadTown() {
+  return townLoading ||= (async () => {
+    const [{ society, warmSociety }, checkpoints] = await Promise.all([import('./society/live.js'),
+      fetch(import.meta.env.BASE_URL + 'sim/life.json').then(r => (r.ok ? r.json() : null)).catch(() => null)]);
+    await warmSociety();
+    const life = makeLife({ checkpoints, society: society() });
+    life.setEvents(nudges.events);
+    await life.catchUp();
+    life.setEvents(nudges.events);                                // any that arrived while he caught up
+    lifeImpl = life;
+    settingsUI?.setSociety(society());
+    try {
+      const last = +localStorage.getItem('n1m21n.lastVisit') || 0;
+      simAway = last ? life.since(last) : null;
+      localStorage.setItem('n1m21n.lastVisit', String(Date.now()));
+    } catch (e) { console.warn('sim life failed', e); }
+  })().catch(e => console.warn('town failed to load', e));
+}
 addEventListener('pagehide', () => { try { simCore.save(); } catch {} });
 const posture = makePosture({ getMotives: () => utility.motives, getSnakePos: () => snk.head.position });
-const nav = makeNav(solids, 0.26);
+let navNow = makeNav(solids, 0.26), navBias = 0;
+const nav = { path: (...a) => navNow.path(...a), free: (x, z) => navNow.free(x, z), setBias: v => { navBias = v; navNow.setBias(v); } };
+const navSolids = solids.slice();                              // as baked: without the doors added below
 const ROUTE_BIAS = { anxious: -0.6, lonely: -0.5, sad: -0.35, given_up: -0.4, uneasy: -0.4, embarrassed: -0.5, joyful: 0.5, excited: 0.5, proud: 0.4, triumph: 0.5, delighted: 0.35, restless: 0.3 };   // <0 hugs walls, >0 takes the open floor
 for (const b of solids) simCore.grid?.blockRect(b[0], b[1], b[2], b[3]);   // the real furniture in the sim's grid
 // rooms whose walls are cut away Sims-style (the ones facing the camera); the gallery's halls keep the spring arm
@@ -183,10 +201,18 @@ const portals = makePortals({ scene, player, man, camera });
 const goHall = z => portals.go(z.entry.x, z.entry.z, z.entry.heading);
 // isolated realms (endless nature & procedural city) are reached seamlessly through a spiral portal
 const ROOM_DOOR = { x: 0.3, z: 1.2, heading: 0 };
-const realmOf = p => (nature.inside(p) ? 'nature' : city.inside(p) ? 'city' : 'house');
+const realmOf = p => (nature.inside(p) ? 'nature' : inCity(p) ? 'city' : 'house');
+let cityLoading = null, goSeq = 0;
+const loadCity = () => cityLoading ||= import('./city.js').then(m => {
+  const from = solids.length;
+  const built = m.buildCity({ solid }); scene.add(built.group);
+  navSolids.push(...solids.slice(from)); navNow = makeNav(navSolids, 0.26); navNow.setBias(navBias);
+  return (city = built);
+}).catch(e => { cityLoading = null; console.warn('city failed to load', e); });
 const goTo0 = player.goTo;
 player.goTo = (x, z, o = {}) => {
-  const fromR = realmOf(player.pos), toR = realmOf({ x, z });
+  const fromR = realmOf(player.pos), toR = realmOf({ x, z }), seq = ++goSeq;
+  if (toR === 'city' && !city) { loadCity().then(c => { if (c && seq === goSeq) player.goTo(x, z, o); }); return [x, z]; }
   if (portals.busy || fromR === toR) return goTo0(x, z, o);
   const e = toR === 'nature' ? NATURE_ENTRY : toR === 'city' ? CITY_ENTRY : ROOM_DOOR;
   portals.go(e.x, e.z, e.heading).then(() => goTo0(x, z, o));
@@ -410,6 +436,7 @@ function variant(w) {
 const MICRO = new Set(['yawn', 'stretch', 'sigh', 'fidget', 'sip', 'glance', 'stumble']);   // done where he stands; a seated him stays put
 const simChooser = SIM_MODE === 'life' ? {
   next(current, spots) {                                              // the canonical life's act right now; one with no spot leaves him where he is
+    if (!lifeImpl) return null;                                       // the town is still on its way
     const a = simLife.at(Date.now()).doing, w = variant(SPOT_OF[a] || a);
     if (MICRO.has(w) && (player.st.seated || current === w)) return null;
     return spots[w] ? w : null;
@@ -664,7 +691,7 @@ const sim = {
     },
   },
 };
-window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, posed, secondary, city, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
+window.dev = { get director() { return director; }, setLiveAct: a => { lastLiveAct = a; }, props, THREE, rooms, fits, ward, openWardrobe, snake: snk, routine, motives: utility.motives, sim, sfx, get dpr() { return dpr; }, doors, gallery, annex, nature, portals, stations, walkTo, nav, solids, man, player, scene, camera, room, phys, verifyActs, verifyBeats, beats, ACTS, GUITAR_AT, render: () => comp.render(scene, camera), renderer, reading, telly, shoot, posed, secondary, loadCity, loadTown, get city() { return city; }, get townReady() { return !!lifeImpl; }, sky: ph => { lastSky = ph; win.userData.sky.material.uniforms.uMap.value = skies[ph] ||= skyTex(ph); } };                              // dev
 let near = null;
 function pickStation() {
   const p = player.pos, h = player.st.heading;
@@ -691,7 +718,7 @@ addEventListener('keydown', ev => {
 $('prompt').onclick = interact;
 $('view').onclick = () => { const v = player.cycleView(); setView(v); toast('view · ' + VIEW_LABEL[v], 1400); };
 // settings gear (look / sound / the town); the World tab reads his mind through the shared life's sim core
-mountSettings({ host: document.querySelector('.chrome .right'), society: society(), mind: () => { try { return simLife.core?.debug().society; } catch { return null; } } });
+settingsUI = mountSettings({ host: document.querySelector('.chrome .right'), mind: () => { try { return simLife.core?.debug().society; } catch { return null; } } });
 { const g = document.getElementById('setgear'); g?.parentNode.insertBefore(g, g.parentNode.firstChild); }   // first in the row: the view button stays the bar's right edge
 function setView(v) { const l = 'camera view: ' + VIEW_LABEL[v]; $('view').setAttribute('aria-label', l); $('view').title = l; }
 // "?" reopens the loading screen's controls guide (the one for this device: keys or thumbs)
@@ -768,7 +795,7 @@ function toast(s, ms = 3500) { $('toast').textContent = s; $('toast').hidden = f
 function whereAmI(p) {
   if (Math.abs(p.x) < RW / 2 && Math.abs(p.z) < RD / 2) return 'the room';
   if (nature.inside(p)) return 'nature room';
-  if (city.inside(p)) return 'the city';
+  if (inCity(p)) return 'the city';
   const a = annex.zoneAt(p); if (a) return a.name;
   const z = gallery.zoneAt(p);
   return z ? (z.name === 'corridor' ? 'gallery →' : 'gallery · ' + z.title) : 'gallery';
@@ -780,7 +807,7 @@ const PLACES = () => [
   ...annex.zones.map((z, i) => { const c = [(z.x0 + z.x1) / 2, (z.z0 + z.z1) / 2], small = (z.z1 - z.z0) * (z.x1 - z.x0) < 10;   // small rooms: land mid-room facing the door so the camera stays inside
     return { name: z.name, dot: [PAL.teal, '#2B5C2E'][i], at: small ? c : z.at, heading: small ? Math.atan2(z.at[0] - c[0], z.at[1] - c[1]) : Math.atan2(c[0] - z.at[0], c[1] - z.at[1]) }; }),
   { name: 'nature room', dot: SCENE_DOT[nature.scene] || PAL.green, at: nature.zone.at, heading: NATURE_ENTRY.heading },
-  { name: 'the city', dot: PAL.orange, at: city.zone.at, heading: CITY_ENTRY.heading },
+  { name: 'the city', dot: PAL.orange, at: [CITY_ENTRY.x, CITY_ENTRY.z], heading: CITY_ENTRY.heading },
   ...gallery.zones.filter(z => z.entry).map((z, i) => ({ name: 'gallery · ' + z.title, short: z.title, dot: [PAL.spiral, '#2FB59A', PAL.orange, '#7B6CF6', PAL.red][i % 5], at: [z.entry.x, z.entry.z], heading: z.entry.heading })),
 ];
 let lastClock = '';
@@ -865,6 +892,7 @@ let stream = null;                                            // the stream engi
 boot.ready(() => {
   player.st.frozen = false;
   routine.handBack();   // the click on enter is not play: he starts live
+  setTimeout(() => loadTown().then(prefetchWorld), 1200);   // in the background, once the loading screen has opened
   toast(arrived, 5000);
   const hall = halls.find(z => z.name === new URLSearchParams(location.search).get('hall'));   // /?hall=<id>: the art page's way in
   if (hall) { routine.take(); player.stand(); goHall(hall); toast(`→ ${hall.title}`); }
@@ -908,7 +936,7 @@ renderer.setAnimationLoop(() => {
   if (marker.visible) { marker.scale.setScalar(1 + Math.sin(t * 6) * 0.12); if (!player.auto.pts) marker.visible = false; }
   gallery.update(player.pos);
   nature.update(dt, player.pos);
-  city.update(dt, player.pos);
+  city?.update(dt, player.pos);
   if (nature.inside(player.pos) && player.st.view === 'third') player.st.pitch = Math.min(player.st.pitch, 0.14);   // in there the camera stays low: the horizon is the point
   try {                                                          // unified brain + live spatial awareness sync
     if (SIM_LIVE) { moodPanel.update(dt); liveUpdate(dt); }

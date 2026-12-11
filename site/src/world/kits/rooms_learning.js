@@ -66,10 +66,15 @@ export function learningRooms({ req, dress, fixtures }) {
       ...base, size: { W: [7, 10], D: [6, 8] }, floors: ['terrazzo', 'tiles', 'checker'], windows: [2, 3],
       plan(p, r) {
         const b = board(p, r, false), { f } = b, bt = b.board ? b.board.t : f.L / 2;
-        const dt = req('demo_table', r.child('demo')), dp = f.P(clamp(bt + r.jitter(0.4), 1.4, f.L - 1.4), 0.9 + dt.d / 2);
-        if (!p.commit({ ...dt, x: dp.x, z: dp.z, ry: f.ry, needsReach: true })) return false;
+        // in front of the board, or as near it as the door lets it stand
+        const dt = req('demo_table', r.child('demo')), want = clamp(bt + r.jitter(0.4), 1.4, f.L - 1.4);
+        if (![0, -0.8, 0.8, -1.6, 1.6, -2.4, 2.4].some(dx => { const dp = f.P(clamp(want + dx, 1.4, f.L - 1.4), 0.9 + dt.d / 2);
+          return p.commit({ ...dt, x: dp.x, z: dp.z, ry: f.ry, needsReach: true }); })) return false;
         // island benches in rows parallel to the board, a 0.9 m aisle round each (stools inside their pad)
-        const lb = req('lab_bench', r.child('bench')), per = Math.max(1, Math.floor((f.L - 0.9) / (lb.w + 0.9)));
+        // a shorter bench where that lets two stand side by side
+        const full = req('lab_bench', r.child('bench')), half = (f.L - 2.4) / 2;
+        const lb = half >= 2.2 && half < full.w ? { ...full, w: q(half - 0.02) } : full;
+        const per = Math.max(1, Math.floor((f.L - 0.8) / (lb.w + 0.8)));
         const gap = (f.L - per * lb.w) / (per + 1);
         let n = 0;
         for (let o = 2.3 + lb.d / 2; o + lb.d / 2 + 0.9 <= f.ext && n < 4; o += lb.d + 0.9) for (let j = 0; j < per && n < 4; j++) {
@@ -125,10 +130,12 @@ export function learningRooms({ req, dress, fixtures }) {
       ...base, size: { W: [5, 9], D: [5, 8] }, floors: ['terrazzo', 'lino', 'tiles'], windows: [1, 2],
       plan(p, r) {
         // rows of double-sided stacks running away from the door's wall, so you look down the aisles as you come in
-        const A = r.pick(sides(doorOf(p).wall)), f = frame(p, A), st = req('book_stack', r.child('stack'));
+        const A = r.pick(sides(doorOf(p).wall)), f = frame(p, A), full = req('book_stack', r.child('stack'));
+        // shorter stacks where that lets two stand end to end with an aisle between
+        const half = (f.L - 3.0) / 2, st = half >= 1.5 && half < full.w ? { ...full, w: q(half - 0.02) } : full;
         const per = Math.max(1, Math.floor((f.L - 1.0) / (st.w + 1.0))), gap = (f.L - per * st.w) / (per + 1);
         let n = 0;
-        for (let o = (f.ext < 5 ? 1.0 : 1.35) + st.d / 2; o + st.d / 2 + (f.ext < 5 ? 0.75 : 0.95) <= f.ext && n < 8; o += st.d + q(r.range(1.0, 1.15))) for (let j = 0; j < per && n < 8; j++) {
+        for (let o = (f.ext < 5 ? 1.0 : 1.35) + st.d / 2; o + st.d / 2 + (f.ext < 5 ? 0.75 : 0.95) <= f.ext && n < 7; o += st.d + q(r.range(1.0, 1.15))) for (let j = 0; j < per && n < 7; j++) {
           const pt = f.P(gap + st.w / 2 + j * (st.w + gap), o);
           if (p.commit({ ...st, seed: r.child('s' + n).seed, x: pt.x, z: pt.z, ry: f.ry, needsReach: true })) n++;
         }
@@ -142,7 +149,7 @@ export function learningRooms({ req, dress, fixtures }) {
       ...base, H: [3.0, 3.4], size: { W: [4, 6], D: [4, 5] }, floors: ['tiles', 'terrazzo', 'lino'], windows: [1, 2],
       plan(p, r) {
         let c = 0; const want = r.int(2, 5);
-        for (let k = 0; k < want + 2 && c < want; k++) if (p.placeOnWall(r.child('cot' + k), req('cot', r.child('c' + k)), r.shuffle(WALLS))) c++;
+        for (let k = 0; k < want + 2 && c < want; k++) if (p.placeOnWall(r.child('cot' + k), req('baby_cot', r.child('c' + k)), r.shuffle(WALLS))) c++;
         if (c < 2) return false;
         if (!p.placeOnWall(r.child('ts'), req('toy_shelf', r.child('ts')), r.shuffle(WALLS))) return false;
         for (let k = 0; k < r.int(1, 2); k++) p.placeFree(r.child('mat' + k), req('play_mat', r.child('m' + k)), { rys: [0] });
