@@ -5,6 +5,7 @@ import { fading } from './look.js';
 import { POSES } from './man.js';
 import { ACTS, applyAct, relaxHands, curlFingers } from './acts.js';
 import { makeLoco } from './loco.js';
+import { makeLayers } from './anim/layers.js';
 import { makeGraph } from './anim/graph.js';
 
 const R = 0.26;                                       // body radius for collisions
@@ -21,6 +22,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   const st = { turnTo: null, heading: Math.PI, speed: 0, phase: 0, yaw: 0.25, pitch: 0.38, dist: 3.8, view: 'third', seated: null, frozen: false, bumps: 0, blocked: false, faceNow: 'neutral' };
   const loco = makeLoco(man);
   // anim/graph.js: mocap gait cycles on a speed blend space + foot lock; loco.js stays as the idle and the fallback until the cycles have loaded
+  const lay = makeLayers();   // breathing + exertion layer (anim/layers.js): shoulders and chest breathe, harder and faster after a run
   const graph = makeGraph(man, { loco, external: true }); let graphOn = !/[?&]nograph/.test(location.search);
   if (graphOn) graph.load().catch(() => { graphOn = false; });
   const GRAPH_BONES = ['hips', 'spine', 'chest', 'neck', 'head'];
@@ -108,6 +110,8 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       sp.tt = (sp.tt || 0) + dt * (sp.tempo || 1);     // act clock at his emotional tempo (acts.js hands, sfx.js strums share it)
       const rawSpec = beats ? beats.spec(sp, dt, t, act) : act(sp.t, t, sp);   // beats.js: now and then a small beat on top (a sip, a stretch)
       if (posture) posture.applyToSpec(rawSpec, { dt, t, pos, heading: st.heading, speed: 0, seated: sp });
+      lay.set({ valence: 0.5, fatigue: 0, arousal: posture?.state.arousal ?? 0.5, exertion: st.ex || 0 }); lay.step(dt); st.ex = (st.ex || 0) * Math.exp(-dt / 6);   // he is still catching his breath when he sits
+      rawSpec.layers = lay;
       const spec = st.spec = applyAct(man, rawSpec);
       if (spec.face) { const sh = posture ? posture.shownFace(spec.face) : spec.face; if (sh !== sp.faceNow) { man.face(sh); sp.faceNow = sh; } }
       const k = Math.min(1, sp.t / 0.4), kk = k * k * (3 - 2 * k);           // ease in from the pose he walked up in
@@ -132,6 +136,8 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       if (graph.state !== want && !graph.busy) graph.go(want);
       graph.update(dt, t);
       st.phase = graph.P.u * Math.PI * 2;
+      st.ex = Math.max(run * (graph.state === 'loco' ? 1 : 0), (st.ex || 0) * Math.exp(-dt / 6));          // exertion builds with the run, drains over ~6 s
+      lay.set({ valence: 0.5, fatigue: 0, arousal: pState?.arousal ?? posture?.state.arousal ?? 0.5, exertion: st.ex }); lay.step(dt); lay.apply(man, t, 1);
       if (pState && graph.state === 'loco') for (const n of GRAPH_BONES) { const d = pState.deltas[n]; if (d) B[n].quaternion.multiply(q.setFromEuler(e.set(d[0] * 0.6, d[1] * 0.6, d[2] * 0.6))); }
     } else {
     // planted-foot gait (loco.js): legs, pelvis, spine, head; it returns the feet's swing so the arms swing with them
