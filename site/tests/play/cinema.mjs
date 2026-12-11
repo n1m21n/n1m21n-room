@@ -26,7 +26,7 @@ run(async () => {
       for (const s of W.interiors.sites) for (const g of s.live.values()) { g.visible = g.userData.bb.containsPoint(e); if (g.visible) for (const [o, b] of g.userData.details) o.visible = b.containsPoint(e); } }; }, site.id, from, to)
     .then(() => page.evaluate(() => window.world.step(4, 1 / 30, true))).then(() => page.screenshot({ path: path.join(out, name + '.png') })).then(() => page.evaluate(() => { window.world.preRender = null; }));
 
-  let most = 0, heard = 0;
+  let most = 0, heard = 0, room = null;
   for (const h of [15, 18, 19, 21]) {
     await page.evaluate(h => { window.world.setHour(h); window.__house.length = 0; }, h);
     const [dx, , dz] = site.door;
@@ -35,6 +35,7 @@ run(async () => {
     await place((hall.x0 + hall.x1) / 2, hall.z1 - 0.8);
     await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
     await page.evaluate(() => window.world.step(300, 1 / 30, false));
+    room = await page.evaluate(() => { const a = window.world.acoustic(); return a && (a.kind || a.room && a.key || a.space); });
     const people = await page.evaluate(() => (window.world.occupancy?.live?.agents || []).filter(a => a.state !== 'out' && !a.ghost).length);
     console.log(`hour ${h}: heard ${said} times at the door, ${people} people inside`);
     most = Math.max(most, people); heard += said;
@@ -43,6 +44,7 @@ run(async () => {
     await look(`h${h}-from-the-front`, [cx, 1.8, hall.z0 + 0.8], [cx, 0.9, hall.z1 - 1]);
   }
   (heard > 0 ? R.ok : R.fail)('the house is heard at its door', `${heard} times over four hours of the day`);
+  (/auditorium/.test(room || '') ? R.ok : R.fail)('the hall has its own echo', `heard in the hall as: ${room}`);
   (most > 0 ? R.ok : R.fail)('people are inside at a show', `most at once: ${most}`);
   return done();
 });

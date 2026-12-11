@@ -365,6 +365,8 @@ export function makeAudio() {
         if (s0.film) [110, 165, 220].forEach((f, k) => tone({ t: now() + k * 0.35, f: f * rnd(0.97, 1.03), gain: 0.04 * g, a: 0.5, d: 1.6 }));
         else for (let k = 0; k < 4; k++) { const t = now() + k * 0.5 + rnd(0, 0.25); tone({ t, f: 95, f2: 55, gain: 0.07 * g, d: 0.12 }); hiss({ t: t + 0.2, f: 1200, q: 1.5, gain: 0.015 * g, a: 0.05, d: 0.25 }); }
       }
+      // Entertainment: a ticket sold: the clerk's punch, then the stub torn off the roll
+      if (n === 'ticket') { tone({ f: 1800, f2: 900, type: 'square', gain: 0.04, d: 0.03 }); hiss({ t: now() + 0.12, f: 2600, f2: 4200, gain: 0.07, a: 0.01, d: 0.16, q: 0.7 }); }
       if (n === 'reward') { tone({ f: 660, type: 'triangle', gain: 0.05, d: 0.15 }); tone({ t: now() + 0.1, f: 990, type: 'triangle', gain: 0.05, d: 0.3 }); }
     },
   };

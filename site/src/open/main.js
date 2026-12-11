@@ -1570,7 +1570,7 @@ const showOf = p => { const type = p.till || p.facility?.type || p.facility; ret
 const aboutOf = p => { const type = p.till || p.facility?.type || p.facility; if (!SPIRAL || !p.pos) return null; const L = p.lot && LOT_SITES.get(p.lot)?.L, who = L?.founded ? keeperOf(TOWN, L, day % 365, hour) : null, keeper = !who ? null : who.id != null ? nameOf(TOWN.people[who.id]) : `a ${who.founder.fem ? 'woman' : 'man'} of ${TOWN.year - who.founder.born}`; return standingOf(SPIRAL.plan, type, p.pos.x, p.pos.z - (SPIRAL.dz || 0), { keeper }); };
 UW = makeUseWorld({ T: TOWN, pay, showOf, about: aboutOf, onNotice: () => (TOWN._plan ? jobsBoard(TOWN) : null), stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
   user: { start: p => USER?.start(p), stop: () => USER?.stop() },
-  staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } return ERR.onSale(type, good); },
+  staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } if (good?.gives?.includes('ticket')) audio.fx('ticket'); return ERR.onSale(type, good); },
   shut: p => ((p.till || p.facility?.type || p.facility) === 'municipal council' && TOWN._rest && !officeOpen(TOWN, day % 365) ? officeDay(TOWN, null, day % 365) : null),   // 35 politics r1
   greet: p => { const ty = p.till || p.facility?.type || p.facility; if (ty === 'municipal council' && TOWN._rest) return officeDay(TOWN, p.facility?.ward ?? p.ward ?? null, day % 365);
     if (ty !== 'grocer' || !p.pos) return null; let L = p.lot && LOT_SITES.get(p.lot)?.L, bd = 30; if (!L) for (const q of LOT_SITES.values()) { if (q.L.use !== 'grocer') continue; const d = Math.hypot(q.L.x - p.pos.x, q.L.z + SPIRAL.dz - p.pos.z); if (d < bd) { bd = d; L = q.L; } } return L && shopDay(TOWN, L, day); } });   // 35 Markets r1: its own lot (was a plan-frame search from a world point)   // 35 A: the grocer's day (found.js)
@@ -3248,6 +3248,7 @@ const world = window.world = {
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
   wet: WET, wind: WIND, rainFx: RAIN_FX, birds: BIRDS, standBack,   // 35 nature r2
+  acoustic: () => { acAt = 0; return acousticNow(soundPlace(H.pos.x, H.pos.z)); },   // the room he is heard in (tests/play/cinema.mjs)
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
