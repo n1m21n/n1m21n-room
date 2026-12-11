@@ -127,7 +127,7 @@ screenshot saved in `build-cache/review/look/` and inspected).
 | E2/E3 | governor levels 1>1>2>3 under starvation, back to 0 when calm; no GL resources created per frame |
 | F1 | `?fx=off` vs clean `main`: 0.5–0.8 % of pixels differ by >24 levels (paper grain + wall-cutaway fade timing); the test takes the best of up to 3 page pairs because the cutaway fades by frame count |
 | F2/F3 | every switch changes the picture; no console errors, desktop or touch |
-| F4 | `sim` 54/54, `content` 245/245. `layout` 2 fails (L3 floor hidden in some poses, 404 on `/api/thought`) and `design`/`platform` 404 on `/api/thought`: identical on clean `main` (no backend here). `physics` (feet/boots inside floor, bean bag, stool) and `ui-hygiene` (crate/timeline/books overlays) fail in animation geometry and DOM, files this lane does not touch; not re-run on clean `main` |
+| F4 | `sim` 54/54, `content` 245/245. `layout` 2 fails (L3 floor hidden in some poses, 404 on `/api/thought`) and `design`/`platform` 404 on `/api/thought`: identical on clean `main` (no backend here). `physics` (feet/boots inside floor, bean bag, stool) fails the same way on clean `main` (58 fails there, 53 here: animation geometry, not rendering). `ui-hygiene` (crate/timeline/books overlays) fails on my branch; it did not finish within 290 s on clean `main` here, so that one is not compared |
 
 ### Not done / limits
 
