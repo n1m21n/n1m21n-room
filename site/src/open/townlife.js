@@ -61,7 +61,7 @@ const BEND = 0.15;   // metres a box drawn on the window's straight plan can be 
 export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
-  const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; scene.add(group);
+  const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.crowd = true; scene.add(group);
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
   // plan 31 T4: every driver is going somewhere. The network and the places people drive to (lots by floor area), made once
@@ -399,7 +399,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       else if (!two && made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
       { const pr = rng(q.seed ^ 0x5bd1e995), who = { traits: { A: pr.range(0, 1), C: pr.range(0, 1) }, mood: { arousal: pr.range(0, 1), stress: pr.range(0, 1), valence: pr.range(0, 1) } };   // plan 28: the driver's mind sets the driving
         const K = driveKnobs(c.d, who, { late: pr.range(0, 1) }); c.d = K.d; c.push = K.push; c.margin = K.margin; c.honkS = K.honk; c.passS = K.pass; c.id = 'v' + (vid++); }
-      c.v = c.d.v0 * 0.7; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
+      c.v = c.d.v0 * 0.7; c.m.userData.reach = c.len + 4; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
       if (two || c.rider) poseRider(c);
     }
     let walkers = 0, grew = false; stats.stops = 0;
@@ -717,7 +717,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   function downRider(c, T, dvx, dvz, band) {
     const rd = c.rider, ry = c.m.rotation.y, fx = Math.sin(ry), fz = Math.cos(ry), cv = c.v || 0;
     c.m.updateWorldMatrix(true, true); rd.g.getWorldPosition(_wp);
-    c.m.remove(rd.g); c.rider = null; c.m.userData.rider = null; group.add(rd.g);
+    c.m.remove(rd.g); c.rider = null; c.m.userData.rider = null; rd.g.userData.reach = 4; group.add(rd.g);
     rd.root.position.set(0, 0, 0); rd.g.rotation.order = 'YXZ'; rd.g.rotation.set(0, ry, 0); rd.g.position.copy(_wp);
     const b = throwBody({ x: _wp.x, y: _wp.y + 0.5, z: _wp.z, vx: fx * cv * 0.8 + dvx, vz: fz * cv * 0.8 + dvz, vy: band === 'crash' ? 3 : 2, yaw: ry, band, len: 1.65 * (rd.S || 1), ...fallKit });
     thrown.push({ rd, b, after: 0 });

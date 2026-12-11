@@ -66,6 +66,22 @@ try {
     k => { const W = window.world; W.keys.delete('KeyA'); W.keys.delete('KeyD'); if (k % 8 === 2) W.keys.add('KeyA'); if (k % 8 === 6) W.keys.add('KeyD'); });
   await sample('standing', () => { const W = window.world; W.keys.clear(); W.unride(); W.teleport(26, -924, 0); });
 
+  // the out-of-view and speck culling (src/world/cull.js), off and on by turns in the same view, so the machine's
+  // own ups and downs fall on both
+  const ab = { off: [], on: [] };
+  for (let k = 0; k < 10; k++) {
+    const off = k % 2 === 0;
+    const r = await page.evaluate(async off => {
+      (await import('/src/world/cull.js')).CULL.off = off; await new Promise(r => setTimeout(r, 700));
+      const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push([t - last, W.timing.render, W.renderer.info.render.calls]); last = t; };
+      await new Promise(r => setTimeout(r, 4000)); W.onFrame = null; const m = i => a.map(f => f[i]).sort((x, y) => x - y)[a.length >> 1]; return [m(0), m(1), m(2)];
+    }, off);
+    ab[off ? 'off' : 'on'].push(r);
+  }
+  report.cull = {};
+  console.log('\n== culling off and on by turns, standing');
+  for (const [k, v] of Object.entries(ab)) { const m = i => +v.map(f => f[i]).sort((x, y) => x - y)[v.length >> 1].toFixed(1); report.cull[k] = { frame: m(0), render: m(1), calls: m(2) }; console.log(`cull ${k.padEnd(4)} frame ${m(0)} ms  render ${m(1)} ms  calls ${m(2)}`); }
+
   // what is in the scene: objects under each kind of thing put in it, how many are shown, how many have nothing to draw
   report.census = await page.evaluate(() => {
     const scene = [...window.world.chunks.values()].find(c => c.g?.parent).g.parent, kinds = {};

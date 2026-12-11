@@ -98,6 +98,7 @@ export function passOn(B, x, z, others) {
   }
   return out;
 }
+const REACH = 4;                                          // metres a walker, their stool and their wares reach from where they stand (cull.js)
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
   const own = [...st.items.map(itemBox), ...(st.parkedTwo || [])];                                      // plan 10 C3: the footprints walkers keep out of
@@ -111,7 +112,7 @@ export function spawnPeople(st, base, opts = {}) {
     const p = made || makePerson(base, genPerson(d.seed, lookOf(d)));
     const all = opts.boxes ? own.concat(opts.boxes()) : own;
     if (d.kind === 'walk') for (let k = 0; k < 24 && (blocks.some(b => Math.hypot(b.x - d.x, b.z - d.z) < b.r + 0.4) || all.some(b => Math.abs(d.x - b.x) < b.hx + 0.2 && Math.abs(d.z - b.z) < b.hz + 0.2)); k++) d.x += 0.8;   // never start inside a stall / bench / a parked bike (plan 22 R1)
-    p.g.position.set(d.x, Y, d.z); g.add(p.g);
+    p.g.position.set(d.x, Y, d.z); p.g.userData.reach = REACH; g.userData.crowd = true; g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
     if (d.mat && !p.g.userData.stool) {                                    // the cloth and the wares on it, in front of them
       const m = new THREE.Group(), hr = rng(childSeed(d.seed, 'wares')), cloth = new THREE.Mesh(CLOTH, new THREE.MeshStandardMaterial({ color: d.mat, roughness: 0.9 }));
