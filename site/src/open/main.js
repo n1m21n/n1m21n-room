@@ -2948,13 +2948,23 @@ const FR = new THREE.Frustum(), PM = new THREE.Matrix4(), SPH = new THREE.Sphere
 const SMALL = new Set(['collar', 'ear', 'lace', 'hair_hi']), INKED = new Set(['skin', 'tee', 'pants', 'hair', 'boot', 'face']);
 function setLOD(g, lv) {
   if (g.userData.lod === lv) return; g.userData.lod = lv; g.visible = lv < 2;
+  fine(g, lv === 0);
+}
+// the small parts and the fine ink of one person, shown or not
+function fine(g, on) {
+  if (g.userData.fine === on) return; g.userData.fine = on;
   const L = g.userData.lodP ??= (() => { const h = [], s = []; g.traverse(o => { if (!o.isMesh) return; const part = (o.layers.mask !== 1 ? o.parent : o).userData.part; if (o.layers.mask !== 1) { if (!INKED.has(part)) h.push(o); } else if (SMALL.has(part)) s.push(o); }); return { h, s }; })();
-  for (const o of L.h) o.visible = lv === 0; for (const o of L.s) o.visible = lv === 0;
+  for (const o of L.h) o.visible = on; for (const o of L.s) o.visible = on;
 }
 function peopleLOD() {
   camera.updateMatrixWorld(); PM.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); FR.setFromProjectionMatrix(PM);
   for (const c of chunks.values()) for (const n of c.people?.people || []) {
     setLOD(n.p.g, lodOf(n.p.g));
+  }
+  // the town's walkers and riders are shown and hidden by townlife.js; past the same distance they lose the same parts
+  for (const o of townLife?.group.children || []) {
+    if (o.userData.holds) { for (const g of o.children) if (g.userData.crowd && g.visible) fine(g, lodOf(g) === 0); continue; }
+    const g = o.userData.crowd ? o : o.userData.rider; if (g && g.visible && o.visible) fine(g, lodOf(g) === 0);
   }
   if (oldAlley?.city.group.parent) {                    // the old alley's own cast (city.js), found again now and then as it fills
     if (!oldAlley.crowd || frames % 120 === 0) { oldAlley.crowd = []; oldAlley.city.group.traverse(o => { if (o.userData.crowd) oldAlley.crowd.push(o); }); }
