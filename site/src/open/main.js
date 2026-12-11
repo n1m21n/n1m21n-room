@@ -3228,6 +3228,7 @@ const world = window.world = {
   },
   // S2 in the town (tests/use-world.mjs): the use points here, stand at one, press a key, read the prompt
   get uw() { return UW; }, get money() { return H.money; }, get satchel() { return satchel; },
+  restock(lot) { BOUGHT.delete(`${lot}@${day}`); },   // tests: put back what he bought from that shelf today
   place(x, y, z, yaw) { H.sit = null; H.go = null; H.pos.set(x, y, z); H.yaw = yaw; hero.rotation.y = yaw; cam.yaw = yaw; cam.target.set(x, y + 1.4, z); camRig.cut(); },
   key(code) { onKey(code); }, promptHere() { return UW?.prompt(H.pos, H.yaw); },
   counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },

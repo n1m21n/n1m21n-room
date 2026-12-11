@@ -320,10 +320,11 @@ run(async () => {
           const sale = await page.evaluate(k => { const W = window.world; W.setHour(9.5); W.step(1, 1 / 30, false); W.H.money = Math.max(W.H.money || 0, 500); const r = W.uw.buy(k); return r && { ok: r.ok, say: r.say }; }, k);
           R.expect(!!sale?.ok && /mine/.test(sale.say || ''), 'systems', 'bought a week\'s food; the keeper says what of it is theirs', JSON.stringify(sale));
           // 35 Markets r3: with an empty purse the keeper who has made enough from him gives rice on the slate
-          const slate = await page.evaluate(() => { const W = window.world, items = () => W.uw.card.items, at = re => items().findIndex(g => re.test(g.label));
-            W.H.money = 1000; for (let i = 0; i < 6; i++) W.uw.buy(at(/week/));
+          const slate = await page.evaluate(lot => { const W = window.world, items = () => W.uw.card.items, at = re => items().findIndex(g => re.test(g.label));
+            // the shelf is filled again between buys: a small grocer runs out before the keeper has made enough from him
+            W.H.money = 1000; for (let i = 0; i < 12; i++) { W.restock(lot); W.uw.buy(at(/week/)); } W.restock(lot);
             W.H.money = 0; const r = W.uw.buy(at(/rice/)), owing = W.uw.card.name;
-            W.H.money = 1000; W.uw.buy(at(/rice/)); return { ok: r?.ok, say: r?.say, owing, after: W.uw.card.name, left: W.H.money }; });
+            W.H.money = 1000; W.uw.buy(at(/rice/)); return { ok: r?.ok, say: r?.say, owing, after: W.uw.card.name, left: W.H.money }; }, site.id);
           R.expect(slate.ok && /you owe/.test(slate.owing), 'systems', 'an empty purse: rice goes on the slate and the card says what he owes', JSON.stringify(slate));
           R.expect(!/you owe/.test(slate.after), 'systems', 'the slate is cleared the next time he can pay', JSON.stringify(slate));
           // buy the shelf bare: the card says sold out
