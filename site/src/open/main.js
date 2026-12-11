@@ -1537,8 +1537,12 @@ const money = n => `${n} ${n === 1 ? CUR.one : CUR.many}`;
 // S2 + S3 (wave 2): the use points buildings register (the hall's ticket window, office, notices): E, the prompt, the counter card
 // step 15: what he buys at a founded grocer comes off the shelf its keeper stocked this morning (together.js shelfOn)
 // 35 Markets r1: p.lot is the site id (world frame: plan z + dz); the sim keys its shelves by the plan lot
-const planLot = id => { const sh = townRest(TOWN).shelves; if (!sh || sh.has(id) || !TOWN._dz) return id; const [x, z] = id.slice(4).split(',').map(Number);
-  for (const z0 of [Math.round(z - TOWN._dz), Math.round(z + TOWN._dz)]) for (const k of [z0, z0 - 1, z0 + 1]) if (sh.has(`lot:${x},${k}`)) return `lot:${x},${k}`; return id; };   // the rounding may land a metre either side
+const planLot = id => { const sh = townRest(TOWN).shelves; if (!sh?.size || sh.has(id)) return id; const [x, z] = id.slice(4).split(',').map(Number), dz = TOWN._dz || 0;
+  for (const z0 of dz ? [Math.round(z - dz), Math.round(z + dz)] : []) for (const k of [z0, z0 - 1, z0 + 1]) if (sh.has(`lot:${x},${k}`)) return `lot:${x},${k}`;   // the rounding
+  // a grocer none of the town's sampled households shops at has no shelf of its own in the sim (together.js): its
+  // trade is people outside the sample, so it stocks as the nearest tracked grocer does
+  let best = id, near = Infinity; for (const k of sh.keys()) { const [a, b] = k.slice(4).split(',').map(Number), d = Math.hypot(a - x, b - (z - dz)); if (d < near) { near = d; best = k; } }
+  return best; };
 const BOUGHT = new Map(), stockOf = p => p.lot ? { get() { const pl = planLot(p.lot); let k = shelfOn(TOWN, pl, day % 365); if (k == null) k = shelfLeft(TOWN, pl, day % 365); /* a keeper at the counter on a shelf-shut day: the shelf as it stands */ return k == null ? null : Math.max(0, k - (BOUGHT.get(`${p.lot}@${day}`) || 0)); },
   take(kg) { const k = `${p.lot}@${day}`; BOUGHT.set(k, (BOUGHT.get(k) || 0) + kg); } } : null;
 // 35 Markets r3: the shelves in the room show it: what is left today over the most this grocer ever has in
