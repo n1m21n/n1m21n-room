@@ -2,8 +2,10 @@
 // composited like lib/riso.py Plates.compose: fill plate misregistered, uneven coverage, paper, grain.
 import * as THREE from 'three';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { MATX_GLSL } from './matx.js';
 
 export const INK_LAYER = 1;
+export const GLASS_LAYER = 3;                            // glass: drawn after the opaque fills, so it can bend what is behind it (refraction); the ink behind shows through
 export const CUT_LAYER = 2;                              // alpha cut-outs (2D sprites): colour in the fill pass, black mask in the ink pass
 export const shared = {
   uTime: { value: 0 },
@@ -21,6 +23,10 @@ export const shared = {
   uShadeK: { value: 1 },                                 // how far the shade band departs from the lit band (overcast flattens it)
   uSun: { value: new THREE.Vector3(0, 1, 0) }, uMoon: { value: new THREE.Vector3(0, 1, 0) },
   uShadowMap: { value: null }, uShadowMat: { value: new THREE.Matrix4() }, uShadowOn: { value: 0 }, uShadowTexel: { value: 0.0005 },
+  // matx.js / reflect.js (MATERIALS_BENCHMARK.md): all zero = today's picture. post.js fills them each frame
+  uMatFx: { value: 0 }, uReflOn: { value: 0 }, uReflTex: { value: null }, uReflMat: { value: new THREE.Matrix4() }, uReflTexel: { value: new THREE.Vector2(1 / 512, 1 / 512) },
+  uSkyH: { value: new THREE.Color(0.7, 0.8, 1) }, uSkyZ: { value: new THREE.Color(0.3, 0.45, 0.9) }, uWetness: { value: 0 }, uRainK: { value: 0 },
+  uGlassFx: { value: 0 }, uRefrTex: { value: null }, uRefrOn: { value: 0 }, uRefrRes: { value: new THREE.Vector2(1, 1) },
   uShadowBias: { value: 0.0008 }, uShadowNB: { value: 0.02 }, uShadowSoft: { value: 0.5 }, uShadowAmt: { value: 1 }, uShadowDbg: { value: 0 }, uShadowTaps: { value: 12 },
 };
 
@@ -28,8 +34,10 @@ export const shared = {
 export const toonVert = /* glsl */`
   #include <common>
   #include <skinning_pars_vertex>
+  uniform float uMatAxis; varying vec3 vT;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON; varying float vCy;
   void main(){
+    vT = mat3(modelMatrix) * (uMatAxis < 0.5 ? vec3(1.0, 0.0, 0.0) : uMatAxis < 1.5 ? vec3(0.0, 1.0, 0.0) : vec3(0.0, 0.0, 1.0));   // grain / brush direction in the world (anisotropy)
     vUv = uv; vRest = position; vON = normal;          // rest-pose position: cloth patterns stick to the body
     #include <beginnormal_vertex>
     #include <skinbase_vertex>
@@ -117,6 +125,107 @@ const cutGLSL = /* glsl */`
 // objects mid-fade: the ink plate's depth-only pass skips them once they are mostly gone, so his ink shows through
 export const fading = new Set();
 
+// ---------- surface lobes (matx.js): Infinite's material physics, drawn as flat riso shapes (hard bands, anti-aliased with fwidth).
+// Every result is a threshold of a smooth physical quantity, so a highlight is a printed shape, not a gradient.
+const lobeGLSL = /* glsl */`
+  uniform float uLobe; uniform float uIor; uniform float uSpecK; uniform float uRough; uniform float uMetal;
+  uniform float uCoat; uniform float uCoatR; uniform float uSheen; uniform vec3 uSheenCol; uniform float uAniso; uniform float uIrid;
+  uniform float uRefl; uniform float uFres; uniform float uWetK; uniform float uRipple; uniform float uWater; uniform float uGlass; uniform float uGlint;
+  ${MATX_GLSL}
+  float band(float x, float t){ float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(t - w, t + w, x); }
+  float qb(float x, float n){ float y = clamp(x, 0.0, 1.0) * n, f = fract(y), w = max(fwidth(y) * 0.8, 1e-3); return (floor(y) + smoothstep(0.5 - w, 0.5 + w, f)) / n; }
+  float hsh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+  // water surface slope: a slow crossing swell plus rain rings (grid cells, each ring grows and fades), as d(height)/d(xz)
+  vec2 ripples(vec2 p, float t){
+    vec2 g = vec2(cos(p.x * 3.1 + p.y * 1.7 + t * 1.3) + cos(p.x * 5.3 - p.y * 4.1 - t * 1.9) * 0.5, cos(p.y * 2.7 - p.x * 1.3 - t * 1.1) + cos(p.y * 4.7 + p.x * 5.9 + t * 1.6) * 0.5) * 0.35;
+    if (uRainK > 0.02) {
+      vec2 q = p * 2.2, id = floor(q), f = fract(q) - 0.5;
+      float h = hsh(id), ph = fract(t * (0.55 + 0.5 * h) + h * 7.0);
+      vec2 c = (vec2(hsh(id + 3.1), hsh(id + 7.7)) - 0.5) * 0.55, d = f - c; float r = length(d);
+      float ring = sin((r - ph * 0.45) * 46.0) * exp(-abs(r - ph * 0.45) * 22.0) * (1.0 - ph) * step(h, 0.35 + 0.6 * uRainK);
+      g += normalize(d + 1e-4) * ring * 1.8 * uRainK;
+    }
+    return g;
+  }
+  vec3 skyAt(vec3 d){ return mix(uSkyH, uSkyZ, smoothstep(0.0, 0.65, d.y)); }
+  vec3 lobes(vec3 c, vec3 n, vec3 base, float lit, float nl){
+    vec3 V = normalize(cameraPosition - vW);
+    float nv = clamp(dot(n, V), 0.0, 1.0);
+    float f0 = iorF0(uIor);
+    vec3 hiCol = mix(uKeyCol, vec3(1.0), 0.5) * (1.0 - 0.6 * uNight);
+    vec3 H = normalize(uKeyDir + V);
+    float nh = max(dot(n, H), 0.0), vh = max(dot(V, H), 0.0);
+    float Fh = fresnelExact(vh, f0);
+    // 1. specular: GGX, normalised to its peak, thresholded to a shape; the IOR sets how strong it is head-on (Fresnel)
+    if (uSpecK > 0.0) {
+      float a2 = pow(clamp(uRough, 0.05, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;
+      float hi = band(a2 * a2 / (d * d), 0.5) * lit;
+      vec3 hc = mix(hiCol, base * 1.25 + 0.1, uMetal);                 // a metal's highlight keeps its own colour
+      c = mix(c, hc, hi * clamp(0.3 + Fh * 5.0, 0.0, 1.0) * uSpecK);
+    }
+    // 2. clear coat: a second, tighter lobe on top (ior 1.5), white and sharp; the coat also dims the base a little under it
+    if (uCoat > 0.0) {
+      float a2 = pow(clamp(uCoatR, 0.03, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;
+      float hi = band(a2 * a2 / (d * d), 0.42) * lit;
+      float fc = fresnelExact(vh, 0.04);
+      c = mix(c, hiCol, hi * clamp(0.55 + fc * 6.0, 0.0, 1.0) * uCoat);
+      c *= 1.0 - 0.08 * uCoat * (1.0 - band(nv, 0.45));
+    }
+    // 3. anisotropy: the same GGX stretched along the grain (tangent frame from the part's axis); a brushed-metal streak
+    if (uAniso != 0.0) {
+      vec3 t = vT - n * dot(n, vT); float tl = dot(t, t);
+      t = tl > 1e-8 ? t * inversesqrt(tl) : vec3(1.0, 0.0, 0.0);
+      vec3 b = cross(n, t);
+      float r = clamp(uRough, 0.08, 1.0), a = r * r, ax = max(a * (1.0 + uAniso), 0.001), ay = max(a * (1.0 - uAniso), 0.001);
+      float Dn = ggxAniso(vec3(dot(H, t), dot(H, b), nh), r, uAniso) * 3.14159265 * ax * ay;
+      c = mix(c, mix(hiCol, base * 1.3 + 0.1, 0.5), band(Dn, 0.4) * lit * 0.9);
+    }
+    // 4. sheen: the fabric rim (Cycles' LTC albedo from Infinite), banded; it catches light on the lit side and the shade side a little
+    if (uSheen > 0.0) {
+      float e = sheenE(nv, clamp(uRough, 0.1, 1.0));
+      float rim = band(e * (0.45 + 0.55 * smoothstep(-0.35, 0.45, nl)), 0.34);
+      c = mix(c, uSheenCol * mix(vec3(0.7), uKeyCol, lit), rim * uSheen);
+    }
+    // 5. thin film (Infinite's Airy sum), posterised into three plate tints: records, soap, oil
+    if (uIrid > 0.0) {
+      float thick = uIrid * (0.75 + 0.5 * n3(vW * 3.0));
+      vec3 gain = thinFilmR(nv, 1.45, thick, 0.04) / max(thinFilmR(nv, 1.45, 0.0, 0.04), vec3(1e-3));
+      vec3 tq = floor(clamp(gain, 0.0, 2.2) * 1.4 + 0.5) / 1.4;
+      c = mix(c, c * (0.45 + 0.55 * tq) + (tq - 1.0) * 0.12, 0.65 * (1.0 - nv * 0.55));
+    }
+    return c;
+  }
+  // a mirror in the plane y = 0 (wet road, puddles, water, polished floor): the posterised, inked, rippled reflection of the world
+  vec3 reflectLayer(vec3 c, vec3 n, float lit){
+    vec3 V = normalize(cameraPosition - vW);
+    vec2 g = uRipple > 0.0 ? ripples(vW.xz, uTime) * uRipple : vec2(0.0);
+    vec3 nr = normalize(n + vec3(g.x, 0.0, g.y) * 0.5);
+    float nv = clamp(dot(nr, V), 0.0, 1.0);
+    float F = fresnelExact(nv, iorF0(uIor));
+    float wet = mix(1.0, uWetness, uWetK);
+    float a = qb(F * uFres * wet, 3.0) * uRefl;                       // Fresnel, posterised: the reflection steps in as you look more grazing
+    vec3 rd = reflect(-V, nr);
+    vec4 rc = uReflMat * vec4(vW, 1.0);
+    vec2 uv = rc.xy / rc.w + g * 0.012 * uRipple;                    // ripples bend the picture (refraction of the reflection)
+    float sm = uRough * 0.012;                                       // a rough surface smears the mirror downward (taps along the screen's y)
+    vec4 R0 = texture2D(uReflTex, uv), R1 = texture2D(uReflTex, uv + vec2(0.0, sm)), R2 = texture2D(uReflTex, uv - vec2(0.0, sm));
+    float aw = (R0.a + R1.a + R2.a) / 3.0;
+    vec3 rgb = (R0.rgb + R1.rgb + R2.rgb) / 3.0;
+    vec3 sk0 = skyAt(rd), sk = vec3(qb(sk0.r, 4.0), qb(sk0.g, 4.0), qb(sk0.b, 4.0));   // the sky in four bands per channel
+    vec3 rcol = mix(sk, rgb / max(aw, 1e-3), step(0.5, aw));         // nothing drawn there: the sky
+    float sun = band(dot(rd, uSun), 0.9985 - 0.0012 * uRipple) * step(0.0, uSun.y) * (1.0 - uNight);   // the sun's glitter, broken by the ripples
+    float l = dot(rcol, vec3(0.299, 0.587, 0.114));
+    rcol *= (qb(l, 3.0) + 0.04) / (l + 0.04);                         // 3 value bands, hue kept: the riso reflection plate
+    // ink: where the mirrored picture changes sharply, a line, broken up by the ripples
+    float l1 = dot(texture2D(uReflTex, uv + vec2(uReflTexel.x * 1.6, 0.0)).rgb, vec3(0.299, 0.587, 0.114)), l2 = dot(texture2D(uReflTex, uv + vec2(0.0, uReflTexel.y * 1.6)).rgb, vec3(0.299, 0.587, 0.114));
+    float edge = max(abs(l - l1), abs(l - l2));
+    float gate = smoothstep(0.22, 0.5, n3(vec3(vW.xz * 6.0, uTime * 0.3)) + 0.25 * length(g));
+    rcol = mix(rcol, vec3(0.05, 0.04, 0.22), band(edge, 0.16) * gate * 0.8);
+    rcol = mix(rcol, vec3(1.0, 0.96, 0.8), sun * 0.9);
+    return mix(c, rcol * mix(0.8, 1.0, lit), clamp(a + sun * wet * uRefl, 0.0, 1.0));
+  }
+`;
+
 export const toonFrag = /* glsl */`
   uniform vec3 uColor; uniform sampler2D uMap; uniform float uHasMap; uniform float uUnlit;
   uniform sampler2D uLid; uniform float uBlink;   // the face only (man.js): the closed-lid band of face-sleep over the eyes
@@ -126,9 +235,13 @@ export const toonFrag = /* glsl */`
   uniform sampler2D uShadowMap; uniform mat4 uShadowMat; uniform float uShadowOn; uniform float uShadowTexel; uniform float uShadowBias;
   uniform float uShadowNB; uniform float uShadowSoft; uniform float uShadowAmt; uniform float uShadowDbg; uniform int uShadowTaps;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
+  uniform float uMatFx; uniform float uReflOn; uniform sampler2D uReflTex; uniform mat4 uReflMat; uniform vec2 uReflTexel;
+  uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform float uWetness; uniform float uRainK; uniform vec3 uSun; uniform float uTime;
+  varying vec3 vT;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
   ${cutGLSL}
+  ${lobeGLSL}
   // the sun's shadow map (shadowmap.js): normal-offset + slope-scaled bias against acne, 12-tap Vogel disc, then banded like the terminator
   float sunVis(vec3 wp, vec3 n, float ndl){
     if (uShadowOn < 0.5) return 1.0;
@@ -156,6 +269,7 @@ export const toonFrag = /* glsl */`
   }
   void main(){
     if (cut()) discard;
+    if (uGlint > 0.5 && uReflOn > 0.5 && uMatFx > 0.5) discard;           // a painted glint, replaced by the real mirror
     vec3 base = uColor;
     vec2 uv = vUv;
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
@@ -176,13 +290,22 @@ export const toonFrag = /* glsl */`
     float lampL = max(dot(n, L / d), 0.0) * clamp(1.0 - d / 2.6, 0.0, 1.0);
     c = mix(c, c * 0.55 + uWarm * 0.6, step(0.32, lampL) * 0.45 * uLamp);    // banded warm pool
     c = mix(c, c * vec3(0.36, 0.38, 0.72) + vec3(0.02, 0.01, 0.07), uNight);
+    if (uLobe > 0.5 && uMatFx > 0.5) {
+      c = lobes(c, n, base, lit, key);
+      if (uRefl > 0.0 && uReflOn > 0.5) c = reflectLayer(c, n, lit);
+    }
     gl_FragColor = vec4(c, 1.0);
     #include <colorspace_fragment>
   }`;
 
 // shadeCol: the part's own shadow colour (2D man: skin_sh, pants_sh ...); default the room's indigo
 // mat: a MATS name; matAxis: 'x' | 'y' | 'z' the grain / brush direction in object space; matScale: pattern zoom
-export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1 } = {}) {
+// lobes (matx.js, off unless asked for; the room's flat look is the default): ior (index of refraction: sets how much a surface mirrors
+// and how strong its highlight is head-on), spec (highlight strength) + rough, metal (highlight takes the colour), coat (clear-coat lobe) +
+// coatRough, sheen (fabric rim) + sheenCol, aniso (+/-: streak along / across the grain axis), irid (thin-film thickness, nm);
+// refl (mirror strength) + fres (Fresnel gain) + wetK (1: only mirrors when it is wet) + ripple (water slope amount)
+export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1,
+  ior = 1.5, spec = 0, rough = 0.5, metal = 0, coat = 0, coatRough = 0.08, sheen = 0, sheenCol = '#ffffff', aniso = 0, irid = 0, refl = 0, fres = 1, wetK = 0, ripple = 0, glint = false } = {}) {
   return new THREE.ShaderMaterial({
     uniforms: {
       ...shared,
@@ -190,6 +313,9 @@ export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol =
       uMap: { value: map }, uHasMap: { value: map ? 1 : 0 }, uUnlit: { value: unlit ? 1 : 0 }, uShadeAmt: { value: shade },
       uRestUV: { value: restUV ? 1 : 0 }, uRestScale: { value: new THREE.Vector2(...(restUV || [1, 1])) },
       uCut: { value: 0 },
+      uLobe: { value: spec > 0 || coat > 0 || sheen > 0 || aniso !== 0 || irid > 0 || refl > 0 ? 1 : 0 }, uIor: { value: ior }, uSpecK: { value: spec }, uRough: { value: rough }, uMetal: { value: metal },
+      uCoat: { value: coat }, uCoatR: { value: coatRough }, uSheen: { value: sheen }, uSheenCol: { value: new THREE.Color(sheenCol) }, uAniso: { value: aniso }, uIrid: { value: irid },
+      uRefl: { value: refl }, uFres: { value: fres }, uWetK: { value: wetK }, uRipple: { value: ripple }, uWater: { value: 0 }, uGlass: { value: 0 }, uGlint: { value: glint ? 1 : 0 },
       uMat: { value: MATS[mat] || 0 }, uMatAxis: { value: 'xyz'.indexOf(matAxis) }, uMatScale: { value: matScale }, uMatAmt: { value: matAmt },
       ...(shadeCol ? { uShadeCol: { value: new THREE.Color(shadeCol) } } : {}),
     },

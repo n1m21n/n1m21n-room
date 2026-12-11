@@ -289,11 +289,11 @@ export function buildCity({ solid }) {
   const buckets = new Map(), laundryLines = [];
   const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), V = new THREE.Vector3(), SC = new THREE.Vector3();
   // static piece: transformed into lane space and merged with everything else of the same look
-  function put(geo, col, x, y, z, { rx = 0, ry = 0, rz = 0, s = null, ink: inkW = 0.012, mat = null, matAxis = 'x', shade = 0.5, unlit = false } = {}) {
+  function put(geo, col, x, y, z, { rx = 0, ry = 0, rz = 0, s = null, ink: inkW = 0.012, mat = null, matAxis = 'x', shade = 0.5, unlit = false, L = null } = {}) {   // L: lobe options for toon() (matx.js): reflections, coat, ...
     M.compose(V.set(x, y, z), Q.setFromEuler(E.set(rx, ry, rz)), s ? SC.set(...s) : SC.set(1, 1, 1));
     geo.applyMatrix4(M);
-    const key = [col, inkW, mat, matAxis, shade, unlit].join('|');
-    if (!buckets.has(key)) buckets.set(key, { col, inkW, mat, matAxis, shade, unlit, list: [] });
+    const key = [col, inkW, mat, matAxis, shade, unlit, L ? JSON.stringify(L) : ''].join('|');
+    if (!buckets.has(key)) buckets.set(key, { col, inkW, mat, matAxis, shade, unlit, L, list: [] });
     buckets.get(key).list.push(geo);
   }
   const box = (w, h, d) => new THREE.BoxGeometry(w, h, d);
@@ -301,15 +301,18 @@ export function buildCity({ solid }) {
   const flat = (geo, y = 0.004) => geo.rotateX(-Math.PI / 2).translate(0, y, 0);
 
   // ---- ground: the lane, the cross street, the drains
+  // wet road: water on stone (ior 1.33), a rough surface so the mirror smears, rain rings; only mirrors while it is wet (uWetness)
+  const ROAD = { ior: 1.33, refl: 0.92, fres: 3.2, rough: 0.6, wetK: 1, ripple: 0.3, spec: 0.0 };
+  const PUDDLE = { ior: 1.33, refl: 1, fres: 5, rough: 0.12, wetK: 0, ripple: 0.7 };
   const laneLen = SZ + 3.8 - NZ;
   const gGeo = new THREE.PlaneGeometry(EX - WX + 0.6, laneLen);
   const uv = gGeo.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * (EX - WX + 0.6) / 2.4, uv.getY(i) * laneLen / 2.4);
-  const ground = new THREE.Mesh(gGeo, toon('#ffffff', { map: groundTex(), shade: 0.25 }));
+  const ground = new THREE.Mesh(gGeo, toon('#ffffff', { map: groundTex(), shade: 0.25, ...ROAD }));
   ground.rotation.x = -Math.PI / 2; ground.position.set(LX, 0.002, NZ + laneLen / 2); ground.userData.floor = true; ground.userData.phys = 'none';
   g.add(ground);
   const under = new THREE.Mesh(new THREE.PlaneGeometry(CITY.w + 24, CITY.d + 24), toon('#4A4566', { shade: 0.2 }));
   under.rotation.x = -Math.PI / 2; under.position.set(CITY.x, -0.004, CITY.z); under.userData.floor = true; under.userData.phys = 'none'; g.add(under);
-  put(flat(new THREE.PlaneGeometry(40, 3.2)), '#2A2935', LX, 0.003, 54.2, { ink: false, shade: 0.2 });           // cross street asphalt
+  put(flat(new THREE.PlaneGeometry(40, 3.2)), '#2A2935', LX, 0.003, 54.2, { ink: false, shade: 0.2, L: { ...ROAD, rough: 0.45 } });           // cross street asphalt
   for (let x = -2; x < 38; x += 2.4) put(flat(new THREE.PlaneGeometry(1.2, 0.12)), PAL.paper, x, 0.006, 54.2, { ink: false, unlit: true });
   for (const [fx, sx] of [[WX, 1], [EX, -1]]) {                                // open drain along each foot, slabbed over in places
     const cx = fx + sx * 0.22;
@@ -328,8 +331,8 @@ export function buildCity({ solid }) {
   put(flat(new THREE.CircleGeometry(0.38, 20), 0.008), '#3A3458', 19.6, 0.008, 33.1, { ink: 0.006 });             // manhole
   put(flat(new THREE.RingGeometry(0.2, 0.26, 20), 0.01), '#7C80A8', 19.6, 0.01, 33.1, { ink: false });
   for (const [px, pz, a, b] of [[16.6, 40.4, 0.9, 0.45], [19.3, 46.8, 0.6, 0.35], [17.4, 34.6, 0.5, 0.28]]) {    // puddles, with a sky glint
-    put(flat(new THREE.CircleGeometry(1, 20), 0.007), '#5A6BD8', px, 0.007, pz, { s: [a, 1, b], ink: false, unlit: true });
-    put(flat(new THREE.CircleGeometry(1, 12), 0.009), '#B6E3FB', px + a * 0.25, 0.009, pz - b * 0.2, { s: [a * 0.3, 1, b * 0.18], ink: false, unlit: true });
+    put(flat(new THREE.CircleGeometry(1, 20), 0.007), '#5A6BD8', px, 0.007, pz, { s: [a, 1, b], ink: false, shade: 0.1, L: PUDDLE });   // a real mirror (reflect.js); flat blue when ?fx=off
+    put(flat(new THREE.CircleGeometry(1, 12), 0.009), '#B6E3FB', px + a * 0.25, 0.009, pz - b * 0.2, { s: [a * 0.3, 1, b * 0.18], ink: false, unlit: true, L: { glint: true } });   // the old painted glint: hidden while the mirror is on
   }
 
   // ---- the two rows of buildings
@@ -600,7 +603,7 @@ export function buildCity({ solid }) {
     for (const x of list) { if (!x.attributes.uv) x.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(x.attributes.position.count * 2), 2)); if (!x.attributes.normal) x.computeVertexNormals(); }
     const geo = mergeGeometries(list, false);
     if (!geo) continue;
-    const opts = { mat: b.mat, matAxis: b.matAxis, shade: b.shade, unlit: b.unlit, ink: b.inkW === false || b.inkW === 'false' ? false : b.inkW };
+    const opts = { mat: b.mat, matAxis: b.matAxis, shade: b.shade, unlit: b.unlit, ...(b.L || {}), ink: b.inkW === false || b.inkW === 'false' ? false : b.inkW };
     const m = opts.ink ? mesh(geo, b.col, opts) : new THREE.Mesh(geo, toon(b.col, opts));
     m.userData.phys = 'none'; g.add(m);
   }

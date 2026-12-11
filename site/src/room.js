@@ -29,7 +29,7 @@ export function buildRoom() {
   const floorTex = T.checkerTex();
   const fg = new THREE.PlaneGeometry(W, D), fuv = fg.attributes.uv;
   for (let i = 0; i < fuv.count; i++) fuv.setXY(i, fuv.getX(i) * W / 1.5, fuv.getY(i) * D / 1.5);   // 0.75 m tiles (shader ignores .repeat)
-  const floor = new THREE.Mesh(fg, toon(null, { map: floorTex, shade: 0.35, mat: 'lino' }));
+  const floor = new THREE.Mesh(fg, toon(null, { map: floorTex, shade: 0.35, mat: 'lino', ior: 1.46, spec: 0.55, rough: 0.3, refl: 0.5, fres: 9, wetK: 0, ripple: 0 }));
   floor.rotation.x = -Math.PI / 2; floor.userData.floor = true;
   room.add(floor);
   const wall = (w, h, d, c, x, y, z) => { const m = at(box(w, h, d, c, { ink: 0.008, shade: 0.35, mat: 'plaster' }), x, y, z); m.userData.wall = true; walls.push(m); return m; };

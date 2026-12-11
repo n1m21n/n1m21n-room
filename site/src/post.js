@@ -9,6 +9,7 @@
 // Everything is behind atmosphere.js's fx flags. With all of them off, present() returns false and look.js draws exactly as before.
 import * as THREE from 'three';
 import { makeSunShadow } from './shadowmap.js';
+import { makeReflector } from './reflect.js';
 
 const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
@@ -92,7 +93,7 @@ const compFx = /* glsl */`
   uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform vec2 uNearFar; uniform float uProjY;
   uniform vec3 uFogCol; uniform float uFogDens;
   uniform float uWinOn; uniform float uSkyOn; uniform float uFogOn; uniform float uAoOn; uniform float uAoK; uniform vec3 uAoCol; uniform int uAoTaps;
-  uniform float uRain; uniform float uWet; uniform float uOutdoor; uniform float uFlash; uniform float uStorm;
+  uniform float uRain; uniform float uWet; uniform float uOutdoor; uniform float uFlash; uniform float uStorm; uniform float uReflOn;
   varying vec2 vUv;
   float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031 + uSeed * 0.0137); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   float vnoise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
@@ -123,7 +124,7 @@ const compFx = /* glsl */`
         float pud = smoothstep(0.52, 0.68, fbm(wp.xz * 0.45));
         float k = uWet * uOutdoor;
         col = mix(col, col * vec3(0.62, 0.68, 0.82), 0.7 * k);
-        col = mix(col, mix(uHorizon, uZenith, 0.5) * (0.5 + 0.5 * uDay) , pud * 0.55 * k);
+        if (uReflOn < 0.5) col = mix(col, mix(uHorizon, uZenith, 0.5) * (0.5 + 0.5 * uDay) , pud * 0.55 * k);   // the painted sky puddle: only when the real mirror is off (materials: reflect.js)
       }
       // ambient occlusion from depth alone: 12 taps over a ~0.3 m disc. Each tap is judged against the plane under this pixel
       // (its own screen-space slope), so a floor seen at a grazing angle does not shade itself; silhouettes (a huge slope) get none
@@ -270,6 +271,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const shadow = makeSunShadow({ renderer, shared, size: touch ? 1536 : 2048, radius: 9 });
   const focus = new THREE.Vector3(0.3, 0.6, 0);
+  const refl = makeReflector(renderer, shared, { scale: touch ? 0.33 : 0.5 });      // planar mirror for wet roads, water, polished floors, glass (reflect.js)
   const rtType = THREE.HalfFloatType;
   const mkRT = (w, h, mip = false) => new THREE.WebGLRenderTarget(w, h, { type: rtType, depthBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter });
   let rtScene = null, down = [], up = [], lastW = 0, lastH = 0;
@@ -306,7 +308,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
 
   // ---- degrade governor (E2)
   const gov = { sum: 0, n: 0, best: 1, level: 0, calm: 0, slow: 0 };
-  const LEVELS = ['full', 'fewer taps', 'no-ao', 'no-bloom', 'shadow-1/2'];   // each level adds one cut
+  const LEVELS = ['full', 'fewer taps + mirror 1/2 rate', 'no-ao', 'no-bloom', 'shadow-1/2', 'mirror 1/3 size', 'no-mirror'];   // each level adds one cut
   function govern(raw) {
     if (raw > 0.25) return;
     gov.best = Math.min(gov.best * 1.0005, raw); gov.sum += raw; gov.n++;
@@ -315,12 +317,16 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
     if (avg > beat * 1.45 && avg > 1 / 50) { gov.calm = 0; if (++gov.slow >= 2 && gov.level < LEVELS.length - 1) { gov.level++; gov.slow = 0; } }
     else { gov.slow = 0; if (avg < beat * 1.12 && ++gov.calm >= 6 && gov.level > 0) { gov.level--; gov.calm = 0; } }
     shadow.every = gov.level >= 4 ? 2 : 1;
+    refl.every = (touch ? 2 : 1) * (gov.level >= 1 ? 2 : 1); refl.scale = (touch ? 0.33 : 0.5) * (gov.level >= 5 ? 0.66 : 1); refl.enabled = gov.level < 6;
   }
   const on = n => fx[n] && !(n === 'ao' && gov.level >= 2) && !(n === 'bloom' && gov.level >= 3);
 
   const hooks = {
     depth: true,
-    before(sc, cam) { const S = atmo.state; if (S && fx.shadow) shadow.render(sc, focus, tmpV.set(...S.keyDir), atmo.shadowAmt, S.cloud * 0.8 + (1 - Math.min(1, S.elDeg / 25)) * 0.3); else shadow.enabled = shadow.enabled, shared.uShadowOn.value = 0; },
+    before(sc, cam) { const S = atmo.state;
+      shared.uMatFx.value = fx.mat ? 1 : 0; shared.uGlassFx.value = fx.glass ? 1 : 0;
+      if (S && fx.refl) { refl.render(sc, cam, { outdoor: atmo.outdoor > 0.5 }); shared.uReflTexel.value.set(1 / refl.rt.width, 1 / refl.rt.height); } else shared.uReflOn.value = 0;
+       if (S && fx.shadow) shadow.render(sc, focus, tmpV.set(...S.keyDir), atmo.shadowAmt, S.cloud * 0.8 + (1 - Math.min(1, S.elDeg / 25)) * 0.3); else shadow.enabled = shadow.enabled, shared.uShadowOn.value = 0; },
     present(ctx) {
       const S = atmo.state; if (!S) return false;
       const needComp = on('sky') || on('fog') || on('ao') || on('weather');
@@ -333,7 +339,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
             ...skyU, ...base.uniforms, tDepth: U(null), uInvProj: U(new THREE.Matrix4()), uCamWorld: U(new THREE.Matrix4()), uNearFar: U(new THREE.Vector2()), uProjY: U(1),
             uFogCol: U(new THREE.Vector3()), uFogDens: U(0),
             uWinOn: U(1), uSkyOn: U(1), uFogOn: U(1), uAoOn: U(1), uAoK: U(2.6), uAoTaps: U(12), uAoCol: U(new THREE.Vector3(0.45, 0.46, 0.72)),
-            uRain: U(0), uWet: U(0), uOutdoor: U(0), uFlash: U(0), uStorm: U(0),
+            uRain: U(0), uWet: U(0), uOutdoor: U(0), uFlash: U(0), uStorm: U(0), uReflOn: shared.uReflOn,
           },
           vertexShader: VERT, fragmentShader: compFx, depthTest: false, depthWrite: false,
         });
@@ -393,7 +399,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   };
 
   return {
-    hooks, shadow, focus, gov, fx, get comp() { return compMat; },
+    hooks, shadow, focus, gov, fx, refl, get comp() { return compMat; },
     sky: skyRT,
     update(dt, raw, playerPos) {
       hooks.dt = dt; govern(raw);
@@ -402,6 +408,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
       skyU.uSunDir.value.set(...S.sunDir); skyU.uMoonDir.value.set(...S.moonDir);
       skyU.uSunCol.value.set(1.0, 0.92 - 0.25 * S.golden, 0.8 - 0.45 * S.golden);
       skyU.uZenith.value.set(...S.zenith); skyU.uHorizon.value.set(...S.horizon);
+      shared.uSkyH.value.set(...S.horizon); shared.uSkyZ.value.set(...S.zenith); shared.uWetness.value = atmo.wx.wet * atmo.outdoor; shared.uRainK.value = atmo.wx.rain * atmo.outdoor;
       skyU.uStars.value = S.stars; skyU.uSunBright.value = S.sunBright; skyU.uCloud.value = S.cloud; skyU.uDay.value = S.day;
       // the window: re-render when the sky has moved on (every ~3 minutes of the day) or the weather has
       const key = `${Math.round(S.hour * 20)}|${Math.round(S.cloud * 20)}|${Math.round(atmo.wx.rain * 10)}|${atmo.fx.sky}`;
