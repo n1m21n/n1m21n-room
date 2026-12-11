@@ -9,6 +9,7 @@ import { PILLARS } from './society/society.js';
 const KEY = 'n1m21n.settings';
 export const DEFAULTS = {
   look: { quality: 'auto', style: 'print', grain: 1, still: false, shake: true },
+  controls: { look: 1, invert: false, hands: 'right' },
   sound: { master: 1, music: 0.6, sfx: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
   world: { vol: Object.fromEntries(PILLARS.map(k => [k, 1])) },
 };
@@ -47,7 +48,7 @@ const CSS = `
 #setpanel .sp{width:min(440px,100%);max-height:min(86dvh,680px);display:flex;flex-direction:column;background:var(--paper);color:var(--ink);border:2px solid var(--ink);border-radius:16px;box-shadow:8px 8px 0 var(--pink);overflow:hidden;font:400 13px 'DM Mono',ui-monospace,monospace}
 #setpanel header{display:flex;align-items:center;gap:8px;padding:14px 16px 10px;border-bottom:2px solid var(--ink)}
 #setpanel h2{margin:0;flex:1;font:800 28px/.9 'Bricolage Grotesque',sans-serif;font-stretch:75%;letter-spacing:-.02em}
-#setpanel .x{width:30px;height:30px;border:2px solid var(--ink);border-radius:50%;background:var(--paper);font:700 14px 'DM Mono',monospace;cursor:pointer}
+#setpanel .x{width:44px;height:44px;border:2px solid var(--ink);border-radius:50%;background:var(--paper);font:700 14px 'DM Mono',monospace;cursor:pointer}
 #setpanel nav{display:flex;border-bottom:2px solid var(--ink)}
 #setpanel nav button{flex:1;padding:9px 0;border:0;background:none;font:500 12px 'DM Mono',monospace;cursor:pointer;color:var(--ink)}
 #setpanel nav button+button{border-left:2px solid var(--ink)}
@@ -90,7 +91,7 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
   host?.appendChild(gear);
   const panel = document.createElement('div'); panel.id = 'setpanel'; panel.hidden = true; panel.setAttribute('role', 'dialog'); panel.setAttribute('aria-modal', 'true'); panel.setAttribute('aria-label', 'settings');
   panel.innerHTML = `<div class="sp"><header><h2>settings</h2><button class="x" aria-label="close">✕</button></header>
-    <nav role="tablist"><button role="tab" data-t="look">look</button><button role="tab" data-t="sound">sound</button><button role="tab" data-t="world">world</button></nav>
+    <nav role="tablist"><button role="tab" data-t="look">look</button><button role="tab" data-t="controls">controls</button><button role="tab" data-t="sound">sound</button><button role="tab" data-t="world">world</button></nav>
     <div class="body"></div></div>`;
   document.body.appendChild(panel);
   const body = panel.querySelector('.body');
@@ -110,6 +111,11 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
       <div class="row"><label>camera shake</label>${seg('look.shake', [[true, 'on'], [false, 'off']])}<span></span></div>
       <p class="note">fast lowers the pixel ratio for older phones. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes.</p>
       <button class="reset">reset everything</button>`;
+    else if (tab === 'controls') body.innerHTML = `
+      <div class="row"><label>look speed</label>${range('controls.look', 0.25, 3, 0.05, v => (+v).toFixed(2) + 'x')}</div>
+      <div class="row"><label>invert Y</label>${seg('controls.invert', [[false, 'off'], [true, 'on']])}<span></span></div>
+      <div class="row"><label>hands</label>${seg('controls.hands', [['right', 'right'], ['left', 'left'], ['one', 'one hand']])}<span></span></div>
+      <p class="note">look speed and invert apply to the mouse, a finger and a controller. hands moves the stick and buttons for left-handed play, or to one hand: the stick under your thumb on the right, and the camera follows when you push sideways. a controller works when plugged in or paired: left stick walks, right stick looks, X uses, A jumps, Y map, start pauses.</p>`;
     else if (tab === 'sound') body.innerHTML = `
       <div class="row"><label>volume</label>${range('sound.master', 0, 1, 0.05)}</div>
       <div class="row"><label>music</label>${range('sound.music', 0, 1, 0.05)}</div>

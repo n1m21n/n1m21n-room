@@ -11,7 +11,7 @@ const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF', G: 'KeyG' };      // 
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
-export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
+export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {}, onPrompt = () => {}, onPause = () => {}, onStuck = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -62,7 +62,18 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   mini.title = 'map'; mini.addEventListener('click', () => ui.map(true));
   // plan 22 R4: the way to the pin (or the errand): an arrow turned to the road ahead as he sees it, the place, the metres left
   const guide = $('div', 'pill guide', '<i class="arr">↑</i><span></span>'); guide.hidden = true;
-  root.append(chrome, needs, prompt, toast, keysBtn, keys, shop, read, map, tag, person, fps, mini, guide);
+  // B10: the pause card: big buttons, the same on a keyboard and a finger
+  const pausec = $('div', 'card pausec', '<h3>paused</h3><div class="pbtns"><button data-a="resume">resume</button><button data-a="settings">settings</button><button data-a="moves">controls</button><button data-a="stuck">stuck? take me out</button><button data-a="sound">sound on / off</button></div>');
+  pausec.hidden = true; pausec.setAttribute('role', 'dialog'); pausec.setAttribute('aria-label', 'paused');
+  pausec.addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if (!b) return; const a = b.dataset.a;
+    if (a === 'resume') ui.pause(false);
+    else if (a === 'settings') { ui.pause(false); document.getElementById('setgear')?.click(); }
+    else if (a === 'moves') { ui.pause(false); keysFor(); keys.hidden = false; }
+    else if (a === 'stuck') { ui.pause(false); onStuck(); }
+    else if (a === 'sound') onKey('KeyM');
+  });
+  root.append(chrome, needs, prompt, pausec, toast, keysBtn, keys, shop, read, map, tag, person, fps, mini, guide);
 
   let toastT = 0, mapOn = false, last = {};
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
@@ -91,9 +102,9 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
         prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span data-code="${CODE[k] || k}"><kbd>${esc(k)}</kbd>${esc(x)}</span>`).join('');
         prompt.classList.toggle('on', list.length > 0);
       });
-      keysFor();
+      keysFor(); onPrompt(list);
     },
-    toast(t) { toast.textContent = t; toast.classList.add('on'); toastT = 2.2; },
+    toast(t, secs = 2.2) { toast.textContent = t; toast.classList.add('on'); toastT = secs; },
     tick(dt) { if (toastT > 0 && (toastT -= dt) <= 0) toast.classList.remove('on'); },
     fps(v) { if (debug) fps.textContent = `${v | 0} fps`; },
     // s: { name, who, since, kind, line, items: [{ label, price }], purse, bag } | null
@@ -123,6 +134,9 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
     },
     mini(show = true) { if (!miniDraw) return; mini.hidden = !show || mapOn; if (!mini.hidden) miniDraw(nctx, mini.width, mini.height); },
     get mapOpen() { return mapOn; },
+    hasPrompt() { return prompt.classList.contains('on'); },
+    get pauseOpen() { return !pausec.hidden; },
+    pause(on = pausec.hidden) { if (on === !pausec.hidden) return; pausec.hidden = !on; if (on) { keys.hidden = true; pausec.querySelector('button').focus?.(); } onPause(on); },
     map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) { map.querySelector('.x').textContent = touch() ? 'close' : 'Tab'; ui.drawMap(); } },
     drawMap() { if (!mapOn) return; const w = mapDraw(mctx, mcv.width, mcv.height); if (w) map.querySelector('.mwhere').textContent = w; },
     // p: { name, age, job, home, work, family } | null; at: [x, y] screen point over the head

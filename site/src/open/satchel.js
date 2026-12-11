@@ -31,7 +31,7 @@ const CSS = `
 .satchel .row .go{font-size:11px;padding:3px 9px;border:1.5px solid var(--ink);border-radius:999px;background:var(--spiral)}
 .satchel .foot{margin-top:9px;font-size:11px;opacity:.8}
 .sat-offer{position:fixed;left:50%;bottom:calc(var(--edge) + 60px);transform:translateX(-50%);z-index:6;background:var(--spiral);cursor:pointer}.sat-offer[hidden]{display:none}
-.satbtn{position:fixed;left:var(--edge);top:calc(var(--edge) + var(--hud) + 10px);z-index:4;padding:0 13px 0 7px}.satbtn kbd{margin-right:0}
+.satbtn{position:fixed;left:calc(var(--edge) + var(--sl,0px));top:calc(var(--edge) + var(--st,0px) + var(--hud) + 10px);z-index:4;padding:0 13px 0 7px}.satbtn kbd{margin-right:0}
 .satbtn small{font-size:11px;padding:1px 7px;border:1.5px solid var(--ink);border-radius:999px;background:var(--hi)}.satbtn small:empty{display:none}
 @media (max-width:640px){.satchel{left:var(--edge);right:var(--edge);width:auto;top:auto;bottom:70px;transform:none}}
 `;

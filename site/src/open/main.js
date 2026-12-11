@@ -73,6 +73,7 @@ const nowMin = () => simMinOf(TOWN.year, day % 365, hour);                // sim
 import { rainOn } from '../world/sky.js';
 import { makeUI, ZONE_COL } from './ui.js';
 import { makeTouch, touchDevice } from './touch.js';
+import { makeInput, TUNE as INTUNE, radial, followSpeed } from './input.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
@@ -145,7 +146,7 @@ try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMa
 const canvas = document.getElementById('c');
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
-const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code),
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code), onPrompt: l => tpad?.verb(l), onPause: on => setPaused(on), onStuck: () => rescue(),
   onMapClick: (x, y) => mapClick(x, y), onZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); } });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
@@ -993,10 +994,15 @@ addEventListener('pagehide', () => { satchel.save(); saveMarks(); });
 var RSENSE = mountRoomSense({ audio, ui, chunks, hero: () => H.pos, yaw: () => H.yaw, sites: () => [...SITES].flatMap(s => [...s.live.values()]) });   // S6 + S7: room tones, foley, crowd, signs, the floor plan on the map
 let ride = null;                                       // { live, v, steer, h, crank }
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
-const keys = new Set();
-addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev.code === 'Tab') ev.preventDefault(); keys.add(ev.code); onKey(ev.code); });
+const INPUT = makeInput({ get: p => settings.get(p) });   // input.js: speed curve, look, pad, clear (GAMEPLAY_BENCHMARK A)
+const keys = INPUT.S.keys;
+addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev.code === 'Tab' || ev.code === 'Space' && ev.target === document.body) ev.preventDefault(); INPUT.S.last = 'keys'; keys.add(ev.code); onKey(ev.code); });
 addEventListener('keyup', ev => keys.delete(ev.code));
-addEventListener('blur', () => keys.clear());
+// A7: whatever takes the page away from him lets go of everything held
+const letGoAll = () => { INPUT.clear(); tpad?.release?.(); cam.drag = null; };
+addEventListener('blur', letGoAll); addEventListener('pagehide', letGoAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) letGoAll(); });
+let _vw = innerWidth > innerHeight; addEventListener('resize', () => { const l = innerWidth > innerHeight; if (l !== _vw) { _vw = l; letGoAll(); } });
 // camera: drag to orbit, wheel to zoom
 const cam = { yaw: Math.PI, pitch: 0.14, dist: 4.3, want: 4.3, target: new THREE.Vector3(), drag: null };
 const camRig = makeCamRig({ THREE, camera, S3, ground: (x, z) => groundAt(WORLD, x, z), seaY: SEA_Y, oldGlide: Q.has('oldcam') });   // plan 12: one camera for street, rooms, vehicles
@@ -1004,13 +1010,63 @@ const probes = makeProbes({ THREE, S3, ground: (x, z) => groundAt(WORLD, x, z), 
 // rooms only: on the street the probes darkened shade by walls 30-50% and never lifted it (plan 13 section 10, two rounds); ?probes=street brings them back for work
 const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') === 'street';
 // touch and pen pointers are touch.js's (stick, look, pinch, tap); the mouse keeps drag-to-orbit as it was
-canvas.addEventListener('pointerdown', ev => { if (ev.pointerType !== 'mouse') return; cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId); });
-canvas.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse') cam.drag = null; });
-canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse' || !cam.drag) return; cam.yaw -= (ev.clientX - cam.drag[0]) * 0.006; cam.pitch = THREE.MathUtils.clamp(cam.pitch + (ev.clientY - cam.drag[1]) * 0.004, -0.1, 1.35); cam.drag = [ev.clientX, ev.clientY]; });
+// desktop: a click takes the pointer (look with no button held); Esc gives it back and opens the pause card. No lock
+// (iframe, denied, ?lock=0): the old drag to orbit
+const LOCK_OK = Q.get('lock') !== '0' && 'requestPointerLock' in canvas;
+const locked = () => document.pointerLockElement === canvas;
+document.addEventListener('pointerlockchange', () => { INPUT.S.locked = locked(); if (locked()) { INPUT.S.lockFresh = true; cam.drag = [0, 0]; } else { cam.drag = null; if (!TEST && !pauseWanted) ui.pause?.(true); } });
+let pauseWanted = false;                                  // true while we release the lock ourselves (a menu is up)
+canvas.addEventListener('pointerdown', ev => {
+  if (ev.pointerType !== 'mouse') return;
+  if (LOCK_OK && !locked() && !TEST) { try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch {} }
+  cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId);
+});
+canvas.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse' && !locked()) cam.drag = null; });
+canvas.addEventListener('pointermove', ev => {
+  if (ev.pointerType !== 'mouse') return;
+  if (locked()) { INPUT.look('lock', ev.movementX, ev.movementY); return; }
+  if (!cam.drag) return; INPUT.look('drag', ev.clientX - cam.drag[0], ev.clientY - cam.drag[1]); cam.drag = [ev.clientX, ev.clientY];
+});
 canvas.addEventListener('wheel', ev => { cam.want = THREE.MathUtils.clamp(cam.want * (1 + Math.sign(ev.deltaY) * 0.1), 2.5, 30); ev.preventDefault(); }, { passive: false });
 
-tpad = makeTouch({ canvas, cam, keys, onKey: code => onKey(code), onTap: (x, y) => tapAt(x, y), clamp: THREE.MathUtils.clamp });
+tpad = makeTouch({ canvas, cam, keys, input: INPUT, onKey: code => onKey(code), onTap: (x, y) => tapAt(x, y), clamp: THREE.MathUtils.clamp });
+// B10 / E6: pause and "take me out"
+let paused = false;
+function setPaused(on) { paused = on; if (on) { INPUT.clear(); tpad?.release(); pauseWanted = true; if (document.pointerLockElement) document.exitPointerLock(); pauseWanted = false; } }
+// the nearest ground he can stand on (not in a wall, a tree, the sea): rings of 50 cm out to 40 m; then a cut there
+function rescue() {
+  if (ride) dismount(); if (inside) leave();
+  const x0 = H.pos.x, z0 = H.pos.z; let spot = null;
+  find: for (let r = 0; r <= 40; r += 0.5) for (let a = 0, n = Math.max(1, Math.ceil(r * 8)); a < n; a++) {
+    const x = x0 + Math.cos(a / n * 6.283) * r, z = z0 + Math.sin(a / n * 6.283) * r, y = groundAt(WORLD, x, z);
+    if (y > SEA_Y + 0.3 && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.3, solidsNear(x, z))) { spot = { x, z }; break find; }
+  }
+  const t = spot || { x: x0, z: z0 }; world.teleport(t.x, t.z); H.speed = 0; H.vy = 0; H.stuckT = 0; ui.toast('moved to open ground'); return spot ? Math.hypot(t.x - x0, t.z - z0) : -1;
+}
+// E1 onboarding: three hints, each said once (and saved) when the thing becomes useful, in the words of the input he is using
+const ONB = (() => { try { return JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}'); } catch { return {}; } })(), onbSay = {};
+const onbSave = k => { if (ONB[k]) return; ONB[k] = 1; try { localStorage.setItem('n1m21n.onboard', JSON.stringify(ONB)); } catch {} };
+let onbT = 0, onbUse = false;
+function onboard(dt) {
+  if ((TEST && !Q.has('onboard')) || ride || inside || ui.mapOpen || paused) return;
+  onbT += dt; const t = tpad?.on, pad = INPUT.S.last === 'pad';
+  const say2 = (k, txt) => { if (onbSay[k]) return; onbSay[k] = 1; ui.toast(txt, 6); };
+  if (!ONB.move) { if (INPUT.move().speed > 0 && onbT > 0.3) onbSave('move'); else if (onbT > 1.5) say2('move', pad ? 'left stick to walk' : t ? 'hold a thumb on the left side to walk' : 'W A S D to walk, shift to run'); return; }
+  if (!ONB.look) { if (INPUT.S.pend.yaw || cam.drag) onbSave('look'); else if (onbT > 6) say2('look', pad ? 'right stick to look' : t ? 'drag on the right side to look around' : 'click, then move the mouse to look'); return; }
+  if (!ONB.use && onbUse) onbSave('use');
+  if (!ONB.use && !onbUse && ui.hasPrompt()) say2('use', pad ? 'X to use what you are near' : t ? 'tap the dark button by jump to use what you are near' : 'press E to use what you are near');
+}
+function stuckWatch(dt) {
+  if (ride || inside || H.sit || FALL || Q.has('norescue')) { H.stuckT = 0; return; }
+  const moved = Math.hypot(H.pos.x - (H.lx ?? H.pos.x), H.pos.z - (H.lz ?? H.pos.z)); H.lx = H.pos.x; H.lz = H.pos.z;
+  if (INPUT.move().speed > 0 && moved < 0.01) H.stuckT = (H.stuckT || 0) + dt; else H.stuckT = 0;
+  if (H.stuckT > 6 && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) { H.stuckT = 0; rescue(); }
+}
 function onKey(code) {
+  if (code === 'KeyE') onbUse = true;
+  if (code === 'Pause' || (code === 'Escape' && !ui.mapOpen && !UW?.shopOpen && !inside?.shop?.open && !ui.reading && !document.getElementById('setpanel')?.offsetParent)) return ui.pause();
+  if (ui.pauseOpen && code === 'Escape') return ui.pause(false);
+  if (paused) return;
   if (UW?.shopOpen) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return UW.buy(+n[1] - 1);
     if (code === 'KeyE' || code === 'Escape') return UW.close();
@@ -1353,10 +1409,10 @@ function driveStep(dt) {
   if (ride.door) return doorStep(dt);
   const L0 = ride.live, g = L0.g;
   let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
-  const sk = tpad.stick; thr += sk.y; st -= sk.x;              // touch: the stick is throttle and steering
+  const sk = radial(tpad.stick.x, tpad.stick.y), pd = radial(INPUT.S.pad.lx, INPUT.S.pad.ly, INTUNE.PAD_DEAD); thr += sk.y + pd.y; st -= sk.x + pd.x;   // touch and pad: the stick is throttle and steering
   thr = THREE.MathUtils.clamp(thr, -1, 1); st = THREE.MathUtils.clamp(st, -1, 1);
   if (ride.stall > 0) { ride.stall -= dt; thr = 0; }                 // plan 25 C5: stalled after a crash, no drive for a moment
-  const brake = keys.has('Space');
+  const brake = keys.has('Space') || INPUT.S.pad.brake;
   ride.gas = Math.max(0, thr);
   if (brake) ride.v -= Math.sign(ride.v) * Math.min(Math.abs(ride.v), L0.brake * dt);
   else if (thr > 0) ride.v += L0.acc * dt * (1 - ride.v / L0.maxV);
@@ -1920,10 +1976,9 @@ function carPeople(p, f, L0, only = false) {   // only: push out, no impulse (th
 }
 function walkStep(dt) {
   if (H.trav) return travStep(dt);
-  const f = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), s = (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0) - (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0);
-  const sk = tpad.stick, run = keys.has('ShiftLeft') || keys.has('ShiftRight') || sk.run || !!H.go?.run;
+  const mv = INPUT.move(), run = mv.speed >= INTUNE.RUN - 0.01 || !!H.go?.run;
   const fw = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x);
-  const dir = fw.multiplyScalar(f + sk.y).addScaledVector(rt, s + sk.x);
+  const dir = fw.multiplyScalar(mv.y).addScaledVector(rt, mv.x);
   if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
   // a use (plan 22 R2): he walks to where the point puts his feet, glides the last 30 cm, turns to face it, and only then
   // does the clip play; a step of his own ends it
@@ -1943,8 +1998,8 @@ function walkStep(dt) {
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
-  const vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : run ? 4.6 : 1.6) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
-  H.speed += ((moving ? vmax : 0) - H.speed) * Math.min(1, dt * (moving ? 6 : 9));
+  const vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : mv.speed > 0 ? mv.speed : run ? INTUNE.RUN : INTUNE.WALK) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
+  H.speed = followSpeed(H.speed, moving ? vmax : 0, dt);
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   // after a teleport the parts round him stream in over a few frames: if he lands in one (a hedge, a post, a wall), he
   // moves to the nearest spot his body fits, rings of 25 cm out to 6 m (owner 12-08: never stand inside a thing)
@@ -3041,7 +3096,10 @@ function autoQuality(now) {
 const MK = []; const mk = n => { MK.push(n, performance.now()); };
 function frame() {
   MK.length = 0;
+  if (paused) { clock.getDelta(); comp.render(scene, camera); return; }
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
+  for (const c of INPUT.poll(navigator.getGamepads?.())) onKey(c);                           // a controller: its buttons press the keyboard's keys
+  { const lk = INPUT.frame(dt, { follow: settings.get('controls.hands') === 'one', looking: !!tpad?.looking }); if (lk.yaw || lk.pitch) { cam.yaw += lk.yaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.pitch, INTUNE.PITCH[0], INTUNE.PITCH[1]); } }
   gameMs += dt * 1000;                                                                         // 35 Animals: the game's own clock
   autoQuality(tf0);
   mk('start');
@@ -3056,6 +3114,7 @@ function frame() {
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }
   if (!world.calm) { const cu = sky.material.uniforms.uCloud.value, v = dt * (0.006 + 0.014 * WIND.s); cu.z -= WIND.dir[0] * v; cu.w -= WIND.dir[1] * v; }   // D2: clouds drift with the wind   // calm: hold the boil still (pixel tests)
   const m = ride ? driveStep(dt) : FALL ? fallStep(dt) : H.sit ? sitStep(dt) : walkStep(dt);
+  stuckWatch(dt); onboard(dt);
   mk('move');
   if (ride?.throw) throwOff(ride.throw);                 // plan 25 C6: off at a hit or a crash on two wheels
   eatStep(dt);
@@ -3236,6 +3295,7 @@ const world = window.world = {
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
+  input: INPUT, rescue: () => rescue(), get paused() { return paused; },
   teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },

@@ -1,0 +1,89 @@
+// GAMEPLAY_BENCHMARK.md D1-D4, D6: load time, frame rate, hitches, memory and touch latency on an iPad-class profile.
+// Real clock, the Mac's GPU, an iPad Air landscape viewport (1180x820 at pixel ratio 2), the CPU slowed 2x (an A14/A15 iPad
+// against an M-class runner). The game's own pixel-ratio governor is left on. Needs a GPU: run it on GitHub (gameplay-perf).
+//   node tests/play/gameplay-perf.mjs [--throttle=2] [--secs=30]
+import fs from 'node:fs';
+import path from 'node:path';
+import { start, reporter, arg, ROOT, SLOW, sleep } from '../lib/harness.mjs';
+
+const THROTTLE = +arg('throttle', '2'), SECS = +arg('secs', '30');
+const OUT = path.resolve(ROOT, '../build-cache/review/play/gameplay-perf'); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
+const R = reporter('play-gameplay-perf'), ctx = await start(), rep = {};
+try {
+  const page = await ctx.browser.newPage(), errors = [];
+  page.on('pageerror', e => errors.push(String(e.message || e).slice(0, 160)));
+  await page.setViewport({ width: 1180, height: 820, deviceScaleFactor: 2, hasTouch: true, isMobile: false });
+  const cdp = await page.createCDPSession();
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE });
+  await cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { top: 24, bottom: 20, left: 0, right: 0 } }).catch(() => {});
+
+  // D1 load: navigation to the first playable frame, cold cache
+  await page.setCacheEnabled(false);
+  const t0 = Date.now();
+  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&touch=1', { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+  const first = await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0, { timeout: 60000 * SLOW, polling: 100 }).then(h => h.jsonValue());
+  await page.waitForFunction(() => window.world?.ready, { timeout: 300000 * SLOW, polling: 250 });
+  const load = (Date.now() - t0) / 1000;
+  rep.load = { seconds: +load.toFixed(1), firstPaintMs: Math.round(first) };
+  console.log(`load ${load.toFixed(1)} s, first paint ${Math.round(first)} ms (CPU x${THROTTLE})`);
+  R.expect(load <= 20 * SLOW, 'D1', `playable after ${load.toFixed(1)} s (max 20)`);
+  R.expect(first <= 3000 * Math.max(1, THROTTLE), 'D1', `first picture after ${Math.round(first)} ms (max 3000)`);
+  await page.evaluate(() => { document.querySelectorAll('.intro, #intro, .boot, #boot').forEach(e => e.remove()); });
+  await sleep(6000);                                    // let the streaming settle
+
+  const sampleFrames = (setup, secs) => page.evaluate(async (setup, secs) => {
+    new Function(setup)();
+    await new Promise(r => setTimeout(r, 2500));
+    const W = window.world, a = []; let last = performance.now();
+    W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; };
+    await new Promise(r => setTimeout(r, secs * 1000)); W.onFrame = null;
+    const s = [...a].sort((x, y) => x - y), q = p => s[Math.min(s.length - 1, Math.floor(s.length * p))];
+    return { n: a.length, median: q(0.5), p95: q(0.95), worst: s[s.length - 1], over100: a.filter(v => v > 100).length, over200: a.filter(v => v > 200).length, dpr: W.renderer.getPixelRatio(), calls: W.renderer.info.render.calls };
+  }, setup, secs);
+  const judge = (name, r) => {
+    rep[name] = r; const fps = 1000 / r.median;
+    console.log(`${name}: ${fps.toFixed(1)} fps median, p95 ${r.p95.toFixed(0)} ms, worst ${r.worst.toFixed(0)} ms, dpr ${r.dpr}, ${r.calls} calls`);
+    R.expect(fps >= 30 && r.p95 <= 50, 'D2', `${name}: median ${fps.toFixed(1)} fps (min 30), p95 frame ${r.p95.toFixed(0)} ms (max 50)`);
+  };
+  judge('standing', await sampleFrames('window.world.input.clear()', SECS));
+  judge('walking', await sampleFrames("const W = window.world; W.input.S.keys.add('KeyW'); W.input.S.keys.add('ShiftLeft');", SECS));
+  judge('driving', await sampleFrames("const W = window.world; W.input.clear(); W.teleport(26, -924, 0); W.rideHere('sedan'); W.input.S.keys.add('KeyW');", SECS));
+
+  // D3 hitches over a 2 minute walk through streaming chunks; D4 memory
+  await page.evaluate(() => { const W = window.world; W.unride(); W.input.clear(); W.teleport(26, -924, 0); });
+  await sleep(3000);
+  const heap0 = await page.evaluate(() => performance.memory?.usedJSHeapSize || 0);
+  const walk = await page.evaluate(async () => {
+    const W = window.world, a = [], mem = []; let last = performance.now(), yaw0 = W.cam.yaw;
+    W.input.S.keys.add('KeyW'); W.input.S.keys.add('ShiftLeft');
+    W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; };
+    for (let s = 0; s < 120; s++) { await new Promise(r => setTimeout(r, 1000)); if (s % 10 === 0) W.cam.yaw += 0.9; if (s % 20 === 19) mem.push({ heap: performance.memory?.usedJSHeapSize || 0, geo: W.renderer.info.memory.geometries, tex: W.renderer.info.memory.textures }); }
+    W.onFrame = null; W.input.clear();
+    return { over100: a.filter(v => v > 100).length, over200: a.filter(v => v > 200).length, worst: Math.max(...a), mem };
+  });
+  rep.walk = walk;
+  R.expect(walk.over200 === 0 && walk.over100 <= 3, 'D3', `2 min walk: ${walk.over200} frames over 200 ms, ${walk.over100} over 100 ms (worst ${walk.worst.toFixed(0)} ms)`);
+  const last = walk.mem[walk.mem.length - 1], prev = walk.mem[walk.mem.length - 3] || walk.mem[0];
+  R.expect(last.heap <= 600e6, 'D4', `JS heap ${(last.heap / 1e6).toFixed(0)} MB after the walk (max 600)`);
+  const growth = (last.geo + last.tex) / Math.max(1, prev.geo + prev.tex) - 1;
+  R.expect(growth <= 0.1, 'D4', `GPU geometries + textures grew ${(growth * 100).toFixed(1)}% over the last minute (max 10)`, JSON.stringify(walk.mem.slice(-3)));
+  void heap0;
+
+  // D6 a touch to the first step, in frames
+  await page.evaluate(() => { const W = window.world; W.teleport(26, -924, 0); });
+  await sleep(2500);
+  await page.evaluate(() => { const W = window.world; window.__lat = { t0: 0, f0: 0, hit: null, p: { x: W.H.pos.x, z: W.H.pos.z }, n: 0 }; W.onFrame = () => { const L = window.__lat; L.n++; if (L.t0 && L.hit == null && Math.hypot(W.H.pos.x - L.p.x, W.H.pos.z - L.p.z) > 0.005) L.hit = L.n - L.f0; }; });
+  await page.evaluate(() => { const L = window.__lat; L.t0 = performance.now(); L.f0 = L.n; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 640, id: 1 }] });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: 570, id: 1 }] });
+  await sleep(1500);
+  const lat = await page.evaluate(() => { window.world.onFrame = null; return window.__lat; });
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  rep.touchLatencyFrames = lat.hit;
+  R.expect(lat.hit != null && lat.hit <= 3, 'D6', `touch to the first step: ${lat.hit} frames (max 3)`);
+
+  await page.screenshot({ path: path.join(OUT, 'end.png') });
+  if (errors.length) R.fail('errors', [...new Set(errors)].slice(0, 3).join(' | '));
+  fs.writeFileSync(path.join(OUT, 'report.json'), JSON.stringify(rep, null, 1));
+} finally { await ctx.close(); }
+process.exit(R.finish() ? 1 : 0);
