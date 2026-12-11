@@ -43,7 +43,7 @@ const LESSONS = [
   ['Date: 7-12', 'Ch. 4  Photosynthesis', 'CO2 + H2O  ->  glucose + O2', 'H.W.  Q 1-5'],
   ['Maths', '(a + b)² = a² + 2ab + b²', '12 x 12 = 144', 'Ex. 3.2'],
   ['English  -  Lesson 6', 'The Necklace', 'Answer in 50 words', 'Silence!'],
-  ['History', '1857  The First War', 'of Independence', 'Map work: p. 41'],
+  ['History', 'The town before', 'the first tram line', 'Map work: p. 41'],
   ['Grammar', 'noun  pronoun  verb', 'H.W. lesson 5'],
   ['Physics', 'v = u + at', 's = ut + ½at²', 'Lab on Friday'],
 ];

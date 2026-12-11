@@ -87,15 +87,21 @@ export const FURN_TRADE = {
   },
   // ------------------------------------------------------------------ shed, auction floor
   sack_stack: {
-    size: { w: [1.8, 2.8], d: [1.1, 1.7], h: [1.0, 2.1] }, place: 'free', clear: 0.6,
+    size: { w: [1.2, 2.0], d: [0.8, 1.2], h: [0.7, 1.4] }, place: 'free', clear: 0.6,
     make(r, s, c) {
-      const g = new THREE.Group(), nx = Math.max(1, Math.round(s.w / 0.9)), nz = Math.max(1, Math.round(s.d / 0.55)), ny = Math.max(1, Math.round((s.h - 0.12) / 0.3));
+      const g = new THREE.Group(), nx = Math.max(1, Math.round(s.w / 0.62)), nz = Math.max(1, Math.round(s.d / 0.4)), ny = Math.max(1, Math.round((s.h - 0.12) / 0.24));
       g.add(at(box(s.w, 0.12, s.d, '#8A6A44', wood()), 0, 0.06, 0));                                                   // the pallet
-      const col = r.pick(SACK);
-      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) for (let z = 0; z < nz; z++) {
-        if (y === ny - 1 && r.chance(0.3)) continue;                                                                        // the top layer half-taken
-        const sk = box(s.w / nx - 0.04, 0.27, s.d / nz - 0.03, r.chance(0.85) ? col : r.pick(SACK), { ink: 0.004, mat: 'fabric' });
-        g.add(at(sk, -s.w / 2 + s.w * (x + 0.5) / nx + r.jitter(0.02), 0.12 + 0.15 + y * 0.3, -s.d / 2 + s.d * (z + 0.5) / nz, r.jitter(0.04)));
+      const col = r.pick(SACK), tie = '#5A4430';
+      let up = nx;                                                                                                          // sacks along the layer below
+      for (let y = 0; y < ny && up > 0; y++, up -= r.chance(0.7) ? 1 : 0) {                                                 // each course is set in from the one under it
+        const run = s.w / nx * up;
+        for (let x = 0; x < up; x++) for (let z = 0; z < nz; z++) {
+          if (y === ny - 1 && r.chance(0.3)) continue;                                                                        // the top course half-taken
+          const sc = r.chance(0.85) ? col : r.pick(SACK), rx = s.w / nx * 0.52, px = -run / 2 + s.w / nx * (x + 0.5) + r.jitter(0.03);
+          const py = 0.12 + 0.13 + y * 0.23, pz = -s.d / 2 + s.d * (z + 0.5) / nz + r.jitter(0.02), turn = r.jitter(0.12);
+          g.add(at(ball(1, sc, { ink: 0.004, mat: 'fabric' }, rx, 0.14, s.d / nz * 0.52), px, py, pz, turn));                // a filled sack sags round
+          g.add(at(box(0.05, 0.07, 0.09, tie, { ...F, mat: 'fabric' }), px + (x % 2 ? rx : -rx), py + 0.03, pz, turn));      // its tied mouth
+        }
       }
       return g;
     },
