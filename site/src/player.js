@@ -5,9 +5,10 @@ import { fading } from './look.js';
 import { POSES } from './man.js';
 import { ACTS, applyAct, relaxHands, curlFingers } from './acts.js';
 import { makeLoco } from './loco.js';
+import { makeGraph } from './anim/graph.js';
 
 const R = 0.26;                                       // body radius for collisions
-const WALK = 1.7, RUN = 4.2;                          // m/s
+const WALK = 1.7, RUN = 3.4;                          // m/s
 export const VIEWS = ['third', 'first', 'top'];
 export const VIEW_LABEL = { third: '3rd person', first: '1st person', top: 'top-down' };
 
@@ -19,6 +20,10 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   const pos = new THREE.Vector3(-0.6, 0, 1.2);
   const st = { turnTo: null, heading: Math.PI, speed: 0, phase: 0, yaw: 0.25, pitch: 0.38, dist: 3.8, view: 'third', seated: null, frozen: false, bumps: 0, blocked: false, faceNow: 'neutral' };
   const loco = makeLoco(man);
+  // anim/graph.js: mocap gait cycles on a speed blend space + foot lock; loco.js stays as the idle and the fallback until the cycles have loaded
+  const graph = makeGraph(man, { loco, external: true }); let graphOn = !/[?&]nograph/.test(location.search);
+  if (graphOn) graph.load().catch(() => { graphOn = false; });
+  const GRAPH_BONES = ['hips', 'spine', 'chest', 'neck', 'head'];
   const keys = new Set();
   const move = new THREE.Vector2();                 // touch joystick (x right, y forward)
   addEventListener('keydown', ev => { if (!ev.metaKey && !ev.ctrlKey) keys.add(ev.code); });
@@ -118,7 +123,17 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     // lean into a start, rock back on a stop (smoothed acceleration)
     st.acc = (st.acc || 0) + ((sp - (st.lastSp ?? sp)) / Math.max(dt, 1e-3) - (st.acc || 0)) * Math.min(1, dt * 6); st.lastSp = sp;
     const lean = THREE.MathUtils.clamp(st.acc * 0.035, -0.08, 0.1);
-    if (st.wasSeated) { loco.invalidate(); st.wasSeated = false; }
+    if (st.wasSeated) { loco.invalidate(); graph.resync(); st.wasSeated = false; }
+    if (graphOn && graph.ready) {
+      // mocap cycles + idle: the graph writes legs, pelvis, spine, arms (the swing is in the cycles); the mood posture rides on top
+      graph.extra.lean = lean; graph.extra.breath = pState ? 0 : Math.sin(t * 1.6) * 0.02 * (1 - a); graph.extra.post = pState ? pState.deltas : null;
+      graph.goal({ x: pos.x, z: pos.z, heading: st.heading, speed: sp });
+      const want = sp > (graph.state === 'loco' ? 0.3 : 0.45) ? 'loco' : 'idle';
+      if (graph.state !== want && !graph.busy) graph.go(want);
+      graph.update(dt, t);
+      st.phase = graph.P.u * Math.PI * 2;
+      if (pState && graph.state === 'loco') for (const n of GRAPH_BONES) { const d = pState.deltas[n]; if (d) B[n].quaternion.multiply(q.setFromEuler(e.set(d[0] * 0.6, d[1] * 0.6, d[2] * 0.6))); }
+    } else {
     // planted-foot gait (loco.js): legs, pelvis, spine, head; it returns the feet's swing so the arms swing with them
     const g = loco.update({ x: pos.x, z: pos.z, heading: st.heading, speed: sp, run, dt, t, lean, breath: pState ? 0 : Math.sin(t * 1.6) * 0.02 * (1 - a), post: pState ? pState.deltas : null });
     const s = g.sFoot, amp = a * (0.5 + 0.35 * run);
@@ -131,8 +146,14 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
       set('hand' + side, -0.1 - (lag * 0.5 + ss * amp * 0.8) * 0.35);
       set('shoulder' + side, 0);
     }
+    }
     if (pState?.face) { const sh = posture.shownFace(pState.face); if (sh !== st.faceNow) { man.face(sh); st.faceNow = sh; } }
-    relaxHands(B, run > 0.5 ? 'fist' : 'relax');
+    relaxHands(B, 'relax');
+    st.fk = damp(st.fk || 0, run > 0.5 ? 1 : 0, 4, dt);                  // the hands close into a fist as he breaks into a run, over ~0.2 s, not in one frame
+    if (st.fk > 1e-4) {
+      const fing = Object.keys(B).filter(n => /^(idx|mid|rng|pky|thb)/.test(n)), from = fing.map(n => B[n].quaternion.clone());
+      relaxHands(B, 'fist'); fing.forEach((n, i) => { const to = B[n].quaternion.clone(); if (from[i].dot(to) < 0) { to.x *= -1; to.y *= -1; to.z *= -1; to.w *= -1; } B[n].quaternion.slerpQuaternions(from[i], to, st.fk); });
+    }
     if (pState) curlFingers(B, pState.deltas.fingers + pState.deltas.fingersT);
     if (st.outOf) {                                                 // ease out of the act: slerp from where the act left every bone
       const o = st.outOf; o.t += dt; const k = Math.min(1, o.t / 0.45), kk = k * k * (3 - 2 * k);
@@ -519,5 +540,5 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
   }
   function cycleView() { st.view = VIEWS[(VIEWS.indexOf(st.view) + 1) % VIEWS.length]; if (st.view === 'first') st.pitch = 0; else st.pitch = 0.38; return st.view; }
 
-  return { pos, st, keys, loco, update, sit, stand, goTo, cancelAuto, auto, cycleView, POSES, dbg: { cuts, orb, facing, room: () => here, sides: () => sides, attached, unitOf } };   // dbg: tests/walls.mjs
+  return { pos, st, keys, loco, graph, update, sit, stand, goTo, cancelAuto, auto, cycleView, POSES, dbg: { cuts, orb, facing, room: () => here, sides: () => sides, attached, unitOf } };   // dbg: tests/walls.mjs
 }

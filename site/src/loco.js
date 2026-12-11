@@ -85,6 +85,12 @@ export function makeLoco(man) {
     Object.assign(S, { valid: true, moving: false, px: c.x, pz: c.z, vx: 0, vz: 0, yawPrev: c.heading, yawRate: 0, boot: 0 });
   }
 
+  // take over standing where the feet already are (a graph hand-over from a mocap gait): both feet planted at `at` = [{x, z}, {x, z}]
+  function adopt(c, at) {
+    reset(c);
+    feet.forEach((ft, k) => { ft.A0.set(at[k].x, ankleY, at[k].z); ft.ank.copy(ft.A0); });
+  }
+
   // c: { x, z, heading, speed, run (0..1), gait, dt, t, a (walk share 0..1), post: posture deltas | null }
   function update(c) {
     const dt = Math.min(c.dt, 1 / 15);
@@ -235,5 +241,5 @@ export function makeLoco(man) {
     }
     return { sFoot: S.sFoot, moving: S.moving, amt, run, roll: S.roll, shift: S.shiftA };
   }
-  return { update, reset, invalidate() { S.valid = false; }, state: S, feet };
+  return { update, reset, adopt, invalidate() { S.valid = false; }, state: S, feet };
 }

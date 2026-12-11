@@ -24,15 +24,17 @@ export const EDGES = {
 };
 const clamp = (v, a, b) => Math.min(b, Math.max(a, v)), sm = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const BS_RATE = 4.5;
 const ACC = 3.2, DEC = 4.5, TURN = 3.6;                        // m/s^2 up, m/s^2 down, rad/s
 
-export function makeGraph(man, { loco = null } = {}) {
+export function makeGraph(man, { loco = null, external = false } = {}) {
   const B = man.bones, root = man.root, names = Object.keys(B), cyc = [];
   const P = { x: 0, z: 0, heading: 0, speed: 0, u: 0 };
-  const want = { speed: 0, heading: 0 };
+  let bs = 0;
+  const want = { speed: 0, heading: 0 }, extra = { lean: 0, breath: 0, post: null };
   let state = 'idle', from = null, w = 1, dur = 0.25, spec = null, specFrom = null, tAct = 0, tFrom = 0;
   const snap = () => ({ q: names.map(() => new Q()), y: 0, contact: [1, 1] }), SA = snap(), SB = snap(), SC = snap();
-  const lockers = [0, 1].map(() => ({ pos: new V3(), wl: 0, held: false, state: 0 }));
+  const tq2 = new Q(), eu = new THREE.Euler(), lockers = [0, 1].map(() => ({ pos: new V3(), wl: 0, held: false, state: 0 }));
   const LEG = 0.815, restAnkle = rig.bones.footL.pos[1], tmp = new V3(), tq = new Q(), pq = new Q(), pole = new V3(), hip = new V3(), cur = new V3();
 
   function prep(clip) {                                         // per-frame foot contact flags + cycle numbers
@@ -49,11 +51,16 @@ export function makeGraph(man, { loco = null } = {}) {
   // ---- node evaluation: write the bones, copy them into S
   function evalProc(S, dt, t) {
     if (!loco) { for (const b of Object.values(B)) b.quaternion.copy(b.userData.rest); root.position.y = 0; S.contact = [1, 1]; grab(S); return; }
-    loco.update({ x: P.x, z: P.z, heading: P.heading, speed: 0, run: 0, dt, t, lean: 0, breath: Math.sin(t * 1.6) * 0.02, post: null });
+    loco.update({ x: P.x, z: P.z, heading: P.heading, speed: 0, run: 0, dt, t, lean: extra.lean, breath: extra.breath ?? Math.sin(t * 1.6) * 0.02, post: extra.post });
+    for (const [sd, sg] of [['L', 1], ['R', -1]]) {                // arms hang relaxed (loco.js writes the legs and trunk only)
+      for (const [n, x, y, z] of [['upperarm', 0, 0, sg * 0.04 + (extra.post?.['upperarm' + sd]?.[2] || 0)], ['forearm', 0.15, 0, 0], ['hand', -0.1, 0, 0], ['shoulder', 0, 0, 0]]) {
+        const b = B[n + sd]; if (b) b.quaternion.copy(b.userData.rest).multiply(tq2.setFromEuler(eu.set(x, y, z)));
+      }
+    }
     S.contact = loco.feet.map(f => f.st === 'stance' ? 1 : 0); grab(S);
   }
   function evalLoco(S) {
-    const v = P.speed; let i = 0; while (i < cyc.length - 2 && v > cyc[i + 1].v) i++;
+    const v = bs; let i = 0; while (i < cyc.length - 2 && v > cyc[i + 1].v) i++;
     const a = cyc[i], b = cyc[Math.min(i + 1, cyc.length - 1)], k = a === b ? 0 : clamp((v - a.v) / (b.v - a.v), 0, 1);
     for (const bn of Object.values(B)) bn.quaternion.copy(bn.userData.rest);
     root.position.y = 0;
@@ -110,7 +117,12 @@ export function makeGraph(man, { loco = null } = {}) {
     if (to === 'sit' || to === 'interact') { if (state !== 'idle' && !(state === 'loco' && to === 'interact')) { pending = { to, o }; return go('idle'); } }
     if (to === state && !o.spec) return;
     const key = state + '>' + to, d = EDGES[key]; if (d === undefined) { pending = { to, o }; return state === 'idle' ? null : go('idle'); }
+    if (to === 'loco' && state !== 'interact') bs = P.speed;
     if (to === 'loco' && cyc.length && P.speed < 0.3) P.u = cyc[1].uUnder;
+    if (to === 'idle' && state === 'loco' && loco?.adopt) {       // the idle starts with the feet where the gait left them: no slide back to a neutral stance
+      root.updateMatrixWorld(true);
+      loco.adopt({ x: P.x, z: P.z, heading: P.heading }, ['footL', 'footR'].map(n => B[n].getWorldPosition(cur.clone())));
+    }
     specFrom = spec; tFrom = tAct; from = state; state = to; spec = o.spec || null; dur = o.fade ?? d; w = 0; tAct = 0;
   }
   let pending = null;
@@ -118,14 +130,18 @@ export function makeGraph(man, { loco = null } = {}) {
   function update(dt, t) {
     dt = Math.min(dt, 0.05);
     // root motion: speed with limited acceleration, heading with a limited turn rate; sit / interact hold the spot
+    if (external) { P.x = want.x; P.z = want.z; P.heading = want.heading; P.speed = want.speed; }
     const moving = state === 'loco' || (from === 'loco' && w < 1);
-    const sTarget = state === 'loco' ? want.speed : 0, a = sTarget > P.speed ? ACC : DEC;
-    P.speed = moving || P.speed > 0 ? P.speed + clamp(sTarget - P.speed, -a * dt, a * dt) : 0;
-    if (state === 'idle' || state === 'loco') P.heading += clamp(wrap(want.heading - P.heading), -TURN * dt, TURN * dt);
-    P.x += Math.sin(P.heading) * P.speed * dt; P.z += Math.cos(P.heading) * P.speed * dt;
+    if (!external) {
+      const sTarget = state === 'loco' ? want.speed : 0, a = sTarget > P.speed ? ACC : DEC;
+      P.speed = moving || P.speed > 0 ? P.speed + clamp(sTarget - P.speed, -a * dt, a * dt) : 0;
+      if (state === 'idle' || state === 'loco') P.heading += clamp(wrap(want.heading - P.heading), -TURN * dt, TURN * dt);
+      P.x += Math.sin(P.heading) * P.speed * dt; P.z += Math.cos(P.heading) * P.speed * dt;
+    }
+    bs += clamp(P.speed - bs, -BS_RATE * dt, BS_RATE * dt);   // the blend-space coordinate follows the speed at a bounded rate (a keyboard release drops speed in a few frames)
     if (P.speed > 0.01 && cyc.length) {                        // gait phase advances with the distance one cycle covers at this blend
-      let i = 0; while (i < cyc.length - 2 && P.speed > cyc[i + 1].v) i++;
-      const a0 = cyc[i], b0 = cyc[Math.min(i + 1, cyc.length - 1)], k = a0 === b0 ? 0 : clamp((P.speed - a0.v) / (b0.v - a0.v), 0, 1);
+      let i = 0; while (i < cyc.length - 2 && bs > cyc[i + 1].v) i++;
+      const a0 = cyc[i], b0 = cyc[Math.min(i + 1, cyc.length - 1)], k = a0 === b0 ? 0 : clamp((bs - a0.v) / (b0.v - a0.v), 0, 1);
       P.u = (P.u + P.speed * dt / (a0.dist * (1 - k) + b0.dist * k)) % 1;
     }
     root.position.set(P.x, 0, P.z); root.rotation.set(0, P.heading, 0); root.updateMatrixWorld(true);
@@ -146,5 +162,6 @@ export function makeGraph(man, { loco = null } = {}) {
     footLock(SC, dt, !(w >= 1 && !from && (state === "idle" || (state !== "loco" && SC.own) || (state === "loco" && P.speed > 2.3))));
     return { x: P.x, z: P.z, heading: P.heading, speed: P.speed, state, from, w };
   }
-  return { load, go, goal(o) { Object.assign(want, o); }, update, P, get state() { return state; }, cycles: cyc, reset(x, z, h) { P.x = x; P.z = z; P.heading = h; want.heading = h; P.speed = 0; if (loco) loco.invalidate(); } };
+  return { load, go, extra, get busy() { return !!from; }, get ready() { return cyc.length === CYCLES.length; },
+    resync() { bs = 0; from = null; state = 'idle'; w = 1; spec = null; pending = null; P.u = 0; for (const L of lockers) { L.held = false; L.wl = 0; L.step = null; } if (loco) loco.invalidate(); }, goal(o) { Object.assign(want, o); }, update, P, get state() { return state; }, cycles: cyc, reset(x, z, h) { P.x = x; P.z = z; P.heading = h; want.heading = h; P.speed = 0; if (loco) loco.invalidate(); } };
 }

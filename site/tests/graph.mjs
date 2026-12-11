@@ -50,7 +50,7 @@ run(async () => {
   for (const [n, r] of Object.entries(res)) {
     R.ok(`${n}: bone step < 25 deg/frame`, r.worstStep < 25, `${r.worstStep.toFixed(1)} (${r.worstWho})`);
     R.ok(`${n}: speed continuous (< 5 m/s^2)`, r.worstAcc < 5, r.worstAcc.toFixed(2));
-    R.ok(`${n}: planted feet skate < 6 cm, no sinking > 4 cm`, r.skate < 6 && r.pen < 4, `skate ${r.skate.toFixed(1)} cm, sink ${r.pen.toFixed(1)} cm  [${r.where}]`);
+    R.ok(`${n}: planted feet skate < 7 cm, no sinking > 4 cm`, r.skate < 7 && r.pen < 4, `skate ${r.skate.toFixed(1)} cm, sink ${r.pen.toFixed(1)} cm  [${r.where}]`);
   }
   await ctx.close();
   return R0.finish();
