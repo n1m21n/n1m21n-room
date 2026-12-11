@@ -233,6 +233,7 @@ export const ALLOW = {
   'open/main.js#STALL_R': S('a ride within 1.4 m of a stall centre has run into it'),
   'open/contact.js#WARY': S('drivers go carefully past a fresh crash for about a week, at three quarters of the speed they would wish'),
   'open/main.js#CHAT': P('how far a quiet talk outdoors carries to a bystander (a few metres), and the breath between turns of it, shorter the more outgoing the speaker'),
+  'open/main.js#HOUSE': P('how far a hall full of people or a film is heard through its walls (a short street), how often its sound is struck up again, and the count at which more people make it no louder'),
   'open/audio.js#IMPACT': S('impact loudness and playback rate by contact band, tuned by ear so a crash is about 3x a brush and lower; six glass shards'),
   'world/layout.js#WALKER': P("the player's radius on plan, 0.3 m (solids3d BODY.R; a 0.6 m passage, Neufert, Architects' Data)", { check: true }),
   'world/layout.js#BODY': P("a walker's radius on plan, 0.22 m (the body every inside test walks)", { check: true }),

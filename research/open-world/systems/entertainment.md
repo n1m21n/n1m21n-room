@@ -96,3 +96,25 @@ Sum 28 over 17 = 1.65. Not a pass (needs every pillar at 2 or more and an averag
 r2: walk into the cinema at a show time with the house seated (Look, Life); a ticket at the door for the hero
 (Interaction, UI/UX); the film heard through the wall and the crowd leaving (Sound); what is showing in the paper
 (Readability, Media); founding a club or game room when its takings would cover its costs (founding).
+
+## References
+| for | quoted | ours |
+|---|---|---|
+| sightlines (layout) | "unobstructed vision to the screen over the heads of occupants of the row directly ahead" ([SMPTE journal](https://journal.smpte.org/periodicals/Journal%20of%20the%20Society%20of%20Motion%20Picture%20Engineers/50/4/10/07227606.pdf)) | the raked hall and the cinema climb a riser a row (rooms_play.js) |
+| row spacing (size) | "1200mm or more" for good leg space ([EDCF seating guide](https://edcf.net/edcf_docs/EDCF_ABestPracticesGuide_Architecture_Seating.pdf)) | 1.05 m a row: tighter than their comfortable figure |
+| use | "front row seated viewers (worst case) should not have to tilt their head" past 30 degrees ([QSC](https://www.qsys.com/resource-files/corporate/q_cin_ctp_specifications.pdf)) | not yet checked from a front seat |
+| a living house (look) | "a real consistency of quality, rather than pockets of excellence" ([GTA V art director](https://mcvuk.com/?p=80936)) | the same room kit and dressing as every other building |
+
+Quoted from search results on 2026-12-11. These are for comparing rooms; no price or visit count comes from outside.
+
+## Pillars r2 (2026-12-11)
+Dimensions 2 · Location 2 · Look 1 · Interaction 2 · Sound 1 · Society 2 · Seeds 2 · Time 2 · Life 2 · Systems 2 ·
+Collision 2 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · References 2 · UI/UX 2 · average 1.88
+
+- Interaction, Readability 2: the hero buys a ticket at both cinemas and both sports halls; the film is named, the
+  price is the house's own fee, the books balance (tests/ticket.mjs).
+- Sound 1: a house with goers in it is heard within 30 m, film or balls and voices (plays in a headless check); not
+  heard in play.
+- UI/UX 2: the ticket is sold on the counter card, which fits a phone and an iPad (tests/touch-cards.mjs).
+
+Not a pass. Next: the cinema seen full and heard in play (Look, Sound).

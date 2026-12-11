@@ -358,6 +358,13 @@ export function makeAudio() {
         const g = s0.gain ?? 1;
         for (let k = 0; k < 6; k++) { const f = (k < 4 ? s0.f ?? 180 : (s0.f ?? 180) * 0.75) * rnd(0.88, 1.12); tone({ t: now() + k * 0.15 + (k < 4 ? 0 : 0.2), f, f2: f * 0.9, type: 'triangle', gain: 0.022 * g, a: 0.02, d: 0.1 }); }
       }
+      // Entertainment: a house with people in it (main.js houseHeard): a film's long chord through the wall, or a hall's
+      // balls on the boards with voices over them
+      if (n === 'house') {
+        const g = s0.gain ?? 1;
+        if (s0.film) [110, 165, 220].forEach((f, k) => tone({ t: now() + k * 0.35, f: f * rnd(0.97, 1.03), gain: 0.04 * g, a: 0.5, d: 1.6 }));
+        else for (let k = 0; k < 4; k++) { const t = now() + k * 0.5 + rnd(0, 0.25); tone({ t, f: 95, f2: 55, gain: 0.07 * g, d: 0.12 }); hiss({ t: t + 0.2, f: 1200, q: 1.5, gain: 0.015 * g, a: 0.05, d: 0.25 }); }
+      }
       if (n === 'reward') { tone({ f: 660, type: 'triangle', gain: 0.05, d: 0.15 }); tone({ t: now() + 0.1, f: 990, type: 'triangle', gain: 0.05, d: 0.3 }); }
     },
   };

@@ -73,7 +73,7 @@ import { makeTouch, touchDevice } from './touch.js';
 import { priceList, planFit } from '../world/kits/shopfit.js';
 import { hash32 } from '../world/seed.js';
 import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
-import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf } from '../social/day.js';
+import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf, whereAt } from '../social/day.js';
 import { roundsOn, walkerAt } from './agents/rounds.js';
 import { ridesUnderway, fleetOf } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
@@ -104,7 +104,7 @@ import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse, makeUser, realState } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse } from './useworld.js';
-import { showAt } from './agents/fun.js';
+import { showAt, goersAt } from './agents/fun.js';
 import { jobsBoard } from './agents/work.js';
 import { makeErrands } from './errands.js';
 import { dent, lampOut, crack, makeSmoke } from './damage.js';
@@ -2610,6 +2610,22 @@ function chatHeard(B, dt) {
   audio.fx('murmur', { gain: 1 - near / CHAT.hear, f: best.ref.n.fem ? 220 : 150 });
   chatT = CHAT.rest * (1.5 - (q?.traits.soc ?? 0.5));
 }
+// a house with its goers in it is heard from its door and inside (Entertainment): the film at a cinema, balls and voices
+// at a sports hall, louder the nearer and the fuller; an empty house is silent
+const HOUSE = { hear: 30, every: 3, full: 400 };
+let houseT = 0;
+function houseHeard(dt) {
+  if ((houseT -= dt) > 0 || !TOWN._plan) return;
+  houseT = HOUSE.every;
+  const x = H.pos.x, z = H.pos.z - (SPIRAL?.dz || 0);
+  for (const { f } of townRest(TOWN).venues) {
+    if (!/cinema|indoor hall/.test(f.name)) continue;
+    const d = Math.hypot(f.x - x, f.z - z); if (d > HOUSE.hear) continue;
+    const g = goersAt(TOWN, f, day, hour, whereAt), n = g.sample.length + g.more;
+    if (n) audio.fx('house', { film: f.name === 'cinema', gain: (1 - d / HOUSE.hear) * Math.min(1, 0.4 + n / HOUSE.full) });
+    return;
+  }
+}
 function holdApart(dt) {
   if (inside) return;
   const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight);   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
@@ -3014,6 +3030,7 @@ function frame() {
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
+  if (SPIRAL) houseHeard(dt);
   if (SPIRAL && PART_ON) holdApart(dt);   // collision: every mover near him held apart, and out of walls (world/bodyspace.js)
   mk('part');
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
