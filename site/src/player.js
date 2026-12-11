@@ -545,9 +545,7 @@ export function makePlayer({ man, scene, camera, canvas, solids, walls, nav, onT
     return min;
   }
   function plant() {
-    man.root.updateMatrixWorld(true);
-    let min = Infinity;
-    soles.forEach((m, k) => { for (const i of low[k]) { m.getVertexPosition(i, sv); min = Math.min(min, sv.applyMatrix4(m.matrixWorld).y); } });
+    const min = Math.min(soleMin(0), soleMin(1));                   // the whole tread, so a toe tipped down in mid-stride counts too
     if (min < 0) { man.root.position.y -= min; man.root.updateMatrixWorld(true); }
   }
 

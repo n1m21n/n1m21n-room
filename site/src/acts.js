@@ -349,7 +349,7 @@ export const ACTS = {
       // lounging in the bean bag (seat dent 0.35): leant back, knees up, left hand on the knee, remote raised at the set
       y: -0.5, face: now(t, 0.13, 0.985) ? 'alarm' : now(t, 0.23, 0.8) ? 'delighted' : 'curious',
       fk: { thighL: [1.25, 0, 0.12], thighR: [1.25, 0, -0.12], spine: [-0.22, 0, 0], chest: [-0.06, 0, 0], neck: [0.14, 0, 0], head: [0.12, S(t * 0.3) * 0.05, 0] },
-      ik: { ...sitLegs(0.5, 0.13, 0.16), handL: onKnee('L', 0.01), handR: lerp3([-0.2, 0.5, 0.12], [-0.08, 0.72 - press * 0.02, 0.42], up) },
+      ik: { ...sitLegs(0.58, 0.13, 0.16), handL: onKnee('L', 0.01), handR: lerp3([-0.2, 0.5, 0.12], [-0.08, 0.72 - press * 0.02, 0.42], up) },
       hand: { handL: KNEE_HAND, handR: mixH([[0, -1, 0], [1, 0, 0]], [[0, 0.1, 1], [1, 0, 0]], up) },
       pole: { handL: [0.5, -0.2, -0.4], handR: [-0.35, -0.7, -0.1] },
     };
