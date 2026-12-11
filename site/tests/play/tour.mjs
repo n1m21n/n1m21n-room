@@ -71,8 +71,13 @@ run(async () => {
             list.forEach((e, i) => { const d = e.map((v, k) => v - from[k]), n = Math.ceil(Math.hypot(...d) / 0.5); let s = 1;
               for (; s <= n; s++) { const p = from.map((v, k) => v + d[k] * s / n); if (!W.bodyFreeAt(p[0], p[2], p[1] - 0.6, 0.25, 0.9)) break; }
               const got = (s - 1) / n; if (got > share + 0.001) { share = got; top = i; } });
-            return share > 0.97 ? top : -1; }, near, eyes);
-          const [high] = await toWorld([[dx + 3, 17, dz + 22 * fs_]]);          // hemmed in on every side: over the heads of the neighbours
+            if (share <= 0.97) return -1;
+            // a roof has no body to bump into: the eye must also see down to the street without a surface in the way
+            const T = W.THREE, a = new T.Vector3(...from);
+            const sees = e => { const o = new T.Vector3(...e), d = a.clone().sub(o), far = d.length(), ray = new T.Raycaster(o, d.normalize(), 0.05, far * 0.6); ray.camera = W.camera;
+              return !ray.intersectObjects(W.scene.children, true).some(h => h.object.isMesh && h.object.visible); };
+            return [top, ...list.keys()].find(i => sees(list[i])) ?? -1; }, near, eyes);
+          const [high] = await toWorld([[dx + 3, 28, dz + 24 * fs_]]);          // hemmed in on every side: over the heads of the neighbours
           await shot(slug(f.name) + '-a-street', { eye: best < 0 ? high : eyes[best], aim }); }
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
         await place(dx, dz - 3.2 * fs_); await page.evaluate(() => window.world.step(60, 1 / 30, false));
