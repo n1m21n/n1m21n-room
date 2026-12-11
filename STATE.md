@@ -67,8 +67,7 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
   stacks and classrooms hold fewer benches than asked), p7 3.
 
 **Cleanup**
-- Blink face not checked by eye. `tests/pack-p7.mjs` wants a vehicle in every garage; 6 of 30 seeds have none
-  because none fits (the planner allows it).
+- Blink face not checked by eye.
 
 ## Older notes
 
