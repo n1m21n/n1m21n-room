@@ -28,7 +28,7 @@ P.updateMatrixWorld = function (force) {
   // a person far off (userData.lod 1 or 2, townlife.js) is redone every 2nd or 3rd walk: at that distance the step is
   // too small to see, and their bones are most of what this walk does. Each takes a different walk, so none bunch up
   const far = walking && this.userData.crowd ? this.userData.lod : 0;
-  if (far && !force && !this.matrixWorldNeedsUpdate && this._walked && (walk + this.id) % (far + 1) && !CULL.off) return;
+  if (far && !force && !this.matrixWorldNeedsUpdate && this._walked && (walk + this.id) % (far + 1) && !CULL.off && !CULL.everyFar) return;
   if (far) this._walked = true;
   world.call(this, force);
 };

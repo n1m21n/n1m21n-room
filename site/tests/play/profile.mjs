@@ -79,6 +79,14 @@ try {
     ab[off ? 'off' : 'on'].push(r);
     if (k < 2) await page.screenshot({ path: path.join(OUTD, `cull-${off ? 'off' : 'on'}.jpg`), type: 'jpeg', quality: 70 });   // to see nothing in view went
   }
+  // far people redone every 2nd or 3rd walk (stillcache.js), off and on by turns: the scene walk alone, timed
+  report.farPeople = await page.evaluate(async () => {
+    const { CULL } = await import('/src/world/cull.js'), { updateShown } = await import('/src/world/stillcache.js');
+    const scene = [...window.world.chunks.values()].find(c => c.g?.parent).g.parent, ms = { every: [], thinned: [] };
+    for (let k = 0; k < 20; k++) { CULL.everyFar = k % 2 === 0; const t = performance.now(); for (let i = 0; i < 60; i++) updateShown(scene); ms[CULL.everyFar ? 'every' : 'thinned'].push((performance.now() - t) / 60); }
+    CULL.everyFar = false; const mid = v => +v.sort((x, y) => x - y)[v.length >> 1].toFixed(3); return { every: mid(ms.every), thinned: mid(ms.thinned) };
+  });
+  console.log(`scene walk, standing: ${report.farPeople.every} ms with every person redone, ${report.farPeople.thinned} ms with far ones thinned`);
   report.cull = {};
   console.log('\n== culling off and on by turns, standing');
   for (const [k, v] of Object.entries(ab)) { const m = i => +v.map(f => f[i]).sort((x, y) => x - y)[v.length >> 1].toFixed(1); report.cull[k] = { frame: m(0), render: m(1), calls: m(2) }; console.log(`cull ${k.padEnd(4)} frame ${m(0)} ms  render ${m(1)} ms  calls ${m(2)}`); }
