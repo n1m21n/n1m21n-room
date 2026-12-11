@@ -13,6 +13,7 @@
 //   PUBLIC[type]                     { floors, entry, landing, rooms: [kind...], fill: [kind...], hours, uses }
 //   planPublicFloor(seed, opts)      opts: type, floor, W, D, H, entrance (E | W: the core side), outside, layoutSeed
 //                                    -> a unit (buildUnit takes it): { kind, W, D, H, bbox, home, rooms, program }
+import { FURN } from './furniture.js';
 import { rng, childSeed } from '../seed.js';
 import { planRoom, ROOMS } from './rooms.js';
 import { scheme as makeScheme } from '../palette.js';
@@ -251,6 +252,7 @@ function layout(r, P, opts) {
   return { ...C, bbox: bb };
 }
 
+const served = plan => plan.items.some(it => FURN[it.id]?.use?.(it).some(u => u.queue));   // somewhere a caller is served
 // one floor: the shared layout, its kinds, every room planned (a kind its cell will not take falls to the filler)
 export function planPublicFloor(seed, opts = {}) {
   const it = planPublicFloorSteps(seed, opts); let s;
@@ -278,7 +280,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       for (const salt of ['', '#1', '#2']) {
         for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : c.entry ? ['waiting', 'counter_hall', ...P.fill, 'store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
           for (const blank of [false, true]) {               // its windows, then a blank wall
-            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, body: WALKER }); type = k; break; } catch (e) { /* next */ }
+            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
           }
           if (plan) break;
         }

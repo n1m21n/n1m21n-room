@@ -229,6 +229,12 @@ export function planRoom(type, seed, opts = {}) {
     if (kit.sill) for (const o of room.openings) if (o.kind === 'window') o.y0 = Math.max(o.y0, kit.sill);
     const p = new Plan(room);
     if (!kit.plan(p, r.child('plan'))) continue;
+    // a building's front room with nowhere to ask or pay takes a desk by the door (public.js), before the dressing
+    // The widest that fits on a wall, else a narrow one stood out on the floor
+    if (opts.desk && !p.items.some(it => FURN[it.id]?.use?.(it).some(u => u.queue))) {
+      const it = req('enquiry_desk', r.child('enquiry')), lo = FURN.enquiry_desk.size.w[0], er = r.child('ew');
+      if (![it.w, lo].some(w => p.placeOnWall(er, { ...it, w, bw: w }, er.shuffle(WALLS), { pref: (t, wl) => -p.doorDist(wl, t) * 0.1 }))) p.placeFree(er, { ...it, w: lo, bw: lo }, {});
+    }
     let c = makeScheme(r.child('scheme'));
     if (kit.look) {
       c = { ...c }; const lk = kit.look(r.child('look'), c, kit, opts, room);

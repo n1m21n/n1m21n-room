@@ -192,6 +192,12 @@ export const FURN_TRADE = {
       return g;
     },
   },
+  // the front desk of a works, a yard or a ground: the same desk, where a caller asks, books or pays
+  enquiry_desk: {
+    size: { w: [1.2, 1.8], d: 0.55, h: 1.02 }, place: 'wall', gap: 0.85, clear: 0.9,
+    use: counterUse('ask at the desk', 'the desk', 'e'),
+    make(r, s, c) { return FURN_TRADE.reception_desk.make(r, s, c); },
+  },
   cash_counter: {
     size: { w: [1.4, 2.0], d: 0.6, h: 0.95 }, place: 'wall', gap: 0.85, clear: 1.0,
     use: counterUse('pay', 'take the money', 'c'),

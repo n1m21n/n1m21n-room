@@ -88,6 +88,36 @@ FEES['municipal council'].push(JOB('survey', 'count a ward for the survey, a mor
 // Entertainment r2: the gate of the sports hall; its price and the cinema's are the venue's own (showOf, main.js)
 FEES['pool, gym and indoor hall'] = [G('ticket', 'an evening in the hall', 0, { gives: ['ticket'], why: 'tickets' })];
 
+// the works, yards, grounds and quiet places: what a caller books, buys, pays or earns at the desk by their front door
+const FEE = (id, label, price, o) => G(id, label, price, { why: 'fees', ...o }), BUY = (id, label, price, o) => G(id, label, price, { why: 'sales', ...o });
+const SHIFT = (id, label, wage) => G(id, label, -wage, { why: 'wages' });
+Object.assign(FEES, {
+  'community hall': [FEE('book', 'book the hall for an evening', 18, { why: 'rent', gives: ['token'] }), SHIFT('chairs', 'set out the chairs, an hour', 2)],
+  stadium: [G('ticket', "a ticket for the match", 3, { gives: ['ticket'], why: 'tickets' }), FEE('train', 'an hour on the track', 1, {})],
+  'playing field': [FEE('book', 'book the ground for a morning', 4, { why: 'rent', gives: ['token'] }), SHIFT('mark', 'mark the lines, an hour', 2)],
+  common: [BUY('snack', 'a snack from the kiosk', 1), SHIFT('litter', 'pick the litter, an hour', 2)],
+  'botanical garden': [BUY('sapling', 'a sapling from the nursery bed', 3), SHIFT('water', 'water the glasshouse, an hour', 2)],
+  'fire station': [FEE('cert', 'a fire safety certificate', 6, { gives: ['certificate'] }), FEE('give', "a gift for the crew's tea", 2, { why: 'gifts' })],
+  'bus depot': [FEE('pass', "a month's bus pass", 9, { why: 'fares', gives: ['ticket'] }), SHIFT('wash', 'wash a bus, an hour', 3)],
+  'tram depot': [FEE('pass', "a month's tram pass", 9, { why: 'fares', gives: ['ticket'] }), SHIFT('grease', 'grease the points, an hour', 3)],
+  'goods yard': [FEE('book', 'book a load', 7, { gives: ['token'] }), FEE('collect', 'collect a parcel', 1, { needs: ['token'], takes: ['token'] }), SHIFT('unload', 'unload a wagon, an hour', 4)],
+  'jetty and boatyard': [FEE('boat', 'hire a rowing boat for an hour', 3, { why: 'rent' }), SHIFT('caulk', 'caulk a hull, an hour', 3)],
+  'industrial estate': [BUY('offcuts', 'a bundle of offcuts', 2), SHIFT('shift', 'a few hours on the floor', 7)],
+  'wholesale market and cold storage': [BUY('crate', 'a crate of vegetables', 8, { gives: ['groceries'] }), FEE('store', 'a night in the cold room', 3, { why: 'rent' }), SHIFT('porter', 'carry crates, an hour', 3)],
+  slaughterhouse: [BUY('meat', 'meat at the gate', 5, { gives: ['groceries'] }), SHIFT('wash', 'wash down the pens, an hour', 3)],
+  'fish landing': [BUY('fish', "the morning's catch", 4, { gives: ['groceries'] }), SHIFT('ice', 'ice the boxes, an hour', 3)],
+  'laundry yard': [FEE('wash', 'leave a bundle of washing', 3, { why: 'sales', gives: ['token'] }), FEE('collect', 'collect your washing', 0, { needs: ['token'], takes: ['token'] }), SHIFT('wring', 'wring and hang, an hour', 2)],
+  'dump and recycling yard': [SHIFT('scrap', 'sell a sack of scrap', 2), SHIFT('sort', 'sort the bottles, an hour', 2)],
+  'water works': [FEE('test', 'have your well water tested', 3, {}), FEE('bill', 'pay the water bill', 4, { why: 'bills' })],
+  'sewage pumping station': [FEE('clear', 'ask for a blocked drain cleared', 2, {}), SHIFT('rake', 'rake the screens, an hour', 4)],
+  'sewage treatment plant': [BUY('compost', 'a sack of compost', 2), SHIFT('rake', 'rake the drying beds, an hour', 4)],
+  substation: [FEE('meter', 'have your meter tested', 4, {}), FEE('bill', 'pay the electricity bill', 9, { why: 'bills' })],
+  'petrol pump': [BUY('fuel', 'five litres of petrol', 6), BUY('air', 'air for the tyres', 0), SHIFT('pump', 'work the pump, an hour', 3)],
+  'cremation ground': [FEE('register', 'register a death', 0, { gives: ['certificate'] }), FEE('wood', 'wood for a pyre', 12, { why: 'sales' })],
+  cemetery: [FEE('plot', 'register a burial', 10, { gives: ['certificate'] }), BUY('flowers', 'flowers for a grave', 1)],
+  'hill shrine': [BUY('lamp', 'a lamp to light', 1), FEE('give', 'a gift to the shrine', 2, { why: 'gifts' })],
+});
+
 // the town hall's ticket window: tonight's show, and a pass for the term's recitals
 FEES['town hall tickets'] = [G('ticket', "a ticket for tonight's show", 4, { gives: ['ticket'], why: 'tickets' }), G('pass', "a season pass", 20, { gives: ['ticket'], why: 'tickets' })];
 
