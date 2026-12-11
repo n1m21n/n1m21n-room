@@ -67,6 +67,12 @@ export function worksRooms({ req, dress, fixtures }) {
         if (!hangOn(p, r.child('gb'), req, 'gauge_board', r.shuffle(WALLS))) return false;
         if (r.chance(0.5)) p.placeOnWall(r.child('od'), req('oil_drums', r.child('od')), r.shuffle(WALLS));
         hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS));
+        // what a pump man gathers round him over the years: spares on a rack, a drum, a bucket under the leaking gland,
+        // a second run of pipe where a wall takes it, the shift's notices and its clock
+        const extra = r.child('extra');
+        for (const [k, id] of extra.shuffle(['steel_rack', 'bucket', 'cartons', 'steel_chair', 'oil_drums']).slice(0, extra.int(2, 4)).entries()) p.placeOnWall(extra.child('f' + k), req(id, extra.child('i' + k)), extra.shuffle(WALLS));
+        if (extra.chance(0.7)) hangOn(p, extra.child('pr2'), req, 'pipe_run', extra.shuffle(sides(B)));
+        for (const [k, id] of extra.shuffle(['notice_board', 'wall_clock', 'calendar']).slice(0, extra.int(1, 3)).entries()) hangOn(p, extra.child('h' + k), req, id, extra.shuffle(WALLS));
         return true;
       },
     },
