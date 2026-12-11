@@ -179,8 +179,9 @@ export function buildFace(type, b, town = 'town') {
   const lines = F.scripts.filter(s => F.name[s]).map(s => [s, F.name[s]]);
   const bh = MAIN_H + LINE_H * (lines.length - 1), bw = Math.min(W - 0.4, Math.max(3.2, 1.2 + 0.32 * Math.max(...lines.map(([, t]) => t.length))));
   const nb = nocol(board(lines, { look: F.look, w: bw, h: bh, px: 256 }));
-  const by = F.porch === 'arch' ? 3.15 + bh / 2 : Math.min(top - 0.7 - bh / 2, py + 0.45 + bh / 2);
-  const bz = F.porch === 'arch' ? front + 2.2 + 0.19 : (F.porch === 'portico' || F.porch === 'drive') ? front + pd + 0.08 : front + 0.05;
+  // never lower than just over the porch: on a one-storey front it stands up past the parapet instead of hiding under the canopy
+  const by = F.porch === 'arch' ? 3.15 + bh / 2 : Math.max(py + 0.2 + bh / 2, Math.min(top - 0.7 - bh / 2, py + 0.45 + bh / 2));
+  const bz = F.porch === 'arch' ? front + 2.2 + 0.19 : (F.porch === 'portico' || F.porch === 'drive') ? front + pd + 0.08 : front + 0.09;
   nb.position.set(dx, by, bz); nb.name = 'nameboard'; nb.userData.mainH = MAIN_H; nb.userData.lines = lines; g.add(nb);
   // the mark
   const side = dx + (dx > cx ? -2.4 : 2.4);
