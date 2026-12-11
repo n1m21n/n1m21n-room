@@ -87,3 +87,18 @@ UI/UX 1→2. Average 2.00: not a pass. Next: References, trades chosen against t
 ## Correction 2026-12-10 (owner)
 No national classifications or names: the NCO codes are gone, and posts with local names are renamed plainly (office
 helper, orderly, dispenser, station officer, lift attendant). References falls to 1.
+
+## References
+| for | quoted | ours |
+|---|---|---|
+| use | school bells mark "the beginnings and ends of the school day" ([Wikipedia](https://en.wikipedia.org/wiki/School_bell)) | the school bell rings 7:30 and 13:00; the works bell at its shift (played) |
+| look | a uniform helps "a customer quickly identify a staff member" ([uniform guide](https://uschamber.com/co/start/strategy/employee-uniforms-guide)) | one top per post, seen on the police counter staff |
+| layout | "a clearly visible reception desk provides reassurance and effective oversight of the entrance" ([UK Government Property Agency](https://gpa.gov.uk/?p=6785)) | the staffed counter faces the door in the public hall |
+| AA+ game | people "mill about and do their jobs" ([Cyberpunk 2077 preview](https://www.tweaktown.com/news/73048/)) | named people at their posts at their hours |
+| size | none from outside: how many posts a building has comes from the building's own staff list | postsOf |
+
+Quoted from search results on 2026-12-11. No pay, hours or head count comes from outside.
+
+## Pillars r3 (2026-12-11)
+References 1→2 (the table above). Average 2.06: every pillar 2 or more, not yet the 2.5 average. Lifts to 3: the
+commute seen on the street (Life, Look), trades chosen against the town's own posts and pay (Society, Systems).
