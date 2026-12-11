@@ -175,6 +175,8 @@ const EDGE = 0.17, GAP = 0.25;                                           // wall
 const PIECE = 6;                                         // WALK, KERB: world/frontage.js (props a place puts out stand on it)
 // D3: the electric pole (an 8 m PSC pole) and its wires: [across offset, height, sag, colour]; the low black ones are phone and cable TV
 const POLE_H = 8, WIRE_U = [-0.6, -0.2, 0.2, 0.6], WIRES = [[-0.6, 7.76, 0.3, '#3A3A3C'], [-0.2, 7.76, 0.3, '#3A3A3C'], [0.2, 7.76, 0.3, '#3A3A3C'], [0.6, 7.76, 0.3, '#3A3A3C'], [-0.1, 5.6, 0.7, '#141416'], [0.12, 5.3, 0.9, '#141416']];
+const YARD_X = 2.0, YARD_Z = 0.5;   // the ground a walk-in public building keeps clear: each side of it, front and back
+const LOT_GRAZE = 0.8;              // a house lot may touch its wall line by this much (the house sits in from its lot's edge)
 const inset = L => L.road === 'alley' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
 
 // stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
@@ -285,7 +287,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   water.forEach((Wt, k) => index(Wt.pts, Wt.w / 2 + 2, e => e.water.add(k)));
   for (const L of P.lots) { const o = { ...L, z: L.z + dz }; const r = Math.hypot(L.w, L.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
-  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, whole }; const r = Math.hypot(q.w, q.d) / 2;
+  const WHOLES = [];
+  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, whole }; const r = Math.hypot(q.w, q.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
   // plan 21 C2: street-name posts at every junction, direction boards on the main roads, a post and shelter at every stop
   const SIGNS = new Map();
@@ -365,9 +368,19 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   function kitAFoot(f) {
     if (!KIT_A || !PUBLIC[f.name]) return null;
     if (FEET.has(f)) return FEET.get(f);
-    const { W, D } = publicSize(f.name, f.w, f.d), hd = D / 2 + 0.5, hw = W / 2 + 2.0, ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;
+    const { W, D } = publicSize(f.name, f.w, f.d), hd = D / 2 + YARD_Z, hw = W / 2 + YARD_X, ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a;
     const push = Math.max(0, f.d / 2 - (hd + 0.4) - 3), F = { x: f.x + Math.sin(ry) * push, z: f.z + Math.cos(ry) * push, ry, hw, hd };
     FEET.set(f, F); return F;
+  }
+  // is a house lot under a walk-in public building? (two rectangles overlap: no axis of either separates them) The
+  // public building has the ground; the house is not built through it
+  function underPublic(L) {
+    const A = { x: L.x, z: L.z, a: L.a, hw: L.w / 2, hd: L.d / 2 };
+    return WHOLES.some(f => { const F = kitAFoot(f); if (!F) return false;
+      const B = { x: F.x, z: F.z, a: -F.ry, hw: F.hw - YARD_X, hd: F.hd - YARD_Z };
+      const axes = [A, B].flatMap(R => [[Math.cos(R.a), Math.sin(R.a)], [-Math.sin(R.a), Math.cos(R.a)]]);
+      const reach = (R, [x, z]) => R.hw * Math.abs(Math.cos(R.a) * x + Math.sin(R.a) * z) + R.hd * Math.abs(Math.cos(R.a) * z - Math.sin(R.a) * x);
+      return axes.every(n => Math.abs((A.x - B.x) * n[0] + (A.z - B.z) * n[1]) < reach(A, n) + reach(B, n) - LOT_GRAZE); });
   }
   // does pad part q (world centre wx, wz; its piece's frame) cross the footprint? samples along its long side
   function pierces(F, piece, q, wx, wz) {
@@ -582,6 +595,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     if (!e) return g;
     for (const L of e.lots) {
       if (!own(L, p.i, p.j)) continue;
+      if (!('under' in L)) L.under = underPublic(L);
+      if (L.under) continue;
       const lx = L.x - ox, lz = L.z - oz, ry = -L.a;
       if (L.open) continue;                                                             // a ground the agents keep: grass and trees (below)
       if (L.use === 'site' || !L.floors) {                                              // an open plot: a low wall round it

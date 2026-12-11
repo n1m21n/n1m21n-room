@@ -87,14 +87,18 @@ run(async () => {
           if (m.type === 'hall' && (m.x1 - m.x0) * (m.z1 - m.z0) > 200) continue;
           const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2, ix = Math.min(0.5, (m.x1 - m.x0) / 4), iz = Math.min(0.5, (m.z1 - m.z0) / 4);
           await place(cx, cz, m.y); await page.evaluate(() => window.world.step(20, 1 / 30, false));
-          // from whichever of the four corners sees furthest across the room (a stack, a truck or an open door can fill
-          // one): by what is drawn, so a door leaf with no solid counts too; three rays, to the aim and either side of it
+          // from whichever of the four corners, then the middles of the four walls, sees furthest across the room (a
+          // stack, a bus or an open door can fill one): by what is drawn, so a door leaf with no solid counts too; three
+          // rays, to the aim and either side of it. A ray that first meets an outline from within means the camera
+          // stands inside that thing: it sees nothing
           const y = m.y || 0, xs = [[m.x0 + ix, m.x1 - ix], [m.x1 - ix, m.x0 + ix]], zs = [[m.z1 - iz, m.z0 + iz], [m.z0 + iz, m.z1 - iz]];
-          const W4 = await toWorld(zs.flatMap(([ez, az]) => xs.flatMap(([ex, ax]) => [[ex, y + 1.65, ez], [ax, y + 0.9, az]])));
+          const spots = [...zs.flatMap(([ez, az]) => xs.flatMap(([ex, ax]) => [[ex, ez, ax, az]])), ...zs.map(([ez, az]) => [cx, ez, cx, az]), ...xs.map(([ex, ax]) => [ex, cz, ax, cz])];
+          const W4 = await toWorld(spots.flatMap(([ex, ez, ax, az]) => [[ex, y + 1.65, ez], [ax, y + 0.9, az]]));
           const pick = await page.evaluate(L => { const W = window.world, T = W.THREE, meshes = []; let top = 0, far = -1;
             W.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) meshes.push(o); });
             for (let i = 0; i < L.length; i += 2) { const e = new T.Vector3(...L[i]), d = new T.Vector3(...L[i + 1]).sub(e), len = d.length(); let sum = 0;
-              for (const turn of [-0.3, 0, 0.3]) { const dir = d.clone().normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn), h = new T.Raycaster(e, dir, 0.01, len).intersectObjects(meshes, false)[0]; sum += h ? h.distance : len; }
+              for (const turn of [-0.3, 0, 0.3]) { const dir = d.clone().normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn), ray = new T.Raycaster(e, dir, 0.01, len); ray.layers.enableAll();   // outlines are on their own layer
+                const h = ray.intersectObjects(meshes, false)[0]; sum += !h ? len : h.object.material.side === T.BackSide ? 0 : h.distance; }
               if (sum / 3 > far + 0.2) { far = sum / 3; top = i; } }
             return top; }, W4);
           const eye = W4[pick], aim = W4[pick + 1];
