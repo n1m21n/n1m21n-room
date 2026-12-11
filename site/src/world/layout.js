@@ -108,23 +108,29 @@ export class Plan {
     if (s < 0 || this.g[s] === SOLID) return seen;
     // a body, not a point, has to get through: a cell is walked only with no solid within BODY of it (a 0.1 m slot between
     // a sofa and a table let the flood through and shut half a living room off from whoever walked in)
-    const rr = Math.round((this.room.body || BODY) / CELL), roomy = new Uint8Array(this.g.length);
+    // (counted from a running total of the solids, and walked on a flat queue: the planner asks this after every piece it
+    // tries, and a town being built under a moving car spent a tenth of each frame here)
+    const { g, nx, nz } = this, rr = Math.round((this.room.body || BODY) / CELL), W1 = nx + 1;
+    const sum = new Int32Array(W1 * (nz + 1));                    // sum[(j,i)] = solids in rows < j, columns < i
+    for (let j = 0, k = 0; j < nz; j++) for (let i = 0, row = 0; i < nx; i++, k++) { if (g[k] === SOLID) row++; sum[(j + 1) * W1 + i + 1] = sum[j * W1 + i + 1] + row; }
     // on a public floor a wall counts too: near one the body stands pushed off it, so a slot between a wall and a bench
     // has to be as wide as a gap between two benches
-    const off = (v, n) => this.room.body ? Math.max(rr, Math.min(n - 1 - rr, v)) : v;
-    for (let j = 0; j < this.nz; j++) for (let i = 0; i < this.nx; i++) {
-      const ci = off(i, this.nx), cj = off(j, this.nz);
-      let ok = 1; for (let b = Math.max(0, cj - rr); ok && b <= Math.min(this.nz - 1, cj + rr); b++) for (let a = Math.max(0, ci - rr); a <= Math.min(this.nx - 1, ci + rr); a++) if (this.g[b * this.nx + a] === SOLID) { ok = 0; break; }
-      roomy[j * this.nx + i] = ok;
-    }
-    const q = [s]; seen[s] = 1;
-    while (q.length) {
-      const k = q.pop(), i = k % this.nx, j = (k / this.nx) | 0;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const a = i + di, b = j + dj; if (a < 0 || b < 0 || a >= this.nx || b >= this.nz) continue;
-        const n = b * this.nx + a; if (seen[n] || this.g[n] === SOLID) continue;
-        seen[n] = 1; if (roomy[n]) q.push(n);                    // a tight cell is reached (an approach at a counter's edge) but not walked on
-      }
+    const pushed = !!this.room.body;
+    const roomy = k => {
+      let i = k % nx, j = (k / nx) | 0;
+      if (pushed) { i = Math.max(rr, Math.min(nx - 1 - rr, i)); j = Math.max(rr, Math.min(nz - 1 - rr, j)); }
+      const a0 = Math.max(0, i - rr), a1 = Math.min(nx - 1, i + rr) + 1, b0 = Math.max(0, j - rr), b1 = Math.min(nz - 1, j + rr) + 1;
+      return a1 <= a0 || b1 <= b0 || sum[b1 * W1 + a1] - sum[b0 * W1 + a1] - sum[b1 * W1 + a0] + sum[b0 * W1 + a0] === 0;
+    };
+    const q = new Int32Array(g.length); let n = 0; q[n++] = s; seen[s] = 1;
+    // a tight cell is reached (an approach at a counter's edge) but not walked on
+    const step = k => { if (seen[k] || g[k] === SOLID) return; seen[k] = 1; if (roomy(k)) q[n++] = k; };
+    while (n) {
+      const k = q[--n], i = k % nx;
+      if (i + 1 < nx) step(k + 1);
+      if (i > 0) step(k - 1);
+      if (k + nx < g.length) step(k + nx);
+      if (k >= nx) step(k - nx);
     }
     return seen;
   }
