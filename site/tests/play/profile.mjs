@@ -105,6 +105,20 @@ try {
   console.log('\n== what is in the scene');
   for (const [k, v] of Object.entries(report.census).sort((a, b) => b[1].shown - a[1].shown).slice(0, 25)) console.log(`census ${k.padEnd(28)} tops ${v.tops}  objects ${v.objects}  shown ${v.shown}  meshes ${v.meshes}  empty ${v.bare}`);
 
+  // the shown things that cost the most draw calls, each said by whatever it can say about itself
+  report.heavy = await page.evaluate(() => {
+    const scene = [...window.world.chunks.values()].find(c => c.g?.parent).g.parent, list = [];
+    const say = o => `${o.name || o.type}${o.userData && Object.keys(o.userData).length ? ' {' + Object.keys(o.userData).slice(0, 4).join(',') + '}' : ''}`;
+    const drawn = o => { let n = 0; o.traverseVisible(m => { if (m.isMesh || m.isSprite || m.isPoints || m.isLine) n++; }); return n; };
+    for (const top of scene.children) { if (!top.visible) continue; const kids = top.name === 'townlife' ? top.children : [top];
+      for (const o of kids) { if (!o.visible) continue; const n = drawn(o); if (n >= 12) list.push({ n, what: say(o), parts: o.children.slice().sort((a, b) => drawn(b) - drawn(a)).slice(0, 4).map(c => `${say(c)} x${drawn(c)}`) }); } }
+    const total = list.reduce((s, q) => s + q.n, 0), by = {};
+    for (const q of list) { const k = by[q.what] ||= { what: q.what, count: 0, meshes: 0, parts: q.parts }; k.count++; k.meshes += q.n; }
+    return { total, top: Object.values(by).sort((a, b) => b.meshes - a.meshes).slice(0, 15) };
+  });
+  console.log(`\n== heaviest to draw (${report.heavy.total} meshes in groups of 12 or more)`);
+  for (const q of report.heavy.top) console.log(`heavy ${q.meshes} meshes in ${q.count} of ${q.what} :: ${q.parts.join(' | ')}`);
+
   // one thing off at a time, same view. quality 0 all on; 1 one pixel per css pixel; 2 no sun shadow; 3 no far ink
   report.off = [];
   const measure = async (what, set) => {
