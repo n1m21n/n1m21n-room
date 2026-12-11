@@ -144,7 +144,7 @@ export function spawnPeople(st, base, opts = {}) {
   };
   if (!opts.lazy) grow(Infinity);
   const walkersOf = () => P.filter(n => n.kind === 'walk');
-  const remove = n => { g.remove(n.p.g); P.splice(P.indexOf(n), 1); };
+  const remove = n => { g.remove(n.p.g); n.p.g.userData.free?.(); P.splice(P.indexOf(n), 1); };
   // a townsperson setting out: they come in at one end of the street
   function add(look) {
     const r = rng(childSeed(look.seed, 'arrive')), doors = look.act === 'sitting out' ? doorsOf(st) : [];

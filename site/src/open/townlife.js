@@ -180,7 +180,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     for (const c of T.cars) drop(c);
     for (let i = turning.length - 1; i >= 0; i--) if (turning[i].from === T || turning[i].T2 === T) { drop(turning[i].c); turning.splice(i, 1); }
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].T === T) queue.splice(i, 1);
-    if (T.people) group.remove(T.people.group);                             // people share the crowd base's geometry: never dispose it
+    if (T.people) { group.remove(T.people.group); T.people.group.traverse(o => o.userData.free?.()); }   // their own faces and clothes leave the graphics card (crowd.js)
   }
   // the window follows him: shift it, and anything it left behind comes in at the far end
   function follow(T, hx, hz) {
