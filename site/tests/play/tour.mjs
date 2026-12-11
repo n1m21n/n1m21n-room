@@ -7,7 +7,8 @@ import { arg, run } from '../lib/harness.mjs';
 const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 // the town hall is hand-built (kits/townhall.js), not a planned floor: its rooms as that kit declares them (x0 z0 x1 z1, floor height)
-const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -8.3, -17, 9.2, -12.8, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
+// look: the shot from inside the door, as [eye, aim]; the game's own camera behind him ends up in the hall's front wall
+const HAND = { 'town hall': { site: 'townhall', front: -1, look: [[-7.6, 2.5, -14.2], [6, 1.9, -15.4]], rooms: [['foyer', -8.3, -17, 9.2, -12.8, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
 
 run(async () => {
   const { page, out, R, done } = await boot(arg('hour') ? 'tour-h' + arg('hour') : 'tour', { hour: +(arg('hour') || 11) });   // --hour=21: the night sheet, beside the day one
@@ -88,7 +89,8 @@ run(async () => {
         await place(dx, dz - 3.2 * fs_); await page.evaluate(() => window.world.step(60, 1 / 30, false));
         row.inside = await page.evaluate(id => window.world.interiors.live().some(s => s.id === id), site.id);
         row.people = await page.evaluate(() => { const L = window.world.occupancy?.live; return L ? L.agents.filter(a => a.state !== 'out' && !a.ghost).length : 0; });
-        await shot(slug(f.name) + '-b-inside');
+        const look = hand?.look && await toWorld(hand.look);
+        await shot(slug(f.name) + '-b-inside', look ? { eye: look[0], aim: look[1] } : undefined);
         // every ground-floor room: stand in it, look across it from its door side corner at eye height
         const rooms = hand ? hand.rooms.map(([type, x0, z0, x1, z1, y]) => ({ type, x0, z0, x1, z1, y })) : await page.evaluate(id => { const s = [...window.world.interiors.sites].find(s => s.id === id), b = s.plan; if (!b) return [];
           return b.cols.filter(c => c.type === 'unit' && c.unit0).flatMap(c => c.unit0.rooms.map(m => ({ type: m.type, x0: m.rect.x0 + (c.ox || 0), x1: m.rect.x1 + (c.ox || 0), z0: m.rect.z0, z1: m.rect.z1 }))); }, site.id);
