@@ -2107,6 +2107,13 @@ function liveRain() {
 // corners near the ceiling; from the street the open door is the loudest source and the walls muffle the rest.
 const MUSIC_SHOPS = new Set(['cafe', 'records', 'clothes']);
 const fwd = new THREE.Vector3(); let spkAt = 0, spkList = [], radAt = 0, windowRadios = [];
+// 35 A (entertainment -> sound): a cinema that is open is heard through its walls from the street, dull and low
+const FILM_WALL = { reach: 40, up: 3, occ: 0.92, level: 0.55 };
+function filmsHeard(cx, cz) {
+  const dz = TOWN._dz || 0;
+  return townRest(TOWN).venues.filter(v => v.f.name === 'cinema' && Math.hypot(v.f.x - cx, v.f.z + dz - cz) < FILM_WALL.reach && lotStateNow(v.f).open)
+    .map(v => ({ x: v.f.x, y: groundAt(WORLD, v.f.x, v.f.z + dz) + FILM_WALL.up, z: v.f.z + dz, occ: FILM_WALL.occ, level: FILM_WALL.level }));
+}
 function soundSpace() {
   camera.getWorldDirection(fwd);
   const cx = camera.position.x, cz = camera.position.z, t = performance.now();
@@ -2130,7 +2137,7 @@ function soundSpace() {
     }
   }
   // 35 media r1 (Sound): home radios heard through their windows in the evening (paper.js radiosHeard), muffled, low
-  if (t - radAt > 2000) { radAt = t; windowRadios = inside ? [] : radiosHeard(TOWN, day % 365, hour, { x: cx, z: cz - (TOWN._dz || 0) }).map(r => ({ x: r.x, y: groundAt(WORLD, r.x, r.z + (TOWN._dz || 0)) + 2.2, z: r.z + (TOWN._dz || 0), occ: 0.7, level: 0.35 })); }
+  if (t - radAt > 2000) { radAt = t; windowRadios = inside ? [] : [...filmsHeard(cx, cz), ...radiosHeard(TOWN, day % 365, hour, { x: cx, z: cz - (TOWN._dz || 0) }).map(r => ({ x: r.x, y: groundAt(WORLD, r.x, r.z + (TOWN._dz || 0)) + 2.2, z: r.z + (TOWN._dz || 0), occ: 0.7, level: 0.35 }))]; }
 // cars: the nearest four within 70 m (the one he drives is his own engine, not a passing one)
   const cars = [];
   for (const c of chunks.values()) if (c.traffic) for (const k of c.traffic.cars) {

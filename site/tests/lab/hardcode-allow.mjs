@@ -231,6 +231,7 @@ export const ALLOW = {
   'open/marks.js#SPILL': S("a stall run into loses about half a day's takings of goods, spread over a metre and a half"),
   'open/main.js#REACH_DOWN': S('within arm and a step of a fallen bin or two-wheeler to stand it up'),
   'open/main.js#MARKS_NEAR': S('pieces and marks drawn within 150 m of him'),
+  'open/main.js#FILM_WALL': P('a hall wall passes only the low end of a film: heard across the street, faint and dull, from about roof height'),
   'open/main.js#STALL_R': S('a ride within 1.4 m of a stall centre has run into it'),
   'open/contact.js#WARY': S('drivers go carefully past a fresh crash for about a week, at three quarters of the speed they would wish'),
   'open/main.js#CHAT': P('how far a quiet talk outdoors carries to a bystander (a few metres), and the breath between turns of it, shorter the more outgoing the speaker'),
