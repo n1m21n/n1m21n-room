@@ -4,7 +4,7 @@
 // score is only written from these sheets. One Chrome at a time, under a minute or two each, always closed.
 import fs from 'node:fs';
 import path from 'node:path';
-import { start, reporter, arg, ROOT } from '../lib/harness.mjs';
+import { start, reporter, arg, ROOT, SLOW } from '../lib/harness.mjs';
 
 export const PLAY_OUT = path.resolve(ROOT, '../build-cache/review/play');
 export const SPAWN = [26, -924];                       // seed n1m21n, the spiral town's spawn (21-next-session.md)
@@ -17,9 +17,11 @@ export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', kee
   page.on('pageerror', e => errors.push('exception: ' + String(e.message || e).slice(0, 200)));
   page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errors.push('console: ' + m.text().slice(0, 200)); });
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: touch, isMobile: false });
+  const t0 = Date.now();
   try {
-    await page.goto(ctx.url + `/world.html?town=spiral&test=1&manual=1&tier=low&dpr=1&hour=${hour}${query}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.world?.ready, { timeout: 180000, polling: 250 });
+    await page.goto(ctx.url + `/world.html?town=spiral&test=1&manual=1&tier=low&dpr=1&hour=${hour}${query}`, { waitUntil: 'domcontentloaded', timeout: 30000 * SLOW });
+    await page.waitForFunction(() => window.world?.ready, { timeout: 180000 * SLOW, polling: 250 });
+    console.log(`booted in ${Math.round((Date.now() - t0) / 1000)} s on ${await page.evaluate(() => { const g = window.world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; })}`);
   } catch (e) { await ctx.close(); throw new Error('world never booted: ' + (errors.slice(0, 3).join(' | ') || e.message)); }
   await page.evaluate(keep => { document.querySelectorAll(keep ? '.intro, #intro, .boot, #boot' : '.intro, .card, #intro, .boot, #boot').forEach(e => e.remove()); window.world.calm = true; }, keepCards);
   const done = async () => { if (errors.length) R.fail('errors', [...new Set(errors)].slice(0, 4).join(' | ')); const n = R.finish(); await ctx.close(); return n; };

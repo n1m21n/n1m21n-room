@@ -26,6 +26,7 @@ jobs:
         working-directory: site
         env:
           CI: ""          # empty: harness.mjs then draws on the GPU, not in software
+          SLOW: "6"       # six times the boot and call time limits
         run: node tests/play/${{ matrix.gate }}.mjs
       - uses: actions/upload-artifact@v4
         if: always()

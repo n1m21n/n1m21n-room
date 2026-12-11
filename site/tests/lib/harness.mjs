@@ -10,6 +10,8 @@ export const OUT = path.resolve(ROOT, '../build-cache/review/tests');
 export const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
 export const arg = (k, d = '') => (process.argv.find(a => a.startsWith(`--${k}=`)) || `--${k}=${d}`).split('=').slice(1).join('=');
 export const want = k => arg(k).split(',').filter(Boolean);
+// how long a boot may take: a rented CI machine is several times slower than the owner's laptop
+export const SLOW = +(process.env.SLOW || 1);
 export const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 // profiles: real device sizes and input kinds (touch => isMobile, pointer: coarse)
@@ -38,7 +40,7 @@ export async function start() {
     server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');
   }
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000, args: [...GL_ARGS, '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000 * SLOW, args: [...GL_ARGS, '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   return { url, browser, close: async () => { await browser.close(); if (server) await server.close(); } };
 }
 

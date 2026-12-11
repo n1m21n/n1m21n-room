@@ -12,7 +12,7 @@
 //   node tests/play/frames.mjs [--profile=laptop|phone] [--secs=10]
 import fs from 'node:fs';
 import path from 'node:path';
-import { start, reporter, arg, ROOT, GL_NAME, sleep } from '../lib/harness.mjs';
+import { start, reporter, arg, ROOT, GL_NAME, SLOW, sleep } from '../lib/harness.mjs';
 
 const SECS = +arg('secs', '10');
 const PROFILES = [
@@ -31,8 +31,8 @@ try {
     await page.setViewport({ width: P.w, height: P.h, deviceScaleFactor: P.dpr, hasTouch: P.touch, isMobile: P.touch });
     const cdp = await page.createCDPSession();
     const t0 = Date.now();
-    await page.goto(ctx.url + `/world.html?town=spiral&hour=11&steps=1${P.query}${arg('test') ? '&test=1' : ''}${arg('q') ? '&' + arg('q') : ''}`, { waitUntil: 'domcontentloaded' });
-    await page.waitForFunction(() => window.world?.ready, { timeout: 240000, polling: 500 });
+    await page.goto(ctx.url + `/world.html?town=spiral&hour=11&steps=1${P.query}${arg('test') ? '&test=1' : ''}${arg('q') ? '&' + arg('q') : ''}`, { waitUntil: 'domcontentloaded', timeout: 30000 * SLOW });
+    await page.waitForFunction(() => window.world?.ready, { timeout: 240000 * SLOW, polling: 500 });
     const bootS = (Date.now() - t0) / 1000;
     await page.evaluate(() => { document.querySelectorAll('.intro, .card, #intro, .boot, #boot').forEach(e => e.remove()); window.world.calm = true; });
     await sleep(3000);                                                   // let the first rings stream in before we count
