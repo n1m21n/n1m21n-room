@@ -33,6 +33,19 @@ export function tmat(color, o = {}) {
   return m;
 }
 export const materialCount = () => MATS.size;
+// a group going away for good (a building's inside he has walked away from): its geometry, and the pictures on it with the
+// shared materials that hold them, or every visit leaves its signs, papers and paintings on the graphics card until the
+// card gives up and the screen goes white. A picture something else still shows is simply uploaded again
+export function release(g) {
+  g.traverse(o => {
+    o.geometry?.dispose();
+    for (const m of [].concat(o.material || [])) {
+      const t = m.uniforms?.uMap?.value; if (!t) continue;
+      t.dispose();
+      if (m.userData.key && MATS.get(m.userData.key) === m) { MATS.delete(m.userData.key); MATS_SET.delete(m); m.dispose(); }
+    }
+  });
+}
 
 function part(geo, color, o = {}, hull = null) {
   const m = new THREE.Mesh(geo, o.own ? toon(color, o) : tmat(color, o));

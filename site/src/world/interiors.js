@@ -15,7 +15,7 @@
 //   makeInteriors({ solids, scene, near, far, max, budget, show })  -> rt: rt.tick(heroPos, camPos), rt.stats
 //   mountInteriors(world)   world.interiors = rt, ticked every frame once world.ready
 import * as THREE from 'three';
-import { STEP, BOX_N } from './parts.js';
+import { STEP, BOX_N, release } from './parts.js';
 
 export const SITES = new Set();
 export function addSite(site) { site.live = new Map(); site.seen = false; SITES.add(site); return site; }
@@ -43,13 +43,13 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
   function free(site, k) {
     const g = site.live.get(k); if (!g) return;
     site.live.delete(k); g.parent?.remove(g); for (let i = 0; i < (g.userData.nparts || 0); i++) solids?.remove(key(site, k) + ':' + i);
-    g.traverse(o => o.geometry?.dispose());              // the shared materials and memo textures stay (parts.js owns them)
+    release(g);
     stats.freed++;
   }
   function abort() {                                   // a job no longer wanted: stop it, take back what it had put in
     job.gen.return?.();
     if (job.attach) for (let i = 0; i < job.attach.i; i++) solids?.remove(key(job.site, job.k) + ':' + i);
-    job.out?.traverse(o => o.geometry?.dispose());
+    if (job.out) release(job.out);
     job = null; stats.aborted++;
   }
   function freeSite(site) {

@@ -22,6 +22,13 @@ import { PAL } from '../../textures.js';
 import { FURN, STEEL, almirah, legs, handle } from './furniture.js';
 import { glass } from '../assets/kit.js';
 
+// a typed sheet pinned up: one picture per paper colour, shared by every notice board
+const PAPERS = new Map();
+function paperTex(pc) {
+  if (!PAPERS.has(pc)) PAPERS.set(pc, canvasTex(64, 80, (x2, w, h) => { x2.fillStyle = pc; x2.fillRect(0, 0, w, h); x2.fillStyle = '#333'; for (let k = 0; k < 9; k++) x2.fillRect(6, 8 + k * 7, w - 12 - (k % 3) * 9, 2); }, false));
+  return PAPERS.get(pc);
+}
+
 export const F = { ink: 0.006 }, W = { ink: 0.008 };
 export const met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), wood = (axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
 export const paint = (axis = 'y') => ({ ...W, mat: 'paint', matAxis: axis }), paper = { ink: 0.003, mat: 'paper' }, fab = { ...W, mat: 'fabric' };
@@ -330,8 +337,7 @@ export const FURN_PUBLIC = {
       for (let i = 0; i < r.int(5, 11); i++) {
         const pw = r.range(0.14, 0.26), ph = r.range(0.18, 0.3), x = r.range(-s.w / 2 + pw / 2 + 0.02, s.w / 2 - pw / 2 - 0.02), y = r.range(ph / 2 + 0.03, s.h - ph / 2 - 0.03);
         const pc = r.pick([PAL.white, PAL.white, '#F4EFA1', '#FBD4D4', '#D4E8FB']);
-        const tex = canvasTex(64, 80, (x2, w, h) => { x2.fillStyle = pc; x2.fillRect(0, 0, w, h); x2.fillStyle = '#333'; for (let k = 0; k < 9; k++) x2.fillRect(6, 8 + k * 7, w - 12 - (k % 3) * 9, 2); }, false);
-        const p = flatPic(pw, ph, tex); p.position.set(x, y, s.d / 2 + 0.012 + i * 0.0006); p.rotation.z = r.jitter(0.05); g.add(p);
+        const p = flatPic(pw, ph, paperTex(pc)); p.position.set(x, y, s.d / 2 + 0.012 + i * 0.0006); p.rotation.z = r.jitter(0.05); g.add(p);
       }
       return g;
     },
