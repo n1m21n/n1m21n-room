@@ -158,7 +158,7 @@ export function tradeRooms({ req, dress, fixtures }) {
           const it = req('cafe_table', r.child('t' + n + o.toFixed(1) + i), { w: t0.w, bw: t0.w, d: t0.d, bd: t0.bd }), at = wallToRoom(p.room, B, a + pt * (i + 0.5), o);
           if (p.commit(seated({ ...it, x: at.x, z: at.z, ry: at.ry }))) n++;
         }
-        if (n < Math.max(2, nt)) return false;                          // at least a full row of tables across the room
+        if (n < Math.max(4, nt)) return false;                          // at least four tables and a full row across the room
         if (r.chance(0.5)) p.placeOnWall(r.child('wc'), req(r.pick(['water_cooler', 'fridge']), r.child('wc')), r.shuffle(WALLS));
         fixtures(p, r, ['wall_clock']);
         return true;
