@@ -98,5 +98,5 @@ our shots set beside the reference.
 | Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
 | Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
 | References | 0 | 1 | door, counter, aisle and one game quote above; most room kinds unsourced, no side-by-side |
-| UI/UX | 1 | 1 | no touch pass on facility prompts |
-| **Average** | 1.29 | **1.76** | fails: needs every pillar 2+ and 2.5 average |
+| UI/UX | 1 | 2 | keys on a laptop; on phone and iPad sizes the counter card, reading card and door prompt have 44 px+ buttons, no key hints, on screen (touch-cards.mjs 6/6); not tried on a real device |
+| **Average** | 1.29 | **1.82** | fails: needs every pillar 2+ and 2.5 average |
