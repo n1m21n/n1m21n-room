@@ -65,7 +65,7 @@ export const PUBLIC = {
   // get a walk-in building from the same kit, their rooms from the packs no building used (P5 trade, P6 works, P7 faith,
   // P8 play). big: rooms laid across the back band first, each a cell its own size (a hall, a bay, a pool); deep: the
   // front band takes the big rooms instead (a fire engine's bay opens on the street); H: the storey (a hall is tall)
-  'cinema': { max: [26, 34], floors: 1, H: 7.2, entry: 'waiting', landing: 'waiting', big: ['auditorium'], rooms: ['auditorium', 'restaurant', 'office', 'toilet'], fill: ['waiting', 'store'], hours: '11:30-24', uses: 'buy a ticket, watch a show, buy a snack' },
+  'cinema': { max: [26, 34], floors: 1, H: 7.2, entry: 'waiting', landing: 'waiting', big: ['auditorium'], show: 'cinema', rooms: ['auditorium', 'restaurant', 'office', 'toilet'], fill: ['waiting', 'store'], hours: '11:30-24', uses: 'buy a ticket, watch a show, buy a snack' },
   'community hall': { max: [26, 20], floors: 1, H: 4.6, entry: 'waiting', landing: 'waiting', rooms: ['small_hall', 'small_hall', 'big_kitchen', 'store', 'toilet'], fill: ['small_hall', 'store'], hours: '8-23, by booking', uses: 'book a function, attend, eat' },
   'pool, gym and indoor hall': { max: [36, 36], floors: 1, H: 7.8, entry: 'gym', landing: 'waiting', big: ['pool', 'sports_hall'], rooms: ['pool', 'sports_hall', 'gym', 'changing_room', 'changing_room', 'office', 'toilet'], fill: ['changing_room', 'store'], hours: '6-21', uses: 'swim, play, train, pay a fee' },
   'stadium': { max: [34, 16], floors: 2, stands: true, entry: 'pavilion', landing: 'waiting', rooms: ['pavilion', 'changing_room', 'changing_room', 'gym', 'office', 'store', 'toilet', 'toilet'], fill: ['changing_room', 'store'], hours: 'match days, 7-19', uses: 'buy a ticket, watch a match, train' },
@@ -280,7 +280,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       for (const salt of ['', '#1', '#2']) {
         for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : c.entry ? ['waiting', 'counter_hall', ...P.fill, 'store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
           for (const blank of [false, true]) {               // its windows, then a blank wall
-            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
+            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, show: P.show, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
           }
           if (plan) break;
         }

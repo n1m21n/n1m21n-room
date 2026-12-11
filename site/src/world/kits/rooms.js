@@ -224,6 +224,7 @@ export function planRoom(type, seed, opts = {}) {
     const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };
     if (opts.body) room.body = opts.body;                        // a walker wider than the plan's own (public floors: WALKER)
+    if (opts.show) room.show = opts.show;                        // what the building's hall is for: a cinema's has a screen, not a stage
     room.openings = opts.openings || makeOpenings(r.child('open'), room, { door: opts.door, windows: kit.windows || [1, 2], bath: !!kit.bath, tall: !!kit.public });
     if (kit.shutter && opts.openings) {                          // a stall on a hall: its door is the whole wall it opens on, shuttered
       const d = room.openings.find(o => o.kind === 'door'), L = d && wallLen(room, d.wall);

@@ -96,7 +96,7 @@ export function playRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // the stage (or the screen) on the far wall; rows of seats in two blocks with a centre aisle and side aisles; a
         // raked hall and a cinema climb a riser a row; a cross aisle at the back by the door
-        const variant = p.variant = r.pick(['hall', 'raked', 'cinema']);
+        const any = r.pick(['hall', 'raked', 'cinema']), variant = p.variant = p.room.show || any;
         const door = doorOf(p), B = opposite[door.wall], f = frame(p, B);
         let front;
         if (variant === 'cinema') {

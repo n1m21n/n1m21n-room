@@ -174,7 +174,7 @@ export const FURN_PLAY = {
   },
   stage_block: {
     size: { w: [6, 14], d: [3, 5], h: 0.9 }, place: 'wall', clear: 1.5,
-    use: s => [{ ...work(0, s.d / 2 - 0.3, Math.PI, 1.0, 'perform'), y: s.h }],   // at the lip, facing the house
+    use: s => [{ ...work(0, s.d / 2 - 0.3, 0, 1.0, 'perform'), y: s.h }],   // at the lip, facing the house
     make(r, s, c) {
       const g = new THREE.Group(), cl = r.pick(['#8A1E22', '#5A1E3A', '#2E2A5A']);
       g.add(at(box(s.w, s.h, s.d, r.pick(TEAK), wood('x')), 0, s.h / 2, 0));
@@ -191,6 +191,17 @@ export const FURN_PLAY = {
       const g = new THREE.Group();
       g.add(at(box(s.w + 0.4, s.h + 0.4, 0.06, '#121214', { ...F, mat: 'paint' }), 0, s.h / 2, 0.03));
       g.add(at(box(s.w, s.h, 0.02, '#F4F2EA', { ink: false, unlit: true }), 0, s.h / 2, 0.07));
+      // the picture on it: a still of the film, its own sky, land, sun and two people
+      const lit = { ink: false, unlit: true }, w = s.w - 0.3, h = s.h - 0.3, [sky, land, sun] = r.pick([['#7FB2D9', '#4F7A4A', '#F7E27A'], ['#E8946A', '#6A3A4A', '#F9D56E'], ['#2E3A6A', '#1E2A34', '#E9EEF4'], ['#B9D6C8', '#B08A4A', '#FBF3C4']]);
+      g.add(at(box(w, h, 0.01, sky, lit), 0, s.h / 2, 0.085));
+      g.add(at(box(w, h * 0.34, 0.01, land, lit), 0, 0.15 + h * 0.17, 0.095));
+      g.add(at(box(h * 0.16, h * 0.16, 0.01, sun, lit), w * r.range(-0.35, 0.35), 0.15 + h * 0.78, 0.095));
+      let x = w * r.range(-0.3, 0);
+      for (let i = 0; i < 2; i++, x += w * r.range(0.14, 0.3)) {
+        const tall = h * r.range(0.38, 0.55), cl = r.pick(['#C8553D', '#2E2A5A', '#8A1E22', '#1E4A3A']);
+        g.add(at(box(tall * 0.3, tall, 0.01, cl, lit), x, 0.15 + h * 0.1 + tall / 2, 0.105));
+        g.add(at(box(tall * 0.22, tall * 0.22, 0.01, '#8A5A3A', lit), x, 0.15 + h * 0.1 + tall * 1.12, 0.105));
+      }
       return g;
     },
   },
