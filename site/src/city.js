@@ -762,7 +762,7 @@ export function buildCity({ solid }) {
       pos.z += n.dir * n.speed * dt * tight;
       pos.x = THREE.MathUtils.clamp(LX + n.lane + n.off, WX + 0.75, EX - 0.75);
       n.ph += dt * (2.4 + n.speed * 1.6) * tight;
-      q.walk(n.ph, Math.min(1, n.speed / 1.1) * tight);
+      q.gait(n.speed * tight, dt);
       if (n.phone) { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? 0 : Math.PI;
       if (d < 1.8 && !n.nodded) { n.nodded = true; n.nod = 0.7; q.face('content'); }
