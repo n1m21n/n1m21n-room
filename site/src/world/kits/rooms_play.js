@@ -116,6 +116,9 @@ export function playRooms({ req, dress, fixtures }) {
           if (p.commit({ ...req('seat_row', r.child('row' + k + sgn), { w: bw, bw, h: rise }), x: at.x, z: at.z, ry: at.ry + Math.PI })) n++;
         }
         if (n < 6) return false;
+        // curtains at the ends of the front wall, low lamps down both side walls
+        for (const end of [0, 1]) hangOn(p, r.child('drape' + end), req, 'house_drape', [B], t => -Math.abs(t - end * f.L));
+        for (const wall of ['N', 'S', 'E', 'W'].filter(w => w !== B && w !== opposite[B])) for (let i = 1; i <= 3; i++) hangOn(p, r.child('lamp' + wall + i), req, 'house_lamp', [wall], t => -Math.abs(t - f.ext * i / 4));
         fixtures(p, r, ['wall_clock']);
         return true;
       },

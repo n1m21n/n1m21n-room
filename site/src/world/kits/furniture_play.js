@@ -14,6 +14,8 @@
 //   changing_bench  a slatted bench with a coat rail over it: sit
 //   seat_row        a row of folding seats; its h is the riser under it (0 on a flat floor): sit at every seat
 //   stage_block     the stage: a raised platform with a front skirt, wing curtains: work (staff only, "perform")
+//   house_drape     a house curtain in folds beside the screen, hung
+//   house_lamp      a low wall light along the hall's sides, hung
 //   cinema_screen   a white screen in a black frame, hung
 //   projector       a projector on its pedestal, the lamp house and two reels: work (staff only, "run the reel")
 //   reel_rack       a rack of film cans
@@ -182,6 +184,26 @@ export const FURN_PLAY = {
       for (const x of [-1, 1]) g.add(at(box(0.9, 3.4, 0.12, cl, { ...fab, ink: 0.004 }), x * (s.w / 2 - 0.45), s.h + 1.7, s.d / 2 - 0.2));   // the wing curtains
       g.add(at(box(s.w, 0.6, 0.12, cl, { ...fab, ink: 0.004 }), 0, s.h + 3.1, s.d / 2 - 0.2));                                            // the pelmet
       for (const x of [-1, 1]) for (let k = 0; k < 3; k++) g.add(at(box(0.3, 0.1, 0.15, '#4A4A4A', met()), x * (0.6 + k * 0.9), s.h + 0.05, s.d / 2 - 0.12));   // footlights along the lip
+      return g;
+    },
+  },
+  house_drape: {   // a house curtain hung in folds, beside the screen
+    size: { w: [0.9, 1.3], d: 0.16, h: [3.8, 4.4] }, place: 'hang', at: [0.4, 0.6], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), col = r.pick(['#8A1E22', '#5A1E3A', '#2E2A5A', '#1E4A44']), n = Math.round(s.w / 0.18);
+      for (let i = 0; i < n; i++) g.add(at(box(s.w / n + 0.02, s.h, i % 2 ? 0.07 : 0.14, col, { ...fab, ink: 0.003 }), -s.w / 2 + s.w * (i + 0.5) / n, s.h / 2, i % 2 ? 0.04 : 0.08));
+      g.add(at(box(s.w + 0.12, 0.2, 0.16, col, fab), 0, s.h, 0.08));                       // the pelmet
+      g.add(at(box(s.w + 0.04, 0.08, 0.17, '#C9A24A', met()), 0, s.h * 0.34, 0.09));        // the tie-back
+      return g;
+    },
+  },
+  house_lamp: {    // a low house light on the side wall, left on through the show
+    size: { w: 0.24, d: 0.14, h: 0.42 }, place: 'hang', at: [2.3, 2.6], clear: 0,
+    make(r, s, c) {
+      const g = new THREE.Group(), glow = r.pick(['#FFD58A', '#FFC470', '#FFE2B0']), lit = { ink: false, unlit: true };
+      g.add(at(box(0.1, 0.3, 0.03, '#C9A24A', met()), 0, 0.16, 0.015));
+      g.add(at(box(s.w, 0.16, 0.12, glow, lit), 0, 0.28, 0.08));
+      g.add(at(box(s.w + 0.04, 0.03, 0.14, '#3A2E22', met()), 0, 0.37, 0.08));
       return g;
     },
   },
