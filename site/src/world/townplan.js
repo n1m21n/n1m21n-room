@@ -113,6 +113,7 @@ export const FACILITIES = [
   // culture and social
   ['hill shrine', 'culture', 'town', { n: 1, area: 900, at: 'square' }],
   ['place of worship', 'culture', 'lot', { per: 1800 }],
+  ['game room', 'culture', 'lot', { n: 1, main: true }],   // held by the agents (AGENT_KINDS): a hall of tables, founded where evenings out have no room
   ['community hall', 'culture', 'band', { area: 2000, bands: [1, 2, 3, 4] }],
   ['cinema', 'culture', 'town', { n: 2, area: 2000, bands: [2, 3] }],
   ['town hall', 'culture', 'town', { n: 1, area: 2500, at: 'square', apron: 16 }],   // apron: an open forecourt (m) kept clear between its front and the square
@@ -135,7 +136,7 @@ export const FACILITIES = [
 // only where the agents founded it in the run (open/agents/found.js), passed back in as opts.founded [{ use, lot }]
 export const AGENT_GROUPS = new Set(['health']);
 // single kinds handed over before the rest of their group: the places that sell food to households
-export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market', 'ward park', 'public toilet', 'waste collection point']);   // the last two: step 11, sanitation   // 'ward park': the agents found grounds on the game's seed (33 B, full-moon cue)
+export const AGENT_KINDS = new Set(['grocer', 'weekly market', 'covered market', 'ward park', 'public toilet', 'waste collection point', 'game room']);   // the last two: step 11, sanitation   // 'ward park': the agents found grounds on the game's seed (33 B, full-moon cue)
 export const agentsHold = name => AGENT_KINDS.has(name) || AGENT_GROUPS.has(FACILITIES.find(f => f.name === name)?.group);
 const TABLE = FACILITIES.filter(f => !agentsHold(f.name));
 

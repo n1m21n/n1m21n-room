@@ -30,6 +30,7 @@ const LOOKS = {
   clothes: { wall: ['#F1E9D2', '#FBF8E8', '#E8E2EE', '#F4E4DA'], floor: [['board', '#C9A27A', '#BC9468'], ['board', '#D8C8A8', '#C8B898'], ['tile', '#E8E2D0', '#DCD4C0']], fix: ['#141026', '#C8A27A', '#FBF8E8'] },
   cafe: { wall: ['#E8C6A0', '#F1E9D2', '#DDE6D8', '#F4D8C8'], floor: [['board', '#8C5A3C', '#7A4C32'], ['check', '#EDEBE2', '#3A3550'], ['tile', '#C8553D', '#B04A34']], fix: ['#5A4A6E', '#6B3A26', '#141026'] },
   clinic: { wall: ['#EEF4F0', '#F4F2EA', '#E4EEF2', '#F2EEE4'], floor: [['tile', '#E8E6DE', '#D4D2C8'], ['check', '#EDEBE2', '#C9D6CF']], fix: ['#FBF8E8', '#E6E1D3', '#C9D6CF'] },
+  'game room': { wall: ['#2E4A3A', '#3A3550', '#E8C6A0', '#DDE6D8'], floor: [['board', '#8C5A3C', '#7A4C32'], ['check', '#EDEBE2', '#3A3550'], ['tile', '#C9C2B0', '#B0A890']], fix: ['#5A4A32', '#3A3550', '#2A2340'] },
   records: { wall: ['#B8B5F0', '#3A3550', '#F2643A', '#9AD0C2'], floor: [['board', '#3A3550', '#2E2A42'], ['check', '#141026', '#3A3550'], ['board', '#8C5A3C', '#7A4C32']], fix: ['#8C5A3C', '#141026', '#C8A27A'] },
 };
 const floorTex = {};
@@ -222,6 +223,23 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
       Bf.box('#E6E1D3', cw2, 0.6, 0.62, [0, 0.3, 0.31]); Bf.box('#9AD0C2', cw2 - 0.04, 0.1, 0.6, [0, 0.65, 0.31]); Bf.box('#FBF8E8', 0.4, 0.08, 0.5, [-cw2 / 2 + 0.25, 0.73, 0.31]);
       for (let k = 0; k < 3; k++) Bf.box('#BFD8E0', 0.6, 1.6, 0.02, [-0.6 + k * 0.6, 0.85, 0.95], [0, (k - 1) * 0.2, 0]);
     });
+  }
+
+  if (s.kind === 'game room') {
+    // the keeper's counter takes the stakes and lends the pieces; tables stand on the floor in rows, each with a bench or two
+    sideTill({ body: L.fix, top: '#E8C6A0' });
+    const felt = r.pick(['#2E7D4F', '#2E5C9E', '#8C2E3E']);
+    const tw = 1.5, td = 2.6;                                               // a table: the play surface (a board game's or a ball game's), its legs and rim
+    for (const x of grid(xa, xb, tw + 1.0, 0.1)) for (const z of grid(za, zb, td + 0.9, 0.1)) put(x, z, 0, () => {
+      Bf.box('#5A4A32', tw + 0.1, 0.08, td + 0.1, [0, 0.76, 0]); B.box(felt, tw, 0.04, td, [0, 0.82, 0]);
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) Bf.box('#3A2E20', 0.07, 0.74, 0.07, [sx * (tw / 2 - 0.05), 0.37, sz * (td / 2 - 0.05)]);
+      B.box('#FBF8E8', 0.02, 0.1, td * 0.96, [0, 0.89, 0]);                // the net or centre rail across the long way
+      B.cyl('#E8263F', 0.04, 0.04, 0.02, [tw * 0.2, 0.86, -td * 0.25], [0, 0, 0], 12); B.cyl('#F4D35E', 0.04, 0.04, 0.02, [-tw * 0.2, 0.86, td * 0.2], [0, 0, 0], 12);   // the pieces
+    });
+    // a score board on the back wall, and a bench along the door-side wall
+    onWall(-side, (back + zb) / 2, () => { Bf.box('#141026', 1.3, 0.7, 0.04, [0, 1.7, 0.02]); for (let k = 0; k < 6; k++) B.box('#FBF8E8', 0.12, 0.05, 0.01, [-0.5 + k * 0.2, 1.7 + (k % 2 ? 0.12 : -0.12), 0.05]); }, 0.03);
+    const bl = Math.min(3.0, zb - back - 1.2);
+    if (bl > 0.9) onWall(door, (back + 1.2 + zb) / 2, () => { Bf.box('#5A4A32', bl, 0.05, 0.4, [0, 0.45, 0.25]); for (const x of [-bl / 2 + 0.1, bl / 2 - 0.1]) Bf.box('#3A2E20', 0.05, 0.45, 0.36, [x, 0.225, 0.25]); }, 0.06);
   }
 
   B.into(g); Bf.into(g);

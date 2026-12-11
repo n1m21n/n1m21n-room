@@ -62,6 +62,7 @@ for (const t of ['childcare', 'nursery', 'primary school', 'secondary school', '
 // ---- Kit C, hall
 T('community hall', 'hall', { event: 'wedding booking', parts: { desk: { days: MON_SAT, open: [[10, 13]] }, hall: { event: 'wedding booking' }, festival: { event: 'festival' } } });
 T('cinema', 'hall', { days: ALL, open: [[11.5, 24]] }, { eras: [{ to: 1989, spec: { days: ALL, open: [[14.5, 24]] } }] });
+T('game room', 'hall', { days: ALL, open: [[16, 23]] });
 T('pool, gym and indoor hall', 'hall', { days: ALL, open: [[6, 22]] });
 // ---- Kit D, shed and yard
 T('fire station', 'works', { h24: true });

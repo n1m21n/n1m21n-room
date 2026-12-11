@@ -26,6 +26,8 @@ import { YEAR } from '../../world/events.js';
 import { knocksOn, streetAt } from '../contact.js';
 import { strays } from './strays.js';
 import { ties } from '../../social/graph.js';
+import { VENUES } from './venues.js';
+import { PLAY } from './together.js';
 
 // where a disease settles if this year's risk holds (the yearly step is a contraction: it converges in a few dozen steps)
 function settle(d, risk, cov) { for (let k = 0; k < 60; k++) d = diseaseNext(d, risk, cov); return d; }
@@ -62,7 +64,7 @@ export function foundYear(E, T, plan) {
   if (!E.services) return [];
   plan.founded ||= [];
   const out = foundHealth(E, T, plan);
-  return out.concat(sellYear(E, T, plan));
+  return out.concat(sellYear(E, T, plan), playYear(E, T, plan));
 }
 
 const median = a => { if (!a.length) return 0; const b = [...a].sort((x, y) => x - y); return b[b.length >> 1]; };
@@ -107,6 +109,32 @@ export function sellYear(E, T, plan) {
     foundOn(lots[best], SELL.use);
     for (const j of live) near[j] = Math.min(near[j], d2(best, j));
     const q = { use: SELL.use, lot: best, ward: w.n, year, value: Math.round(bv), by: founderOf(T, year, best) }; lots[best].by = q.by; plan.founded.push(q); notice(plan, q); out.push(q);
+  }
+  return out;
+}
+
+// Entertainment -> founding: a game room (a hall of tables, a clerk at the counter) opens in a ward whose evenings out have
+// nowhere to go. Demand is the want's own pace: each head goes out once in PLAY.daysToBored days. Supply is the seats
+// of the roofed places already in the ward (floor over a body's room, one sitting an evening). A room is founded where
+// the ward's unmet visits would fill its seats (the fee then clears them, as together.js has every place's fee do), on
+// the home lot nearest the ward's households; at most one a ward a year.
+export const GAME = { use: 'game room', staff: ['clerk'] };
+export function playYear(E, T, plan) {
+  const out = [], V = VENUES[GAME.use], year = T.year, lots = plan.lots;
+  const seatsOf = (name, area) => { const v = VENUES[name]; return v && v.roof && !v.council ? area / v.m2 : 0; };
+  const lived = new Set([...E.H.values()].filter(H => H.lot).map(H => `${H.lot.x},${H.lot.z}`));
+  for (const w of plan.wards) {
+    let seats = 0; for (const f of plan.facilities) if (f.ward === w.n) seats += seatsOf(f.name, f.area);
+    for (const L of lots) if (L.ward === w.n && L.founded && L.use === GAME.use && L.era <= year) seats += seatsOf(L.use, L.w * L.d);
+    const unmet = w.people / PLAY.daysToBored - seats, need = (x => x.w * x.d)(lots.find(L => L.ward === w.n && L.use === 'home') || { w: 0, d: 0 }) / V.m2;
+    if (!(need > 0) || unmet < need) continue;
+    const at = [...E.H.values()].filter(H => H.lot && H.lot.ward === w.n).map(H => H.lot); if (!at.length) at.push({ x: w.cx, z: w.cz });
+    let lot = -1, bd = Infinity;
+    lots.forEach((L, i) => { if (L.ward !== w.n || L.use !== 'home' || L.era > year || lived.has(`${L.x},${L.z}`)) return; const d = at.reduce((s, q) => s + Math.hypot(L.x - q.x, L.z - q.z), 0); if (d < bd) { bd = d; lot = i; } });
+    if (lot < 0) continue;
+    foundOn(lots[lot], GAME.use);
+    const q = { use: GAME.use, lot, ward: w.n, year, value: Math.round(unmet), by: founderOf(T, year, lot, new Set(GAME.staff)) }; lots[lot].by = q.by;
+    plan.founded.push(q); notice(plan, q); out.push(q);
   }
   return out;
 }

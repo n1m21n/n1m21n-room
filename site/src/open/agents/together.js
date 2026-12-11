@@ -209,7 +209,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // it has (learned day by day at the agents' own pace), the town's whole share of them (the sample is popScale short)
   const fun = new Int16Array(m).fill(-1), scale = plan ? popScale(T) : 1;
   const earn = new Map(); if (plan) { const by = new Map(); for (const p of T.people) if (isHere(p) && p.occ && p.inc > 0) { const e = by.get(p.occ) || [0, 0]; e[0] += p.inc; e[1]++; by.set(p.occ, e); } for (const [k, [x, n]] of by) earn.set(k, x / n); }
-  const VEN = !plan ? [] : (T._plan.plan.facilities || []).filter(f => VENUES[f.name]).map((f, k) => {
+  const VEN = !plan ? [] : [...(T._plan.plan.facilities || []), ...(T._plan.plan.lots || []).filter(L => L.founded && VENUES[L.use] && L.era <= T.year).map(L => ({ name: L.use, x: L.x, z: L.z, ward: L.ward, area: L.w * L.d, lot: L }))].filter(f => VENUES[f.name]).map((f, k) => {
     const pay = (STAFF[f.name] || []).reduce((s, [role, n]) => s + n * (earn.get(tradeOfPost(role)) || 0), 0) / YEAR;
     // the evening hours it is open (from the end of the working day, DAY.call.start, to midnight), a quarter at a time
     const open = new Float32Array(YEAR), v = VENUES[f.name], q = 0.25; for (let y = 0; y < YEAR; y++) for (let h = DAY.call.start[0] - 3; h < 24; h += q) { try { if (hoursAt({ name: f.name }, simMinOf(T.year, y, h)).open) open[y] += q; } catch { /* no hours: shut */ } }

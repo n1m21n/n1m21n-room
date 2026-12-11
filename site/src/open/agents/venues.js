@@ -7,6 +7,7 @@
 export const VENUES = {
   cinema: { act: 'at the cinema', roof: true, show: 2.5, m2: 1 },
   'pool, gym and indoor hall': { act: 'at the gym', roof: true, m2: 5 },
+  'game room': { act: 'at the game room', roof: true, m2: 4 },   // founded by the agents (found.js foundPlay): a table a body at a time
   'playing field': { act: 'playing on the field', roof: false, m2: 300, council: true },
   'botanical garden': { act: 'in the gardens', roof: false, m2: 50, council: true },
 };
