@@ -2959,16 +2959,19 @@ function lodOf(g) {
 // once there is room. Averages over 30 frames; down after two slow windows (over 36 ms a frame), up after eight quick ones
 // (under 20 ms). A level that went slow again within 15 s of stepping up is held for a minute, so it never see-saws.
 const AQ = { level: 0, last: 0, n: 0, sum: 0, slow: 0, fast: 0, upAt: -1e9, hold: 0, shadow: 1 }, INK_FAR = 45;
+// [S: a shape] an ink line is about a centimetre wide: past this many metres it is under a fifth of a pixel, so it is
+// not drawn at any quality
+const INK_GONE = 80;
 function setQuality(lv) {
   AQ.level = lv;
   renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));   // QDPR is the LOW table on the tablet tier
   AQ.shadow = lv >= 2 ? 0 : 1;
   farInk();
 }
-function farInk() {                                    // level 3: chunks past INK_FAR lose their ink hulls (fills stay)
-  const off = AQ.level >= 3;
+function farInk() {                                    // chunks past INK_GONE (level 3: INK_FAR) lose their ink hulls (fills stay)
+  const reach = AQ.level >= 3 ? INK_FAR : INK_GONE;
   for (const c of chunks.values()) {
-    const far = off && Math.hypot(c.p.x - camera.position.x, c.p.z - camera.position.z) > INK_FAR;
+    const far = Math.hypot(c.p.x - camera.position.x, c.p.z - camera.position.z) > reach;
     if (c.inkOff === far) continue; c.inkOff = far;
     c.hulls ??= (() => { const h = []; c.g.traverse(o => { if (o.isMesh && o.layers.mask === 1 << INK_LAYER) h.push(o); }); return h; })();
     for (const o of c.hulls) o.visible = !far;
@@ -2976,8 +2979,8 @@ function farInk() {                                    // level 3: chunks past I
 }
 function autoQuality(now) {
   const ft = AQ.last ? now - AQ.last : 16.7; AQ.last = now;
+  if (frames % 30 === 0) farInk();
   if (settings.get('look.quality') !== 'auto' || Q.get('dpr') || TEST || document.hidden || ft > 500) return;   // a tab switch or a load pause is not slowness
-  if (AQ.level >= 3 && frames % 30 === 0) farInk();
   AQ.sum += ft; if (++AQ.n < 30) return;
   const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
   // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
