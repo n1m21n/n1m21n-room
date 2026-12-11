@@ -167,10 +167,15 @@ export function retarget(bvh, rig, opt = {}) {
       local[b].push(lq);
     }
   }
-  // hip height: against the standing height this skeleton would have with its lower foot where the first frame has it
-  // (clips should start on the floor; override with opt.restHipsY, file units). opt.floor: the file's y=0 IS the floor (what
+  // hip height: against the standing height this skeleton would have with its ankle at the floor. The floor is where the
+  // ankles spend their lowest 3% of the clip (a take can start mid-stride or in a T-pose); opt.ground 'first' uses frame 0
+  // instead; override with opt.restHipsY, file units). opt.floor: the file's y=0 IS the floor (what
   // tools/video2bvh.py writes), so the hip height is taken as it comes, against our standing hips
-  const g0 = footY[0], restHips = (opt.restHipsY ?? (opt.floor ? ourPos('hips').y / scale : g0 + rest[map.hips].clone().applyQuaternion(qM).y - rest[map.footL].clone().applyQuaternion(qM).y));
+  // standing height of the hips above the ankle: the pelvis drop to the thigh joint plus the two leg bones' LENGTHS (a T-pose rest
+  // has the legs splayed, so the vertical gap between the rest joints under-reads it by ~8%, and everything would float)
+  const rp = k => rest[map[k]].clone().applyQuaternion(qM);
+  const standH = rp('hips').y - rp('thighL').y + rp('thighL').distanceTo(rp('shinL')) + rp('shinL').distanceTo(rp('footL'));
+  const g0 = opt.ground === 'first' ? footY[0] : [...footY].sort((x, y) => x - y)[Math.floor(footY.length * 0.03)], restHips = (opt.restHipsY ?? (opt.floor ? ourPos('hips').y / scale : g0 + standH));
   const root = [];
   for (const h of hipsP) { const d = h.clone().sub(hips0).applyQuaternion(unyaw).multiplyScalar(scale); root.push(+d.x.toFixed(4), +((h.y - restHips) * scale).toFixed(4), +d.z.toFixed(4)); }
   const outBones = {};

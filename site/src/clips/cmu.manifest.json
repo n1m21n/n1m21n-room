@@ -1,0 +1,618 @@
+{
+ "source": {
+  "license": "CMU-free",
+  "author": "CMU Graphics Lab (BVH conversion B. Hahne)",
+  "url": "http://mocap.cs.cmu.edu/",
+  "dataDir": "meshula/cmu-mocap/data (github.com/meshula/cmu-mocap)"
+ },
+ "maxSecs": 12,
+ "clips": [
+  {
+   "take": "07_01",
+   "name": "walk_calm_a",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "07_04",
+   "name": "walk_slow_a",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "07_12",
+   "name": "walk_brisk",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "08_07",
+   "name": "walk_stride_big",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "08_11",
+   "name": "walk_slow_stride",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "35_02",
+   "name": "walk_plain_b",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_17",
+   "name": "walk_turn_left_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_19",
+   "name": "walk_turn_right_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_11",
+   "name": "walk_veer_left",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_13",
+   "name": "walk_veer_right",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_33",
+   "name": "walk_slow_stop",
+   "category": "transition",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "36_02",
+   "name": "walk_turn_around",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "09_01",
+   "name": "run_a",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "35_17",
+   "name": "jog_a",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_41",
+   "name": "jog_turn_left_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_43",
+   "name": "jog_turn_right_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_08",
+   "name": "jog_sudden_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "16_57",
+   "name": "jog_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "104_06",
+   "name": "jog_start",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "104_54",
+   "name": "run_start",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "104_56",
+   "name": "run_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "09_12",
+   "name": "walk_forward_back_sideways",
+   "category": "locomotion",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "13_35",
+   "name": "stairs_up_3",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_05",
+   "name": "jump_forward",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "16_03",
+   "name": "jump_high",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_01",
+   "name": "sit_high_stool",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "13_05",
+   "name": "sit_stepstool_fidget",
+   "category": "act",
+   "mood": [
+    "uneasy"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "14_29",
+   "name": "sit_stepstool_swing_legs",
+   "category": "act",
+   "mood": [
+    "delighted"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "14_30",
+   "name": "sit_ankle_on_knee",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "22_03",
+   "name": "sit_face_in_hands",
+   "category": "act",
+   "mood": [
+    "sad"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "77_17",
+   "name": "lie_down_get_up",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "26_09",
+   "name": "bend_pick_up",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "26_10",
+   "name": "bend_lift",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "02_06",
+   "name": "bend_scoop_up",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "02_10",
+   "name": "wash_self",
+   "category": "act",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "13_20",
+   "name": "wash_windows",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cloth"
+   ]
+  },
+  {
+   "take": "13_23",
+   "name": "sweep_floor",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "broom"
+   ]
+  },
+  {
+   "take": "14_13",
+   "name": "mop_floor",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "mop"
+   ]
+  },
+  {
+   "take": "13_07",
+   "name": "unscrew_cap_drink_soda",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "13_09",
+   "name": "drink_soda",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "14_37",
+   "name": "drink_soda_b",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "13_33",
+   "name": "climb_ladder",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "ladder"
+   ]
+  },
+  {
+   "take": "13_10",
+   "name": "reach_up_tiptoe",
+   "category": "act",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "15_07",
+   "name": "lean_forward_reach",
+   "category": "act",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "42_01",
+   "name": "stretch_head_shoulders_arms",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_21",
+   "name": "stretching_b",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_09",
+   "name": "duck_flying_object",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "13_14",
+   "name": "laugh_a",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_15",
+   "name": "laugh_b",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_26",
+   "name": "direct_traffic_wave",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "13_27",
+   "name": "direct_traffic_point",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "18_10",
+   "name": "angry_hand_gestures",
+   "category": "emote",
+   "mood": [
+    "angry"
+   ]
+  },
+  {
+   "take": "77_01",
+   "name": "look_around",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "77_05",
+   "name": "look_around_flashlight",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ],
+   "prop": [
+    "flashlight"
+   ]
+  },
+  {
+   "take": "77_07",
+   "name": "poke_ground",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "17_01",
+   "name": "walk_angry",
+   "category": "locomotion",
+   "mood": [
+    "angry"
+   ]
+  },
+  {
+   "take": "17_03",
+   "name": "walk_stealth",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "17_05",
+   "name": "walk_hobble",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ]
+  },
+  {
+   "take": "17_07",
+   "name": "walk_jaunty_whistle",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "17_09",
+   "name": "walk_heavy",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "104_12",
+   "name": "walk_excited",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "104_14",
+   "name": "walk_happy_start",
+   "category": "transition",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "104_28",
+   "name": "walk_stern",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "104_42",
+   "name": "walk_zombie",
+   "category": "locomotion",
+   "mood": [
+    "dazed"
+   ]
+  },
+  {
+   "take": "104_44",
+   "name": "walk_attitude",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "104_16",
+   "name": "walk_spastic",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "77_11",
+   "name": "run_careful",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "77_15",
+   "name": "walk_creep",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "77_19",
+   "name": "walk_limp",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_25",
+   "name": "walk_careful_search",
+   "category": "locomotion",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "77_31",
+   "name": "walk_silent",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  }
+ ]
+}

@@ -63,16 +63,23 @@ author credited: put it in `source.author`, and list it on the credits page.
   Head, chest and near arm 3–8 cm; the far arm and overhead reaches 15–28 cm (depth ambiguity); feet 6–22 cm.
   Monocular depth is the weak axis: expect clips to need a pass of hand-polish, or a second camera angle, before shipping.
 
-## Library so far (real mocap)
+## Library (real mocap, lazy)
 
-CMU Graphics Lab motion capture (BVH conversion by B. Hahne, mirror github.com/meshula/cmu-mocap). READMEFIRST: "free for use in
-research and commercial projects worldwide" (licence tag `CMU-free`). Bulk data is not committed; import what a scene needs:
+`index.json` (bundled, ~18 KB) holds every clip's tags, fps, length and source. Keyframes live in `data/<name>.json` and load
+on demand: `await ensure(name)`, `ensureAll([...])`, or `get(name)` (null and starts the load when absent). Clips tagged
+`category: "act"` register themselves as acts from the index alone.
 
-| clip | source take | notes |
-|---|---|---|
-| cmu_sit_stand | 13_01 sit on high stool, stand up | needs a stool-height seat; hips drop ~30 cm |
-| cmu_pickup | 02_06 bend over, scoop up, rise | repeated four times in the take; trim with --from/--to |
-| cmu_drink | 13_09 drink soda | bottle in hand is not in the data: use with a prop |
+Source: CMU Graphics Lab motion capture (BVH conversion by B. Hahne, mirror github.com/meshula/cmu-mocap). READMEFIRST: "free for
+use in research and commercial projects worldwide" (licence tag `CMU-free`). The mirror is not committed (4 GB); clips are made from it:
 
-Not yet reviewed or trimmed: 13_23 sweep floor, 13_26 wave. Other candidate sets (e.g. Bandai Namco motion dataset) are
-research-licensed; a personal project may use them, but tag the clip so it can be swapped before any commercial release.
+* `cmu.manifest.json`: one entry per clip (take, frame range, tags, loop). `node tools/import_cmu.mjs [--only a,b] [--force] [--data <dir>]`
+  runs `bvh2clip` for each and rebuilds the index. Re-running is idempotent.
+* `bvh2clip` grounds each clip by forward kinematics on our rig (the 8th percentile of the lower ankle becomes the floor),
+  drops a leading calibration frame, and stores a compact form (3-decimal quaternions, bones that never leave rest omitted).
+* `node tools/clip_index.mjs` validates `data/` and rewrites `index.json` (exit 1 on a bad clip).
+* `node tools/clip_check.mjs --all [--sheet --out=DIR]` measures every clip on the puppet (floor penetration, planted-foot
+  slide, floating, balance) and writes a fixed 12-frame contact sheet per clip. It exits 1 on a hard failure
+  (NaN or penetration over 8 cm). Slide and penetration warnings are what contact IK (next step) is for.
+
+Every clip keeps its `source` (title, url, licence). Clips from a research-only dataset (e.g. Bandai Namco) are fine for a personal
+project but must carry their own licence tag so they can be swapped out before any commercial release.

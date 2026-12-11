@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { mood } from './routine.js';
 import { songPos, track, lastOnset } from './instruments/engine.js';
-import { applyClip, clipAct, library as CLIPS } from './anim/clips.js';
+import { applyClip, clipAct, get as getClip, index as CLIPS } from './anim/clips.js';
 import { SAX_HANDS, FLUTE_HANDS, FLUTE_AT, DM } from './instruments/props.js';
 
 const e = new THREE.Euler(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qp = new THREE.Quaternion();
@@ -137,7 +137,7 @@ export function applyAct(man, spec) {
   if (!calib) calibrate(man);
   const Bn = man.bones;
   for (const b of Object.values(Bn)) b.quaternion.copy(b.userData.rest);
-  const cl = spec.clip && CLIPS[spec.clip.name];                    // a clip from src/clips/ lays its deltas first; fk / ik / grip still go on top
+  const cl = spec.clip && getClip(spec.clip.name);                    // a clip from src/clips/ lays its deltas first; fk / ik / grip still go on top
   const cr = cl ? applyClip(man, cl, spec.clip.t, { weight: spec.clip.weight ?? 1, bones: spec.clip.bones, root: false }) : null;
   const yy = (spec.y || 0) + (cr && spec.clip.root !== false ? cr.y : 0);
   for (const [n, b] of Object.entries(Bn)) { const v = spec.fk?.[n]; if (v) b.quaternion.multiply(q.setFromEuler(e.set(v[0], v[1], v[2]))); }
@@ -788,4 +788,4 @@ export function fridgeProps(u) {
 // shared with beats.js (the short beats layered over a long act)
 export const actKit = { S, ease, lerp3, add, mixH, mouth, onKnee, KNEE_HAND };
 // every clip tagged category "act" is an act of its own (src/clips/*.json): adding the file is adding the act
-for (const c of Object.values(CLIPS)) if (c.tags.category === 'act' && !ACTS[c.name]) ACTS[c.name] = clipAct(c.name);
+for (const [name, c] of Object.entries(CLIPS)) if (c.tags.category === 'act' && !ACTS[name]) ACTS[name] = clipAct(name);

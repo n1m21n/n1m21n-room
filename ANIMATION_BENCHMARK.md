@@ -59,13 +59,17 @@ Measured on the live rig in a browser; 20 checks.
 - The first stand-up frame can still turn a bone 13 degrees; a longer blend or an act-specific exit pose would remove it.
 - Running the suite needs a Chrome (`CHROME=...`) and a stub `site/public/data/art.json` (the real one comes from `tools/export_art.py`).
 
-## Clip pipeline (steps 1-2 of the scale-up plan)
+## Clip pipeline and library (steps 1-2 of the scale-up plan)
 
-Animations as data: `site/src/clips/*.json` (format, tags, licence rules in that folder's README), played by
-`site/src/anim/clips.js` (blend, additive layer, bone mask; `acts.js` accepts `{ clip }` and turns `category: "act"` clips
-into acts). `site/src/anim/bvh.js` + `site/tools/bvh2clip.mjs` retarget BVH motion capture onto the puppet (auto facing/up,
-leg-length scale, T-pose -> rest pose, heading removed). `site/tests/clips.mjs` checks all of it against a made-up BVH that
-deliberately uses other axes and units. No third-party clip is bundled yet: the CMU host is not reachable from the build
-sandbox, so the first real import needs the owner to drop in a file (and confirm its licence).
-Still to do from the plan: tagged layers (breathing / mood), contact IK on clips, a state graph with automatic blends,
-per-clip checks (foot sliding, penetration, balance).
+Animations as data: `site/src/clips/` (format, tags, licence rules in its README), played by `site/src/anim/clips.js` (blend,
+additive layer, bone mask, lazy loading from a small bundled index). `acts.js` accepts `{ clip }` and turns `category: "act"`
+clips into acts. `site/src/anim/bvh.js` + `site/tools/bvh2clip.mjs` retarget BVH mocap onto the puppet (auto facing/up, leg-length
+scale, T-pose -> rest, heading removed, FK grounding). `site/tools/video2bvh.py` is the video route (~10 cm mean error, depth is
+the weak axis, so mocap is the library source).
+
+Library: 74 CMU clips (walks and mood walks, run/jog, turns, stairs, jumps, sit/stand/lie, bend/lift/pick up, wash, sweep, mop,
+drink, ladder, reach, stretch, gestures) from `cmu.manifest.json`, 7.5 MB lazy keyframes, 18 KB index. Each has source + licence.
+`tools/clip_check.mjs` is the per-clip gate: 74 clips, 1 hard failure (`climb_ladder`: 11.5 cm penetration; the feet climb rungs, so the FK floor fit is not meaningful and the
+clip needs its own ground handling), most of the rest carry slide/penetration warnings from the retarget not pinning feet.
+Still to do from the plan: tagged layers (breathing / mood), contact IK on clips (feet, props, seats; fixes the clip_check
+warnings), a state graph with automatic blends. Library growth: dressing, carrying, doors, more transitions and mood variants.

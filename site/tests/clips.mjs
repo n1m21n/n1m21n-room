@@ -9,7 +9,7 @@ import { validateClip, LICENSES } from '../src/anim/clips.js';
 import { makeBVH } from './lib/bvhgen.mjs';
 
 const rig = JSON.parse(fs.readFileSync(new URL('../src/anim/rig.json', import.meta.url)));
-const make = (o = {}, bvhOpt = {}) => retarget(parseBVH(makeBVH(bvhOpt)), rig, { name: 'test_wave', fps: 30, tags: { category: 'gesture', mood: ['calm'], prop: [] }, source: { license: 'own' }, ...o });
+const make = (o = {}, bvhOpt = {}) => retarget(parseBVH(makeBVH(bvhOpt)), rig, { name: 'test_wave', fps: 30, ground: 'first', tags: { category: 'gesture', mood: ['calm'], prop: [] }, source: { license: 'own' }, ...o });
 
 run(async () => {
   const R0 = reporter('clips'), R = { ok: (m, c, d) => R0.expect(!!c, 'clips', m, d === undefined ? '' : String(d)) };
