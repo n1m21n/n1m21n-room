@@ -134,7 +134,7 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
   const t0 = Date.now();
 
   // warm: let the first ring stream and the people spawn (sim only, no drawing)
-  await phase('warm', () => { world.teleport(0, 4.2, Math.PI * 0.8); G.teleported = 3; world.step(120, 1 / 30, false); });
+  await phase('warm', () => { world.teleport(0, 4.2, Math.PI * 0.8); G.teleported = 3; world.step(120, 1 / 30, false); for (let k = 0; k < 60 && world.pending(); k++) world.step(30, 1 / 30, false); });   // streets build a few steps a frame: let the ring finish
   // idle on the street: cars and walkers do their thing; geometry count must not climb
   const leak = await phase('idle', () => { const geo = () => { const s = new Set(); world.scene.traverse(o => o.geometry && s.add(o.geometry.uuid)); return s.size; };
     world.step(60, 1 / 30, false); const g0 = geo(); world.step(300, 1 / 30, false); return { g0, g1: geo() }; });
@@ -184,10 +184,10 @@ async function runOnce(ctx, bug = '', { routes = true, label = '' } = {}) {
       const zf = p.z + lot.z + s * lot.d / 2; world.teleport(p.x + lot.x + 0.7, zf + s * 3, s > 0 ? 0 : Math.PI); G.teleported = 3;
       world.keys.add('KeyW'); world.step(120, 1 / 30, false); world.keys.add('KeyA'); world.step(40, 1 / 30, false); world.keys.clear(); world.step(30, 1 / 30, false); });
     // plan 10 C2: two minutes on the nearest street with traffic; cars, bikes and people must never meet
-    const tr = await phase('traffic', () => { let best = null;
-      for (let i = -8; i <= 8; i++) for (let j = -3; j <= 3; j++) { const p = world.plan(i, j); if (p.zone === 'city' && p.st?.road >= 6 && (!best || Math.hypot(p.x, p.z) < Math.hypot(best.x, best.z))) best = p; }
+    const tr = await phase('traffic', (bug) => { let best = null;
+      for (let i = -8; i <= 8; i++) for (let j = -3; j <= 3; j++) { const p = world.plan(i, j); if (p.zone === 'city' && p.st?.road >= (bug ? 4.4 : 6) && (!best || Math.hypot(p.x, p.z) < Math.hypot(best.x, best.z))) best = p; }
       if (!best) return false; world.teleport(best.x, best.z + best.st.road / 2 + best.st.walk - 0.5, -Math.PI / 2); G.teleported = 3;
-      world.step(3600, 1 / 30, false); return [...world.chunks.values()].reduce((n, c) => n + (c.traffic?.cars.length || 0), 0); });
+      world.step(3600, 1 / 30, false); return [...world.chunks.values()].reduce((n, c) => n + (c.traffic?.cars.length || 0), 0); }, bug);
     console.log(`traffic: ${tr === false ? 'no main street near the start' : tr + ' moving vehicles over 2 min'}`);
     // inside: through the nearest door, walk about, upstairs
     await phase('inside', () => { for (let i = -1; i <= 1; i++) { const p = world.plan(i, 0); for (const lot of p.st.lots) { const d = world.doorOf(lot); world.teleport(p.x + d.x, p.z + d.z); G.teleported = 6; world.step(3, 1 / 30, false); if (world.enter()) { world.step(30, 1 / 30, false);

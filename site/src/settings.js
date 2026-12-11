@@ -154,5 +154,6 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
   panel.addEventListener('click', e => { if (e.target === panel) close(); });
   panel.querySelectorAll('nav button').forEach(b => b.onclick = () => { tab = b.dataset.t; render(); });
   addEventListener('keydown', e => { if (!panel.hidden) { if (e.key === 'Escape') close(); e.stopPropagation(); } }, true);
-  return { open, close, get isOpen() { return !panel.hidden; }, gear, panel };
+  const setSociety = s => { society = s; if (!panel.hidden) render(); };   // the room loads the town after you are in
+  return { open, close, setSociety, get isOpen() { return !panel.hidden; }, gear, panel };
 }

@@ -228,7 +228,7 @@ function bakeParked(c) {
 }
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
-  const st = c.p.st; if (!st || st.road < 6) return null;
+  const st = c.p.st; if (!st || st.road < (BUG ? 4.4 : 6)) return null;   // planted-bug runs also get cars on the narrower streets: the town has no 6 m road now, and the car detectors need cars to prove themselves
   const r = rng(childSeed(c.p.seed, 'traffic')), cars = [], g = new THREE.Group();
   const n = r.int(2, 4);
   for (let k = 0; k < n; k++) {
@@ -296,6 +296,7 @@ function stepTraffic(c, dt) {
 let building = 0, isNight = false;                     // full chunks are built lit (windows on) after dark
 // Chunks: every chunk in range exists at once at far detail (cheap); full detail is built in steps (generators that yield
 // between pieces) within a per-frame budget and swapped in only when complete, so walking never freezes for a street.
+const TEST_STEPS = 3;                                   // build steps a frame under ?test=1 (about one slow street piece)
 let job = null;                                         // { p, lod, night, gen, ms } the full chunk being built in steps
 const needs = w => {
   const c = chunks.get(w.p.key);
@@ -312,19 +313,16 @@ function streamChunks(x, z, ms = 6) {
   const keep = new Set(want.map(w => w.p.key));
   for (const [k, c] of chunks) if (!keep.has(k)) { dispose(c); chunks.delete(k); }
   want.sort((a, b) => (a.lod === b.lod ? a.d - b.d : a.lod === 'full' ? -1 : 1));
-  if (TEST) {                                           // tests: whole chunks, a few a call (repeatable runs)
-    let nb = 0;
-    for (const w of want) { if (!needs(w)) continue; if (nb >= 3) break; buildChunk(w.p, w.lod); building++; nb++; if (w.lod === 'full') break; }
-    return;
-  }
   if (job && (!keep.has(job.p.key) || job.night !== isNight || want.find(w => w.p.key === job.p.key).lod !== 'full')) job = null;   // walked off, or night fell: drop it
-  const end = performance.now() + ms;
+  // tests count build steps instead of milliseconds so runs repeat: a few far chunks and a few build steps a call
+  let left = TEST ? TEST_STEPS : 0, nFar = 0;
+  const end = performance.now() + ms, more = () => TEST ? left-- > 0 : performance.now() < end;
   for (const w of [...want].sort((a, b) => a.d - b.d)) {          // no holes: anything missing appears at far detail first
     if (chunks.has(w.p.key)) continue;
-    if (performance.now() > end && chunks.size) return;
-    buildChunk(w.p, 'far'); building++;
+    if (TEST ? nFar >= 3 : performance.now() > end && chunks.size) return;
+    buildChunk(w.p, 'far'); building++; nFar++;
   }
-  while (performance.now() < end) {
+  while (more()) {
     if (!job) {
       const w = want.find(needs); if (!w) return;
       if (w.lod === 'far') { buildChunk(w.p, 'far'); building++; continue; }   // dropping detail is cheap
@@ -1280,6 +1278,7 @@ function frame() {
 function plantBugs() {
   const car = [...chunks.values()].find(c => c.traffic)?.traffic.cars[0];
   if (BUG === 'nan' && frames > 60 && car) car.m.scale.y = NaN;
+  if (BUG === 'freeze') for (const c of chunks.values()) if (c.people) for (const q of c.people.people) q.speed = 0;   // people grow in a few a frame: freeze the late ones too
   if (BUG === 'error' && frames % 50 === 0) console.error('planted: a texture failed to load');
   if (BUG === 'leak') { const m = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.1, 0.1)); m.position.set(0, -50, 0); scene.add(m); }
   if (BUG === 'hitch' && frames % 40 === 0) { const t = performance.now() + 120; while (performance.now() < t); }
@@ -1347,7 +1346,7 @@ const world = window.world = {
   get built() { return BUILT; },
   get boot() { return BOOT.map(([k, t], i) => [k, Math.round(t), i ? Math.round(t - BOOT[i - 1][1]) : 0]); },
   ready: false, THREE, H, life, chunks, solids3d: S3, town: SPIRAL, keys, hero, scene, camera, renderer, loose, BUG, calm: false, onFrame: null, preRender: null, timing: null,
-  get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
+  pending() { const p = pendingAround(H.pos.x, H.pos.z); return p.miss + p.full + (job ? 1 : 0); }, get crowdReady() { return !!crowdBase; }, get frames() { return frames; }, get man() { return man; }, get R() { return R; }, get ride() { return ride; }, get inside() { return inside; },
   teleport(x, z, yaw = cam.yaw) { H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },

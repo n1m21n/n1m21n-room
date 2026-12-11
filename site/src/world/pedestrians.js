@@ -162,7 +162,7 @@ export function spawnPeople(st, base, opts = {}) {
       // plan 10 C3: never inside a thing. Stepping into one: slip round its nearer free side (within the walk), or
       // wait behind it; held up too long, turn back
       const hit = B => B.find(b => Math.abs(pos.x - b.x) < b.hx + 0.15 && Math.abs(pos.z - b.z) < b.hz + 0.15);
-      let b = hit(boxes); if (b && (b.x - px) * n.dir < 0) b = null;     // behind: walking away from it is always free
+      let b = hit(boxes); if (b && (b.x - px) * n.dir < 0 && Math.abs(px - b.x) < b.hx + 0.15 && Math.abs(pz - b.z) < b.hz + 0.15) b = null;   // behind AND already in it: walking out is free (a walker past its middle but still outside must not drift in)     // behind: walking away from it is always free
       if (b) {
         const zs = [b.z - b.hz - 0.17, b.z + b.hz + 0.17].filter(z => z * n.side >= lo && z * n.side <= n.z1).sort((a, c) => Math.abs(a - pz) - Math.abs(c - pz));
         const z = zs.find(z => { const o = pos.z; pos.z = z; const h = hit(boxes); pos.z = o; return !h; });
