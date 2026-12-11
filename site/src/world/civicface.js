@@ -73,7 +73,7 @@ export const FACE = {
   'dump and recycling yard': { owner: 'municipal', year: 1981, name: N('Recycling Yard'), band: '#616161', porch: 'none', mark: 'none' },
   'water works':        { owner: 'municipal', year: 1934, name: N('Water Works'), band: '#0288D1', porch: 'portico', mark: 'meter' },
   'sewage treatment plant': { owner: 'municipal', year: 1991, name: N('Sewage Treatment Plant'), band: '#6D6E3A', porch: 'none', mark: 'meter' },
-  'sewage pumping station': { owner: 'municipal', year: 1988, name: N('Sewage Pumping Station'), band: '#6D6E3A', porch: 'none', mark: 'meter' },
+  'sewage pumping station': { owner: 'municipal', year: 1988, name: N('Sewage Pumping Station'), band: '#9A7B2D', porch: 'none', mark: 'meter' },
   'substation':         { owner: 'state', year: 1967, name: N('Electricity Substation'), band: '#FBC02D', porch: 'none', mark: 'meter' },
   'petrol pump':        { owner: 'private', year: 1977, name: N('Filling Station'), band: '#D84315', porch: 'drive', mark: 'none' },
   'cremation ground':   { owner: 'municipal', year: 1929, name: N('Cremation Ground'), band: '#5D5D5D', porch: 'arch', mark: 'none' },
@@ -84,6 +84,67 @@ export const LOOK_OF = { central: 'central', state: 'state', municipal: 'municip
 export function faceOf(type) {
   const F = FACE[type]; if (!F) return null;
   return { ...F, look: LOOK_OF[F.owner], scripts: scriptsFor(F) };
+}
+
+// What stands on the roof of a works, so it is told from the next shed across the road: the thing that place has to
+// raise above its own wall (a water works its tank, a fire station the tower its hoses dry in).
+const CROWN = {
+  'water works': 'tank', 'sewage treatment plant': 'vents', 'sewage pumping station': 'vents', 'substation': 'insulators',
+  'industrial estate': 'chimney', 'cremation ground': 'chimney', 'slaughterhouse': 'louvres', 'wholesale market and cold storage': 'coolers',
+  'laundry yard': 'washing', 'fire station': 'hosetower', 'goods yard': 'crane', 'jetty and boatyard': 'crane',
+  'bus depot': 'clock', 'tram depot': 'clock', 'fish landing': 'fish', 'dump and recycling yard': 'bales',
+};
+const RISE = 2.4;   // how far its foot is held above the eaves, to clear a pitched or saw-tooth roof
+function crown(kind, r, band) {
+  const g = new THREE.Group(); g.name = 'crown:' + kind;
+  const B = (w, h, d, c, mat, x, y, z = 0) => { const o = nocol(at(box(w, h, d, c, { mat }), x, y, z)); g.add(o); return o; };
+  const C = (r0, r1, h, c, mat, x, y, z = 0) => { const o = nocol(at(cyl(r0, r1, h, c, { mat }), x, y, z)); g.add(o); return o; };
+  const legs = (w, d, h) => { for (const a of [-1, 1]) for (const b of [-1, 1]) B(0.16, h, 0.16, '#4A5258', 'steel', a * w / 2, h / 2, b * d / 2); };
+  if (kind === 'tank') {
+    const R = r.range(1.3, 1.8), H = r.range(1.8, 2.4); legs(R * 1.4, R * 1.4, RISE + 0.6);
+    C(R, R, H, r.pick(['#C9C2B4', '#B4C2C8', '#D6D0C2']), 'concrete', 0, RISE + 0.6 + H / 2); C(0.1, R + 0.1, 0.6, band, 'paint', 0, RISE + 0.9 + H);
+    C(R + 0.04, R + 0.04, 0.28, band, 'paint', 0, RISE + 0.6 + H * 0.6);
+  } else if (kind === 'vents') {
+    for (let k = 0, n = r.int(3, 4); k < n; k++) { const x = (k - (n - 1) / 2) * 1.1, H = RISE + r.range(0.6, 2);
+      C(0.22, 0.22, H, '#8E969A', 'steel', x, H / 2); C(0.34, 0.34, 0.2, band, 'paint', x, H + 0.1); }
+    const run = C(0.18, 0.18, 4.6, band, 'paint', 0, RISE * 0.6); run.rotation.z = Math.PI / 2;
+  } else if (kind === 'insulators') {
+    for (const a of [-1, 1]) B(0.18, RISE + 2, 0.18, '#6F7478', 'steel', a * 2.2, (RISE + 2) / 2);
+    B(4.8, 0.18, 0.18, '#6F7478', 'steel', 0, RISE + 2);
+    for (let k = -1; k <= 1; k++) for (let d = 0; d < 4; d++) C(0.2 - d * 0.015, 0.2 - d * 0.015, 0.09, '#8A4B32', 'ceramic', k * 1.5, RISE + 1.75 - d * 0.17);
+    for (let k = -1; k <= 1; k++) B(0.04, 0.9, 0.04, '#26282A', 'metal', k * 1.5, RISE + 0.65);
+  } else if (kind === 'chimney') {
+    const H = RISE + r.range(3.5, 5.5); C(0.42, 0.62, H, r.pick(['#A2573F', '#8C4A38', '#B5A58C']), 'brick', 0, H / 2);
+    C(0.5, 0.5, 0.3, '#3A3A3A', 'metal', 0, H + 0.15); C(0.6, 0.62, 0.35, band, 'paint', 0, H * 0.8);
+  } else if (kind === 'louvres') {
+    B(4.4, 0.9, 1.6, '#C9BFA8', 'plaster', 0, RISE); for (let k = 0; k < 4; k++) B(4.2, 0.08, 0.1, '#3A3F42', 'metal', 0, RISE - 0.3 + k * 0.2, 0.83);
+    B(4.8, 0.18, 2, band, 'tin', 0, RISE + 0.55); legs(4, 1.2, RISE - 0.45);
+  } else if (kind === 'coolers') {
+    for (let k = -1; k <= 1; k++) { B(1.5, 1.2, 1.2, '#D9DDDF', 'metal', k * 1.8, RISE + 0.6); const f = C(0.45, 0.45, 0.08, '#2E3A44', 'metal', k * 1.8, RISE + 0.6, 0.64); f.rotation.x = Math.PI / 2; }
+    B(5.4, 0.14, 1.4, '#6F7478', 'steel', 0, RISE - 0.07); legs(5, 1, RISE - 0.14);
+  } else if (kind === 'washing') {
+    for (const a of [-1, 1]) B(0.1, RISE + 1.4, 0.1, '#7A5A3A', 'wood', a * 3, (RISE + 1.4) / 2);
+    B(6, 0.03, 0.03, '#2B2B2B', 'metal', 0, RISE + 1.35);
+    for (let x = -2.6; x < 2.5; x += r.range(0.75, 1.1)) { const h = r.range(0.7, 1.3); B(r.range(0.45, 0.8), h, 0.03, r.pick(['#F4F1E6', '#C8553D', '#2F6E9E', '#E0A82E', '#6E4A8E', '#3C8C55']), 'fabric', x, RISE + 1.32 - h / 2); }
+  } else if (kind === 'hosetower') {
+    const H = RISE + 4; B(1.9, H, 1.9, '#B0392E', 'brick', 0, H / 2); B(2.2, 0.22, 2.2, '#E4DED0', 'concrete', 0, H + 0.11);
+    for (const y of [H - 0.8, H - 2.2]) B(0.7, 0.8, 0.06, '#2E3A44', 'glass', 0, y, 0.97); C(0.22, 0.22, 0.28, '#F2C641', 'metal', 0, H + 0.36);
+  } else if (kind === 'crane') {
+    const H = RISE + 2.6; B(0.35, H, 0.35, '#E0A82E', 'steel', 0, H / 2); B(5, 0.28, 0.28, '#E0A82E', 'steel', 1.6, H);
+    B(0.9, 0.55, 0.55, '#3A3F42', 'metal', -1.1, H); B(0.04, 1.8, 0.04, '#26282A', 'metal', 3.7, H - 0.9); B(0.35, 0.35, 0.35, band, 'metal', 3.7, H - 1.95);
+  } else if (kind === 'clock') {
+    const H = RISE + 2.2; B(1.7, H, 1, '#D9D2C2', 'plaster', 0, H / 2); B(2, 0.35, 1.25, band, 'paint', 0, H + 0.17);
+    const f = C(0.62, 0.62, 0.08, '#F6F4EE', 'paint', 0, H - 0.8, 0.55); f.rotation.x = Math.PI / 2;
+    B(0.07, 0.46, 0.04, '#1E1E1E', 'metal', 0, H - 0.59, 0.61); B(0.34, 0.07, 0.04, '#1E1E1E', 'metal', 0.13, H - 0.8, 0.61);
+  } else if (kind === 'fish') {
+    legs(2.4, 0.2, RISE); const body = C(0.75, 0.75, 0.22, band, 'paint', -0.3, RISE + 0.75); body.rotation.x = Math.PI / 2; body.scale.x = 1.8;
+    const tail = B(0.8, 0.8, 0.18, band, 'paint', 1.35, RISE + 0.75); tail.rotation.z = Math.PI / 4;
+    B(0.18, 0.18, 0.04, '#F6F4EE', 'paint', -1.1, RISE + 0.95, 0.15);
+  } else if (kind === 'bales') {
+    B(5.4, 0.14, 1.3, '#6F7478', 'steel', 0, RISE - 0.07); legs(5, 1, RISE - 0.14);
+    for (let k = -2; k <= 2; k++) for (let h = 0, n = r.int(1, 3); h < n; h++) B(0.95, 0.6, 0.9, r.pick(['#B9A27A', '#7E9AA8', '#A8584A', '#6E8A5A', '#C9C2B4']), 'cardboard', k * 1.02, RISE + 0.3 + h * 0.62);
+  }
+  return g;
 }
 
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
@@ -151,6 +212,10 @@ export function buildFace(type, b, town = 'town') {
   } else if (F.mark === 'meter') {
     g.add(at(box(0.9, 1.3, 0.3, '#7D8590', { mat: 'metal' }), side, 0.9, front + 0.2));   // a meter cabinet with the board's yellow warning
     g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
+  }
+  if (CROWN[type]) {                                       // on the side of the roof away from the name board
+    const c = crown(CROWN[type], rng(childSeed(town, 'crown:' + type)), F.band);
+    c.position.set(cx + (dx > cx ? -1 : 1) * Math.max(0, W / 2 - 3.4), top, front - 1.4); g.add(c);
   }
   return g;
 }
