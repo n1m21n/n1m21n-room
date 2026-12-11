@@ -64,7 +64,7 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 
 **Room checks** (`tests/pack-p1..p8.mjs`, node only)
 - p8 passes; p3, p4, p5, p6 have 1 to 6 left. Left: p1 11 (mostly small cabins with one visitor chair, as designed), p2 24 (a few labs,
-  stacks and classrooms hold fewer benches than asked), p7 15.
+  stacks and classrooms hold fewer benches than asked), p7 3.
 
 **Cleanup**
 - Blink face not checked by eye. `tests/pack-p7.mjs` wants a vehicle in every garage; 6 of 30 seeds have none

@@ -34,6 +34,11 @@ export function worksRooms({ req, dress, fixtures }) {
           const vh = req('vehicle', r.child('v' + k));
           if (p.placeFree(r.child('vp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [f.ry], score: spread(p, () => 0) })) v++;
         }
+        // none of the long ones fits: a short one, in whichever way round it goes
+        for (let k = 0; k < 4 && !v; k++) {
+          const vh = { ...req('vehicle', r.child('short' + k)), w: 2.2, d: k < 2 ? 5.5 : 4.8 };
+          if (p.placeFree(r.child('sp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [k % 2 ? f.ry + Math.PI / 2 : f.ry], score: spread(p, () => 0) })) v++;
+        }
         // no vehicle fits between the doors: it is out on its run, the pit and the bench stay
         for (let k = 0; k < r.int(1, 3); k++) p.placeOnWall(r.child('ty' + k), req(r.pick(['tyre_stack', 'oil_drums']), r.child('t' + k)), r.shuffle([B, ...sides(door.wall)]));
         hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS));
