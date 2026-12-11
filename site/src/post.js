@@ -91,7 +91,7 @@ const compFx = /* glsl */`
   uniform vec3 uPaper; uniform vec3 uInk; uniform float uCoverage; uniform float uGrain;
   uniform mat4 uInvProj; uniform mat4 uCamWorld; uniform vec2 uNearFar; uniform float uProjY;
   uniform vec3 uFogCol; uniform float uFogDens;
-  uniform float uSkyOn; uniform float uFogOn; uniform float uAoOn; uniform float uAoK; uniform vec3 uAoCol; uniform int uAoTaps;
+  uniform float uWinOn; uniform float uSkyOn; uniform float uFogOn; uniform float uAoOn; uniform float uAoK; uniform vec3 uAoCol; uniform int uAoTaps;
   uniform float uRain; uniform float uWet; uniform float uOutdoor; uniform float uFlash; uniform float uStorm;
   varying vec2 vUv;
   float hash(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031 + uSeed * 0.0137); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
@@ -143,6 +143,17 @@ const compFx = /* glsl */`
         }
         occ = occ / nt * steep;
         col = mix(col, col * uAoCol, clamp(occ * uAoK * 1.6, 0.0, 0.8));
+      }
+      // the window's light on the floor: a north window gets no direct sun, so it is a soft pool of sky fill (cool by night),
+      // trapezoid that widens away from the wall, bright at the sill and fading out, strongest on horizontal surfaces
+      if (uWinOn > 0.5 && uOutdoor < 0.5) {
+        float t = clamp((wp.z + 2.94) / 2.6, 0.0, 1.0);
+        float hw = 0.95 + 0.9 * t;
+        float px2 = (wp.x + 1.7) / hw;
+        float pool = (1.0 - smoothstep(0.55, 1.0, abs(px2))) * (1.0 - t) * smoothstep(0.0, 0.08, t + 0.04) * exp(-max(wp.y, 0.0) * 2.2) * step(wp.z, -0.2);
+        vec3 fill = mix(uHorizon, uZenith, 0.45);
+        float kk = (0.20 * uDay * (1.0 - 0.55 * clamp(uCloud, 0.0, 1.0)) + 0.07 * (1.0 - uDay));
+        col += fill * pool * kk;
       }
       if (uFogOn > 0.5) {
         float dens = uFogDens * (0.12 + 0.88 * uOutdoor);
@@ -321,7 +332,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
           uniforms: {
             ...skyU, ...base.uniforms, tDepth: U(null), uInvProj: U(new THREE.Matrix4()), uCamWorld: U(new THREE.Matrix4()), uNearFar: U(new THREE.Vector2()), uProjY: U(1),
             uFogCol: U(new THREE.Vector3()), uFogDens: U(0),
-            uSkyOn: U(1), uFogOn: U(1), uAoOn: U(1), uAoK: U(2.6), uAoTaps: U(12), uAoCol: U(new THREE.Vector3(0.45, 0.46, 0.72)),
+            uWinOn: U(1), uSkyOn: U(1), uFogOn: U(1), uAoOn: U(1), uAoK: U(2.6), uAoTaps: U(12), uAoCol: U(new THREE.Vector3(0.45, 0.46, 0.72)),
             uRain: U(0), uWet: U(0), uOutdoor: U(0), uFlash: U(0), uStorm: U(0),
           },
           vertexShader: VERT, fragmentShader: compFx, depthTest: false, depthWrite: false,
@@ -333,7 +344,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
       u.uInvProj.value.copy(cam.projectionMatrixInverse); u.uCamWorld.value.copy(cam.matrixWorld);
       u.uNearFar.value.set(cam.near, cam.far); u.uProjY.value = H * 0.5 / Math.tan(cam.fov * Math.PI / 360);
       u.uFogCol.value.set(...S.fogCol); u.uFogDens.value = S.fogDens;
-      u.uSkyOn.value = on('sky') ? 1 : 0; u.uFogOn.value = on('fog') ? 1 : 0; u.uAoOn.value = on('ao') ? 1 : 0;
+      u.uSkyOn.value = on('sky') ? 1 : 0; u.uWinOn.value = on('winlight') ? 1 : 0; u.uFogOn.value = on('fog') ? 1 : 0; u.uAoOn.value = on('ao') ? 1 : 0;
       const w = atmo.wx; u.uRain.value = on('weather') ? w.rain : 0; u.uWet.value = on('weather') ? w.wet : 0; u.uOutdoor.value = atmo.outdoor; u.uFlash.value = on('weather') ? atmo.flash : 0;
       u.uAoCol.value.set(0.42 + 0.1 * S.day, 0.44 + 0.1 * S.day, 0.7); u.uAoTaps.value = gov.level >= 1 ? 6 : 12; shared.uShadowTaps.value = gov.level >= 1 ? 7 : 12;
 

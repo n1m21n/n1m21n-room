@@ -11,7 +11,7 @@ const smooth = (a, b, x) => { const t = clamp((x - a) / (b - a)); return t * t *
 const mixv = (a, b, t) => a.map((v, i) => lerp(v, b[i], t));
 
 // ---------- switches: ?fx=off | ?fx=-bloom,-ao | ?fx=off,+shadow
-export const FX_NAMES = ['sky', 'shadow', 'ao', 'fog', 'weather', 'exposure', 'grade', 'bloom', 'vignette', 'sun'];
+export const FX_NAMES = ['sky', 'shadow', 'ao', 'fog', 'weather', 'exposure', 'grade', 'bloom', 'vignette', 'sun', 'winlight'];
 export function parseFx(q = '') {
   const fx = Object.fromEntries(FX_NAMES.map(n => [n, true]));
   const m = /[?&]?fx=([^&]*)/.exec(q); if (!m) return fx;

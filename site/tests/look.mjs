@@ -274,6 +274,22 @@ if (import.meta.url === `file://${process.argv[1]}`) run(async () => {
     R.expect(JSON.stringify(mem.m0) === JSON.stringify(mem.m1), 'E3', `no GL resources created per frame (textures ${mem.m0.textures}, geometries ${mem.m0.geometries}, programs ${mem.m0.programs} before and after 120 frames)`);
   }
 
+  R.section('A7: window light');
+  {
+    const wcam = { at: [0.3, 1.2, 0], pos: [0.3, 3.0, 1.6], look: [-1.0, 0, -1.6], fov: 64 };
+    const wl = async (tod, weather) => { await setLook(page, { tod, weather }); return ev(c => { const K = window.__lk, d = window.dev, a = d.atmo.fx; K.pose(c); d.atmo.setOutdoor(false); for (let i = 0; i < 80; i++) d.atmo.update(0.2);
+      const avg = (n, [x, y]) => { let r = 0, g = 0, b = 0; for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) { const q = K.at(n, x + i, y + j); r += q[0]; g += q[1]; b += q[2]; } return [r / 49, g / 49, b / 49]; };
+      a.winlight = true; K.shot('wl1'); a.winlight = false; K.shot('wl0'); a.winlight = true;
+      const pool = K.proj(-1.7, 0, -2.0), ctl = K.proj(2.2, 0, 0.6);
+      return { pool: [avg('wl1', pool), avg('wl0', pool)], ctl: [avg('wl1', ctl), avg('wl0', ctl)] }; }, wcam); };
+    const lm = c => 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    const day = await wl(12.3, 'clear'), cl = await wl(12.3, 'overcast'), nt = await wl(23, 'clear');
+    const gain = o => lm(o.pool[0]) / Math.max(lm(o.pool[1]), 1) - 1, drift = o => Math.abs(lm(o.ctl[0]) / Math.max(lm(o.ctl[1]), 1) - 1);
+    R.expect(gain(day) > 0.04 && drift(day) < 0.015, 'A7', `window light by day: floor pool +${(gain(day) * 100).toFixed(1)}% luminance (want >= 4%), control patch away from it ${(drift(day) * 100).toFixed(1)}% (want < 1.5%)`);
+    R.expect(gain(cl) < gain(day) && gain(nt) < gain(day) && gain(nt) > 0.002, 'A7', `window light weaker under overcast (+${(gain(cl) * 100).toFixed(1)}%) and at night (+${(gain(nt) * 100).toFixed(1)}%), still present at night`);
+    R.expect(nt.pool[0][2] / nt.pool[0][0] > nt.pool[1][2] / nt.pool[1][0] * 0.995, 'A7', 'night window light is not warmer than the unlit floor (cool moon/sky fill)');
+  }
+
   R.section('F: switches and safety');
   {
     // every switch changes the picture when it has something to act on, and `off` puts the old compositor back
@@ -284,7 +300,7 @@ if (import.meta.url === `file://${process.argv[1]}`) run(async () => {
       for (const k of names) a[k] = false; K.shot('sw_none'); const none = K.diff('sw_all', 'sw_none', 3).frac; for (const k of names) a[k] = true; d.atmo.setOutdoor(false); for (let i = 0; i < 60; i++) d.atmo.update(0.2); return { res, none }; }, roomCam);
     await setLook(page, { tod: 23, weather: 'clear' });
     const swb = await ev(c => { const K = window.__lk, a = window.dev.atmo.fx; K.pose(c); a.bloom = true; K.shot('sb1'); a.bloom = false; K.shot('sb0'); a.bloom = true; return K.diff('sb1', 'sb0', 3).frac; }, shelfCam); sw.res.bloom = swb;
-    for (const [k, v] of Object.entries(sw.res)) if (k !== 'weather') R.expect(v > 0.0005, 'F2', `-${k} changes the picture (${(v * 100).toFixed(2)}% of pixels)`);
+    for (const [k, v] of Object.entries(sw.res)) if (k !== 'weather' && k !== 'winlight') R.expect(v > 0.0005, 'F2', `-${k} changes the picture (${(v * 100).toFixed(2)}% of pixels)`);
     R.expect(sw.none > 0.1, 'F2', `fx=off differs strongly from fx=on (${(sw.none * 100).toFixed(0)}% of pixels)`);
   }
   // F1: ?fx=off against a clean checkout of main (give its dev server with --base=URL). The paper grain is re-seeded on twos from the
