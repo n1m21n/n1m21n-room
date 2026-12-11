@@ -14,6 +14,14 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 - The review page (every building, front and rooms) belongs to the previous account. Build your own with
   `review_page.py` and publish it privately, then note the link here.
 
+## Update, later on 2026-12-11 (cloud session)
+
+- Run 48829913587: profile, rooms-walk and nature passed; tour never got a runner (capacity) and was rerun. Profile: driving
+  27.1 fps (23.3 ms), standing 24.3 fps (31.4 ms), 1174 draw calls with the cull on (1209 before). Artifacts cannot be
+  downloaded from the cloud session (network); read the job logs with `gh run view <id> --log --job <job>`.
+- Entertainment -> founding built in node: a game room (`playYear` in found.js; front and inside are the shop kit's
+  `game room`). Not yet seen in play. Needs `tests/lab/tools/found.mjs` re-run (slow) so founded.js lists it.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,

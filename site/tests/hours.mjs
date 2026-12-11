@@ -1,5 +1,5 @@
 // S4 hours, states, events (research/open-world/19-building-programme.md sections 5 and 8): node tests/hours.mjs
-//   H1 tables    every one of the 74 types at 03:00, 10:00 and 19:00 on a Tuesday in July 2026 (day 190), open or
+//   H1 tables    every one of the 75 types at 03:00, 10:00 and 19:00 on a Tuesday in July 2026 (day 190), open or
 //                shut as section 8's tables say (written out by hand below, not read from hours.js)
 //   H2 lights    open and roofed -> on; shut by day -> off; shut after dark -> watch where a watchman is kept, else off
 //   H3 events    for every type, jump the clock to the next event of each kind it hosts: the event is on, and the
@@ -41,12 +41,12 @@ const TABLE = {
   // kit G
   'tot lot': [0, 1, 1], 'ward park': [0, 0, 1], 'playing field': [0, 1, 1], stadium: [0, 0, 0], common: [1, 1, 1], 'botanical garden': [0, 1, 0],
   parking: [0, 1, 1], 'taxi stand': [0, 1, 1], 'public toilet': [0, 1, 1], 'hill water tank': [1, 1, 1], 'ward water tank': [1, 1, 1],
-  'waste collection point': [1, 1, 1],
+  'waste collection point': [1, 1, 1], 'game room': [0, 0, 1],
   // the town hall: office 10-17:45, the music school 16-20 on weekdays
   'town hall': [0, 1, 1],
 };
 console.log(`H1 tables: ${TYPES.length} types`);
-ok(TYPES.length === 74 && Object.keys(TABLE).length === 74, `74 types (hours ${TYPES.length}, table ${Object.keys(TABLE).length})`);
+ok(TYPES.length === 75 && Object.keys(TABLE).length === 75, `75 types (hours ${TYPES.length}, table ${Object.keys(TABLE).length})`);
 for (const t of Object.keys(TABLE)) ok(TYPES.includes(t), `hours.js has "${t}"`);
 const rows = [];
 for (const t of TYPES) {

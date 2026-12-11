@@ -21,6 +21,7 @@ export const SHOP_KINDS = {
   cafe: { names: ['Cafe', 'Little Cup', 'Bean There', 'Morning', 'Slow Coffee', 'Kettle'], w: 3 },
   records: { names: ['Records', 'Wax', 'Side B', 'Groove', 'Crate Diggers', 'Loud Records'], w: 2 },
   clinic: { names: ['Clinic', 'Family Clinic', 'Health Clinic', 'Care Clinic', 'Doctor', 'Walk-in Clinic'], w: 3 },   // plan 32: the agents' clinics
+  'game room': { names: ['Game Room', 'Table Games', 'The Hall', 'Play House', 'Rec Room', 'Corner Club'], w: 3 },   // entertainment -> founding: the agents' game rooms
 };
 const SIGN = [['#2A1A9E', '#F6E27A'], ['#E0368F', '#FBF8E8'], ['#141026', '#F2643A'], ['#2E9E5B', '#FBF8E8'], ['#F4D35E', '#141026'], ['#FBF8E8', '#E8263F'], ['#3FC1B0', '#141026'], ['#F2643A', '#141026']];
 
@@ -35,7 +36,7 @@ export function planShop(seed, opts = {}) {
 function interiorTex(s, w, h) {
   const r = rng(s.seed + 7), px = 96;
   return canvasTex(Math.round(w * px), Math.round(h * px), (g, W, H) => {
-    g.fillStyle = { grocery: '#F7E7B5', kiosk: '#F6E27A', clothes: '#F1E9D2', cafe: '#E8C6A0', records: '#B8B5F0', clinic: '#EAF2EF' }[s.kind]; g.fillRect(0, 0, W, H);
+    g.fillStyle = { grocery: '#F7E7B5', kiosk: '#F6E27A', clothes: '#F1E9D2', cafe: '#E8C6A0', records: '#B8B5F0', clinic: '#EAF2EF', 'game room': '#2E4A3A' }[s.kind]; g.fillRect(0, 0, W, H);
     g.fillStyle = 'rgba(20,11,82,0.18)'; g.fillRect(0, H * 0.82, W, H * 0.18);                     // floor
     const ink = (lw = 3) => { g.strokeStyle = '#0B0B0B'; g.lineWidth = lw; };
     if (s.kind === 'grocery' || s.kind === 'kiosk') {                                              // shelves of goods
@@ -63,6 +64,14 @@ function interiorTex(s, w, h) {
       g.fillStyle = '#C9C2B0'; g.fillRect(W * 0.12, H * 0.38, 40, H * 0.12); ink(2); g.strokeRect(W * 0.12, H * 0.38, 40, H * 0.12);   // the machine
       for (const fx of [0.25, 0.5, 0.75]) { g.fillStyle = '#F6E27A'; g.beginPath(); g.arc(W * fx, H * 0.14, 12, Math.PI, 0); g.fill(); ink(2); g.stroke(); g.beginPath(); g.moveTo(W * fx, 0); g.lineTo(W * fx, H * 0.14); g.stroke(); }
       g.fillStyle = '#FBF8E8'; g.beginPath(); g.ellipse(W * 0.82, H * 0.62, 28, 7, 0, 0, 7); g.fill(); ink(2); g.stroke(); g.fillRect(W * 0.82 - 3, H * 0.62, 6, H * 0.2);
+    }
+    if (s.kind === 'game room') {                                                                   // two tables under low lamps, a score board on the wall
+      for (const fx of [0.3, 0.72]) {
+        g.fillStyle = r.pick(['#2E7D4F', '#2E5C9E', '#8C2E3E']); g.fillRect(W * fx - 50, H * 0.58, 100, H * 0.1); ink(2); g.strokeRect(W * fx - 50, H * 0.58, 100, H * 0.1);
+        g.fillStyle = '#5A4A32'; g.fillRect(W * fx - 46, H * 0.68, 6, H * 0.14); g.fillRect(W * fx + 40, H * 0.68, 6, H * 0.14);
+        g.fillStyle = '#F6E27A'; g.beginPath(); g.arc(W * fx, H * 0.2, 14, Math.PI, 0); g.fill(); ink(2); g.stroke(); g.beginPath(); g.moveTo(W * fx, 0); g.lineTo(W * fx, H * 0.2); g.stroke();
+      }
+      g.fillStyle = '#141026'; g.fillRect(W * 0.46, H * 0.16, 44, 26); ink(2); g.strokeRect(W * 0.46, H * 0.16, 44, 26);
     }
     if (s.kind === 'records') {                                                                     // sleeves on the wall, crates below
       for (let y = H * 0.08; y < H * 0.5; y += 44) for (let x = 10; x < W - 40; x += 46) {

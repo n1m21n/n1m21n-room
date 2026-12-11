@@ -52,7 +52,7 @@ the price is the place's own cost.
 | entertainment → bonds | a date at the cinema, gym or field (social/day.js) | built with Bonds r2; both there 516 of 516 (tests/bonds-date.mjs) |
 | entertainment → sound | the house's murmur (roomtone.js), the film through the wall (main.js filmsHeard) | built r3 (not yet heard in play) |
 | entertainment → media | what is showing, in the paper (paper.js: "At the pictures this week", same title the counter sells) | built, seen in node |
-| entertainment → founding | a club, a game room or a fair founded when its takings cover its costs (found.js) | open |
+| entertainment → founding | a game room founded in a ward whose evenings out have no seat left: the ward's visits at the want's own pace (people over PLAY.daysToBored) less the seats of its roofed places; founded when the unmet visits fill the room's seats, so its fee clears them (found.js playYear). Front and inside: the shop kit's `game room` (shops.js, shopfit.js) | built r4 in node; not yet seen in play (clubs and fairs still open) |
 
 ## Found in r1 (node, seed n1m21n, 1,317 sampled people)
 - 110 visits a head a year, so a good time out about every third evening. No figure set this; it is how the want,

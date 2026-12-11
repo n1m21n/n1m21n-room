@@ -202,7 +202,7 @@ export function lotBuilding(L, seed) {
 }
 // plan 33 A: a lot the agents founded gets the front of its use, not a home's: its widest unit column on the road edge
 // opens on the ground floor as that kind of shop (shops.js). Null for a home lot or a building with no unit wide enough
-export const LOT_SHOP = { grocer: 'grocery', clinic: 'clinic' };
+export const LOT_SHOP = { grocer: 'grocery', clinic: 'clinic', 'game room': 'game room' };
 export function lotShop(L, b, seed) {
   const kind = L.founded && LOT_SHOP[L.use]; if (!kind || !b) return null;
   let best = -1; b.cols.forEach((c, ci) => { if (c.type === 'unit' && c.W > 2.4 && (best < 0 || c.W > b.cols[best].W)) best = ci; });
