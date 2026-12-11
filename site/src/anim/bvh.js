@@ -168,8 +168,9 @@ export function retarget(bvh, rig, opt = {}) {
     }
   }
   // hip height: against the standing height this skeleton would have with its lower foot where the first frame has it
-  // (clips should start on the floor; override with opt.restHipsY, file units)
-  const g0 = footY[0], restHips = (opt.restHipsY ?? (g0 + rest[map.hips].clone().applyQuaternion(qM).y - rest[map.footL].clone().applyQuaternion(qM).y));
+  // (clips should start on the floor; override with opt.restHipsY, file units). opt.floor: the file's y=0 IS the floor (what
+  // tools/video2bvh.py writes), so the hip height is taken as it comes, against our standing hips
+  const g0 = footY[0], restHips = (opt.restHipsY ?? (opt.floor ? ourPos('hips').y / scale : g0 + rest[map.hips].clone().applyQuaternion(qM).y - rest[map.footL].clone().applyQuaternion(qM).y));
   const root = [];
   for (const h of hipsP) { const d = h.clone().sub(hips0).applyQuaternion(unyaw).multiplyScalar(scale); root.push(+d.x.toFixed(4), +((h.y - restHips) * scale).toFixed(4), +d.z.toFixed(4)); }
   const outBones = {};

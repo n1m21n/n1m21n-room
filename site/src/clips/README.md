@@ -46,3 +46,19 @@ author credited: put it in `source.author`, and list it on the credits page.
 * Mixamo, Rokoko, Truebones, asset-store packs and anything "free for non-commercial use" are NOT allowed: their terms
   forbid redistributing the motion inside a shipped, browsable game bundle.
 * When in doubt, do not add it; ask the owner.
+
+## From video (tools/video2bvh.py)
+
+`python3 tools/video2bvh.py clip.mp4 out.bvh` → `node tools/bvh2clip.mjs out.bvh --name … --license … --floor`.
+
+* Tracker: MediaPipe Pose Landmarker (heavy). Code and model are Apache-2.0, so a derived clip is ours to ship. The `.task`
+  model is downloaded on first run into `tools/models/` and is not committed. pip: mediapipe, opencv-python-headless, scipy, numpy.
+* Clean-up: One-Euro smoothing, dropped-frame fill, foot lock (planted ankle held in the world, knee by two-bone IK),
+  foot-flat on contact, root travel from the locked feet with a dead-band, hip height from the lowest foot.
+* The source video must be one you may use: record its title/url/author in `--source-*` and a licence from the allowlist.
+  Pexels and Pixabay clips are fine (commercial use, no attribution needed, record it anyway). Do not download from YouTube.
+* Checking a result: `tools/bake_act.mjs <act>` renders a known act to frames and a truth clip; run it through the pipeline and
+  `tools/clipdiff.mjs truth.json recovered.json` prints per-joint position error in cm.
+* Measured on the puppet (toon, 25° off-front camera, 4 s): greet mean 9.8 cm, stretch 10.1 cm over head/arms/legs/chest.
+  Head, chest and near arm 3–8 cm; the far arm and overhead reaches 15–28 cm (depth ambiguity); feet 6–22 cm.
+  Monocular depth is the weak axis: expect clips to need a pass of hand-polish, or a second camera angle, before shipping.

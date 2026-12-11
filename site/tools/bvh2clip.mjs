@@ -2,7 +2,7 @@
 //   node tools/bvh2clip.mjs walk.bvh --name stroll --category locomotion --mood calm \
 //        --license CMU-free --title "CMU 02_01" --url http://mocap.cs.cmu.edu/ --author "CMU Graphics Lab"
 // Options: --fps 30  --loop  --from 1.5 --to 4 (seconds to keep)  --prop cup,mug  --map joints.json ({ "upperarmL": "JointName" })
-//          --out src/clips  --check (retarget and validate, write nothing)
+//          --floor (file's y=0 is the floor: BVH from tools/video2bvh.py)  --out src/clips  --check (retarget and validate, write nothing)
 // Check the licence BEFORE a file goes in: src/clips/README.md lists what is allowed. Third-party clips need
 // --title and --url; --license own is for motion you captured or keyed yourself.
 import fs from 'node:fs';
@@ -23,7 +23,7 @@ if (from > 0 || to < Infinity) {                              // trim: keep whol
 const list = v => (typeof v === 'string' ? v.split(',').filter(Boolean) : []);
 const name = opt('name') || path.basename(file, path.extname(file)).toLowerCase().replace(/[^a-z0-9_.-]+/g, '_');
 const clip = retarget(bvh, rig, {
-  name, fps: +(opt('fps') || 30), loop: !!opt('loop'), map: opt('map') ? JSON.parse(fs.readFileSync(opt('map'), 'utf8')) : {},
+  name, fps: +(opt('fps') || 30), loop: !!opt('loop'), floor: !!opt('floor'), map: opt('map') ? JSON.parse(fs.readFileSync(opt('map'), 'utf8')) : {},
   tags: { category: opt('category'), ...(opt('mood') ? { mood: list(opt('mood')) } : {}), ...(opt('prop') ? { prop: list(opt('prop')) } : {}) },
   source: { license: opt('license'), ...(opt('title') ? { title: opt('title') } : {}), ...(opt('url') ? { url: opt('url') } : {}), ...(opt('author') ? { author: opt('author') } : {}) },
 });
