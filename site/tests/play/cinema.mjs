@@ -46,5 +46,9 @@ run(async () => {
   (heard > 0 ? R.ok : R.fail)('the house is heard at its door', `${heard} times over four hours of the day`);
   (/auditorium/.test(room || '') ? R.ok : R.fail)('the hall has its own echo', `heard in the hall as: ${room}`);
   (most > 0 ? R.ok : R.fail)('people are inside at a show', `most at once: ${most}`);
+  // rain stays outside: a downpour is called up while he stands in the hall
+  const fell = await page.evaluate(() => { const W = window.world, was = W.wet.rain; W.wet.rain = 0.9; W.rainFx.tick(0.03, W.camera.position, 0.9, W.wind, false, false);
+    const bare = W.rainFx.mesh.visible; W.step(1, 1 / 30, false); W.wet.rain = 0.9; W.step(1, 1 / 30, false); const seen = W.rainFx.mesh.visible, rain = W.wet.rain; W.wet.rain = was; return { bare, seen, rain }; });
+  (!fell.seen ? R.ok : R.fail)('no rain falls inside the hall', JSON.stringify(fell));
   return done();
 });

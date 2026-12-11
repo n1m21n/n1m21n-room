@@ -30,6 +30,15 @@ function solveBox(r, sp) {
 }
 const OPEN = new Set(['country', 'jungle', 'beach', 'sea']);   // open ground; 'city' and 'town' have streets
 const STREET = { alley: 'alley', lane: 'lane', local: 'lane', cross: 'lane', main: 'main_street', market: 'main_street', radial: 'main_street', spiral: 'main_street', highway: 'main_street' };
+// spaces the sky reaches: streets and open ground, and the roofs with no walls, where the rain is still seen falling
+const NO_WALLS = new Set(['alley', 'lane', 'main_street', 'square', 'fields', 'street', 'platform', 'bandstand', 'pavilion', 'shed', 'stall', 'washing_pens', 'pyre_shelter']);
+export function underRoof(p, chunks) {
+  for (const c of chunks) for (const r of c.rooms || []) {
+    if (r.portal || NO_WALLS.has(r.space)) continue;
+    if (p.x >= r.min.x && p.x <= r.max.x && p.y >= r.min.y - 1 && p.y <= r.max.y && p.z >= r.min.z && p.z <= r.max.z) return true;
+  }
+  return false;
+}
 // p: hero position; chunks: the live chunks (c.rooms); inside: main.js's interior (lot, shop, b.FH); street: street kind;
 // zone: the plan's zone ('city' / 'town' have streets; country, jungle, beach, sea are open). -> { space } or { key, room }
 export function acousticSpace(p, chunks, inside, street, zone) {

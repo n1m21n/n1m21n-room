@@ -89,7 +89,7 @@ import { makeJukebox } from './jukebox.js';
 import { lightsOf, pickLights } from './lights.js';
 import { setPools } from './pools.js';
 const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
-import { roomsOf, acousticSpace } from './rooms.js';
+import { roomsOf, acousticSpace, underRoof } from './rooms.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
 import { society, warmSociety } from '../society/live.js';
@@ -3045,7 +3045,7 @@ function frame() {
   mk('alley');
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   mk('camera');
-  RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside);
+  RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside || underRoof(camera.position, chunks.values()));
   if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night,
     dropped: eater?.active ? { x: H.pos.x + Math.sin(H.yaw) * CRUMBS_AHEAD, z: H.pos.z + Math.cos(H.yaw) * CRUMBS_AHEAD } : null }); }
   blowTick(dt);

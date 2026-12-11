@@ -2,11 +2,13 @@
 """Buildings review page: every facility's front as you walk up to it, then each of its rooms.
    python3 tests/play/review_page.py  -> build-cache/review/page/index.html + img/*.jpg (publish that folder)
 Reads the tour's shots (build-cache/review/play/tour/*.png and tour.json). Rerun after every tour."""
-import shutil, json, os, html, datetime
+import shutil, json, os, html, datetime, sys, site
+sys.path.append(site.getusersitepackages())   # so it also runs under python3 -I
 from PIL import Image
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..', '..'))
-SRC = os.path.join(ROOT, 'build-cache', 'review', 'play', 'tour')
+# TOUR=<folder> reads a downloaded cloud tour (jpg shots) in place of the local one (png)
+SRC = os.environ.get('TOUR') or os.path.join(ROOT, 'build-cache', 'review', 'play', 'tour')
 OUT = os.path.join(ROOT, 'build-cache', 'review', 'page')
 os.makedirs(os.path.join(OUT, 'img'), exist_ok=True)
 slug = lambda s: ''.join(c if c.isalnum() else '-' for c in s.lower()).strip('-')
@@ -23,7 +25,10 @@ rows = sorted(old.values(), key=lambda r: r['name'])
 json.dump(rows, open(keep, 'w'), indent=1)
 
 def png(name):
-    f = os.path.join(SRC, name + '.png'); return f if os.path.exists(f) else None
+    for ext in ('.png', '.jpg'):
+        f = os.path.join(SRC, name + ext)
+        if os.path.exists(f): return f
+    return None
 TW, TH = 960, 540
 def strip(sl, files):
     """the building's shots stacked into one jpg; returns its path"""
