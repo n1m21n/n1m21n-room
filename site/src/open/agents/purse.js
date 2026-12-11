@@ -1,7 +1,7 @@
 // 34 W7 · money: a household's purse for the year, the gap between what it has and what it needs (felt squared by the
 // laws.js cost), and the share of it that goes on food. Everything that charges or pays a household reads it here
 // (founding, the clinic's fees, the meeting place, the grocers' boards).
-import { LIVING, LOAN, DEBT_PAY } from '../../social/kit.js';
+import { LIVING, LOAN, FOOD_SHARE, debtDue } from '../../social/kit.js';
 import { isHere } from '../../social/town.js';
 import { rateDue, owesRate } from './council.js';
 import { YEAR } from '../../world/events.js';
@@ -31,7 +31,7 @@ export function purse(T, h) {
     rate: rateDue(T, h.id, ms.length) * YEAR + owesRate(T, h.id),
     paper: papersKnown(T, h) * PAPER.price,                              // 35 A (money -> media): the paper it took
     upkeep: upkeepOf(T, h) + wasteBill(T, h),                            // 35 A (money -> buildings, municipal)
-    debt: Math.min(Math.max(0, -h.money), DEBT_PAY * ms.reduce((s, p) => s + incOf(T, p), 0)) + (h.owes || 0) };   // 35 money r1: debt is a bill, not clipped to nothing; r3: paid at up to half the home's pay (RBI)
+    debt: debtDue(T, h, ms, ms.reduce((s, p) => s + incOf(T, p), 0), billsOf(T, h, ms)) + (h.owes || 0) };   // 35 money r1: debt is a bill, not clipped to nothing; r3: paid out of what pay leaves over the floor bills
   const need = Object.values(parts).reduce((t, v) => t + v, 0);                                  // 35 A (money -> buildings, municipal)
   // 35 A (money -> body): a day down sick is a day's pay lost (most of the town's work is paid by the day worked: a shape)
   // 35 A (money -> nature): a building site stops in heavy rain, and a labourer paid by the day is not paid (rainedOff)
@@ -53,9 +53,8 @@ function rainedDays(T, p) {
   return T._rained.n * WORK_DAYS / YEAR;                                 // the share of them that fall on working days
 }
 
-// Household surveys put food at about 40% of spending for households near the floor of living (Engel's law; e.g.
-// World Bank ICP and national expenditure surveys of lower-middle-income countries: 39-46%)
-export const FOOD_SHARE = 0.397;                                       // food's share of urban spending, 39.68% (HCES 2023-24 fact sheet, Statement 1) (35 money r2)
+// the food part of the floor of living (prices.js)
+export { FOOD_SHARE };
 
 // 35 A (physics -> money): a bill paid out of a household's money now (a repair after a knock: contact.js): its own
 // purse first, then its members', what it cannot pay it owes (h.owes, read by the person card). Returns what was paid.

@@ -16,7 +16,7 @@ import { rngFor } from '../../sim/rng.js';
 import { strainAfter, strainDeficit, cost, relief, pickFirst, choose, predict, learn, moonDay, MOON_DAYS, FULL_MOON, BODY } from './laws.js';
 import { sickOn } from './clinic.js';
 import { YEAR, Y0 } from '../../world/events.js';
-import { MODES, BUFFER, WANTS } from '../../social/kit.js';
+import { MODES, wantShareOf, bufferOf } from '../../social/kit.js';
 import { walkHours, workplaceOf, homeOf, marketOf, stallsAt, seatsAt, isPlan, nearestPlace } from './reach.js';
 import { MEET, SELLS } from './found.js';
 import { stallRoom } from '../citygen.js';
@@ -145,7 +145,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const pension = ms.filter(q => q.occ === 'retired').reduce((s, q) => s + (q.inc || 0), 0);
     // 35 money r3 (Life): and what the home would spend above the floor (town.js wantsOf, the same wants incomes works
     // for): a home that wants more works more days for it, and spends it only out of what the bills and a month leave
-    purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), want: globalThis.process?.env?.WANTS === '0' ? 0 : wantsOf(T, h, ms), spent: 0, pension,
+    purses.set(h.id, { m: Math.max(0, h.money) + ms.reduce((s, q) => s + Math.max(0, q.money || 0), 0), need: Math.max(1, need), want: globalThis.process?.env?.WANTS === '0' ? 0 : wantsOf(T, h, ms), share: wantShareOf(T, ms), buffer: bufferOf(T, ms), spent: 0, pension,
       rate: isPlan(T) ? wardRate(T, h.id) : 0, will: isPlan(T) ? willOf(T, h, ms) : 1, key: hashKey(h.id), paid: 0, owes: 0, days: 0, shortDays: 0, putOff: 0 });   // 34 W4: the ward rate a day (council.js)
   }
   for (const a of A) a.purse = purses.get(a.p.hh) || null;
@@ -182,10 +182,10 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     if (a.house && a.pick) a.house.trip = a.pick.trip;
   }
   // 35 money r3 (Life): two tiers. The floor (bills) is felt first, as before; what is left over the week's bills goes to
-  // the week's wants, felt at WANTS.weight of the floor (a coin short of food weighs more than a coin short of a want)
+  // the week's wants, felt at the home's own want share of the floor (a coin short of food weighs more than a coin short of a want)
   const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR));
   const wanted = (P, x = 0) => (P.want > 0 ? Math.max(0, 1 - Math.max(0, P.m + x - P.need * ahead / YEAR) / (P.want * ahead / YEAR)) : 0);
-  const payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) + WANTS.weight * relief(wanted(a.purse), wanted(a.purse, x)) : 0);
+  const payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) + a.purse.share * relief(wanted(a.purse), wanted(a.purse, x)) : 0);
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = plan ? null : marketOf(T, null), stalls0 = mkt ? stallsAt(T, mkt) : 0;
   // a seller who comes and finds no stall free puts one up (kept from then on), while the street has kerb free for one
   let stalls = stalls0; const room = mkt ? Math.max(stalls0, stallRoom(T.world, mkt[0], mkt[1])) : 0;
@@ -418,7 +418,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     share[d] = n ? k / n : 0; Sd[d] = S; Bd[d] = B; Od[d] = out / m;
     for (const P of purses.values()) {                               // the day's bills: paid from the purse, or not (the shortfall is felt)
       const bill = P.need / YEAR; P.m += P.pension / YEAR; P.short = Math.max(0, 1 - P.m / bill); P.m = Math.max(0, P.m - bill);
-      { const w = Math.min(P.want / YEAR, Math.max(0, P.m - P.need * BUFFER)); P.m -= w; if (d >= days - YEAR) P.spent += w; }   // 35 money r3: the wants, out of what is left over a month in hand
+      { const w = Math.min(P.want / YEAR, Math.max(0, P.m - P.need * P.buffer)); P.m -= w; if (d >= days - YEAR) P.spent += w; }   // 35 money r3: the wants, out of what is left over what the home keeps in hand
       // 34 W4: then the ward rate, if the purse still holds it; if not it is owed (the council's year, council.js)
       if (P.rate) { const last = d >= days - YEAR, means = (Math.imul(P.key ^ (d + 1), 2654435761) >>> 0) / 4294967296 < P.will;   // 35 politics r3: a home that can pay may put it off (council.js willOf)
         if (P.m >= P.rate && means) { P.m -= P.rate; if (last) P.paid += P.rate; } else if (last) { P.owes += P.rate; if (P.m >= P.rate) P.putOff++; else P.shortDays++; } if (last) P.days++; }

@@ -81,7 +81,7 @@ export function sellYear(E, T, plan) {
   const out = [], year = T.year, lots = plan.lots;
   // lived-in lots this year (built by now), each with its people and what they spend on food a year
   const live = []; for (let i = 0; i < lots.length; i++) { const L = lots[i]; if (L.era <= year && L.people > 0) live.push(i); }
-  const spend = FOOD;                                                   // 35 money r2: the survey's food a head (it was the floor x the food share)
+  const spend = FOOD;                                                   // what a head's food costs here (prices.js)
   const sellers = []; for (let i = 0; i < lots.length; i++) if (lots[i].founded && lots[i].use === SELL.use) sellers.push(i);
   const d2 = (a, b) => (lots[a].x - lots[b].x) ** 2 + (lots[a].z - lots[b].z) ** 2;
   // what each seller earns: the margin on the food its nearest buyers buy

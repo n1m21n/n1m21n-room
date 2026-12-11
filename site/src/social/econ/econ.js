@@ -15,7 +15,7 @@
 //   attachEcon(T, { shock })    after makeTown({ until: START_YEAR }); econYear(E, T) after each stepYear(T)
 //   E.rows                      one row a year (econ/measure.js reads them)
 import { rng, childSeed } from '../../world/seed.js';
-import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost, FIELD_RINGS } from './goods.js';
+import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost, FIELD_RINGS, KCAL } from './goods.js';
 import { initIdeas, ideasYear, hasIdea } from './ideas.js';
 import { createRegime } from './regimes.js';
 
@@ -27,7 +27,7 @@ const massOf = s => { let m = 0; for (let g = 0; g < NG; g++) m += s[g] * G[g].g
 const FIELD_WK = 240, GROVE_WK = 50, WOODS_WK = 160, TREES = 5000, TREE_R = 0.06 / 52, FISH_K = 3000, FISH_R = 0.04;
 // what a household wants to hold
 const MARGIN = 1.3, FOOD_WEEKS = 20, FUEL_WEEKS = 6;
-export const KCAL = { adult: 14000, child: 9000, old: 12000 };   // a week's energy need (35 Animals reads the adult's)
+export { KCAL };
 const LEARN = 0.012, PRICE_STEP = 0.03, BELIEF_PULL = 0.2, EXPLORE = 0.03, REST_V = 0.2;
 
 // per craft: its recipes, and the inputs a worker of that craft keeps one batch of; per good: the cheapest recipe making it

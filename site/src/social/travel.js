@@ -1,15 +1,15 @@
 // Getting to work and the household's own vehicles. Nobody here is given a car or a scooter: once a year every
 // household weighs, for each of its workers, what each way to work would cost them over the year (the hours on the road
-// at what their time is worth, kit VOT of their wage, plus fares or fuel, plus a vehicle's price over its life when
-// they would have to buy one) and each takes the cheapest. A vehicle is bought on instalments only within
-// lenders' cap on instalments (pay(), so the books balance) and kept till it wears out; the dearest model it can carry.
+// at what their time is worth to them (timeWorthOf), plus fares or fuel, plus a vehicle's price over its life when
+// they would have to buy one) and each takes the cheapest. A vehicle is bought on instalments only while what the home
+// earns still covers its floor, rent and instalments (pay(), so the books balance), and kept till it wears out; the dearest model it can carry.
 // The day (day.js) rides the way chosen; the road traffic (townlife.js, main.js makeTraffic) drives only these vehicles.
 //   travelYear(T, pay, bills)      the yearly choice, from stepYear (town.js)
 //   jobKm(T, p)                    km from home to work: a place in town, or a job in the city around
 //   commuteOf(T, p)                hours one way, by the way they go
 //   ridesUnderway(T, day, hour)    { now, stock }: the vehicles on the road in that hour, and all the town owns
 import { rng, childSeed } from '../world/seed.js';
-import { MODES, MODELS, VOT, WORK_DAYS, JOB_KM, FOIR, ACTIVE_W } from './kit.js';
+import { MODES, MODELS, WORK_DAYS, JOB_REACH, ACTIVE_W, LIVING, timeWorthOf } from './kit.js';
 import { workplaceOf, walkHours, homeOf, isPlan, WALK } from '../open/agents/reach.js';
 import { archetypeOf } from './profile.js';
 import { DAY } from './day.js';
@@ -40,7 +40,7 @@ export function jobKm(T, p) {
     if (hrs != null) return hrs * walkKmh();
   }
   // a job in the city around: where it is is the person's own (one draw per person and trade)
-  return JOB_KM.median * Math.exp(JOB_KM.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
+  return JOB_REACH.hours * MODES.bus.kmh * Math.exp(JOB_REACH.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
 }
 const hoursBy = (mode, km) => mode === 'walk' ? km / walkKmh() : km / MODES[mode].kmh + (MODES[mode].wait || 0) + (MODES[mode].reach || 0) / walkKmh();
 export function commuteOf(T, p) { const km = jobKm(T, p); return km ? hoursBy(p.mode || 'walk', km) : 0; }
@@ -50,9 +50,9 @@ const feltBy = (mode, km, wet = 0) => { const a = ACTIVE_W * (1 + RAIN_FELT * we
   return mode === 'walk' || mode === 'cycle' ? a * hoursBy(mode, km) : km / MODES[mode].kmh + a * ((MODES[mode].wait || 0) + (MODES[mode].reach || 0) / walkKmh()); };
 // a year of going to work by `mode`, in tha: the felt hours at what their time is worth, fares or fuel, and the
 // vehicle's yearly instalment (its price over its life)
-function yearCost(mode, km, wageH, price = 0, wet = 0) {
+function yearCost(mode, km, hourWorth, price = 0, wet = 0) {
   const trips = 2 * WORK_DAYS, m = MODES[mode] || {};
-  return feltBy(mode, km, wet) * trips * wageH * VOT + km * trips * (m.perKm || 0) + (price ? price / m.life : 0);
+  return feltBy(mode, km, wet) * trips * hourWorth + km * trips * (m.perKm || 0) + (price ? price / m.life : 0);
 }
 
 export function travelYear(T, pay) {
@@ -64,11 +64,12 @@ export function travelYear(T, pay) {
     let trav = 0; const out = (to, amt, why) => { trav += pay(T, h, to, amt, why); };   // 35 money r1: the year's travel, kept as next year's bill (h.trav)
     for (const v of h.fleet) out('ext:dealers', v.price / MODES[v.mode].life, 'vehicle');   // this year's instalment
     const free = new Set(h.fleet), earns = ms.reduce((s, p) => s + (p.earn ?? 0), 0);
-    let spare = h.money < 0 ? 0 : FOIR * earns - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment (none while in debt: 35 money r1)
+    const floor = ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0) + (h.owns ? 0 : T.map.byKey.get(h.home)?.rent || 0);
+    let spare = h.money < 0 ? 0 : earns - floor - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment (none while in debt: 35 money r1)
     const ws = ms.filter(p => commutes(T, p)).sort((a, b) => (b.earn ?? b.inc ?? 0) - (a.earn ?? a.inc ?? 0));
     for (const p of ws) {
       const km = jobKm(T, p); if (!km) { p.mode = 'walk'; continue; }
-      const wageH = (p.earn || p.inc || 0) / (WORK_DAYS * (DAY.workLen[0] + DAY.workLen[1]) / 2);
+      const wageH = timeWorthOf(p) * (p.earn || p.inc || 0) / (WORK_DAYS * (DAY.workLen[0] + DAY.workLen[1]) / 2);
       let best = { mode: 'walk', c: yearCost('walk', km, wageH, 0, wet) };
       const take = o => { if (o.c < best.c) best = o; };
       take({ mode: 'bus', c: yearCost('bus', km, wageH, 0, wet) });

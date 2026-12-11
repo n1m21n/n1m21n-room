@@ -90,3 +90,19 @@ Money round 3 (2026-12-10): Life, and References against sources.
 - **Change on the counter** (world/kits/shopgoods.js till): a steel dish of coins by the register (some stacked, the
   rest spilled), a short pile of folded notes under a coin. On every till (grocers, chemists, kiosks).
 Not yet: coins in the hand when he pays. Scores unchanged until seen in the game.
+
+## The price book (2026-12-11, owner's order: no outside or national figures)
+Every money number now comes from the town itself (`social/prices.js`, an allow row each).
+- A day of plain work is 75 tha (the size of the coin). Everything else is counted in that work.
+- Food, fire, cloth, pots, building, vehicles and fuel are the labour the recipes take (`econ/goods.js`).
+- Trade pay is plain pay plus what its years of learning have to earn back. Rent is the bank rate on the home plus wear.
+- Each town draws its own soil, woods, bank rate, land price and countryside pay from its seed.
+- What a home wants above the floor, keeps in hand, pays on a debt, hands into the pot, and what an hour on the road is
+  worth to a person now follow its people's temper. They replace LIVING.share, BUFFER, DEBT_PAY, CONTRIB, VOT and FOIR.
+- `money-hces.mjs` and `money-refs.mjs` (checks against Indian surveys) are removed. `money-prices.mjs` replaces them:
+  five seeds, each with its own prices, every shop able to keep its keeper, 99-100% of homes meeting the floor.
+- Against before, over 12 seeds (town.mjs): 1,124 people (1,296), 46 shops (52), 3% of homes in debt (5%), wealth
+  Gini 0.73 (0.67), 6% of homes owned (4%). Books balance.
+- The scores above that rest on survey figures (Dimensions, Seeds, References) have not been scored again.
+- Still leaning outside: the council's collection weights are set to one city's rate (council.js WILL), and the birth,
+  marriage and schooling rates over the years (kit.js ERA) cite censuses. Neither is a price.

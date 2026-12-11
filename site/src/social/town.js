@@ -13,7 +13,7 @@ import { rng, childSeed, toSeed } from '../world/seed.js';
 import { lexicon, townName, regionW, beliefW } from './names.js';
 import {
   START_YEAR, NOW_YEAR, eraOf, HOUSING, deathRisk, fertAge, MARRIED_SHARE, MIN_MARRY, OCCUPATIONS, PENSION,
-  BUSINESSES, SITE_RENT, LOCAL_SHARE, LOAN, LIVING, CONTRIB, DEBT_PAY, BUFFER, PLOT,
+  BUSINESSES, SITE_RENT, LOCAL_SHARE, LOAN, LIVING, PLOT, openBook, tha, wantShareOf, bufferOf, contribOf, debtDue,
 } from './kit.js';
 import { townMap, buildOnPlot } from './homes.js';
 import { marriageBlocked, familiesLinked } from './kin.js';
@@ -177,7 +177,7 @@ function schoolAndWork(T) {
     if (!p.eduDone && a > 25) { p.eduDone = true; p.edu = Math.max(p.edu, 1); }
     if (!p.eduDone) {
       if (a === 15) {                                                     // leaves school early or finishes
-        const h = householdOf(T, p), rich = h ? clamp((h.money + incomeOf(T, h)) / (members(T, h).length * 50e3)) : 0.3;
+        const h = householdOf(T, p), rich = h ? clamp((h.money + incomeOf(T, h)) / (members(T, h).length * tha(670))) : 0.3;
         const drop = clamp(0.35 * (1 - (T.year - 1966) / 70) + 0.15 * (1 - rich) - 0.2 * t.C, 0.02, 0.6);
         if (r.chance(drop)) { p.eduDone = true; p.edu = 0; note(T, p, 'left school'); }
       } else if (a === 18) {
@@ -185,7 +185,7 @@ function schoolAndWork(T) {
         if (p.faith !== 'none' && r.chance(eraOf('secular', T.year) * (0.6 + 0.8 * t.O))) { p.faith = 'none'; note(T, p, 'left the belief'); }
         const par = [p.father, p.mother].map(x => (x != null ? T.people[x] : null)).filter(Boolean);
         const parEdu = par.length ? Math.max(...par.map(q => q.edu)) : 1;
-        const h = householdOf(T, p), rich = h ? clamp((h.money + incomeOf(T, h)) / (members(T, h).length * 50e3)) : 0.3;
+        const h = householdOf(T, p), rich = h ? clamp((h.money + incomeOf(T, h)) / (members(T, h).length * tha(670))) : 0.3;
         const pc = clamp(eraOf('college', T.year) * (0.6 + 0.5 * t.C + 0.3 * t.O + 0.25 * (parEdu - 1) + 0.4 * rich - 0.3), 0.02, 0.95);
         if (r.chance(pc)) note(T, p, 'college'); else { p.eduDone = true; note(T, p, 'finished school'); }
       } else if (a === 22 && p.edu === 1) {
@@ -236,13 +236,13 @@ function billsOf(T, h, ms) {
   return ms.reduce((s, q) => s + LIVING.floor * (ageOf(T, q) < 18 ? LIVING.child : 1), 0)
     + (h.owns ? 0 : T.map.byKey.get(h.home)?.rent || 0) + (h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0);
 }
-// 35 money r3: what a home would spend above the floor this year: a share (LIVING.share) of what its trades pay a head,
+// 35 money r3: what a home would spend above the floor this year: a share (its own, wantShareOf) of what its trades pay a head,
 // for each head (a child counts LIVING.child). incomes works for it, and the day sim's purse (together.js) aims at it
 // a home's full pay: each earner's trade at the body's full week (staff, owners and pensioners what they were paid)
 const fullPay = (T, ms) => ms.reduce((s, q) => s + (q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner' ? q.inc || 0 : q.earn ?? 0), 0);
 export function wantsOf(T, h, ms) {
   const heads = ms.reduce((s, q) => s + (ageOf(T, q) < 18 ? LIVING.child : 1), 0);
-  return ms.length ? LIVING.share * fullPay(T, ms) / ms.length * heads : 0;
+  return ms.length ? wantShareOf(T, ms) * fullPay(T, ms) / ms.length * heads : 0;
 }
 function incomes(T) {
   for (const p of alive(T)) {
@@ -252,11 +252,11 @@ function incomes(T) {
   }
   for (const h of T.hh.values()) {
     const ms = members(T, h); if (!ms.length) continue;
-    const bills = billsOf(T, h, ms) + (h.trav || 0);                     // 35 money r1: and a month of them kept in hand (BUFFER), debt worked down (DEBT_PAY: up to half the home's full pay, 35 money r3)
-    // 35 money r2: and what they would spend above the floor, a share of what their trades pay a head (LIVING.share): with
-    // the floor alone nine in ten spent exactly the floor (consumption Gini 0.07 against the HCES 2023-24 urban 0.284)
+    const bills = billsOf(T, h, ms) + (h.trav || 0);                     // 35 money r1: and some weeks of them kept in hand (bufferOf), a debt worked down out of what pay leaves over them (debtDue)
+    // 35 money r2: and what they would spend above the floor, a share of what their trades pay a head: with
+    // the floor alone nine in ten spent exactly the floor
     const wants = wantsOf(T, h, ms);
-    let gap = (bills + wants) * (1 + BUFFER) + Math.min(Math.max(0, -h.money), DEBT_PAY * fullPay(T, ms)) - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
+    let gap = (bills + wants) * (1 + bufferOf(T, ms)) + debtDue(T, h, ms, fullPay(T, ms), bills) - Math.max(0, h.money) - ms.reduce((s, q) => s + Math.max(0, q.money) + (q.occ === 'retired' || q.job != null || q.occ === 'owner' ? q.earn ?? q.inc ?? 0 : 0), 0);
     for (const q of ms.filter(q => q.inc && q.occ && q.occ !== 'retired' && q.job == null && q.occ !== 'owner').sort((a, b) => b.inc - a.inc)) {
       const share = Math.max(0, Math.min(1, gap / q.inc)); q.share = share; q.earn = Math.round(q.inc * share); gap -= q.earn;
       if (q.earn) pay(T, 'ext:wages', q, q.earn, 'wage');
@@ -266,17 +266,18 @@ function incomes(T) {
 function households(T) {
   for (const h of [...T.hh.values()]) {
     const ms = members(T, h), r = R(T, 'hh' + h.id);
-    for (const p of ms) if (p.money > 0 && p.inc > 0) pay(T, p, h, p.money * CONTRIB, 'to household');
+    for (const p of ms) if (p.money > 0 && p.inc > 0) pay(T, p, h, p.money * contribOf(p), 'to household');
     const perHead = incomeOf(T, h) / ms.length;
     let floor = 0, extra = 0;
-    for (const p of ms) { const k = ageOf(T, p) < 18 ? LIVING.child : 1; floor += LIVING.floor * k; extra += LIVING.share * perHead * k; }
+    const share = wantShareOf(T, ms), buffer = bufferOf(T, ms);
+    for (const p of ms) { const k = ageOf(T, p) < 18 ? LIVING.child : 1; floor += LIVING.floor * k; extra += share * perHead * k; }
     const home = T.map.byKey.get(h.home);
     const rent = home && !h.owns ? home.rent : 0;
     const loanDue = h.loan > 0 ? Math.min(h.loan * (1 + LOAN.rate), h.loanPay) : 0;
     // 35 money r1: above the floor a household spends its share of income only out of what the bills leave (it was spent
     // whatever the purse held, so nine homes in ten ran deeper into debt every year and the purse clipped it to 0)
     const held = h.money + ms.reduce((s, p) => s + Math.max(0, p.money), 0);
-    const cost = floor + Math.max(0, Math.min(extra * (0.9 + 0.2 * r.f()), held - (floor + rent + loanDue + (h.trav || 0)) * (1 + BUFFER)));   // the floor is the floor; taste moves what is above it
+    const cost = floor + Math.max(0, Math.min(extra * (0.9 + 0.2 * r.f()), held - (floor + rent + loanDue + (h.trav || 0)) * (1 + buffer)));   // the floor is the floor; taste moves what is above it
     const need = cost + rent + loanDue;
     const due = need + (h.trav || 0);                                    // 35 money r1: members' savings clear the family's debt and its travel too
     if (h.money < due) for (const p of ms.slice().sort((a, b) => b.money - a.money)) if (p.money > 0 && h.money < due) pay(T, p, h, Math.min(p.money, due - h.money), 'to household');
@@ -291,7 +292,7 @@ function households(T) {
 function bizYear(T) {
   const open = T.biz.filter(b => b.open);
   const skill = b => { const o = T.people[b.owner].traits; return 0.6 + 0.5 * o.C + 0.3 * o.amb + 0.2 * o.E; };
-  const wOf = b => skill(b) * (b.site ? (T.map.siteByKey.get(b.site).market ? 1.35 : 1) : 0.5) * (BUSINESSES[b.kind].rev / 2e5);
+  const wOf = b => skill(b) * (b.site ? (T.map.siteByKey.get(b.site).market ? 1.35 : 1) : 0.5) * (BUSINESSES[b.kind].rev / BUSINESSES.grocery.rev);
   const W = open.reduce((s, b) => s + wOf(b), 0), WOUT = 6 + W;         // the city's other shops take most of it
   const pool = T.pool.money;
   for (const b of open) {
@@ -311,7 +312,7 @@ function bizYear(T) {
     if (profit > 0 && b.money > 0) pay(T, b, T.people[b.owner], Math.min(b.money, profit * 0.8), 'owner draw');
     if (b.losses >= 3 || b.money < -K.capital * 0.6) { closeBiz(T, b, 'losses'); continue; }
     // grow: a busy shop hires someone from town who is looking for work
-    if (b.site && profit > 40e3 && b.staff.length < 2 && r.chance(0.5)) {
+    if (b.site && profit > tha(500) && b.staff.length < 2 && r.chance(0.5)) {
       const seeker = alive(T).find(p => p.eduDone && !p.occ && !p.care && ageOf(T, p) >= 18 && ageOf(T, p) < 50 && p.id !== b.owner);
       if (seeker) { startJob(T, r, seeker, 'staff'); seeker.job = b.id; b.staff.push(seeker.id); }
     }
@@ -418,7 +419,7 @@ function marry(T, r, a, b) {
   const budget = 0.35 * (a.inc + b.inc) + 0.1 * (Math.max(a.money, 0) + Math.max(b.money, 0));
   if (hs && room && !r.chance(ownWish)) { join(T, move, hs); return; }
   if (!hs && hm && !r.chance(ownWish)) { join(T, stay, hm); return; }       // he arrived from outside: they live with hers
-  const home = findHome(T, r, 2, Math.max(budget, 23e3));
+  const home = findHome(T, r, 2, Math.max(budget, tha(300)));
   if (!home) { if (hs) join(T, move, hs); else if (hm) join(T, stay, hm); return; }
   const h = newHousehold(T, [stay.id, move.id], home);
   for (const p of [stay, move]) if (p.money > 0) pay(T, p, h, p.money * 0.6, 'new home');
@@ -433,7 +434,7 @@ function makeOutsider(T, r, forP) {
   const edu = clamp(forP.edu + r.int(-1, 1), 0, 3);
   const q = newPerson(T, { given: nameFor(T, r, comm, sex), family: familyFor(T, r, comm), sex, born: T.year - age, comm, edu, eduDone: true, origin: 'spouse' });
   q.orient = forP.orient;
-  pay(T, 'ext:origin', q, Math.round(6e3 + r.f() * 25e3 * (1 + edu)), 'savings brought');
+  pay(T, 'ext:origin', q, Math.round(tha(80) + r.f() * tha(330) * (1 + edu)), 'savings brought');
   return q;
 }
 
@@ -480,7 +481,7 @@ function divorces(T) {
     const par = [leaver.father, leaver.mother].map(x => (x != null ? T.people[x] : null)).find(x => x && isHere(x) && x.hh != null);
     const small = leaver.sex === 'f' ? leaver.kids.map(k => T.people[k]).filter(k => isHere(k) && ageOf(T, k) < 18 && k.hh === leaver.hh) : [];
     let dest = par ? T.hh.get(par.hh) : null;
-    if (!dest) { const home = findHome(T, r, 1 + small.length, Math.max(leaver.inc * 0.4, 23e3)); if (home) { dest = newHousehold(T, [], home); if (leaver.money > 0) pay(T, leaver, dest, leaver.money * 0.5, 'new home'); } }
+    if (!dest) { const home = findHome(T, r, 1 + small.length, Math.max(leaver.inc * 0.4, tha(300))); if (home) { dest = newHousehold(T, [], home); if (leaver.money > 0) pay(T, leaver, dest, leaver.money * 0.5, 'new home'); } }
     if (dest) for (const x of [leaver, ...small]) join(T, x, dest);
     T.row.divorces++;
   }
@@ -549,11 +550,11 @@ function choices(T) {
         const savings = h.money + members(T, h).reduce((s, q) => s + Math.max(q.money, 0) * 0.5, 0), inc = incomeOf(T, h);
         const cost = plotPrice(pl) + PLOT.house * pl.land, deposit = cost * LOAN.down, payYear = (cost - deposit) / LOAN.years * 1.5;
         const wish = (0.025 + 0.1 * crowd + 0.04 * (t.ind - 0.5) + 0.03 * (t.amb - 0.5)) * (h.owns ? 0.3 : 1);
-        if (savings > deposit + 15e3 && payYear < inc * 0.35 && r.chance(wish)) {
-          for (const q of members(T, h)) if (q.money > 0 && h.money < deposit + 10e3) pay(T, q, h, Math.min(q.money * 0.6, deposit + 10e3 - h.money), 'home deposit');
+        if (savings > deposit + tha(200) && payYear < inc * 0.35 && r.chance(wish)) {
+          for (const q of members(T, h)) if (q.money > 0 && h.money < deposit + tha(130)) pay(T, q, h, Math.min(q.money * 0.6, deposit + tha(130) - h.money), 'home deposit');
           if (h.money >= deposit) {
             pay(T, h, 'ext:land', plotPrice(pl), 'bought land');
-            const paid = Math.max(0, Math.min(h.money - 10e3, cost - plotPrice(pl)));
+            const paid = Math.max(0, Math.min(h.money - tha(130), cost - plotPrice(pl)));
             pay(T, h, 'ext:builders', paid, 'built house');
             const rest = cost - plotPrice(pl) - paid; if (rest > 0) { h.loan += Math.round(rest); h.loanPay = Math.round(h.loan / LOAN.years * 1.55); }
             const nh = buildOnPlot(T.map, pl, 'house', T.year).homes.sort((x, y) => y.cap - x.cap)[0];
@@ -575,11 +576,11 @@ function choices(T) {
       const build = target.whole && savings > target.price * 1.3 && t.amb > 0.5;
       const cost = target.price * (build ? 1.3 : 1);
       const deposit = cost * LOAN.down, payYear = (cost - deposit) / LOAN.years * 1.5;
-      if (savings > deposit + 25e3 && payYear < inc * 0.4 && r.chance(0.12 + 0.2 * t.C)) {
+      if (savings > deposit + tha(330) && payYear < inc * 0.4 && r.chance(0.12 + 0.2 * t.C)) {
         for (const q of members(T, h)) if (q.money > 0 && h.money < deposit) pay(T, q, h, Math.min(q.money * 0.5, deposit - h.money), 'home deposit');
         if (h.money >= deposit * 0.95) {
           if (target !== home) { occupy(T, h, target); }
-          const paid = Math.min(h.money - 12e3, cost);
+          const paid = Math.min(h.money - tha(160), cost);
           pay(T, h, 'ext:homes', paid, build ? 'built house' : 'bought home');
           const rest = cost - paid;
           if (rest > 0) { h.loan = Math.round(rest); h.loanPay = Math.round(rest / LOAN.years * 1.55); }
@@ -706,7 +707,7 @@ function migration(T) {
     for (const g of group) if (ageOf(T, g) >= 18) startJob(T, r, g, pickOcc(T, r, g));
     const inc = group.reduce((s, g) => s + g.inc, 0);
     const h = newHousehold(T, group.map(g => g.id), home);
-    pay(T, 'ext:origin', h, Math.round(r.range(0.4, 1.6) * (12e3 + 0.4 * inc)), 'savings brought');
+    pay(T, 'ext:origin', h, Math.round(r.range(0.4, 1.6) * (tha(160) + 0.4 * inc)), 'savings brought');
     T.row.arrived += group.length;
   }
 }
@@ -749,8 +750,8 @@ function founders(T) {
     if (!home) break;
     const h = newHousehold(T, group.map(g => g.id), home);
     if (r.chance(0.45)) { home.owner = h.id; h.owns = true; for (const g of group) note(T, g, 'owns home', { home: home.key }); }
-    pay(T, 'ext:origin', h, Math.round(Math.exp(Math.log(20e3 + 0.5 * inc) + r.jitter(0.8))), 'family savings');
-    for (const g of group) if (ageOf(T, g) >= 18) pay(T, 'ext:origin', g, Math.round(r.range(0.1, 1) * 6e3), 'own savings');
+    pay(T, 'ext:origin', h, Math.round(Math.exp(Math.log(tha(270) + 0.5 * inc) + r.jitter(0.8))), 'family savings');
+    for (const g of group) if (ageOf(T, g) >= 18) pay(T, 'ext:origin', g, Math.round(r.range(0.1, 1) * tha(80)), 'own savings');
   }
   // a few shops already open in 1966
   for (const s of T.map.sites) {
@@ -764,6 +765,7 @@ function founders(T) {
 
 // ------------------------------------------------------------------------------------------------ the step and the town
 export function stepYear(T) {
+  openBook(T.seed);
   T.year++;
   T.row = { year: T.year, births: 0, deaths: 0, marriages: 0, divorces: 0, arrived: 0, left: 0, built: 0 };
   const before = alive(T).length;
@@ -799,6 +801,7 @@ export function makeTown({ seed = 'n1m21n', world = null, until = NOW_YEAR, area
   };
   T.lex = lexicon(nation);
   T.name = townName(nation, seed);
+  openBook(T.seed);
   T.map = townMap(T.world, area);
   founders(T);
   while (T.year < until) stepYear(T);

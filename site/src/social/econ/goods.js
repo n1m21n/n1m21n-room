@@ -6,6 +6,7 @@
 // Units: a good's unit has a mass in grams (int). Labour is in tenth-days (int). Waits are in weeks. life: mean weeks a
 // unit lasts in stock (0 = for ever); when it goes it becomes `rot` (a waste good, same grams) or 'air' (dissipated).
 
+export const KCAL = { adult: 14000, child: 9000, old: 12000 };   // a week's energy need (35 Animals reads the adult's)
 export const WASTE_G = 500;                                // every waste good is counted in half-kilo units
 // name: [grams per unit, life in weeks, rot to, kcal per unit, warmth (fuel kg), kind]
 const GOODS = {
