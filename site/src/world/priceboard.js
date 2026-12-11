@@ -41,7 +41,7 @@ export function boardLines(T, lot) {
 // 35 physical (money): the board stands on the pavement as an A-frame: two chalk panels hinged at the top, the same
 // lines on both faces (one to each way along the street), in a timber frame on four legs. Origin on the ground,
 // the front face toward +z.
-export const AFRAME = { h: 1.0, w: 0.62, spread: 0.21, wood: 0.04, colour: 0x6B4A2E };   // [S: a shop's pavement board]
+export const AFRAME = { h: 1.0, w: 0.62, spread: 0.21, wood: 0.04, colour: 0xA87C4F };   // [S: a shop's pavement board]
 let WOOD = null;
 export function priceBoard(T, lot) {
   if (!T._plan?.E?.H) return null;
