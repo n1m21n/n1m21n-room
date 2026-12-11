@@ -619,6 +619,12 @@ export function* makePersonSteps(baseScene, P) {
     },
     prop,
   };
+  // when their street is dropped: their own painted face and clothes, and their meshes, leave the graphics card (a shape
+  // another person shares is simply uploaded again)
+  person.g.userData.free = () => {
+    for (const t of [tee, legs, ...Object.values(faces)]) t?.dispose();
+    person.g.traverse(o => { if (!o.isMesh) return; o.geometry.dispose(); o.skeleton?.dispose(); o.material.uniforms?.uMap?.value?.dispose(); });
+  };
   person.walk(0, 0);
   return person;
 }

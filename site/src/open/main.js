@@ -409,11 +409,12 @@ function stepFades(dt) {
     for (const [, , n] of F.out) n.uniforms.uCut.value = -(1 - c);
   }
 }
+const dropPeople = o => { scene.remove(o); o.traverse(m => m.userData.free?.()); };
 function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old alley is kept, never disposed
-  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; scene.remove(o); if (k !== 'people' && k !== 'visitors') release(o); }   // people share the crowd base's geometry: never dispose it
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; if (k === 'people' || k === 'visitors') dropPeople(o); else { scene.remove(o); release(o); } }
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
@@ -779,14 +780,14 @@ function streamPeople(x, z) {
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
-    } else if (!near && c.people && d > 40) { scene.remove(c.people.group); c.people = null; }
+    } else if (!near && c.people && d > 40) { dropPeople(c.people.group); c.people = null; }
     else if (c.people && c.roster && inCore(c.p) && n === 0) {     // the roster moved on: one newcomer per tick, at a street end
       const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add({ ...lookPid(miss), act: c.rosterAct.get(miss) }); n++; }
     }
     // households out in nature, on the nature chunks near town
     const wild = c.p.zone === 'beach' || c.p.zone === 'jungle' || c.p.zone === 'country';
     if (wild && c.lod === 'full' && d < 30 && n === 0 && c.visitAt !== `${day}/${Math.floor(hour * 4)}`) {
-      if (c.visitors) { scene.remove(c.visitors.group); c.visitors = null; }
+      if (c.visitors) { dropPeople(c.visitors.group); c.visitors = null; }
       townCrowd(); c.visitAt = crowdKey;
       const groups = visitorsOn(TOWN, crowd, c.p.zone, c.p.i, c.p.j, day);
       if (groups.length) {
@@ -794,7 +795,7 @@ function streamPeople(x, z) {
         c.visitors = spawnVisitors(c.p, c.p.items || [], groups, crowdBase, { ageOf: q => ageOf(TOWN, q), look: q => lookOf(TOWN, q), height: hf });
         c.visitors.group.position.set(c.p.x, 0, c.p.z); scene.add(c.visitors.group); n++;
       }
-    } else if (c.visitors && d > 50) { scene.remove(c.visitors.group); c.visitors = null; c.visitAt = null; }
+    } else if (c.visitors && d > 50) { dropPeople(c.visitors.group); c.visitors = null; c.visitAt = null; }
   }
 }
 
