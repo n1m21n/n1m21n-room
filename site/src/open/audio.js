@@ -353,6 +353,11 @@ export function makeAudio() {
         else if (s0.kind === 'huff') hiss({ f: 700, f2: 400, q: 0.7, gain: 0.03 * g, a: 0.02, d: 0.18 });
         else for (let k = 0; k < 2; k++) { const t = now() + k * 0.32; tone({ t, f: 420, f2: 260, type: 'sawtooth', gain: 0.06 * g, a: 0.01, d: 0.12 }); hiss({ t, f: 1400, f2: 700, q: 2, gain: 0.05 * g, a: 0.005, d: 0.1 }); }
       }
+      // Bonds: two out together talking as they walk (main.js chatHeard): one voice says a few syllables, the other answers
+      if (n === 'murmur') {
+        const g = s0.gain ?? 1;
+        for (let k = 0; k < 6; k++) { const f = (k < 4 ? s0.f ?? 180 : (s0.f ?? 180) * 0.75) * rnd(0.88, 1.12); tone({ t: now() + k * 0.15 + (k < 4 ? 0 : 0.2), f, f2: f * 0.9, type: 'triangle', gain: 0.022 * g, a: 0.02, d: 0.1 }); }
+      }
       if (n === 'reward') { tone({ f: 660, type: 'triangle', gain: 0.05, d: 0.15 }); tone({ t: now() + 0.1, f: 990, type: 'triangle', gain: 0.05, d: 0.3 }); }
     },
   };

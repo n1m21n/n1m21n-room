@@ -375,21 +375,21 @@
    2,
    1,
    2,
-   0,
-   2,
-   2,
-   2,
-   2,
-   2,
    1,
    2,
    2,
    2,
    2,
-   1,
-   1
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2,
+   2
   ],
-  "notes": "r2 2026-12-11: dates at venues, both there (node, 492 of 492 in a week), a person says who they are out with. Average 1.65, not passing. Lift: Look and Collision need a played couple, Sound, UI, References."
+  "notes": "r3 2026-12-11: pairs planned side by side (1200, no overlap), a talking sound near them, card fits phone and iPad, references. Average 1.88, not passing. Lift: Look and Sound need a couple seen and heard in play."
  },
  "work": {
   "card": "research/open-world/systems/work.md",

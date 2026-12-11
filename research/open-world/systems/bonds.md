@@ -90,3 +90,24 @@ Collision 0 · Performance 2 · Readability 1 · Meaning 1 · Edge cases 1 · Re
 Dimensions 2 · Location 2 · Look 1 · Interaction 2 · Sound 0 · Society 2 · Seeds 2 · Time 2 · Life 2 · Systems 2 ·
 Collision 1 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · References 1 · UI/UX 1 · average 1.65
 Not a pass. Next: a couple seen in play (Look, Collision), a sound, References.
+
+## References
+| for | quoted | what it set |
+|---|---|---|
+| spacing (size) | "intimate distance (for interactions involving touching)" ([Proxemics](https://www.wikipedia.org/wiki/Proxemics)) | the two are a hand's gap apart, near enough to touch |
+| formation (layout) | "group members tend to walk side by side, forming a line perpendicular to the walking direction" ([Moussaïd et al. 2010](https://econpapers.repec.org/RePEc:plo:pone00:0010047)) | pedestrians.js PAIR: side by side across the walk |
+| use | people walk as "friends, couples, or families walking together" (same paper) | a household or a courting pair is one key: one road, one pace |
+| a living street (look) | "No one you meet is an extra" ([PC Guide on Rockstar](https://www.pcguide.com/news/rockstar-games-has-a-whole-team-of-writers-for-gta-6-pedestrians-says-exec-no-one-you-meet-is-an-extra/)) | each of the two has a name, a card and a line to say |
+
+Quoted from search results on 2026-12-11. No picture side by side with ours yet.
+
+## Pillars r3 (2026-12-11)
+Dimensions 2 · Location 2 · Look 1 · Interaction 2 · Sound 1 · Society 2 · Seeds 2 · Time 2 · Life 2 · Systems 2 ·
+Collision 2 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · References 2 · UI/UX 2 · average 1.88
+
+- Sound 1: two out together within 7 m are heard talking, the nearer the louder (the sound plays in a headless
+  check); not heard in play.
+- Collision 2: planned side by side with no overlap, 1,200 pairs (tests/bonds-pair.mjs); not watched in play.
+- UI/UX 2: the person card with the bond line fits a phone and an iPad (tests/touch-cards.mjs).
+
+Not a pass. Next: a couple seen and heard in play (Look, Sound).

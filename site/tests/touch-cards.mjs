@@ -1,4 +1,4 @@
-// The counter card, the reading card and the door prompt on a phone and an iPad: every button is 44 px or more, no key
+// The counter card, the reading card, the door prompt and a person's card on a phone and an iPad: every button is 44 px or more, no key
 // hint shows, and the card stays on the screen. The real ui.js over world.html's styles, without the game, so it is light.
 //   node tests/touch-cards.mjs
 import fs from 'node:fs';
@@ -32,10 +32,12 @@ for (const [name, width, height] of [['phone', 390, 844], ['iPad', 1180, 820]]) 
     ui.read({ note: 'the paper', lines: [['', 'The Weekly'], ['', 'The council sits on Monday.'], ['', 'Rain by the weekend.']] });
     const read = look('.card.read'); ui.read(null);
     ui.prompt([['E', 'go in'], ['E', 'ask at the counter'], ['F', 'sit']]);
-    return { shop, read, prompt: look('.prompt') };
+    const prompt = look('.prompt'); ui.prompt([]);
+    ui.person({ id: 1, name: 'Tavi Orrel', age: '31', job: 'clerk', col: '#C8203A', home: 'a rented room by the sea', work: 'the post office', family: 'two children', bond: 'married to Senna Orrel, close', means: 'getting by', spend: '4 tha a day', year: 'a quiet one', worry: 'the rent' });
+    return { shop, read, prompt, person: look('.card.person') };
   });
   for (const [card, o] of Object.entries(out)) {
-    const ok = o.buttons.length > 0 && o.buttons.every(h => h >= 44) && o.keys === 0 && o.on;
+    const ok = (card === 'person' || o.buttons.length > 0) && o.buttons.every(h => h >= 44) && o.keys === 0 && o.on;
     if (!ok) fail++;
     console.log(`${ok ? 'ok  ' : 'FAIL'} ${name} ${card}: buttons ${o.buttons.join(',')} px, key hints ${o.keys}, on screen ${o.on}`);
   }

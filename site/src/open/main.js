@@ -2597,10 +2597,24 @@ function nodPassing(B) {
   }
   for (const k of NODDED) if (!near.has(k)) NODDED.delete(k);
 }
+// two out together are heard talking when he is near them (Bonds), the closer the louder; the nearest pair only, with a
+// breath between turns as long as they are outgoing is short
+const CHAT = { hear: 7, rest: 4 };
+let chatT = 0;
+function chatHeard(B, dt) {
+  if ((chatT -= dt) > 0) return;
+  let best = null, near = CHAT.hear;
+  for (const b of B) { if (b.sys !== 'street' || !b.ref.n.with) continue; const d = Math.hypot(b.x - H.pos.x, b.z - H.pos.z); if (d < near) { near = d; best = b; } }
+  if (!best) return;
+  const q = TOWN.people[best.ref.n.pid];
+  audio.fx('murmur', { gain: 1 - near / CHAT.hear, f: best.ref.n.fem ? 220 : 150 });
+  chatT = CHAT.rest * (1.5 - (q?.traits.soc ?? 0.5));
+}
 function holdApart(dt) {
   if (inside) return;
   const B = bodiesNear(H.pos.x, H.pos.z, DOG.sight);   // all that is drawn: dogs show out to DOG.sight, the streets stream nearer
   nodPassing(B);
+  chatHeard(B, dt);
   // first they see each other coming (bodyspace.js avoid): a sidestep begun early, across streets and round cars and
   // dogs and him; two on one street are pedestrians.js's own (it steers those)
   for (const [b, m] of avoid(B, dt, (a, o) => a.sys === 'street' && o.sys === 'street' && a.ref.T === o.ref.T)) {
