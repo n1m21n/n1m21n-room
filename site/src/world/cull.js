@@ -3,13 +3,15 @@
 // is walked at all: a town block that doesn't move (userData.still), and each person or vehicle (userData.reach, metres
 // round where it stands; found at the top of the scene or inside the groups marked userData.holds). A person's own meshes
 // are never dropped by three (their bounds don't follow the skeleton), so this is the only thing that skips them. On a walker or vehicle some way off, parts too
-// small to make out (a few pixels across) are not drawn either.
+// small to make out (a few pixels across) are not drawn either, nor, further off still, their ink outlines (under a
+// pixel wide there: look.js hullVert holds the line to 1.6 times its width).
 import * as THREE from 'three';
 
 const F = new THREE.Frustum(), M = new THREE.Matrix4(), S = new THREE.Sphere(), EYE = new THREE.Vector3();
 const AGE = 120, SLACK = 4;                              // passes a block's box or a part list is kept; metres round a block (wind, doors, fades)
 const NEAR = 18, SPECK = 0.0015;                         // metres within which every part draws; radius over distance under which a part is a speck (about 3 px across)
-export const CULL = { off: false };                      // tests/play/profile.mjs switches it to measure it
+const INK_FAR = 45, INK_ONLY = 1 << 1;                   // metres past which a walker's or vehicle's outline is not drawn; the layer mask of an outline hull (look.js INK_LAYER)
+export const CULL = { off: false, farInk: false };       // tests/play/profile.mjs switches them to measure them (farInk: draw far outlines too)
 let hidden, persp;
 function hide(o) { o.visible = false; hidden.push(o); }
 // the biggest radius of a mesh and all that hangs on it (hiding it hides them too)
@@ -39,7 +41,8 @@ function walk(list) {
       if (!persp) continue;
       const d = S.center.distanceTo(EYE); if (d < NEAR) continue;
       const parts = partsOf(o);
-      for (let i = 0; i < parts.length; i += 2) if (parts[i].visible && parts[i + 1] < SPECK * d) hide(parts[i]);
+      const noInk = d > INK_FAR && !CULL.farInk;
+      for (let i = 0; i < parts.length; i += 2) if (parts[i].visible && (parts[i + 1] < SPECK * d || (noInk && parts[i].layers.mask === INK_ONLY))) hide(parts[i]);
     } else if (u.holds) walk(o.children);
   }
 }
