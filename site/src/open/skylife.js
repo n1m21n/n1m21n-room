@@ -51,8 +51,9 @@ export function makeRain() {
 // sight: grounds this near him have their birds out; m2: grass per bird at full green; most: drawn at once;
 // flush: how near he gets before one on the ground goes up (farther when he runs, per m/s of his speed); fly: m/s;
 // perch: height in the edge trees (m); hunger: share of a belly emptied a second, peck: share filled a second;
-// wet: rain over which they stay in the trees
-export const BIRD = { sight: 55, m2: 90, most: 40, flush: 3.5, perSpeed: 0.7, fly: 7, perch: 3.4, hunger: 1 / 90, peck: 1 / 25, wet: 0.2 };
+// wet: rain over which they stay in the trees; smell: how far dropped crumbs draw a hungry one; tame: how near one lets
+// him be while he stands still over his own crumbs; lie: seconds crumbs last
+export const BIRD = { sight: 55, m2: 90, most: 40, flush: 3.5, perSpeed: 0.7, fly: 7, perch: 3.4, hunger: 1 / 90, peck: 1 / 25, wet: 0.2, smell: 25, tame: 0.9, lie: 20 };
 const COATS = ['#7A5A40', '#8C8F98', '#2B2A30', '#9A7B52'];
 
 const hash = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
@@ -64,6 +65,7 @@ const wingGeo = side => { const g = new THREE.BufferGeometry(); g.setAttribute('
 const wingL = wingGeo(-1), wingR = wingGeo(1);
 const MATS = COATS.map(c => new THREE.MeshBasicMaterial({ color: c, side: THREE.DoubleSide }));
 const beakMat = new THREE.MeshBasicMaterial({ color: '#D9A13B' });
+const crumbGeo = new THREE.BoxGeometry(0.025, 0.012, 0.02), crumbMat = new THREE.MeshBasicMaterial({ color: '#E8C98A' });
 
 function birdMesh(k) {
   const g = new THREE.Group(), mat = MATS[k % MATS.length], part = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
@@ -110,8 +112,23 @@ export function makeBirds({ grounds, green, floor }) {
   }
   const draw = b => hash(b.seed, ++b.n);
 
-  function tick(dt, { x, z, speed = 0, rain = 0, night = 0 }) {
+  // what falls while he eats lies a while; hungry birds nearby come down for it (his food, their meal)
+  const crumbs = new THREE.Group(); group.add(crumbs);
+  for (let i = 0; i < 9; i++) { const m = new THREE.Mesh(crumbGeo, crumbMat); crumbs.add(m); }
+  let bait = null;
+  function drop(at) {
+    if (!bait || Math.hypot(at.x - bait.x, at.z - bait.z) > 1.5) {
+      bait = { x: at.x, z: at.z };
+      crumbs.children.forEach((m, i) => { const cx = at.x + (hash(i, at.x) - 0.5) * 0.9, cz = at.z + (hash(at.z, i) - 0.5) * 0.9; m.position.set(cx, floor(cx, cz) + 0.008, cz); m.rotation.y = hash(i, 7) * 6; });
+    }
+    bait.t = BIRD.lie;
+  }
+
+  function tick(dt, { x, z, speed = 0, rain = 0, night = 0, dropped = null }) {
     t += dt;
+    if (dropped) drop(dropped);
+    if (bait && (bait.t -= dt) <= 0) bait = null;
+    crumbs.visible = !!bait;
     if ((look -= dt) <= 0) { look = 2; gather(x, z); }
     const hide = rain > BIRD.wet || night > 0.5, reach = BIRD.flush + BIRD.perSpeed * Math.abs(speed);
     for (const F of flocks.values()) for (const b of F) {
@@ -125,7 +142,11 @@ export function makeBirds({ grounds, green, floor }) {
         if (k >= 1) { b.state = b.next; wings[0].rotation.z = 1.35; wings[1].rotation.z = -1.35; }
         continue;
       }
-      const scared = Math.hypot(p.x - x, p.z - z) < reach;
+      const atBait = bait && Math.hypot(p.x - bait.x, p.z - bait.z) < 1.2;
+      const scared = Math.hypot(p.x - x, p.z - z) < (atBait && Math.abs(speed) < 0.1 ? BIRD.tame : reach);
+      if (bait && !atBait && !hide && b.hunger > 0.15 && Math.hypot(p.x - bait.x, p.z - bait.z) < BIRD.smell && (b.state === 'grass' || !scared)) {
+        const cx = bait.x + (draw(b) - 0.5) * 1.1, cz = bait.z + (draw(b) - 0.5) * 1.1; goTo(b, 'grass', { x: cx, z: cz, y: floor(cx, cz) }); continue;
+      }
       if (b.state === 'grass') {
         b.hunger = Math.max(0, b.hunger - BIRD.peck * dt);
         if (scared || hide || b.hunger < 0.1) { goTo(b, 'tree', tree(b.L, draw(b), draw(b))); continue; }

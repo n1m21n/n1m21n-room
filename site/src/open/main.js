@@ -1667,6 +1667,7 @@ function eatFx(kind, c) {
   }
   if (kind === 'done') { audio.fx('reward'); say(c.def.verb === 'drink' ? 'empty cup in your pocket' : 'wrapper in your pocket'); }
 }
+const CRUMBS_AHEAD = 1.3;         // [S] where what he drops while eating lands (m in front)
 function eatStep(dt) {
   if (!eater?.active) return;
   const c = eater.active, bad = ride || H.swim || H.crawl || !H.onGround || H.move || H.speed > 2.4 || (H.sit && H.sit.k < 0.9 && H.sit.dir < 0);
@@ -3040,7 +3041,8 @@ function frame() {
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   mk('camera');
   RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside);
-  if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night }); }
+  if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night,
+    dropped: eater?.active ? { x: H.pos.x + Math.sin(H.yaw) * CRUMBS_AHEAD, z: H.pos.z + Math.cos(H.yaw) * CRUMBS_AHEAD } : null }); }
   blowTick(dt);
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
