@@ -43,17 +43,19 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 
 **Buildings** (first)
 - Look 1: view the latest tour shots (roof crowns, foyers, plant rooms, town hall inside shot) and fix what reads
-  badly; toilets are thin.
+  badly. Done 2026-12-11, not yet seen in play: toilet stall hardware, a furnished weighbridge cabin, no wall boards
+  behind vehicles or pumps.
 - Performance 1: street and doorway over 16.7 ms; phones miss everywhere.
 - Rescore in `systems/buildings.md` with evidence, republish the review page.
 
 **Speed**
-- Measure the far-rider change (`profile` gate, compare draw calls with 1209 before).
-- Then: merge each person's meshes, simplify bicycle cranks (10 meshes), cut matrix updates, spread person
-  creation over frames.
+- Measure the far-rider change and the merged bicycle cranks (10 meshes to 3): `profile` gate, compare draw calls
+  with 1209 before.
+- Then: merge each person's meshes, cut matrix updates, spread person creation over frames.
 
 **Systems linking**
-- Not built: entertainment -> founding, entertainment -> bonds (the venue as a date), work -> mind.
+- Not built: entertainment -> founding (it needs a new kind of place: a game room or club lot, with its front and
+  inside). entertainment -> bonds and work -> mind are built.
 - Not yet seen or heard in play: cinema heard from the street, rain calling off a couple's walk.
 - Raise collision, work, entertainment, bonds, markets and nature to 2.5.
 
@@ -61,8 +63,8 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 - Card at 2.06; needs watching in play to lift it.
 
 **Cleanup**
-- Blink face not checked by eye. Some references to deleted money tests. Complexity map not rebuilt
-  (`complexity-map/build.mjs`, `sweep.mjs`).
+- Blink face not checked by eye. `tests/pack-p7.mjs` wants a vehicle in every garage; 6 of 30 seeds have none
+  because none fits (the planner allows it).
 
 ## Older notes
 
