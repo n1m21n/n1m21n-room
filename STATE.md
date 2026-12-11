@@ -1,0 +1,70 @@
+# State, 2026-12-11
+
+## Goal
+
+1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,
+   shown with before and after screenshots. Buildings card: every pillar 2+, average 2.5+.
+2. The frame rate when walking, driving and standing is clearly better, and measured.
+3. All systems linked to each other, each passing the 17 pillars.
+4. Collision right in real play: people, vehicles and animals never pass through each other, walls, shelves or stalls.
+
+## Scores
+
+Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/complexity-map/pillars.json` and the cards.
+
+| system | average | lowest | passes |
+|---|---|---|---|
+| physics | 2.53 | 2 | yes |
+| animals | 2.53 | 2 | yes |
+| media | 2.53 | 2 | yes |
+| money (card) | 2.50 | 2 | yes |
+| politics (card) | 2.50 | 2 | yes |
+| nature | 2.35 | 2 | no |
+| markets | 2.29 | 2 | no |
+| collision | 2.06 | 2 | no |
+| work | 2.06 | 2 | no |
+| entertainment | 2.00 | 2 | no |
+| bonds | 2.00 | 2 | no |
+| buildings | 1.88 | 1 (Look, Performance) | no |
+
+body, mind, shared, society, municipal, space and play have no scored card yet. Technology and Culture wait for the
+owner's yes.
+
+## Frame rate
+
+Cloud run 48789958900 (a fast runner): walking 25.9 fps (26.6 ms busy per frame), driving 29.7 fps (23.7 ms),
+standing 27.9 fps (19.7 ms). A slower runner gave 19.7 fps walking. Owner's laptop: street 26.5 ms, doorway 23.3 ms,
+room 8.9 ms. Target 16.7 ms.
+
+People are most of the draw calls (riders on two-wheelers about a third, 23-35 meshes each). Done since that run, not
+yet measured: far riders and town walkers drop their small parts (`fine()` in `open/main.js`).
+
+## Open
+
+**Buildings** (first)
+- Look 1: view the latest tour shots (roof crowns, foyers, plant rooms, town hall inside shot) and fix what reads
+  badly; toilets are thin.
+- Performance 1: street and doorway over 16.7 ms; phones miss everywhere.
+- Rescore in `systems/buildings.md` with evidence, republish the review page.
+
+**Speed**
+- Measure the far-rider change (`profile` gate, compare draw calls with 1209 before).
+- Then: merge each person's meshes, simplify bicycle cranks (10 meshes), cut matrix updates, spread person
+  creation over frames.
+
+**Systems linking**
+- Not built: entertainment -> founding, entertainment -> bonds (the venue as a date), work -> mind.
+- Not yet seen or heard in play: cinema heard from the street, rain calling off a couple's walk.
+- Raise collision, work, entertainment, bonds, markets and nature to 2.5.
+
+**Collision**
+- Card at 2.06; needs watching in play to lift it.
+
+**Cleanup**
+- Blink face not checked by eye. Some references to deleted money tests. Complexity map not rebuilt
+  (`complexity-map/build.mjs`, `sweep.mjs`).
+
+## Older notes
+
+`research/open-world/HANDOFF.md` and `35-next-session.md` hold the history. Where they differ from this file, this
+file is newer.

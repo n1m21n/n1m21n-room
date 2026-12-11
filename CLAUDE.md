@@ -1,0 +1,87 @@
+# n1m21n room
+
+Two things live here: the website (naman.infinitedevices.org: the 3D room, music, art) and an open-world town game
+built on it. **Read [STATE.md](STATE.md) first**: goals, scores, what is open.
+
+## Layout
+
+- `site/`: the web app (three.js, Vite). `site/catalog/` is the source of the music pages.
+- `site/src/open/`: the open world (`main.js` is the loop, `townlife.js` the traffic and walkers, `open/agents/` the sim).
+- `site/src/social/`: who people are, their day, their bonds.
+- `site/tests/`: node checks. `site/tests/play/`: whole-game checks that need a browser with a GPU.
+- `research/open-world/`: plans and system cards. `systems/<name>.md` is one card each.
+- `tools/`: asset pipelines.
+
+## Working rules (the owner's)
+
+- Keep working while tests run. Start a run, take the next open item, look at the run between items.
+- Don't end a turn while items in STATE.md are open, unless a decision is the owner's.
+- Cloud first: browser tests run on GitHub, not on the owner's laptop. Keep laptop load light. Do not start the game
+  in a browser on the laptop.
+- Build more than you test. `node --check` and the one check you affected; no new test per feature.
+- Every sim step gets its built 3D counterpart. Split work evenly between the two.
+- Keep replies short and plain. The owner often reads on a phone: send screenshots.
+- Deploy only with the owner's OK for that deploy. Push is fine; deploy is not.
+- Commit as `n1m21n` (`git -c user.name=n1m21n commit`), with no Claude or Co-Authored-By lines.
+- This repository is public. Never commit secrets, private notes (`handover/`) or personal details.
+
+## Game rules
+
+- Behaviour comes from what agents want. No per-case rules. Fix the want or the shared rule, not the spot.
+- Nothing hardcoded without a reason: every constant has an allow row in `site/tests/lab/hardcode-allow.mjs`.
+  Check with `cd site && node tests/lab/tools/hardcode.mjs`.
+- No averages, medians or national figures as inputs or tuning targets. No national or culture-specific names.
+  Tha is the only currency. Real-world figures are only checks afterwards.
+- A system passes when all 17 pillars score 2 or more and the average is 2.5 or more. Rubric:
+  `research/open-world/17-quality-pillars.md`. Never round up; score only what was seen or measured.
+
+## Tests on GitHub
+
+`.github/workflows/game-tests.yml` runs play gates on a GitHub Mac (it has a GPU).
+
+1. Edit `.github/game-run`: one gate name per line (a file `site/tests/play/<name>.mjs`), `#` for comments.
+2. Commit and push to a branch the workflow lists (`main` or `world/p23-a`).
+3. `gh run list --limit 5`, then `gh run view <id>`; stills: `gh run download <id> -n <gate> -D <empty folder>`.
+
+Usual gates: `profile` (frame rate, 5 min), `markets`, `nature`, `cinema`, `couple`, `debris`, `counters` (2-5 min),
+`rooms-walk` (20 min), `tour` (every building, front and rooms, 25-40 min).
+
+- A new push cancels a run still waiting in the queue, not one that has started.
+- Runner speed varies a lot: compare frame times only within one run; compare draw calls across runs.
+- Logs are readable only after a job ends.
+- The art pictures are not in the repo; the workflow swaps in an empty art list.
+
+## Review page
+
+After a `tour` run: `TOUR=<downloaded>/play/tour python3 -I site/tests/play/review_page.py` builds
+`build-cache/review/page`. It is published as a Claude artifact:
+https://claude.ai/artifact/8z3VidSKzDLuVcGKhkaXkh (only the account that owns it can republish; from another account,
+publish a new private one and note its link in STATE.md).
+
+## Branches
+
+- `main`: the combined, tested state. Merge into it only after the play gates pass.
+- `world/p23-a`: where open-world work happens.
+- `world/music-player`: the website branch (links, TV pages). Merged into the above on 2026-12-11.
+- Other `world/*` and `claude/*` branches are older and kept for history.
+
+## Not in the repository
+
+| what | why | to get it back |
+|---|---|---|
+| `site/public/media/art/` (110 MB), `art-thumb/` | large | `tools/export_art.py` on the owner's Mac |
+| `site/public/media/tv/*.mp4` full episodes (76 MB) | large | owner's Mac (posters and previews are here) |
+| `site/public/media/playlist/` (100 MB) | large, other artists' music | `site/public/media/playlist` fetch script, owner only |
+| `assets/third_party/` (160 MB) | downloadable packs | see `assets/third_party/README.md` |
+| `handover/` | private notes | owner's Mac only |
+| `fwa-submission/` (90 MB), `game-reels/*.mp4` | large outputs | regenerate (`game-reels/tool/`) |
+| `build-cache/`, `.venv/`, `data/raw/` | generated or 9 GB of raw data | rebuild |
+
+## Website build and deploy
+
+```bash
+cd site && npm ci && npm run dev
+```
+
+Deploy (only with the owner's OK, and from the owner's Mac, which has the media):
+`cd site && npm run build && npx wrangler@4 pages deploy dist --project-name naman-room --branch main`
