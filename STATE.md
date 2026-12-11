@@ -51,7 +51,8 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 **Speed**
 - Measure the far-rider change and the merged bicycle cranks (10 meshes to 3): `profile` gate, compare draw calls
   with 1209 before.
-- Then: merge each person's meshes, cut matrix updates, spread person creation over frames.
+- Done, not yet measured: each frame looks only at nearby dogs (`dogsRound`), shirts painted at half size.
+- Matrix updates are already thinned (`world/stillcache.js`). Next: merge each person's meshes.
 
 **Systems linking**
 - Not built: entertainment -> founding (it needs a new kind of place: a game room or club lot, with its front and
@@ -63,8 +64,9 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 - Card at 2.06; needs watching in play to lift it.
 
 **Room checks** (`tests/pack-p1..p8.mjs`, node only)
-- p8 passes; p3, p4, p5, p6 have 1 to 6 left. Left: p1 11 (mostly small cabins with one visitor chair, as designed), p2 24 (a few labs,
-  stacks and classrooms hold fewer benches than asked), p7 3.
+- p3, p4, p6, p8 pass; p5 has 1 left (one hotel lobby seat out of reach), p7 3 (the vehicle is out where none fits,
+  by design). p1 11 (mostly small cabins with one visitor chair, as designed), p2 24 (a few small labs, stacks and
+  classrooms hold fewer benches than asked).
 
 **Cleanup**
 - Blink face not checked by eye.
