@@ -376,7 +376,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     // cars are clones of a few models (two per kind), so a new car costs nothing; a model is built (a 20-40 ms job)
     // at most once every 0.4 s, and till it is, a car takes a model of its class (two wheels or four) already made
     cool -= dt;
-    growRiders(low ? 1 : 1.5);
+    // speed: one body a frame is in the making, a rider's or a walker's by turns (both at once took 3 ms a frame
+    // of tests/play/profile.mjs's walk)
+    const riderTurn = !!(MS.frames & 1) && riderN < RIDERS && free.length < 3;
+    if (riderTurn) growRiders(low ? 1 : 1.5);
     for (let n = 0; n < 4 && queue.length && carsN < (low ? 28 : 44); n++) {
       const q = queue[0], two = TWO.includes(q.kind), key = q.kind + ':' + (q.seed % VARS);
       if (!live.has(q.T.k) || live.get(q.T.k) !== q.T) { queue.shift(); continue; }
@@ -402,7 +405,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       c.v = c.d.v0 * 0.7; c.m.userData.reach = c.len + 4; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);
       if (two || c.rider) poseRider(c);
     }
-    let walkers = 0, grew = false; stats.stops = 0;
+    let walkers = 0, grew = riderTurn; stats.stops = 0;
     // plan 28: shared space. Every vehicle claims the way it will drive the next seconds, in turn; room = how far it may go
     others.length = 0;
     for (const T of live.values()) for (const c of T.cars) if (c.m) others.push({ c, T, x: c.m.position.x, z: c.m.position.z, ry: c.m.rotation.y, len: c.len, wid: c.wid || (c.two ? 0.8 : 1.8) });
