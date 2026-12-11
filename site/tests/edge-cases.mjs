@@ -76,7 +76,7 @@ let wd = null; for (let d = 3; d < 30 && wd == null; d++) if (st({ name: 'post o
     if (new Set(cars.map(v => v.id)).size !== cars.length) fail(`lot ${label}: duplicate car ids`);
   }
   // a lot builds: ground, lines, one booth on the booth piece
-  const L = T0.lots.find(q => q.booth), g = buildLot(L, { booth: true }), g2 = buildLot(T0.lots.find(q => !q.booth) || L, { booth: false });
+  const L = T0.lots.find(q => q.booth), g = buildLot(L, { booth: true }), g2 = buildLot(L, { booth: false });   // the same lot, so only the booth differs
   if (g.children.length <= g2.children.length) fail('lot: the booth piece has no booth');
   // and a chunk holding one builds without a block where the lot is
   { const i = T0.ci(L.x), j = T0.cj(L.z), p = C.planChunk(world, i, j); C.setTownWorld(T0); const ch = run(T0.build(p, 'full')); let lotG = 0; ch.traverse(o => { if (o.name === 'parking') lotG++; });

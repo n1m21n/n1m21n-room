@@ -738,7 +738,8 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       }
       if (f.name === 'parking') {                                     // plan 21 C6: a pay-and-park lot (parkinglot.js), not a block
         const L = lotOf(f); if (!L) continue;
-        const o = buildLot(L, { booth: L.booth }); o.position.set(L.x - ox, 0, L.z - oz); o.rotation.y = -L.a; g.add(o); continue;
+        const raw = buildLot(L, { booth: L.booth }), o = yield* bakeSteps(raw); raw.traverse(m => { if (m.isMesh) m.geometry.dispose(); });   // 700 small parts, a few draws
+        o.name = 'parking'; o.position.set(L.x - ox, 0, L.z - oz); o.rotation.y = -L.a; g.add(o); continue;
       }
       if (kit) {                                                      // far off: a plain block on the walk-in building's own footprint
         const F = kitAFoot(f), hgt = 2 * FH + 0.6;
