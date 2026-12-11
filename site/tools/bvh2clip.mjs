@@ -10,6 +10,7 @@ import path from 'node:path';
 import { parseBVH, retarget } from '../src/anim/bvh.js';
 import { validateClip, LICENSES, compact, groundClip, despike } from '../src/anim/clips.js';
 import { pinFeetAuto } from '../src/anim/contact.js';
+import { findCycle } from '../src/anim/cycle.js';
 
 const a = process.argv.slice(2), file = a.find(x => !x.startsWith('--') && /\.bvh$/i.test(x));
 const opt = k => { const i = a.indexOf('--' + k); return i < 0 ? undefined : (a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[i + 1]); };
@@ -42,8 +43,11 @@ const ds = despike(clip);
 if (opt('category') === 'act' && ds.clip.root) for (let f = 0; f < ds.clip.frames; f++) { ds.clip.root[f * 3] = 0; ds.clip.root[f * 3 + 2] = 0; }
 if (ds.fixed) console.log(`  despike: ${ds.fixed} bone-frames repaired`);
 const g0 = ground ? groundClip(ds.clip, rig, { track: opt('ground') === 'track' }) : ds.clip;
+// --cycle: cut one seamless gait cycle (left plant to left plant) out of a walking / running take
+let g1 = g0;
+if (opt('cycle')) { const cy = findCycle(g0, rig); if (!cy) { console.error('✗ no gait cycle found (need two left-foot plants 0.5-1.8 s apart)'); process.exit(1); } g1 = cy; console.log(`  cycle: ${cy.frames} frames, ${cy.meta.cycle.period} s, travel ${cy.meta.cycle.travel.join(', ')} m, seam error ${cy.meta.cycle.err}`); }
 // contact IK: pin planted feet, lift sunk soles (--feet none to skip)
-const pf = opt('feet') !== 'none' ? pinFeetAuto(g0, rig) : { clip: g0, report: null };
+const pf = opt('feet') !== 'none' ? pinFeetAuto(g1, rig) : { clip: g1, report: null };
 const grounded = pf.clip;
 if (pf.report) console.log(`  feet: ${pf.report.pinned} contact frames pinned, ${pf.report.lifted} sunk frames lifted, skate ${(pf.report.skate * 100).toFixed(1)} cm`);
 const bad = validateClip(grounded);

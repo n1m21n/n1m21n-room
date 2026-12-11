@@ -615,6 +615,42 @@
    "mood": [
     "uneasy"
    ]
+  },
+  {
+   "take": "07_01",
+   "name": "cycle_walk",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "07_05",
+   "name": "cycle_walk_slow",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "07_12",
+   "name": "cycle_walk_brisk",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "02_03",
+   "name": "cycle_run",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "cycle": true
   }
  ]
 }

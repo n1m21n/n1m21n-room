@@ -96,7 +96,8 @@ export function compact(c, tol = 0.5) {
     if (!still) out.bones[n] = Array.from(a, r);
   }
   if (c.root) out.root = Array.from(c.root, x => Math.round(x * 1e3) / 1e3);
-  delete out.meta; return out;
+  if (c.meta?.cycle) out.meta = { cycle: c.meta.cycle }; else delete out.meta;     // the cycle's travel / period survive: the state graph needs them
+  return out;
 }
 
 // Put a clip's feet on the floor using the puppet's own skeleton (rig.json: rest joints). Forward kinematics of the clip's
