@@ -62,6 +62,10 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 **Collision**
 - Card at 2.06; needs watching in play to lift it.
 
+**Room checks** (`tests/pack-p1..p8.mjs`, node only; these failures predate 2026-12-11)
+- Many use points are out of reach: auditorium seats, ward and dormitory beds, classroom and courtroom seats, hotel
+  lobby seats. Some rooms miss a must-have (second toilet stall, second office desk). Worth fixing with collision.
+
 **Cleanup**
 - Blink face not checked by eye. `tests/pack-p7.mjs` wants a vehicle in every garage; 6 of 30 seeds have none
   because none fits (the planner allows it).
