@@ -7,7 +7,7 @@
 //   waterTower(seed, h)            for a plot that is only a tank
 //   playSet(seed)                  swings, a slide and a see-saw (a tot lot, a school yard)
 import * as THREE from 'three';
-import { box, cyl, ball, at } from './parts.js';
+import { box, cyl, ball, at, geoPart } from './parts.js';
 import { streetDoors } from './kits/buildings.js';
 import { rng, childSeed } from './seed.js';
 
@@ -332,8 +332,62 @@ function vehicle(g, x, z, body, stripe, lamp) {
   if (lamp) g.add(nocol(at(box(0.5, 0.16, 0.3, '#2E5BFF', { mat: 'glass', glow: 0.8 }), x + 0.3, 1.74, z)));
 }
 
+// The roof's own shape, so a depot, a school and a court do not share one skyline: what the building has to cover
+// (a shed's span, a classroom range) or to say about itself (a court's front). A type not listed keeps its flat roof
+export const ROOFLINE = {
+  'goods yard': 'barrel', 'bus depot': 'barrel', 'tram depot': 'barrel', 'wholesale market and cold storage': 'barrel', 'fish landing': 'barrel',
+  'industrial estate': 'saw', 'laundry yard': 'saw', 'ITI': 'saw', 'dump and recycling yard': 'saw', 'slaughterhouse': 'saw',
+  'primary school': 'tiles', 'old age home': 'tiles', 'common': 'tiles', 'playing field': 'tiles', 'cemetery': 'tiles', 'vet clinic': 'tiles', 'dispensary': 'tiles',
+  'community hall': 'gables', 'orphanage': 'gables', "women's hostel": 'gables', 'nursery': 'gables', 'childcare': 'gables', 'hotel': 'gables', 'jetty and boatyard': 'gables',
+  'library': 'pediment', 'court and sub-jail': 'pediment', 'bank': 'pediment', 'district office': 'pediment', 'post office': 'pediment', 'pool, gym and indoor hall': 'barrel', 'botanical garden': 'gables',
+};
+const SHEET = ['#8FA6B4', '#B9BDB8', '#9E5A48', '#6F8F7C', '#C2A36A'], TILE = ['#C25A3E', '#A8463A', '#C9743E', '#8E4650'], STONE = ['#E6DCC4', '#D9CBB0', '#EFE7D6', '#C9BBA6'];
+// a flat outline in x and y, given depth along z from z0
+function prism(pts, z0, depth, col, o) {
+  const sh = new THREE.Shape(); pts.forEach(([x, y], i) => i ? sh.lineTo(x, y) : sh.moveTo(x, y)); sh.closePath();
+  const m = geoPart(new THREE.ExtrudeGeometry(sh, { depth, bevelEnabled: false }), col, o); m.position.z = z0; return nocol(m);
+}
+export function roofline(type, b, seed = 1) {
+  const g = new THREE.Group(), kind = ROOFLINE[type]; g.name = 'roofline:' + type;
+  if (!kind || b.roof === 'gable') return g;
+  const r = rng(childSeed(seed, 'roofline:' + type)), W = b.x1 - b.x0, D = b.z1 - b.z0, y = b.floors * b.FH + (b.facade?.attic || 0.2) - 0.05;
+  const zBack = b.z0 + 0.2, run = D - 0.9, sheet = r.pick(SHEET), tile = r.pick(TILE), stone = r.pick(STONE);
+  if (kind === 'barrel' || kind === 'saw' || kind === 'gables') {
+    const span = kind === 'gables' ? r.range(3.2, 4.4) : r.range(4.4, 7), n = Math.max(1, Math.round((W - 0.4) / span)), bw = (W - 0.4) / n;
+    const rise = Math.min(kind === 'gables' ? 1.9 : 2.1, bw * (kind === 'barrel' ? r.range(0.26, 0.36) : kind === 'saw' ? r.range(0.3, 0.4) : r.range(0.38, 0.5)));
+    for (let i = 0; i < n; i++) {
+      const a = b.x0 + 0.2 + i * bw, mid = a + bw / 2;
+      if (kind === 'barrel') {
+        const arc = k => Array.from({ length: 13 }, (_, j) => [mid - Math.cos(j / 12 * Math.PI) * bw / 2 * k, y + Math.sin(j / 12 * Math.PI) * rise * k]);
+        g.add(prism(arc(1), zBack, run, sheet, M), prism(arc(0.8), zBack + run, 0.06, stone, P));           // the end wall under the vault
+        for (const q of [-0.25, 0, 0.25]) g.add(nocol(at(box(0.1, rise * 0.72, 0.05, '#4E5559', M), mid + q * bw, y + rise * 0.36, zBack + run + 0.08)));
+      } else if (kind === 'saw') {
+        g.add(prism([[a, y], [a, y + rise], [a + bw, y]], zBack, run, sheet, M));
+        g.add(nocol(at(box(0.06, rise * 0.7, run - 0.8, '#BFE0EC', { mat: 'glass' }), a - 0.03, y + rise * 0.48, zBack + run / 2)));   // the north lights
+        g.add(prism([[a, y], [a, y + rise], [a + bw, y]], zBack + run, 0.06, stone, P));
+      } else {
+        g.add(prism([[a, y], [mid, y + rise], [a + bw, y]], zBack, run, tile, { mat: 'clay' }), prism([[a + 0.28, y], [mid, y + rise - 0.22], [a + bw - 0.28, y]], zBack + run, 0.06, stone, P));
+        g.add(nocol(at(disc(Math.min(0.3, rise * 0.18), 0.05, '#2E3A44'), mid, y + rise * 0.38, zBack + run + 0.08)));
+      }
+    }
+  } else if (kind === 'tiles') {                                          // a tiled roof, its ridge along the front
+    const rise = Math.min(3.6, run * r.range(0.32, 0.42)), over = 0.3, half = run / 2 + over, zc = zBack + run / 2;
+    const m = prism([[-half, y], [0, y + rise], [half, y]], 0, W + 0.5, tile, { mat: 'clay' });
+    m.rotation.y = Math.PI / 2; m.position.set(b.x0 - 0.25, 0, zc); g.add(m);
+    g.add(nocol(at(box(W + 0.6, 0.14, 0.16, stone, P), (b.x0 + b.x1) / 2, y + rise + 0.02, zc)));
+    for (let k = 0, n = r.int(1, 3); k < n; k++) g.add(nocol(at(box(0.4, 1.1, 0.4, tile, { mat: 'brick' }), b.x0 + W * (k + 0.7) / (n + 0.6), y + rise * 0.75, zc - run * 0.2)));
+  } else {                                                                // a stone front: a wide triangle over the middle, finials at its ends
+    const half = Math.min(W * r.range(0.28, 0.4), 6.5), rise = half * r.range(0.32, 0.42), cx = (b.x0 + b.x1) / 2, z = b.z1 - 0.2;
+    g.add(prism([[cx - half, y], [cx, y + rise], [cx + half, y]], z, 0.3, stone, C), prism([[cx - half * 0.72, y + 0.18], [cx, y + rise * 0.76], [cx + half * 0.72, y + 0.18]], z + 0.31, 0.05, tile, P));
+    g.add(nocol(at(box(half * 2 + 0.4, 0.2, 0.46, stone, C), cx, y + 0.02, z + 0.16)));
+    for (const s of [-1, 0, 1]) g.add(nocol(at(ball(0.22, stone, C), cx + s * half, y + (s ? 0.28 : rise + 0.2), z + 0.15)));
+  }
+  return g;
+}
+
 export function landmarks(type, b, seed = 1) {
   const g = new THREE.Group(), list = LANDMARKS[type]; g.name = 'landmarks:' + type;
+  g.add(roofline(type, b, seed));
   if (!list) return g;
   const r = rng(childSeed(seed, 'landmarks:' + type)), doors = streetDoors(b), [dx, , dz] = doors[0] || [(b.x0 + b.x1) / 2, 0, b.z1];
   const front = Math.max(dz, b.z1) + 0.14, cx = (b.x0 + b.x1) / 2;
