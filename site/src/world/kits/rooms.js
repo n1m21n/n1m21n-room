@@ -20,6 +20,8 @@ function req(id, r, over = {}) {
   const k = FURN[id], s = k.size;
   const w = q(r.span(s.w)), d = q(r.span(s.d)), h = k.flat ? s.h : q(r.span(s.h));
   const o = { id, w, d, h, bw: w, bd: d, clear: k.clear || 0, tall: !!k.tall, spanH: k.spanH, flat: !!k.flat, seed: r.seed, ...over };
+  const read = k.place === 'hang' && k.use && k.use(o).find(u => u.kind === 'read');
+  if (read) o.reachFront = o.d / 2 + read.z;
   if (k.pad) o.d = o.bd + 2 * k.pad;                                // dining: the chairs pulled out round the table
   return o;
 }

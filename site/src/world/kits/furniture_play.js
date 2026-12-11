@@ -176,7 +176,7 @@ export const FURN_PLAY = {
   },
   stage_block: {
     size: { w: [6, 14], d: [3, 5], h: 0.9 }, place: 'wall', clear: 1.5,
-    use: s => [{ ...work(0, s.d / 2 - 0.3, 0, 1.0, 'perform'), y: s.h }],   // at the lip, facing the house
+    use: s => [{ ...work(0, s.d / 2 - 0.22, 0, 1.0, 'perform'), y: s.h }],   // at the lip, facing the house
     make(r, s, c) {
       const g = new THREE.Group(), cl = r.pick(['#8A1E22', '#5A1E3A', '#2E2A5A']);
       g.add(at(box(s.w, s.h, s.d, r.pick(TEAK), wood('x')), 0, s.h / 2, 0));

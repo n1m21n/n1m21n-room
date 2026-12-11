@@ -242,6 +242,8 @@ export class Plan {
     }
     cands.sort((a, b) => b.s - a.s);
     const y0 = it.y, y1 = it.y + it.h;
+    const seen = it.reachFront ? this.reach() : null;             // something to be read: the spot in front of it must be walked to
+    const walked = (x, z) => { for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { if (di * di + dj * dj > 4) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };
     for (const c of cands) {
       const t0 = c.t - it.w / 2, t1 = c.t + it.w / 2;
       const hit = (a0, a1) => a0 < t1 + 0.05 && a1 > t0 - 0.05;
@@ -250,10 +252,13 @@ export class Plan {
       if (this.items.some(f => f.wall === c.w && !f.flat && hit(f.t - f.w / 2, f.t + f.w / 2) && f.h > y0 - 0.05)) continue;
       // nor behind something standing out on the floor (a vehicle, a pump): there is no getting up to it to read
       const front = wallToRoom(this.room, c.w, c.t, 0.55);
-      if (this.items.some(f => !f.wall && !f.flat && f.foot && f.h > 0.9 && front.x > f.foot[0] - 0.2 && front.x < f.foot[2] + 0.2 && front.z > f.foot[1] - 0.2 && front.z < f.foot[3] + 0.2)) continue;
+      if (this.items.some(f => !f.wall && !f.flat && f.foot && f.h >= 0.9 && front.x > f.foot[0] - 0.2 && front.x < f.foot[2] + 0.2 && front.z > f.foot[1] - 0.2 && front.z < f.foot[3] + 0.2)) continue;
+      const at = seen && wallToRoom(this.room, c.w, c.t, it.reachFront);
+      if (at && !walked(at.x, at.z)) continue;
       this.hang[c.w].push({ t0, t1, y0, y1 });
       const p = wallToRoom(this.room, c.w, c.t, it.d / 2);
       const got = { ...it, x: p.x, z: p.z, ry: p.ry, wall: c.w, t: c.t, hung: true };
+      if (at) got.mustReach = [[at.x, at.z]];                        // and nothing put down later may shut it off
       this.items.push(got); return got;
     }
     return null;

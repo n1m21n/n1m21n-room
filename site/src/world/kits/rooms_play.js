@@ -105,11 +105,11 @@ export function playRooms({ req, dress, fixtures }) {
           front = 4.5;
         } else {
           const st = req('stage_block', r.child('stage')), w = q(Math.min(14, f.L - 3));
-          if (!p.placeOnWall(r.child('stp'), { ...st, w, bw: w }, [B], { pref: t => -Math.abs(t - f.L / 2) })) return false;
+          if (!p.placeOnWall(r.child('stp'), { ...st, w, bw: w, reachLocal: [[0, st.d / 2 + 0.3]] }, [B], { pref: t => -Math.abs(t - f.L / 2) })) return false;
           if (r.chance(0.3)) hangOn(p, r.child('scr'), req, 'cinema_screen', [B], t => -Math.abs(t - f.L / 2));
           front = st.d + 2.0;
         }
-        const aisle = 1.3, mid = 1.2, bw = q(Math.min(9, (f.L - 2 * aisle - mid) / 2)), pitch = 1.05;
+        const aisle = 1.3, mid = 1.2, bw = q(Math.min(9, (f.L - 2 * aisle - mid) / 2)), pitch = 1.15;
         let n = 0, k = 0;
         for (let o = front + 0.275; o + 0.275 <= f.ext - 2.2; o += pitch, k++) for (const sgn of [-1, 1]) {
           const at = f.P(f.L / 2 + sgn * (mid / 2 + bw / 2), o), rise = variant === 'hall' ? 0 : q(0.15 * (k + 1));
