@@ -305,14 +305,14 @@
    2,
    2,
    1,
-   1,
-   1,
+   2,
+   2,
    1,
    2,
    2,
    2,
    1,
-   1,
+   2,
    1,
    2,
    1,
@@ -320,7 +320,7 @@
    0,
    1
   ],
-  "notes": "After tour 2026-12-11 (51 buildings, 549 shots): avg 1.29, fails. Below 2: look, interaction, sound, society, systems, collision, performance, meaning, edges, references, ui."
+  "notes": "Rescored 2026-12-11 from play runs: avg 1.47, fails. Below 2: look, society, systems, performance, meaning, edges, references, ui."
  },
  "play": {
   "card": null,

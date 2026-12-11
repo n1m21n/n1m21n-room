@@ -52,25 +52,32 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
   need laid side by side over the floors, and grows the building to that, bounded by the lot. Rooms that found no cell
   before (fish landing auction floor, substation machine hall, cemetery hall, common bandstand) now fit.
 
-## Pillars (0-3), scored from the tour of 2026-12-11
+## Built r3 (2026-12-11)
+- Every room reachable from the street door (tests/play/rooms-walk.mjs); every one of the 57 types has a counter.
+- Every plot has its own ground, walk and drive; compound walls painted by the place; parking, tot lot and water tanks
+  fitted out.
+- The parking lot is baked: its finishing had made it 700 draw calls. Measured against the code before r3, laptop door,
+  room, street and drive frames are level or better.
 
-| Pillar | before | after | evidence |
+## Pillars (0-3), rescored 2026-12-11 from play runs
+
+| Pillar | r2 | now | evidence |
 |---|---|---|---|
-| Dimensions | 1 | 2 | rooms and heights come from each program; shed sacks resized; no cited sizes yet |
-| Location | 2 | 2 | on its plan point and road; two houses built through the post office removed |
-| Look | 0 | 1 | interiors varied and furnished; fronts signed but most share one long flat-roofed block; parking, tanks, tot lot still bare; night not shot |
-| Interaction | 1 | 1 | walk in works; 23 facility types have no counter to use |
-| Sound | 1 | 1 | no ambient bed per facility checked |
-| Society | 1 | 1 | staff and visitors present; prices missing where there is no counter |
-| Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room (454 room shots) |
+| Dimensions | 2 | 2 | rooms and heights come from each program; no cited sizes yet |
+| Location | 2 | 2 | on its plan point and road |
+| Look | 1 | 1 | own roofs, walls and grounds; large rooms sparse, town hall foyer plain; night not shot |
+| Interaction | 1 | 2 | 57 of 57 types sell and serve at a counter (kita-till, kita-use), counters.mjs 4/4 in play |
+| Sound | 1 | 2 | 64 room beds, every sound file present; per-use foley and crowd murmur (roomtone.js); not judged by ear |
+| Society | 1 | 1 | staff, prices and day jobs everywhere; owner and what is lost on closure not modelled |
+| Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room |
 | Time | 2 | 2 | opening hours and the watchman; night look not checked |
-| Life | 1 | 2 | people at work in most rooms in the tour shots |
-| Systems | 1 | 1 | occupancy and events feed rooms; counters, supply and bonds thin |
-| Collision | 1 | 1 | furniture is solid; walking every room not yet proved in play |
-| Performance | 2 | 1 | not measured since the rooms were filled, so not counted as good |
-| Readability | 1 | 2 | every built front has its name, porch and mark |
+| Life | 2 | 2 | people at work in most rooms |
+| Systems | 1 | 1 | counters feed money; supply and bonds thin |
+| Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check still flags 6 rails |
+| Performance | 1 | 1 | now measured: laptop room 8.9 ms (good); street 26.5 ms and door 23.3 ms miss 16.7; phone misses everywhere, as before r3 |
+| Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 1 | one line per place on the card only |
 | Edge cases | 1 | 1 | closed hours handled; crowded, blocked door and night not listed |
 | References | 0 | 0 | none quoted |
 | UI/UX | 1 | 1 | no touch pass on facility prompts |
-| **Average** | 1.12 | **1.29** | fails: needs every pillar 2+ and 2.5 average |
+| **Average** | 1.29 | **1.47** | fails: needs every pillar 2+ and 2.5 average |
