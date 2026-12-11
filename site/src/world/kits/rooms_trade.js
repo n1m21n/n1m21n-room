@@ -99,7 +99,7 @@ export function tradeRooms({ req, dress, fixtures }) {
         const sofa = req('sofa', r.child('sofa'));
         const s = p.placeOnWall(r.child('so'), sofa, sides(rd.wall).concat(rd.wall === B ? [] : [B]).filter(w => w !== door.wall), { pref: (t, w) => -Math.abs(t - wallLen(p.room, w) / 2) * 0.5 });
         if (!s) return false;
-        const ct = req('coffee_table', r.child('ct')), cp = itemPoint(s, 0, s.d / 2 + 0.45 + ct.d / 2);
+        const ct = req('coffee_table', r.child('ct')), cp = itemPoint(s, 0, s.d / 2 + 0.65 + ct.d / 2);   // room to walk in between and sit down
         const c = p.commit({ ...ct, w: Math.min(ct.w, s.w - 0.3), bw: Math.min(ct.w, s.w - 0.3), x: cp.x, z: cp.z, ry: s.ry });
         if (!c) return false;
         let a = 0;

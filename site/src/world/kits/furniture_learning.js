@@ -15,7 +15,7 @@
 //   paper_stand    a slanted newspaper stand: read
 //   issue_desk     the librarian's desk; the librarian's place is inside its footprint, behind it
 //   book_stack     a double-sided library stack, 0.5 deep, 2.0 high: read on both faces
-//   cot            an infant's cot; watch
+//   baby_cot       an infant's cot; watch
 //   toy_shelf, small_chair, low_table, play_mat, chart
 import * as THREE from 'three';
 import { box, cyl, ball, at, flatPic, canvasTex } from '../parts.js';
@@ -376,7 +376,7 @@ export const FURN_LEARNING = {
     },
   },
   // ------------------------------------------------------------------ creche
-  cot: {
+  baby_cot: {
     size: { w: [1.2, 1.3], d: [0.62, 0.68], h: [0.85, 0.95] }, place: 'wall', clear: 0.6,
     // the long side along the wall, the open side to the room
     use: s => [{ kind: 'watch', x: 0, z: s.d / 2 + 0.35, face: Math.PI, h: 0.9, label: 'look in on the baby' }],

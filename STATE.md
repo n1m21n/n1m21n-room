@@ -63,9 +63,8 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 - Card at 2.06; needs watching in play to lift it.
 
 **Room checks** (`tests/pack-p1..p8.mjs`, node only)
-- p8 (play rooms) passes. Left over: p2 530, p3 678, p4 321, p5 256 failures, mostly use points out of reach
-  (ward and dormitory beds, classroom and courtroom seats, hotel lobby seats); p1 33 (second toilet stall, second
-  office desk), p6 1, p7 15. Worth fixing with collision.
+- p8 passes; p3, p4, p5, p6 have 1 to 6 left. Left: p1 33 (second toilet stall, second office desk), p2 45 (some labs,
+  stacks and classrooms hold fewer benches than asked), p7 15.
 
 **Cleanup**
 - Blink face not checked by eye. `tests/pack-p7.mjs` wants a vehicle in every garage; 6 of 30 seeds have none

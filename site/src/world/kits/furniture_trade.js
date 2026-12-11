@@ -143,7 +143,7 @@ export const FURN_TRADE = {
   },
   auction_stand: {
     size: { w: [1.4, 2.0], d: [1.0, 1.2], h: 1.45 }, place: 'wall', clear: 0.8,
-    use: s => [work(0, s.d / 2 - 0.3, 0, 1.45, 'call the bids')],
+    use: s => [work(0, s.d / 2 - 0.22, 0, 1.45, 'call the bids')],
     make(r, s, c) {
       const g = new THREE.Group(), col = r.pick(TEAK);
       g.add(at(box(s.w, 0.4, s.d, '#9A948A', stone), 0, 0.2, 0));                                                       // the platform
