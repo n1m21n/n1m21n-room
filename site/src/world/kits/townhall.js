@@ -409,7 +409,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
         S(0.26 + nr.f() * 0.12, 0.3 + nr.f() * 0.12, 0.01, nr.pick(['#F4EEDC', '#F4EEDC', '#F7E08A', '#BFD8E8', '#F2C2B0']), x, y, nz - 0.06, { ink: false }); }
       pics.push({ tex: memo(seed + 'p2', () => posterTex(rng(childSeed(seed, 'poster2')))), w: 0.8, h: 1.2, x: 0, y: FY + 1.9, z: nz - 0.07, ry: Math.PI }); }
     // benches against the glass, and the foyer's globe lamps
-    for (const bx of [-2.5, 2.5]) {
+    for (const bx of [-2.5, 2.5, 7.4]) {   // the third by the trophy case; the west end is the ticket line's
       for (const [w, h, d, y, z] of [[2, 0.06, 0.45, 0.42, -15.85], [2, 0.36, 0.05, 0.72, -16.05]]) S(w, h, d, '#6B4A2E', bx, FY + y, z, { mat: 'wood', ink: 0.004 }).userData.noStep = true;
       for (const dx of [-0.85, 0.85]) S(0.06, 0.39, 0.4, '#3A2E26', bx + dx, FY + 0.195, -15.85, { mat: 'metal', ink: false }).userData.noStep = true;
       for (const dx of [-0.5, 0.5]) seats.push([bx + dx, FY, -15.85, 0]);
@@ -434,6 +434,19 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       }
       const run = finish('carpet', fr.pick(['#7A2E2E', '#2E4A5D', '#3F5A34', '#6A3A5A']), '#2E2018', childSeed(seed, 'throwr') % 1000);
       tgt.add(at(tiledBox(1.9, 0.012, 3.9, run.tex, run.tile, { ink: false }), 0, FY + 0.006, -14.2));
+      // the terrazzo inlaid in this hall's own two stones: a border down both long sides, a tie between each pair of lamps
+      // with a square set on its point; and the season's banners hung from the roof, clear of a head on the stair
+      const [stone, fleck] = fr.pick([['#7E3E34', '#D9B36A'], ['#2E5D4B', '#E3D3A8'], ['#33506B', '#D6C7A0'], ['#5A3A5A', '#D9B36A']]);
+      const flat = (w, d, x, z, col, ry = 0, lift = 0) => S(w, 0.005, d, col, x, FY + 0.003 + lift, z, { mat: 'stone', ink: false, ry });
+      for (const z of [-16.15, -12.95]) { flat(2 * XI - 0.4, 0.24, 0, z, stone); flat(2 * XI - 0.4, 0.06, 0, z + (z < -14 ? 0.24 : -0.24), fleck); }
+      for (let x = -7.5; x <= 7.5; x += 3) { if (Math.abs(x) < 1.6) continue; flat(0.14, 2.9, x, -14.55, stone); }
+      for (let x = -6; x <= 6; x += 3) { if (!x) continue; flat(0.85, 0.85, x, -14.55, stone, Math.PI / 4); flat(0.42, 0.42, x, -14.55, fleck, Math.PI / 4, 0.002); }
+      for (const x of [-7.5, -4.5, 4.5, 7.5]) {
+        const hue = fr.pick(['#9C2F2F', '#C98F2E', '#2E6E5E', '#34528C', '#7A3A6A']);
+        for (const [w, h, y, col, d] of [[0.9, 1.5, -1.0, hue, 0.02], [0.66, 0.12, -0.55, fleck, 0.035], [0.34, 0.34, -1.05, fleck, 0.035], [1.02, 0.05, -0.24, '#3A2E26', 0.05]])
+          S(w, h, d, col, x, PL + fh + y, -13.25, { mat: 'fabric', ink: false }).userData.noCollide = true;
+        S(0.015, 0.22, 0.015, '#3A2E26', x, PL + fh - 0.11, -13.25, { ink: false }).userData.noCollide = true;
+      }
     }
 
     if (due()) yield 'hall';
