@@ -3,6 +3,7 @@
 // matrix was made from, and the matrix (and with it everything under it) is redone only when one of them has changed,
 // or the object has been put under a parent again.
 import * as THREE from 'three';
+import { CULL } from './cull.js';
 
 const P = THREE.Object3D.prototype, compose = P.updateMatrix, add = P.add, remove = P.remove;
 P.updateMatrix = function () {
@@ -17,3 +18,13 @@ P.updateMatrix = function () {
 const stir = list => { for (const o of list) if (o?.isObject3D) { o.matrixWorldNeedsUpdate = true; if (o._still) o._still[0] = NaN; } };
 P.add = function (...o) { stir(o); return add.apply(this, o); };
 P.remove = function (...o) { stir(o); return remove.apply(this, o); };
+
+// A person or vehicle that is not shown is not moved either: in the once-a-frame walk (and only there; a part that asks
+// for its own matrices still gets them) it is passed over, and marked so it is redone whole the next time it shows.
+const world = P.updateMatrixWorld;
+let walking = false;
+P.updateMatrixWorld = function (force) {
+  if (walking && !this.visible && (this.userData.reach || this.userData.crowd) && !CULL.off) { this.matrixWorldNeedsUpdate = true; return; }
+  world.call(this, force);
+};
+export function updateShown(scene) { walking = true; try { scene.updateMatrixWorld(); } finally { walking = false; } }

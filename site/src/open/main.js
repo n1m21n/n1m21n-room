@@ -7,7 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
-import '../world/stillcache.js';
+import { updateShown } from '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat } from '../world/parts.js';
@@ -3053,7 +3053,7 @@ function frame() {
     if (townLife && night > 0.25) { heads.length = 0; for (const m of townLife.cars()) { if (!m?.visible || m.position.distanceToSquared(camera.position) > 2500) continue; const v = m.localToWorld(HEAD_AT.clone()); heads.push({ x: v.x, y: v.y, z: v.z, kind: 'head' }); } if (heads.length) lightLists.push(heads); }   // the pool a car's headlamps throw on the road ahead
     lampN = pickLights(lightLists, camera.position, passesOn * THREE.MathUtils.smoothstep(night, 0.25, 0.55));
   }
-  if (drawFrame) { renderer.info.reset(); scene.updateMatrixWorld(); scene.matrixWorldAutoUpdate = false;   // D0: the tree is walked once a frame, not once per pass (fill, ink, sun, contact)
+  if (drawFrame) { renderer.info.reset(); updateShown(scene); scene.matrixWorldAutoUpdate = false;   // D0: the tree is walked once a frame, not once per pass (fill, ink, sun, contact)
     contactMap?.update(scene, focus, passesOn * (1 - night * 0.4)); sunShadow?.update(scene, focus, BUG === 'shadowdetach' ? shared.uKeyDir.value.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), 0.3) : shared.uKeyDir.value, passesOn * AQ.shadow * shadowOn); comp.render(scene, camera); scene.matrixWorldAutoUpdate = true; lastCalls = renderer.info.render.calls; }
   if (tf1 - tf0 > 25) { mk('end'); let w = '', wm = 0; for (let i = 2; i < MK.length; i += 2) { const d = MK[i + 1] - MK[i - 1]; if (d > wm) { wm = d; w = MK[i]; } } (world.slowParts ||= []).push(w + ':' + wm.toFixed(0)); if (world.slowParts.length > 40) world.slowParts.shift(); }
   world.timing = { update: tf1 - tf0, render: performance.now() - tf1, chunks: tb - ta, people: tc - tb };
