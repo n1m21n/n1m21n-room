@@ -83,23 +83,6 @@ try {
   console.log('\n== culling off and on by turns, standing');
   for (const [k, v] of Object.entries(ab)) { const m = i => +v.map(f => f[i]).sort((x, y) => x - y)[v.length >> 1].toFixed(1); report.cull[k] = { frame: m(0), render: m(1), calls: m(2) }; console.log(`cull ${k.padEnd(4)} frame ${m(0)} ms  render ${m(1)} ms  calls ${m(2)}`); }
 
-  // far outlines (cull.js INK_FAR), drawn and not by turns in the same view
-  const ink = { drawn: [], skipped: [] };
-  for (let k = 0; k < 10; k++) {
-    const drawn = k % 2 === 0;
-    const r = await page.evaluate(async drawn => {
-      (await import('/src/world/cull.js')).CULL.farInk = drawn; await new Promise(r => setTimeout(r, 700));
-      const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push([t - last, W.timing.render, W.renderer.info.render.calls]); last = t; };
-      await new Promise(r => setTimeout(r, 4000)); W.onFrame = null; const m = i => a.map(f => f[i]).sort((x, y) => x - y)[a.length >> 1]; return [m(0), m(1), m(2)];
-    }, drawn);
-    ink[drawn ? 'drawn' : 'skipped'].push(r);
-    if (k < 2) await page.screenshot({ path: path.join(OUTD, `ink-${drawn ? 'drawn' : 'skipped'}.jpg`), type: 'jpeg', quality: 80 });
-  }
-  report.farInk = {};
-  console.log('\n== far outlines drawn and skipped by turns, standing');
-  for (const [k, v] of Object.entries(ink)) { const m = i => +v.map(f => f[i]).sort((x, y) => x - y)[v.length >> 1].toFixed(1); report.farInk[k] = { frame: m(0), render: m(1), calls: m(2) }; console.log(`ink ${k.padEnd(8)} frame ${m(0)} ms  render ${m(1)} ms  calls ${m(2)}`); }
-  await page.evaluate(async () => { (await import('/src/world/cull.js')).CULL.farInk = false; });
-
   // what is in the scene: objects under each kind of thing put in it, how many are shown, how many have nothing to draw
   report.census = await page.evaluate(() => {
     const scene = [...window.world.chunks.values()].find(c => c.g?.parent).g.parent, kinds = {};
