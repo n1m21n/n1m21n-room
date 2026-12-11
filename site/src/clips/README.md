@@ -62,3 +62,17 @@ author credited: put it in `source.author`, and list it on the credits page.
 * Measured on the puppet (toon, 25° off-front camera, 4 s): greet mean 9.8 cm, stretch 10.1 cm over head/arms/legs/chest.
   Head, chest and near arm 3–8 cm; the far arm and overhead reaches 15–28 cm (depth ambiguity); feet 6–22 cm.
   Monocular depth is the weak axis: expect clips to need a pass of hand-polish, or a second camera angle, before shipping.
+
+## Library so far (real mocap)
+
+CMU Graphics Lab motion capture (BVH conversion by B. Hahne, mirror github.com/meshula/cmu-mocap). READMEFIRST: "free for use in
+research and commercial projects worldwide" (licence tag `CMU-free`). Bulk data is not committed; import what a scene needs:
+
+| clip | source take | notes |
+|---|---|---|
+| cmu_sit_stand | 13_01 sit on high stool, stand up | needs a stool-height seat; hips drop ~30 cm |
+| cmu_pickup | 02_06 bend over, scoop up, rise | repeated four times in the take; trim with --from/--to |
+| cmu_drink | 13_09 drink soda | bottle in hand is not in the data: use with a prop |
+
+Not yet reviewed or trimmed: 13_23 sweep floor, 13_26 wave. Other candidate sets (e.g. Bandai Namco motion dataset) are
+research-licensed; a personal project may use them, but tag the clip so it can be swapped before any commercial release.
