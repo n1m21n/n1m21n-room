@@ -61,3 +61,9 @@ Next lifts (r2): Look 3 (a storm day dark and raining on screen), Life 3 (birds 
 ## Open
 - Life: birds seen, not only heard. Dogs sheltering in rain.
 - Look: the verges' colour by ward (now only planting count).
+
+## r3 scored from the cloud run (2026-12-11, run 48781033074: play-systems 6 checks, 0 fail)
+- Look 2 → 3: the storm day is dark on screen and the rain is seen falling.
+- Edge cases 2 → 3: a bin stood up in a storm blows over again.
+- Average 40/17 = 2.35. Not passing yet. Birds are built but only one is seen in the pictures (Life stays 2); the
+  verge colour by ward needs a side-by-side picture (Readability stays 2); crumbs have no play check yet (Interaction 2).
