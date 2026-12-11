@@ -38,6 +38,10 @@ export function playRooms({ req, dress, fixtures }) {
         for (const w of ['N', 'S']) hangOn(p, r.child('hoop' + w), req, 'basket_hoop', [w], t => -Math.abs(t - p.room.W / 2));
         if (benches(p, r, req, ['E', 'W'], r.int(3, 5)) < 2) return false;
         if (!hangOn(p, r.child('sb'), req, 'scoreboard', r.shuffle(['E', 'W']))) return false;
+        // round the edge, what a hall in use gathers: lockers, a drink, the rules and the clock
+        for (let k = 0, n = r.int(2, 4); k < n; k++) p.placeOnWall(r.child('lk' + k), req('locker_bank', r.child('lk' + k)), r.shuffle(WALLS));
+        p.placeOnWall(r.child('wc'), req('water_cooler', r.child('wc')), r.shuffle(WALLS));
+        for (const [k, id] of ['notice_board', 'wall_clock', 'wall_plaque', 'chart', 'notice_board', 'painting'].entries()) if (FURN[id]) hangOn(p, r.child('h' + k), req, id, r.shuffle(WALLS));
         return true;
       },
     },
