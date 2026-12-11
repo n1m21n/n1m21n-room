@@ -1,0 +1,76 @@
+// Where a frame's time goes. Runs the real game on the real clock (laptop size) and samples the CPU while he runs the
+// street, drives and walks a room; prints the functions and files that hold the time. Then stands still and switches one
+// thing off at a time (sharp pixels, sun shadow, far ink, people), so each one's cost is read off the same view.
+//   node tests/play/profile.mjs [--secs=15]
+import fs from 'node:fs';
+import path from 'node:path';
+import { start, arg, ROOT, SLOW, sleep } from '../lib/harness.mjs';
+
+const SECS = +arg('secs', '15');
+const OUTD = path.resolve(ROOT, '../build-cache/review/profile'); fs.mkdirSync(OUTD, { recursive: true });
+const ctx = await start(), report = {};
+try {
+  const page = await ctx.browser.newPage();
+  await page.setViewport({ width: 1440, height: 900, deviceScaleFactor: 2 });
+  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&steps=1', { waitUntil: 'domcontentloaded', timeout: 30000 * SLOW });
+  await page.waitForFunction(() => window.world?.ready, { timeout: 240000 * SLOW, polling: 500 });
+  await page.evaluate(() => { document.querySelectorAll('.intro, .card, #intro, .boot, #boot').forEach(e => e.remove()); window.world.calm = true; });
+  await sleep(8000);
+  const cdp = await page.createCDPSession();
+  await cdp.send('Profiler.enable');
+  await cdp.send('Profiler.setSamplingInterval', { interval: 1000 });
+
+  const sample = async (name, setup, during) => {
+    await page.evaluate(setup);
+    await sleep(1500);
+    await page.evaluate(() => { const W = window.world; window.__n = 0; window.__t = []; W.onFrame = () => { window.__n++; window.__t.push([W.timing.update, W.timing.render]); }; });
+    await cdp.send('Profiler.start');
+    const end = Date.now() + SECS * 1000; let k = 0;
+    while (Date.now() < end) { if (during) await page.evaluate(during, k++); await sleep(500); }
+    const { profile } = await cdp.send('Profiler.stop');
+    const [frames, times] = await page.evaluate(() => { window.world.onFrame = null; window.world.keys.clear(); return [window.__n, window.__t]; });
+    const byId = new Map(profile.nodes.map(n => [n.id, n])), parent = new Map();
+    for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+    const self = new Map(), file = new Map(), total = new Map(); let all = 0;
+    const keyOf = n => { const f = n.callFrame, u = f.url.replace(/^https?:\/\/[^/]+\//, '').replace(/\?.*$/, ''); return [`${f.functionName || '(anon)'}  ${u}:${f.lineNumber + 1}`, u || f.functionName]; };
+    for (let i = 0; i < profile.samples.length; i++) {
+      const n = byId.get(profile.samples[i]), ms = (profile.timeDeltas[i] || 0) / 1000;
+      const [k1, k2] = keyOf(n);
+      if (n.callFrame.functionName === '(idle)') continue;
+      all += ms; self.set(k1, (self.get(k1) || 0) + ms); file.set(k2, (file.get(k2) || 0) + ms);
+      const seen = new Set();                           // time under each of our own functions, itself included
+      for (let id = n.id; id != null; id = parent.get(id)) { const m = byId.get(id); if (!/\/src\//.test(m.callFrame.url)) continue; const k = keyOf(m)[0]; if (!seen.has(k)) { seen.add(k); total.set(k, (total.get(k) || 0) + ms); } }
+    }
+    const per = v => +(v / Math.max(1, frames)).toFixed(2);
+    const top = (m, n) => [...m].sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [per(v), k]);
+    const mid = i => { const a = times.map(t => t[i]).sort((x, y) => x - y); return +(a[a.length >> 1] || 0).toFixed(1); };
+    report[name] = { frames, fps: +(frames / SECS).toFixed(1), busyPerFrame: per(all), update: mid(0), render: mid(1), self: top(self, 40), files: top(file, 20), under: top(total, 40) };
+    console.log(`\n== ${name}: ${report[name].fps} fps, busy ${report[name].busyPerFrame} ms/frame, update ${report[name].update}, render ${report[name].render}`);
+    console.log('-- by file (ms per frame)'); for (const [v, k] of report[name].files) console.log(`${v}\t${k}`);
+    console.log('-- own time (ms per frame)'); for (const [v, k] of report[name].self) console.log(`${v}\t${k}`);
+    console.log('-- with everything called (ms per frame)'); for (const [v, k] of report[name].under) console.log(`${v}\t${k}`);
+  };
+
+  await sample('street', () => { const W = window.world; W.teleport(26, -924, 0); W.keys.add('ShiftLeft'); W.keys.add('KeyW'); },
+    k => { const W = window.world; if (k % 6 === 3) W.keys.add('KeyA'); else W.keys.delete('KeyA'); });
+  await sample('drive', () => { const W = window.world; W.keys.clear(); W.teleport(26, -924, 0); W.rideHere('sedan'); W.keys.add('KeyW'); },
+    k => { const W = window.world; W.keys.delete('KeyA'); W.keys.delete('KeyD'); if (k % 8 === 2) W.keys.add('KeyA'); if (k % 8 === 6) W.keys.add('KeyD'); });
+  await sample('standing', () => { const W = window.world; W.keys.clear(); W.unride(); W.teleport(26, -924, 0); });
+
+  // one thing off at a time, same view. quality 0 all on; 1 one pixel per css pixel; 2 no sun shadow; 3 no far ink
+  report.off = [];
+  const measure = async (what, set) => {
+    await page.evaluate(set); await sleep(2500);
+    const r = await page.evaluate(async () => { const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push([t - last, W.timing.render, W.renderer.info.render.calls, W.renderer.info.render.triangles]); last = t; }; await new Promise(r => setTimeout(r, 6000)); W.onFrame = null; const m = i => a.map(f => f[i]).sort((x, y) => x - y)[a.length >> 1]; return { frame: +m(0).toFixed(1), render: +m(1).toFixed(1), calls: m(2), tris: m(3) }; });
+    report.off.push({ what, ...r }); console.log(`${what.padEnd(28)} frame ${r.frame} ms  render ${r.render} ms  calls ${r.calls}  tris ${(r.tris / 1e6).toFixed(2)}M`);
+  };
+  console.log('\n== standing still, one thing off at a time');
+  await measure('all on (quality 0)', () => { window.world.quality = 0; });
+  await measure('1x pixels (quality 1)', () => { window.world.quality = 1; });
+  await measure('+ no sun shadow (2)', () => { window.world.quality = 2; });
+  await measure('+ no far ink (3)', () => { window.world.quality = 3; });
+  await measure('+ people not drawn', () => { const W = window.world; for (const c of W.chunks.values()) for (const n of c.people?.people || []) n.p.g.traverse(o => { if (o.isMesh) { o.userData.mask0 = o.layers.mask; o.layers.mask = 0; } }); });
+} finally {
+  fs.writeFileSync(path.join(OUTD, 'profile.json'), JSON.stringify(report, null, 1));
+  await ctx.close();
+}

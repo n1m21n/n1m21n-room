@@ -1,18 +1,27 @@
 # The play gates on GitHub's Mac (it has a GPU; the owner's laptop does not have to run them).
-# To run them: change .github/game-run and push. Reports and stills come back as artifacts.
+# To run them: put the gate names in .github/game-run, one a line, and push. Reports and stills come back as artifacts.
 name: game tests
 on:
   push:
     branches: [world/p23-a]
     paths: [.github/workflows/game-tests.yml, .github/game-run]
 jobs:
+  pick:
+    runs-on: ubuntu-latest
+    outputs:
+      gates: ${{ steps.g.outputs.gates }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: g          # .github/game-run: one gate name a line
+        run: echo "gates=$(grep -v '^#' .github/game-run | grep . | jq -R . | jq -sc .)" >> "$GITHUB_OUTPUT"
   play:
+    needs: pick
     runs-on: macos-latest
     timeout-minutes: 180
     strategy:
       fail-fast: false
       matrix:
-        gate: [frames, tour, rooms-walk, counters]
+        gate: ${{ fromJSON(needs.pick.outputs.gates) }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
