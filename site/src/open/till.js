@@ -182,9 +182,11 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
     },
     // for ui.shop(): the counter in the shop card's words
     card(line = '', clerk = { name: 'the clerk', given: 'clerk' }) {
-      const kg = stock?.get();
-      return { name: (facility.name || facility.type) + (kg != null ? ` · ${Math.floor(kg)} kg on the shelves` : ''), who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
-        items: fresh().map(g => ({ label: g.label, price: g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: wallet.get() < g.price || (!!g.kg && !!stock && !((stock.get() ?? 0) >= g.kg)) })), purse: money(wallet.get()), bag: satchel.total() };
+      const kg = stock?.get(), bare = kg != null && kg < 0.5;
+      // 35 Markets r3: what the shelf cannot fill says so in place of its price, and a bare shelf says when it fills
+      const gone = g => !!g.kg && !!stock && !((stock.get() ?? 0) >= g.kg);
+      return { name: (facility.name || facility.type) + (kg == null ? '' : bare ? ' · shelves bare, more tomorrow' : ` · ${Math.floor(kg)} kg on the shelves`), who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
+        items: fresh().map(g => ({ label: g.label, price: gone(g) ? 'sold out' : g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: wallet.get() < g.price || gone(g) })), purse: money(wallet.get()), bag: satchel.total() };
     },
   };
   return till;
