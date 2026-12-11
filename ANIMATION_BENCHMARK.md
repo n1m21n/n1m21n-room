@@ -58,3 +58,14 @@ Measured on the live rig in a browser; 20 checks.
 - The leg is short for the speed (0.815 m at 1.7 m/s), so the cadence is brisk and the pelvis bob is on the high side of natural. Lowering `WALK` in `player.js` would settle it, but it changes how long every trip takes, so it was left alone.
 - The first stand-up frame can still turn a bone 13 degrees; a longer blend or an act-specific exit pose would remove it.
 - Running the suite needs a Chrome (`CHROME=...`) and a stub `site/public/data/art.json` (the real one comes from `tools/export_art.py`).
+
+## Clip pipeline (steps 1-2 of the scale-up plan)
+
+Animations as data: `site/src/clips/*.json` (format, tags, licence rules in that folder's README), played by
+`site/src/anim/clips.js` (blend, additive layer, bone mask; `acts.js` accepts `{ clip }` and turns `category: "act"` clips
+into acts). `site/src/anim/bvh.js` + `site/tools/bvh2clip.mjs` retarget BVH motion capture onto the puppet (auto facing/up,
+leg-length scale, T-pose -> rest pose, heading removed). `site/tests/clips.mjs` checks all of it against a made-up BVH that
+deliberately uses other axes and units. No third-party clip is bundled yet: the CMU host is not reachable from the build
+sandbox, so the first real import needs the owner to drop in a file (and confirm its licence).
+Still to do from the plan: tagged layers (breathing / mood), contact IK on clips, a state graph with automatic blends,
+per-clip checks (foot sliding, penetration, balance).

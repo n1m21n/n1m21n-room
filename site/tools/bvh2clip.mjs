@@ -1,0 +1,39 @@
+// Retarget a BVH motion capture file onto the puppet and write it as a clip (src/clips/<name>.json).
+//   node tools/bvh2clip.mjs walk.bvh --name stroll --category locomotion --mood calm \
+//        --license CMU-free --title "CMU 02_01" --url http://mocap.cs.cmu.edu/ --author "CMU Graphics Lab"
+// Options: --fps 30  --loop  --from 1.5 --to 4 (seconds to keep)  --prop cup,mug  --map joints.json ({ "upperarmL": "JointName" })
+//          --out src/clips  --check (retarget and validate, write nothing)
+// Check the licence BEFORE a file goes in: src/clips/README.md lists what is allowed. Third-party clips need
+// --title and --url; --license own is for motion you captured or keyed yourself.
+import fs from 'node:fs';
+import path from 'node:path';
+import { parseBVH, retarget } from '../src/anim/bvh.js';
+import { validateClip, LICENSES } from '../src/anim/clips.js';
+
+const a = process.argv.slice(2), file = a.find(x => !x.startsWith('--') && /\.bvh$/i.test(x));
+const opt = k => { const i = a.indexOf('--' + k); return i < 0 ? undefined : (a[i + 1] === undefined || a[i + 1].startsWith('--') ? true : a[i + 1]); };
+if (!file) { console.error('usage: node tools/bvh2clip.mjs file.bvh --name n --category c --license L [--title --url --author] [--mood m1,m2] [--prop p] [--fps 30] [--loop] [--from s --to s] [--map f.json] [--check]'); process.exit(2); }
+const rig = JSON.parse(fs.readFileSync(new URL('../src/anim/rig.json', import.meta.url)));
+const bvh = parseBVH(fs.readFileSync(file, 'utf8'));
+const from = +(opt('from') || 0), to = +(opt('to') || Infinity);
+if (from > 0 || to < Infinity) {                              // trim: keep whole frames in [from, to]
+  const f0 = Math.max(0, Math.round(from / bvh.dt)), f1 = Math.min(bvh.frames, Math.round(to / bvh.dt) + 1);
+  bvh.data = bvh.data.slice(f0 * bvh.nch, f1 * bvh.nch); bvh.frames = f1 - f0;
+}
+const list = v => (typeof v === 'string' ? v.split(',').filter(Boolean) : []);
+const name = opt('name') || path.basename(file, path.extname(file)).toLowerCase().replace(/[^a-z0-9_.-]+/g, '_');
+const clip = retarget(bvh, rig, {
+  name, fps: +(opt('fps') || 30), loop: !!opt('loop'), map: opt('map') ? JSON.parse(fs.readFileSync(opt('map'), 'utf8')) : {},
+  tags: { category: opt('category'), ...(opt('mood') ? { mood: list(opt('mood')) } : {}), ...(opt('prop') ? { prop: list(opt('prop')) } : {}) },
+  source: { license: opt('license'), ...(opt('title') ? { title: opt('title') } : {}), ...(opt('url') ? { url: opt('url') } : {}), ...(opt('author') ? { author: opt('author') } : {}) },
+});
+const bad = validateClip(clip);
+if (bad.length) { console.error(`✗ ${name}:\n  - ${bad.join('\n  - ')}\n  licences: ${LICENSES.join(', ')}`); process.exit(1); }
+const unmapped = ['hips', 'spine', 'neck', 'head', 'upperarmL', 'upperarmR', 'forearmL', 'forearmR', 'thighL', 'thighR', 'shinL', 'shinR'].filter(b => !clip.meta.mapped[b]);
+if (unmapped.length) console.warn(`! no joint for: ${unmapped.join(', ')} (use --map)`);
+console.log(`✓ ${name}: ${clip.frames} frames @ ${clip.fps} fps, ${Object.keys(clip.bones).length} bones, scale ${clip.meta.scale}`);
+if (!opt('check')) {
+  const dir = path.resolve(opt('out') || new URL('../src/clips', import.meta.url).pathname); fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, name + '.json'), JSON.stringify(clip));
+  console.log('  wrote', path.join(dir, name + '.json'));
+}

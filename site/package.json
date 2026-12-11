@@ -14,6 +14,8 @@
     "test:platform": "node tests/platform.mjs",
     "test:content": "node tests/content.mjs",
     "test:health": "node tests/health.mjs",
+    "test:gait": "node tests/gait.mjs",
+    "test:clips": "node tests/clips.mjs",
     "test:layout": "node tests/layout.mjs",
     "test:walls": "node tests/walls.mjs",
     "test:cutaway": "node tests/cutaway.mjs",
