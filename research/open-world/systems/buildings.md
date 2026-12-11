@@ -65,12 +65,12 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 |---|---|---|---|
 | Dimensions | 2 | 2 | rooms and heights come from each program; no cited sizes yet |
 | Location | 2 | 2 | on its plan point and road |
-| Look | 1 | 1 | own roofs, walls and grounds; large rooms sparse, town hall foyer plain; night not shot |
+| Look | 1 | 1 | own roofs, walls and grounds; large rooms sparse, town hall foyer plain; night shot and fixed (tubes lit while open, windows dark) |
 | Interaction | 1 | 2 | 57 of 57 types sell and serve at a counter (kita-till, kita-use), counters.mjs 4/4 in play |
 | Sound | 1 | 2 | 64 room beds, every sound file present; per-use foley and crowd murmur (roomtone.js); not judged by ear |
 | Society | 1 | 1 | staff, prices and day jobs everywhere; owner and what is lost on closure not modelled |
 | Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room |
-| Time | 2 | 2 | opening hours and the watchman; night look not checked |
+| Time | 2 | 2 | opening hours and the watchman; open places lit at night, shut ones dim (tour --hour=21) |
 | Life | 2 | 2 | people at work in most rooms |
 | Systems | 1 | 1 | counters feed money; supply and bonds thin |
 | Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check still flags 6 rails |

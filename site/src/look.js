@@ -391,6 +391,7 @@ export const toonFrag = /* glsl */`
       base = mix(base * vec3(0.5, 0.54, 0.62), vec3(0.81, 0.89, 0.97), fr);
     } else if (uRoom > 0.5) base = base * vec3(1.28, 1.1, 0.78) + vec3(0.05, 0.03, 0.0);   // lamp-lit at night, warm
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
+    if (uUnlit > 0.5 && int(uMat + 0.5) == 34) base *= mix(vec3(1.0), vec3(0.13, 0.17, 0.3), uNight / 0.72);   // daypane: the night sky out of a window
     if (uUnlit > 0.5) { gl_FragColor = vec4(uDbg > 0.5 ? (uDbg < 1.5 ? base : uDbg < 2.5 ? vec3(1.0) : uDbg < 3.5 ? normalize(vN) * 0.5 + 0.5 : vec3(min(distance(vW, uCam) / 400.0, 1.0), fract(distance(vW, uCam) / 4.0), 0.0)) : air(base * (1.0 + 0.5 * uNight * uRefl * smoothstep(0.6, 0.85, dot(base, vec3(0.2126, 0.7152, 0.0722)))), vW), 1.0); return; }   // plan 26 D2: after dark a light (a bright, pale glow: tube, lit window) is brighter than paper, so it blooms; a painted sign does not
     float lum0 = dot(base, vec3(0.3, 0.59, 0.11));
     // a mapped brick / paving face already draws its own bond: the marks would lay a second grid over it
@@ -449,7 +450,7 @@ export const toonFrag = /* glsl */`
     shade *= pg;
     // the room's own light: its true colours, a touch brighter on what faces up, a little shaping from the key side
     float inF = uInFill * step(uInBox.x, vW.x) * step(vW.x, uInBox.z) * step(uInBox.y, vW.z) * step(vW.z, uInBox.w);
-    shade = mix(shade, base * (0.9 + 0.1 * n.y + 0.07 * key), inF);
+    shade = mix(shade, base * (0.9 + 0.1 * n.y + 0.07 * key) * mix(vec3(1.0), vec3(1.1, 1.0, 0.84), uNight), inF);   // after dark the light is the tubes'
     shade = mix(shade, vec3(0.8, 0.78, 0.72) * (0.55 + 0.45 * base), inF * smoothstep(0.85, 0.98, -n.y));   // a ceiling is limewashed
     vec3 c = mix(shade, base * uSunCol * mix(vec3(1.0), pg, 0.3), lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0) * (1.0 - inF);                                                   // undersides darker (no sky)

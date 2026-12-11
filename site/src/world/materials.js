@@ -44,6 +44,7 @@ export const MATERIALS = {
   carpaint:  { id: 31, alb: [0.03, 0.85], rough: 0.2,  metal: 0, bump: 0.02, wear: 0.22, note: 'car solid paint under clearcoat: a tight highlight, sky in it' },
   metallic:  { id: 32, alb: [0.04, 0.8],  rough: 0.26, metal: 0.45, bump: 0.02, wear: 0.22, note: 'car metallic paint: flake tints the highlight' },
   oldpaint:  { id: 33, alb: [0.04, 0.8],  rough: 0.62, metal: 0, bump: 0.08, wear: 0.6,  note: 'car paint gone chalky in the sun: no gloss, dust holds' },
+  daypane:   { id: 34, alb: [0.3, 0.9],   rough: 0.04, metal: 0, bump: 0,    wear: 0,    note: 'a window seen from inside: the sky, so it darkens with it' },
 };
 // people: glTF material name -> material (man.js, crowd.js); hair_hi is a glow
 export const BODY_MAT = { skin: 'skin', face: 'skin', ear: 'skin', tee: 'fabric', collar: 'fabric', pants: 'fabric', boot: 'rubber', sole: 'rubber', lace: 'fabric', hair: 'hair' };

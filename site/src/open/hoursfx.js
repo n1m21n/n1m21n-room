@@ -35,6 +35,8 @@ function locked(o, want) {
   if (want) { L.obj ??= Object.assign(new THREE.Object3D(), { boxes: L.boxes, matrixAutoUpdate: false }); L.obj.matrix.copy(o.matrixWorld); SOLIDS.add(L.key, L.obj); }
   else SOLIDS.remove(L.key);
 }
+// he is inside a place that has shut: its tubes are off, the watchman's lamp is all
+export const insideShut = () => { for (const o of HOURS_PARTS) if (o.userData.hours.lock?.inLate) return true; return false; };
 let last = null;
 // plan 21 C6, night inside: with him inside a building at closing time the staff tell him (hours.js stateAt closing: the
 // last 15 minutes), and once it is shut the watchman lets him out (the lock above waits for him); its watch lamp stays

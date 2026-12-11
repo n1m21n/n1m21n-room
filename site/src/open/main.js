@@ -96,7 +96,7 @@ import { ITEMS, DOCS } from './items.js';
 import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
-import { mountHours, hoursSolids } from './hoursfx.js';
+import { mountHours, hoursSolids, insideShut } from './hoursfx.js';
 import { mountInteriors, SITES } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
@@ -1427,11 +1427,12 @@ function driveStep(dt) {
 
 // ------------------------------------------------------------------------------------------------ inside
 const EDGE = 0.17;
-// indoor fill: daylight through the windows by day, lamps and tubes after dark (night runs 0..0.72)
-const FILL_DAY = 0.8, FILL_NIGHT = 0.62;
+// indoor fill: daylight through the windows by day, the tubes after dark while the place is open; shut, only the
+// watchman's lamp (night runs 0..0.72)
+const FILL_DAY = 0.8, FILL_LIT = 0.86, FILL_SHUT = 0.45;
 function roomLight(night) {
   const r = inside ? inside.rect : world.interiors?.here();
-  shared.uInFill.value = r ? THREE.MathUtils.lerp(FILL_DAY, FILL_NIGHT, night / 0.72) : 0;
+  shared.uInFill.value = r ? THREE.MathUtils.lerp(FILL_DAY, insideShut() ? FILL_SHUT : FILL_LIT, night / 0.72) : 0;
   if (r) shared.uInBox.value.set(r[0] - EDGE, r[1] - EDGE, r[2] + EDGE, r[3] + EDGE);
 }
 function enter(d, f) {

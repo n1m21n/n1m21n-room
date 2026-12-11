@@ -63,7 +63,7 @@ function buildWindow(room, o, plan, r, grp, stubbed) {
   const frame = r.pick([c.trim, PAL.white, c.accent, PAL.ink]);
   if (stubbed) return;
   const g = new THREE.Group(), p = P(mid, -T / 2); g.position.set(p.x, 0, p.z); g.rotation.y = p.ry; grp.add(g);
-  g.add(at(box(w, h, 0.01, '#CFE3F7', { ink: false, unlit: true }), 0, o.y0 + h / 2, -0.02));                 // sky
+  g.add(at(box(w, h, 0.01, '#CFE3F7', { ink: false, unlit: true, mat: 'daypane' }), 0, o.y0 + h / 2, -0.02));   // sky
   for (const [x, y, bw, bh] of [[0, o.y0 + 0.03, w, 0.06], [0, o.y1 - 0.03, w, 0.06], [-w / 2 + 0.03, o.y0 + h / 2, 0.06, h], [w / 2 - 0.03, o.y0 + h / 2, 0.06, h], [0, o.y0 + h / 2, 0.04, h], ...(h > 1 ? [[0, o.y0 + h * 0.62, w, 0.04]] : [])])
     g.add(at(box(bw, bh, T + 0.02, frame, { mat: 'paint', ink: 0.005 }), x, y, 0));
   g.add(at(box(w + 0.1, 0.04, T / 2 + 0.12, frame, { mat: 'paint', ink: 0.005 }), 0, o.y0 - 0.02, T / 2 + 0.04));                 // sill

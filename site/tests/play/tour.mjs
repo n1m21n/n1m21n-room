@@ -10,7 +10,7 @@ const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -11, -17, 11, -11, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
 
 run(async () => {
-  const { page, out, R, done } = await boot('tour', { hour: 11 });
+  const { page, out, R, done } = await boot(arg('hour') ? 'tour-h' + arg('hour') : 'tour', { hour: +(arg('hour') || 11) });   // --hour=21: the night sheet, beside the day one
   const shot = async (name, cam) => {
     if (cam) await page.evaluate(c => { const W = window.world, T = W.THREE, eye = new T.Vector3(...c.eye), aim = new T.Vector3(...c.aim);
       W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld();
