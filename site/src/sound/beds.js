@@ -26,8 +26,10 @@ export function makeBed(ctx, dest, banks, recipe, { r, voices = null, hour = 12,
     if (spec.lp) { const f = biquad(ctx, 'lowpass', spec.lp, 0.7); node.connect(f); node = f; L0.lpN = f; }
     if (spec.bp) { const f = biquad(ctx, 'bandpass', spec.bp[0], spec.bp[1] || 1); node.connect(f); node = f; L0.bpN = f; }
     node.connect(bus); L0.out = out;
+    // three pan lanes per layer (left, centre, right): a grain picks one, so no grain needs a panner of its own
+    if (spec.kind === 'grain') { const w = Math.min(1, spec.pan ?? 0.5) * 0.85; L0.lanes = [-w, 0, w].map(p => { const g = ctx.createGain(); if (p === 0 || w === 0) g.connect(out); else { const pn = ctx.createStereoPanner(); pn.pan.value = p; g.connect(pn).connect(out); } return g; }); }
     if (spec.kind === 'noise') {
-      const a = noiseSource(ctx, spec.colour || 'pink', t0, lr() * 3), b = noiseSource(ctx, spec.colour || 'pink', t0, 1 + lr() * 2); b.playbackRate.value = 0.937;
+      const a = noiseSource(ctx, spec.colour || 'pink', t0, lr() * 3, 9, 777), b = noiseSource(ctx, spec.colour || 'pink', t0, 1 + lr() * 2, 7, 4242); b.playbackRate.value = 0.937;
       const f = biquad(ctx, spec.nbp ? 'bandpass' : 'lowpass', spec.f || 1200, spec.q || 0.6); a.connect(f); b.connect(f); f.connect(out); L0.nf = f; L0.src = [a, b];
     }
     if (spec.kind === 'hum') L0.hum = hum(ctx, out, t0, { f: spec.f || 50, harm: spec.harm, gain: 1, wobble: spec.wobble ?? 0.12, wobbleHz: spec.wobbleHz ?? 0.3 });
@@ -53,14 +55,14 @@ export function makeBed(ctx, dest, banks, recipe, { r, voices = null, hour = 12,
     const s = L0.spec, c = L0.cands[L0.pick.next()], r = L0.r;
     const size = Math.min(c.dur, between(r, s.size?.[0] ?? 0.2, s.size?.[1] ?? 0.5));
     let off;
-    if (s.scan && c.dur > size) { L0.cursor = (L0.cursor + (s.hop ?? size * 0.4) * s.scan) % (c.dur - size); off = L0.cursor + between(r, 0, size * 0.2); off = Math.min(off, c.dur - size); }
+    if (s.scan && c.dur > size) { L0.cursor = (L0.cursor + (s.hop ?? size * 0.4) * s.scan * between(r, 0.4, 1.8) + between(r, 0, size)) % (c.dur - size); off = L0.cursor + between(r, 0, size * 0.2); off = Math.min(off, c.dur - size); }
     else off = between(r, 0, Math.max(0, c.dur - size));
     const pit = between(r, s.pitch?.[0] ?? 0, s.pitch?.[1] ?? 0) + L0.wr(t) * (s.pwob ?? 0);
     const rev = r() < (s.rev ?? 0);
     const dens = (s.rate ?? 8) * todMix(H, s.todRate) * D, over = Math.max(1, dens * size);
     const gain = norm(c) / Math.sqrt(over) * (s.gs ?? 1);
-    const o = { gain, rate: semis(pit), reverse: rev, offset: rev ? Math.max(0, c.dur - off - size) : off, len: size, fin: size * 0.45, fout: size * 0.45, pan: (s.pan ?? 0.5) * (r() * 2 - 1) };
-    playSlice(ctx, L0.out, L0.bank, c, t, o);
+    const o = { gain, rate: semis(pit), reverse: rev, offset: rev ? Math.max(0, c.dur - off - size) : off, len: size, fin: size * 0.45, fout: size * 0.45 };
+    playSlice(ctx, L0.lanes[(r() * 3) | 0], L0.bank, c, t, o);
     grains++; closeGrains.push(t + size / o.rate);
   }
   function event(L0, t) {
@@ -101,7 +103,7 @@ export function makeBed(ctx, dest, banks, recipe, { r, voices = null, hour = 12,
         let guard = 0;
         if (s.kind === 'grain') {
           while (L0.next < t + LOOK && guard++ < 64) {
-            const dens = Math.max(0.3, (s.rate ?? 8) * todMix(H, s.todRate) * D * (1 + 0.25 * L0.wr(L0.next)));
+            const dens = Math.min(6 / (((s.size?.[0] ?? 0.2) + (s.size?.[1] ?? 0.5)) / 2), Math.max(0.3, (s.rate ?? 8) * todMix(H, s.todRate) * D * (1 + 0.25 * L0.wr(L0.next))));
             if (L0.next >= t - 0.1) grain(L0, L0.next);
             L0.next += (1 / dens) * between(L0.r, 0.6, 1.4);
           }

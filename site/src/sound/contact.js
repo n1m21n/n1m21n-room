@@ -46,8 +46,8 @@ export function makeContact(ctx, dest, banks, { r, voices = null, send = null, k
         const mat = P.from === 'obj' ? obj : P.from === 'surf' ? surf : resolveMat(P.from);
         const M = materials[mat], brightT = 700 + 5200 * M.hard * Math.min(1.4, Math.pow(sr, 0.5)) / Math.pow(mr, 0.15);
         const cs = candidates(P.char, mat); if (!cs.length) continue;
-        const s = picker(`${spec.kind}|${mat}|${P.char}|${pi}`)(cs, c => c.bonus * Math.exp(-Math.abs(Math.log2(Math.max(200, c.s.c) / brightT)) * 0.9) * (P.char === 'transient' && speed > vref * 1.3 && c.s.tags.includes('s') ? 1.4 : 1));
-        parts.push({ p: 'slice', slice: s.s, bank: s.b, mat, g: P.g * amp, at, rate: pitch * (P.rate || 1) * jit, lp: P.lp || Math.min(16000, brightT * 2.4), hp: P.hp || 0, scrape: !!P.scrape, ch: P.char });
+        const s = picker(`${spec.kind}|${mat}|${P.char}|${pi}`)(cs, c => c.bonus * Math.exp(-Math.abs(Math.log2(Math.max(200, c.s.c) / brightT)) * 1.7) * (P.char === 'transient' && speed > vref * 1.3 && c.s.tags.includes('s') ? 1.4 : 1));
+        parts.push({ p: 'slice', slice: s.s, bank: s.b, mat, g: P.g * amp, at, rate: pitch * (P.rate || 1) * jit, lp: P.lp || Math.min(16000, brightT * 1.3), hp: P.hp || 0, scrape: !!P.scrape, ch: P.char });
       } else if (P.p === 'ring') {
         const mat = P.mat === 'surf' ? surf : P.mat === 'obj' || !P.mat ? obj : resolveMat(P.mat), M = materials[mat];
         if (!M.modes || M.ring <= 0.01) continue;
@@ -88,18 +88,18 @@ export function makeContact(ctx, dest, banks, { r, voices = null, send = null, k
     const total = Math.max(0.3, ...plan.parts.map(p => (p.at || 0) + (p.slice ? p.slice.dur : p.decay || p.dur || 0.3)), spec.dur || 0);
     const v = voices ? voices.begin({ t, dur: total + 0.2, prio: plan.prio, level: plan.amp, tag: 'contact:' + spec.kind }) : { out: ctx.createGain() };
     if (!v) return { dropped: true, plan };
-    const out = v.out; if (!voices) out.connect(dest); else out.connect(dest);
+    const out = v.out; const pan0 = spec.pan ?? 0; if (Math.abs(pan0) > 0.01) { const pn = ctx.createStereoPanner(); pn.pan.value = Math.max(-1, Math.min(1, pan0)); out.connect(pn).connect(dest); } else out.connect(dest);
     if (send && (spec.send ?? 0.25) > 0) { const sg = ctx.createGain(); sg.gain.value = spec.send ?? 0.25; out.connect(sg).connect(send); }
-    const pan = spec.pan ?? 0;
+    const pan = 0;
     let end = t;
     for (const P of plan.parts) {
       const tt = t + (P.at || 0);
       if (P.p === 'slice') {
         if (P.scrape) { end = Math.max(end, scrape(out, P, tt, spec.dur || 0.8, plan, pan)); continue; }
-        const e = playSlice(ctx, out, P.bank, P.slice, tt, { gain: P.g, rate: P.rate, lp: P.lp, hp: P.hp, pan: pan + between(r, -0.05, 0.05), fin: 0.001 });
+        const e = playSlice(ctx, out, P.bank, P.slice, tt, { gain: P.g, rate: P.rate, lp: P.lp, hp: P.hp, fin: 0.001 });
         end = Math.max(end, e.end);
       } else if (P.p === 'ring') {
-        const len = metallic(ctx, out, tt, { f: P.f, ratios: P.ratios, decay: P.decay, gain: P.g * 0.22 }); end = Math.max(end, tt + len);
+        const len = metallic(ctx, out, tt, { f: P.f, ratios: P.ratios && P.ratios.length > 4 && plan.prio <= 1 ? P.ratios.slice(0, 4) : P.ratios, decay: P.decay, gain: P.g * 0.22 }); end = Math.max(end, tt + len);
       } else if (P.p === 'thump') {
         const o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'sine'; o.frequency.setValueAtTime(P.f * 1.6, tt); o.frequency.exponentialRampToValueAtTime(P.f * 0.7, tt + P.dur);
         g.gain.setValueAtTime(0.0001, tt); g.gain.linearRampToValueAtTime(P.g * 0.6, tt + 0.004); g.gain.exponentialRampToValueAtTime(0.0001, tt + P.dur); o.connect(g).connect(out); o.start(tt); o.stop(tt + P.dur + 0.02); end = Math.max(end, tt + P.dur);
@@ -111,7 +111,7 @@ export function makeContact(ctx, dest, banks, { r, voices = null, send = null, k
       } else if (P.p === 'repeat' && P.of) {
         for (const rb of P.reb) { const e = playSlice(ctx, out, P.of.bank, P.of.slice, t + rb.at, { gain: P.of.g * rb.g * P.g, rate: P.of.rate * rb.rate, lp: P.of.lp * Math.pow(0.8, P.reb.indexOf(rb) + 1), fin: 0.001, pan }); end = Math.max(end, e.end); }
       } else if (P.p === 'swell') {
-        const e = playSlice(ctx, out, P.bank, P.slice, t - P.lead + 0.05, { gain: P.g * 0.8, rate: P.rate, reverse: true, len: Math.min(P.slice.dur, P.lead + 0.1), fin: P.lead * 0.8, fout: 0.03, lp: 3500, pan }); end = Math.max(end, e.end);
+        const e = playSlice(ctx, out, P.bank, P.slice, Math.max(ctx.currentTime, t - P.lead + 0.05), { gain: P.g * 0.8, rate: P.rate, reverse: true, len: Math.min(P.slice.dur, P.lead + 0.1), fin: P.lead * 0.8, fout: 0.03, lp: 3500, pan }); end = Math.max(end, e.end);
       }
     }
     if (v.end) v.end(end + 0.05);

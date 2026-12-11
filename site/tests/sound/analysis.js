@@ -59,13 +59,25 @@ export function analyse(buf, { skip = 2 } = {}) {
 }
 // the repeat score: how much a stretch of the sound resembles any other stretch more than `gap` s away (1 = an exact loop).
 // Frames are band energies with each band's long-run mean removed, so a steady spectrum does not count as a match.
-export function repeatScore(buf, { win = 2, gap = 4, skip = 2, stride = 2 } = {}) {
-  const sr = buf.sampleRate, fr = melFrames(mono(buf), sr, skip), fps = sr / HOP, W = Math.round(win * fps), n = fr.length;
+export function repeatScore(buf, { win = 2, gap = 4, skip = 2, stride = 1, coarse = 3 } = {}) {
+  const sr = buf.sampleRate, fr0 = melFrames(mono(buf), sr, skip), fps0 = sr / HOP;
+  // coarse frames (~70 ms): a real loop never lands on a frame boundary, so fine detail must be blurred a little to match
+  const fr = []; for (let i = 0; i + coarse <= fr0.length; i += coarse) { const o = new Float32Array(BANDS); for (let k = 0; k < coarse; k++) for (let b = 0; b < BANDS; b++) o[b] += fr0[i + k][b] / coarse; fr.push(o); }
+  const fps = fps0 / coarse, W = Math.round(win * fps), n = fr.length;
   if (n < W * 3) return { score: 0, at: 0 };
+  // detrend: remove each band's ~3 s moving average so slow level wander (unavoidable, random) does not pose as a repeat; only fine structure counts
+  { const H = Math.round(1.0 * fps), cs = new Float64Array(BANDS), acc = fr.map(() => null); const pre = [new Float64Array(BANDS)]; for (let i = 0; i < n; i++) { const p = new Float64Array(BANDS); for (let b = 0; b < BANDS; b++) p[b] = pre[i][b] + fr[i][b]; pre.push(p); }
+    for (let i = 0; i < n; i++) { const a = Math.max(0, i - H), z = Math.min(n, i + H + 1), o = new Float32Array(BANDS); for (let b = 0; b < BANDS; b++) o[b] = fr[i][b] - (pre[z][b] - pre[a][b]) / (z - a); acc[i] = o; } for (let i = 0; i < n; i++) fr[i] = acc[i]; }
   const mu = new Float32Array(BANDS); for (const f of fr) for (let b = 0; b < BANDS; b++) mu[b] += f[b] / n;
   const vec = []; for (let s = 0; s + W <= n; s += stride) { const v = new Float32Array(W * BANDS); let k = 0, e = 0; for (let i = 0; i < W; i++) for (let b = 0; b < BANDS; b++) { const t = fr[s + i][b] - mu[b]; v[k++] = t; e += t * t; } const nn = Math.sqrt(e) + 1e-9; for (let q = 0; q < v.length; q++) v[q] /= nn; vec.push({ s, v, flat: Math.sqrt(e / v.length) }); }
-  let best = 0, at = 0; const minLag = Math.round(gap * fps);
-  for (let i = 0; i < vec.length; i++) for (let j = i + 1; j < vec.length; j++) { if (vec[j].s - vec[i].s < minLag) continue; if (vec[i].flat < 0.4 || vec[j].flat < 0.4) continue; let d = 0; const a = vec[i].v, b = vec[j].v; for (let q = 0; q < a.length; q++) d += a[q] * b[q]; if (d > best) { best = d; at = (vec[j].s - vec[i].s) / fps; } }
+  // along each lag, the mean similarity of every window with the one `lag` later: a loop matches everywhere (mean ~1), chance matches of
+  // smooth, quiet beds are only a few windows and average out
+  let best = 0, at = 0; const minLag = Math.round(gap * fps), L = vec.length;
+  for (let lag = minLag; lag < L; lag++) {
+    let sum = 0, cnt = 0;
+    for (let i = 0; i + lag < L; i++) { if (vec[i].flat < 0.4 || vec[i + lag].flat < 0.4) continue; let d = 0; const a = vec[i].v, b = vec[i + lag].v; for (let q = 0; q < a.length; q++) d += a[q] * b[q]; sum += d; cnt++; }
+    if (cnt >= 0.4 * fps * 40 && cnt > 0 && sum / cnt > best) { best = sum / cnt; at = vec[lag].s / fps; }
+  }
   return { score: best, lag: at };
 }
 export function dist(a, b) {

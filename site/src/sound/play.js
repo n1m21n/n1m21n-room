@@ -9,8 +9,8 @@ export function playSlice(ctx, dest, bank, s, t, o = {}) {
   const play = run / rate;                                                                        // seconds it sounds
   let node = g;
   src.connect(g);
-  if (lp) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.min(lp, ctx.sampleRate * 0.45); f.Q.value = q; node.connect(f); node = f; }
-  if (hp) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f.Q.value = 0.6; node.connect(f); node = f; }
+  if (lp && lp < ctx.sampleRate * 0.42) { const f = ctx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = Math.min(lp, ctx.sampleRate * 0.45); f.Q.value = q; node.connect(f); node = f; }
+  if (hp > 40) { const f = ctx.createBiquadFilter(); f.type = 'highpass'; f.frequency.value = hp; f.Q.value = 0.6; node.connect(f); node = f; }
   let outNode = node;
   if (pan) { const p = ctx.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); node.connect(p); outNode = p; }
   outNode.connect(dest);

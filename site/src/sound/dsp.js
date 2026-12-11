@@ -5,11 +5,11 @@ import { semis } from './rng.js';
 
 const noiseCache = new WeakMap();
 // a few seconds of white or pink noise, made once per context and shared (deterministic, fixed seed)
-export function noiseBuf(ctx, kind = 'white', sec = 4) {
+export function noiseBuf(ctx, kind = 'white', sec = 4, seed = 12345) {
   let m = noiseCache.get(ctx); if (!m) noiseCache.set(ctx, m = {});
-  const key = kind + sec; if (m[key]) return m[key];
+  const key = kind + sec + '/' + seed; if (m[key]) return m[key];
   const sr = ctx.sampleRate, n = Math.round(sr * sec), b = ctx.createBuffer(1, n, sr), d = b.getChannelData(0);
-  let s = 12345, b0 = 0, b1 = 0, b2 = 0, br = 0;
+  let s = seed, b0 = 0, b1 = 0, b2 = 0, br = 0;
   const r = () => { s = (s + 0x6D2B79F5) >>> 0; let t = s; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296 * 2 - 1; };
   for (let i = 0; i < n; i++) {
     const w = r();
@@ -21,7 +21,7 @@ export function noiseBuf(ctx, kind = 'white', sec = 4) {
   const f = Math.min(n >> 3, Math.round(sr * 0.05)); for (let i = 0; i < f; i++) { const k = i / f; d[i] = d[i] * k + d[n - f + i] * (1 - k) * 0; }
   return m[key] = b;
 }
-export function noiseSource(ctx, kind = 'white', t = 0, offset = 0) { const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, kind); s.loop = true; s.start(t, offset % 3.5); return s; }
+export function noiseSource(ctx, kind = 'white', t = 0, offset = 0, sec = 4, seed = 12345) { const s = ctx.createBufferSource(); s.buffer = noiseBuf(ctx, kind, sec, seed); s.loop = true; s.start(t, offset % (sec - 0.5)); return s; }
 
 export function biquad(ctx, type, f, q = 0.707, gain = 0) { const b = ctx.createBiquadFilter(); b.type = type; b.frequency.value = Math.max(10, Math.min(ctx.sampleRate * 0.45, f)); b.Q.value = q; b.gain.value = gain; return b; }
 
@@ -68,7 +68,7 @@ export function metallic(ctx, out, t, { f = 600, ratios = MODES.bar, decay = 0.6
 // Infinite's Wind: pink noise through three moving band-passes (a low body, a mid sough, a high whistle) driven by one
 // gust signal. Returns { out, set(gust 0..1, speed 0..1, t), stop }
 export function wind(ctx, dest, t = 0) {
-  const src = noiseSource(ctx, 'pink', t, 0.3), out = ctx.createGain(); out.gain.value = 0;
+  const src = ctx.createGain(), n1 = noiseSource(ctx, 'pink', t, 0.3, 9, 777), n2 = noiseSource(ctx, 'pink', t, 1.1, 7, 4242), out = ctx.createGain(); out.gain.value = 0; n2.playbackRate.value = 0.973; n1.connect(src); n2.connect(src);
   const lo = biquad(ctx, 'lowpass', 300, 0.7), mid = biquad(ctx, 'bandpass', 700, 0.9), hi = biquad(ctx, 'bandpass', 2200, 6);
   const gl = ctx.createGain(), gm = ctx.createGain(), gh = ctx.createGain();
   src.connect(lo).connect(gl).connect(out); src.connect(mid).connect(gm).connect(out); src.connect(hi).connect(gh).connect(out);
@@ -77,11 +77,11 @@ export function wind(ctx, dest, t = 0) {
     out, nodes: { lo, mid, hi, gl, gm, gh },
     set(gust, speed, tt) {
       const k = 0.35;
-      out.gain.setTargetAtTime(0.02 + 0.5 * speed * speed * (0.45 + 0.55 * gust), tt, k);
+      out.gain.setTargetAtTime(0.6 * speed * speed * (0.12 + 0.88 * gust), tt, k);
       lo.frequency.setTargetAtTime(180 + 500 * speed, tt, k); mid.frequency.setTargetAtTime(380 + 900 * gust * speed + 300 * speed, tt, k); hi.frequency.setTargetAtTime(1500 + 2200 * gust * speed, tt, k);
       gl.gain.setTargetAtTime(1.0, tt, k); gm.gain.setTargetAtTime(0.35 + 0.65 * speed, tt, k); gh.gain.setTargetAtTime(0.5 * Math.max(0, gust * speed - 0.25) * 1.6, tt, k);
     },
-    stop(tt) { try { src.stop(tt); } catch { /* */ } },
+    stop(tt) { for (const n of [n1, n2]) try { n.stop(tt); } catch { /* */ } },
   };
 }
 

@@ -29,7 +29,7 @@ export function makeVoices(ctx, bus, { max = 40 } = {}) {
       while (active.length >= max) {
         const v = active.reduce((a, b) => (b.prio < a.prio || (b.prio === a.prio && (b.level < a.level || (b.level === a.level && b.start < a.start)))) ? b : a);
         if (v.prio > prio || (v.prio === prio && v.level > level * 4)) return null;      // the newcomer is the least important: refused
-        v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value || 1, t); v.gain.gain.linearRampToValueAtTime(0, t + 0.03); v.end = t + 0.03; stolen++;
+        v.gain.gain.cancelScheduledValues(t); v.gain.gain.setValueAtTime(v.gain.gain.value || 1, t); v.gain.gain.linearRampToValueAtTime(0, t + 0.03); v.end = t; stolen++;
         active = active.filter(x => x !== v);
       }
       const g = ctx.createGain(); g.gain.value = 1; g.connect(to);

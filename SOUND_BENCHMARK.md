@@ -16,7 +16,36 @@ node tests/sound-bench.mjs --only=B1,C2 --full
 ## Scoreboard
 
 <!-- scoreboard:start -->
-not run yet
+**26 / 26 criteria pass** (last run 2026-12-11T18:06Z)
+
+| ID | Criterion | Threshold | Measured | Status |
+|---|---|---|---|---|
+| A1 | Every room and building has a texture | 100 % | 89/89 | PASS |
+| A2 | Size of the sound language | >= 900 slices, >= 200 sources, >= 18 materials | 959 / 264 / 48 | PASS |
+| A3 | Every slice is tagged | 100 % | 959/959 | PASS |
+| A4 | Licences and credits | 100 % | 264/264 | PASS |
+| B1 | Each room differs from its neighbours | all >= 2.6, neighbours >= 3.4 | 2.94 / 4.35 | PASS |
+| B2 | No audible loop repeat | granular < 0.5, control > 0.8 | 0.21 vs 0.93 | PASS |
+| B3 | Time of day changes every place | >= 80 % differ by >= 1.8 | 94 % | PASS |
+| B4 | Bed levels sit on their targets | within 4 LU | 2.8 LU | PASS |
+| C1 | No two consecutive hits identical; many variants | 0 equal; >= 12 slice sets; correlation < 0.97 | 0 / 13 / 0.95 | PASS |
+| C2 | Mass drives the sound | centroid <= -0.7, decay >= 0.6, level >= 0.8 | -0.90 / 0.85 / 1.00 | PASS |
+| C3 | Speed drives the sound | level range >= 12 dB, centroid >= 0.6 | 20.7 dB / 0.86 | PASS |
+| C4 | Materials are told apart | >= 70 % | 71 % | PASS |
+| C5 | Steps are heel and toe, per surface | 7 of 7 surfaces | 7/7 | PASS |
+| C6 | Contact vocabulary | >= 12 kinds, >= 20 materials | 12 / 22 | PASS |
+| D1 | Wind: gusts, speed, no loop | >= 12 dB, std >= 2 dB, repeat < 0.5 | 36.0 dB / 3.0 / 0.15 | PASS |
+| D2 | Rain: density follows intensity, no loop | >= 10 dB, drops x3, repeat < 0.5 | 13.7 dB / x3.1 / 0.10 | PASS |
+| D3 | Thunder rolls and darkens with distance | far low-share >= near, tail >= 3 s | 0.90 -> 0.95 | PASS |
+| D4 | Deterministic by seed, different by seed | identical (< 0.01 dB), other seed >= 0.8 | 0.000 dB / 3.75 | PASS |
+| E1 | The mix never clips | peak <= -1.0 dBFS, 0 clipped | -3.84 dBFS / 0 | PASS |
+| E2 | Voice limit holds and keeps what matters | peak <= limit (set to 12), 0 doors dropped, steals > 0 | 12/12 / 0 / 108 | PASS |
+| E3 | Loudness sits in a game-mix range | LUFS in [-30, -18], peak <= -1 dBFS | -22.9 LUFS / -5.2 | PASS |
+| F1 | CPU: renders faster than real time | typical >= 4x, worst >= 2x | 4.3x / 2.2x | PASS |
+| F2 | Download and memory budget | total <= 6 MB, bank <= 1.2 MB, place <= 2.6 MB, decoded <= 60 MB | 3.97 / 0.94 / 2.55 MB / 56 MB | PASS |
+| G1 | A new sound type is one data entry | audible, distance >= 2.6, plan has parts | 16.21 / 2 | PASS |
+| G2 | Every feature has a URL switch that works | 7 of 7 | 7/7 | PASS |
+| G3 | Switches parse and fall back | all cases right | ok | PASS |
 <!-- scoreboard:end -->
 
 ## How the language is built
@@ -69,10 +98,26 @@ Measured, from sources checked on 2026-12-11:
 
 Stated design practice in shipped games, not measured by us and not verified against their audio: surface-dependent footsteps layered from
 shoe and ground, procedural wind driven by gusts, and ambience built from short elements scattered at random rather than long loops. Our B2
-test is the measurable form of the last one: the old recorded loop scores about 1.0, the granular beds must stay under 0.62.
+test is the measurable form of the last one: the old recorded loop scores about 1.0, the granular beds must stay under 0.5. The repeat score is the mean similarity (mean-removed, blurred mel frames) along the best lag over at least 40 s of overlap; a loop scores about 0.93, the granular beds about 0.2.
 
 ## Not done yet / open
 
 - Not heard by a person: the criteria are numbers. A blind listen of each room pair is still Naman's.
 - Not measured on a real iPad or phone; F1 is software rendering in headless Chromium.
-- Merging into the live game (`src/open/audio.js`) is behind the same switches; see `HANDOVER` notes at the end of this file.
+- Merging into the live game (`src/open/audio.js`) is behind the same switches; see the Handover notes at the end of this file.
+
+## Handover
+
+- **Hooks in the game.** `site/src/open/audio.js` gets six one-line hooks (import, `rsm` variable, `attachResample(...)` after `tex = texture()`,
+  `rsm?.tick(s)`, a step branch, `rsm?.fx(...)` at the start of fx) and the legacy beds drop to 0.3 while the granular bed runs. All the rest is in
+  new files: `site/src/open/audio-resample.js`, `site/src/sound/*`, `site/tools/resample/*`, `site/tests/sound/*`, `site/public/media/slices/*`.
+  The page itself has not been run in a browser; the lab (OfflineAudioContext in headless Chromium) is what was measured.
+- **Switches.** `?snd=0` all off; `?grain=0 ?contact=0 ?weather=0 ?tod=0 ?verb=0 ?mix=0` one off; `?voices=N` (4..128); `?sndseed=N`.
+- **Adding a sound.** A room is one entry in `recipes.js`, a material one entry in `materials.js`, a contact kind one entry in `KINDS`
+  (G1 proves it with no code). New recordings: add to `tools/resample/sources/*.json`, run `tools/resample/fetch.py` then `slicer.py`.
+- **Re-calibrate** after changing a recipe: `node tests/sound/calibrate.mjs --only=name`, then `node tests/sound-bench.mjs --write`.
+- **Infinite.** The Infinite tools were not reachable from this session, so Field Synth, Resonator Bank, Metallic, Wind, Filter, Drive are native
+  Web Audio versions of the same ideas in `src/sound/dsp.js`, credited in the files.
+- **Autocompact.** Naman asked for autocompact at 250k tokens; no setting for it was reachable from here, so it is not set.
+- **Open.** Timing of F1 varies by about 10 % between runs; blind listening is still Naman's; `node tests/sound/tour.mjs` renders an audio tour
+  (`build-cache/sound/tour.wav`) to listen through.

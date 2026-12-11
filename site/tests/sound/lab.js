@@ -54,7 +54,10 @@ const lab = {
     const h = Math.round(0.005 * SR), env = []; for (let i = a; i + h < d.length; i += h) { let e = 0; for (let k = 0; k < h; k++) e += d[i + k] ** 2; env.push(10 * Math.log10(e / h + 1e-14)); }
     const top = Math.max(...env), ti = env.indexOf(top); let dec = env.length - ti; for (let i = ti; i < env.length; i++) if (env[i] < top - 30) { dec = i - ti; break; }
     let sum = 0; for (let i = a; i < d.length; i++) sum += d[i] * d[i];
-    return { peak: pk, peakDb: 20 * Math.log10(pk + 1e-9), centroid: num / (den + 1e-12), decayMs: dec * 5, energyDb: 10 * Math.log10(sum / SR + 1e-12), fp: r.plan?.fp, dropped: !!r.dropped, parts: r.plan?.parts.map(p => p.p) };
+    // 16-band log spectral shape of the first 150 ms (dB below the loudest band)
+    const N2 = 8192, re2 = new Float64Array(N2), im2 = new Float64Array(N2), seg2 = d.subarray(a, a + Math.round(0.15 * SR)); for (let i = 0; i < Math.min(N2, seg2.length); i++) re2[i] = seg2[i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / seg2.length)); fftIn(re2, im2);
+    const sh = Array.from({ length: 16 }, (_, b) => { const lo = 80 * Math.pow(14000 / 80, b / 16), hi = 80 * Math.pow(14000 / 80, (b + 1) / 16); let e = 0, c = 0; for (let k = 1; k < N2 / 2; k++) { const f = k * SR / N2; if (f >= lo && f < hi) { e += re2[k] ** 2 + im2[k] ** 2; c++; } } return 10 * Math.log10(e / Math.max(1, c) + 1e-14); }); const mx = Math.max(...sh);
+    return { shape: sh.map(x => Math.max(-60, x - mx)), peak: pk, peakDb: 20 * Math.log10(pk + 1e-9), centroid: num / (den + 1e-12), decayMs: dec * 5, energyDb: 10 * Math.log10(sum / SR + 1e-12), fp: r.plan?.fp, dropped: !!r.dropped, parts: r.plan?.parts.map(p => p.p) };
   },
   // n composed plans for one spec (no rendering): fingerprints and parts, for the variety criteria
   plans(spec, n) {
@@ -79,7 +82,7 @@ const lab = {
     let lo = 0, all = 0; for (let s0 = a; s0 + N < a + n; s0 += N) { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = d[s0 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); fftIn(re, im); for (let k = 1; k < N / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; all += p; if (k * SR / N < 250) lo += p; } }
     const h = Math.round(0.1 * SR), env = []; for (let i = 0; i + h < d.length; i += h) { let e = 0; for (let k = 0; k < h; k++) e += d[i + k] ** 2; env.push(10 * Math.log10(e / h + 1e-14)); }
     const top = Math.max(...env), ti = env.indexOf(top); let tail = (env.length - ti) * 0.1; for (let i = ti; i < env.length; i++) if (env[i] < top - 40) { tail = (i - ti) * 0.1; break; }
-    return { low: lo / (all + 1e-12), tail, peakDb: 20 * Math.log10(Math.max(...d.map(Math.abs)) + 1e-9) };
+    return { low: lo / (all + 1e-12), tail, peakDb: (() => { let p = 0; for (let i = 0; i < d.length; i++) p = Math.max(p, Math.abs(d[i])); return 20 * Math.log10(p + 1e-9); })() };
   },
   // the legacy loop played twice over, for the comparison: a 24 s recorded loop repeated
   async legacyLoop(name, seconds = 70) {
