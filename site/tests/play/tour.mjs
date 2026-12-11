@@ -7,7 +7,7 @@ import { arg, run } from '../lib/harness.mjs';
 const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 // the town hall is hand-built (kits/townhall.js), not a planned floor: its rooms as that kit declares them (x0 z0 x1 z1, floor height)
-const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -11, -17, 11, -11, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
+const HAND = { 'town hall': { site: 'townhall', front: -1, rooms: [['foyer', -8.3, -17, 9.2, -12.8, 0.75], ['auditorium', -10, -11, 10, 6, 0.75], ['practice', -22.6, -11, -13.6, -4, 0.75], ['practice', -22.6, -4, -13.6, 3, 0.75], ['dance', -22.6, 3, -13.6, 8.6, 0.75], ['office', -16.8, -14.7, -11.4, -12.4, 0.75], ['corridor', -13.2, -12, -11.4, 8.6, 0.75]] } };
 
 run(async () => {
   const { page, out, R, done } = await boot(arg('hour') ? 'tour-h' + arg('hour') : 'tour', { hour: +(arg('hour') || 11) });   // --hour=21: the night sheet, beside the day one
@@ -74,8 +74,10 @@ run(async () => {
             if (share <= 0.97) return -1;
             // a roof has no body to bump into: the eye must also see down to the street without a surface in the way
             const T = W.THREE, a = new T.Vector3(...from);
-            const sees = e => { const o = new T.Vector3(...e), d = a.clone().sub(o), far = d.length(), ray = new T.Raycaster(o, d.normalize(), 0.05, far * 0.6); ray.camera = W.camera;
+            const clear = (o, d, far) => { const ray = new T.Raycaster(o, d.normalize(), 0.05, far); ray.camera = W.camera;
               return !ray.intersectObjects(W.scene.children, true).some(h => h.object.isMesh && h.object.visible); };
+            // both ways: from inside a wall or a room the eye's own ray meets no face, but one coming back to it does
+            const sees = e => { const o = new T.Vector3(...e), d = a.clone().sub(o), far = d.length(); return clear(o, d, far * 0.6) && clear(a, o.clone().sub(a), far); };
             return [top, ...list.keys()].find(i => sees(list[i])) ?? -1; }, near, eyes);
           const [high] = await toWorld([[dx + 3, 28, dz + 24 * fs_]]);          // hemmed in on every side: over the heads of the neighbours
           await shot(slug(f.name) + '-a-street', { eye: best < 0 ? high : eyes[best], aim }); }
