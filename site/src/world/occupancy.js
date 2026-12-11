@@ -153,7 +153,7 @@ export function assignJobs(facs, { people, seed = 1, posOf, radius = 900 }) {
         if (best >= 0) jobOf[best] = fi;
         else vacant++;
         // shift: 24-hour places run three 8-hour shifts, the rest one (the open hours)
-        roster.push({ id: best, role, shift: ALWAYS.has(f.type) ? roster.length % 3 : 0, event: EVENT_ROLES.has(role) && STAFF[f.type]?.some(([q]) => q === 'performer') });
+        roster.push({ id: best, role, shift: ALWAYS.has(f.type) ? (roster.length + 1) % 3 : 0, event: EVENT_ROLES.has(role) && STAFF[f.type]?.some(([q]) => q === 'performer') });
       }
     }
     rosters.set(f.id, roster);
@@ -271,7 +271,7 @@ export const LINE = { first: 1.2, gap: 0.7, max: 14 };
 // a body's half width for holding apart (the shoulders: BODY.R) and one mass for all (only the share matters) [S: PART_R]
 export const PART_R = 0.25, PART_M = 70;
 const PART_ON = typeof location === 'undefined' || new URLSearchParams(location.search).get('part') !== '0';   // ?part=0: the A/B's off side
-export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2, squeeze: 2 };
+export const STEER = { look: 0.35, turns: [0.5, -0.5, 1.0, -1.0, 1.5, -1.5, 2.2, -2.2], spot: 1.2, squeeze: 2, arrive: 0.15, give: 0.6, gain: 0.05 };
 export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed = 1, warm = false, free = null } = {}) {
   const fits = free ? (x, y, z) => free(x, y, z) : () => true;
   const settle = u => { if (fits(u.x, u.y, u.z)) return u;
@@ -377,7 +377,9 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
   function walk(a, dt) {
     const q = a.path[0]; if (!q) return true;
     const dx = q.x - a.x, dz = q.z - a.z, d = Math.hypot(dx, dz);
-    if (d < 0.15) { a.x = q.x; a.y = q.y; a.z = q.z; a.path.shift(); a.prog = Infinity; a.still = 0; return !a.path.length; }
+    if (d < STEER.arrive) { a.x = q.x; a.y = q.y; a.z = q.z; a.path.shift(); a.prog = Infinity; a.still = 0; return !a.path.length; }
+    // held up and within an arm of the spot (someone is standing on it): that is near enough, from where it stands
+    if (a.squeeze && d < STEER.give) { a.path.shift(); a.prog = Infinity; a.still = 0; return !a.path.length; }
     let vx = dx / d, vz = dz / d;
     for (const b of agents) {                            // keep a body's width from the others (not through them, ever)
       if (b === a || b.state === 'out' || b.state === 'use' && b.role === 'audience') continue;
@@ -412,7 +414,6 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
       if (a.state === 'out') continue;
       if (a.state === 'walk') {
         const q = a.path[0];
-        const before = q ? Math.hypot(q.x - a.x, q.z - a.z) : 0;
         if (walk(a, dt)) {
           if (a.then === 'gone') { a.state = 'out'; if (a.role === 'visitor') stats.left++; continue; }
           if (a.then === 'seat') { if (a.seat >= 0) { H$.sat[a.seat] = 1; H$.filled++; } a.state = 'out'; continue; }
@@ -421,11 +422,12 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
           a.until = t + (a.role === 'visitor' ? a.stay : 1e9);
         } else {
           const q2 = a.path[0], after = q2 ? Math.hypot(q2.x - a.x, q2.z - a.z) : 0;
-          if (q2 === q && after > before - 0.02 * dt) a.still += dSim; else a.still = 0;
+          // held up means no nearer than the best yet: pushed back and forth in a doorway counts, though the feet move
+          if (q2 !== q || after < a.prog - STEER.gain) { a.prog = after; a.still = 0; } else a.still += dSim;
           // held up a while: it says excuse me. It stays a body, but in the part below the ones in its way give it room
           // (they step aside, as people do), and held up twice as long it gives up this waypoint for the next one
           if (a.still > STEER.squeeze && !a.squeeze) { a.squeeze = true; stats.squeezed++; }
-          if (a.still > 2 * STEER.squeeze && a.path.length > 1) { a.path.shift(); a.still = 0; stats.rerouted++; }
+          if (a.still > 2 * STEER.squeeze && a.path.length > 1) { a.path.shift(); a.still = 0; a.prog = Infinity; stats.rerouted++; }
           if (a.still === 0 && a.squeeze) a.squeeze = false;
           stats.stuckMax = Math.max(stats.stuckMax, a.still);
         }
