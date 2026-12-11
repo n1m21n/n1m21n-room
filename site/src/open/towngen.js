@@ -114,7 +114,9 @@ export function wardenDoors(g, frame, fac) {
 export function* publicInsideSteps(b, f, fac) {
   const g = yield* floorInsideSteps(b, f, { detail: false });
   const use = fac ? floorUse(g, fac) : [], frame = fac && f === 0 ? floorFrame(g, b, f) : null;
-  const seats = []; if (frame) g.traverse(o => { for (const u of o.userData?.use || []) if (u.kind === 'sit' && o !== g) { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ kind: 'sit', x: p.x, y: p.y, z: p.z, face: (u.face || 0) }); } });
+  // a seat faces the way its furniture is turned, as every other use point does
+  const seats = []; if (frame) g.traverse(o => { if (o === g || !o.userData?.use) return; const oy = new THREE.Euler().setFromQuaternion(o.getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+    for (const u of o.userData.use) if (u.kind === 'sit') { const p = new THREE.Vector3(u.x || 0, u.y || 0, u.z || 0).applyMatrix4(o.matrixWorld); seats.push({ kind: 'sit', x: p.x, y: p.y, z: p.z, face: oy + (u.face || 0) }); } });
   const ward = frame && fac.type === "women's hostel" ? wardenDoors(g, frame, fac) : [];   // plan 21 C6: no men past the entry
   const ib = yield* bakeSteps(g);
   if (use.length || ward.length) { ib.userData.use = [...use, ...ward]; registerUse(ib); }
