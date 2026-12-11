@@ -576,10 +576,19 @@ const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low:
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
   makeCar: (seed, kind) => { const plan = planVehicle(seed, { kind }), live = buildVehicle(plan), crank = live.crank;
     if (crank) crank.removeFromParent();                   // plan 22 R2: a bicycle's crank stays its own group (it turns), the rest is one bake
-    const m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); if (crank) { crank.name = 'crank'; m.add(crank); }
+    const m = bake(live.g); live.g.traverse(o => o.geometry?.dispose()); if (crank) m.add(bakeCrank(crank));
     const sz = new THREE.Box3().setFromObject(m).getSize(new THREE.Vector3());   // plan 22 R1: its real footprint (+z is forward), for the lane's gaps and boxes
     let wheel = null; if (live.grips && live.wheelMesh) { live.g.updateMatrixWorld(true); wheel = live.grips.map(p => live.g.worldToLocal(live.wheelMesh.localToWorld(new THREE.Vector3(...p))).toArray()); }   // plan 24 V1: the driver's hands, in the car's frame
     return { m, len: Math.max(sz.z, live.len || 0), wid: Math.max(sz.x, live.wid || 0), ride: live.ride, seat: live.seat, bars: live.bars, pegs: live.pegs, pedals: live.pedals, wheel, paint: plan.paint }; } }) : null;
+// speed: a crank's disc, arms and pedals merged by material (it turns as one piece); the two arms stay as empty
+// groups, which the rider's feet follow (townlife.js)
+function bakeCrank(crank) {
+  const turn = new THREE.Group(); turn.name = 'crank'; turn.position.copy(crank.position); crank.position.set(0, 0, 0);
+  const arms = crank.children.filter(o => o.isGroup).map(a => { const g = new THREE.Group(); g.rotation.copy(a.rotation); return g; });
+  const one = bake(crank); crank.traverse(o => o.geometry?.dispose());
+  turn.add(...one.children.filter(o => o.isMesh), ...arms);
+  return turn;
+}
 // traffic: a couple of cars per main street, driving their lane and looping over the chunk (+x on the south lane)
 function makeTraffic(c) {
   const st = c.p.st; if (!st || st.road < (BUG ? 4.4 : 6)) return null;   // planted-bug runs also get cars on the narrower streets: the town has no 6 m road now, and the car detectors need cars to prove themselves
