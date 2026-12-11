@@ -2724,11 +2724,27 @@ function dogClear(x, z) {
   for (let rr = DOG.body; rr <= DOG.clear; rr += DOG.body) for (let k = 0; k < 12; k++) { const a = k / 12 * 6.283, px = x + Math.cos(a) * rr, pz = z + Math.sin(a) * rr; if (free(px, pz)) return [px, pz]; }
   return [x, z];
 }
+// the town's dogs by square of ground (a sight across), built once for the year's list, so a frame looks at the ones
+// round him and the ones already out, not at every dog in the town
+const DOG_GRID = new WeakMap();
+function dogsRound(list) {
+  let G = DOG_GRID.get(list);
+  if (!G) {
+    G = { cells: new Map(), ids: new Map() };
+    const put = (d, x, z) => { if (x == null) return; const k = `${Math.floor(x / DOG.sight)},${Math.floor(z / DOG.sight)}`; (G.cells.get(k) || G.cells.set(k, []).get(k)).push(d); };
+    for (const d of list) { G.ids.set(d.id, d); put(d, d.x, d.z); put(d, d.ex, d.ez); }
+    DOG_GRID.set(list, G);
+  }
+  const out = new Set(), cx = Math.floor(H.pos.x / DOG.sight), cz = Math.floor(hpz() / DOG.sight);
+  for (let i = -1; i <= 1; i++) for (let j = -1; j <= 1; j++) for (const d of G.cells.get(`${cx + i},${cz + j}`) || []) out.add(d);
+  for (const id of DOGS.keys()) { const d = G.ids.get(id); if (d) out.add(d); }
+  return [...out].sort((a, b) => a.id - b.id);
+}
 function strayDogs() {
   if (!TOWN._plan || inside) return;
   const t = gameMs, dt = Math.min(0.1, (t - (dogT || t)) / 1000); dogT = t;   // its clock is the game's (ms of play)
   const now = new Set(), hq = Math.floor(hour * 4) / 4, at = nowMin(); FEED.eat.clear();
-  for (const d of strays(TOWN)) {
+  for (const d of dogsRound(strays(TOWN))) {
     // in sight if where it lies up, where it eats, or where it is now is (it walks between the two by the streets)
     let q = DOGS.get(d.id); const seen = (x, z) => x != null && Math.abs(x - H.pos.x) <= DOG.sight && Math.abs(z - hpz()) <= DOG.sight;
     if (!seen(d.x, d.z) && !seen(d.ex, d.ez) && !(q && seen(q.x, q.z - DZ))) continue;
