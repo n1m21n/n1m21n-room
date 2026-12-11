@@ -1,0 +1,92 @@
+// The in-page sound lab for tests/sound-bench.mjs: loads the banks once, renders scenes with OfflineAudioContext through the
+// real engine (src/sound/), and hands back measurements. Nothing here is test-only audio: it is the game's engine, driven offline.
+import { makeSoundLanguage } from '/src/sound/lang.js';
+import { parseFlags } from '/src/sound/flags.js';
+import { loadBank } from '/src/sound/bank.js';
+import { RECIPES } from '/src/sound/recipes.js';
+import { KINDS, MATERIALS } from '/src/sound/materials.js';
+import { analyse, repeatScore, dist } from '/tests/sound/analysis.js';
+
+const SR = 44100, STEP = 0.1;
+const banks = {};
+let last = null;
+const lab = {
+  RECIPES, KINDS, MATERIALS, analyse, dist,
+  async init(names) {
+    const ctx = new OfflineAudioContext(1, 1000, SR), idx = await (await fetch('/media/slices/index.json')).json();
+    for (const n of names || Object.keys(idx.banks)) if (!banks[n]) banks[n] = await loadBank(ctx, n);
+    return Object.fromEntries(Object.entries(banks).map(([k, b]) => [k, { n: b.slices.length, bytes: b.bytes, shift: b.shift }]));
+  },
+  bankInfo() { return Object.fromEntries(Object.entries(banks).map(([k, b]) => [k, { n: b.slices.length, bytes: b.bytes, shift: b.shift, slices: b.slices.map(s => [s.char, s.mat, s.src, +s.dur.toFixed(3), s.tags, Math.round(s.c)]) }])); },
+  // one scene: place (+ hour), contacts [{t, ...spec}], weather schedule [[t, {...}]], extra recipes, flags string
+  async render({ place = null, hour = 12, seconds = 20, seed = 1, flags = '', contacts = [], weather = [], recipes = null, recipe = null, kinds = null, materials = null, keep = false, skip = 2, repeat = false, pitchWatch = false } = {}) {
+    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), f = parseFlags('?' + flags + (flags ? '&' : '') + 'sndseed=' + seed);
+    const snd = makeSoundLanguage(ctx, ctx.destination, { flags: f, banks, hour, recipes: recipes || RECIPES, ...(kinds ? { kinds: { ...KINDS, ...kinds } } : {}), ...(materials ? { materials: { ...MATERIALS, ...materials } } : {}) });
+    if (recipe) { snd.recipes['__t'] = recipe; await snd.setPlace('__t', 0); } else if (place) await snd.setPlace(place, 0);
+    snd.setHour(hour);
+    const cs = contacts.slice().sort((a, b) => a.t - b.t), ws = weather.slice().sort((a, b) => a[0] - b[0]), plans = [];
+    let ci = 0, wi = 0, tw = 0;
+    for (let t = 0; t < seconds; t += STEP) {
+      while (wi < ws.length && ws[wi][0] <= t) snd.weather.set(ws[wi++][1]);
+      snd.tick(t);
+      while (ci < cs.length && cs[ci].t < t + STEP) { const c = cs[ci++]; const r = snd.contact({ ...c }); plans.push({ t: c.t, dropped: !!r.dropped, fp: r.plan?.fp, amp: r.plan?.amp, pitch: r.plan?.pitch, parts: r.plan?.parts.map(p => p.p + (p.slice ? ':' + p.slice.bank?.name + '#' + p.slice.i : '')) }); }
+    }
+    const t0 = performance.now(), buf = await ctx.startRendering(), wall = performance.now() - t0;
+    last = buf;
+    const m = analyse(buf, { skip }); m.wall = wall; m.rt = seconds / (wall / 1000);
+    if (repeat) m.repeat = repeatScore(buf, { skip });
+    m.plans = plans; m.stats = snd.stats();
+    if (keep) m.pcm = Array.from(buf.getChannelData(0).subarray(0, Math.min(buf.length, SR * 2)));
+    return m;
+  },
+  // the last render as 16-bit mono PCM, base64 (for the tour WAV)
+  lastPcm() { const d = last.getChannelData(0), o = new Int16Array(d.length); for (let i = 0; i < d.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(d[i] * 32767))); let b = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); },
+  // analyse a window of the last render
+  windowStats(a, b) { const sr = last.sampleRate, d = last.getChannelData(0).subarray(Math.round(a * sr), Math.round(b * sr)); const o = { length: d.length }; let p = 0, s = 0; for (const v of d) { p = Math.max(p, Math.abs(v)); s += v * v; } o.peak = p; o.rms = Math.sqrt(s / d.length); return o; },
+  // hit-by-hit measurement for contact tests: render one contact alone and return its spectrum, decay and level
+  async hit(spec, { seconds = 3 } = {}) {
+    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&sndseed=' + (spec.seed || 1)), banks });
+    const r = snd.contact({ ...spec, t: 0.1 }); const buf = await ctx.startRendering(), d = buf.getChannelData(0);
+    let pk = 0, pki = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > pk) { pk = Math.abs(d[i]); pki = i; }
+    // centroid over the first 80 ms after the hit; decay = time for the 5 ms envelope to fall 30 dB below its peak
+    const a = Math.round(0.1 * SR), n = Math.round(0.08 * SR), seg = d.subarray(a, a + n);
+    let num = 0, den = 0; const N = 2048, re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = (seg[i] || 0) * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); fftIn(re, im); for (let k = 1; k < N / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; num += k * SR / N * p; den += p; }
+    const h = Math.round(0.005 * SR), env = []; for (let i = a; i + h < d.length; i += h) { let e = 0; for (let k = 0; k < h; k++) e += d[i + k] ** 2; env.push(10 * Math.log10(e / h + 1e-14)); }
+    const top = Math.max(...env), ti = env.indexOf(top); let dec = env.length - ti; for (let i = ti; i < env.length; i++) if (env[i] < top - 30) { dec = i - ti; break; }
+    let sum = 0; for (let i = a; i < d.length; i++) sum += d[i] * d[i];
+    return { peak: pk, peakDb: 20 * Math.log10(pk + 1e-9), centroid: num / (den + 1e-12), decayMs: dec * 5, energyDb: 10 * Math.log10(sum / SR + 1e-12), fp: r.plan?.fp, dropped: !!r.dropped, parts: r.plan?.parts.map(p => p.p) };
+  },
+  // n composed plans for one spec (no rendering): fingerprints and parts, for the variety criteria
+  plans(spec, n) {
+    const ctx = new OfflineAudioContext(1, 100, SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?sndseed=' + (spec.seed || 1)), banks });
+    return Array.from({ length: n }, () => { const p = snd.compose(spec); return { fp: p.fp, amp: p.amp, pitch: p.pitch, parts: p.parts.map(q => q.p + (q.slice ? ':' + q.slice.bank.name + '#' + q.slice.i : '')), slices: p.parts.filter(q => q.slice).map(q => q.slice.bank.name + '#' + q.slice.i) }; });
+  },
+  // n identical requests one second apart, rendered once: the correlation of each hit with the one before it
+  async hitSeries(spec, n = 12) {
+    const ctx = new OfflineAudioContext(2, Math.round(SR * (n + 1)), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&sndseed=' + (spec.seed || 1)), banks });
+    for (let k = 0; k < n; k++) snd.contact({ ...spec, t: 0.2 + k });
+    const buf = await ctx.startRendering(), d = buf.getChannelData(0), W = Math.round(0.35 * SR), hits = [];
+    for (let k = 0; k < n; k++) hits.push(d.subarray(Math.round((0.2 + k) * SR), Math.round((0.2 + k) * SR) + W));
+    const nc = (a, b) => { let best = 0; for (let lag = -220; lag <= 220; lag += 4) { let ab = 0, aa = 0, bb = 0; for (let i = 230; i < W - 230; i++) { const x = a[i], y = b[i + lag]; ab += x * y; aa += x * x; bb += y * y; } best = Math.max(best, ab / Math.sqrt(aa * bb + 1e-18)); } return best; };
+    const out = []; for (let k = 1; k < n; k++) out.push(nc(hits[k - 1], hits[k]));
+    return out;
+  },
+  // one thunder clap at a given distance: share of energy under 250 Hz in the 3 s after it, and how long it takes to fall 40 dB
+  async thunderTest(far) {
+    const ctx = new OfflineAudioContext(2, SR * 16, SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&sndseed=3'), banks });
+    snd.weather.set({ storm: 0 }); snd.weather.tick(0); snd.weather.thunder(1, far);
+    const buf = await ctx.startRendering(), d = buf.getChannelData(0), a = Math.round(1.2 * SR), n = Math.round(3 * SR), N = 4096;
+    let lo = 0, all = 0; for (let s0 = a; s0 + N < a + n; s0 += N) { const re = new Float64Array(N), im = new Float64Array(N); for (let i = 0; i < N; i++) re[i] = d[s0 + i] * (0.5 - 0.5 * Math.cos(2 * Math.PI * i / N)); fftIn(re, im); for (let k = 1; k < N / 2; k++) { const p = re[k] * re[k] + im[k] * im[k]; all += p; if (k * SR / N < 250) lo += p; } }
+    const h = Math.round(0.1 * SR), env = []; for (let i = 0; i + h < d.length; i += h) { let e = 0; for (let k = 0; k < h; k++) e += d[i + k] ** 2; env.push(10 * Math.log10(e / h + 1e-14)); }
+    const top = Math.max(...env), ti = env.indexOf(top); let tail = (env.length - ti) * 0.1; for (let i = ti; i < env.length; i++) if (env[i] < top - 40) { tail = (i - ti) * 0.1; break; }
+    return { low: lo / (all + 1e-12), tail, peakDb: 20 * Math.log10(Math.max(...d.map(Math.abs)) + 1e-9) };
+  },
+  // the legacy loop played twice over, for the comparison: a 24 s recorded loop repeated
+  async legacyLoop(name, seconds = 70) {
+    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), raw = await (await fetch('/media/amb/' + name + '.mp3')).arrayBuffer(), b = await ctx.decodeAudioData(raw);
+    const s = ctx.createBufferSource(); s.buffer = b; s.loop = true; s.connect(ctx.destination); s.start(0);
+    const buf = await ctx.startRendering(); const m = analyse(buf); m.repeat = repeatScore(buf); m.loopLen = b.duration; return m;
+  },
+};
+function fftIn(re, im) { const n = re.length; for (let i = 1, j = 0; i < n; i++) { let b = n >> 1; for (; j & b; b >>= 1) j ^= b; j ^= b; if (i < j) { let t = re[i]; re[i] = re[j]; re[j] = t; t = im[i]; im[i] = im[j]; im[j] = t; } } for (let len = 2; len <= n; len <<= 1) { const a = -2 * Math.PI / len, wr = Math.cos(a), wi = Math.sin(a); for (let i = 0; i < n; i += len) { let cr = 1, ci = 0; for (let k = 0; k < len / 2; k++) { const p = i + k, q = p + len / 2, tr = re[q] * cr - im[q] * ci, ti = re[q] * ci + im[q] * cr; re[q] = re[p] - tr; im[q] = im[p] - ti; re[p] += tr; im[p] += ti; const nr = cr * wr - ci * wi; ci = cr * wi + ci * wr; cr = nr; } } } }
+window.lab = lab; window.labReady = true;

@@ -15,6 +15,7 @@
 // room bus loads it; the hero's own sounds (steps, doors, one-shots) go dry and into the room. Recorded beds carry
 // their own room and stay dry. ?rooms=0 is the old single reverb, for the off/on.
 import { makeSpatialMix } from '../spatial.js';
+import { attachResample } from './audio-resample.js';   // the resampled sound language (src/sound/): ?snd=0 turns it off
 import { makeCafeProgram } from '../cafe-music.js';
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
@@ -24,7 +25,7 @@ export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let progList = null;
-  let ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
+  let rsm = null, ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -45,6 +46,7 @@ export function makeAudio() {
     settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); if (fxOut) set(fxOut.gain, st.sound.sfx ?? 1); });
     eng = engine();
     rec.init(); tex = texture();
+    rsm = attachResample({ ctx, out, roomIn: sp.roomIn, onLegacyScale: k => { rec.k = k; } });
     for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
   }
   function load(n, i) {
@@ -204,7 +206,7 @@ export function makeAudio() {
     plan(W) {
       const seen = new Set();
       for (const x of W) (this.pl.beds[x.c] || []).forEach((l, i) => {
-        const slot = `${x.c}:${i}`, name = l.pool[hash(`${x.key}|${slot}`) % l.pool.length], g = l.g * x.w;
+        const slot = `${x.c}:${i}`, name = l.pool[hash(`${x.key}|${slot}`) % l.pool.length], g = l.g * x.w * (this.k ?? 1);
         seen.add(slot);
         let v = this.live.get(slot);
         if (v && v.name !== name) { this.fade(slot, v); v = null; }
@@ -246,7 +248,7 @@ export function makeAudio() {
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
       const dt = s.dt, inside = s.inside ? 0.25 : 1, ambK = settings.get('sound.ambience');
-      rec.tick(s); tickTexture(s, dt); const syn = (rec.playing ? 0.3 : 1) * ambK;
+      rec.tick(s); tickTexture(s, dt); rsm?.tick(s); const syn = (rec.playing ? 0.3 : 1) * ambK;
       if (s.ear) {
         sp.listener(s.ear.pos, s.ear.fwd);
         if (s.seaPt) seaSrc.at(s.seaPt.x, s.seaPt.y, s.seaPt.z);
@@ -308,7 +310,8 @@ export function makeAudio() {
         if (stepT < 0) {
           stepT = 1;
           const sf = s.surface === 'floor' ? (s.shop ? 'tile' : 'wood') : s.surface, rs = rec.pl?.steps[sf];
-          if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, fxOut, rnd(-0.15, 0.15))) { /* recorded step */ }
+          if (rsm?.step(s)) { /* resampled step: heel, toe, weight */ }
+          else if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, fxOut, rnd(-0.15, 0.15))) { /* recorded step */ }
           else if (s.surface === 'sand') hiss({ f: 900, f2: 500, gain: 0.05, d: 0.09, q: 0.5 });
           else if (s.surface === 'grass') hiss({ f: 2400, f2: 1200, gain: 0.03, d: 0.07, type: 'highpass' });
           else if (s.surface === 'water') hiss({ f: 700, f2: 300, gain: 0.07, d: 0.2, q: 0.4 });
@@ -326,6 +329,7 @@ export function makeAudio() {
     },
     fx(n, s0 = {}) {
       if (!ctx || ctx.state !== 'running') return;
+      if (rsm?.fx(n, s0)) return;
       const R = k => { const n2 = rec.pick(['fx', k]); return n2 && rec.play(n2, 0.6); };
       if (n === 'shop_door') R('shop_door');
       if (n === 'till') R('till');

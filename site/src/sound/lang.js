@@ -1,0 +1,56 @@
+// The sound language: one object the game (or a test) holds. It owns the banks, the voice limit, the master chain, the
+// place's bed, the contact engine and the weather, and is driven by tick(t) with the context time.
+//   const snd = makeSoundLanguage(ctx, dest, { flags: parseFlags(location.search), send: spatial.roomIn });
+//   await snd.setPlace('space_ward'); snd.setHour(21); snd.weather.set({ wind: .3, rain: .6 });
+//   snd.contact({ kind: 'set_down', mat: 'glass', surf: 'wood', mass: .2, speed: .6 });   // each call is a new variation
+//   every frame or every 100 ms: snd.tick(ctx.currentTime)
+// Every part sits behind a URL switch (flags.js); with a switch off that part is silent and the game's own sound carries on.
+// Sounds, ring models, wind and room tones: Infinite, by Naman Soni (n1m21n), https://infinitedevices.org
+import { rng } from './rng.js';
+import { loadBank, BASE } from './bank.js';
+import { makeMaster, makeVoices } from './voices.js';
+import { makeBed } from './beds.js';
+import { makeContact } from './contact.js';
+import { makeWeather } from './weather.js';
+import { RECIPES, recipeFor } from './recipes.js';
+import { LEVELS } from './levels.js';
+import { parseFlags } from './flags.js';
+
+export function makeSoundLanguage(ctx, dest, { flags = parseFlags(''), base = BASE, send = null, banks = {}, hour = 12, fetcher = fetch, recipes = RECIPES, kinds = undefined, materials = undefined } = {}) {
+  const r = rng(flags.seed || 1);
+  const master = makeMaster(ctx, dest, { on: flags.mix });
+  const voices = makeVoices(ctx, master.input, { max: flags.voices });
+  const bus = master.input;
+  let H = hour, bed = null, bedKey = null, placeSeq = 0, last = 0;
+  const loading = new Map();
+  const load = name => banks[name] ? Promise.resolve(banks[name]) : loading.get(name) || (loading.set(name, loadBank(ctx, name, base, fetcher).then(b => (banks[name] = b))), loading.get(name));
+  const contact = flags.contact ? makeContact(ctx, bus, banks, { r, voices, send: flags.verb ? send : null, ...(kinds ? { kinds } : {}), ...(materials ? { materials } : {}) }) : null;
+  const weather = flags.weather ? makeWeather(ctx, bus, banks, { r, voices, hour, send }) : null;
+  const off = { set() {}, tick() {}, params: {}, setHour() {}, stats() { return {}; } };
+
+  return {
+    flags, banks, voices, master, recipes, ctx,
+    out: bus,
+    load,
+    // the place the listener is in: a key of recipes.js (places.json names; *_night maps to the same recipe at night)
+    async setPlace(key, t = ctx.currentTime) {
+      if (!flags.grain) return null;
+      const rec = recipeFor(key, recipes); if (!rec) return null;
+      const seq = ++placeSeq; await Promise.all((rec.banks || []).map(load));
+      if (seq !== placeSeq) return null;
+      if (bed) bed.stop(t);
+      bed = makeBed(ctx, bus, banks, rec, { r: rng((flags.seed || 1) * 31 + key.length), voices, hour: H, t0: t, seed: (flags.seed || 1) + key.length * 13, level: (rec.level ?? 1) * (LEVELS[rec.key] ?? 0.35) });
+      bedKey = key; return bed;
+    },
+    setHour(h) { H = h; if (flags.tod) { bed && bed.setHour(h); weather && weather.setHour(h); } else { bed && bed.setHour(13); } },
+    get hour() { return H; },
+    contact: spec => contact ? contact.play(spec, spec.t ?? ctx.currentTime) : { dropped: true, off: true },
+    compose: spec => contact && contact.compose(spec),
+    contactKinds: () => contact ? contact.kinds() : [],
+    weather: weather || off,
+    tick(t = ctx.currentTime) { if (bed) bed.tick(t); if (weather) weather.tick(t); last = t; },
+    get place() { return bedKey; },
+    stats() { return { voices: voices.stats(), bed: bed ? bed.stats() : null, weather: weather ? weather.stats() : null, place: bedKey, banks: Object.keys(banks) }; },
+    get bed() { return bed; },
+  };
+}

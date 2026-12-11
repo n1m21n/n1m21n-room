@@ -1,0 +1,268 @@
+Resampled slice banks (site/tools/resample/slicer.py). Every source below is CC0 1.0 (public domain) or our own work;
+no credit is required for CC0, given anyway. Slices are cut, reversed, shifted and layered from these recordings.
+Own sounds and the DSP ideas (Field Synth, Resonator Bank, Metallic, Wind, String, Audio Filter, EQ, Drive): Infinite, by Naman Soni (n1m21n), https://infinitedevices.org
+
+bar	interior/cafe	CC0 1.0	freesound.org/s/573840	https://freesound.org/s/573840/
+bike_bell_a_0	contact/bell	CC0 1.0	freesound.org/s/330956	https://freesound.org/s/330956/
+bike_bell_a_1	contact/bell	CC0 1.0	freesound.org/s/330956	https://freesound.org/s/330956/
+bike_bell_a_2	contact/bell	CC0 1.0	freesound.org/s/330956	https://freesound.org/s/330956/
+bike_bell_b_0	contact/bell	CC0 1.0	freesound.org/s/400695	https://freesound.org/s/400695/
+bike_bell_b_1	contact/bell	CC0 1.0	freesound.org/s/400695	https://freesound.org/s/400695/
+cafe_a	interior/cafe	CC0 1.0	freesound.org/s/482990	https://freesound.org/s/482990/
+cafe_b	interior/cafe	CC0 1.0	freesound.org/s/46310	https://freesound.org/s/46310/
+cafe_kitchen	interior/cafe	CC0 1.0	freesound.org/s/214994	https://freesound.org/s/214994/
+cicadas	nature/insect	CC0 1.0	freesound.org/s/272169	https://freesound.org/s/272169/
+clothes_a	interior/cloth	CC0 1.0	freesound.org/s/241469	https://freesound.org/s/241469/
+clothes_b	interior/cloth	CC0 1.0	freesound.org/s/577888	https://freesound.org/s/577888/
+cooker_0	interior/metal	CC0 1.0	freesound.org/s/462922	https://freesound.org/s/462922/
+country	nature/grass	CC0 1.0	freesound.org/s/458113	https://freesound.org/s/458113/
+cow_0	animal/cow	CC0 1.0	freesound.org/s/513565	https://freesound.org/s/513565/
+cows_0	animal/cow	CC0 1.0	freesound.org/s/177253	https://freesound.org/s/177253/
+cows_1	animal/cow	CC0 1.0	freesound.org/s/177253	https://freesound.org/s/177253/
+cows_2	animal/cow	CC0 1.0	freesound.org/s/177253	https://freesound.org/s/177253/
+crickets	nature/insect	CC0 1.0	freesound.org/s/333221	https://freesound.org/s/333221/
+crickets_city	nature/insect	CC0 1.0	freesound.org/s/396763	https://freesound.org/s/396763/
+crowd	crowd/voices	CC0 1.0	freesound.org/s/432331	https://freesound.org/s/432331/
+crows	animal/bird	CC0 1.0	freesound.org/s/386768	https://freesound.org/s/386768/
+dogs_0	animal/dog	CC0 1.0	freesound.org/s/337101	https://freesound.org/s/337101/
+dogs_1	animal/dog	CC0 1.0	freesound.org/s/337101	https://freesound.org/s/337101/
+dogs_2	animal/dog	CC0 1.0	freesound.org/s/337101	https://freesound.org/s/337101/
+door_bell_0	contact/bell	CC0 1.0	freesound.org/s/57743	https://freesound.org/s/57743/
+fan_a	rooms/fan	CC0 1.0	freesound.org/s/327449	https://freesound.org/s/327449/
+foley_coins_0	contact/coin	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_coins_2	contact/coin	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_deskbell_0	contact/bell	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_deskbell_2	contact/bell	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_dial_0	contact/plastic	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_flap_0	contact/paper	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_flap_2	contact/paper	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_palms_1	contact/skin	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_ringback_1	contact/bell	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_ringback_2	contact/bell	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_stamp_2	contact/rubber	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_tap_2	contact/wood	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_typing_1	contact/keys	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+foley_typing_2	contact/keys	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+forest	nature/leaves	CC0 1.0	freesound.org/s/385280	https://freesound.org/s/385280/
+fs119839	contact/glass	CC0 1.0	Glass_Clink.aif by kbnevel	https://freesound.org/people/kbnevel/sounds/119839/
+fs125958	contact/wood	CC0 1.0	Wooden door open-close by Ryding	https://freesound.org/people/Ryding/sounds/125958/
+fs128233	contact/cloth	CC0 1.0	Clothing rustles by trettfilms	https://freesound.org/people/trettfilms/sounds/128233/
+fs148906	rooms/hum	CC0 1.0	A/C Hum.aif by timgormly	https://freesound.org/people/timgormly/sounds/148906/
+fs161225	contact/plastic	CC0 1.0	Plastic chair dragged on stone outside.wav by lolamadeus	https://freesound.org/people/lolamadeus/sounds/161225/
+fs179339	steps/gravel	CC0 1.0	Crunchy Footsteps On Leaves.wav by lolamadeus	https://freesound.org/people/lolamadeus/sounds/179339/
+fs181774	contact/paper	CC0 1.0	rustling paper.wav by keweldog	https://freesound.org/people/keweldog/sounds/181774/
+fs188253	contact/metal	CC0 1.0	metalKeys.wav by g0ggs	https://freesound.org/people/g0ggs/sounds/188253/
+fs203178	steps/gravel	CC0 1.0	dirt_path_walk.mp3 by minian89	https://freesound.org/people/minian89/sounds/203178/
+fs212177	contact/water	CC0 1.0	Tap Water 1 by OwlStorm	https://freesound.org/people/OwlStorm/sounds/212177/
+fs257957	contact/water	CC0 1.0	Pouring water into glass by FillSoko	https://freesound.org/people/FillSoko/sounds/257957/
+fs274767	contact/metal	CC0 1.0	Open and Close an iron gate by launemax	https://freesound.org/people/launemax/sounds/274767/
+fs32646	contact/stone	CC0 1.0	Step 9.wav by carrigsound	https://freesound.org/people/carrigsound/sounds/32646/
+fs330025	contact/water	CC0 1.0	pouring with two drips at the end by Mafon2	https://freesound.org/people/Mafon2/sounds/330025/
+fs33986	contact/ceramic	CC0 1.0	dishes.wav by moxobna	https://freesound.org/people/moxobna/sounds/33986/
+fs347941	contact/water	CC0 1.0	Closing water tap by grizzlypwn	https://freesound.org/people/grizzlypwn/sounds/347941/
+fs364105	contact/wood	CC0 1.0	Wooden_Drawer_open_close_2 (of 2) by Rudmer_Rotteveel	https://freesound.org/people/Rudmer_Rotteveel/sounds/364105/
+fs364106	contact/wood	CC0 1.0	Wooden_Drawer_open_close_1 (of 2) by Rudmer_Rotteveel	https://freesound.org/people/Rudmer_Rotteveel/sounds/364106/
+fs365520	contact/plastic	CC0 1.0	Plastic bags rustling.mp3 by Caitlin_100	https://freesound.org/people/Caitlin_100/sounds/365520/
+fs383657	rooms/hum	CC0 1.0	Fluorescent Light Hum by deleted_user_7146007	https://freesound.org/people/deleted_user_7146007/sounds/383657/
+fs384880	steps/gravel	CC0 1.0	Right Gravel Footstep 5 by Ali_6868	https://freesound.org/people/Ali_6868/sounds/384880/
+fs384890	steps/gravel	CC0 1.0	Knight Right Footstep on Gravel 5 (With Chainmail) by Ali_6868	https://freesound.org/people/Ali_6868/sounds/384890/
+fs390391	contact/water	CC0 1.0	Small_Splashes.wav by N-RAZM	https://freesound.org/people/N-RAZM/sounds/390391/
+fs399449	contact/metal	CC0 1.0	cemeterygate16.aif by celadon_noise	https://freesound.org/people/celadon_noise/sounds/399449/
+fs401622	contact/chain	CC0 1.0	Chain Rattling - 1 by Roxis_Boy	https://freesound.org/people/Roxis_Boy/sounds/401622/
+fs405104	rooms/machine	CC0 1.0	water pump motor nearby2 Saravena, Colombia 2016.flac by kyles	https://freesound.org/people/kyles/sounds/405104/
+fs414555	contact/paper	CC0 1.0	Turning Magazine Pages (Dergi sayfa çevirme) by KaosMakinesi	https://freesound.org/people/KaosMakinesi/sounds/414555/
+fs423448	rooms/machine	CC0 1.0	A small sewing factory across a street in Sri Lanka by florianreichelt	https://freesound.org/people/florianreichelt/sounds/423448/
+fs442261	contact/plastic	CC0 1.0	Plastic Bottle Drop by JonasTisell	https://freesound.org/people/JonasTisell/sounds/442261/
+fs445786	steps/gravel	CC0 1.0	Walking in nature.WAV by DDT197	https://freesound.org/people/DDT197/sounds/445786/
+fs451748	rooms/hum	CC0 1.0	room tone small security camera room with TVs +air conditioner Chateau St Ambroise1 Montreal, Canada.flac by kyles	https://freesound.org/people/kyles/sounds/451748/
+fs453445	rooms/hum	CC0 1.0	hum electric transformer in large room2.flac by kyles	https://freesound.org/people/kyles/sounds/453445/
+fs454114	contact/plastic	CC0 1.0	plastic bottle cap drop rattle2.flac by kyles	https://freesound.org/people/kyles/sounds/454114/
+fs454337	contact/water	CC0 1.0	water trickle small splash roomy bgsound.flac by kyles	https://freesound.org/people/kyles/sounds/454337/
+fs460241	contact/ceramic	CC0 1.0	Tea cup set down 2.mp3 by TheHiraHira	https://freesound.org/people/TheHiraHira/sounds/460241/
+fs460242	contact/ceramic	CC0 1.0	Tea cup set down.mp3 by TheHiraHira	https://freesound.org/people/TheHiraHira/sounds/460242/
+fs465342	contact/metal	CC0 1.0	Keys jingling by k398jfks93hfbvk	https://freesound.org/people/k398jfks93hfbvk/sounds/465342/
+fs467264	contact/cloth	CC0 1.0	Fabrics.mp3 by livvy0221	https://freesound.org/people/livvy0221/sounds/467264/
+fs474894	weather/wind	CC0 1.0	Braddons Lookout Wind Gusts #1.m4a by guyburns	https://freesound.org/people/guyburns/sounds/474894/
+fs487860	rooms/hum	CC0 1.0	Refrigerator _02.wav by BenDrain	https://freesound.org/people/BenDrain/sounds/487860/
+fs487861	rooms/hum	CC0 1.0	Refrigerator _01.wav by BenDrain	https://freesound.org/people/BenDrain/sounds/487861/
+fs497946	contact/glass	CC0 1.0	4) Glass clinking.WAV by 16FPanskaLipovska_Katerina	https://freesound.org/people/16FPanskaLipovska_Katerina/sounds/497946/
+fs509112	contact/wood	CC0 1.0	Magnetic latch cupboard door by wlabarron	https://freesound.org/people/wlabarron/sounds/509112/
+fs531566	contact/water	CC0 1.0	puddle footsteps.wav by patchytherat	https://freesound.org/people/patchytherat/sounds/531566/
+fs531571	contact/water	CC0 1.0	squishy footsteps to walking in a puddle.wav by patchytherat	https://freesound.org/people/patchytherat/sounds/531571/
+fs540266	contact/chain	CC0 1.0	cut rope.wav by zepurple	https://freesound.org/people/zepurple/sounds/540266/
+fs543237	contact/plastic	CC0 1.0	knock on plastic.WAV by myfreesoundaccount1998	https://freesound.org/people/myfreesoundaccount1998/sounds/543237/
+fs546279	contact/water	CC0 1.0	Single drip - dripping by Mega-X-stream	https://freesound.org/people/Mega-X-stream/sounds/546279/
+fs547413	rooms/machine	CC0 1.0	machine shop.wav by Ian_G	https://freesound.org/people/Ian_G/sounds/547413/
+fs556767	contact/plastic	CC0 1.0	Ice in Bag by jashngooyen	https://freesound.org/people/jashngooyen/sounds/556767/
+fs557378	contact/chain	CC0 1.0	Creaking wood by Patrick_Corra	https://freesound.org/people/Patrick_Corra/sounds/557378/
+fs560284	contact/wood	CC0 1.0	Cupboard Close.m4a by RoyalRose	https://freesound.org/people/RoyalRose/sounds/560284/
+fs584942	contact/wood	CC0 1.0	Knock_wood_10_times by Weak_Hero	https://freesound.org/people/Weak_Hero/sounds/584942/
+fs590318	contact/cloth	CC0 1.0	SFX_STICKERRIPPER_fabric_14.wav by MrFossy	https://freesound.org/people/MrFossy/sounds/590318/
+fs593458	contact/chain	CC0 1.0	Chain rattling by georgesavic	https://freesound.org/people/georgesavic/sounds/593458/
+fs610392	contact/glass	CC0 1.0	Fingers nails on glass bottle - tap.wav by ValentinPetiteau	https://freesound.org/people/ValentinPetiteau/sounds/610392/
+fs624768	contact/metal	CC0 1.0	Finger hit metal lid.wav by MetaphysicalMonsters	https://freesound.org/people/MetaphysicalMonsters/sounds/624768/
+fs635206	rooms/air	CC0 1.0	20211216_Tortosa_PlMossenSol_Humans_Voices_Wind_Traffic_Quiet by bitlab_coop	https://freesound.org/people/bitlab_coop/sounds/635206/
+fs637534	contact/cloth	CC0 1.0	flap flag throw unfurl dramatically, or laundry sheet or blanket.flac by kyles	https://freesound.org/people/kyles/sounds/637534/
+fs637644	contact/wood	CC0 1.0	knock on wood door kinda roomy bgsound.flac by kyles	https://freesound.org/people/kyles/sounds/637644/
+fs637715	rooms/machine	CC0 1.0	motor water pump steady.flac by kyles	https://freesound.org/people/kyles/sounds/637715/
+fs637769	rooms/machine	CC0 1.0	printing press spinning wheel.flac by kyles	https://freesound.org/people/kyles/sounds/637769/
+fs679051	contact/metal	CC0 1.0	pot gong by komit.wav	https://freesound.org/people/komit.wav/sounds/679051/
+fs683958	steps/gravel	CC0 1.0	Footsteps on dry leaves by eqavox	https://freesound.org/people/eqavox/sounds/683958/
+fs684491	contact/stone	CC0 1.0	Step8.wav by Schlaudio	https://freesound.org/people/Schlaudio/sounds/684491/
+fs699199	rooms/machine	CC0 1.0	Sewing Machine Short Slow 02 by Rudmer_Rotteveel	https://freesound.org/people/Rudmer_Rotteveel/sounds/699199/
+fs708573	contact/wood	CC0 1.0	SFX Chair scrape_Int_Scraping Wood Chair on Concrete Floor by Group39	https://freesound.org/people/Group39/sounds/708573/
+fs721812	rooms/hum	CC0 1.0	BPSN electrical hum 1 by chungus43A	https://freesound.org/people/chungus43A/sounds/721812/
+fs731484	contact/paper	CC0 1.0	paper_rustling_03 by Spaghetto87	https://freesound.org/people/Spaghetto87/sounds/731484/
+fs777053	rooms/hum	CC0 1.0	Flickering Fluorescent Light with Background Hum (Seamless Loop, 44100 Hz Mono) by kentspublicdomain	https://freesound.org/people/kentspublicdomain/sounds/777053/
+fs799630	contact/ceramic	CC0 1.0	Ceramic Plate and Spoon Scratching While Eating by bilal.techie	https://freesound.org/people/bilal.techie/sounds/799630/
+fs816018	contact/stone	CC0 1.0	Footsteps w Clothes Loop by qubodup	https://freesound.org/people/qubodup/sounds/816018/
+fs822486	contact/ceramic	CC0 1.0	KITCH_Cinematis_CutleryPlastic_PickUpPutDown_Several_PlateCeramic_02_Freebie by guidofm	https://freesound.org/people/guidofm/sounds/822486/
+fs835823	contact/metal	CC0 1.0	pot-lid by BogumilaMerc	https://freesound.org/people/BogumilaMerc/sounds/835823/
+fs842164	contact/water	CC0 1.0	Water Drip Free by AardsReal	https://freesound.org/people/AardsReal/sounds/842164/
+fs872226	contact/cloth	CC0 1.0	Person Rolling on Floor Clothing Rustle by KoimeMatsuchiya	https://freesound.org/people/KoimeMatsuchiya/sounds/872226/
+fs877972	weather/wind	CC0 1.0	Wind Storm Gusts, Synthesized by Qvantor	https://freesound.org/people/Qvantor/sounds/877972/
+fs877973	weather/wind	CC0 1.0	Wind Whistling Draft, Synthesized by Qvantor	https://freesound.org/people/Qvantor/sounds/877973/
+fs878006	contact/stone	CC0 1.0	steps on marble by StarSoundzzz	https://freesound.org/people/StarSoundzzz/sounds/878006/
+fs94713	rooms/machine	CC0 1.0	Printing press room.wav by mr101986	https://freesound.org/people/mr101986/sounds/94713/
+gali_a	town/gali	CC0 1.0	freesound.org/s/434854	https://freesound.org/s/434854/
+gali_b	town/gali	CC0 1.0	freesound.org/s/462737	https://freesound.org/s/462737/
+gali_c	town/gali	CC0 1.0	freesound.org/s/263633	https://freesound.org/s/263633/
+gali_d	town/gali	CC0 1.0	freesound.org/s/434826	https://freesound.org/s/434826/
+gali_e	town/gali	CC0 1.0	freesound.org/s/263636	https://freesound.org/s/263636/
+gali_mkt_a	town/gali	CC0 1.0	freesound.org/s/434853	https://freesound.org/s/434853/
+gali_mkt_b	town/gali	CC0 1.0	freesound.org/s/263635	https://freesound.org/s/263635/
+gali_mkt_c	town/gali	CC0 1.0	freesound.org/s/453005	https://freesound.org/s/453005/
+gali_mkt_d	town/gali	CC0 1.0	freesound.org/s/450730	https://freesound.org/s/450730/
+gali_night	town/gali	CC0 1.0	freesound.org/s/482687	https://freesound.org/s/482687/
+grocery_a	interior/shop	CC0 1.0	freesound.org/s/244309	https://freesound.org/s/244309/
+grocery_b	interior/shop	CC0 1.0	freesound.org/s/149444	https://freesound.org/s/149444/
+gull_0	animal/bird	CC0 1.0	freesound.org/s/353416	https://freesound.org/s/353416/
+gull_1	animal/bird	CC0 1.0	freesound.org/s/353416	https://freesound.org/s/353416/
+gull_2	animal/bird	CC0 1.0	freesound.org/s/353416	https://freesound.org/s/353416/
+horn_a_0	vehicle/horn	CC0 1.0	freesound.org/s/182474	https://freesound.org/s/182474/
+horn_b_0	vehicle/horn	CC0 1.0	freesound.org/s/423990	https://freesound.org/s/423990/
+horn_c_0	vehicle/horn	CC0 1.0	freesound.org/s/461679	https://freesound.org/s/461679/
+horn_c_1	vehicle/horn	CC0 1.0	freesound.org/s/461679	https://freesound.org/s/461679/
+jungle_a	nature/jungle	CC0 1.0	freesound.org/s/644989	https://freesound.org/s/644989/
+jungle_dark	nature/jungle	CC0 1.0	freesound.org/s/578056	https://freesound.org/s/578056/
+jungle_night	nature/jungle	CC0 1.0	freesound.org/s/328293	https://freesound.org/s/328293/
+kids	crowd/voices	CC0 1.0	freesound.org/s/371377	https://freesound.org/s/371377/
+kitchen	interior/kitchen	CC0 1.0	freesound.org/s/473718	https://freesound.org/s/473718/
+koel_0	animal/bird	CC0 1.0	freesound.org/s/460466	https://freesound.org/s/460466/
+main_a	town/street	CC0 1.0	freesound.org/s/36734	https://freesound.org/s/36734/
+main_b	town/street	CC0 1.0	freesound.org/s/462496	https://freesound.org/s/462496/
+main_c	town/street	CC0 1.0	freesound.org/s/250268	https://freesound.org/s/250268/
+main_d	town/street	CC0 1.0	freesound.org/s/264996	https://freesound.org/s/264996/
+market_a	town/market	CC0 1.0	freesound.org/s/241005	https://freesound.org/s/241005/
+market_b	town/market	CC0 1.0	freesound.org/s/483561	https://freesound.org/s/483561/
+market_c	town/market	CC0 1.0	freesound.org/s/501074	https://freesound.org/s/501074/
+market_d	town/market	CC0 1.0	freesound.org/s/725605	https://freesound.org/s/725605/
+meadow	nature/grass	CC0 1.0	freesound.org/s/409143	https://freesound.org/s/409143/
+morning_a	town/street	CC0 1.0	freesound.org/s/546794	https://freesound.org/s/546794/
+morning_b	town/street	CC0 1.0	freesound.org/s/164213	https://freesound.org/s/164213/
+night_b	town/street	CC0 1.0	freesound.org/s/330427	https://freesound.org/s/330427/
+night_c	town/street	CC0 1.0	freesound.org/s/871593	https://freesound.org/s/871593/
+park_a	nature/birds	CC0 1.0	freesound.org/s/274175	https://freesound.org/s/274175/
+park_b	nature/birds	CC0 1.0	freesound.org/s/345852	https://freesound.org/s/345852/
+pass_auto_0	vehicle/engine	CC0 1.0	freesound.org/s/353664	https://freesound.org/s/353664/
+pass_auto_1	vehicle/engine	CC0 1.0	freesound.org/s/353664	https://freesound.org/s/353664/
+pass_auto_2	vehicle/engine	CC0 1.0	freesound.org/s/353664	https://freesound.org/s/353664/
+pass_bus_0	vehicle/engine	CC0 1.0	freesound.org/s/110130	https://freesound.org/s/110130/
+pass_car_0	vehicle/engine	CC0 1.0	freesound.org/s/171447	https://freesound.org/s/171447/
+pass_cars_1	vehicle/engine	CC0 1.0	freesound.org/s/441881	https://freesound.org/s/441881/
+pass_cars_2	vehicle/engine	CC0 1.0	freesound.org/s/441881	https://freesound.org/s/441881/
+pass_moto_0	vehicle/engine	CC0 1.0	freesound.org/s/484486	https://freesound.org/s/484486/
+pass_scooter_0	vehicle/engine	CC0 1.0	freesound.org/s/450702	https://freesound.org/s/450702/
+pass_scooter_1	vehicle/engine	CC0 1.0	freesound.org/s/450702	https://freesound.org/s/450702/
+pass_scooter_2	vehicle/engine	CC0 1.0	freesound.org/s/450702	https://freesound.org/s/450702/
+pass_scooter_3	vehicle/engine	CC0 1.0	freesound.org/s/450702	https://freesound.org/s/450702/
+pass_truck_0	vehicle/engine	CC0 1.0	freesound.org/s/442528	https://freesound.org/s/442528/
+rain_city	weather/rain	CC0 1.0	freesound.org/s/217236	https://freesound.org/s/217236/
+rain_heavy	weather/rain	CC0 1.0	freesound.org/s/507902	https://freesound.org/s/507902/
+rain_inside	weather/rain	CC0 1.0	freesound.org/s/161705	https://freesound.org/s/161705/
+rain_light	weather/rain	CC0 1.0	freesound.org/s/607070	https://freesound.org/s/607070/
+rain_roof	weather/rain	CC0 1.0	freesound.org/s/466241	https://freesound.org/s/466241/
+rain_thunder	weather/rain	CC0 1.0	freesound.org/s/447809	https://freesound.org/s/447809/
+room	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+room_glasshouse	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+room_hush	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+room_kitchen	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+room_machine	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+room_relay	rooms/air	own work	Infinite, by Naman Soni (n1m21n), https://infinitedevices.org	
+scooter_loop	vehicle/engine	CC0 1.0	freesound.org/s/158891	https://freesound.org/s/158891/
+sfx_bump_1	contact/wood	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_bump_3	contact/wood	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_card_0	contact/paper	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_click_0	contact/plastic	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_click_1	contact/plastic	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_click_2	contact/plastic	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_cloth_0	contact/cloth	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_cloth_1	contact/cloth	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_cloth_2	contact/cloth	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_creak_0	contact/wood	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_creak_1	contact/wood	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_creak_2	contact/wood	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_doorShut_2	contact/door	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_doorShut_3	contact/door	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_lamp_0	contact/plastic	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_page_1	contact/paper	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_place_0	contact/hard	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_step_0	contact/floor	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_step_3	contact/floor	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+sfx_stephard_4	contact/floor	CC0 1.0	Kenney, kenney.nl	https://kenney.nl
+side_b	town/street	CC0 1.0	freesound.org/s/481964	https://freesound.org/s/481964/
+side_c	town/street	CC0 1.0	freesound.org/s/241135	https://freesound.org/s/241135/
+step_concrete_1	steps/concrete	CC0 1.0	freesound.org/s/459964	https://freesound.org/s/459964/
+step_concrete_2	steps/concrete	CC0 1.0	freesound.org/s/459964	https://freesound.org/s/459964/
+step_concrete_3	steps/concrete	CC0 1.0	freesound.org/s/459964	https://freesound.org/s/459964/
+step_concrete_5	steps/concrete	CC0 1.0	freesound.org/s/459964	https://freesound.org/s/459964/
+step_concrete_6	steps/concrete	CC0 1.0	freesound.org/s/459964	https://freesound.org/s/459964/
+step_grass_1	steps/grass	CC0 1.0	freesound.org/s/411206	https://freesound.org/s/411206/
+step_grass_2	steps/grass	CC0 1.0	freesound.org/s/411206	https://freesound.org/s/411206/
+step_grass_4	steps/grass	CC0 1.0	freesound.org/s/411206	https://freesound.org/s/411206/
+step_grass_6	steps/grass	CC0 1.0	freesound.org/s/411206	https://freesound.org/s/411206/
+step_grass_7	steps/grass	CC0 1.0	freesound.org/s/411206	https://freesound.org/s/411206/
+step_pave_0	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_1	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_2	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_3	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_4	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_5	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_6	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_pave_7	steps/stone	CC0 1.0	freesound.org/s/244310	https://freesound.org/s/244310/
+step_sand2_0	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand2_1	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand2_2	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand2_3	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand2_4	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand2_5	steps/sand	CC0 1.0	freesound.org/s/384082	https://freesound.org/s/384082/
+step_sand_0	steps/sand	CC0 1.0	freesound.org/s/249933	https://freesound.org/s/249933/
+step_sand_1	steps/sand	CC0 1.0	freesound.org/s/249933	https://freesound.org/s/249933/
+step_sand_2	steps/sand	CC0 1.0	freesound.org/s/249933	https://freesound.org/s/249933/
+step_sand_4	steps/sand	CC0 1.0	freesound.org/s/249933	https://freesound.org/s/249933/
+step_tile_0	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_1	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_2	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_3	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_4	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_5	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_6	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_tile_7	steps/tile	CC0 1.0	freesound.org/s/50725	https://freesound.org/s/50725/
+step_wood_0	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_1	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_2	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_3	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_4	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_5	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_6	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+step_wood_7	steps/wood	CC0 1.0	freesound.org/s/198962	https://freesound.org/s/198962/
+thunder_0	weather/thunder	CC0 1.0	freesound.org/s/244053	https://freesound.org/s/244053/
+till_0	contact/metal	CC0 1.0	freesound.org/s/209578	https://freesound.org/s/209578/
+vinyl_a	interior/vinyl	CC0 1.0	freesound.org/s/57746	https://freesound.org/s/57746/
+vinyl_b	interior/vinyl	CC0 1.0	freesound.org/s/614342	https://freesound.org/s/614342/
+waves_a	weather/sea	CC0 1.0	freesound.org/s/531015	https://freesound.org/s/531015/
+waves_b	weather/sea	CC0 1.0	freesound.org/s/59564	https://freesound.org/s/59564/
+waves_rough	weather/sea	CC0 1.0	freesound.org/s/412308	https://freesound.org/s/412308/
+wheat	nature/grass	CC0 1.0	freesound.org/s/447810	https://freesound.org/s/447810/
+wind_beach	weather/wind	CC0 1.0	freesound.org/s/130692	https://freesound.org/s/130692/
+wind_trees	weather/wind	CC0 1.0	freesound.org/s/538197	https://freesound.org/s/538197/
