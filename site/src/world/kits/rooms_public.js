@@ -62,6 +62,8 @@ export const base = { H: [3.2, 3.6], look, public: true };
 
 // a store's stock: one rack every so many metres of wall; past a small room, aisles of racks and stacks on the floor
 export const STOCK = { wallEvery: 3.2, small: 14, rowM2: 9, wallGap: 2, aisle: 2.4, bay: 2, gapOdds: 0.25 };
+// those who wait want a seat: a bench for so much floor, and past a small room rows of them out in the middle
+export const WAIT = { benchM2: 7, rowM2: 22, most: 12 };
 
 export function publicRooms({ req, dress, fixtures }) {
   const P = {
@@ -177,9 +179,13 @@ export function publicRooms({ req, dress, fixtures }) {
       ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 6] }, floors: ['terrazzo', 'concrete', 'tiles'],
       plan(p, r) {
         const door = doorOf(p);
-        let n = 0; const want = r.int(2, 4);
-        for (let k = 0; k < want + 3 && n < want; k++) if (p.placeOnWall(r.child('b' + k), req('bench_steel', r.child('bn' + k)), r.shuffle(WALLS), { pref: (t, w) => (w === door.wall ? -0.5 : 0) })) n++;
+        const area = p.room.W * p.room.D;
+        let n = 0; const want = Math.min(WAIT.most, Math.max(r.int(2, 4), Math.round(area / WAIT.benchM2)));
+        const rows = Math.max(0, Math.min(want - 2, Math.floor(area / WAIT.rowM2)));
+        for (let k = 0; k < want + 3 && n < want - rows; k++) if (p.placeOnWall(r.child('b' + k), req('bench_steel', r.child('bn' + k)), r.shuffle(WALLS), { pref: (t, w) => (w === door.wall ? -0.5 : 0) })) n++;
         if (n < 2) return false;
+        const turn = door.wall === 'N' || door.wall === 'S' ? Math.PI / 2 : 0;   // rows run in from the door, so the way through stays open
+        for (let k = 0; k < rows * 3 && n < want; k++) if (p.placeFree(r.child('mid' + k), req('bench_steel', r.child('mb' + k)), { rys: [turn, turn + Math.PI] })) n++;
         if (!p.placeOnWall(r, req('water_cooler', r.child('wc')), r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) * 0.2 })) return false;
         if (r.chance(0.7)) p.placeHang(r, { ...req('notice_board', r.child('nb')), y: r.range(...FURN.notice_board.at) }, r.shuffle(WALLS));
         fixtures(p, r);
