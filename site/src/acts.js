@@ -15,6 +15,7 @@
 import * as THREE from 'three';
 import { mood } from './routine.js';
 import { songPos, track, lastOnset } from './instruments/engine.js';
+import { applyClip, clipAct, get as getClip, index as CLIPS } from './anim/clips.js';
 import { SAX_HANDS, FLUTE_HANDS, FLUTE_AT, DM } from './instruments/props.js';
 
 const e = new THREE.Euler(), q = new THREE.Quaternion(), qa = new THREE.Quaternion(), qp = new THREE.Quaternion();
@@ -124,12 +125,26 @@ export function shapeHand(Bn, side, g) {                          // curl is loc
   const sg = side === 'L' ? -1 : 1, G = typeof g === 'string' ? GRIPS[g] : g;
   FING.forEach((f, i) => {
     const fan = (i - 1.5) * 0.04;                          // little spread so the fingers fan, not stack
-    Bn[f + '1' + side].rotateZ(sg * G.f[0] * (1 + i * 0.06)).rotateX(fan); Bn[f + '2' + side].rotateZ(sg * G.f[1]);
+    Bn[f + '1' + side].rotateZ(sg * (G.fa?.[i] ?? G.f[0]) * (1 + i * 0.06)).rotateX(fan); Bn[f + '2' + side].rotateZ(sg * (G.fb?.[i] ?? G.f[1]));
   });
   Bn['thb1' + side].rotateZ(sg * G.t[0]); Bn['thb2' + side].rotateZ(sg * G.t[1]);
 }
+// per-finger timing: a hand changing grip does not close as one block. Each finger eases to its target with its own time constant
+// (index first, little finger trailing, thumb in between), so a fist rolls shut and a hand opens from the thumb side. Needs spec.dt and a
+// spec.tick that changes once per frame (applyAct may run several times in a frame); without them the hand snaps, as before.
+const HAND = new WeakMap(), FTAU = [0.05, 0.065, 0.085, 0.11], TTAU = 0.07;
+function handShape(Bn, side, g, spec) {
+  const G = typeof g === 'string' ? GRIPS[g] : g, key = HAND.get(Bn) || (HAND.set(Bn, {}), HAND.get(Bn)), st = key[side];
+  if (!spec.dt || spec.tick === undefined || !st) { key[side] = { tick: spec.tick, fa: FING.map(() => G.f[0]), fb: FING.map(() => G.f[1]), t: [...G.t] }; return G; }
+  if (st.tick !== spec.tick) {
+    st.tick = spec.tick; const k = i => 1 - Math.exp(-Math.min(spec.dt, 0.1) / FTAU[i]), kt = 1 - Math.exp(-Math.min(spec.dt, 0.1) / TTAU);
+    FING.forEach((_, i) => { st.fa[i] += (G.f[0] - st.fa[i]) * k(i); st.fb[i] += (G.f[1] - st.fb[i]) * k(i); });
+    st.t[0] += (G.t[0] - st.t[0]) * kt; st.t[1] += (G.t[1] - st.t[1]) * kt;
+  }
+  return { f: G.f, fa: st.fa, fb: st.fb, t: st.t };
+}
 function resetFingers(Bn, side) { for (const f of [...FING, 'thb']) for (const i of '12') Bn[f + i + side].quaternion.copy(Bn[f + i + side].userData.rest); }
-export function relaxHands(Bn, g = 'relax') { if (!Bn.idx1L) return; for (const sd of 'LR') { resetFingers(Bn, sd); shapeHand(Bn, sd, g); } }
+export function relaxHands(Bn, g = 'relax') { if (!Bn.idx1L) return; HAND.delete(Bn); for (const sd of 'LR') { resetFingers(Bn, sd); shapeHand(Bn, sd, g); } }
 
 // extra finger curl on top of whatever grip is set (emotion: tension curls, tremor flickers)
 export function curlFingers(Bn, amt) {
@@ -153,16 +168,23 @@ export function shrug(Bn, sd, target, rootQ, extra = 0) {
   b.parent.getWorldQuaternion(qp).invert();
   b.quaternion.copy(qp.multiply(q)); b.updateMatrixWorld(true);
 }
+const SOFT_KNEE = 0.09;                                              // radians of thigh flexion for a standing act (about 5 degrees at the knee)
 export function applyAct(man, spec) {
   if (!calib) calibrate(man);
   const Bn = man.bones;
-  for (const [n, b] of Object.entries(Bn)) {
-    b.quaternion.copy(b.userData.rest);
-    const v = spec.fk?.[n]; if (v) b.quaternion.multiply(q.setFromEuler(e.set(v[0], v[1], v[2])));
-  }
-  for (const sd of ['L', 'R']) if (Bn.idx1L) shapeHand(Bn, sd, spec.grip?.['hand' + sd] || 'relax');
+  for (const b of Object.values(Bn)) b.quaternion.copy(b.userData.rest);
+  const cl = spec.clip && getClip(spec.clip.name);                    // a clip from src/clips/ lays its deltas first; fk / ik / grip still go on top
+  const cr = cl ? applyClip(man, cl, spec.clip.t, { weight: spec.clip.weight ?? 1, bones: spec.clip.bones, root: false }) : null;
+  // soft knees: a standing act that says nothing about its legs gets a slight give (locked straight knees read as a statue). Thigh
+  // forward k, shin back 2k, foot forward k keeps the shank vertical and the foot flat; the hips sink 1.55 (1 - cos k) (measured on this rig) to stay on the floor
+  const legs = ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR'], knee = spec.knee ?? (spec.lie || cr || spec.ik?.footL || spec.ik?.footR || legs.some(n => spec.fk?.[n]) ? 0 : SOFT_KNEE);
+  const yy = (spec.y || 0) + (cr && spec.clip.root !== false ? cr.y : 0) - 1.55 * (1 - Math.cos(knee));
+  for (const [n, b] of Object.entries(Bn)) { const v = spec.fk?.[n]; if (v) b.quaternion.multiply(q.setFromEuler(e.set(v[0], v[1], v[2]))); }
+  if (knee) for (const sd of ['L', 'R']) { Bn['thigh' + sd].quaternion.multiply(q.setFromEuler(e.set(knee, 0, 0))); Bn['shin' + sd].quaternion.multiply(q.setFromEuler(e.set(-2 * knee, 0, 0))); Bn['foot' + sd].quaternion.multiply(q.setFromEuler(e.set(knee, 0, 0))); }
+  if (spec.layers) spec.layers.apply(man, 0, spec.layerWeight ?? 1);   // breathing + mood posture (src/anim/layers.js), under fk / ik
+  for (const sd of ['L', 'R']) if (Bn.idx1L) shapeHand(Bn, sd, handShape(Bn, sd, spec.grip?.['hand' + sd] || 'relax', spec));
   curlFingers(Bn, spec.fingers);
-  man.root.position.y = spec.y || 0;
+  man.root.position.y = yy;
   man.root.updateMatrixWorld(true);
   const tw = new THREE.Vector3(), pw = new THREE.Vector3(), rootQ = man.root.getWorldQuaternion(new THREE.Quaternion());
   for (const [eff, xyz] of Object.entries(spec.ik || {})) {
@@ -173,7 +195,7 @@ export function applyAct(man, spec) {
       Bn[fb].getWorldPosition(pw); man.root.worldToLocal(pw);
       tw.set(...xyz).applyQuaternion(fq).add(pw);
     } else if (typeof xyz === 'function') tw.set(...xyz(n => { Bn[n].getWorldPosition(pw); return man.root.worldToLocal(pw).toArray(); }));   // contact on his own body (knee, elbow, chin)
-    else { tw.set(...xyz); if (!spec.lie) tw.y -= spec.y || 0; }  // standing / seated targets are heights off the floor
+    else { tw.set(...xyz); if (!spec.lie) tw.y -= yy; }  // standing / seated targets are heights off the floor
     let F, N;
     if (hd) {                                                     // palm contact -> wrist
       F = new THREE.Vector3(...hd[0]).normalize(); N = new THREE.Vector3(...hd[1]).normalize();
@@ -232,7 +254,7 @@ export const ACTS = {
   stool: (u, t) => ({
     y: -0.12, face: 'calm',
     fk: { thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08], spine: [0.04 + S(t * 1.6) * 0.01, 0, 0], head: [0, S(t * 0.4) * 0.15, 0] },
-    ik: { ...sitLegs(0.1, 0.445, 0.11), handL: onKnee('L', 0.005), handR: onKnee('R', -0.005) },
+    ik: { ...sitLegs(0.09, 0.445, 0.09), handL: onKnee('L', 0.005), handR: onKnee('R', -0.005) },
     hand: { handL: KNEE_HAND, handR: KNEE_HAND },
     pole: { handL: [0.5, -0.3, -0.3], handR: [-0.5, -0.3, -0.3] },
   }),
@@ -367,7 +389,7 @@ export const ACTS = {
       // lounging in the bean bag (seat dent 0.35): leant back, knees up, left hand on the knee, remote raised at the set
       y: -0.5, face: now(t, 0.13, 0.985) ? 'alarm' : now(t, 0.23, 0.8) ? 'delighted' : 'curious',
       fk: { thighL: [1.25, 0, 0.12], thighR: [1.25, 0, -0.12], spine: [-0.22, 0, 0], chest: [-0.06, 0, 0], neck: [0.14, 0, 0], head: [0.12, S(t * 0.3) * 0.05, 0] },
-      ik: { ...sitLegs(0.5, 0.13, 0.16), handL: onKnee('L', 0.01), handR: lerp3([-0.2, 0.5, 0.12], [-0.08, 0.72 - press * 0.02, 0.42], up) },
+      ik: { ...sitLegs(0.58, 0.13, 0.16), handL: onKnee('L', 0.01), handR: lerp3([-0.2, 0.5, 0.12], [-0.08, 0.72 - press * 0.02, 0.42], up) },
       hand: { handL: KNEE_HAND, handR: mixH([[0, -1, 0], [1, 0, 0]], [[0, 0.1, 1], [1, 0, 0]], up) },
       pole: { handL: [0.5, -0.2, -0.4], handR: [-0.35, -0.7, -0.1] },
     };
@@ -574,7 +596,7 @@ export const ACTS = {
       y: -0.12,
       face: now(t, 0.2, 0.3) ? 'curious' : 'calm', palette: true,
       fk: { spine: [-0.06, 0, 0], neck: [-0.04, 0, 0], head: [-0.05, S(t * 0.3) * 0.12, 0.08 + S(t * 0.21) * 0.05], thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08] },
-      ik: { ...sitLegs(0.1, 0.445, 0.11), handR: [-0.03, -0.1, 0.13], handL: lerp3([0.24, 0.88, 0.05], [0.26, 0.95, 0.12], k) },
+      ik: { ...sitLegs(0.09, 0.445, 0.09), handR: [-0.03, -0.1, 0.13], handL: lerp3([0.24, 0.88, 0.05], [0.26, 0.95, 0.12], k) },
       follow: { handR: 'head' },
       hand: { handR: [[0.1, 1, 0.3], [0, 0.4, -1]], handL: [[0.2, 0, 1], [0, 1, 0]] },
       grip: { handR: 'cup', handL: 'flat' },
@@ -582,7 +604,7 @@ export const ACTS = {
     };
     const { canvas: C } = EASEL, cyc = (t % EASEL.dipEvery) / EASEL.dipEvery, dip = pal ? (cyc > 0.82 ? Math.sin((cyc - 0.82) / 0.18 * Math.PI) : 0) : 0;
     const rate = stage === 'sketch' ? 1.6 : stage === 'render' ? 0.7 : 1, lift = Math.max(0, S(t * 2.2 * rate)) ** 6 * 0.035;
-    const ty = C.y + S(t * 0.5 * rate + 1) * C.h * 0.36, tx = S(t * 0.83 * rate) * C.w * 0.34 + S(t * 2.9 * rate) * 0.03;
+    const ty = C.y + S(t * 0.5 * rate + 1) * C.h * 0.24, tx = S(t * 0.83 * rate) * C.w * 0.34 + S(t * 2.9 * rate) * 0.03;
     const onC = [tx, ty, C.z + (ty - C.y) * C.tilt - lift];
     const tipAt = lerp3(onC, EASEL.dab, dip), F = lerp3(EASEL.F, EASEL.dabF, dip);
     const H = heldAt(tipAt, F, EASEL.N, TOOLS.paint.reach);
@@ -590,7 +612,7 @@ export const ACTS = {
       y: -0.12,
       face: dip > 0.5 ? 'curious' : now(t, 0.17, 0.75) ? 'delighted' : 'calm', paint: k > 0.5, palette: pal,
       fk: { thighL: [1.3, 0, 0.08], thighR: [1.3, 0, -0.08], spine: [0.05 + 0.06 * dip, 0, 0], neck: [0.04, 0, 0], head: [0.06 + (ty - C.y) * -0.3 + 0.2 * dip, tx * -0.6 + 0.25 * dip, 0] },
-      ik: { ...sitLegs(0.1, 0.445, 0.11), handR: lerp3([-0.24, 0.88, 0.05], H.at, k), handL: pal ? lerp3([0.24, 0.88, 0.05], EASEL.palette, k) : [0.22, 0.88, 0.04] },
+      ik: { ...sitLegs(0.09, 0.445, 0.09), handR: lerp3([-0.24, 0.88, 0.05], H.at, k), handL: pal ? lerp3([0.24, 0.88, 0.05], EASEL.palette, k) : [0.22, 0.88, 0.04] },
       hand: { handR: mixH([[0, -1, 0], [1, 0, 0]], H.hand, k), handL: pal ? mixH([[0, -1, 0], [-1, 0, 0]], EASEL.paletteH, k) : [[0, -1, 0], [-1, 0, 0]] },
       grip: { handR: k > 0.5 ? 'hold' : 'relax', handL: pal ? 'flat' : 'relax' },
       pole: { handR: [-0.45, -0.55, -0.1], handL: [0.5, -0.5, -0.2] },
@@ -698,7 +720,7 @@ export const PHONE = { ring: 1.6, table: 0.72, on: [0, 0.73, 0.37], ear: [-0.19,
 export const WATER = { P: 4.5, stool: [-0.32, 0.64, 0.24], y: 0.98, z: 0.42, carryH: [[0, -1, 0], [1, 0, 0]], pourH: [[0, -0.75, -0.65], [1, 0, 0]] };
 // easel: canvas centre EASEL.canvas (w x h, its top leaning back `tilt` m per m), palette on the left palm, brush in the right
 export const EASEL = {
-  canvas: { y: 1.32, z: 0.64, w: 0.6, h: 0.74, tilt: 0.1 }, dipEvery: 9, dab: [0.2, 1.06, 0.34], dabF: [0.4, -0.5, 0.8],
+  canvas: { y: 1.32, z: 0.64, w: 0.6, h: 0.74, tilt: 0.1 }, dipEvery: 9, dab: [0.14, 1.08, 0.42], dabF: [0.4, -0.5, 0.8],
   F: [-0.1, 0.25, 1], N: [0.75, -0.6, 0], palette: [0.27, 1.0, 0.3], paletteH: [[-0.2, 0, 1], [0, 1, 0]],
 };
 // desk writing: the sheet lies in front of him on the desk (chair frame), top surface WRITE.y
@@ -806,3 +828,5 @@ export function fridgeProps(u) {
 }
 // shared with beats.js (the short beats layered over a long act)
 export const actKit = { S, ease, lerp3, add, mixH, mouth, onKnee, KNEE_HAND };
+// every clip tagged category "act" is an act of its own (src/clips/*.json): adding the file is adding the act
+for (const [name, c] of Object.entries(CLIPS)) if (c.tags.category === 'act' && !ACTS[name]) ACTS[name] = clipAct(name);

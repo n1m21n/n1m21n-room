@@ -62,4 +62,6 @@ What moves each body part, in which acts, and what is missing. The source is act
 3. Secondary: hair tips and tee hem spring; blink. **Done** (hair / hem bones in build_man.py, springs in secondary.js, blink in man.js).
 4. Act polish: think cheek, guitar fretting view. **Done.** Per-finger timing: **open** (needs per-finger offsets in applyAct grips).
 
-Still open: per-finger timing, soft knees in long standing acts, ease out of acts, toe bone.
+5. Planted-foot gait (`site/src/loco.js`, round 5): distance-driven clock, locked feet with two-bone IK, heel / toe roll, pelvis height from leg reach, start / stop / turn on the spot, idle weight shift, ease out of acts. Measured by `tests/gait.mjs`; see `ANIMATION_BENCHMARK.md`. **Done.**
+
+Still open: per-finger timing, soft knees in long standing acts, toe bone, crowd on the new gait.

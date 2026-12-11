@@ -33,6 +33,7 @@ export function faceTex(name = 'neutral') {
   return faces[name];
 }
 
+import { addToes } from './anim/toes.js';
 import { FACE_TEXTURES } from './sim/data/emotions.gen.js';
 export const FACES = [...new Set([...FACE_TEXTURES, 'alarm'])];     // generated: every texture that exists on disk
 export async function loadMan() {
@@ -42,6 +43,7 @@ export async function loadMan() {
   const ready = Promise.all(['neutral', 'sleep'].map(n => Promise.race([faceTex(n).userData.loaded, new Promise(r => setTimeout(r, 4000))])));
   const gltf = await new GLTFLoader().loadAsync('/media/man/man.glb');
   const root = gltf.scene;
+  addToes(root);                                   // anim/toes.js: the rig has no toe bone
   const tee = T.teeTex(); tee.wrapS = tee.wrapT = THREE.RepeatWrapping;
   const meshes = [];
   root.traverse(o => { if (o.isMesh) meshes.push(o); });

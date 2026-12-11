@@ -1,0 +1,3393 @@
+{
+ "source": {
+  "license": "CMU-free",
+  "author": "CMU Graphics Lab (BVH conversion B. Hahne)",
+  "url": "http://mocap.cs.cmu.edu/",
+  "dataDir": "meshula/cmu-mocap/data (github.com/meshula/cmu-mocap)"
+ },
+ "maxSecs": 12,
+ "clips": [
+  {
+   "take": "07_01",
+   "name": "walk_calm_a",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "07_04",
+   "name": "walk_slow_a",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "07_12",
+   "name": "walk_brisk",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "08_07",
+   "name": "walk_stride_big",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "08_11",
+   "name": "walk_slow_stride",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "35_02",
+   "name": "walk_plain_b",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_17",
+   "name": "walk_turn_left_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_19",
+   "name": "walk_turn_right_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_11",
+   "name": "walk_veer_left",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_13",
+   "name": "walk_veer_right",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_33",
+   "name": "walk_slow_stop",
+   "category": "transition",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "36_02",
+   "name": "walk_turn_around",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "09_01",
+   "name": "run_a",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "35_17",
+   "name": "jog_a",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_41",
+   "name": "jog_turn_left_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_43",
+   "name": "jog_turn_right_90",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_08",
+   "name": "jog_sudden_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "16_57",
+   "name": "jog_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "104_06",
+   "name": "jog_start",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "104_54",
+   "name": "run_start",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "104_56",
+   "name": "run_stop",
+   "category": "transition",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "09_12",
+   "name": "walk_forward_back_sideways",
+   "category": "locomotion",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "13_35",
+   "name": "stairs_up_3",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "16_05",
+   "name": "jump_forward",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "16_03",
+   "name": "jump_high",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_01",
+   "name": "sit_high_stool",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "13_05",
+   "name": "sit_stepstool_fidget",
+   "category": "act",
+   "mood": [
+    "uneasy"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "14_29",
+   "name": "sit_stepstool_swing_legs",
+   "category": "act",
+   "mood": [
+    "delighted"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "14_30",
+   "name": "sit_ankle_on_knee",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "22_03",
+   "name": "sit_face_in_hands",
+   "category": "act",
+   "mood": [
+    "sad"
+   ],
+   "prop": [
+    "stool"
+   ]
+  },
+  {
+   "take": "77_17",
+   "name": "lie_down_get_up",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "26_09",
+   "name": "bend_pick_up",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "26_10",
+   "name": "bend_lift",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "02_06",
+   "name": "bend_scoop_up",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "02_10",
+   "name": "wash_self",
+   "category": "act",
+   "mood": [
+    "calm"
+   ]
+  },
+  {
+   "take": "13_20",
+   "name": "wash_windows",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cloth"
+   ]
+  },
+  {
+   "take": "13_23",
+   "name": "sweep_floor",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "broom"
+   ]
+  },
+  {
+   "take": "14_13",
+   "name": "mop_floor",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "mop"
+   ]
+  },
+  {
+   "take": "13_07",
+   "name": "unscrew_cap_drink_soda",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "13_09",
+   "name": "drink_soda",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "14_37",
+   "name": "drink_soda_b",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "bottle"
+   ]
+  },
+  {
+   "take": "13_33",
+   "name": "climb_ladder",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "ladder"
+   ],
+   "from": 0.3,
+   "to": 9.2
+  },
+  {
+   "take": "13_10",
+   "name": "reach_up_tiptoe",
+   "category": "act",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "15_07",
+   "name": "lean_forward_reach",
+   "category": "act",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "42_01",
+   "name": "stretch_head_shoulders_arms",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_21",
+   "name": "stretching_b",
+   "category": "act",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_09",
+   "name": "duck_flying_object",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "13_14",
+   "name": "laugh_a",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_15",
+   "name": "laugh_b",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "13_26",
+   "name": "direct_traffic_wave",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "13_27",
+   "name": "direct_traffic_point",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ]
+  },
+  {
+   "take": "18_10",
+   "name": "angry_hand_gestures",
+   "category": "emote",
+   "mood": [
+    "angry"
+   ]
+  },
+  {
+   "take": "77_01",
+   "name": "look_around",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "77_05",
+   "name": "look_around_flashlight",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ],
+   "prop": [
+    "flashlight"
+   ]
+  },
+  {
+   "take": "77_07",
+   "name": "poke_ground",
+   "category": "gesture",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "17_01",
+   "name": "walk_angry",
+   "category": "locomotion",
+   "mood": [
+    "angry"
+   ]
+  },
+  {
+   "take": "17_03",
+   "name": "walk_stealth",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "17_05",
+   "name": "walk_hobble",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ]
+  },
+  {
+   "take": "17_07",
+   "name": "walk_jaunty_whistle",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "17_09",
+   "name": "walk_heavy",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "104_12",
+   "name": "walk_excited",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "104_14",
+   "name": "walk_happy_start",
+   "category": "transition",
+   "mood": [
+    "delighted"
+   ]
+  },
+  {
+   "take": "104_28",
+   "name": "walk_stern",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "104_42",
+   "name": "walk_zombie",
+   "category": "locomotion",
+   "mood": [
+    "dazed"
+   ]
+  },
+  {
+   "take": "104_44",
+   "name": "walk_attitude",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ]
+  },
+  {
+   "take": "104_16",
+   "name": "walk_spastic",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ]
+  },
+  {
+   "take": "77_11",
+   "name": "run_careful",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "77_15",
+   "name": "walk_creep",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "77_19",
+   "name": "walk_limp",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ]
+  },
+  {
+   "take": "77_25",
+   "name": "walk_careful_search",
+   "category": "locomotion",
+   "mood": [
+    "curious"
+   ]
+  },
+  {
+   "take": "77_31",
+   "name": "walk_silent",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ]
+  },
+  {
+   "take": "07_01",
+   "name": "cycle_walk",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "07_05",
+   "name": "cycle_walk_slow",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "07_12",
+   "name": "cycle_walk_brisk",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "02_03",
+   "name": "cycle_run",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "cycle": true
+  },
+  {
+   "take": "22_12",
+   "name": "walk_drunk_22_12",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "A stumbles into B (2 subjects - subject A)"
+  },
+  {
+   "take": "23_12",
+   "name": "walk_drunk_23_12",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "A stumbles into B (2 subjects - subject B)"
+  },
+  {
+   "take": "85_07",
+   "name": "walk_drunk_85_07",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "KickFlipStumble"
+  },
+  {
+   "take": "91_09",
+   "name": "walk_drunk_91_09",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "DrunkWalk"
+  },
+  {
+   "take": "77_20",
+   "name": "walk_hurt_77_20",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "limping, hurt right leg"
+  },
+  {
+   "take": "77_22",
+   "name": "walk_hurt_77_22",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "limping, hurt right leg"
+  },
+  {
+   "take": "91_16",
+   "name": "walk_hurt_91_16",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "Limp"
+  },
+  {
+   "take": "91_24",
+   "name": "walk_hurt_91_24",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "HurtLegWalk"
+  },
+  {
+   "take": "105_16",
+   "name": "walk_hurt_105_16",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "Limp"
+  },
+  {
+   "take": "105_24",
+   "name": "walk_hurt_105_24",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "HurtLegWalk"
+  },
+  {
+   "take": "137_30",
+   "name": "walk_hurt_137_30",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "Old Man Coffee Mug"
+  },
+  {
+   "take": "137_31",
+   "name": "walk_hurt_137_31",
+   "category": "locomotion",
+   "mood": [
+    "tired"
+   ],
+   "desc": "Old Man Pick Up"
+  },
+  {
+   "take": "20_06",
+   "name": "walk_proud_20_06",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "soldiers march (2 subjects - subject A)"
+  },
+  {
+   "take": "20_07",
+   "name": "walk_proud_20_07",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "soldiers march (2 subjects - subject A)"
+  },
+  {
+   "take": "21_06",
+   "name": "walk_proud_21_06",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "soldiers march (2 subjects - subject B)"
+  },
+  {
+   "take": "21_07",
+   "name": "walk_proud_21_07",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "soldiers march (2 subjects - subject B)"
+  },
+  {
+   "take": "111_13",
+   "name": "walk_proud_111_13",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "March"
+  },
+  {
+   "take": "113_09",
+   "name": "walk_proud_113_09",
+   "category": "locomotion",
+   "mood": [
+    "proud"
+   ],
+   "desc": "March"
+  },
+  {
+   "take": "17_04",
+   "name": "walk_sneak_17_04",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "walk stealthily"
+  },
+  {
+   "take": "76_08",
+   "name": "walk_sneak_76_08",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "careful stepping over things"
+  },
+  {
+   "take": "77_10",
+   "name": "walk_sneak_77_10",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "careful run"
+  },
+  {
+   "take": "77_12",
+   "name": "walk_sneak_77_12",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "careful run in circle"
+  },
+  {
+   "take": "91_18",
+   "name": "walk_sneak_91_18",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "CarefulWalk LookingAround"
+  },
+  {
+   "take": "105_18",
+   "name": "walk_sneak_105_18",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "CarefulWalk LookingAround"
+  },
+  {
+   "take": "120_08",
+   "name": "walk_sneak_120_08",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "Mickey sneaky walk"
+  },
+  {
+   "take": "120_09",
+   "name": "walk_sneak_120_09",
+   "category": "locomotion",
+   "mood": [
+    "uneasy"
+   ],
+   "desc": "Mickey sneaking walk"
+  },
+  {
+   "take": "20_08",
+   "name": "walk_style_20_08",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "zombie march (2 subjects - subject A)"
+  },
+  {
+   "take": "21_08",
+   "name": "walk_style_21_08",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "zombie march (2 subjects - subject B)"
+  },
+  {
+   "take": "56_03",
+   "name": "walk_style_56_03",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "vignettes - fists up, wipe window, yawn, stretch, angrily grab, smash "
+  },
+  {
+   "take": "56_06",
+   "name": "walk_style_56_06",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "vignettes - throw punches, grab, skip, yawn, stretch, leap, lift open "
+  },
+  {
+   "take": "74_01",
+   "name": "walk_style_74_01",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "stiff walk"
+  },
+  {
+   "take": "74_02",
+   "name": "walk_style_74_02",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "stiff walk"
+  },
+  {
+   "take": "79_69",
+   "name": "walk_style_79_69",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "very happy"
+  },
+  {
+   "take": "80_43",
+   "name": "walk_style_80_43",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "happy"
+  },
+  {
+   "take": "82_08",
+   "name": "walk_style_82_08",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "stand still; casual walk forward"
+  },
+  {
+   "take": "82_12",
+   "name": "walk_style_82_12",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "happy or fast walk forward"
+  },
+  {
+   "take": "91_22",
+   "name": "walk_style_91_22",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "CasualQuickWalk"
+  },
+  {
+   "take": "91_30",
+   "name": "walk_style_91_30",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "SexyWalk"
+  },
+  {
+   "take": "93_07",
+   "name": "walk_style_93_07",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "Casual Walk"
+  },
+  {
+   "take": "103_07",
+   "name": "walk_style_103_07",
+   "category": "locomotion",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "Casual Walk"
+  },
+  {
+   "take": "05_09",
+   "name": "walk_sad_05_09",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ],
+   "desc": "dance - glissade devant, glissade derriere, attitude/arabesque"
+  },
+  {
+   "take": "05_10",
+   "name": "walk_sad_05_10",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ],
+   "desc": "dance - glissade devant, glissade derriere, attitude/arabesque"
+  },
+  {
+   "take": "79_71",
+   "name": "walk_sad_79_71",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ],
+   "desc": "sad"
+  },
+  {
+   "take": "82_10",
+   "name": "walk_sad_82_10",
+   "category": "locomotion",
+   "mood": [
+    "sad"
+   ],
+   "desc": "sad walk forward"
+  },
+  {
+   "take": "06_10",
+   "name": "walk_turn_06_10",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - forward dribble, 90-degree left turns"
+  },
+  {
+   "take": "06_11",
+   "name": "walk_turn_06_11",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - forward dribble, 90-degree right turns"
+  },
+  {
+   "take": "16_18",
+   "name": "walk_turn_16_18",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, 90-degree left turn"
+  },
+  {
+   "take": "16_20",
+   "name": "walk_turn_16_20",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, 90-degree right turn"
+  },
+  {
+   "take": "20_10",
+   "name": "walk_turn_20_10",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "360-degree two-person whip (2 subjects - subject A)"
+  },
+  {
+   "take": "21_10",
+   "name": "walk_turn_21_10",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "360-degree two-person whip (2 subjects - subject B)"
+  },
+  {
+   "take": "36_03",
+   "name": "walk_turn_36_03",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward, turn around, walk back"
+  },
+  {
+   "take": "36_09",
+   "name": "walk_turn_36_09",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward, turn around, walk back"
+  },
+  {
+   "take": "39_11",
+   "name": "walk_turn_39_11",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward, turn around, walk back"
+  },
+  {
+   "take": "47_01",
+   "name": "walk_turn_47_01",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward, turn around, walk back"
+  },
+  {
+   "take": "69_06",
+   "name": "walk_turn_69_06",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk and turn (repeated)"
+  },
+  {
+   "take": "69_07",
+   "name": "walk_turn_69_07",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk and turn (repeated)"
+  },
+  {
+   "take": "82_15",
+   "name": "walk_turn_82_15",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward and turn sideways"
+  },
+  {
+   "take": "05_03",
+   "name": "step_side_05_03",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "dance - sideways arabesque, turn step, folding arms"
+  },
+  {
+   "take": "05_04",
+   "name": "step_side_05_04",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "dance - sideways arabesque, folding arms, bending back"
+  },
+  {
+   "take": "06_08",
+   "name": "step_side_06_08",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - sideways dribble"
+  },
+  {
+   "take": "06_09",
+   "name": "step_side_06_09",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - sideways dribble"
+  },
+  {
+   "take": "41_02",
+   "name": "step_side_41_02",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, sideways, on a diagonal"
+  },
+  {
+   "take": "41_03",
+   "name": "step_side_41_03",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, sideways, on a diagonal"
+  },
+  {
+   "take": "69_42",
+   "name": "step_side_69_42",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk sideways and turn (repeated)"
+  },
+  {
+   "take": "69_43",
+   "name": "step_side_69_43",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk sideways and turn (repeated)"
+  },
+  {
+   "take": "83_01",
+   "name": "step_side_83_01",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "large sidestep to right"
+  },
+  {
+   "take": "83_02",
+   "name": "step_side_83_02",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "sidestep to the right and up a ledge"
+  },
+  {
+   "take": "06_06",
+   "name": "walk_back_06_06",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - backward dribble"
+  },
+  {
+   "take": "06_07",
+   "name": "walk_back_06_07",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball - backward dribble"
+  },
+  {
+   "take": "40_02",
+   "name": "walk_back_40_02",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, on a diagonal"
+  },
+  {
+   "take": "40_03",
+   "name": "walk_back_40_03",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, on a diagonal"
+  },
+  {
+   "take": "41_04",
+   "name": "walk_back_41_04",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, on a diagonal"
+  },
+  {
+   "take": "41_05",
+   "name": "walk_back_41_05",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "navigate - walk forward, backward, on a diagonal"
+  },
+  {
+   "take": "69_34",
+   "name": "walk_back_69_34",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk backwards and turn"
+  },
+  {
+   "take": "69_35",
+   "name": "walk_back_69_35",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk backwards and turn"
+  },
+  {
+   "take": "83_27",
+   "name": "stairs_83_27",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward stepping up stairs"
+  },
+  {
+   "take": "83_28",
+   "name": "stairs_83_28",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward stepping up stairs"
+  },
+  {
+   "take": "111_27",
+   "name": "stairs_111_27",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Walking up stairs"
+  },
+  {
+   "take": "113_19",
+   "name": "stairs_113_19",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Walking up and down stairs"
+  },
+  {
+   "take": "113_20",
+   "name": "stairs_113_20",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Walk up and down stairs"
+  },
+  {
+   "take": "09_02",
+   "name": "run_style_09_02",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "run"
+  },
+  {
+   "take": "09_03",
+   "name": "run_style_09_03",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "run"
+  },
+  {
+   "take": "13_30",
+   "name": "run_style_13_30",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "jumping jacks, side twists, squats, jog"
+  },
+  {
+   "take": "13_31",
+   "name": "run_style_13_31",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "jumping jacks, side twists, bend over, jog"
+  },
+  {
+   "take": "14_06",
+   "name": "run_style_14_06",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "jumping jacks, jog, squats, side twists, stretches"
+  },
+  {
+   "take": "14_14",
+   "name": "run_style_14_14",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "jumping jacks, jog, squats, side twists, stretches"
+  },
+  {
+   "take": "16_35",
+   "name": "run_style_16_35",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "run/jog"
+  },
+  {
+   "take": "16_36",
+   "name": "run_style_16_36",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "run/jog"
+  },
+  {
+   "take": "18_13",
+   "name": "run_style_18_13",
+   "category": "locomotion",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "run, scramble for last seat (2 subjects - subject A)"
+  },
+  {
+   "take": "82_14",
+   "name": "walk_pace_82_14",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk forward and slow down"
+  },
+  {
+   "take": "91_10",
+   "name": "walk_pace_91_10",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk"
+  },
+  {
+   "take": "91_27",
+   "name": "walk_pace_91_27",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk"
+  },
+  {
+   "take": "104_35",
+   "name": "walk_pace_104_35",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk"
+  },
+  {
+   "take": "104_36",
+   "name": "walk_pace_104_36",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk8"
+  },
+  {
+   "take": "105_10",
+   "name": "walk_pace_105_10",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk"
+  },
+  {
+   "take": "105_27",
+   "name": "walk_pace_105_27",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "SlowWalk"
+  },
+  {
+   "take": "120_19",
+   "name": "walk_pace_120_19",
+   "category": "locomotion",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Walk slow"
+  },
+  {
+   "take": "13_02",
+   "name": "stand_idle_13_02",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "desc": "sit on high stool, stand up"
+  },
+  {
+   "take": "13_03",
+   "name": "stand_idle_13_03",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "desc": "sit on high stool, stand up"
+  },
+  {
+   "take": "14_27",
+   "name": "stand_idle_14_27",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "desc": "sit on high stool, stand up"
+  },
+  {
+   "take": "15_10",
+   "name": "stand_idle_15_10",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "desc": "sit on high stool, stand up"
+  },
+  {
+   "take": "40_10",
+   "name": "stand_idle_40_10",
+   "category": "locomotion",
+   "mood": [
+    "calm"
+   ],
+   "desc": "wait for bus"
+  },
+  {
+   "take": "02_04",
+   "name": "jump_02_04",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump, balance"
+  },
+  {
+   "take": "13_12",
+   "name": "jump_13_12",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump up to grab, reach for, tiptoe"
+  },
+  {
+   "take": "13_29",
+   "name": "jump_13_29",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jumping jacks, side twists, bend over, squats"
+  },
+  {
+   "take": "14_07",
+   "name": "jump_14_07",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump up to grab, reach for, tiptoe"
+  },
+  {
+   "take": "14_08",
+   "name": "jump_14_08",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump up to grab, reach for, tiptoe"
+  },
+  {
+   "take": "16_01",
+   "name": "jump_16_01",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump"
+  },
+  {
+   "take": "16_02",
+   "name": "jump_16_02",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump"
+  },
+  {
+   "take": "22_15",
+   "name": "jump_22_15",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "alternating jumping jacks (2 subjects - subject A)"
+  },
+  {
+   "take": "22_16",
+   "name": "jump_22_16",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "synchronized jumping jacks (2 subjects - subject A)"
+  },
+  {
+   "take": "23_15",
+   "name": "jump_23_15",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "alternating jumping jacks (2 subjects - subject B)"
+  },
+  {
+   "take": "23_16",
+   "name": "jump_23_16",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "synchronized jumping jacks (2 subjects - subject B)"
+  },
+  {
+   "take": "49_02",
+   "name": "jump_49_02",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump up and down, hop on one foot"
+  },
+  {
+   "take": "49_03",
+   "name": "jump_49_03",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "jump up and down, hop on one foot"
+  },
+  {
+   "take": "56_08",
+   "name": "jump_56_08",
+   "category": "reaction",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "vignettes - lift open window, smash against wall, hop, walk, run/jog, "
+  },
+  {
+   "take": "01_06",
+   "name": "sit_01_06",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "playground - climb, sit, dangle legs, descend"
+  },
+  {
+   "take": "01_07",
+   "name": "sit_01_07",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "playground - climb, sit, dangle legs, jump down"
+  },
+  {
+   "take": "13_04",
+   "name": "sit_13_04",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "sit on stepstool, chin in hand"
+  },
+  {
+   "take": "13_06",
+   "name": "sit_13_06",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "sit on stepstool, hands against chin, elbow out, stand up"
+  },
+  {
+   "take": "14_31",
+   "name": "sit_14_31",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "sit on stepstool, stand up"
+  },
+  {
+   "take": "14_32",
+   "name": "sit_14_32",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "sit on stepstool, stand up"
+  },
+  {
+   "take": "18_12",
+   "name": "sit_18_12",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "friends meet, hang out; A sits, B joins A (2 subjects - subject A)"
+  },
+  {
+   "take": "19_12",
+   "name": "sit_19_12",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "friends meet, hang out; A sits, B joins A (2 subjects - subject B)"
+  },
+  {
+   "take": "19_13",
+   "name": "sit_19_13",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "run, scramble for last seat (2 subjects - subject B)"
+  },
+  {
+   "take": "22_01",
+   "name": "sit_22_01",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "B sits; A pulls up B (2 subjects - subject A)"
+  },
+  {
+   "take": "22_02",
+   "name": "sit_22_02",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "A sits; B pulls up A (2 subjects - subject A)"
+  },
+  {
+   "take": "23_01",
+   "name": "sit_23_01",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "chair"
+   ],
+   "desc": "B sits; A pulls up B (subjects - subject B)"
+  },
+  {
+   "take": "01_01",
+   "name": "lie_01_01",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "playground - forward jumps, turn around"
+  },
+  {
+   "take": "01_02",
+   "name": "lie_01_02",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "playground - climb"
+  },
+  {
+   "take": "15_12",
+   "name": "lie_15_12",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "wash windows; basketball - dribble, lay-up shot, pass; throw ball; dan"
+  },
+  {
+   "take": "43_02",
+   "name": "lie_43_02",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "playground - grip bar, swing body"
+  },
+  {
+   "take": "43_03",
+   "name": "lie_43_03",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "playground - grip bar, swing body"
+  },
+  {
+   "take": "77_16",
+   "name": "lie_77_16",
+   "category": "act",
+   "mood": [
+    "tired"
+   ],
+   "desc": "laying down, getting up, careful ready pose"
+  },
+  {
+   "take": "13_17",
+   "name": "carry_13_17",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "13_18",
+   "name": "carry_13_18",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "14_01",
+   "name": "carry_14_01",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "14_02",
+   "name": "carry_14_02",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "15_04",
+   "name": "carry_15_04",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "wash windows, paint; hand signals; dance - Egyptian walk, the Dive, th"
+  },
+  {
+   "take": "15_05",
+   "name": "carry_15_05",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "wash windows, paint; hand signals; dance - Egyptian walk, the Dive, th"
+  },
+  {
+   "take": "17_10",
+   "name": "carry_17_10",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "22_04",
+   "name": "carry_22_04",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "B comforts A, puts one hand on A's shoulder (2 subjects - subject A)"
+  },
+  {
+   "take": "22_05",
+   "name": "carry_22_05",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "A comforts B, puts both hands on B's shoulders (2 subjects - subject A"
+  },
+  {
+   "take": "23_04",
+   "name": "carry_23_04",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "B comforts A, puts one hand on A's shoulder (2 subjects - subject B)"
+  },
+  {
+   "take": "23_05",
+   "name": "carry_23_05",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "A comforts B, puts both hands on B's shoulders (2 subjects - subject B"
+  },
+  {
+   "take": "26_11",
+   "name": "carry_26_11",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "bend, lift"
+  },
+  {
+   "take": "56_02",
+   "name": "carry_56_02",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "vignettes - fists up, wipe window, yawn, stretch, angrily grab, smash "
+  },
+  {
+   "take": "56_04",
+   "name": "carry_56_04",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "vignettes - fists up, wipe window, grab, lift open window, throw punch"
+  },
+  {
+   "take": "62_18",
+   "name": "carry_62_18",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "closing a box"
+  },
+  {
+   "take": "62_19",
+   "name": "carry_62_19",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "opening a box"
+  },
+  {
+   "take": "64_11",
+   "name": "carry_64_11",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "Putt"
+  },
+  {
+   "take": "64_12",
+   "name": "carry_64_12",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "Putt"
+  },
+  {
+   "take": "69_13",
+   "name": "carry_69_13",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "walk, turn in place (repeated)"
+  },
+  {
+   "take": "69_14",
+   "name": "carry_69_14",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "box"
+   ],
+   "desc": "walk, turn in place (repeated)"
+  },
+  {
+   "take": "13_08",
+   "name": "drink_13_08",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "unscrew bottlecap, drink soda, screw on bottlecap"
+  },
+  {
+   "take": "14_04",
+   "name": "drink_14_04",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "drink soda, screw on bottlecap"
+  },
+  {
+   "take": "14_05",
+   "name": "drink_14_05",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "unscrew bottlecap, drink soda"
+  },
+  {
+   "take": "19_14",
+   "name": "drink_19_14",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "run, scramble for last seat (2 subjects - subject B)"
+  },
+  {
+   "take": "22_13",
+   "name": "drink_22_13",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "A passes soda to B; both drink (2 subjects - subject A)"
+  },
+  {
+   "take": "22_20",
+   "name": "drink_22_20",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "violence - A picks up high stool, threatens to strike B (2 subjects - "
+  },
+  {
+   "take": "23_13",
+   "name": "drink_23_13",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "A passes soda to B; both drink (2 subjects - subject B)"
+  },
+  {
+   "take": "23_20",
+   "name": "drink_23_20",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "violence - A picks up high stool, threatens to strike B (2 subjects - "
+  },
+  {
+   "take": "56_05",
+   "name": "drink_56_05",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "vignettes - walk, drink water, run/jog, jump, wipe window, lift open w"
+  },
+  {
+   "take": "62_12",
+   "name": "drink_62_12",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "prop": [
+    "cup"
+   ],
+   "desc": "hard days drink"
+  },
+  {
+   "take": "13_21",
+   "name": "chore_13_21",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "wash windows"
+  },
+  {
+   "take": "13_22",
+   "name": "chore_13_22",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "wash windows"
+  },
+  {
+   "take": "14_10",
+   "name": "chore_14_10",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "wash windows"
+  },
+  {
+   "take": "14_11",
+   "name": "chore_14_11",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "wash windows"
+  },
+  {
+   "take": "15_11",
+   "name": "chore_15_11",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "wash windows, paint figure eights; hand signals"
+  },
+  {
+   "take": "62_01",
+   "name": "chore_62_01",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "bolt loosening, wrench"
+  },
+  {
+   "take": "62_02",
+   "name": "chore_62_02",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "bolt tightening, wrench"
+  },
+  {
+   "take": "78_33",
+   "name": "chore_78_33",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "RightDrive (left then right)    Cleaned GRS"
+  },
+  {
+   "take": "79_01",
+   "name": "chore_79_01",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "chopping wood"
+  },
+  {
+   "take": "79_10",
+   "name": "chore_79_10",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "chopping onions"
+  },
+  {
+   "take": "80_02",
+   "name": "chore_80_02",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "chopping onions"
+  },
+  {
+   "take": "80_16",
+   "name": "chore_80_16",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "mixing batter"
+  },
+  {
+   "take": "86_04",
+   "name": "chore_86_04",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "walking, stretching, punching, chopping, and drinking"
+  },
+  {
+   "take": "86_05",
+   "name": "chore_86_05",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "walking, jumping, jumping jacks,  jumping on one foot, punching, chopp"
+  },
+  {
+   "take": "106_01",
+   "name": "chore_106_01",
+   "category": "act",
+   "mood": [
+    "neutral"
+   ],
+   "prop": [
+    "tool"
+   ],
+   "desc": "clean"
+  },
+  {
+   "take": "14_09",
+   "name": "body_14_09",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "jump up to grab, reach for, tiptoe"
+  },
+  {
+   "take": "14_20",
+   "name": "body_14_20",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "jumping jacks, side twists, reach up, bend over"
+  },
+  {
+   "take": "15_06",
+   "name": "body_15_06",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "lean forward, reach for"
+  },
+  {
+   "take": "22_14",
+   "name": "body_22_14",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "alternating squats (2 subjects - subject A)"
+  },
+  {
+   "take": "23_14",
+   "name": "body_23_14",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "alternating squats (2 subjects - subject B)"
+  },
+  {
+   "take": "49_18",
+   "name": "body_49_18",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "balance on one leg, outstretched arms"
+  },
+  {
+   "take": "49_19",
+   "name": "body_49_19",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "balance on one leg, outstretched arms"
+  },
+  {
+   "take": "56_07",
+   "name": "body_56_07",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "vignettes - yawn, stretch, walk, run/jog, angrily grab, jump, skip, ha"
+  },
+  {
+   "take": "69_70",
+   "name": "body_69_70",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "walk up to object, squat, pick up object, set down in another place."
+  },
+  {
+   "take": "69_71",
+   "name": "body_69_71",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "walk up to object, squat, pick up object, set down in another place"
+  },
+  {
+   "take": "83_22",
+   "name": "body_83_22",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "stretching"
+  },
+  {
+   "take": "86_02",
+   "name": "body_86_02",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "walk, squats, run, stretch, jumps, punches, and drinking"
+  },
+  {
+   "take": "86_03",
+   "name": "body_86_03",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "walking, running, jumping, kicking, and stretching"
+  },
+  {
+   "take": "88_04",
+   "name": "body_88_04",
+   "category": "act",
+   "mood": [
+    "calm"
+   ],
+   "desc": "stretches, cartwheels, flips, spin kicks, spins, and fall"
+  },
+  {
+   "take": "05_12",
+   "name": "gesture_05_12",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "dance - arms held high, pointe tendue a terre, upper body rotation"
+  },
+  {
+   "take": "13_28",
+   "name": "gesture_13_28",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "direct traffic, wave, point"
+  },
+  {
+   "take": "14_24",
+   "name": "gesture_14_24",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "direct traffic, wave, point"
+  },
+  {
+   "take": "14_25",
+   "name": "gesture_14_25",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "direct traffic, wave, point"
+  },
+  {
+   "take": "15_08",
+   "name": "gesture_15_08",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "hand signals - horizontally revolve forearms"
+  },
+  {
+   "take": "18_01",
+   "name": "gesture_18_01",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, shake hands (2 subjects - subject A)"
+  },
+  {
+   "take": "18_02",
+   "name": "gesture_18_02",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, shake hands (2 subjects - subject A)"
+  },
+  {
+   "take": "19_01",
+   "name": "gesture_19_01",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, shake hands (2 subjects - subject B)"
+  },
+  {
+   "take": "19_02",
+   "name": "gesture_19_02",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "walk, shake hands (2 subjects - subject B)"
+  },
+  {
+   "take": "22_18",
+   "name": "gesture_22_18",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "A stares down B, leans with hands on high stool (2 subjects - subject "
+  },
+  {
+   "take": "26_02",
+   "name": "gesture_26_02",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "27_02",
+   "name": "gesture_27_02",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "27_06",
+   "name": "gesture_27_06",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "28_01",
+   "name": "gesture_28_01",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "28_05",
+   "name": "gesture_28_05",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "29_02",
+   "name": "gesture_29_02",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "29_07",
+   "name": "gesture_29_07",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "30_01",
+   "name": "gesture_30_01",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "30_07",
+   "name": "gesture_30_07",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "31_01",
+   "name": "gesture_31_01",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "31_05",
+   "name": "gesture_31_05",
+   "category": "gesture",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "13_16",
+   "name": "emote_13_16",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "laugh"
+  },
+  {
+   "take": "14_17",
+   "name": "emote_14_17",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "laugh"
+  },
+  {
+   "take": "14_18",
+   "name": "emote_14_18",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "laugh"
+  },
+  {
+   "take": "18_03",
+   "name": "emote_18_03",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A pulls B; B resists (2 subjects - subject A)"
+  },
+  {
+   "take": "18_04",
+   "name": "emote_18_04",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A pulls B; B resists (2 subjects - subject A)"
+  },
+  {
+   "take": "19_03",
+   "name": "emote_19_03",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A pulls B; B resists (2 subjects - subject B)"
+  },
+  {
+   "take": "19_04",
+   "name": "emote_19_04",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A pulls B; B resists (2 subjects - subject B)"
+  },
+  {
+   "take": "22_06",
+   "name": "emote_22_06",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "B comforts A, puts both hands on A's shoulders (2 subjects - subject A"
+  },
+  {
+   "take": "22_07",
+   "name": "emote_22_07",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A comforts B, puts one hand on B's shoulder (2 subjects - subject A)"
+  },
+  {
+   "take": "23_03",
+   "name": "emote_23_03",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "A sits, holds face in hands; B kneels, comforts A (2 subjects - subjec"
+  },
+  {
+   "take": "23_06",
+   "name": "emote_23_06",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "B comforts A, puts both hands on A's shoulders (2 subjects - subject B"
+  },
+  {
+   "take": "79_70",
+   "name": "emote_79_70",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "laughing"
+  },
+  {
+   "take": "79_72",
+   "name": "emote_79_72",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "crying"
+  },
+  {
+   "take": "80_44",
+   "name": "emote_80_44",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "laughing"
+  },
+  {
+   "take": "80_45",
+   "name": "emote_80_45",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "crying"
+  },
+  {
+   "take": "02_05",
+   "name": "sport_02_05",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "punch/strike"
+  },
+  {
+   "take": "10_01",
+   "name": "sport_10_01",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "soccer - kick ball"
+  },
+  {
+   "take": "10_02",
+   "name": "sport_10_02",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "soccer - kick ball"
+  },
+  {
+   "take": "14_03",
+   "name": "sport_14_03",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "15_13",
+   "name": "sport_15_13",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "boxing"
+  },
+  {
+   "take": "22_22",
+   "name": "sport_22_22",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "walk; B catches keys thrown by A (2 subjects - subject A)"
+  },
+  {
+   "take": "22_23",
+   "name": "sport_22_23",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "walk; A catches keys thrown by B (2 subjects - subject A)"
+  },
+  {
+   "take": "23_22",
+   "name": "sport_23_22",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "walk; B catches keys thrown by A (2 subjects - subject B)"
+  },
+  {
+   "take": "23_23",
+   "name": "sport_23_23",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "walk; A catches keys thrown by B (2 subjects - subject B)"
+  },
+  {
+   "take": "32_03",
+   "name": "sport_32_03",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "32_07",
+   "name": "sport_32_07",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "33_01",
+   "name": "sport_33_01",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "football - throw, catch (2 subjects - subject A)"
+  },
+  {
+   "take": "34_01",
+   "name": "sport_34_01",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "football - throw, catch (2 subjects - subject B)"
+  },
+  {
+   "take": "34_02",
+   "name": "sport_34_02",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "football - throw, catch, jump around (2 subjects - subject B)"
+  },
+  {
+   "take": "40_12",
+   "name": "sport_40_12",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "41_10",
+   "name": "sport_41_10",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "41_11",
+   "name": "sport_41_11",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "basketball signals"
+  },
+  {
+   "take": "62_20",
+   "name": "sport_62_20",
+   "category": "act",
+   "mood": [
+    "alarm"
+   ],
+   "prop": [
+    "ball"
+   ],
+   "desc": "closing, moving and opening a box"
+  },
+  {
+   "take": "76_03",
+   "name": "react_76_03",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "avoid attacker"
+  },
+  {
+   "take": "76_06",
+   "name": "react_76_06",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "avoid stepping on something"
+  },
+  {
+   "take": "91_59",
+   "name": "react_91_59",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "360 smallStumble"
+  },
+  {
+   "take": "104_02",
+   "name": "react_104_02",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "neutral Male walk, exact footfalls"
+  },
+  {
+   "take": "104_03",
+   "name": "react_104_03",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "Frankenstein male walk, exact footfalls"
+  },
+  {
+   "take": "105_59",
+   "name": "react_105_59",
+   "category": "reaction",
+   "mood": [
+    "alarm"
+   ],
+   "desc": "360 smallStumble"
+  },
+  {
+   "take": "49_09",
+   "name": "dance_49_09",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "dance - arms held high, side arabesque"
+  },
+  {
+   "take": "49_10",
+   "name": "dance_49_10",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "dance - fold in from side arabesque, curl inwards"
+  },
+  {
+   "take": "55_01",
+   "name": "dance_55_01",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "dance, whirl"
+  },
+  {
+   "take": "55_02",
+   "name": "dance_55_02",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "lambada dance"
+  },
+  {
+   "take": "60_01",
+   "name": "dance_60_01",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "salsa dance"
+  },
+  {
+   "take": "60_02",
+   "name": "dance_60_02",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "salsa dance"
+  },
+  {
+   "take": "61_01",
+   "name": "dance_61_01",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "salsa dance"
+  },
+  {
+   "take": "61_02",
+   "name": "dance_61_02",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "salsa dance"
+  },
+  {
+   "take": "90_28",
+   "name": "dance_90_28",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "breakdance"
+  },
+  {
+   "take": "93_03",
+   "name": "dance_93_03",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "charleston_01"
+  },
+  {
+   "take": "93_04",
+   "name": "dance_93_04",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "charleston_side_by_side_female"
+  },
+  {
+   "take": "103_03",
+   "name": "dance_103_03",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "charleston_01"
+  },
+  {
+   "take": "103_04",
+   "name": "dance_103_04",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "charleston_side_by_side_female"
+  },
+  {
+   "take": "111_05",
+   "name": "dance_111_05",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "Dance"
+  },
+  {
+   "take": "111_38",
+   "name": "dance_111_38",
+   "category": "emote",
+   "mood": [
+    "delighted"
+   ],
+   "desc": "Yoga"
+  },
+  {
+   "take": "16_34",
+   "name": "trans_16_34",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "slow walk, stop"
+  },
+  {
+   "take": "102_22",
+   "name": "trans_102_22",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "DefensiveStraightNoStop"
+  },
+  {
+   "take": "102_23",
+   "name": "trans_102_23",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "DefensiveStraightWithStop"
+  },
+  {
+   "take": "104_08",
+   "name": "trans_104_08",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "StartJog"
+  },
+  {
+   "take": "104_09",
+   "name": "trans_104_09",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "JogStop"
+  },
+  {
+   "take": "127_17",
+   "name": "trans_127_17",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Run Stop Run"
+  },
+  {
+   "take": "128_05",
+   "name": "trans_128_05",
+   "category": "transition",
+   "mood": [
+    "neutral"
+   ],
+   "desc": "Run Stop Run"
+  }
+ ],
+ "rejected": {
+  "body_05_18": "05_18",
+  "body_05_19": "05_19",
+  "body_85_01": "85_01",
+  "body_85_02": "85_02",
+  "carry_70_01": "70_01",
+  "carry_70_02": "70_02",
+  "chore_78_32": "78_32",
+  "dance_05_02": "05_02",
+  "dance_05_05": "05_05",
+  "dance_113_04": "113_04",
+  "dance_85_10": "85_10",
+  "dance_90_30": "90_30",
+  "emote_17_02": "17_02",
+  "gesture_22_19": "22_19",
+  "gesture_23_18": "23_18",
+  "gesture_23_19": "23_19",
+  "react_111_21": "111_21",
+  "react_85_15": "85_15",
+  "react_90_12": "90_12",
+  "react_90_13": "90_13",
+  "run_style_18_14": "18_14",
+  "sport_06_02": "06_02",
+  "sport_06_03": "06_03",
+  "sport_11_01": "11_01",
+  "sport_33_02": "33_02",
+  "stand_idle_05_07": "05_07",
+  "stand_idle_14_28": "14_28",
+  "stand_idle_15_02": "15_02",
+  "trans_05_06": "05_06",
+  "trans_127_05": "127_05",
+  "trans_85_13": "85_13",
+  "walk_proud_105_19": "105_19",
+  "walk_proud_91_19": "91_19",
+  "walk_turn_38_04": "38_04"
+ },
+ "rejectedNote": "takes that failed clip_check (float/balance: leaps, stage poses); cmu_pick.py skips them"
+}
