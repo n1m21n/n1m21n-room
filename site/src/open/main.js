@@ -45,6 +45,7 @@ import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
 import { part, avoid } from '../world/bodyspace.js';
 import { STEER } from '../world/occupancy.js';
+import { standingOf } from '../social/standing.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
@@ -1541,7 +1542,9 @@ function onLarder(p) {
     : `The ${fam} larder: about ${kg.toFixed(kg < 10 ? 1 : 0)} kg of food, ${days < 1 ? 'less than a day' : `${Math.floor(days)} day${days >= 2 ? 's' : ''}`} for ${n}.${L && L.load > 12 ? ' They bring the shopping home on their own wheels.' : ''}`);
 }
 const showOf = p => { const type = p.till || p.facility?.type || p.facility; return TOWN._plan ? showAt(TOWN, type, p.pos.x, p.pos.z - (SPIRAL?.dz || 0), day) : null; };
-UW = makeUseWorld({ T: TOWN, pay, showOf, onNotice: () => (TOWN._plan ? jobsBoard(TOWN) : null), stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
+// Buildings (Society): the counter's card says who runs the place and what the town loses if it shuts
+const aboutOf = p => { const type = p.till || p.facility?.type || p.facility; if (!SPIRAL || !p.pos) return null; const L = p.lot && LOT_SITES.get(p.lot)?.L, who = L?.founded ? keeperOf(TOWN, L, day % 365, hour) : null, keeper = !who ? null : who.id != null ? nameOf(TOWN.people[who.id]) : `a ${who.founder.fem ? 'woman' : 'man'} of ${TOWN.year - who.founder.born}`; return standingOf(SPIRAL.plan, type, p.pos.x, p.pos.z - (SPIRAL.dz || 0), { keeper }); };
+UW = makeUseWorld({ T: TOWN, pay, showOf, about: aboutOf, onNotice: () => (TOWN._plan ? jobsBoard(TOWN) : null), stockOf, onLarder, onRadio, wallet: { get: () => H.money, set: v => { H.money = v; } }, satchel, say: t => say(t), ui, currency: CUR,
   user: { start: p => USER?.start(p), stop: () => USER?.stop() },
   staff: () => Q.get('staff') === '1', simMin: () => day * 1440 + Math.round(hour * 60), onSale: (type, good) => { if (type === 'police outpost' && good?.id === 'fine') payFines(good.price || 0); if (type === 'post office' && good?.id === 'paper') { PAPER_DAY = day; try { localStorage.setItem('n1m21n.world.paper.v1', JSON.stringify({ day })); } catch { /* private mode */ } } return ERR.onSale(type, good); },
   shut: p => ((p.till || p.facility?.type || p.facility) === 'municipal council' && TOWN._rest && !officeOpen(TOWN, day % 365) ? officeDay(TOWN, null, day % 365) : null),   // 35 politics r1

@@ -109,6 +109,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
       shop.innerHTML = `<div class="shead"><b>${esc(s.name)}</b><span>${esc(s.who)} · ${esc(s.kind)}${s.since ? ` since ${s.since}` : ""}</span></div>` +
         (s.line ? `<p class="say"><b>${esc(s.speaker)}</b>${esc(s.line)}</p>` : '') +
         `<div class="items">${s.items.map((g, k) => `<button data-k="${k}"${g.short ? ' class="short"' : ''}><kbd>${k + 1}</kbd><span>${esc(g.label)}</span><em>${esc(g.price)}</em></button>`).join('')}</div>` +
+        (s.about ? `<p class="about">${esc(s.about)}</p>` : '') +
         `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;
       shop.hidden = false;
     },

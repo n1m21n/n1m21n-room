@@ -32,7 +32,7 @@ const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk'
 //   onLarder(p) -> words                    a home's larder (step 15): what the household has in it (main.js)
 //   onRadio(p) -> words                     a home's radio set (step 16): on or off, the town's programme (main.js)
 //   stockOf(p) -> { get, take } | null      the shelf behind a counter that sells by weight (a founded grocer: main.js)
-export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, showOf = () => null, onNotice = () => null, onLarder = null, onRadio = null, shut = () => null }) {
+export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, showOf = () => null, onNotice = () => null, onLarder = null, onRadio = null, shut = () => null, about = () => null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
   function points() {
@@ -71,14 +71,14 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
     const type = p.till || p.facility?.type || p.facility;
     return tills[p.lot || type] ||= makeTill({ T, pay, show: () => showOf(p), facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
   }
-  function draw(line) { ui.shop(open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' })); }
+  function draw(line) { ui.shop({ ...open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' }), about: about(open.p)?.line }); }
   function openTill(p) {
     open = { p, till: tillOf(p) }; ui.prompt([]); draw(greet(p) || 'Yes? What will it be?');   // 35 A: the counter's day (main.js greet)
     user?.start(p);
   }
   const uw = {
     get shopOpen() { return !!open; },
-    get card() { return open ? open.till.card('') : null; },          // what the counter card shows (tests: the boot strips the HUD cards)
+    get card() { return open ? { ...open.till.card(''), about: about(open.p)?.line } : null; },          // what the counter card shows (tests: the boot strips the HUD cards)
     get points() { return points(); },
     queues,
     inLine() { return Object.values(queues).some(q => q.placeOf(HERO) >= 0); },
