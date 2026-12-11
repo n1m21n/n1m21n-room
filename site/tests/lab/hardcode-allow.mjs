@@ -85,6 +85,7 @@ export const ALLOW = {
   // ---- physics
   'open/contact.js': P('masses and contact bands'), 'open/ground.js': P('suspension'), 'open/solids3d.js#BODY': P('body sizes'), 'open/main.js#BELL': S('a hand bell carries about 150 m over a town street; the places that ring one are those that start and end a day by it'), 'world/occupancy_view.js#UNIFORM': S('dye colours a uniform is cut from; which post gets which is the town seed'), 'open/solids3d.js#PANEL': P('a sheet under 20 cm thick and over 40 cm across is a panel a thrown body leaves by the side it came'),
   'open/traverse.js': P('step and furniture clearances'), 'open/use.js': P('reach, stand, lift and contact distances'),
+  'world/pedestrians.js#REACH': S('metres a walker with their stool and wares takes up round where they stand: only what the drawing skips when out of view (world/cull.js)'),
   'world/pedestrians.js#BODY_R': P('shoulder half-width 0.25 m (Fruin)'), 'world/pedestrians.js#CLR': P('hip clearance, plan 26'),
   'world/pedestrians.js#walker': S('lane jitter'), 'world/pedestrians.js#make': S('gait jitter'),
   'world/pedestrians.js#add': S('gait seed'), 'world/pedestrians.js#STOOL': P('plastic stool 0.42 m seat, 0.16/0.19 m radii (the tea stand stool)'),

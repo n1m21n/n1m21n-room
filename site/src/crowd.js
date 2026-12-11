@@ -306,6 +306,20 @@ function shaped(g, names, p) {
   return out;
 }
 
+// the closed-eye face a blink shows is painted the first time that head is drawn within LID_NEAR metres (an eyelid is under
+// a pixel further off, and most people are never nearer), in the frame's idle tail (D0): never a hitch
+const LID_NEAR = 10;
+function lidWhenNear(head, paint) {
+  const before = head.onBeforeRender;
+  head.onBeforeRender = function (...a) {
+    before.apply(this, a);
+    const h = this.matrixWorld.elements, c = a[2].matrixWorld.elements;
+    if (Math.hypot(h[12] - c[12], h[13] - c[13], h[14] - c[14]) > LID_NEAR) return;
+    this.onBeforeRender = before;
+    (globalThis.requestIdleCallback || (f => setTimeout(f, 1)))(paint, { timeout: 4000 });
+  };
+}
+
 // build one person in the scene from a genPerson() description
 export function makePerson(baseScene, P) {
   const t0 = performance.now(), it = makePersonSteps(baseScene, P); let r; while (!(r = it.next()).done); const dt = performance.now() - t0;
@@ -359,7 +373,7 @@ export function* makePersonSteps(baseScene, P) {
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });
     if (opts.twoSided) o.material.side = THREE.DoubleSide;
     o.frustumCulled = false;
-    if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); const idle = globalThis.requestIdleCallback || (f => setTimeout(f, 1)); setTimeout(() => idle(() => { lid.value = faceOf('sleep'); }, { timeout: 4000 }), 200 + Math.random() * 3000); }   // painted in the frame's idle tail (D0): never a hitch   // the closed-eye face for blinks comes a moment later: painting it at once doubled the cost of a person
+    if (name === 'face') { head = o; const lid = { value: faceOf(P.face.mood) }; Object.assign(o.material.uniforms, { uLid: lid, uBlink: { value: 0 } }); lidWhenNear(o, () => { lid.value = faceOf('sleep'); }); }
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
     if (hull || name === 'face') yield 'person';
   }
