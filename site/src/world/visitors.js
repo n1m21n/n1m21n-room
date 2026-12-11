@@ -57,7 +57,7 @@ export function spawnVisitors(p, items, groups, base, { ageOf, look, height }) {
   const g = new THREE.Group(), P = [];
   for (const d of planVisitors(p, items, groups, ageOf, look)) {
     const q = makePerson(base, genPerson(d.seed, { style: 'everyday', carry: 'none', fem: d.fem, age: d.age }));
-    q.g.position.set(d.x, height(d.x, d.z), d.z); q.g.userData.reach = 4; g.userData.crowd = true; g.add(q.g);
+    q.g.position.set(d.x, height(d.x, d.z), d.z); q.g.userData.reach = 4; g.userData.holds = true; g.add(q.g);
     if (d.kind === 'sit' && d.ground) { q.sit(0.13); q.set('shinL', -0.3, 0, 0); q.set('shinR', -0.12, 0, 0); q.g.rotation.y = d.ry; }   // on the sand, legs out
     else if (d.kind === 'sit') { q.sit(0.45); q.g.rotation.y = d.ry; }
     else if (d.kind === 'stand') { q.walk(0, 0); q.g.rotation.y = d.ry; }

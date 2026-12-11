@@ -124,17 +124,17 @@ export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 
 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
 function teeTex(C, seed, p = C.pattern) {
-  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = 256;
+  const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? 128 : 256;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
   const g = cv.getContext('2d', { willReadFrequently: true }), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];   // D0: read back below; a CPU canvas keeps that off the GPU
   g.fillStyle = a; g.fillRect(0, 0, 256, 256);
   g.fillStyle = b;
   if (p === 'tiedye') {                            // a spiral of soft bands from a crumpled centre
-    const im = g.getImageData(0, 0, 256, 256), rgbs = [a, b, c3, b].map(h => { const k = new THREE.Color(h); return [k.r, k.g, k.b].map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)); });
+    const n = cv.width, h = n / 2, im = g.getImageData(0, 0, n, n), rgbs = [a, b, c3, b].map(h => { const k = new THREE.Color(h); return [k.r, k.g, k.b].map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)); });
     const turns = r.range(2.5, 4.5), wob = r.range(0.06, 0.14);
-    for (let y = 0; y < 256; y++) for (let x = 0; x < 256; x++) {
-      const dx = (x - 128) / 128, dy = (y - 128) / 128, rad = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const dx = (x - h) / h, dy = (y - h) / h, rad = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       let f = (rad * turns + ang / (Math.PI * 2) + Math.sin(ang * 5 + rad * 9) * wob) % 1; if (f < 0) f += 1;
-      const i = Math.floor(f * 4), j = (i + 1) % 4, t = Math.max(0, (f * 4 - i - 0.75) * 4), o = (y * 256 + x) * 4;
+      const i = Math.floor(f * 4), j = (i + 1) % 4, t = Math.max(0, (f * 4 - i - 0.75) * 4), o = (y * n + x) * 4;
       for (let k = 0; k < 3; k++) im.data[o + k] = rgbs[i][k] + (rgbs[j][k] - rgbs[i][k]) * t;
     }
     g.putImageData(im, 0, 0);
@@ -317,7 +317,7 @@ export function* makePersonSteps(baseScene, P) {
   const root = skClone(baseScene);
   if (!P._fit) { P.h *= statureFit(baseScene); P._fit = true; }     // the mesh's own height to the town's real statures (body.js)
   yield 'person';                                                    // plan 10 A1: clone, cloth, merge each a step
-  const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true;   // lift: longer legs stand taller
+  const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true; outer.userData.reach = 3;   // lift: longer legs stand taller; reach: metres they and what they hold take up (world/cull.js)
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);
   const LOOK = {
     skin: [sk, { shadeCol: skSh, shade: 1, ink: 0.011 }],

@@ -1,7 +1,8 @@
 // Speed. Every pass (the picture, the ink, the sun, the ground contact) walks the whole scene, and three only drops what
 // is out of view one mesh at a time. What stands wholly outside the camera is hidden for the pass, so nothing inside it
-// is walked at all: a town block that doesn't move (userData.still), and each walker or vehicle (userData.reach, metres
-// round where it stands; found inside the groups marked userData.crowd). On a walker or vehicle some way off, parts too
+// is walked at all: a town block that doesn't move (userData.still), and each person or vehicle (userData.reach, metres
+// round where it stands; found at the top of the scene or inside the groups marked userData.holds). A person's own meshes
+// are never dropped by three (their bounds don't follow the skeleton), so this is the only thing that skips them. On a walker or vehicle some way off, parts too
 // small to make out (a few pixels across) are not drawn either.
 import * as THREE from 'three';
 
@@ -39,7 +40,7 @@ function walk(list) {
       const d = S.center.distanceTo(EYE); if (d < NEAR) continue;
       const parts = partsOf(o);
       for (let i = 0; i < parts.length; i += 2) if (parts[i].visible && parts[i + 1] < SPECK * d) hide(parts[i]);
-    } else if (u.crowd) walk(o.children);
+    } else if (u.holds) walk(o.children);
   }
 }
 export function hideUnseen(scene, camera, list) {

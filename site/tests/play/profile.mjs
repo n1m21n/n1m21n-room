@@ -77,6 +77,7 @@ try {
       await new Promise(r => setTimeout(r, 4000)); W.onFrame = null; const m = i => a.map(f => f[i]).sort((x, y) => x - y)[a.length >> 1]; return [m(0), m(1), m(2)];
     }, off);
     ab[off ? 'off' : 'on'].push(r);
+    if (k < 2) await page.screenshot({ path: path.join(OUTD, `cull-${off ? 'off' : 'on'}.jpg`), type: 'jpeg', quality: 70 });   // to see nothing in view went
   }
   report.cull = {};
   console.log('\n== culling off and on by turns, standing');
