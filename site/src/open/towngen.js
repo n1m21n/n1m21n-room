@@ -514,6 +514,18 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   const openLand = e => !e || (!e.lots.length && !e.fac.length);
   const PLAY_CLEAR = 7;   // m: the play set and its benches (landmarks.js playSet) reach this far from the middle
   const GREEN = { 'ward park': 1, 'botanical garden': 1, common: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
+  // 35 nature r2: the ward's green read off the grass itself: straw where its trees and verges have gone, deep where kept
+  const GRASS = { dry: new THREE.Color('#B3A46B'), lush: new THREE.Color('#74B552') };   // [S]
+  const grassOf = ward => { const g = greenNow(ward); return g == null ? '#8FBF6A' : '#' + GRASS.dry.clone().lerp(GRASS.lush, Math.min(1, Math.max(0, g))).getHexString(); };
+  // the open grassed grounds near a place (open plots and the parks), for the birds (skylife.js)
+  function openGrounds(x, z, r) {
+    const out = [];
+    for (let i = ci(x - r); i <= ci(x + r); i++) for (let j = cj(z - r); j <= cj(z + r); j++) {
+      const e = idx.get(key(i, j)); if (!e) continue;
+      for (const L of [...e.lots.filter(l => l.open), ...e.fac.filter(f => GREEN[f.name] != null)]) if (Math.hypot(L.x - x, L.z - z) < r) out.push({ id: lotKey(L), x: L.x, z: L.z, a: L.a, w: L.w, d: L.d, ward: L.ward });
+    }
+    return out;
+  }
   function groundTex(i, j, ppm) {
     const e = idx.get(key(i, j)), x0 = i * PX - PX / 2, z0 = j * PZ - PZ / 2, w = Math.round(PX * ppm), h = Math.round(PZ * ppm);
     const t = canvasTex(w, h, c => {
@@ -528,7 +540,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       // each plot's own ground; a neighbour chunk's too, whose drive may reach into this one
       const near = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of idx.get(key(i + a, j + b))?.fac || []) near.add(f);
       if (ppm >= 3) for (const f of near) { const G = GREEN[f.name] == null && padOf(f)?.ground; if (G) paintGrounds(c, (u, v) => { const [x, z] = toWorld(f, u, v); return [X(x), Z(z)]; }, ppm, G, G.seed); }
-      for (const L of e.lots) poly(L, L.open ? '#8FBF6A' : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
+      for (const L of e.lots) poly(L, L.open ? grassOf(L.ward) : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
       const rs = [...e.roads].map(k => roads[k]);
@@ -1012,5 +1024,5 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
     const W = f.whole || WHOLES.find(w => w.name === f.name && w.x === f.x && Math.abs(w.z - dz - f.z) < 0.01), F = W && kitAFoot(W);
     return F ? { ...F, z: F.z - dz } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots };
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
 }

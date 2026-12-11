@@ -338,6 +338,8 @@ export const ALLOW = {
   'open/satchel.js': B('hunger and wants: prices from the econ market', 'econ.js prices', 4),
   'open/till.js#FEES': B('every fee and price comes from the econ market and the seller\'s costs (the grocer\'s shelf does since 35 Markets r1: market.js; the rest still a hand list)', 'econ.js prices', 4),
   'open/agents/market.js#GROCER': S('the goods a grocer sells and what each weighs; priced by weight from the town\'s own week of food, nothing from outside'),
+  'open/skylife.js#RAIN': S('how the falling rain is drawn: streaks in a box round the eye at a large drop\'s fall speed (about 9 m/s), leaning with the wind'),
+  'open/skylife.js#BIRD': M('a bird\'s own senses and wants: how close is too close, how fast its belly empties and fills, when rain sends it up; one bird to 90 m2 of fully green grass, thinned by the ward\'s green'),
   'open/main.js#BLOWN': S('a blown-over bin rolls off at 8% of the storm gust: a bump in knock.js bands, not a throw (35 nature r1)'),
   'open/towngen.js#BARE': S('a ground at no green keeps a fifth of its planting: edge trees and hardy bushes (35 nature r1)'),
   'open/agents/market.js#WEEKS': P('weeks in a year: a week\'s food is the year\'s food budget over 52'),

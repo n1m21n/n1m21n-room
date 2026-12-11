@@ -21,6 +21,7 @@ import { booked, settle as settleFines, due as finesDue, finesSave, finesRestore
 import { spilled, laidDown, struck, stoodUp, onStreet, freshSpots, saveOf, restore as restoreMarks, SAVE_KEY as MARKS_KEY } from './marks.js';
 import { massOf, band as bandOf, bandPeople, tieOf, meetSecs, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
+import { makeRain, makeBirds } from './skylife.js';
 import { gustOn, tipGust, greenOf } from './agents/green.js';
 import { grocerBase, localLevel } from './agents/market.js';
 import { priceLevel } from './till.js';
@@ -218,7 +219,9 @@ sky.frustumCulled = false; sky.renderOrder = 1e5;   // D2: drawn after every opa
  sky.layers.set(NOCAST_LAYER); scene.add(sky);
 const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#CFC8B8' }));
 ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
-const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea); sea.material.uniforms.uShore.value = SHORE_Z;
+const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea);
+const RAIN_FX = makeRain(); scene.add(RAIN_FX.mesh);   // 35 nature r2: the rain falls (skylife.js)
+const BIRDS = SPIRAL ? makeBirds({ grounds: SPIRAL.openGrounds, green: w => { try { return greenOf(TOWN, w) ?? 0.5; } catch { return 0.5; } }, floor: (x, z) => groundAt(WORLD, x, z) }) : null; if (BIRDS) scene.add(BIRDS.group); sea.material.uniforms.uShore.value = SHORE_Z;
 // plan 21 A3: the horizon layer, the whole world past the chunk ring (world/horizon.js); ?nohorizon: the old haze wall
 const HORIZON = SPIRAL && !Q.has('nohorizon') ? (() => {
   const t = performance.now(), zh = (x, z, zn) => zn === 'town' ? SPIRAL.ground(x, z) : zn === 'jungle' ? jungleHeight(x, z) : zn === 'country' ? countryHeight(x, z) : beachHeight(z);
@@ -273,6 +276,8 @@ function sunDir(h, d) {
 const moonPhase = () => (((day - 17 + hour / 24) / 29.53) % 1 + 1) % 1;
 const moonState = { dir: new THREE.Vector3(), illum: 0, k: 0 };
 let litKey = -1; const litHome = new Map(), homeIn = townAgentsIn(TOWN);   // step 17: lit homes this quarter hour
+let skyRain = 0;                  // the rain as the sky shows it: eases to the live rain over a few seconds
+const STORM_DIM = 0.35;           // [S] sunlight lost under a full downpour's cloud
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -281,6 +286,7 @@ function setSky() {
   // owner pick 2026-12-06: mornings and dusk cool and gloomy (blue-grey sky and haze, a pale tired sun, thicker mist), gone by ~10:00. ?nogloom: the old warm dawn
   const gloom = GLOOM * Math.max(Math.exp(-(((hour - 7.5) / 1.6) ** 2)), 0.9 * Math.exp(-(((hour - 17.8) / 1.4) ** 2)));   // and dusk (owner pick: gloomier too)
   top.lerp(C('#7D8FA6'), 0.6 * gloom); hor.lerp(C('#A7B1BE'), 0.7 * gloom);
+  top.lerp(C('#4C586C'), 0.85 * skyRain); hor.lerp(C('#7E8794'), 0.85 * skyRain);   // 35 nature r2: rain cloud overhead, as heavy as the rain
   sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uHor.value.copy(hor);
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
@@ -295,7 +301,7 @@ function setSky() {
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
-  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm).lerp(C('#DCE2EA'), 0.6 * gloom).multiplyScalar(1 - 0.3 * gloom);
+  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm).lerp(C('#DCE2EA'), 0.6 * gloom).multiplyScalar(1 - 0.3 * gloom).lerp(C('#8E9AAC'), 0.7 * skyRain).multiplyScalar(1 - STORM_DIM * skyRain);
   sky.material.uniforms.uSunCol.value.copy(sunCol).lerp(C('#FFFFFF'), 0.25);
   shared.uSun.value.copy(sun); shared.uSunCol.value.copy(sunCol).multiplyScalar(1.03); shared.uHemi.value = 1;
   shared.uSkyCol.value.copy(top).lerp(hor, 0.3);
@@ -449,12 +455,26 @@ function carryTick() {
 function letGo(thrown) {
   const b = carried; if (!b) return; carried = null;
   const v = thrown ? CARRY.throw : 0, r = KN.toss(b, Math.sin(H.yaw) * v + (thrown ? Math.sin(H.yaw) * H.speed : 0), Math.cos(H.yaw) * v + (thrown ? Math.cos(H.yaw) * H.speed : 0), thrown ? CARRY.lob : 0);
-  if (r === 'down') { stoodUp(TOWN, b.id); say('You set the bin down.'); }
+  if (r === 'down') { stoodUp(TOWN, b.id); stoodInWind(b); say('You set the bin down.'); }
   else { audio.fx('bump', { band: 'brush', mat: 'body' }); say('You throw the bin.'); }
 }
 const fineDay = new Set();                                 // one booking a person a crash (a body is hit over several frames)
+// 35 nature r2 (Edge cases): a bin stood up while the gale still blows goes over again
+const BLOW_AGAIN = 3;             // [S] seconds on its feet before the next gust takes it
+const standing = [];
+function stoodInWind(b) { if (b.type === 'bin' && gustOn(TOWN, day) >= tipGust()) standing.push({ id: b.id, chunk: b.chunk, t: BLOW_AGAIN }); }
+function blowTick(dt) {
+  for (let i = standing.length - 1; i >= 0; i--) {
+    const s = standing[i]; if ((s.t -= dt) > 0) continue;
+    standing.splice(i, 1);
+    const c = chunks.get(s.chunk), it = c?.kn?.items.find(q => q.id === s.id), gust = gustOn(TOWN, day);
+    if (!it || KN.knocked.has(s.id) || gust < tipGust()) continue;
+    KN.knock(c, it, WIND.dir[0] * BLOWN * gust, WIND.dir[1] * BLOWN * gust, 'bump', makeTwo);
+    audio.fx('bump', { band: 'brush', mat: 'metal' }); say('The wind has the bin over again.');
+  }
+}
 function standBack(b) {
-  if (!KN.right(b)) return; stoodUp(TOWN, b.id);
+  if (!KN.right(b)) return; stoodUp(TOWN, b.id); stoodInWind(b);
   const c = chunks.get(b.chunk); if (b.type === 'two' && c) bakeParked(c);
   audio.fx('bump', { band: 'brush', mat: 'metal' });
   say(b.type === 'bin' ? 'You stand the bin back up.' : 'You heave the two-wheeler back onto its stand.');
@@ -2976,6 +2996,7 @@ function frame() {
   mk('sky');
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside); roomLight(night);
+  skyRain += ((WET.rain || 0) - skyRain) * Math.min(1, dt / 4);
   mk('wet');
   isNight = isNight ? night > 0.3 : night > 0.45;       // hysteresis: no flicker of rebuilds at dusk
   if (!world.calm) { shared.uTime.value += dt; if (!settings.get('look.still')) shared.uBoil.value = Math.floor(shared.uTime.value * 12); }
@@ -3018,6 +3039,9 @@ function frame() {
   mk('alley');
   cameraStep(dt, m); shared.uCam.value.copy(camera.position); shared.uAir.value.w = inside ? 0 : 1;
   mk('camera');
+  RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside);
+  if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night }); }
+  blowTick(dt);
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
   // life + sound
