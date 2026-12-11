@@ -419,7 +419,7 @@
   "scores": [
    2,
    2,
-   1,
+   2,
    2,
    1,
    2,
@@ -435,6 +435,6 @@
    2,
    2
   ],
-  "notes": "r2 2026-12-11: tickets bought at every cinema and hall, a house with goers is heard, references. Average 1.88, not passing. Lift: Look and Sound need the cinema seen full and heard in play."
+  "notes": "r3 2026-12-11: the cinema seen in play with the film on and the house facing it. Average 1.94, not passing. Lift: Sound needs the hall's own acoustics and the ticket's sound."
  }
 }

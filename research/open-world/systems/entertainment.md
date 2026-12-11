@@ -118,3 +118,12 @@ Collision 2 · Performance 2 · Readability 2 · Meaning 2 · Edge cases 2 · Re
 - UI/UX 2: the ticket is sold on the counter card, which fits a phone and an iPad (tests/touch-cards.mjs).
 
 Not a pass. Next: the cinema seen full and heard in play (Look, Sound).
+
+## Pillars r3 (2026-12-11)
+Look 1 → 2, the rest as r2 · average 1.94
+
+- Look 2: a cloud play run at 19:00 shows the hall with the film on the screen and the audience seated facing it
+  (tests/play/cinema.mjs). The same run found them sitting with their backs to it; fixed (seats now turn with their
+  furniture, in every public building).
+- Sound stays 1: the house is now heard at its door in play, but the hall has no acoustics of its own (18-room-acoustics.md
+  is not built) and buying a ticket makes no sound.
