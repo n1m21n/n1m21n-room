@@ -140,7 +140,7 @@ export function priceLevel(T) {
 const lab = id => DOCS[id]?.label || id;
 // T: the town (social/town.js), pay: its pay(); facility: { id, type, name?, since? }; payee: a business, else T.pool
 // stock: { get() -> kg on the shelf or null (not stocked), take(kg) } for goods sold by weight
-export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null, local = null, show = null }) {
+export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed = 0, currency = { one: 'coin', many: 'coins' }, stock = null, local = null, show = null, book = {}, onBook = () => {} }) {
   const s0 = seed ^ hash32(String(facility.id ?? facility.type));
   let lv = null, list = [];
   let shown = '';
@@ -156,7 +156,9 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
   const to = payee || T?.pool || 'ext:town';
   const money = n => `${n} ${n === 1 ? currency.one : currency.many}`;
   // 35 Markets r3: a grocer lets him take food on the slate, never more than the keeper has already made from him
-  const slate = { earned: 0, owed: 0, takes: g => facility.type === 'grocer' && !!g.kg && g.price > 0 && slate.owed + g.price <= Math.floor(slate.earned) };
+  // (book: what this counter remembers of him, kept by whoever saves the game; a reload does not wipe a debt)
+  const slate = Object.assign(book, { earned: +book.earned || 0, owed: +book.owed || 0 });
+  const trusts = g => facility.type === 'grocer' && !!g.kg && g.price > 0 && slate.owed + g.price <= Math.floor(slate.earned);
   const till = {
     get goods() { return fresh(); }, get level() { fresh(); return lv; }, facility, money,
     quote(k) {
@@ -164,13 +166,13 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       const miss = [...g.takes, ...g.needs.filter(id => !g.takes.includes(id))].filter((id, i, a) => (satchel.have(id) || 0) < a.filter(x => x === id).length);
       if (miss.length) return { ok: false, why: 'item', say: `You need ${miss.map(id => `a ${lab(id)}`).join(' and ')} for that.`, missing: miss };
       if (g.kg && stock) { const kg = stock.get(); if (kg == null) return { ok: false, why: 'stock', say: 'Nothing in today, sorry.' }; if (kg < g.kg) return { ok: false, why: 'stock', say: kg < 0.5 ? 'The shelves are bare. More comes in tomorrow.' : `Only ${kg.toFixed(1)} kg left today.` }; }
-      if (g.price > 0 && wallet.get() < g.price) return slate.takes(g) ? { ok: true, credit: true } : { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
+      if (g.price > 0 && wallet.get() < g.price) return trusts(g) ? { ok: true, credit: true } : { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
       return { ok: true };
     },
     ring(k) {
       const q = till.quote(k); if (!q.ok) return q;
       const g = list[k];
-      if (q.credit) slate.owed += g.price;
+      if (q.credit) { slate.owed += g.price; onBook(); }
       else if (g.price > 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, 'ext:visitor', to, g.price, g.why); }
       else if (g.price < 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, to, 'ext:visitor', -g.price, g.why); }   // a job: the town pays him
       if (g.kg && stock) stock.take(g.kg);
@@ -185,6 +187,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       if (facility.type === 'grocer' && g.price > 0) {
         slate.earned += keeperCut(g.price);
         if (slate.owed && wallet.get() >= slate.owed) { back = slate.owed; slate.owed = 0; wallet.set(wallet.get() - back); if (T && pay) pay(T, 'ext:visitor', to, back, g.why); slate.earned += keeperCut(back); }
+        onBook();
       }
       // 35 Markets r1 (Meaning): at a grocer, the keeper's share of what he paid (the rest bought the stock)
       const cut = facility.type === 'grocer' && g.price > 0 ? Math.round(keeperCut(g.price)) : 0;
@@ -196,7 +199,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       // 35 Markets r3: what the shelf cannot fill says so in place of its price, and a bare shelf says when it fills
       const gone = g => !!g.kg && !!stock && !((stock.get() ?? 0) >= g.kg);
       return { name: (facility.name || facility.type) + (kg == null ? '' : bare ? ' · shelves bare, more tomorrow' : ` · ${Math.floor(kg)} kg on the shelves`) + (slate.owed ? ` · you owe ${money(slate.owed)}` : ''), who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
-        items: fresh().map(g => ({ label: g.label, price: gone(g) ? 'sold out' : g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: (wallet.get() < g.price && !slate.takes(g)) || gone(g) })), purse: money(wallet.get()), bag: satchel.total() };
+        items: fresh().map(g => ({ label: g.label, price: gone(g) ? 'sold out' : g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: (wallet.get() < g.price && !trusts(g)) || gone(g) })), purse: money(wallet.get()), bag: satchel.total() };
     },
   };
   return till;

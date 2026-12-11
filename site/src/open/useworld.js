@@ -35,6 +35,10 @@ const CLERKS = { 'town hall tickets': { name: 'Box office clerk', given: 'Clerk'
 export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff = () => false, simMin = () => null, greet = () => null, user = null, onSale = null, stockOf = () => null, showOf = () => null, onNotice = () => null, onLarder = null, onRadio = null, shut = () => null, about = () => null }) {
   let pts = [], key = '', open = null;
   const queues = {}, tills = {};
+  // what he owes each grocer, and what each has made from him (till.js slate), saved beside his purse
+  const SLATES = 'n1m21n.world.slate.v1';
+  let books = {}; try { books = JSON.parse(localStorage.getItem(SLATES) || '{}') || {}; } catch { /* none saved, or no storage */ }
+  const keepBooks = () => { try { localStorage.setItem(SLATES, JSON.stringify(books)); } catch { /* private mode */ } };
   function points() {
     const lr = [...ROOTS].filter(live), k = lr.map(o => o.uuid).join();
     if (k !== key) {
@@ -69,7 +73,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
   }
   function tillOf(p) {
     const type = p.till || p.facility?.type || p.facility;
-    return tills[p.lot || type] ||= makeTill({ T, pay, show: () => showOf(p), facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
+    return tills[p.lot || type] ||= makeTill({ T, pay, show: () => showOf(p), book: type === 'grocer' ? (books[p.lot || type] ||= {}) : {}, onBook: keepBooks, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
   }
   function draw(line) { ui.shop({ ...open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' }), about: about(open.p)?.line }); }
   function openTill(p) {
