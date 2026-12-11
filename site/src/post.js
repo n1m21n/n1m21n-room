@@ -151,8 +151,8 @@ const compFx = /* glsl */`
         float hw = 0.95 + 0.9 * t;
         float px2 = (wp.x + 1.7) / hw;
         float pool = (1.0 - smoothstep(0.55, 1.0, abs(px2))) * (1.0 - t) * smoothstep(0.0, 0.08, t + 0.04) * exp(-max(wp.y, 0.0) * 2.2) * step(wp.z, -0.2);
-        vec3 fill = mix(uHorizon, uZenith, 0.45);
-        float kk = (0.20 * uDay * (1.0 - 0.55 * clamp(uCloud, 0.0, 1.0)) + 0.07 * (1.0 - uDay));
+        vec3 fill = mix(uHorizon, uZenith, 0.45); fill = mix(fill, vec3(0.42, 0.55, 1.0) * dot(fill, vec3(0.33)) * 1.6, 1.0 - uDay);
+        float kk = (0.12 * uDay * (1.0 - 0.55 * clamp(uCloud, 0.0, 1.0)) + 0.07 * (1.0 - uDay));
         col += fill * pool * kk;
       }
       if (uFogOn > 0.5) {
