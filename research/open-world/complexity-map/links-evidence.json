@@ -58,5 +58,23 @@
   "b": "municipal",
   "test": "tests/links-c.mjs",
   "what": "16 of 16 wards are heard louder with their close ties than without (council.js carry); the ward asks are what the council funds"
+ },
+ {
+  "a": "collision",
+  "b": "politics",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside the municipal council: 15 people over 8 samples, 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "collision",
+  "b": "municipal",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "the ward's council office and the street outside it: 244 parted, 367 walled, 0 pairs overlap, 0 bodies in a solid"
+ },
+ {
+  "a": "collision",
+  "b": "work",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "staff at the police station and primary school (12 each): 0 overlapping, 0 in a wall"
  }
 ]
