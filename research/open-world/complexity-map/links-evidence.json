@@ -142,5 +142,35 @@
   "b": "money",
   "test": "tests/links-d.mjs",
   "what": "462 couples: bond 0.556 where the household is in debt (75), 0.602 where it is not (387): a short purse strains the bond (bonds.js bondYear)"
+ },
+ {
+  "a": "body",
+  "b": "bonds",
+  "test": "site/tests/links-d.mjs",
+  "what": "couples out together: 140 of 5991 days when the partner is well, 0 of 159 when sick or at a dose (day.js)"
+ },
+ {
+  "a": "animals",
+  "b": "bonds",
+  "test": "site/tests/links-d.mjs",
+  "what": "same probe: a partner at a bite dose is never out for a stroll (0 of 159)"
+ },
+ {
+  "a": "bonds",
+  "b": "physics",
+  "test": "site/tests/links-d.mjs",
+  "what": "day 16: couple out together before the partner is knocked, not after"
+ },
+ {
+  "a": "media",
+  "b": "work",
+  "test": "site/tests/links-d.mjs",
+  "what": "paper day 5: 'Jobs in town: 1059 of 1097 posts filled. Wanted: 15 fisher...' (jobsBoard)"
+ },
+ {
+  "a": "bonds",
+  "b": "media",
+  "test": "site/tests/links-d.mjs",
+  "what": "paper day 6: '474 married couples in the town, 15 courting'"
  }
 ]
