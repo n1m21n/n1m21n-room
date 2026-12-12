@@ -232,6 +232,15 @@ file is newer.
 
 `7967f80` on `main`, live: every asset and the settled town match the build, `/world` 200.
 
+## Handover (12-13, usage limit)
+- `claude/next` head holds, not live: kerb stop, talking mouth, wordless voice (`audio.js` `theirvoice`), pose cross-fade
+  (`crowd.js` `hold`/`ease`), hud gate fix. Voice and cross-fade have no in-game check beyond the gates below.
+- Run queued by `ec36a33` (`.github/game-run`): kerbstop, talk, gameplay, collide, traffic-view, popin, riders, mounts.
+  Read the FAIL lines inside the logs (`gh run list`), and look at the `kerbstop` and `talk` stills.
+- If they pass (B2 stick walk and popin also come and go on the live code): merge to `main`, deploy, verify the assets.
+- Next: References side-by-side stills and character card re-score, sit/stand transitions, open-source adoptions.
+- Waiting on the owner: delete the remote branch `claude/walk` (it holds a local path)?
+
 ## Morning summary (12-13)
 
 - **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
@@ -251,3 +260,4 @@ file is newer.
   needs trips that start and end at a parked one (`townlife.js`).
 - **Next:** view the walk and talk stills and re-score the character card; that parked two-wheeler trip; load speed and
   frame rate (D1-D3 still fail). The buildings review page has the 12-13 tour and is not yet reviewed.
+- 12-13 later: rider stops, talking mouth and voice, and smooth pose changes are built on `claude/next`, waiting on checks; nothing new is live.
