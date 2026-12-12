@@ -2,6 +2,18 @@
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 
+## Settled town and live town (gameplay branch, 2026-12-12)
+
+- The 5-year town is shipped as `site/public/settled-town.bin.gz` (about 2.5 MB), built by `cd site && node tools/settle.mjs`
+  (about 40 s; `npm run build` does it when stale). After ANY edit under `src/open/agents`, `src/social`, `src/world`,
+  `src/society` or `src/settings.js`, run it again (`node tools/settle.mjs --check` exits 1 when stale). A stale file is
+  only slow, never wrong: the game runs the years at start. `?settled=0` turns the file off. `node tests/settled.mjs` checks it.
+- The town is now the same on every JS engine (node and Chromium gave different towns before). Rules for sim code: no
+  native `Math.exp/log/sin/cos/atan2/hypot/pow` or fractional `**` (use `dm.*` / `pw` from `src/pow.js`), and sort
+  comparators must be total (the game runs boot code under `detSort`, a fixed stable sort, as a backstop).
+- Live town: `src/open/livetown.js`, `addLiveJob(name, step)`. Jobs run a slice at a time, only after a short frame, so
+  work can continue in the background while the player plays. First job: the walking graph. Add more there.
+
 ## Branches and tests now
 
 - `main` holds the combined work (website plus open world), merged 2026-12-11. New work: branch from `main`.
