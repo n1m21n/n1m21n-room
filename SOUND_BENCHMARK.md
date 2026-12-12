@@ -16,7 +16,7 @@ node tests/sound-bench.mjs --only=B1,C2 --full
 ## Scoreboard
 
 <!-- scoreboard:start -->
-**24 / 26 criteria pass** (last run 2026-12-12T01:58Z)
+**25 / 26 criteria pass** (last run 2026-12-12T02:31Z)
 
 | ID | Criterion | Threshold | Measured | Status |
 |---|---|---|---|---|
@@ -24,7 +24,7 @@ node tests/sound-bench.mjs --only=B1,C2 --full
 | A2 | Size of the sound language | >= 900 slices, >= 200 sources, >= 18 materials | 1009 / 308 / 48 | PASS |
 | A3 | Every slice is tagged | 100 % | 1009/1009 | PASS |
 | A4 | Licences and credits | 100 % | 308/308 | PASS |
-| B1 | Each room differs from its neighbours | all >= 2.6, neighbours >= 3.4 | 2.49 / 4.36 | FAIL |
+| B1 | Each room differs from its neighbours | all >= 2.6, neighbours >= 3.4 | 2.79 / 4.36 | PASS |
 | B2 | No audible loop repeat | granular < 0.5, control > 0.8 | 0.21 vs 0.93 | PASS |
 | B3 | Time of day changes every place | >= 80 % differ by >= 1.8 | 93 % | PASS |
 | B4 | Bed levels sit on their targets | within 4 LU | 2.1 LU | PASS |
@@ -41,7 +41,7 @@ node tests/sound-bench.mjs --only=B1,C2 --full
 | E1 | The mix never clips | peak <= -1.0 dBFS, 0 clipped | -3.78 dBFS / 0 | PASS |
 | E2 | Voice limit holds and keeps what matters | peak <= limit (set to 12), 0 doors dropped, steals > 0 | 12/12 / 0 / 108 | PASS |
 | E3 | Loudness sits in a game-mix range | LUFS in [-30, -18], peak <= -1 dBFS | -22.9 LUFS / -5.3 | PASS |
-| F1 | CPU: renders faster than real time | typical >= 4x, worst >= 2x | 2.6x / 1.6x | FAIL |
+| F1 | CPU: renders faster than real time | typical >= 4x, worst >= 2x | 2.7x / 1.5x | FAIL |
 | F2 | Download and memory budget | total <= 6 MB, bank <= 1.2 MB, place <= 2.6 MB, decoded <= 60 MB | 4.10 / 0.94 / 2.55 MB / 56 MB | PASS |
 | G1 | A new sound type is one data entry | audible, distance >= 2.6, plan has parts | 11.92 / 3 | PASS |
 | G2 | Every feature has a URL switch that works | 7 of 7 | 7/7 | PASS |
