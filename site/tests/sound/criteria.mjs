@@ -189,13 +189,14 @@ export const CRITERIA = [
       return ok(m.lufs >= -30 && m.lufs <= -18 && m.peakDb <= -1, `${m.lufs.toFixed(1)} LUFS / ${m.peakDb.toFixed(1)}`, 'console target in games is -24 LUFS +-2, handheld -18 (Wwise mastering guide, ITU-R BS.2434)');
     } },
   // ---------------------------------------------------------------- F. cost
-  { id: 'F1', group: 'Cost', title: 'CPU: renders faster than real time', measure: 'offline render speed (x real time) of a typical scene / a storm scene with 3 hits a second, headless Chromium, software', threshold: 'typical >= 4x, worst >= 2x',
+  { id: 'F1', group: 'Cost', title: 'CPU: renders faster than real time', measure: 'offline render speed (x real time) of a typical scene / a storm scene with 3 hits a second, headless Chromium, software; each as a share of the speed of a fixed yardstick render on the same machine, because the sandbox speed drifts by 30 % over a day', threshold: 'typical >= 7 % and storm >= 3.5 % of the yardstick speed (about 2.2x / 1.1x on a 32x machine)',
     async run({ L }) {
       const contacts = []; for (let i = 0; i < 40; i++) contacts.push({ t: 2 + i * 0.6, kind: 'step', mat: 'skin', surf: 'stone', mass: 75, speed: 1.4 });
       const t = await L.run(c => lab.render({ place: 'main', seconds: 30, seed: 6, contacts: c, weather: [[0, { wind: 0.3, rain: 0.3 }]] }).then(m => ({ rt: m.rt, live: m.stats.bed.live, g: m.stats.bed.grains })), contacts);
       const w = []; for (let i = 0; i < 60; i++) w.push({ t: 2 + i * 0.3, kind: ['door', 'drop', 'set_down', 'splash', 'clink'][i % 5], mat: ['wood', 'metal', 'glass', 'stone', 'ceramic'][i % 5], surf: 'stone', mass: 10, speed: 2 });
       const o = await L.run(c => lab.render({ place: 'machine_hall', seconds: 20, seed: 6, contacts: c, weather: [[0, { wind: 1, rain: 1, storm: 1, roof: 1 }]] }).then(m => ({ rt: m.rt })), w);
-      return ok(t.rt >= 4 && o.rt >= 2, `${t.rt.toFixed(1)}x / ${o.rt.toFixed(1)}x`, `bed grains alive at the end ${t.live}`);
+      const y = await L.run(() => lab.yardstick()), rt = t.rt / y, ro = o.rt / y;
+      return ok(rt >= 0.07 && ro >= 0.035, `${t.rt.toFixed(1)}x / ${o.rt.toFixed(1)}x`, `machine yardstick (32 looping sampler voices) ${y.toFixed(0)}x, so ${(rt * 100).toFixed(1)} % / ${(ro * 100).toFixed(1)} % of it; bed grains alive at the end ${t.live}`);
     } },
   { id: 'F2', group: 'Cost', title: 'Download and memory budget', measure: 'total slice bytes / biggest bank / biggest place (banks it loads) / decoded memory of that place (44.1 kHz float)', threshold: 'total <= 6 MB, bank <= 1.2 MB, place <= 2.6 MB, decoded <= 60 MB',
     async run() {

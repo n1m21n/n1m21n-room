@@ -3,7 +3,7 @@
 import { makeSoundLanguage } from '/src/sound/lang.js';
 import { parseFlags } from '/src/sound/flags.js';
 import { loadBank } from '/src/sound/bank.js';
-import { RECIPES } from '/src/sound/recipes.js';
+import { RECIPES, recipeFor } from '/src/sound/recipes.js';
 import { KINDS, MATERIALS } from '/src/sound/materials.js';
 import { analyse, repeatScore, dist } from '/tests/sound/analysis.js';
 
@@ -38,6 +38,32 @@ const lab = {
     m.plans = plans; m.stats = snd.stats();
     if (keep) m.pcm = Array.from(buf.getChannelData(0).subarray(0, Math.min(buf.length, SR * 2)));
     return m;
+  },
+  // everything the room audit measures about one place from a single render (see tests/sound/rooms-audit.mjs)
+  async audit(place, { seconds = 70, hour = 14, seed = 21, refs = [] } = {}) {
+    const m = await lab.render({ place, seconds, hour, seed, skip: 4, repeat: false }), whole = last;
+    // seams are looked for in the bed itself: the same room with its one-shots left out, because a key click or a door is meant to start sharply
+    const base = RECIPES[place] || RECIPES[Object.keys(RECIPES).find(k => RECIPES[k] === recipeFor(place))] || recipeFor(place);
+    await lab.render({ recipe: { ...base, layers: base.layers.filter(l => l.kind !== 'event') }, seconds: 40, hour, seed, skip: 4 });
+    const buf = last, d = buf.getChannelData(0), sr = buf.sampleRate, from = 4 * sr;
+    // seams / clicks: a lone sample step far bigger than the local steps (10 x the rms of the steps within +-25 ms) whose neighbours are small and after which the level goes on as before: a jump that does not continue, unlike a hit or a key click, which keeps ringing and is followed by its own decay
+    const H = Math.round(0.025 * sr); let pre = new Float64Array(d.length + 1); for (let i = 1; i < d.length; i++) pre[i + 1] = pre[i] + (d[i] - d[i - 1]) ** 2;
+    const p2 = new Float64Array(d.length + 1); for (let i = 0; i < d.length; i++) p2[i + 1] = p2[i] + d[i] * d[i];
+    let clicks = 0, lastC = -1e9; for (let i = from + H; i < d.length - H; i++) { const st = Math.abs(d[i] - d[i - 1]); if (st < 0.004) continue; const e = (pre[i + H] - pre[i - H] - (st * st)) / (2 * H); if (st > 10 * Math.sqrt(e + 1e-12) && Math.max(Math.abs(d[i + 1] - d[i]), Math.abs(d[i + 2] - d[i + 1]), Math.abs(d[i - 1] - d[i - 2])) < 0.35 * st && i - lastC > 0.05 * sr) { const a = Math.round(0.003 * sr), b = Math.round(0.02 * sr), aft = (p2[i + b] - p2[i + a]) / (b - a), bef = (p2[i - a] - p2[i - b]) / (b - a); if (aft < 2 * bef) { clicks++; lastC = i; } } }
+    const rs = m.rmsSeries.slice().sort((a, b) => a - b), med = rs[rs.length >> 1];
+    const bands = m.bands, peaky = Math.max(...bands.map((v, b) => { if (b < 2 || b > bands.length - 3) return -99; let n = 0, c = 0; for (let k = -3; k <= 3; k++) if (k && bands[b + k] !== undefined) { n += bands[b + k]; c++; } return v - n / c; }));
+    const r = repeatScore(whole, { skip: 4, overlap: 25 });
+    // CPU on a 20 s render: the long render above schedules every grain into one graph at once, which no live game does
+    const cpu = await lab.render({ place, seconds: 20, hour, seed, skip: 4 });
+    const ref = []; for (const u of refs) { const ctx = new OfflineAudioContext(1, 1000, SR), ab = await ctx.decodeAudioData(await (await fetch(u)).arrayBuffer()); const a = analyse(ab, { skip: 1 }); ref.push({ bands: a.bands, lufs: a.lufs, centroid: a.centroid }); }
+    return { lufs: m.lufs, peakDb: m.peakDb, clip: m.clip, rt: cpu.rt, clicks, dropDb: med - rs[0], pumpDb: rs[rs.length - 1] - rs[0], peaky, repeat: r.score, repeatLag: r.lag, centroid: m.centroid, bands, onsets: m.onsets, modMean: m.modMean, ref };
+  },
+
+  // a fixed yardstick for the machine's speed: 32 looping sampler voices, each through a low-pass, a gain and a panner (about what a game's voice budget costs)
+  async yardstick(seconds = 20) {
+    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), n = SR * 2, b = ctx.createBuffer(1, n, SR), d = b.getChannelData(0); let z = 7; for (let i = 0; i < n; i++) { z = (z * 1664525 + 1013904223) >>> 0; d[i] = z / 4294967296 - 0.5; }
+    for (let v = 0; v < 32; v++) { const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), p = ctx.createStereoPanner(); s.buffer = b; s.loop = true; s.playbackRate.value = 0.8 + v * 0.01; f.type = 'lowpass'; f.frequency.value = 800 + v * 90; g.gain.value = 0.03; p.pan.value = (v / 31) * 2 - 1; s.connect(f).connect(g).connect(p).connect(ctx.destination); s.start(0); }
+    const t0 = performance.now(); await ctx.startRendering(); return seconds / ((performance.now() - t0) / 1000);
   },
   // the last render as 16-bit mono PCM, base64 (for the tour WAV)
   lastPcm() { const d = last.getChannelData(0), o = new Int16Array(d.length); for (let i = 0; i < d.length; i++) o[i] = Math.max(-32768, Math.min(32767, Math.round(d[i] * 32767))); let b = ''; const u = new Uint8Array(o.buffer); for (let i = 0; i < u.length; i += 8192) b += String.fromCharCode.apply(null, u.subarray(i, i + 8192)); return btoa(b); },
