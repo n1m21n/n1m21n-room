@@ -49,13 +49,13 @@
  "body": {
   "card": "research/open-world/systems/body.md",
   "scores": [
+   3,
    null,
    null,
    null,
    null,
    null,
-   null,
-   null,
+   3,
    null,
    null,
    null,
@@ -67,7 +67,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from what was read and run (tests/body.mjs 24 passed); no pillar scored, none seen in play yet."
+  "notes": "2026-12-12: only what tests/body.mjs (24 passed) shows is scored: Dimensions 3 (33 measures from a cited survey, each within its SD limit, stature means within 2.5 cm of the source), Seeds 3 (same seed gives the same body; six types, both sexes; a type can be pinned). Everything else not scored yet. Owner (2026-12-12): reference data is fine, the survey measures stay the shape basis."
  },
  "animals": {
   "card": "research/open-world/systems/animals.md",

@@ -2,8 +2,7 @@
 
 One line: what a person's body is and needs: its shape, energy, food, sleep, strain, health and warmth.
 
-Status 2026-12-12: first card, written from what was read and run in the cloud. **Not scored** (pillars.json keeps `null`):
-a pillar is scored only from what was seen or measured, and no play run has looked at this system yet.
+Status 2026-12-12: first card. Two pillars scored (Dimensions, Seeds) from tests/body.mjs; the rest not yet.
 
 Files: `src/body.js` (the seeded body shape), `open/consume.js`, `open/agents/clinic.js` (sickness and the doctor),
 `open/agents/jolt.js`, `open/agents/gait.js`, `open/agents/laws.js` (BODY, strain, cost), `sim/neuro`, `sim/hazard`, `sim/posture`.
@@ -15,10 +14,9 @@ Files: `src/body.js` (the seeded body shape), `open/consume.js`, `open/agents/cl
   each sick day weigh care against the walk with an ill body (clinic.js header).
 - `tests/body-basis.mjs`, `body-pin.mjs` and `health.mjs` need a browser; not run here.
 
-## Found, for the owner
-- `src/body.js` takes its body measures from ANSUR II (a US Army survey) means and spreads. The game rules say no averages
-  or national figures as inputs; real figures are only checks. This predates this card. Decision for the owner: keep as a
-  shape basis, or derive the measures from the town's own people.
+## Decision (owner, 2026-12-12)
+`src/body.js` takes its body measures from ANSUR II (a US Army survey) means and spreads. The owner said references are fine,
+so it stays as the shape basis; it is a cited reference, not a tuning target for behaviour.
 
 ## Channels
 | with | channel | state |
@@ -31,7 +29,8 @@ Files: `src/body.js` (the seeded body shape), `open/consume.js`, `open/agents/cl
 | body → work | strain from work hours (strainAfter) | built (clinic.js, laws.js) |
 | body → entertainment | a tired body weighs the walk to a place (together.js body()) | built |
 
-## Pillars: not scored
-Everything still to be seen in play: Look (the shapes on screen), Interaction (sit, sleep, eat poses), Sound, Life,
-Readability (how a sick or tired person reads), Edge cases. Next: a play run that watches a person fall ill, go to the
-clinic and recover, with a still for each.
+## Pillars (scored only from what was measured)
+Dimensions 3: 33 measures from a cited survey, each within its SD limit, stature means within 2.5 cm of the source
+(tests/body.mjs). Seeds 3: same seed gives the same body; six types for both sexes; a type can be pinned (tests/body.mjs).
+The other 15 are not scored. Next: a play run that watches a person fall ill, go to the clinic and recover, with a still
+for each (Life, Readability, Edge cases from local stills; Sound from offline audio; Look from real-GPU colour, provisional).
