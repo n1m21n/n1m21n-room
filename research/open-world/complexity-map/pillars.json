@@ -102,18 +102,18 @@
    null,
    null,
    2,
+   2,
+   2,
    null,
    null,
    null,
    null,
    null,
-   null,
-   null,
-   null,
+   2,
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file. Time/Life/Edge 2 where measured (tests/time-edge-systems.mjs, 2026-12-12)."
  },
  "shared": {
   "card": "research/open-world/systems/shared.md",
@@ -126,17 +126,17 @@
    null,
    2,
    null,
+   2,
    null,
    null,
    null,
    null,
    null,
-   null,
-   null,
+   2,
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file. Time/Life/Edge 2 where measured (tests/time-edge-systems.mjs, 2026-12-12)."
  },
  "society": {
   "card": "research/open-world/systems/society.md",
@@ -149,7 +149,7 @@
    null,
    2,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -159,7 +159,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); other seed differs."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); other seed differs. Time/Life/Edge 2 where measured (tests/time-edge-systems.mjs, 2026-12-12)."
  },
  "markets": {
   "card": "research/open-world/systems/markets.md",
@@ -240,18 +240,18 @@
    null,
    null,
    2,
+   2,
    null,
    null,
    null,
    null,
    null,
    null,
-   null,
-   null,
+   2,
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file. Time/Life/Edge 2 where measured (tests/time-edge-systems.mjs, 2026-12-12)."
  },
  "media": {
   "card": "research/open-world/systems/media.md",
@@ -286,18 +286,18 @@
    null,
    null,
    2,
+   2,
    null,
    null,
    null,
    null,
    null,
    null,
-   null,
-   null,
+   2,
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file. Time/Life/Edge 2 where measured (tests/time-edge-systems.mjs, 2026-12-12)."
  },
  "buildings": {
   "card": "research/open-world/systems/buildings.md",
