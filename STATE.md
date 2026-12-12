@@ -122,6 +122,13 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - Getting on and off passes for bicycle, scooter, motorbike and car (mounts 15/15); gameplay 93/93.
 - `falls` 45/45 and `falls-c` 14/14 pass at b4796b3 (knock-downs rest on their outermost points).
 
+### Riders get off and on (12-13, `claude/next`, not live yet)
+
+- `open/kerbstop.js`: one two-wheeler in the kerb lane near him at a time pulls to the kerb, its rider swings off (the hero's
+  leg-over curve), stands 3-6 s, swings on, waits for a gap and rides on. A knock or a hard hit ends the stop. Gate
+  `tests/play/kerbstop.mjs` (every phase, soles on the road, stills): read its result and look at the stills before merging.
+- This is a stop on the way, not a trip that starts or ends at a parked two-wheeler: that is still open.
+
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
 
 Research: https://claude.ai/artifact/BEF4XDZxBuayWoBjnz164P (licences checked on npm / project pages, repos not read).
