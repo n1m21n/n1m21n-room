@@ -91,7 +91,7 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
     if (!pegs) return;
     const sx = M.seat?.[0] || 0, sy = (M.seat?.[1] ?? 0.8) - (c.drop || 0), sz = M.seat?.[2] || 0;
     const stand = new THREE.Vector3(A.x + 0.1, 0, A.z), from = new THREE.Vector3(A.x - 0.1, 0, A.z);   // on the +x side the right leg is the near one: it goes over
-    const over = new THREE.Vector3(sx, sy + 0.3, sz - 0.6), u = _seg(k, 0.12, 0.82), end = new THREE.Vector3(...pegs[near]);
+    const over = new THREE.Vector3(sx, sy + 0.3, sz - 0.6), u = _seg(k, 0.12, 0.82), end = new THREE.Vector3(...pegs[1]);                    // pegs: [0] +x, [1] -x
     const mid = over.multiplyScalar(2).addScaledVector(from, -0.5).addScaledVector(end, -0.5);   // a curve through the point over the tail
     const moved = from.multiplyScalar((1 - u) * (1 - u)).addScaledVector(mid, 2 * u * (1 - u)).addScaledVector(end, u * u);
     stand.lerp(new THREE.Vector3(...pegs[0]), _seg(k, 0.75, 1));
