@@ -1,0 +1,29 @@
+   0.0s  impact pot small (clay, 0.1 kg): soft then hard
+   3.5s  impact pot medium (clay, 1.5 kg): soft then hard
+   6.9s  impact pot large (clay, 15 kg): soft then hard
+  10.4s  impact shutter small (tin, 0.1 kg): soft then hard
+  13.8s  impact shutter medium (tin, 1.5 kg): soft then hard
+  17.3s  impact shutter large (tin, 15 kg): soft then hard
+  20.7s  impact glass small (glass, 0.1 kg): soft then hard
+  24.1s  impact glass medium (glass, 1.5 kg): soft then hard
+  27.6s  impact glass large (glass, 15 kg): soft then hard
+  31.0s  impact metal small (steel, 0.1 kg): soft then hard
+  34.5s  impact metal medium (steel, 1.5 kg): soft then hard
+  38.0s  impact metal large (steel, 15 kg): soft then hard
+  41.4s  impact wood small (wood, 0.1 kg): soft then hard
+  44.9s  impact wood medium (wood, 1.5 kg): soft then hard
+  48.3s  impact wood large (wood, 15 kg): soft then hard
+  51.8s  ambient bed: shop_cafe
+  60.2s  ambient bed: shop_records
+  68.6s  ambient bed: ward
+  77.0s  ambient bed: kitchen
+  85.4s  ambient bed: machine_hall
+  93.8s  ambient bed: sanctum
+ 102.2s  ambient bed: reading_room
+ 110.6s  ambient bed: gali
+ 119.0s  ambient bed: jungle
+ 127.4s  ambient bed: pool
+ 135.8s  music radio_1: Slow Morning (downtempo, 78 bpm)
+ 158.4s  music radio_3: Window Seat (ambient_piano, 64 bpm)
+ 181.0s  music shop_cafe: Counter Talk (lofi_beats, 88 bpm)
+ 203.6s  music shop_records: Side B (broken_beat_rhodes, 90 bpm)

@@ -27,9 +27,9 @@ export const BEDS = {
   classroom: [P('noise_pink', 0.16), P('cafe', 0.1)], staff_room: [P('cafe', 0.16), P('noise_velvet', 0.08)], lab: [P('noise_white', 0.06), P('noise_pink', 0.1)],
   workshop: [P('noise_brown', 0.3), P('fire', 0.06)], reading_room: [P('noise_velvet', 0.1), P('noise_brown', 0.12)], stacks: [P('noise_brown', 0.14), P('noise_velvet', 0.06)], creche: [P('cafe', 0.18), P('noise_pink', 0.08)],
   // care, order, civic
-  consult: [P('noise_pink', 0.1)], ward: [P('noise_pink', 0.14), P('noise_brown', 0.1)], pharmacy: [P('noise_pink', 0.12)], theatre: [P('noise_white', 0.05), P('noise_brown', 0.12)],
+  consult: [P('noise_pink', 0.1)], ward: [P('noise_pink', 0.12), P('water_drops', 0.05)], pharmacy: [P('noise_pink', 0.12)], theatre: [P('noise_white', 0.05), P('noise_brown', 0.12)],
   dormitory: [P('noise_brown', 0.14), P('noise_velvet', 0.05)], mess: [P('cafe', 0.24), P('fire', 0.08)], kitchen: [P('fire', 0.2), P('noise_pink', 0.1)], cell: [P('noise_brown', 0.12)],
-  courtroom: [P('noise_velvet', 0.1), P('noise_brown', 0.1)], chamber: [P('noise_velvet', 0.1)], vault: [P('noise_brown', 0.18)], guard_room: [P('noise_pink', 0.1), P('noise_brown', 0.08)],
+  courtroom: [P('noise_white', 0.05), P('noise_velvet', 0.12)], chamber: [P('noise_velvet', 0.1)], vault: [P('noise_brown', 0.18)], guard_room: [P('noise_pink', 0.1), P('noise_brown', 0.08)],
   // trade and hospitality
   grocery: [P('noise_pink', 0.16), P('cafe', 0.08)], shed: [P('noise_brown', 0.14), P('leaves', 0.05)], cold_room: [P('noise_brown', 0.3), P('noise_white', 0.04)], auction: [P('cafe', 0.28), P('noise_pink', 0.1)],
   hotel_lobby: [P('noise_velvet', 0.1), P('cafe', 0.1)], guest_room: [P('noise_brown', 0.1), P('noise_velvet', 0.05)], restaurant: [P('cafe', 0.28), P('fire', 0.05)],
@@ -41,14 +41,14 @@ export const BEDS = {
   // play
   sports_hall: [P('noise_pink', 0.2), P('cafe', 0.08)], gym: [P('noise_pink', 0.14), P('noise_brown', 0.1)], pool: [P('water_drops', 0.28), P('waterfall', 0.1)], changing: [P('water_drops', 0.18), P('noise_pink', 0.08)],
   auditorium: [P('noise_velvet', 0.1), P('cafe', 0.08)], stage: [P('noise_brown', 0.12), P('noise_velvet', 0.06)], projection: [P('noise_white', 0.04), P('noise_brown', 0.12)],
-  pavilion: [P('leaves', 0.18), P('crickets', 0.1)], kiosk: [P('noise_pink', 0.12), P('cafe', 0.06)], glasshouse: [P('leaves', 0.14), P('water_drops', 0.1)], bandstand: [P('leaves', 0.16), P('crickets', 0.08)],
+  pavilion: [P('leaves', 0.2), P('water_drops', 0.07)], kiosk: [P('noise_pink', 0.12), P('cafe', 0.06)], glasshouse: [P('leaves', 0.14), P('water_drops', 0.1)], bandstand: [P('soothing', 0.12), P('crickets', 0.1)],
   // circulation
   lobby: [P('noise_pink', 0.14), P('cafe', 0.08)], foyer: [P('noise_velvet', 0.1), P('cafe', 0.08)], corridor: [P('noise_brown', 0.14), P('noise_pink', 0.06)], stair: [P('noise_brown', 0.12)],
   hall_house: [P('noise_velvet', 0.12)], hall_stage: [P('noise_brown', 0.1)], hall_foyer: [P('cafe', 0.1), P('noise_velvet', 0.08)],
   school_practice: [P('noise_velvet', 0.1)], school_dance: [P('noise_pink', 0.12)], school_office: [P('noise_pink', 0.1)], school_lobby: [P('cafe', 0.12), P('noise_pink', 0.08)], school_corridor: [P('noise_brown', 0.12), P('cafe', 0.06)],
   // shops and home
-  shop_cafe: [P('cafe', 0.3), P('fire', 0.04)], shop_clothes: [P('noise_velvet', 0.1), P('cafe', 0.08)], shop_grocery: [P('noise_pink', 0.14), P('cafe', 0.1)], shop_kiosk: [P('cafe', 0.1), P('noise_pink', 0.08)], shop_records: [P('vinyl', 0.12), P('noise_velvet', 0.06)],
-  home: [P('noise_velvet', 0.08), P('noise_brown', 0.1)],
+  shop_cafe: [P('cafe', 0.3), P('fire', 0.04)], shop_clothes: [P('noise_velvet', 0.1), P('cafe', 0.08)], shop_grocery: [P('noise_pink', 0.14), P('cafe', 0.1)], shop_kiosk: [P('cafe', 0.14), P('leaves', 0.05)], shop_records: [P('vinyl', 0.12), P('noise_velvet', 0.06)],
+  home: [P('fire', 0.07), P('noise_brown', 0.1)],
   // outdoors
   main: [P('noise_brown', 0.22), P('noise_pink', 0.1)], market: [P('cafe', 0.3), P('leaves', 0.06)], lane: [P('noise_pink', 0.12), P('leaves', 0.08)], gali: [P('cafe', 0.1), P('crickets', 0.1)], morning: [P('leaves', 0.12), P('noise_pink', 0.1)],
   beach: [P('pebbles', 0.3), P('waterfall', 0.05)], sea: [P('pebbles', 0.26), P('noise_brown', 0.14)], country: [P('leaves', 0.2), P('crickets', 0.1)], jungle: [P('leaves', 0.26), P('crickets', 0.16), P('water_drops', 0.1)],

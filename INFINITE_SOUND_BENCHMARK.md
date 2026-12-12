@@ -22,3 +22,27 @@ Style names inside the generator are internal; credits use anonymous source ids 
 
 <!-- scoreboard:start -->
 <!-- scoreboard:end -->
+
+## Method and honest limits
+
+- Everything is measured in headless Chromium through the game's own engine with an offline audio context. Nobody has listened to this: the
+  numbers say the sounds are different, deterministic, level and cheap, not that they are good. The audio tour
+  (`research/infinite-sound-tour/infinite-tour.mp3`, list in the `.txt`) is there for Naman's ears.
+- I2 (five classes told apart) uses the game's own material ids (`clay` pot, `tin` shutter with the `door` kind, `glass`, `steel`, `wood`).
+- The generator's ambient channels are crude (noise, pops). They are used as grain under the recorded beds, not as loops.
+- The generated hit bank is layered with the recorded strike, not a replacement: used as a replacement it blurred the nine materials
+  (C4 in SOUND_BENCHMARK.md fell from 74 % to 48-56 %), so the recorded slice keeps the identity.
+- CPU is compared on one run, new parts on against off, because this cloud box is shared and slow: the unmodified `sound/resample`
+  fails its own F1 here (3.4x / 1.7x against 4x / 2x). On a quiet box, rerun F1 in SOUND_BENCHMARK.md.
+- iPad-class is modelled, not measured on an iPad: a device 3x slower than this box must still keep up (>= 3x here), and decoded
+  memory stays under the budget. Real iPad numbers need the owner's iPad.
+- Music is streamed by a media element (iOS plays it without decoding it into memory). Autoplay rules still need a first tap.
+- `?fx=off` is new (an alias of `?snd=0`).
+- Generator style names (some are culture names) stay in the offline tools and `list.json`; the game shows only track titles and credits use
+  anonymous ids.
+
+## Not done / handover
+
+- Not merged, not deployed, no pull request. A GitHub play test (`.github/game-run`) has not been run; run it before merging.
+- The 26 checks of SOUND_BENCHMARK.md must be rerun on a quiet box before merging (see the table in that file).
+- To rebuild: `node site/tools/infinite/render_corpus.cjs`, `python3 site/tools/infinite/build_gen_bank.py`, `node site/tools/infinite/render_music.cjs`.
