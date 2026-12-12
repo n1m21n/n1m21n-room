@@ -1337,7 +1337,7 @@ function mount(n) {
   } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0;
     if (live.ride !== 'car' && !n.now) {                  // to the side he is nearer, then a leg over (swingStep)
       const a = [live.seat[0] + (from.x < live.seat[0] ? -BESIDE : BESIDE), 0, live.seat[2] - 0.05], d = Math.hypot(from.x - a[0], from.z - a[2]);
-      ride.swing = { dir: 1, t: 0, a, from: [from.x, from.z], yaw: H.yaw - live.g.rotation.y, walk: THREE.MathUtils.clamp(d / 1.4, 0.1, 1.2) };
+      ride.swing = { dir: 1, t: 0, a, from: [from.x, from.z], yaw: H.yaw - live.g.rotation.y, walk: THREE.MathUtils.clamp(Math.max(d / 1.4, Math.abs(Math.atan2(Math.sin(H.yaw - live.g.rotation.y), Math.cos(H.yaw - live.g.rotation.y))) / 4), 0.1, 1.2) };   // time to turn, too
       hero.position.set(from.x, 0, from.z); hero.rotation.set(0, ride.swing.yaw, 0); } }
   hero.visible = true;
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
@@ -1527,7 +1527,8 @@ function swingStep(dt) {
   if (up && W.t < W.walk) {                              // to its side
     const u = _ease(W.t / W.walk), dx = W.a[0] - W.from[0], dz = W.a[2] - W.from[1];
     hero.position.set(W.from[0] + dx * u, 0, W.from[1] + dz * u);
-    let turn = Math.atan2(dx, dz) * (1 - _seg(u, 0.6, 1)) - W.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); hero.rotation.set(0, W.yaw + turn * Math.min(1, u * 4), 0);
+    const head = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : 0;   // on the spot already: no way to face but the bike's
+    let turn = head * (1 - _seg(u, 0.6, 1)) - W.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); hero.rotation.set(0, W.yaw + turn * Math.min(1, u * 4), 0);
     H.ph += dt * 5.2; R.rest(); R.walk(H.ph, 0.6); hero.updateMatrixWorld(true);
     return { speed: 0 };
   }
