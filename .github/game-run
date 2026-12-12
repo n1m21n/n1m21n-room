@@ -1,2 +1,9 @@
-# a townsperson stops to talk: their mouth moves
+# riders stop and get off, townspeople talk and change pose, and nothing else moved
+kerbstop
 talk
+gameplay
+collide
+traffic-view
+popin
+riders
+mounts
