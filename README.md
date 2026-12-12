@@ -21,6 +21,12 @@ source of [naman.infinitedevices.org](https://naman.infinitedevices.org).
 - [catalogue.json](https://naman.infinitedevices.org/music/catalogue.json): titles, dates, ISRCs, UPCs, credits, stream and download URLs ([documentation](https://naman.infinitedevices.org/music/catalogue/))
 - [Audio feed](https://naman.infinitedevices.org/feed.xml)
 
+## Licensing
+
+No commercial use. You may read, reference and learn from this. Code and documents: PolyForm Noncommercial 1.0.0.
+Art, characters and video: CC BY-NC 4.0. Music: CC BY-NC-ND 4.0. Folder by folder in [LICENSE](LICENSE). Other people's
+work keeps its own licence: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
 ## Code
 
 - `site/`: the web app (three.js, Vite); `site/catalog/` is the source of truth for the music pages

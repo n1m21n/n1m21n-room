@@ -51,6 +51,12 @@ there (such as film-studio), carry on without it.
 - Commit as `n1m21n` (`git -c user.name=n1m21n commit`), with no Claude or Co-Authored-By lines.
 - This repository is public. Never commit secrets, private notes (`handover/`) or personal details.
 
+## Licensing
+
+No commercial use; the split is in `LICENSE`. Code: PolyForm Noncommercial 1.0.0. Art, characters, video: CC BY-NC 4.0.
+Music: CC BY-NC-ND 4.0. Third-party pieces keep their own licences: add each to `THIRD_PARTY_NOTICES.md` as it comes in,
+and take nothing whose terms forbid non-commercial projects from using it or require the whole project to be relicensed.
+
 ## Game rules
 
 - Behaviour comes from what agents want. No per-case rules. Fix the want or the shared rule, not the spot.

@@ -112,7 +112,7 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 Research: https://claude.ai/artifact/BEF4XDZxBuayWoBjnz164P (licences checked on npm / project pages, repos not read).
 Rules: one piece at a time; its line goes into `THIRD_PARTY_NOTICES.md` in the same commit; MIT/BSD/Apache/CC0/CC BY can be
 copied with their notices; GPL, EPL, SUMO, unlicensed: ideas only; no LaFAN1, Bandai Namco or Mixamo files. The repo has no
-LICENSE file: **which licence is Naman's call**, don't add one without it.
+LICENSE file: licences (Naman 12-12: no commercial use) are in `LICENSE`.
 
 In stage order (the pieces, not yet started):
 - 1 bugs: `three-mesh-bvh` (MIT) near the player only, for the camera jumps (A8).
