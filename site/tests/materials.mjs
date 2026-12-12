@@ -11,7 +11,8 @@ import path from 'node:path';
 
 const PERF = process.argv.includes('--perf');
 const ONLY = arg('only').split(',').filter(Boolean), want = k => !ONLY.length || ONLY.includes(k);   // --only=M,R,G,P,Z,A
-const SIZES = { desk: { w: 1280, h: 720, dpr: 1, touch: false }, ipad: { w: 1024, h: 768, dpr: 2, touch: true } };
+const GPU = !!process.env.GPU;                                             // P4 is defined at 1920x1080; software GL keeps 1280x720
+const SIZES = { desk: { ...(GPU ? { w: 1920, h: 1080 } : { w: 1280, h: 720 }), dpr: 1, touch: false }, ipad: { w: 1024, h: 768, dpr: 2, touch: true } };
 
 // ---------------------------------------------------------------- page-side kit
 export const KIT = () => {
@@ -342,12 +343,20 @@ run(async function main() {
   }
 
   // --------------------------------------------------- P: performance (software GL, or a real GPU with GPU=1)
+  let gpuName = null;
   const perfRun = async (label, profile) => {
     const pg = (await openPage(ctx, profile)).page; await pg.evaluate(KIT); await pg.evaluate(() => window.__mk.freeze());
+    if (GPU) {
+      const g = await pg.evaluate(() => { const d = window.dev, gl = d.renderer.getContext(), e = gl.getExtension('WEBGL_debug_renderer_info');
+        d.renderer.setPixelRatio(Math.min(devicePixelRatio, 2));                 // the shipped cap; adapt() may have stepped it down while booting
+        return gl.getParameter(e ? e.UNMASKED_RENDERER_WEBGL : gl.RENDERER); });
+      if (/swiftshader|llvmpipe|software|paravirtual/i.test(g)) throw new Error('GPU=1 but the renderer is ' + g);
+      if (!gpuName) console.log('  renderer: ' + g); gpuName = g;
+    }
     const res = {};
     for (const [vn, tod, wx] of [['lane', 17.5, 'rain'], ['room', 12.3, 'clear']]) {
       await pg.evaluate((tod, wx) => { window.dev.atmo.setHour(tod); window.__mk.weather(wx); }, tod, wx);
-      res[vn] = await pg.evaluate(vn => {
+      res[vn] = await pg.evaluate((vn, gpu) => {
         const d = window.dev, K = window.__mk, gl = d.renderer.getContext(), fx = d.atmo.fx, out = {}, pxb = new Uint8Array(4);
         K.pose(vn === 'lane' ? { city: [0, 1.7, 2.5, 0, 0.3, -12], fov: 62 } : { at: [0.3, 1.2, 0], pos: [3.6, 3.1, 2.6], look: [-0.6, 0.6, -0.4], fov: 62 });
         d.renderer.info.autoReset = false;
@@ -356,19 +365,35 @@ run(async function main() {
           d.renderer.info.reset(); const t0 = performance.now(); for (let i = 0; i < N; i++) { d.look.gov.level = 0; if (every) d.look.refl.every = every; d.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pxb); }
           out[name] = { ms: (performance.now() - t0) / N, calls: d.renderer.info.render.calls / N }; };
         const every = d.look.refl.every;
-        go('off', { refl: false, mat: false, glass: false }); go('mat', { refl: false, mat: true, glass: false }); go('glass', { refl: false, mat: true, glass: true }); go('all', { refl: true, mat: true, glass: true }, 6, every);
+        if (gpu) {                                                             // real GPU: many frames, the switch sets interleaved so clock ramp and heat hit all of them alike
+          const sets = { off: { refl: false, mat: false, glass: false }, mat: { refl: false, mat: true, glass: false }, glass: { refl: false, mat: true, glass: true }, all: { refl: true, mat: true, glass: true } };
+          const ms = {}, calls = {}, names = Object.keys(sets), frame = () => { d.look.gov.level = 0; d.look.refl.every = every; d.render(); }, sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pxb), js = {}, piped = {};
+          for (const n of names) { ms[n] = []; calls[n] = js[n] = piped[n] = 0; }
+          for (let round = -1; round < gpu.rounds; round++) for (let j = 0; j < names.length; j++) {   // round -1 = warm-up (shader compiles)
+            const n = names[(j + Math.max(round, 0)) % names.length]; Object.assign(fx, sets[n]);
+            for (let i = 0; i < 4; i++) { frame(); sync(); }
+            d.renderer.info.reset();
+            for (let i = 0; i < gpu.frames; i++) { const t0 = performance.now(); frame(); const t1 = performance.now(); sync(); if (round >= 0) { ms[n].push(performance.now() - t0); js[n] += t1 - t0; } }
+            if (round >= 0) calls[n] += d.renderer.info.render.calls;
+            const t2 = performance.now(); for (let i = 0; i < gpu.frames; i++) frame(); sync();      // one wait at the end: CPU and GPU overlap, as in play
+            if (round >= 0) piped[n] += performance.now() - t2;
+          }
+          const q = (a, f) => [...a].sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * f))];
+          for (const n of names) { const a = ms[n]; out[n] = { ms: a.reduce((x, y) => x + y, 0) / a.length, p50: q(a, 0.5), p95: q(a, 0.95), n: a.length, calls: calls[n] / a.length, js: js[n] / a.length, piped: piped[n] / a.length }; }
+        } else { go('off', { refl: false, mat: false, glass: false }); go('mat', { refl: false, mat: true, glass: false }); go('glass', { refl: false, mat: true, glass: true }); go('all', { refl: true, mat: true, glass: true }, 6, every); }
         d.renderer.info.autoReset = true; out.rt = [d.look.refl.rt.width, d.look.refl.rt.height, d.renderer.domElement.width, d.renderer.domElement.height]; out.kept = d.look.refl.kept; out.every = every; return out;
-      }, vn);
+      }, vn, GPU ? { rounds: +arg('rounds', '12'), frames: +arg('frames', '20') } : null);
     }
     await pg.close(); return res;
   };
   if (want('P')) R.section(`P: performance (${process.env.GPU ? 'GPU' : 'software GL'})`);
   const P = {};
   for (const [nm, prof] of want('P') ? Object.entries(SIZES) : []) P[nm] = await perfRun(nm, prof);
-  fs.writeFileSync(path.join(OUTD, 'perf.json'), JSON.stringify({ gpu: !!process.env.GPU, when: new Date().toISOString(), P }, null, 1));
+  fs.writeFileSync(path.join(OUTD, 'perf.json'), JSON.stringify({ gpu: GPU, renderer: gpuName, when: new Date().toISOString(), P }, null, 1));
   for (const [nm, r] of Object.entries(P)) for (const [vn, o] of Object.entries(r)) {
     const ratio = o.all.ms / o.off.ms, callR = o.all.calls / o.off.calls;
     console.log(`  ${nm} ${vn}: off ${o.off.ms.toFixed(1)} ms / ${o.off.calls.toFixed(0)} calls; mat ${o.mat.ms.toFixed(1)}; +glass ${o.glass.ms.toFixed(1)}; all ${o.all.ms.toFixed(1)} ms / ${o.all.calls.toFixed(0)} calls (x${ratio.toFixed(2)}, calls +${((callR - 1) * 100).toFixed(0)}%); mirror ${o.rt[0]}x${o.rt[1]} of ${o.rt[2]}x${o.rt[3]}, every ${o.every}, ${o.kept} meshes kept`);
+    if (GPU) console.log('    ' + ['off', 'mat', 'glass', 'all'].map(k => `${k}: mean ${o[k].ms.toFixed(2)} p50 ${o[k].p50.toFixed(2)} p95 ${o[k].p95.toFixed(2)} js ${o[k].js.toFixed(2)} piped ${o[k].piped.toFixed(2)} (n ${o[k].n})`).join(' | '));
     if (!process.env.GPU) {
       R.expect(callR <= 1.15, 'P1', `${nm} ${vn}: draw calls ${o.off.calls.toFixed(0)} -> ${o.all.calls.toFixed(0)} (+${((callR - 1) * 100).toFixed(0)}%, limit +15%)`);
       R.expect(ratio <= 1.35, nm === 'desk' ? 'P2' : 'P3', `${nm} ${vn}: software-GL frame x${ratio.toFixed(2)} of the same view with the switches off (limit 1.35)`);

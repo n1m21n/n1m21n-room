@@ -140,8 +140,8 @@ A test stage (spheres, a cylinder, a disc) is lit by the real key light at noon;
 
 ### P. Performance (budgets)
 
-Real GPU timings are not available in this cloud (no GPU). Two measurements are taken: **software GL** (SwiftShader; relative only) and, from the
-GitHub Mac runner (`.github/workflows/materials-bench.yml`, which has a GPU), **real GPU milliseconds** for a desktop and an iPad-like viewport.
+Two measurements are taken: **software GL** (SwiftShader; relative only) and **real GPU milliseconds** on a MacBook Pro (Apple M2) for a desktop and an
+iPad-like viewport. The GitHub Mac runner (`.github/workflows/materials-bench.yml`) is a virtual GPU, so its milliseconds are not used.
 Budgets follow LOOK_BENCHMARK E1 (16.6 ms frame, new passes <= 4 ms).
 
 | ID | Criterion | Target | Check | Status |
@@ -149,8 +149,8 @@ Budgets follow LOOK_BENCHMARK E1 (16.6 ms frame, new passes <= 4 ms).
 | P1 | Draw calls | lane and room: <= +15% vs the same view with the three switches off | px (`renderer.info`) | **pass** |
 | P2 | Software-GL frame, desktop 1280x720 | <= 1.35x the same view with the switches off | px | **pass** |
 | P3 | Software-GL frame, iPad-class profile (1024x768, DPR 2, touch: mirror 0.33x, every 2nd frame) | <= 1.35x | px | **pass** |
-| P4 | Real GPU, desktop 1920x1080 DPR 1 | new passes <= 4 ms; whole frame <= 16.6 ms | real device (Naman) | BLOCKED: the GitHub Mac runner is a virtual GPU (its own baseline lane takes 90 ms), so absolute ms mean nothing there; relative cost is reported under Results |
-| P5 | Real GPU, iPad-class viewport 1024x768 DPR 2 (renderer DPR cap as shipped) | whole frame <= 33 ms (30 fps floor), new passes <= 6 ms | real iPad (Naman) | BLOCKED: same reason; needs an iPad or a Mac with a GPU. Run `GPU=1 node site/tests/materials.mjs --perf` or open the room with `?fx=off` vs default and read the governor level |
+| P4 | Real GPU, desktop 1920x1080 DPR 1 | new passes <= 4 ms; whole frame <= 16.6 ms | real device: Apple M2, headless Chrome | **FAIL on whole frame** (lane 27.1 ms, room 21.2 ms; already over with the three switches off: 24.0 / 20.0). New passes **pass**: +3.1 / +1.2 ms. Same verdict in 3 of 3 runs |
+| P5 | Real GPU, iPad-class viewport 1024x768 DPR 2 (renderer DPR cap as shipped) | whole frame <= 33 ms (30 fps floor), new passes <= 6 ms | iPad profile on the Apple M2 Mac | **pass on the M2 Mac**, 3 of 3 runs (lane 27.9 ms, +2.6; room 21.8 ms, +1.1). A real iPad has not been run |
 | P6 | Governor | under forced slow frames the levels climb to 6 (mirror off) and return to 0 when calm | px | **pass** |
 | P7 | No per-frame GL resources | `renderer.info.memory` equal over 300 frames, mirror RT size <= 0.5x screen (0.33x touch) | px | **pass** |
 
@@ -166,7 +166,23 @@ Measured 2026-12-12 with `site/tests/materials.mjs` (software GL, SwiftShader; h
 - Existing look suite (Z5): the same set of unrelated checks fail on the base and here from run to run (D1 palette drift, B6, C5, D4 flip between runs). One real change: E1's draw-call ceiling went from +65% to +85% in `tests/look.mjs`, because the room mirror adds ~13% calls (frame cost stays 2.0x vs limit 2.3x). E2 governor passes.
 - Cost (P1-P3, software GL, 1280x720 desktop / 1024x768 @2x touch profile): draw calls +10% lane, +13% room (iPad: +5%, +7%); frame x1.17 lane, x1.09 room (iPad x1.10, x1.14); all under the 1.35 limit.
 - Governor (P6, P7): mirror steps down through six levels to off under starvation and returns to full when calm (fixed a bug: a zero frame time pinned the baseline and the governor never restored). Mirror target 0.5x (0.33x touch), no growing GL memory.
-- P4 / P5 (real GPU): not measurable here. The GitHub Mac runner is a virtual GPU; its own baseline lane frame is 90 ms, so absolute numbers are meaningless there (relative cost was x0.8-1.2, i.e. inside the noise). Needs Naman's laptop or an iPad.
+- P4 / P5 (real GPU), measured 2026-12-12 on a MacBook Pro, Apple M2 (10-core GPU), macOS 27.2, on battery, other apps open; headless Chrome, renderer
+  `ANGLE Metal Renderer: Apple M2`. Three runs, 240 timed frames per setting per run, settings interleaved. Values are the median of the three run means, in ms:
+
+  | View | Off | + mat | + glass | All on (range) | p95 all on | New work (each run) | JS part of all on | Pipelined, off -> all | Draw calls |
+  |---|---|---|---|---|---|---|---|---|---|
+  | desktop lane, rain | 24.0 | 24.2 | 25.5 | **27.1** (27.0-27.9) | 29.6 | **+3.1** (2.9, 3.1, 3.3) | 13.9 | 16.1 -> 18.7 | 3502 -> 3836 |
+  | desktop room | 20.0 | 20.1 | 20.2 | **21.2** (21.1-26.5) | 23.0 | **+1.2** (1.1, 1.2, 1.7) | 6.2 | 14.0 -> 14.9 | 1570 -> 1767 |
+  | iPad profile lane, rain | 25.3 | 25.3 | 26.9 | **27.9** (27.1-30.6) | 31.5 | **+2.6** (2.3, 5.1, 2.6) | 13.5 | 16.6 -> 18.9 | 3513 -> 3684 |
+  | iPad profile room | 20.2 | 20.5 | 20.8 | **21.8** (20.6-23.6) | 24.3 | **+1.1** (1.1, 1.5, 0.8) | 5.9 | 14.6 -> 15.4 | 1445 -> 1541 |
+
+  - **P4 fails on the whole frame, not on the new work.** With mirror, lobes and glass all off the desktop frame is already 24.0 / 20.0 ms.
+  - The verdict uses the serialised time (wait for the GPU after every frame), which is stricter than play. "Pipelined" waits once per 20 frames, so CPU and GPU
+    overlap: the desktop room then fits 16.6 ms (14.9), the rainy lane still does not (18.7).
+  - In the lane about half the serialised frame is JavaScript submitting ~3,800 draw calls, so draw calls are a likely first place to look.
+  - These are render times only (`dev.render()`), governor held at level 0; the sim and animation update are not included.
+  - Run-to-run noise: run 3 desktop room (26.5) and run 2 iPad lane (30.6, p95 51) were slower than their siblings. No thermal warning was logged.
+  - The earlier GitHub Mac runner numbers (virtual GPU, 90 ms baseline) are superseded.
 - Stills (M7, R8, G5): in `build-cache/review/materials/` (gitignored); sent to Naman in chat: rain lane, guitar close-up, floor mirror.
 
 ## Limits (honest)
@@ -175,7 +191,7 @@ Measured 2026-12-12 with `site/tests/materials.mjs` (software GL, SwiftShader; h
   `rough`, `metal`, `bump`, `wear` onto the new lobe fields and dropping `MAT_LOBES`.
 * Batched static props (`batch.js`) keep the flat look (their shader has no lobe uniforms yet).
 * One mirror plane (y = 0). Vertical mirrors (the bathroom mirror) and upper-floor glass floors are not real reflections.
-* Real iPad Safari was not run; the iPad profile is a viewport + touch emulation in Chrome plus a Mac GPU run.
+* Real iPad Safari was not run; P5 is a viewport + touch emulation in Chrome on an M2 Mac, so it says nothing final about an actual iPad's GPU or Safari.
 
 ## Method
 
@@ -190,3 +206,5 @@ GPU=1 node tests/materials.mjs --perf                                           
 ## Log
 
 * 2026-12-11: scoreboard written after reading Infinite's `Render3D*` sources and the lighting branch's `look.js` / `post.js`.
+* 2026-12-12: P4 / P5 measured on a real Apple M2. The runner's GPU mode now uses 1920x1080 for the desktop (it was 1280x720, not what P4 asks), refuses a
+  software or virtual renderer, pins the shipped DPR cap, and interleaves 240 frames per setting (was 6 in a fixed order). Software-GL mode is unchanged.
