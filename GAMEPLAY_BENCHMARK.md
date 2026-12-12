@@ -124,6 +124,13 @@ Last measured: GitHub run 48919228625 (Mac runner, branch `claude/busy-hopper-az
 - D1 load: 97.6 s (first picture 1.6 s). Target 20 s. The time is the town build: `restDays` (the 5-year social
   sim in `open/agents/together.js`, about 21 s of a 24 s unthrottled load) and `laws.js`. I fixed two other
   start-up costs (road lookups, 50 s down to under 5 s). The rest changes the sim itself, so I left it.
+  Speed-up block 2 (Naman's OK): the work-length choice in `restDays` and `predict` now compute what does not change
+  between options once. The sim's output hash is identical before and after (felt totals, daily share, every worker's
+  hours, pay, strain and belonging), so the town is the same. Cloud load went from about 41 s to 37 s under the
+  profiler. That is nowhere near 5x: the cost is 5 years x 1,212 people x every option each day, spread over the
+  whole loop, so micro-steps can't reach 20 s. Ways that can: ship the settled result as a build-time file (needs a
+  stable save format for `townRest`), or run the sim in a worker while the world builds (saves about the world build
+  time only). Both need a design decision, so D1 stays failed.
 - D2 frame rate: standing 18.9, walking 14.7, driving 18.9 fps; p95 frame 119-154 ms. Target 30 fps.
 - D3 hitches: 10 frames over 200 ms in 2 min. Target 0.
 - D4 memory: JS heap 1.1 GB (target 600 MB); GPU geometry plus texture count still grew 16% in the last minute.

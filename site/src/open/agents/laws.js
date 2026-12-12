@@ -33,7 +33,7 @@ export function choose(values, temp, u) {
 
 // L4: the delta rule. A prediction made of several cues (each a table indexed by what the agent can see) moves every
 // cue that was present by the same share of the error, so cues compete to explain what happened.
-export const predict = (tables, idx) => tables.reduce((s, t, k) => s + t[idx[k]], 0);
+export const predict = (tables, idx) => { let s = 0; for (let k = 0; k < tables.length; k++) s += tables[k][idx[k]]; return s; };   // a plain loop (the same sum in the same order)
 export function learn(tables, idx, obs, rate) {
   const err = obs - predict(tables, idx);
   for (let k = 0; k < tables.length; k++) tables[k][idx[k]] += rate * err;

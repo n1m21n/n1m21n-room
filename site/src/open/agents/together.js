@@ -185,7 +185,9 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // the week's wants, felt at the home's own want share of the floor (a coin short of food weighs more than a coin short of a want)
   const owed = (P, x = 0) => Math.max(0, 1 - (P.m + x) / (P.need * ahead / YEAR));
   const wanted = (P, x = 0) => (P.want > 0 ? Math.max(0, 1 - Math.max(0, P.m + x - P.need * ahead / YEAR) / (P.want * ahead / YEAR)) : 0);
-  const payWorth = (a, x) => (a.purse ? relief(owed(a.purse), owed(a.purse, x)) + a.purse.share * relief(wanted(a.purse), wanted(a.purse, x)) : 0);
+  const payWorth = (a, x) => { const P = a.purse; if (!P) return 0;
+    if (P._k !== P.m) { P._k = P.m; P._o = owed(P); P._w = wanted(P); }   // what the purse owes as it stands, kept until the purse changes
+    return relief(P._o, owed(P, x)) + P.share * relief(P._w, wanted(P, x)); };
   const W = A.filter(a => a.work), n = W.length, sellers = A.filter(a => a.sells).length, mkt = plan ? null : marketOf(T, null), stalls0 = mkt ? stallsAt(T, mkt) : 0;
   // a seller who comes and finds no stall free puts one up (kept from then on), while the street has kerb free for one
   let stalls = stalls0; const room = mkt ? Math.max(stalls0, stallRoom(T.world, mkt[0], mkt[1])) : 0;
@@ -261,7 +263,8 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // the trip to the square: a shopper walks from their home to the market and back; anyone else goes from the street
   // they are on (their home's), the same walk
   const tripOf = a => plan ? (a.pick ? a.pick.trip : 0) : a.house ? a.house.trip : (a.trip ??= 2 * (walkHours(homeOf(T, a.p), marketOf(T, homeOf(T, a.p))) ?? 0));
-  const body = (strain, add) => DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(strain, add))) - cost(strainDeficit(strainAfter(strain, 0))));
+  let bodyFor = NaN, bodyBase = 0;                                   // the cost of the strain left as it is, kept for the strain asked about last
+  const body = (strain, add) => { if (strain !== bodyFor) { bodyFor = strain; bodyBase = cost(strainDeficit(strainAfter(strain, 0))); } return DRIVE_WEIGHTS.energy * (cost(strainDeficit(strainAfter(strain, add))) - bodyBase); };
   const takings = (a, b, sv) => a.pay * Math.min(3, (b / Math.max(0.05, a.Bm)) / Math.max(0.05, sv / Math.max(0.05, a.Sm)));
   // what going to the square is worth today, before the trip: friends met + food brought home
   // on the plan, what share of their ties they expect at a place today: what they found there before, scaled by how
@@ -271,7 +274,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     const b = a.belong + 1 / BELONG.daysToLonely;
     let v = social * DRIVE_WEIGHTS.social * relief(b, b * (1 - metAt(a, at, c)));
     const h = a.house;
-    if (h && (!plan || c?.shop)) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(plan ? c.F : a.F, plan ? [...at, ...at] : at)) * (h.K - x0), def = x => 1 - x / h.K;
+    if (h && (!plan || c?.shop)) { const x0 = Math.max(0, h.stock - 1), x1 = x0 + clamp(predict(plan ? c.F : a.F, plan ? (at === atNow ? atNow2 : [...at, ...at]) : at)) * (h.K - x0), def = x => 1 - x / h.K;
       v += DRIVE_WEIGHTS.hunger * (cost(def(x0)) - cost(def(x1))); }
     return v;
   };
@@ -282,10 +285,11 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   // step 17: the cold of going out in today's rain, less what their umbrella keeps off
   const chill = (a, wet, d) => (wet ? RAIN.weight * cost(wet * (a.umb > d ? 1 - UMBRELLA.cover : 1)) : 0);
   const sitOut = (a, at) => { if (!a.spot) return -Infinity; const b = a.belong + 1 / BELONG.daysToLonely; return social * DRIVE_WEIGHTS.social * relief(b, b * (1 - clamp(predict(a.near, at)))); };
+  let atNow = null, atNow2 = null;                                    // today's two-cue index and its doubled form, built once a day
   let today = 0;                                                       // W4b: the day the kept places are asked about
   for (let d = 0; d < days; d++) {
     today = d;
-    const at = [moonDay(day0 + d), (day0 + d) % YEAR], at2 = [...at, ...at];
+    const at = [moonDay(day0 + d), (day0 + d) % YEAR], at2 = [...at, ...at]; atNow = at; atNow2 = at2;
     const wet = plan && ENV.RAIN !== '0' ? rainOn(T.seed, Y0 + Math.floor((day0 + d) / YEAR), (day0 + d) % YEAR) : 0;
     let k = 0, sOn = 0, bOn = 0, out = 0, sHere = 0;
     for (let i = 0; i < m; i++) {                                     // morning: workers choose how long to work today
@@ -306,7 +310,15 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // nervous mind swings more), then take the length that is best for how they feel. Noise per option would make
       // nineteen near-equal lengths beat one day off just by being many (the red bus / blue bus problem, McFadden 1974)
       const feel = Math.exp(a.temp * gauss(r));
-      const v = Array.from({ length: n + 1 }, (_, j) => payWorth(a, (earn * j) / n) - feel * body(s0, H(j)) + Math.max(0, o - feel * body(s0 + H(j), tripOf(a))));
+      // the same sum for every length, with what does not change between lengths worked out once (the strain left as it is,
+      // the purse as it stands, the walk to the square)
+      const v = new Array(n + 1), trip = tripOf(a), W = DRIVE_WEIGHTS.energy, base0 = cost(strainDeficit(strainAfter(s0, 0))), P = a.purse;
+      const o0 = P ? owed(P) : 0, w0 = P ? wanted(P) : 0;
+      for (let j = 0; j <= n; j++) {
+        const Hj = H(j), x = (earn * j) / n;
+        const pw = P ? relief(o0, owed(P, x)) + P.share * relief(w0, wanted(P, x)) : 0;
+        v[j] = pw - feel * (W * (cost(strainDeficit(strainAfter(s0, Hj))) - base0)) + Math.max(0, o - feel * body(s0 + Hj, trip));
+      }
       // two steps (nested choice): whether to work at all stays a noisy pick, so sellers keep trying the square; the length
       // is then the best one for how they feel
       let j = 1; for (let q = 2; q <= n; q++) if (v[q] > v[j]) j = q;
@@ -343,8 +355,8 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // Entertainment r1: or out to a place: the fun want it ends, the ties expected there, against the walk, the rain on
       // an open ground and what the fee costs their household; the best place open tonight
       a.play = Math.min(1, a.play + 1 / PLAY.daysToBored);
-      let v6 = -Infinity, vk = null, vf = -Infinity, kf = null; for (const c of a.ven) { if (!c.V.open[d % YEAR]) continue;   // shut tonight
-        const x = DRIVE_WEIGHTS.fun * relief(a.play, 0) + social * DRIVE_WEIGHTS.social * relief(b, b * (1 - c.met)) - body(strain, c.trip) - (c.V.v.roof ? 0 : chill(a, wet, d)) + payWorth(a, -feeOf(c.V));
+      let v6 = -Infinity, vk = null, vf = -Infinity, kf = null; const chillA = a.ven.length ? chill(a, wet, d) : 0; for (const c of a.ven) { if (!c.V.open[d % YEAR]) continue;   // shut tonight
+        const x = DRIVE_WEIGHTS.fun * relief(a.play, 0) + social * DRIVE_WEIGHTS.social * relief(b, b * (1 - c.met)) - body(strain, c.trip) - (c.V.v.roof ? 0 : chillA) + payWorth(a, -feeOf(c.V));
         if (c.V.n >= c.V.cap(d % YEAR)) { if (x > vf) { vf = x; kf = c; } continue; }   // full: the one they wanted, turned away
         if (x > v6) { v6 = x; vk = c; } }
       if (kf && vf > Math.max(v6, top) && vf > v0) kf.V.turn++;
