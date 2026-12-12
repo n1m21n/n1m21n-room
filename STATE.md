@@ -112,7 +112,7 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - Getting on and off passes for bicycle, scooter, motorbike and car (mounts 15/15); gameplay 93/93.
 - `riders` needs 3 riders or drivers within 40 m and sees 1 (branch) and 2 (main): it fails on both. Open: busier road near
   spawn, or the check's spot. Don't lower the 3 to pass it.
-- `falls`: motorbike>wall@13 leaves his hair in the wall (also seen at fe39ca9).
+- `falls` 45/45 and `falls-c` 14/14 pass at b4796b3 (knock-downs rest on their outermost points).
 
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
 
