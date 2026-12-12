@@ -360,6 +360,12 @@ export function makeAudio() {
       if (n === 'jump') hiss({ f: 800, f2: 1600, gain: 0.03, d: 0.12 });
       if (n === 'land') { take('step', 0.55, 0.8) || tone({ f: 90, f2: 50, gain: 0.08, d: 0.08 }); }
       if (n === 'theirstep') { const t = now(); if (t - theirT < 0.09) return; theirT = t; take('step', s0.gain, 1.06) || hiss({ f: 1300, gain: s0.gain * 0.25, d: 0.04 }); }   // townspeople near him, one at a time
+      if (n === 'theirvoice') {   // a townsperson talking: one syllable, no words. A buzz at their pitch through the vowel's mouth
+        const t = now(), o = ctx.createOscillator(), fl = ctx.createBiquadFilter(), g = ctx.createGain(), f = s0.f ?? 160, open = s0.vowel !== 'o';
+        o.type = 'sawtooth'; o.frequency.setValueAtTime(f * rnd(0.94, 1.1), t); o.frequency.linearRampToValueAtTime(f * rnd(0.9, 1.04), t + 0.11);
+        fl.type = 'bandpass'; fl.Q.value = 3.5; fl.frequency.setValueAtTime(open ? 780 : 470, t); env(g, t, s0.gain ?? 0.05, 0.015, 0.09);
+        o.connect(fl).connect(g).connect(fxOut); o.start(t); o.stop(t + 0.16);
+      }
       if (n === 'punch') { hiss({ f: 500, f2: 2000, gain: 0.06, d: 0.08 }); }
       if (n === 'bump') impact(s0);
       if (n === 'splash') { hiss({ f: 1200, f2: 300, gain: 0.12, d: 0.4, q: 0.4 }); }

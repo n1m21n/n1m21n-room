@@ -360,7 +360,7 @@ export function spawnPeople(st, base, opts = {}) {
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
       n.ph += dt * (2.4 + v * 1.6);
-      if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) q.say(n.mouth = m); }
+      if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) { q.say(n.mouth = m); if (m) { const e = q.g.matrixWorld.elements; ctx.voice?.(e[12], e[14], m, n.seed); } } }
       if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
         q.idle(n.t, q.pose === 'phone' ? 'hang' : q.pose);
         const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
