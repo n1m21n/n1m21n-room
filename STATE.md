@@ -107,6 +107,13 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 - Then: stage 2, a spec card for the hero and townspeople.
 
+### Ride checks (12-12, branch claude/traffic-mix)
+
+- Getting on and off passes for bicycle, scooter, motorbike and car (mounts 15/15); gameplay 93/93.
+- `riders` needs 3 riders or drivers within 40 m and sees 1 (branch) and 2 (main): it fails on both. Open: busier road near
+  spawn, or the check's spot. Don't lower the 3 to pass it.
+- `falls`: motorbike>wall@13 leaves his hair in the wall (also seen at fe39ca9).
+
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
 
 Research: https://claude.ai/artifact/BEF4XDZxBuayWoBjnz164P (licences checked on npm / project pages, repos not read).
