@@ -3079,9 +3079,9 @@ function lodOf(g) {
 }
 // Plan 10 A3, auto quality (look.quality 'auto' only): when frames stay slow, step down one thing at a time: first the
 // resolution (1 pixel per CSS pixel), then the sun shadow, then outlines on chunks more than INK_FAR m away; step back up
-// once there is room. Averages over 30 frames; down after two slow windows (over 36 ms a frame), up after eight quick ones
+// once there is room. Averages over 30 frames; down after three slow windows (over 36 ms a frame), none in the first 20 s, up after eight quick ones
 // (under 20 ms). A level that went slow again within 15 s of stepping up is held for a minute, so it never see-saws.
-const AQ = { level: 0, last: 0, n: 0, sum: 0, slow: 0, fast: 0, upAt: -1e9, hold: 0, shadow: 1 }, INK_FAR = 45;
+const AQ = { grace: performance.now() + 20000, level: 0, last: 0, n: 0, sum: 0, slow: 0, fast: 0, upAt: -1e9, hold: 0, shadow: 1 }, INK_FAR = 45;
 // [S: a shape] an ink line is about a centimetre wide: past this many metres it is under a fifth of a pixel, so it is
 // not drawn at any quality
 const INK_GONE = 80;
@@ -3105,12 +3105,13 @@ function autoQuality(now) {
   const ft = AQ.last ? now - AQ.last : 16.7; AQ.last = now;
   if (frames % 30 === 0) farInk();
   if (settings.get('look.quality') !== 'auto' || Q.get('dpr') || TEST || document.hidden || ft > 500) return;   // a tab switch or a load pause is not slowness
+  if (now < AQ.grace) { AQ.sum = AQ.n = 0; return; }   // the first seconds are shader builds and chunks arriving: not how the device runs, and a drop then would stay (the owner's 1/10 on a real laptop and iPad)
   AQ.sum += ft; if (++AQ.n < 30) return;
   const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
   // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
   const SLOW = LOW ? 36 : 22, FAST = LOW ? 20 : 13;
   AQ.slow = avg > SLOW ? AQ.slow + 1 : 0; AQ.fast = avg < FAST ? AQ.fast + 1 : 0;
-  if (AQ.slow >= 2 && AQ.level < 4) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
+  if (AQ.slow >= 3 && AQ.level < 4) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
   else if (AQ.fast >= 8 && AQ.level > 0 && now > AQ.hold) { setQuality(AQ.level - 1); AQ.fast = 0; AQ.upAt = now; }
 }
 // plan 26 D0: where a slow frame's update went (the largest section of any frame whose update passes 25 ms)
