@@ -1405,8 +1405,11 @@ function carPose(L0, steer, k = 1) {
   if (k >= 1) { R.rest(); R.ride('car', 0, steer); R.perch(carSeatTop(L0));
     // a low roof: he reclines until the top of his hair (HAIR_OVER over the head bone, measured on the mesh) clears it by 3 cm
     const hb = man?.bones?.head; if (hb && L0.roofAt) for (let i = 0; i < 6; i++) { hb.getWorldPosition(_dB); g.worldToLocal(_dB); if (_dB.y + HAIR_OVER < L0.roofAt(_dB.z) - 0.03) break; R.bend(-0.07); } }
-  const w = L0.wheelMesh; w.updateWorldMatrix(true, false);
+  // the hands hold the rim up to HANDS radians of turn; past that the wheel slides under them (following it all the way
+  // took one arm straight over the top and spun its forearm 57 degrees in a step)
+  const w = L0.wheelMesh, turned = w.rotation.z; w.rotation.z = THREE.MathUtils.clamp(turned, -HANDS, HANDS); w.updateWorldMatrix(true, false);
   const tL = w.localToWorld(_gripL.set(...L0.grips[0])), tR = w.localToWorld(_gripR.set(...L0.grips[1]));
+  w.rotation.z = turned; w.updateWorldMatrix(true, false);
   const pL = g.localToWorld(_footL.set(...L0.pedals[0])), pR = g.localToWorld(_footR.set(...L0.pedals[1]));
   const b = man?.bones;
   if (k < 1 && b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); }
@@ -1416,6 +1419,7 @@ function carPose(L0, steer, k = 1) {
   R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR); arms.forEach((x, i) => x.quaternion.slerpQuaternions(from[i], x.quaternion.clone(), k));
   R.plant(pL, pR); hero.updateMatrixWorld(true);
 }
+const HANDS = 0.8;
 const ARMS = ['L', 'R'].flatMap(sd => ['upperarm' + sd, 'forearm' + sd, 'hand' + sd]);
 // the palms laid on the rim, facing its centre, fingers over it (they were wrists placed on it with the hand left hanging)
 const _hub = new THREE.Vector3();

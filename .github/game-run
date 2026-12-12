@@ -1,6 +1,3 @@
-# walk batch fixes: driver hands (palm on the rim), arm blend on the way out, stairs use the fitted stride
+# walk batch: the hands stop following the wheel past 0.8 rad (car smooth); the rest passed on b36c917
 mounts
 seats
-stairs
-player-walk
-gameplay
