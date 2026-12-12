@@ -1410,7 +1410,26 @@ function carPose(L0, steer, k = 1) {
   const pL = g.localToWorld(_footL.set(...L0.pedals[0])), pR = g.localToWorld(_footR.set(...L0.pedals[1]));
   if (k < 1) { const b = man?.bones; if (b?.handL && b?.handR) { tL.lerpVectors(b.handL.getWorldPosition(_dB), tL, k); tR.lerpVectors(b.handR.getWorldPosition(_dC), tR, k); }
     if (b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); } }
-  R.grip(tL, tR, 0); R.plant(pL, pR); hero.updateMatrixWorld(true);
+  R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR, k); R.plant(pL, pR); hero.updateMatrixWorld(true);
+}
+// the palms laid on the rim, facing its centre, fingers over it (they were wrists placed on it with the hand left hanging)
+const _hub = new THREE.Vector3();
+function handsOnWheel(L0, tL, tR, k) {
+  if (k <= 0.001) return;
+  L0.wheelMesh.getWorldPosition(_hub); L0.g.getWorldQuaternion(_barQ);
+  for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) {
+    const u = man?.bones?.['upperarm' + sd]; if (!u) continue;
+    const low = man.bones['forearm' + sd], hand = man.bones['hand' + sd], arm = [u, low, hand], from = arm.map(b => b.quaternion.clone());
+    u.getWorldPosition(_barPole).add(_barSide.set(o * 0.35, -0.35, 0).applyQuaternion(_barQ));
+    for (const b of arm) b.quaternion.copy(b.userData.rest);                     // the fingers carry on from the forearm (armsOnBars)
+    u.updateMatrixWorld(true); ik2(u, low, hand, t, _barPole); low.getWorldPosition(_barF); _barF.subVectors(t, _barF).normalize();
+    _barN.subVectors(_hub, t).normalize(); _barF.addScaledVector(_barN, -_barF.dot(_barN)).normalize();
+    for (const b of arm) b.quaternion.copy(b.userData.rest);
+    u.updateMatrixWorld(true); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1);
+    hingeElbow(man, sd); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1); shareTwist(man, sd);
+    if (k < 1) arm.forEach((b, i) => b.quaternion.slerp(from[i], 1 - k));
+    u.updateMatrixWorld(true);
+  }
 }
 function doorStep(dt) {
   const D = ride.door, L0 = ride.live, P = D.plan, dir = D.dir;
