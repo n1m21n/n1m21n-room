@@ -118,5 +118,11 @@
   "b": "mind",
   "test": "tests/links-d.mjs",
   "what": "felt aloneness over the year: 0.155 with under 3 close ties (495 adults), 0.152 with 3 or more (662): the right way but a weak effect"
+ },
+ {
+  "a": "physics",
+  "b": "work",
+  "test": "tests/links-d.mjs",
+  "what": "a worker's day after a crash: 'to work' is replaced by 'resting after the knock' (sleep / resting / to the park / meeting friends)"
  }
 ]

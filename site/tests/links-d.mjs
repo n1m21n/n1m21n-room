@@ -31,5 +31,15 @@ for (const use of ['grocer', 'clinic']) {
   const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
   console.log(`mood     alone over the year: ${few.length} with under 3 close ties ${mean(few).toFixed(3)}, ${many.length} with 3 or more ${mean(many).toFixed(3)}`);
   if (!(few.length > 20 && many.length > 20 && mean(many) < mean(few))) fails.push('bonds-mind'); }
+
+// physics -> work: a crash keeps a working adult from work the next day (contact.js knocked, day.js)
+{ const CO = await import('../src/open/contact.js'), D = await import('../src/social/day.js'), R = await import('../src/open/agents/reach.js');
+  const worker = here.find(p => p.inc > 0 && T.year - p.born >= 25 && T.year - p.born < 55 && T._plan.E.H.get(p.hh)?.lot && D.dayOf(T, p, 121).some(c => /work|shift|at the|stall|shop/i.test(c.act) && !/rest/i.test(c.act)));
+  if (!worker) { fails.push('physics-work: no worker found'); } else {
+    const before = D.dayOf(T, worker, 121).map(c => c.act), lot = T._plan.E.H.get(worker.hh).lot;
+    CO.knocked(T, 'crash', 120, { pid: worker.id, at: { x: lot.x, z: lot.z } }); delete T._days;
+    const after = D.dayOf(T, worker, 121).map(c => c.act);
+    console.log(`knock    worker's day 121 before: ${before.slice(0, 4).join(' / ')}; after a crash: ${after.slice(0, 4).join(' / ')}`);
+    if (!after.some(a => /resting after the knock/.test(a))) fails.push('physics-work'); } }
 console.log(fails.length ? `FAIL ${fails.join(', ')}` : 'PASS');
 process.exit(fails.length ? 1 : 0);
