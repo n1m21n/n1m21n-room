@@ -1,7 +1,7 @@
 // Shared plumbing for the test suites: a dev server (or --url), headless Chrome, a page with the game booted and
 // console / network errors collected, and a small reporter (ok / warn / FAIL, report.json, exit code).
 import puppeteer from 'puppeteer-core';
-import { createServer } from 'vite';
+import { createServer, build, preview } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -36,6 +36,13 @@ export const GL_ARGS = SOFT_GL ? ['--use-angle=swiftshader', '--enable-unsafe-sw
 
 export async function start() {
   let server = null, url = arg('url');
+  if (!url && arg('prod')) {          // --prod: the bundle a visitor gets (minified, one request per chunk), not the dev server's unbundled modules
+    const outDir = path.resolve(ROOT, '../build-cache/prod-dist');
+    await build({ root: ROOT, logLevel: 'error', build: { outDir, emptyOutDir: true } });
+    server = await preview({ root: ROOT, build: { outDir }, preview: { port: 5191, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
+    url = server.resolvedUrls.local[0].replace(/\/$/, '');
+    server.close = async () => new Promise(r => server.httpServer.close(r));
+  }
   if (!url) {
     server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');

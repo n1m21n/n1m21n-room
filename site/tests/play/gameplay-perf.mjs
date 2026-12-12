@@ -8,6 +8,7 @@ import { start, reporter, arg, ROOT, SLOW, sleep } from '../lib/harness.mjs';
 
 const THROTTLE = +arg('throttle', '2'), SECS = +arg('secs', '30');
 const OUT = path.resolve(ROOT, '../build-cache/review/play/gameplay-perf'); fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
+if (!process.argv.some(a => a.startsWith('--prod='))) process.argv.push('--prod=1');   // measure the bundle a visitor gets, not the dev server
 const R = reporter('play-gameplay-perf'), ctx = await start(), rep = {};
 try {
   const page = await ctx.browser.newPage(), errors = [];
@@ -28,7 +29,7 @@ try {
   rep.load.inPage = await page.evaluate(() => Math.round(window.world.boot[window.world.boot.length - 1][1]));
   console.log(rep.load.boot, '| in-page navigation to ready', rep.load.inPage, 'ms; the clock outside the page saw', Math.round(load * 1000), 'ms');
   console.log(`load ${load.toFixed(1)} s, first paint ${Math.round(first)} ms (CPU x${THROTTLE})`);
-  R.expect(rep.load.inPage <= 20000, 'D1', `playable ${(rep.load.inPage / 1000).toFixed(1)} s after the page was asked for (max 20; the dev server serves unbundled modules, the page start-up outside it took ${(load - rep.load.inPage / 1000).toFixed(1)} s more)`);
+  R.expect(rep.load.inPage <= 20000, 'D1', `playable ${(rep.load.inPage / 1000).toFixed(1)} s after the page was asked for (max 20; the production bundle; the page start-up outside it took ${(load - rep.load.inPage / 1000).toFixed(1)} s more)`);
   R.expect(first <= 3000 * THROTTLE, 'D1', `first picture after ${Math.round(first)} ms (max 3000)`);
   await page.evaluate(() => { document.querySelectorAll('.intro, #intro, .boot, #boot').forEach(e => e.remove()); });
   await sleep(6000);                                    // let the streaming settle
@@ -91,7 +92,8 @@ try {
   await page.evaluate(() => { const W = window.world; W.teleport(26, -924, 0); });
   await sleep(2500);
   await page.evaluate(() => { const W = window.world; window.__lat = { t0: 0, f0: 0, hit: null, p: { x: W.H.pos.x, z: W.H.pos.z }, n: 0 }; W.onFrame = () => { const L = window.__lat; L.n++; if (L.t0 && L.hit == null && Math.hypot(W.H.pos.x - L.p.x, W.H.pos.z - L.p.z) > 0.005) L.hit = L.n - L.f0; }; });
-  await page.evaluate(() => { const L = window.__lat; L.t0 = performance.now(); L.f0 = L.n; });
+  // counted from the move event reaching the page (the CDP round trip of the test tool is not the game's latency): frames until he has stepped
+  await page.evaluate(() => { const L = window.__lat; window.addEventListener('pointermove', () => { if (!L.t0) { L.t0 = performance.now(); L.f0 = L.n; } }, true); });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: 200, y: 640, id: 1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: 200, y: 570, id: 1 }] });
   await sleep(1500);
