@@ -21,5 +21,15 @@ for (const use of ['grocer', 'clinic']) {
   console.log(`known ${use.padEnd(7)} ${n} places known: ${Object.entries(how).map(([h, c]) => h + ' ' + c).join(', ')}`);
   if (!(told > 0)) fails.push(use);
 }
+
+// bonds -> mind: how alone a person feels over the year, by how many close ties they have (together.js moodOn)
+{ const G = T._ties.G, adults = here.filter(p => T.year - p.born >= 18);
+  const closeN = p => { let n = 0; for (const v of G.get(p.id)?.values() || []) if (v >= 0.6) n++; return n; };
+  const alone = p => { let s = 0, c = 0; for (let d = 0; d < 365; d += 5) { const m = TO.moodOn(T, p.id, d); if (m) { s += m.alone; c++; } } return c ? s / c : null; };
+  const few = [], many = [];
+  for (const p of adults) { const a = alone(p); if (a == null) continue; (closeN(p) >= 3 ? many : few).push(a); }
+  const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  console.log(`mood     alone over the year: ${few.length} with under 3 close ties ${mean(few).toFixed(3)}, ${many.length} with 3 or more ${mean(many).toFixed(3)}`);
+  if (!(few.length > 20 && many.length > 20 && mean(many) < mean(few))) fails.push('bonds-mind'); }
 console.log(fails.length ? `FAIL ${fails.join(', ')}` : 'PASS');
 process.exit(fails.length ? 1 : 0);

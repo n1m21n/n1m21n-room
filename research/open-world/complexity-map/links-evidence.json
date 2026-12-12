@@ -100,5 +100,23 @@
   "b": "space",
   "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
   "what": "367 pushes out of plan walls and 244 partings of bodies in the street, 0 left overlapping (the street and wall plan set where bodies may stand)"
+ },
+ {
+  "a": "collision",
+  "b": "markets",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside 6 founded grocers at the busy hour: 4.6 people each on average over 8 samples, 0 overlapping, 0 in a shelf or wall"
+ },
+ {
+  "a": "collision",
+  "b": "media",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside the post office (where the paper stands): 16.5 people over 8 samples, 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "bonds",
+  "b": "mind",
+  "test": "tests/links-d.mjs",
+  "what": "felt aloneness over the year: 0.155 with under 3 close ties (495 adults), 0.152 with 3 or more (662): the right way but a weak effect"
  }
 ]
