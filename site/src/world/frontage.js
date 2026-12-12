@@ -13,19 +13,51 @@ export const WALK = 1.8, KERB = 0.25, WALK_Y = 0.15;                   // the wa
 export const STAND_ALONG = PAD.gate / 2 + 1;
 const memo = new WeakMap();
 
-function nearestEdge(roads, x, z) {
-  let best = null, bd = Infinity;
+// every road segment in a grid of CELL m squares, so a nearest-edge query looks at the few segments near the point instead
+// of every segment of the town (the town's start-up spent 50 s in this). Same answer as the plain loop: the lowest
+// (road, segment) order wins a tie. Rebuilt if the road list changes size.
+const CELL = 48;
+export function edgeIndex(roads, skipAlley) {
+  const segs = [], cells = new Map(); let wmax = 0;
   for (const R of roads) {
-    if (R.kind === 'alley') continue;                                   // an alley has no walk (towngen stage 2)
-    const P = R.pts;
+    if (skipAlley && R.kind === 'alley') continue;
+    const P = R.pts; wmax = Math.max(wmax, R.w / 2);
     for (let i = 1; i < P.length; i++) {
-      const [ax, az] = P[i - 1], [bx, bz] = P[i], ex = bx - ax, ez = bz - az, L2 = ex * ex + ez * ez || 1;
-      const t = Math.max(0, Math.min(1, ((x - ax) * ex + (z - az) * ez) / L2)), cx = ax + ex * t, cz = az + ez * t;
-      const d = Math.hypot(x - cx, z - cz) - R.w / 2;
-      if (d < bd) { bd = d; best = { R, cx, cz, tx: ex, tz: ez, d }; }
+      const [ax, az] = P[i - 1], [bx, bz] = P[i], ex = bx - ax, ez = bz - az, id = segs.length;
+      segs.push({ R, ax, az, ex, ez, L2: ex * ex + ez * ez || 1, hw: R.w / 2 });
+      for (let cx = Math.floor(Math.min(ax, bx) / CELL), x1 = Math.floor(Math.max(ax, bx) / CELL); cx <= x1; cx++)
+        for (let cz = Math.floor(Math.min(az, bz) / CELL), z1 = Math.floor(Math.max(az, bz) / CELL); cz <= z1; cz++) {
+          const k = cx * 100003 + cz; let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(id);
+        }
     }
   }
-  return best;
+  const stamp = new Int32Array(segs.length); let epoch = 0, n = 0;
+  for (const R of roads) n += R.pts.length;
+  function query(x, z) {
+    if (!segs.length) return null;
+    let best = null, bd = Infinity, bi = -1; epoch++;
+    for (let r = CELL; ; r *= 2) {
+      for (let cx = Math.floor((x - r) / CELL), x1 = Math.floor((x + r) / CELL); cx <= x1; cx++)
+        for (let cz = Math.floor((z - r) / CELL), z1 = Math.floor((z + r) / CELL); cz <= z1; cz++) {
+          const a = cells.get(cx * 100003 + cz); if (!a) continue;
+          for (const id of a) {
+            if (stamp[id] === epoch) continue; stamp[id] = epoch;
+            const S = segs[id], t = Math.max(0, Math.min(1, ((x - S.ax) * S.ex + (z - S.az) * S.ez) / S.L2)), px = S.ax + S.ex * t, pz = S.az + S.ez * t;
+            const d = Math.hypot(x - px, z - pz) - S.hw;
+            if (d < bd || (d === bd && id < bi)) { bd = d; bi = id; best = { R: S.R, cx: px, cz: pz, tx: S.ex, tz: S.ez, d }; }
+          }
+        }
+      if (best && bd <= r - wmax) return best;             // nothing unseen can be nearer: it is farther than r, minus its half width
+      if (r > 1e6) return best;
+    }
+  }
+  return { query, size: n, roads: roads.length };
+}
+const EDGE = new WeakMap();
+function nearestEdge(roads, x, z) {
+  let I = EDGE.get(roads); let n = 0; for (const R of roads) n += R.pts.length;
+  if (!I || I.size !== n || I.roads !== roads.length) EDGE.set(roads, I = edgeIndex(roads, true));
+  return I.query(x, z);
 }
 
 export function onWalk(roads, x, z, { into = (WALK - KERB) / 2, along = 0 } = {}) {

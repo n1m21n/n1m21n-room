@@ -11,7 +11,7 @@ const IPADS = [[744, 1133], [768, 1024], [820, 1180], [834, 1194], [1024, 768], 
 const INSETS = (w, h) => ({ top: 24, bottom: 20, left: 0, right: 0 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const g = await boot('gameplay', { w: 1180, h: 820, touch: true, query: '&touch=1', keepCards: true });
+const g = await boot('gameplay', { w: 1180, h: 820, touch: true, query: '&touch=1&onboard=1', keepCards: true });
 const { page, R, out } = g;
 const cdp = await page.createCDPSession();
 const W = fn => page.evaluate(fn);
@@ -33,6 +33,26 @@ const insetsOk = await insets(1180, 820);
 if (!insetsOk) R.warn('setup', 'Emulation.setSafeAreaInsetsOverride not available in this Chrome: safe-area rows are measured without insets');
 await place();
 await page.screenshot({ path: `${out}/start-1180x820.png` });
+
+// ------------------------------------------------------------------ E1 onboarding (a fresh profile: this Chrome has empty storage)
+if (want('E')) {
+  R.section('E1 onboarding');
+  const toastText = () => W(() => { const t = document.querySelector('.toast'); return t.classList.contains('on') ? t.textContent : ''; });
+  await step(60);
+  const h1 = await toastText(); R.expect(/left side to walk/.test(h1), 'E1', `first hint, in touch words: "${h1}"`);
+  await W(() => window.world.ui.toast('', 0.1)); await step(10);
+  await down(1, 200, 640); await moveTo(1, 200, 560); await step(30); await upAll(); await step(10);
+  R.expect(await W(() => JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}').move === 1), 'E1', 'moving once is remembered (the walk hint is not said again)');
+  await step(240);
+  const h2 = await toastText(); R.expect(/right side to look/.test(h2), 'E1', `then the look hint: "${h2}"`);
+  await down(2, 800, 400); await moveTo(2, 900, 410); await upAll(); await step(10);
+  await W(() => { window.world.ui.toast('', 0.1); window.world.ui.prompt([['E', 'go in']]); }); await step(30);
+  const h3 = await toastText(); R.expect(/button by jump/.test(h3), 'E1', `then the use hint when something can be used: "${h3}"`);
+  const ux = await W(() => { const r = document.querySelector('.tbtn.use').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
+  await down(1, ux[0], ux[1]); await upAll(); await step(5);
+  R.expect(await W(() => { const o = JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}'); return o.move && o.look && o.use; }), 'E1', 'all three hints done and saved');
+  await W(() => { window.world.ui.toast('', 0.1); window.world.ui.prompt([]); }); await step(200);
+}
 
 // ------------------------------------------------------------------ B: touch controls
 if (want('B')) {
@@ -229,6 +249,47 @@ if (want('C')) {
   await view(820, 1180); await step(2);
   const after = await W(() => ({ id: window.world.input.S.stick.id, y: window.world.input.S.stick.y }));
   R.expect(held && after.id === null && after.y === 0, 'C6', 'turning the iPad lets go of the stick; the screen lays out again'); await upAll();
+}
+
+// ------------------------------------------------------------------ E2 E3 E7: verbs by touch, with feedback
+if (want('E')) {
+  R.section('E2 E3 E7 verbs by touch');
+  await view(1180, 820); await place();
+  await W(() => { const w = window.world; w.__fb = { sfx: 0, toasts: 0 }; const f = w.audio.fx.bind(w.audio); w.audio.fx = (...a) => { w.__fb.sfx++; return f(...a); }; const t = w.ui.toast.bind(w.ui); w.ui.toast = (...a) => { w.__fb.toasts++; return t(...a); }; });
+  const useBtn = async () => { const c = await W(() => { const r = document.querySelector('.tbtn.use').getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }); if (!c) return false; await down(1, c[0], c[1]); await upAll(); return true; };
+  // a door: stand at the nearest open walk-in, tap the use button, he is inside; tap it again, he is out
+  const door = await page.evaluate(() => {
+    const w = window.world, list = w.walkins().filter(f => !w.shutHere?.(f)).sort((a, b) => Math.hypot(a.x - w.H.pos.x, a.z - w.H.pos.z) - Math.hypot(b.x - w.H.pos.x, b.z - w.H.pos.z));
+    for (const f of list.slice(0, 12)) { w.teleport(f.x, f.z + 2.4); w.step(60, 1 / 30, false); const d = w.nearestDoor(); if (d && !d.shut) { w.step(10, 1 / 30, true); return { name: f.name, prompt: w.ui.hasPrompt() }; } }
+    return null;
+  });
+  R.expect(!!door && door.prompt, 'E2', `at a door (${door?.name}) a prompt and the use button are up`);
+  if (door) {
+    const b = await W(() => ({ ...window.world.__fb })); const had = await useBtn(); await step(40);
+    const inside = await W(() => !!window.world.inside), fb = await W(() => ({ ...window.world.__fb }));
+    R.expect(had && inside, 'E2', 'a tap on the use button takes him in');
+    R.expect(fb.sfx > b.sfx || fb.toasts > b.toasts, 'E3', `going in gave feedback (${fb.sfx - b.sfx} sounds, ${fb.toasts - b.toasts} toasts)`);
+    await step(30); await W(() => window.world.ui.hasPrompt()); const had2 = await useBtn(); await step(60);
+    R.expect(had2 && !(await W(() => !!window.world.inside)), 'E2', 'a tap on the use button inside takes him out again', `use button shown: ${had2}`);
+    if (await W(() => !!window.world.inside)) await W(() => window.world.teleport(window.world.H.pos.x, window.world.H.pos.z));
+  }
+  // a vehicle: ride, steer with the stick, brake with the button, get off with the use button; the camera stays above the road
+  await place();
+  const ridden = await page.evaluate(() => { const w = window.world; w.rideHere('scooter'); w.step(30, 1 / 30, true); return { ride: !!w.ride, prompt: w.ui.hasPrompt() }; });
+  R.expect(ridden.ride, 'E7', 'on a scooter');
+  const r0 = await state();
+  await down(1, 200, 640); await moveTo(1, 200, 560); await step(90); const r1 = await state();
+  R.expect(dist(r0, r1) > 3, 'E7', `the stick throttles the scooter: ${dist(r0, r1).toFixed(1)} m in 3 s`);
+  const camOk = await W(() => { const w = window.world, c = w.camera.position; return c.y > w.groundAt(c.x, c.z) + 0.25; });
+  R.expect(camOk, 'E7', 'the camera is above the road while riding');
+  await upAll();
+  const bx = await W(() => { const r = document.querySelector('.tbtn.jump').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, document.querySelector('.tbtn.jump').dataset.t]; });
+  await down(2, bx[0], bx[1]); await step(60); const v1 = await W(() => Math.abs(window.world.ride?.v ?? 0)); await upAll();
+  R.expect(bx[2] === 'brake' && v1 < 1, 'E7', `the jump button is the brake while riding and stops it (speed ${v1.toFixed(1)} m/s)`);
+  await W(() => window.world.ui.prompt([['E', 'get off']])); await step(5);
+  const off = await useBtn(); await step(60);
+  R.expect(off && !(await W(() => !!window.world.ride)), 'E7', 'a tap on the use button gets him off');
+  await W(() => window.world.ui.prompt([]));
 }
 
 // ------------------------------------------------------------------ A7 / D5 / E

@@ -10,6 +10,7 @@
 // floor), and the number of turns is what 50,000 people need at that form (about 600 m radius, ~110 ha).
 //
 //   plan coordinates in metres, centre of the core square at (0, 0), +x east, +z south (the sea)
+import { edgeIndex } from './frontage.js';
 import { rng, childSeed } from './seed.js';
 
 const TAU = Math.PI * 2;
@@ -330,9 +331,7 @@ export function makeTownPlan(seed, opts = {}) {
   // a public building keeps its front on the street: a house that stands between its front and its road is not built.
   // Walking out from the front, strip by strip, until the road: whatever is stood on first goes. The front is the side
   // whose road is nearer (towngen frontOf, the same rule)
-  const roadGap = (x, z) => { let best = Infinity; for (const R of roads) for (let k = 1; k < R.pts.length; k++) {
-    const [ax, az] = R.pts[k - 1], vx = R.pts[k][0] - ax, vz = R.pts[k][1] - az, t = Math.max(0, Math.min(1, ((x - ax) * vx + (z - az) * vz) / (vx * vx + vz * vz || 1)));
-    best = Math.min(best, Math.hypot(x - ax - vx * t, z - az - vz * t) - R.w / 2); } return best; };
+  const gapIdx = edgeIndex(roads, false), roadGap = (x, z) => gapIdx.query(x, z)?.d ?? Infinity;   // frontage.js: a grid of the road segments (the plain loop over all of them took 25 s of the start-up)
   const hidden = new Set();
   for (const f of facilities) {
     const c = Math.cos(f.a), s = Math.sin(f.a), at = (u, v) => [f.x + c * u - s * v, f.z + s * u + c * v];
