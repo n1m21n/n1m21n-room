@@ -47,7 +47,7 @@
   "notes": "r1 2026-12-10: storm gust blows street bins over in play; ward green grows its grounds thick or thin; showers on the game clock and seed. Average 2.24, every pillar at 2: NOT passing. Lift next: Look (storm on screen), Life (birds seen), Readability (verge colour), Edge cases."
  },
  "body": {
-  "card": null,
+  "card": "research/open-world/systems/body.md",
   "scores": [
    null,
    null,
@@ -67,7 +67,7 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from what was read and run (tests/body.mjs 24 passed); no pillar scored, none seen in play yet."
  },
  "animals": {
   "card": "research/open-world/systems/animals.md",
@@ -389,7 +389,7 @@
    2,
    2
   ],
-  "notes": "r4 2026-12-11: a couple watched in play (tests/play/couple.mjs): pair 30 of 30 s, never overlapping, talk played 6 times. Look, Sound 1→2. r3 2026-12-11: pairs planned side by side (1200, no overlap), a talking sound near them, card fits phone and iPad, references. Average 1.88, not passing. Lift: Look and Sound need a couple seen and heard in play."
+  "notes": "r4 2026-12-11: a couple watched in play (tests/play/couple.mjs): pair 30 of 30 s, never overlapping, talk played 6 times. Look, Sound 1\u21922. r3 2026-12-11: pairs planned side by side (1200, no overlap), a talking sound near them, card fits phone and iPad, references. Average 1.88, not passing. Lift: Look and Sound need a couple seen and heard in play."
  },
  "work": {
   "card": "research/open-world/systems/work.md",
