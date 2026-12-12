@@ -12,8 +12,13 @@ export const DRIVER = {
 export function driverOf(seed, ride, wet = false) {
   const K = DRIVER[ride === 'car' ? 'car' : 'two'], r = rng(childSeed(seed, 'driver')), d = {};
   for (const k in K) d[k] = r.range(...K[k]);
-  if (wet) { d.v0 *= 0.82; d.T *= 1.3; d.a *= 0.85; }                    // [lit] rain: lower speeds, longer headways
+  if (wet) for (const k in WET_DRIVE) d[k] *= WET_DRIVE[k];
   return d;
+}
+const WET_DRIVE = { v0: 0.82, T: 1.3, a: 0.85 };                         // [lit] rain: lower speeds, longer headways
+// 34 nature -> collision: the road gets wet or dries under cars already out, so their drivers change with it (and back)
+export function weatherOn(cars, wet) {
+  for (const c of cars) if (!!c.wet !== wet) { const d = { ...c.d }; for (const k in WET_DRIVE) d[k] = wet ? d[k] * WET_DRIVE[k] : d[k] / WET_DRIVE[k]; c.d = d; c.wet = wet; }
 }
 export function idm(d, v, gap, dv) {
   const s = Math.max(0.1, gap), ss = d.s0 + Math.max(0, v * d.T + v * dv / (2 * Math.sqrt(d.a * d.b)));

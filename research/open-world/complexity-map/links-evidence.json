@@ -172,5 +172,11 @@
   "b": "media",
   "test": "site/tests/links-d.mjs",
   "what": "paper day 6: '474 married couples in the town, 15 courting'"
+ },
+ {
+  "a": "nature",
+  "b": "collision",
+  "test": "tests/vehicles.mjs",
+  "what": "rain: drivers slow and leave longer gaps (traffic.js weatherOn)"
  }
 ]

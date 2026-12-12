@@ -15,7 +15,7 @@ import { lineD } from '../world/townplan.js';
 const NEUTRAL = ['#F4F1E6', '#C9CCD1', '#9A9DA3', '#5E6168', '#1C1B24', '#E9E4D4'];
 const BRIGHT = ['#E8263F', '#2E3BDB', '#3FC1B0', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#5A22B8', '#8A1F3D', '#2F6F8F'];
 const BIKEPAINT = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8E8', '#E0368F', '#2E9E5B', '#6B4E3A'];
-import { stepLane, driverOf, signalFor } from '../world/traffic.js';
+import { stepLane, driverOf, signalFor, weatherOn } from '../world/traffic.js';
 import { makeSpace, MARGIN } from './agents/space.js';
 import { driveKnobs } from './agents/temper.js';
 import { makeRoutes } from './agents/routes.js';
@@ -58,7 +58,7 @@ function rideOf(R, r, narrow) {
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const BEND = 0.15;   // metres a box drawn on the window's straight plan can be off its car where the road curves
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.holds = true; scene.add(group);
@@ -447,6 +447,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         for (const c of cars) { c.px = c.x; c.pp = c.pass || 0; c.pt = time; c.lineUp = lineUpOf(T, c); }   // (14c) within the reach it slows for its move: it keeps to its turn's side
         const li = +key.split(':')[1], off = lanesOf(T.R)[li], [bi, bo] = (T.band ??= {})[li] ??= laneBand(T.R, li), sd = -dir;   // plan 33 step 14c: the lane's width, in c.pass
         const band = [Math.min(sd * (bi - off), sd * (bo - off)) + MARGIN, Math.max(sd * (bi - off), sd * (bo - off)) - MARGIN];   // shared space's margin kept from the lane's edges (else two on either side of a line claim each other's way)
+        weatherOn(cars, wet());
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true, band, side: 2 * MARGIN, wary: wary.has(T.k) ? WARY.slow : 1 });   // side by side as far apart as shared space keeps them   // plan 21 C6: honk, then go round
         for (const c of cars) {                                                  // probes: why a slow car stands (tests/lab/probe.mjs)
           if (c.v > 0.3) { c.why = null; continue; }

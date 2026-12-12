@@ -13,6 +13,7 @@ import { makeTown, alive } from '../src/social/town.js';
 import { dayOf } from '../src/social/day.js';
 import { ridesUnderway, jobKm, commuteOf } from '../src/social/travel.js';
 import { MODES } from '../src/social/kit.js';
+import { driverOf, weatherOn, stepLane } from '../src/world/traffic.js';
 import { traffic, roadSpots, town } from './lab/world.mjs';
 
 const seed = process.argv[2] || 'n1m21n';
@@ -54,6 +55,13 @@ for (const [x, z] of roadSpots(4)) for (let di = -2; di <= 2; di++) for (let dj 
   for (const o of TW.parked(TW.ci(x) + di, TW.cj(z) + dj)) still[o.plan.kind] = (still[o.plan.kind] || 0) + 1;
 const sk = Object.keys(still);
 ok(sk.length > 0 && sk.every(k => models.has(k)), `parked: ${JSON.stringify(still)}`);
+
+// rain: the same queue of cars covers less road in a wet minute, and drives as before once it dries
+const run = wet => { const cs = [0, 12, 24, 36].map((x, i) => ({ id: 'w' + i, x, v: 0, len: 4, wid: 1.8, lane: '1:0', lat: 0, dir: 1, d: driverOf(i + 1, 'car') })); weatherOn(cs, wet);
+  for (let k = 0; k < 600; k++) stepLane(cs, 1, 0, 2000, 0.1); return cs; };
+const covered = cs => cs.reduce((s, c) => s + c.x, 0), dry = covered(run(false)), rain = covered(run(true)), back = run(true); weatherOn(back, false);
+ok(rain < dry * 0.95 && Math.abs(back[0].d.v0 - driverOf(1, 'car').v0) < 1e-9, `rain: wet cars cover ${(rain / dry * 100).toFixed(0)}% of the dry distance`);
+console.log(`rain: wet cars cover ${(rain / dry * 100).toFixed(0)}% of the dry distance in a minute`);
 
 // report
 const share = {}; for (const p of ws) share[p.mode] = (share[p.mode] || 0) + 1 / ws.length;
