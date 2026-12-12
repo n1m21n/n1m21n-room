@@ -107,6 +107,23 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 - Then: stage 2, a spec card for the hero and townspeople.
 
+### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
+
+Research: https://claude.ai/artifact/BEF4XDZxBuayWoBjnz164P (licences checked on npm / project pages, repos not read).
+Rules: one piece at a time; its line goes into `THIRD_PARTY_NOTICES.md` in the same commit; MIT/BSD/Apache/CC0/CC BY can be
+copied with their notices; GPL, EPL, SUMO, unlicensed: ideas only; no LaFAN1, Bandai Namco or Mixamo files. The repo has no
+LICENSE file: **which licence is Naman's call**, don't add one without it.
+
+In stage order (the pieces, not yet started):
+- 1 bugs: `three-mesh-bvh` (MIT) near the player only, for the camera jumps (A8).
+- 2 character: Sketchbook's (MIT) seat, door and get-in/out states against our `swingPose` / `doorStep`; arms are
+  now solved by our own hinge solve, try three's `CCDIKSolver` only if the stills still look wrong; Quaternius UAL 1/2
+  (CC0, downloaded, needs a glTF importer) and 100STYLE (CC BY 4.0, credit line) walk styles; `cannon-es` raycast
+  vehicle maths (MIT) for driving feel.
+- 1 and 6 walking: `navcat` (MIT), kept out of the deterministic sim or run with its maths rules.
+- 4 speed: `glTF-Transform` + `meshoptimizer` (MIT) on every model and texture (cheapest); `@three.ez/instanced-mesh`
+  (MIT) for the crowd (the biggest frame-rate win).
+
 Stages, in order (each starts with references and a score, ends with before/after proof):
 1. Bugs a player meets (collision, edge cases): play it as a player, list every break, fix at the shared system.
 2. The character: a spec card for the hero and townspeople, then walk, turn, start/stop, sit, ride, carry, talk.
