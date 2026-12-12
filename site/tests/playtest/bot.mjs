@@ -1,0 +1,360 @@
+// The playtest bot: plays the real game in headless Chrome (SwiftShader colour WebGL in the cloud, the GPU on a Mac) on
+// the manual clock, the way a player would and the way a player can't keep up: every building in and out, walls hit at
+// a sprint, on a bike and in a car, the edges of the map, every hour and the rain, keys mashed, pause and resume. Every
+// few frames it checks the invariants in probe.js (him or anyone inside a solid, under a floor, floating, stuck, NaN,
+// rain heard indoors, an interior empty when the sim says it is busy, vehicles missing, riders off their bikes, console
+// errors, hitches) and keeps a colour still of the first time each problem shows.
+//
+//   node tests/playtest/bot.mjs [--journeys=buildings,walls,rides,edges,spam,hours,show] [--seed=1] [--shard=0/3]
+//                               [--only=<building name>] [--max=<buildings>] [--rain=1] [--run=<name>]
+//   node tests/playtest/report.mjs [--run=<name>]       -> PLAYTEST_REPORT.md from every shard of a run
+//
+// In the cloud: CHROME=<a linux chromium> (tools/playtest-chrome.sh fetches one from npm). Output:
+// build-cache/review/playtest/<run>/<journeys>-<shard>.json and stills/*.jpg.
+import fs from 'node:fs';
+import path from 'node:path';
+import { boot, settle, SPAWN } from '../play/lib.mjs';
+import { arg, run as runMain, ROOT } from '../lib/harness.mjs';
+import { installProbe } from './probe.js';
+
+const RUN = arg('run') || 'latest', SEED = +(arg('seed') || 1), [SH, NSH] = (arg('shard') || '0/1').split('/').map(Number);
+const JOURNEYS = (arg('journeys') || 'buildings,walls,rides,edges,spam,hours,show').split(',');
+const ONLY = arg('only'), MAX = +(arg('max') || 1e9), RAIN = +(arg('rain') || 0), HOUR = +(arg('hour') || 11);
+export const DIR = path.resolve(ROOT, '../build-cache/review/playtest', RUN);
+const STILLS = path.join(DIR, 'stills'); fs.mkdirSync(STILLS, { recursive: true });
+const TAG = `${JOURNEYS.join('+')}-${SH}of${NSH}${RAIN ? '-rain' : ''}-h${HOUR}`;
+const slug = s => String(s).replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 60);
+const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
+const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+
+// ---- findings: one row per problem (kind + where), its first sighting with a still, the steps there and a count ----
+const findings = new Map(), coverage = { buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
+let still = 0;
+function base(J, target) { return `node tests/playtest/bot.mjs --journeys=${J}${target && J === 'buildings' ? ` --only="${target}"` : ''} --seed=${SEED}${RAIN ? ' --rain=1' : ''}${HOUR !== 11 ? ' --hour=' + HOUR : ''}`; }
+
+run();
+function run() { runMain(main); }
+
+async function main() {
+  const t0 = Date.now();
+  const { page, errors, done } = await boot('playtest-' + TAG, { hour: HOUR, query: `${RAIN ? '&rain=1' : '&rain=0'}&seed=${SEED}` });
+  await page.evaluate(`(${installProbe})()`);
+  await page.evaluate(h => { window.world.__hour = h; }, HOUR);
+  await page.keyboard.press('ShiftLeft');          // the sound starts on a first key, as for a player
+  const B = { page, errors, errN: 0, ctxOf: { rain: RAIN } };
+
+  // record what a step found; take a still the first time a problem shows
+  B.note = async (J, target, steps, res, extra = {}) => {
+    const fresh = [];
+    for (const i of res.issues || res) {
+      const sig = `${i.kind}|${target}|${i.key}`;
+      const f = findings.get(sig);
+      if (f) { f.count++; continue; }
+      const row = { sig, kind: i.kind, sev: i.sev, msg: i.msg, target, journey: J, at: i.at, count: 1, seed: SEED, rain: RAIN, hour: B.hour ?? HOUR, steps: [...steps], cmd: base(J, target), ...extra };
+      findings.set(sig, row); fresh.push(row);
+    }
+    if (fresh.length) { const name = `${slug(J)}-${slug(target)}-${slug(fresh[0].kind)}-${++still}`; await B.shot(name, fresh.find(r => r.at && r.kind.startsWith('npc') || r.kind.startsWith('walker'))?.at); for (const r of fresh) r.still = `stills/${name}.jpg`; }
+    // console errors since the last look
+    if (errors.length > B.errN) { for (const e of errors.slice(B.errN)) { const sig = `console-error|${e.slice(0, 90)}`; const f = findings.get(sig); if (f) f.count++; else findings.set(sig, { sig, kind: 'console-error', sev: 2, msg: e, target, journey: J, count: 1, seed: SEED, steps: [...steps], cmd: base(J, target) }); } B.errN = errors.length; coverage.errors = errors.length; }
+    return fresh;
+  };
+  // a drawn colour still: the game's own camera, or (for something else's problem) a camera 5 m off looking at it
+  B.shot = async (name, at = null) => {
+    await page.evaluate(at => { const W = window.world, T = W.THREE;
+      if (at) { const p = window.__pt.heroPos(), d = new T.Vector3(p.x - at[0], 0, p.z - at[2]); if (d.length() < 0.5) d.set(1, 0, 1); d.normalize();
+        const eye = new T.Vector3(at[0] + d.x * 4.5, at[1] + 2.4, at[2] + d.z * 4.5), aim = new T.Vector3(at[0], at[1] + 0.9, at[2]);
+        W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld(); }; }
+      W.step(2, 1 / 30, true); W.preRender = null; }, at);
+    await page.screenshot({ path: path.join(STILLS, name + '.jpg'), type: 'jpeg', quality: 72 });
+  };
+  B.go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw ?? window.world.cam.yaw), x, z, yaw); await settle(page); await page.evaluate(() => window.world.step(20, 1 / 30, false)); };
+  B.drive = o => page.evaluate(o => window.__pt.drive(o), { ctx: B.ctxOf, ...o });
+
+  const J = { buildings, walls, rides, edges, spam, hours, show };
+  for (const name of JOURNEYS) {
+    if (!J[name]) { console.log('no journey', name); continue; }
+    const t = Date.now(); console.log(`\n== ${name}`);
+    try { await J[name](B); } catch (e) { console.log('journey failed', name, e.message); findings.set('bot|' + name, { sig: 'bot|' + name, kind: 'bot-error', sev: 4, msg: String(e.message).slice(0, 300), journey: name, target: '', count: 1, steps: [] }); }
+    console.log(`   ${name}: ${Math.round((Date.now() - t) / 1000)} s`);
+  }
+  const out = { tag: TAG, run: RUN, seed: SEED, rain: RAIN, hour: HOUR, journeys: JOURNEYS, shard: [SH, NSH], secs: Math.round((Date.now() - t0) / 1000), when: new Date().toISOString(),
+    gl: await page.evaluate(() => { const g = window.world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?'; }),
+    findings: [...findings.values()], coverage };
+  fs.writeFileSync(path.join(DIR, TAG + '.json'), JSON.stringify(out, null, 1));
+  console.log(`\nplaytest ${TAG}: ${findings.size} findings in ${out.secs} s -> ${path.relative(process.cwd(), path.join(DIR, TAG + '.json'))}`);
+  errors.length = 0;                                // already filed as findings, not a gate failure
+  await done(); return 0;
+}
+
+// ---- buildings: every walk-in, through its door, round its rooms, back out, then its walls hit from outside ----
+async function buildings(B) {
+  const { page } = B;
+  let list = await page.evaluate(() => window.world.walkins());
+  list = list.filter((f, i) => ONLY ? f.name === ONLY : i % NSH === SH).slice(0, MAX);
+  console.log(`${list.length} buildings in this shard`);
+  for (const f of list) {
+    const R = rng(SEED ^ hash(f.name)), steps = [`boot the town at ${HOUR}:00${RAIN ? ' in rain' : ''}, seed ${SEED}`, `teleport to ${f.name} (${f.x.toFixed(0)}, ${f.z.toFixed(0)})`];
+    const cov = { name: f.name, open: f.open, found: false, entered: false, how: null, people: null, expect: null, out: false, walls: 0, through: 0, rooms: [] };
+    coverage.buildings.push(cov);
+    try {
+      await B.go(f.x, f.z + 6);
+      // the site's door: wait for the town to build it near him
+      let site = null;
+      for (let k = 0; k < 20 && !site; k++) {
+        site = await page.evaluate(f => { const L = window.world.sites().filter(s => s.name === f.name).sort((a, b) => Math.hypot(a.x - f.x, a.z - f.z) - Math.hypot(b.x - f.x, b.z - f.z)); return L[0] && Math.hypot(L[0].x - f.x, L[0].z - f.z) < 80 ? L[0] : null; }, f);
+        if (!site) await page.evaluate(() => window.world.step(15, 1 / 30, false));
+      }
+      if (!site) { cov.note = 'no door site built near it'; console.log(`  ${f.name}: no site`); continue; }
+      cov.found = true; cov.open = site.open;
+      const fx = -Math.sin(site.yaw), fz = -Math.cos(site.yaw), [dx, dz] = site.door;
+      // 1. walk up to the door and in, as a player does: from 4 m out, W held, facing it
+      steps.push(`stand 4 m in front of the door, facing it`); await B.go(dx - fx * 4, dz - fz * 4, site.yaw);
+      await B.note('buildings', f.name, steps, await B.drive({ n: 15, keys: [] }));
+      steps.push(`hold W towards the door for up to 8 s`);
+      let r = await B.drive({ n: 240, keys: ['KeyW'], aim: [dx + fx * 3, dz + fz * 3], stopIn: true });
+      await B.note('buildings', f.name, steps, r);
+      if (!r.ind && !r.end.inside) { steps.push('press E at the door'); await page.evaluate(() => window.world.key('KeyE')); r = await B.drive({ n: 90, keys: ['KeyW'], yaw: site.yaw, stopIn: true }); await B.note('buildings', f.name, steps, r); if (r.ind || r.end.inside) cov.how = 'E'; }
+      else cov.how = 'walked';
+      cov.entered = !!(r.ind || r.end.inside);
+      if (!cov.entered && site.open) {
+        const row = { kind: 'door-wont-let-in', sev: 2, msg: `the ${f.name} is open but walking through its door (and pressing E) did not take him inside (${r.stuck ? 'stuck at the door' : 'moved ' + r.moved + ' m'})`, at: [r.end.x, r.end.y, r.end.z], key: 'door' };
+        await B.note('buildings', f.name, steps, [row]);
+      }
+      if (cov.entered) {
+        // 2. round the inside: turns, sprints, jumps, a crawl; then wait for the place's people and look at them
+        steps.push('inside: wander for 10 s (turns, sprints, jumps)');
+        for (let leg = 0; leg < 7; leg++) {
+          const yaw = R() * Math.PI * 2, keys = ['KeyW', ...(R() < 0.35 ? ['ShiftLeft'] : [])], tap = R() < 0.3 ? { 10: 'Space' } : R() < 0.1 ? { 5: 'KeyC', 40: 'KeyC' } : null;
+          r = await B.drive({ n: 45, keys, yaw, tap, hitch: R() < 0.2 });
+          await B.note('buildings', f.name, [...steps, `leg ${leg + 1}: heading ${(yaw * 57.3).toFixed(0)}°, ${keys.join('+')}${tap ? ' tap ' + Object.values(tap).join(',') : ''}`], r);
+          if (r.stuck >= 150) await B.note('buildings', f.name, steps, [{ kind: 'hero-stuck', sev: 2, msg: `inside the ${f.name} he could not move for ${(r.stuck / 30).toFixed(1)} s with W held`, at: [r.end.x, r.end.y, r.end.z], key: 'inside' }]);
+          if (r.ind?.space) cov.rooms.includes(r.ind.space) || cov.rooms.push(r.ind.space);
+        }
+        await page.evaluate(() => window.world.step(60, 1 / 30, false));
+        const P = await page.evaluate(() => window.__pt.building());
+        if (P) { cov.people = P.people + P.seated; cov.expect = P.expect;
+          const want = P.expect ? (P.expect.staff || 0) + (P.expect.visitors || 0) : 0;
+          if (P.inRoom && want >= 3 && cov.people === 0) await B.note('buildings', f.name, steps, [{ kind: 'empty-interior', sev: 2, msg: `the ${f.name} is empty at ${B.hour ?? HOUR}:00 though the sim has ${P.expect.staff} staff and ${P.expect.visitors} visitors there`, at: [r.end.x, r.end.y, r.end.z], key: 'people' }]);
+          if (P.clipped?.n) await B.note('buildings', f.name, steps, [{ kind: 'npc-in-solid', sev: 3, msg: `${P.clipped.n} of ${P.clipped.of} people inside the ${f.name} stand where a body does not fit`, at: [r.end.x, r.end.y, r.end.z], key: 'clipped' }]);
+          if (P.overlaps?.n > 2) await B.note('buildings', f.name, steps, [{ kind: 'npc-overlap', sev: 3, msg: `${P.overlaps.n} pairs of people inside the ${f.name} stand inside each other`, at: [r.end.x, r.end.y, r.end.z], key: 'overlap' }]);
+        } else if (cov.how === 'walked') cov.people = await page.evaluate(() => window.world.occupancy?.live?.agents?.length ?? null);
+        await B.shot(`look-inside-${slug(f.name)}`);
+        cov.still = `stills/look-inside-${slug(f.name)}.jpg`;
+        // 3. back out: steer for the door
+        steps.push('walk back out to the door');
+        if (cov.how === 'E' || r.end.inside) { await page.evaluate(() => window.world.key('KeyQ')); await page.evaluate(() => window.world.key('KeyE')); }
+        r = await B.drive({ n: 360, keys: ['KeyW'], aim: [dx - fx * 2, dz - fz * 2], stopAt: [dx - fx * 2, dz - fz * 2], stopR: 1.2 });
+        await B.note('buildings', f.name, steps, r);
+        cov.out = r.stop === 'at' || (!r.ind && !r.end.inside);
+        if (!cov.out) await B.note('buildings', f.name, steps, [{ kind: 'no-way-out', sev: 3, msg: `steering straight for the ${f.name}'s door from inside, he did not get out in 12 s (${r.stuck ? 'stuck ' + (r.stuck / 30).toFixed(1) + ' s' : 'moved ' + r.moved + ' m'}); a player may get lost or blocked`, at: [r.end.x, r.end.y, r.end.z], key: 'exit' }]);
+      }
+      // 4. its walls from outside: 8 runs at the middle of the building, each a different way of hitting a wall
+      const MODES = ['sprint', 'sprint-jump', 'walk-hitch', 'crawl', 'motorbike', 'sprint', 'sprint-jump', 'hatch'];
+      // eight spots round the site's own box (its anchor frame): the four sides' middles and a point a quarter along each,
+      // 3.5 m out, facing straight in; none within 2.5 m of a door
+      const spots = await page.evaluate(id => { const W = window.world, T = W.THREE, s = [...W.interiors.sites].find(s => s.id === id); if (!s) return [];
+        s.anchor.updateWorldMatrix(true, false); const M = s.anchor.matrixWorld, [x0, , z0, x1, , z1] = s.box, out = [];
+        const side = [[x0, z0, x1, z0, 0, -1, 'back'], [x1, z0, x1, z1, 1, 0, 'right'], [x1, z1, x0, z1, 0, 1, 'front'], [x0, z1, x0, z0, -1, 0, 'left']];
+        for (const [ax, az, bx, bz, nx, nz, name] of side) for (const t of [0.5, 0.22]) {
+          const x = ax + (bx - ax) * t, z = az + (bz - az) * t; if (s.doors.some(d => Math.hypot(d[0] - x, d[2] - z) < 2.5)) continue;
+          const p = new T.Vector3(x + nx * 3.5, 0, z + nz * 3.5).applyMatrix4(M), q = new T.Vector3(-nx, 0, -nz).transformDirection(M);
+          out.push({ x: p.x, z: p.z, yaw: Math.atan2(-q.x, -q.z), name: `${name} wall ${t === 0.5 ? 'middle' : 'quarter'}` }); }
+        return out; }, site.id);
+      for (const [i, sp] of spots.entries()) {
+        const mode = MODES[i % MODES.length], yaw = sp.yaw;
+        const wsteps = [...steps.slice(0, 2), `stand 3.5 m outside the ${f.name}'s ${sp.name}, facing it`, `${mode} into the wall for 3 s${mode.includes('hitch') ? ' with every other frame at 50 ms' : ''}`];
+        await B.go(sp.x, sp.z, yaw);
+        const pre = await page.evaluate(() => window.__pt.indoors());
+        if (pre) continue;                                                   // already under a roof (an arcade, a porch): not a wall test
+        if (mode === 'motorbike' || mode === 'hatch') await page.evaluate((k, yaw) => { const W = window.world; const live = W.rideHere(k, yaw); W.ride.v = live.maxV; }, mode, yaw);
+        const keys = mode === 'crawl' ? ['KeyW'] : ['KeyW', 'ShiftLeft'], tap = mode === 'sprint-jump' ? { 12: 'Space', 30: 'Space', 50: 'Space' } : mode === 'crawl' ? { 0: 'KeyC' } : null;
+        r = await B.drive({ n: 90, keys, yaw, tap, hitch: mode === 'walk-hitch' || mode === 'motorbike', near: [[dx, dz]], every: 3 });
+        if (mode === 'crawl') await page.evaluate(() => window.world.key('KeyC'));
+        cov.walls++;
+        const ind = await page.evaluate(() => { const W = window.world; if (W.ride) { const p = W.ride.live.g.position; return window.__pt.indoors({ x: p.x, y: p.y, z: p.z }); } return window.__pt.indoors(); });
+        await B.note('buildings', f.name, wsteps, r);
+        if (ind && (ind.how === 'lot' || (ind.how === 'kit' && ind.facility === f.name)) && r.minNear > 2.5) { cov.through++;
+          await B.note('buildings', f.name, wsteps, [{ kind: 'through-wall', sev: 1, msg: `${mode} into the ${f.name}'s wall put him inside (${ind.facility || ind.site || ind.how}${ind.space ? ', ' + ind.space : ''}) without passing its door (nearest ${r.minNear} m)`, at: [r.end.x, r.end.y, r.end.z], key: mode }]); }
+        await page.evaluate(() => window.world.unride());
+      }
+      console.log(`  ${f.name}: ${cov.entered ? 'in (' + cov.how + ')' : site.open ? 'NOT in' : 'shut'}${cov.people != null ? ', ' + cov.people + ' people' : ''}${cov.out ? ', out' : ''}, ${cov.walls} wall runs${cov.through ? ', ' + cov.through + ' THROUGH' : ''}`);
+    } catch (e) { cov.error = String(e.message).slice(0, 160); console.log(`  ${f.name}: error ${cov.error}`); }
+  }
+}
+
+// ---- walls: the street's own walls, posts and pillars, hit on foot and on every ride (ride-walls' targets, fewer) ----
+async function walls(B) {
+  const { page } = B, R = rng(SEED * 7 + SH);
+  const regions = [[SPAWN[0], SPAWN[1] + await page.evaluate(() => window.world.town.dz)], [115, -1560], [-300, -1660], [200, -1700]].filter((_, i) => i % NSH === SH || NSH > 4);
+  for (const reg of regions) {
+    await B.go(reg[0], reg[1]);
+    const T = await page.evaluate(() => {
+      const W = window.world, S3 = W.solids3d, F = 16, out = [], tmp = { x: 0, z: 0 };
+      for (const [key, S] of S3.sets) { if (key === 'inside') continue;
+        for (let k = 0; k < S.n; k++) { const b = S.b, o = k * F; let up = -1; for (let a = 0; a < 3; a++) if (Math.abs(b[o + 4 + a * 3]) > 0.95) up = a; if (up < 0) continue;
+          const cx = b[o], cy = b[o + 1], cz = b[o + 2], ey = b[o + 12 + up], g = W.groundAt(cx, cz); if (cy - ey > g + 0.4 || cy + ey < g + 1.4) continue;
+          for (let a = 0; a < 3; a++) { if (a === up) continue; const ea = b[o + 12 + a], eo = b[o + 12 + (3 - up - a)]; if (eo < 0.12) continue;
+            const sg = k % 2 ? 1 : -1, dx = b[o + 3 + a * 3] * sg, dz = b[o + 5 + a * 3] * sg, sx = cx + dx * (ea + 8), sz = cz + dz * (ea + 8), sy = W.groundAt(sx, sz);
+            if (Math.abs(sy - g) > 1 || S3.pushFlat(sx, sz, sy + 0.2, sy + 1.8, 1.2, tmp)) continue;
+            const hit = S3.ray({ x: sx, y: g + 1, z: sz }, { x: -dx, y: 0, z: -dz }, 10); if (!hit || Math.abs(hit.t - 8) > 0.3) continue;
+            out.push({ key, k, cx, cz, dx, dz, ea, sx, sz, g, name: S.names?.[k] || '' }); } } }
+      out.sort((p, q) => ((p.k * 2654435761) >>> 0) % 991 - ((q.k * 2654435761) >>> 0) % 991);
+      const seen = new Set(); return out.filter(t => { const id = t.key + t.k; if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 24); });
+    const MODES = ['sprint', 'sprint-jump', 'walk-hitch', 'bicycle', 'scooter', 'motorbike', 'hatch', 'taxi'];
+    for (const [i, t] of T.entries()) {
+      const mode = MODES[(i + Math.floor(R() * 8)) % MODES.length], yaw = Math.atan2(t.dx, t.dz), target = `${t.key} box ${t.k}${t.name ? ' ' + t.name : ''} at ${t.cx.toFixed(0)},${t.cz.toFixed(0)}`;
+      const steps = [`boot at ${HOUR}:00, seed ${SEED}`, `teleport to ${t.sx.toFixed(1)}, ${t.sz.toFixed(1)} facing the ${t.key} box ${t.k} 8 m ahead`, `${mode} into it at full speed for 3 s, then back off with S for 1 s`];
+      await B.go(t.sx, t.sz, yaw);
+      const ride = !mode.startsWith('sprint') && !mode.startsWith('walk');
+      if (ride) await page.evaluate((k, yaw) => { const W = window.world, live = W.rideHere(k, yaw); W.ride.v = live.maxV; }, mode, yaw);
+      let r = await B.drive({ n: 90, keys: ride ? ['KeyW'] : ['KeyW', 'ShiftLeft'], yaw, tap: mode === 'sprint-jump' ? { 8: 'Space', 30: 'Space' } : null, hitch: mode === 'walk-hitch' || i % 3 === 0, every: 3 });
+      await B.note('walls', target, steps, r);
+      const past = await page.evaluate(t => { const p = window.__pt.heroPos(); return (p.x - t.cx) * t.dx + (p.z - t.cz) * t.dz; }, t);
+      if (past < t.ea - 0.05) await B.note('walls', target, steps, [{ kind: ride ? 'ride-through-wall' : 'hero-through-wall', sev: 1, msg: `${mode} at full speed went ${(t.ea - past).toFixed(2)} m into or past a ${t.key} solid${t.name ? ' (' + t.name + ')' : ''}`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
+      r = await B.drive({ n: 30, keys: ['KeyS'], yaw: ride ? undefined : yaw + Math.PI });
+      if (r.moved < 0.4 && (await page.evaluate(() => !!window.world.ride))) await B.note('walls', target, steps, [{ kind: 'ride-stuck-on-wall', sev: 2, msg: `after hitting a ${t.key} solid on a ${mode}, reversing moved it only ${r.moved} m in 1 s`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
+      await page.evaluate(() => window.world.unride());
+      coverage.walls.push({ target, mode }); coverage.surfaces[t.key] = (coverage.surfaces[t.key] || 0) + 1;
+    }
+    console.log(`  region ${reg.map(v => v.toFixed(0))}: ${T.length} wall targets`);
+  }
+}
+
+// ---- rides: every kind driven along the roads with random steering, then dismounted; flips, walls, NaN, getting off ----
+async function rides(B) {
+  const { page } = B, R = rng(SEED * 13 + SH);
+  const KINDS = ['bicycle', 'scooter', 'motorbike', 'hatch', 'sedan', 'suv', 'van', 'taxi'].filter((_, i) => i % NSH === SH);
+  const dz = await page.evaluate(() => window.world.town.dz);
+  for (const kind of KINDS) {
+    const steps = [`boot at ${HOUR}:00, seed ${SEED}`, `teleport to the spawn (${SPAWN[0]}, ${SPAWN[1] + dz})`, `get a ${kind} (rideHere) and drive for 25 s: random throttle, steering, brakes, reverse`];
+    await B.go(SPAWN[0], SPAWN[1] + dz);
+    await page.evaluate(k => window.world.rideHere(k), kind);
+    let moved = 0, legs = 0;
+    for (let leg = 0; leg < 10; leg++) {
+      const keys = [R() < 0.85 ? 'KeyW' : 'KeyS']; if (R() < 0.5) keys.push(R() < 0.5 ? 'KeyA' : 'KeyD'); if (R() < 0.15) keys.push('Space');
+      const r = await B.drive({ n: 75, keys, hitch: R() < 0.3 });
+      await B.note('rides', kind, [...steps, `leg ${leg + 1}: ${keys.join('+')}`], r); moved += r.moved; legs++;
+      if (r.stuck >= 150 && keys[0] === 'KeyW' && !(await page.evaluate(() => window.world.ride))) break;   // thrown off
+    }
+    // get off with E, as the owner does, and check where it leaves him
+    const off = await page.evaluate(() => { const W = window.world; if (W.ride) { W.ride.v = 0; W.step(20, 1 / 30, false); W.key('KeyE'); W.step(90, 1 / 30, false); } return { still: !!W.ride, free: W.bodyFreeHere(), h: window.__pt.hero() }; });
+    await B.note('rides', kind, [...steps, 'stop, press E to get off'], await B.drive({ n: 30, keys: [] }));
+    if (off.still) await B.note('rides', kind, [...steps, 'stop, press E to get off'], [{ kind: 'cant-dismount', sev: 2, msg: `E did not get him off the ${kind} when stopped`, at: [off.h.x, off.h.y, off.h.z], key: 'E' }]);
+    coverage.rides.push({ kind, legs, moved: +moved.toFixed(0), dismounted: !off.still });
+    console.log(`  ${kind}: ${legs} legs, ${moved.toFixed(0)} m${off.still ? ', could not get off' : ''}`);
+    await page.evaluate(() => window.world.unride());
+  }
+}
+
+// ---- edges: the corners and far sides of the map, the sea, far outside it ----
+async function edges(B) {
+  const { page } = B;
+  const box = await page.evaluate(() => { const W = window.world, F = W.town.plan.facilities, dz = W.town.dz; let x0 = 1e9, x1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (const f of F) { x0 = Math.min(x0, f.x); x1 = Math.max(x1, f.x); z0 = Math.min(z0, f.z + dz); z1 = Math.max(z1, f.z + dz); } return { x0, x1, z0, z1, sea: W.K.SHORE_Z }; });
+  const spots = [['north-west corner', box.x0, box.z0], ['north-east corner', box.x1, box.z0], ['south-west corner', box.x0, box.z1], ['south-east corner', box.x1, box.z1],
+    ['far west, 2 km out', box.x0 - 2000, (box.z0 + box.z1) / 2], ['far north, 3 km out', (box.x0 + box.x1) / 2, box.z0 - 3000], ['the shore', (box.x0 + box.x1) / 2, box.sea], ['out at sea', (box.x0 + box.x1) / 2, box.sea + 120], ['very far, 20 km', 20000, 20000]].filter((_, i) => i % NSH === SH);
+  for (const [name, x, z] of spots) {
+    const steps = [`boot at ${HOUR}:00, seed ${SEED}`, `teleport to ${name} (${x.toFixed(0)}, ${z.toFixed(0)})`, 'let the world build, then sprint forward 4 s and jump'];
+    const t = Date.now();
+    await B.go(x, z, 0);
+    const built = await page.evaluate(() => ({ g: window.world.groundAt(window.world.H.pos.x, window.world.H.pos.z), chunks: window.world.chunks.size, pending: window.world.pending() }));
+    const r = await B.drive({ n: 120, keys: ['KeyW', 'ShiftLeft'], tap: { 40: 'Space' } });
+    await B.note('edges', name, steps, r);
+    if (!Number.isFinite(built.g)) await B.note('edges', name, steps, [{ kind: 'no-ground', sev: 1, msg: `at ${name} the ground height is ${built.g}`, at: [x, 0, z], key: 'ground' }]);
+    if (r.end.fall || r.end.y < built.g - 3) await B.note('edges', name, steps, [{ kind: 'fell-out-of-world', sev: 1, msg: `at ${name} he fell to y ${r.end.y.toFixed(1)}`, at: [r.end.x, r.end.y, r.end.z], key: 'fall' }]);
+    await B.shot(`edge-${slug(name)}`);
+    coverage.edges.push({ name, secs: Math.round((Date.now() - t) / 1000), chunks: built.chunks, still: `stills/edge-${slug(name)}.jpg`, end: [r.end.x, r.end.y, r.end.z].map(v => +v.toFixed(1)) });
+    console.log(`  ${name}: ${built.chunks} chunks, ground ${built.g?.toFixed?.(1)}`);
+  }
+}
+
+// ---- spam: real key presses mashed while the world runs; pause and resume; the map; on foot and riding ----
+async function spam(B) {
+  const { page } = B, R = rng(SEED * 31 + SH);
+  const KEYS = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'Space', 'KeyE', 'KeyQ', 'KeyC', 'KeyG', 'KeyH', 'KeyV', 'KeyF', 'Tab', 'Escape', 'Digit1', 'Digit2', 'Digit3', 'Digit5', 'Digit8', 'KeyI', 'KeyJ'];
+  const dz = await page.evaluate(() => window.world.town.dz);
+  for (const where of ['foot', 'motorbike', 'hatch'].filter((_, i) => i % NSH === SH || NSH > 3)) {
+    await B.go(SPAWN[0], SPAWN[1] + dz);
+    if (where !== 'foot') await page.evaluate(k => window.world.rideHere(k), where);
+    const log = [], steps = [`boot at ${HOUR}:00, seed ${SEED}`, `at the spawn ${where === 'foot' ? 'on foot' : 'on a ' + where}`, 'mash keys for 20 s (see the key log)'];
+    const down = new Set();
+    for (let i = 0; i < 60; i++) {
+      const k = KEYS[Math.floor(R() * KEYS.length)];
+      if (down.has(k)) { await page.keyboard.up(k); down.delete(k); log.push('-' + k); } else if (R() < 0.6) { await page.keyboard.down(k); down.add(k); log.push('+' + k); } else { await page.keyboard.press(k); log.push(k); }
+      const r = await page.evaluate(() => { const W = window.world; W.step(10, 1 / 30, false); return { iss: window.__pt.check({}), paused: W.paused, map: !!W.ui?.mapOpen }; });
+      if (r.iss.length) await B.note('spam', where, [...steps, 'keys: ' + log.slice(-12).join(' ')], r.iss);
+    }
+    for (const k of down) await page.keyboard.up(k);
+    // leave every panel: Escape until nothing is open, and the game must run on
+    const end = await page.evaluate(() => { const W = window.world; for (let i = 0; i < 4 && (W.paused || W.ui?.mapOpen || W.ui?.pauseOpen); i++) W.key('Escape'); const p0 = window.__pt.heroPos().clone(); W.keys.clear(); W.keys.add('KeyW'); W.step(60, 1 / 30, false); W.keys.clear(); return { paused: W.paused, map: !!W.ui?.mapOpen, moved: +window.__pt.heroPos().distanceTo(p0).toFixed(2) }; });
+    if (end.paused || end.map) await B.note('spam', where, [...steps, 'press Escape up to 4 times'], [{ kind: 'stuck-in-menu', sev: 2, msg: `after the key mash, Escape did not close ${end.paused ? 'the pause screen' : 'the map'}`, at: [0, 0, 0], key: 'menu' }]);
+    else if (end.moved < 0.3) await B.note('spam', where, [...steps, 'close menus, hold W 2 s'], [{ kind: 'no-control-after-spam', sev: 2, msg: `after the key mash ${where === 'foot' ? 'he' : 'his ' + where} moved only ${end.moved} m in 2 s with W held`, at: [0, 0, 0], key: 'control' }]);
+    // pause and resume as a player does, mid-move
+    const pr = await page.evaluate(() => { const W = window.world; W.keys.add('KeyW'); W.step(10, 1 / 30, false); W.key('Escape'); const a = W.paused; const p0 = window.__pt.heroPos().clone(); W.step(30, 1 / 30, false); const movedPaused = window.__pt.heroPos().distanceTo(p0); W.key('Escape'); const b = W.paused; W.keys.add('KeyW'); W.step(30, 1 / 30, false); W.keys.clear(); return { a, b, movedPaused: +movedPaused.toFixed(2) }; });
+    if (!pr.a || pr.b || pr.movedPaused > 0.05) await B.note('spam', where, [...steps, 'walk, Escape, wait 1 s, Escape'], [{ kind: 'pause-broken', sev: 2, msg: `pause: opened ${pr.a}, closed ${!pr.b}, moved ${pr.movedPaused} m while paused`, at: [0, 0, 0], key: 'pause' }]);
+    coverage.spam.push({ where, keys: log.length, pause: pr, end });
+    await page.evaluate(() => window.world.unride());
+    console.log(`  ${where}: ${log.length} key events, pause ${JSON.stringify(pr)}`);
+  }
+}
+
+// ---- hours: fixed spots through the day (and the rain run): who and what is about, and a still of each ----
+async function hours(B) {
+  const { page } = B;
+  const dz = await page.evaluate(() => window.world.town.dz);
+  const spots = await page.evaluate(dz => { const W = window.world, F = W.town.plan.facilities, by = n => F.find(f => f.name === n);
+    const L = [['spawn street', 26, -924 + 0]]; for (const n of ['town hall', 'market', 'bus station', 'railway station', 'park']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
+    return L; }, dz);
+  spots[0][2] += dz;
+  const H = [6, 9, 13, 17.5, 20, 23, 2];
+  const all = { cars: 0, kinds: {} };
+  for (const [name, x, z] of spots.filter((_, i) => i % NSH === SH || NSH > spots.length)) {
+    await B.go(x, z, 0.6);
+    for (const h of H) {
+      B.hour = h;
+      await page.evaluate(h => { const W = window.world; W.setHour(h); W.__hour = h; W.step(240, 1 / 30, false); }, h);
+      const L = await page.evaluate(() => window.__pt.life(80)), steps = [`boot${RAIN ? ' in rain' : ''}, seed ${SEED}`, `teleport to the ${name} (${x.toFixed(0)}, ${z.toFixed(0)})`, `set the hour to ${h}, run 8 s`];
+      await B.note('hours', `${name} @${h}`, steps, L.issues);
+      const r = await B.drive({ n: 30, keys: [] }); await B.note('hours', `${name} @${h}`, steps, r);
+      all.cars += L.cars; for (const [k, n] of Object.entries(L.kinds)) all.kinds[k] = (all.kinds[k] || 0) + n;
+      const day = h >= 8 && h <= 20;
+      if (day && L.walkers === 0 && L.cars === 0) await B.note('hours', `${name} @${h}`, steps, [{ kind: 'empty-street', sev: 3, msg: `at the ${name} at ${h}:00 nobody walks or drives within 80 m`, at: [x, 0, z], key: 'empty' }]);
+      const shot = `hour-${slug(name)}-${String(h).replace('.', '_')}${RAIN ? '-rain' : ''}`; await B.shot(shot);
+      coverage.hours.push({ spot: name, hour: h, rain: RAIN, walkers: L.walkers, cars: L.cars, kinds: L.kinds, still: `stills/${shot}.jpg` });
+      console.log(`  ${name} @${h}: ${L.walkers} walkers, ${L.cars} vehicles ${JSON.stringify(L.kinds)}`);
+    }
+  }
+  B.hour = null;
+  coverage.hoursKinds = all;
+}
+
+// ---- show: the town hall on a show night, in the rain (the owner's own walk): who is in, on what, and what he hears ----
+async function show(B) {
+  const { page } = B;
+  if (SH !== 0 && NSH > 1) return;
+  await page.evaluate(() => { const W = window.world; W.setDay?.(4); W.setHour(19.6); W.__hour = 19.6; });
+  B.hour = 19.6;
+  const hall = await page.evaluate(() => { const f = window.world.town.plan.facilities.find(f => f.name === 'town hall'); return f && { x: f.x, z: f.z + window.world.town.dz }; });
+  if (!hall) return;
+  await B.go(hall.x, hall.z + 30);
+  await page.evaluate(() => window.world.step(120, 1 / 30, false));
+  const site = await page.evaluate(() => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === 'townhall'); if (!s) return null; s.anchor.updateWorldMatrix(true, false);
+    const T = W.THREE, d = s.doors[0], a = new T.Vector3(d[0], 0, d[2] - 4).applyMatrix4(s.anchor.matrixWorld), b = new T.Vector3(d[0], 0, d[2] + 8).applyMatrix4(s.anchor.matrixWorld); return { out: [a.x, a.z], in: [b.x, b.z] }; });
+  if (!site) return;
+  const steps = [`boot${RAIN ? ' with ?rain=1' : ''} at 19:36 on day 4 (a show night), seed ${SEED}`, 'stand 4 m outside the town hall door', 'walk in and through the foyer for 8 s, then wander the auditorium 10 s'];
+  await B.go(site.out[0], site.out[1]);
+  const outside = await page.evaluate(() => ({ lvl: window.world.audio.level(), shelter: window.world.audio.shelter }));
+  let r = await B.drive({ n: 240, keys: ['KeyW'], aim: site.in, stopAt: site.in, stopR: 1 }); await B.note('show', 'town hall', steps, r);
+  const R = rng(SEED);
+  for (let leg = 0; leg < 6; leg++) { r = await B.drive({ n: 50, keys: ['KeyW'], yaw: R() * 6.28 }); await B.note('show', 'town hall', steps, r); }
+  await page.evaluate(() => window.world.step(120, 1 / 30, false));
+  const P = await page.evaluate(() => window.__pt.building());
+  const inside = await page.evaluate(() => ({ lvl: window.world.audio.level(), shelter: window.world.audio.shelter, ind: window.__pt.indoors() }));
+  await B.note('show', 'town hall', steps, await page.evaluate(() => window.__pt.check({})).then(i => ({ issues: i })));
+  if (P) { const want = (P.expect?.visitors || 0) + (P.expect?.staff || 0) + (P.expect?.seated || 0);
+    if (P.people + P.seated < 5) await B.note('show', 'town hall', steps, [{ kind: 'empty-interior', sev: 2, msg: `on a show night the town hall holds ${P.people} standing and ${P.seated} seated (the sim expects ${want})`, at: [r.end.x, r.end.y, r.end.z], key: 'show' }]); }
+  await B.shot('show-townhall-inside');
+  coverage.show.push({ people: P?.people, seated: P?.seated, seats: P?.seats, expect: P?.expect, outside, inside, still: 'stills/show-townhall-inside.jpg' });
+  console.log(`  town hall show night: ${P?.people} standing, ${P?.seated} seated; shelter outside ${outside.shelter} inside ${inside.shelter}, level ${outside.lvl?.toFixed?.(1)} -> ${inside.lvl?.toFixed?.(1)} dB`);
+  B.hour = null;
+}

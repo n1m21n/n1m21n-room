@@ -1,0 +1,164 @@
+// The playtest bot's eyes inside the page. Serialised into the page with `(${installProbe})()`; it puts window.__pt:
+//   __pt.hero()          where he is and what he is doing
+//   __pt.check(ctx)      every invariant that can be read in one frame, as a list of issues
+//   __pt.life(r)         traffic and walkers within r m: counts by kind, any inside a solid, riders off their bikes
+//   __pt.indoors()       is he under a roof with walls round him (the same test for a lot inside and a hand-built hall)
+//   __pt.building()      the kit building he is in or next to: facility, people inside, people the sim expects there
+// An issue: { kind, sev (1 blocker .. 4 cosmetic), msg, at: [x, y, z], key (what groups repeats) }
+export function installProbe() {
+  const W = window.world, T = W.THREE, S3 = W.solids3d, tmp = { x: 0, z: 0 }, v = new T.Vector3();
+  // in ?manual=1 the page's rAF loops (interiors building rooms as he nears a door) never run inside one long evaluate,
+  // so each stepped frame also ticks the interiors the way the game's own loop does
+  if (!W.__ptStep) { const st = W.step.bind(W); W.__ptStep = st;
+    W.step = (n = 1, dt, draw) => { for (let i = 0; i < n; i++) { st(1, dt, draw); if (W.interiors && W.H?.pos) W.interiors.tick(W.H.pos, W.camera.position); } }; }
+  const OUT = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
+  const r2 = a => a.map(n => +(+n).toFixed(2));
+  const heroPos = () => W.ride ? W.ride.live.g.position : W.H.pos;
+
+  // facility groups with rooms (the same scan occupancy does), and whether a point is inside one of their rooms
+  let kits = [], kitsT = 0;
+  const scanKits = () => { if (performance.now() - kitsT < 1500) return kits; kitsT = performance.now(); const out = [];
+    const walk = o => { if (o.userData?.facility && o.userData.rooms) { out.push(o); return; } if (!o.isMesh) for (const c of o.children) walk(c); };
+    walk(W.scene); return (kits = out); };
+  const roomOf = (b, p) => { v.set(p.x, p.y, p.z); b.worldToLocal(v);
+    return b.userData.rooms.find(r => !OUT.has(r.space) && v.x >= r.box[0] && v.x <= r.box[3] && v.z >= r.box[2] && v.z <= r.box[5] && v.y >= r.box[1] - 0.5 && v.y <= r.box[4] + 0.5) || null; };
+
+  // which walk-in site's box (interiors.js where()) a point is in, shrunk 30 cm so a doorstep is not "in"
+  const inv = new T.Matrix4();
+  function siteAt(p) {
+    for (const s of W.interiors?.sites || []) { s.anchor.updateWorldMatrix(true, false); v.set(p.x, p.y, p.z).applyMatrix4(inv.copy(s.anchor.matrixWorld).invert());
+      const [x0, y0, z0, x1, y1, z1] = s.box; if (v.x > x0 + 0.3 && v.x < x1 - 0.3 && v.z > z0 + 0.3 && v.z < z1 - 0.3 && v.y >= y0 - 1 && v.y <= y1) return s.id; }
+    return null;
+  }
+  // inside a building: a lot's inside (W.inside), a kit building's room, or a walk-in site's box
+  function indoors(p = heroPos()) {
+    if (W.inside) return { how: 'lot', site: W.inside.id || W.inside.key || null };
+    for (const b of scanKits()) { const r = roomOf(b, p); if (r) return { how: 'kit', facility: b.userData.facility, space: r.space }; }
+    const s = siteAt(p); if (s) return { how: 'site', site: s };
+    return null;
+  }
+
+  function hero() {
+    const H = W.H, p = heroPos();
+    return { x: p.x, y: p.y, z: p.z, ride: W.ride ? W.ride.live.ride || 'ride' : null, v: W.ride ? +W.ride.v.toFixed(2) : +(H.speed || 0).toFixed(2), onGround: !!H.onGround, inside: !!W.inside, sit: !!H.sit, fall: !!W.fall, swim: !!H.swim, crawl: !!H.crawl, paused: !!W.paused };
+  }
+
+  // the kit building he is in (or the one occupancy has open near him), its live people and the people the sim expects there now
+  function building() {
+    const O = W.occupancy; if (!O || !O.building) return null;
+    const grp = O.walkers?.group?.parent || null, live = O.live;
+    const p = heroPos(), inRoom = grp ? !!roomOf(grp, p) : false;
+    const agents = live ? live.agents.filter(a => a.state !== 'out' && !a.ghost) : [];
+    let expect = null;
+    try { const hour = W.__hour ?? 11, day = W.day || 0, t = (((day % 365) + 365) % 365) * 1440 + hour * 60;
+      if (grp) { grp.getWorldPosition(v); const px = v.x, pz = v.z - (W.town?.dz || 0); let f = null, bd = Infinity;
+        for (const q of O.occ.facs) if (q.type === O.building) { const d = Math.hypot(q.x - px, q.z - pz); if (d < bd) { bd = d; f = q; } }
+        if (f) { const c = O.occ.counts(f, t, f.type === 'town hall' ? 570 : 0); expect = { staff: c.staff, visitors: c.visitors, seated: c.seated }; } } } catch (e) { expect = { err: String(e.message || e).slice(0, 80) }; }
+    // every standing body's feet against the surface the solids give at that spot
+    const feet = [];
+    if (grp) { grp.updateMatrixWorld(true); for (const a of agents) { const w = new T.Vector3(a.x, a.y, a.z); grp.localToWorld(w);
+      const hit = S3.down(w.x, w.z, w.y + 2.2, w.y - 3, 1), surf = hit ? hit.y : W.groundAt(w.x, w.z);
+      feet.push({ state: a.state, role: a.role || a.kind || '', x: w.x, y: w.y, z: w.z, d: +(w.y - surf).toFixed(2), free: W.bodyFreeAt(w.x, w.z, w.y) }); } }
+    return { facility: O.building, inRoom, people: agents.length, seated: live?.house?.filled || 0, seats: live?.house?.length ?? null, expect, clipped: O.clipped?.(), overlaps: O.overlaps?.(), feet };
+  }
+
+  // traffic and walkers near him
+  const rectHit = (x, z, r) => W.solidsNear(x, z).find(q => { if (!q.o) return x > q[0] - r && x < q[2] + r && z > q[1] - r && z < q[3] + r;
+    const [cx, cz, sx, sz, hw, hl] = q.o, dx = x - cx, dz = z - cz; return Math.abs(dx * sx + dz * sz) < hl + r && Math.abs(dx * sz - dz * sx) < hw + r; });
+  const solidAt = (x, z, y0, y1, r) => S3.pushFlat(x, z, y0, y1, r, tmp) || !!rectHit(x, z, r);
+  const bone = (g, n) => { let b = null; g.traverse(o => { if (!b && o.isBone && o.name === n) b = o; }); return b; };
+  function life(R = 60) {
+    const L = W.townLife, p = heroPos(), out = { cars: 0, kinds: {}, walkers: 0, issues: [] };
+    if (!L) return out;
+    for (const m of L.cars()) {
+      const q = m.position; if (Math.hypot(q.x - p.x, q.z - p.z) > R) continue;
+      const M = m.userData.pts || {}, kind = M.ride || m.userData.kind || m.userData.model || (m.userData.rider ? 'two-wheeler' : 'car');
+      out.cars++; out.kinds[kind] = (out.kinds[kind] || 0) + 1;
+      if (!Number.isFinite(q.x + q.y + q.z)) out.issues.push({ kind: 'npc-vehicle-nan', sev: 1, msg: `a ${kind} has a NaN position`, at: [0, 0, 0], key: 'nan' });
+      if (!m.userData.__half) { const r0 = m.rotation.y; m.rotation.y = 0; m.updateMatrixWorld(true); const sz = new T.Box3().setFromObject(m).getSize(new T.Vector3()); m.rotation.y = r0; m.updateMatrixWorld(true); m.userData.__half = sz.z / 2; m.userData.__wid = sz.x / 2; }
+      const fx = Math.sin(m.rotation.y), fz = Math.cos(m.rotation.y), hl = m.userData.__half, hw = m.userData.__wid, g = W.groundAt(q.x, q.z);
+      for (const o of hl > 1.2 ? [-(hl - hw), 0, hl - hw] : [0]) if (S3.pushFlat(q.x + fx * o, q.z + fz * o, g + 0.35, g + 1.2, Math.max(0.2, hw * 0.8), tmp)) {
+        out.issues.push({ kind: 'npc-vehicle-in-solid', sev: 2, msg: `a moving ${kind} is inside a wall or prop`, at: r2([q.x, g, q.z]), key: `${Math.round(q.x / 10)},${Math.round(q.z / 10)}` }); break; }
+      if (q.y < g - 0.3) out.issues.push({ kind: 'npc-vehicle-below-ground', sev: 2, msg: `a ${kind} is ${(g - q.y).toFixed(2)} m under the road`, at: r2([q.x, q.y, q.z]), key: kind });
+      // riders: wrists on the grips and feet on the pegs (the riders gate's bars, loosened to 8 cm so only clear misses count)
+      const rd = m.userData.rider, bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : M.wheel;
+      if (rd && rd.parent && bars) { m.updateWorldMatrix(true, true); let worst = 0;
+        for (const [i, sd] of ['L', 'R'].entries()) { const b = bone(rd, 'hand' + sd); if (!b) continue; b.getWorldPosition(v); const w = m.localToWorld(new T.Vector3(...bars[i])); worst = Math.max(worst, v.distanceTo(w)); }
+        if (worst > 0.08) out.issues.push({ kind: 'rider-hands-off', sev: 3, msg: `a ${kind} rider's hands are ${(worst * 100).toFixed(0)} cm off the grips`, at: r2([q.x, q.y, q.z]), key: kind }); }
+    }
+    for (const n of L.walkers()) {
+      const q = n.g, s = q.position; if (!q.visible || Math.hypot(s.x - p.x, s.z - p.z) > R) continue;
+      out.walkers++;
+      const g = W.groundAt(s.x, s.z);
+      if (solidAt(s.x, s.z, g + 0.45, g + 1.5, 0.16)) out.issues.push({ kind: 'walker-in-solid', sev: 2, msg: `a walker (${n.state || '?'}) is inside a solid`, at: r2([s.x, g, s.z]), key: `${Math.round(s.x / 10)},${Math.round(s.z / 10)}` });
+      if (s.y < g - 0.25) out.issues.push({ kind: 'walker-below-ground', sev: 2, msg: `a walker is ${(g - s.y).toFixed(2)} m under the ground`, at: r2([s.x, s.y, s.z]), key: `${Math.round(s.x / 10)},${Math.round(s.z / 10)}` });
+    }
+    return out;
+  }
+
+  // the one-frame invariants: him, his ride, sound, the building he is in
+  function check(ctx = {}) {
+    const out = [], H = W.H, p = heroPos(), at = r2([p.x, p.y, p.z]);
+    if (!Number.isFinite(p.x + p.y + p.z)) return [{ kind: 'hero-nan', sev: 1, msg: 'his position is NaN', at: [0, 0, 0], key: 'nan' }];
+    const g = W.groundAt(p.x, p.z);
+    if (!W.ride && !H.sit && !W.fall && !H.swim && !W.inside) {
+      if (!W.bodyFreeHere()) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid', at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+      // under a floor: a walkable top 25 cm to 1.2 m over his feet, straight above them, and his feet inside that slab
+      const up = S3.down(p.x, p.z, p.y + 1.2, p.y + 0.25, 1);
+      if (up && up.n[1] > 0.7 && S3.pushFlat(p.x, p.z, p.y + 0.05, p.y + 0.2, 0.05, tmp)) out.push({ kind: 'hero-below-floor', sev: 1, msg: `his feet are ${(up.y - p.y).toFixed(2)} m under a floor, inside its slab`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+      let surf = g; for (const [ox, oz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const h = S3.down(p.x + ox, p.z + oz, p.y + 0.3, p.y - 4, 1); if (h && h.y > surf) surf = h.y; }
+      if (H.onGround && !W.ride && p.y > surf + 0.35) out.push({ kind: 'hero-floating', sev: 2, msg: `he stands ${(p.y - surf).toFixed(2)} m above the floor`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+    }
+    if (p.y < g - 2 && !H.swim) out.push({ kind: 'hero-under-world', sev: 1, msg: `he is ${(g - p.y).toFixed(1)} m under the ground`, at, key: 'under' });
+    if (W.ride) {
+      const L = W.ride.live, gp = L.g.position, up = new T.Vector3(0, 1, 0).applyQuaternion(L.g.quaternion);
+      if (up.y < 0.35) out.push({ kind: 'ride-flipped', sev: 2, msg: `his ${L.ride} is on its side or roof (up ${up.y.toFixed(2)})`, at, key: L.ride });
+      if (S3.pushFlat(gp.x, gp.z, gp.y + 0.35, gp.y + 1.1, Math.max(0.2, (L.radius || 0.5) * 0.6), tmp)) out.push({ kind: 'ride-in-solid', sev: 2, msg: `his ${L.ride} is inside a wall`, at, key: `${L.ride} ${Math.round(p.x / 6)},${Math.round(p.z / 6)}` });
+    }
+    // weather heard indoors: under a roof with walls, in rain, the street bus should be shut down (shelter near 1)
+    const rain = ctx.rain ?? (W.wet?.rain || 0), ind = indoors(p);
+    if (rain > 0.2 && ind) { const sh = W.audio.shelter ?? 0;
+      if (sh < 0.5) out.push({ kind: 'rain-heard-indoors', sev: 2, msg: `inside (${ind.facility || ind.site || ind.how}${ind.space ? ' ' + ind.space : ''}) the rain outside plays at ${Math.round((1 - 0.8 * sh) * 100)}% (shelter ${sh.toFixed(2)})`, at, key: `${ind.facility || ind.site || ind.how}:${ind.space || ''}` }); }
+    // people in the building he is in: buried, floating, inside furniture
+    const B = ctx.people === false ? null : building();
+    if (B) for (const f of B.feet) {
+      const k = `${B.facility}:${f.state}`;
+      if (f.d < -0.25) out.push({ kind: 'npc-buried', sev: 2, msg: `in the ${B.facility}, someone (${f.state}${f.role ? ', ' + f.role : ''}) has feet ${(-f.d).toFixed(2)} m under the floor`, at: r2([f.x, f.y, f.z]), key: k });
+      else if (f.d > 0.4 && /post|walk|wait/.test(f.state)) out.push({ kind: 'npc-floating', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands ${f.d.toFixed(2)} m above the floor`, at: r2([f.x, f.y, f.z]), key: k });
+      if (!f.free && /walk|wait|post/.test(f.state)) out.push({ kind: 'npc-in-solid', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands inside furniture or a wall`, at: r2([f.x, f.y, f.z]), key: k });
+    }
+    return out;
+  }
+
+  // hold keys for n frames, steering by a fixed yaw or towards a point, checking every `every` frames.
+  // o: { keys, n, yaw, aim: [x, z], hitch (every other frame at 50 ms), every, tap: { frame: code }, near: [[x, z]], stopIn, stopOut, until(fn src) }
+  // returns { issues (first of each kind+key), frames, moved, minNear, stuck, end, ms: [per check chunk] }
+  function drive(o) {
+    const K = W.keys, seen = new Map(), every = o.every || 5, ms = [];
+    K.clear(); for (const k of o.keys || []) K.add(k);
+    const p0 = heroPos().clone(); let minNear = Infinity, last = heroPos().clone(), still = 0, stuck = 0, f = 0, stop = null;
+    for (; f < o.n; f++) {
+      if (o.aim) { const p = heroPos(); W.cam.yaw = Math.atan2(-(o.aim[0] - p.x), -(o.aim[1] - p.z)); } else if (o.yaw != null) W.cam.yaw = o.yaw;
+      if (o.tap?.[f]) W.key(o.tap[f]);
+      const t0 = performance.now(); W.step(1, o.hitch && f % 2 ? 0.05 : 1 / 30, false); const dt = performance.now() - t0;
+      if (f % every) { ms.push(dt); continue; }
+      ms.push(dt);
+      const p = heroPos();
+      if (o.near) for (const [x, z] of o.near) minNear = Math.min(minNear, Math.hypot(p.x - x, p.z - z));
+      for (const i of check(o.ctx || {})) { const k = i.kind + '|' + i.key; if (!seen.has(k)) seen.set(k, { ...i, frame: f }); }
+      // stuck: keys held, and under 5 cm moved in 3 s while not in a cut scene
+      const d = Math.hypot(p.x - last.x, p.z - last.z); last.copy(p);
+      if ((o.keys || []).length && d < 0.05 * every / 90) still += every; else still = 0;
+      if (still >= 90) stuck = Math.max(stuck, still);
+      if (o.stopIn && indoors()) { stop = 'in'; break; }
+      if (o.stopOut && !indoors() && !W.inside) { stop = 'out'; break; }
+      if (o.stopAt && Math.hypot(p.x - o.stopAt[0], p.z - o.stopAt[1]) < (o.stopR || 1)) { stop = 'at'; break; }
+    }
+    K.clear();
+    const e = heroPos();
+    return { issues: [...seen.values()], frames: f, moved: +Math.hypot(e.x - p0.x, e.z - p0.z).toFixed(2), minNear: +minNear.toFixed(2), stuck, stop, end: hero(), ind: indoors(), ms };
+  }
+
+  window.__pt = { siteAt, hero, check, life, indoors, building, heroPos, kits: scanKits, roomOf, drive };
+  return true;
+}
