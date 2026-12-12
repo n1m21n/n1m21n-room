@@ -1,3 +1,10 @@
-# walk batch: the hands stop following the wheel past 0.8 rad (car smooth); the rest passed on b36c917
-mounts
-seats
+# walk batch, final code, before merge: every gate the last release passed
+ride-walls
+collide
+traffic-view
+falls
+vehicles-solid
+riders
+gameplay
+player-walk
+stairs
