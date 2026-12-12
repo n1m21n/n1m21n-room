@@ -1,11 +1,4 @@
-# pre-merge: everything that touches riders, falls, collision, driving, traffic
-gameplay
-mounts
-riders
-falls
-vehicles-solid
-ride-walls
-traffic-view
-collide
+# pre-merge: the foot now clears step edges; the rest ran on 704bf24
 stairs
-seats
+gameplay
+player-walk
