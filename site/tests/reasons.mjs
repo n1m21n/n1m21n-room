@@ -7,7 +7,7 @@ const { PUBLIC } = await import('../src/world/kits/public.js');
 const { reasonsOf } = await import('../src/open/reasons.js');
 const { stateAt, simMinOf } = await import('../src/world/hours.js');
 const { eventsOn } = await import('../src/world/events.js');
-const { makeOccupancy } = await import('../src/world/occupancy.js');
+const { makeOccupancy, BY_AGENTS } = await import('../src/world/occupancy.js');
 const { makeTownPlan } = await import('../src/world/townplan.js');
 
 const occ = makeOccupancy({ plan: makeTownPlan(1), seed: 1, stateAt }), fails = [], rows = [];
@@ -21,7 +21,8 @@ for (const type of Object.keys(PUBLIC)) {
     if (e.kind === 'fire alarm') continue; seen++;
     const t = simMinOf(YEAR, doy, (e.t0 + Math.min(e.t1, 24)) / 2), s = stateAt(f, t);
     if (!s.open) continue; inOpen++;
-    if (e.kind === 'rush') { const a = occ.rate(f, t, s), b = occ.rate(f, t, { ...s, event: null, events: [] }); lift = Math.min(lift, b > 0 ? a / b : 0); }
+    // the town's own goers fill an agents' place (BY_AGENTS): there is no table of arrivals for a rush to lift
+    if (e.kind === 'rush' && !BY_AGENTS.has(type)) { const a = occ.rate(f, t, s), b = occ.rate(f, t, { ...s, event: null, events: [] }); lift = Math.min(lift, b > 0 ? a / b : 0); }
     ex ||= `${e.name} ${String(e.t0).padStart(4)}-${e.t1}`;
   }
   if (!inOpen) fails.push(`${type}: no event in open hours over a fortnight (${seen} seen)`);
