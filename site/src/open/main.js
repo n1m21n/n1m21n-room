@@ -3156,7 +3156,7 @@ function peopleLOD() {
     setLOD(n.p.g, lodOf(n.p.g));
   }
   // the town's walkers and riders are shown and hidden by townlife.js; past the same distance they lose the same parts
-  for (const o of townLife?.group.children || []) {
+  for (const o of townLife?.group?.children || []) {
     if (o.userData.holds) { for (const g of o.children) if (g.userData.crowd && g.visible) fine(g, lodOf(g) === 0); continue; }
     const g = o.userData.crowd ? o : o.userData.rider; if (g && g.visible && o.visible) fine(g, lodOf(g) === 0);
   }
