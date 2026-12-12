@@ -2970,7 +2970,7 @@ function roundWalkers() {
   roundsOn(TOWN, day).forEach((R, k) => { const w = walkerAt(R, hour); if (!w || Math.hypot(w.x - H.pos.x, w.z - hpz()) > 70) return;
     const id = `${day}/${k}`; now.add(id); let q = ROUNDERS.get(id);
     if (!q) { const p = makePerson(crowdBase, genPerson(hash32(`round:${R.kind}:${R.from.x | 0},${R.from.z | 0}`), { style: 'everyday', carry: R.kind === 'post' ? 'satchel' : 'paper', age: 'mid' })); scene.add(p.g); q = { p, x: w.x, z: w.z, ph: 0 }; ROUNDERS.set(id, q); }
-    const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7; q.x = w.x; q.z = w.z;
+    const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7 * Math.PI; q.x = w.x;   // half a turn of the walk is one 0.7 m step, or the feet slide q.z = w.z;
     q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z + DZ), w.z + DZ); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
   for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
 }

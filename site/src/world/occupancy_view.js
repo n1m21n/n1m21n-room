@@ -131,7 +131,7 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         e.g.position.set(a.x, a.y || 0, a.z); e.g.rotation.y = a.face || 0;
         if (!e.p || (!tier0 && (frame + rank) % 3)) return;
         const step = tier0 ? dt : dt * 3;
-        if (a.state === 'walk') { e.ph += step * 6.5; e.p.walk(e.ph, 1); }
+        if (a.state === 'walk') { e.ph += step / 0.7 * Math.PI; e.p.walk(e.ph, 1); }
         else if (a.state === 'use' && ['sit', 'watch'].includes(uses[a.use]?.kind)) e.p.sit(0.45);
         else e.p.idle(performance.now() / 1000);
         e.p.blink?.(step);
