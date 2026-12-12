@@ -16,34 +16,34 @@ node tests/sound-bench.mjs --only=B1,C2 --full
 ## Scoreboard
 
 <!-- scoreboard:start -->
-**22 / 26 criteria pass** (last run 2026-12-12T00:42Z)
+**24 / 26 criteria pass** (last run 2026-12-12T01:58Z)
 
 | ID | Criterion | Threshold | Measured | Status |
 |---|---|---|---|---|
 | A1 | Every room and building has a texture | 100 % | 89/89 | PASS |
-| A2 | Size of the sound language | >= 900 slices, >= 200 sources, >= 18 materials | 1164 / 386 / 48 | PASS |
-| A3 | Every slice is tagged | 100 % | 1164/1164 | PASS |
-| A4 | Licences and credits | 100 % | 386/386 | PASS |
-| B1 | Each room differs from its neighbours | all >= 2.6, neighbours >= 3.4 | 2.26 / 2.62 | FAIL |
-| B2 | No audible loop repeat | granular < 0.5, control > 0.8 | 0.19 vs 0.93 | PASS |
-| B3 | Time of day changes every place | >= 80 % differ by >= 1.8 | 91 % | PASS |
-| B4 | Bed levels sit on their targets | within 4 LU | 5.3 LU | FAIL |
-| C1 | No two consecutive hits identical; many variants | 0 equal; >= 12 slice sets; correlation < 0.97 | 0 / 13 / 0.96 | PASS |
-| C2 | Mass drives the sound | centroid <= -0.7, decay >= 0.6, level >= 0.8 | -0.98 / 0.95 / 0.99 | PASS |
-| C3 | Speed drives the sound | level range >= 12 dB, centroid >= 0.6 | 18.3 dB / 0.78 | PASS |
-| C4 | Materials are told apart | >= 70 % | 52 % | FAIL |
+| A2 | Size of the sound language | >= 900 slices, >= 200 sources, >= 18 materials | 1009 / 308 / 48 | PASS |
+| A3 | Every slice is tagged | 100 % | 1009/1009 | PASS |
+| A4 | Licences and credits | 100 % | 308/308 | PASS |
+| B1 | Each room differs from its neighbours | all >= 2.6, neighbours >= 3.4 | 2.49 / 4.36 | FAIL |
+| B2 | No audible loop repeat | granular < 0.5, control > 0.8 | 0.21 vs 0.93 | PASS |
+| B3 | Time of day changes every place | >= 80 % differ by >= 1.8 | 93 % | PASS |
+| B4 | Bed levels sit on their targets | within 4 LU | 2.1 LU | PASS |
+| C1 | No two consecutive hits identical; many variants | 0 equal; >= 12 slice sets; correlation < 0.97 | 0 / 13 / 0.92 | PASS |
+| C2 | Mass drives the sound | centroid <= -0.7, decay >= 0.6, level >= 0.8 | -0.93 / 0.86 / 1.00 | PASS |
+| C3 | Speed drives the sound | level range >= 12 dB, centroid >= 0.6 | 20.7 dB / 0.82 | PASS |
+| C4 | Materials are told apart | >= 70 % | 76 % | PASS |
 | C5 | Steps are heel and toe, per surface | 7 of 7 surfaces | 7/7 | PASS |
 | C6 | Contact vocabulary | >= 12 kinds, >= 20 materials | 12 / 22 | PASS |
 | D1 | Wind: gusts, speed, no loop | >= 12 dB, std >= 2 dB, repeat < 0.5 | 36.0 dB / 3.0 / 0.15 | PASS |
 | D2 | Rain: density follows intensity, no loop | >= 10 dB, drops x3, repeat < 0.5 | 13.7 dB / x3.1 / 0.10 | PASS |
 | D3 | Thunder rolls and darkens with distance | far low-share >= near, tail >= 3 s | 0.90 -> 0.95 | PASS |
-| D4 | Deterministic by seed, different by seed | identical (< 0.01 dB), other seed >= 0.8 | 0.000 dB / 3.93 | PASS |
-| E1 | The mix never clips | peak <= -1.0 dBFS, 0 clipped | -3.81 dBFS / 0 | PASS |
+| D4 | Deterministic by seed, different by seed | identical (< 0.01 dB), other seed >= 0.8 | 0.000 dB / 3.29 | PASS |
+| E1 | The mix never clips | peak <= -1.0 dBFS, 0 clipped | -3.78 dBFS / 0 | PASS |
 | E2 | Voice limit holds and keeps what matters | peak <= limit (set to 12), 0 doors dropped, steals > 0 | 12/12 / 0 / 108 | PASS |
-| E3 | Loudness sits in a game-mix range | LUFS in [-30, -18], peak <= -1 dBFS | -23.3 LUFS / -5.0 | PASS |
-| F1 | CPU: renders faster than real time | typical >= 4x, worst >= 2x | 2.6x / 1.7x | FAIL |
-| F2 | Download and memory budget | total <= 6 MB, bank <= 1.2 MB, place <= 2.6 MB, decoded <= 60 MB | 4.50 / 0.94 / 2.55 MB / 56 MB | PASS |
-| G1 | A new sound type is one data entry | audible, distance >= 2.6, plan has parts | 12.85 / 2 | PASS |
+| E3 | Loudness sits in a game-mix range | LUFS in [-30, -18], peak <= -1 dBFS | -22.9 LUFS / -5.3 | PASS |
+| F1 | CPU: renders faster than real time | typical >= 4x, worst >= 2x | 2.6x / 1.6x | FAIL |
+| F2 | Download and memory budget | total <= 6 MB, bank <= 1.2 MB, place <= 2.6 MB, decoded <= 60 MB | 4.10 / 0.94 / 2.55 MB / 56 MB | PASS |
+| G1 | A new sound type is one data entry | audible, distance >= 2.6, plan has parts | 11.92 / 3 | PASS |
 | G2 | Every feature has a URL switch that works | 7 of 7 | 7/7 | PASS |
 | G3 | Switches parse and fall back | all cases right | ok | PASS |
 <!-- scoreboard:end -->

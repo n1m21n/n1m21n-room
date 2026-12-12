@@ -48,7 +48,7 @@ export const BEDS = {
   school_practice: [P('noise_velvet', 0.1)], school_dance: [P('noise_pink', 0.12)], school_office: [P('noise_pink', 0.1)], school_lobby: [P('cafe', 0.12), P('noise_pink', 0.08)], school_corridor: [P('noise_brown', 0.12), P('cafe', 0.06)],
   // shops and home
   shop_cafe: [P('cafe', 0.3), P('fire', 0.04)], shop_clothes: [P('noise_velvet', 0.1), P('cafe', 0.08)], shop_grocery: [P('noise_pink', 0.14), P('cafe', 0.1)], shop_kiosk: [P('cafe', 0.14), P('leaves', 0.05)], shop_records: [P('vinyl', 0.12), P('noise_velvet', 0.06)],
-  home: [P('fire', 0.07), P('noise_brown', 0.1)],
+  home: [P('soothing', 0.1), P('noise_brown', 0.12)],
   // outdoors
   main: [P('noise_brown', 0.22), P('noise_pink', 0.1)], market: [P('cafe', 0.3), P('leaves', 0.06)], lane: [P('noise_pink', 0.12), P('leaves', 0.08)], gali: [P('cafe', 0.1), P('crickets', 0.1)], morning: [P('leaves', 0.12), P('noise_pink', 0.1)],
   beach: [P('pebbles', 0.3), P('waterfall', 0.05)], sea: [P('pebbles', 0.26), P('noise_brown', 0.14)], country: [P('leaves', 0.2), P('crickets', 0.1)], jungle: [P('leaves', 0.26), P('crickets', 0.16), P('water_drops', 0.1)],

@@ -21,28 +21,29 @@ Style names inside the generator are internal; credits use anonymous source ids 
 ## Scoreboard
 
 <!-- scoreboard:start -->
-**10 / 18 criteria pass** (last run 2026-12-12T01:20Z)
+**16 / 19 criteria pass** (last run 2026-12-12T02:01Z)
 
 | ID | Criterion | Threshold | Measured | Status |
 |---|---|---|---|---|
-| I1 | Generated hit bank covers the materials | >= 6 materials (pot, shutter/metal, glass, wood among them), >= 8 transients each, credited, <= 1.2 MB | 6 mats / 407 KB | PASS |
-| I2 | Pots, shutters, glass, metal, wood told apart | >= 80 % correct, every class >= 60 % | 57 % / min 17 % | FAIL |
-| I3 | Size drives the generated sound | centroid <= -0.5, level >= 0.8 | -1.00 / 1.00 | PASS |
-| I4 | Hit strength drives the generated sound | range >= 12 dB, centroid >= 0.6 | 21.1 dB / 0.82 | PASS |
-| I5 | Generator is used, and the hit set is richer with it | share >= 50 %, distinct (on) >= distinct (off) | 0 % / 140 vs 76 | FAIL |
-| I6 | Same seed, same sound | same: 0 difference; other: differs | e549d22a23 = 5afce7b9cc, other 5c40fd7986 | FAIL |
+| I1 | Generated hit bank covers the materials | >= 6 materials (pot, shutter/metal, glass, wood among them), >= 8 transients each, credited, <= 1.2 MB | 5 mats / 125 KB | FAIL |
+| I2 | Pots, shutters, glass, metal, wood told apart | >= 80 % correct, every class >= 60 % | 73 % / min 58 % | FAIL |
+| I3 | Size drives the generated sound | centroid <= -0.5, level >= 0.8 | -0.99 / 1.00 | PASS |
+| I4 | Hit strength drives the generated sound | range >= 12 dB, centroid >= 0.6 | 20.5 dB / 0.82 | PASS |
+| I5 | Generator is used, and the hit set is richer with it | share >= 50 %, distinct (on) >= distinct (off) | 100 % / 126 vs 76 | PASS |
+| I6 | Same seed, same sound | same: 0 difference; other: differs | same -111 dB (max 1 steps), other seed 3 dB | PASS |
 | J1 | Every room and building type has a generated bed | 100 % of places, >= 9 channels | 85/85 / 15 ch | PASS |
-| J2 | Generated ambient is deterministic | same: identical, other: differs | differs | FAIL |
-| J3 | Generated beds sound like their place and differ | >= 80 % moved, five types >= 2.6 apart | 97 % / 4.3 | PASS |
+| J2 | Generated ambient is deterministic | same: identical, other: differs | same -104 dB (max 1), other 3 dB | PASS |
+| J3 | Generated beds sound like their place and differ | >= 80 % moved, five types >= 2.6 apart | 93 % / 3.9 | PASS |
 | K1 | Original radio and shop music exists | >= 6 radio, >= 5 shop kinds, each >= 40 s | 6 radio / 5 shop | PASS |
 | K2 | Piano is in the music, and the music is seeded | >= 4 tracks with piano, seeds on all, rerun identical | 11 piano / identical | PASS |
 | K3 | Loudness and headroom | -24 +/- 3 LUFS, peak <= -1 dBFS | -23.6..-23.4 LUFS | PASS |
-| K4 | Tracks are original and distinct, no third-party audio | all distinct, 0 third-party | 11/11 distinct | FAIL |
+| K4 | Tracks are original and distinct, no third-party audio | all distinct, 0 third-party | 11/11 distinct | PASS |
 | K5 | Music streams: no decoded memory, small download | 0 decoded, total <= 8 MB, one track <= 1 MB | 6.1 MB / 749 KB | PASS |
-| C1 | Desktop CPU: the new parts add little | on >= 80 % of off in both scenes; on >= 2x real time in the worst | 2.9x vs 3.2x / 1.5x vs 1.6x | FAIL |
-| C2 | iPad-class budget | rt >= 3x here, >= 80 % of off, added decoded <= 8 MB, existing decoded <= 60 MB, slices <= 6 MB | 2.7x (off 2.9x) / +11.7 MB / 56 MB | FAIL |
+| K6 | Music is balanced and alive (measured) | low 8-60 %, high <= 12 %, spread 1.5-9 dB, no silent frame | 11/11 tracks | PASS |
+| C1 | Desktop CPU: the new parts add little | on >= 80 % of off in both scenes | 2.9x vs 3.3x / 1.6x vs 1.7x | PASS |
+| C2 | iPad-class budget | >= 80 % of off speed, heaviest place + new parts <= 60 MB, slices <= 6 MB | 2.7x (off 3.1x) / +3.9 MB / 60.0 MB | PASS |
 | S1 | Every new part has a switch; ?snd=0 and ?fx=off still silence | 5 of 5 | 5 of 5 | PASS |
-| S2 | Existing sound behaviour does not regress | 26 of 26 | 22 of 26 | FAIL |
+| S2 | Existing sound behaviour does not regress | 26 of 26 | 24 of 26 | FAIL |
 <!-- scoreboard:end -->
 
 ## Method and honest limits
