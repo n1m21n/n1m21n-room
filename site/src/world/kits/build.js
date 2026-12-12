@@ -138,6 +138,9 @@ export function* buildRoomSteps(plan, opts = {}) {
     let y = 0;
     if (it.hung) y = (HANG_Y[it.id] ?? (FURN[it.id]?.hangCentre ? 'centre' : 0)) === 'centre' ? it.y + it.h / 2 : it.y + (HANG_Y[it.id] || 0);
     g.position.set(it.x, y, it.z); g.rotation.y = it.ry;
+    // a use point is where a body stands: a hung piece's (a notice board, a blackboard) is on the floor under it, not at
+    // the height it hangs (it put the townsperson reading it, and the hero, in the air)
+    if (it.hung && g.userData.use) g.userData.use = g.userData.use.map(u => ({ ...u, y: (u.y || 0) - y }));
     for (const u of g.userData.use || []) if (u.queue) u.queue = `${plan.type}:${plan.seed}:${i}:${u.queue}`;   // queues are global ids: one line per window per room
     g.userData.plan = it; grp.add(g);
     if (due()) yield it.id;
