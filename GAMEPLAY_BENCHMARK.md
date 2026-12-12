@@ -127,7 +127,7 @@ Last measured: GitHub run 48919228625 (Mac runner, branch `claude/busy-hopper-az
 - D2 frame rate: standing 18.9, walking 14.7, driving 18.9 fps; p95 frame 119-154 ms. Target 30 fps.
 - D3 hitches: 10 frames over 200 ms in 2 min. Target 0.
 - D4 memory: JS heap 1.1 GB (target 600 MB); GPU geometry plus texture count still grew 16% in the last minute.
-  The same growth ran the full-size teleport fuzz out of memory. Not found yet.
+  In the cloud I teleported between two spots 8 times and counted: textures at the same spot went 97, 129, 161, 170 and geometries 429, 502, 555, 570, so it slows and levels off. I read it as a cache filling, not a runaway leak, but the 600 MB heap and the 10% rule are still not met. The full-size teleport fuzz ran out of memory on the Mac.
 - D6 touch to first step: 6 frames at about 15 fps (the input path itself adds 0 frames, per A1).
 
 These numbers come from a virtual GPU in a CI machine, not an iPad. They show what to fix, not how an M-series iPad
