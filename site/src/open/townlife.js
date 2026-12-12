@@ -202,8 +202,24 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // +x arm is his left). In the vehicle's own frame, so a scooter's rider is posed once; a bicycle's when its crank turns
   const _bar = [new THREE.Vector3(), new THREE.Vector3()], _ft = [new THREE.Vector3(), new THREE.Vector3()];
   function poseRider(c) {
-    const rd = c.rider, M = c.pts; if (!rd || !M) return;
-    rd.ride(M.ride, M.seat?.[1] ?? 0.8, c.crank || 0);
+    if (!c.rider || !c.pts) return;
+    // the saddle is set to this rider's leg, once: over a turn of the cranks, what the lower foot falls short by comes off it
+    if (c.drop === undefined) {
+      const at = c.crank || 0; c.drop = 0;
+      for (let pass = 0; pass < 3; pass++) {
+        let short = 0;
+        for (let i = 0; i < (c.crankG ? 8 : 1); i++) { c.crank = at + i * Math.PI / 4; short = Math.max(short, seated(c)); }
+        if (short < 0.01) break;
+        c.drop = Math.min(0.25, c.drop + short);
+      }
+      c.crank = at;
+    }
+    seated(c);
+  }
+  // the pose itself; returns how far the worse foot still is from its peg or pedal, m
+  function seated(c) {
+    const rd = c.rider, M = c.pts;
+    rd.ride(M.ride, (M.seat?.[1] ?? 0.8) - c.drop, c.crank || 0);
     if (c.crankG) c.crankG.rotation.x = c.crank;
     c.m.updateWorldMatrix(true, true);
     const bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : M.wheel || null;   // a car: the rim of its wheel (plan 24 V1)
@@ -212,7 +228,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (c.crankG) { const arms = c.crankG.children.filter(o => o.isGroup); if (arms.length === 2) { arms[1].localToWorld(_ft[0].set(0.13, -0.17, 0)); arms[0].localToWorld(_ft[1].set(-0.13, -0.17, 0)); feet = _ft; } }
     else if (M.pedals) { c.m.localToWorld(_ft[0].set(...M.pedals[0])); c.m.localToWorld(_ft[1].set(...M.pedals[1])); feet = _ft; }
     else if (M.pegs) { const [, py, pz] = M.pegs, w = M.ride === 'scooter' ? 0.12 : 0.2; c.m.localToWorld(_ft[0].set(w, py, pz)); c.m.localToWorld(_ft[1].set(-w, py, pz)); feet = _ft; }
-    rd.grip(bars ? _bar : null, feet, c.m, M.ride !== 'scooter');
+    return rd.grip(bars ? _bar : null, feet, c.m, M.ride !== 'scooter');
   }
   function place(T, c) {
     const p = at(T.R, c.x), nx = -p.tz, nz = p.tx, y = 0;
@@ -319,7 +335,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const base = crowdBase(); if (!base || riderN >= RIDERS || free.length >= 3) return;
     const end = performance.now() + ms;
     while (performance.now() < end) {
-      riderCur ||= makePersonSteps(base, genPerson(childSeed(world, 'rider' + riderN), { style: 'everyday', carry: 'none' }));
+      riderCur ||= makePersonSteps(base, genPerson(childSeed(world, 'rider' + riderN), { style: 'everyday', carry: 'none', age: rng(childSeed(world, 'riderage' + riderN)).wpick({ young: 0.45, mid: 0.37, old: 0.18 }) }));   // grown-ups only: these drive and ride
       const r = riderCur.next(); if (r.done) { riderCur = null; riderN++; riders.push(r.value); free.push(r.value); break; }
     }
   }
@@ -397,9 +413,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (inBox(q.T, c) || !roomAt(q.T, c.lane, c.x, c.len)) continue;
       if (!(q.fresh > time) && c.x !== q.s) { const p = wpos(q.T, c.x, c.lat); if (Math.hypot(p.x - hero.x, p.z - hero.z) < SEEN) { stats.refused++; continue; } }   // moved out of a box into his view
       c.m.userData.look = repaint(c, made, q.seed); c.m.userData.two = two;
-      if (two && free.length) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
+      if (two && free.length) { const rd = c.rider = free.pop(); c.drop = undefined; rd.g.position.set(made.seat?.[0] || 0, 0, made.seat?.[2] || 0); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd;
         c.pts = c.m.userData.pts = made; c.crankG = c.m.getObjectByName('crank') || null; c.crank = (q.seed % 628) / 100; }
-      else if (!two && made.wheel && free.length > 2) { const rd = c.rider = free.pop(); rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
+      else if (!two && made.wheel && free.length > 2) { const rd = c.rider = free.pop(); c.drop = undefined; rd.g.position.set(made.seat[0], 0, made.seat[2]); rd.g.rotation.set(0, 0, 0); c.m.add(rd.g); c.m.userData.rider = rd.g; rd.g.userData.person = rd; c.pts = c.m.userData.pts = made; }   // a driver when the pool can spare one
       { const pr = rng(q.seed ^ 0x5bd1e995), who = { traits: { A: pr.range(0, 1), C: pr.range(0, 1) }, mood: { arousal: pr.range(0, 1), stress: pr.range(0, 1), valence: pr.range(0, 1) } };   // plan 28: the driver's mind sets the driving
         const K = driveKnobs(c.d, who, { late: pr.range(0, 1) }); c.d = K.d; c.push = K.push; c.margin = K.margin; c.honkS = K.honk; c.passS = K.pass; c.id = 'v' + (vid++); }
       c.v = c.d.v0 * 0.7; c.m.userData.reach = c.len + 4; q.T.cars.push(c); group.add(c.m); carsN++; stats.spawned++; place(q.T, c);

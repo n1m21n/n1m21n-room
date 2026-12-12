@@ -631,6 +631,9 @@ export function* makePersonSteps(baseScene, P) {
           f.getWorldQuaternion(_rq2).premultiply(_rq1); f.parent.getWorldQuaternion(_rq3).invert(); f.quaternion.copy(_rq3.multiply(_rq2)); f.updateWorldMatrix(false, false);
         } }
       root.updateWorldMatrix(true, true);
+      let short = 0;                                        // how far the worse foot still is from its target, m
+      if (feet && C) for (const [k, [sd]] of SD.entries()) { const f = bones['foot' + sd], c = C[sd]; if (f && c) short = Math.max(short, f.localToWorld(_rB.copy(c)).distanceTo(feet[k])); }
+      return short;
     },
     face(n) { if (head.material.uniforms.uMap.value !== faceOf(n)) head.material.uniforms.uMap.value = faceOf(n); },
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
