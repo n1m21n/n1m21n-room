@@ -62,7 +62,7 @@ const lab = {
   // n composed plans for one spec (no rendering): fingerprints and parts, for the variety criteria
   plans(spec, n) {
     const ctx = new OfflineAudioContext(1, 100, SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?' + (spec.flags || '') + '&sndseed=' + (spec.seed || 1)), banks });
-    return Array.from({ length: n }, () => { const p = snd.compose(spec); return { fp: p.fp, amp: p.amp, pitch: p.pitch, parts: p.parts.map(q => q.p + (q.slice ? ':' + q.slice.bank.name + '#' + q.slice.i : '')), slices: p.parts.filter(q => q.slice).map(q => q.slice.bank.name + '#' + q.slice.i) }; });
+    return Array.from({ length: n }, () => { const p = snd.compose(spec); return { fp: p.fp, amp: p.amp, pitch: p.pitch, parts: p.parts.map(q => q.p + (q.slice ? ':' + (q.bank?.name || q.slice.bank?.name) + '#' + q.slice.i : '')), slices: p.parts.filter(q => q.slice).map(q => (q.bank?.name || q.slice.bank?.name) + '#' + q.slice.i) }; });
   },
   // n identical requests one second apart, rendered once: the correlation of each hit with the one before it
   async hitSeries(spec, n = 12) {

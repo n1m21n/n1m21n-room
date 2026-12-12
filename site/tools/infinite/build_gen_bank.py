@@ -30,7 +30,8 @@ PROFILES = {
   'stone':    dict(f=(250, 2200), dec=(20, 130), c=(1500, 5200), fl=(0.05, 1.0)),
   'tile':     dict(f=(500, 3500), dec=(30, 180), c=(2200, 7000), fl=(0.03, 1.0)),
 }
-BUDGET_S = 54.0; PER_MAT = 24
+SECS = {'ceramic': 2.4, 'glass': 2.4, 'metal': 4.2, 'wood': 2.4, 'tile': 1.2}   # seconds of audio per material (memory is the budget)
+BUDGET_S = 17.0; PER_MAT = 20; GEN_GAP = 0.04   # silence between stored slices (rows carry their own offsets)
 
 def lscore(v, lo, hi):
     """0 inside the range, else the distance in octaves"""
@@ -72,22 +73,22 @@ def main():
     print('cut', seen, 'hits and tails from', len(files), 'loops; matched', {m: len(v) for m, v in pool.items()})
     chosen = []
     for m, items in pool.items():
-        if sum(1 for i in items if i['char'] == 'transient') < 12: continue   # a material the generator hardly makes stays out
+        if m not in ('ceramic', 'glass', 'metal', 'wood', 'tile') or sum(1 for i in items if i['char'] == 'transient') < 12: continue   # the five the game's contact sounds name; memory is the budget   # a material the generator hardly makes stays out
         tr = [i for i in items if i['char'] == 'transient']; tl = [i for i in items if i['char'] == 'tail']
         tr.sort(key=lambda i: i['score']); tr = tr[:90]
-        pick = S.pick_diverse(tr, BUDGET_S / 6 * 0.8) if tr else []
+        pick = S.pick_diverse(tr, SECS[m]) if tr else []
         pick = pick[:PER_MAT]
-        tl.sort(key=lambda i: i['score']); tl = S.pick_diverse(tl[:40], BUDGET_S / 6 * 0.2)[:6] if tl else []
+        tl.sort(key=lambda i: i['score']); tl = []   # no tails: the recorded banks bring the ring
         chosen += pick + tl
     rows = []; parts = []; mats = sorted({i['mat'] for i in chosen}); srcs = sorted({i['src'] for i in chosen}); chars = ['transient', 'tail', 'grain', 'long', 'tonal']
     marker = np.zeros(int(SR * 0.5), np.float32); mk = int(S.LEAD * SR)
     marker[mk:mk + 220] = (np.sin(2 * np.pi * 1800 * np.arange(220) / SR) * np.hanning(220)).astype(np.float32) * 0.95
     parts = [marker]; t = 0.5
     for it in chosen:
-        parts.append(it['audio'].astype(np.float32)); parts.append(np.zeros(int(S.GAP * SR), np.float32)); tg = S.tag(it)
+        parts.append(it['audio'].astype(np.float32)); parts.append(np.zeros(int(GEN_GAP * SR), np.float32)); tg = S.tag(it)
         rows.append([round(t, 4), round(len(it['audio']) / SR, 4), chars.index(it['char']), mats.index(it['mat']), srcs.index(it['src']), int(it['c']), round(it['fl'], 4),
                      round(it['rms'], 1), round(it['pk'], 1), round(it['att'], 1), int(it['dec']), round(it['pf'], 1), ''.join(x[0] for x in tg)])
-        t += len(it['audio']) / SR + S.GAP
+        t += len(it['audio']) / SR + GEN_GAP
     audio = np.concatenate(parts); os.makedirs(OUT, exist_ok=True)
     S.encode(os.path.join(OUT, 'gen.mp3'), audio); size = os.path.getsize(os.path.join(OUT, 'gen.mp3'))
     meta = dict(bank='gen', file='gen.mp3', dur=round(len(audio) / SR, 2), bytes=size, chars=chars, mats=mats, srcs=srcs,

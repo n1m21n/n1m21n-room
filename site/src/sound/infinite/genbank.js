@@ -6,7 +6,7 @@
 import { rng } from '../rng.js';
 import { generateChannel, generateNoise } from './ambient.js';
 
-export const RATE = 22050, VARIANTS = 2, MAXLIVE = 3;
+export const RATE = 16000, VARIANTS = 2, MAXLIVE = 1;   // mono (banks read channel 0), 16 kHz: a place's generated beds hold ~0.7 MB
 // the generator's twelve channels, plus its noise channel's four colours as channels of their own
 export const NOISES = { noise_velvet: 'velvet', noise_pink: 'pink', noise_brown: 'brown', noise_white: 'white' };
 const live = new Map();
@@ -32,12 +32,12 @@ export function makeGenBank(ctx, channels, seed = 1) {
       parts.push({ ch, v, l: buf.getChannelData(0), r: buf.getChannelData(1) }); total += buf.length;
     }
   }
-  const out = ctx.createBuffer(2, Math.max(1, total), RATE), L = out.getChannelData(0), R = out.getChannelData(1);
+  const out = ctx.createBuffer(1, Math.max(1, total), RATE), L = out.getChannelData(0);
   let at = 0, i = 0;
   for (const p of parts) {
-    L.set(p.l, at); R.set(p.r, at);
+    for (let k = 0; k < p.l.length; k++) L[at + k] = 0.5 * (p.l[k] + p.r[k]);
     // the generator's loop edges can click where the buffer is not periodic: a 5 ms fade on each end of the stored part
-    const f = Math.round(RATE * 0.005); for (let k = 0; k < f; k++) { const g = k / f; L[at + k] *= g; R[at + k] *= g; L[at + p.l.length - 1 - k] *= g; R[at + p.l.length - 1 - k] *= g; }
+    const f = Math.round(RATE * 0.005); for (let k = 0; k < f; k++) { const g = k / f; L[at + k] *= g; L[at + p.l.length - 1 - k] *= g; }
     if (!mats.includes(p.ch)) mats.push(p.ch); const src = 'inf_' + p.ch + '_' + p.v; srcs.push(src);
     const win = Math.round(RATE * 0.7), hop = Math.round(RATE * 0.35), len = p.l.length;
     // one long slice (the whole variant), then overlapping grains of 0.7 s
@@ -49,7 +49,7 @@ export function makeGenBank(ctx, channels, seed = 1) {
   const by = {}; for (const s of slices) { (by[s.char] = by[s.char] || {})[s.mat] = (by[s.char][s.mat] || []); by[s.char][s.mat].push(s); }
   const rev = new Map(), d = L;
   const bank = {
-    name: 'inf', buf: out, slices, shift: 0, bytes: 0, mats, gen: true, key, decodedBytes: out.length * 2 * 4,
+    name: 'inf', buf: out, slices, shift: 0, bytes: 0, mats, gen: true, key, decodedBytes: out.length * 4,
     find(char, mat, test) {
       const ms = mat == null ? Object.keys(by[char] || {}) : Array.isArray(mat) ? mat : [mat]; let o = [];
       for (const m of ms) o = o.concat((by[char] || {})[m] || []); return test ? o.filter(test) : o;

@@ -64,8 +64,12 @@ async function renderTrack(T) {
 }
 exports.renderTrack = renderTrack;
 
-function loudness(file) {   // integrated LUFS and true peak by ffmpeg's ebur128
-  const r = cp.spawnSync('ffmpeg', ['-nostats', '-i', file, '-af', 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
+// the master chain: a gentle compressor (so a quiet piano passage is not 18 dB under the loud one) and a tone shelf measured per track
+// (tests/sound/inf-criteria.mjs K6 measures the balance: bass share 8-60 %, level spread 1.5-9 dB)
+const TONE = { radio_3: 11, radio_5: 5, shop_records: -7 };
+function master(T) { return `acompressor=threshold=-26dB:ratio=4.5:attack=80:release=900:makeup=2,bass=g=${TONE[T.id] || 0}:f=160:w=0.8`; }
+function loudness(file, pre) {   // integrated LUFS and true peak by ffmpeg's ebur128
+  const r = cp.spawnSync('ffmpeg', ['-nostats', '-i', file, '-af', (pre ? pre + ',' : '') + 'ebur128=peak=true', '-f', 'null', '-'], { encoding: 'utf8' }).stderr;
   const I = [...r.matchAll(/I:\s+(-?[\d.]+) LUFS/g)].pop(), P = [...r.matchAll(/Peak:\s+(-?[\d.]+) dBFS/g)].pop();
   return { lufs: I ? +I[1] : NaN, peak: P ? +P[1] : NaN };
 }
@@ -76,11 +80,13 @@ if (require.main === module) (async () => {
   const lf = path.join(OUT, 'list.json'); const prev = fs.existsSync(lf) ? JSON.parse(fs.readFileSync(lf, 'utf8')) : [];
   for (const T of TRACKS) {
     if (only.length && !only.includes(T.id)) { const p = prev.find(x => x.id === T.id); if (p) list.push(p); continue; }
-    const t0 = Date.now(), [L, R] = await renderTrack(T), w = path.join(TMP, T.id + '.wav'); wav.writeStereo(w, L, R, 48000);
-    const m0 = loudness(w), gain = -23 - m0.lufs;             // one gain to -23 LUFS, then a ceiling
+    const t0 = Date.now(), w = path.join(TMP, T.id + '.wav'); let dur;
+    if (process.argv.includes('--remaster') && fs.existsSync(w)) dur = (fs.statSync(w).size - 44) / (48000 * 4);   // the stems are kept: only the master chain runs again
+    else { const [L, R] = await renderTrack(T); wav.writeStereo(w, L, R, 48000); dur = L.length / 48000; }
+    const chain = master(T), m0 = loudness(w, chain), gain = -23 - m0.lufs;             // one gain to -23 LUFS, then a ceiling
     const mp3 = path.join(OUT, T.id + '.mp3');
-    cp.spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', w, '-af', `volume=${gain}dB,alimiter=limit=0.7:level=disabled`, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '80k', mp3], { stdio: 'inherit' });
-    const m1 = loudness(mp3), bytes = fs.statSync(mp3).size, dur = L.length / 48000;
+    cp.spawnSync('ffmpeg', ['-v', 'error', '-y', '-i', w, '-af', `${chain},volume=${gain}dB,alimiter=limit=0.7:level=disabled`, '-ar', '44100', '-c:a', 'libmp3lame', '-b:a', '80k', mp3], { stdio: 'inherit' });
+    const m1 = loudness(mp3), bytes = fs.statSync(mp3).size;
     list.push({ id: T.id, kind: T.kind, shop: T.shop || null, title: T.title, mood: T.mood, file: `/media/gen/music/${T.id}.mp3`, dur: +dur.toFixed(2), bytes, lufs: +m1.lufs.toFixed(1), peak: +m1.peak.toFixed(1),
       style: 'generated', bpm: T.bpm, key: T.key, scale: T.scale, parts: [...new Set(T.form.flatMap(s => s.parts))], seeds: [...new Set(T.form.map(s => s.seed))], wasmStyle: T.style });
     console.log(T.id, dur.toFixed(1) + 's', (bytes / 1024).toFixed(0) + 'KB', m1.lufs + ' LUFS', m1.peak + ' dBFS', ((Date.now() - t0) / 1000).toFixed(0) + 's');
