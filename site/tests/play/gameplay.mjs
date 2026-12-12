@@ -253,7 +253,7 @@ if (want('C')) {
 }
 
 // ------------------------------------------------------------------ E2 E3 E7: verbs by touch, with feedback
-if (want('E')) {
+if (want('E') || want('V')) {
   R.section('E2 E3 E7 verbs by touch');
   await view(1180, 820); await place();
   await W(() => { const w = window.world; w.__fb = { sfx: 0, toasts: 0 }; const f = w.audio.fx.bind(w.audio); w.audio.fx = (...a) => { w.__fb.sfx++; return f(...a); }; const t = w.ui.toast.bind(w.ui); w.ui.toast = (...a) => { w.__fb.toasts++; return t(...a); }; });
@@ -266,9 +266,12 @@ if (want('E')) {
       w.teleport(f.x, f.z); let S = null; for (let k = 0; k < 40 && !S; k++) { w.step(10, 1 / 30, false); S = w.sites().find(s => s.name === f.name && Math.hypot(s.x - f.x, s.z - f.z) < 1); }
       tried.push({ n: f.name, S: !!S, open: S?.open });
       if (!S || !S.open) continue;
-      w.teleport(S.door[0], S.door[1], S.yaw); w.cam.yaw = S.yaw; w.step(30, 1 / 30, false); w.step(6, 1 / 30, true);
-      tried.push({ prompt: w.ui.hasPrompt(), at: [w.H.pos.x | 0, w.H.pos.z | 0], door: S.door.map(Math.round) });
-      if (w.ui.hasPrompt()) return { name: f.name, prompt: document.querySelector('.prompt').textContent, x: w.H.pos.x, z: w.H.pos.z };
+      for (const [sg, m] of [[1, 0.9], [-1, 0.9], [1, 1.8], [-1, 1.8]]) {
+        const x = S.door[0] + Math.sin(S.yaw) * sg * m, z = S.door[1] + Math.cos(S.yaw) * sg * m;
+        w.teleport(x, z, S.yaw); w.H.yaw = S.yaw; w.cam.yaw = S.yaw + Math.PI; w.H.unstick = 0; w.step(20, 1 / 30, false); w.step(3, 1 / 30, true);
+        tried.push({ sg, m, prompt: w.ui.hasPrompt(), at: [+w.H.pos.x.toFixed(1), +w.H.pos.z.toFixed(1)], door: S.door.map(v => +v.toFixed(1)) });
+        if (w.ui.hasPrompt()) return { name: f.name, prompt: document.querySelector('.prompt').textContent, x: w.H.pos.x, z: w.H.pos.z };
+      }
     }
     return { tried, n: w.walkins().length, open: list.length };
   });
@@ -282,12 +285,17 @@ if (want('E')) {
     R.expect(after.sfx > b.sfx || after.toasts > b.toasts, 'E3', `going in gave feedback (${after.sfx - b.sfx} sounds, ${after.toasts - b.toasts} toasts)`);
   }
   // a vehicle: ride, steer with the stick, brake with the button, get off with the use button; the camera stays above the road
-  await place();
-  const ridden = await page.evaluate(() => { const w = window.world; w.rideHere('scooter'); w.step(30, 1 / 30, true); return { ride: !!w.ride, prompt: w.ui.hasPrompt() }; });
+  let ridden = null, r0 = null, r1 = null;
+  for (const [dx, dz] of [[0, 0], [0, -30], [40, 0], [-40, 0], [0, 40]]) {          // a scooter facing a wall does not go: try open ground
+    await place(dx, dz);
+    ridden = await page.evaluate(() => { const w = window.world; w.rideHere('scooter'); w.step(30, 1 / 30, false); w.step(1, 1 / 30, true); return { ride: !!w.ride, prompt: w.ui.hasPrompt() }; });
+    r0 = await state();
+    await down(1, 200, 640); await moveTo(1, 200, 560); await step(90); await W(() => window.world.step(1, 1 / 30, true)); r1 = await state();
+    if (dist(r0, r1) > 3) break;
+    await upAll(); await W(() => window.world.unride());
+  }
   R.expect(ridden.ride, 'E7', 'on a scooter');
-  const r0 = await state();
-  await down(1, 200, 640); await moveTo(1, 200, 560); await step(90); await W(() => window.world.step(1, 1 / 30, true)); const r1 = await state();
-  R.expect(dist(r0, r1) > 3, 'E7', `the stick throttles the scooter: ${dist(r0, r1).toFixed(1)} m in 3 s`, JSON.stringify({ r0, r1, ride: await W(() => { const r = window.world.ride; return r ? { v: r.v, stall: r.stall, gas: r.gas, kind: r.live.ride } : null; }) }));
+  R.expect(dist(r0, r1) > 3, 'E7', `the stick throttles the scooter: ${dist(r0, r1).toFixed(1)} m in 3 s`);
   const camOk = await W(() => { const w = window.world, c = w.camera.position; return c.y > w.groundAt(c.x, c.z) + 0.25; });
   R.expect(camOk, 'E7', 'the camera is above the road while riding');
   await upAll();
@@ -337,7 +345,7 @@ if (want('E')) {
     let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let k = 0; k < n; k++) {
       const a = rnd() * 6.283, r = 30 + rnd() * 400, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
-      w.teleport(x, z); for (let i = 0; i < 6; i++) w.step(10, 1 / 30, false);
+      w.teleport(x, z); for (let i = 0; i < 6; i++) w.step(10, 1 / 30, false); w.step(1, 1 / 30, true);       // one drawn frame: uploads and frees what the new chunks built
       w.cam.yaw = rnd() * 6.283; I.S.keys.clear(); I.S.keys.add('KeyW'); if (k % 2) I.S.keys.add('ShiftLeft');
       for (let f = 0; f < 600; f++) {
         if (f % 45 === 0) w.cam.yaw += (rnd() - 0.5) * 1.5;
