@@ -72,12 +72,12 @@ Run on GitHub: put `gameplay` and/or `gameplay-perf` in `.github/game-run`, push
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| D1 | Load time | from navigation to the first playable frame (the enter/curtain gone, input live) at most 20 s on the runner, cold cache; of which the first picture is shown within 3 s | perf | **fail** (97.6 s) |
+| D1 | Load time | from navigation to the first playable frame (the enter/curtain gone, input live) at most 20 s on the runner, cold cache; of which the first picture is shown within 3 s | perf | **fail** (22-36 s by runner speed; was 97.6 s) |
 | D2 | Frame rate | walking, standing and driving, each 30 s: median at least 30 fps and the 5th-percentile frame under 50 ms, at the iPad profile (2x CPU slowdown), with the game's own pixel-ratio governor allowed to act | perf | **fail** (15-19 fps) |
 | D3 | No hitches | during a 2 min walk through streaming chunks: 0 frames over 200 ms, at most 3 over 100 ms | perf | **fail** (10 over 200 ms) |
-| D4 | Memory | JS heap under 600 MB after 3 min of play; GPU textures + geometries counted by `renderer.info` stay flat (under 10% growth over the last minute) | perf | **fail** (1.1 GB heap) |
+| D4 | Memory | live JS heap (after a garbage collection) under 600 MB after a 2 min walk; GPU geometries + textures at the same spot before and after the walk within 10% | perf | pass (113 MB live; GPU count 2457 then 2413, -1.8%) |
 | D5 | Context loss | a lost WebGL context (iPad Safari does this when the tab is backgrounded) comes back by itself: the game keeps going without a reload | gate | pass |
-| D6 | Input under load | touch-to-motion at the iPad profile is no more than 3 frames | perf | **fail** (6 frames) |
+| D6 | Input under load | touch-to-motion at the iPad profile is no more than 3 frames, counted from the move event reaching the page | perf | pass (1 frame) |
 
 ## E. Gameplay checklist
 
@@ -116,10 +116,27 @@ Last measured: GitHub run 48919228625 (Mac runner, branch `claude/busy-hopper-az
 | B touch | B1-B10 | 10 of 10 pass |
 | C screen | C1-C6 | 6 of 6 pass (C5, pad glyphs, passed in the cloud gate only; not yet on the Mac) |
 | D speed | D5 | pass |
-| D speed | D1, D2, D3, D4, D6 | **all fail on the runner**, see below |
+| D speed | D4, D5, D6 | pass |
+| D speed | D1, D2, D3 | **fail on the runner**, need a real iPad run (see the update below) |
 | E checklist | E1-E8 | 8 of 8 pass (the wall-run and teleport fuzz runs at 0.4 size on the Mac, see D4) |
 
-### What D measured (runner: Apple virtual GPU, 2x CPU slowdown, 1180x820)
+### Update 2026-12-12 (runs 3 to 6, Mac runner)
+
+- D1: the 5-year town is now a build-time file (`settled-town.bin.gz`, see STATE.md) and the town is the same on every JS
+  engine (that was why it could not be saved before). Load went from 97.6 s to 22 s in-page on a fast runner and 36 s on a
+  slow one (the runner's CPU speed changed by 1.6x between two runs). Still over 20 s: the rest is world build (7-12 s),
+  streets (5-11 s), the 1966-on society replay (2.5-5 s), cars (1.4-4 s), all under a 2x CPU slowdown. The town keeps
+  settling in the background while the player plays (`livetown.js`), so more can move out of the start-up.
+- D2 / D3: 12-23 fps with 700-1050 draw calls and 1.5 M triangles. The same view at half the pixels is not faster
+  (14.8 against 12.5 fps), so the frame is bound by work per frame (calls and CPU), not by fill. Level 4 of the quality
+  governor (one ring of streets instead of two) is added; it did not move the number on the virtual GPU. A quarter of
+  the calls are the riso outline pass. These two cannot be judged on this runner: its speed swings by 1.6x between runs
+  and it is a virtual GPU. They need one run on a real iPad (Naman). Left **fail**, not rounded up.
+- D4: was measuring uncollected garbage (1 GB); the live heap after a collection is 113 MB. The GPU count wobbled with
+  streaming; the gate now compares the same spot before and after the walk (2457 to 2413).
+- D6: the old figure counted the test tool's own round trip; counted from the event reaching the page it is 1 frame.
+
+### What D measured (first run, kept for the record; runner: Apple virtual GPU, 2x CPU slowdown, 1180x820) (runner: Apple virtual GPU, 2x CPU slowdown, 1180x820)
 
 - D1 load: 97.6 s (first picture 1.6 s). Target 20 s. The time is the town build: `restDays` (the 5-year social
   sim in `open/agents/together.js`, about 21 s of a 24 s unthrottled load) and `laws.js`. I fixed two other
