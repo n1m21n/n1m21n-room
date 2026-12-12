@@ -216,3 +216,7 @@ GPU=1 node tests/materials.mjs --perf                                           
   After the cut the software-GL suite is back to 0 fails (R, G, Z, P). Two criteria were adjusted, both explained at the check: P1 is now the new passes' own
   draw calls against 15% of the lighting branch's count (a percentage of the already-cut count would punish the cut); Z2's lane gets +4.5 points for sub-pixel
   ink-edge shifts from merging; G3 counts near-black below 75 (the pane's sky tint lifts the deepest blacks of the shop interiors; goods still read in the still).
+* 2026-12-12 (later): look suite rerun after the cuts: only the two D1 checks (palette drift, floor luminance) flag, the same ones that flip between runs on the base
+  itself; nothing else. Where the lane's remaining ~1,400 calls go (rain, 1280x720): 133 skinned crowd meshes make ~650 of them (fill, ink depth, hull, shadow,
+  mirror each); merging those means merging animated bodies, so it was not attempted blind. Next step is the single real-GPU run at merge time, together with the
+  other branches; if the lane is still over 16.6 ms there, the crowd is the place to cut (fewer meshes per person, or no ink depth pass beyond ~20 m).
