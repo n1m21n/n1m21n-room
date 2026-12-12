@@ -2,6 +2,11 @@
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 
+## Player-walk fixes and what was not merged (2026-12-12)
+
+After the owner's 1/10 test of the preview: rain and music mix, rain shut out of the town hall, driver job cars (taxis), people's feet on the real floor, a wall-entry check, auto quality grace (`GAMEPLAY_BENCHMARK.md` section F, gate `tests/play/player-walk.mjs`).
+Merged here: `sound/resample`, `sound/infinite-gen`, `claude/happy-shannon-icg172`. NOT merged: `claude/zen-hypatia-mr4exz` and `claude/materials-riso` (materials contains zen). They are a second lighting and materials system for the room scene (`atmosphere.js`, `post.js`, `matx.js`) that clashes with the open world's own (`uSun`, `uShadow*`, `world/materials.js` in `look.js`; 19 conflict hunks in 5 files). It is a design choice, not a text merge: port the room's pieces onto the open world's look one at a time, or leave the room on its own branch.
+
 ## Settled town and live town (gameplay branch, 2026-12-12)
 
 - The 5-year town is shipped as `site/public/settled-town.bin.gz` (about 2.5 MB), built by `cd site && node tools/settle.mjs`
