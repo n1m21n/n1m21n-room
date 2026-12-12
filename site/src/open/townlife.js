@@ -26,6 +26,7 @@ import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
 import { WARY } from './contact.js';
+import { makeKerbStop } from './kerbstop.js';
 
 const WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
@@ -78,7 +79,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
   const MS = stats.ms = {}, acc = (what, t0) => { const t = performance.now(); MS[what] = (MS[what] || 0) + t - t0; return t; };   // D0: each part's time, summed (tests/play/frames.mjs)
-  if (off) return { update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, greet() { return false; }, touches: [], thrown: [] };
+  if (off) return { haltNow: () => false, halting: () => null, update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, greet() { return false; }, touches: [], thrown: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
 
@@ -202,7 +203,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // +x arm is his left). In the vehicle's own frame, so a scooter's rider is posed once; a bicycle's when its crank turns
   const _bar = [new THREE.Vector3(), new THREE.Vector3()], _ft = [new THREE.Vector3(), new THREE.Vector3()];
   function poseRider(c) {
-    if (!c.rider || !c.pts) return;
+    if (!c.rider || !c.pts || kerb.posed(c)) return;
     // the saddle is set to this rider's leg, once: over a turn of the cranks, what the lower foot falls short by comes off it
     if (c.drop === undefined) {
       const at = c.crank || 0; c.drop = 0;
@@ -216,6 +217,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     }
     seated(c);
   }
+  // townspeople pulling up, getting off and on again (kerbstop.js)
+  const kerb = makeKerbStop({ lanesOf, inBox: (T, c) => inBox(T, c), seated: c => seated(c), stats });
   // the pose itself; returns how far the worse foot still is from its peg or pedal, m
   function seated(c) {
     const rd = c.rider, M = c.pts;
@@ -422,6 +425,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (two || c.rider) poseRider(c);
     }
     let walkers = 0, grew = riderTurn; stats.stops = 0;
+    kerb.pick(dt, live, hero);
     // plan 28: shared space. Every vehicle claims the way it will drive the next seconds, in turn; room = how far it may go
     others.length = 0;
     for (const T of live.values()) for (const c of T.cars) if (c.m) others.push({ c, T, x: c.m.position.x, z: c.m.position.z, ry: c.m.rotation.y, len: c.len, wid: c.wid || (c.two ? 0.8 : 1.8) });
@@ -448,6 +452,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
             if (head && head.v <= 0.3 && up(head) < 1.5 && head.next && !head.next.straight && !head.next.round && head.why?.k === 'space') { head.sneak = q; stats.sneak = (stats.sneak || 0) + 1; } }
           obstacles.push({ x: q.s, w: 0, stop: true, why: 'red', but: cars.find(c => c.sneak === q) }); stats.stops++; }
         for (const b of T.boxes || []) if (Math.abs(b.z - cars[0].lat) < b.hz + 0.9 + 0.25) obstacles.push({ x: T.mid + b.x, w: 2 * b.hx, lw: 2 * b.hz, lat: b.z, why: 'box' });   // plan 22 R1: a cart or a bike in the lane
+        for (const c of cars) kerb.obstacles(T, c, obstacles);
         const dir = cars[0].dir;                                               // plan 22 R3: a road's end holds its traffic (they turn off or round before it)
         if (dir > 0 && T.hi >= T.R.total - 0.5) obstacles.push({ x: T.R.total + 0.5, w: 0, stop: true, why: 'end' });
         if (dir < 0 && T.lo <= 0.5) obstacles.push({ x: -0.5, w: 0, stop: true, why: 'end' });
@@ -465,7 +470,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
         const band = [Math.min(sd * (bi - off), sd * (bo - off)) + MARGIN, Math.max(sd * (bi - off), sd * (bo - off)) - MARGIN];   // shared space's margin kept from the lane's edges (else two on either side of a line claim each other's way)
         weatherOn(cars, wet());
         const L = stepLane(cars, cars[0].dir, T.lo, T.hi, dt, { obstacles, pass: true, band, side: 2 * MARGIN, wary: wary.has(T.k) ? WARY.slow : 1 });   // side by side as far apart as shared space keeps them   // plan 21 C6: honk, then go round
+        for (const c of cars) if (c.halt) kerb.hold(c, dt);
         for (const c of cars) {                                                  // probes: why a slow car stands (tests/lab/probe.mjs)
+          if (c.halt && c.halt.phase !== 'pull') continue;
           if (c.v > 0.3) { c.why = null; continue; }
           let best = Infinity, why = null;
           for (const o of cars) { if (o === c || Math.abs(c.lat + (c.pass || 0) - o.lat - (o.pass || 0)) >= ((c.wid || 1.8) + (o.wid || 1.8)) / 2 + 2 * MARGIN) continue; const raw = (o.x - c.x) * c.dir, g = (raw + (raw < -0.5 ? T.hi - T.lo : 0)) - (o.len + c.len) / 2; if (g > -0.5 && g < best && g <= c.d.s0 + 1.5) { best = g; why = { k: raw < -0.5 ? 'ring' : 'queue', by: o.id }; } }   // ring: the lane's window wraps, its front follows its back; only a car within his jam distance holds him
@@ -792,5 +799,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
+  return { haltNow: hero => kerb.pick(0, live, hero, true), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }
