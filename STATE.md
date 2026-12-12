@@ -108,7 +108,8 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
   frame), character spec card (`research/open-world/objects/character.md`). Its gates have not passed yet.
 - Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
 - Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; car driver's hands
-  have no palm turn; wrist still bends far at full lock; townspeople get on and off without a motion.
+  have no palm turn (fixed on `claude/walk`); wrist still bends far at full lock; townspeople never get on or off (their
+  rides appear already ridden): that needs trips that start and end at a parked two-wheeler.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 
 ### Ride checks (12-12, branch claude/traffic-mix)
