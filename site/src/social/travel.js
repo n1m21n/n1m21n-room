@@ -29,6 +29,8 @@ export function wetShare(T) {
 const walkKmh = () => WALK * 3.6;                  // read on use: reach.js loads travel.js before it sets WALK
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
 const normal = r => Math.sqrt(-2 * dm.log(1 - r.f())) * dm.cos(2 * Math.PI * r.f());
+// a driver at work is on a fare only part of the shift, the rest is waiting at the rank or at the kerb: a third (a shape)
+export const FARE_SHARE = 0.3;
 export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways that are a vehicle of one's own
 
 // who goes out to work each working day
@@ -114,6 +116,7 @@ export function ridesUnderway(T, day, hour, dayOf) {
     if (p.died != null || p.left != null) continue;
     for (const s of dayOf(T, p, day)) if (s.act === 'work' || s.act === 'night shift') {
       const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w <= 0) continue;
+      if (rng(childSeed(T.seed, `fare/${p.id}/${day}/${Math.round(hour * 4)}`)).f() >= FARE_SHARE) continue;   // waiting for a fare this quarter hour
       let v = T._jobCars.get(p.id); if (!v) T._jobCars.set(p.id, v = { id: `job${p.id}`, mode: 'car', model: 'taxi', price: 0, bought: 0, rider: p.id, job: true });
       now.set(v, (now.get(v) || 0) + w);
     }

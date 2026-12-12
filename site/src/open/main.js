@@ -173,7 +173,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDra
 const mobileGPU = () => { try { const gl = document.createElement('canvas').getContext('webgl2'), x = gl?.getExtension('WEBGL_debug_renderer_info'); return /Mali|Adreno|PowerVR|Immortalis|Xclipse|Tegra|SGX/i.test(x ? gl.getParameter(x.UNMASKED_RENDERER_WEBGL) : ''); } catch { return false; } };
 const LOW = Q.get('tier') === 'low' || (Q.get('tier') !== 'high' && !TEST && settings.get('look.quality') !== 'sharp' && (touchDevice() || mobileGPU()));
 DETAIL_TIER.low = LOW;                                 // plan 20 T10: half the interior clutter, props nearer, half-size wear tiles
-const QDPR = LOW ? { fast: 1, auto: 1, sharp: 2 } : { fast: 1, auto: 1.5, sharp: 2 };
+const QDPR = LOW ? { fast: 1, auto: 1.5, sharp: 2 } : { fast: 1, auto: 1.5, sharp: 2 };   // a retina tablet at 1 pixel per CSS pixel is blurry (the owner's 1/10): auto starts at 1.5 on both tiers and steps down only when slow
 const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[settings.get('look.quality')] || 1.5);
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.debug.checkShaderErrors = Q.has('test');   // asking the driver after every new shader stalls the frame it appears in
@@ -1330,13 +1330,14 @@ function mount(n) {
     live.g.updateMatrixWorld(true); const f = live.g.worldToLocal(hero.getWorldPosition(new THREE.Vector3()));
     live.g.add(hero); hero.position.set(f.x, 0, f.z); hero.rotation.set(0, H.yaw - live.g.rotation.y, 0);
     ride.door = { dir: 1, t: 0, from: [f.x, f.z], yaw: hero.rotation.y, plan: doorPlan(live, Math.hypot(f.x - live.door[0], f.z - live.door[2])) };
-  } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0; }
+  } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0;
+    if (live.ride !== 'car' && !n.now) { ride.swing = { dir: 1, t: 0, a: [live.seat[0] + (hero.position.x < 0 ? -0.8 : 0.8), 0, live.seat[2] - 0.1], b: hero.position.clone() }; hero.position.set(...ride.swing.a); } }   // swing a leg over: from beside the bike to the seat
   hero.visible = true;
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
   if (!ride.door) say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : live.ride === 'car' ? '   H horn  V view  E get out' : '   H horn  E get off'));
 }
 function dismount() {
-  if (ride.door) return;                                 // mid-way in or out
+  if (ride.door || ride.swing) return;                   // mid-way in or out
   if (Math.abs(ride.v) > 2.5) return say('slow down first');
   { // plan 21 C6: a car left in a pay-and-park lot needs a free bay (parkinglot.js mayPark); a two-wheeler always fits
     const lot = SPIRAL && lotAt(SPIRAL.lots, ride.live.g.position.x, ride.live.g.position.z);
@@ -1354,6 +1355,7 @@ function dismount() {
   }
   if (!wp) return say('no room to get off here');
   if (live.ride === 'car' && live.doorSet && wp.side === 0) { ride.v = 0; ride.door = { dir: -1, t: 0, plan: doorPlan(live, 0) }; return; }   // out by the door
+  if (live.ride !== 'car') { g.updateMatrixWorld(true); const l = g.worldToLocal(wp.clone()); ride.v = 0; ride.swing = { dir: -1, t: 0, a: [l.x, 0, l.z], b: hero.position.clone(), wp }; return; }   // swing off to the side, then stand
   leaveRide(wp);
 }
 function leaveRide(wp) {
@@ -1425,8 +1427,18 @@ function doorStep(dt) {
   }
   return { speed: 0 };
 }
+const SWING = 0.5;                                       // [S: a shape] seconds to swing a leg over a two-wheeler, on or off
+function swingStep(dt) {
+  const W = ride.swing, up = W.dir > 0; W.t = Math.min(1, W.t + dt / SWING);
+  const k = W.t * W.t * (3 - 2 * W.t), A = W.a, B = W.b;
+  hero.position.set(THREE.MathUtils.lerp(up ? A[0] : B.x, up ? B.x : A[0], k), THREE.MathUtils.lerp(up ? 0 : B.y, up ? B.y : 0, k) + Math.sin(Math.PI * k) * 0.18, THREE.MathUtils.lerp(up ? A[2] : B.z, up ? B.z : A[2], k));
+  ride.v = 0; ride.gas = 0;
+  if (W.t >= 1) { const w = W.wp; ride.swing = null; if (!up) leaveRide(w); }
+  return { speed: 0 };
+}
 function driveStep(dt) {
   if (ride.door) return doorStep(dt);
+  if (ride.swing) return swingStep(dt);
   const L0 = ride.live, g = L0.g;
   let thr = (keys.has('KeyW') || keys.has('ArrowUp') ? 1 : 0) - (keys.has('KeyS') || keys.has('ArrowDown') ? 1 : 0), st = (keys.has('KeyA') || keys.has('ArrowLeft') ? 1 : 0) - (keys.has('KeyD') || keys.has('ArrowRight') ? 1 : 0);
   const sk = radial(tpad.stick.x, tpad.stick.y), pd = radial(INPUT.S.pad.lx, INPUT.S.pad.ly, INTUNE.PAD_DEAD); thr += sk.y + pd.y; st -= sk.x + pd.x;   // touch and pad: the stick is throttle and steering
@@ -3087,7 +3099,7 @@ const AQ = { grace: performance.now() + 20000, level: 0, last: 0, n: 0, sum: 0, 
 const INK_GONE = 80;
 function setQuality(lv) {
   AQ.level = lv;
-  renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));   // QDPR is the LOW table on the tablet tier
+  renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 3 ? 1 : lv >= 1 ? 1.25 : QDPR[settings.get('look.quality')] || 1.5));   // the first step is 1.25 (still sharp enough), 1 only at level 3 and below
   AQ.shadow = lv >= 2 ? 0 : 1;
   RF.i = lv >= 4 ? Math.min(RF0.i, 1) : RF0.i; RF.j = lv >= 4 ? Math.min(RF0.j, 1) : RF0.j;   // level 4, the last resort: one ring of streets instead of two (about 9 chunks, not 25)
   farInk();

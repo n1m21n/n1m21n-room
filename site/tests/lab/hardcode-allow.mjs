@@ -270,6 +270,7 @@ export const ALLOW = {
   'open/contact.js#GRIP': C('wet asphalt holds about 0.6 of dry grip (dry 0.7-0.8, wet 0.4-0.5 friction); standing water less'),
   'open/agents/strays.js#STRAY.kg': P('a medium street dog weighs about 15-20 kg'),
   'open/agents/council.js#SHORT': S('the paper prints a ward that paid under nine tenths of its rate: a news threshold, not behaviour'),
+  'social/travel.js#FARE_SHARE': S('the part of a driver\'s shift spent on a fare, the rest waiting at the rank (a shape)'),
   'social/travel.js#RAIN_FELT': S('a wet trip on foot or by cycle counts once more (direction: Bocker, Dijst and Prillwitz 2013, weather and travel review; size a shape)'),
   'world/hours.js#RAINED_OFF': S('rain level at which an open-air match or market day is called off: the heaviest days of the sky model'),
   'open/main.js#DZ': T("the town plan's frame to the world's: towngen.js puts every lot at z + dz"),
@@ -332,6 +333,7 @@ export const ALLOW = {
   // step 12: the count by hour now follows day.js tripsUnderway (DENSITY is the weekday 11:00 point); left: the split by road kind
   'world/roadspec.js#DENSITY': B('getting places: which roads the trips take (the split by road kind), felt as delay and stress', 'routes.js trip legs + mind_lite stress', 3),
   'world/roadspec.js': S('lines and surfaces (IRC:35 markings)'),
+  'open/main.js#SWING': S('seconds to swing a leg over a two-wheeler, on or off (a felt beat, a shape)'),
   'open/main.js#makeTraffic': B('getting places: how many vehicles a grid street carries comes from the trips under way (the vehicles are already households\' own, social/travel.js)', 'day.js trips', 4),
   'open/towngen.js#parked': B('parked cars are the cars of people at home or visiting: which kinds now come from the households\' own fleets (step 14b); how many stand at a kerb is still dice', 'occupancy from agents', 5),
   'open/citygen.js#parkVehicles': B('parked cars are the cars of people at home or visiting', 'occupancy from agents', 5),
