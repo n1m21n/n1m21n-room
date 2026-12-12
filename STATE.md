@@ -224,6 +224,16 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 `research/open-world/HANDOFF.md` and `35-next-session.md` hold the history. Where they differ from this file, this
 file is newer.
 
+## On `claude/next`, not live (12-13)
+
+- Camera: walking in past a wall it came in without the pull-in speed limit (A8); it obeys it now. Tour passed.
+- Sit and stand: the trunk tips forward half way. Seats and mounts passed.
+- Townspeople within 16 m walk the captured cycle (cadence on distance) in place of the sine swing; checks queued.
+- B2 (one finger on the stick): fails the same way each run; no person or box is in the way, street solid or vehicle
+  report queued. A speed of 0.49 for a full push points at something he is pressed against.
+- Townspeople on two-wheelers: traffic only spawns them out of sight, already mounted. Getting on and off at a parked
+  one needs trips that start and end at it (`townlife.js`), not built.
+
 ## Morning summary (12-13)
 
 - **Live** (`38c974b`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
