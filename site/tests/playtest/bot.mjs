@@ -28,6 +28,7 @@ const hash = s => { let h = 2166136261; for (const c of String(s)) h = Math.imul
 const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 
 // ---- findings: one row per problem (kind + where), its first sighting with a still, the steps there and a count ----
+const clock = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
 const findings = new Map(), coverage = { buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
 let still = 0;
 function base(J, target) { return `node tests/playtest/bot.mjs --journeys=${J}${target && J === 'buildings' ? ` --only="${target}"` : ''} --seed=${SEED}${RAIN ? ' --rain=1' : ''}${HOUR !== 11 ? ' --hour=' + HOUR : ''}`; }
@@ -41,7 +42,11 @@ async function main() {
   await page.evaluate(`(${installProbe})()`);
   await page.evaluate(h => { window.world.__hour = h; }, HOUR);
   await page.keyboard.press('ShiftLeft');          // the sound starts on a first key, as for a player
-  const B = { page, errors, errN: 0, ctxOf: { rain: RAIN } };
+  const B = { page, errors, errN: 0, t0, ctxOf: { rain: RAIN } };
+  // a browser dialog (alert/confirm) freezes the game for a player: file it and close it
+  page.on('dialog', d => { const sig = `dialog|${d.message().slice(0, 80)}`; const f = findings.get(sig); if (f) f.count++; else findings.set(sig, { sig, kind: 'browser-dialog', sev: 2, msg: `a ${d.type()} popped up: "${d.message().slice(0, 160)}"`, target: B.where || '', journey: B.J || '', count: 1, seed: SEED, steps: [...(B.lastSteps || [])] }); d.dismiss().catch(() => {}); });
+  // a page call that never returns is a frozen game: give each 45 s
+  B.ev = (fn, arg) => Promise.race([page.evaluate(fn, arg), new Promise((_, no) => setTimeout(() => no(new Error('page froze: no answer in 45 s')), 45000))]);
 
   // record what a step found; take a still the first time a problem shows
   B.note = async (J, target, steps, res, extra = {}) => {
@@ -67,6 +72,18 @@ async function main() {
       W.step(2, 1 / 30, true); W.preRender = null; }, at);
     await page.screenshot({ path: path.join(STILLS, name + '.jpg'), type: 'jpeg', quality: 72 });
   };
+  // a still of the room, not of the back of his head: from eye height at his spot, looking along the longest clear line
+  // (16 rays against the box world), the way a player turns the camera to take a place in
+  B.room = async name => {
+    await page.evaluate(() => { const W = window.world, T = W.THREE, S = W.solids3d, p = window.__pt.heroPos(); let best = null;
+      const o = new T.Vector3(p.x, p.y + 1.6, p.z);
+      for (let k = 0; k < 16; k++) { const a = k / 16 * Math.PI * 2, d = new T.Vector3(Math.sin(a), 0, Math.cos(a)), h = S.ray(o, d, 25), t = h ? h.t : 25; if (!best || t > best.t) best = { t, d }; }
+      const eye = o.clone().addScaledVector(best.d, -0.4), aim = o.clone().addScaledVector(best.d, 6).add(new T.Vector3(0, -0.7, 0));
+      W.preRender = () => { W.camera.position.copy(eye); W.camera.lookAt(aim); W.camera.updateMatrixWorld(); };
+      const hv = W.hero.visible; W.hero.visible = false; W.step(2, 1 / 30, true); W.preRender = null; W.__heroVis = hv; });
+    await page.screenshot({ path: path.join(STILLS, name + '.jpg'), type: 'jpeg', quality: 72 });
+    await page.evaluate(() => { window.world.hero.visible = window.world.__heroVis ?? true; });
+  };
   B.go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw ?? window.world.cam.yaw), x, z, yaw); await settle(page); await page.evaluate(() => window.world.step(20, 1 / 30, false)); };
   B.drive = o => page.evaluate(o => window.__pt.drive(o), { ctx: B.ctxOf, ...o });
 
@@ -76,21 +93,36 @@ async function main() {
     const t = Date.now(); console.log(`\n== ${name}`);
     try { await J[name](B); } catch (e) { console.log('journey failed', name, e.message); findings.set('bot|' + name, { sig: 'bot|' + name, kind: 'bot-error', sev: 4, msg: String(e.message).slice(0, 300), journey: name, target: '', count: 1, steps: [] }); }
     console.log(`   ${name}: ${Math.round((Date.now() - t) / 1000)} s`);
+    await save(page, t0).catch(() => {});            // keep each journey's results even if a later one hangs
   }
-  const out = { tag: TAG, run: RUN, seed: SEED, rain: RAIN, hour: HOUR, journeys: JOURNEYS, shard: [SH, NSH], secs: Math.round((Date.now() - t0) / 1000), when: new Date().toISOString(),
-    gl: await page.evaluate(() => { const g = window.world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?'; }),
-    findings: [...findings.values()], coverage };
-  fs.writeFileSync(path.join(DIR, TAG + '.json'), JSON.stringify(out, null, 1));
+  const out = await save(page, t0);
   console.log(`\nplaytest ${TAG}: ${findings.size} findings in ${out.secs} s -> ${path.relative(process.cwd(), path.join(DIR, TAG + '.json'))}`);
   errors.length = 0;                                // already filed as findings, not a gate failure
   await done(); return 0;
 }
 
+// the shard's file, written after every building too, so a box that restarts mid-run keeps what it found (--resume
+// picks up from it: its findings and coverage, and the buildings already done are skipped)
+let GL = null, PRIOR = 0;
+async function save(page, t0) {
+  GL ??= await page.evaluate(() => { const g = window.world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : '?'; }).catch(() => '?');
+  const out = { tag: TAG, run: RUN, seed: SEED, rain: RAIN, hour: HOUR, journeys: JOURNEYS, shard: [SH, NSH], secs: PRIOR + Math.round((Date.now() - t0) / 1000), when: new Date().toISOString(),
+    gl: GL, findings: [...findings.values()], coverage };
+  fs.writeFileSync(path.join(DIR, TAG + '.json'), JSON.stringify(out, null, 1));
+  return out;
+}
+if (arg('resume') && fs.existsSync(path.join(DIR, TAG + '.json'))) {
+  const o = JSON.parse(fs.readFileSync(path.join(DIR, TAG + '.json'), 'utf8'));
+  for (const f of o.findings) findings.set(f.sig, f); Object.assign(coverage, o.coverage); coverage.buildings = coverage.buildings.filter(c => c.done); PRIOR = o.secs || 0;
+  console.log(`resuming: ${findings.size} findings, ${coverage.buildings.length} buildings done`);
+}
+const LEGS = +(arg('legs') || 7), WALLS = +(arg('walls') || 8);
+
 // ---- buildings: every walk-in, through its door, round its rooms, back out, then its walls hit from outside ----
 async function buildings(B) {
   const { page } = B;
   let list = await page.evaluate(() => window.world.walkins());
-  list = list.filter((f, i) => ONLY ? f.name === ONLY : i % NSH === SH).slice(0, MAX);
+  list = list.filter((f, i) => ONLY ? ONLY.split(',').includes(f.name) : i % NSH === SH).filter(f => !coverage.buildings.some(c => c.name === f.name && c.done)).slice(0, MAX);
   console.log(`${list.length} buildings in this shard`);
   for (const f of list) {
     const R = rng(SEED ^ hash(f.name)), steps = [`boot the town at ${HOUR}:00${RAIN ? ' in rain' : ''}, seed ${SEED}`, `teleport to ${f.name} (${f.x.toFixed(0)}, ${f.z.toFixed(0)})`];
@@ -123,7 +155,7 @@ async function buildings(B) {
       if (cov.entered) {
         // 2. round the inside: turns, sprints, jumps, a crawl; then wait for the place's people and look at them
         steps.push('inside: wander for 10 s (turns, sprints, jumps)');
-        for (let leg = 0; leg < 7; leg++) {
+        for (let leg = 0; leg < LEGS; leg++) {
           const yaw = R() * Math.PI * 2, keys = ['KeyW', ...(R() < 0.35 ? ['ShiftLeft'] : [])], tap = R() < 0.3 ? { 10: 'Space' } : R() < 0.1 ? { 5: 'KeyC', 40: 'KeyC' } : null;
           r = await B.drive({ n: 45, keys, yaw, tap, hitch: R() < 0.2 });
           await B.note('buildings', f.name, [...steps, `leg ${leg + 1}: heading ${(yaw * 57.3).toFixed(0)}°, ${keys.join('+')}${tap ? ' tap ' + Object.values(tap).join(',') : ''}`], r);
@@ -138,7 +170,7 @@ async function buildings(B) {
           if (P.clipped?.n) await B.note('buildings', f.name, steps, [{ kind: 'npc-in-solid', sev: 3, msg: `${P.clipped.n} of ${P.clipped.of} people inside the ${f.name} stand where a body does not fit`, at: [r.end.x, r.end.y, r.end.z], key: 'clipped' }]);
           if (P.overlaps?.n > 2) await B.note('buildings', f.name, steps, [{ kind: 'npc-overlap', sev: 3, msg: `${P.overlaps.n} pairs of people inside the ${f.name} stand inside each other`, at: [r.end.x, r.end.y, r.end.z], key: 'overlap' }]);
         } else if (cov.how === 'walked') cov.people = await page.evaluate(() => window.world.occupancy?.live?.agents?.length ?? null);
-        await B.shot(`look-inside-${slug(f.name)}`);
+        await B.shot(`look-inside-${slug(f.name)}`); await B.room(`room-${slug(f.name)}`); cov.room = `stills/room-${slug(f.name)}.jpg`;
         cov.still = `stills/look-inside-${slug(f.name)}.jpg`;
         // 3. back out: steer for the door
         steps.push('walk back out to the door');
@@ -149,7 +181,7 @@ async function buildings(B) {
         if (!cov.out) await B.note('buildings', f.name, steps, [{ kind: 'no-way-out', sev: 3, msg: `steering straight for the ${f.name}'s door from inside, he did not get out in 12 s (${r.stuck ? 'stuck ' + (r.stuck / 30).toFixed(1) + ' s' : 'moved ' + r.moved + ' m'}); a player may get lost or blocked`, at: [r.end.x, r.end.y, r.end.z], key: 'exit' }]);
       }
       // 4. its walls from outside: 8 runs at the middle of the building, each a different way of hitting a wall
-      const MODES = ['sprint', 'sprint-jump', 'walk-hitch', 'crawl', 'motorbike', 'sprint', 'sprint-jump', 'hatch'];
+      const MODES = ['sprint', 'motorbike', 'sprint-jump', 'hatch', 'walk-hitch', 'crawl', 'sprint', 'sprint-jump'];
       // eight spots round the site's own box (its anchor frame): the four sides' middles and a point a quarter along each,
       // 3.5 m out, facing straight in; none within 2.5 m of a door
       const spots = await page.evaluate(id => { const W = window.world, T = W.THREE, s = [...W.interiors.sites].find(s => s.id === id); if (!s) return [];
@@ -160,7 +192,7 @@ async function buildings(B) {
           const p = new T.Vector3(x + nx * 3.5, 0, z + nz * 3.5).applyMatrix4(M), q = new T.Vector3(-nx, 0, -nz).transformDirection(M);
           out.push({ x: p.x, z: p.z, yaw: Math.atan2(-q.x, -q.z), name: `${name} wall ${t === 0.5 ? 'middle' : 'quarter'}` }); }
         return out; }, site.id);
-      for (const [i, sp] of spots.entries()) {
+      for (const [i, sp] of spots.slice(0, WALLS).entries()) {
         const mode = MODES[i % MODES.length], yaw = sp.yaw;
         const wsteps = [...steps.slice(0, 2), `stand 3.5 m outside the ${f.name}'s ${sp.name}, facing it`, `${mode} into the wall for 3 s${mode.includes('hitch') ? ' with every other frame at 50 ms' : ''}`];
         await B.go(sp.x, sp.z, yaw);
@@ -178,6 +210,7 @@ async function buildings(B) {
         await page.evaluate(() => window.world.unride());
       }
       console.log(`  ${f.name}: ${cov.entered ? 'in (' + cov.how + ')' : site.open ? 'NOT in' : 'shut'}${cov.people != null ? ', ' + cov.people + ' people' : ''}${cov.out ? ', out' : ''}, ${cov.walls} wall runs${cov.through ? ', ' + cov.through + ' THROUGH' : ''}`);
+      cov.done = true; await save(page, B.t0);
     } catch (e) { cov.error = String(e.message).slice(0, 160); console.log(`  ${f.name}: error ${cov.error}`); }
   }
 }
@@ -281,7 +314,10 @@ async function spam(B) {
     for (let i = 0; i < 60; i++) {
       const k = KEYS[Math.floor(R() * KEYS.length)];
       if (down.has(k)) { await page.keyboard.up(k); down.delete(k); log.push('-' + k); } else if (R() < 0.6) { await page.keyboard.down(k); down.add(k); log.push('+' + k); } else { await page.keyboard.press(k); log.push(k); }
-      const r = await page.evaluate(() => { const W = window.world; W.step(10, 1 / 30, false); return { iss: window.__pt.check({}), paused: W.paused, map: !!W.ui?.mapOpen }; });
+      B.lastSteps = [...steps, 'keys: ' + log.slice(-12).join(' ')]; B.where = where; B.J = 'spam';
+      let r; const t1 = Date.now(); try { r = await B.ev(() => { const W = window.world; W.step(10, 1 / 30, false); return { iss: window.__pt.check({}), paused: W.paused, map: !!W.ui?.mapOpen }; }); }
+      catch (e) { findings.set('game-froze|' + where, { sig: 'game-froze|' + where, kind: 'game-froze', sev: 1, msg: `after these keys the game stopped answering (${e.message})`, target: where, journey: 'spam', count: 1, seed: SEED, steps: B.lastSteps, cmd: base('spam') }); GL ??= '?'; await save(page, B.t0).catch(() => {}); process.exit(3); }
+      const ms = Date.now() - t1; if (ms > 5000) { console.log(`  slow step ${ms} ms after ${log.slice(-6).join(' ')}`); await B.note('spam', where, B.lastSteps, [{ kind: 'slow-after-keys', sev: 3, msg: `one game step (10 frames) took ${(ms / 1000).toFixed(1)} s after these keys`, at: [0, 0, 0], key: 'slow' }]); }
       if (r.iss.length) await B.note('spam', where, [...steps, 'keys: ' + log.slice(-12).join(' ')], r.iss);
     }
     for (const k of down) await page.keyboard.up(k);
@@ -318,7 +354,7 @@ async function hours(B) {
       const r = await B.drive({ n: 30, keys: [] }); await B.note('hours', `${name} @${h}`, steps, r);
       all.cars += L.cars; for (const [k, n] of Object.entries(L.kinds)) all.kinds[k] = (all.kinds[k] || 0) + n;
       const day = h >= 8 && h <= 20;
-      if (day && L.walkers === 0 && L.cars === 0) await B.note('hours', `${name} @${h}`, steps, [{ kind: 'empty-street', sev: 3, msg: `at the ${name} at ${h}:00 nobody walks or drives within 80 m`, at: [x, 0, z], key: 'empty' }]);
+      if (day && L.walkers === 0 && L.cars === 0) await B.note('hours', `${name} @${h}`, steps, [{ kind: 'empty-street', sev: 3, msg: `at the ${name} at ${clock(h)} nobody walks or drives within 80 m`, at: [x, 0, z], key: 'empty' }]);
       const shot = `hour-${slug(name)}-${String(h).replace('.', '_')}${RAIN ? '-rain' : ''}`; await B.shot(shot);
       coverage.hours.push({ spot: name, hour: h, rain: RAIN, walkers: L.walkers, cars: L.cars, kinds: L.kinds, still: `stills/${shot}.jpg` });
       console.log(`  ${name} @${h}: ${L.walkers} walkers, ${L.cars} vehicles ${JSON.stringify(L.kinds)}`);

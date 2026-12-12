@@ -57,7 +57,7 @@ export function installProbe() {
     // every standing body's feet against the surface the solids give at that spot
     const feet = [];
     if (grp) { grp.updateMatrixWorld(true); for (const a of agents) { const w = new T.Vector3(a.x, a.y, a.z); grp.localToWorld(w);
-      const hit = S3.down(w.x, w.z, w.y + 2.2, w.y - 3, 1), surf = hit ? hit.y : W.groundAt(w.x, w.z);
+      const hit = S3.down(w.x, w.z, w.y + 1.2, w.y - 3, 1), surf = hit ? hit.y : W.groundAt(w.x, w.z);
       feet.push({ state: a.state, role: a.role || a.kind || '', x: w.x, y: w.y, z: w.z, d: +(w.y - surf).toFixed(2), free: W.bodyFreeAt(w.x, w.z, w.y) }); } }
     return { facility: O.building, inRoom, people: agents.length, seated: live?.house?.filled || 0, seats: live?.house?.length ?? null, expect, clipped: O.clipped?.(), overlaps: O.overlaps?.(), feet };
   }
@@ -106,10 +106,11 @@ export function installProbe() {
       // under a floor: a walkable top 25 cm to 1.2 m over his feet, straight above them, and his feet inside that slab
       const up = S3.down(p.x, p.z, p.y + 1.2, p.y + 0.25, 1);
       if (up && up.n[1] > 0.7 && S3.pushFlat(p.x, p.z, p.y + 0.05, p.y + 0.2, 0.05, tmp)) out.push({ kind: 'hero-below-floor', sev: 1, msg: `his feet are ${(up.y - p.y).toFixed(2)} m under a floor, inside its slab`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
-      let surf = g; for (const [ox, oz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const h = S3.down(p.x + ox, p.z + oz, p.y + 0.3, p.y - 4, 1); if (h && h.y > surf) surf = h.y; }
+      let surf = g; for (const [ox, oz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const h = S3.down(p.x + ox, p.z + oz, p.y + 0.3, p.y - 4, 0); if (h && h.y > surf) surf = h.y; }
       if (H.onGround && !W.ride && p.y > surf + 0.35) out.push({ kind: 'hero-floating', sev: 2, msg: `he stands ${(p.y - surf).toFixed(2)} m above the floor`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
     }
     if (p.y < g - 2 && !H.swim) out.push({ kind: 'hero-under-world', sev: 1, msg: `he is ${(g - p.y).toFixed(1)} m under the ground`, at, key: 'under' });
+    { const c = W.camera.position, o = { x: 0, y: 0, z: 0 }; if (!W.ride?.firstPerson && S3.push(c, 0.06, o)) out.push({ kind: 'camera-in-solid', sev: 2, msg: `the camera is inside a solid (${Math.hypot(o.x, o.y, o.z).toFixed(2)} m deep): the screen shows the inside of a wall or a black frame`, at: [c.x, c.y, c.z].map(v => +v.toFixed(2)), key: W.ride ? 'riding' : 'on foot' }); }
     if (W.ride) {
       const L = W.ride.live, gp = L.g.position, up = new T.Vector3(0, 1, 0).applyQuaternion(L.g.quaternion);
       if (up.y < 0.35) out.push({ kind: 'ride-flipped', sev: 2, msg: `his ${L.ride} is on its side or roof (up ${up.y.toFixed(2)})`, at, key: L.ride });
@@ -123,7 +124,7 @@ export function installProbe() {
     const B = ctx.people === false ? null : building();
     if (B) for (const f of B.feet) {
       const k = `${B.facility}:${f.state}`;
-      if (f.d < -0.25) out.push({ kind: 'npc-buried', sev: 2, msg: `in the ${B.facility}, someone (${f.state}${f.role ? ', ' + f.role : ''}) has feet ${(-f.d).toFixed(2)} m under the floor`, at: r2([f.x, f.y, f.z]), key: k });
+      if (f.d < -0.25 && !f.free) out.push({ kind: 'npc-buried', sev: 2, msg: `in the ${B.facility}, someone (${f.state}${f.role ? ', ' + f.role : ''}) has feet ${(-f.d).toFixed(2)} m under the floor`, at: r2([f.x, f.y, f.z]), key: k });
       else if (f.d > 0.4 && /post|walk|wait/.test(f.state)) out.push({ kind: 'npc-floating', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands ${f.d.toFixed(2)} m above the floor`, at: r2([f.x, f.y, f.z]), key: k });
       if (!f.free && /walk|wait|post/.test(f.state)) out.push({ kind: 'npc-in-solid', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands inside furniture or a wall`, at: r2([f.x, f.y, f.z]), key: k });
     }

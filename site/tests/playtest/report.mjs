@@ -40,6 +40,8 @@ L.push(`${shards.length} shard(s), ${Math.round(secs / 60)} bot-minutes, seed ${
 const bySev = n => list.filter(r => r.sev === n).length;
 L.push(`**${list.length} problems**: ${bySev(1)} blockers, ${bySev(2)} major, ${bySev(3)} minor${bySev(4) ? `, ${bySev(4)} bot errors` : ''}.`, '');
 
+// the picture review: written by whoever looked at the stills (review.md beside them), against tier A+ open worlds
+const REV = path.join(DIR, 'review.md'); if (fs.existsSync(REV)) L.push('## Picture review', '', fs.readFileSync(REV, 'utf8').trim(), '');
 L.push('## Problems', '', '| # | severity | kind | where | seen | what |', '|---|---|---|---|---|---|');
 list.forEach((r, i) => L.push(`| ${i + 1} | ${SEV[r.sev] || r.sev} | ${r.kind} | ${r.target || ''} | ${r.count}× | ${String(r.msg).replace(/\|/g, '/').slice(0, 160)} |`));
 L.push('');
