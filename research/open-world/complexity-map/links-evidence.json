@@ -124,5 +124,11 @@
   "b": "work",
   "test": "tests/links-d.mjs",
   "what": "a worker's day after a crash: 'to work' is replaced by 'resting after the knock' (sleep / resting / to the park / meeting friends)"
+ },
+ {
+  "a": "entertainment",
+  "b": "politics",
+  "test": "site/src/open/agents/venues.js, together.js feeOf (read and counted, 2026-12-12)",
+  "what": "4 of the town's 8 venues (playing fields, botanical garden) are council grounds: free at the gate, their staff paid from the ward rate; the other 4 charge a visit's share of the staff's day"
  }
 ]
