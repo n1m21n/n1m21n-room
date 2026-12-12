@@ -87,7 +87,7 @@ import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { talkOf, wayOf } from '../social/talk.js';
 import { sample as clipAt, clipDur } from './clips.js';
-import { ik2, calibrateHands } from '../acts.js';
+import { ik2, calibrateHands, palmTo, shareTwist } from '../acts.js';
 import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
@@ -1329,12 +1329,16 @@ function mount(n) {
   live.g.rotation.order = 'YXZ'; live.g.rotation.z = 0;
   ride = { live, v: 0, steer: 0, h: live.g.rotation.y, crank: 0, gas: 0 };
   H.move = null; H.crawl = false; H.swim = false;
+  live.g.updateMatrixWorld(true); const from = live.g.worldToLocal(hero.getWorldPosition(new THREE.Vector3()));   // where he stands, in its frame
   if (live.ride === 'car' && live.doorSet && !n.now) {   // plan 24 V1: walk to the driver's door, open it, sit in, shut it
     live.g.updateMatrixWorld(true); const f = live.g.worldToLocal(hero.getWorldPosition(new THREE.Vector3()));
     live.g.add(hero); hero.position.set(f.x, 0, f.z); hero.rotation.set(0, H.yaw - live.g.rotation.y, 0);
     ride.door = { dir: 1, t: 0, from: [f.x, f.z], yaw: hero.rotation.y, plan: doorPlan(live, Math.hypot(f.x - live.door[0], f.z - live.door[2])) };
   } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0;
-    if (live.ride !== 'car' && !n.now) { ride.swing = { dir: 1, t: 0, a: [live.seat[0] + (hero.position.x < 0 ? -0.8 : 0.8), 0, live.seat[2] - 0.1], b: hero.position.clone() }; hero.position.set(...ride.swing.a); } }   // swing a leg over: from beside the bike to the seat
+    if (live.ride !== 'car' && !n.now) {                  // to the side he is nearer, then a leg over (swingStep)
+      const a = [live.seat[0] + (from.x < live.seat[0] ? -BESIDE : BESIDE), 0, live.seat[2] - 0.05], d = Math.hypot(from.x - a[0], from.z - a[2]);
+      ride.swing = { dir: 1, t: 0, a, from: [from.x, from.z], yaw: H.yaw - live.g.rotation.y, walk: THREE.MathUtils.clamp(d / 1.4, 0.1, 1.2) };
+      hero.position.set(from.x, 0, from.z); hero.rotation.set(0, ride.swing.yaw, 0); } }
   hero.visible = true;
   audio.fx('mount'); if (live.ride !== 'bicycle') audio.fx('start');
   if (!ride.door) say({ bicycle: 'cycling', scooter: 'on the scooter', motorbike: 'on the motorbike', car: 'driving' }[live.ride] + (tpad.on ? '' : live.ride === 'car' ? '   H horn  V view  E get out' : '   H horn  E get off'));
@@ -1346,10 +1350,10 @@ function dismount() {
     const lot = SPIRAL && lotAt(SPIRAL.lots, ride.live.g.position.x, ride.live.g.position.z);
     if (lot) { const m = mayPark(lot, lotStateNow(lot.whole), ride.live.ride); if (!m.ok) return say(m.say); if (m.say) say(m.say); }
   }
-  const live = ride.live, g = live.g, side = live.ride === 'car' ? live.wid / 2 + 0.6 : 0.8, end = (live.len || 2) / 2 + 0.7;
+  const live = ride.live, g = live.g, side = live.ride === 'car' ? live.wid / 2 + 0.6 : BESIDE, az = live.ride === 'car' ? 0.3 : live.seat[2] - 0.05, end = (live.len || 2) / 2 + 0.7;
   // step off on the first free side: driver's side, the other side, then front / back (never into a wall)
   let wp = null;
-  for (const [ox, oz] of [[side, live.ride === 'car' ? 0.3 : 0], [-side, 0.3], [0, end], [0, -end]]) {
+  for (const [ox, oz] of [[side, live.ride === 'car' ? 0.3 : az], [-side, az], [0, end], [0, -end]]) {   // a two-wheeler: the very spot the leg-over ends on
     const t = new THREE.Vector3(ox, 0, oz).applyAxisAngle(new THREE.Vector3(0, 1, 0), ride.h).add(g.position), t0 = t.clone();
     const own = live.ride === 'car' ? [carRect(g.position.x, g.position.z, ride.h, live.len, live.wid)] : [];
     const hit = collide(t, 0.3, [...solidsNear(t.x, t.z), ...own]);
@@ -1358,7 +1362,7 @@ function dismount() {
   }
   if (!wp) return say('no room to get off here');
   if (live.ride === 'car' && live.doorSet && wp.side === 0) { ride.v = 0; ride.door = { dir: -1, t: 0, plan: doorPlan(live, 0) }; return; }   // out by the door
-  if (live.ride !== 'car') { g.updateMatrixWorld(true); const l = g.worldToLocal(wp.clone()); ride.v = 0; ride.swing = { dir: -1, t: 0, a: [l.x, 0, l.z], b: hero.position.clone(), wp }; return; }   // swing off to the side, then stand
+  if (live.ride !== 'car') { g.updateMatrixWorld(true); const l = g.worldToLocal(wp.clone()); ride.v = 0; ride.swing = { dir: -1, t: 0, a: [live.seat[0] + (l.x < live.seat[0] ? -BESIDE : BESIDE), 0, live.seat[2] - 0.05], walk: 0, wp }; return; }   // a leg back over, then stand beside it
   leaveRide(wp);
 }
 function leaveRide(wp) {
@@ -1430,14 +1434,96 @@ function doorStep(dt) {
   }
   return { speed: 0 };
 }
-const SWING = 0.5;   // [S: a shape] seconds to swing a leg over a two-wheeler, on or off
+const SWING = 1.0, BESIDE = 0.55;   // [S: shapes] seconds for a leg over a two-wheeler, on or off; how far beside its middle he stands
 const UNSTICK_UP = 1.2;   // metres: the tallest slab top (a hall's plinth, a loading dock) a teleport that landed inside it may lift him onto
+// a two-wheeler's bar grips (in the steered group's frame, bars straight), measured once; +x first: his left (he faces +z)
+function barGrips(L0) {
+  const g = L0.g, st = L0.steer?.[0] || g;
+  if (!L0.grips) {
+    const keep = st.rotation.y; if (st !== g) st.rotation.y = 0; g.updateWorldMatrix(true, true);
+    L0.grips = L0.bars.map(p => st.worldToLocal(g.localToWorld(new THREE.Vector3(...p)))).sort((a, b) => b.x - a.x);
+    st.rotation.y = keep;
+  }
+  g.updateWorldMatrix(true, true);
+  return L0.grips.map(p => st.localToWorld(p.clone()));
+}
+// his hands round the bars, by w: the back leans to them, then each arm is solved with the elbow out and down (one bend,
+// the same every frame), the palm on the grip, the forearm rolling with the hand
+const _barF = new THREE.Vector3(), _barN = new THREE.Vector3(), _barPole = new THREE.Vector3(), _barSide = new THREE.Vector3(), _barQ = new THREE.Quaternion();
+function armsOnBars(L0, w = 1) {
+  if (!L0.bars || w <= 0.001 || Q.has('oldgrip')) return;
+  const [tL, tR] = barGrips(L0), st = L0.steer?.[0] || L0.g;
+  { // the back's lean to the bars, by w too (a half-way lean, so nothing pops as the hands arrive); the arms follow below
+    const B = man?.bones || {}, back = ['spine', 'chest', 'neck', 'head'], arm = ['upperarmL', 'upperarmR', 'forearmL', 'forearmR', 'handL', 'handR'];
+    const was = [...back, ...arm].map(n => B[n]?.quaternion.clone());
+    R.grip(tL, tR, 8, true);
+    [...back, ...arm].forEach((n, i) => { const b = B[n]; if (!b) return; if (i >= back.length) b.quaternion.copy(was[i]); else if (w < 1) b.quaternion.slerp(was[i], 1 - w); });
+  }
+  st.getWorldQuaternion(_barQ); _barF.set(0, -0.25, 1).applyQuaternion(_barQ).normalize(); _barN.set(0, -1, -0.25).applyQuaternion(_barQ).normalize();
+  hero.updateMatrixWorld(true);
+  for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) {
+    const u = man?.bones?.['upperarm' + sd]; if (!u) continue;
+    u.getWorldPosition(_barPole).add(_barSide.set(o * 0.35, -0.3, -0.1).applyQuaternion(_barQ));
+    palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', w); shareTwist(man, sd, 0.5 * w);
+  }
+}
+// where his soles go, world: the bicycle's pedals (the crank's second arm is the +x one: his left), else the pegs
+function rideFeet(L0) {
+  const g = L0.g; g.updateWorldMatrix(true, true);
+  if (L0.crank) { const arms = L0.crank.children.filter(o => o.isGroup); return arms.length === 2 ? [arms[1].localToWorld(new THREE.Vector3(0.13, -0.17, 0)), arms[0].localToWorld(new THREE.Vector3(-0.13, -0.17, 0))] : null; }
+  if (!L0.pegs) return null;
+  const [, py, pz] = L0.pegs, w = L0.ride === 'scooter' ? 0.12 : 0.2; return [g.localToWorld(new THREE.Vector3(w, py, pz)), g.localToWorld(new THREE.Vector3(-w, py, pz))];
+}
+// the seated pose on a two-wheeler: the ride pose, slid up the seat to an upright reach, hands on the bars, soles down
+function ridePose(L0) {
+  R.rest(); R.ride(L0.ride, L0.crank ? ride.crank : 0, ride.steer);   // from rest every frame: nothing left over from the last pose or bike
+  if (!L0.bars || !hero.visible || Q.has('oldgrip')) return;
+  if (L0.fwd == null) {                                  // owner 12-08: once, slide him up the seat (at most 25 cm)
+    L0.fwd = 0; for (let i = 0; i < 10; i++) { hero.updateMatrixWorld(true); const gap = R.reachGap(...barGrips(L0));
+      if (!(gap > 0.005) || L0.fwd >= 0.25) break; const d = Math.min(gap * 0.8, 0.25 - L0.fwd); L0.fwd += d; hero.position.z += d; }
+  }
+  armsOnBars(L0);
+  const f = rideFeet(L0); if (f) R.plant(...f);
+  hero.updateMatrixWorld(true);
+}
+// getting on and off a two-wheeler: walk to its side, hands to the bars, the near leg swung back, up over the tail to the
+// far peg while the hips come across and sit; getting off is the same played backwards. All in the bike's frame.
+const _ease = x => x * x * (3 - 2 * x), _seg = (k, a, b) => _ease(THREE.MathUtils.clamp((k - a) / (b - a), 0, 1));
+function swingPose(L0, A, k) {
+  const g = L0.g, seat = L0.seat;
+  hero.position.set(seat[0], seat[1] - 0.86, seat[2] + (L0.fwd || 0)); hero.rotation.set(0, 0, 0); R.rest(); g.updateWorldMatrix(true, true);
+  ridePose(L0); const sat = hero.position.clone(), pegs = rideFeet(L0)?.map(p => g.worldToLocal(p));
+  const bones = Object.values(man?.bones || {}), seated = bones.map(b => b.quaternion.clone());
+  const move = _seg(k, 0.3, 0.85), sit = _seg(k, 0.55, 1);
+  hero.position.set(A[0] + (sat.x - A[0]) * move, sat.y * sit, A[2] + (sat.z - A[2]) * move);
+  R.rest(); bones.forEach((b, i) => b.quaternion.slerp(seated[i], sit));
+  R.bend(0.45 * Math.sin(Math.PI * _seg(k, 0, 1)));      // he leans over the bars as the leg goes over behind him
+  hero.updateMatrixWorld(true);
+  armsOnBars(L0, _seg(k, 0, 0.3));
+  if (!pegs) return;
+  const sd = A[0] > seat[0] ? 1 : -1;                   // stood on its +x side his right leg (-x of him) is the near one: it goes over
+  const near = sd > 0 ? 1 : 0, far = 1 - near;          // pegs: [0] +x, [1] -x; the peg on his standing side and the far one
+  const stand = new THREE.Vector3(A[0] + sd * 0.1, 0, A[2]), swing = new THREE.Vector3(A[0] - sd * 0.1, 0, A[2]);
+  const over = new THREE.Vector3(seat[0], seat[1] + 0.3, seat[2] - 0.6), u = _seg(k, 0.12, 0.82), end = pegs[near];
+  const c = over.multiplyScalar(2).addScaledVector(swing, -0.5).addScaledVector(end, -0.5);   // a curve through the point over the tail
+  const moved = swing.clone().multiplyScalar((1 - u) * (1 - u)).addScaledVector(c, 2 * u * (1 - u)).addScaledVector(end, u * u);
+  stand.lerp(pegs[far], _seg(k, 0.75, 1));
+  const world = p => g.localToWorld(p.clone());
+  R.plant(world(sd > 0 ? stand : moved), world(sd > 0 ? moved : stand));    // plant(left, right)
+  hero.updateMatrixWorld(true);
+}
 function swingStep(dt) {
-  const W = ride.swing, up = W.dir > 0; W.t = Math.min(1, W.t + dt / SWING);
-  const k = W.t * W.t * (3 - 2 * W.t), A = W.a, B = W.b;
-  hero.position.set(THREE.MathUtils.lerp(up ? A[0] : B.x, up ? B.x : A[0], k), THREE.MathUtils.lerp(up ? 0 : B.y, up ? B.y : 0, k) + Math.sin(Math.PI * k) * 0.18, THREE.MathUtils.lerp(up ? A[2] : B.z, up ? B.z : A[2], k));
-  ride.v = 0; ride.gas = 0;
-  if (W.t >= 1) { const w = W.wp; ride.swing = null; if (!up) leaveRide(w); }
+  const W = ride.swing, up = W.dir > 0, L0 = ride.live; W.t += dt; ride.v = 0; ride.gas = 0;
+  if (up && W.t < W.walk) {                              // to its side
+    const u = _ease(W.t / W.walk), dx = W.a[0] - W.from[0], dz = W.a[2] - W.from[1];
+    hero.position.set(W.from[0] + dx * u, 0, W.from[1] + dz * u);
+    let turn = Math.atan2(dx, dz) * (1 - _seg(u, 0.6, 1)) - W.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); hero.rotation.set(0, W.yaw + turn * Math.min(1, u * 4), 0);
+    H.ph += dt * 5.2; R.rest(); R.walk(H.ph, 0.6); hero.updateMatrixWorld(true);
+    return { speed: 0 };
+  }
+  const k = THREE.MathUtils.clamp((W.t - W.walk) / SWING, 0, 1);
+  swingPose(L0, W.a, up ? k : 1 - k);
+  if (k >= 1) { const w = W.wp; ride.swing = null; if (!up) leaveRide(w); }
   return { speed: 0 };
 }
 function driveStep(dt) {
@@ -1529,26 +1615,8 @@ function driveStep(dt) {
   for (const s of L0.steer) s.rotation.y = ride.steer;
   if (L0.wheelMesh) L0.wheelMesh.rotation.z = -ride.steer * 2.5;
   if (L0.crank) { if (ride.gas > 0 || Math.abs(ride.v) > 0.3 && thr > 0) ride.crank += ride.v / 0.9 * dt * 1.2; L0.crank.rotation.x = ride.crank; }
-  if (L0.ride === 'car' && L0.grips) carPose(L0, ride.steer);
-  else R.ride(L0.ride === 'car' ? 'car' : L0.ride, L0.crank ? ride.crank : 0, ride.steer);
-  if (L0.bars && hero.visible && !Q.has('oldgrip')) {      // hands on the grips: the kit's bar points, turned with the bars
-    const st = L0.steer?.[0] || g;
-    if (!L0.grips) {                                       // once: each bar point in the steered group's frame, bars straight
-      const keep = st.rotation.y; if (st !== g) st.rotation.y = 0; g.updateWorldMatrix(true, true);
-      L0.grips = L0.bars.map(p => st.worldToLocal(g.localToWorld(new THREE.Vector3(...p)))).sort((a, b) => b.x - a.x);   // +x first: his left (he faces +z)
-      st.rotation.y = keep;
-    }
-    g.updateWorldMatrix(true, true);
-    if (L0.ride !== 'car' && L0.fwd == null) {             // owner 12-08: once, slide him up the seat (at most 25 cm) until the grips are in an upright reach
-      L0.fwd = 0; for (let i = 0; i < 10; i++) { hero.updateMatrixWorld(true); const gap = R.reachGap(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])));
-        if (!(gap > 0.005) || L0.fwd >= 0.25) break; const d = Math.min(gap * 0.8, 0.25 - L0.fwd); L0.fwd += d; hero.position.z += d; }
-    }
-    R.grip(st.localToWorld(_gripL.copy(L0.grips[0])), st.localToWorld(_gripR.copy(L0.grips[1])), 8, true);
-    // feet: the bicycle's pedals (the crank's second arm is the +x one: his left), else the pegs / floorboard either side
-    if (L0.crank) { const arms = L0.crank.children.filter(o => o.isGroup); if (arms.length === 2) R.plant(arms[1].localToWorld(_footL.set(0.13, -0.17, 0)), arms[0].localToWorld(_footR.set(-0.13, -0.17, 0))); }
-    else if (L0.pegs) { const [, py, pz] = L0.pegs, w = L0.ride === 'scooter' ? 0.12 : 0.2; R.plant(g.localToWorld(_footL.set(w, py, pz)), g.localToWorld(_footR.set(-w, py, pz))); }
-    hero.updateMatrixWorld(true);
-  }
+  if (L0.ride === 'car') { if (L0.grips) carPose(L0, ride.steer); else R.ride('car', 0, ride.steer); }
+  else ridePose(L0);
   return { speed: ride.v };
 }
 
@@ -1799,7 +1867,7 @@ function startTrav(tv = travProbe()) {
 const _tv = new THREE.Vector3(), _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _hc = new THREE.Vector3();
 // the head as a ball: 10 cm out from the head bone along its own axis (the bone runs up through the skull)
 const _hq = new THREE.Quaternion();
-function headBall(hb, out) { hb.getWorldPosition(out); hb.getWorldQuaternion(_hq); return out.add(_hbU.set(0, 0.1, 0).applyQuaternion(_hq)); }
+function headBall(hb, out) { hb.getWorldPosition(out); hb.getWorldQuaternion(_hq); return out.add(_hbU.set(0, 0.1, 0).applyQuaternion(_barQ)); }
 const _hbU = new THREE.Vector3();
 // the head (a 12 cm ball) out of any box: tip it back at the neck, which leaves the shoulders, and so the hands, where they are
 function headClear() {

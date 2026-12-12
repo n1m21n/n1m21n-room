@@ -1,7 +1,3 @@
-# stage 1 bug sweep: the paths a player walks
-player-walk
-collide
-rooms-walk
-stairs
-falls
-overlap
+# the two-wheeler mounts, and the played path
+mounts
+gameplay

@@ -100,6 +100,18 @@ export function palmTo(man, sd, P, F, N, pole, grip = 'flat', w = 1, wo = w) {  
   if (B.idx1L && G) { resetFingers(B, sd); shapeHand(B, sd, { f: [G.f[0] * wo, G.f[1] * wo], t: [G.t[0] * wo, G.t[1] * wo] }); }
   return wrist;
 }
+// half of the hand's turn about the forearm's own line goes into the forearm (the man has no twist bones: a hand turned
+// palm-down on a forearm that did not roll wrings the wrist). The hand stays where and how it is.
+const _tw = new THREE.Quaternion(), _ta = new THREE.Vector3(), _half = new THREE.Quaternion();
+export function shareTwist(man, sd, share = 0.5) {
+  const f = man.bones['forearm' + sd], h = man.bones['hand' + sd]; if (!f || !h) return;
+  _tw.copy(h.quaternion).multiply(h.userData.rest.clone().invert());          // the hand's turn from rest, in the forearm's frame
+  _ta.copy(h.position).normalize();
+  const d = _tw.x * _ta.x + _tw.y * _ta.y + _tw.z * _ta.z;
+  _tw.set(_ta.x * d, _ta.y * d, _ta.z * d, _tw.w).normalize(); if (_tw.w < 0) _tw.set(-_tw.x, -_tw.y, -_tw.z, -_tw.w);
+  _half.identity().slerp(_tw, share);
+  f.quaternion.multiply(_half); h.quaternion.premultiply(_half.invert()); f.updateMatrixWorld(true);
+}
 // a hand's palm in man-local space: centre, fingers direction F, palm normal N (props are placed against it)
 export function palmFrame(man, h) {
   if (!calib) calibrate(man);
