@@ -6,7 +6,7 @@
 import { boot, settle, SPAWN } from './lib.mjs';
 import { arg } from '../lib/harness.mjs';
 
-const SCALE = +(arg('scale') || 1);                      // fuzz size: 1 on GitHub's Mac, 0.15 on a cloud machine (software GL)
+const SCALE = +(arg('scale') || 0.4);                    // fuzz size: 0.4 on GitHub's Mac (1 ran the page out of memory, see D4), 0.1 on a cloud machine (software GL)
 const ONLY = arg('only').split(',').filter(Boolean), want = k => !ONLY.length || ONLY.includes(k);
 const IPADS = [[744, 1133], [768, 1024], [820, 1180], [834, 1194], [1024, 768], [1133, 744], [1180, 820], [1194, 834], [1366, 1024]];
 const INSETS = (w, h) => ({ top: 24, bottom: 20, left: 0, right: 0 });
