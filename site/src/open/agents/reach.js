@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Getting places in town, on foot, measured on the built world (plan 31: nothing about a trip is written in, it is the
 // walk between two real places). The town is a grid of chunks PX by PZ (citygen); a walk goes along the streets
 // (Manhattan), and a walk inside one street is on average a third of its length (two points on a line).
@@ -45,7 +46,7 @@ function placesOf(W, use) {
   return P;
 }
 const nodeOf = (W, p) => (p.node ??= (W.graph ??= buildWalkGraph(W.plan)).findNearestNode(p.x, p.z));
-const off = (W, p) => Math.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
+const off = (W, p) => dm.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
 // metres from a place to the nearest place of a use by the streets, and which one
 function nearestOf(W, use, p) {
   const P = placesOf(W, use); if (!P.field) return null;
@@ -57,7 +58,7 @@ function nearestOf(W, use, p) {
 }
 // the nearest place of a use to a home on the plan (null off the plan or if none stands)
 // the nearest place of a use, in a straight line, that passes ok (a shopper whose shop is shut walks on to the next one)
-export const nearestPlaceIf = (T, use, home, ok) => { if (!isPlan(T) || !home) return null; let best = null, bd = Infinity; for (const q of placesOf(T._plan, use).list) { const d = Math.hypot(q.x - home.x, q.z - home.z); if (d < bd && ok(q)) { bd = d; best = q; } } return best; };
+export const nearestPlaceIf = (T, use, home, ok) => { if (!isPlan(T) || !home) return null; let best = null, bd = Infinity; for (const q of placesOf(T._plan, use).list) { const d = dm.hypot(q.x - home.x, q.z - home.z); if (d < bd && ok(q)) { bd = d; best = q; } } return best; };
 export const placesNow = (T, use) => (isPlan(T) ? placesOf(T._plan, use).list : []);   // 35 B: every place of a use standing now (known.js)
 export const nearestPlace = (T, use, home) => (isPlan(T) && home ? nearestOf(T._plan, use, home)?.place ?? null : null);
 function planMetres(a, b) {
@@ -160,7 +161,7 @@ export function walkHoursOn(T, p, a, b, day) {
   h /= 1 - Math.max(0, Math.min(0.9, swing('climate', WALK_DAY.wet * (1 - gripFor(rainOn(T.seed, T.year, doy))), 0)));
   const ward = W.plan.wardOf?.(b.x, b.z);
   if (ward != null) { h *= 1 + WALK_DAY.pothole * (1 - fundedShare(T, ward)); if (hasKept(T, ward, 'waste collection point') && !keptOn(T, ward, day, 'waste collection point')) h += WALK_DAY.waste; }
-  for (const g of strays(T)) if (Math.hypot(g.x - b.x, g.z - b.z) < WALK_DAY.near) h += WALK_DAY.dog;
+  for (const g of strays(T)) if (dm.hypot(g.x - b.x, g.z - b.z) < WALK_DAY.near) h += WALK_DAY.dog;
   const hh = p && T.hh?.get(p.hh), P = hh && purse(T, hh);
   if (P && gap(P.have, P.need) <= 0 && h > WALK_DAY.rideOver) h = WALK_DAY.rideOver + (h - WALK_DAY.rideOver) * WALK_DAY.ride;
   return h;

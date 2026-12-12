@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 31, the laws inside one agent (L1-L4), shared by every mind at every distance (L10). Pure and seeded: the caller
 // passes the uniform draw. Nothing here says when, how many or how much: only how a body drains, how a drive costs,
 // how a choice is made and how an expectation learns.
@@ -20,12 +21,12 @@ export const relief = (from, to) => cost(from) - cost(to);
 
 // L3: money is worth its log share of what one already has per day (one more coin matters less to the rich)
 export const moneyValue = (amount, perDay) => Math.log1p(Math.max(0, amount) / Math.max(1, perDay));
-export const sigmoid = x => 1 / (1 + Math.exp(-x));
+export const sigmoid = x => 1 / (1 + dm.exp(-x));
 // two options: the chance of the first, given the value gap and the mind's noise (temperature > 0)
 export const pickFirst = (gap, temp, u) => u < sigmoid(gap / Math.max(1e-6, temp));
 // many options: softmax sample, returns the index
 export function choose(values, temp, u) {
-  const t = Math.max(1e-6, temp), top = Math.max(...values), w = values.map(v => Math.exp((v - top) / t));
+  const t = Math.max(1e-6, temp), top = Math.max(...values), w = values.map(v => dm.exp((v - top) / t));
   let s = w.reduce((a, b) => a + b, 0) * u;
   for (let i = 0; i < w.length; i++) if ((s -= w[i]) <= 0) return i;
   return w.length - 1;

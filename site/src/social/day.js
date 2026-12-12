@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // A day in town: one activity chain per person (sleep, home, school, work, shop, the street, an outing), built from
 // who they are (archetype, temperament, household) and what kind of day it is. Nobody's day off is written here:
 // each worker chose to rest or work, and each adult chose whether to go to the square, in open/agents/together.js
@@ -51,7 +52,7 @@ const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
 
 // the season: 0 cold .. 1 warm, a smooth year with its peak in mid July (the town's coast; weather refines it)
-export const warmth = day => 0.5 - 0.5 * Math.cos(((day % 365) - 15) / 365 * 2 * Math.PI);
+export const warmth = day => 0.5 - 0.5 * dm.cos(((day % 365) - 15) / 365 * 2 * Math.PI);
 
 // a household's holiday week: the better off take one most years, warm months preferred
 export function vacationOf(T, h) {
@@ -71,7 +72,7 @@ export function kindOfDay(T, day, h = null, p = null) {
 }
 // a house with no workers is free every day; it goes out as often a year as a working house does
 const freeRate = (T, h) => ([...h.members].some(id => restsOn(T, id, 0) !== null) ? 1 : townRest(T).mean);
-const dogsNear = (T, home) => { if (!isPlan(T) || !home) return 0; let n = 0; for (const g of strays(T)) if (Math.hypot(g.x - home.x, g.z - home.z) < DAY.dogsRoad.m) n++; return n; };
+const dogsNear = (T, home) => { if (!isPlan(T) || !home) return 0; let n = 0; for (const g of strays(T)) if (dm.hypot(g.x - home.x, g.z - home.z) < DAY.dogsRoad.m) n++; return n; };
 const schoolDay = (T, type, day) => schoolSpans(type, T.year, ((day % 365) + 365) % 365).length > 0;
 
 // where a household goes when it goes out: kids pull to the beach, the young and curious to the jungle, elders to the country

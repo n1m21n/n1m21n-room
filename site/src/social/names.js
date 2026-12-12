@@ -1,3 +1,4 @@
+import { pw } from '../pow.js';
 // Invented nations, each with its own made-up language: one seed and one phonology give its name, its people's given
 // and family names, its towns, its currency, its beliefs and their festivals. Nothing here is a real country, place,
 // language or faith. More nations later = more rows in NATIONS (a mixed town picks people from several of them).
@@ -49,7 +50,7 @@ function coin(r, ph, on, syl, end, seen, max = 9) {
   return null;
 }
 // Zipf popularity: a few names are common, most are rare, like real name lists
-const zipf = list => Object.fromEntries(list.map((n, i) => [n, 1 / (i + 1) ** 0.9]));
+const zipf = list => Object.fromEntries(list.map((n, i) => [n, 1 / pw(i + 1, 0.9)]));
 
 const LEX = new Map();
 export function lexicon(nationId = 'ostrel') {

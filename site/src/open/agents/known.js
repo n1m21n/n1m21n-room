@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // 35 B · rule 7 (34-direction.md §6): what each household knows of the town. Nobody sees the whole map. A household
 // knows a place of a kind (a grocer, a clinic) when
 //   walked  it lies within a short walk of home by the streets (NEAR: the neighbourhood people walk every day);
@@ -28,7 +29,7 @@ function walked(T, use, hid, home, S) {
   if (S.walked.has(hid)) return S.walked.get(hid);
   const out = [];
   for (const q of placesNow(T, use)) {
-    if (Math.hypot(q.x - home.x, q.z - home.z) > NEAR.m) continue;         // the streets are never shorter than the line
+    if (dm.hypot(q.x - home.x, q.z - home.z) > NEAR.m) continue;         // the streets are never shorter than the line
     const m = metres(home, q); if (m != null && m <= NEAR.m) out.push({ place: q, how: 'walked', m });
   }
   S.walked.set(hid, out); return out;

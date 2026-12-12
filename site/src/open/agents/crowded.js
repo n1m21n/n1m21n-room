@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 31 T4, the crowded shape (L5): leaving when everyone leaves costs more. No rush-hour table: each commuter picks
 // a departure slot each morning by what they expect it to cost (L3), and learns each slot's delay only from the trips
 // they actually made (L4, L6). The road is Vickrey's bottleneck (1969): a point queue that serves `capacity` vehicles
@@ -78,7 +79,7 @@ export function townRush(T) {
   // the ways out: each radial's outer end (one way out, its lanes outbound) and the highway (two ways, each end)
   const exits = [];
   for (const R of plan.roads) {
-    if (R.kind === 'radial') { const a = R.pts[0], b = R.pts[R.pts.length - 1], o = Math.hypot(a[0], a[1]) > Math.hypot(b[0], b[1]) ? a : b; exits.push({ x: o[0], z: o[1], lanes: lanes(R).length, k: exits.length }); }
+    if (R.kind === 'radial') { const a = R.pts[0], b = R.pts[R.pts.length - 1], o = dm.hypot(a[0], a[1]) > dm.hypot(b[0], b[1]) ? a : b; exits.push({ x: o[0], z: o[1], lanes: lanes(R).length, k: exits.length }); }
     if (R.kind === 'highway') for (const o of [R.pts[0], R.pts[R.pts.length - 1]]) exits.push({ x: o[0], z: o[1], lanes: lanes(R).length, k: exits.length });
   }
   const by = new Map(), groups = new Map();
@@ -86,7 +87,7 @@ export function townRush(T) {
     const mode = p.mode || 'walk'; if (!PCU[mode]) continue;
     const wp = workplaceOf(T, p); if (wp) continue;                     // a job in town: no way out to queue at
     const free = commuteOf(T, p), home = homeOf(T, p); if (!free || !home) continue;
-    let ex = null, bd = Infinity; for (const e of exits) { const d = Math.hypot(e.x - home.x, e.z - home.z); if (d < bd) { bd = d; ex = e; } }
+    let ex = null, bd = Infinity; for (const e of exits) { const d = dm.hypot(e.x - home.x, e.z - home.z); if (d < bd) { bd = d; ex = e; } }
     if (!ex) continue;
     const want = DAY.workStart[0] + rng(childSeed(T.seed, `start/${p.id}`)).f() * (DAY.workStart[1] - DAY.workStart[0]);
     const a = { id: p.id, want, free, traits: p.traits, pcu: PCU[mode] };

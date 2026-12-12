@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // 34 W8 · media: the town's morning paper and its radio. What they cost and what they give a home (together.js weighs
 // them day by day), and what the paper prints: the notices the town's sellers put in when they open or shut
 // (found.js notice), the kept places the ward's rate leaves shut today (upkeep.js keptOn) and how much of last year's
@@ -134,7 +135,7 @@ export function radiosHeard(T, day, hour, at) {
   const W = T._plan; if (!W || !at || !(hour >= WINDOW_RADIO.from && hour < WINDOW_RADIO.to)) return [];
   const out = [];
   for (const [id, H] of W.E.H) {
-    if (!H.lot) continue; const e = Math.hypot(H.lot.x - at.x, H.lot.z - at.z); if (e > WINDOW_RADIO.reach) continue;
+    if (!H.lot) continue; const e = dm.hypot(H.lot.x - at.x, H.lot.z - at.z); if (e > WINDOW_RADIO.reach) continue;
     const h = T.hh.get(id); if (!h?.members?.size) continue;
     if ([...h.members].some(pid => radioOn(T, pid, day))) out.push({ hh: id, x: H.lot.x, z: H.lot.z, e });
   }

@@ -1,3 +1,4 @@
+import { pw } from '../../pow.js';
 // 34 W5 · physics -> body and mind (research/open-world/systems/physics.md). A blow lands on a town person: the contact
 // band (contact.js) says how hard. From a bump up it frightens them; from a hit up (they went down) it hurts them too.
 // The fright fades like an acute stress response (cortisol peaks some 20-40 min after a stressor and is back near
@@ -24,7 +25,7 @@ export function strike(T, pid, band, at) {
 export function joltOf(T, pid, at) {
   const j = T._jolt?.get(pid); if (!j) return null;
   const dt = Math.max(0, at - j.at);
-  const fear = j.fear * 0.5 ** (dt / JOLT.frightHalfMin), hurt = Math.max(0, j.hurt * (1 - dt / (JOLT.hurtDays * DAY_MIN)));
+  const fear = j.fear * pw(0.5, dt / JOLT.frightHalfMin), hurt = Math.max(0, j.hurt * (1 - dt / (JOLT.hurtDays * DAY_MIN)));
   if (fear < 0.02 && hurt <= 0) { T._jolt.delete(pid); return null; }
   return { fear, hurt, band: j.band, since: dt };
 }

@@ -31,6 +31,7 @@ import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js'; import { statureFit } from '../body.js';
 import { loadCrowdBase, genPerson, makePerson, setTeePx } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
+import { detSort } from '../pow.js';
 import { gameOnPlan, staffAt as townStaffAt, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
@@ -52,7 +53,7 @@ import { standingOf } from '../social/standing.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
 import { planNature, natureSolids, buildNatureSteps, makeSea, buildLaneLandSteps, laneSolids } from './nature.js';
 import { makeTown, pay, ageOf, nameOf, householdOf, isHere } from '../social/town.js';
-import { papersKnown, townRest, shelfOn, shelfLeft, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
+import { papersKnown, townRest, useSettled, shelfOn, shelfLeft, larderOn, radioIn, radioOn, umbrellaOn, moodOn, wantsKept } from './agents/together.js';
 import { frontWalk, WALK_Y } from '../world/frontage.js';
 import { wardRates, fundedShare, officeOpen, officeDay, councilStands, noticeLines } from './agents/council.js';
 import { keepOf, keptOn, keptWhy, keptShare } from './agents/upkeep.js';
@@ -128,7 +129,7 @@ if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: na
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } }) : null;
+  detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
 // step 14b: the town's own vehicles (a kerb or a lot holds only those)
 function parkedNow() { return fleetOf(TOWN); }
@@ -136,11 +137,24 @@ function lotStateNow(f) { try { return stateAt(f, simMinOf(TOWN.year, day % 365,
 // the town lives on the same seed: its 60 years decide which outskirts plots have a house or shop on them today.
 // Made before the spiral town world is set (step 14b): its home map is read from the street chunks, as found.mjs and
 // world/households.js made it; made after, it found no homes and the game's town had nobody in it
-const TOWN = makeTown({ seed: Q.get('seed') || 'n1m21n' });
+// the town's first five years, worked out at build time (tools/settle.mjs): fetched while the rest loads, and used when it is
+// for these sources and these sliders; if not, the years are run here as before (?settled=0 forces that)
+const SETTLED_STAMP = typeof __SETTLED_STAMP__ === 'undefined' ? null : `${__SETTLED_STAMP__}|${JSON.stringify(settings.get('world.vol'))}`;
+const SETTLED_P = (async () => {
+  if (!SETTLED_STAMP || Q.get('settled') === '0') return null;
+  try {
+    const r = await fetch(`${import.meta.env.BASE_URL}settled-town.bin.gz`); if (!r.ok) return null;
+    let b = new Uint8Array(await r.arrayBuffer());
+    if (b[0] === 0x1f && b[1] === 0x8b) { if (typeof DecompressionStream === 'undefined') return null; b = new Uint8Array(await new Response(new Blob([b]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()); }
+    return b;
+  } catch { return null; }
+})();
+const TOWN = detSort(() => makeTown({ seed: Q.get('seed') || 'n1m21n' }));
 if (SPIRAL) setTownWorld(SPIRAL);
 // 35 physical: on the plan before its year is worked out (townRest): read before, the year had no ward rate in it, so
 // no home owed the council anything and nobody ever came to its counter
-if (SPIRAL) { gameOnPlan(TOWN, SPIRAL.plan, WORLD); TOWN._dz = SPIRAL.dz; }
+if (SPIRAL) { detSort(() => gameOnPlan(TOWN, SPIRAL.plan, WORLD)); TOWN._dz = SPIRAL.dz; }
+useSettled(await SETTLED_P, SETTLED_STAMP);
 setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
 try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMarks(TOWN, j); finesRestore(TOWN, j?.fines); } catch { /* none saved */ }   // 35 physics r2: the street as you left it   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');

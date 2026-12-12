@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // How the town's conditions reach one person's mind (the room man). The society engine says what is happening out
 // there; this file says what it does to him: his worldview drifts, his body chemistry carries a tonic load, what he
 // wants to do shifts (Maslow, scarcity tunnel, curfew), and big days become flashbulb memories.
@@ -88,7 +89,7 @@ export function makeMindLink({ society, seed = 7, neuroDef = null } = {}) {
       if (luck) { W.fortune.push({ day: d, luck }); if (W.fortune.length > 40) W.fortune.shift(); }
     }
     const felt = luck > 0 ? 0.12 : luck < 0 ? -0.12 * M.lossAversion : 0;
-    W.wealthMood += felt; W.wealthMood *= Math.exp(-1 / (P.agents.adaptTau * 365));          // hedonic fade
+    W.wealthMood += felt; W.wealthMood *= dm.exp(-1 / (P.agents.adaptTau * 365));          // hedonic fade
     // a shock he could not control: helplessness if he was not coping, growth if he was
     const shock = (L.disaster && !W.seen['d' + L.disaster + (d >> 4)]) || luck < 0;
     if (L.disaster) W.seen['d' + L.disaster + (d >> 4)] = 1;

@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // The town's life kit: every rate and price the year step uses, in one place with where it comes from.
 // Money is in the nation's own currency (see names.js; "tha" for the default nation), constant 2026 value, no inflation,
 // so a 1970 wage and a 2026 wage compare directly. Every price is the town's own (prices.js); the rates of birth,
@@ -39,12 +40,12 @@ export function eraOf(key, year) {
 export function deathRisk(age, year, health = 1) {
   if (age === 0) return eraOf('infant', year);
   if (age < 5) return 0.004 * eraOf('mort', year);
-  return Math.min(1, (0.0006 + Math.exp(-10.6 + 0.094 * age)) * eraOf('mort', year) * health);
+  return Math.min(1, (0.0006 + dm.exp(-10.6 + 0.094 * age)) * eraOf('mort', year) * health);
 }
 
 // fertility by mother's age (relative), normalised to sum 1 over 18..45; times TFR gives births per woman per year [lit]
 const FA = {};
-{ let s = 0; for (let a = 18; a <= 45; a++) { const v = Math.exp(-0.5 * ((a - 27) / 5.2) ** 2); FA[a] = v; s += v; } for (const a in FA) FA[a] /= s; }
+{ let s = 0; for (let a = 18; a <= 45; a++) { const v = dm.exp(-0.5 * ((a - 27) / 5.2) ** 2); FA[a] = v; s += v; } for (const a in FA) FA[a] /= s; }
 export const fertAge = a => FA[a] || 0;
 export const MARRIED_SHARE = 0.82;                                     // TFR is over all women; births here are in couples only
 

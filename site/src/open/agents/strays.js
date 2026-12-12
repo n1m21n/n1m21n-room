@@ -1,3 +1,4 @@
+import { dm, pw } from '../../pow.js';
 // 34 W6 · animals: the town's free-roaming dogs (research/open-world/systems/animals.md). They have bodies of their own
 // and live off the town: how many there are follows how many people there are (free-roaming dogs in towns where most
 // are unowned run about one to every 6-50 people; WHO/WSPA 1990, Guidelines for dog population management, take 1 to
@@ -40,7 +41,7 @@ export const STRAY = { people: 20, kg: 18 };   // kg: a medium street dog, about
 // adult's (econ.js KCAL, a week): the usual veterinary estimate, resting need 70 kcal x kg^0.75 and an intact adult's
 // upkeep 1.8 times that, for its 18 kg (contact.js massOf)
 export const DOG_KCAL = { rest: 70, upkeep: 1.8 };
-export const dogYearFood = () => FOOD * DOG_KCAL.upkeep * DOG_KCAL.rest * massOf('dog') ** 0.75 / (KCAL.adult / 7);
+export const dogYearFood = () => FOOD * DOG_KCAL.upkeep * DOG_KCAL.rest * pw(massOf('dog'), 0.75) / (KCAL.adult / 7);
 const LIE = { along: 2.5, into: [0.3, 0.8], gap: 0.7, tries: 12 }, BOLD = 0.5;
 const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h ^ (v | 0), 16777619); return (h >>> 0) / 4294967296; };
 
@@ -82,12 +83,12 @@ export function strays(T) {
       // a spot another dog already lies in is taken: it lies a dog's length further along
       let w = null; for (let t = 0; t < LIE.tries; t++) {
         w = frontWalk(W.plan.roads, home, { along: side * (STAND_ALONG + LIE.along * hash(s.x, s.z, k, 2) + LIE.gap * t), into: into(hash(s.x, s.z, k, 4)) });
-        if (!w || !list.some(o => Math.hypot(o.x - w.x, o.z - w.z) < LIE.gap)) break;
+        if (!w || !list.some(o => dm.hypot(o.x - w.x, o.z - w.z) < LIE.gap)) break;
       }
       const e = frontWalk(W.plan.roads, s, { along: (k & 2 ? 1 : -1) * (STAND_ALONG + LIE.gap * (k >> 2)), into: into(k & 1) });
       if (w && e) { list.push({ id: list.length, site: s, ward: s.ward, home, x: w.x, z: w.z, ex: e.x, ez: e.z, keeper: keeperOf(home) }); continue; }
       const a = 2 * Math.PI * hash(s.x, s.z, k, 1), rr = 2 + 4 * hash(s.x, s.z, k, 2);
-      list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * Math.cos(a), z: s.z + rr * Math.sin(a) });
+      list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * dm.cos(a), z: s.z + rr * dm.sin(a) });
     }
   });
   W.strays = { year: T.year, list };
@@ -95,7 +96,7 @@ export function strays(T) {
 }
 
 // how hot it is out in the open: the sun's height through the day, 0 at sunrise and sunset, 1 at noon
-const sunUp = (doy, h) => { const r = sunrise(doy), s = sunset(doy); return h <= r || h >= s ? 0 : Math.sin(Math.PI * (h - r) / (s - r)); };
+const sunUp = (doy, h) => { const r = sunrise(doy), s = sunset(doy); return h <= r || h >= s ? 0 : dm.sin(Math.PI * (h - r) / (s - r)); };
 
 // 35 Animals (play -> animals): food he gives a dog is a meal like one at the shop: the hours since cap its hunger
 export function feed(T, dog, at) { (T._dogFed ||= new Map()).set(T.year + ':' + dog.id, at); }

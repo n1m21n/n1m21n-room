@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Entertainment r1 (research/open-world/systems/entertainment.md): the evening out, as the town's agents chose it.
 // together.js runs the choice: each agent's fun want grows a day at a time, and on an evening going to a place is
 // weighed like calling on a tie: the want it relieves, the ties they expect there, the walk, the rain on an open
@@ -30,6 +31,6 @@ export function filmOn(T, fac, day) {
 // the counter of the place at (x, z), plan coords: the fee the town's own goers pay there now, and what is on
 export function showAt(T, name, x, z, day) {
   let best = null, bd = Infinity;
-  for (const v of townRest(T).venues) { if (v.f.name !== name) continue; const d = Math.hypot(v.f.x - x, v.f.z - z); if (d < bd) { bd = d; best = v; } }
+  for (const v of townRest(T).venues) { if (v.f.name !== name) continue; const d = dm.hypot(v.f.x - x, v.f.z - z); if (d < bd) { bd = d; best = v; } }
   return best && { fee: best.fee, title: name === 'cinema' ? filmOn(T, best.f, day) : null };
 }

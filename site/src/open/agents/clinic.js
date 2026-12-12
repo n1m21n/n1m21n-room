@@ -1,3 +1,4 @@
+import { pw } from '../../pow.js';
 // START_HERE step 5: a clinic's patients are agents. Nobody is sent to the doctor: people fall ill at the rate their
 // ward's disease runs at (city_services.js, the sim's own prevalence), and each sick day the person (or, for a child, a
 // grown-up of the household) weighs what care is worth (the sick days it saves) against the walk there and back with a
@@ -95,7 +96,7 @@ function sickYear(T, uptake) {
   const cw = new Map(), wardW = new Map();
   for (const p of T.people) {
     if (!isHere(p)) continue; const H = E.H.get(p.hh); if (!H?.lot) continue;
-    if (!cw.has(p.hh)) { const h = T.hh.get(p.hh), c = h && crowdOf(T, h); cw.set(p.hh, c && c.rooms ? (Math.max(1, c.n) / c.rooms) ** CROWD_SICK.k : 1); }
+    if (!cw.has(p.hh)) { const h = T.hh.get(p.hh), c = h && crowdOf(T, h); cw.set(p.hh, c && c.rooms ? pw(Math.max(1, c.n) / c.rooms, CROWD_SICK.k) : 1); }
     const s = wardW.get(H.lot.ward) || [0, 0]; s[0] += cw.get(p.hh); s[1]++; wardW.set(H.lot.ward, s);
   }
   let ep = 0, went = 0, ill0 = 0, paid = 0;

@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Work r1 (owner 2026-12-10): every building on the plan offers its posts (occupancy.js STAFF), and the town's own
 // people hold them: a post goes to the people whose trade it is (trades.js POSTS: the life trade and its NCO 2015
 // code), with no shop of their own and no other post, nearest the building first. The council office's clerks were the
@@ -41,7 +42,7 @@ export function postsOf(T, scale = 0) {
     const share = list.length ? Math.min(1, pool.length / list.length) : 0;
     for (const q of list.slice(0, list.length - short)) {
       if (h01(T.seed, 'post', q.f.x, q.f.z, q.role, q.i) >= share) continue;   // held by one of the town the sample does not hold
-      let best = -1, bd = Infinity; for (let j = 0; j < pool.length; j++) { const [id, x, z] = pool[j]; if (map.has(id)) continue; const d = Math.hypot(x - q.f.x, z - q.f.z); if (d < bd) { bd = d; best = j; } }
+      let best = -1, bd = Infinity; for (let j = 0; j < pool.length; j++) { const [id, x, z] = pool[j]; if (map.has(id)) continue; const d = dm.hypot(x - q.f.x, z - q.f.z); if (d < bd) { bd = d; best = j; } }
       if (best >= 0) map.set(pool[best][0], { at: { x: q.f.x, z: q.f.z }, fac: q.f.name, role: q.role });
     }
   }
@@ -57,7 +58,7 @@ export const postOf = (T, p) => postsOf(T).map.get(p.id) ?? null;
 export const postLookup = T => p => { const q = postOf(T, p) ?? clerksOf(T).get(p.id); return q ? { at: q.at } : null; };
 // the people at their post in one building now (occupancy staffOf), by the day each of them is living
 export function atPost(T, f, whereAt, day, hour) {
-  const out = []; for (const [id, q] of postsOf(T).map) { if (q.fac !== (f.type || f.name) || Math.hypot(q.at.x - f.x, q.at.z - f.z) > 30) continue;
+  const out = []; for (const [id, q] of postsOf(T).map) { if (q.fac !== (f.type || f.name) || dm.hypot(q.at.x - f.x, q.at.z - f.z) > 30) continue;
     const p = T.people[id], s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: q.role }); }
   return out;
 }

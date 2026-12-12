@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // Step 17 (plan 26 D8, 24 M3): talk to anyone. Wave at a walker and they answer from their own day as the agents
 // chose it (day.js dayOf over the sim's kept bits): what they are doing now, where they are going next, and the
 // friends they met or the friend they are calling on. No lines by role or chance: every fact comes from the sim.
@@ -57,9 +58,9 @@ export function talkOf(T, p, day, h) {
 export function wayOf(T, p, day, hx, hz, yaw) {
   const to = metOn(T, p.id, day) || dayOf(T, p, day).map(s => s.chunk).find(q => q?.use && q.use !== 'home') || placeOf(T, 'grocer', p)?.place || nearestPlace(T, 'grocer', homeOf(T, p));   // 35 B: the grocer they know
   if (!to?.use) return { line: 'Sorry, I only know my own street.' };
-  const dx = to.x - hx, dz = to.z - hz, m = Math.hypot(dx, dz);
+  const dx = to.x - hx, dz = to.z - hz, m = dm.hypot(dx, dz);
   if (m < 15) return { line: `The ${to.use}? Right here.`, to };
-  const a = Math.atan2(dx, dz) - yaw, rel = Math.atan2(Math.sin(a), Math.cos(a)), deg = rel * 180 / Math.PI;
+  const a = dm.atan2(dx, dz) - yaw, rel = dm.atan2(dm.sin(a), dm.cos(a)), deg = rel * 180 / Math.PI;
   const dir = Math.abs(deg) < 30 ? 'straight on' : Math.abs(deg) > 140 ? 'back the way you came' : deg > 0 ? 'off to your left' : 'off to your right';
   const min = Math.max(1, Math.round(60 * (walkHours({ x: hx, z: hz }, to) ?? 0)));
   return { line: `The ${to.use}? ${dir[0].toUpperCase() + dir.slice(1)}, about ${min} minute${min > 1 ? 's' : ''} on foot.`, to };

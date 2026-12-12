@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 31 T2, the together shape (L5): days off are not written anywhere. Each morning every worker weighs resting
 // against working. Resting relieves strain (L1) and, if their friends and kin are free too, the need to belong (L2).
 // Working brings the day's pay (L3). Nobody knows who will be free: each worker expects it from cues they can see in
@@ -32,6 +33,7 @@ import { STAFF } from '../../world/occupancy.js';
 import { tradeOfPost } from '../../social/trades.js';
 import { popScale } from './work.js';
 import { stateAt as hoursAt, simMinOf } from '../../world/hours.js';
+import { settledBase, settledLoad } from './settled.js';
 const ENV = typeof process !== 'undefined' ? process.env : {};   // lab switches (node A/B runs); none in the browser
 
 // how the need to belong builds: a deficit of 1 after two weeks without seeing friends and kin outside the house
@@ -82,7 +84,7 @@ export const STALL = { kgPerDay: 60 };
 // up). What the buyers ask for is learned from the days the shop is open (L6), not told
 export const GROCER = { margin: 0.15, lossPerDay: 0.02 };
 // the standard normal quantile (Abramowitz & Stegun 26.2.23, error under 4.5e-4)
-const probit = q => { q = Math.min(1 - 3e-5, Math.max(3e-5, q)); const t = Math.sqrt(-2 * Math.log(Math.min(q, 1 - q))), z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t); return q < 0.5 ? -z : z; };
+const probit = q => { q = Math.min(1 - 3e-5, Math.max(3e-5, q)); const t = Math.sqrt(-2 * dm.log(Math.min(q, 1 - q))), z = t - (2.515517 + 0.802853 * t + 0.010328 * t * t) / (1 + 1.432788 * t + 0.189269 * t * t + 0.001308 * t * t * t); return q < 0.5 ? -z : z; };
 export const CUSHION = probit(GROCER.margin / (GROCER.margin + GROCER.lossPerDay));
 // who sells to the public (by trade)
 // how finely a worker can cut their day: in half hours
@@ -91,7 +93,7 @@ export { SELLS };                                                               
 
 const works = p => isHere(p) && p.occ && p.occ !== 'retired';
 const adult = T => p => isHere(p) && T.year - p.born >= 15;
-const gauss = r => Math.sqrt(-2 * Math.log(1 - r.next())) * Math.cos(2 * Math.PI * r.next());
+const gauss = r => Math.sqrt(-2 * dm.log(1 - r.next())) * dm.cos(2 * Math.PI * r.next());
 const clamp = (x, a = 0, b = 1) => (x < a ? a : x > b ? b : x);
 
 // Round 2 (the square): friends outside the house are not met for free. They are met where people turn up, and the
@@ -279,7 +281,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
     return v;
   };
   // where to go out today, for how the body feels now: the place worth most after the walk there and back
-  const pd = new Map(), parkDogs = L => { if (!pd.has(L)) { let n = 0; for (const g of strays(T)) if (Math.hypot(g.x - L.x, g.z - L.z) < PARK_DOGS.near) n++; pd.set(L, n); } return pd.get(L); };
+  const pd = new Map(), parkDogs = L => { if (!pd.has(L)) { let n = 0; for (const g of strays(T)) if (dm.hypot(g.x - L.x, g.z - L.z) < PARK_DOGS.near) n++; pd.set(L, n); } return pd.get(L); };
   const pickPlace = (a, at, strain) => { if (!plan || !a.cands?.length) return; let best = -Infinity; for (const c of a.cands) { if (!c.shop && c.sq.lot && !keptOn(T, c.sq.lot.ward, today, c.sq.lot.use)) continue; /* W4b: a gate shut today */ if (c.sq.lot?.use === MEET.use && parkDogs(c.sq.lot) >= PARK_DOGS.n) continue; /* 35 A (shared -> animals): dogs hold the park */ const v = outing(a, at, c) - body(strain, c.trip); if (v > best) { best = v; a.pick = c; } } };
   // what sitting out on their own street is worth today: only the ties from that street, and no shopping
   // step 17: the cold of going out in today's rain, less what their umbrella keeps off
@@ -309,7 +311,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
       // the noise is in the person's morning, not in each option: today they feel the body a little more or less (a
       // nervous mind swings more), then take the length that is best for how they feel. Noise per option would make
       // nineteen near-equal lengths beat one day off just by being many (the red bus / blue bus problem, McFadden 1974)
-      const feel = Math.exp(a.temp * gauss(r));
+      const feel = dm.exp(a.temp * gauss(r));
       // the same sum for every length, with what does not change between lengths worked out once (the strain left as it is,
       // the purse as it stands, the walk to the square)
       const v = new Array(n + 1), trip = tripOf(a), W = DRIVE_WEIGHTS.energy, base0 = cost(strainDeficit(strainAfter(s0, 0))), P = a.purse;
@@ -474,8 +476,14 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
 // the town's year as its people chose it: four years to settle what they expect, then T.year kept day by day.
 // day.js reads it (plan 31 T3): rest(T, id, day) and out(T, id, day) are true, false, or null for someone who does not
 // choose (a child)
+// the town's first five years may come saved (settled.js, tools/settle.mjs): useSettled(bytes, stamp) before the first
+// townRest, and what the run would have left on the town is put there instead. A file for another town or other sources
+// is not used; the years are run as before
+let SETTLED = null;
+export const useSettled = (buf, stamp) => { SETTLED = buf ? { buf, stamp } : null; };
 export function townRest(T) {
   if (T._rest?.year === T.year) return T._rest;
+  if (SETTLED && !T._rest) { const S = SETTLED; SETTLED = null; try { if (settledLoad(settledBase(T), S.buf, S.stamp) && T._rest?.year === T.year) { Object.defineProperty(T, '_settledUsed', { value: true }); return T._rest; } Object.defineProperty(T, '_settledWhy', { value: settledLoad.why }); console.info('settled town not used: ' + settledLoad.why); } catch (e) { console.warn('settled town not used:', e); } }
   const R = restDays(T, { years: 5, from: -4 * YEAR, keep: YEAR });
   const at = new Map(R.ids.map((id, i) => [id, R.kept[i]]));
   let mean = 0; for (let d = 0; d < YEAR; d++) mean += R.share[R.share.length - YEAR + d] / YEAR;

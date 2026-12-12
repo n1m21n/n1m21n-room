@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 31 T4, step 3: a driver turns because the place they are going lies that way, not on a dice roll. The road
 // network as a graph (junctions and road ends are nodes, road stretches are edges); a driver holds a destination and,
 // at each junction, takes the way out with the shortest road distance left (L3: the cheapest option; drivers know
@@ -6,10 +7,10 @@
 //   makeRoutes(roads, junctionsOf, { usable }) -> { nodeAt(k, s), pick(u), toward(dest, k, s, dir, J) }
 //   toward -> null (no route) | { arrived } | { turn: false } | { turn: true, dir2 }
 
-const len = R => { if (R.cum) return R.total; let L = 0; for (let m = 1; m < R.pts.length; m++) L += Math.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]); return L; };
+const len = R => { if (R.cum) return R.total; let L = 0; for (let m = 1; m < R.pts.length; m++) L += dm.hypot(R.pts[m][0] - R.pts[m - 1][0], R.pts[m][1] - R.pts[m - 1][1]); return L; };
 function pointAt(R, s) {
   let acc = 0;
-  for (let m = 1; m < R.pts.length; m++) { const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], L = Math.hypot(bx - ax, bz - az); if (acc + L >= s) { const t = (s - acc) / (L || 1); return [ax + (bx - ax) * t, az + (bz - az) * t]; } acc += L; }
+  for (let m = 1; m < R.pts.length; m++) { const [ax, az] = R.pts[m - 1], [bx, bz] = R.pts[m], L = dm.hypot(bx - ax, bz - az); if (acc + L >= s) { const t = (s - acc) / (L || 1); return [ax + (bx - ax) * t, az + (bz - az) * t]; } acc += L; }
   return R.pts.at(-1);
 }
 

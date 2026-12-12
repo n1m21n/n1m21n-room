@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Shared space (plan 28, owner 2026-12-08: "these things should have happened automatically"). One rule for every
 // moving body, car, bike or walker: each tick a body claims the space it will sweep over the next few seconds, in turn,
 // and stops short of space someone before it already claimed. No per-case yield rules: junctions, merges, turns,
@@ -17,7 +18,7 @@
 // a turn are never planned exactly, and two crossing ways both in one box stand in each other's way for ever.
 
 export function obb(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {   // boxes overlap? centre, heading, half length, half width
-  const dx = bx - ax, dz = bz - az, A = [Math.sin(ah), Math.cos(ah)], B = [Math.sin(bh), Math.cos(bh)];
+  const dx = bx - ax, dz = bz - az, A = [dm.sin(ah), dm.cos(ah)], B = [dm.sin(bh), dm.cos(bh)];
   for (const [ux, uz] of [A, [A[1], -A[0]], B, [B[1], -B[0]]]) {
     const ra = al * Math.abs(ux * A[0] + uz * A[1]) + aw * Math.abs(ux * A[1] - uz * A[0]);
     const rb = bl * Math.abs(ux * B[0] + uz * B[1]) + bw * Math.abs(ux * B[1] - uz * B[0]);
@@ -27,7 +28,7 @@ export function obb(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {   // boxes overlap
 }
 // how deep two boxes sit in each other (0: apart), for tests
 export function depth(a, b) {
-  const dx = b.x - a.x, dz = b.z - a.z, A = [Math.sin(a.h), Math.cos(a.h)], B = [Math.sin(b.h), Math.cos(b.h)];
+  const dx = b.x - a.x, dz = b.z - a.z, A = [dm.sin(a.h), dm.cos(a.h)], B = [dm.sin(b.h), dm.cos(b.h)];
   let least = Infinity;
   for (const [ux, uz] of [A, [A[1], -A[0]], B, [B[1], -B[0]]]) {
     const ra = a.hl * Math.abs(ux * A[0] + uz * A[1]) + a.hw * Math.abs(ux * A[1] - uz * A[0]);

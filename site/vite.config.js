@@ -3,9 +3,11 @@ import { defineConfig } from 'vite';
 import fs from 'node:fs';
 import path from 'node:path';
 import { seo } from './seo.js';
+import { srcStamp } from './tools/settle.mjs';
 
 const OUT = path.resolve(import.meta.dirname, '../build-cache/review/stills');
 export default defineConfig({
+  define: { __SETTLED_STAMP__: JSON.stringify(srcStamp()) },   // the sources the settled town was worked out from (tools/settle.mjs)
   // three.js in its own chunk: it changes far less often than the room, so a visitor's cached copy survives our deploys
   build: { target: 'es2022', minify: process.env.MAPS ? false : 'esbuild', chunkSizeWarningLimit: 700, rollupOptions: { input: { main: path.resolve(import.meta.dirname, 'index.html'), world: path.resolve(import.meta.dirname, 'world.html') }, output: { entryFileNames: 'assets/[name]-[hash]-r2.js', manualChunks: id => (id.includes('node_modules/three/') ? 'three' : undefined) } } },
   plugins: [seo(), {

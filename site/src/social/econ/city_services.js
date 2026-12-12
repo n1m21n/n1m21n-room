@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 import { gid } from './goods.js';
 // Full-city civilization & municipal infrastructure layer (Plan 15 §3, §10):
 // Couples all ~75 URDPFI facility types from townplan.js to biological, sanitary, educational, civic, transport,
@@ -11,7 +12,7 @@ import { gid } from './goods.js';
 //   5. Markets, cold storage & transit -> cuts food spoilage & physical hauling distance
 //   6. Culture, worship & parks -> lifts ward belonging/mood baseline
 
-const dist2D = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const dist2D = (ax, az, bx, bz) => dm.hypot(ax - bx, az - bz);
 
 // Audit of townplan.js FACILITIES against full human-civilization loops
 export const FACILITY_AUDIT = {

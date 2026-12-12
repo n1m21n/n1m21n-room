@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // Buildings (Society, Meaning): what a place is to the town, read off the plan: who runs it, who earns their living
 // there, and what the town loses the day it shuts (the work, and how much further the next one of its kind is).
 //   standingOf(plan, type, x, z, { keeper })  -> { owner, jobs, next, line } | null     x, z in the plan's own metres
@@ -7,7 +8,7 @@ import { STAFF, facilitiesOf } from '../world/occupancy.js';
 const FAC = new WeakMap();
 const placesOf = plan => FAC.get(plan) || FAC.set(plan, facilitiesOf(plan)).get(plan);
 const jobsOf = type => (STAFF[type] || []).reduce((s, [, n]) => s + (Array.isArray(n) ? n[0] : n), 0);
-const far = (a, x, z) => Math.hypot(a.x - x, a.z - z);
+const far = (a, x, z) => dm.hypot(a.x - x, a.z - z);
 
 export function standingOf(plan, type, x, z, { keeper = null } = {}) {
   const same = plan ? placesOf(plan).filter(f => f.type === type) : [];

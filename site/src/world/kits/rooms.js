@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Room kits: kitchen, bathroom, living, bedroom, study, hall. A room = kit (which furniture it must / may hold, how
 // pieces relate) + seed (size, door, windows, scheme, finishes, which optional pieces, where everything goes).
 // planRoom() is pure (sizes + positions, testable in node); buildRoom() turns a plan into a three.js group.
@@ -174,8 +175,8 @@ export const ROOMS = {
       if (!p.placeOnWall(r, req('toilet', r.child('wc')), r.shuffle(WALLS))) return false;
       if (!p.placeOnWall(r, req('basin', r.child('bs')), r.shuffle(WALLS), { pref: (t, w) => (onWall(p, w, ['toilet']) ? 0.5 : 0) })) return false;
       const wz = p.items.find(i => i.id === 'shower' || i.id === 'bathtub');
-      if (r.chance(0.85)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -Math.hypot(pt.x - wz.x, pt.z - wz.z); } });
-      if (r.chance(0.7)) { const gy = req('geyser', r.child('gy')); p.placeHang(r, { ...gy, y: r.range(...FURN.geyser.at) }, r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -Math.hypot(pt.x - wz.x, pt.z - wz.z); } }); }
+      if (r.chance(0.85)) p.placeOnWall(r, req('bucket', r.child('bk')), r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -dm.hypot(pt.x - wz.x, pt.z - wz.z); } });
+      if (r.chance(0.7)) { const gy = req('geyser', r.child('gy')); p.placeHang(r, { ...gy, y: r.range(...FURN.geyser.at) }, r.shuffle(WALLS), { pref: (t, w) => { const pt = wallToRoom(p.room, w, t, 0); return -dm.hypot(pt.x - wz.x, pt.z - wz.z); } }); }
       if (r.chance(0.4)) p.placeOnWall(r, req('washing_machine', r.child('wm')), r.shuffle(WALLS));
       dress(p, r, r.shuffle(['towel_rail', 'towel_rail', 'plant']).slice(0, r.int(1, 2)));
       return true;
@@ -187,7 +188,7 @@ export const ROOMS = {
       if (!p.placeOnWall(r, req('desk', r.child('dk')), r.shuffle(WALLS), { pref: (t, w) => (p.under(w, t) ? 3 : 0) + p.doorDist(w, t) * 0.3 })) return false;
       p.placeOnWall(r, req('bookshelf', r.child('bk')), r.shuffle(WALLS));
       if (r.chance(0.5)) p.placeOnWall(r, req('bookshelf', r.child('bk2')), r.shuffle(WALLS));
-      if (r.chance(0.6)) p.placeFree(r, req('armchair', r.child('ac')), { rys: [0, Math.PI / 2, Math.PI, -Math.PI / 2], score: (x, z) => Math.hypot(x, z) });
+      if (r.chance(0.6)) p.placeFree(r, req('armchair', r.child('ac')), { rys: [0, Math.PI / 2, Math.PI, -Math.PI / 2], score: (x, z) => dm.hypot(x, z) });
       fixtures(p, r);
       dress(p, r, r.shuffle(['plant', 'floor_lamp', 'painting', 'wall_shelf', 'rug']).slice(0, r.int(2, 4)));
       return true;
@@ -223,7 +224,7 @@ export const ROOM_TYPES = Object.keys(ROOMS);
 // free-standing score helper: far from an anchor item, and from the walls
 Plan.prototype.distFrom = function (x, z, it) {
   const { W, D } = this.room, wall = Math.min(W / 2 - Math.abs(x), D / 2 - Math.abs(z));
-  return Math.min(Math.hypot(x - it.x, z - it.z), 3) * 0.6 + wall;
+  return Math.min(dm.hypot(x - it.x, z - it.z), 3) * 0.6 + wall;
 };
 
 // the whole plan for (type, seed); same inputs = same room

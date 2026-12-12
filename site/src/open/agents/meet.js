@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 32 step 4: the agents found their meeting grounds (MEET in found.js). Belonging is only measured by the daily
 // agents (together.js), so a ward cannot weigh a ground from a formula the way it weighs a clinic: it tries one.
 // Each round, every ward that wants one proposes a ground on the free home lot nearest where the ties of its lonely
@@ -75,7 +76,7 @@ const lived = E => new Set([...E.H.values()].filter(H => H.lot).map(H => `${H.lo
 // the lot of the ward nearest a weighted set of points
 function nearestLot(lots, ward, pts, ok) {
   let lot = -1, bd = Infinity;
-  lots.forEach((L, i) => { if (L.ward !== ward || !ok(L)) return; const d = pts.reduce((s, [x, z, w]) => s + w * Math.hypot(L.x - x, L.z - z), 0); if (d < bd) { bd = d; lot = i; } });
+  lots.forEach((L, i) => { if (L.ward !== ward || !ok(L)) return; const d = pts.reduce((s, [x, z, w]) => s + w * dm.hypot(L.x - x, L.z - z), 0); if (d < bd) { bd = d; lot = i; } });
   return lot;
 }
 

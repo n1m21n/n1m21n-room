@@ -4,7 +4,9 @@
   "type": "module",
   "scripts": {
     "dev": "MUSIC_DL_BASE=/dl node music/build.mjs && vite --port 5181 --host",
-    "build": "node music/build.mjs && vite build && node music/check.mjs dist && node tests/overlap.mjs",
+    "build": "node music/build.mjs && (node tools/settle.mjs --check || node tools/settle.mjs) && vite build && node music/check.mjs dist && node tests/overlap.mjs",
+    "settle": "node tools/settle.mjs",
+    "test:settled": "node tests/settled.mjs",
     "preview": "vite preview --port 5182",
     "indexnow": "node indexnow.mjs",
     "test:sim": "node tests/sim.mjs",

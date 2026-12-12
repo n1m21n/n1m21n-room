@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Street shape: the imperfections of a real street, from one seed. A street is planned straight (x along, z across) and
 // this maps every straight-plan point onto the real ground:
 //   centre line  a gentle bend, an S, or a kink, plus slow wander; zero at both ends so it meets the cross roads
@@ -36,15 +37,15 @@ export function planShape(seed, { L = 60, road = 7, kind = 'main', span = 26 } =
 
 const env = (sh, x) => sstep(sh.L / 2, sh.L / 2 - 6, Math.abs(x));             // 1 inside, 0 at the street's ends
 export const fadeZ = (sh, z) => 1 - sstep(sh.span - 5, sh.span - 0.5, Math.abs(z));
-const waves = (w, x) => w.reduce((s, q) => s + q.a * Math.sin(q.k * x + q.p), 0);
+const waves = (w, x) => w.reduce((s, q) => s + q.a * dm.sin(q.k * x + q.p), 0);
 
 // the centre line's sideways offset at x
 export function offAt(sh, x) {
   const t = (x + sh.L / 2) / sh.L;
   let o = 0;
-  if (sh.form === 'straight') o = sh.A * Math.sin(Math.PI * t);
-  else if (sh.form === 'bend') o = sh.A * Math.sin(Math.PI * t);
-  else if (sh.form === 's') o = sh.A * 0.75 * Math.sin(2 * Math.PI * t);
+  if (sh.form === 'straight') o = sh.A * dm.sin(Math.PI * t);
+  else if (sh.form === 'bend') o = sh.A * dm.sin(Math.PI * t);
+  else if (sh.form === 's') o = sh.A * 0.75 * dm.sin(2 * Math.PI * t);
   else o = sh.A * (t < sh.t0 ? t / sh.t0 : (1 - t) / (1 - sh.t0));
   return (o + waves(sh.wander, x)) * env(sh, x);
 }
@@ -56,7 +57,7 @@ export function dispAt(sh, x, z) {
 }
 export function gradeAt(sh, x) {
   const g = sh.grade; if (!g) return 0;
-  const u = (x - g.c) / g.w; return Math.abs(u) >= 1 ? 0 : g.A * (0.5 + 0.5 * Math.cos(Math.PI * u)) * env(sh, x);
+  const u = (x - g.c) / g.w; return Math.abs(u) >= 1 ? 0 : g.A * (0.5 + 0.5 * dm.cos(Math.PI * u)) * env(sh, x);
 }
 export function riseAt(sh, x) {
   const R = sh.rise; if (!R) return 0;
@@ -66,7 +67,7 @@ export function riseAt(sh, x) {
 export function liftAt(sh, x, z) {
   const f = fadeZ(sh, z); return (gradeAt(sh, x) + (Math.abs(z) < sh.road / 2 ? riseAt(sh, x) : 0)) * f;
 }
-export function headingAt(sh, x, z = 0) { const e = 0.5; return -Math.atan2(dispAt(sh, x + e, z) - dispAt(sh, x - e, z), 2 * e); }
+export function headingAt(sh, x, z = 0) { const e = 0.5; return -dm.atan2(dispAt(sh, x + e, z) - dispAt(sh, x - e, z), 2 * e); }
 // a straight-plan point on the real ground: { x, z, y (lift), ry (turn to add) }
 export function mapPt(sh, x, z) { return { x, z: z + dispAt(sh, x, z), y: liftAt(sh, x, z), ry: headingAt(sh, x, z) }; }
 // back from the real ground to the straight plan (two fixed-point steps; displacement is gentle)

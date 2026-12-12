@@ -1,3 +1,4 @@
+import { dm, pw } from '../pow.js';
 // The society engine: one seeded, deterministic world that every person in the n1m21n room lives inside.
 // Seven pillars step once a story day (citizens once a week), each on a published model (params.js says which):
 //   climate   seasons, a warming trend, weather anomalies, droughts, and Poisson natural hazards with heavy tails
@@ -15,7 +16,7 @@ import { makeRng, hashSeed, clamp } from '../sim/rng.js';
 export const PILLARS = ['climate', 'economy', 'trade', 'social', 'politics', 'fortune', 'mind'];
 export const REGIMES = ['peace', 'tension', 'unrest', 'war', 'recovery'];
 const DAY_MS = 86400000, YR = 1 / 365;
-const gaussPdf = (x, m, w) => Math.exp(-0.5 * ((x - m) / w) ** 2);
+const gaussPdf = (x, m, w) => dm.exp(-0.5 * ((x - m) / w) ** 2);
 
 export function dateOf(day) { return new Date(P.clock.epochMs + day * DAY_MS); }
 export function doyOf(day) { const d = dateOf(day); return Math.floor((d - Date.UTC(d.getUTCFullYear(), 0, 1)) / DAY_MS) + 1; }
@@ -65,19 +66,19 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
   const mix = (a, b, c) => { let h = (a ^ Math.imul(b, 0x9E3779B1) ^ Math.imul(c, 0x85EBCA77)) >>> 0; h = Math.imul(h ^ (h >>> 16), 0x7feb352d); h = Math.imul(h ^ (h >>> 15), 0x846ca68b); return (h ^ (h >>> 16)) >>> 0; };
   const draw = (label) => makeRng(mix(base, day, lh(label)));
   const u01 = (label) => mix(base, day, lh(label)) / 4294967296;
-  const pois = (ratePerYr, label) => u01(label) < 1 - Math.exp(-Math.max(0, ratePerYr) * YR);
-  const pareto = (r) => Math.min(1, P.climate.sevScale * Math.pow(1 - r.next() * 0.999, -1 / P.climate.paretoAlpha));
+  const pois = (ratePerYr, label) => u01(label) < 1 - dm.exp(-Math.max(0, ratePerYr) * YR);
+  const pareto = (r) => Math.min(1, P.climate.sevScale * pw(1 - r.next() * 0.999, -1 / P.climate.paretoAlpha));
   const event = (pillar, kind, text, sev = 0) => { S.events.push({ pillar, kind, text, sev: +sev.toFixed(2) }); if (sev >= 0.3 || ['war', 'crash', 'peace', 'unrest'].includes(kind)) S.history.push({ day, pillar, kind, text, sev: +sev.toFixed(2) }); if (S.history.length > 400) S.history.shift(); };
 
   function climate(doy, years) {
     const C = P.climate, c = S.clim, v = vol.climate;
-    const seasonal = Math.sin(2 * Math.PI * (doy - C.tPeakDoy + 91) / 365);
-    c.anom = c.anom * Math.exp(-1 / C.anomTau) + C.anomSigma * v * Math.sqrt(1 - Math.exp(-2 / C.anomTau)) * rng.gauss();
+    const seasonal = dm.sin(2 * Math.PI * (doy - C.tPeakDoy + 91) / 365);
+    c.anom = c.anom * dm.exp(-1 / C.anomTau) + C.anomSigma * v * Math.sqrt(1 - dm.exp(-2 / C.anomTau)) * rng.gauss();
     c.temp = clamp(C.tMean + C.tAmp * seasonal + c.anom + C.warmingPerYear * years);
     c.wet = clamp(C.wetBase + (C.wetPeak - C.wetBase) * gaussPdf(doy, C.wetDoy, C.wetWidth) + 0.15 * c.anom * -1);
     const r = draw('rain');
-    c.rain = r.next() < c.wet ? clamp(0.25 + 0.75 * r.next() ** 1.6 * (1 + 0.6 * gaussPdf(doy, C.wetDoy, C.wetWidth))) : 0;
-    c.deficit = c.deficit * Math.exp(-1 / C.droughtTau) + (c.wet * 0.5 - c.rain) * (1 - Math.exp(-1 / C.droughtTau));
+    c.rain = r.next() < c.wet ? clamp(0.25 + 0.75 * pw(r.next(), 1.6) * (1 + 0.6 * gaussPdf(doy, C.wetDoy, C.wetWidth))) : 0;
+    c.deficit = c.deficit * dm.exp(-1 / C.droughtTau) + (c.wet * 0.5 - c.rain) * (1 - dm.exp(-1 / C.droughtTau));
     c.drought = clamp((c.deficit - 0.04) * 6);
     c.season = seasonOf(doy);
     if (c.disaster && --c.disaster.left <= 0) { event('climate', 'clear', `the ${c.disaster.kind} is over`); c.disaster = null; }
@@ -104,7 +105,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     const E = P.econ, e = S.econ, v = vol.economy, war = S.pol.regime === 'war';
     const flip = e.regime === 'boom' ? E.boomToBust * (1 + 5 * Math.max(0, e.lev - 0.6)) : E.bustToBoom * (war ? 0.3 : 1);
     if (pois(flip * Math.max(0.3, v), 'cycle')) { e.regime = e.regime === 'boom' ? 'bust' : 'boom'; event('economy', e.regime === 'bust' ? 'recession' : 'recovery', e.regime === 'bust' ? 'a recession begins: orders dry up' : 'the economy picks up again', 0.2); }
-    const crash = E.crashBase * Math.exp(E.crashK * (e.lev - E.crashAt)) * v;
+    const crash = E.crashBase * dm.exp(E.crashK * (e.lev - E.crashAt)) * v;
     if (e.regime === 'boom' && pois(crash, 'crash')) {
       e.lev -= 0.3; e.y -= 0.05 + 0.04 * v; e.regime = 'bust';
       for (const p of S.people) if (p.wealth > 1.2) p.wealth *= 0.8;
@@ -121,10 +122,10 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     e.pie += E.expectLearn * (e.pi - e.pie) * YR * 12;
     e.pi = clamp(e.pie + E.phillips * e.y + supply * 0.5 + 0.004 * v * rng.gauss() + (0 - e.pie + E.piStar) * 0.02, -0.03, 0.6);
     e.i = Math.max(0, E.rStar + e.pi + E.taylorPi * (e.pi - E.piStar) + E.taylorY * e.y);
-    const harvest = 0.06 * Math.sin(2 * Math.PI * (doyOf(day) - 290) / 365);   // cheapest after the autumn harvest
+    const harvest = 0.06 * dm.sin(2 * Math.PI * (doyOf(day) - 290) / 365);   // cheapest after the autumn harvest
     e.food = clamp(1 + harvest + 0.45 * S.clim.drought + 0.35 * S.trade.disrupt + (war ? 0.2 : 0) + (S.clim.disaster ? 0.15 * S.clim.disaster.sev : 0), 0.7, 2.5);
     e.A *= 1 + (war ? -0.02 : E.growth * (0.6 + S.trade.open)) * YR;
-    e.wage = clamp(e.A * (1 - 0.6 * (e.u - E.uStar)) / e.food ** 0.35, 0.2, 3);
+    e.wage = clamp(e.A * (1 - 0.6 * (e.u - E.uStar)) / pw(e.food, 0.35), 0.2, 3);
     e.wTrend += (e.wage - e.wTrend) * YR / 8;
     const revenue = E.taxRate * (1 + e.y) + E.consolidate * Math.max(0, e.debt - E.debtTarget), spend = E.spendBase + E.benefit * e.u + (war ? E.warCost : 0) + (S.clim.disaster ? 0.02 : 0);
     e.debt = clamp(e.debt + (spend - revenue + (e.i - e.pi) * e.debt) * YR, 0, 3);
@@ -133,7 +134,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
   function trade() {
     const T = P.trade, t = S.trade, war = S.pol.regime === 'war', v = vol.trade;
     const closed = (war ? 0.55 : 0) + (S.pol.regime === 'unrest' ? 0.15 : 0);
-    t.disrupt = clamp(t.disrupt * Math.exp(-YR / T.disruptTau) + closed * YR * 6 + (pois(0.3 * v, 'trade:block') ? 0.15 + 0.2 * draw('tb').next() * v : 0));
+    t.disrupt = clamp(t.disrupt * dm.exp(-YR / T.disruptTau) + closed * YR * 6 + (pois(0.3 * v, 'trade:block') ? 0.15 + 0.2 * draw('tb').next() * v : 0));
     if (t.disrupt > 0.5 && !S.events.some(e => e.kind === 'blockade') && day % 14 === 0) event('trade', 'blockade', 'ships wait offshore: shelves go thin', t.disrupt);
     const peace = S.pol.regime === 'peace' ? 1 : 0;
     t.open += (T.openBase + T.openPeace * peace * Math.min(1, (day - S.pol.since) / 3650) - t.open) * YR * 0.5;
@@ -148,7 +149,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     s.crime += (clamp(crime, 0.01, 0.6) - s.crime) * YR / Q.crimeTau;
     const trust = 0.8 - 0.5 * S.gini - 0.5 * s.crime - 0.3 * s.polar + 0.15 * (S.pol.legit - 0.5);
     s.trust += (clamp(trust) - s.trust) * YR / Q.trustTau;
-    s.solidarity *= Math.exp(-YR / 0.15);                       // disaster solidarity fades in weeks (Solnit's "paradise built in hell")
+    s.solidarity *= dm.exp(-YR / 0.15);                       // disaster solidarity fades in weeks (Solnit's "paradise built in hell")
     const rally = war ? 0.12 : 0;
     s.cohesion += (clamp(0.25 + 0.5 * s.trust - 0.35 * s.polar + 0.3 * s.solidarity + rally + (s.festival ? 0.15 : 0)) - s.cohesion) * YR / Q.cohesionTau * (s.festival ? 20 : 1) * (1 + 6 * s.solidarity);   // a shared threat pulls people together fast
   }
@@ -162,7 +163,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     p.sfd = clamp(0.2 + 0.35 * e.debt);
     p.psi = clamp(p.mmp * p.emp * p.sfd / Pp.psiNorm * 0.15);
     p.legit += (clamp(0.75 - 0.6 * p.psi - 0.3 * S.soc.crime + 0.2 * Math.max(0, e.y) * 5 + 0.1 * (p.regime === 'peace' ? 1 : 0)) - p.legit) * YR / Pp.legitTau;
-    p.memory *= Math.exp(-YR / Pp.warMemoryTau);
+    p.memory *= dm.exp(-YR / Pp.warMemoryTau);
     const k = p.psi * Math.max(0.2, v), wary = 1 - 0.85 * p.memory, go = (rate, label) => pois(rate, 'pol:' + label);
     const to = (r, text, sev = 0.3) => { p.regime = r; p.since = day; event('politics', r, text, sev); };
     switch (p.regime) {
@@ -203,8 +204,8 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     const lose = A.jobLoseBase * (e.u / P.econ.uStar), find = lose * (1 - e.u) / Math.max(0.02, e.u);
     let luckSum = 0;
     for (const q of N) {
-      if (q.employed && r.chance(1 - Math.exp(-lose / 52))) q.employed = false; else if (!q.employed && r.chance(1 - Math.exp(-find / 52))) q.employed = true;
-      const income = (q.employed ? e.wage * A.wageShare * (0.6 + 0.8 * q.talent) : 0.35 * P.econ.benefit * 4) / 52, cost = A.livingCost * e.food / 52 * Math.min(1.5, 0.6 + 0.4 * q.wealth ** 0.3);
+      if (q.employed && r.chance(1 - dm.exp(-lose / 52))) q.employed = false; else if (!q.employed && r.chance(1 - dm.exp(-find / 52))) q.employed = true;
+      const income = (q.employed ? e.wage * A.wageShare * (0.6 + 0.8 * q.talent) : 0.35 * P.econ.benefit * 4) / 52, cost = A.livingCost * e.food / 52 * Math.min(1.5, 0.6 + 0.4 * pw(q.wealth, 0.3));
       const w0 = q.wealth;
       q.wealth = Math.max(0.05, q.wealth + income - cost + q.wealth * (e.i - e.pi) * 0.5 / 52);
       let luck = 0;
@@ -217,7 +218,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
       if (war) { hit = Math.max(hit, 0.4); q.warSeen = 1; if (r.chance(P.politics.warDeath * vol.politics)) { Object.assign(q, { wealth: 1, age: 18, employed: true, hope: 0.6, trust: 0.55, agency: 0.6, meaning: 0.5, allo: 0.1, warSeen: 0, lucky: 0, unlucky: 0 }); continue; } if (q.wealth > 2) q.wealth *= 1 - P.politics.leveler; }
       if (hit > 0.05) q.hit++;
       // worldview: experience vs expectation, losses count double; uncontrollable hits erode agency, support turns them into meaning
-      const gain = Math.log(q.wealth / w0) * 52;
+      const gain = dm.log(q.wealth / w0) * 52;
       const surprise = gain - q.expect, felt = surprise >= 0 ? surprise : A.lossAversion * surprise;
       q.expect += (gain - q.expect) / (A.adaptTau * 52);
       const support = 0.5 * S.soc.cohesion + 0.5 * S.soc.trust;
@@ -226,7 +227,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
       q.meaning = clamp(q.meaning + (hit > 0.2 ? A.growthK * 0.05 * (support - 0.45) : 0) + 0.04 * (S.soc.festival ? 1 : 0) * 0.1 + (0.55 - q.meaning) * 0.004 - 0.0008 * S.mind.anomie);
       q.trust = clamp(q.trust + 0.03 * (S.soc.trust - q.trust) + (S.soc.crime - 0.06) * -0.02);
       q.hope = clamp(q.hope + 0.02 * (clamp(0.6 + 3 * e.y + 0.2 * (S.pol.regime === 'peace') - 0.3 * war) - q.hope) + 0.01 * felt * (1 - q.neuro * 0.5));
-      q.wellbeing = clamp(0.12 + 0.07 * Math.log(1 + q.wealth) + 0.2 * q.hope + 0.15 * q.agency + 0.15 * q.meaning + 0.1 * support - 0.3 * q.allo + 0.05 * Math.tanh(felt) + (q.employed ? 0.05 : -0.05));
+      q.wellbeing = clamp(0.12 + 0.07 * dm.log(1 + q.wealth) + 0.2 * q.hope + 0.15 * q.agency + 0.15 * q.meaning + 0.1 * support - 0.3 * q.allo + 0.05 * dm.tanh(felt) + (q.employed ? 0.05 : -0.05));
     }
     const ws = N.map(q => q.wealth); S.gini = gini(ws);
     ws.sort((a, b) => b - a); S.topShare = ws.slice(0, Math.ceil(ws.length / 10)).reduce((a, b) => a + b, 0) / Math.max(1e-6, ws.reduce((a, b) => a + b, 0));
@@ -253,7 +254,7 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     for (const sh of shocks) if (sh.day === day) applyShock(sh.kind);
     climate(doy, years); trade(); economy(); social(doy); politics();
     if ((day - day0) % 7 === 0) citizens();
-    S.clim.homesLost *= Math.exp(-YR / 1.5);                     // rebuilding
+    S.clim.homesLost *= dm.exp(-YR / 1.5);                     // rebuilding
     measure();
     if (day >= -1100 || day % 30 === 0) states.set(day, summary());
   }

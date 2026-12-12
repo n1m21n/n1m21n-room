@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // The town: about 300 people with family trees, households in real home units, jobs, businesses and money, grown
 // by history. makeTown seeds founder families in 1966 and runs the same yearly life step to 2026, so every
 // grandparent, marriage, child, shop and tha today has a past. Pure and seeded (no three.js): node and browser.
@@ -21,7 +22,7 @@ import { travelYear } from './travel.js';
 import { courtYear, bondYear, drawTo } from './bonds.js';
 
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
-const sig = x => 1 / (1 + Math.exp(-x));
+const sig = x => 1 / (1 + dm.exp(-x));
 
 // ------------------------------------------------------------------------------------------------ money
 export function pay(T, from, to, amt, why) {
@@ -71,7 +72,7 @@ function newPerson(T, o) {
     comm: o.comm, faith: o.faith ?? faithOf(T)(r), lang: T.lex.lang, nation: T.nation,
     mother: o.mother ?? null, father: o.father ?? null, spouse: null, exes: [], kids: [],
     hh: null, edu: o.edu ?? 0, eduDone: o.eduDone ?? false, occ: o.occ ?? null, inc: 0, lastInc: 0, care: 0,
-    money: 0, biz: null, job: null, traits: o.traits || traitsFrom(r), health: +Math.exp(r.jitter(0.35)).toFixed(3),
+    money: 0, biz: null, job: null, traits: o.traits || traitsFrom(r), health: +dm.exp(r.jitter(0.35)).toFixed(3),
     orient: r.chance(0.03) ? 'same' : 'straight', desired: null, compat: null, court: null, bond: null,
     origin: o.origin, arrived: T.year, life: [],
   };
@@ -122,7 +123,7 @@ function closeHousehold(T, h, heir) {
 const vacant = T => T.map.homes.filter(x => x.hh == null);
 function findHome(T, r, need, budget) {
   const free = vacant(T).filter(x => x.cap >= need && x.rent <= budget);
-  if (free.length) return free.sort((a, b) => a.rent - b.rent || (a.key < b.key ? -1 : 1))[Math.min(free.length - 1, r.int(0, 2))];
+  if (free.length) { const rr = r.int(0, 2); return free.sort((a, b) => a.rent - b.rent || (a.key < b.key ? -1 : 1))[Math.min(free.length - 1, rr)]; }
   const any = vacant(T).sort((a, b) => a.rent - b.rent || (a.key < b.key ? -1 : 1));
   return any[0] || null;
 }
@@ -750,7 +751,7 @@ function founders(T) {
     if (!home) break;
     const h = newHousehold(T, group.map(g => g.id), home);
     if (r.chance(0.45)) { home.owner = h.id; h.owns = true; for (const g of group) note(T, g, 'owns home', { home: home.key }); }
-    pay(T, 'ext:origin', h, Math.round(Math.exp(Math.log(tha(270) + 0.5 * inc) + r.jitter(0.8))), 'family savings');
+    pay(T, 'ext:origin', h, Math.round(dm.exp(dm.log(tha(270) + 0.5 * inc) + r.jitter(0.8))), 'family savings');
     for (const g of group) if (ageOf(T, g) >= 18) pay(T, 'ext:origin', g, Math.round(r.range(0.1, 1) * tha(80)), 'own savings');
   }
   // a few shops already open in 1966

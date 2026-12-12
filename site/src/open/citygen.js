@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // The open world from one seed: an endless grid of chunks. Each city chunk is one seeded street (60 m, along x) with
 // its two building rows, plus the cross road (along z) on its east side; the beach band runs along the south edge and
 // the jungle grows west of the city. Chunks build in two levels of detail: 'full' (the street kit, live vehicles,
@@ -83,7 +84,7 @@ export function planChunk(world, i, j) {
     p.vehicles = parkVehicles(p, r.child('park')).filter((v, k) => k % 3 === 0);
   } else if (zone === 'city') {
     // alleys cluster round the old centre (the market quarter), market streets ring them, main roads further out
-    const d = Math.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_ALLEY.i && j === OLD_ALLEY.j;
+    const d = dm.hypot(i, j * 1.4) + r.range(-0.8, 0.8), old = i === OLD_ALLEY.i && j === OLD_ALLEY.j;
     const kind = old ? 'alley' : r.weighted(p.district === 'core' ? { alley: 5, market: 3.5, main: 1.5 } : d < 2.2 ? { alley: 3, market: 4.5, main: 2.5 } : { alley: 0.6, market: 1.7, main: 7.7 });
     p.stOpts = { kind, length: L, ...(old ? { x1: OLD_X1 } : {}) };
     p.st = planStreet(seed, { ...p.stOpts, stalls: STALLS.get(ck) || 0 });
@@ -146,17 +147,17 @@ export function groundAt(world, x, z) {
 }
 // open country: flat where it meets the outskirts, then long low swells; the tracks stay level
 export function countryHeight(x, z) {
-  if (TOWNW) { const h = Math.sin(x * 0.021 + 1.3) * 0.9 + Math.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8; return 0.12 + Math.max(0, h) * TOWNW.fade(x, z) + TOWNW.hill(x, z); }   // plan 21 A3: the hills round the town
+  if (TOWNW) { const h = dm.sin(x * 0.021 + 1.3) * 0.9 + dm.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8; return 0.12 + Math.max(0, h) * TOWNW.fade(x, z) + TOWNW.hill(x, z); }   // plan 21 A3: the hills round the town
   const x0 = (CORE.i[0] - EDGE_R - 0.5) * PX, x1 = (CORE.i[1] + EDGE_R + 0.5) * PX, z0 = (CORE.j[0] - EDGE_R - 0.5) * PZ, z1 = (CORE.j[1] + EDGE_R + 0.5) * PZ;
   const out = Math.max(x0 - x, x - x1, z0 - z, z - z1, 0), rise = THREE.MathUtils.smoothstep(out, 4, 45);
-  const h = Math.sin(x * 0.021 + 1.3) * 0.9 + Math.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8;
-  const track = Math.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 10);
+  const h = dm.sin(x * 0.021 + 1.3) * 0.9 + dm.cos(z * 0.027 - x * 0.008) * 0.7 + 0.8;
+  const track = dm.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 10);
   return 0.12 + Math.max(0, h) * rise * (1 - track * 0.9);
 }
 export function jungleHeight(x, z) {
   const edge = TOWNW ? TOWNW.fade(x, z) : THREE.MathUtils.smoothstep(-(x - (JUNGLE_I + 0.5) * PX), 0, 30);          // flat where it meets the city
-  const h = Math.sin(x * 0.045) * 0.9 + Math.cos(z * 0.05 + x * 0.02) * 0.8 + Math.sin((x + z) * 0.11) * 0.25 + 0.6;
-  const path = Math.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 8);                      // the dirt paths carry on the streets
+  const h = dm.sin(x * 0.045) * 0.9 + dm.cos(z * 0.05 + x * 0.02) * 0.8 + dm.sin((x + z) * 0.11) * 0.25 + 0.6;
+  const path = dm.exp(-((z - Math.round(z / PZ) * PZ) ** 2) / 8);                      // the dirt paths carry on the streets
   return 0.15 + Math.max(0, h) * edge * (1 - path * 0.85) + (TOWNW ? TOWNW.hill(x, z) : 0);
 }
 export function beachHeight(z) {

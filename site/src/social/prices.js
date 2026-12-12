@@ -1,3 +1,4 @@
+import { pw } from '../pow.js';
 // The town's price book. No price here is copied from a country or a survey: each one is the work it takes to make the
 // thing (econ/goods.js: what the recipes cost in labour), paid at the town's day pay, with the town's own soil, woods,
 // land and bank drawn from its seed. What a household does with money (how much it keeps back, hands in, spends on
@@ -141,7 +142,7 @@ export function openBook(seed) {
   FOOD_SHARE = bare / (bare + warm);
 
   for (const [k, t] of Object.entries(TRADES)) {
-    const mid = YEAR_PAY * (1 + LOAN.rate + DROPOUT) ** t.learn;
+    const mid = YEAR_PAY * pw(1 + LOAN.rate + DROPOUT, t.learn);
     OCCUPATIONS[k].inc = [Math.round(mid * (1 - t.spread)), Math.round(mid * (1 + t.spread))];
   }
   const worn = 1 / BUILT_YEARS;
@@ -152,7 +153,7 @@ export function openBook(seed) {
   PLOT.house = buildPrice(HOUSE_FLOOR); PLOT.shop = buildPrice(SHOP_FLOOR);
   SITE_RENT = Math.round((PLOT.shop + PLOT.price) * (LOAN.rate + worn));
 
-  const keeper = YEAR_PAY * (1 + LOAN.rate + DROPOUT) ** TRADES.staff.learn;
+  const keeper = YEAR_PAY * pw(1 + LOAN.rate + DROPOUT, TRADES.staff.learn);
   for (const [k, s] of Object.entries(SHOPS)) {
     const rev = (s.site ? SITE_RENT + keeper : keeper / 2) / s.margin;
     BUSINESSES[k].rev = Math.round(rev);

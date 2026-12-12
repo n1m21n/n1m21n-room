@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // Getting to work and the household's own vehicles. Nobody here is given a car or a scooter: once a year every
 // household weighs, for each of its workers, what each way to work would cost them over the year (the hours on the road
 // at what their time is worth to them (timeWorthOf), plus fares or fuel, plus a vehicle's price over its life when
@@ -27,7 +28,7 @@ export function wetShare(T) {
 
 const walkKmh = () => WALK * 3.6;                  // read on use: reach.js loads travel.js before it sets WALK
 const chunkOfKey = k => k ? k.split(':')[0].split(',').map(Number) : null;
-const normal = r => Math.sqrt(-2 * Math.log(1 - r.f())) * Math.cos(2 * Math.PI * r.f());
+const normal = r => Math.sqrt(-2 * dm.log(1 - r.f())) * dm.cos(2 * Math.PI * r.f());
 export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways that are a vehicle of one's own
 
 // who goes out to work each working day
@@ -40,7 +41,7 @@ export function jobKm(T, p) {
     if (hrs != null) return hrs * walkKmh();
   }
   // a job in the city around: where it is is the person's own (one draw per person and trade)
-  return JOB_REACH.hours * MODES.bus.kmh * Math.exp(JOB_REACH.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
+  return JOB_REACH.hours * MODES.bus.kmh * dm.exp(JOB_REACH.spread * normal(rng(childSeed(T.seed, `jobkm/${p.id}/${p.occ}`))));
 }
 const hoursBy = (mode, km) => mode === 'walk' ? km / walkKmh() : km / MODES[mode].kmh + (MODES[mode].wait || 0) + (MODES[mode].reach || 0) / walkKmh();
 export function commuteOf(T, p) { const km = jobKm(T, p); return km ? hoursBy(p.mode || 'walk', km) : 0; }

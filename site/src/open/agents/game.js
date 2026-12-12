@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // START_HERE step 6: the game's people live on the plan. The game's town (social/town.js makeTown) is the census town
 // (the same seed, the same people), but the sixty years of the economy that chose each household's lot take seconds,
 // so they run in node (tests/lab/tools/found.mjs) and the game reads what they chose (world/households.js).
@@ -58,7 +59,7 @@ export const staffAt = T => (f, t) => {
     return named.length ? { mix: named } : null;                         // the posts the sample does not hold stay the roster's
   }
   const day = Math.floor(t / 1440), hour = (t % 1440) / 60, out = [];
-  for (const [id, c] of clerksOf(T)) { if (Math.hypot(c.at.x - f.x, c.at.z - f.z) > 30) continue; const p = T.people[id]; const s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: c.role }); }
+  for (const [id, c] of clerksOf(T)) { if (dm.hypot(c.at.x - f.x, c.at.z - f.z) > 30) continue; const p = T.people[id]; const s = p && whereAt(T, p, day, hour); if (s && s.where === 'work') out.push({ id, role: c.role }); }
   return out;
 };
 // step 16: the lived home lots as places for occupancy (world/occupancy.js facilitiesOf leaves homes out)

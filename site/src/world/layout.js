@@ -1,3 +1,4 @@
+import { dm } from '../pow.js';
 // Room layout solver. Pure maths (no three.js) so it can run in tests: given a room size, door, windows and a list of
 // furniture requests, it places each item with seeded choices and hard rules:
 //   - wall items stand with their back to a wall, never across the door or its swing, tall items never block a window;
@@ -38,13 +39,13 @@ function wallRect(room, w, t0, t1, o0, o1) {
 }
 // an item-local rectangle (centred item at x, z, ry in quarter turns) -> room AABB
 export function itemRect(x, z, ry, lx0, lz0, lx1, lz1) {
-  const c = Math.round(Math.cos(ry)), s = Math.round(Math.sin(ry));
+  const c = Math.round(dm.cos(ry)), s = Math.round(dm.sin(ry));
   const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([u, v]) => [x + u * c + v * s, z - u * s + v * c]);
   const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
   return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
 }
 export function itemPoint(it, lx, lz) {
-  const c = Math.cos(it.ry), s = Math.sin(it.ry);
+  const c = dm.cos(it.ry), s = dm.sin(it.ry);
   return { x: it.x + lx * c + lz * s, z: it.z - lx * s + lz * c };
 }
 
@@ -228,7 +229,7 @@ export class Plan {
   placeFree(r, it, { score = null, rys = [0, Math.PI / 2] } = {}) {
     const { W, D } = this.room, cands = [];
     for (let x = -W / 2 + it.w / 2; x <= W / 2 - it.w / 2 + 1e-6; x += 0.1) for (let z = -D / 2 + it.d / 2; z <= D / 2 - it.d / 2 + 1e-6; z += 0.1)
-      for (const ry of rys) cands.push({ x, z, ry, s: (score ? score(x, z, ry) : -Math.hypot(x, z)) + r.f() * 0.3 });
+      for (const ry of rys) cands.push({ x, z, ry, s: (score ? score(x, z, ry) : -dm.hypot(x, z)) + r.f() * 0.3 });
     cands.sort((a, b) => b.s - a.s);
     for (const c of cands.slice(0, 400)) { const got = this.commit({ ...it, x: c.x, z: c.z, ry: c.ry }); if (got) return got; }
     return null;
@@ -267,7 +268,7 @@ export class Plan {
   doorDist(w, t) {
     const d = this.openings.find(o => o.kind === 'door'); if (!d) return 0;
     const a = wallToRoom(this.room, w, t, 0), b = wallToRoom(this.room, d.wall, (d.t0 + d.t1) / 2, 0);
-    return Math.hypot(a.x - b.x, a.z - b.z);
+    return dm.hypot(a.x - b.x, a.z - b.z);
   }
   under(w, t) { return this.openings.some(o => o.kind === 'window' && o.wall === w && t > o.t0 && t < o.t1); }
 }

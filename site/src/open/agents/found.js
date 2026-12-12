@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Plan 32: the agents found the town's places. Nothing in the table builds a place of a group the agents hold
 // (townplan AGENT_GROUPS); each year the people of each ward weigh one more place of each kind they know how to run:
 //   relief  what it would take off a measured want, per person-day: the services' own model run on to where it settles
@@ -130,7 +131,7 @@ export function playYear(E, T, plan) {
     if (!(need > 0) || unmet < need) continue;
     const at = [...E.H.values()].filter(H => H.lot && H.lot.ward === w.n).map(H => H.lot); if (!at.length) at.push({ x: w.cx, z: w.cz });
     let lot = -1, bd = Infinity;
-    lots.forEach((L, i) => { if (L.ward !== w.n || L.use !== 'home' || L.era > year || lived.has(`${L.x},${L.z}`)) return; const d = at.reduce((s, q) => s + Math.hypot(L.x - q.x, L.z - q.z), 0); if (d < bd) { bd = d; lot = i; } });
+    lots.forEach((L, i) => { if (L.ward !== w.n || L.use !== 'home' || L.era > year || lived.has(`${L.x},${L.z}`)) return; const d = at.reduce((s, q) => s + dm.hypot(L.x - q.x, L.z - q.z), 0); if (d < bd) { bd = d; lot = i; } });
     if (lot < 0) continue;
     foundOn(lots[lot], GAME.use);
     const q = { use: GAME.use, lot, ward: w.n, year, value: Math.round(unmet), by: founderOf(T, year, lot, new Set(GAME.staff)) }; lots[lot].by = q.by;
@@ -162,7 +163,7 @@ function foundHealth(E, T, plan) {
     let lot = -1, bd = Infinity;
     plan.lots.forEach((L, i) => {
       if (L.ward !== w.ward || L.use !== 'home' || lived.has(`${L.x},${L.z}`)) return;
-      const d = at.reduce((s, q) => s + Math.hypot(L.x - q.x, L.z - q.z), 0); if (d < bd) { bd = d; lot = i; }
+      const d = at.reduce((s, q) => s + dm.hypot(L.x - q.x, L.z - q.z), 0); if (d < bd) { bd = d; lot = i; }
     });
     if (lot < 0) continue;
     foundOn(plan.lots[lot], best.k.use);
@@ -191,7 +192,7 @@ export function shopDay(T, L, day) {
   if (k && sickOn(T, k.id, day)) out.push(`${k.name?.split(' ')[0] || 'The keeper'} is down sick; I am minding the counter.`);
   if (rainOn(T.seed, T.year, ((day % YEAR) + YEAR) % YEAR) >= SHOP_DAY.rain) out.push('Quiet today, the rain keeps people in.');
   const st = streetAt(T, L), kn = knocksOn(T, day - 1); if (st && kn?.crash && kn.streets.includes(st)) out.push(`There was a crash out on ${st} yesterday.`);
-  let dogs = 0; for (const g of strays(T)) if (g.site === L || Math.hypot(g.x - L.x, g.z - L.z) < SHOP_DAY.near) dogs++;   // 35 Animals: its own dogs come to its door to eat
+  let dogs = 0; for (const g of strays(T)) if (g.site === L || dm.hypot(g.x - L.x, g.z - L.z) < SHOP_DAY.near) dogs++;   // 35 Animals: its own dogs come to its door to eat
   if (dogs >= SHOP_DAY.dogs) out.push(`Mind the ${dogs} dogs by the door, they wait for scraps.`);
   if (k) { if (T._ties?.year !== T.year) T._ties = { year: T.year, G: ties(T) }; let n = 0; for (const [j, w] of T._ties.G.get(k.id) || []) if (w >= 0.6 && T.people[j]?.hh !== k.hh && isHere(T.people[j])) n++; if (n) out.push(`${n} regular${n > 1 ? 's' : ''} buy on the slate here.`); }
   return out.length ? out.join(' ') : null;

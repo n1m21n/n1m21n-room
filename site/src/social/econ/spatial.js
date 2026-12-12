@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 import { FIELD_RINGS } from './goods.js';
 // Spatial coupling between the spiral town plan (world/townplan.js) and the first-principles economy/minds (econ.js).
 // Assigns simulated households to real spiral-town lots/wards, computes per-household physical hauling distances to
@@ -6,7 +7,7 @@ import { FIELD_RINGS } from './goods.js';
 import { rng, childSeed } from '../../world/seed.js';
 import { ties } from '../graph.js';
 
-const dist2D = (ax, az, bx, bz) => Math.hypot(ax - bx, az - bz);
+const dist2D = (ax, az, bx, bz) => dm.hypot(ax - bx, az - bz);
 function minPolyDist(x, z, pts) {
   let best = Infinity;
   for (let i = 0; i < pts.length; i++) {
@@ -20,7 +21,7 @@ export function attachSpatial(E, T, plan) {
   const homeLots = plan.lots.filter(L => L.use === 'home' || L.use === 'tower');
   const r = rng(childSeed(T.seed, 'econ/spatial'));
   // Sort lots by era then spiral distance so early households settle in the core and later growth expands outward
-  const ordered = [...homeLots].sort((a, b) => a.era - b.era || Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  const ordered = [...homeLots].sort((a, b) => a.era - b.era || dm.hypot(a.x, a.z) - dm.hypot(b.x, b.z));
 
   // Land anchors from the spiral plan
   const shoreZ = plan.land.beach;

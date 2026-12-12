@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // Block 2 · E1: the town's economy from first principles (plan 08 §8a–8c, 8f, 8g). On top of the town's people and
 // households (town.js keeps birth, marriage, death and moving), every week:
 //   1 households set what they want to hold (food for 4 weeks, fuel, cloth, pots, tools, their crafts' inputs, the
@@ -73,7 +74,7 @@ function ensureH(E, T, h, founder = false) {
   const r = E.r0;
   H = { id: h.id, s: new Int32Array(NG), b: new Float64Array(NG), a: new Float32Array(NG), t: new Int32Array(NG), u: new Float64Array(NG).fill(1), recvU: new Int32Array(NG), sold: new Float32Array(NG), paidM: new Float32Array(NG), ord: new Float32Array(NG), recvW: new Int32Array(NG).fill(-99),
     hunger: 0, cold: 0, house: false, proj: null, roofAt: 0, m: 0, kcal: 0, workers: [], built: 0, since: T.year };
-  for (let g = 0; g < NG; g++) { H.b[g] = E.cost[g] * Math.exp(0.2 * (r.f() * 2 - 1)); H.a[g] = acc0(g); }
+  for (let g = 0; g < NG; g++) { H.b[g] = E.cost[g] * dm.exp(0.2 * (r.f() * 2 - 1)); H.a[g] = acc0(g); }
   updateLvl(E, H);
   if (E.spatial) E.spatial.assign(H, T.year);
   E.H.set(h.id, H);
@@ -207,7 +208,7 @@ function week(E, T) {
 function land(E) {
   const wk = E.w % 52, dry = E.shock.drought != null && E.year >= E.shock.drought && E.year < E.shock.drought + 2 ? 0.35 : 1;
   E.cap = {
-    field: Math.round(FIELD_WK * (1 + 0.5 * Math.sin((2 * Math.PI * wk) / 52))),
+    field: Math.round(FIELD_WK * (1 + 0.5 * dm.sin((2 * Math.PI * wk) / 52))),
     grove: GROVE_WK, woods: WOODS_WK, beach: 1e9, shore: Math.floor(E.fish * FISH_R * (1 - E.fish / FISH_K) + 6), pit: 1e9, quarry: 1e9,
   };
   E.dry = dry;                                                     // a drought cuts what a worked field yields, not the land
@@ -224,8 +225,8 @@ function land(E) {
 
 // what a household wants to hold this week
 function updateLvl(E, H) {
-  let lg = 0; for (const g of LVL) lg += Math.log(H.b[g] / E.cost[g]);
-  H.lvl = Math.exp(lg / LVL.length);
+  let lg = 0; for (const g of LVL) lg += dm.log(H.b[g] / E.cost[g]);
+  H.lvl = dm.exp(lg / LVL.length);
 }
 function targets(E, H) {
   const t = H.t;

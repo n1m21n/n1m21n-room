@@ -1,3 +1,4 @@
+import { dm } from '../../pow.js';
 // 34 W4 · the council of now: the ward rate (research/open-world/systems/politics.md).
 // The places a ward's people founded and nobody pays for at the door (a public toilet, a waste point, a ward park,
 // a phone booth) cost their keep every year: the lot's rent and the staff's pay (found.js yearlyPrice), the booth its
@@ -183,7 +184,7 @@ function asksYear(T) {
     const c = crowdOf(T, h); if (c && c.n / c.rooms > ROOMS.over) o.crowded++;
     const far = use => { const q = nearestPlace(T, use, home); const hr = q ? walkHours(home, { x: q.x, z: q.z, W }) : null; return hr == null || hr > ASK.far; };
     if (far('clinic')) o.clinic++; if (far(SELL.use)) o.grocer++;
-    if (dogs.some(g => Math.hypot(g.x - L.x, g.z - L.z) < GATE)) o.dogs++;
+    if (dogs.some(g => dm.hypot(g.x - L.x, g.z - L.z) < GATE)) o.dogs++;
   }
   W.asks = { year: T.year, m }; return m;
 }
@@ -281,7 +282,7 @@ export function clerksOf(T) {
   for (const q of placesNow(T, 'municipal council')) for (const [role, k] of STAFF['municipal council'] || []) {
     const occ = ROLE_PAY[role] || role, n = Array.isArray(k) ? Math.round((k[0] + k[1]) / 2) : k;
     const c = [];
-    for (const p of T.people) { if (!isHere(p) || p.occ !== occ || p.biz != null || map.has(p.id)) continue; const h = homeOf(T, p); if (h) c.push([p.id, Math.hypot(h.x - q.x, h.z - q.z)]); }
+    for (const p of T.people) { if (!isHere(p) || p.occ !== occ || p.biz != null || map.has(p.id)) continue; const h = homeOf(T, p); if (h) c.push([p.id, dm.hypot(h.x - q.x, h.z - q.z)]); }
     c.sort((a, b) => a[1] - b[1]); for (const [id] of c.slice(0, n)) map.set(id, { at: q, role });
   }
   W.clerks = { year: T.year, n: T.people.length, map }; return map;
