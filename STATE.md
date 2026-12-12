@@ -224,23 +224,21 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 `research/open-world/HANDOFF.md` and `35-next-session.md` hold the history. Where they differ from this file, this
 file is newer.
 
-## On `claude/next`, not live (12-13)
+## Deploy record (12-13, second)
 
-- Camera: walking in past a wall it came in without the pull-in speed limit (A8); it obeys it now. Tour passed.
-- Sit and stand: the trunk tips forward half way. Seats and mounts passed.
-- Townspeople within 16 m walk the captured cycle (cadence on distance) in place of the sine swing; checks queued.
-- B2 (one finger on the stick): fails the same way each run; no person or box is in the way, street solid or vehicle
-  report queued. A speed of 0.49 for a full push points at something he is pressed against.
-- Townspeople on two-wheelers: traffic only spawns them out of sight, already mounted. Getting on and off at a parked
-  one needs trips that start and end at it (`townlife.js`), not built.
+`7967f80` on `main`, live: every asset and the settled town match the build, `/world` 200.
 
 ## Morning summary (12-13)
 
-- **Live** (`38c974b`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
-  and get-off motions for every ride; grown-up riders; the hero's feet stay planted as he walks; townspeople gesture
-  when spoken to and their footsteps are heard; driver's hands lie on the wheel.
-- **Known faults:** the stick-walk check (B2) fails now and then; a camera jump (A8) comes and goes.
-- **Scores:** none re-marked: table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References 2.08,
-  Interaction 2.17). The new walk, talk and footsteps have passed checks but have not been viewed side by side.
-- **Next:** view the walk and talk stills and re-score the character card; the camera jumps; load speed and frame rate
-  (D1-D3 still fail).
+- **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
+  and get-off motions for every ride; grown-up riders; the hero's feet stay planted; townspeople near him walk a
+  captured cycle so their feet do not slide, gesture when spoken to and are heard; driver's hands lie on the wheel; the
+  body leans forward to sit and stand; the camera no longer jumps when a wall comes between.
+- **Checks:** seats, mounts, gameplay, traffic-view, collide, popin and the building tour passed.
+- **Known faults:** the stick-walk check (B2) passes now and fails on some builds (same spot, cause not found).
+- **Scores:** none re-marked: the table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References
+  2.08, Interaction 2.17). The new walk, talk and footsteps have not been viewed side by side.
+- **Not built:** townspeople getting on and off their two-wheelers (they are only spawned out of sight, mounted); it
+  needs trips that start and end at a parked one (`townlife.js`).
+- **Next:** view the walk and talk stills and re-score the character card; that parked two-wheeler trip; load speed and
+  frame rate (D1-D3 still fail). The buildings review page has the 12-13 tour and is not yet reviewed.
