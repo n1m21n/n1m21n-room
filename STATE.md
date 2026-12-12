@@ -90,8 +90,10 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 
 - Done, not on `main`, not deployed (merge and deploy need Naman's OK): homes own cars and cabs are a mix (`social/travel.js`), drag to look, dry start (day 191), rain slows traffic (`world/traffic.js` weatherOn), round and indoor walkers' step length.
 - Gameplay gate (GitHub, `.github/game-run`): 2 fails, both also on `main` (run 48990241612): B2 stick walk covers 0.6 m in 1.5 s; A8 1 to 3 camera jumps over 1 m (k=3, frames 303-367).
-- Now: temporary gate `tests/play/b2-diag.mjs` (run 48997593130) logs both. Read it, fix, delete the gate, set game-run back to `gameplay`, run once.
-- Then stage 1: walk the player's paths and list every break (collision card 2.06).
+- Fixed: no step up without headroom (`solids3d.js` headroom; `node tests/solid-walk.mjs` 8 -> 0). Town hall walk bot and use-queue pass.
+- Now (GitHub): run 48999863126 = temporary `b2-diag` + `gameplay` (says where he is when B2/A8 fail); the next run = bug sweep `player-walk collide rooms-walk stairs falls overlap`. Read both, fix at the shared system, delete `tests/play/b2-diag.mjs`, set `.github/game-run` back to `gameplay`.
+- Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
+- Then: stage 2, a spec card for the hero and townspeople.
 
 Stages, in order (each starts with references and a score, ends with before/after proof):
 1. Bugs a player meets (collision, edge cases): play it as a player, list every break, fix at the shared system.
