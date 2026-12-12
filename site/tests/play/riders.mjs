@@ -7,7 +7,7 @@ import { boot, settle, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
 
 run(async () => {
-  const { page, out, R, done } = await boot('riders');
+  const { page, out, R, done } = await boot('riders', { hour: 8.5 });   // the morning rush: at 11:00 about two two-wheelers are out in the whole town
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
   // stand on the walk by the nearest through road (not a alley or lane), 20 m along it
