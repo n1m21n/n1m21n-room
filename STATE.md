@@ -103,15 +103,17 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - **Deployed 12-12: `599d304` is live on /world** (every asset and the settled town match the build). In it: taxis fixed (homes own cars, cabs a mix), drag to look,
   dry start, rain slows traffic, get-on/off for every ride, grown-up riders with fitted saddles, headroom fix, the
   swinging foot clears step edges.
-- `claude/walk` (next batch, worktree `../n1m21n-room-walk`): hero on the planted-foot gait, townspeople stand and speak
-  when you talk to them, their footsteps are heard, shoulders turn with handlebars (worst forearm jump 42 -> 14 deg a
-  frame), character spec card (`research/open-world/objects/character.md`). Its gates have not passed yet.
+- **Deployed 12-13: `38c974b` is live on /world** (8 assets and the settled town match the build). The walking batch:
+  hero on the planted-foot gait on level ground, townspeople stand and gesture when spoken to, their footsteps are
+  heard, shoulders turn with handlebars, driver's palms on the rim, camera moves say why, character spec card
+  (`research/open-world/objects/character.md`). Passed on GitHub: player-walk, riders, ride-walls, traffic-view, falls,
+  vehicles-solid, collide, stairs, gameplay, mounts, seats. Squash-merged, because `claude/walk` had committed a
+  `site/node_modules` link by mistake (`.gitignore` now ignores it as a link too). Next work is on `claude/next`.
 - Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
 - Merged and deployed with two checks failing that the previous live code (4d883c9) also fails: stairs flight-steep foot
   5.2 cm into a step (same numbers, run 49007270984; a look-ahead for the swinging foot did not move them, reverted) and
   B2 stick walk 0.6 m (comes and goes; 93/93 on run 49005323092).
-- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; car driver's hands
-  have no palm turn (fixed on `claude/walk`); wrist still bends far at full lock; townspeople never get on or off (their
+- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; the hands stop following the wheel past 0.8 rad; townspeople never get on or off (their
   rides appear already ridden): that needs trips that start and end at a parked two-wheeler.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 
@@ -222,14 +224,13 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 `research/open-world/HANDOFF.md` and `35-next-session.md` hold the history. Where they differ from this file, this
 file is newer.
 
-## Morning summary (12-12)
+## Morning summary (12-13)
 
-- **Live** (`599d304`): taxis are a mix and homes own their cars; drag to look; it starts dry and rain slows traffic;
-  get-on and get-off motions for every ride; grown-up riders on fitted saddles; fewer head and ceiling clips on stairs.
-- **Two checks fail on it, and did on the old live build too:** a foot 5.2 cm into a step on the steep stairs; the
-  stick-walk check (B2), now and then.
-- **Scores:** no pillar re-scored for this batch (table above stands: Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08,
-  References 2.08, Interaction 2.17). Re-score when the walking batch is in.
-- **Next:** pass and ship `claude/walk`; then re-score the character card, the camera jumps (the gate now says which step
-  moved the lens), and load speed and frame rate (D1-D3 still fail).
-
+- **Live** (`38c974b`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
+  and get-off motions for every ride; grown-up riders; the hero's feet stay planted as he walks; townspeople gesture
+  when spoken to and their footsteps are heard; driver's hands lie on the wheel.
+- **Known faults:** the stick-walk check (B2) fails now and then; a camera jump (A8) comes and goes.
+- **Scores:** none re-marked: table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References 2.08,
+  Interaction 2.17). The new walk, talk and footsteps have passed checks but have not been viewed side by side.
+- **Next:** view the walk and talk stills and re-score the character card; the camera jumps; load speed and frame rate
+  (D1-D3 still fail).
