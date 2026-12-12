@@ -333,6 +333,7 @@ export const ALLOW = {
   // step 12: the count by hour now follows day.js tripsUnderway (DENSITY is the weekday 11:00 point); left: the split by road kind
   'world/roadspec.js#DENSITY': B('getting places: which roads the trips take (the split by road kind), felt as delay and stress', 'routes.js trip legs + mind_lite stress', 3),
   'world/roadspec.js': S('lines and surfaces (IRC:35 markings)'),
+  'open/main.js#LENS_CLOSE': S('metres from the lens to his chest under which his own body is hidden (a lens against his head shows only hair; a shape)'),
   'open/main.js#SWING': S('seconds to swing a leg over a two-wheeler, on or off (a felt beat, a shape)'),
   'open/main.js#makeTraffic': B('getting places: how many vehicles a grid street carries comes from the trips under way (the vehicles are already households\' own, social/travel.js)', 'day.js trips', 4),
   'open/towngen.js#parked': B('parked cars are the cars of people at home or visiting: which kinds now come from the households\' own fleets (step 14b); how many stand at a kerb is still dice', 'occupancy from agents', 5),

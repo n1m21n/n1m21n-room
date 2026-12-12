@@ -297,7 +297,9 @@ const moonPhase = () => (((day - 17 + hour / 24) / 29.53) % 1 + 1) % 1;
 const moonState = { dir: new THREE.Vector3(), illum: 0, k: 0 };
 let litKey = -1; const litHome = new Map(), homeIn = townAgentsIn(TOWN);   // step 17: lit homes this quarter hour
 let skyRain = 0;                  // the rain as the sky shows it: eases to the live rain over a few seconds
-const STORM_DIM = 0.35;           // [S] sunlight lost under a full downpour's cloud
+const STORM_DIM = 0.25;           // [S] sunlight lost under a full downpour's cloud
+let heroHid = false;
+const LENS_CLOSE = 0.85;       // [S: a shape] metres from the lens to his chest under which his own body is hidden
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -306,7 +308,7 @@ function setSky() {
   // owner pick 2026-12-06: mornings and dusk cool and gloomy (blue-grey sky and haze, a pale tired sun, thicker mist), gone by ~10:00. ?nogloom: the old warm dawn
   const gloom = GLOOM * Math.max(Math.exp(-(((hour - 7.5) / 1.6) ** 2)), 0.9 * Math.exp(-(((hour - 17.8) / 1.4) ** 2)));   // and dusk (owner pick: gloomier too)
   top.lerp(C('#7D8FA6'), 0.6 * gloom); hor.lerp(C('#A7B1BE'), 0.7 * gloom);
-  top.lerp(C('#4C586C'), 0.85 * skyRain); hor.lerp(C('#7E8794'), 0.85 * skyRain);   // 35 nature r2: rain cloud overhead, as heavy as the rain
+  top.lerp(C('#5E7088'), 0.6 * skyRain); hor.lerp(C('#8E99A8'), 0.6 * skyRain);   // 35 nature r2: rain cloud overhead, as heavy as the rain
   sky.material.uniforms.uTop.value.copy(top); sky.material.uniforms.uHor.value.copy(hor);
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
@@ -321,7 +323,7 @@ function setSky() {
   shared.uNight.value = night; sky.material.uniforms.uNight.value = night / 0.72; sea.material.uniforms.uNight.value = night * 0.8;
   // sunlight: white-gold at noon, deep amber near the horizon; shadows take the sky's blue, faces that look up get sky fill
   const elev = Math.max(0, sun.y), warm = 1 - THREE.MathUtils.smoothstep(elev, 0.05, 0.55);
-  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm).lerp(C('#DCE2EA'), 0.6 * gloom).multiplyScalar(1 - 0.3 * gloom).lerp(C('#8E9AAC'), 0.7 * skyRain).multiplyScalar(1 - STORM_DIM * skyRain);
+  const sunCol = new THREE.Color('#FFF6E8').lerp(C('#FFD2A0'), warm).lerp(C('#DCE2EA'), 0.6 * gloom).multiplyScalar(1 - 0.3 * gloom).lerp(C('#A4AEBE'), 0.5 * skyRain).multiplyScalar(1 - STORM_DIM * skyRain);
   sky.material.uniforms.uSunCol.value.copy(sunCol).lerp(C('#FFFFFF'), 0.25);
   shared.uSun.value.copy(sun); shared.uSunCol.value.copy(sunCol).multiplyScalar(1.03); shared.uHemi.value = 1;
   shared.uSkyCol.value.copy(top).lerp(hor, 0.3);
@@ -2156,6 +2158,10 @@ function cameraStep(dt, m) {
   // the cockpit: the lens at his eyes, about 0.5 m behind the wheel, looking down the road
   const hb = cockpit && ride && !dr && ride.live.ride === 'car' ? man?.bones?.head : null;
   if (ride?.live.ride === 'car') hero.visible = !hb;          // in the cockpit his own body would fill the lens: hidden, the wheel shows
+  { // a lens jammed against his head (a tight alley, a crowd at his back) would be filled by his own hair: hide him while it is that close, show him again as it comes out
+    const dd = Math.hypot(camera.position.x - H.pos.x, camera.position.z - H.pos.z, camera.position.y - (H.pos.y + 1.0));
+    if (ride?.live.ride !== 'car' && !hb) { if (dd < LENS_CLOSE) { hero.visible = false; heroHid = true; } else if (heroHid) { hero.visible = true; heroHid = false; } }
+  }
   if (hb) { const g = ride.live.g; hb.getWorldPosition(_eye); _fw.set(0, 0, 1).applyQuaternion(g.quaternion);
     camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
@@ -2192,6 +2198,7 @@ function windTick(dt, inside) {
 }
 // the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
 function liveRain() {
+  if (Q.has('rain')) return +Q.get('rain') || 0;   // ?rain=0..1 sets the weather (tests, previews)
   const c = society().summary().climate; if (!c) return 0;
   if (c.disaster && (c.disaster.kind === 'flood' || c.disaster.kind === 'cyclone')) return 1;
   const rain = rainOn(TOWN.seed, TOWN.year, day % 365);   // step 17: the one sky the town's people weighed today (sky.js)
@@ -2305,7 +2312,7 @@ const floorName = f => (+f === 0 ? 'ground floor' : `floor ${f}`);
 function hud() {
   const [i, j] = chunkOf(H.pos.x, H.pos.z), p = planChunk(WORLD, i, j);
   const zn = inside ? (inside.shop ? inside.shop.name : `${homeHere() || 'a ' + inside.lot.b.kind}, ${floorName(inside.f)}`) : p.zone === 'city' ? `${p.st.kind} street` : PLACE[p.zone] || p.zone;
-  ui.place(inside ? 'city' : p.zone, SPIRAL && !inside && roadHere ? roadHere : zn);
+  ui.place(inside ? 'city' : p.zone, (!inside && RSENSE?.room && RSENSE.building) || (SPIRAL && !inside && roadHere ? roadHere : zn));   // in a streamed building the label is the building, not the alley it stands on
   if (SPIRAL && performance.now() - miniT > 400) { miniT = performance.now(); ui.mini(!inside); }   // plan 21 C3
   ui.clock(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][day % 7], hour, isNight);
   ui.wallet(money(H.money), H.bag.length + satchel.total());
