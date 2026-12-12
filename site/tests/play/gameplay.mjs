@@ -416,7 +416,7 @@ if (want('E')) {
         if (c.y < gy + 0.25 && !w.inside) under.push({ k, f, y: +(c.y - gy).toFixed(2) });
         if (inSolid) under.push({ k, f, why: 'in a box' });
         const d = cam.getWorldDirection(new w.THREE.Vector3());
-        if (last && !(w.cam.hold === Infinity) && f > 5) { const dp = c.distanceTo(last), da = Math.acos(Math.min(1, Math.max(-1, d.dot(lastDir)))) * 57.3; if (dp > 1 || da > 20) jumps.push({ k, f, dp: +dp.toFixed(2), da: +da.toFixed(0), him: +w.H.pos.distanceTo(him).toFixed(2), dy: +(w.H.pos.y - him.y).toFixed(2), gap: +c.distanceTo(w.H.pos).toFixed(2), in: !!w.inside, ride: !!w.ride, v: +w.H.speed.toFixed(1) }); }
+        if (last && !(w.cam.hold === Infinity) && f > 5) { const dp = c.distanceTo(last), da = Math.acos(Math.min(1, Math.max(-1, d.dot(lastDir)))) * 57.3; if (dp > 1 || da > 20) jumps.push({ k, f, why: w.cam.why, dp: +dp.toFixed(2), da: +da.toFixed(0), him: +w.H.pos.distanceTo(him).toFixed(2), dy: +(w.H.pos.y - him.y).toFixed(2), gap: +c.distanceTo(w.H.pos).toFixed(2), in: !!w.inside, ride: !!w.ride, v: +w.H.speed.toFixed(1) }); }
         last = c.clone(); lastDir = d; him = w.H.pos.clone();
       }
       I.S.keys.clear();

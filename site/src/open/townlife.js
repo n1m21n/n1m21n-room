@@ -58,7 +58,7 @@ function rideOf(R, r, narrow) {
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const BEND = 0.15;   // metres a box drawn on the window's straight plan can be off its car where the road curves
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, step = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.holds = true; scene.add(group);
@@ -534,7 +534,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       for (const n of P.people) if (n.Lp) { n.p.g.position.copy(n.Lp); n.p.g.rotation.y = n.Lry; }
       let me = null;                                                       // plan 25 C2: him in this street's plan, if he is on it
       if (!ride && !inside) { const h = project(T.R, hero.x, hero.z); if (h.d < 15 && h.s > T.lo - 3 && h.s < T.hi + 3) me = { x: h.s - T.mid, z: h.lat }; }
-      P.update(dt, { hero: me, blocked: lyingIn(T), contact: (a, b, close) => { touches.push({ t: time, a, b, close }); if (touches.length > 50) touches.shift(); } });
+      P.update(dt, { hero: me, step, blocked: lyingIn(T), contact: (a, b, close) => { touches.push({ t: time, a, b, close }); if (touches.length > 50) touches.shift(); } });
       for (const n of P.people) {
         const pos = n.p.g.position; (n.Lp ??= new THREE.Vector3()).copy(pos); n.Lry = n.p.g.rotation.y;
         const p = at(T.R, T.mid + pos.x), wx = p.x - p.tz * pos.z, wz = p.z + p.tx * pos.z;

@@ -54,7 +54,9 @@ run(async () => {
       q.headTop = top; q.roof = live.roofAt ? live.roofAt(tz) : null;
       q.side = Math.max(...['shinL', 'shinR', 'footL', 'footR'].map(n => Math.abs(loc(n)?.x ?? 0))); q.half = live.wid / 2;
       const wm = live.wheelMesh; wm.updateWorldMatrix(true, false);
-      q.hand = Math.max(...['L', 'R'].map((sd, i) => { B('hand' + sd).getWorldPosition(v); return v.distanceTo(wm.localToWorld(w.set(...live.grips[i]))); }));
+      const off = (bone, i) => { B(bone).getWorldPosition(v); return v.distanceTo(wm.localToWorld(w.set(...live.grips[i]))); };
+      q.hand = Math.max(...['L', 'R'].map((sd, i) => off('hand' + sd, i))); q.knuckle = Math.max(...['L', 'R'].map((sd, i) => off('idx1' + sd, i)));
+      q.near = Math.min(...['L', 'R'].map((sd, i) => off('hand' + sd, i)));
       q.foot = Math.max(...['L', 'R'].map((sd, i) => { B('foot' + sd).getWorldPosition(v); g.worldToLocal(v); v.z += 0.1; q.fx = (q.fx || '') + `${sd} dx ${((v.x - live.pedals[i][0]) * 100).toFixed(0)} dy ${((v.y - live.pedals[i][1]) * 100).toFixed(0)} dz ${((v.z - live.pedals[i][2]) * 100).toFixed(0)}; `; return Math.hypot(v.x - live.pedals[i][0], v.z - live.pedals[i][2]); }));   // over the pedal (the ankle stands its own height above the sole)
       return q;
     };
@@ -103,7 +105,8 @@ run(async () => {
     for (const [tag, q] of [['drive', r.drive], ['seated', r.seated]]) {
       if (q.roof != null) R.expect(q.headTop < q.roof - 0.02, `${kind}:${tag}:head`, `top of his hair ${q.headTop.toFixed(2)} m under the roof ${q.roof.toFixed(2)} m`);
       R.expect(q.side < q.half - 0.03, `${kind}:${tag}:legs`, `knees and feet ${q.side.toFixed(2)} m from the middle (body half width ${q.half.toFixed(2)})`);
-      R.expect(q.hand <= 0.02, `${kind}:${tag}:hands`, `wrists ${cm(q.hand)} cm from the wheel's rim targets`);
+      // the palm lies on the rim: the wrist a palm (13 cm) back from it and the knuckles at it
+      R.expect(q.near >= 0.11 && q.hand <= 0.15 && q.knuckle <= 0.09, `${kind}:${tag}:hands`, `wrists ${cm(q.near)}-${cm(q.hand)} cm and knuckles ${cm(q.knuckle)} cm from the wheel's rim targets`);
       soft(q.foot <= 0.05, `${kind}:${tag}:feet`, `balls of the feet ${cm(q.foot)} cm off the pedals (plan view; the ankle 10 cm behind) ${q.fx}`);
     }
     soft(r.in.frames / 30 < 3.2 && r.out.frames / 30 < 3.2, kind + ':time', `in ${(r.in.frames / 30).toFixed(1)} s, out ${(r.out.frames / 30).toFixed(1)} s (GTA about 2-3 s)`);

@@ -241,6 +241,7 @@ export function makeAudio() {
   };
 
   let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
+  let theirT = 0;
   return {
     get muted() { return muted; },
     // the graph, for modules that add their own sounds (src/world/roomtone.js); null until sound has started
@@ -358,6 +359,7 @@ export function makeAudio() {
       if (n === 'door') { take('doorOpen', 0.5) || hiss({ f: 600, gain: 0.08, d: 0.2 }); setTimeout(() => take('doorShut', 0.35), 500); }
       if (n === 'jump') hiss({ f: 800, f2: 1600, gain: 0.03, d: 0.12 });
       if (n === 'land') { take('step', 0.55, 0.8) || tone({ f: 90, f2: 50, gain: 0.08, d: 0.08 }); }
+      if (n === 'theirstep') { const t = now(); if (t - theirT < 0.09) return; theirT = t; take('step', s0.gain, 1.06) || hiss({ f: 1300, gain: s0.gain * 0.25, d: 0.04 }); }   // townspeople near him, one at a time
       if (n === 'punch') { hiss({ f: 500, f2: 2000, gain: 0.06, d: 0.08 }); }
       if (n === 'bump') impact(s0);
       if (n === 'splash') { hiss({ f: 1200, f2: 300, gain: 0.12, d: 0.4, q: 0.4 }); }

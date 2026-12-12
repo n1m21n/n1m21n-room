@@ -1,4 +1,10 @@
-# pre-merge: the foot now clears step edges; the rest ran on 704bf24
-stairs
+# walk batch, final code, before merge: every gate the last release passed
+ride-walls
+collide
+traffic-view
+falls
+vehicles-solid
+riders
 gameplay
 player-walk
+stairs

@@ -219,7 +219,7 @@ export function rig(bones, root, h = 1) {
           set('thigh' + sd, 1.0 + 0.45 * up); set('shin' + sd, -0.9 - 0.55 * up * 0.9 - 0.25); set('foot' + sd, 0.1 + 0.2 * Math.cos(a));
           set('upperarm' + sd, AF * 0.95 + sg * steer * 0.4, 0, sg * 0.18); set('forearm' + sd, 0.35); set('hand' + sd, -0.2);
         });
-        set('hips', 0.0, 0, 0); set('spine', 0.35, -steer * 0.2, 0); set('chest', 0.12); set('neck', -0.3); set('head', -0.15, steer * 0.5, 0);
+        set('hips', 0.0, 0, 0); set('spine', 0.35, steer * 0.6, 0); set('chest', 0.12); set('neck', -0.3); set('head', -0.15, steer * 0.1, 0);
       } else if (kind === 'car') {
         both((sd, sg) => { set('thigh' + sd, 1.45); set('shin' + sd, -1.1); set('foot' + sd, 0.1); set('upperarm' + sd, AF * 1.0 + sg * steer * 0.5, 0, sg * 0.25); set('forearm' + sd, 0.9); set('hand' + sd, 0); });
         set('spine', -0.05); set('chest', 0); set('neck', 0); set('head', 0, steer * 0.6, 0);
@@ -229,7 +229,7 @@ export function rig(bones, root, h = 1) {
           set('thigh' + sd, sc ? 1.35 : 1.15, 0, sg * (sc || globalThis.__oldGrip ? 0.12 : 0.24)); set('shin' + sd, sc ? -1.45 : -1.6); set('foot' + sd, 0.2);
           set('upperarm' + sd, AF * 1.0 + sg * steer * 0.4, 0, sg * 0.3); set('forearm' + sd, 0.5); set('hand' + sd, -0.2);
         });
-        set('spine', sc ? 0.05 : 0.3, -steer * 0.2, 0); set('chest', sc ? 0 : 0.1); set('neck', sc ? 0 : -0.25); set('head', sc ? 0 : -0.1, steer * 0.5, 0);
+        set('spine', sc ? 0.05 : 0.3, steer * 0.6, 0); set('chest', sc ? 0 : 0.1); set('neck', sc ? 0 : -0.25); set('head', sc ? 0 : -0.1, steer * 0.1, 0);
       }
       root.position.y = 0;
     },

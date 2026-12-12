@@ -7,6 +7,7 @@
 //   /world.html?seed=n1m21n&x=0&z=0&hour=10
 import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
+import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
@@ -592,7 +593,9 @@ const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderwa
 // Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
 const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
 const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+// someone else's footfall: heard when they are near him, quieter with distance
+function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 9) audio.fx('theirstep', { gain: 0.16 * (1 - d / 9) }); }
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -1005,7 +1008,7 @@ function carRect(x, z, ry, len, wid) {                  // the axis-aligned boun
 }
 // ------------------------------------------------------------------------------------------------ him
 const hero = new THREE.Group(); scene.add(hero);
-let man = null, R = null, USER = null;   // USER: the use player (use.js makeUser), made with the rig
+let man = null, R = null, USER = null, LOCO = null, locoOn = false, locoWas = false, locoT = 0;   // USER: the use player (use.js makeUser), made with the rig
 const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, move: null, moveT: 0, mode: 'walk', swim: false, crawl: false, money: 150, bag: [] };
 // the satchel (satchel.js) holds what the café sold him; consume.js plays eating and drinking over whatever the legs do
 const satchel = makeSatchel({ onUse: id => startEat(id), onDoc: id => id === 'paper' ? readNow(true) : say(`${DOCS[id].label}: ${DOCS[id].blurb}`), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
@@ -1402,12 +1405,38 @@ function carPose(L0, steer, k = 1) {
   if (k >= 1) { R.rest(); R.ride('car', 0, steer); R.perch(carSeatTop(L0));
     // a low roof: he reclines until the top of his hair (HAIR_OVER over the head bone, measured on the mesh) clears it by 3 cm
     const hb = man?.bones?.head; if (hb && L0.roofAt) for (let i = 0; i < 6; i++) { hb.getWorldPosition(_dB); g.worldToLocal(_dB); if (_dB.y + HAIR_OVER < L0.roofAt(_dB.z) - 0.03) break; R.bend(-0.07); } }
-  const w = L0.wheelMesh; w.updateWorldMatrix(true, false);
+  // the hands hold the rim up to HANDS radians of turn; past that the wheel slides under them (following it all the way
+  // took one arm straight over the top and spun its forearm 57 degrees in a step)
+  const w = L0.wheelMesh, turned = w.rotation.z; w.rotation.z = THREE.MathUtils.clamp(turned, -HANDS, HANDS); w.updateWorldMatrix(true, false);
   const tL = w.localToWorld(_gripL.set(...L0.grips[0])), tR = w.localToWorld(_gripR.set(...L0.grips[1]));
+  w.rotation.z = turned; w.updateWorldMatrix(true, false);
   const pL = g.localToWorld(_footL.set(...L0.pedals[0])), pR = g.localToWorld(_footR.set(...L0.pedals[1]));
-  if (k < 1) { const b = man?.bones; if (b?.handL && b?.handR) { tL.lerpVectors(b.handL.getWorldPosition(_dB), tL, k); tR.lerpVectors(b.handR.getWorldPosition(_dC), tR, k); }
-    if (b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); } }
-  R.grip(tL, tR, 0); R.plant(pL, pR); hero.updateMatrixWorld(true);
+  const b = man?.bones;
+  if (k < 1 && b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); }
+  // hands: solved on the rim itself, then turned there from where the arms were by k (a palm laid on a point half way
+  // to the wheel has no rim to face, and the forearm spun 81 degrees in a frame)
+  const arms = k < 1 ? ARMS.map(n => b?.[n]).filter(Boolean) : [], from = arms.map(x => x.quaternion.clone());
+  R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR); arms.forEach((x, i) => x.quaternion.slerpQuaternions(from[i], x.quaternion.clone(), k));
+  R.plant(pL, pR); hero.updateMatrixWorld(true);
+}
+const HANDS = 0.8;
+const ARMS = ['L', 'R'].flatMap(sd => ['upperarm' + sd, 'forearm' + sd, 'hand' + sd]);
+// the palms laid on the rim, facing its centre, fingers over it (they were wrists placed on it with the hand left hanging)
+const _hub = new THREE.Vector3();
+function handsOnWheel(L0, tL, tR) {
+  L0.wheelMesh.getWorldPosition(_hub); L0.g.getWorldQuaternion(_barQ);
+  for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) {
+    const u = man?.bones?.['upperarm' + sd]; if (!u) continue;
+    const low = man.bones['forearm' + sd], hand = man.bones['hand' + sd], arm = [u, low, hand];
+    u.getWorldPosition(_barPole).add(_barSide.set(o * 0.35, -0.35, 0).applyQuaternion(_barQ));
+    for (const b of arm) b.quaternion.copy(b.userData.rest);                     // the fingers carry on from the forearm (armsOnBars)
+    u.updateMatrixWorld(true); ik2(u, low, hand, t, _barPole); low.getWorldPosition(_barF); _barF.subVectors(t, _barF).normalize();
+    _barN.subVectors(_hub, t).normalize(); _barF.addScaledVector(_barN, -_barF.dot(_barN)).normalize();
+    for (const b of arm) b.quaternion.copy(b.userData.rest);
+    u.updateMatrixWorld(true); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1);
+    hingeElbow(man, sd); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1); shareTwist(man, sd);
+    u.updateMatrixWorld(true);
+  }
 }
 function doorStep(dt) {
   const D = ride.door, L0 = ride.live, P = D.plan, dir = D.dir;
@@ -2191,6 +2220,8 @@ function walkStep(dt) {
   hero.rotation.y = H.yaw;
   // the body
   H.ph += dt * (H.crawl ? 3 : H.swim ? 2.2 : H.speed > 0.05 ? H.speed / (0.55 + 0.2 * Math.max(0, H.speed - 1.2)) * Math.PI : 1.2); H.moveT += dt;
+  locoWas = locoOn;
+  if (locoOn) { man.root.position.x = man.root.position.z = 0; man.root.rotation.y = 0; locoOn = false; }   // the gait moves the body within him; every other pose starts at his centre
   const prevPose = R.snap();
   if (!H.onGround) R.jump(THREE.MathUtils.clamp(0.5 + H.vy * 0.15, 0, 1));
   else if (H.swim) R.swim(H.ph);
@@ -2202,10 +2233,10 @@ function walkStep(dt) {
     else if (H.move === 'kick') { R.kick(H.moveT * 0.9 * Math.PI * 2); if ((H.moveT * 0.9 % 1) < 0.45 && ((H.moveT + dt) * 0.9 % 1) >= 0.45) audio.fx('punch'); }
     else if (H.move === 'wave') R.wave(t);
   } else if (H.land && !moving) R.clip(clipAt('land', H.land.t));
-  else { R.walk(H.ph, H.speed < 0.05 ? 0 : Math.min(1.8, H.speed / 1.6 * (H.speed > 2 ? 1.25 : 1))); if (H.speed < 0.05) idle(dt); }
+  else strideOrStand(dt);
   // blend 0.18 s between poses (world/economy), then fit the feet to the ground last, so the blend never lifts a foot
   const poseId = !H.onGround ? 'jump' : H.land && !moving ? 'land' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move && !moving ? H.move : 'walk';
-  R.smooth(prevPose, poseId, dt);
+  R.smooth(prevPose, onSteps && poseId === 'walk' ? 'steps' : poseId, dt);
   if (BUG !== 'sink' && H.onGround && !H.swim) {
     hero.updateWorldMatrix(true, true);
     if (H.crawl) R.crawlGround(footGround);
@@ -2216,8 +2247,28 @@ function walkStep(dt) {
   { const U = USER?.active; if (U && USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0) === 'done' && U.geo) H.snug = true; }
   return { moving, run };
 }
-let idleT = 0;
-function idle(dt) { idleT += dt; R.set('head', Math.sin(idleT * 0.4) * 0.05, Math.sin(idleT * 0.23) * 0.35, 0); R.set('chest', Math.sin(idleT * 1.6) * 0.015); }
+// walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
+let onSteps = false;
+// ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor
+function stepsAhead() {
+  const fx = Math.sin(H.yaw), fz = Math.cos(H.yaw);
+  return [-0.45, -0.22, 0.22, 0.45].some(d => Math.abs(footGround(H.pos.x + fx * d, H.pos.z + fz * d, H.pos.y + 0.5) - H.pos.y) > 0.06);
+}
+function strideOrStand(dt) {
+  onSteps = H.onGround && stepsAhead();
+  if (!LOCO || H.swim || !H.onGround || onSteps) { R.walk(H.ph, 0); return; }
+  const sp = H.speed < 0.05 ? 0 : H.speed, a = Math.min(sp / 1.6, 1), run = THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1);
+  if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
+  R.rest(); locoT += dt; locoOn = true;
+  const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: Math.sin(locoT * 1.6) * 0.02 * (1 - a) });
+  const amp = a * (0.5 + 0.35 * run);
+  for (const [sd, sg] of [['L', 1], ['R', -1]]) {
+    const ss = g.sFoot * sg;
+    R.set('upperarm' + sd, -ss * amp * 0.8, 0, sg * (0.04 + 0.16 * run));
+    R.set('forearm' + sd, 0.15 + (0.25 + 0.9 * run) * a + Math.max(0, -ss) * 0.2 * a);
+    R.set('hand' + sd, -0.1 - ss * amp * 0.28);
+  }
+}
 
 // ------------------------------------------------------------------------------------------------ camera
 const _room = { x0: 0, z0: 0, x1: 0, z1: 0, y0: 0, y1: 0 };
@@ -3258,7 +3309,7 @@ function frame() {
   mk('stream');
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
-    c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, stay: c.roster ? id => c.roster.has(id) : null });
+    c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, step: theirStep, stay: c.roster ? id => c.roster.has(id) : null });
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
@@ -3393,7 +3444,10 @@ async function boot() {
     mark('cars'); }
   if (BUG === 'zfight') [['#E0402A', 5, 0], ['#2A50E0', 7.3, 0.37]].forEach(([col, w, ry]) => { const q = new THREE.Mesh(new THREE.PlaneGeometry(w, w), new THREE.MeshBasicMaterial({ color: col })); q.rotation.set(-Math.PI / 2, 0, ry); q.position.set(x0 + 1.5, H.pos.y + 0.03, z0); scene.add(q); });   // two different sheets in one plane
   show('waking him up', 0.93); await paint();
-  man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); const FIT_H = statureFit(man.root); man.root.scale.setScalar(FIT_H); hero.add(man.root); R = rig(man.bones, man.root, FIT_H);   // he stands the male mean, as the town does
+  man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); const FIT_H = statureFit(man.root); man.root.scale.setScalar(FIT_H); hero.add(man.root); R = rig(man.bones, man.root, FIT_H);
+  hero.updateWorldMatrix(true, true);
+  LOCO = makeLoco(man, { place: (r, x, y, z, heading) => { const dx = x - H.pos.x, dz = z - H.pos.z, c = Math.cos(hero.rotation.y), s = Math.sin(hero.rotation.y);
+    r.position.set(dx * c - dz * s, y - H.pos.y, dx * s + dz * c); r.rotation.set(0, heading - hero.rotation.y, 0); } });   // he stands the male mean, as the town does
   eater = makeConsumer({ hero, man, R, life, fx: eatFx });
   USER = makeUser({ R, hero, bones: man.bones, man, S3 });
   R.walk(0, 0);

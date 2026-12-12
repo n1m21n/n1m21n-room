@@ -138,6 +138,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     const free = Math.max(CAM.MIN, Math.min(cam.dist, t - CAM.R));
     if (!(free >= cam.hold)) cam.hold = cam.hold === Infinity ? free : Math.max(free, cam.hold - CAM.IN * dt); else cam.hold += (free - cam.hold) * Math.min(1, dt * CAM.OUT);
     camera.position.copy(sh).addScaledVector(off, cam.hold);
+    const why = cam.why = { t: +t.toFixed(2), hold: +cam.hold.toFixed(2), side: +side.toFixed(2), walked: false, out: 0 };   // for the gate: which step moved the lens
     // pulled in close (a wall behind him, a narrow room): the lens rises over his shoulder instead of filling the frame
     // with his head, up to the ceiling or the first box above
     let aimUp = 0; const lack = Math.max(0, Math.min(cam.dist, cam.want) - cam.hold);
@@ -158,13 +159,13 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     // last word: he must stay in view. The lift (over a lintel) or the near-plane push (through a thin wall) can put the
     // lens behind something; then drop the lift and walk the lens in along its line until his head is in sight
     if (blocks(camera.position, pivot)) {
-      aimUp = 0; let k = cam.hold;
+      why.walked = true; aimUp = 0; let k = cam.hold;
       for (; k > CAM.MIN; k -= 0.2) { camera.position.copy(sh).addScaledVector(off, k); if (!blocks(camera.position, pivot)) break; }
       if (k <= CAM.MIN) camera.position.copy(sh).addScaledVector(off, CAM.MIN);
       cam.hold = Math.max(CAM.MIN, k);
     }
     // the walk-in can leave the lens a hair inside a thin wall or a post: out once more (the near plane would show its inside)
-    for (let k = 0; k < 3 && S3.push(camera.position, 0.14, push); k++) camera.position.set(camera.position.x + push.x, camera.position.y + push.y, camera.position.z + push.z);
+    for (let k = 0; k < 3 && S3.push(camera.position, 0.14, push); why.out += Math.hypot(push.x, push.y, push.z), k++) camera.position.set(camera.position.x + push.x, camera.position.y + push.y, camera.position.z + push.z);
     d.copy(sh); d.y += aimUp;
     if (path > 0) {                                       // on the way: along old lens, old head, new head, this lens
       path += dt; const u = Math.min(1, path / CAM.GLIDE), s = smooth(u), A = swing ? CAM.SWING / CAM.GLIDE : 0;
