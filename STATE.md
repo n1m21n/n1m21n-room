@@ -37,6 +37,11 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   blocks with no front: open, same as any founded shop). Needs a look at colour in play.
 - Body card written (not scored). mind, shared, society, municipal, space, play, room still have none.
 
+- Owner's answers (2026-12-12): reference data (the survey measures in body.js) is fine. Scoring from pictures is left to us,
+  with this split: Life, Readability, Edge cases from software-render stills, local runs and measured behaviour; Sound from
+  offline audio renders and the cinema gate; Look needs colour, so it is scored only from real-GPU colour stills (one GitHub
+  Mac run before the merge request, batched for every system) and marked provisional until then.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,
