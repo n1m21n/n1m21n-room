@@ -1,7 +1,11 @@
-# the rest of the pre-merge checks: falls, collision, driving, traffic
+# pre-merge: everything that touches riders, falls, collision, driving, traffic
+gameplay
+mounts
+riders
 falls
-falls-c
 vehicles-solid
 ride-walls
 traffic-view
 collide
+stairs
+seats

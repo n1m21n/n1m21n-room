@@ -20,7 +20,7 @@ import { makeSpace, MARGIN } from './agents/space.js';
 import { driveKnobs } from './agents/temper.js';
 import { makeRoutes } from './agents/routes.js';
 import { spawnPeople } from '../world/pedestrians.js';
-import { genPerson, makePersonSteps } from '../crowd.js';
+import { genPerson, makePersonSteps, rng as pickRng } from '../crowd.js';
 import { lanes, laneBand, DENSITY } from '../world/roadspec.js';
 import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
@@ -335,7 +335,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     const base = crowdBase(); if (!base || riderN >= RIDERS || free.length >= 3) return;
     const end = performance.now() + ms;
     while (performance.now() < end) {
-      riderCur ||= makePersonSteps(base, genPerson(childSeed(world, 'rider' + riderN), { style: 'everyday', carry: 'none', age: rng(childSeed(world, 'riderage' + riderN)).wpick({ young: 0.45, mid: 0.37, old: 0.18 }) }));   // grown-ups only: these drive and ride
+      riderCur ||= makePersonSteps(base, genPerson(childSeed(world, 'rider' + riderN), { style: 'everyday', carry: 'none', age: pickRng(childSeed(world, 'riderage' + riderN)).wpick({ young: 0.45, mid: 0.37, old: 0.18 }) }));   // grown-ups only: these drive and ride
       const r = riderCur.next(); if (r.done) { riderCur = null; riderN++; riders.push(r.value); free.push(r.value); break; }
     }
   }
