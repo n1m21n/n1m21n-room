@@ -32,6 +32,8 @@ import { loadMan } from '../man.js'; import { statureFit } from '../body.js';
 import { loadCrowdBase, genPerson, makePerson, setTeePx } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
 import { detSort } from '../pow.js';
+import { liveTick, addLiveJob } from './livetown.js';
+import { warmWalk } from './agents/reach.js';
 import { gameOnPlan, staffAt as townStaffAt, agentsIn as townAgentsIn, keeperOf, householdsAt, homePlaces } from './agents/game.js';
 import { setFacePx } from '../creator.js';
 setFacePx(256);
@@ -155,6 +157,7 @@ if (SPIRAL) setTownWorld(SPIRAL);
 // no home owed the council anything and nobody ever came to its counter
 if (SPIRAL) { detSort(() => gameOnPlan(TOWN, SPIRAL.plan, WORLD)); TOWN._dz = SPIRAL.dz; }
 useSettled(await SETTLED_P, SETTLED_STAMP);
+addLiveJob('walking graph', () => warmWalk(TOWN));
 setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
 try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMarks(TOWN, j); finesRestore(TOWN, j?.fines); } catch { /* none saved */ }   // 35 physics r2: the street as you left it   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
@@ -3120,6 +3123,7 @@ function frame() {
   { const lk = INPUT.frame(dt, { follow: settings.get('controls.hands') === 'one', looking: !!tpad?.looking }); if (lk.yaw || lk.pitch) { onbLook = true; cam.yaw += lk.yaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.pitch, INTUNE.PITCH[0], INTUNE.PITCH[1]); } }
   gameMs += dt * 1000;                                                                         // 35 Animals: the game's own clock
   autoQuality(tf0);
+  liveTick(dt * 1000);
   mk('start');
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
