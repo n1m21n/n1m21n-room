@@ -136,6 +136,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     // the door it is outside the room, and the lens follows it through the doorway instead of cutting inside
     if (room && sh.x > room.x0 && sh.x < room.x1 && sh.z > room.z0 && sh.z < room.z1) t = Math.min(t, inRoom(sh, off, t, room));
     const free = Math.max(CAM.MIN, Math.min(cam.dist, t - CAM.R));
+    const held = cam.hold;                                // last frame's (Infinity on a cut)
     if (!(free >= cam.hold)) cam.hold = cam.hold === Infinity ? free : Math.max(free, cam.hold - CAM.IN * dt); else cam.hold += (free - cam.hold) * Math.min(1, dt * CAM.OUT);
     camera.position.copy(sh).addScaledVector(off, cam.hold);
     const why = cam.why = { t: +t.toFixed(2), hold: +cam.hold.toFixed(2), side: +side.toFixed(2), walked: false, out: 0 };   // for the gate: which step moved the lens
@@ -161,8 +162,9 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     if (blocks(camera.position, pivot)) {
       why.walked = true; aimUp = 0; let k = cam.hold;
       for (; k > CAM.MIN; k -= 0.2) { camera.position.copy(sh).addScaledVector(off, k); if (!blocks(camera.position, pivot)) break; }
-      if (k <= CAM.MIN) camera.position.copy(sh).addScaledVector(off, CAM.MIN);
-      cam.hold = Math.max(CAM.MIN, k);
+      // in at the same speed as any pull-in (this was the one step with none: up to 4 m in a frame); a cut goes straight
+      cam.hold = Math.max(CAM.MIN, k, held < Infinity ? held - CAM.IN * dt : 0);
+      camera.position.copy(sh).addScaledVector(off, cam.hold);
     }
     // the walk-in can leave the lens a hair inside a thin wall or a post: out once more (the near plane would show its inside)
     for (let k = 0; k < 3 && S3.push(camera.position, 0.14, push); why.out += Math.hypot(push.x, push.y, push.z), k++) camera.position.set(camera.position.x + push.x, camera.position.y + push.y, camera.position.z + push.z);
