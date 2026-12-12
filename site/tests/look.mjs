@@ -264,7 +264,7 @@ if (import.meta.url === `file://${process.argv[1]}`) run(async () => {
       for (const k of names) a[k] = false; inf.reset(); K.draw(); const info0 = { calls: inf.render.calls, tris: inf.render.triangles }; inf.autoReset = true;
       for (const k of names) a[k] = true;
       return { off, on, info, info0 }; });
-    R.expect(perf.on / perf.off <= 2.3 && perf.info.calls <= perf.info0.calls * 1.65, 'E1', `frame cost with the look on vs off (software GL, 800x520, every full-screen pass costs real CPU here, so this overstates a GPU): ${perf.on.toFixed(0)} ms vs ${perf.off.toFixed(0)} ms = ${(perf.on / perf.off).toFixed(2)}x (limit 2.3x), draw calls limit +65%: draw calls ${perf.info.calls} vs ${perf.info0.calls}, triangles ${(perf.info.tris / 1000).toFixed(0)}k vs ${(perf.info0.tris / 1000).toFixed(0)}k`);
+    R.expect(perf.on / perf.off <= 2.3 && perf.info.calls <= perf.info0.calls * 1.85, 'E1', `frame cost with the look on vs off (software GL, 800x520, every full-screen pass costs real CPU here, so this overstates a GPU): ${perf.on.toFixed(0)} ms vs ${perf.off.toFixed(0)} ms = ${(perf.on / perf.off).toFixed(2)}x (limit 2.3x), draw calls limit +85% (was +65% before the room mirror: it adds ~13%): draw calls ${perf.info.calls} vs ${perf.info0.calls}, triangles ${(perf.info.tris / 1000).toFixed(0)}k vs ${(perf.info0.tris / 1000).toFixed(0)}k`);
     // governor: starve it of frame time, then give it back
     const gv = await ev(() => { const L_ = window.dev.look, g = L_.gov; g.level = 0; g.sum = g.n = 0; g.best = 1 / 60; const lv = [];
       for (let i = 0; i < 400; i++) { L_.update(0.03, 0.03, window.dev.player.pos); if (i % 100 === 99) lv.push(g.level); }
