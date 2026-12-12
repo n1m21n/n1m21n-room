@@ -12,7 +12,7 @@ const IPADS = [[744, 1133], [768, 1024], [820, 1180], [834, 1194], [1024, 768], 
 const INSETS = (w, h) => ({ top: 24, bottom: 20, left: 0, right: 0 });
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
-const g = await boot('gameplay', { w: 1180, h: 820, touch: true, query: '&touch=1&onboard=1', keepCards: true });
+const g = await boot('gameplay', { w: 1180, h: 820, touch: true, query: '&touch=1&onboard=1&lock=1', keepCards: true });
 const { page, R, out } = g;
 const cdp = await page.createCDPSession();
 const W = fn => page.evaluate(fn);
@@ -306,6 +306,37 @@ if (want('E') || want('V')) {
   const off = await useBtn(); await step(60);
   R.expect(off && !(await W(() => !!window.world.ride)), 'E7', 'a tap on the use button gets him off');
   await W(() => window.world.ui.prompt([]));
+}
+
+// ------------------------------------------------------------------ K: keyboard and mouse in the browser (A1 A2 A3)
+if (want('K')) {
+  R.section('K keyboard and mouse');
+  await view(1180, 820); await place();
+  await W(() => window.world.ui.pause(false));
+  // A1 in the browser: key down -> moving on the first step, up -> stopped soon
+  await page.keyboard.down('KeyW'); await step(1, 1 / 60); const k1 = await state(); await step(5, 1 / 60); const k2 = await state();
+  R.expect(k1.speed > 0 && dist(k1, k2) > 0, 'A1', `W held: speed ${k1.speed.toFixed(2)} m/s after one 1/60 s step, moving`);
+  await page.keyboard.up('KeyW'); await step(12, 1 / 60); const k3 = await state(); await step(12, 1 / 60); const k4 = await state();
+  R.expect(k3.speed < 0.4 && dist(k3, k4) < 0.05, 'A1', `W released: speed ${k3.speed.toFixed(2)} m/s after 0.2 s, standing after`);
+  // A2 pointer lock: a click takes the pointer; mouse counts turn the camera; Esc (the browser frees the lock) pauses
+  await page.mouse.click(590, 300); await sleep(300);
+  const locked = await W(() => document.pointerLockElement === document.getElementById('c'));
+  if (!locked) R.warn('A2', 'this Chrome gave no pointer lock to a script-less click (headless): the lock path is covered by the unit check and by hand');
+  else {
+    const y0 = (await state()).yaw;
+    await W(() => document.getElementById('c').dispatchEvent(new PointerEvent('pointermove', { pointerType: 'mouse', movementX: 50, movementY: 0, bubbles: true }))); await step(1, 1 / 60);
+    const y1 = (await state()).yaw; R.expect(Math.abs((y1 - y0) + 50 * 0.0035) < 0.01, 'A2', `50 mouse counts turned the camera ${(y1 - y0).toFixed(3)} rad (expect -0.175), in the very next frame`);
+    await W(() => document.exitPointerLock()); await sleep(300);
+    R.expect(await W(() => window.world.paused), 'A2', 'the browser giving the pointer back opens the pause card');
+    await W(() => window.world.ui.pause(false));
+  }
+  // A3 look speed setting
+  await W(async () => { (await import('/src/settings.js')).settings.set('controls.look', 2); });
+  const yy0 = (await state()).yaw;
+  await W(() => { const I = window.world.input; I.S.lockFresh = false; I.look('lock', 50, 0); }); await step(1, 1 / 60);
+  const yy1 = (await state()).yaw; R.expect(Math.abs((yy1 - yy0) + 50 * 0.0035 * 2) < 0.01, 'A3', `look speed 2 doubles it: ${(yy1 - yy0).toFixed(3)} rad (expect -0.350)`);
+  R.expect(await W(() => JSON.parse(localStorage.getItem('n1m21n.settings')).controls.look === 2), 'A3', 'the setting is saved');
+  await W(async () => { (await import('/src/settings.js')).settings.set('controls.look', 1); });
 }
 
 // ------------------------------------------------------------------ A7 / D5 / E

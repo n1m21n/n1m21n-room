@@ -1012,14 +1012,14 @@ const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') ===
 // touch and pen pointers are touch.js's (stick, look, pinch, tap); the mouse keeps drag-to-orbit as it was
 // desktop: a click takes the pointer (look with no button held); Esc gives it back and opens the pause card. No lock
 // (iframe, denied, ?lock=0): the old drag to orbit
-const LOCK_OK = Q.get('lock') !== '0' && 'requestPointerLock' in canvas;
+const LOCK_OK = Q.get('lock') !== '0' && 'requestPointerLock' in canvas && (!TEST || Q.get('lock') === '1');   // tests: only when asked (?lock=1)
 const locked = () => document.pointerLockElement === canvas;
-document.addEventListener('pointerlockchange', () => { INPUT.S.locked = locked(); if (locked()) { INPUT.S.lockFresh = true; cam.drag = [0, 0]; } else { cam.drag = null; if (!TEST && !pauseWanted) ui.pause?.(true); } });
+document.addEventListener('pointerlockchange', () => { INPUT.S.locked = locked(); if (locked()) { INPUT.S.lockFresh = true; cam.drag = [0, 0]; } else { cam.drag = null; if (LOCK_OK && !pauseWanted) ui.pause?.(true); } });
 let pauseWanted = false;                                  // true while we release the lock ourselves (a menu is up)
 canvas.addEventListener('pointerdown', ev => {
   if (ev.pointerType !== 'mouse') return;
-  if (LOCK_OK && !locked() && !TEST) { try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch {} }
-  cam.drag = [ev.clientX, ev.clientY]; canvas.setPointerCapture?.(ev.pointerId);
+  if (LOCK_OK && !locked()) { try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch {} }
+  cam.drag = [ev.clientX, ev.clientY]; try { canvas.setPointerCapture?.(ev.pointerId); } catch {}
 });
 canvas.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse' && !locked()) cam.drag = null; });
 canvas.addEventListener('pointermove', ev => {

@@ -100,7 +100,7 @@ export function makeTouch({ canvas, cam, keys, input, onKey, onTap, clamp }) {
 
   // jump: a press is Space (a jump on foot); held, it is the brake on a vehicle (main.js reads keys.has('Space'))
   const press = (b, code) => {
-    b.addEventListener('pointerdown', ev => { ev.preventDefault(); input.S.last = 'touch'; b.setPointerCapture?.(ev.pointerId); keys.add(code); onKey(code); b.classList.add('down'); });
+    b.addEventListener('pointerdown', ev => { ev.preventDefault(); input.S.last = 'touch'; try { b.setPointerCapture?.(ev.pointerId); } catch {} keys.add(code); onKey(code); b.classList.add('down'); });
     const rel = () => { keys.delete(code); b.classList.remove('down'); };
     b.addEventListener('pointerup', rel); b.addEventListener('pointercancel', rel); b.addEventListener('lostpointercapture', rel);
   };
