@@ -39,8 +39,11 @@ function stancePhi(x, run) {
   return hs - lift;
 }
 
-export function makeLoco(man) {
+// opts.place(root, x, y, z, heading): put the body there in the world. The default is for a body that hangs from the scene;
+// a body inside a moving group (the open world's hero) passes its own. c.floor is the ground under him (0 in the room).
+export function makeLoco(man, opts = {}) {
   const B = man.bones, root = man.root;
+  const place = opts.place || ((r, x, y, z, heading) => { r.position.set(x, y, z); r.rotation.set(0, heading, 0); });
   const Rr = {}, Rrinv = {};                                 // each bone's rest orientation in the body frame
   let L = { thigh: 0.41, shin: 0.405 }, hipY = 0.93, ankleY = 0.115, hipX = 0.088, footRest = new Q();
   function calibrate() {
@@ -49,7 +52,7 @@ export function makeLoco(man) {
     root.rotation.set(0, 0, 0); root.position.set(0, 0, 0); root.updateMatrixWorld(true);
     const rq = root.getWorldQuaternion(new Q()).invert(), w = new Q();
     for (const [n, b] of Object.entries(B)) { Rr[n] = rq.clone().multiply(b.getWorldQuaternion(w)); Rrinv[n] = Rr[n].clone().invert(); }
-    const p = n => B[n].getWorldPosition(new V3());
+    const o = root.getWorldPosition(new V3()), p = n => B[n].getWorldPosition(new V3()).sub(o).applyQuaternion(rq);   // measured from the body's own origin
     L = { thigh: p('thighL').distanceTo(p('shinL')), shin: p('shinL').distanceTo(p('footL')) };
     hipY = p('thighL').y; hipX = p('thighL').x; ankleY = p('footL').y; footRest = Rr.footL.clone();
     for (const [n, b] of Object.entries(B)) b.quaternion.copy(keep[n]);
@@ -71,7 +74,7 @@ export function makeLoco(man) {
 
   const mkFoot = side => ({ side, A0: new V3(), yaw: 0, st: 'stance', ank: new V3(), phi: 0, from: { ank: new V3(), yaw: 0, phi: 0 }, step: null, s: 0, fwd: 0 });
   const feet = [mkFoot(1), mkFoot(-1)];                       // left (+x), right (-x)
-  const S = { phase: 0, moving: false, valid: false, boot: 0, lastSp: 0, yawPrev: 0, yawRate: 0, y: -0.01, roll: 0, shiftA: 0, shiftT: 3, shiftSide: 0, shiftNext: 4, sway: 0, sFoot: 0, drop: 0, vx: 0, vz: 0, px: 0, pz: 0 };
+  const S = { phase: 0, moving: false, valid: false, boot: 0, lastSp: 0, yawPrev: 0, yawRate: 0, y: -0.01, roll: 0, shiftA: 0, shiftT: 3, shiftSide: 0, shiftNext: 4, sway: 0, floor: 0, sFoot: 0, drop: 0, vx: 0, vz: 0, px: 0, pz: 0 };
   const f = new V3(), l = new V3(), tmp = new V3(), land = new V3(), hipW = [new V3(), new V3()], pole = new V3(), tgt = new V3();
   const qy = new Q(), qx = new Q(), qf = new Q(), pq = new Q();
   const Y = new V3(0, 1, 0), X = new V3(1, 0, 0);
@@ -79,23 +82,27 @@ export function makeLoco(man) {
   function reset(c) {                                         // feet where a neutral stance puts them (after a sit, a teleport)
     f.set(Math.sin(c.heading), 0, Math.cos(c.heading)); l.set(Math.cos(c.heading), 0, -Math.sin(c.heading));
     for (const ft of feet) {
-      ft.A0.set(c.x + l.x * ft.side * HIP_W, ankleY, c.z + l.z * ft.side * HIP_W); ft.ank.copy(ft.A0);
+      ft.A0.set(c.x + l.x * ft.side * HIP_W, (c.floor || 0) + ankleY, c.z + l.z * ft.side * HIP_W); ft.ank.copy(ft.A0);
       ft.yaw = c.heading; ft.phi = 0; ft.st = 'stance'; ft.step = null; ft.s = 0;
     }
-    Object.assign(S, { valid: true, moving: false, px: c.x, pz: c.z, vx: 0, vz: 0, yawPrev: c.heading, yawRate: 0, boot: 0 });
+    Object.assign(S, { valid: true, moving: false, floor: c.floor || 0, px: c.x, pz: c.z, vx: 0, vz: 0, yawPrev: c.heading, yawRate: 0, boot: 0 });
   }
 
   // take over standing where the feet already are (a graph hand-over from a mocap gait): both feet planted at `at` = [{x, z}, {x, z}]
   function adopt(c, at) {
     reset(c);
-    feet.forEach((ft, k) => { ft.A0.set(at[k].x, ankleY, at[k].z); ft.ank.copy(ft.A0); });
+    feet.forEach((ft, k) => { ft.A0.set(at[k].x, (c.floor || 0) + ankleY, at[k].z); ft.ank.copy(ft.A0); });
   }
 
   // c: { x, z, heading, speed, run (0..1), gait, dt, t, a (walk share 0..1), post: posture deltas | null }
   function update(c) {
     const dt = Math.min(c.dt, 1 / 15);
     if (!S.valid || Math.hypot(c.x - S.px, c.z - S.pz) > 0.8) reset(c);
-    const sp = c.speed, run = c.run;
+    const sp = c.speed, run = c.run, floor = c.floor || 0;
+    if (floor !== S.floor) {                                   // a step up or down under him: the whole gait moves with it
+      const d = floor - S.floor; S.floor = floor;
+      for (const ft of feet) { ft.A0.y += d; ft.ank.y += d; if (ft.from.ank) ft.from.ank.y += d; if (ft.step) { ft.step.from.y += d; ft.step.to.y += d; } }
+    }
     f.set(Math.sin(c.heading), 0, Math.cos(c.heading)); l.set(Math.cos(c.heading), 0, -Math.sin(c.heading));
     S.vx = damp(S.vx, (c.x - S.px) / Math.max(dt, 1e-3), 14, dt); S.vz = damp(S.vz, (c.z - S.pz) / Math.max(dt, 1e-3), 14, dt);
     S.px = c.x; S.pz = c.z;
@@ -133,7 +140,7 @@ export function makeLoco(man) {
       if (ft.st === 'swing' && !ft.step) {
         const s = Math.min(1, Math.max(0, (u - D) / (1 - D))), left = (1 - s) * (1 - D) / Math.max(rate / (2 * Math.PI), 0.4);
         ft.land ||= new V3();
-        ft.land.set(c.x + S.vx * left + f.x * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.x * ft.side * HIP_W, ankleY, c.z + S.vz * left + f.z * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.z * ft.side * HIP_W);
+        ft.land.set(c.x + S.vx * left + f.x * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.x * ft.side * HIP_W, floor + ankleY, c.z + S.vz * left + f.z * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.z * ft.side * HIP_W);
         ft.landYaw = c.heading + ft.side * 0.07;
         const e = 1 - (1 - s) * (1 - s), phiL = 0.28;
         rolled(ft.land, ft.landYaw, phiL, land);                // the ankle as the heel strikes
@@ -159,7 +166,7 @@ export function makeLoco(man) {
         }
       }
       if (!busy) for (const ft of feet) {
-        const want = tmp.set(c.x + l.x * ft.side * HIP_W, ankleY, c.z + l.z * ft.side * HIP_W);
+        const want = tmp.set(c.x + l.x * ft.side * HIP_W, floor + ankleY, c.z + l.z * ft.side * HIP_W);
         const err = Math.hypot(want.x - ft.A0.x, want.z - ft.A0.z), yawErr = Math.abs(wrap(c.heading + ft.side * 0.07 - ft.yaw));
         const other = feet[1 - feet.indexOf(ft)];
         if ((err > 0.16 || yawErr > 0.4) && !other.step) {
@@ -210,8 +217,8 @@ export function makeLoco(man) {
     rot('head', -pit * 0.3 - lean * 0.7 + Math.sin(c.t * 0.7) * 0.02 * (1 - lfw), hy, -bank * 0.5 - S.roll * 0.1, post ? post.head.map(v => v * (1 - lfw)) : null);
 
     // pelvis position: sway sideways, then the height the legs can reach
-    root.position.x = c.x + l.x * S.sway; root.position.z = c.z + l.z * S.sway; root.position.y = 0;
-    root.rotation.set(0, c.heading, 0);
+    const bx = c.x + l.x * S.sway, bz = c.z + l.z * S.sway;
+    place(root, bx, floor, bz, c.heading);
     for (const k of ['thighL', 'thighR', 'shinL', 'shinR', 'footL', 'footR']) B[k].quaternion.copy(B[k].userData.rest);
     root.updateMatrixWorld(true);
     let ymax = -0.008;
@@ -223,7 +230,7 @@ export function makeLoco(man) {
     }
     const crouch = 0.012 + (post?.hips ? 0 : 0) + (S.moving ? 0.008 + run * 0.03 : 0);
     S.y = damp(S.y, Math.max(-0.2, ymax - crouch * (S.moving ? 0 : 1)), S.moving ? 40 : 12, dt);
-    root.position.y = S.y;
+    place(root, bx, floor + S.y, bz, c.heading);
     root.updateMatrixWorld(true);
 
     // legs: two-bone IK onto the feet, the foot rolled to its pitch
