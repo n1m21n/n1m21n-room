@@ -28,6 +28,7 @@ export const CAM = {
   sprint: { dist: 0.6, fov: 5 },
   R: 0.22,          // lens radius for the cast (near plane 0.1 at fov 60 is a 0.12 x 0.21 box; this covers it)
   MIN: 0.3,         // the closest the lens comes to the pivot (a wall right behind him: closer than this the lens would sit in it)
+  IN: 24,           // m/s the lens may come in when something is behind him (a pop of 4 m in one frame is a cut; this is a quick swing in, the near-plane and line-of-sight checks below still keep it out of walls)
   OUT: 2.2,         // ease-out rate after a pull-in (1/s: ~0.5 s to settle)
   LIFT: 0.25, LIFT_MAX: 0.45,  // rise per metre pulled in, and the most it rises (the aim rises 60% of it: a level look)
   GLIDE: 1.0,       // seconds for the pivot to glide after a jump
@@ -135,7 +136,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     // the door it is outside the room, and the lens follows it through the doorway instead of cutting inside
     if (room && sh.x > room.x0 && sh.x < room.x1 && sh.z > room.z0 && sh.z < room.z1) t = Math.min(t, inRoom(sh, off, t, room));
     const free = Math.max(CAM.MIN, Math.min(cam.dist, t - CAM.R));
-    if (!(free >= cam.hold)) cam.hold = free; else cam.hold += (free - cam.hold) * Math.min(1, dt * CAM.OUT);
+    if (!(free >= cam.hold)) cam.hold = cam.hold === Infinity ? free : Math.max(free, cam.hold - CAM.IN * dt); else cam.hold += (free - cam.hold) * Math.min(1, dt * CAM.OUT);
     camera.position.copy(sh).addScaledVector(off, cam.hold);
     // pulled in close (a wall behind him, a narrow room): the lens rises over his shoulder instead of filling the frame
     // with his head, up to the ceiling or the first box above

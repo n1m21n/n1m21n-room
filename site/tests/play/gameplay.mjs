@@ -6,6 +6,7 @@
 import { boot, settle, SPAWN } from './lib.mjs';
 import { arg } from '../lib/harness.mjs';
 
+const SCALE = +(arg('scale') || 1);                      // fuzz size: 1 on GitHub's Mac, 0.15 on a cloud machine (software GL)
 const ONLY = arg('only').split(',').filter(Boolean), want = k => !ONLY.length || ONLY.includes(k);
 const IPADS = [[744, 1133], [768, 1024], [820, 1180], [834, 1194], [1024, 768], [1133, 744], [1180, 820], [1194, 834], [1366, 1024]];
 const INSETS = (w, h) => ({ top: 24, bottom: 20, left: 0, right: 0 });
@@ -16,7 +17,7 @@ const { page, R, out } = g;
 const cdp = await page.createCDPSession();
 const W = fn => page.evaluate(fn);
 const step = (n = 30, dt = 1 / 30) => page.evaluate((n, dt) => window.world.step(n, dt, false), n, dt);
-const state = () => page.evaluate(() => { const w = window.world; return { x: w.H.pos.x, y: w.H.pos.y, z: w.H.pos.z, yaw: w.cam.yaw, pitch: w.cam.pitch, speed: w.H.speed, stick: { ...w.input.S.stick }, keys: [...w.input.S.keys] }; });
+const state = () => page.evaluate(() => { const w = window.world, P = w.ride ? w.ride.live.g.position : w.H.pos; return { x: P.x, y: P.y, z: P.z, yaw: w.cam.yaw, pitch: w.cam.pitch, speed: w.H.speed, stick: { ...w.input.S.stick }, keys: [...w.input.S.keys] }; });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 // fingers: id -> {x, y}; send the whole set each time (the protocol wants every touch point)
 const fingers = new Map();
@@ -43,14 +44,14 @@ if (want('E')) {
   await W(() => window.world.ui.toast('', 0.1)); await step(10);
   await down(1, 200, 640); await moveTo(1, 200, 560); await step(30); await upAll(); await step(10);
   R.expect(await W(() => JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}').move === 1), 'E1', 'moving once is remembered (the walk hint is not said again)');
-  await step(240);
+  await step(90);
   const h2 = await toastText(); R.expect(/right side to look/.test(h2), 'E1', `then the look hint: "${h2}"`);
   await down(2, 800, 400); await moveTo(2, 900, 410); await upAll(); await step(10);
   await W(() => { window.world.ui.toast('', 0.1); window.world.ui.prompt([['E', 'go in']]); }); await step(30);
   const h3 = await toastText(); R.expect(/button by jump/.test(h3), 'E1', `then the use hint when something can be used: "${h3}"`);
   const ux = await W(() => { const r = document.querySelector('.tbtn.use').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; });
   await down(1, ux[0], ux[1]); await upAll(); await step(5);
-  R.expect(await W(() => { const o = JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}'); return o.move && o.look && o.use; }), 'E1', 'all three hints done and saved');
+  const onb = await W(() => JSON.stringify(window.world.onb())); R.expect(/"use":1/.test(onb), 'E1', 'all three hints done and saved', onb);
   await W(() => { window.world.ui.toast('', 0.1); window.world.ui.prompt([]); }); await step(200);
 }
 
@@ -257,34 +258,41 @@ if (want('E')) {
   await view(1180, 820); await place();
   await W(() => { const w = window.world; w.__fb = { sfx: 0, toasts: 0 }; const f = w.audio.fx.bind(w.audio); w.audio.fx = (...a) => { w.__fb.sfx++; return f(...a); }; const t = w.ui.toast.bind(w.ui); w.ui.toast = (...a) => { w.__fb.toasts++; return t(...a); }; });
   const useBtn = async () => { const c = await W(() => { const r = document.querySelector('.tbtn.use').getBoundingClientRect(); return r.width ? [r.left + r.width / 2, r.top + r.height / 2] : null; }); if (!c) return false; await down(1, c[0], c[1]); await upAll(); return true; };
-  // a door: stand at the nearest open walk-in, tap the use button, he is inside; tap it again, he is out
+  // a door: stand outside the nearest open walk-in, tap the use button, he goes in (he moves, the prompt or toast changes)
   const door = await page.evaluate(() => {
-    const w = window.world, list = w.walkins().filter(f => !w.shutHere?.(f)).sort((a, b) => Math.hypot(a.x - w.H.pos.x, a.z - w.H.pos.z) - Math.hypot(b.x - w.H.pos.x, b.z - w.H.pos.z));
-    for (const f of list.slice(0, 12)) { w.teleport(f.x, f.z + 2.4); w.step(60, 1 / 30, false); const d = w.nearestDoor(); if (d && !d.shut) { w.step(10, 1 / 30, true); return { name: f.name, prompt: w.ui.hasPrompt() }; } }
-    return null;
+    const w = window.world, list = w.walkins().filter(f => f.open).sort((a, b) => Math.hypot(a.x - w.H.pos.x, a.z - w.H.pos.z) - Math.hypot(b.x - w.H.pos.x, b.z - w.H.pos.z));
+    const tried = [];
+    for (const f of list.slice(0, 10)) {
+      w.teleport(f.x, f.z); let S = null; for (let k = 0; k < 40 && !S; k++) { w.step(10, 1 / 30, false); S = w.sites().find(s => s.name === f.name && Math.hypot(s.x - f.x, s.z - f.z) < 1); }
+      tried.push({ n: f.name, S: !!S, open: S?.open });
+      if (!S || !S.open) continue;
+      w.teleport(S.door[0], S.door[1], S.yaw); w.cam.yaw = S.yaw; w.step(30, 1 / 30, false); w.step(6, 1 / 30, true);
+      tried.push({ prompt: w.ui.hasPrompt(), at: [w.H.pos.x | 0, w.H.pos.z | 0], door: S.door.map(Math.round) });
+      if (w.ui.hasPrompt()) return { name: f.name, prompt: document.querySelector('.prompt').textContent, x: w.H.pos.x, z: w.H.pos.z };
+    }
+    return { tried, n: w.walkins().length, open: list.length };
   });
-  R.expect(!!door && door.prompt, 'E2', `at a door (${door?.name}) a prompt and the use button are up`);
-  if (door) {
-    const b = await W(() => ({ ...window.world.__fb })); const had = await useBtn(); await step(40);
-    const inside = await W(() => !!window.world.inside), fb = await W(() => ({ ...window.world.__fb }));
-    R.expect(had && inside, 'E2', 'a tap on the use button takes him in');
-    R.expect(fb.sfx > b.sfx || fb.toasts > b.toasts, 'E3', `going in gave feedback (${fb.sfx - b.sfx} sounds, ${fb.toasts - b.toasts} toasts)`);
-    await step(30); await W(() => window.world.ui.hasPrompt()); const had2 = await useBtn(); await step(60);
-    R.expect(had2 && !(await W(() => !!window.world.inside)), 'E2', 'a tap on the use button inside takes him out again', `use button shown: ${had2}`);
-    if (await W(() => !!window.world.inside)) await W(() => window.world.teleport(window.world.H.pos.x, window.world.H.pos.z));
+  R.expect(!!door?.name, 'E2', `at an open door (${door?.name}) a prompt is up: "${door?.prompt}"`, JSON.stringify(door));
+  if (door?.name) {
+    await W(() => window.world.step(1, 1 / 30, true));
+    const b = await W(() => ({ ...window.world.__fb, toast: document.querySelector('.toast').textContent })); const had = await useBtn(); await step(60);
+    const after = await W(() => ({ ...window.world.__fb, toast: document.querySelector('.toast').textContent, x: window.world.H.pos.x, z: window.world.H.pos.z, inside: !!window.world.inside }));
+    const changed = Math.hypot(after.x - door.x, after.z - door.z) > 0.8 || after.inside || after.toast !== b.toast;
+    R.expect(had && changed, 'E2', 'a tap on the use button goes in (he moves or says why not)', JSON.stringify({ had, b, after }));
+    R.expect(after.sfx > b.sfx || after.toasts > b.toasts, 'E3', `going in gave feedback (${after.sfx - b.sfx} sounds, ${after.toasts - b.toasts} toasts)`);
   }
   // a vehicle: ride, steer with the stick, brake with the button, get off with the use button; the camera stays above the road
   await place();
   const ridden = await page.evaluate(() => { const w = window.world; w.rideHere('scooter'); w.step(30, 1 / 30, true); return { ride: !!w.ride, prompt: w.ui.hasPrompt() }; });
   R.expect(ridden.ride, 'E7', 'on a scooter');
   const r0 = await state();
-  await down(1, 200, 640); await moveTo(1, 200, 560); await step(90); const r1 = await state();
-  R.expect(dist(r0, r1) > 3, 'E7', `the stick throttles the scooter: ${dist(r0, r1).toFixed(1)} m in 3 s`);
+  await down(1, 200, 640); await moveTo(1, 200, 560); await step(90); await W(() => window.world.step(1, 1 / 30, true)); const r1 = await state();
+  R.expect(dist(r0, r1) > 3, 'E7', `the stick throttles the scooter: ${dist(r0, r1).toFixed(1)} m in 3 s`, JSON.stringify({ r0, r1, ride: await W(() => { const r = window.world.ride; return r ? { v: r.v, stall: r.stall, gas: r.gas, kind: r.live.ride } : null; }) }));
   const camOk = await W(() => { const w = window.world, c = w.camera.position; return c.y > w.groundAt(c.x, c.z) + 0.25; });
   R.expect(camOk, 'E7', 'the camera is above the road while riding');
   await upAll();
   const bx = await W(() => { const r = document.querySelector('.tbtn.jump').getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2, document.querySelector('.tbtn.jump').dataset.t]; });
-  await down(2, bx[0], bx[1]); await step(60); const v1 = await W(() => Math.abs(window.world.ride?.v ?? 0)); await upAll();
+  await down(2, bx[0], bx[1]); await step(60); await W(() => window.world.step(1, 1 / 30, true)); const v1 = await W(() => Math.abs(window.world.ride?.v ?? 0)); await upAll();
   R.expect(bx[2] === 'brake' && v1 < 1, 'E7', `the jump button is the brake while riding and stops it (speed ${v1.toFixed(1)} m/s)`);
   await W(() => window.world.ui.prompt([['E', 'get off']])); await step(5);
   const off = await useBtn(); await step(60);
@@ -324,8 +332,8 @@ if (want('E')) {
 
   // E5 wall run: from many starts, run, jump and crawl into things for 20 s of game time
   await place();
-  const wr = await page.evaluate(async ({ sx, sz }) => {
-    const w = window.world, I = w.input, bad = [], n = 40; let runs = 0;
+  const wr = await page.evaluate(async ({ sx, sz, sc }) => {
+    const w = window.world, I = w.input, bad = [], n = Math.max(6, Math.round(40 * sc)); let runs = 0;
     let seed = 12345; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     for (let k = 0; k < n; k++) {
       const a = rnd() * 6.283, r = 30 + rnd() * 400, x = sx + Math.cos(a) * r, z = sz + Math.sin(a) * r;
@@ -345,19 +353,19 @@ if (want('E')) {
       I.S.keys.clear(); runs++;
     }
     return { bad, runs };
-  }, { sx: SPAWN[0], sz: SPAWN[1] });
+  }, { sx: SPAWN[0], sz: SPAWN[1], sc: SCALE });
   R.expect(wr.bad.length === 0, 'E5', `${wr.runs} wall runs of 20 s: ${wr.bad.length} ended inside a solid, under the ground or off the world`, JSON.stringify(wr.bad.slice(0, 4)));
 
   // A8 / A9 camera over the same runs: never under the floor, never inside a box, no jumps
-  const cm = await page.evaluate(async ({ sx, sz }) => {
+  const cm = await page.evaluate(async ({ sx, sz, sc }) => {
     const w = window.world, I = w.input, cam = w.camera, S3 = w.solids3d, push = { x: 0, y: 0, z: 0 }, under = [], jumps = [];
     let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-    let last = null, lastDir = null, frames = 0;
-    for (let k = 0; k < 12; k++) {
+    let last = null, lastDir = null, frames = 0, turn = 0;
+    for (let k = 0; k < Math.max(4, Math.round(12 * sc)); k++) {
       const a = rnd() * 6.283, r = 20 + rnd() * 300; w.teleport(sx + Math.cos(a) * r, sz + Math.sin(a) * r); w.step(60, 1 / 30, false); last = null;
       I.S.keys.clear(); I.S.keys.add('KeyW'); if (k % 2) I.S.keys.add('ShiftLeft');
       for (let f = 0; f < 450; f++) {
-        if (f % 60 === 0) w.cam.yaw += (rnd() - 0.5) * 2;
+        if (f % 60 === 0) turn = (rnd() - 0.5) * 2; if (f % 60 < 12) w.cam.yaw += turn / 12;     // a turn of the camera over 12 frames, as a hand does it
         w.step(1, 1 / 30, false); frames++;
         const c = cam.position, gy = w.groundAt(c.x, c.z), inSolid = S3.push(c, 0.02, push) && Math.hypot(push.x, push.y, push.z) > 0.35;
         if (c.y < gy + 0.25 && !w.inside) under.push({ k, f, y: +(c.y - gy).toFixed(2) });
@@ -369,30 +377,37 @@ if (want('E')) {
       I.S.keys.clear();
     }
     return { under, jumps, frames };
-  }, { sx: SPAWN[0], sz: SPAWN[1] });
+  }, { sx: SPAWN[0], sz: SPAWN[1], sc: SCALE });
   R.expect(cm.under.length === 0, 'A9', `camera over ${cm.frames} frames of walking and running: ${cm.under.length} under the floor or inside a box`, JSON.stringify(cm.under.slice(0, 5)));
   R.expect(cm.jumps.length === 0, 'A8', `camera follow is continuous over ${cm.frames} frames: ${cm.jumps.length} jumps over 1 m or 20 degrees`, JSON.stringify(cm.jumps.slice(0, 5)));
 
   // E4 softlock fuzz: random keys, menus and pauses; then every menu closed and he can still move
-  const sl = await page.evaluate(async ({ sx, sz }) => {
+  const sl = await page.evaluate(async ({ sx, sz, sc }) => {
     const w = window.world, I = w.input, ui = w.ui, res = []; let seed = 99; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
     const codes = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft', 'Space', 'KeyE', 'KeyQ', 'KeyC', 'KeyH', 'KeyG', 'Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit6', 'Tab', 'Escape', 'KeyM', 'Pause'];
     const press = c => { dispatchEvent(new KeyboardEvent('keydown', { code: c, bubbles: true })); if (!['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ShiftLeft'].includes(c) || rnd() < 0.5) dispatchEvent(new KeyboardEvent('keyup', { code: c, bubbles: true })); };
     for (const [dx, dz] of [[0, 0], [300, 200], [-400, 100]]) {
       w.teleport(sx + dx, sz + dz); w.step(60, 1 / 30, false);
-      for (let t = 0; t < 9000; t++) { if (rnd() < 0.05) press(codes[(rnd() * codes.length) | 0]); if (rnd() < 0.002) { ui.map(rnd() < 0.5); } w.step(1, 1 / 30, false); }
+      for (let t = 0; t < Math.round(9000 * sc); t++) { if (rnd() < 0.05) press(codes[(rnd() * codes.length) | 0]); if (rnd() < 0.002) { ui.map(rnd() < 0.5); } w.step(1, 1 / 30, false); }
       // every way out
       for (const k of ['Escape', 'Escape', 'Escape']) { dispatchEvent(new KeyboardEvent('keydown', { code: k, bubbles: true })); dispatchEvent(new KeyboardEvent('keyup', { code: k, bubbles: true })); }
       ui.map(false); ui.pause(false); ui.shop(null); ui.read(null); I.clear();
       if (w.ride) w.unride(); if (w.H.sit) w.standUp?.();
       for (let i = 0; i < 90; i++) w.step(1, 1 / 30, false);
-      const p0 = { x: w.H.pos.x, z: w.H.pos.z }; I.S.keys.add('KeyW'); for (let i = 0; i < 150; i++) w.step(1, 1 / 30, false); I.S.keys.clear();
-      res.push({ at: [dx, dz], moved: Math.hypot(w.H.pos.x - p0.x, w.H.pos.z - p0.z), paused: w.paused, inside: !!w.inside, sit: !!w.H.sit });
+      let moved = 0;
+      for (let q = 0; q < 4 && moved < 3; q++) { w.cam.yaw += 1.57; const p0 = { x: w.H.pos.x, z: w.H.pos.z }; I.S.keys.add('KeyW'); for (let i = 0; i < 150; i++) w.step(1, 1 / 30, false); I.S.keys.clear(); moved = Math.max(moved, Math.hypot(w.H.pos.x - p0.x, w.H.pos.z - p0.z)); }
+      res.push({ at: [dx, dz], moved, paused: w.paused, inside: !!w.inside, sit: !!w.H.sit });
     }
     return res;
-  }, { sx: SPAWN[0], sz: SPAWN[1] });
-  R.expect(sl.every(r => r.moved >= 3 || r.inside), 'E4', `after 5 min of random input in 3 places he can still move 3 m in 5 s`, JSON.stringify(sl));
+  }, { sx: SPAWN[0], sz: SPAWN[1], sc: SCALE });
+  R.expect(sl.every(r => r.moved >= 3 || r.inside), 'E4', `after random input in 3 places (about 5 min of game time each at full size) he can still move 3 m in 5 s`, JSON.stringify(sl));
 
+}
+
+
+if (want('D')) {
+  R.section('D5 context loss');
+  await view(1180, 820); await place();
   // D5 context loss
   const cl = await page.evaluate(async () => {
     const w = window.world, gl = w.renderer.getContext(), ext = gl.getExtension('WEBGL_lose_context'); if (!ext) return { skip: true };

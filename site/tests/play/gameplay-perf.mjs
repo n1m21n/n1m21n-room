@@ -24,7 +24,8 @@ try {
   const first = await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0, { timeout: 60000 * SLOW, polling: 100 }).then(h => h.jsonValue());
   await page.waitForFunction(() => window.world?.ready, { timeout: 300000 * SLOW, polling: 250 });
   const load = (Date.now() - t0) / 1000;
-  rep.load = { seconds: +load.toFixed(1), firstPaintMs: Math.round(first) };
+  rep.load = { seconds: +load.toFixed(1), firstPaintMs: Math.round(first), boot: await page.evaluate(() => { const b = window.world.boot; return b.map((x, i) => `${x[0]} ${(x[1] - (b[i - 1]?.[1] ?? 0)).toFixed(0)}ms`).join(' | '); }) };
+  console.log(rep.load.boot);
   console.log(`load ${load.toFixed(1)} s, first paint ${Math.round(first)} ms (CPU x${THROTTLE})`);
   R.expect(load <= 20 * SLOW, 'D1', `playable after ${load.toFixed(1)} s (max 20)`);
   R.expect(first <= 3000 * Math.max(1, THROTTLE), 'D1', `first picture after ${Math.round(first)} ms (max 3000)`);
@@ -57,7 +58,8 @@ try {
     const W = window.world, a = [], mem = []; let last = performance.now(), yaw0 = W.cam.yaw;
     W.input.S.keys.add('KeyW'); W.input.S.keys.add('ShiftLeft');
     W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; };
-    for (let s = 0; s < 120; s++) { await new Promise(r => setTimeout(r, 1000)); if (s % 10 === 0) W.cam.yaw += 0.9; if (s % 20 === 19) mem.push({ heap: performance.memory?.usedJSHeapSize || 0, geo: W.renderer.info.memory.geometries, tex: W.renderer.info.memory.textures }); }
+    for (let s = 0; s < 120; s++) { await new Promise(r => setTimeout(r, 1000)); if (s % 20 === 19) W.cam.yaw += Math.PI / 2;    // a closed square of about 90 m: the same chunks again and again, so any growth is a leak, not new ground
+         if (s % 20 === 19) mem.push({ heap: performance.memory?.usedJSHeapSize || 0, geo: W.renderer.info.memory.geometries, tex: W.renderer.info.memory.textures }); }
     W.onFrame = null; W.input.clear();
     return { over100: a.filter(v => v > 100).length, over200: a.filter(v => v > 200).length, worst: Math.max(...a), mem };
   });

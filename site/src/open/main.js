@@ -1031,7 +1031,9 @@ canvas.addEventListener('wheel', ev => { cam.want = THREE.MathUtils.clamp(cam.wa
 
 tpad = makeTouch({ canvas, cam, keys, input: INPUT, onKey: code => onKey(code), onTap: (x, y) => tapAt(x, y), clamp: THREE.MathUtils.clamp });
 // B10 / E6: pause and "take me out"
-let paused = false;
+let paused = false, ctxLost = false;
+// D5: iPad Safari drops the GL context when the tab is hidden; frames stop while it is gone, and three.js rebuilds on return
+canvas.addEventListener('webglcontextlost', () => { ctxLost = true; }); canvas.addEventListener('webglcontextrestored', () => { ctxLost = false; });
 function setPaused(on) { paused = on; if (on) { INPUT.clear(); tpad?.release(); pauseWanted = true; if (document.pointerLockElement) document.exitPointerLock(); pauseWanted = false; } }
 // the nearest ground he can stand on (not in a wall, a tree, the sea): rings of 50 cm out to 40 m, then 2 m out to 200 m; then a cut there
 function rescue() {
@@ -1045,14 +1047,14 @@ function rescue() {
 }
 // E1 onboarding: three hints, each said once (and saved) when the thing becomes useful, in the words of the input he is using
 const ONB = (() => { try { return JSON.parse(localStorage.getItem('n1m21n.onboard') || '{}'); } catch { return {}; } })(), onbSay = {};
-const onbSave = k => { if (ONB[k]) return; ONB[k] = 1; try { localStorage.setItem('n1m21n.onboard', JSON.stringify(ONB)); } catch {} };
-let onbT = 0, onbUse = false;
+const onbSave = k => { if (ONB[k]) return; ONB[k] = 1; onbT = 0; try { localStorage.setItem('n1m21n.onboard', JSON.stringify(ONB)); } catch {} };
+var onbT = 0, onbUse = false, onbLook = false;
 function onboard(dt) {
   if ((TEST && !Q.has('onboard')) || ride || inside || ui.mapOpen || paused) return;
   onbT += dt; const t = tpad?.on, pad = INPUT.S.last === 'pad';
   const say2 = (k, txt) => { if (onbSay[k]) return; onbSay[k] = 1; ui.toast(txt, 6); };
-  if (!ONB.move) { if (INPUT.move().speed > 0 && onbT > 0.3) onbSave('move'); else if (onbT > 1.5) say2('move', pad ? 'left stick to walk' : t ? 'hold a thumb on the left side to walk' : 'W A S D to walk, shift to run'); return; }
-  if (!ONB.look) { if (INPUT.S.pend.yaw || cam.drag) onbSave('look'); else if (onbT > 6) say2('look', pad ? 'right stick to look' : t ? 'drag on the right side to look around' : 'click, then move the mouse to look'); return; }
+  if (!ONB.move) { if (INPUT.move().speed > 0 && onbT > 0.1) onbSave('move'); else if (onbT > 1.5) say2('move', pad ? 'left stick to walk' : t ? 'hold a thumb on the left side to walk' : 'W A S D to walk, shift to run'); return; }
+  if (!ONB.look) { if (onbLook || cam.drag) onbSave('look'); else if (onbT > 2) say2('look', pad ? 'right stick to look' : t ? 'drag on the right side to look around' : 'click, then move the mouse to look'); return; }
   if (!ONB.use && onbUse) onbSave('use');
   if (!ONB.use && !onbUse && ui.hasPrompt()) say2('use', pad ? 'X to use what you are near' : t ? 'tap the dark button by jump to use what you are near' : 'press E to use what you are near');
 }
@@ -3096,10 +3098,11 @@ function autoQuality(now) {
 const MK = []; const mk = n => { MK.push(n, performance.now()); };
 function frame() {
   MK.length = 0;
+  if (ctxLost) { clock.getDelta(); return; }
   if (paused) { clock.getDelta(); comp.render(scene, camera); return; }
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   for (const c of INPUT.poll(navigator.getGamepads?.())) onKey(c);                           // a controller: its buttons press the keyboard's keys
-  { const lk = INPUT.frame(dt, { follow: settings.get('controls.hands') === 'one', looking: !!tpad?.looking }); if (lk.yaw || lk.pitch) { cam.yaw += lk.yaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.pitch, INTUNE.PITCH[0], INTUNE.PITCH[1]); } }
+  { const lk = INPUT.frame(dt, { follow: settings.get('controls.hands') === 'one', looking: !!tpad?.looking }); if (lk.yaw || lk.pitch) { onbLook = true; cam.yaw += lk.yaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.pitch, INTUNE.PITCH[0], INTUNE.PITCH[1]); } }
   gameMs += dt * 1000;                                                                         // 35 Animals: the game's own clock
   autoQuality(tf0);
   mk('start');
@@ -3295,7 +3298,7 @@ const world = window.world = {
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
-  input: INPUT, rescue: () => rescue(), get paused() { return paused; },
+  input: INPUT, onb: () => ({ ONB, onbUse, onbLook, onbT, said: onbSay }), rescue: () => rescue(), get paused() { return paused; },
   teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
