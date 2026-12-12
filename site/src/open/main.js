@@ -1422,7 +1422,9 @@ function doorStep(dt) {
   R.rest(); hero.updateWorldMatrix(true, true);
   if (ph === 'walk') { H.ph += dt * 5.2; lerp2(D.from, dp, e); const off = Math.atan2(Math.sin(D.head - D.yaw), Math.cos(D.head - D.yaw)); yawTo(D.yaw, D.head, Math.min(1, t * TURN / (Math.abs(off) || 1))); R.walk(H.ph, 0.6); L0.doorSet(0); }
   else if (ph === 'open') { lerp2(dp, dp, 0); L0.doorSet(e);
-    if (dir > 0) { D.walkYaw ??= hero.rotation.y; yawTo(D.walkYaw, -Math.PI / 2, Math.min(1, u0 * 2.5)); hero.updateWorldMatrix(true, true); if (u > 0.15 && u < 0.95 && L0.handle) R.grip(L0.doorG.localToWorld(_dB.set(...L0.handle)), null, 2); }
+    if (dir > 0) { D.walkYaw ??= hero.rotation.y; yawTo(D.walkYaw, -Math.PI / 2, Math.min(1, u0 * 2.5)); hero.updateWorldMatrix(true, true); const w = _seg(u, 0.05, 0.4) * (1 - _seg(u, 0.55, 0.98));   // the hand goes out to the handle and comes back, never jumps
+      if (w > 0.001 && L0.handle) { const b = man?.bones || {}, bs = ['spine', 'chest', 'upperarmL', 'forearmL', 'handL', 'upperarmR', 'forearmR', 'handR'].map(n => b[n]).filter(Boolean), was = bs.map(x => x.quaternion.clone());
+        R.grip(L0.doorG.localToWorld(_dB.set(...L0.handle)), null, 2); if (w < 1) bs.forEach((x, i) => x.quaternion.slerp(was[i], 1 - w)); } }
     else hero.rotation.y = Math.PI / 2; }                // out: he stands facing away and the door swings shut behind him
   else if (ph === 'sit') { L0.doorSet(1); lerp2(dp, sill, e); hero.rotation.y = dir > 0 ? -Math.PI / 2 + Math.PI * e : Math.PI / 2; hero.updateWorldMatrix(true, true); R.seated(top(), floor, e); }
   else if (ph === 'swing') { L0.doorSet(1); lerp2(sill, seat, e); yawTo(Math.PI / 2, 0, e); hero.updateWorldMatrix(true, true); R.seated(top(), floor, 1); }
