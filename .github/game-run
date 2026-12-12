@@ -1,4 +1,7 @@
-# riders after the saddle fit; the whole play pass before the merge
-riders
-mounts
-gameplay
+# the rest of the pre-merge checks: falls, collision, driving, traffic
+falls
+falls-c
+vehicles-solid
+ride-walls
+traffic-view
+collide
