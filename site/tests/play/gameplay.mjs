@@ -80,7 +80,8 @@ if (want('B')) {
   await step(45); const s2 = await state();
   await moveTo(2, 1000, 420); await step(30); const s3 = await state();
   // when it falls short, say what he met: the bodies and boxes about where he stopped
-const about = await W(() => { const w = window.world, P = w.H.pos, push = { x: 0, y: 0, z: 0 }; return { bodies: w.bodiesNear(P.x, P.z, 1.5).map(b => [b.sys, b.kind, +(b.x - P.x).toFixed(2), +(b.z - P.z).toFixed(2), +(b.r || b.hl || 0).toFixed(2)]),
+const about = await W(() => { const w = window.world, P = w.H.pos, push = { x: 0, y: 0, z: 0 }; const H = w.H, hero = { crawl: !!H.crawl, swim: !!H.swim, land: !!H.land, sit: !!H.sit, move: H.move || null, facing: +H.yaw.toFixed(2), go: !!H.go, trav: !!H.trav, air: !H.onGround };   // what else could slow or turn him
+  return { hero, bodies: w.bodiesNear(P.x, P.z, 1.5).map(b => [b.sys, b.kind, +(b.x - P.x).toFixed(2), +(b.z - P.z).toFixed(2), +(b.r || b.hl || 0).toFixed(2)]),
   box: !!w.solids3d.pushFlat(P.x, P.z, P.y + 0.4, P.y + 1.7, 0.6, push), push: [+push.x.toFixed(2), +push.z.toFixed(2)], against: w.blockers(P.x, P.z) }; });
 R.expect(dist(s0, s1) > 1.5, 'B2', `one finger on the stick: he walked ${dist(s0, s1).toFixed(1)} m in 1.5 s`, JSON.stringify([about, s0, s1]));
   R.expect(Math.abs(s2.yaw - s1.yaw) > 0.3, 'B2', `second finger looking: camera turned ${Math.abs(s2.yaw - s1.yaw).toFixed(2)} rad`);
