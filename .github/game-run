@@ -1,11 +1,7 @@
-# pre-merge: everything that touches riders, falls, collision, driving, traffic
+# the walk batch: planted gait, talk/footsteps, handlebars, driver palms, camera reasons
 gameplay
+player-walk
 mounts
 riders
-falls
-vehicles-solid
-ride-walls
-traffic-view
-collide
-stairs
 seats
+stairs
