@@ -320,7 +320,7 @@
    2,
    2
   ],
-  "notes": "2026-12-12: Look 1\u21922 from local colour stills (cinema, bus stand, college, police station, post office, primary school: toon outline, signs, lamps, clutter, readable at street level); 7 of 57 types seen, rest pending local tour batches. Performance stays 1 until a real-GPU run."
+  "notes": "2026-12-12: Look 1\u21922 from local colour stills (cinema, bus stand, college, police station, post office, primary school: toon outline, signs, lamps, clutter, readable at street level); 9 of 57 types seen (adds botanical garden, court and jail, library: fronts, 10-13 rooms each, furnished, readable prompts), rest pending local tour batches. Performance stays 1 until a real-GPU run."
  },
  "play": {
   "card": "research/open-world/systems/play.md",
