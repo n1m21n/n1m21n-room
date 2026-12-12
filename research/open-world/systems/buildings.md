@@ -59,6 +59,23 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 - The parking lot is baked: its finishing had made it 700 draw calls. Measured against the code before r3, laptop door,
   room, street and drive frames are level or better.
 
+## Found and built 2026-12-12 (cloud session; node and local headless Chrome, software GL)
+- Game room (entertainment -> founding): the shop kit has a `game room` front and inside; 57 founded in the run; each one on a
+  kit building has a door, a fitted inside, a keeper spot and a clear walk from the street (tests/founded-inside.mjs, run
+  with `ONLY="game room"`). 7 had no walk to the counter until the tables kept clear of the counter strip and a front lane.
+  5 of the 57 stand on plain blocks with no front (open; same as any founded shop).
+- Sound: `tests/room-sound.mjs` failed on 8 open-fronted room kinds with no bed (pavilion, kiosk, bandstand, platform,
+  weighbridge, stall, washing pens, pyre shelter). They now have beds that keep the street in (roomtone.js, places.json);
+  the test passes. The beds are existing ones reused; no new audio was recorded.
+- Life gap, open: `tests/reasons.mjs` fails for sewage pumping station, sewage treatment plant, substation, petrol pump,
+  cremation ground, cemetery and hill shrine: no errand sends the player there and no dated event falls in open hours.
+  They have staff (occupancy.js) but no reason for a visitor.
+- Performance, cloud run 48896523528 (profile, one runner): street 16.1 ms busy per frame, driving 15.1, standing 12.9,
+  445 draw calls with the cull on (the earlier run read 1174: not yet explained). The owner's laptop numbers (street 26.5 ms)
+  are older and higher. Phones not measured.
+- Start-up: 57 founded game rooms made the page load slower (council rates scanned every lot per call); fixed, then the
+  profile job loaded again.
+
 ## Why the town has them
 The town is a spiral that grew from its old core as people could pay for it (15-spiral-town-plan.md section 1), so
 every building is an answer to a need somebody had: a clinic because people fell ill, a police station because crime
