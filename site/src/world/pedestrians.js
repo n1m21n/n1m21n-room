@@ -358,6 +358,8 @@ export function spawnPeople(st, base, opts = {}) {
         q.set('upperarmR', 0.3 + k * 0.45, 0, -0.1 - k * 0.15); q.set('forearmR', 0.55 + k * 0.85); q.set('handR', -0.15 * k);
         q.set('head', 0.05 + 0.08 * Math.max(0, Math.sin(n.t * 4.3 + n.seed)) * (1 - k), Math.sin(n.t * 0.8 + n.seed) * 0.07);
       } else q.walk(n.ph, Math.min(1, v / 1.1));
+      const beat = Math.floor(n.ph / Math.PI - 0.5);                       // a foot down as the legs are widest apart
+      if (beat !== n.beat) { if (v > 0.2 && n.beat != null) ctx.step?.(n.p.g.matrixWorld.elements[12], n.p.g.matrixWorld.elements[14]); n.beat = beat; }
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
