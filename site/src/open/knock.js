@@ -97,14 +97,19 @@ export function makeKnock({ scene, S3, bake, floorAt, car, makeTwo, onKnock, onS
   const HULLS = new WeakMap(), dirty = new Set();
   const flush = () => { for (const c of dirty) if (c.kn) bakeChunk(c); dirty.clear(); };   // a knocked bin leaves its chunk's bake before anything rests on it
   const _v = new THREE.Vector3(), _w = new THREE.Vector3();
+  const OUT = [];                                                                 // 26 ways out of a box: faces, edges, corners
+  for (const x of [-1, 0, 1]) for (const y of [-1, 0, 1]) for (const z of [-1, 0, 1]) if (x || y || z) { const l = Math.hypot(x, y, z); OUT.push([x / l, y / l, z / l]); }
   function hull(obj) {
     const inv = new THREE.Matrix4().copy(obj.matrixWorld).invert(), m = new THREE.Matrix4(), all = [];
     obj.traverse(o => { if (!o.isMesh || !o.geometry?.attributes.position) return; m.multiplyMatrices(inv, o.matrixWorld); const P = o.geometry.attributes.position;
       for (let i = 0; i < P.count; i++) { _v.fromBufferAttribute(P, i).applyMatrix4(m); all.push(_v.x, _v.y, _v.z); } });
     const n = all.length / 3, step = Math.max(1, Math.floor(n / 1500)), out = [];
     for (let i = 0; i < n; i += step) out.push(all[i * 3], all[i * 3 + 1], all[i * 3 + 2]);
-    let lo = 0; for (let i = 0; i < n; i++) if (all[i * 3 + 1] < all[lo * 3 + 1]) lo = i;   // and the lowest of all, whatever the thinning
-    out.push(all[lo * 3], all[lo * 3 + 1], all[lo * 3 + 2]);
+    for (const [dx, dy, dz] of OUT) {                                             // and the farthest point each way, whatever the
+      let at = 0, far = -Infinity;                                                // thinning: a bar end or a peg is what it lies on
+      for (let i = 0; i < n; i++) { const d = all[i * 3] * dx + all[i * 3 + 1] * dy + all[i * 3 + 2] * dz; if (d > far) { far = d; at = i; } }
+      out.push(all[at * 3], all[at * 3 + 1], all[at * 3 + 2]);
+    }
     return new Float32Array(out);
   }
   // the pivot height that rests it: under every 10 cm patch of its footprint, its lowest point as it is turned now on the
