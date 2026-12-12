@@ -311,7 +311,8 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   const LEVELS = ['full', 'fewer taps + mirror 1/2 rate', 'no-ao', 'no-bloom', 'shadow-1/2', 'mirror 1/3 size', 'no-mirror'];   // each level adds one cut
   function govern(raw) {
     if (raw > 0.25) return;
-    gov.best = Math.min(gov.best * 1.0005, raw); gov.sum += raw; gov.n++;
+    gov.best = Math.min(gov.best * 1.0005, Math.max(raw, 1 / 240));   // a zero (skipped frame) must not pin the baseline
+    gov.sum += raw; gov.n++;
     if (gov.sum < 2) return;
     const avg = gov.sum / gov.n, beat = Math.max(gov.best, 1 / 120); gov.sum = gov.n = 0;
     if (avg > beat * 1.45 && avg > 1 / 50) { gov.calm = 0; if (++gov.slow >= 2 && gov.level < LEVELS.length - 1) { gov.level++; gov.slow = 0; } }

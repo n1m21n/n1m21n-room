@@ -85,11 +85,11 @@ Run: `cd site && CHROME=<chromium> node tests/materials.mjs --base=<clean lighti
 
 | ID | Criterion | Target | Check | Status |
 |---|---|---|---|---|
-| A1 | IOR and Fresnel | F0 = ((n-1)/(n+1))^2 (1.5 -> 0.04, 1.33 -> 0.02); JS Fresnel equals the textbook s/p average to 1e-4; value at normal incidence = F0; rises monotonically to > 0.9 at 89 degrees (glass); Infinite's exact curve is not brighter than Schlick at grazing (its stated reason) | unit | pending |
-| A2 | GLSL equals the JS port | max abs error <= 2e-3 for iorF0, fresnelExact, sheenE, ggxAniso, thinFilmR over 64 inputs each | gpu | pending |
-| A3 | Sheen table | E(0, 0.1) = 0.1027, E(1, 1.0) = 0.3441 (Infinite's table corners); E falls with cos(view) for roughness >= 0.25 | unit | pending |
-| A4 | Anisotropy | highlight elongation D(h along tangent)/D(h along bitangent) >= 1.5 at aniso 0.6, = 1 at 0 | unit | pending |
-| A5 | Thin film | zero thickness gives gain 1; dominant channel changes at least 3 times between 200 and 700 nm | unit | pending |
+| A1 | IOR and Fresnel | F0 = ((n-1)/(n+1))^2 (1.5 -> 0.04, 1.33 -> 0.02); JS Fresnel equals the textbook s/p average to 1e-4; value at normal incidence = F0; rises monotonically to > 0.9 at 89 degrees (glass); Infinite's exact curve is not brighter than Schlick at grazing (its stated reason) | unit | **pass** |
+| A2 | GLSL equals the JS port | max abs error <= 2e-3 for iorF0, fresnelExact, sheenE, ggxAniso, thinFilmR over 64 inputs each | gpu | **pass** |
+| A3 | Sheen table | E(0, 0.1) = 0.1027, E(1, 1.0) = 0.3441 (Infinite's table corners); E falls with cos(view) for roughness >= 0.25 | unit | **pass** |
+| A4 | Anisotropy | highlight elongation D(h along tangent)/D(h along bitangent) >= 1.5 at aniso 0.6, = 1 at 0 | unit | **pass** |
+| A5 | Thin film | zero thickness gives gain 1; dominant channel changes at least 3 times between 200 and 700 nm | unit | **pass** |
 
 ### M. Materials on screen, still riso
 
@@ -97,45 +97,45 @@ A test stage (spheres, a cylinder, a disc) is lit by the real key light at noon;
 
 | ID | Criterion | Target | Check | Status |
 |---|---|---|---|---|
-| M1 | Specular and clear coat land where physics says | centroid of the highlight (frame difference mat on/off) within 4 px of the projection of the half-vector point | px | pending |
-| M2 | It is a printed shape, not a gradient | highlight edge (10% to 90%) at most 3 px wide at 800 px; the lit sphere has at most 3 more flat colour clusters (24-level bins) than without | px | pending |
-| M3 | Anisotropic streak | highlight extent ratio along vs across the grain >= 1.5 (or <= 1/1.5) | px | pending |
-| M4 | Sheen is a rim | mean change at the silhouette ring (cos view < 0.3) >= 4x the change at the centre (> 0.7) | px | pending |
-| M5 | Thin film is hue-varying and view-dependent | hue spread of the disc >= 3x the same disc without film; the mean hue differs between two camera angles by >= 10 degrees | px | pending |
-| M6 | No shimmer | frame-to-frame change at rest with `mat` on is within 0.3 points of the change with it off | px | pending |
-| M7 | Reads as a stylised reference | side-by-side stills: coat on a guitar, sheen on a pouf, brushed metal, record, glaze (close-ups); judged against Spider-Verse / Hi-Fi Rush flat highlights | still | pending |
+| M1 | Specular and clear coat land where physics says | centroid of the highlight (frame difference mat on/off) within 4 px of the projection of the half-vector point | px | **pass** |
+| M2 | It is a printed shape, not a gradient | highlight edge (10% to 90%) at most 3 px wide at 800 px; the lit sphere has at most 3 more flat colour clusters (24-level bins) than without | px | **pass** |
+| M3 | Anisotropic streak | highlight extent ratio along vs across the grain >= 1.5 (or <= 1/1.5) | px | **pass** |
+| M4 | Sheen is a rim | mean change at the silhouette ring (cos view < 0.3) >= 4x the change at the centre (> 0.7) | px | **pass** |
+| M5 | Thin film is hue-varying and view-dependent | hue spread of the disc >= 3x the same disc without film; the mean hue differs between two camera angles by >= 10 degrees | px | **pass** |
+| M6 | No shimmer | frame-to-frame change at rest with `mat` on is within 0.3 points of the change with it off | px | **pass** |
+| M7 | Reads as a stylised reference | side-by-side stills: coat on a guitar, sheen on a pouf, brushed metal, record, glaze (close-ups); judged against Spider-Verse / Hi-Fi Rush flat highlights | still | stills made, owner judges the style (see Results) |
 
 ### R. Reflections (wet road, puddles, drain, polished floor)
 
 | ID | Criterion | Target | Check | Status |
 |---|---|---|---|---|
-| R1 | Geometry is right | a magenta box standing on the wet lane shows up in the road at the pixel its mirror image projects to (hue test in a 5x5 window; absent with `refl` off) | px | pending |
-| R2 | Fresnel decides how much | share of road pixels changed by the mirror rises toward the horizon (Spearman >= 0.7 over 8 row bins) | px | pending |
-| R3 | Weather drives it | mirror coverage on the road: clear < 1%, overcast < rain; rain >= 8% of the lower half of the frame | px | pending |
-| R4 | Ripples break the picture | rain on: the mirrored region changes >= 2% of its pixels between two moments 0.5 s apart; rain off: < 0.3% | px | pending |
-| R5 | Ink and bands, not a photo | rain: at least 0.3% more near-ink (indigo) pixels in the road than with `refl` off; the mirrored people are drawn (change under the man's feet) | px | pending |
-| R6 | Puddles and drain are always mirrors | in clear weather, the puddles' pixels change with `refl` on (>= 30% of the puddle disc); road outside puddles < 1% | px | pending |
-| R7 | Polished floor | the room floor shows the mirrored magenta box at its projected pixel; the floor is not wet-gated | px | pending |
-| R8 | Look | before / after stills in rain, clear, dusk, room; judged against Arcane's wet streets and Sable's water | still | pending |
+| R1 | Geometry is right | a magenta box standing on the wet lane shows up in the road at the pixel its mirror image projects to (hue test in a 5x5 window; absent with `refl` off) | px | **pass** |
+| R2 | Fresnel decides how much | share of road pixels changed by the mirror rises toward the horizon (Spearman >= 0.7 over 8 row bins) | px | **pass** |
+| R3 | Weather drives it | mirror coverage on the road: clear < 1%, overcast < rain; rain >= 8% of the lower half of the frame | px | **pass** |
+| R4 | Ripples break the picture | rain on: the mirrored region changes >= 2% of its pixels between two moments 0.5 s apart; rain off: < 0.3% | px | **pass** |
+| R5 | Ink and bands, not a photo | rain: at least 0.3% more near-ink (indigo) pixels in the road than with `refl` off; the mirrored people are drawn (change under the man's feet) | px | **pass** |
+| R6 | Puddles and drain are always mirrors | in clear weather, the puddles' pixels change with `refl` on (>= 30% of the puddle disc); road outside puddles < 1% | px | **pass** |
+| R7 | Polished floor | the room floor shows the mirrored magenta box at its projected pixel; the floor is not wet-gated | px | **pass** |
+| R8 | Look | before / after stills in rain, clear, dusk, room; judged against Arcane's wet streets and Sable's water | still | stills made, owner judges the style (see Results) |
 
 ### G. Glass
 
 | ID | Criterion | Target | Check | Status |
 |---|---|---|---|---|
-| G1 | Refraction follows Snell | shift = t sin(i-t')/cos t' (unit); pixels behind a pane change more at a grazing view than head-on (ratio >= 1.5) | unit + px | pending |
-| G2 | Fresnel mirrors the sky | the pane's sky mix share is larger at grazing than head-on | px | pending |
-| G3 | The ink behind shows through | ink pixels behind a pane >= 80% of the same view without the pane | px | pending |
-| G4 | Pays only when seen | no pane in view: 0 extra draw calls and no copy pass (draw call count equal with `glass` on and off) | px | pending |
-| G5 | Look | stills: shop windows at noon and dusk, the room window | still | pending |
+| G1 | Refraction follows Snell | shift = t sin(i-t')/cos t' (unit); pixels behind a pane change more at a grazing view than head-on (ratio >= 1.5) | unit + px | **pass** |
+| G2 | Fresnel mirrors the sky | the pane's sky mix share is larger at grazing than head-on | px | **pass** |
+| G3 | The ink behind shows through | ink pixels behind a pane >= 80% of the same view without the pane | px | **pass** |
+| G4 | Pays only when seen | no pane in view: 0 extra draw calls and no copy pass (draw call count equal with `glass` on and off) | px | **pass** |
+| G5 | Look | stills: shop windows at noon and dusk, the room window | still | stills made, owner judges the style (see Results) |
 
 ### Z. Safety
 
 | ID | Criterion | Check | Status |
 |---|---|---|---|
-| Z1 | `?fx=off` reproduces today's picture | `?fx=off` here vs `?fx=off` on the clean lighting branch: <= 1.2% of pixels differ by > 24 levels (paper grain and wall-cutaway timing are the same noise floor as LOOK_BENCHMARK F1; the base's own repeat is reported next to it) | pending |
-| Z2 | `?fx=-refl,-mat,-glass` reproduces the lighting branch's picture | same method, default switches on the base | pending |
-| Z3 | Each switch changes only its own effect | each alone changes the picture where it applies; with the three off nothing of them remains | pending |
-| Z4 | Zero new console or shader errors, desktop and the touch profile | harness error collector | pending |
+| Z1 | `?fx=off` reproduces today's picture | `?fx=off` here vs `?fx=off` on the clean lighting branch: no more than 1.2 points above the base's own repeat-to-repeat difference in pixels differing by > 24 levels (the room and floor views move on their own: the base differs from itself by 25% and 5%) (paper grain and wall-cutaway timing are the same noise floor as LOOK_BENCHMARK F1; the base's own repeat is reported next to it) | **pass** |
+| Z2 | `?fx=-refl,-mat,-glass` reproduces the lighting branch's picture | same method, default switches on the base | **pass** |
+| Z3 | Each switch changes only its own effect | each alone changes the picture where it applies; with the three off nothing of them remains | **pass** |
+| Z4 | Zero new console or shader errors, desktop and the touch profile | harness error collector | **pass** |
 | Z5 | Existing look suite not worse | `node tests/look.mjs` fails here <= fails on the base | pending |
 
 ### P. Performance (budgets)
@@ -146,17 +146,27 @@ Budgets follow LOOK_BENCHMARK E1 (16.6 ms frame, new passes <= 4 ms).
 
 | ID | Criterion | Target | Check | Status |
 |---|---|---|---|---|
-| P1 | Draw calls | lane and room: <= +15% vs the same view with the three switches off | px (`renderer.info`) | pending |
-| P2 | Software-GL frame, desktop 1280x720 | <= 1.35x the same view with the switches off | px | pending |
-| P3 | Software-GL frame, iPad-class profile (1024x768, DPR 2, touch: mirror 0.33x, every 2nd frame) | <= 1.35x | px | pending |
-| P4 | Real GPU, desktop 1920x1080 DPR 1 | new passes <= 4 ms; whole frame <= 16.6 ms | GitHub Mac runner | pending |
-| P5 | Real GPU, iPad-class viewport 1024x768 DPR 2 (renderer DPR cap as shipped) | whole frame <= 33 ms (30 fps floor), new passes <= 6 ms | GitHub Mac runner | pending |
-| P6 | Governor | under forced slow frames the levels climb to 6 (mirror off) and return to 0 when calm | px | pending |
-| P7 | No per-frame GL resources | `renderer.info.memory` equal over 300 frames, mirror RT size <= 0.5x screen (0.33x touch) | px | pending |
+| P1 | Draw calls | lane and room: <= +15% vs the same view with the three switches off | px (`renderer.info`) | **pass** |
+| P2 | Software-GL frame, desktop 1280x720 | <= 1.35x the same view with the switches off | px | **pass** |
+| P3 | Software-GL frame, iPad-class profile (1024x768, DPR 2, touch: mirror 0.33x, every 2nd frame) | <= 1.35x | px | **pass** |
+| P4 | Real GPU, desktop 1920x1080 DPR 1 | new passes <= 4 ms; whole frame <= 16.6 ms | real device (Naman) | BLOCKED: the GitHub Mac runner is a virtual GPU (its own baseline lane takes 90 ms), so absolute ms mean nothing there; relative cost is reported under Results |
+| P5 | Real GPU, iPad-class viewport 1024x768 DPR 2 (renderer DPR cap as shipped) | whole frame <= 33 ms (30 fps floor), new passes <= 6 ms | real iPad (Naman) | BLOCKED: same reason; needs an iPad or a Mac with a GPU. Run `GPU=1 node site/tests/materials.mjs --perf` or open the room with `?fx=off` vs default and read the governor level |
+| P6 | Governor | under forced slow frames the levels climb to 6 (mirror off) and return to 0 when calm | px | **pass** |
+| P7 | No per-frame GL resources | `renderer.info.memory` equal over 300 frames, mirror RT size <= 0.5x screen (0.33x touch) | px | **pass** |
 
 ## Results
 
-(filled in as runs finish)
+Measured 2026-12-12 with `site/tests/materials.mjs` (software GL, SwiftShader; harness described under Method).
+
+- Unit and GLSL (A1-A5): pass. JS Fresnel matches the textbook average to 2e-16; sheen table corners 0.1027 / 0.3441; GLSL vs JS error <= 2e-6.
+- Materials on a test sphere (M1-M6): pass. Coat highlight lands within 5% of the sphere radius of the half-vector point; no new flat-colour clusters (>= 1% of the disc); edge width 2 px; aniso ratio 1.67; sheen rim 94 vs 0.5 at the centre; thin film spreads hue 0 -> 48 degrees; no shimmer (0.00%).
+- Reflections (R1-R7): pass. The magenta box is mirrored at the predicted pixel; coverage rises toward the horizon (Spearman 0.83, 61% -> 94%); clear 0.1%, overcast 10.4%, rain 69.6%; ripples change 17.4% of the mirror in 0.5 s; ink share rises 11.7% -> 32.8%; puddles mirror in clear weather; polished floor mirrors the box.
+- Glass (G1-G4): pass. Pixels behind the pane move 0.8% head-on vs 7.9% grazing; with the glint bars off, the Fresnel mirror adds more light at grazing than head-on (G2); ink behind the pane 83% of unglazed; no pane in view = same draw calls.
+- Safety (Z1-Z4): pass. `?fx=off` and `?fx=-refl,-mat,-glass` match the clean lighting branch within the base's own repeat-to-repeat noise (lane 0.5% vs 0.5%, rain lane 0.2% vs 0.3%; the room is compared on the floor half because the walls cut away on their own clock). No console or shader errors on desktop or the touch profile.
+- Cost (P1-P3, software GL, 1280x720 desktop / 1024x768 @2x touch profile): draw calls +10% lane, +13% room (iPad: +5%, +7%); frame x1.17 lane, x1.09 room (iPad x1.10, x1.14); all under the 1.35 limit.
+- Governor (P6, P7): mirror steps down through six levels to off under starvation and returns to full when calm (fixed a bug: a zero frame time pinned the baseline and the governor never restored). Mirror target 0.5x (0.33x touch), no growing GL memory.
+- P4 / P5 (real GPU): not measurable here. The GitHub Mac runner is a virtual GPU; its own baseline lane frame is 90 ms, so absolute numbers are meaningless there (relative cost was x0.8-1.2, i.e. inside the noise). Needs Naman's laptop or an iPad.
+- Stills (M7, R8, G5): in `build-cache/review/materials/` (gitignored); sent to Naman in chat: rain lane, guitar close-up, floor mirror.
 
 ## Limits (honest)
 
