@@ -22,6 +22,8 @@ import { parseFlags } from '../sound/flags.js';
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
 // 35 physics Sound: each band's [gain, playback rate] (a crash is loudest and lowest), and the glass's shards
+// how much of the street a room's walls keep out (places.json walls); a streamed building's rooms are named 'site/room', so the site prefix is dropped (the town hall's foyer was heard in full rain)
+const wallShare = (pl, ac) => { const w = pl?.walls; if (!w || !ac) return 0; const sp = ac.space, base = typeof sp === 'string' ? sp.slice(sp.lastIndexOf('/') + 1) : sp; return w[sp] ?? w[base] ?? w[ac.kind] ?? 0; };
 export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 0.85], fall: [0.75, 0.85], crash: [1, 0.7] }, shards: 6 };
 
 export function makeAudio() {
@@ -197,7 +199,7 @@ export function makeAudio() {
     tick(s) {
       if (!this.pl) return;
       // indoors: a lot interior, or a kit room with walls (places.json walls: how much of the street its walls keep out)
-      const k = s.shelter ?? (s.inside ? 1 : (this.pl.walls?.[s.acoustic?.space] ?? this.pl.walls?.[s.acoustic?.kind] ?? 0));
+      const k = s.shelter ?? (s.inside ? 1 : (wallShare(this.pl, s.acoustic)));
       set(this.bus.out.g.gain, 1 - 0.8 * k, 0.4); set(this.bus.out.f.frequency, k > 0 ? 650 / Math.max(0.3, k) : 20000, 0.3); set(this.bus.in.g.gain, k, 0.4);
       const W = this.want(s);
       if ((this.planT -= s.dt) < 0) { this.planT = 0.25; this.plan(W); }
@@ -256,7 +258,7 @@ export function makeAudio() {
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
       // how much of the weather the walls keep out: a lot's inside is all of it, a hall or office its own walls' share (places.json walls); weather, wind and the street all follow this
-      s.shelter = shelterNow = s.inside ? 1 : (rec.pl?.walls?.[s.acoustic?.space] ?? rec.pl?.walls?.[s.acoustic?.kind] ?? 0);
+      s.shelter = shelterNow = s.inside ? 1 : (wallShare(rec.pl, s.acoustic));
       const dt = s.dt, inside = s.inside ? 0.25 : 1, ambK = settings.get('sound.ambience');
       rec.tick(s); tickTexture(s, dt); rsm?.tick(s); const syn = (rec.playing ? 0.3 : 1) * ambK;
       if (s.ear) {

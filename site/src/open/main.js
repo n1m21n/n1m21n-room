@@ -193,7 +193,7 @@ applyLook(settings.all()); settings.on((path, v, st) => { applyLook(st); if (pat
 const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 420);
 function resize() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); canvas.style.width = w + 'px'; canvas.style.height = h + 'px'; camera.aspect = w / h; camera.updateProjectionMatrix(); }
-addEventListener('resize', resize); resize();
+addEventListener("resize", () => { resize(); pauseDrawn = 0; }); resize();
 const audio = makeAudio(), life = makeLife();
 const JUKE = makeJukebox();                                         // owner's playlist (needs public/media/playlist/list.json)
 const heroCore = makeSimCore({ seed: WORLD, withGrid: false, useBrain: false });
@@ -1054,7 +1054,8 @@ tpad = makeTouch({ canvas, cam, keys, input: INPUT, onKey: code => onKey(code), 
 let paused = false, ctxLost = false;
 // D5: iPad Safari drops the GL context when the tab is hidden; frames stop while it is gone, and three.js rebuilds on return
 canvas.addEventListener('webglcontextlost', () => { ctxLost = true; }); canvas.addEventListener('webglcontextrestored', () => { ctxLost = false; });
-function setPaused(on) { paused = on; if (on) { INPUT.clear(); tpad?.release(); pauseWanted = true; if (document.pointerLockElement) document.exitPointerLock(); pauseWanted = false; } }
+let pauseDrawn = 0;
+function setPaused(on) { paused = on; pauseDrawn = 0; if (on) { INPUT.clear(); tpad?.release(); pauseWanted = true; if (document.pointerLockElement) document.exitPointerLock(); pauseWanted = false; } }
 // the nearest ground he can stand on (not in a wall, a tree, the sea): rings of 50 cm out to 40 m, then 2 m out to 200 m; then a cut there
 function rescue() {
   if (ride) dismount(); if (inside) leave();
@@ -1429,7 +1430,8 @@ function doorStep(dt) {
   }
   return { speed: 0 };
 }
-const SWING = 0.5;                                       // [S: a shape] seconds to swing a leg over a two-wheeler, on or off
+const SWING = 0.5;   // [S: a shape] seconds to swing a leg over a two-wheeler, on or off
+const UNSTICK_UP = 1.2;   // metres: the tallest slab top (a hall's plinth, a loading dock) a teleport that landed inside it may lift him onto
 function swingStep(dt) {
   const W = ride.swing, up = W.dir > 0; W.t = Math.min(1, W.t + dt / SWING);
   const k = W.t * W.t * (3 - 2 * W.t), A = W.a, B = W.b;
@@ -2039,8 +2041,8 @@ function walkStep(dt) {
   // moves to the nearest spot his body fits, rings of 25 cm out to 6 m (owner 12-08: never stand inside a thing)
   if (H.unstick > 0) { H.unstick -= dt;
     if (!moving && !inside && !ride && !H.sit && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) unstick: for (let r = 0.25; r <= 6; r += 0.25) for (let a = 0, n = Math.ceil(r * 8); a < n; a++) {
-      const x = H.pos.x + Math.cos(a / n * 6.283) * r, z = H.pos.z + Math.sin(a / n * 6.283) * r, y = groundAt(WORLD, x, z);
-      if (Math.abs(y - H.pos.y) < BODY.STEP_UP && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.24, solidsNear(x, z))) { H.pos.set(x, y, z); cam.target.set(x, y + 1.4, z); break unstick; }
+      const x = H.pos.x + Math.cos(a / n * 6.283) * r, z = H.pos.z + Math.sin(a / n * 6.283) * r, g0 = groundAt(WORLD, x, z), top = S3.down(x, z, H.pos.y + UNSTICK_UP, g0 - 0.3, 0), y = top && top.n[1] >= WALK_NY ? Math.max(g0, top.y) : g0;   // a floor slab he landed inside (a hall's plinth) counts: he is lifted onto its top
+      if (Math.abs(y - H.pos.y) < UNSTICK_UP && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.24, solidsNear(x, z))) { H.pos.set(x, y, z); cam.target.set(x, y + 1.4, z); break unstick; }
     } }
   const stepDist = H.speed * dt, nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
   const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
@@ -3138,7 +3140,7 @@ const MK = []; const mk = n => { MK.push(n, performance.now()); };
 function frame() {
   MK.length = 0;
   if (ctxLost) { clock.getDelta(); return; }
-  if (paused) { clock.getDelta(); comp.render(scene, camera); return; }
+  if (paused) { clock.getDelta(); if (pauseDrawn < 2) { pauseDrawn++; comp.render(scene, camera); } return; }
   const dt = Math.min(0.05, clock.getDelta()), tf0 = performance.now();
   for (const c of INPUT.poll(navigator.getGamepads?.())) onKey(c);                           // a controller: its buttons press the keyboard's keys
   { const lk = INPUT.frame(dt, { follow: settings.get('controls.hands') === 'one', looking: !!tpad?.looking }); if (lk.yaw || lk.pitch) { onbLook = true; cam.yaw += lk.yaw; cam.pitch = THREE.MathUtils.clamp(cam.pitch + lk.pitch, INTUNE.PITCH[0], INTUNE.PITCH[1]); } }
