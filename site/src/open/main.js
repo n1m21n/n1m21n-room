@@ -1408,18 +1408,22 @@ function carPose(L0, steer, k = 1) {
   const w = L0.wheelMesh; w.updateWorldMatrix(true, false);
   const tL = w.localToWorld(_gripL.set(...L0.grips[0])), tR = w.localToWorld(_gripR.set(...L0.grips[1]));
   const pL = g.localToWorld(_footL.set(...L0.pedals[0])), pR = g.localToWorld(_footR.set(...L0.pedals[1]));
-  if (k < 1) { const b = man?.bones; if (b?.handL && b?.handR) { tL.lerpVectors(b.handL.getWorldPosition(_dB), tL, k); tR.lerpVectors(b.handR.getWorldPosition(_dC), tR, k); }
-    if (b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); } }
-  R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR, k); R.plant(pL, pR); hero.updateMatrixWorld(true);
+  const b = man?.bones;
+  if (k < 1 && b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); }
+  // hands: solved on the rim itself, then turned there from where the arms were by k (a palm laid on a point half way
+  // to the wheel has no rim to face, and the forearm spun 81 degrees in a frame)
+  const arms = k < 1 ? ARMS.map(n => b?.[n]).filter(Boolean) : [], from = arms.map(x => x.quaternion.clone());
+  R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR); arms.forEach((x, i) => x.quaternion.slerpQuaternions(from[i], x.quaternion.clone(), k));
+  R.plant(pL, pR); hero.updateMatrixWorld(true);
 }
+const ARMS = ['L', 'R'].flatMap(sd => ['upperarm' + sd, 'forearm' + sd, 'hand' + sd]);
 // the palms laid on the rim, facing its centre, fingers over it (they were wrists placed on it with the hand left hanging)
 const _hub = new THREE.Vector3();
-function handsOnWheel(L0, tL, tR, k) {
-  if (k <= 0.001) return;
+function handsOnWheel(L0, tL, tR) {
   L0.wheelMesh.getWorldPosition(_hub); L0.g.getWorldQuaternion(_barQ);
   for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) {
     const u = man?.bones?.['upperarm' + sd]; if (!u) continue;
-    const low = man.bones['forearm' + sd], hand = man.bones['hand' + sd], arm = [u, low, hand], from = arm.map(b => b.quaternion.clone());
+    const low = man.bones['forearm' + sd], hand = man.bones['hand' + sd], arm = [u, low, hand];
     u.getWorldPosition(_barPole).add(_barSide.set(o * 0.35, -0.35, 0).applyQuaternion(_barQ));
     for (const b of arm) b.quaternion.copy(b.userData.rest);                     // the fingers carry on from the forearm (armsOnBars)
     u.updateMatrixWorld(true); ik2(u, low, hand, t, _barPole); low.getWorldPosition(_barF); _barF.subVectors(t, _barF).normalize();
@@ -1427,7 +1431,6 @@ function handsOnWheel(L0, tL, tR, k) {
     for (const b of arm) b.quaternion.copy(b.userData.rest);
     u.updateMatrixWorld(true); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1);
     hingeElbow(man, sd); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1); shareTwist(man, sd);
-    if (k < 1) arm.forEach((b, i) => b.quaternion.slerp(from[i], 1 - k));
     u.updateMatrixWorld(true);
   }
 }
@@ -2229,7 +2232,7 @@ function walkStep(dt) {
   else strideOrStand(dt);
   // blend 0.18 s between poses (world/economy), then fit the feet to the ground last, so the blend never lifts a foot
   const poseId = !H.onGround ? 'jump' : H.land && !moving ? 'land' : H.swim ? 'swim' : H.crawl ? 'crawl' : H.move && !moving ? H.move : 'walk';
-  R.smooth(prevPose, poseId, dt);
+  R.smooth(prevPose, onSteps && poseId === 'walk' ? 'steps' : poseId, dt);
   if (BUG !== 'sink' && H.onGround && !H.swim) {
     hero.updateWorldMatrix(true, true);
     if (H.crawl) R.crawlGround(footGround);
@@ -2241,8 +2244,15 @@ function walkStep(dt) {
   return { moving, run };
 }
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
+let onSteps = false;
+// ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor
+function stepsAhead() {
+  const fx = Math.sin(H.yaw), fz = Math.cos(H.yaw);
+  return [-0.45, -0.22, 0.22, 0.45].some(d => Math.abs(footGround(H.pos.x + fx * d, H.pos.z + fz * d, H.pos.y + 0.5) - H.pos.y) > 0.06);
+}
 function strideOrStand(dt) {
-  if (!LOCO || H.swim || !H.onGround) { R.walk(H.ph, 0); return; }
+  onSteps = H.onGround && stepsAhead();
+  if (!LOCO || H.swim || !H.onGround || onSteps) { R.walk(H.ph, 0); return; }
   const sp = H.speed < 0.05 ? 0 : H.speed, a = Math.min(sp / 1.6, 1), run = THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1);
   if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
   R.rest(); locoT += dt; locoOn = true;
