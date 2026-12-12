@@ -1,3 +1,7 @@
-# temporary: the stick walk and camera jumps after the earlier steps
-b2-diag
-gameplay
+# stage 1 bug sweep: the paths a player walks
+player-walk
+collide
+rooms-walk
+stairs
+falls
+overlap
