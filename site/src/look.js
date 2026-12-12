@@ -164,15 +164,15 @@ const lobeGLSL = /* glsl */`
     float Fh = fresnelExact(vh, f0);
     // 1. specular: GGX, normalised to its peak, thresholded to a shape; the IOR sets how strong it is head-on (Fresnel)
     if (uSpecK > 0.0) {
-      float a2 = pow(clamp(uRough, 0.05, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;
-      float hi = band(a2 * a2 / (d * d), 0.5) * lit;
+      float a2 = pow(clamp(uRough, 0.38, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;   // a printed shape needs area to survive the plates: roughness is floored for the shape
+      float hi = band(a2 * a2 / (d * d), 0.1) * lit;
       vec3 hc = mix(hiCol, base * 1.25 + 0.1, uMetal);                 // a metal's highlight keeps its own colour
       c = mix(c, hc, hi * clamp(0.3 + Fh * 5.0, 0.0, 1.0) * uSpecK);
     }
     // 2. clear coat: a second, tighter lobe on top (ior 1.5), white and sharp; the coat also dims the base a little under it
     if (uCoat > 0.0) {
-      float a2 = pow(clamp(uCoatR, 0.03, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;
-      float hi = band(a2 * a2 / (d * d), 0.42) * lit;
+      float a2 = pow(clamp(uCoatR, 0.3, 1.0), 4.0), d = nh * nh * (a2 - 1.0) + 1.0;
+      float hi = band(a2 * a2 / (d * d), 0.18) * lit;
       float fc = fresnelExact(vh, 0.04);
       c = mix(c, hiCol, hi * clamp(0.55 + fc * 6.0, 0.0, 1.0) * uCoat);
       c *= 1.0 - 0.08 * uCoat * (1.0 - band(nv, 0.45));
@@ -182,28 +182,30 @@ const lobeGLSL = /* glsl */`
       vec3 t = vT - n * dot(n, vT); float tl = dot(t, t);
       t = tl > 1e-8 ? t * inversesqrt(tl) : vec3(1.0, 0.0, 0.0);
       vec3 b = cross(n, t);
-      float r = clamp(uRough, 0.08, 1.0), a = r * r, ax = max(a * (1.0 + uAniso), 0.001), ay = max(a * (1.0 - uAniso), 0.001);
+      float r = clamp(uRough, 0.38, 1.0), a = r * r, ax = max(a * (1.0 + uAniso), 0.001), ay = max(a * (1.0 - uAniso), 0.001);
       float Dn = ggxAniso(vec3(dot(H, t), dot(H, b), nh), r, uAniso) * 3.14159265 * ax * ay;
-      c = mix(c, mix(hiCol, base * 1.3 + 0.1, 0.5), band(Dn, 0.4) * lit * 0.9);
+      c = mix(c, mix(hiCol, base * 1.3 + 0.1, 0.5), band(Dn, 0.22) * lit * 0.9);
     }
     // 4. sheen: the fabric rim (Cycles' LTC albedo from Infinite), banded; it catches light on the lit side and the shade side a little
     if (uSheen > 0.0) {
       float e = sheenE(nv, clamp(uRough, 0.1, 1.0));
-      float rim = band(e * (0.45 + 0.55 * smoothstep(-0.35, 0.45, nl)), 0.34);
+      float rim = band(e * (0.45 + 0.55 * smoothstep(-0.35, 0.45, nl)), 0.3);
       c = mix(c, mix(base, vec3(1.0), 0.5) * uSheenCol * mix(vec3(0.7), uKeyCol, lit), rim * uSheen);
     }
     // 5. thin film (Infinite's Airy sum), posterised into three plate tints: records, soap, oil
     if (uIrid > 0.0) {
       float thick = uIrid * (0.75 + 0.5 * n3(vW * 3.0));
       vec3 gain = thinFilmR(nv, 1.45, thick, 0.04) / max(thinFilmR(nv, 1.45, 0.0, 0.04), vec3(1e-3));
-      vec3 tq = floor(clamp(gain, 0.0, 2.2) * 1.4 + 0.5) / 1.4;
-      c = mix(c, c * (0.45 + 0.55 * tq) + (tq - 1.0) * 0.12, 0.65 * (1.0 - nv * 0.55));
+      vec3 hue = gain - vec3(dot(gain, vec3(0.3333)));                                           // the film's colour: gain minus its grey
+      vec3 tq = floor(clamp(0.5 + hue * 1.8, 0.0, 1.0) * 3.0 + 0.5) / 3.0;                        // three flat levels per channel: a riso film
+      c = mix(c, c * 0.6 + max((tq - 0.6667) + vec3(0.24), vec3(0.0)) * mix(vec3(0.8), uKeyCol, lit), 0.85 * (1.0 - nv * 0.45));        // it is a reflection, so it adds to a dark base (a record), not only tints it
     }
     return c;
   }
   // a mirror in the plane y = 0 (wet road, puddles, water, polished floor): the posterised, inked, rippled reflection of the world
   vec3 reflectLayer(vec3 c, vec3 n, float lit){
     vec3 V = normalize(cameraPosition - vW);
+    if (uWetK > 0.5 && uWetness < 0.02) return c;                   // dry: no mirror, and none of its cost
     vec2 g = uRipple > 0.0 ? ripples(vW.xz, uTime) * uRipple : vec2(0.0);
     vec3 nr = normalize(n + vec3(g.x, 0.0, g.y) * 0.5);
     float nv = clamp(dot(nr, V), 0.0, 1.0);
@@ -283,7 +285,10 @@ export const toonFrag = /* glsl */`
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
     if (uBlink > 0.5 && uv.y > 0.392 && uv.y < 0.5) base = texture2D(uLid, uv).rgb;
-    if (uUnlit > 0.5) { gl_FragColor = vec4(base,1.0); return; }
+    if (uUnlit > 0.5) {
+      if (uMatFx > 0.5 && uRefl > 0.0 && uReflOn > 0.5) base = reflectLayer(base, normalize(vN), 1.0);   // a flat glow that is also water (drain, puddle): the mirror on top of its flat colour
+      gl_FragColor = vec4(base,1.0); return;
+    }
     if (uMat > 0.5) base = material(base, vRest * uMatScale, normalize(vON));
     vec3 n = normalize(vN);
     float key = dot(n, uKeyDir);
@@ -358,7 +363,7 @@ const glassVert = /* glsl */`
   void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
 const glassFrag = /* glsl */`
   uniform sampler2D uRefrTex; uniform vec2 uRefrRes; uniform float uRefrOn; uniform float uTime; uniform float uNight; uniform vec3 uKeyCol;
-  uniform float uIor; uniform float uThick; uniform float uWave; uniform vec3 uTint; uniform float uGlow; uniform float uMat; uniform float uMatAxis; uniform float uMatAmt;
+  uniform float uIor; uniform float uThick; uniform float uWave; uniform vec3 uTint; uniform float uGlow; uniform float uMat; uniform float uMatAxis; uniform float uMatAmt; uniform float uGlintK;
   varying vec3 vW; varying vec3 vN; varying vec2 vUv;
   ${matGLSL}
   ${bandGLSL}
@@ -382,19 +387,19 @@ const glassFrag = /* glsl */`
     float F = fresnelExact(nv, iorF0(uIor));
     vec3 rd = reflect(-V, n);
     vec3 sk0 = skyAt(rd), sk = vec3(qb(sk0.r, 4.0), qb(sk0.g, 4.0), qb(sk0.b, 4.0));
-    float a = qb(F * 6.0, 3.0) * 0.75;
+    float a = qb(F * 6.0, 3.0) * 0.75 * mix(0.3, 1.0, smoothstep(0.08, 0.35, dot(behind.rgb, vec3(0.333))));   // ink lines behind keep their darkness
     col = mix(col, sk * (0.55 + 0.45 * uKeyCol), a);
     // two diagonal glint bars (a wide and a narrow one) that travel across the pane with the view
     float s = dot(vW, normalize(vec3(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4))) * 0.9 + vW.y * 0.9 + dot(V, normalize(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4)) * 1.7;
     float g1 = band(sin(s * 1.9) , 0.86) , g2 = band(sin(s * 1.9 + 0.55), 0.93);
-    col = mix(col, vec3(1.0, 0.98, 0.92), max(g1 * 0.45, g2 * 0.7) * (1.0 - 0.7 * uNight) * (0.35 + 0.65 * (1.0 - nv)));
+    col = mix(col, vec3(1.0, 0.98, 0.92), max(g1 * 0.45, g2 * 0.7) * uGlintK * (1.0 - 0.7 * uNight) * (0.35 + 0.65 * (1.0 - nv)));
     col += uGlow * 0.0;
     gl_FragColor = vec4(col, 1.0);
   }`;
 // size: [w, h] metres. Place it in front of what it covers (the pane is a plane facing +z; rotate / move it as a mesh).
 export function glass(w, h, { ior = 1.5, thick = 0.05, wave = 1, tint = '#ffffff' } = {}) {
   const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
-    uniforms: { ...shared, uIor: { value: ior }, uThick: { value: thick }, uWave: { value: wave }, uTint: { value: new THREE.Color(tint) }, uGlow: { value: 0 } },
+    uniforms: { ...shared, uIor: { value: ior }, uThick: { value: thick }, uWave: { value: wave }, uTint: { value: new THREE.Color(tint) }, uGlow: { value: 0 }, uGlintK: { value: 1 } },
     vertexShader: glassVert, fragmentShader: glassFrag, side: THREE.DoubleSide, depthWrite: false,
   }));
   m.layers.set(GLASS_LAYER); m.userData.glass = true; m.renderOrder = 2; glassList.add(m);

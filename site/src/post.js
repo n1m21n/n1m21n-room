@@ -271,7 +271,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   const qs = new THREE.Scene(); qs.add(quad); const qc = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   const shadow = makeSunShadow({ renderer, shared, size: touch ? 1536 : 2048, radius: 9 });
   const focus = new THREE.Vector3(0.3, 0.6, 0);
-  const refl = makeReflector(renderer, shared, { scale: touch ? 0.33 : 0.5 });      // planar mirror for wet roads, water, polished floors, glass (reflect.js)
+  const refl = makeReflector(renderer, shared, { scale: touch ? 0.33 : 0.5 }); refl.every = touch ? 2 : 1;      // planar mirror for wet roads, water, polished floors, glass (reflect.js)
   const rtType = THREE.HalfFloatType;
   const mkRT = (w, h, mip = false) => new THREE.WebGLRenderTarget(w, h, { type: rtType, depthBuffer: false, generateMipmaps: mip, minFilter: mip ? THREE.LinearMipmapLinearFilter : THREE.LinearFilter, magFilter: THREE.LinearFilter });
   let rtScene = null, down = [], up = [], lastW = 0, lastH = 0;

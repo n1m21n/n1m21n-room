@@ -32,7 +32,7 @@ export async function start() {
     server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');
   }
-  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000, args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist', '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
+  const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000, args: [...(process.env.GPU ? ['--use-angle=metal', '--enable-gpu', '--ignore-gpu-blocklist'] : ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist']), '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });
   return { url, browser, close: async () => { await browser.close(); if (server) await server.close(); } };
 }
 

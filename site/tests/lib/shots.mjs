@@ -31,8 +31,8 @@ export async function shoot(page, cam, name, { tod = 12.3, weather = 'clear', fx
     d.man.root.updateMatrixWorld(true);
     d.city.update(0.05, P.pos); d.nature.update(0.05, P.pos); a.setOutdoor(!!z); for (let i = 0; i < 30; i++) a.update(0.1);
     const cam = d.camera; cam.position.set(...pos); cam.lookAt(...look); cam.fov = c.fov || 50; cam.clearViewOffset?.(); cam.updateProjectionMatrix(); cam.updateMatrixWorld();
-    d.look.gov.level = 0; d.look.refl.every = 1;
-    for (let i = 0; i < 4; i++) { d.look.gov.level = 0; d.look.refl.every = 1; a.update(1 / 30); d.look.update(1 / 30, 1 / 30, P.pos); d.render(); }
+    d.look.gov.level = 0; if (d.look.refl) d.look.refl.every = 1;
+    for (let i = 0; i < 4; i++) { d.look.gov.level = 0; if (d.look.refl) d.look.refl.every = 1; a.update(1 / 30); d.look.update(1 / 30, 1 / 30, P.pos); d.render(); }
     return d.renderer.domElement.toDataURL('image/png');
   }, cam, tod, weather, fx, q);
   fs.writeFileSync(path.join(OUTD, name + '.png'), Buffer.from(url.split(',')[1], 'base64'));
