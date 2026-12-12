@@ -41,5 +41,23 @@ for (const use of ['grocer', 'clinic']) {
     const after = D.dayOf(T, worker, 121).map(c => c.act);
     console.log(`knock    worker's day 121 before: ${before.slice(0, 4).join(' / ')}; after a crash: ${after.slice(0, 4).join(' / ')}`);
     if (!after.some(a => /resting after the knock/.test(a))) fails.push('physics-work'); } }
+
+// animals -> work: a worker bitten by a stray has a trip to the clinic in their day, in place of some of the work (clinic.js bites, day.js)
+{ const CLm = await import('../src/open/agents/clinic.js'), D = await import('../src/social/day.js');
+  const B = CLm.bites(T); let n = 0, hit = 0, ex = null;
+  for (const [id, d0] of B || []) { const p = T.people[id]; if (!p || !isHere(p) || !(p.inc > 0)) continue; n++;
+    const dd = d0 + CLm.BITE.doses[0], act = D.dayOf(T, p, dd).map(c => c.act); if (act.some(a => /clinic/i.test(a))) { hit++; ex ??= act.slice(0, 6).join(' / '); } }
+  console.log(`bites    ${n} working people bitten this year; ${hit} have the clinic in their day on a dose day${ex ? ': ' + ex : ''}`);
+  if (!(n > 0 && hit > 0)) fails.push('animals-work'); }
+
+// bonds -> money, buildings: a couple's bond is held back by a short purse and moves with the lot and shop they share (bonds.js)
+{ const BO = await import('../src/social/bonds.js'), { householdOf } = await import('../src/social/town.js');
+  const debt = [], clear = []; let shared = 0, pairs = 0;
+  for (const p of here) { if (p.spouse == null || p.spouse < p.id) continue; const q = T.people[p.spouse]; if (!q || !isHere(q) || p.bond == null) continue;
+    const h = householdOf(T, p); (h && h.money < 0 ? debt : clear).push(p.bond);
+    pairs++; if (p.hh !== q.hh && BO.seenOf(T, p, q) > 0) shared++; }
+  const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+  console.log(`bond     ${pairs} couples: bond ${mean(debt).toFixed(3)} in debt (${debt.length}), ${mean(clear).toFixed(3)} clear (${clear.length}); ${shared} living apart still share a lot, shop or post`);
+  if (!(debt.length > 5 && clear.length > 5 && mean(debt) < mean(clear))) fails.push('bonds-money'); }
 console.log(fails.length ? `FAIL ${fails.join(', ')}` : 'PASS');
 process.exit(fails.length ? 1 : 0);

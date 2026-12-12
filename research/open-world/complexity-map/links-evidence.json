@@ -130,5 +130,17 @@
   "b": "politics",
   "test": "site/src/open/agents/venues.js, together.js feeOf (read and counted, 2026-12-12)",
   "what": "4 of the town's 8 venues (playing fields, botanical garden) are council grounds: free at the gate, their staff paid from the ward rate; the other 4 charge a visit's share of the staff's day"
+ },
+ {
+  "a": "animals",
+  "b": "work",
+  "test": "tests/links-d.mjs",
+  "what": "39 working people bitten this year; 38 have 'to the clinic / seeing the doctor' in their day on a dose day, with no walk to work"
+ },
+ {
+  "a": "bonds",
+  "b": "money",
+  "test": "tests/links-d.mjs",
+  "what": "462 couples: bond 0.556 where the household is in debt (75), 0.602 where it is not (387): a short purse strains the bond (bonds.js bondYear)"
  }
 ]
