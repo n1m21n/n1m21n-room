@@ -1,0 +1,33 @@
+{
+ "vault": [
+  "room_hush",
+  "room_cell",
+  "room_relay"
+ ],
+ "sanctum": [
+  "room_hush",
+  "room_cell",
+  "room_relay"
+ ],
+ "cell": [
+  "room_cell",
+  "room_hush"
+ ],
+ "courtroom": [
+  "room_fans",
+  "room_hall"
+ ],
+ "dormitory": [
+  "room_fans",
+  "room_hush"
+ ],
+ "stage": [
+  "room_hall",
+  "room_hush"
+ ],
+ "stair": [
+  "room_hush",
+  "room_hall",
+  "room_cell"
+ ]
+}

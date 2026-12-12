@@ -14,7 +14,10 @@ import { mix as todMix } from './tod.js';
 const LOOK = 0.4, CTRL = 0.25;
 
 export function makeBed(ctx, dest, banks, recipe, { r, voices = null, hour = 12, t0 = 0, level = 1, seed = 1 } = {}) {
-  const bus = ctx.createGain(); bus.gain.value = 0; bus.connect(dest);
+  const bus = ctx.createGain(); bus.gain.value = 0;
+  // recipe.eq: [[Hz, dB, Q]] tone shaping of the whole bed (a shelf under 150 Hz or over 6 kHz, else a bell), set from the real recording of a similar place
+  let tail = bus; for (const [f, g, q] of recipe.eq || []) { const b = ctx.createBiquadFilter(); b.type = f <= 150 ? 'lowshelf' : f >= 6000 ? 'highshelf' : 'peaking'; b.frequency.value = f; b.gain.value = g; b.Q.value = q || 0.8; tail.connect(b); tail = b; }
+  tail.connect(dest);
   let H = hour, L = level, D = 1, stopped = false, grains = 0, shots = 0, nextCtl = t0;
   const layers = [];
   const closeGrains = [];            // end times of live grains, for the concurrent count

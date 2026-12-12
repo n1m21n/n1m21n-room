@@ -59,7 +59,7 @@ export function analyse(buf, { skip = 2 } = {}) {
 }
 // the repeat score: how much a stretch of the sound resembles any other stretch more than `gap` s away (1 = an exact loop).
 // Frames are band energies with each band's long-run mean removed, so a steady spectrum does not count as a match.
-export function repeatScore(buf, { win = 2, gap = 4, skip = 2, stride = 1, coarse = 3 } = {}) {
+export function repeatScore(buf, { win = 2, gap = 4, skip = 2, stride = 1, coarse = 3, overlap = 40 } = {}) {
   const sr = buf.sampleRate, fr0 = melFrames(mono(buf), sr, skip), fps0 = sr / HOP;
   // coarse frames (~70 ms): a real loop never lands on a frame boundary, so fine detail must be blurred a little to match
   const fr = []; for (let i = 0; i + coarse <= fr0.length; i += coarse) { const o = new Float32Array(BANDS); for (let k = 0; k < coarse; k++) for (let b = 0; b < BANDS; b++) o[b] += fr0[i + k][b] / coarse; fr.push(o); }
@@ -76,7 +76,7 @@ export function repeatScore(buf, { win = 2, gap = 4, skip = 2, stride = 1, coars
   for (let lag = minLag; lag < L; lag++) {
     let sum = 0, cnt = 0;
     for (let i = 0; i + lag < L; i++) { if (vec[i].flat < 0.4 || vec[i + lag].flat < 0.4) continue; let d = 0; const a = vec[i].v, b = vec[i + lag].v; for (let q = 0; q < a.length; q++) d += a[q] * b[q]; sum += d; cnt++; }
-    if (cnt >= 0.4 * fps * 40 && cnt > 0 && sum / cnt > best) { best = sum / cnt; at = vec[lag].s / fps; }
+    if (cnt >= 0.4 * fps * overlap && cnt > 0 && sum / cnt > best) { best = sum / cnt; at = vec[lag].s / fps; }
   }
   return { score: best, lag: at };
 }
