@@ -79,7 +79,7 @@ if (want('B')) {
   await down(2, 800, 400); await moveTo(2, 880, 410); await moveTo(2, 960, 420);
   await step(45); const s2 = await state();
   await moveTo(2, 1000, 420); await step(30); const s3 = await state();
-  R.expect(dist(s0, s1) > 1.5, 'B2', `one finger on the stick: he walked ${dist(s0, s1).toFixed(1)} m in 1.5 s`);
+  R.expect(dist(s0, s1) > 1.5, 'B2', `one finger on the stick: he walked ${dist(s0, s1).toFixed(1)} m in 1.5 s`, JSON.stringify([s0, s1]));
   R.expect(Math.abs(s2.yaw - s1.yaw) > 0.3, 'B2', `second finger looking: camera turned ${Math.abs(s2.yaw - s1.yaw).toFixed(2)} rad`);
   R.expect(dist(s1, s3) > 1.5 && s3.stick.id !== null, 'B2', 'the stick finger kept walking while the other looked', `moved ${dist(s1, s3).toFixed(1)} m`);
   await down(3, 600, 200); await moveTo(3, 640, 230); await step(10);
@@ -405,7 +405,7 @@ if (want('E')) {
   const cm = await page.evaluate(async ({ sx, sz, sc }) => {
     const w = window.world, I = w.input, cam = w.camera, S3 = w.solids3d, push = { x: 0, y: 0, z: 0 }, under = [], jumps = [];
     let seed = 777; const rnd = () => (seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296;
-    let last = null, lastDir = null, frames = 0, turn = 0;
+    let last = null, lastDir = null, him = w.H.pos.clone(), frames = 0, turn = 0;
     for (let k = 0; k < Math.max(4, Math.round(12 * sc)); k++) {
       const a = rnd() * 6.283, r = 20 + rnd() * 300; w.teleport(sx + Math.cos(a) * r, sz + Math.sin(a) * r); w.step(60, 1 / 30, false); last = null;
       I.S.keys.clear(); I.S.keys.add('KeyW'); if (k % 2) I.S.keys.add('ShiftLeft');
@@ -416,8 +416,8 @@ if (want('E')) {
         if (c.y < gy + 0.25 && !w.inside) under.push({ k, f, y: +(c.y - gy).toFixed(2) });
         if (inSolid) under.push({ k, f, why: 'in a box' });
         const d = cam.getWorldDirection(new w.THREE.Vector3());
-        if (last && !(w.cam.hold === Infinity) && f > 5) { const dp = c.distanceTo(last), da = Math.acos(Math.min(1, Math.max(-1, d.dot(lastDir)))) * 57.3; if (dp > 1 || da > 20) jumps.push({ k, f, dp: +dp.toFixed(2), da: +da.toFixed(0) }); }
-        last = c.clone(); lastDir = d;
+        if (last && !(w.cam.hold === Infinity) && f > 5) { const dp = c.distanceTo(last), da = Math.acos(Math.min(1, Math.max(-1, d.dot(lastDir)))) * 57.3; if (dp > 1 || da > 20) jumps.push({ k, f, dp: +dp.toFixed(2), da: +da.toFixed(0), him: +w.H.pos.distanceTo(him).toFixed(2), dy: +(w.H.pos.y - him.y).toFixed(2), gap: +c.distanceTo(w.H.pos).toFixed(2), in: !!w.inside, ride: !!w.ride, v: +w.H.speed.toFixed(1) }); }
+        last = c.clone(); lastDir = d; him = w.H.pos.clone();
       }
       I.S.keys.clear();
     }
