@@ -100,6 +100,21 @@ export function palmTo(man, sd, P, F, N, pole, grip = 'flat', w = 1, wo = w) {  
   if (B.idx1L && G) { resetFingers(B, sd); shapeHand(B, sd, { f: [G.f[0] * wo, G.f[1] * wo], t: [G.t[0] * wo, G.t[1] * wo] }); }
   return wrist;
 }
+// ik2 finds where the elbow and wrist go but leaves the upper arm's roll to chance. This rolls it (the elbow stays put)
+// until the elbow is a plain hinge about the forearm's own x, bending the way arms bend, so the hand's turn on it is true.
+const _hu = new THREE.Vector3(), _hd0 = new THREE.Vector3(), _hd = new THREE.Vector3(), _hn = new THREE.Vector3(), _hw = new THREE.Vector3(), _hr = new THREE.Quaternion();
+export function hingeElbow(man, sd) {
+  const u = man.bones['upperarm' + sd], f = man.bones['forearm' + sd], h = man.bones['hand' + sd]; if (!u || !f || !h) return;
+  _hu.copy(f.position).normalize();                                            // the upper arm's line, in its own frame
+  _hd0.copy(h.position).normalize().applyQuaternion(f.userData.rest);
+  _hd.copy(h.position).normalize().applyQuaternion(f.quaternion);
+  _hn.crossVectors(_hd0, _hd); if (_hn.lengthSq() < 1e-4) return;              // a straight arm has no hinge to set
+  _hw.set(1, 0, 0).applyQuaternion(f.userData.rest).addScaledVector(_hu, -_hw.dot(_hu)).normalize(); _hn.addScaledVector(_hu, -_hn.dot(_hu)).normalize();
+  const turn = Math.atan2(_hd0.copy(_hw).cross(_hn).dot(_hu), _hw.dot(_hn));
+  u.quaternion.multiply(_hr.setFromAxisAngle(_hu, turn)); _hd.applyQuaternion(_hr.invert());
+  _hd0.copy(h.position).normalize().applyQuaternion(f.userData.rest);
+  f.quaternion.setFromUnitVectors(_hd0, _hd).multiply(f.userData.rest); u.updateMatrixWorld(true);
+}
 // half of the hand's turn about the forearm's own line goes into the forearm (the man has no twist bones: a hand turned
 // palm-down on a forearm that did not roll wrings the wrist). The hand stays where and how it is.
 const _tw = new THREE.Quaternion(), _ta = new THREE.Vector3(), _half = new THREE.Quaternion();
@@ -108,8 +123,10 @@ export function shareTwist(man, sd, share = 0.5) {
   _tw.copy(h.quaternion).multiply(h.userData.rest.clone().invert());          // the hand's turn from rest, in the forearm's frame
   _ta.copy(h.position).normalize();
   const d = _tw.x * _ta.x + _tw.y * _ta.y + _tw.z * _ta.z;
-  _tw.set(_ta.x * d, _ta.y * d, _ta.z * d, _tw.w).normalize(); if (_tw.w < 0) _tw.set(-_tw.x, -_tw.y, -_tw.z, -_tw.w);
-  _half.identity().slerp(_tw, share);
+  // the turn's angle, read about the way that arm can go (a left hand turns in one way, a right the other): read the short
+  // way round, a hand near half a turn would flip the forearm from one side to the other between two frames
+  let a = 2 * Math.atan2(d, _tw.w); if (a > Math.PI) a -= 2 * Math.PI; if (a < -Math.PI) a += 2 * Math.PI;
+  _half.setFromAxisAngle(_ta, a * share);
   f.quaternion.multiply(_half); h.quaternion.premultiply(_half.invert()); f.updateMatrixWorld(true);
 }
 // a hand's palm in man-local space: centre, fingers direction F, palm normal N (props are placed against it)

@@ -87,7 +87,7 @@ import { spawnVisitors, visitorsOn } from '../world/visitors.js';
 import { rig, MOVES } from './rig.js';
 import { talkOf, wayOf } from '../social/talk.js';
 import { sample as clipAt, clipDur } from './clips.js';
-import { ik2, calibrateHands, palmTo, shareTwist } from '../acts.js';
+import { ik2, calibrateHands, palmTo, shareTwist, hingeElbow } from '../acts.js';
 import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
@@ -1459,12 +1459,22 @@ function armsOnBars(L0, w = 1) {
     R.grip(tL, tR, 8, true);
     [...back, ...arm].forEach((n, i) => { const b = B[n]; if (!b) return; if (i >= back.length) b.quaternion.copy(was[i]); else if (w < 1) b.quaternion.slerp(was[i], 1 - w); });
   }
-  st.getWorldQuaternion(_barQ); _barF.set(0, -0.25, 1).applyQuaternion(_barQ).normalize(); _barN.set(0, -1, -0.25).applyQuaternion(_barQ).normalize();
+  st.getWorldQuaternion(_barQ);
   hero.updateMatrixWorld(true);
   for (const [sd, t, o] of [['L', tL, 1], ['R', tR, -1]]) {
     const u = man?.bones?.['upperarm' + sd]; if (!u) continue;
     u.getWorldPosition(_barPole).add(_barSide.set(o * 0.35, -0.3, -0.1).applyQuaternion(_barQ));
-    palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', w); shareTwist(man, sd, 0.5 * w);
+    // the fingers carry on from the forearm (a straight wrist): solve once to find where the elbow goes, then lay the palm
+    const low = man.bones['forearm' + sd], hand = man.bones['hand' + sd], arm = [u, low, hand], from = arm.map(b => b.quaternion.clone());
+    for (const b of arm) b.quaternion.copy(b.userData.rest);                     // solved from the hanging arm every time: one pose for one place
+    u.updateMatrixWorld(true); ik2(u, low, hand, t, _barPole); low.getWorldPosition(_barF); _barF.subVectors(t, _barF).normalize();
+    _barN.set(0, -1, 0).addScaledVector(_barF, _barF.y).normalize();                 // palm down, square to the fingers
+    for (const b of arm) b.quaternion.copy(b.userData.rest);
+    u.updateMatrixWorld(true); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1);
+    hingeElbow(man, sd); palmTo(man, sd, t, _barF, _barN, _barPole, 'hold', 1);   // the hand laid again on the rolled arm
+    shareTwist(man, sd);
+    if (w < 1) arm.forEach((b, i) => b.quaternion.slerp(from[i], 1 - w));        // on the way there: between the pose he had and this
+    u.updateMatrixWorld(true);
   }
 }
 // where his soles go, world: the bicycle's pedals (the crank's second arm is the +x one: his left), else the pegs

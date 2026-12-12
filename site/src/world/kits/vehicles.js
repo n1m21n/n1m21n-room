@@ -89,7 +89,7 @@ function bicycle(v, L) {
   fork.add(at(ball(0.026, METAL, { mat: 'metal', ink: 0.003 }, 1, 0.7, 1), -0.17, 0.72, -0.2));               // bell
   g.add(at(box(0.05, 0.04, 0.012, '#E8263F', { mat: 'glass', ink: false, unlit: true }), 0, R + 0.2, -wb / 2 - R - 0.04).rotateX(0.4));   // reflector on the guard
   L.wheels.push({ m: rear, R }, { m: front, R }); L.steer.push(fork); L.crank = crank;
-  Object.assign(L, { wb, R, seat: [0, 1.0, -0.25], bars: [[-0.26, 1.36, wb / 2 - 0.36], [0.26, 1.36, wb / 2 - 0.36]], pedal: [0, 0.3, -0.04], crankR: 0.17,
+  Object.assign(L, { wb, R, seat: [0, 1.0, -0.25], bars: [[-0.26, R + 0.7, wb / 2 - 0.2], [0.26, R + 0.7, wb / 2 - 0.2]], pedal: [0, 0.3, -0.04], crankR: 0.17,
     ride: 'bicycle', maxV: 7.5, acc: 2.2, brake: 6, steerMax: 0.55, radius: 0.45, camDist: 4.6, mass: 1, lean: 0.9 });
 }
 
