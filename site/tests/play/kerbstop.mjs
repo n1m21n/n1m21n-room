@@ -21,10 +21,11 @@ run(async () => {
     return { phase: h.phase, t: h.t, feet: [y('footL'), y('footR')], hips: y('hips') - y('footL'), at: [c.m.position.x, c.m.position.z], ry: c.m.rotation.y, out: c.m.worldToLocal(rd.bones.hips.getWorldPosition(v.clone())).x };
   });
   // a still from the kerb side, behind it: he stands where the camera sees the whole of the rider and the bike
+  // the camera is turned a little: he must not stand in front of them
   const still = async name => {
     await page.evaluate(() => { const W = window.world, c = W.kerbState()?.car; if (!c) return; const h = c.m.rotation.y, p = c.m.position;
       const x = p.x + Math.cos(h) * 3.2 - Math.sin(h) * 1.5, z = p.z - Math.sin(h) * 3.2 - Math.cos(h) * 1.5;
-      W.teleport(x, z, Math.atan2(x - p.x, z - p.z)); W.cam.pitch = 0.15; W.cam.dist = W.cam.want = 3; W.step(1, 1 / 30, true); });
+      W.teleport(x, z, Math.atan2(x - p.x, z - p.z) + 0.35); W.cam.pitch = 0.15; W.cam.dist = W.cam.want = 3; W.step(1, 1 / 30, true); });
     await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 80 });
   };
   let prev = '', n = 0, low = 0;
