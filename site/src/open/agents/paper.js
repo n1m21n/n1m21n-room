@@ -20,6 +20,8 @@ import { MIDI_PIECES } from '../../sim/data/midi.gen.js';
 import { knocksOn } from '../contact.js';
 import { greenest, binsDown } from './green.js';
 import { placesNow } from './reach.js';
+import { jobsBoard } from './work.js';
+import { isHere } from '../../social/town.js';
 import { frontWalk, STAND_ALONG } from '../../world/frontage.js';
 
 // step 16: the morning paper, brought to the door from the post office before the day starts. It prints which shops
@@ -70,6 +72,9 @@ export function edition(T, day) {
   const bins = binsDown(T, y); if (bins) out.push(['en', `Storm yesterday: ${bins} street bin${bins > 1 ? 's' : ''} blown over`]);
   const ask = day % 7 === 3 && asksOn(T, day)[0];   // 35 A (politics): the week's council column, the loudest ask
   if (ask) out.push(['en', `Council: ward ${ask.ward} asks about ${ASK_WORDS[ask.about]} (${Math.round(ask.share * 100)}% of it)`]);
+  if (day % 7 === 5) out.push(['en', jobsBoard(T)]);   // 35 media (work -> media): the week's wanted column, as the jobs board reads it (work.js)
+  if (day % 7 === 6) { const wed = here.filter(p => p.spouse != null && p.spouse > p.id && T.people[p.spouse] && isHere(T.people[p.spouse])).length, court = here.filter(p => p.court != null && p.court > p.id).length;   // 35 media (bonds -> media): the week's household column
+    out.push(['en', `${wed} married couples in the town, ${court} courting`]); }
   const rel = day % 7 === 3 && reliefLine(T); if (rel) out.push(['en', rel]);   // 35 politics r2: the general body's write-off
   if (moonDay(day) === FULL_MOON) out.push(['en', 'Full moon tonight']);
   if (kept.length) out.push(['en', `${closed} of ${kept.length} kept places shut today`]);

@@ -17,7 +17,7 @@ import { marketOf, walkHours, walkHoursOf, walkHoursOn, workplaceOf, homeOf, isP
 import { restsAfterKnock } from '../open/contact.js';
 import { strays } from '../open/agents/strays.js';
 import { visitOn } from '../open/agents/meet.js';
-import { seesDoctorOn, clinicOf, sittingOn, bittenOn } from '../open/agents/clinic.js';
+import { seesDoctorOn, clinicOf, sittingOn, bittenOn, sickOn } from '../open/agents/clinic.js';
 import { PAPER } from '../open/agents/paper.js';
 import { clerkPost, officeOpen } from '../open/agents/council.js';
 import { postOf } from '../open/agents/work.js';
@@ -155,7 +155,7 @@ export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((d
   // night out (venueOn), the two go there together; otherwise they walk
   let date = null;
   { const m = a >= 16 && !hurt ? (p.court != null ? T.people[p.court] : p.spouse != null ? T.people[p.spouse] : null) : null;
-    if (m && isHere(m) && (m.court === p.id || m.spouse === p.id) && p.bond != null && !(isPlan(T) && restsAfterKnock(T, m.id, day))) {
+    if (m && isHere(m) && (m.court === p.id || m.spouse === p.id) && p.bond != null && !(isPlan(T) && (restsAfterKnock(T, m.id, day) || sickOn(T, m.id, day) || bittenOn(T, m.id, day)))) {   // body, physics, animals -> bonds: a partner down sick, knocked or at a dose is not out for a stroll
       const rc = rng(childSeed(T.seed, `date/${Math.min(p.id, m.id)}/${day}`)), t0 = rc.range(...DAY.meet.at), len = rc.range(0.4, 1.2);   // the stroll's own length
       const lo = Math.min(p.id, m.id), hi = Math.max(p.id, m.id);
       if (rc.chance((p.bond + (m.bond ?? p.bond)) / 2 * (p.court != null ? 1 : (t.E + m.traits.E) / 2))) date = { m, t0, len, f: isPlan(T) ? venueOn(T, lo, day) ?? venueOn(T, hi, day) : null };
