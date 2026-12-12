@@ -144,7 +144,7 @@ function bookshelf() {
       g.add(b); x += bw + 0.008; k++;
     }
   }
-  batch(g);                                                      // ~126 book/board meshes -> a few draws
+  batch(g, { plain: true });                                                      // ~126 book/board meshes -> a few draws
   return g;
 }
 

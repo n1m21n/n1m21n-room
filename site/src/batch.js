@@ -69,15 +69,16 @@ const merge = gs => {
   return mergeGeometries(gs, false);
 };
 
-export function batch(root, { cell = 4, flat = false } = {}) {
+export function batch(root, { cell = 4, flat = false, plain = false } = {}) {
   if (typeof location !== 'undefined' && /[?&]nobatch/.test(location.search)) return { meshes: 0, batches: 0 };   // ?nobatch: A/B against the unbatched look
   const items = new Map();                                      // material kind -> [{ fg, hg, cx, cz, src, hull }]
   let taken = 0;
   const isHull = h => h.isMesh && h.layers.mask === INK && !h.children.length && h.matrix.equals(I4) && h.material?.isShaderMaterial && h.material.uniforms.uW;
   function take(c, M) {
     const mt = c.material;
-    if (c.isSkinnedMesh || c.layers.mask !== FILL || (Object.keys(c.userData).length && !(Object.keys(c.userData).length === 1 && c.userData.phys === 'none')) || c.renderOrder || c.frustumCulled === false) return false;
+    if (c.isSkinnedMesh || c.layers.mask !== FILL || (Object.keys(c.userData).length && !(plain && Object.keys(c.userData).length === 1 && c.userData.phys === 'none')) || c.renderOrder || c.frustumCulled === false) return false;
     if (!mt?.isShaderMaterial || !mt.uniforms.uColor || mt.transparent || mt.uniforms.uMap?.value || !c.geometry?.attributes.position) return false;
+    if (plain && (mt.uniforms.uMat?.value || mt.uniforms.uRefl?.value > 0 || mt.uniforms.uWetK?.value > 0 || mt.uniforms.uGlass?.value)) return false;   // plain: keep anything with a lobe / mirror / wet look as its own mesh
     const hulls = c.children.filter(isHull);
     if (hulls.length !== c.children.length || hulls.length > 1) return false;
     const u = mt.uniforms, key = [mt.side, u.uUnlit.value, u.uRestUV.value, u.uRestScale.value.x, u.uRestScale.value.y].join('|');

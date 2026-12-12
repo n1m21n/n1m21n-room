@@ -17,7 +17,7 @@ export function parseFx(q = '') {
   const m = /[?&]?fx=([^&]*)/.exec(q); if (!m) return fx;
   const v = decodeURIComponent(m[1].replace(/\+/g, '%2B'));                  // a '+' in a URL is a space to URLSearchParams: here it means "add"
   for (const tok of v.split(',').map(s => s.trim()).filter(Boolean)) {
-    if (tok === 'off' || tok === '0') FX_NAMES.forEach(n => { fx[n] = false; });
+    if (tok === 'off' || tok === '0') FX_NAMES.forEach(n => { fx[n] = n === 'cull'; });
     else if (tok === 'on') FX_NAMES.forEach(n => { fx[n] = true; });
     else if (tok[0] === '-') fx[tok.slice(1)] = false;
     else if (tok[0] === '+') fx[tok.slice(1)] = true;

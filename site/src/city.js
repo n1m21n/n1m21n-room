@@ -846,7 +846,7 @@ export function buildCity({ solid }) {
     }
   }
 
-  batch(g, { flat: true });                                       // the lane's loose static boxes (groups, people, doors, lamps keep their own meshes)
+  batch(g, { flat: true, plain: true });                                       // the lane's loose static boxes (groups, people, doors, lamps keep their own meshes)
   return {
     group: g, update, inside, venues: VENUES,
     setPhase: ph => { forced = ph; phaseCheck = 0; },             // dev: 'day' | 'dusk' | 'night' | 'dawn' | null (India time)

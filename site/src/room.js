@@ -76,7 +76,7 @@ export function buildRoom() {
     const p = framed(f ? film(s) : band(s), w, h, x, y, D / 2 - 0.08, Math.PI, f ? PAL.ink : PAL.white, f ? 0.06 : 0.1);
     p.rotation.z = ((x * 7.3) % 1 - 0.5) * 0.035; p.name = s; hang.add(p);   // hung by hand: a hair off level
   }
-  batch(hang);                                                   // 16 frames -> one draw (the textured posters keep their own meshes)
+  batch(hang, { plain: true });                                                   // 16 frames -> one draw (the textured posters keep their own meshes)
   room.add(hang);
 
   // record shelf + turntable (back right)
