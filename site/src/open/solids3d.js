@@ -233,4 +233,7 @@ export function bodyPush(S, p, feet) {
 }
 // free: nothing inside 80% of his radius (the push leaves him just touching, not overlapping)
 export const bodyFree = (S, x, z, feet) => !S.pushFlat(x, z, feet + BODY.STEP_UP, feet + BODY.HEAD, BODY.R * 0.8, _bp);
+// a rise is taken only with room for his head: a floor a few cm up under an awning board puts his head in it, and the
+// next frame shoves him sideways. up: the floor at (x, z); already in something at his own feet, he is let go on
+export const headroom = (S, x, z, feet, up) => up <= feet + 0.005 || bodyFree(S, x, z, up) || !bodyFree(S, x, z, feet);
 

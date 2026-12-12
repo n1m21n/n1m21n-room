@@ -11,7 +11,7 @@ import { updateShown } from '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
-import { makeSolids, BODY, bodyPush, bodyFree } from './solids3d.js';
+import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
 import { buildBuilding, streetDoorX } from '../world/kits/buildings.js';
@@ -2060,6 +2060,10 @@ function walkStep(dt) {
       p.x += q.x - qx; p.z += q.z - qz;
     }
     if (bodyPush(S3, p, H.pos.y) && bodyFree(S3, lx, lz, H.pos.y)) { p.x = lx; p.z = lz; break; }
+    if (H.onGround && !H.swim) {
+      const g = inside ? inside.yg : groundAt(WORLD, p.x, p.z), up = Math.max(g, boxFloor(p.x, p.z, H.pos.y, H.pos.y + STEP_UP, g));
+      if (!headroom(S3, p.x, p.z, H.pos.y, up)) { p.x = lx; p.z = lz; break; }
+    }
     lx = p.x; lz = p.z;
   }
   if (!placed && BUG !== 'wall') personContact(p, dirVec);   // plan 25 C2: the people on the street are bodies too

@@ -14,7 +14,7 @@ let nan = 0; const _err = console.error; console.error = (...a) => String(a[0]).
 const THREE = await import('three');
 const C = await import('../src/open/citygen.js');
 const { makeTownWorld } = await import('../src/open/towngen.js');
-const { makeSolids, BODY, bodyPush, bodyFree } = await import('../src/open/solids3d.js');
+const { makeSolids, BODY, bodyPush, bodyFree, headroom } = await import('../src/open/solids3d.js');
 const { bake } = await import('../src/world/parts.js');
 const { buildVehicle } = await import('../src/world/kits/vehicles.js');
 const { toSeed, rng } = await import('../src/world/seed.js');
@@ -56,6 +56,7 @@ for (let w = 0; w < 400; w++) {
       lx = q.x; lz = q.z;
     }
     const nf = feetAt(q.x, q.z, f0); if (nf - f0 > STEP_UP) { yaw += Math.PI * 0.7; continue; }   // a rise too tall to take: he turns
+    if (!headroom(S, q.x, q.z, f0, nf)) { yaw += Math.PI * 0.7; continue; }   // main.js: no room for his head on the rise
     if (nf < f0 - 0.05) bodyPush(S, q, nf);                          // he stepped or fell down: the next frame pushes at his new feet
     f = nf; steps++;
     if (stuck(q.x, q.z, f)) { inside++; if (seen.length < 6) seen.push(`inside at ${q.x.toFixed(1)},${q.z.toFixed(1)} (chunk ${c.k})`); }
