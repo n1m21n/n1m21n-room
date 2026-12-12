@@ -76,5 +76,17 @@
   "b": "work",
   "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
   "what": "staff at the police station and primary school (12 each): 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "bonds",
+  "b": "markets",
+  "test": "tests/links-d.mjs",
+  "what": "of 56016 grocers known by a third of the town, 44052 are known because a tied household goes there (known.js told), 11964 by walking"
+ },
+ {
+  "a": "bonds",
+  "b": "space",
+  "test": "tests/links-d.mjs",
+  "what": "of 2499 clinics known, 2021 are told by a tie, 472 walked, 6 asked: who is tied to whom sets where the sick are taken"
  }
 ]
