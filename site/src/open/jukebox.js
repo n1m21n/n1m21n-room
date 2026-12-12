@@ -5,8 +5,10 @@
 // Browsers (Safari) need a gesture to start audio: the first pointer / key / touch starts the first track.
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-jukebox';
-const VOL = 0.5;                                        // at the default music level (0.6); the music slider scales it
-const vol = () => VOL * (settings.get('sound.music') ?? 0.6) / 0.6;
+const VOL = 0.22;                                       // at the default music level (0.6); the music slider scales it. It plays under the street, the rain and the voices (it was 0.5, over all of them)
+const SHELTERED = 0.5;                                  // indoors it is turned down by this share: the music is the world's, not the room's
+let duck = 1;                                           // 1 in the open; less behind walls (setShelter)
+const vol = () => VOL * duck * (settings.get('sound.music') ?? 0.6) / 0.6;
 
 export function makeJukebox() {
   let list = [], order = [], at = -1, muted = false, started = false, el = null, ui = null;
@@ -54,5 +56,5 @@ export function makeJukebox() {
     for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, start, { capture: true, passive: true, once: false });
     document.addEventListener('visibilitychange', () => { if (!el || !started) return; if (document.hidden) el.pause(); else if (!muted) el.play().catch(() => {}); });
   }
-  return { next, get level() { return muted ? 0 : Math.min(1, vol()); }, get volume() { return el ? el.volume : null; }, get muted() { return muted; }, setMuted(m) { muted = m; apply(); } };
+  return { next, setShelter(k) { const d = 1 - SHELTERED * Math.max(0, Math.min(1, k)); if (Math.abs(d - duck) > 0.01) { duck = d; if (el) el.volume = muted ? 0 : Math.min(1, vol()); } }, get level() { return muted ? 0 : Math.min(1, vol()); }, get volume() { return el ? el.volume : null; }, get muted() { return muted; }, setMuted(m) { muted = m; apply(); } };
 }

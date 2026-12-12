@@ -48,7 +48,7 @@ function placesOf(W, use) {
   return P;
 }
 const nodeOf = (W, p) => (p.node ??= (W.graph ??= buildWalkGraph(W.plan)).findNearestNode(p.x, p.z));
-const off = (W, p) => dm.hypot(W.graph.nodes[nodeOf(W, p)].x - p.x, W.graph.nodes[nodeOf(W, p)].z - p.z);
+const off = (W, p) => { const g = W.graph ??= buildWalkGraph(W.plan), n = g.nodes[nodeOf(W, p)]; return dm.hypot(n.x - p.x, n.z - p.z); };   // the graph is made on first need: a settled town (settled.js) comes without it
 // metres from a place to the nearest place of a use by the streets, and which one
 function nearestOf(W, use, p) {
   const P = placesOf(W, use); if (!P.field) return null;
@@ -67,7 +67,7 @@ function planMetres(a, b) {
   const W = a.W || b.W;
   if (a === b) return 0;
   if (b.use) { const s = nearestOf(W, b.use, a); if (s && s.place === b) return s.m; }
-  const t = nodeOf(W, b), f = W.fields.get(t) || W.fields.set(t, buildFlowField(W.graph, [t])).get(t), d = f.dist[nodeOf(W, a)];
+  const t = nodeOf(W, b), f = W.fields.get(t) || W.fields.set(t, buildFlowField(W.graph ??= buildWalkGraph(W.plan), [t])).get(t), d = f.dist[nodeOf(W, a)];
   return isFinite(d) ? off(W, a) + d + off(W, b) : null;
 }
 

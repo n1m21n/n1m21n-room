@@ -3192,6 +3192,7 @@ function frame() {
   mk('life');
   const near = nearOf(focus.x, focus.z); let sPl;
   shiftBell();
+  JUKE.setShelter(audio.shelter);
   audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
@@ -3314,6 +3315,7 @@ const world = window.world = {
   addUse(id, use, x, z, yaw = 0) { const o = new THREE.Group(); o.position.set(x, groundAt(WORLD, x, z), z); o.rotation.y = yaw; o.userData.use = use; scene.add(o); registerUse(o); (this._uses ||= []).push(o); return o; },
   clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
   get user() { return USER; }, useGap: () => USER?.gap(),
+  floorAt: (x, z, y, reach = STEP_UP) => { const base = groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, y, y + reach, base)); },   // the surface a body standing at (x, y, z) is on (the gates read where people's feet are against it)
   boneOf: n => man?.bones?.[n], bodiesNear, partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },

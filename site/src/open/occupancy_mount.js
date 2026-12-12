@@ -23,6 +23,8 @@ export function s4StateAt(year) {
 }
 import { makeHouseCrowd, makeWalkers } from '../world/occupancy_view.js';
 
+// how far above and below a body's feet the floor under it is looked for (m): a step up and a stage's height down [S: a stride and a stage]
+export const FLOOR = { up: 0.6, down: 1.6, post: 2.0 };   // post: a post is dealt at its room's floor level, which a stage or a ramp stands above
 const OUTDOOR = new Set(['square', 'street', 'main_street', 'lane', 'fields']);
 
 export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, clock, low = false, body = null, dz = 0, agentsIn = null, extra = [], staffOf = null, solids = null } = {}) {
@@ -31,7 +33,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
   const occ = makeOccupancy({ plan, seed, mindLOD, agentsIn, extra, staffOf, stateAt: (f, t) => s4(f, t) || stubFallback(f, t) });   // agentsIn: the town's agents inside founded shops and clinics (agents/game.js)
   const simMin = () => { const c = clock(); return (((c.day || 0) % 365) + 365) % 365 * 1440 + c.hour * 60; };   // day of the year: the agents' days are by day of the year
   const S = { occ, buildings: [], b: null, hn: 0, live: null, crowd: null, walkers: null, scanT: 0, ms: 0, msMax: 0, frames: 0 };
-  const v = new THREE.Vector3(), eye = new THREE.Vector3();
+  const v = new THREE.Vector3(), eye = new THREE.Vector3(), w4 = new THREE.Vector3();
 
   function scan() {                                 // groups carrying a facility and rooms; never descends into meshes
     const out = [], walk = o => { if (o.userData?.facility && o.userData.rooms) { out.push(o); return; } if (!o.isMesh) for (const c of o.children) walk(c); };
@@ -71,6 +73,10 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     if (!S.b && want) open(want);
     if (S.live) {
       v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); S.live.step(dt, simMin(), insideOf(S.b, p) ? v : null);   // him too: the people inside step round him
+      if (solids) { const S3 = solids(); if (S3) for (const a of S.live.agents) {   // feet on the floor the building really has (a stage, a ramped house, a landing: the room boxes only say 0)
+        if (a.state !== 'post' && a.state !== 'walk' && a.state !== 'wait') continue;
+        w4.set(a.x, a.y, a.z); S.b.localToWorld(w4); const h = S3.down(w4.x, w4.z, w4.y + (a.state === 'post' ? FLOOR.post : FLOOR.up), w4.y - FLOOR.down, 1);
+        if (h) { w4.y = h.y; S.b.worldToLocal(w4); a.y = w4.y; } } }
       S.crowd?.update(S.live.house.sat);
       world.camera.getWorldPosition(eye); S.b.worldToLocal(eye);
       S.walkers.update(S.live.agents, S.live.uses, eye, dt);

@@ -73,7 +73,7 @@ export function makeWeather(ctx, dest, banks, { r, voices = null, hour = 12, see
         const gust = Math.min(1, Math.max(0, 0.42 + 0.5 * gustW(t) + 0.2 * gustS(t) + bk));
         w.set(gust, P.wind, t);
         if (leaves) { leaves.setLevel(P.wind > 0.05 ? 0.2 + 1.8 * Math.pow(P.wind, 1.4) * (0.5 + gust) : 0); leaves.setDensity(0.4 + 1.6 * P.wind * gust); leaves.tick(t); }
-        if (rain) { const a = P.rain; rain.setLevel(a > 0.02 ? 0.1 + 1.8 * Math.pow(a, 0.8) : 0); rain.setDensity(0.6 + 0.8 * a); rain.tick(t); }
+        if (rain) { const a = P.rain; rain.setLevel(a > 0.02 ? 0.06 + 0.7 * Math.pow(a, 0.8) : 0); rain.setDensity(0.6 + 0.8 * a); rain.tick(t); }
       } else { if (leaves) leaves.tick(t); if (rain) rain.tick(t); }
       // drops: up to 19 a second
       if (P.rain > 0.02) {

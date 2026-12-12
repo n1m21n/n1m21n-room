@@ -16,6 +16,9 @@ import { RECIPES, recipeFor } from './recipes.js';
 import { LEVELS } from './levels.js';
 import { parseFlags } from './flags.js';
 
+// how far the weather is set back from the street, the voices and the music it shares the mix with (a gain; measured by tests/play/player-walk.mjs: heavy rain adds a few dB to the dry street, not ten)
+export const WEATHER_UNDER = 0.3;
+
 export function makeSoundLanguage(ctx, dest, { flags = parseFlags(''), base = BASE, send = null, banks = {}, hour = 12, fetcher = fetch, recipes = RECIPES, kinds = undefined, materials = undefined } = {}) {
   const r = rng(flags.seed || 1);
   const master = makeMaster(ctx, dest, { on: flags.mix });
@@ -25,7 +28,9 @@ export function makeSoundLanguage(ctx, dest, { flags = parseFlags(''), base = BA
   const loading = new Map();
   const load = name => banks[name] ? Promise.resolve(banks[name]) : loading.get(name) || (loading.set(name, loadBank(ctx, name, base, fetcher).then(b => (banks[name] = b))), loading.get(name));
   const contact = flags.contact ? makeContact(ctx, bus, banks, { r, voices, send: flags.verb ? send : null, ...(kinds ? { kinds } : {}), ...(materials ? { materials } : {}) }) : null;
-  const weather = flags.weather ? makeWeather(ctx, bus, banks, { r, voices, hour, send }) : null;
+  // the weather sits under the world: wind, rain and thunder are made at their own scale, then set back by WEATHER_UNDER
+  const wbus = ctx.createGain(); wbus.gain.value = WEATHER_UNDER; wbus.connect(bus);
+  const weather = flags.weather ? makeWeather(ctx, wbus, banks, { r, voices, hour, send }) : null;
   const off = { set() {}, tick() {}, params: {}, setHour() {}, stats() { return {}; } };
 
   return {

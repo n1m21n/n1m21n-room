@@ -106,6 +106,18 @@ export function ridesUnderway(T, day, hour, dayOf) {
     const p = T.people[v.rider]; if (!p || p.died != null || p.left != null || p.mode !== v.mode) continue;
     for (const s of dayOf(T, p, day)) if (s.mode === v.mode) { const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w > 0) now.set(v, (now.get(v) || 0) + w); }
   }
+  // a driver's trade is the road: while they are at work they are out in the car of the job (a taxi), which is the
+  // employer's, not the household's: it is on the road only for those hours and is not part of any kerb's stock
+  T._jobCars ??= new Map(); T._drivers ??= { year: -1, list: [] };
+  if (T._drivers.year !== T.year) T._drivers = { year: T.year, list: Object.values(T.people).filter(p => p.occ === 'driver') };
+  for (const p of T._drivers.list) {
+    if (p.died != null || p.left != null) continue;
+    for (const s of dayOf(T, p, day)) if (s.act === 'work' || s.act === 'night shift') {
+      const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w <= 0) continue;
+      let v = T._jobCars.get(p.id); if (!v) T._jobCars.set(p.id, v = { id: `job${p.id}`, mode: 'car', model: 'taxi', price: 0, bought: 0, rider: p.id, job: true });
+      now.set(v, (now.get(v) || 0) + w);
+    }
+  }
   const out = { now: [...now].map(([v, w]) => ({ v, w })), stock };
   T._rides.set(k, out); return out;
 }

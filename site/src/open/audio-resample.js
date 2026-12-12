@@ -33,7 +33,7 @@ export function attachResample({ ctx, out, roomIn, search = location.search, onL
       const k = placeOf(s);
       if (flags.grain && k !== key) { key = k; snd.setPlace(k).then(b => onLegacyScale(b ? 0.3 : 1)); }
       snd.setHour(s.hour ?? 12);
-      if (flags.weather) { const rain = s.rain || 0; snd.weather.set({ rain: s.inside ? rain * 0.35 : rain, wind: s.inside ? 0.05 : Math.min(1, 0.18 + (s.speed ? Math.min(0.3, Math.abs(s.speed) * 0.03) : 0) + rain * 0.5 + ((s.near && s.near.sea) || 0) * 0.35), storm: rain > 0.7 ? (rain - 0.7) * 3 : 0, roof: s.inside ? 1 : 0 }); }
+      if (flags.weather) { const rain = s.rain || 0, k = s.shelter ?? (s.inside ? 1 : 0), open = Math.min(1, 0.18 + (s.speed ? Math.min(0.3, Math.abs(s.speed) * 0.03) : 0) + rain * 0.5 + ((s.near && s.near.sea) || 0) * 0.35); snd.weather.set({ rain: rain * (1 - 0.8 * k), wind: open * (1 - k) + 0.05 * k, storm: rain > 0.7 ? (rain - 0.7) * 3 * (1 - k) : 0, roof: k }); }   // walls keep the weather out by their share (audio.js shelter); a roof still patters
       snd.tick(ctx.currentTime);
     },
     // one footstep of the hero: heel and toe on the surface he is on, weight 75 kg, speed from the walk

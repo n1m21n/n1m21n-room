@@ -37,7 +37,7 @@ const SEEN = 60;
 const CARS = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.cars + d.two]));
 const FOOT = Object.fromEntries(Object.entries(DENSITY).map(([k, d]) => [k, d.walkers]));
 // the kinds that ride a two-wheeler's lane, and the rest (each vehicle on the road is a household's own: rideOf below)
-const TWO = ['scooter', 'motorbike', 'bicycle'], FOUR = ['hatch', 'sedan', 'van', 'kei', 'suv'];
+const TWO = ['scooter', 'motorbike', 'bicycle'], FOUR = ['hatch', 'sedan', 'van', 'kei', 'suv', 'taxi'];
 // step 14b: what a trip is driven in is a household's own vehicle (social/travel.js): one ridden in this hour, weighed by
 // the hours of it in the hour, or, when no one is riding, one the town owns. A lane takes only two-wheelers. The town's
 // households stand for the city's: the same household's scooter may be met twice. null: no such vehicle (no trip)

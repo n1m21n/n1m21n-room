@@ -92,6 +92,19 @@ Run on GitHub: put `gameplay` and/or `gameplay-perf` in `.github/game-run`, push
 | E7 | Vehicles | get on and off every vehicle kind by touch; steering and brake work with the stick and the brake button; the camera never ends under the road | gate | pass |
 | E8 | Errors | 0 page errors and 0 console errors over every gate run | gate | pass |
 
+## F. Played as a player (added after the 1/10 preview test, 2026-12-12)
+
+Gate: `tests/play/player-walk.mjs` (headless Chrome, SwiftShader colour stills and the master's real output level; run it with `--rain=1` and `--rain=0`). Stills go to `build-cache/review/play/player-walk-<rain>/`. Timing is not judged here.
+
+| id | What the player said | Criterion | How | State |
+|---|---|---|---|---|
+| F1 | rain and music far too loud | Heavy rain in the street adds at most about 4 dB over the dry street (gate: street level in rain at or under -24 dBFS; measured -26.8 against -29.6 dry); jukebox element volume 0.22 (was 0.5) | gate + code | pass (rain); music by code only: the playlist files are not in the repo, so its level can't be measured here |
+| F2 | rain audible inside the town hall | In the hall, rain is at least 2 dB under the street (gate; measured -30.8 in, -26.8 out) and the music is halved indoors. The hall is a streamed site, not a "lot interior", so shelter now comes from the room's wall share in `places.json` | gate | pass |
+| F3 | only bikes, no cars | Cars on a main street on a weekday morning. Cause: a car was never cheaper than a two-wheeler for any household, so the fleet had 774 motorbikes, 192 bicycles, 0 cars. A driver's own work vehicle (taxi) now runs while the driver is at work. Seen: 26 taxis and 2 bikes among 28 vehicles near the hall at 10:10 | probe + still | pass (seen in a still; the mix leans to taxis, to retune with the owner) |
+| F4 | glitched into the hall | No way in but a door: a grid walk from the square, doorways stopped up, reaches 0 cells inside (15296 reached outside; with doors open the same walk gets 4774 cells in, so the probe sees the hall) | gate | pass for walking and stepping up (0.5 m). I could not reproduce a glitch in; jumping or riding in was not covered |
+| F5 | empty hall, one person buried in the stage | At show night (day 4, 19:36) bodies are inside (24 walking or posted, 483 seated) and every standing body's feet are within 25 cm of the floor. Before: stage and house posts stood 0.8 to 1.7 m under it | gate + still | pass (one body 10 cm low by the organ) |
+| F6 | graphics bad | Not done: the lighting (`zen-hypatia`) and materials (`materials-riso`) branches change the room scene (`site/src/main.js`, `post.js`) and conflict in `look.js` and `main.js`; the open world already has its own sun shadow, bloom, grade and shafts | - | open |
+
 ## Collation (what is in this build)
 
 Integration branch `integration/gameplay-collate` (made from `main` 924e33a on 2026-12-11) holds:

@@ -25,7 +25,7 @@ export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let progList = null;
-  let rsm = null, ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
+  let shelterNow = 0, rsm = null, meter = null, ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -34,6 +34,7 @@ export function makeAudio() {
     out = ctx.createGain(); out.gain.value = muted ? 0 : 0.85;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
     out.connect(comp).connect(ctx.destination);
+    meter = ctx.createAnalyser(); meter.fftSize = 2048; comp.connect(meter);   // what the player hears: read by level()
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
@@ -192,7 +193,7 @@ export function makeAudio() {
     tick(s) {
       if (!this.pl) return;
       // indoors: a lot interior, or a kit room with walls (places.json walls: how much of the street its walls keep out)
-      const k = s.inside ? 1 : (this.pl.walls?.[s.acoustic?.space] ?? this.pl.walls?.[s.acoustic?.kind] ?? 0);
+      const k = s.shelter ?? (s.inside ? 1 : (this.pl.walls?.[s.acoustic?.space] ?? this.pl.walls?.[s.acoustic?.kind] ?? 0));
       set(this.bus.out.g.gain, 1 - 0.8 * k, 0.4); set(this.bus.out.f.frequency, k > 0 ? 650 / Math.max(0.3, k) : 20000, 0.3); set(this.bus.in.g.gain, k, 0.4);
       const W = this.want(s);
       if ((this.planT -= s.dt) < 0) { this.planT = 0.25; this.plan(W); }
@@ -237,6 +238,9 @@ export function makeAudio() {
   return {
     get muted() { return muted; },
     // the graph, for modules that add their own sounds (src/world/roomtone.js); null until sound has started
+    // loudness of everything heard now, dBFS over the last 2048 samples (the gameplay gate reads it: rain, music and the street are compared by it)
+    level() { if (!meter) return null; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); let e = 0; for (const v of b) e += v * v; return 10 * Math.log10(e / b.length + 1e-12); },
+    get shelter() { return shelterNow; },
     hooks() { return ctx && rec.bus ? { ctx, fxOut, inBus: rec.bus.in.g, roomIn: sp.roomIn, sp, rec } : null; },
     // 35 A: the day's radio programme (paper.js programmeOn); kept till the sound starts
     programme(list) { progList = list; cafe?.setPlaylist(list); },
@@ -247,6 +251,8 @@ export function makeAudio() {
     //      inside, street: main|market|lane|alley, key (chunk), shop (kind) | null, place (shop or flat key), rain 0..1 }
     tick(s) {
       if (!ctx || ctx.state !== 'running') return;
+      // how much of the weather the walls keep out: a lot's inside is all of it, a hall or office its own walls' share (places.json walls); weather, wind and the street all follow this
+      s.shelter = shelterNow = s.inside ? 1 : (rec.pl?.walls?.[s.acoustic?.space] ?? rec.pl?.walls?.[s.acoustic?.kind] ?? 0);
       const dt = s.dt, inside = s.inside ? 0.25 : 1, ambK = settings.get('sound.ambience');
       rec.tick(s); tickTexture(s, dt); rsm?.tick(s); const syn = (rec.playing ? 0.3 : 1) * ambK;
       if (s.ear) {
