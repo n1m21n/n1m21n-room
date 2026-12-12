@@ -8,8 +8,8 @@ the steps and a one-line command that repeats it; then the picture review agains
 
 ```
 cd site
-CHROME=$(bash tools/playtest-chrome.sh)              # once: a headless Chromium with SwiftShader
-npm run dev &                                        # the game on 127.0.0.1:5190
+export CHROME=$(bash tools/playtest-chrome.sh | tail -1)   # once: a headless Chromium with SwiftShader
+# each run starts its own copy of the game on 127.0.0.1
 node tests/playtest/bot.mjs --journeys=buildings --shard=0/3 --run=town   # and 1/3, 2/3 side by side
 node tests/playtest/bot.mjs --journeys=walls,rides,edges --run=town
 node tests/playtest/bot.mjs --journeys=spam --run=town
