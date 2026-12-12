@@ -60,21 +60,21 @@ Node, three seeds, 20 years: 133-162 marriages, 7-21 from courting, 49-65 divorc
 married bond q10/50/90 0.26-0.30 / 0.62-0.63 / 0.79-0.80. One town week: 954 evening walks together, 594 with
 both partners out at the one hour.
 
-## Channels (planned)
-| with | channel |
-|---|---|
-| mind → bonds | loneliness and belonging drive seeking; a good bond lifts mood |
-| money → bonds | dates and weddings cost; money strain wears the bond |
-| entertainment → bonds | where dates happen |
-| work → bonds | meeting at work (coworker ties) |
-| bonds → society | the bond is a tie in graph.js |
-| bonds → collision | couples walk together; known faces greet instead of shove |
-| bonds → space | moving in together needs a home |
-| bonds → body | age; children wanted |
-| bonds → media | matrimonials |
-| bonds → municipal | marriage registration |
-| nature → bonds | rain calls off an evening walk unless one of the two has an umbrella (social/day.js). Built; checked in node only (bonds-date 516 of 516), not yet watched in play |
-| culture → bonds | customs and community rules (waits for the owner's yes on Culture) |
+## Channels
+| with | channel | state |
+|---|---|---|
+| mind → bonds | loneliness and belonging drive seeking; a good bond lifts mood | planned |
+| money → bonds | dates and weddings cost; money strain wears the bond | planned |
+| entertainment → bonds | where dates happen | built: a date at the cinema, gym or field, both there 516 of 516 (tests/bonds-date.mjs) |
+| work → bonds | meeting at work (coworker ties) | built: coworkers (a shop's staff, or posts in one public building) are ties at TIE.cowork 0.4 (social/graph.js), the ties a bond grows from |
+| bonds → society | the bond is a tie in graph.js | built: the courting bond is a tie at its own strength (graph.js, p.court) |
+| bonds → collision | couples walk together; known faces greet instead of shove | planned |
+| bonds → space | moving in together needs a home | planned |
+| bonds → body | age; children wanted | planned |
+| bonds → media | matrimonials | planned |
+| bonds → municipal | marriage registration | planned |
+| nature → bonds | rain calls off an evening walk unless one of the two has an umbrella (social/day.js). Built; checked in node only (bonds-date 516 of 516), not yet watched in play | built (node) |
+| culture → bonds | customs and community rules (waits for the owner's yes on Culture) | not built |
 
 ## Pillars (0-3)                    before
 Dimensions 1 · Location 1 · Look 0 · Interaction 0 · Sound 0 · Society 2 · Seeds 2 · Time 1 · Life 1 · Systems 1 ·
