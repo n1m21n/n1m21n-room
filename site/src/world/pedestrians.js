@@ -275,15 +275,16 @@ export function spawnPeople(st, base, opts = {}) {
       if (n.kind === 'sell') { q.idle(n.t, 'hang'); q.set('upperarmR', 0.6 + Math.sin(n.t * 1.3) * 0.2, 0, -0.1); q.set('forearmR', 0.9); q.set('head', 0.3, Math.sin(n.t * 0.4) * 0.3); continue; }
       if (n.kind === 'shop') { q.idle(n.t, 'hang'); q.set('head', 0.45, Math.sin(n.t * 0.25) * 0.25); q.set('upperarmL', 0.4, 0, 0.1); q.set('forearmL', 1.1); continue; }
       const pos = q.g.position;
+      const as = m => { if (n.as !== m) { if (n.as) q.hold?.(); n.as = m; } };   // a new way of standing or walking: cross over to it
       // at the zebra: wait at the kerb for the walk phase, then cross
       if (n.state === 'wait') {
-        q.idle(n.t); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4);
+        as('wait'); q.idle(n.t); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4); q.ease?.(dt);
         n.waitT = (n.waitT || 0) + dt;                                    // no signal (a street without cars): a look both ways, then go
         if ((phase === 'walk' && (ctx.walkLeft ?? 9) > st.road / 1.2) || (phase === 'none' && n.waitT > 1 + rng(n.seed + 7).range(0, 1.5))) { n.waitT = 0; n.state = 'cross'; n.crossV = 1.2 + rng(n.seed + 5).range(0, 0.25); }
         continue;
       }
       if (n.state === 'cross') {
-        pos.z -= n.side * n.crossV * dt; n.ph += dt * (2.4 + n.crossV * 1.6); q.walk(n.ph, 1); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
+        pos.z -= n.side * n.crossV * dt; n.ph += dt * (2.4 + n.crossV * 1.6); as('cross'); q.walk(n.ph, 1); q.ease?.(dt); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
         if (pos.z * -n.side >= n.z0) { n.side = -n.side; n.state = 'walk'; n.off = 0; n.lane = 0.15; }
         continue;
       }
@@ -361,6 +362,7 @@ export function spawnPeople(st, base, opts = {}) {
       }
       n.ph += dt * (2.4 + v * 1.6);
       if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) { q.say(n.mouth = m); if (m) { const e = q.g.matrixWorld.elements; ctx.voice?.(e[12], e[14], m, n.seed); } } }
+      as(n.hold > 0 ? 'talk' : hero && v > 0.2 && Math.hypot(pos.x - hero.x, pos.z - hero.z) < GAIT_NEAR ? 'gait' : 'swing');
       if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
         q.idle(n.t, q.pose === 'phone' ? 'hang' : q.pose);
         const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
@@ -372,6 +374,7 @@ export function spawnPeople(st, base, opts = {}) {
       if (beat !== n.beat) { if (v > 0.2 && n.beat != null) ctx.step?.(n.p.g.matrixWorld.elements[12], n.p.g.matrixWorld.elements[14]); n.beat = beat; }
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
+      q.ease?.(dt);
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
   }
