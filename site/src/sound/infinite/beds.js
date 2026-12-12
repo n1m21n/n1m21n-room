@@ -58,10 +58,12 @@ export const BEDS = {
 export const FALLBACK = [P('noise_pink', 0.1), P('noise_brown', 0.08)];
 
 // the layers (beds.js specs) and the channel list for a place
+// the generated bed is a texture under the place, not its main voice: fewer, longer grains (cost, and the place's own bed stays in front)
+const LEAN = 0.45;
 export function infLayers(place) {
   const list = BEDS[place] || FALLBACK, channels = [...new Set(list.map(e => e[0]))];
   const layers = list.map(([ch, g, o]) => { const C = CHANNEL[ch];
-    return { kind: 'grain', bank: 'inf', mat: [ch], char: ['grain'], pan: 0.6, wtau: 14, wob: 0.3, g, ...C, ...o, inf: true }; });
+    return { kind: 'grain', bank: 'inf', mat: [ch], char: ['grain'], pan: 0.6, wtau: 14, wob: 0.3, g, ...C, ...o, rate: (o.rate ?? C.rate) * LEAN, size: (o.size ?? C.size).map(x => x * 1 / LEAN ** 0.5), inf: true }; });
   return { layers, channels };
 }
 export function applyInfinite(R) {

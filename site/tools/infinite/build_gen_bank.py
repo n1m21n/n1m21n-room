@@ -20,8 +20,8 @@ SR = S.SR; CORPUS = os.path.join(ROOT, 'build-cache', 'sound-gen'); OUT = S.OUT
 
 # material -> (peak partial Hz range, ring decay ms range, centroid Hz range, max flatness, min flatness)
 PROFILES = {
-  'glass':    dict(f=(1700, 7000), dec=(160, 900), c=(2600, 9000), fl=(0, 0.06)),
-  'ceramic':  dict(f=(1200, 4500), dec=(70, 330), c=(1800, 6500), fl=(0, 0.10)),
+  'glass':    dict(f=(2000, 7500), dec=(110, 900), c=(2600, 9000), fl=(0, 0.06)),
+  'ceramic':  dict(f=(700, 2000), dec=(60, 260), c=(1800, 6500), fl=(0, 0.10)),
   'metal':    dict(f=(350, 3200), dec=(180, 1100), c=(1200, 6500), fl=(0, 0.20)),
   'bell':     dict(f=(450, 2200), dec=(650, 3000), c=(900, 4500), fl=(0, 0.04)),
   'coin':     dict(f=(2600, 8000), dec=(90, 420), c=(3200, 9000), fl=(0, 0.12)),
@@ -30,7 +30,7 @@ PROFILES = {
   'stone':    dict(f=(250, 2200), dec=(20, 130), c=(1500, 5200), fl=(0.05, 1.0)),
   'tile':     dict(f=(500, 3500), dec=(30, 180), c=(2200, 7000), fl=(0.03, 1.0)),
 }
-BUDGET_S = 80.0; PER_MAT = 24
+BUDGET_S = 54.0; PER_MAT = 24
 
 def lscore(v, lo, hi):
     """0 inside the range, else the distance in octaves"""
@@ -44,13 +44,14 @@ def partial(y):
     return float(f[int(np.argmax(s))])
 
 def classify(it):
+    """the material a hit is filed under: its profile must fit well AND beat the next profile by a margin, so a hit that could be two
+    materials is kept out (it would blur the materials the game's contact sounds tell apart)"""
     f = partial(it['audio']); it['pf'] = f
-    best, bs = None, 9.0
+    sc = []
     for m, P in PROFILES.items():
-        sc = lscore(max(60, f), *P['f']) + lscore(max(10, it['dec']), *P['dec']) * 0.8 + lscore(max(100, it['c']), *P['c']) * 0.7 + lscore(max(1e-4, it['fl']), max(1e-4, P['fl'][0] or 1e-4), P['fl'][1]) * 0.25
-        if sc < bs: best, bs = m, sc
-    it['score'] = bs
-    return best if bs <= 0.55 else None
+        sc.append((lscore(max(60, f), *P['f']) + lscore(max(10, it['dec']), *P['dec']) * 0.8 + lscore(max(100, it['c']), *P['c']) * 0.7 + lscore(max(1e-4, it['fl']), max(1e-4, P['fl'][0] or 1e-4), P['fl'][1]) * 0.25, m))
+    sc.sort(); it['score'] = sc[0][0]
+    return sc[0][1] if sc[0][0] <= 0.25 and sc[1][0] - sc[0][0] >= 0.12 else None
 
 def main():
     files = sorted(glob.glob(os.path.join(CORPUS, '*.wav')))
@@ -71,11 +72,12 @@ def main():
     print('cut', seen, 'hits and tails from', len(files), 'loops; matched', {m: len(v) for m, v in pool.items()})
     chosen = []
     for m, items in pool.items():
+        if sum(1 for i in items if i['char'] == 'transient') < 12: continue   # a material the generator hardly makes stays out
         tr = [i for i in items if i['char'] == 'transient']; tl = [i for i in items if i['char'] == 'tail']
         tr.sort(key=lambda i: i['score']); tr = tr[:90]
-        pick = S.pick_diverse(tr, BUDGET_S / len(PROFILES) * 0.8) if tr else []
+        pick = S.pick_diverse(tr, BUDGET_S / 6 * 0.8) if tr else []
         pick = pick[:PER_MAT]
-        tl.sort(key=lambda i: i['score']); tl = S.pick_diverse(tl[:40], BUDGET_S / len(PROFILES) * 0.2)[:6] if tl else []
+        tl.sort(key=lambda i: i['score']); tl = S.pick_diverse(tl[:40], BUDGET_S / 6 * 0.2)[:6] if tl else []
         chosen += pick + tl
     rows = []; parts = []; mats = sorted({i['mat'] for i in chosen}); srcs = sorted({i['src'] for i in chosen}); chars = ['transient', 'tail', 'grain', 'long', 'tonal']
     marker = np.zeros(int(SR * 0.5), np.float32); mk = int(S.LEAD * SR)
