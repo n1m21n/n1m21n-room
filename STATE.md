@@ -236,6 +236,7 @@ file is newer.
   body leans forward to sit and stand; the camera no longer jumps when a wall comes between.
 - **Checks:** seats, mounts, gameplay, traffic-view, collide and the building tour passed. Pop-in passed on the branch
   and **failed on `main`** (run 49021568983): one far-to-full swap changes a thin roof line 70 m away (27 px).
+  It comes and goes: the passing run had the same code (only this file and the rebuilt settled town differ).
 - **Fixed, not yet live** (`d6f1429`, `claude/next`): a townsperson at a notice board or blackboard stood about 1.2 m in
   the air (the standing spot took the height the board hangs at); found in the tour's staff-room still. The tour's other
   oddity, the hero standing on tables, is the tour placing him by teleport.
