@@ -45,7 +45,7 @@ const lab = {
   windowStats(a, b) { const sr = last.sampleRate, d = last.getChannelData(0).subarray(Math.round(a * sr), Math.round(b * sr)); const o = { length: d.length }; let p = 0, s = 0; for (const v of d) { p = Math.max(p, Math.abs(v)); s += v * v; } o.peak = p; o.rms = Math.sqrt(s / d.length); return o; },
   // hit-by-hit measurement for contact tests: render one contact alone and return its spectrum, decay and level
   async hit(spec, { seconds = 3 } = {}) {
-    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&sndseed=' + (spec.seed || 1)), banks });
+    const ctx = new OfflineAudioContext(2, Math.round(SR * seconds), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&' + (spec.flags || '') + '&sndseed=' + (spec.seed || 1)), banks });
     const r = snd.contact({ ...spec, t: 0.1 }); const buf = await ctx.startRendering(), d = buf.getChannelData(0);
     let pk = 0, pki = 0; for (let i = 0; i < d.length; i++) if (Math.abs(d[i]) > pk) { pk = Math.abs(d[i]); pki = i; }
     // centroid over the first 80 ms after the hit; decay = time for the 5 ms envelope to fall 30 dB below its peak
@@ -61,12 +61,12 @@ const lab = {
   },
   // n composed plans for one spec (no rendering): fingerprints and parts, for the variety criteria
   plans(spec, n) {
-    const ctx = new OfflineAudioContext(1, 100, SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?sndseed=' + (spec.seed || 1)), banks });
+    const ctx = new OfflineAudioContext(1, 100, SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?' + (spec.flags || '') + '&sndseed=' + (spec.seed || 1)), banks });
     return Array.from({ length: n }, () => { const p = snd.compose(spec); return { fp: p.fp, amp: p.amp, pitch: p.pitch, parts: p.parts.map(q => q.p + (q.slice ? ':' + q.slice.bank.name + '#' + q.slice.i : '')), slices: p.parts.filter(q => q.slice).map(q => q.slice.bank.name + '#' + q.slice.i) }; });
   },
   // n identical requests one second apart, rendered once: the correlation of each hit with the one before it
   async hitSeries(spec, n = 12) {
-    const ctx = new OfflineAudioContext(2, Math.round(SR * (n + 1)), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&sndseed=' + (spec.seed || 1)), banks });
+    const ctx = new OfflineAudioContext(2, Math.round(SR * (n + 1)), SR), snd = makeSoundLanguage(ctx, ctx.destination, { flags: parseFlags('?mix=0&' + (spec.flags || '') + '&sndseed=' + (spec.seed || 1)), banks });
     for (let k = 0; k < n; k++) snd.contact({ ...spec, t: 0.2 + k });
     const buf = await ctx.startRendering(), d = buf.getChannelData(0), W = Math.round(0.35 * SR), hits = [];
     for (let k = 0; k < n; k++) hits.push(d.subarray(Math.round((0.2 + k) * SR), Math.round((0.2 + k) * SR) + W));

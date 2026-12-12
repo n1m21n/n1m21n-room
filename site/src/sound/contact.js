@@ -11,18 +11,20 @@ import { playSlice } from './play.js';
 import { metallic, MODES } from './dsp.js';
 import { MATERIALS, MAT_ALIAS, KINDS } from './materials.js';
 
+export const GEN_BONUS = 1.8;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const resolveMat = m => { const k = MAT_ALIAS[m] || m; return MATERIALS[k] ? k : 'wood'; };
 
-export function makeContact(ctx, dest, banks, { r, voices = null, send = null, kinds = KINDS, materials = MATERIALS } = {}) {
+export function makeContact(ctx, dest, banks, { r, voices = null, send = null, kinds = KINDS, materials = MATERIALS, gen = true } = {}) {
   const pickers = new Map(), last = new Map();
   const picker = key => { let c = pickers.get(key); if (!c) pickers.set(key, c = chooser(r, 3)); return c; };
-  const bankList = () => Object.values(banks).filter(Boolean);
+  // the `gen` bank is Infinite's generator (tools/infinite/build_gen_bank.py): its hits are measured to the material they are filed under, so they take a bonus; off with ?gen=0
+  const bankList = () => Object.values(banks).filter(b => b && (gen || b.name !== 'gen'));
 
   // slices of a character that belong to a material name (any bank loaded)
   function candidates(char, matName) {
     const m = materials[resolveMat(matName)] || materials.wood, out = [];
-    for (const name of m.slices) { for (const b of bankList()) for (const s of b.find(char, name)) out.push({ s, b, bonus: name === m.slices[0] ? 1 : 0.35 }); if (out.length >= 3) break; }
+    for (const name of m.slices) { for (const b of bankList()) for (const s of b.find(char, name)) out.push({ s, b, bonus: (name === m.slices[0] ? 1 : 0.35) * (b.name === 'gen' ? GEN_BONUS : 1) }); if (out.length >= 3) break; }
     return out;
   }
 
