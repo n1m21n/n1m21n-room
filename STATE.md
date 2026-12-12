@@ -234,7 +234,11 @@ file is newer.
   and get-off motions for every ride; grown-up riders; the hero's feet stay planted; townspeople near him walk a
   captured cycle so their feet do not slide, gesture when spoken to and are heard; driver's hands lie on the wheel; the
   body leans forward to sit and stand; the camera no longer jumps when a wall comes between.
-- **Checks:** seats, mounts, gameplay, traffic-view, collide, popin and the building tour passed.
+- **Checks:** seats, mounts, gameplay, traffic-view, collide and the building tour passed. Pop-in passed on the branch
+  and **failed on `main`** (run 49021568983): one far-to-full swap changes a thin roof line 70 m away (27 px).
+- **Fixed, not yet live** (`d6f1429`, `claude/next`): a townsperson at a notice board or blackboard stood about 1.2 m in
+  the air (the standing spot took the height the board hangs at); found in the tour's staff-room still. The tour's other
+  oddity, the hero standing on tables, is the tour placing him by teleport.
 - **Known faults:** the stick-walk check (B2) passes now and fails on some builds (same spot, cause not found).
 - **Scores:** none re-marked: the table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References
   2.08, Interaction 2.17). The new walk, talk and footsteps have not been viewed side by side.
