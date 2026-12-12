@@ -1033,11 +1033,11 @@ tpad = makeTouch({ canvas, cam, keys, input: INPUT, onKey: code => onKey(code), 
 // B10 / E6: pause and "take me out"
 let paused = false;
 function setPaused(on) { paused = on; if (on) { INPUT.clear(); tpad?.release(); pauseWanted = true; if (document.pointerLockElement) document.exitPointerLock(); pauseWanted = false; } }
-// the nearest ground he can stand on (not in a wall, a tree, the sea): rings of 50 cm out to 40 m; then a cut there
+// the nearest ground he can stand on (not in a wall, a tree, the sea): rings of 50 cm out to 40 m, then 2 m out to 200 m; then a cut there
 function rescue() {
   if (ride) dismount(); if (inside) leave();
   const x0 = H.pos.x, z0 = H.pos.z; let spot = null;
-  find: for (let r = 0; r <= 40; r += 0.5) for (let a = 0, n = Math.max(1, Math.ceil(r * 8)); a < n; a++) {
+  find: for (let r = 0; r <= 200; r += r < 40 ? 0.5 : 2) for (let a = 0, n = Math.max(1, Math.ceil(r * 8)); a < n; a++) {
     const x = x0 + Math.cos(a / n * 6.283) * r, z = z0 + Math.sin(a / n * 6.283) * r, y = groundAt(WORLD, x, z);
     if (y > SEA_Y + 0.3 && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.3, solidsNear(x, z))) { spot = { x, z }; break find; }
   }

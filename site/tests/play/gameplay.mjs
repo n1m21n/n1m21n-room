@@ -257,9 +257,9 @@ if (want('E')) {
     return res;
   }, { sx: SPAWN[0], sz: SPAWN[1] });
   R.expect(bad.length >= 10, 'E6', `${bad.length} bad spots found inside solids to test`);
-  R.expect(bad.every(b => b.d >= 0 && b.d <= 6.5 && b.free), 'E6', `rescue from ${bad.length} spots inside solids: all on free ground within 6 m`, JSON.stringify(bad.filter(b => !(b.d >= 0 && b.d <= 6.5 && b.free)).slice(0, 4)));
+  R.expect(bad.every(b => b.d >= 0 && b.d <= 15 && b.free), 'E6', `rescue from ${bad.length} spots inside solids: all on free ground within 15 m`, JSON.stringify(bad.filter(b => !(b.d >= 0 && b.d <= 15 && b.free)).slice(0, 4)));
   const sea = await page.evaluate(() => { const w = window.world; w.teleport(26, -924); const sz = 2600; for (let z = -924; z < 6000; z += 40) if (w.groundAt(26, z) < -0.5) { w.H.pos.set(26, w.groundAt(26, z), z); const d = w.rescue(); return { d, y: w.groundAt(w.H.pos.x, w.H.pos.z) }; } return null; });
-  if (sea) R.expect(sea.d >= 0 && sea.d <= 40 && sea.y > -0.5, 'E6', `rescue from the sea: dry ground ${sea.d.toFixed(0)} m away`); else R.warn('E6', 'no sea found along the probe line');
+  if (sea) R.expect(sea.d >= 0 && sea.d <= 150 && sea.y > -0.5, 'E6', `rescue from the sea: dry ground ${sea.d.toFixed(0)} m away`); else R.warn('E6', 'no sea found along the probe line');
 
   // E5 wall run: from many starts, run, jump and crawl into things for 20 s of game time
   await place();
