@@ -1333,7 +1333,9 @@ function mount(n) {
   if (live.ride === 'car' && live.doorSet && !n.now) {   // plan 24 V1: walk to the driver's door, open it, sit in, shut it
     live.g.updateMatrixWorld(true); const f = live.g.worldToLocal(hero.getWorldPosition(new THREE.Vector3()));
     live.g.add(hero); hero.position.set(f.x, 0, f.z); hero.rotation.set(0, H.yaw - live.g.rotation.y, 0);
-    ride.door = { dir: 1, t: 0, from: [f.x, f.z], yaw: hero.rotation.y, plan: doorPlan(live, Math.hypot(f.x - live.door[0], f.z - live.door[2])) };
+    ride.door = { dir: 1, t: 0, from: [f.x, f.z], yaw: hero.rotation.y, plan: null };
+    const far = Math.hypot(f.x - live.door[0], f.z - live.door[2]); ride.door.head = far > 0.2 ? Math.atan2(live.door[0] - f.x, live.door[2] - f.z) : -Math.PI / 2;   // at the door already: face the car
+    ride.door.plan = doorPlan(live, far, Math.abs(Math.atan2(Math.sin(ride.door.head - hero.rotation.y), Math.cos(ride.door.head - hero.rotation.y))));
   } else { live.g.add(hero); live.fwd = null; hero.position.set(...live.seat); hero.position.y -= live.ride === 'car' ? 0 : 0.86; hero.rotation.set(0, 0, 0); if (live.ride === 'car') hero.position.y = 0;
     if (live.ride !== 'car' && !n.now) {                  // to the side he is nearer, then a leg over (swingStep)
       const a = [live.seat[0] + (from.x < live.seat[0] ? -BESIDE : BESIDE), 0, live.seat[2] - 0.05], d = Math.hypot(from.x - a[0], from.z - a[2]);
@@ -1386,8 +1388,9 @@ function rideDepth(p, fwd, ends, feet, r) {
 // facing forward, and the door shuts while his hands go to the wheel and his feet to the pedals. Getting out is the same
 // played backwards, ending stood by the shut door. All in the car's frame (the hero is its child the whole time).
 const _dA = new THREE.Vector3(), _dB = new THREE.Vector3(), _dC = new THREE.Vector3(), _dD = new THREE.Vector3();
-function doorPlan(live, dist) {                          // [phase, seconds]: walk, open, sit (onto the sill), swing (legs in), shut
-  return [['walk', THREE.MathUtils.clamp(dist / 1.4, 0.12, 1.8)], ['open', 0.45], ['sit', 0.7], ['swing', 0.55], ['shut', 0.4]];
+const TURN = 4;                                            // rad/s: how fast he turns on his feet getting in
+function doorPlan(live, dist, turn = 0) {                  // [phase, seconds]: walk, open, sit (onto the sill), swing (legs in), shut
+  return [['walk', THREE.MathUtils.clamp(Math.max(dist / 1.4, turn / TURN), 0.12, 1.8)], ['open', 0.45], ['sit', 0.7], ['swing', 0.55], ['shut', 0.4]];
 }
 function carSeatTop(L0) { return L0.g.localToWorld(_dA.set(L0.seat[0], L0.seat[1], L0.seat[2])).y; }
 function carFloor(L0) { const g = L0.g; return (x, z) => { const p = g.worldToLocal(_dD.set(x, 0, z)); return Math.abs(p.x) < L0.wid / 2 - 0.08 ? g.position.y + L0.R * 0.45 + 0.05 : groundAt(WORLD, x, z); }; }
@@ -1417,7 +1420,7 @@ function doorStep(dt) {
   const yawTo = (a, b, k) => { let d = b - a; d = Math.atan2(Math.sin(d), Math.cos(d)); hero.rotation.y = a + d * k; };
   const top = () => carSeatTop(L0), floor = carFloor(L0);
   R.rest(); hero.updateWorldMatrix(true, true);
-  if (ph === 'walk') { H.ph += dt * 5.2; lerp2(D.from, dp, e); yawTo(D.yaw, Math.atan2(dp[0] - D.from[0], dp[1] - D.from[1]), Math.min(1, u * 4)); R.walk(H.ph, 0.6); L0.doorSet(0); }
+  if (ph === 'walk') { H.ph += dt * 5.2; lerp2(D.from, dp, e); const off = Math.atan2(Math.sin(D.head - D.yaw), Math.cos(D.head - D.yaw)); yawTo(D.yaw, D.head, Math.min(1, t * TURN / (Math.abs(off) || 1))); R.walk(H.ph, 0.6); L0.doorSet(0); }
   else if (ph === 'open') { lerp2(dp, dp, 0); L0.doorSet(e);
     if (dir > 0) { D.walkYaw ??= hero.rotation.y; yawTo(D.walkYaw, -Math.PI / 2, Math.min(1, u0 * 2.5)); hero.updateWorldMatrix(true, true); if (u > 0.15 && u < 0.95 && L0.handle) R.grip(L0.doorG.localToWorld(_dB.set(...L0.handle)), null, 2); }
     else hero.rotation.y = Math.PI / 2; }                // out: he stands facing away and the door swings shut behind him
@@ -1528,7 +1531,7 @@ function swingStep(dt) {
     const u = _ease(W.t / W.walk), dx = W.a[0] - W.from[0], dz = W.a[2] - W.from[1];
     hero.position.set(W.from[0] + dx * u, 0, W.from[1] + dz * u);
     const head = Math.hypot(dx, dz) > 0.2 ? Math.atan2(dx, dz) : 0;   // on the spot already: no way to face but the bike's
-    let turn = head * (1 - _seg(u, 0.6, 1)) - W.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); hero.rotation.set(0, W.yaw + turn * Math.min(1, u * 4), 0);
+    let turn = head * (1 - _seg(u, 0.6, 1)) - W.yaw; turn = Math.atan2(Math.sin(turn), Math.cos(turn)); hero.rotation.set(0, W.yaw + turn * Math.min(1, W.t * 6 / (Math.abs(turn) || 1)), 0);
     H.ph += dt * 5.2; R.rest(); R.walk(H.ph, 0.6); hero.updateMatrixWorld(true);
     return { speed: 0 };
   }
