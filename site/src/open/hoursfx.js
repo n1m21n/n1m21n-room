@@ -14,7 +14,21 @@ import { stateAt, simMinOf } from '../world/hours.js';
 
 export const HOURS_PARTS = new Set();
 export const LIGHT_GATES = new Map();          // key -> false hides that light in lights.js pickLights
-export const registerHours = (o, facility, part, by = null) => { o.userData.hours = { facility, part, by }; HOURS_PARTS.add(o); return o; };
+// a part's own collision boxes (a baked group's o.boxes) come off it here, so the chunk's solids never take them: they
+// join the world only while the part is shown (playtest 2026-12-12: the hidden shut leaves of every public building's
+// street doors stood solid in the doorway all day, so nobody could walk in; the town hall's show and shut parts too)
+export const registerHours = (o, facility, part, by = null) => {
+  o.userData.hours = { facility, part, by };
+  if (o.boxes?.length) { o.userData.hours.own = { key: `hours:${o.uuid}`, boxes: o.boxes, on: false }; o.boxes = null; }
+  HOURS_PARTS.add(o); return o;
+};
+function solidWhileShown(o, want) {
+  const S = o.userData.hours.own; if (!S || !SOLIDS || o.userData.hours.lock) return;   // a locked doorway: the lock is its solid
+  if (want === S.on) return;
+  S.on = want;
+  if (want) { o.updateWorldMatrix(true, false); S.obj ??= Object.assign(new THREE.Object3D(), { boxes: S.boxes, matrixAutoUpdate: false }); S.obj.matrix.copy(o.matrixWorld); S.obj.matrixWorld.copy(o.matrixWorld); SOLIDS.add(S.key, S.obj); }
+  else SOLIDS.remove(S.key);
+}
 
 const typeName = f => typeof f === 'string' ? f : f.type || f.name;
 // plan 21 B3: a shut part with userData.hours.lock = { key, boxes, box } locks its doorway while shown: its boxes join the
@@ -53,7 +67,7 @@ export function mountHours({ scene, now, seed = 'n1m21n', say = null }) {
     if ((m / 5 | 0) + '' !== key) { key = (m / 5 | 0) + ''; cache.clear(); }   // states change on the 5-minute
     for (const o of HOURS_PARTS) {
       let t = o; while (t.parent) t = t.parent;
-      if (t !== scene) { if (o.userData.hours.seen) { HOURS_PARTS.delete(o); locked(o, false); } continue; }   // its chunk went (or is still building)
+      if (t !== scene) { if (o.userData.hours.seen) { HOURS_PARTS.delete(o); locked(o, false); solidWhileShown(o, false); } continue; }   // its chunk went (or is still building)
       o.userData.hours.seen = true;
       const { facility: f, part, by } = o.userData.hours, s = stateOf(f, m), any = by ? by.some(p => s.parts[p]) : s.open;
       if (part === 'shut') {
@@ -68,6 +82,7 @@ export function mountHours({ scene, now, seed = 'n1m21n', say = null }) {
       else if (part === 'show') o.visible = any;
       else if (part === 'wet') o.visible = s.wet;
       else if (part === 'glow') o.visible = o.visible && s.lights === 'on';
+      solidWhileShown(o, o.visible);
       const ty = typeName(f);
       for (const [p, v] of Object.entries(s.parts)) LIGHT_GATES.set(`${ty}:${p}`, v);
       LIGHT_GATES.set(`${ty}:hall`, s.open && !s.parts.school || !!s.parts.office || !!s.parts.show);
