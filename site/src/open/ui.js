@@ -11,7 +11,9 @@ const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF', G: 'KeyG' };      // 
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
 const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
 
-export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, onKey = () => {}, onPrompt = () => {}, onPause = () => {}, onStuck = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
+// what a standard pad calls the button that stands for each key (input.js BTN)
+const PADGLYPH = { Space: 'A', KeyC: 'B', KeyE: 'X', Tab: 'Y', KeyQ: 'LB', KeyH: 'RB', Digit1: '↑', Digit2: '→', Digit3: '↓', Digit4: '←' };
+export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, pad = () => false, onKey = () => {}, onPrompt = () => {}, onPause = () => {}, onStuck = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -97,9 +99,9 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
     // list: [[key, text], ...]; empty hides it
     // touch: each is a button that presses its key
     prompt(list) {
-      const t = touch();
-      set('prompt', t + JSON.stringify(list), () => {
-        prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span data-code="${CODE[k] || k}"><kbd>${esc(k)}</kbd>${esc(x)}</span>`).join('');
+      const t = touch(), g = !t && pad();                       // touch: buttons; a pad in hand: its own glyphs; else key caps
+      set('prompt', t + '|' + g + JSON.stringify(list), () => {
+        prompt.innerHTML = list.map(([k, x]) => t ? `<button data-code="${CODE[k] || k}">${esc(x)}</button>` : `<span data-code="${CODE[k] || k}"><kbd${g ? ' class="pad"' : ''}>${esc(g ? (PADGLYPH[CODE[k] || k] || k) : k)}</kbd>${esc(x)}</span>`).join('');
         prompt.classList.toggle('on', list.length > 0);
       });
       keysFor(); onPrompt(list);

@@ -15,7 +15,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const g = await boot('gameplay', { w: 1180, h: 820, touch: true, query: '&touch=1&onboard=1&lock=1', keepCards: true });
 const { page, R, out } = g;
 const cdp = await page.createCDPSession();
-const W = fn => page.evaluate(fn);
+const W = (fn, ...a) => page.evaluate(fn, ...a);
 const step = (n = 30, dt = 1 / 30) => page.evaluate((n, dt) => window.world.step(n, dt, false), n, dt);
 const state = () => page.evaluate(() => { const w = window.world, P = w.ride ? w.ride.live.g.position : w.H.pos; return { x: P.x, y: P.y, z: P.z, yaw: w.cam.yaw, pitch: w.cam.pitch, speed: w.H.speed, stick: { ...w.input.S.stick }, keys: [...w.input.S.keys] }; });
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -330,6 +330,12 @@ if (want('K')) {
     R.expect(await W(() => window.world.paused), 'A2', 'the browser giving the pointer back opens the pause card');
     await W(() => window.world.ui.pause(false));
   }
+  // C5 prompts follow the input in hand: key caps, pad glyphs, and back
+  const cap = async last => W(l => { const w = window.world; w.input.S.last = l; w.ui.prompt([['E', 'test']]); return document.querySelector('.prompt kbd, .prompt button')?.textContent; }, last);
+  R.expect((await cap('keys')) === 'E', 'C5', 'keyboard in hand: prompt shows the key cap E');
+  R.expect((await cap('pad')) === 'X', 'C5', 'pad in hand: prompt shows the pad glyph X');
+  R.expect((await cap('keys')) === 'E', 'C5', 'back to the keyboard: key cap E again at once');
+  R.expect((await cap('touch')) === 'test', 'C5', 'a finger again: the prompt is a button');
   // A3 look speed setting
   await W(async () => { (await import('/src/settings.js')).settings.set('controls.look', 2); });
   const yy0 = (await state()).yaw;

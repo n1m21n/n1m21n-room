@@ -144,9 +144,10 @@ if (SPIRAL) { gameOnPlan(TOWN, SPIRAL.plan, WORLD); TOWN._dz = SPIRAL.dz; }
 setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
 try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMarks(TOWN, j); finesRestore(TOWN, j?.fines); } catch { /* none saved */ }   // 35 physics r2: the street as you left it   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
+let kbSeen = false;                                     // a real key has been pressed (an iPad with a keyboard shows key caps)
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
-const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on, onKey: code => onKey(code), onPrompt: l => tpad?.verb(l), onPause: on => setPaused(on), onStuck: () => rescue(),
+const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on && INPUT.S.last !== 'pad' && !(INPUT.S.last === 'keys' && kbSeen), pad: () => INPUT.S.last === 'pad', onKey: code => onKey(code), onPrompt: l => tpad?.verb(l), onPause: on => setPaused(on), onStuck: () => rescue(),
   onMapClick: (x, y) => mapClick(x, y), onZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); } });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
@@ -996,7 +997,7 @@ let ride = null;                                       // { live, v, steer, h, c
 let inside = null;                                     // { c, lot, f, g, solids, door, rect, y0 }
 const INPUT = makeInput({ get: p => settings.get(p) });   // input.js: speed curve, look, pad, clear (GAMEPLAY_BENCHMARK A)
 const keys = INPUT.S.keys;
-addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev.code === 'Tab' || ev.code === 'Space' && ev.target === document.body) ev.preventDefault(); INPUT.S.last = 'keys'; keys.add(ev.code); onKey(ev.code); });
+addEventListener('keydown', ev => { if (ev.metaKey || ev.ctrlKey) return; if (ev.code === 'Tab' || ev.code === 'Space' && ev.target === document.body) ev.preventDefault(); INPUT.S.last = 'keys'; kbSeen = true; keys.add(ev.code); onKey(ev.code); });
 addEventListener('keyup', ev => keys.delete(ev.code));
 // A7: whatever takes the page away from him lets go of everything held
 const letGoAll = () => { INPUT.clear(); tpad?.release?.(); cam.drag = null; };

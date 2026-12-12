@@ -65,7 +65,7 @@ Run on GitHub: put `gameplay` and/or `gameplay-perf` in `.github/game-run`, push
 | C2 | Text size | all HUD and menu text is at least 12 CSS px on touch (prompts and buttons at least 14) | gate | pass |
 | C3 | Contrast | text against its own background is at least 4.5:1 (WCAG AA) for every HUD and menu text node | gate | pass |
 | C4 | Menus fit | map, shop, person card, moves card, reading card, settings, pause: each opens fully inside the safe area at every size, scrolls inside itself if tall, closes with a 44 px control, and the stick stays usable (or the game is paused) | gate | pass |
-| C5 | Prompts by input | keyboard shows key caps, touch shows buttons, gamepad shows pad glyphs; switching input mid-game switches the hints within 1 s | gate | open (no gate yet) |
+| C5 | Prompts by input | keyboard shows key caps, touch shows buttons, gamepad shows pad glyphs; switching input mid-game switches the hints within 1 s | gate | pass |
 | C6 | Orientation | rotating while playing relayouts with no overlap and no lost input; the stick and look finger are released | gate | pass |
 
 ## D. Speed and load on an iPad-class profile
@@ -114,7 +114,7 @@ Last measured: GitHub run 48919228625 (Mac runner, branch `claude/busy-hopper-az
 |---|---|---|
 | A input and camera | A1-A10 | 10 of 10 pass (`gameplay` gate 89 checks, 0 fail; unit check all pass) |
 | B touch | B1-B10 | 10 of 10 pass |
-| C screen | C1-C4, C6 | 5 of 6 pass; **C5 open**: touch and keyboard hints switch, pad glyphs are not built and not gated |
+| C screen | C1-C6 | 6 of 6 pass (C5, pad glyphs, passed in the cloud gate only; not yet on the Mac) |
 | D speed | D5 | pass |
 | D speed | D1, D2, D3, D4, D6 | **all fail on the runner**, see below |
 | E checklist | E1-E8 | 8 of 8 pass (the wall-run and teleport fuzz runs at 0.4 size on the Mac, see D4) |
