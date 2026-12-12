@@ -46,7 +46,27 @@ async function main() {
   // a browser dialog (alert/confirm) freezes the game for a player: file it and close it
   page.on('dialog', d => { const sig = `dialog|${d.message().slice(0, 80)}`; const f = findings.get(sig); if (f) f.count++; else findings.set(sig, { sig, kind: 'browser-dialog', sev: 2, msg: `a ${d.type()} popped up: "${d.message().slice(0, 160)}"`, target: B.where || '', journey: B.J || '', count: 1, seed: SEED, steps: [...(B.lastSteps || [])] }); d.dismiss().catch(() => {}); });
   // a page call that never returns is a frozen game: give each 45 s
-  B.ev = (fn, arg) => Promise.race([page.evaluate(fn, arg), new Promise((_, no) => setTimeout(() => no(new Error('page froze: no answer in 45 s')), 45000))]);
+  // a page call that never returns is a frozen game: after 20 s pause the page's script and keep where it hangs
+  const cdp = await page.target().createCDPSession();
+  if (process.env.PT_TRACE) await cdp.send('Debugger.enable');   // enabled up front: a busy page cannot enable it later
+  B.stack = async () => {
+    await cdp.send('Debugger.enable');
+    const got = new Promise(ok => cdp.once('Debugger.paused', e => ok(e.callFrames.slice(0, 12).map(f => `${f.functionName || '(anon)'} ${(f.url || '').replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '')}:${f.location.lineNumber + 1}`))));
+    await cdp.send('Debugger.pause');
+    console.log('  pause sent'); const st = await Promise.race([got, new Promise(ok => setTimeout(() => ok(['(no stack)']), 15000))]);
+    await cdp.send('Debugger.resume').catch(() => {}); if (!process.env.PT_TRACE) await cdp.send('Debugger.disable').catch(() => {});
+    return st;
+  };
+  B.ev = (fn, arg) => { let tm; const p = page.evaluate(fn, arg).finally(() => clearTimeout(tm)); return Promise.race([p, new Promise((_, no) => { tm = setTimeout(async () => { let st = []; try { st = await B.stack(); } catch (e) { st = ['stack failed: ' + e.message]; } const err = new Error('page froze: no answer in 45 s'); err.stack2 = st; no(err); }, 45000); })]); };
+  // PT_TRACE: profile each mash step; a slow one keeps the functions that took the time
+  B.prof = async run => { if (!process.env.PT_TRACE) return [await run(), null];
+    await cdp.send('Profiler.enable'); await cdp.send('Profiler.setSamplingInterval', { interval: 1000 }); await cdp.send('Profiler.start');
+    const out = await run(); const { profile } = await cdp.send('Profiler.stop');
+    const self = new Map(), dt = (profile.endTime - profile.startTime) / 1000 / Math.max(1, profile.samples.length), byId = new Map(profile.nodes.map(n => [n.id, n]));
+    const parent = new Map(); for (const n of profile.nodes) for (const c of n.children || []) parent.set(c, n.id);
+    const ours = id => { let k = id, chain = []; while (k != null) { const f = byId.get(k).callFrame; if (/\/src\//.test(f.url)) chain.push(`${f.functionName || '(anon)'} ${f.url.replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '')}:${f.lineNumber + 1}`); if (chain.length >= 3) break; k = parent.get(k); } return chain.join(' < ') || '(no src frame)'; };
+    for (const id of profile.samples) { const n = { callFrame: { functionName: ours(id), url: '', lineNumber: -1 } }, f = n.callFrame, k = `${f.functionName || '(anon)'} ${f.url.replace(/^.*\/src\//, 'src/').replace(/\?.*$/, '')}:${f.lineNumber + 1}`; self.set(k, (self.get(k) || 0) + dt); }
+    return [out, [...self].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([k, v]) => `${Math.round(v)} ms ${k}`)]; };
 
   // record what a step found; take a still the first time a problem shows
   B.note = async (J, target, steps, res, extra = {}) => {
@@ -315,9 +335,9 @@ async function spam(B) {
       const k = KEYS[Math.floor(R() * KEYS.length)];
       if (down.has(k)) { await page.keyboard.up(k); down.delete(k); log.push('-' + k); } else if (R() < 0.6) { await page.keyboard.down(k); down.add(k); log.push('+' + k); } else { await page.keyboard.press(k); log.push(k); }
       B.lastSteps = [...steps, 'keys: ' + log.slice(-12).join(' ')]; B.where = where; B.J = 'spam';
-      let r; const t1 = Date.now(); try { r = await B.ev(() => { const W = window.world; W.step(10, 1 / 30, false); return { iss: window.__pt.check({}), paused: W.paused, map: !!W.ui?.mapOpen }; }); }
-      catch (e) { findings.set('game-froze|' + where, { sig: 'game-froze|' + where, kind: 'game-froze', sev: 1, msg: `after these keys the game stopped answering (${e.message})`, target: where, journey: 'spam', count: 1, seed: SEED, steps: B.lastSteps, cmd: base('spam') }); GL ??= '?'; await save(page, B.t0).catch(() => {}); process.exit(3); }
-      const ms = Date.now() - t1; if (ms > 5000) { console.log(`  slow step ${ms} ms after ${log.slice(-6).join(' ')}`); await B.note('spam', where, B.lastSteps, [{ kind: 'slow-after-keys', sev: 3, msg: `one game step (10 frames) took ${(ms / 1000).toFixed(1)} s after these keys`, at: [0, 0, 0], key: 'slow' }]); }
+      let r, prof; const t1 = Date.now(); try { [r, prof] = await B.prof(() => B.ev(() => { const W = window.world; W.step(W.paused ? 1 : 10, 1 / 30, false); /* paused, step() still draws the full picture every frame (main.js frame()): one frame is enough */ return { iss: window.__pt.check({}), paused: W.paused, map: !!W.ui?.mapOpen }; })); }
+      catch (e) { console.log('  FROZE', JSON.stringify(e.stack2, null, 1)); findings.set('game-froze|' + where, { sig: 'game-froze|' + where, kind: 'game-froze', sev: 1, msg: `after these keys the game stopped answering (${e.message}); hung in ${(e.stack2 || []).slice(0, 3).join(' < ')}`, stack: e.stack2, target: where, journey: 'spam', count: 1, seed: SEED, steps: B.lastSteps, cmd: base('spam') }); GL ??= '?'; await save(page, B.t0).catch(() => {}); process.exit(3); }
+      const ms = Date.now() - t1; if (process.env.PT_TRACE) console.log(`  ${i} ${log.at(-1)} ${ms} ms ${JSON.stringify({ p: r.paused, m: r.map })}`); if (ms > 5000) { console.log(`  slow step ${ms} ms after ${log.slice(-6).join(' ')}`); if (prof) console.log('   ' + prof.join('\n   ')); await B.note('spam', where, B.lastSteps, [{ kind: r.paused ? 'paused-still-renders' : 'slow-after-keys', sev: 3, msg: r.paused ? `paused, the game still draws the whole town every frame: one paused frame took ${(ms / 1000).toFixed(1)} s on the software GPU (frame() in main.js renders comp.render while paused)` : `one game step (10 frames) took ${(ms / 1000).toFixed(1)} s after these keys`, at: [0, 0, 0], key: 'slow' }]); }
       if (r.iss.length) await B.note('spam', where, [...steps, 'keys: ' + log.slice(-12).join(' ')], r.iss);
     }
     for (const k of down) await page.keyboard.up(k);
@@ -326,7 +346,7 @@ async function spam(B) {
     if (end.paused || end.map) await B.note('spam', where, [...steps, 'press Escape up to 4 times'], [{ kind: 'stuck-in-menu', sev: 2, msg: `after the key mash, Escape did not close ${end.paused ? 'the pause screen' : 'the map'}`, at: [0, 0, 0], key: 'menu' }]);
     else if (end.moved < 0.3) await B.note('spam', where, [...steps, 'close menus, hold W 2 s'], [{ kind: 'no-control-after-spam', sev: 2, msg: `after the key mash ${where === 'foot' ? 'he' : 'his ' + where} moved only ${end.moved} m in 2 s with W held`, at: [0, 0, 0], key: 'control' }]);
     // pause and resume as a player does, mid-move
-    const pr = await page.evaluate(() => { const W = window.world; W.keys.add('KeyW'); W.step(10, 1 / 30, false); W.key('Escape'); const a = W.paused; const p0 = window.__pt.heroPos().clone(); W.step(30, 1 / 30, false); const movedPaused = window.__pt.heroPos().distanceTo(p0); W.key('Escape'); const b = W.paused; W.keys.add('KeyW'); W.step(30, 1 / 30, false); W.keys.clear(); return { a, b, movedPaused: +movedPaused.toFixed(2) }; });
+    const pr = await page.evaluate(() => { const W = window.world; W.keys.add('KeyW'); W.step(10, 1 / 30, false); W.key('Escape'); const a = W.paused; const p0 = window.__pt.heroPos().clone(); W.step(3, 1 / 30, false); const movedPaused = window.__pt.heroPos().distanceTo(p0); W.key('Escape'); const b = W.paused; W.keys.add('KeyW'); W.step(30, 1 / 30, false); W.keys.clear(); return { a, b, movedPaused: +movedPaused.toFixed(2) }; });
     if (!pr.a || pr.b || pr.movedPaused > 0.05) await B.note('spam', where, [...steps, 'walk, Escape, wait 1 s, Escape'], [{ kind: 'pause-broken', sev: 2, msg: `pause: opened ${pr.a}, closed ${!pr.b}, moved ${pr.movedPaused} m while paused`, at: [0, 0, 0], key: 'pause' }]);
     coverage.spam.push({ where, keys: log.length, pause: pr, end });
     await page.evaluate(() => window.world.unride());
