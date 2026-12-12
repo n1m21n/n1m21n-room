@@ -86,6 +86,15 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 | 16 | References | 2.08 | 0.92 | 1 | every stage, first step |
 | 17 | UI/UX | 2.00 | 1.00 | 0 | 4 |
 
+### Owner 12-12: getting on, off and turning (every ride, then every interaction)
+
+- Two-wheelers, built (0e71d88), stills not yet seen: walk to the near side, hands to the bars, leg over (`swingPose`); off is
+  the reverse; arms by one solve with a fixed elbow side and a forearm that rolls with the hand (`acts.shareTwist`); pose from
+  rest every frame. Gate `tests/play/mounts.mjs`: look at its stills before calling it done.
+- Cars: door walk/open/sit/swing/shut exists. Hands on the wheel have no palm turn: look at stills and likely use `palmTo`.
+- To review with stills: car in and out, sit down / stand up, house and shop doors, counters, stairs (flight-steep foot 5.2 cm
+  into a step, gate limit 5 cm), townspeople getting on and off.
+
 ### Where the work is (2026-12-12, branch `claude/traffic-mix`; update this as you go)
 
 - Done, not on `main`, not deployed (merge and deploy need Naman's OK): homes own cars and cabs are a mix (`social/travel.js`), drag to look, dry start (day 191), rain slows traffic (`world/traffic.js` weatherOn), round and indoor walkers' step length.
