@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { mesh, toon } from './look.js';
 import { PAL } from './textures.js';
+import { batch } from './batch.js';
 
 const box = (w, h, d, c, o = { ink: 0.01 }) => mesh(new THREE.BoxGeometry(w, h, d), c, o);
 const cyl = (rt, rb, h, c, o = { ink: 0.008 }, seg = 16) => mesh(new THREE.CylinderGeometry(rt, rb, h, seg), c, o);
@@ -143,6 +144,7 @@ function bookshelf() {
       g.add(b); x += bw + 0.008; k++;
     }
   }
+  batch(g);                                                      // ~126 book/board meshes -> a few draws
   return g;
 }
 

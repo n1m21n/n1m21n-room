@@ -59,7 +59,9 @@ equivalent table here (`MAT_LOBES` in `look.js`, keyed by the same `MATS` names)
 * `?fx=off`: everything off, **today's picture** (criterion Z1). The lighting branch's effects are also off, as before.
 * `?fx=-refl,-mat,-glass`: the lighting branch's picture exactly (criterion Z2). `refl` = the mirror, `mat` = the lobes (coat, sheen,
   aniso, thin film, specular), `glass` = panes. `?fx=off,+refl` etc. add one back.
-* Runtime: `dev.atmo.fx.refl|mat|glass`, `dev.look.refl` (`enabled`, `every`, `scale`, `rt`), `dev.look.gov.level`.
+* `cull` = hide the house (room, annex, props) while the camera is outdoors: it is ~50 m behind the lane but inside the far plane, so its ~1,000 meshes were drawn in
+  every pass for nothing. Not visible from the lane, so it needs no picture check; `?fx=off` turns it off too.
+* Runtime: `dev.atmo.fx.refl|mat|glass|cull`, `dev.look.refl` (`enabled`, `every`, `scale`, `rt`), `dev.look.gov.level`.
 
 ## How it is built (so the criteria make sense)
 
@@ -208,3 +210,6 @@ GPU=1 node tests/materials.mjs --perf                                           
 * 2026-12-11: scoreboard written after reading Infinite's `Render3D*` sources and the lighting branch's `look.js` / `post.js`.
 * 2026-12-12: P4 / P5 measured on a real Apple M2. The runner's GPU mode now uses 1920x1080 for the desktop (it was 1280x720, not what P4 asks), refuses a
   software or virtual renderer, pins the shipped DPR cap, and interleaves 240 frames per setting (was 6 in a fixed order). Software-GL mode is unchanged.
+* 2026-12-12: draw-call cut for P4 (software-GL counts, 1280x720, rain lane / clear room): lane 3,513 -> about 1,400, room 1,733 -> about 1,290. What did it:
+  hide the house outdoors (`cull`, -1,700 in the lane); wardrobe clothes not drawn while the doors are shut (-170); bookshelf, poster-wall frames and the
+  lane's loose static boxes merged with `batch()` (new `flat` option: direct children only, `phys: 'none'` allowed). Real-GPU P4 needs one more run on the Mac.

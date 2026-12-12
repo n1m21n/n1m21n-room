@@ -11,6 +11,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { mesh, toon, shared, glass } from './look.js';
 import { PAL, skyTex } from './textures.js';
+import { batch } from './batch.js';
 import { istNow } from './routine.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
 
@@ -845,6 +846,7 @@ export function buildCity({ solid }) {
     }
   }
 
+  batch(g, { flat: true });                                       // the lane's loose static boxes (groups, people, doors, lamps keep their own meshes)
   return {
     group: g, update, inside, venues: VENUES,
     setPhase: ph => { forced = ph; phaseCheck = 0; },             // dev: 'day' | 'dusk' | 'night' | 'dawn' | null (India time)

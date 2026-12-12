@@ -107,6 +107,7 @@ const nature = buildNature({ walls, solid });                 // endless peacefu
 scene.add(nature.group);
 const city = buildCity({ solid });                            // procedural external city with shops & NPCs, south of the house (portal)
 scene.add(city.group);
+look.interior.push(room, snk.group, props.group, st0, gallery.group, annex.group);   // hidden while he is out in the city or the nature (nothing of the house shows from there)
 
 boot.step(0.5, 'waking him up');
 const man = await loadMan();

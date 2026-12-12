@@ -322,9 +322,12 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   }
   const on = n => fx[n] && !(n === 'ao' && gov.level >= 2) && !(n === 'bloom' && gov.level >= 3);
 
+  const interior = [], hid = new Map();   // interior groups we hid, with what they were
   const hooks = {
     depth: true,
     before(sc, cam) { const S = atmo.state;
+      // the house is ~50 m behind the lane's far end but inside the far plane: outdoors its ~1,000 meshes would be drawn in every pass (fill, ink depth, hulls, shadow) for nothing
+      { const out = fx.cull && atmo.outdoor > 0.5; for (const o of interior) { if (out) { if (!hid.has(o)) { hid.set(o, o.visible); o.visible = false; } } else if (hid.has(o)) { o.visible = hid.get(o); hid.delete(o); } } }
       shared.uMatFx.value = fx.mat ? 1 : 0; shared.uGlassFx.value = fx.glass ? 1 : 0;
       if (S && fx.refl) { refl.render(sc, cam, { outdoor: atmo.outdoor > 0.5 }); shared.uReflTexel.value.set(1 / refl.rt.width, 1 / refl.rt.height); } else shared.uReflOn.value = 0;
        if (S && fx.shadow) shadow.render(sc, focus, tmpV.set(...S.keyDir), atmo.shadowAmt, S.cloud * 0.8 + (1 - Math.min(1, S.elDeg / 25)) * 0.3); else shadow.enabled = shadow.enabled, shared.uShadowOn.value = 0; },
@@ -400,7 +403,7 @@ export function makeLook({ renderer, scene, camera, shared, atmo, touch = false 
   };
 
   return {
-    hooks, shadow, focus, gov, fx, refl, get comp() { return compMat; },
+    hooks, shadow, focus, gov, fx, refl, interior, get comp() { return compMat; },
     sky: skyRT,
     update(dt, raw, playerPos) {
       hooks.dt = dt; govern(raw);

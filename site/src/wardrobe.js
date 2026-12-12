@@ -119,10 +119,12 @@ export function wardrobe() {
   }
 
   // doors: 0 shut .. 1 open (ease toward the target each frame); the picked items lift a little off the rail
-  const st = { open: 0, want: 0, pick: {} };
+  const st = { open: 0, want: 0, pick: {}, seen: true };
   function update(dt, t) {
     st.open += (st.want - st.open) * (1 - Math.exp(-5 * dt));
     for (const { piv, s } of doors) piv.rotation.y = s * 1.75 * st.open;
+    const seen = st.open > 0.004 || st.want > 0;                  // doors shut: the clothes can't be seen, so don't draw ~150 meshes
+    if (seen !== st.seen) { st.seen = seen; for (const it of tees) it.g.visible = seen; for (const it of pants) it.m.visible = seen; for (const it of shoes) it.g.visible = seen; for (const it of hats) it.g.visible = seen; }
     for (const it of tees) {
       const on = st.pick.upper === it.id;
       it.g.rotation.y += ((on ? 0.6 : it.g.userData.rest) - it.g.rotation.y) * (1 - Math.exp(-6 * dt));

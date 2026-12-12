@@ -69,14 +69,14 @@ const merge = gs => {
   return mergeGeometries(gs, false);
 };
 
-export function batch(root, { cell = 4 } = {}) {
+export function batch(root, { cell = 4, flat = false } = {}) {
   if (typeof location !== 'undefined' && /[?&]nobatch/.test(location.search)) return { meshes: 0, batches: 0 };   // ?nobatch: A/B against the unbatched look
   const items = new Map();                                      // material kind -> [{ fg, hg, cx, cz, src, hull }]
   let taken = 0;
   const isHull = h => h.isMesh && h.layers.mask === INK && !h.children.length && h.matrix.equals(I4) && h.material?.isShaderMaterial && h.material.uniforms.uW;
   function take(c, M) {
     const mt = c.material;
-    if (c.isSkinnedMesh || c.layers.mask !== FILL || Object.keys(c.userData).length || c.renderOrder || c.frustumCulled === false) return false;
+    if (c.isSkinnedMesh || c.layers.mask !== FILL || (Object.keys(c.userData).length && !(Object.keys(c.userData).length === 1 && c.userData.phys === 'none')) || c.renderOrder || c.frustumCulled === false) return false;
     if (!mt?.isShaderMaterial || !mt.uniforms.uColor || mt.transparent || mt.uniforms.uMap?.value || !c.geometry?.attributes.position) return false;
     const hulls = c.children.filter(isHull);
     if (hulls.length !== c.children.length || hulls.length > 1) return false;
@@ -101,7 +101,7 @@ export function batch(root, { cell = 4 } = {}) {
       c.updateMatrix();
       const Mc = new THREE.Matrix4().multiplyMatrices(M, c.matrix);
       if (c.isMesh && take(c, Mc)) { gone.push(c); taken++; continue; }
-      walk(c, Mc);
+      if (!flat) walk(c, Mc);                                    // flat: direct children only (groups may animate)
     }
   })(root, new THREE.Matrix4());
 
@@ -114,7 +114,7 @@ export function batch(root, { cell = 4 } = {}) {
         uniforms: { ...shared, uMap: { value: null }, uHasMap: { value: 0 }, uUnlit: { value: kind.unlit }, uRestUV: { value: kind.restUV }, uRestScale: { value: kind.restScale }, uCut: { value: 0 } },
         vertexShader: batchVert, fragmentShader: batchFrag, side: kind.side,
       });
-      const m = new THREE.Mesh(merge(list.map(i => i.fg)), mat); m.name = 'batch';
+      const m = new THREE.Mesh(merge(list.map(i => i.fg)), mat); m.name = 'batch'; if (flat) m.userData.phys = 'none';
       const hs = list.filter(i => i.hg);
       if (hs.length) {
         const hm = new THREE.ShaderMaterial({ uniforms: { uBoil: shared.uBoil, uCut: { value: 0 } }, vertexShader: batchHullVert, fragmentShader: hullFrag, side: THREE.BackSide });
