@@ -67,9 +67,10 @@ building). Proof: `tests/play/tour.mjs` (one of each type, outside and in), `tes
 - Sound: `tests/room-sound.mjs` failed on 8 open-fronted room kinds with no bed (pavilion, kiosk, bandstand, platform,
   weighbridge, stall, washing pens, pyre shelter). They now have beds that keep the street in (roomtone.js, places.json);
   the test passes. The beds are existing ones reused; no new audio was recorded.
-- Life gap, open: `tests/reasons.mjs` fails for sewage pumping station, sewage treatment plant, substation, petrol pump,
-  cremation ground, cemetery and hill shrine: no errand sends the player there and no dated event falls in open hours.
-  They have staff (occupancy.js) but no reason for a visitor.
+- Life: `tests/reasons.mjs` failed for 32 types (the Buildings r1 ones: stations, works, schools, shops of trade, rites): no
+  errand and, for 27, no dated event in open hours. Now every type has an errand (errands.js, each a till line in till.js,
+  `tests/errand.mjs` passes: 46 of 57 errands served in the walk, books balance) and a dated reason to go (events.js RUSH,
+  inside its open hours). `tests/reasons.mjs` passes; `tests/hours.mjs` 1084 of 1084. Seen in node only, not in play.
 - Performance, cloud run 48896523528 (profile, one runner): street 16.1 ms busy per frame, driving 15.1, standing 12.9,
   445 draw calls with the cull on (the earlier run read 1174: not yet explained). The owner's laptop numbers (street 26.5 ms)
   are older and higher. Phones not measured.
