@@ -79,6 +79,15 @@ if (want('B')) {
   await down(2, 800, 400); await moveTo(2, 880, 410); await moveTo(2, 960, 420);
   await step(45); const s2 = await state();
   await moveTo(2, 1000, 420); await step(30); const s3 = await state();
+  // a short walk: name what is round him (first hit within 1.5 m each way at waist height), so the thing in the way has a name
+  if (dist(s0, s1) <= 1.5) console.log('B2 round him:', await W(() => {
+    const W = window.world, T = W.THREE, h = W.hero; let top = h; while (top.parent) top = top.parent; top.updateMatrixWorld(true);
+    const ray = new T.Raycaster(), from = h.getWorldPosition(new T.Vector3()); from.y += 0.9; ray.camera = { matrixWorld: new T.Matrix4(), projectionMatrix: new T.Matrix4() };
+    const mine = o => { for (let p = o; p; p = p.parent) if (p === h) return true; return false; };
+    return [0, 1, 2, 3, 4, 5, 6, 7].map(i => { const d = new T.Vector3(Math.sin(i * Math.PI / 4), 0, Math.cos(i * Math.PI / 4)); ray.set(from, d); ray.far = 1.5;
+      let hit = null; try { hit = ray.intersectObject(top, true).find(k => k.object.isMesh && k.object.visible && !mine(k.object)); } catch { return `${i * 45}:?`; }
+      if (!hit) return `${i * 45}:-`; const names = []; for (let p = hit.object; p && names.length < 3; p = p.parent) if (p.name) names.push(p.name); return `${i * 45}:${hit.distance.toFixed(2)} ${names.join('<') || hit.object.geometry.type}`; }).join(' | ');
+  }));
   R.expect(dist(s0, s1) > 1.5, 'B2', `one finger on the stick: he walked ${dist(s0, s1).toFixed(1)} m in 1.5 s`, JSON.stringify([s0, s1]));
   R.expect(Math.abs(s2.yaw - s1.yaw) > 0.3, 'B2', `second finger looking: camera turned ${Math.abs(s2.yaw - s1.yaw).toFixed(2)} rad`);
   R.expect(dist(s1, s3) > 1.5 && s3.stick.id !== null, 'B2', 'the stick finger kept walking while the other looked', `moved ${dist(s1, s3).toFixed(1)} m`);
