@@ -78,6 +78,12 @@ const asks = CN.asksOn(T, day), fs = wards.map(w => CN.fundedShare(T, w));
 settings.set('world.vol.politics', 3); const fs3 = wards.map(w => CN.fundedShare(T, w)); settings.set('world.vol.politics', 1);
 console.log(`council  ${asks.length} wards ask; loudest ward ${asks[0]?.ward} about ${asks[0]?.about} (${((asks[0]?.share || 0) * 100).toFixed(0)}%); asks ${[...new Set(asks.map(a => a.about))].join(', ')}; funded at vol 3 ${Math.min(...fs3).toFixed(2)}..${Math.max(...fs3).toFixed(2)}`);
 fail('council', asks.length && asks.every(a => CN.ASK_WORDS[a.about] && a.share > 0 && a.share <= 1) && fs3.every(f => f >= 0 && f <= 1) && fs.every(f => f >= 0 && f <= 1));
+// bonds -> politics, municipal: the same asks with every close tie taken away are heard less (council.js carry)
+{ const W = T._plan, keep = T._ties, keepAsks = W.asks; T._ties = { year: T.year, G: new Map() }; W.asks = null;
+  const bare = CN.asksOn(T, day); T._ties = keep; W.asks = keepAsks;
+  const with_ = new Map(asks.map(a => [a.ward, a.heard])), lifted = bare.filter(b => (with_.get(b.ward) || 0) > b.heard).length;
+  console.log(`bonds-politics  ${lifted} of ${bare.length} wards are heard louder with their close ties than without`);
+  fail('bonds-politics', lifted > 0 && bare.every(b => (with_.get(b.ward) || 0) >= b.heard)); }
 
 // buildings hub
 let up = 0, stairs = 0, slowUp = 0, damp = 0, nb = 0, fund = 0, wet = -1;

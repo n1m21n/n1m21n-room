@@ -31,19 +31,19 @@ export const KINDS = {
   vault: T('room_hush', 0.45, 0.99, 0.05), guard_room: T('room_office', 0.45, 0.85, 0.4),
   // P5 trade (shop: shops.js has its own beds)
   grocery: T(['grocery_a', 'grocery_b'], 0.5, 0.85, 0.8),            // 35 Markets r1: a founded grocer's one room (towngen lotShopFrame)
-  stall: null, shed: T('room_shed', 0.5, 0.5, 1), cold_room: T('room_machine', 0.4, 0.97, 0.1), auction: T('room_shed', 0.45, 0.4, 1),
+  stall: T('room_shed', 0.3, 0.2, 1), shed: T('room_shed', 0.5, 0.5, 1), cold_room: T('room_machine', 0.4, 0.97, 0.1), auction: T('room_shed', 0.45, 0.4, 1),
   hotel_lobby: T('room_fans', 0.4, 0.85, 0.6), guest_room: T(['fan_a', 'fan_b'], 0.45, 0.9, 0.2), restaurant: T(['cafe_a', 'cafe_b'], 0.4, 0.8, 0.6),
   // P6 faith and rites (no bells or chant here: those are the building's events, S4)
   sanctum: T('room_hush', 0.45, 0.8, 0.3), prayer_hall: T('room_hush', 0.5, 0.8, 0.6), ablution: T('room_wet', 0.5, 0.7, 0.3),
-  shared_kitchen: T('room_kitchen', 0.4, 0.6, 1), pyre_shelter: null, small_hall: T('room_hush', 0.45, 0.85, 0.4), washing_pens: null,
+  shared_kitchen: T('room_kitchen', 0.4, 0.6, 1), pyre_shelter: T('room_hush', 0.35, 0.3, 0.2), small_hall: T('room_hush', 0.45, 0.85, 0.4), washing_pens: T('room_wet', 0.4, 0.3, 0.5),
   // P7 works
   garage: T('room_shed', 0.45, 0.6, 0.4), control_room: T('room_relay', 0.5, 0.95, 0.3), plant_room: T('room_machine', 0.55, 0.95, 0.1),
-  machine_hall: T('room_relay', 0.55, 0.95, 0.1), platform: null, weighbridge: null,
+  machine_hall: T('room_relay', 0.55, 0.95, 0.1), platform: T('room_shed', 0.35, 0.25, 0.9), weighbridge: T('room_shed', 0.3, 0.3, 0.2),
   // P8 play
   sports_hall: T('room_gym', 0.5, 0.85, 1), gym: T('room_gym', 0.45, 0.85, 0.6), pool: T('room_pool', 0.5, 0.8, 1),
   changing: T('room_wet', 0.45, 0.9, 0.4), auditorium: T('room_hall', 0.5, 1, 0.9), stage: T('room_hall', 0.45, 1, 0.3),
-  projection: T('room_projector', 0.5, 0.95, 0.05), pavilion: null, kiosk: null, glasshouse: T('room_glasshouse', 0.5, 0.6, 0.3),
-  bandstand: null,
+  projection: T('room_projector', 0.5, 0.95, 0.05), pavilion: T('room_shed', 0.3, 0.3, 0.8), kiosk: T('room_shed', 0.25, 0.2, 0.5), glasshouse: T('room_glasshouse', 0.5, 0.6, 0.3),
+  bandstand: T('room_shed', 0.25, 0.2, 0.4),   // the open-fronted kinds keep the street in (walls 0.2-0.3), under a bed of their own
   // the joins between rooms
   lobby: T('room_fans', 0.35, 0.7, 0.8), foyer: T('room_hall', 0.3, 0.55, 0.8), corridor: T('room_fans', 0.3, 0.8, 0.4),
   stair: T('room_hush', 0.3, 0.8, 0.2), verandah: null,

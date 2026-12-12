@@ -117,6 +117,7 @@ export const READY = ['wake_up', 'shower', 'meal'].reduce((a, c) => a + CHAINS[c
 // wet: the day's rain from the one sky (world/sky.js) on the plan, so a family outing is not taken in the rain
 // freeFrom: answer only the hour this person's day is done with them, before any date (a date asks it of the partner)
 export function dayOf(T, p, day, { wet = isPlan(T) && rainOn(T.seed, T.year, ((day % 365) + 365) % 365) > 0, freeFrom = false } = {}) {
+  if (!isHere(p)) return [];   // someone who has died or moved away has no day
   const key = `${p.id}/${day}/${wet ? 1 : 0}`; T._days ??= new Map();
   if (!freeFrom && T._days.has(key)) return T._days.get(key);
   if (T._days.size > 4000) T._days.clear();

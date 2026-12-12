@@ -9,74 +9,101 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 | physics | 3 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 2 | 3 | 2 | 3 | 2 | 2 | 2.53 | 2 | yes |
 | collision | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2.06 | 2 | no |
 | nature | 2 | 2 | 3 | 2 | 2 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2.35 | 2 | no |
-| body |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| body | 3 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |  |  |  | 3.00 | 3 | no |
 | animals | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 2.53 | 2 | yes |
-| mind |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| shared |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| society |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| mind |  |  |  |  |  |  | 2 | 2 | 2 |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
+| shared |  |  |  |  |  |  | 2 |  | 2 |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
+| society |  |  |  |  |  |  | 2 |  | 2 |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
 | bonds | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
 | work | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.06 | 2 | no |
 | entertainment | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
 | markets | 2 | 3 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.29 | 2 | no |
 | money | 3 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | n/a | 2 | 3 | 2 | 3 | 2 | 2 | 2.50 | 2 | yes |
 | politics | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | n/a | 2 | 3 | 3 | 3 | 3 | 2 | 2.50 | 2 | yes |
-| municipal |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| municipal |  |  |  |  |  |  | 2 | 2 |  |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
 | media | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 2 | 2.53 | 2 | yes |
-| space |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| buildings | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 1.88 | 1 | no |
+| space |  |  |  |  |  |  | 2 | 2 |  |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
+| buildings | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 1.94 | 1 | no |
 | play |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | room |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 
-5 of 20 systems pass; 12 have a card.
+5 of 20 systems pass; 18 have a card.
 
 ### Gaps
 
 - collision: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Perf, Read, Mean, Edge, Ref, UI
 - nature: avg 2.35, needs 3 more points; at 2: Dim, Loc, Inter, Sound, Life, Coll, Perf, Read, Mean, Ref, UI
-- body: no card
-- mind: no card
-- shared: no card
-- society: no card
+- body: avg 3.00, needs 0 more points; at 2: 
+- mind: avg 2.00, needs 2 more points; at 2: Seed, Time, Life, Edge
+- shared: avg 2.00, needs 2 more points; at 2: Seed, Life, Edge
+- society: avg 2.00, needs 1 more points; at 2: Seed, Life
 - bonds: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - work: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - entertainment: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - markets: avg 2.29, needs 4 more points; at 2: Dim, Look, Inter, Sound, Seed, Coll, Perf, Read, Mean, Edge, Ref, UI
-- municipal: no card
-- space: no card
-- buildings: avg 1.88, needs 11 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
-- play: no card
-- room: no card
+- municipal: avg 2.00, needs 2 more points; at 2: Seed, Time, Edge
+- space: avg 2.00, needs 2 more points; at 2: Seed, Time, Edge
+- buildings: avg 1.94, needs 10 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
+- play: card written, not scored (nothing seen or measured per pillar yet)
+- room: card written, not scored (nothing seen or measured per pillar yet)
 
 ## Wanted links (34-direction.md)
 
 9 built, 0 not.
 
 
-## System to system (file imports either way; 0 = a wanted link built another way; . = none)
+Card channel tables: 83 system pairs have a built link; 9 more are listed but not built.
+
+Links seen working in a node test (links-evidence.json): 22.
+
+- nature - work (tests/links-b.mjs): on 51 heavy-rain days, 61 labourers stay home and 0 go to work
+- body - municipal (tests/links-a.mjs): clinic walk over the town-mean walk: 0.94 in their 30s, 1.12 at 70+
+- money - municipal (tests/links-a.mjs): 494 households owe the ward rate and 494 carry the worry, 0 without a debt
+- animals - shared (tests/links-c.mjs): 15 close ties call on someone bitten the day before; 15 of those days show the visit
+- media - society (tests/links-b.mjs): 16 readers on day 100 read the paper at home, 0 outside the round
+- society - space (tests/links-b.mjs): 4 households over 2 to a room, 4 say so, 0 wrongly
+- room - society (tests/links-c.mjs): 596 of 600 do their morning chain at home; 596 homes hold them then
+- entertainment - bonds (tests/bonds-date.mjs): both partners at the same outing, 548 of 548
+- bonds - politics (tests/links-c.mjs): 16 of 16 wards are heard louder with their close ties than without (council.js carry)
+- bonds - municipal (tests/links-c.mjs): 16 of 16 wards are heard louder with their close ties than without (council.js carry); the ward asks are what the council funds
+- collision - politics (tests/play/overlap.mjs (local headless run, 2026-12-12)): inside the municipal council: 15 people over 8 samples, 0 overlapping, 0 in a wall
+- collision - municipal (tests/play/overlap.mjs (local headless run, 2026-12-12)): the ward's council office and the street outside it: 244 parted, 367 walled, 0 pairs overlap, 0 bodies in a solid
+- collision - work (tests/play/overlap.mjs (local headless run, 2026-12-12)): staff at the police station and primary school (12 each): 0 overlapping, 0 in a wall
+- bonds - markets (tests/links-d.mjs): of 56016 grocers known by a third of the town, 44052 are known because a tied household goes there (known.js told), 11964 by walking
+- bonds - space (tests/links-d.mjs): of 2499 clinics known, 2021 are told by a tie, 472 walked, 6 asked: who is tied to whom sets where the sick are taken
+- collision - entertainment (tests/play/overlap.mjs (local headless run, 2026-12-12)): at the cinema door and six other spots: 1264 bodies over 112 samples, 0 overlapping pairs, 0 in a solid
+- collision - space (tests/play/overlap.mjs (local headless run, 2026-12-12)): 367 pushes out of plan walls and 244 partings of bodies in the street, 0 left overlapping (the street and wall plan set where bodies may stand)
+- collision - markets (tests/play/overlap.mjs (local headless run, 2026-12-12)): inside 6 founded grocers at the busy hour: 4.6 people each on average over 8 samples, 0 overlapping, 0 in a shelf or wall
+- collision - media (tests/play/overlap.mjs (local headless run, 2026-12-12)): inside the post office (where the paper stands): 16.5 people over 8 samples, 0 overlapping, 0 in a wall
+- bonds - mind (tests/links-d.mjs): felt aloneness over the year: 0.155 with under 3 close ties (495 adults), 0.152 with 3 or more (662): the right way but a weak effect
+- physics - work (tests/links-d.mjs): a worker's day after a crash: 'to work' is replaced by 'resting after the knock' (sleep / resting / to the park / meeting friends)
+- entertainment - politics (site/src/open/agents/venues.js, together.js feeOf (read and counted, 2026-12-12)): 4 of the town's 8 venues (playing fields, botanical garden) are council grounds: free at the gate, their staff paid from the ward rate; the other 4 charge a visit's share of the staff's day
+
+## System to system (file imports either way; 0 = a link a card or the wanted list records as built, not seen in imports; . = none)
 
 | | physics | collision | nature | body | animals | mind | shared | society | bonds | work | entertainment | markets | money | politics | municipal | media | space | buildings | play | room |
 |--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
-| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | . | . | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 13 | 3 |
-| collision | 1 | - | . | . | . | . | . | 1 | . | . | . | . | . | . | . | . | . | . | 1 | . |
-| nature | 2 | . | - | 2 | 2 | 3 | 3 | 4 | . | . | . | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 1 |
-| body | 2 | . | 2 | - | 3 | 11 | 2 | 3 | . | . | . | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 4 |
-| animals | 2 | . | 2 | 3 | - | 2 | 3 | 3 | . | . | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 1 |
-| mind | 2 | . | 3 | 11 | 2 | - | 15 | 3 | . | 1 | . | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 10 | 21 |
+| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | . | 0 | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 13 | 3 |
+| collision | 1 | - | . | . | 0 | 0 | . | 1 | . | 0 | 0 | 0 | . | 0 | 0 | 0 | 0 | 0 | 1 | . |
+| nature | 2 | . | - | 2 | 2 | 3 | 3 | 4 | 0 | 0 | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 1 |
+| body | 2 | . | 2 | - | 3 | 11 | 2 | 3 | . | 0 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 4 |
+| animals | 2 | 0 | 2 | 3 | - | 2 | 3 | 3 | . | . | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 1 |
+| mind | 2 | 0 | 3 | 11 | 2 | - | 15 | 3 | 0 | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 10 | 21 |
 | shared | 2 | . | 3 | 2 | 3 | 15 | - | 18 | 1 | 3 | 2 | 3 | 4 | 2 | 3 | 2 | 9 | 3 | 6 | 1 |
 | society | 4 | 1 | 4 | 3 | 3 | 3 | 18 | - | 2 | 4 | 6 | 5 | 4 | 7 | 5 | 2 | 14 | 5 | 11 | 10 |
-| bonds | . | . | . | . | . | . | 1 | 2 | - | . | . | . | . | . | . | . | 1 | . | . | . |
-| work | . | . | . | . | . | 1 | 3 | 4 | . | - | 1 | 1 | . | 1 | . | . | 1 | . | 1 | . |
-| entertainment | . | . | . | . | . | . | 2 | 6 | . | 1 | - | . | . | . | . | 1 | . | . | 1 | . |
-| markets | 2 | . | 2 | 3 | 2 | 4 | 3 | 5 | . | 1 | . | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 6 |
-| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | . | . | . | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 1 |
-| politics | 2 | . | 2 | 2 | 2 | 2 | 2 | 7 | . | 1 | . | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 2 |
-| municipal | 2 | . | 2 | 2 | 2 | 2 | 3 | 5 | . | . | . | 4 | 2 | 2 | - | 2 | 3 | 7 | 4 | . |
-| media | 2 | . | 3 | 2 | 2 | 2 | 2 | 2 | . | . | 1 | 4 | 2 | 2 | 2 | - | 7 | 8 | 14 | 9 |
-| space | 2 | . | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | . | 3 | 3 | 2 | 3 | 7 | - | 59 | 14 | 5 |
-| buildings | 3 | . | 12 | 3 | 4 | 5 | 3 | 5 | . | . | . | 7 | 2 | 3 | 7 | 8 | 59 | - | 59 | 25 |
+| bonds | . | . | 0 | . | . | 0 | 1 | 2 | - | 0 | 0 | 0 | . | 0 | 0 | . | 1 | . | . | . |
+| work | 0 | 0 | 0 | 0 | . | 1 | 3 | 4 | 0 | - | 1 | 1 | 0 | 1 | 0 | . | 1 | 0 | 1 | . |
+| entertainment | . | 0 | 0 | 0 | . | 0 | 2 | 6 | 0 | 1 | - | . | 0 | 0 | 0 | 1 | 0 | 0 | 1 | . |
+| markets | 2 | 0 | 2 | 3 | 2 | 4 | 3 | 5 | 0 | 1 | . | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 6 |
+| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | . | 0 | 0 | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 1 |
+| politics | 2 | 0 | 2 | 2 | 2 | 2 | 2 | 7 | 0 | 1 | 0 | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 2 |
+| municipal | 2 | 0 | 2 | 2 | 2 | 2 | 3 | 5 | 0 | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 7 | 4 | . |
+| media | 2 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | . | . | 1 | 4 | 2 | 2 | 2 | - | 7 | 8 | 14 | 9 |
+| space | 2 | 0 | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 3 | 3 | 2 | 3 | 7 | - | 59 | 14 | 5 |
+| buildings | 3 | 0 | 12 | 3 | 4 | 5 | 3 | 5 | . | 0 | 0 | 7 | 2 | 3 | 7 | 8 | 59 | - | 59 | 25 |
 | play | 13 | 1 | 7 | 6 | 2 | 10 | 6 | 11 | . | 1 | 1 | 9 | 2 | 2 | 4 | 14 | 14 | 59 | - | 39 |
 | room | 3 | . | 1 | 4 | 1 | 21 | 1 | 10 | . | . | . | 6 | 1 | 2 | . | 9 | 5 | 25 | 39 | - |
 
-53 of 190 pairs have no link yet:
+22 of 190 pairs have no link yet:
 
-physics - work; collision - nature; collision - mind; collision - shared; collision - work; collision - entertainment; collision - markets; collision - money; collision - politics; collision - municipal; collision - media; collision - space; collision - room; nature - work; body - collision; body - bonds; body - work; body - entertainment; animals - collision; animals - bonds; animals - work; animals - entertainment; bonds - physics; bonds - collision; bonds - nature; bonds - mind; bonds - work; bonds - entertainment; bonds - markets; bonds - money; bonds - politics; bonds - municipal; bonds - media; bonds - buildings; bonds - play; bonds - room; entertainment - physics; entertainment - nature; entertainment - mind; entertainment - markets; entertainment - money; entertainment - politics; entertainment - municipal; entertainment - space; entertainment - room; money - work; municipal - work; municipal - room; media - work; buildings - collision; buildings - work; buildings - entertainment; room - work
+collision - nature; collision - shared; collision - money; collision - room; body - collision; body - bonds; animals - bonds; animals - work; animals - entertainment; bonds - physics; bonds - collision; bonds - money; bonds - media; bonds - buildings; bonds - play; bonds - room; entertainment - physics; entertainment - markets; entertainment - room; municipal - room; media - work; room - work

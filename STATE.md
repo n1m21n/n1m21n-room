@@ -22,6 +22,27 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 - Entertainment -> founding built in node: a game room (`playYear` in found.js; front and inside are the shop kit's
   `game room`). Not yet seen in play. Needs `tests/lab/tools/found.mjs` re-run (slow) so founded.js lists it.
 
+- Owner's rule (2026-12-11): run the GitHub play tests only when necessary (for example once before asking for a merge),
+  not after every change. Check things in node first. Start-up was 3x slower with 57 game rooms (council rates scanned
+  every lot per call); fixed and the profile job loaded again (run 48896523528; its tour job may still be running).
+- `research/open-world/complexity-map/STATUS.md` (made by `status.mjs`): the pillar table and the system-to-system
+  links. 5 of 20 systems pass; body, mind, shared, society, municipal, space, play and room have no card yet.
+
+- Seen locally (headless Chrome, software GL: `CHROME=/opt/pw-browsers/chromium SLOW=6 CI=1 node tests/play/<gate>.mjs`;
+  looks and behaviour are real, frame times are not): cinema, hotel, fire station, community hall, railway station and bank
+  toured (stills in build-cache/review/play/tour, not committed); cinema heard from the street at the door, 1 time each
+  evening hour (cinema gate, 4 checks, 0 fail). Run 48896523528 (cloud, a faster runner): street 16.1 ms busy per frame,
+  driving 15.1, standing 12.9, 445 draw calls with the cull on (1174 in the earlier run: a different spot or runner, not
+  yet explained). Tour passed 2 of 2 checks.
+- Game rooms: 57 founded; every one with a kit building has a door, inside, keeper spot and clear walk (5 stand on plain
+  blocks with no front: open, same as any founded shop). Needs a look at colour in play.
+- Body card written (not scored). mind, shared, society, municipal, space, play, room still have none.
+
+- Owner's answers (2026-12-12): reference data (the survey measures in body.js) is fine. Scoring from pictures is left to us,
+  with this split: Life, Readability, Edge cases from software-render stills, local runs and measured behaviour; Sound from
+  offline audio renders and the cinema gate; Look needs colour, so it is scored only from real-GPU colour stills (one GitHub
+  Mac run before the merge request, batched for every system) and marked provisional until then.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,

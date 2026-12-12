@@ -1,0 +1,134 @@
+[
+ {
+  "a": "nature",
+  "b": "work",
+  "test": "tests/links-b.mjs",
+  "what": "on 51 heavy-rain days, 61 labourers stay home and 0 go to work"
+ },
+ {
+  "a": "body",
+  "b": "municipal",
+  "test": "tests/links-a.mjs",
+  "what": "clinic walk over the town-mean walk: 0.94 in their 30s, 1.12 at 70+"
+ },
+ {
+  "a": "money",
+  "b": "municipal",
+  "test": "tests/links-a.mjs",
+  "what": "494 households owe the ward rate and 494 carry the worry, 0 without a debt"
+ },
+ {
+  "a": "animals",
+  "b": "shared",
+  "test": "tests/links-c.mjs",
+  "what": "15 close ties call on someone bitten the day before; 15 of those days show the visit"
+ },
+ {
+  "a": "media",
+  "b": "society",
+  "test": "tests/links-b.mjs",
+  "what": "16 readers on day 100 read the paper at home, 0 outside the round"
+ },
+ {
+  "a": "society",
+  "b": "space",
+  "test": "tests/links-b.mjs",
+  "what": "4 households over 2 to a room, 4 say so, 0 wrongly"
+ },
+ {
+  "a": "room",
+  "b": "society",
+  "test": "tests/links-c.mjs",
+  "what": "596 of 600 do their morning chain at home; 596 homes hold them then"
+ },
+ {
+  "a": "entertainment",
+  "b": "bonds",
+  "test": "tests/bonds-date.mjs",
+  "what": "both partners at the same outing, 548 of 548"
+ },
+ {
+  "a": "bonds",
+  "b": "politics",
+  "test": "tests/links-c.mjs",
+  "what": "16 of 16 wards are heard louder with their close ties than without (council.js carry)"
+ },
+ {
+  "a": "bonds",
+  "b": "municipal",
+  "test": "tests/links-c.mjs",
+  "what": "16 of 16 wards are heard louder with their close ties than without (council.js carry); the ward asks are what the council funds"
+ },
+ {
+  "a": "collision",
+  "b": "politics",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside the municipal council: 15 people over 8 samples, 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "collision",
+  "b": "municipal",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "the ward's council office and the street outside it: 244 parted, 367 walled, 0 pairs overlap, 0 bodies in a solid"
+ },
+ {
+  "a": "collision",
+  "b": "work",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "staff at the police station and primary school (12 each): 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "bonds",
+  "b": "markets",
+  "test": "tests/links-d.mjs",
+  "what": "of 56016 grocers known by a third of the town, 44052 are known because a tied household goes there (known.js told), 11964 by walking"
+ },
+ {
+  "a": "bonds",
+  "b": "space",
+  "test": "tests/links-d.mjs",
+  "what": "of 2499 clinics known, 2021 are told by a tie, 472 walked, 6 asked: who is tied to whom sets where the sick are taken"
+ },
+ {
+  "a": "collision",
+  "b": "entertainment",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "at the cinema door and six other spots: 1264 bodies over 112 samples, 0 overlapping pairs, 0 in a solid"
+ },
+ {
+  "a": "collision",
+  "b": "space",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "367 pushes out of plan walls and 244 partings of bodies in the street, 0 left overlapping (the street and wall plan set where bodies may stand)"
+ },
+ {
+  "a": "collision",
+  "b": "markets",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside 6 founded grocers at the busy hour: 4.6 people each on average over 8 samples, 0 overlapping, 0 in a shelf or wall"
+ },
+ {
+  "a": "collision",
+  "b": "media",
+  "test": "tests/play/overlap.mjs (local headless run, 2026-12-12)",
+  "what": "inside the post office (where the paper stands): 16.5 people over 8 samples, 0 overlapping, 0 in a wall"
+ },
+ {
+  "a": "bonds",
+  "b": "mind",
+  "test": "tests/links-d.mjs",
+  "what": "felt aloneness over the year: 0.155 with under 3 close ties (495 adults), 0.152 with 3 or more (662): the right way but a weak effect"
+ },
+ {
+  "a": "physics",
+  "b": "work",
+  "test": "tests/links-d.mjs",
+  "what": "a worker's day after a crash: 'to work' is replaced by 'resting after the knock' (sleep / resting / to the park / meeting friends)"
+ },
+ {
+  "a": "entertainment",
+  "b": "politics",
+  "test": "site/src/open/agents/venues.js, together.js feeOf (read and counted, 2026-12-12)",
+  "what": "4 of the town's 8 venues (playing fields, botanical garden) are council grounds: free at the gate, their staff paid from the ward rate; the other 4 charge a visit's share of the staff's day"
+ }
+]

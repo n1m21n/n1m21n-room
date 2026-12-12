@@ -230,7 +230,11 @@ export function buildFit(s, W, D, FH, { cut = true } = {}) {
     sideTill({ body: L.fix, top: '#E8C6A0' });
     const felt = r.pick(['#2E7D4F', '#2E5C9E', '#8C2E3E']);
     const tw = 1.5, td = 2.6;                                               // a table: the play surface (a board game's or a ball game's), its legs and rim
-    for (const x of grid(xa, xb, tw + 1.0, 0.1)) for (const z of grid(za, zb, td + 0.9, 0.1)) put(x, z, 0, () => {
+    // tables sit whole inside the free floor (a table's own half-width in from the counter strip and the walls), and a lane
+    // a body wide is kept down the front, from the door to the counter's customer spot (the founded-inside walk check)
+    const px = tw / 2 + 0.05, pz = td / 2 + 0.05, zt = zb - 0.9;
+    const xs = xb - xa >= tw + 0.1 ? grid(xa, xb, tw + 1.0, px) : [], zs = zt - za >= td + 0.1 ? grid(za, zt, td + 0.9, pz) : [];
+    for (const x of xs) for (const z of zs) put(x, z, 0, () => {
       Bf.box('#5A4A32', tw + 0.1, 0.08, td + 0.1, [0, 0.76, 0]); B.box(felt, tw, 0.04, td, [0, 0.82, 0]);
       for (const sx of [-1, 1]) for (const sz of [-1, 1]) Bf.box('#3A2E20', 0.07, 0.74, 0.07, [sx * (tw / 2 - 0.05), 0.37, sz * (td / 2 - 0.05)]);
       B.box('#FBF8E8', 0.02, 0.1, td * 0.96, [0, 0.89, 0]);                // the net or centre rail across the long way

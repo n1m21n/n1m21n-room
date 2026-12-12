@@ -37,6 +37,9 @@ there (such as film-studio), carry on without it.
 
 ## Working rules (the owner's)
 
+- Run long checks and GitHub play runs only when absolutely necessary (for example once before asking to merge), not after
+  each change. While any check or run is going, work on other parts in parallel. Never end a turn, or poll, just to wait
+  for one. (The owner has said this many times: it is a standing rule.)
 - Keep working while tests run. Start a run, take the next open item, look at the run between items.
 - Don't end a turn while items in STATE.md are open, unless a decision is the owner's.
 - Cloud first: browser tests run on GitHub, not on the owner's laptop. Keep laptop load light. Do not start the game
