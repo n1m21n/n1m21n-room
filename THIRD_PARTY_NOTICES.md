@@ -2,7 +2,7 @@
 
 What in this repository and on the site comes from other people, and on what terms. Add a line here **before** anything new
 goes in. GPL, EPL, non-commercial and unlicensed code or data is read for ideas only and never copied in (that includes
-LaFAN1, the Bandai Namco motion data and Mixamo files). The project's own licences are in `LICENSE`.
+LaFAN1, the Bandai Namco motion data and Mixamo files). The project's own licences are in `LICENSING.md`.
 
 ## Code
 
