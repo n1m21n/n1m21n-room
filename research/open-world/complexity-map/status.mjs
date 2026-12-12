@@ -12,7 +12,7 @@ out.push('## Pillar table', '', `| system | ${NAMES.join(' | ')} | avg | low | p
 const gaps = []; let pass = 0, scored = 0;
 for (const id of ids) {
   const e = P[id], s = e?.scores || [], n = s.filter(num);
-  if (!n.length) { out.push(`| ${id} | ${NAMES.map(() => '').join(' | ')} | not scored | | no |`); gaps.push(`${id}: no card`); continue; }
+  if (!n.length) { out.push(`| ${id} | ${NAMES.map(() => '').join(' | ')} | not scored | | no |`); gaps.push(`${id}: ${e?.card ? "card written, not scored (nothing seen or measured per pillar yet)" : "no card"}`); continue; }
   scored++; const avg = n.reduce((a, b) => a + b, 0) / n.length, low = Math.min(...n), ok = low >= 2 && avg >= 2.5 && n.length >= 16; if (ok) pass++;
   out.push(`| ${id} | ${s.map(v => num(v) ? v : v ?? '').join(' | ')} | ${avg.toFixed(2)} | ${low} | ${ok ? 'yes' : 'no'} |`);
   if (!ok) gaps.push(`${id}: avg ${avg.toFixed(2)}, needs ${Math.max(0, Math.ceil((2.5 * n.length - n.reduce((a, b) => a + b, 0))))} more points; at 2: ${NAMES.filter((_, i) => s[i] === 2 || s[i] === 1 || s[i] === 0).join(', ')}`);

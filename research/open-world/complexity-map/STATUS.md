@@ -33,19 +33,19 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 
 - collision: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Perf, Read, Mean, Edge, Ref, UI
 - nature: avg 2.35, needs 3 more points; at 2: Dim, Loc, Inter, Sound, Life, Coll, Perf, Read, Mean, Ref, UI
-- body: no card
-- mind: no card
-- shared: no card
-- society: no card
+- body: card written, not scored (nothing seen or measured per pillar yet)
+- mind: card written, not scored (nothing seen or measured per pillar yet)
+- shared: card written, not scored (nothing seen or measured per pillar yet)
+- society: card written, not scored (nothing seen or measured per pillar yet)
 - bonds: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - work: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - entertainment: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - markets: avg 2.29, needs 4 more points; at 2: Dim, Look, Inter, Sound, Seed, Coll, Perf, Read, Mean, Edge, Ref, UI
-- municipal: no card
-- space: no card
+- municipal: card written, not scored (nothing seen or measured per pillar yet)
+- space: card written, not scored (nothing seen or measured per pillar yet)
 - buildings: avg 1.88, needs 11 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
-- play: no card
-- room: no card
+- play: card written, not scored (nothing seen or measured per pillar yet)
+- room: card written, not scored (nothing seen or measured per pillar yet)
 
 ## Wanted links (34-direction.md)
 
