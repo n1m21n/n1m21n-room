@@ -23,7 +23,7 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 | municipal |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | media | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 2 | 2.53 | 2 | yes |
 | space |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| buildings | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 1.88 | 1 | no |
+| buildings | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 1.94 | 1 | no |
 | play |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | room |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 
@@ -43,7 +43,7 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 - markets: avg 2.29, needs 4 more points; at 2: Dim, Look, Inter, Sound, Seed, Coll, Perf, Read, Mean, Edge, Ref, UI
 - municipal: card written, not scored (nothing seen or measured per pillar yet)
 - space: card written, not scored (nothing seen or measured per pillar yet)
-- buildings: avg 1.88, needs 11 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
+- buildings: avg 1.94, needs 10 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - play: card written, not scored (nothing seen or measured per pillar yet)
 - room: card written, not scored (nothing seen or measured per pillar yet)
 

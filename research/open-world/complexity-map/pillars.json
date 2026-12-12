@@ -304,7 +304,7 @@
   "scores": [
    2,
    2,
-   1,
+   2,
    2,
    2,
    2,
@@ -320,7 +320,7 @@
    2,
    2
   ],
-  "notes": "Rescored 2026-12-11 from play runs: avg 1.47, fails. Below 2: look, society, systems, performance, meaning, edges, references, ui."
+  "notes": "2026-12-12: Look 1\u21922 from local colour stills (cinema, bus stand, college, police station, post office, primary school: toon outline, signs, lamps, clutter, readable at street level); 7 of 57 types seen, rest pending local tour batches. Performance stays 1 until a real-GPU run."
  },
  "play": {
   "card": "research/open-world/systems/play.md",
