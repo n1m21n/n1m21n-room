@@ -163,6 +163,8 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
       if (k <= CAM.MIN) camera.position.copy(sh).addScaledVector(off, CAM.MIN);
       cam.hold = Math.max(CAM.MIN, k);
     }
+    // the walk-in can leave the lens a hair inside a thin wall or a post: out once more (the near plane would show its inside)
+    for (let k = 0; k < 3 && S3.push(camera.position, 0.14, push); k++) camera.position.set(camera.position.x + push.x, camera.position.y + push.y, camera.position.z + push.z);
     d.copy(sh); d.y += aimUp;
     if (path > 0) {                                       // on the way: along old lens, old head, new head, this lens
       path += dt; const u = Math.min(1, path / CAM.GLIDE), s = smooth(u), A = swing ? CAM.SWING / CAM.GLIDE : 0;
