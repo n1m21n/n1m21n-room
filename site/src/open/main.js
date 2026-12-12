@@ -3480,7 +3480,9 @@ const world = window.world = {
   clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
   get user() { return USER; }, useGap: () => USER?.gap(),
   floorAt: (x, z, y, reach = STEP_UP) => { const base = groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, y, y + reach, base)); },   // the surface a body standing at (x, y, z) is on (the gates read where people's feet are against it)
-  boneOf: n => man?.bones?.[n], bodiesNear, partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
+  boneOf: n => man?.bones?.[n], bodiesNear,
+  // for the gates: what a body at (x, z) is pressed against, street solids and vehicles
+  blockers: (x, z, r = 0.35) => ({ solids: solidsNear(x, z).filter(o => { const q = new THREE.Vector3(x, 0, z); collide(q, r, [o]); return Math.hypot(q.x - x, q.z - z) > 1e-4; }), vehicles: vehiclesNear(x, z, 3) }), partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
   get fading() { return fades.length; },
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
