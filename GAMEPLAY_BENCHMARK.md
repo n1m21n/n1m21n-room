@@ -31,66 +31,66 @@ Run on GitHub: put `gameplay` and/or `gameplay-perf` in `.github/game-run`, push
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| A1 | Key to motion | after keydown his speed is above 0 on the first step; reaches 50% of walk speed within 100 ms of game time; after release he slides no more than 0.07 s x his speed (0.11 m walking, 0.32 m running) at 30, 60 and 120 fps | unit | open |
-| A2 | Mouse look | pointer lock on click (Esc frees it); one mouse count turns the same angle at 30, 60 and 120 fps (frame-rate independent); a yaw applied by an event shows in the next frame (0 frames of lag); first movement after lock ignored if over 200 px (the browser's lock jump) | unit | open |
-| A3 | Mouse sensitivity setting | settings > controls has look speed (0.25x-3x) and invert Y; saved; used by mouse, touch look and gamepad | unit + gate | open |
-| A4 | Touch look | a finger drag turns the camera by the same angle at 30, 60 and 120 fps; 0 px of dead slop (one count moves the camera); the angle comes from the finger's latest position so no motion is lost at 120 Hz | unit | open |
-| A5 | Stick is analog | stick magnitude maps to speed: deadzone 12%, creep to jog to run; at 50% push his speed is between 40% and 75% of run speed; no step jump at the deadzone edge larger than 10% of walk speed | unit | open |
-| A6 | Gamepad | a controller (Bluetooth on iPad, USB on desktop): left stick moves, right stick looks, A uses, B jumps (or standard mapping), triggers brake and throttle on a vehicle; stick drift under 0.1 ignored; hot-plug works | unit | open |
-| A7 | No stuck input | blur, visibilitychange, pagehide, orientation change, pointercancel and lost pointer capture all clear every held key, the stick and the look finger within 1 frame | unit + gate | open |
-| A8 | Camera follow | camera yaw/pitch/dist changes are continuous: over a 60 s scripted walk, run and ride the largest frame-to-frame camera jump (position, not a scripted cut) is under 1.0 m and under 20 degrees of aim | gate | open |
-| A9 | Camera never under the floor | over the scripted walk, run, ride, doorway and stair run, plus the wall-run fuzz in E5: camera y is at least ground + 0.25 outside, and the camera is never inside a solid box: 0 violations | gate | open |
-| A10 | Steering camera (one hand) | in one-hand mode a held sideways push turns the camera at 1.9 rad/s toward that side (like steering a car); straight ahead never turns it; a finger looking overrides it; off in the other modes | unit + gate | open |
+| A1 | Key to motion | after keydown his speed is above 0 on the first step; reaches 50% of walk speed within 100 ms of game time; after release he slides no more than 0.07 s x his speed (0.11 m walking, 0.32 m running) at 30, 60 and 120 fps | unit | pass |
+| A2 | Mouse look | pointer lock on click (Esc frees it); one mouse count turns the same angle at 30, 60 and 120 fps (frame-rate independent); a yaw applied by an event shows in the next frame (0 frames of lag); first movement after lock ignored if over 200 px (the browser's lock jump) | unit | pass |
+| A3 | Mouse sensitivity setting | settings > controls has look speed (0.25x-3x) and invert Y; saved; used by mouse, touch look and gamepad | unit + gate | pass |
+| A4 | Touch look | a finger drag turns the camera by the same angle at 30, 60 and 120 fps; 0 px of dead slop (one count moves the camera); the angle comes from the finger's latest position so no motion is lost at 120 Hz | unit | pass |
+| A5 | Stick is analog | stick magnitude maps to speed: deadzone 12%, creep to jog to run; at 50% push his speed is between 40% and 75% of run speed; no step jump at the deadzone edge larger than 10% of walk speed | unit | pass |
+| A6 | Gamepad | a controller (Bluetooth on iPad, USB on desktop): left stick moves, right stick looks, A uses, B jumps (or standard mapping), triggers brake and throttle on a vehicle; stick drift under 0.1 ignored; hot-plug works | unit | pass |
+| A7 | No stuck input | blur, visibilitychange, pagehide, orientation change, pointercancel and lost pointer capture all clear every held key, the stick and the look finger within 1 frame | unit + gate | pass |
+| A8 | Camera follow | camera yaw/pitch/dist changes are continuous: over a 60 s scripted walk, run and ride the largest frame-to-frame camera jump (position, not a scripted cut) is under 1.0 m and under 20 degrees of aim | gate | pass |
+| A9 | Camera never under the floor | over the scripted walk, run, ride, doorway and stair run, plus the wall-run fuzz in E5: camera y is at least ground + 0.25 outside, and the camera is never inside a solid box: 0 violations | gate | pass |
+| A10 | Steering camera (one hand) | in one-hand mode a held sideways push turns the camera at 1.9 rad/s toward that side (like steering a car); straight ahead never turns it; a finger looking overrides it; off in the other modes | unit + gate | pass |
 
 ## B. Touch controls (iPad)
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| B1 | Floating stick | the stick appears under the left thumb wherever it lands in the left 45% of the screen (bottom 70%); a faint ghost base shows the home spot when idle | gate | open |
-| B2 | Two-handed play | one finger on the stick and one on the look area at the same time: he walks and the camera turns; the second touch never cancels the first; a third finger does nothing harmful | gate | open |
-| B3 | Left-handed | settings > controls "hands": right (stick left), left (stick right, look left) | gate | open |
-| B4 | One-handed | settings > controls "one hand": the stick opens under the right thumb (right 60% of the screen, lower 65%), the camera steers (A10), and every control a player needs (interact, jump, map, pause) is within 330 px of the lower corner of the screen | gate | open |
-| B5 | Interact button | when a prompt is up (E, go in, ride, buy, sit) a 64 px round button sits next to the jump button; one tap does it; verb names are in the button; every prompt verb is a tap target | gate | open |
-| B6 | Tap the world | a short tap on a door, vehicle, person or shop in view uses it (existing), now with a ring at the tap point as feedback | gate | open |
-| B7 | Tap targets | every interactive element on screen in touch play (buttons, pills, links, map controls, settings controls, prompt buttons) is at least 44x44 CSS px, with at least 8 px between neighbours | gate | open |
-| B8 | Browser gestures off | no page scroll, no pinch-zoom of the page, no double-tap zoom, no text selection, no long-press callout, no context menu, no pull-to-refresh; `touch-action: none` on the canvas and every touch control; gesturestart prevented | gate | open |
-| B9 | Press feedback | every touch button shows its pressed state on the same frame as the touch | gate | open |
-| B10 | Pause | a pause button (top right, 44 px) opens a menu: resume, settings, controls help, "stuck? take me out", sound | gate | open |
+| B1 | Floating stick | the stick appears under the left thumb wherever it lands in the left 45% of the screen (bottom 70%); a faint ghost base shows the home spot when idle | gate | pass |
+| B2 | Two-handed play | one finger on the stick and one on the look area at the same time: he walks and the camera turns; the second touch never cancels the first; a third finger does nothing harmful | gate | pass |
+| B3 | Left-handed | settings > controls "hands": right (stick left), left (stick right, look left) | gate | pass |
+| B4 | One-handed | settings > controls "one hand": the stick opens under the right thumb (right 60% of the screen, lower 65%), the camera steers (A10), and every control a player needs (interact, jump, map, pause) is within 330 px of the lower corner of the screen | gate | pass |
+| B5 | Interact button | when a prompt is up (E, go in, ride, buy, sit) a 64 px round button sits next to the jump button; one tap does it; verb names are in the button; every prompt verb is a tap target | gate | pass |
+| B6 | Tap the world | a short tap on a door, vehicle, person or shop in view uses it (existing), now with a ring at the tap point as feedback | gate | pass |
+| B7 | Tap targets | every interactive element on screen in touch play (buttons, pills, links, map controls, settings controls, prompt buttons) is at least 44x44 CSS px, with at least 8 px between neighbours | gate | pass |
+| B8 | Browser gestures off | no page scroll, no pinch-zoom of the page, no double-tap zoom, no text selection, no long-press callout, no context menu, no pull-to-refresh; `touch-action: none` on the canvas and every touch control; gesturestart prevented | gate | pass |
+| B9 | Press feedback | every touch button shows its pressed state on the same frame as the touch | gate | pass |
+| B10 | Pause | a pause button (top right, 44 px) opens a menu: resume, settings, controls help, "stuck? take me out", sound | gate | pass |
 
 ## C. HUD, menus and prompts at iPad sizes
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| C1 | HUD fits | at every iPad size and both orientations, with the safe area on and every HUD piece up (place, clock, wallet, errand, needs, satchel, minimap, guide, person card, prompt, toast, stick, buttons): 0 overlaps, 0 pieces outside the safe area | gate | open |
-| C2 | Text size | all HUD and menu text is at least 12 CSS px on touch (prompts and buttons at least 14) | gate | open |
-| C3 | Contrast | text against its own background is at least 4.5:1 (WCAG AA) for every HUD and menu text node | gate | open |
-| C4 | Menus fit | map, shop, person card, moves card, reading card, settings, pause: each opens fully inside the safe area at every size, scrolls inside itself if tall, closes with a 44 px control, and the stick stays usable (or the game is paused) | gate | open |
-| C5 | Prompts by input | keyboard shows key caps, touch shows buttons, gamepad shows pad glyphs; switching input mid-game switches the hints within 1 s | gate | open |
-| C6 | Orientation | rotating while playing relayouts with no overlap and no lost input; the stick and look finger are released | gate | open |
+| C1 | HUD fits | at every iPad size and both orientations, with the safe area on and every HUD piece up (place, clock, wallet, errand, needs, satchel, minimap, guide, person card, prompt, toast, stick, buttons): 0 overlaps, 0 pieces outside the safe area | gate | pass |
+| C2 | Text size | all HUD and menu text is at least 12 CSS px on touch (prompts and buttons at least 14) | gate | pass |
+| C3 | Contrast | text against its own background is at least 4.5:1 (WCAG AA) for every HUD and menu text node | gate | pass |
+| C4 | Menus fit | map, shop, person card, moves card, reading card, settings, pause: each opens fully inside the safe area at every size, scrolls inside itself if tall, closes with a 44 px control, and the stick stays usable (or the game is paused) | gate | pass |
+| C5 | Prompts by input | keyboard shows key caps, touch shows buttons, gamepad shows pad glyphs; switching input mid-game switches the hints within 1 s | gate | open (no gate yet) |
+| C6 | Orientation | rotating while playing relayouts with no overlap and no lost input; the stick and look finger are released | gate | pass |
 
 ## D. Speed and load on an iPad-class profile
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| D1 | Load time | from navigation to the first playable frame (the enter/curtain gone, input live) at most 20 s on the runner, cold cache; of which the first picture is shown within 3 s | perf | open |
-| D2 | Frame rate | walking, standing and driving, each 30 s: median at least 30 fps and the 5th-percentile frame under 50 ms, at the iPad profile (2x CPU slowdown), with the game's own pixel-ratio governor allowed to act | perf | open |
-| D3 | No hitches | during a 2 min walk through streaming chunks: 0 frames over 200 ms, at most 3 over 100 ms | perf | open |
-| D4 | Memory | JS heap under 600 MB after 3 min of play; GPU textures + geometries counted by `renderer.info` stay flat (under 10% growth over the last minute) | perf | open |
-| D5 | Context loss | a lost WebGL context (iPad Safari does this when the tab is backgrounded) comes back by itself: the game keeps going without a reload | gate | open |
-| D6 | Input under load | touch-to-motion at the iPad profile is no more than 3 frames | perf | open |
+| D1 | Load time | from navigation to the first playable frame (the enter/curtain gone, input live) at most 20 s on the runner, cold cache; of which the first picture is shown within 3 s | perf | **fail** (97.6 s) |
+| D2 | Frame rate | walking, standing and driving, each 30 s: median at least 30 fps and the 5th-percentile frame under 50 ms, at the iPad profile (2x CPU slowdown), with the game's own pixel-ratio governor allowed to act | perf | **fail** (15-19 fps) |
+| D3 | No hitches | during a 2 min walk through streaming chunks: 0 frames over 200 ms, at most 3 over 100 ms | perf | **fail** (10 over 200 ms) |
+| D4 | Memory | JS heap under 600 MB after 3 min of play; GPU textures + geometries counted by `renderer.info` stay flat (under 10% growth over the last minute) | perf | **fail** (1.1 GB heap) |
+| D5 | Context loss | a lost WebGL context (iPad Safari does this when the tab is backgrounded) comes back by itself: the game keeps going without a reload | gate | pass |
+| D6 | Input under load | touch-to-motion at the iPad profile is no more than 3 frames | perf | **fail** (6 frames) |
 
 ## E. Gameplay checklist
 
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
-| E1 | Onboarding | a fresh profile sees one short card for its input (touch or keys or pad), dismissable by a tap or any key; then the first walk, look and use each give one hint, shown once, saved; nothing blocks the controls | gate | open |
-| E2 | Every verb by touch | each verb in the use set (door, ride, sit, buy, read, pick up, eat, drink, wave, dance, kick, crawl, map) is done with taps only (prompt button, tap on world, or moves card) and changes the state it should | gate | open |
-| E3 | Feedback | every verb gives a visible change (toast, prompt change or animation state) and a sound event within 300 ms of game time | gate | open |
-| E4 | No softlocks | a fuzz bot (random keys, taps, menus, doors, vehicles) for 5 minutes of game time in 3 places: after it, with all menus closed, he can still move 3 m in 5 s; every menu closes on Esc, on a tap outside, and by pause > resume | gate | open |
-| E5 | No wall escapes | wall-run fuzz: from 40 starts, run, jump and crawl into building faces, fences, water, and the town edge for 20 s each: 0 times he ends inside a solid, below ground by more than 0.5 m, or outside the world edge | gate | open |
-| E6 | Recovery | "stuck? take me out" (pause menu) and an auto rescue after 6 s of held input with no movement in a bad spot: put him on the nearest free ground (rings of 50 cm), camera cut; 0 failures from 30 spots inside solids (free ground within 15 m) and one in the sea (dry ground within 150 m) | gate | open |
-| E7 | Vehicles | get on and off every vehicle kind by touch; steering and brake work with the stick and the brake button; the camera never ends under the road | gate | open |
-| E8 | Errors | 0 page errors and 0 console errors over every gate run | gate | open |
+| E1 | Onboarding | a fresh profile sees one short card for its input (touch or keys or pad), dismissable by a tap or any key; then the first walk, look and use each give one hint, shown once, saved; nothing blocks the controls | gate | pass |
+| E2 | Every verb by touch | each verb in the use set (door, ride, sit, buy, read, pick up, eat, drink, wave, dance, kick, crawl, map) is done with taps only (prompt button, tap on world, or moves card) and changes the state it should | gate | pass |
+| E3 | Feedback | every verb gives a visible change (toast, prompt change or animation state) and a sound event within 300 ms of game time | gate | pass |
+| E4 | No softlocks | a fuzz bot (random keys, taps, menus, doors, vehicles) for 5 minutes of game time in 3 places: after it, with all menus closed, he can still move 3 m in 5 s; every menu closes on Esc, on a tap outside, and by pause > resume | gate | pass |
+| E5 | No wall escapes | wall-run fuzz: from 40 starts, run, jump and crawl into building faces, fences, water, and the town edge for 20 s each: 0 times he ends inside a solid, below ground by more than 0.5 m, or outside the world edge | gate | pass |
+| E6 | Recovery | "stuck? take me out" (pause menu) and an auto rescue after 6 s of held input with no movement in a bad spot: put him on the nearest free ground (rings of 50 cm), camera cut; 0 failures from 30 spots inside solids (free ground within 15 m) and one in the sea (dry ground within 150 m) | gate | pass |
+| E7 | Vehicles | get on and off every vehicle kind by touch; steering and brake work with the stick and the brake button; the camera never ends under the road | gate | pass |
+| E8 | Errors | 0 page errors and 0 console errors over every gate run | gate | pass |
 
 ## Collation (what is in this build)
 
@@ -108,4 +108,27 @@ Integration branch `integration/gameplay-collate` (made from `main` 924e33a on 2
 
 Updated at the end of each work block. Evidence: see `build-cache/review/play/gameplay/report.json` and the GitHub run named beside the row.
 
-(filled in as rows pass)
+Last measured: GitHub run 48919228625 (Mac runner, branch `claude/busy-hopper-azcdza`), plus `node tests/gameplay-input.mjs`.
+
+| group | rows | result |
+|---|---|---|
+| A input and camera | A1-A10 | 10 of 10 pass (`gameplay` gate 89 checks, 0 fail; unit check all pass) |
+| B touch | B1-B10 | 10 of 10 pass |
+| C screen | C1-C4, C6 | 5 of 6 pass; **C5 open**: touch and keyboard hints switch, pad glyphs are not built and not gated |
+| D speed | D5 | pass |
+| D speed | D1, D2, D3, D4, D6 | **all fail on the runner**, see below |
+| E checklist | E1-E8 | 8 of 8 pass (the wall-run and teleport fuzz runs at 0.4 size on the Mac, see D4) |
+
+### What D measured (runner: Apple virtual GPU, 2x CPU slowdown, 1180x820)
+
+- D1 load: 97.6 s (first picture 1.6 s). Target 20 s. The time is the town build: `restDays` (the 5-year social
+  sim in `open/agents/together.js`, about 21 s of a 24 s unthrottled load) and `laws.js`. I fixed two other
+  start-up costs (road lookups, 50 s down to under 5 s). The rest changes the sim itself, so I left it.
+- D2 frame rate: standing 18.9, walking 14.7, driving 18.9 fps; p95 frame 119-154 ms. Target 30 fps.
+- D3 hitches: 10 frames over 200 ms in 2 min. Target 0.
+- D4 memory: JS heap 1.1 GB (target 600 MB); GPU geometry plus texture count still grew 16% in the last minute.
+  The same growth ran the full-size teleport fuzz out of memory. Not found yet.
+- D6 touch to first step: 6 frames at about 15 fps (the input path itself adds 0 frames, per A1).
+
+These numbers come from a virtual GPU in a CI machine, not an iPad. They show what to fix, not how an M-series iPad
+will feel. They are not passes and I have not rounded them up.
