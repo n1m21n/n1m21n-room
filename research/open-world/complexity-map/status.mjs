@@ -34,6 +34,8 @@ out.push('', `Card channel tables: ${built.size} system pairs have a built link;
 const edge = new Map(); for (const e of D.edges) edge.set(key(e.a, e.b), (edge.get(key(e.a, e.b)) || 0) + e.n);
 for (const w of have) if (!edge.has(key(w.a, w.b))) edge.set(key(w.a, w.b), 0);
 for (const k of built) if (!edge.has(k)) edge.set(k, 0);
+const EV = JSON.parse(fs.readFileSync(path.join(HERE, 'links-evidence.json'), 'utf8')); for (const e of EV) if (!edge.has(key(e.a, e.b))) edge.set(key(e.a, e.b), 0);
+out.push('', `Links seen working in a node test (links-evidence.json): ${EV.length}.`, '', ...EV.map(e => `- ${e.a} - ${e.b} (${e.test}): ${e.what}`));
 out.push('', '## System to system (file imports either way; 0 = a link a card or the wanted list records as built, not seen in imports; . = none)', '', `| | ${ids.join(' | ')} |`, `|--|${ids.map(() => '--').join('|')}|`);
 const none = [];
 for (const a of ids) { out.push(`| ${a} | ${ids.map(b => { if (a === b) return '-'; const n = edge.get(key(a, b)); if (n == null) { if (a < b) none.push(`${a} - ${b}`); return '.'; } return n; }).join(' | ')} |`); }

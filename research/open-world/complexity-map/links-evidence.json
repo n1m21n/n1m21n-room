@@ -1,0 +1,10 @@
+[
+ {"a":"nature","b":"work","test":"tests/links-b.mjs","what":"on 51 heavy-rain days, 61 labourers stay home and 0 go to work"},
+ {"a":"body","b":"municipal","test":"tests/links-a.mjs","what":"clinic walk over the town-mean walk: 0.94 in their 30s, 1.12 at 70+"},
+ {"a":"money","b":"municipal","test":"tests/links-a.mjs","what":"494 households owe the ward rate and 494 carry the worry, 0 without a debt"},
+ {"a":"animals","b":"shared","test":"tests/links-c.mjs","what":"15 close ties call on someone bitten the day before; 15 of those days show the visit"},
+ {"a":"media","b":"society","test":"tests/links-b.mjs","what":"16 readers on day 100 read the paper at home, 0 outside the round"},
+ {"a":"society","b":"space","test":"tests/links-b.mjs","what":"4 households over 2 to a room, 4 say so, 0 wrongly"},
+ {"a":"room","b":"society","test":"tests/links-c.mjs","what":"596 of 600 do their morning chain at home; 596 homes hold them then"},
+ {"a":"entertainment","b":"bonds","test":"tests/bonds-date.mjs","what":"both partners at the same outing, 548 of 548"}
+]
