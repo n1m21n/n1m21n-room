@@ -59,5 +59,25 @@ for (const use of ['grocer', 'clinic']) {
   const mean = a => a.reduce((x, y) => x + y, 0) / (a.length || 1);
   console.log(`bond     ${pairs} couples: bond ${mean(debt).toFixed(3)} in debt (${debt.length}), ${mean(clear).toFixed(3)} clear (${clear.length}); ${shared} living apart still share a lot, shop or post`);
   if (!(debt.length > 5 && clear.length > 5 && mean(debt) < mean(clear))) fails.push('bonds-money'); }
+
+// body, physics, animals -> bonds: a partner down sick, knocked or at a bite's dose is not out for a stroll with them (day.js date)
+{ const CLm = await import('../src/open/agents/clinic.js'), D = await import('../src/social/day.js'), CO = await import('../src/open/contact.js');
+  const out = (p, d) => D.dayOf(T, p, d).some(c => c.act === 'out together' || c.act === 'out courting');
+  let well = 0, wellOut = 0, sick = 0, sickOut = 0, pairs = 0;
+  for (const p of here) { if (p.spouse == null || p.spouse < p.id) continue; const q = T.people[p.spouse]; if (!q || !isHere(q)) continue; if (++pairs > 150) break;
+    for (let d = 3; d < 365; d += 9) { const down = CLm.sickOn(T, q.id, d) || CLm.bittenOn(T, q.id, d); if (down) { sick++; if (out(p, d)) sickOut++; } else { well++; if (out(p, d)) wellOut++; } } }
+  console.log(`stroll   couples out together: ${wellOut} of ${well} days when the partner is well, ${sickOut} of ${sick} when they are sick or at a dose`);
+  if (!(well > 100 && sick > 0 && wellOut > 0 && sickOut === 0)) fails.push('body-bonds');
+  const pr = here.find(p => p.spouse != null && T.people[p.spouse] && isHere(T.people[p.spouse]) && p.spouse > p.id), m = T.people[pr.spouse];
+  let dd = -1; for (let d = 1; d < 365 && dd < 0; d++) if (out(pr, d) && !CLm.sickOn(T, m.id, d) && !CLm.bittenOn(T, m.id, d) && !CLm.sickOn(T, pr.id, d)) dd = d;
+  if (dd < 0) fails.push('physics-bonds: no stroll found'); else {
+    const at = T._plan.E.H.get(m.hh).lot; CO.knocked(T, 'crash', dd - 1, { pid: m.id, at: { x: at.x, z: at.z } }); delete T._days;
+    const after = out(pr, dd); console.log(`stroll   day ${dd}: out together before the partner is knocked: true; after: ${after}`); if (after) fails.push('physics-bonds'); } }
+
+// work, bonds -> media: the morning paper carries the week's wanted column and the household count (paper.js edition)
+{ const PA = await import('../src/open/agents/paper.js');
+  const w = PA.edition(T, 5).map(l => l[1]).find(t => /^Jobs in town/.test(t)), b = PA.edition(T, 6).map(l => l[1]).find(t => /married couples/.test(t));
+  console.log(`paper    day 5: ${w || 'missing'}; day 6: ${b || 'missing'}`);
+  if (!w) fails.push('work-media'); if (!b) fails.push('bonds-media'); }
 console.log(fails.length ? `FAIL ${fails.join(', ')}` : 'PASS');
 process.exit(fails.length ? 1 : 0);
