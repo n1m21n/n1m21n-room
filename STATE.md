@@ -100,7 +100,7 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 
 - Naman approved 12-12: merge `claude/traffic-mix` into `main`, deploy the whole site, keep going overnight; merge and
   deploy again whenever a solid batch passes its GitHub checks.
-- `claude/traffic-mix` (waiting on checks, then merge and deploy): taxis fixed (homes own cars, cabs a mix), drag to look,
+- **Deployed 12-12: `599d304` is live on /world** (every asset and the settled town match the build). In it: taxis fixed (homes own cars, cabs a mix), drag to look,
   dry start, rain slows traffic, get-on/off for every ride, grown-up riders with fitted saddles, headroom fix, the
   swinging foot clears step edges.
 - `claude/walk` (next batch, worktree `../n1m21n-room-walk`): hero on the planted-foot gait, townspeople stand and speak
@@ -221,3 +221,15 @@ yet measured: far riders and town walkers drop their small parts (`fine()` in `o
 
 `research/open-world/HANDOFF.md` and `35-next-session.md` hold the history. Where they differ from this file, this
 file is newer.
+
+## Morning summary (12-12)
+
+- **Live** (`599d304`): taxis are a mix and homes own their cars; drag to look; it starts dry and rain slows traffic;
+  get-on and get-off motions for every ride; grown-up riders on fitted saddles; fewer head and ceiling clips on stairs.
+- **Two checks fail on it, and did on the old live build too:** a foot 5.2 cm into a step on the steep stairs; the
+  stick-walk check (B2), now and then.
+- **Scores:** no pillar re-scored for this batch (table above stands: Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08,
+  References 2.08, Interaction 2.17). Re-score when the walking batch is in.
+- **Next:** pass and ship `claude/walk`; then re-score the character card, the camera jumps (the gate now says which step
+  moved the lens), and load speed and frame rate (D1-D3 still fail).
+
