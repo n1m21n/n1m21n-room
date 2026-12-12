@@ -370,7 +370,7 @@ if (LOW) { camera.far = 240; camera.updateProjectionMatrix(); }
 if (HORIZON) { shared.uHazeNear.value = LOW ? 180 : 260; shared.uHazeFar.value = LOW ? 900 : 1500; camera.far = LOW ? 900 : 1500; camera.updateProjectionMatrix(); }
 
 // ------------------------------------------------------------------------------------------------ chunks
-const RF = LOW ? { i: 2, j: 2 } : { i: 2, j: 3 }, FULL_D = LOW ? 24 : 30;   // LOW: a nearer ring (the haze hides its edge)                // far ring (chunks), and how near a chunk's edge must be for full detail
+const RF = LOW ? { i: 2, j: 2 } : { i: 2, j: 3 }, RF0 = { ...RF }, FULL_D = LOW ? 24 : 30;   // LOW: a nearer ring (the haze hides its edge)                // far ring (chunks), and how near a chunk's edge must be for full detail
 const chunks = new Map();                               // key -> { p, lod, g, parked, traffic, people }
 const taken = new Set();                                // parked vehicle ids he has moved (they leave the parked bake)
 let crowdBase = null;
@@ -3089,6 +3089,7 @@ function setQuality(lv) {
   AQ.level = lv;
   renderer.setPixelRatio(Math.min(devicePixelRatio, lv >= 1 ? 1 : QDPR[settings.get('look.quality')] || 1.5));   // QDPR is the LOW table on the tablet tier
   AQ.shadow = lv >= 2 ? 0 : 1;
+  RF.i = lv >= 4 ? Math.min(RF0.i, 1) : RF0.i; RF.j = lv >= 4 ? Math.min(RF0.j, 1) : RF0.j;   // level 4, the last resort: one ring of streets instead of two (about 9 chunks, not 25)
   farInk();
 }
 function farInk() {                                    // chunks past INK_GONE (level 3: INK_FAR) lose their ink hulls (fills stay)
@@ -3109,7 +3110,7 @@ function autoQuality(now) {
   // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
   const SLOW = LOW ? 36 : 22, FAST = LOW ? 20 : 13;
   AQ.slow = avg > SLOW ? AQ.slow + 1 : 0; AQ.fast = avg < FAST ? AQ.fast + 1 : 0;
-  if (AQ.slow >= 2 && AQ.level < 3) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
+  if (AQ.slow >= 2 && AQ.level < 4) { if (now - AQ.upAt < 15000) AQ.hold = now + 60000; setQuality(AQ.level + 1); AQ.slow = 0; }
   else if (AQ.fast >= 8 && AQ.level > 0 && now > AQ.hold) { setQuality(AQ.level - 1); AQ.fast = 0; AQ.upAt = now; }
 }
 // plan 26 D0: where a slow frame's update went (the largest section of any frame whose update passes 25 ms)
@@ -3322,7 +3323,7 @@ const world = window.world = {
   setHour(h) { hour = h; daySpeed = 0; },
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
-  get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..3 (tests can force one)
+  get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..4 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   // plan 22 R6 play gates (tests/play): a ride of this kind under him, facing h; unride takes it away whatever its speed
   rideHere(kind, h = H.yaw, seed = 7) {
