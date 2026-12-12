@@ -6,6 +6,7 @@
 //   Clair de Lune (Debussy, 1905) and Gymnopedie No. 1 (Satie, 1888): public-domain works; files in public/media/midi.
 // PLAYLIST is the opening programme; the town's day programme replaces it (open/agents/paper.js programmeOn, setPlaylist).
 import { makeVoices } from './instruments/voices.js';
+import { loadList, makeElementPlayer } from './sound/genmusic.js';
 
 export const PLAYLIST = [
   { file: '/media/midi/clair-de-lune.mid', title: 'Clair de Lune — Debussy' },
@@ -46,16 +47,25 @@ export function parseMidi(buf) {
 }
 
 // the program bus: a GainNode that carries the town's cafe radio; connect speaker sources' inputs to it
-export function makeCafeProgram(ctx) {
+// gen: Infinite's own generated radio tracks (public/media/gen/music, sound/genmusic.js) join the programme, one after each public-domain piece,
+// in a day's rotation (the same for every visitor). They stream from a media element; with gen off or no list the programme is as before.
+export function makeCafeProgram(ctx, { gen = true } = {}) {
   const bus = ctx.createGain(); bus.gain.value = 0;
   const voices = makeVoices(ctx, bus);
-  let pieces = [], total = 0, loading = null, on = false, lastSched = 0, title = '', list = PLAYLIST;
+  let pieces = [], total = 0, loading = null, on = false, lastSched = 0, title = '', list = PLAYLIST, genRadio = [], player = null, genLoad = null;
+  const withGen = xs => {
+    if (!genRadio.length || xs.some(x => x.gen)) return xs; const day = Math.floor(Date.now() / 864e5), out = [];
+    xs.forEach((x, i) => { out.push(x); const t = genRadio[(day + i) % genRadio.length]; out.push({ gen: true, file: t.file, title: t.title + ' (original)', dur: t.dur, id: t.id }); });
+    return out;
+  };
+  const genPlayer = () => player || (player = (() => { const p = makeElementPlayer(ctx, bus); p.gain.gain.value = 1; return p; })());
   // fetch and read a list; swap it in only once something in it read (the old list plays till then)
-  const fetchAll = xs => Promise.all(xs.map(x => fetch(x.file).then(r => r.arrayBuffer()).then(parseMidi).then(m => ({ ...x, ...m })).catch(() => null)))
+  const fetchAll = xs => Promise.all(xs.map(x => x.gen ? Promise.resolve({ ...x, notes: [], length: x.dur }) : fetch(x.file).then(r => r.arrayBuffer()).then(parseMidi).then(m => ({ ...x, ...m })).catch(() => null)))
     .then(ms => { const ps = []; let t = 0; for (const m of ms) if (m && m.length) ps.push({ ...m, at: t }), t += m.length + GAP; if (t && xs === list) { pieces = ps; total = t; lastSched = 0; } });
   function load() {
     if (loading) return loading;
     loading = fetchAll(list); voices.load('piano');
+    if (gen && !genLoad) genLoad = loadList().then(l => { genRadio = l.filter(t => t.kind === 'radio'); if (genRadio.length) { list = withGen(list); loading = fetchAll(list); } });
     return loading;
   }
   // where in the program we are now (wall clock): { piece, pos }
@@ -67,8 +77,12 @@ export function makeCafeProgram(ctx) {
   }
   // schedule the next ~1.2 s of notes; call every frame while any speaker can be heard
   function tick() {
-    if (!on || !total || !voices.ready('piano')) { if (on) voices.load('piano'); return; }
-    const w = where(); if (!w) return;
+    if (!on || !total) return;
+    const w0 = where();
+    if (w0?.piece.gen) { title = w0.piece.title; genPlayer().play({ file: w0.piece.file, dur: w0.piece.length }, w0.pos); lastSched = 0; return; }
+    if (player?.playing) player.stop();
+    if (!voices.ready('piano')) { voices.load('piano'); return; }
+    const w = w0; if (!w) return;
     const ahead = 1.2, now = ctx.currentTime, wallAt = Date.now() / 1000;
     const from = Math.max(w.pos, lastSched >= w.pos - 0.05 && lastSched < w.pos + ahead && lastSched > 0 ? lastSched : w.pos), to = w.pos + ahead;
     title = w.piece.title;
@@ -80,10 +94,10 @@ export function makeCafeProgram(ctx) {
     // 35 A: the day's programme (paper.js programmeOn): a new list starts loading at once; the old one plays till it is in
     setPlaylist(next) {
       if (!next?.length || next.map(x => x.file).join() === list.map(x => x.file).join()) return null;
-      list = next; loading = fetchAll(list); return loading;
+      list = withGen(next); loading = fetchAll(list); return loading;
     },
     get playlist() { return list; },
     get title() { return title; },
-    setOn(x, level = 0.7) { on = x; if (x) load(); bus.gain.setTargetAtTime(x ? level : 0, ctx.currentTime, 0.4); if (!x) lastSched = 0; },
+    setOn(x, level = 0.7) { on = x; if (x) load(); bus.gain.setTargetAtTime(x ? level : 0, ctx.currentTime, 0.4); if (!x) { lastSched = 0; if (player?.playing) setTimeout(() => !on && player.stop(), 2000); } },
   };
 }

@@ -11,18 +11,20 @@ import { playSlice } from './play.js';
 import { metallic, MODES } from './dsp.js';
 import { MATERIALS, MAT_ALIAS, KINDS } from './materials.js';
 
+export const GEN_LAYER = 0.45;   // level of the generated hit layered under the recorded strike (0 = off)
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 export const resolveMat = m => { const k = MAT_ALIAS[m] || m; return MATERIALS[k] ? k : 'wood'; };
 
-export function makeContact(ctx, dest, banks, { r, voices = null, send = null, kinds = KINDS, materials = MATERIALS } = {}) {
+export function makeContact(ctx, dest, banks, { r, voices = null, send = null, kinds = KINDS, materials = MATERIALS, gen = true } = {}) {
   const pickers = new Map(), last = new Map();
   const picker = key => { let c = pickers.get(key); if (!c) pickers.set(key, c = chooser(r, 3)); return c; };
-  const bankList = () => Object.values(banks).filter(Boolean);
+  // the `gen` bank is Infinite's generator (tools/infinite/build_gen_bank.py): its hits are measured to the material they are filed under, so they take a bonus; off with ?gen=0
+  const bankList = () => Object.values(banks).filter(b => b && b.name !== 'gen');
 
   // slices of a character that belong to a material name (any bank loaded)
   function candidates(char, matName) {
     const m = materials[resolveMat(matName)] || materials.wood, out = [];
-    for (const name of m.slices) { for (const b of bankList()) for (const s of b.find(char, name)) out.push({ s, b, bonus: name === m.slices[0] ? 1 : 0.35 }); if (out.length >= 3) break; }
+    for (const name of m.slices) { for (const b of bankList()) for (const s of b.find(char, name)) out.push({ s, b, bonus: (name === m.slices[0] ? 1 : 0.35) }); if (out.length >= 3) break; }
     return out;
   }
 
@@ -48,6 +50,11 @@ export function makeContact(ctx, dest, banks, { r, voices = null, send = null, k
         const cs = candidates(P.char, mat); if (!cs.length) continue;
         const s = picker(`${spec.kind}|${mat}|${P.char}|${pi}`)(cs, c => c.bonus * Math.exp(-Math.abs(Math.log2(Math.max(200, c.s.c) / brightT)) * 1.7) * (P.char === 'transient' && speed > vref * 1.3 && c.s.tags.includes('s') ? 1.4 : 1));
         parts.push({ p: 'slice', slice: s.s, bank: s.b, mat, g: P.g * amp, at, rate: pitch * (P.rate || 1) * jit, lp: P.lp || Math.min(16000, brightT * 1.3), hp: P.hp || 0, scrape: !!P.scrape, ch: P.char });
+        // Infinite's generator: a hit made for the same material, layered with the strike (same brightness rule), off with ?gen=0
+        const gb = gen && banks.gen && P.from === 'obj' && P.char === 'transient' && !P.scrape ? banks.gen : null;
+        if (gb) { const gc = []; for (const x of gb.find('transient', M.slices[0])) gc.push({ s: x, b: gb, bonus: 1 });   // only the material's own name: no borrowing from a neighbour
+          if (gc.length) { const q = picker(`${spec.kind}|${mat}|gen|${pi}`)(gc, c => c.bonus * Math.exp(-Math.abs(Math.log2(Math.max(200, c.s.c) / brightT)) * 1.7));
+            parts.push({ p: 'slice', slice: q.s, bank: gb, mat, g: P.g * amp * GEN_LAYER, at, rate: pitch * jit, lp: Math.min(16000, brightT * 1.3), hp: 0, ch: 'gen' }); } }
       } else if (P.p === 'ring') {
         const mat = P.mat === 'surf' ? surf : P.mat === 'obj' || !P.mat ? obj : resolveMat(P.mat), M = materials[mat];
         if (!M.modes || M.ring <= 0.01) continue;

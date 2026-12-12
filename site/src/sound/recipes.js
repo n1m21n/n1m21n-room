@@ -128,6 +128,8 @@ const ALIAS = { opd: 'counter_hall', counter: 'counter_hall', officer_cabin: 'ca
   auction_floor: 'auction', consult_room: 'consult', operating_theatre: 'theatre', mess_hall: 'mess', big_kitchen: 'kitchen', lockup: 'cell', judge_chamber: 'chamber', armoury: 'vault', gatehouse: 'guard_room',
   garage_bay: 'garage', projection_room: 'projection', changing_room: 'changing', wash: 'ablution', music_room: 'school_practice', dance_room: 'school_dance', exchange: 'machine_hall', sea_shore: 'beach', gali_night: 'gali' };
 
+import { applyInfinite } from './infinite/beds.js';
+applyInfinite(R);   // each recipe also carries r.inf: the layers and channels of Infinite's generated ambient (used when the `inf` switch is on)
 // every recipe lists the banks it needs, found from its layers, so the loader can fetch just those
 for (const k of Object.keys(R)) { if (EQ[k]) R[k].eq = EQ[k]; R[k].banks = [...new Set(R[k].layers.map(l => l.bank).filter(Boolean))]; R[k].key = k; }
 export const RECIPES = R;

@@ -17,6 +17,8 @@
 import { makeSpatialMix } from '../spatial.js';
 import { attachResample } from './audio-resample.js';   // the resampled sound language (src/sound/): ?snd=0 turns it off
 import { makeCafeProgram } from '../cafe-music.js';
+import { loadList, makeShopMusic } from '../sound/genmusic.js';   // original music of the radio and the shops (?genmusic=0 off)
+import { parseFlags } from '../sound/flags.js';
 import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
 // 35 physics Sound: each band's [gain, playback rate] (a crash is loudest and lowest), and the glass's shards
@@ -25,7 +27,7 @@ export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 
 export function makeAudio() {
   const AC = window.AudioContext || window.webkitAudioContext;
   let progList = null;
-  let shelterNow = 0, rsm = null, meter = null, ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [];
+  let shelterNow = 0, rsm = null, meter = null, ctx = null, out = null, fxOut = null, roomOn = null, white = null, tex = null, muted = false, beds = null, eng = null, takes = {}, sp = null, cafe = null, seaSrc = null, jungleSrc = null, cars = [], spk = [], gmShop = null;
   try { muted = localStorage.getItem(KEY) === 'off'; } catch { /* private mode */ }
 
   function init() {
@@ -42,7 +44,9 @@ export function makeAudio() {
     seaSrc = sp.source({ ref: 30, send: 0.08 }); jungleSrc = sp.source({ ref: 24, send: 0.1 });
     beds = { city: noiseBed('lowpass', 260, 0.7), chatter: noiseBed('bandpass', 1400, 1.4), sea: noiseBed('lowpass', 900, 0.5, seaSrc.input), leaves: noiseBed('highpass', 3500, 0.6, jungleSrc.input) };
     cars = Array.from({ length: 4 }, () => carVoice());
-    cafe = makeCafeProgram(ctx); if (progList) cafe.setPlaylist(progList);
+    const gf = parseFlags(location.search);
+    cafe = makeCafeProgram(ctx, { gen: gf.genmusic }); if (progList) cafe.setPlaylist(progList);
+    if (gf.genmusic) loadList().then(l => { if (l.length) gmShop = makeShopMusic(ctx, out, l); });
     spk = Array.from({ length: 6 }, () => { const s = sp.source({ ref: 1.6, send: 0.3 }); cafe.bus.connect(s.input); s.level = 0; return s; });
     settings.on((path, v, st) => { sp?.setMode(st.sound.spatial); if (out) set(out.gain, muted ? 0 : 0.85 * st.sound.master); if (fxOut) set(fxOut.gain, st.sound.sfx ?? 1); });
     eng = engine();
@@ -275,7 +279,10 @@ export function makeAudio() {
           set(v.tg.gain, Math.min(0.5, sp2 * 0.05)); set(v.g.gain, (bike ? 0.05 : 0.04) * Math.min(1, 0.3 + sp2 / 10) * ambK * (s.night ? 0.8 : 1), 0.15);
         }
         // the cafe program plays while any speaker is in reach
-        const want = settings.get('sound.cafe') && (s.speakers?.length || 0) > 0;
+        // inside a shop that has its own track, the in-store system plays it and the town program waits (original music, sound/genmusic.js)
+        const musicK = settings.get('sound.cafeVol') * (settings.get('sound.music') ?? 0.6) / 0.6;
+        const inStore = !!gmShop && gmShop.set(settings.get('sound.cafe') && s.inside && s.shop ? s.shop : null, 0.3 * musicK);
+        const want = settings.get('sound.cafe') && !inStore && (s.speakers?.length || 0) > 0;
         cafe.setOn(want, 0.55 * settings.get('sound.cafeVol') * (settings.get('sound.music') ?? 0.6) / 0.6); if (want) cafe.tick();
         placeSpeakers(s.speakers || []);
         // the room: point sources excite it fully when the room bus is on (its wet level is the room's own), the old

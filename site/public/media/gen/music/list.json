@@ -1,0 +1,300 @@
+[
+ {
+  "id": "radio_1",
+  "kind": "radio",
+  "shop": null,
+  "title": "Slow Morning",
+  "mood": "calm",
+  "file": "/media/gen/music/radio_1.mp3",
+  "dur": 73.7,
+  "bytes": 737743,
+  "lufs": -23.4,
+  "peak": -8.7,
+  "style": "generated",
+  "bpm": 78,
+  "key": 2,
+  "scale": 1,
+  "parts": [
+   "pads",
+   "piano",
+   "bass",
+   "drums"
+  ],
+  "seeds": [
+   11,
+   12
+  ],
+  "wasmStyle": "downtempo"
+ },
+ {
+  "id": "radio_2",
+  "kind": "radio",
+  "shop": null,
+  "title": "Quiet Hours",
+  "mood": "tender",
+  "file": "/media/gen/music/radio_2.mp3",
+  "dur": 66.55,
+  "bytes": 666167,
+  "lufs": -23.4,
+  "peak": -9.3,
+  "style": "generated",
+  "bpm": 72,
+  "key": 9,
+  "scale": 1,
+  "parts": [
+   "piano",
+   "strings",
+   "pads"
+  ],
+  "seeds": [
+   21,
+   22,
+   23
+  ],
+  "wasmStyle": "neo_classical"
+ },
+ {
+  "id": "radio_3",
+  "kind": "radio",
+  "shop": null,
+  "title": "Window Seat",
+  "mood": "calm",
+  "file": "/media/gen/music/radio_3.mp3",
+  "dur": 74.88,
+  "bytes": 749498,
+  "lufs": -23.4,
+  "peak": -6.8,
+  "style": "generated",
+  "bpm": 64,
+  "key": 5,
+  "scale": 0,
+  "parts": [
+   "pads",
+   "piano"
+  ],
+  "seeds": [
+   31,
+   32,
+   33
+  ],
+  "wasmStyle": "ambient_piano"
+ },
+ {
+  "id": "radio_4",
+  "kind": "radio",
+  "shop": null,
+  "title": "Pocket Change",
+  "mood": "bright",
+  "file": "/media/gen/music/radio_4.mp3",
+  "dur": 58.42,
+  "bytes": 584927,
+  "lufs": -23.5,
+  "peak": -8.1,
+  "style": "generated",
+  "bpm": 82,
+  "key": 7,
+  "scale": 4,
+  "parts": [
+   "keys",
+   "pads",
+   "bass",
+   "drums"
+  ],
+  "seeds": [
+   41,
+   42,
+   43
+  ],
+  "wasmStyle": "lofi_beats"
+ },
+ {
+  "id": "radio_5",
+  "kind": "radio",
+  "shop": null,
+  "title": "Last Tram",
+  "mood": "tender",
+  "file": "/media/gen/music/radio_5.mp3",
+  "dur": 56.38,
+  "bytes": 564551,
+  "lufs": -23.4,
+  "peak": -7.2,
+  "style": "generated",
+  "bpm": 68,
+  "key": 0,
+  "scale": 1,
+  "parts": [
+   "piano",
+   "pads"
+  ],
+  "seeds": [
+   51,
+   52,
+   53
+  ],
+  "wasmStyle": "solo_piano"
+ },
+ {
+  "id": "radio_6",
+  "kind": "radio",
+  "shop": null,
+  "title": "Evening Rounds",
+  "mood": "warm",
+  "file": "/media/gen/music/radio_6.mp3",
+  "dur": 49.88,
+  "bytes": 499506,
+  "lufs": -23.4,
+  "peak": -8.4,
+  "style": "generated",
+  "bpm": 96,
+  "key": 10,
+  "scale": 7,
+  "parts": [
+   "keys",
+   "bass",
+   "drums",
+   "winds"
+  ],
+  "seeds": [
+   61,
+   62,
+   63
+  ],
+  "wasmStyle": "library_jazz"
+ },
+ {
+  "id": "shop_cafe",
+  "kind": "shop",
+  "shop": "cafe",
+  "title": "Counter Talk",
+  "mood": "warm",
+  "file": "/media/gen/music/shop_cafe.mp3",
+  "dur": 43.55,
+  "bytes": 436290,
+  "lufs": -23.5,
+  "peak": -7.4,
+  "style": "generated",
+  "bpm": 88,
+  "key": 3,
+  "scale": 4,
+  "parts": [
+   "piano",
+   "pads",
+   "bass",
+   "drums"
+  ],
+  "seeds": [
+   71,
+   72
+  ],
+  "wasmStyle": "lofi_beats"
+ },
+ {
+  "id": "shop_clothes",
+  "kind": "shop",
+  "shop": "clothes",
+  "title": "Fitting Room",
+  "mood": "bright",
+  "file": "/media/gen/music/shop_clothes.mp3",
+  "dur": 45.62,
+  "bytes": 456927,
+  "lufs": -23.6,
+  "peak": -8.2,
+  "style": "generated",
+  "bpm": 84,
+  "key": 8,
+  "scale": 0,
+  "parts": [
+   "pads",
+   "keys",
+   "bass",
+   "drums"
+  ],
+  "seeds": [
+   81,
+   82
+  ],
+  "wasmStyle": "future_garage"
+ },
+ {
+  "id": "shop_grocery",
+  "kind": "shop",
+  "shop": "grocery",
+  "title": "Aisle Light",
+  "mood": "bright",
+  "file": "/media/gen/music/shop_grocery.mp3",
+  "dur": 41.65,
+  "bytes": 417221,
+  "lufs": -23.5,
+  "peak": -8.4,
+  "style": "generated",
+  "bpm": 92,
+  "key": 7,
+  "scale": 9,
+  "parts": [
+   "plucks",
+   "pads",
+   "keys",
+   "bass",
+   "drums"
+  ],
+  "seeds": [
+   91,
+   92
+  ],
+  "wasmStyle": "downtempo"
+ },
+ {
+  "id": "shop_records",
+  "kind": "shop",
+  "shop": "records",
+  "title": "Side B",
+  "mood": "warm",
+  "file": "/media/gen/music/shop_records.mp3",
+  "dur": 42.58,
+  "bytes": 426363,
+  "lufs": -23.5,
+  "peak": -3.9,
+  "style": "generated",
+  "bpm": 90,
+  "key": 0,
+  "scale": 7,
+  "parts": [
+   "keys",
+   "bass",
+   "drums",
+   "pads"
+  ],
+  "seeds": [
+   101,
+   102
+  ],
+  "wasmStyle": "broken_beat_rhodes"
+ },
+ {
+  "id": "shop_kiosk",
+  "kind": "shop",
+  "shop": "kiosk",
+  "title": "Corner Set",
+  "mood": "calm",
+  "file": "/media/gen/music/shop_kiosk.mp3",
+  "dur": 54.77,
+  "bytes": 548355,
+  "lufs": -23.4,
+  "peak": -9.1,
+  "style": "generated",
+  "bpm": 70,
+  "key": 4,
+  "scale": 0,
+  "parts": [
+   "keys",
+   "pads",
+   "plucks"
+  ],
+  "seeds": [
+   111,
+   112,
+   113
+  ],
+  "wasmStyle": "tape_loop_polyphony"
+ }
+]

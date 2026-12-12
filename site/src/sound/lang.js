@@ -15,6 +15,8 @@ import { makeWeather } from './weather.js';
 import { RECIPES, recipeFor } from './recipes.js';
 import { LEVELS } from './levels.js';
 import { parseFlags } from './flags.js';
+import { makeGenBank } from './infinite/genbank.js';
+import { infLayers } from './infinite/beds.js';
 
 // how far the weather is set back from the street, the voices and the music it shares the mix with (a gain; measured by tests/play/player-walk.mjs: heavy rain adds a few dB to the dry street, not ten)
 export const WEATHER_UNDER = 0.3;
@@ -27,7 +29,7 @@ export function makeSoundLanguage(ctx, dest, { flags = parseFlags(''), base = BA
   let H = hour, bed = null, bedKey = null, placeSeq = 0, last = 0;
   const loading = new Map();
   const load = name => banks[name] ? Promise.resolve(banks[name]) : loading.get(name) || (loading.set(name, loadBank(ctx, name, base, fetcher).then(b => (banks[name] = b))), loading.get(name));
-  const contact = flags.contact ? makeContact(ctx, bus, banks, { r, voices, send: flags.verb ? send : null, ...(kinds ? { kinds } : {}), ...(materials ? { materials } : {}) }) : null;
+  const contact = flags.contact ? makeContact(ctx, bus, banks, { r, voices, gen: flags.gen, send: flags.verb ? send : null, ...(kinds ? { kinds } : {}), ...(materials ? { materials } : {}) }) : null;
   // the weather sits under the world: wind, rain and thunder are made at their own scale, then set back by WEATHER_UNDER
   const wbus = ctx.createGain(); wbus.gain.value = WEATHER_UNDER; wbus.connect(bus);
   const weather = flags.weather ? makeWeather(ctx, wbus, banks, { r, voices, hour, send }) : null;
@@ -40,9 +42,16 @@ export function makeSoundLanguage(ctx, dest, { flags = parseFlags(''), base = BA
     // the place the listener is in: a key of recipes.js (places.json names; *_night maps to the same recipe at night)
     async setPlace(key, t = ctx.currentTime) {
       if (!flags.grain) return null;
-      const rec = recipeFor(key, recipes); if (!rec) return null;
+      let rec = recipeFor(key, recipes); if (!rec) return null;
       const seq = ++placeSeq; await Promise.all((rec.banks || []).map(load));
       if (seq !== placeSeq) return null;
+      // Infinite's generated ambient under the place: a bank made from the generator for this place and seed (same seed, same bank)
+      if (flags.inf) {
+        const x = rec.inf || infLayers(rec.key || key);
+        const hash = [...(rec.key || key)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+        banks.inf = makeGenBank(ctx, x.channels, ((flags.seed || 1) * 977 + hash) >>> 0);
+        rec = { ...rec, layers: [...rec.layers, ...x.layers] };
+      }
       if (bed) bed.stop(t);
       bed = makeBed(ctx, bus, banks, rec, { r: rng((flags.seed || 1) * 31 + key.length), voices, hour: H, t0: t, seed: (flags.seed || 1) + key.length * 13, level: (rec.level ?? 1) * (LEVELS[rec.key] ?? 0.35) });
       bedKey = key; return bed;

@@ -1,0 +1,442 @@
+{
+"gen_002": {
+"bpm": 146.1999969482422,
+"part": "foley",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "breakbeat"
+},
+"gen_017": {
+"bpm": 140.10000610351562,
+"part": "keys",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "breakbeat"
+},
+"gen_021": {
+"bpm": 134.8000030517578,
+"part": "keys",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "breakbeat"
+},
+"gen_022": {
+"bpm": 142.10000610351562,
+"part": "keys",
+"seed": 204,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "breakbeat"
+},
+"gen_023": {
+"bpm": 132.89999389648438,
+"part": "percussion",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "breakbeat"
+},
+"gen_025": {
+"bpm": 138.6999969482422,
+"part": "percussion",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "breakbeat"
+},
+"gen_026": {
+"bpm": 138.6999969482422,
+"part": "percussion",
+"seed": 203,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "breakbeat"
+},
+"gen_029": {
+"bpm": 140.10000610351562,
+"part": "plucks",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "breakbeat"
+},
+"gen_033": {
+"bpm": 134.8000030517578,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "breakbeat"
+},
+"gen_034": {
+"bpm": 142.10000610351562,
+"part": "plucks",
+"seed": 204,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "breakbeat"
+},
+"gen_053": {
+"bpm": 82.4000015258789,
+"part": "fx",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "dark_ambient"
+},
+"gen_055": {
+"bpm": 62.400001525878906,
+"part": "fx",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dark_ambient"
+},
+"gen_070": {
+"bpm": 74.19999694824219,
+"part": "percussion",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "dark_ambient"
+},
+"gen_071": {
+"bpm": 63.900001525878906,
+"part": "percussion",
+"seed": 202,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "dark_ambient"
+},
+"gen_073": {
+"bpm": 69.9000015258789,
+"part": "percussion",
+"seed": 203,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dark_ambient"
+},
+"gen_076": {
+"bpm": 76.19999694824219,
+"part": "plucks",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "dark_ambient"
+},
+"gen_078": {
+"bpm": 62.400001525878906,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dark_ambient"
+},
+"gen_079": {
+"bpm": 76.30000305175781,
+"part": "plucks",
+"seed": 203,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dark_ambient"
+},
+"gen_080": {
+"bpm": 72.0999984741211,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "dark_ambient"
+},
+"gen_084": {
+"bpm": 104.30000305175781,
+"part": "snares",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dark_ambient"
+},
+"gen_112": {
+"bpm": 88.5999984741211,
+"part": "keys",
+"seed": 202,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "downtempo"
+},
+"gen_117": {
+"bpm": 86.5,
+"part": "percussion",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "downtempo"
+},
+"gen_125": {
+"bpm": 100,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "downtempo"
+},
+"gen_126": {
+"bpm": 96.80000305175781,
+"part": "plucks",
+"seed": 203,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "downtempo"
+},
+"gen_127": {
+"bpm": 98.19999694824219,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "downtempo"
+},
+"gen_172": {
+"bpm": 124.69999694824219,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dub_techno"
+},
+"gen_173": {
+"bpm": 129,
+"part": "plucks",
+"seed": 203,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "dub_techno"
+},
+"gen_174": {
+"bpm": 126.4000015258789,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "dub_techno"
+},
+"gen_175": {
+"bpm": 124.4000015258789,
+"part": "plucks",
+"seed": 204,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "dub_techno"
+},
+"gen_221": {
+"bpm": 128.5,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "electro"
+},
+"gen_307": {
+"bpm": 129,
+"part": "percussion",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "idm"
+},
+"gen_354": {
+"bpm": 161.3000030517578,
+"part": "percussion",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "industrial_techno"
+},
+"gen_383": {
+"bpm": 111.19999694824219,
+"part": "fx",
+"seed": 202,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "karplus_sympathetic"
+},
+"gen_407": {
+"bpm": 108.5999984741211,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "karplus_sympathetic"
+},
+"gen_430": {
+"bpm": 98.9000015258789,
+"part": "fx",
+"seed": 202,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "library_jazz"
+},
+"gen_439": {
+"bpm": 100.69999694824219,
+"part": "hats",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "library_jazz"
+},
+"gen_457": {
+"bpm": 87.80000305175781,
+"part": "plucks",
+"seed": 204,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "library_jazz"
+},
+"gen_493": {
+"bpm": 127.69999694824219,
+"part": "percussion",
+"seed": 101,
+"shape": {
+"energy": 0.2,
+"tone": -0.5
+},
+"style": "minimal_techno"
+},
+"gen_545": {
+"bpm": 109.69999694824219,
+"part": "percussion",
+"seed": 204,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "prepared_piano"
+},
+"gen_550": {
+"bpm": 104.5,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "prepared_piano"
+},
+"gen_595": {
+"bpm": 95.69999694824219,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "spring_plate_dispersion"
+},
+"gen_597": {
+"bpm": 98.19999694824219,
+"part": "plucks",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "spring_plate_dispersion"
+},
+"gen_621": {
+"bpm": 88.80000305175781,
+"part": "fx",
+"seed": 103,
+"shape": {
+"energy": 0.3,
+"tone": 0.6
+},
+"style": "tape_loop_polyphony"
+},
+"gen_642": {
+"bpm": 78.5,
+"part": "plucks",
+"seed": 102,
+"shape": {
+"energy": 0.5,
+"tone": 0
+},
+"style": "tape_loop_polyphony"
+}
+}

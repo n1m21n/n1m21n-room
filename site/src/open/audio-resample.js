@@ -12,7 +12,7 @@ const SURF = { floor: 'wood', pave: 'stone', stone: 'stone', tile: 'tile', wood:
 export function attachResample({ ctx, out, roomIn, search = location.search, onLegacyScale = () => {} }) {
   const flags = parseFlags(search); if (!flags.any) return null;
   const snd = makeSoundLanguage(ctx, out, { flags, send: roomIn });
-  snd.load('contact'); snd.load('steps'); if (flags.weather) snd.load('weather');
+  snd.load('contact'); snd.load('steps'); if (flags.gen) snd.load('gen'); if (flags.weather) snd.load('weather');
   let key = null;
   const ready = () => !!(snd.banks.contact && snd.banks.steps);
   // which recipe the listener is in: a kit room (space or kind), a shop, a home, or the open air by what is nearest
