@@ -80,9 +80,6 @@ export function rig(bones, root, h = 1) {
         f.updateWorldMatrix(true, false); f.getWorldPosition(_b);
         let g = probe(_b.x, _b.z, base + 0.5);
         if (soleOff[sd]) { f.localToWorld(_t.copy(soleOff[sd])); const gs = probe(_t.x, _t.z, base + 0.5); if (gs != null && (g == null || gs > g)) g = gs; }   // the sole over a step's edge: on the step
-        // a foot swinging forward looks a toe's length ahead, so it clears a step's edge instead of passing through it
-        if (f.userData.fwd && _b.y - (g ?? base) - ankleH() > 0.03) { _t.copy(f.userData.fwd).transformDirection(f.matrixWorld);
-          const ga = probe(_b.x + _t.x * 0.1, _b.z + _t.z * 0.1, base + 0.5); if (ga != null && g != null && ga > g) g = ga; }
         off[sd] = THREE.MathUtils.clamp((g ?? base) - base, -0.3, 0.45); lo = Math.min(lo, off[sd]);
       });
       const drop = -lo, ak = ankleH();

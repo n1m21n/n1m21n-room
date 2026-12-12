@@ -107,6 +107,9 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
   when you talk to them, their footsteps are heard, shoulders turn with handlebars (worst forearm jump 42 -> 14 deg a
   frame), character spec card (`research/open-world/objects/character.md`). Its gates have not passed yet.
 - Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
+- Merged and deployed with two checks failing that the previous live code (4d883c9) also fails: stairs flight-steep foot
+  5.2 cm into a step (same numbers, run 49007270984; a look-ahead for the swinging foot did not move them, reverted) and
+  B2 stick walk 0.6 m (comes and goes; 93/93 on run 49005323092).
 - Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; car driver's hands
   have no palm turn (fixed on `claude/walk`); wrist still bends far at full lock; townspeople never get on or off (their
   rides appear already ridden): that needs trips that start and end at a parked two-wheeler.
