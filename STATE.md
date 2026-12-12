@@ -100,21 +100,16 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 
 - Naman approved 12-12: merge `claude/traffic-mix` into `main`, deploy the whole site, keep going overnight; merge and
   deploy again whenever a solid batch passes its GitHub checks.
-- **Deployed 12-12: `599d304` is live on /world** (every asset and the settled town match the build). In it: taxis fixed (homes own cars, cabs a mix), drag to look,
-  dry start, rain slows traffic, get-on/off for every ride, grown-up riders with fitted saddles, headroom fix, the
-  swinging foot clears step edges.
-- **Deployed 12-13: `38c974b` is live on /world** (8 assets and the settled town match the build). The walking batch:
-  hero on the planted-foot gait on level ground, townspeople stand and gesture when spoken to, their footsteps are
-  heard, shoulders turn with handlebars, driver's palms on the rim, camera moves say why, character spec card
-  (`research/open-world/objects/character.md`). Passed on GitHub: player-walk, riders, ride-walls, traffic-view, falls,
-  vehicles-solid, collide, stairs, gameplay, mounts, seats. Squash-merged, because `claude/walk` had committed a
-  `site/node_modules` link by mistake (`.gitignore` now ignores it as a link too). Next work is on `claude/next`.
+- **Live now: `7967f80` on `main`** (deployed 12-13, every asset and the settled town match the build). Earlier batches
+  (`599d304`, `38c974b`) are inside it: taxis, drag to look, dry start, get-on/off for every ride, grown-up riders, the
+  planted walk, townspeople who gesture and are heard.
+- **On `claude/next`, not live:** wall-board standing spot (`d6f1429`), riders getting off and on at the kerb
+  (`open/kerbstop.js`), the talking mouth (`crowd.js` `say`, `pedestrians.js` `mouthAt`). Merge only after `kerbstop`,
+  `traffic-view` and `talk` pass and their stills have been looked at.
 - Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
-- Merged and deployed with two checks failing that the previous live code (4d883c9) also fails: stairs flight-steep foot
-  5.2 cm into a step (same numbers, run 49007270984; a look-ahead for the swinging foot did not move them, reverted) and
-  B2 stick walk 0.6 m (comes and goes; 93/93 on run 49005323092).
-- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; the hands stop following the wheel past 0.8 rad; townspeople never get on or off (their
-  rides appear already ridden): that needs trips that start and end at a parked two-wheeler.
+- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; B2 stick walk
+  comes and goes (also on the live code; the check now prints his state); pop-in far-to-full swap of one roof line comes
+  and goes; stairs flight-steep foot 5.2 cm into a step; a trip that starts or ends at a parked two-wheeler is not built.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 
 ### Ride checks (12-12, branch claude/traffic-mix)
@@ -127,6 +122,8 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - `open/kerbstop.js`: one two-wheeler in the kerb lane near him at a time pulls to the kerb, its rider swings off (the hero's
   leg-over curve), stands 3-6 s, swings on, waits for a gap and rides on. A knock or a hard hit ends the stop. Gate
   `tests/play/kerbstop.mjs` (every phase, soles on the road, stills): read its result and look at the stills before merging.
+  Two faults found on the way, both fixed: the gate passed while its checks failed (`await done()` must be `return done()`),
+  and a left-over name crashed the game at the first leg over (`2f0c880`).
 - This is a stop on the way, not a trip that starts or ends at a parked two-wheeler: that is still open.
 
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
