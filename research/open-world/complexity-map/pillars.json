@@ -93,7 +93,7 @@
   "notes": "Registered 2026-12-09 (35). Average 1.35, not passing. Lift next: Sound (a bark), Look (mesh and walk), Collision with him, Readability (a hunger tell), UI (tap a dog)."
  },
  "mind": {
-  "card": null,
+  "card": "research/open-world/systems/mind.md",
   "scores": [
    null,
    null,
@@ -113,10 +113,10 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "shared": {
-  "card": null,
+  "card": "research/open-world/systems/shared.md",
   "scores": [
    null,
    null,
@@ -136,10 +136,10 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "society": {
-  "card": null,
+  "card": "research/open-world/systems/society.md",
   "scores": [
    null,
    null,
@@ -159,7 +159,7 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "markets": {
   "card": "research/open-world/systems/markets.md",
@@ -231,7 +231,7 @@
   "notes": "Round 3 2026-12-10 (35 politics r3): PASSES 40/16 = 2.50. Homes with the cash put the rate off unless they mean to (duty, the ward last year, the office open share: council.js willOf); collection settles 48-46% against Karnal MC 47% (2024-25); a day put off is not a day short, so the write-off goes only to homes that could not pay; edge cases for will, no write-off, a write-off ten offices big. Open: the office opens 175 days at 47% collected, needs state grants. Round 2 2026-12-10 (35 politics r2): the general body writes off the arrears of homes short most of the year and next year's rate carries it (Life, Meaning); arrears by income fifth measured and gated, poorest 47% behind vs 0%, all let off in the poorest fifth (politics-society.mjs); a council notice board at the office door read with E (Readability). Collection 96% vs Karnal 47% OFF, open. 38/16 = 2.38. Round 1 2026-12-10 (35 politics r1): re-audited (office, face, room tones, counter, events were built after the card) and the council office now paid by a town rate (its roster at trade pay): Rs 200 a head, inside the City Finance Portal small-city band Rs 189-571 (politics-refs.mjs). The window is empty on the days the rate did not pay for. 34/16 = 2.13, not passing. Collision n/a: the council has no body of its own yet. Built 2026-12-09: ward rate (council.js). Lift next: Look, Sound, Interaction, Life, References."
  },
  "municipal": {
-  "card": null,
+  "card": "research/open-world/systems/municipal.md",
   "scores": [
    null,
    null,
@@ -251,7 +251,7 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "media": {
   "card": "research/open-world/systems/media.md",
@@ -277,7 +277,7 @@
   "notes": "Rounds 1-2 2026-12-10: the paper on a solid broadsheet-size stand at each post office (it was never drawn before), bought at the counter and read; home radios heard through windows; short wards read under half as often (2.1% vs 6.2% of days), 13.2% of paper-days save a walk; same-seed replay; perf measured. Average 2.53: PASSES. Tests media-paper, media-town."
  },
  "space": {
-  "card": null,
+  "card": "research/open-world/systems/space.md",
   "scores": [
    null,
    null,
@@ -297,7 +297,7 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "buildings": {
   "card": "research/open-world/systems/buildings.md",
@@ -323,7 +323,7 @@
   "notes": "Rescored 2026-12-11 from play runs: avg 1.47, fails. Below 2: look, society, systems, performance, meaning, edges, references, ui."
  },
  "play": {
-  "card": null,
+  "card": "research/open-world/systems/play.md",
   "scores": [
    null,
    null,
@@ -343,7 +343,7 @@
    null,
    null
   ],
-  "notes": ""
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  },
  "collision": {
   "card": "research/open-world/systems/collision.md",
@@ -436,5 +436,28 @@
    2
   ],
   "notes": "r3 2026-12-11: the cinema seen in play with the film on and the house facing it. Average 1.94, not passing. Lift: Sound needs the hall's own acoustics and the ticket's sound."
+ },
+ "room": {
+  "scores": [
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null,
+   null
+  ],
+  "card": "research/open-world/systems/room.md",
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
  }
 }
