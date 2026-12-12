@@ -60,6 +60,40 @@ Merged here: `sound/resample`, `sound/infinite-gen`, `claude/happy-shannon-icg17
   offline audio renders and the cinema gate; Look needs colour, so it is scored only from real-GPU colour stills (one GitHub
   Mac run before the merge request, batched for every system) and marked provisional until then.
 
+## Goal: a top-tier (A+) game on all 17 pillars (Naman, 2026-12-12)
+
+His words: excel in everything (character animation, poses, gameplay, realistic texturing, basic bug fixing), and it has to make sense structurally. This widens the goal below; the four goals there still hold.
+
+Scores: average over the 12 fully scored system cards (`complexity-map/pillars.json`), 0 to 3, A+ is 3. They are self-graded and the owner's 1/10 playtest says they run high. No card yet for body, mind, shared, society, municipal, space, play, room, and none for the character (animation, poses) or for materials.
+
+| # | pillar | now | gap to 3 | at 3 (of 12) | stage |
+|---|---|---|---|---|---|
+| 1 | Dimensions | 2.17 | 0.83 | 2 | 5 |
+| 2 | Location | 2.17 | 0.83 | 2 | 5 |
+| 3 | Look (textures, light) | 2.08 | 0.92 | 1 | 3 |
+| 4 | Interaction (poses, animation) | 2.17 | 0.83 | 2 | 2 |
+| 5 | Sound | 2.08 | 0.92 | 1 | 5 |
+| 6 | Society | 2.67 | 0.33 | 8 | 6 |
+| 7 | Seedability | 2.33 | 0.67 | 4 | 6 |
+| 8 | Time and state | 2.58 | 0.42 | 7 | 6 |
+| 9 | Life | 2.50 | 0.50 | 6 | 6 |
+| 10 | Systems (all linked) | 2.58 | 0.42 | 7 | 6, ongoing |
+| 11 | Collision | 2.20 | 0.80 | 2 of 10 | 1 |
+| 12 | Performance | 2.00 | 1.00 | 1 | 4 |
+| 13 | Readability | 2.42 | 0.58 | 5 | 6 |
+| 14 | Meaning | 2.17 | 0.83 | 2 | 5 |
+| 15 | Edge cases | 2.42 | 0.58 | 5 | 1 |
+| 16 | References | 2.08 | 0.92 | 1 | every stage, first step |
+| 17 | UI/UX | 2.00 | 1.00 | 0 | 4 |
+
+Stages, in order (each starts with references and a score, ends with before/after proof):
+1. Bugs a player meets (collision, edge cases): play it as a player, list every break, fix at the shared system.
+2. The character: a spec card for the hero and townspeople, then walk, turn, start/stop, sit, ride, carry, talk.
+3. Look: materials and textures, then light. Open choice for Naman: port `claude/materials-riso` / `zen-hypatia` piece by piece (they clash with the open world's own look).
+4. Speed and UI/UX: D1 load and D2/D3 frame rate fail (`GAMEPLAY_BENCHMARK.md`); needs one real iPad run.
+5. Sound, dimensions, location, meaning, on the systems furthest behind (buildings first).
+6. The rest to 3, and the missing system-to-system links, one by one.
+
 ## Goal
 
 1. Every building and facility (about 55) has a detailed exterior and interior, varied per building and per room,
