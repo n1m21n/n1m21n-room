@@ -52,5 +52,18 @@ run(async () => {
     R.expect(off, kind + ' off', off ? 'standing beside it' : 'still on it');
     R.expect(worst.jump < 0.25 && worst.turn < 60, kind + ' smooth', `largest one-frame hip jump ${worst.jump.toFixed(2)} m, forearm turn ${Math.round(worst.turn)} deg`);
   }
+  // the car: out by the door, back in, steering both ways
+  await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), [SPAWN[0], SPAWN[1] - 14]);
+  await settle(page);
+  await page.evaluate(() => { const W = window.world; window.__live = W.rideHere('hatch', W.H.yaw, 7); W.step(20, 1 / 30, false); W.use(); });
+  let worst = { jump: 0, turn: 0 };
+  const part = async (name, n) => { const r = await play(n); worst = { jump: Math.max(worst.jump, r.jump), turn: Math.max(worst.turn, r.turn) }; await page.screenshot({ path: `${out}/car-${name}.png` }); };
+  for (const [k, n] of [['1-out-swing', 20], ['2-out-sit', 20], ['3-out-door', 20], ['4-out', 60]]) await part(k, n);
+  const near = await page.evaluate(() => window.world.mount());
+  R.expect(near, 'car back in', near ? 'found' : 'no car beside him after getting out');
+  for (const [k, n] of [['5-walk', 12], ['6-door', 14], ['7-sit', 14], ['8-swing', 14], ['9-seated', 60]]) await part(k, n);
+  for (const [key, name] of [['a', 'left'], ['d', 'right']]) { await page.keyboard.down(key); await part(name, 20); await page.keyboard.up(key); }
+  R.expect(await page.evaluate(() => window.world.hero.parent === window.__live.g), 'car seated', 'in the car');
+  R.expect(worst.jump < 0.25 && worst.turn < 60, 'car smooth', `largest one-frame hip jump ${worst.jump.toFixed(2)} m, forearm turn ${Math.round(worst.turn)} deg`);
   return done();
 });
