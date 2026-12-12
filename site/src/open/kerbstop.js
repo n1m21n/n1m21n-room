@@ -19,22 +19,24 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
 
   // may this rider stop here: the kerb lane, a clear run to a free spot, nothing about to happen on the way
   function spot(T, c, cars) {
-    if (!c.two || !c.rider || !c.pts || c.hit || c.pass || c.held > 0 || c.v < 1.5 || c.v > 9) return null;
+    if (!c.two || !c.rider || !c.pts) return null;
+    const no = w => ((stats.kerbNo ??= {})[w] = (stats.kerbNo[w] || 0) + 1, null);   // the gate reports why none fitted
+    if (c.hit || c.held > 0 || c.v > 14) return no('moving');
     const R = T.R, lanes = lanesOf(R), li = +c.lane.split(':')[1];
-    if (R.kind === 'lane' || li !== lanes.length - 1) return null;
-    const side = -c.dir, to = side * (R.w / 2 - KERB), pass = to - c.lat;
-    if (pass * side < DRIFT) return null;
-    const run = c.v * c.v / 3 + 9, x = c.x + c.dir * run;                                   // a gentle brake (1.5 m/s2)
-    if (x < T.lo + 6 || x > T.hi - 6) return null;
-    if (c.next && !c.next.straight && (c.next.a - x) * c.dir < 20) return null;
-    for (const q of T.stops || []) { const d = (q.s - c.x) * c.dir; if (q.dir === c.dir && d > -6 && d < run + 25) return null; }
-    for (let i = 1; i <= 6; i++) if (inBox(T, { x: c.x + c.dir * run * i / 6, lat: c.lat, pass: pass * _seg(i / 6, 0, 0.7), len: c.len, wid: (c.wid || 0.8) + 2 * BESIDE })) return null;
-    for (const o of cars) if (o !== c && o.dir === c.dir && (o.x - c.x) * c.dir > 0 && (o.x - x) * c.dir < o.len + 3 && Math.abs(o.lat + (o.pass || 0) - to) < 2) return null;
-    return { x, run, pass };
+    if (R.kind === 'lane' || li !== lanes.length - 1) return no('lane');
+    const side = -c.dir, to = side * (R.w / 2 - KERB), pass = to - c.lat, from = c.pass || 0;   // pass: sideways from the lane's middle
+    if ((pass - from) * side < DRIFT) return no('drift');
+    const run = c.v * c.v / 4 + 8, x = c.x + c.dir * run;                                   // a firm, not sharp, brake (2 m/s2) plus room to drift over
+    if (x < T.lo + 6 || x > T.hi - 6) return no('end');
+    if (c.next && !c.next.straight && (c.next.a - x) * c.dir < 8) return no('turn');
+    for (const q of T.stops || []) { const d = (q.s - c.x) * c.dir; if (q.dir === c.dir && d > -6 && d < run + 25) return no('signal'); }
+    for (let i = 1; i <= 6; i++) if (inBox(T, { x: c.x + c.dir * run * i / 6, lat: c.lat, pass: from + (pass - from) * _seg(i / 6, 0, 0.7), len: c.len, wid: (c.wid || 0.8) + 2 * BESIDE })) return no('box' + i);
+    for (const o of cars) if (o !== c && o.dir === c.dir && (o.x - c.x) * c.dir > 0 && (o.x - x) * c.dir < o.len + 3 && Math.abs(o.lat + (o.pass || 0) - to) < 2) return no('car');
+    return { x, run, pass, from };
   }
 
   function start(T, c, p) {
-    now = { T, c, phase: 'pull', t: 0, x0: c.x, run: p.run, x: p.x, pass: p.pass, stand: STAND[0] + (c.rider.P.h * 37 % 1) * (STAND[1] - STAND[0]) };
+    now = { T, c, phase: 'pull', t: 0, x0: c.x, run: p.run, x: p.x, pass: p.pass, from: p.from, stand: STAND[0] + (c.rider.P.h * 37 % 1) * (STAND[1] - STAND[0]) };
     c.halt = now; stats.halts = (stats.halts || 0) + 1;
   }
 
@@ -58,7 +60,7 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
     return false;
   }
 
-  function end() { const c = now.c; c.halt = null; if (c.rider) { c.rider.root.position.set(0, 0, 0); sit(c); } now = null; }
+  function end() { const c = now.c; c.halt = null; c.passTo = 0; c.passX = null; if (c.rider) { c.rider.root.position.set(0, 0, 0); sit(c); } now = null; }
 
   // back on the seat exactly as the traffic poses them
   function sit(c) {
@@ -109,10 +111,11 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
   function hold(c, dt) {
     const H = c.halt; if (!H) return;
     if (H !== now) { c.halt = null; return; }
+    if (c.hit) return end();                                                   // knocked: the knock takes over
     c.held = 0;
     if (H.phase === 'pull') {
       const done = THREE.MathUtils.clamp((c.x - H.x0) * c.dir / (H.run * 0.8), 0, 1);
-      c.pass = c.passTo = H.pass * _ease(done); c.passX = null; H.t += dt;
+      c.pass = c.passTo = H.from + (H.pass - H.from) * _ease(done); c.passX = null; H.t += dt;
       if (c.v < 0.2 && H.t > 0.5) { if (done < 0.6) return end(); H.pass = c.pass; H.phase = 'off'; H.t = 0; c.v = 0; }
       else if (H.t > 12) return end();                                          // held short of it: rides on
       return;

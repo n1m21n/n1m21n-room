@@ -12,7 +12,9 @@ run(async () => {
   await settle(page);
   // traffic goes out as riders are made: give it time, then ask for a stop every second until one fits
   const started = await page.evaluate(() => { const W = window.world; W.step(600, 1 / 30, false); for (let k = 0; k < 120; k++) { if (W.kerbStop()) return true; W.step(30, 1 / 30, false); } return false; });
-  R.expect(started, 'a rider pulls up', started ? 'found one' : 'none in 120 s');
+  const why = await page.evaluate(() => JSON.stringify(window.world.kerbWhy()));
+  R.expect(started, 'a rider pulls up', started ? 'found one' : 'none in 120 s: ' + why);
+  console.log('refusals', why);
   const seen = [];
   const look = () => page.evaluate(() => {
     const W = window.world, T = W.THREE, h = W.kerbState(); if (!h) return null;
@@ -41,5 +43,5 @@ run(async () => {
   R.expect(['off', 'stand', 'on', 'go'].every(p => seen.includes(p)), 'every phase runs', seen.join(' > '));
   R.expect(low < 0.25, 'stood on the road', `lower sole ${low.toFixed(2)} m from the road`);
   R.expect(started && !(await look()), 'the stop ends', 'rider gone on');
-  await done();
+  return done();
 });
