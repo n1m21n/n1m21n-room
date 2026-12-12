@@ -352,7 +352,12 @@ export function spawnPeople(st, base, opts = {}) {
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
       n.ph += dt * (2.4 + v * 1.6);
-      q.walk(n.ph, Math.min(1, v / 1.1));
+      if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
+        q.idle(n.t, q.pose === 'phone' ? 'hang' : q.pose);
+        const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
+        q.set('upperarmR', 0.3 + k * 0.45, 0, -0.1 - k * 0.15); q.set('forearmR', 0.55 + k * 0.85); q.set('handR', -0.15 * k);
+        q.set('head', 0.05 + 0.08 * Math.max(0, Math.sin(n.t * 4.3 + n.seed)) * (1 - k), Math.sin(n.t * 0.8 + n.seed) * 0.07);
+      } else q.walk(n.ph, Math.min(1, v / 1.1));
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
