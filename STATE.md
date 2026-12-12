@@ -88,9 +88,10 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 
 ### Owner 12-12: getting on, off and turning (every ride, then every interaction)
 
-- Two-wheelers, built (0e71d88), stills not yet seen: walk to the near side, hands to the bars, leg over (`swingPose`); off is
-  the reverse; arms by one solve with a fixed elbow side and a forearm that rolls with the hand (`acts.shareTwist`); pose from
-  rest every frame. Gate `tests/play/mounts.mjs`: look at its stills before calling it done.
+- Two-wheelers (0e71d88, 2227e1c): walk to the near side, hands to the bars, leg over (`swingPose`), off in reverse. The
+  forearm flip is fixed (elbow as a hinge, `acts.hingeElbow`); bicycle grips moved onto the drawn handlebar. Checked
+  headless (largest forearm turn 25-33 deg a frame); the outer wrist at full lock still bends 60-75 deg. Gate
+  `tests/play/mounts.mjs` (now with a car): look at its stills before calling it done.
 - Cars: door walk/open/sit/swing/shut exists. Hands on the wheel have no palm turn: look at stills and likely use `palmTo`.
 - To review with stills: car in and out, sit down / stand up, house and shop doors, counters, stairs (flight-steep foot 5.2 cm
   into a step, gate limit 5 cm), townspeople getting on and off.
@@ -98,9 +99,11 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 ### Where the work is (2026-12-12, branch `claude/traffic-mix`; update this as you go)
 
 - Done, not on `main`, not deployed (merge and deploy need Naman's OK): homes own cars and cabs are a mix (`social/travel.js`), drag to look, dry start (day 191), rain slows traffic (`world/traffic.js` weatherOn), round and indoor walkers' step length.
-- Gameplay gate (GitHub, `.github/game-run`): 2 fails, both also on `main` (run 48990241612): B2 stick walk covers 0.6 m in 1.5 s; A8 1 to 3 camera jumps over 1 m (k=3, frames 303-367).
+- Gameplay gate (GitHub, `.github/game-run`): B2 (stick walk covers 0.6 m, also on `main`) now prints what is round him;
+  A8 (camera jump, also on `main`) comes and goes.
 - Fixed: no step up without headroom (`solids3d.js` headroom; `node tests/solid-walk.mjs` 8 -> 0). Town hall walk bot and use-queue pass.
-- Now (GitHub): run 48999863126 = temporary `b2-diag` + `gameplay` (says where he is when B2/A8 fail); the next run = bug sweep `player-walk collide rooms-walk stairs falls overlap`. Read both, fix at the shared system, delete `tests/play/b2-diag.mjs`, set `.github/game-run` back to `gameplay`.
+- Open from the sweep: falls `motorbike>wall@13` leaves hair 9 cm in the wall for a frame (run 49001741241); stairs
+  flight-steep foot 5.2 cm (limit 5). `riders` gate not yet run since the bicycle grips moved.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 - Then: stage 2, a spec card for the hero and townspeople.
 
