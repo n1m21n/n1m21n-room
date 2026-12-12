@@ -11,38 +11,38 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 | nature | 2 | 2 | 3 | 2 | 2 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2.35 | 2 | no |
 | body | 3 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |  |  |  | 3.00 | 3 | no |
 | animals | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 2.53 | 2 | yes |
-| mind |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| shared |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
-| society |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| mind |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
+| shared |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
+| society |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
 | bonds | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
 | work | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.06 | 2 | no |
 | entertainment | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
 | markets | 2 | 3 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.29 | 2 | no |
 | money | 3 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | n/a | 2 | 3 | 2 | 3 | 2 | 2 | 2.50 | 2 | yes |
 | politics | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | n/a | 2 | 3 | 3 | 3 | 3 | 2 | 2.50 | 2 | yes |
-| municipal |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| municipal |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
 | media | 2 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 2 | 2.53 | 2 | yes |
-| space |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
+| space |  |  |  |  |  |  | 2 |  |  |  |  |  |  |  |  |  |  | 2.00 | 2 | no |
 | buildings | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 1 | 2 | 2 | 2 | 2 | 2 | 1.94 | 1 | no |
 | play |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | room |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 
-5 of 20 systems pass; 13 have a card.
+5 of 20 systems pass; 18 have a card.
 
 ### Gaps
 
 - collision: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Perf, Read, Mean, Edge, Ref, UI
 - nature: avg 2.35, needs 3 more points; at 2: Dim, Loc, Inter, Sound, Life, Coll, Perf, Read, Mean, Ref, UI
 - body: avg 3.00, needs 0 more points; at 2: 
-- mind: card written, not scored (nothing seen or measured per pillar yet)
-- shared: card written, not scored (nothing seen or measured per pillar yet)
-- society: card written, not scored (nothing seen or measured per pillar yet)
+- mind: avg 2.00, needs 1 more points; at 2: Seed
+- shared: avg 2.00, needs 1 more points; at 2: Seed
+- society: avg 2.00, needs 1 more points; at 2: Seed
 - bonds: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - work: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - entertainment: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - markets: avg 2.29, needs 4 more points; at 2: Dim, Look, Inter, Sound, Seed, Coll, Perf, Read, Mean, Edge, Ref, UI
-- municipal: card written, not scored (nothing seen or measured per pillar yet)
-- space: card written, not scored (nothing seen or measured per pillar yet)
+- municipal: avg 2.00, needs 1 more points; at 2: Seed
+- space: avg 2.00, needs 1 more points; at 2: Seed
 - buildings: avg 1.94, needs 10 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - play: card written, not scored (nothing seen or measured per pillar yet)
 - room: card written, not scored (nothing seen or measured per pillar yet)

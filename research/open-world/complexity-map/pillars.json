@@ -101,7 +101,7 @@
    null,
    null,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -113,7 +113,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
  },
  "shared": {
   "card": "research/open-world/systems/shared.md",
@@ -124,7 +124,7 @@
    null,
    null,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -136,7 +136,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
  },
  "society": {
   "card": "research/open-world/systems/society.md",
@@ -147,7 +147,7 @@
    null,
    null,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -159,7 +159,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); other seed differs."
  },
  "markets": {
   "card": "research/open-world/systems/markets.md",
@@ -239,7 +239,7 @@
    null,
    null,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -251,7 +251,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
  },
  "media": {
   "card": "research/open-world/systems/media.md",
@@ -285,7 +285,7 @@
    null,
    null,
    null,
-   null,
+   2,
    null,
    null,
    null,
@@ -297,7 +297,7 @@
    null,
    null
   ],
-  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored."
+  "notes": "2026-12-12: card written from the file map and what was run; no pillar scored. Seeds 2 (2026-12-12): same seed gives the same result twice (tests/seed-systems.mjs); variation across seeds not shown, one households file."
  },
  "buildings": {
   "card": "research/open-world/systems/buildings.md",
