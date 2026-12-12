@@ -86,6 +86,13 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 | 16 | References | 2.08 | 0.92 | 1 | every stage, first step |
 | 17 | UI/UX | 2.00 | 1.00 | 0 | 4 |
 
+### Where the work is (2026-12-12, branch `claude/traffic-mix`; update this as you go)
+
+- Done, not on `main`, not deployed (merge and deploy need Naman's OK): homes own cars and cabs are a mix (`social/travel.js`), drag to look, dry start (day 191), rain slows traffic (`world/traffic.js` weatherOn), round and indoor walkers' step length.
+- Gameplay gate (GitHub, `.github/game-run`): 2 fails, both also on `main` (run 48990241612): B2 stick walk covers 0.6 m in 1.5 s; A8 1 to 3 camera jumps over 1 m (k=3, frames 303-367).
+- Now: temporary gate `tests/play/b2-diag.mjs` (run 48997593130) logs both. Read it, fix, delete the gate, set game-run back to `gameplay`, run once.
+- Then stage 1: walk the player's paths and list every break (collision card 2.06).
+
 Stages, in order (each starts with references and a score, ends with before/after proof):
 1. Bugs a player meets (collision, edge cases): play it as a player, list every break, fix at the shared system.
 2. The character: a spec card for the hero and townspeople, then walk, turn, start/stop, sit, ride, carry, talk.
