@@ -403,8 +403,11 @@ const C = { cream: '#FBF6F1', lid: '#E4DCE8', ink: '#0A0A0A', white: '#FFFFFF', 
 const rgb = hex => { const n = parseInt(hex.slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
 const css = (a, al) => al == null ? `rgb(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))})` : `rgba(${a.map(v => Math.round(Math.max(0, Math.min(255, v))))},${al})`;
 
+// the two mouth shapes of speech: open, and rounded
+const SAY = { a: { mouthOpen: 0.45 }, o: { mouthOpen: 0, mouthO: 1 } };
 export function paintFace(P, expr) {
-  const X = EXPR[expr] || EXPR.neutral, cv = document.createElement('canvas'); cv.width = cv.height = FACE_PX;
+  const [mood, m] = String(expr).split('+');     // 'content+a': that face, its mouth saying something
+  const X = { ...(EXPR[mood] || EXPR.neutral), ...SAY[m] }, cv = document.createElement('canvas'); cv.width = cv.height = FACE_PX;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(FACE_PX / 1024, FACE_PX / 1024);   // D0: a CPU canvas: its layers are CPU too, and the texture upload reads it without a GPU stall
   const sk = rgb(P.skin), hc = P.hair.col, M = P.marks;
   g.fillStyle = css(sk); g.fillRect(0, 0, 1024, 1024);

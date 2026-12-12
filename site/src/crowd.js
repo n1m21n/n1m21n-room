@@ -636,6 +636,7 @@ export function* makePersonSteps(baseScene, P) {
       return short;
     },
     face(n) { if (head.material.uniforms.uMap.value !== faceOf(n)) head.material.uniforms.uMap.value = faceOf(n); },
+    say(m) { this.face(m ? P.face.mood + '+' + m : P.face.mood); },   // the mouth while talking; say() shuts it
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
     blink(dt) {
       this._blink -= dt; this._left -= dt;

@@ -14,6 +14,13 @@ import { mapPt } from './kits/streetshape.js';
 const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
+// the mouth through someone's talk, at t seconds: phrases of about two seconds with a breath between, four or five
+// syllables a second. '' shut, 'a' open, 'o' rounded
+export function mouthAt(t, seed) {
+  if (Math.sin(t * 1.9 + seed) < -0.35) return '';
+  const v = Math.sin(t * 13 + seed) + 0.6 * Math.sin(t * 7.7 + seed * 2);
+  return v > 0.5 ? 'a' : v < -0.6 ? 'o' : '';
+}
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'alley' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a alley: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
@@ -353,6 +360,7 @@ export function spawnPeople(st, base, opts = {}) {
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
       n.ph += dt * (2.4 + v * 1.6);
+      if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) q.say(n.mouth = m); }
       if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
         q.idle(n.t, q.pose === 'phone' ? 'hang' : q.pose);
         const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
