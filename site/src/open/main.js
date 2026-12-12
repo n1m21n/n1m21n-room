@@ -278,7 +278,7 @@ function setGrade(u) {
   u.uSplitS.value.lerpVectors(a[4], b[4], t); u.uSplitH.value.lerpVectors(a[5], b[5], t); u.uGradeOn.value = GRADE_ON;
 }
 let hour = +(Q.get('hour') ?? 10), daySpeed = Q.get('hour') ? 0 : 1 / 60;       // one game hour per real minute (frozen if ?hour=)
-let day = +(Q.get('day') ?? 190), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
+let day = +(Q.get('day') ?? 191), simT = 0;                                       // day of the year (0 = 1 Jan; 5, 6 of each week are the weekend)
 mountUse({ year: TOWN.year });   // S2+S3: use points, queues, tills (open/use.js); the open-world counters come with wave 2
 mountHours({ scene, now: () => ({ year: TOWN.year, day, hour }), seed: Q.get('seed') || 'n1m21n', say: t => say(t) });   // S4: buildings shut, lit, watched by their hours (open/hoursfx.js)
 // Block D: the real sun for the town's latitude (~19 N) on this day of the year. x east, z south, y up; local solar time
@@ -1030,15 +1030,15 @@ const probes = makeProbes({ THREE, S3, ground: (x, z) => groundAt(WORLD, x, z), 
 // rooms only: on the street the probes darkened shade by walls 30-50% and never lifted it (plan 13 section 10, two rounds); ?probes=street brings them back for work
 const PROBES_ON = Q.has('noprobes') ? 0 : 1, PROBES_STREET = Q.get('probes') === 'street';
 // touch and pen pointers are touch.js's (stick, look, pinch, tap); the mouse keeps drag-to-orbit as it was
-// desktop: a click takes the pointer (look with no button held); Esc gives it back and opens the pause card. No lock
-// (iframe, denied, ?lock=0): the old drag to orbit
-const LOCK_OK = Q.get('lock') !== '0' && 'requestPointerLock' in canvas && (!TEST || Q.get('lock') === '1');   // tests: only when asked (?lock=1)
+// desktop: drag to look. Taking the pointer (look with no button held, Esc gives it back and opens the pause card) is the
+// player's choice: settings > controls > mouse, or ?lock=1 (?lock=0 never takes it)
+const lockWanted = () => Q.get('lock') !== '0' && 'requestPointerLock' in canvas && (Q.get('lock') === '1' || (!TEST && settings.get('controls.capture')));
 const locked = () => document.pointerLockElement === canvas;
-document.addEventListener('pointerlockchange', () => { INPUT.S.locked = locked(); if (locked()) { INPUT.S.lockFresh = true; cam.drag = [0, 0]; } else { cam.drag = null; if (LOCK_OK && !pauseWanted) ui.pause?.(true); } });
+document.addEventListener('pointerlockchange', () => { INPUT.S.locked = locked(); if (locked()) { INPUT.S.lockFresh = true; cam.drag = [0, 0]; } else { cam.drag = null; if (lockWanted() && !pauseWanted) ui.pause?.(true); } });
 let pauseWanted = false;                                  // true while we release the lock ourselves (a menu is up)
 canvas.addEventListener('pointerdown', ev => {
   if (ev.pointerType !== 'mouse') return;
-  if (LOCK_OK && !locked()) { try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch {} }
+  if (lockWanted() && !locked()) { try { const r = canvas.requestPointerLock(); r?.catch?.(() => {}); } catch {} }
   cam.drag = [ev.clientX, ev.clientY]; try { canvas.setPointerCapture?.(ev.pointerId); } catch {}
 });
 canvas.addEventListener('pointerup', ev => { if (ev.pointerType === 'mouse' && !locked()) cam.drag = null; });
@@ -2343,7 +2343,7 @@ function hud() {
   const np = !v && !d && !up && !kd && !ride && !inside && !H.sit && nearPaper();
   const dg = !v && !d && !up && !kd && !np && !ride && !inside && !H.sit && !carried && nearDog();
   const sh = !v && !d && !up && !kd && !np && !dg && !ride && !inside && !H.sit && shutHere();
-  ui.prompt(ui.mapOpen ? [] : carried ? [['E', 'set the bin down'], ['G', 'throw it']] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
+  ui.prompt(ui.mapOpen ? [] : carried ? [['E', 'set the bin down'], ['G', 'throw it']] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
     : up ? up
     : kd ? [['E', `stand the ${kd.type === 'bin' ? 'bin' : 'two-wheeler'} back up`], ...(kd.type === 'bin' ? [['G', 'pick it up']] : [])]

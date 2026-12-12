@@ -9,7 +9,7 @@ import { PILLARS } from './society/society.js';
 const KEY = 'n1m21n.settings';
 export const DEFAULTS = {
   look: { quality: 'auto', style: 'print', grain: 1, still: false, shake: true },
-  controls: { look: 1, invert: false, hands: 'right' },
+  controls: { look: 1, invert: false, hands: 'right', capture: false },
   sound: { master: 1, music: 0.6, sfx: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
   world: { vol: Object.fromEntries(PILLARS.map(k => [k, 1])) },
 };
@@ -114,8 +114,9 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
     else if (tab === 'controls') body.innerHTML = `
       <div class="row"><label>look speed</label>${range('controls.look', 0.25, 3, 0.05, v => (+v).toFixed(2) + 'x')}</div>
       <div class="row"><label>invert Y</label>${seg('controls.invert', [[false, 'off'], [true, 'on']])}<span></span></div>
+      <div class="row"><label>mouse</label>${seg('controls.capture', [[false, 'drag'], [true, 'captured']])}<span></span></div>
       <div class="row"><label>hands</label>${seg('controls.hands', [['right', 'right'], ['left', 'left'], ['one', 'one hand']])}<span></span></div>
-      <p class="note">look speed and invert apply to the mouse, a finger and a controller. hands moves the stick and buttons for left-handed play, or to one hand: the stick under your thumb on the right, and the camera follows when you push sideways. a controller works when plugged in or paired: left stick walks, right stick looks, X uses, A jumps, Y map, start pauses.</p>`;
+      <p class="note">drag: hold the mouse button to look. captured: a click takes the mouse and it looks with no button held, Esc gives it back. look speed and invert apply to the mouse, a finger and a controller. hands moves the stick and buttons for left-handed play, or to one hand: the stick under your thumb on the right, and the camera follows when you push sideways. a controller works when plugged in or paired: left stick walks, right stick looks, X uses, A jumps, Y map, start pauses.</p>`;
     else if (tab === 'sound') body.innerHTML = `
       <div class="row"><label>volume</label>${range('sound.master', 0, 1, 0.05)}</div>
       <div class="row"><label>music</label>${range('sound.music', 0, 1, 0.05)}</div>

@@ -20,6 +20,7 @@ let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL', msg); } };
 const T = makeTown({ seed }), hh = [...T.hh.values()], ws = alive(T).filter(p => p.mode);
 const fleet = hh.flatMap(h => h.fleet || []), models = new Set(fleet.map(v => v.model));
+const cabs = new Set(['taxi', 'hatch', 'sedan', 'van']);   // a driver's trade car (travel.js), on the road only in their hours
 
 // paid
 ok(fleet.length > 0 && T.flow.vehicle > 0, `paid: ${fleet.length} vehicles, ${T.flow.vehicle} tha of instalments`);
@@ -45,7 +46,7 @@ for (const at of roadSpots(2)) for (const hour of [8.5, 11]) {
   for (const c of L.life.bodies(at[0], at[1], 400)) if (c.kind && c.kind !== 'person') seen[c.kind] = (seen[c.kind] || 0) + 1;
 }
 const kinds = Object.keys(seen);
-ok(kinds.length > 0 && kinds.every(k => models.has(k)), `road: spawned ${JSON.stringify(seen)}; owned ${[...models].join(', ')}`);
+ok(kinds.length > 0 && kinds.every(k => models.has(k) || cabs.has(k)), `road: spawned ${JSON.stringify(seen)}; owned ${[...models].join(', ')}`);
 
 // parked
 const TW = town(seed).T, still = {};

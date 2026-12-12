@@ -10,7 +10,7 @@ import { dm } from '../pow.js';
 //   commuteOf(T, p)                hours one way, by the way they go
 //   ridesUnderway(T, day, hour)    { now, stock }: the vehicles on the road in that hour, and all the town owns
 import { rng, childSeed } from '../world/seed.js';
-import { MODES, MODELS, WORK_DAYS, JOB_REACH, ACTIVE_W, LIVING, timeWorthOf } from './kit.js';
+import { MODES, MODELS, WORK_DAYS, JOB_REACH, ACTIVE_W, LIVING, timeWorthOf, wantShareOf } from './kit.js';
 import { workplaceOf, walkHours, homeOf, isPlan, WALK } from '../open/agents/reach.js';
 import { archetypeOf } from './profile.js';
 import { DAY } from './day.js';
@@ -32,6 +32,13 @@ const normal = r => Math.sqrt(-2 * dm.log(1 - r.f())) * dm.cos(2 * Math.PI * r.f
 // a driver at work is on a fare only part of the shift, the rest is waiting at the rank or at the kerb: a third (a shape)
 export const FARE_SHARE = 0.3;
 export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways that are a vehicle of one's own
+
+// the share of what a home earns that goes on getting about: urban India spends about 8.5% of its consumption on
+// conveyance (MoSPI HCES 2023-24). A car is never the cheapest way to work: a home has one when all its travel, the car
+// with it, still fits that share
+export const CONVEY = 0.085;
+// what a driver by trade is out in (one draw each, a shape): the black-and-yellow taxi, or a private cab of some kind
+const CABS = { taxi: 3, hatch: 3, sedan: 3, van: 1 };
 
 // who goes out to work each working day
 const commutes = (T, p) => { const a = archetypeOf(T, p); return a === 'worker' || a === 'night shift'; };
@@ -70,6 +77,7 @@ export function travelYear(T, pay) {
     const floor = ms.reduce((s, p) => s + LIVING.floor * (T.year - p.born < 18 ? LIVING.child : 1), 0) + (h.owns ? 0 : T.map.byKey.get(h.home)?.rent || 0);
     let spare = h.money < 0 ? 0 : earns - floor - (h.loanPay || 0) - h.fleet.reduce((s, v) => s + v.price / MODES[v.mode].life, 0);   // room for one more instalment (none while in debt: 35 money r1)
     const ws = ms.filter(p => commutes(T, p)).sort((a, b) => (b.earn ?? b.inc ?? 0) - (a.earn ?? a.inc ?? 0));
+    let first = true;                                                                    // the home's car goes to its best-paid rider
     for (const p of ws) {
       const km = jobKm(T, p); if (!km) { p.mode = 'walk'; continue; }
       const wageH = timeWorthOf(p) * (p.earn || p.inc || 0) / (WORK_DAYS * (DAY.workLen[0] + DAY.workLen[1]) / 2);
@@ -81,6 +89,18 @@ export function travelYear(T, pay) {
         if (own) { take({ mode, own, c: yearCost(mode, km, wageH, 0, wet) }); continue; }
         const ps = Object.entries(MODELS[mode]).sort((a, b) => a[1] - b[1]);
         if (spare >= ps[0][1] / MODES[mode].life) take({ mode, buy: ps, c: yearCost(mode, km, wageH, ps[0][1], wet) });   // judged at the cheapest model
+      }
+      if (first && best.mode !== 'walk') {
+        first = false;
+        const own = [...free].find(v => v.mode === 'car');
+        if (own) best = { mode: 'car', own };
+        else {
+          const { life, perKm } = MODES.car, fuel = km * 2 * WORK_DAYS * perKm;
+          const uses = floor + wantShareOf(T, ms) * Math.max(0, earns - floor);       // what the home spends in a year
+          const room = Math.min(spare, CONVEY * uses - Math.max(trav, h.trav || 0) - fuel);   // last year's travel is still to be met
+          const can = Object.entries(MODELS.car).filter(([, pr]) => pr / life <= room);
+          if (can.length) best = { mode: 'car', buy: can.sort((a, b) => a[1] - b[1]) };
+        }
       }
       p.mode = best.mode;
       let v = best.own;
@@ -108,7 +128,7 @@ export function ridesUnderway(T, day, hour, dayOf) {
     const p = T.people[v.rider]; if (!p || p.died != null || p.left != null || p.mode !== v.mode) continue;
     for (const s of dayOf(T, p, day)) if (s.mode === v.mode) { const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w > 0) now.set(v, (now.get(v) || 0) + w); }
   }
-  // a driver's trade is the road: while they are at work they are out in the car of the job (a taxi), which is the
+  // a driver's trade is the road: while they are at work they are out in the car of the job (a taxi or a private cab), which is the
   // employer's, not the household's: it is on the road only for those hours and is not part of any kerb's stock
   T._jobCars ??= new Map(); T._drivers ??= { year: -1, list: [] };
   if (T._drivers.year !== T.year) T._drivers = { year: T.year, list: Object.values(T.people).filter(p => p.occ === 'driver') };
@@ -117,7 +137,7 @@ export function ridesUnderway(T, day, hour, dayOf) {
     for (const s of dayOf(T, p, day)) if (s.act === 'work' || s.act === 'night shift') {
       const w = Math.max(0, Math.min(b, s.t1) - Math.max(a, s.t0)); if (w <= 0) continue;
       if (rng(childSeed(T.seed, `fare/${p.id}/${day}/${Math.round(hour * 4)}`)).f() >= FARE_SHARE) continue;   // waiting for a fare this quarter hour
-      let v = T._jobCars.get(p.id); if (!v) T._jobCars.set(p.id, v = { id: `job${p.id}`, mode: 'car', model: 'taxi', price: 0, bought: 0, rider: p.id, job: true });
+      let v = T._jobCars.get(p.id); if (!v) T._jobCars.set(p.id, v = { id: `job${p.id}`, mode: 'car', model: rng(childSeed(T.seed, `cab/${p.id}`)).weighted(CABS), price: 0, bought: 0, rider: p.id, job: true });
       now.set(v, (now.get(v) || 0) + w);
     }
   }

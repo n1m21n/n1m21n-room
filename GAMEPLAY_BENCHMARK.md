@@ -32,7 +32,7 @@ Run on GitHub: put `gameplay` and/or `gameplay-perf` in `.github/game-run`, push
 | id | criterion | pass when | check | status |
 |---|---|---|---|---|
 | A1 | Key to motion | after keydown his speed is above 0 on the first step; reaches 50% of walk speed within 100 ms of game time; after release he slides no more than 0.07 s x his speed (0.11 m walking, 0.32 m running) at 30, 60 and 120 fps | unit | pass |
-| A2 | Mouse look | pointer lock on click (Esc frees it); one mouse count turns the same angle at 30, 60 and 120 fps (frame-rate independent); a yaw applied by an event shows in the next frame (0 frames of lag); first movement after lock ignored if over 200 px (the browser's lock jump) | unit | pass |
+| A2 | Mouse look | drag to look; mouse capture is a choice (settings > controls, Esc frees it); one mouse count turns the same angle at 30, 60 and 120 fps (frame-rate independent); a yaw applied by an event shows in the next frame (0 frames of lag); first movement after lock ignored if over 200 px (the browser's lock jump) | unit | pass |
 | A3 | Mouse sensitivity setting | settings > controls has look speed (0.25x-3x) and invert Y; saved; used by mouse, touch look and gamepad | unit + gate | pass |
 | A4 | Touch look | a finger drag turns the camera by the same angle at 30, 60 and 120 fps; 0 px of dead slop (one count moves the camera); the angle comes from the finger's latest position so no motion is lost at 120 Hz | unit | pass |
 | A5 | Stick is analog | stick magnitude maps to speed: deadzone 12%, creep to jog to run; at 50% push his speed is between 40% and 75% of run speed; no step jump at the deadzone edge larger than 10% of walk speed | unit | pass |

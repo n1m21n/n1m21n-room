@@ -271,6 +271,8 @@ export const ALLOW = {
   'open/agents/strays.js#STRAY.kg': P('a medium street dog weighs about 15-20 kg'),
   'open/agents/council.js#SHORT': S('the paper prints a ward that paid under nine tenths of its rate: a news threshold, not behaviour'),
   'social/travel.js#FARE_SHARE': S('the part of a driver\'s shift spent on a fare, the rest waiting at the rank (a shape)'),
+  'social/travel.js#CONVEY': S('the share of its spending a home puts to conveyance, urban India about 8.5% (MoSPI HCES 2023-24 fact sheet)', { check: true }),
+  'social/travel.js#CABS': S('what a driver by trade is out in: a black-and-yellow taxi or a private cab; the mix is a shape'),
   'social/travel.js#RAIN_FELT': S('a wet trip on foot or by cycle counts once more (direction: Bocker, Dijst and Prillwitz 2013, weather and travel review; size a shape)'),
   'world/hours.js#RAINED_OFF': S('rain level at which an open-air match or market day is called off: the heaviest days of the sky model'),
   'open/main.js#DZ': T("the town plan's frame to the world's: towngen.js puts every lot at z + dz"),
