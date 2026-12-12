@@ -96,22 +96,24 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 - To review with stills: car in and out, sit down / stand up, house and shop doors, counters, stairs (flight-steep foot 5.2 cm
   into a step, gate limit 5 cm), townspeople getting on and off.
 
-### Where the work is (2026-12-12, branch `claude/traffic-mix`; update this as you go)
+### Where the work is (2026-12-12 late; update this as you go)
 
-- Done, not on `main`, not deployed (merge and deploy need Naman's OK): homes own cars and cabs are a mix (`social/travel.js`), drag to look, dry start (day 191), rain slows traffic (`world/traffic.js` weatherOn), round and indoor walkers' step length.
-- Gameplay gate (GitHub, `.github/game-run`): B2 (stick walk covers 0.6 m, also on `main`) now prints what is round him;
-  A8 (camera jump, also on `main`) comes and goes.
-- Fixed: no step up without headroom (`solids3d.js` headroom; `node tests/solid-walk.mjs` 8 -> 0). Town hall walk bot and use-queue pass.
-- Open from the sweep: falls `motorbike>wall@13` leaves hair 9 cm in the wall for a frame (run 49001741241); stairs
-  flight-steep foot 5.2 cm (limit 5). `riders` gate not yet run since the bicycle grips moved.
+- Naman approved 12-12: merge `claude/traffic-mix` into `main`, deploy the whole site, keep going overnight; merge and
+  deploy again whenever a solid batch passes its GitHub checks.
+- `claude/traffic-mix` (waiting on checks, then merge and deploy): taxis fixed (homes own cars, cabs a mix), drag to look,
+  dry start, rain slows traffic, get-on/off for every ride, grown-up riders with fitted saddles, headroom fix, the
+  swinging foot clears step edges.
+- `claude/walk` (next batch, worktree `../n1m21n-room-walk`): hero on the planted-foot gait, townspeople stand and speak
+  when you talk to them, their footsteps are heard, shoulders turn with handlebars (worst forearm jump 42 -> 14 deg a
+  frame), character spec card (`research/open-world/objects/character.md`). Its gates have not passed yet.
+- Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
+- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; car driver's hands
+  have no palm turn; wrist still bends far at full lock; townspeople get on and off without a motion.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
-- Then: stage 2, a spec card for the hero and townspeople.
 
 ### Ride checks (12-12, branch claude/traffic-mix)
 
 - Getting on and off passes for bicycle, scooter, motorbike and car (mounts 15/15); gameplay 93/93.
-- `riders` needs 3 riders or drivers within 40 m and sees 1 (branch) and 2 (main): it fails on both. Open: busier road near
-  spawn, or the check's spot. Don't lower the 3 to pass it.
 - `falls` 45/45 and `falls-c` 14/14 pass at b4796b3 (knock-downs rest on their outermost points).
 
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
