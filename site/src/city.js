@@ -9,7 +9,7 @@
 // night). Static pieces are merged per colour so the whole lane is a few dozen draws. People, dogs, a cat and pigeons live.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mesh, toon, shared } from './look.js';
+import { mesh, toon, shared, glass } from './look.js';
 import { PAL, skyTex } from './textures.js';
 import { istNow } from './routine.js';
 import { loadCrowdBase, genPerson, makePerson } from './crowd.js';
@@ -349,6 +349,9 @@ export function buildCity({ solid }) {
       const ry = side === 'west' ? Math.PI / 2 : -Math.PI / 2;
       const fm = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), toon('#ffffff', { map: tex.day, shade: 0.35 }));
       fm.position.set(fx + sx * 0.012, b.h / 2, cz); fm.rotation.y = ry; fm.userData.phys = 'none'; g.add(fm);
+      if (b.ground === 'shop') {                                                  // the shop window's glass (look.js glass): refracts the display, mirrors the sky, a glint bar
+        const pane = glass(b.w - 0.6, 1.75, { ior: 1.5, thick: 0.06 }); pane.position.set(fx + sx * 0.035, 1.725, cz); pane.rotation.y = ry; pane.userData.phys = 'none'; g.add(pane);
+      }
       const nm = new THREE.Mesh(new THREE.PlaneGeometry(b.w, b.h), new THREE.MeshBasicMaterial({ map: tex.night, transparent: true, depthWrite: false }));
       nm.position.set(fx + sx * 0.02, b.h / 2, cz); nm.rotation.y = ry; nm.visible = false; nm.userData.phys = 'none'; g.add(nm);
       facades.push(nm);

@@ -127,14 +127,21 @@ export const fading = new Set();
 
 // ---------- surface lobes (matx.js): Infinite's material physics, drawn as flat riso shapes (hard bands, anti-aliased with fwidth).
 // Every result is a threshold of a smooth physical quantity, so a highlight is a printed shape, not a gradient.
+// anti-aliased hard steps: band (a threshold), qb (n flat levels), hsh (hash)
+export const bandGLSL = /* glsl */`
+  float band(float x, float t){ float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(t - w, t + w, x); }
+  float qb(float x, float n){ float y = clamp(x, 0.0, 1.0) * n, f = fract(y), w = max(fwidth(y) * 0.8, 1e-3); return (floor(y) + smoothstep(0.5 - w, 0.5 + w, f)) / n; }
+  float hsh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
+`;
+const skyGLSL = /* glsl */`
+  uniform vec3 uSkyH; uniform vec3 uSkyZ;
+  vec3 skyAt(vec3 d){ return mix(uSkyH, uSkyZ, smoothstep(0.0, 0.65, d.y)); }
+`;
 const lobeGLSL = /* glsl */`
   uniform float uLobe; uniform float uIor; uniform float uSpecK; uniform float uRough; uniform float uMetal;
   uniform float uCoat; uniform float uCoatR; uniform float uSheen; uniform vec3 uSheenCol; uniform float uAniso; uniform float uIrid;
   uniform float uRefl; uniform float uFres; uniform float uWetK; uniform float uRipple; uniform float uWater; uniform float uGlass; uniform float uGlint;
   ${MATX_GLSL}
-  float band(float x, float t){ float w = max(fwidth(x) * 0.8, 1e-4); return smoothstep(t - w, t + w, x); }
-  float qb(float x, float n){ float y = clamp(x, 0.0, 1.0) * n, f = fract(y), w = max(fwidth(y) * 0.8, 1e-3); return (floor(y) + smoothstep(0.5 - w, 0.5 + w, f)) / n; }
-  float hsh(vec2 p){ vec3 p3 = fract(vec3(p.xyx) * 0.1031); p3 += dot(p3, p3.yzx + 33.33); return fract((p3.x + p3.y) * p3.z); }
   // water surface slope: a slow crossing swell plus rain rings (grid cells, each ring grows and fades), as d(height)/d(xz)
   vec2 ripples(vec2 p, float t){
     vec2 g = vec2(cos(p.x * 3.1 + p.y * 1.7 + t * 1.3) + cos(p.x * 5.3 - p.y * 4.1 - t * 1.9) * 0.5, cos(p.y * 2.7 - p.x * 1.3 - t * 1.1) + cos(p.y * 4.7 + p.x * 5.9 + t * 1.6) * 0.5) * 0.35;
@@ -147,7 +154,6 @@ const lobeGLSL = /* glsl */`
     }
     return g;
   }
-  vec3 skyAt(vec3 d){ return mix(uSkyH, uSkyZ, smoothstep(0.0, 0.65, d.y)); }
   vec3 lobes(vec3 c, vec3 n, vec3 base, float lit, float nl){
     vec3 V = normalize(cameraPosition - vW);
     float nv = clamp(dot(n, V), 0.0, 1.0);
@@ -184,7 +190,7 @@ const lobeGLSL = /* glsl */`
     if (uSheen > 0.0) {
       float e = sheenE(nv, clamp(uRough, 0.1, 1.0));
       float rim = band(e * (0.45 + 0.55 * smoothstep(-0.35, 0.45, nl)), 0.34);
-      c = mix(c, uSheenCol * mix(vec3(0.7), uKeyCol, lit), rim * uSheen);
+      c = mix(c, mix(base, vec3(1.0), 0.5) * uSheenCol * mix(vec3(0.7), uKeyCol, lit), rim * uSheen);
     }
     // 5. thin film (Infinite's Airy sum), posterised into three plate tints: records, soap, oil
     if (uIrid > 0.0) {
@@ -236,11 +242,13 @@ export const toonFrag = /* glsl */`
   uniform float uShadowNB; uniform float uShadowSoft; uniform float uShadowAmt; uniform float uShadowDbg; uniform int uShadowTaps;
   uniform float uMat; uniform float uMatAxis; uniform float uMatScale; uniform float uMatAmt;
   uniform float uMatFx; uniform float uReflOn; uniform sampler2D uReflTex; uniform mat4 uReflMat; uniform vec2 uReflTexel;
-  uniform vec3 uSkyH; uniform vec3 uSkyZ; uniform float uWetness; uniform float uRainK; uniform vec3 uSun; uniform float uTime;
+  uniform float uWetness; uniform float uRainK; uniform vec3 uSun; uniform float uTime;
   varying vec3 vT;
   varying vec3 vN; varying vec3 vW; varying vec2 vUv; varying vec3 vRest; varying vec3 vON;
   ${matGLSL}
   ${cutGLSL}
+  ${bandGLSL}
+  ${skyGLSL}
   ${lobeGLSL}
   // the sun's shadow map (shadowmap.js): normal-offset + slope-scaled bias against acne, 12-tap Vogel disc, then banded like the terminator
   float sunVis(vec3 wp, vec3 n, float ndl){
@@ -300,12 +308,29 @@ export const toonFrag = /* glsl */`
 
 // shadeCol: the part's own shadow colour (2D man: skin_sh, pants_sh ...); default the room's indigo
 // mat: a MATS name; matAxis: 'x' | 'y' | 'z' the grain / brush direction in object space; matScale: pattern zoom
+// Each MATS material's surface physics (values from Infinite's Principled model, named the same: ior, roughness, metallic, coat, sheen,
+// anisotropy, thin film). toon() starts from the row for its `mat`; anything passed explicitly wins. Strengths are chosen to read as
+// one printed highlight shape per part, not as shine everywhere. Batched parts (batch.js) keep the flat look.
+export const MAT_LOBES = {
+  wood:    { ior: 1.5,  rough: 0.55, spec: 0.28, coat: 0.22, coatRough: 0.28 },                 // varnish: a wide soft coat highlight
+  fabric:  { ior: 1.45, rough: 0.8,  sheen: 0.8 },                                              // nap: the rim catches light
+  metal:   { ior: 2.2,  rough: 0.3,  spec: 0.9, metal: 1, aniso: 0.6 },                         // brushed: a streak across the grain
+  leaf:    { ior: 1.45, rough: 0.35, spec: 0.3, coat: 0.3, coatRough: 0.2 },                    // waxy cuticle
+  vinyl:   { ior: 1.5,  rough: 0.25, spec: 0.7, irid: 420 },                                    // a record's thin-film colour wheel
+  lino:    { ior: 1.46, rough: 0.4,  spec: 0.35 },
+  paint:   { ior: 1.5,  rough: 0.45, spec: 0.3, coat: 0.3, coatRough: 0.2 },
+  plastic: { ior: 1.49, rough: 0.35, spec: 0.6 },
+  glaze:   { ior: 1.5,  rough: 0.15, spec: 0.4, coat: 0.9, coatRough: 0.1 },                    // ceramic
+  clay:    { ior: 1.5,  rough: 0.8,  spec: 0.08 },
+  blade:   { ior: 1.45, rough: 0.35, spec: 0.3, coat: 0.2, coatRough: 0.2 },
+};
 // lobes (matx.js, off unless asked for; the room's flat look is the default): ior (index of refraction: sets how much a surface mirrors
 // and how strong its highlight is head-on), spec (highlight strength) + rough, metal (highlight takes the colour), coat (clear-coat lobe) +
 // coatRough, sheen (fabric rim) + sheenCol, aniso (+/-: streak along / across the grain axis), irid (thin-film thickness, nm);
 // refl (mirror strength) + fres (Fresnel gain) + wetK (1: only mirrors when it is wet) + ripple (water slope amount)
-export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1,
-  ior = 1.5, spec = 0, rough = 0.5, metal = 0, coat = 0, coatRough = 0.08, sheen = 0, sheenCol = '#ffffff', aniso = 0, irid = 0, refl = 0, fres = 1, wetK = 0, ripple = 0, glint = false } = {}) {
+export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol = null, restUV = null, mat = null, matAxis = 'x', matScale = 1, matAmt = 1, glint = false, ...lobe } = {}) {
+  const P = { ior: 1.5, spec: 0, rough: 0.5, metal: 0, coat: 0, coatRough: 0.08, sheen: 0, sheenCol: '#ffffff', aniso: 0, irid: 0, refl: 0, fres: 1, wetK: 0, ripple: 0, ...(unlit ? {} : MAT_LOBES[mat]), ...lobe };
+  const { ior, spec, rough, metal, coat, coatRough, sheen, sheenCol, aniso, irid, refl, fres, wetK, ripple } = P;
   return new THREE.ShaderMaterial({
     uniforms: {
       ...shared,
@@ -321,6 +346,59 @@ export function toon(color, { map = null, unlit = false, shade = 0.5, shadeCol =
     },
     vertexShader: toonVert, fragmentShader: toonFrag,
   });
+}
+
+// ---------- glass (MATERIALS_BENCHMARK.md, G*): a pane drawn after the opaque fills (layer GLASS) so it can bend what is behind it.
+// Snell's law (Infinite's IOR) decides how far the view shifts through the thickness; a hand-made-glass waviness is quantised into
+// bands, so the picture behind wobbles in steps; Fresnel decides how much of the sky / street it mirrors, also in steps; two diagonal
+// glint bars slide across it as you move. The ink behind shows through (glass is not in the depth-only ink pass).
+export const glassList = new Set();
+const glassVert = /* glsl */`
+  varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+  void main(){ vUv = uv; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; vN = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * viewMatrix * w; }`;
+const glassFrag = /* glsl */`
+  uniform sampler2D uRefrTex; uniform vec2 uRefrRes; uniform float uRefrOn; uniform float uTime; uniform float uNight; uniform vec3 uKeyCol;
+  uniform float uIor; uniform float uThick; uniform float uWave; uniform vec3 uTint; uniform float uGlow; uniform float uMat; uniform float uMatAxis; uniform float uMatAmt;
+  varying vec3 vW; varying vec3 vN; varying vec2 vUv;
+  ${matGLSL}
+  ${bandGLSL}
+  ${skyGLSL}
+  ${MATX_GLSL}
+  void main(){
+    vec3 V = normalize(cameraPosition - vW), n = normalize(vN);
+    if (dot(n, V) < 0.0) n = -n;
+    float nv = clamp(dot(n, V), 0.0, 1.0);
+    // hand-made glass: a slow wavy normal, in three steps per axis, so the picture behind wobbles in bands
+    vec2 wob = vec2(n3(vec3(vW.xy * 5.0 + vW.z * 3.0, 1.0)), n3(vec3(vW.yx * 5.0 + vW.z * 3.0, 9.0))) - 0.5;
+    wob = floor(wob * 3.0 + 0.5) / 3.0 * uWave;
+    // Snell: the view ray enters at angle i, goes on at t, comes out displaced by thick * sin(i - t) / cos t
+    float si = sqrt(max(1.0 - nv * nv, 0.0)), st = si / uIor, ct = sqrt(max(1.0 - st * st, 1e-3));
+    float shift = uThick * (si * ct - st * nv) / ct;
+    vec3 tv = vec3(dot(-V, normalize(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4)), dot(-V, vec3(0.0, 1.0, 0.0)), 0.0);   // which way the view leans in the pane's own frame
+    vec2 off = (tv.xy * shift + wob * 0.02) * 0.5;
+    vec2 suv = gl_FragCoord.xy / uRefrRes;
+    vec4 behind = texture2D(uRefrTex, suv + off * vec2(uRefrRes.y / uRefrRes.x, 1.0) * 1.0);
+    vec3 col = behind.rgb * uTint;
+    float F = fresnelExact(nv, iorF0(uIor));
+    vec3 rd = reflect(-V, n);
+    vec3 sk0 = skyAt(rd), sk = vec3(qb(sk0.r, 4.0), qb(sk0.g, 4.0), qb(sk0.b, 4.0));
+    float a = qb(F * 6.0, 3.0) * 0.75;
+    col = mix(col, sk * (0.55 + 0.45 * uKeyCol), a);
+    // two diagonal glint bars (a wide and a narrow one) that travel across the pane with the view
+    float s = dot(vW, normalize(vec3(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4))) * 0.9 + vW.y * 0.9 + dot(V, normalize(cross(n, vec3(0.0, 1.0, 0.0)) + 1e-4)) * 1.7;
+    float g1 = band(sin(s * 1.9) , 0.86) , g2 = band(sin(s * 1.9 + 0.55), 0.93);
+    col = mix(col, vec3(1.0, 0.98, 0.92), max(g1 * 0.45, g2 * 0.7) * (1.0 - 0.7 * uNight) * (0.35 + 0.65 * (1.0 - nv)));
+    col += uGlow * 0.0;
+    gl_FragColor = vec4(col, 1.0);
+  }`;
+// size: [w, h] metres. Place it in front of what it covers (the pane is a plane facing +z; rotate / move it as a mesh).
+export function glass(w, h, { ior = 1.5, thick = 0.05, wave = 1, tint = '#ffffff' } = {}) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.ShaderMaterial({
+    uniforms: { ...shared, uIor: { value: ior }, uThick: { value: thick }, uWave: { value: wave }, uTint: { value: new THREE.Color(tint) }, uGlow: { value: 0 } },
+    vertexShader: glassVert, fragmentShader: glassFrag, side: THREE.DoubleSide, depthWrite: false,
+  }));
+  m.layers.set(GLASS_LAYER); m.userData.glass = true; m.renderOrder = 2; glassList.add(m);
+  return m;
 }
 
 // inverted hull; width wobbles with a boil seed so lines "re-draw" on twos like the 2D film
@@ -422,6 +500,14 @@ export function makeCompositor(renderer, { samples = 4, fx = null } = {}) {   //
   const depthOnly = new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide });   // both sides: a curtain seen from behind still hides the ink beyond it
   const black = new THREE.Color(0, 0, 0);
   let inked = null, age = 0; const skipped = [];
+  // glass: a half-size copy of the opaque fill, for panes to bend; copied and drawn only when a pane is in view
+  const rtR = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter });
+  const copyMat = new THREE.ShaderMaterial({ uniforms: { tSrc: { value: null } }, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: 'uniform sampler2D tSrc; varying vec2 vUv; void main(){ gl_FragColor = texture2D(tSrc, vUv); }', depthTest: false, depthWrite: false });
+  const copyQuad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), copyMat), copyScene = new THREE.Scene(); copyScene.add(copyQuad); copyQuad.frustumCulled = false;
+  const frus = new THREE.Frustum(), pv = new THREE.Matrix4();
+  const glassInView = camera => { if (!glassList.size) return false; pv.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse); frus.setFromProjectionMatrix(pv);
+    for (const m of glassList) if (m.visible && m.parent && frus.intersectsObject(m)) return true; return false; };
 
   return {
     mat, rtF, rtK, quadScene, quadCam,
@@ -435,6 +521,17 @@ export function makeCompositor(renderer, { samples = 4, fx = null } = {}) {   //
       // fill plate
       camera.layers.set(0); camera.layers.enable(CUT_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
+      shared.uRefrOn.value = 0;
+      if (shared.uGlassFx.value > 0.5 && glassInView(camera)) {
+        const rw = Math.max(2, size.x >> 1), rh = Math.max(2, size.y >> 1);
+        if (rtR.width !== rw || rtR.height !== rh) rtR.setSize(rw, rh);
+        copyMat.uniforms.tSrc.value = rtF.texture; renderer.setRenderTarget(rtR); renderer.render(copyScene, quadCam);   // (resolves the multisampled fill first)
+        shared.uRefrTex.value = rtR.texture; shared.uRefrRes.value.set(size.x, size.y); shared.uRefrOn.value = 1;
+        const ac0 = renderer.autoClear; renderer.autoClear = false; renderer.setRenderTarget(rtF);
+        const bg0 = scene.background; scene.background = null;
+        camera.layers.set(GLASS_LAYER); renderer.render(scene, camera); camera.layers.set(0); camera.layers.enable(CUT_LAYER);
+        scene.background = bg0; renderer.autoClear = ac0;
+      }
       // ink plate: fills write depth only, then hulls in white
       renderer.setRenderTarget(rtK); renderer.setClearColor(black, 1); renderer.clear();
       camera.layers.set(0);

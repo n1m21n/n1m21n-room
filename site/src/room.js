@@ -1,7 +1,7 @@
 // The Ek Pinjare Mai room (r11 layout) built from simple shapes. Units: metres; floor y = 0.
 // A closed 8 x 6 room; the right wall has the doorway to the gallery. Walls facing the camera are cut away (player.js).
 import * as THREE from 'three';
-import { mesh, toon, addInk, CUT_LAYER } from './look.js';
+import { mesh, toon, addInk, CUT_LAYER, glass } from './look.js';
 import * as T from './textures.js';
 import { batch } from './batch.js';
 
@@ -51,6 +51,7 @@ export function buildRoom() {
   const win = new THREE.Group();
   const sky = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 1.35), toon(null, { map: T.skyTex(), unlit: true }));
   sky.position.z = 0.01; win.add(sky); win.userData.sky = sky;   // main.js swaps its map with the time of day
+  const pane = glass(1.7, 1.35, { ior: 1.5, thick: 0.05 }); pane.position.z = 0.025; win.add(pane);   // the window glass: bends the sky in bands, mirrors the room, a glint bar
   for (const [w, h, x, y] of [[1.86, 0.09, 0, 0.72], [1.86, 0.09, 0, -0.72], [0.09, 1.5, -0.89, 0], [0.09, 1.5, 0.89, 0], [1.7, 0.06, 0, 0.05], [0.06, 1.35, 0, 0]])
     win.add(at(box(w, h, 0.08, PAL.white, { ink: 0.009, mat: 'paint', matAxis: w > h ? 'x' : 'y' }), x, y, 0.05));
   win.add(at(box(2.0, 0.08, 0.22, PAL.white, { ink: 0.009, mat: 'paint' }), 0, -0.79, 0.12));   // sill
