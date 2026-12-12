@@ -11,7 +11,7 @@ run(async () => {
   let shot = 0;
   for (const q of lots.slice(0, 3)) {
     await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz + 14, 0), [q.x, q.z]); await settle(page);
-    const id = `lot:${Math.round(q.x)},${Math.round(q.z)}`;
+    const dz = await page.evaluate(() => window.world.town.dz), id = `lot:${Math.round(q.x)},${Math.round(q.z + dz)}`;   // the town's lots are shifted by dz
     const has = await page.waitForFunction(id => [...window.world.interiors.sites].some(s => s.id === id), { timeout: 30000, polling: 300 }, id).then(() => true).catch(() => false);
     await page.evaluate(() => window.world.step(3, 1 / 30, true)); await page.screenshot({ path: path.join(out, `front-${shot}.png`) });
     if (!has) { R.expect(false, 'gameroom', `room ${q.i} has a walk-in inside`, id); shot++; continue; }

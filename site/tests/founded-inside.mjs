@@ -24,7 +24,7 @@ const run = it => { let r; while (!(r = it.next()).done); return r.value; };
 const world = toSeed('n1m21n'), P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] });
 const fails = [], rows = [], pick = {};
 for (const L of P.lots) {
-  if (!L.founded || !LOT_SHOP[L.use]) continue;
+  if (!L.founded || !LOT_SHOP[L.use] || (process.env.ONLY && L.use !== process.env.ONLY)) continue;   // ONLY="game room": just that kind (the whole run is slow)
   const seed = childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`), b = lotBuilding(L, seed), sh = b && lotShop(L, b, seed), at = `${L.use} at ${Math.round(L.x)},${Math.round(L.z)}`;
   if (!b) { rows.push({ lot: at, kind: 'plain block', door: '-', inside: '-', keeper: '-', walk: '-' }); continue; }
   if (!sh) { fails.push(`${at}: no front`); continue; }
@@ -46,6 +46,7 @@ for (const L of P.lots) {
 }
 console.table(rows);
 for (const use of Object.keys(LOT_SHOP)) {
+  if (process.env.ONLY && use !== process.env.ONLY) continue;
   const q = pick[use]; if (!q) { fails.push(`no ${use} shophouse lot to render`); continue; }
   const g = new THREE.Group(); g.add(q.ib);
   const man = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 1.65, 12), new THREE.MeshBasicMaterial({ color: '#C0392B' }));   // a stand-in for the keeper (no crowd rig in node)
