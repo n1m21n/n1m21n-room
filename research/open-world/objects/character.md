@@ -4,9 +4,8 @@ One line: one rig (41 bones, no toe bone in the source file; `anim/toes.js` adds
 townsperson. Files: `open/rig.js` (the hero's poses), `crowd.js` (townspeople), `acts.js` (arm solves),
 `anim/`, `clips/`, `body.js`.
 
-This card scores the open world only. The room's animation work (`ANIMATION_BENCHMARK.md`, gait clock on distance,
-planted feet) is the bar, and the open world does not use it yet: the hero walks on `rig.walk`, a sine pose driven
-by `H.ph`, so his feet can skate. Townspeople use the same kind of sine walk.
+This card scores the open world only. The hero walks on the room's planted-foot gait (`loco.js`) on level ground and on
+the fitted stride (`rig.walk`) on steps. Townspeople still use a sine walk.
 
 ## Sizes (pillar 1)
 `body.js` draws each body from ANSUR II means and spreads (33 measures, `tests/body.mjs`). Hero 1.75 m.
@@ -15,14 +14,14 @@ by `H.ph`, so his feet can skate. Townspeople use the same kind of sine walk.
 
 | move | hero | townspeople | checked by |
 |---|---|---|---|
-| walk, run | sine pose, ground feet fit | sine pose | none in the open world |
-| start, stop, turn on the spot | none (speed eases, body swings round) | none | none |
-| sit, stand up | yes | seated pose | `tests/play/seats.mjs` |
+| walk, run | planted feet, gait on distance; fitted stride on steps | sine pose | none in the open world |
+| start, stop, turn on the spot | from the planted gait | none | none |
+| sit, stand up | yes, trunk tips forward half way | seated pose | `tests/play/seats.mjs` |
 | get on and off a two-wheeler | walk up, leg over, reverse | appear seated | `tests/play/mounts.mjs` |
 | ride | hands on grips, feet on pegs or pedals | same, saddle set to the leg | `tests/play/riders.mjs` |
 | car door, drive | yes | seated at the wheel | `tests/play/mounts.mjs` |
 | carry | some items in hand | bag, tote, cup, phone as fixed parts | none |
-| talk | wave and a line of text; no mouth, head or hand movement | same | none |
+| talk | wave and a line of text | stand, face him, head and hands move; no mouth | none |
 | use a counter, fridge, shelf | clips (`use.js`) | partly | `tests/play/use-verbs.mjs` |
 
 ## Score (built), 0 to 3, 2026-12-12 (self-graded, never rounded up)
@@ -47,11 +46,11 @@ by `H.ph`, so his feet can skate. Townspeople use the same kind of sine walk.
 | 16 | References | 1 | room benchmark cites talks and papers; open-world poses have no side-by-side |
 | 17 | UI/UX | 2 | wave works by key and tap |
 
-Average over 16 scored: 2.00. Fails the gate (needs every pillar 2+ and 2.5+): Interaction, Sound, References are under 2.
+Average over 16 scored: 2.00. Fails the gate (needs every pillar 2+ and 2.5+): Interaction, Sound, References are under 2. Scored before the planted
+gait, the talk movement and townspeople footsteps; those pass their checks but have not been looked at, so no re-mark yet.
 
 ## Order of work (lowest first)
-1. Walk without skating: bring `anim/loco.js` (planted feet, gait on distance) to the hero in the open world, then to
-   townspeople near him. This one change covers walk, start, stop and turn.
+1. Planted feet for townspeople near him (the hero has them).
 2. References: ours beside the reference for walk, sit, ride, talk (stills from the gates).
-3. Talk and listen movement (head, mouth, a hand), then townspeople footsteps.
+3. A mouth for talking.
 4. Sit and stand transitions; getting on and off for townspeople near him.

@@ -283,7 +283,9 @@ export function rig(bones, root, h = 1) {
       const t0 = bones.thighL, fL = bones.footL; if (!t0 || !fL) { R.sit(); return 0; }
       ankleH();
       both((sd) => { set('thigh' + sd, 1.5 * k); set('shin' + sd, -1.45 * k); set('foot' + sd, -0.1 * k); set('upperarm' + sd, -0.2 * k, 0, 0.06); set('forearm' + sd, 0.15 + 0.45 * k); set('hand' + sd, -0.1); });
-      set('hips', 0, 0, 0); set('spine', 0.06 * k); set('chest', 0.06 * k); set('neck', -0.05 * k); set('head', -0.04 * k);
+      // half way down or up the trunk tips forward to keep the weight over the feet (nobody rises from a seat bolt upright)
+      const tip = Math.sin(Math.PI * THREE.MathUtils.clamp(k, 0, 1));
+      set('hips', 0, 0, 0); set('spine', 0.06 * k + 0.3 * tip); set('chest', 0.06 * k + 0.2 * tip); set('neck', -0.05 * k - 0.15 * tip); set('head', -0.04 * k - 0.15 * tip);
       root.position.y = 0; root.updateWorldMatrix(true, true);
       root.parent.getWorldPosition(_a); t0.getWorldPosition(_b);
       const hip = THREE.MathUtils.lerp(_b.y, top + 0.1, k); root.position.y = hip - _b.y; root.updateWorldMatrix(true, true);

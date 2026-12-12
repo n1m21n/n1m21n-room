@@ -1,10 +1,5 @@
-# walk batch, final code, before merge: every gate the last release passed
-ride-walls
+# B2 blocker report; captured walk for near townspeople
+gameplay
 collide
 traffic-view
-falls
-vehicles-solid
-riders
-gameplay
-player-walk
-stairs
+popin

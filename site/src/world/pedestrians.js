@@ -13,6 +13,7 @@ import { mapPt } from './kits/streetshape.js';
 
 const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
+const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'alley' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a alley: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
@@ -357,8 +358,9 @@ export function spawnPeople(st, base, opts = {}) {
         const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
         q.set('upperarmR', 0.3 + k * 0.45, 0, -0.1 - k * 0.15); q.set('forearmR', 0.55 + k * 0.85); q.set('handR', -0.15 * k);
         q.set('head', 0.05 + 0.08 * Math.max(0, Math.sin(n.t * 4.3 + n.seed)) * (1 - k), Math.sin(n.t * 0.8 + n.seed) * 0.07);
-      } else q.walk(n.ph, Math.min(1, v / 1.1));
-      const beat = Math.floor(n.ph / Math.PI - 0.5);                       // a foot down as the legs are widest apart
+      } else if (hero && v > 0.2 && Math.hypot(pos.x - hero.x, pos.z - hero.z) < GAIT_NEAR) q.gait(v, dt);   // close enough to see feet: the captured walk, cadence on distance
+      else { q.walk(n.ph, Math.min(1, v / 1.1)); q._g = null; }
+      const beat = q._g != null ? Math.floor(q._g * 2) : Math.floor(n.ph / Math.PI - 0.5);   // a foot down, twice a cycle
       if (beat !== n.beat) { if (v > 0.2 && n.beat != null) ctx.step?.(n.p.g.matrixWorld.elements[12], n.p.g.matrixWorld.elements[14]); n.beat = beat; }
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }

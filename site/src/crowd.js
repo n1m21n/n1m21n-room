@@ -555,7 +555,7 @@ export function* makePersonSteps(baseScene, P) {
       const sp = Math.min(Math.max(speed, 0.3), m[2].v * 1.15); let i = 0; while (i < 1 && sp > m[i + 1].v) i++;
       const a = m[i], b = m[i + 1], k = Math.min(1, Math.max(0, (sp - a.v) / (b.v - a.v)));
       this._g = ((this._g || 0) + speed * dt / (a.d * (1 - k) + b.d * k)) % 1;
-      for (const bn of Object.values(bones)) bn.quaternion.copy(bn.userData.rest);
+      for (const [n, bn] of Object.entries(bones)) if (!/^(idx|mid|rng|pky|thb)/.test(n)) bn.quaternion.copy(bn.userData.rest);   // the fingers keep their easy curl
       root.position.y = 0;
       applyClip(person, a.c, this._g * a.T, { weight: 1, root: false });
       if (k > 0) applyClip(person, b.c, this._g * b.T, { weight: k, root: false });
