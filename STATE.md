@@ -338,6 +338,31 @@ Naman logged out of the Mac, so work moved to a cloud session. Not merged, not l
   7 cm back and a little wider, and shows behind the calves. Interaction 1 to 2; character card average 2.06; Sound and
   References (1 each) still fail it.
 
+## Cloud session, later 12-13: goal every pillar 2.5 or more (branch `claude/project-thread-8ajj99`)
+
+Owner's words (08:19 UTC): keep working, improve all areas, set my own goal. Order: character, then Performance and
+UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged since `3c21208`, not deployed.
+
+- **iPad load (`gameplay-perf`, run 49087063031):** D1 86 s in the page (limit 20): the settled-town file had gone
+  stale (the stool change in `world/pedestrians.js`), so the game ran the five years itself (`town 70424 ms` at 2x
+  slowdown). Regenerated. The load timeline now says when the saved years were not used, and the GitHub workflow warns
+  when the file is stale. D2 at that run: 14-15 fps standing, walking and driving (limit 30), 1239 draw calls standing;
+  half the pixels gave 18.5 fps: draw calls and script, not pixels. D3: 26 frames over 200 ms in 2 min.
+- **Draw calls:** people were 1552 of 2945 drawn meshes in `profile`, about 45 each (11 skinned parts, each with its
+  own outline, plus add-ons). Each person's part outlines are now two meshes (body, fine parts) with a line width per
+  vertex (`crowd.js` `mergeHulls`); the far-off detail rule (`main.js` `fine`) still drops the fine parts' outline past
+  18 m. Next: merge the untextured body fills (skin, boot, sole) the same way.
+- **Gait:** step rate from leg length by dynamic similarity (`loco.js`, Alexander 1976): 124 steps a minute and 67 cm
+  steps at 1.37 m/s (was 139 and 59; adult men measured 115-118 and 70-72 cm). Sources in `objects/character.md`.
+  Stopping, the last step closes beside the other foot, and a foot left in front steps back under the hips (the longer
+  steps put a toe 6 cm into the counter in five use clips).
+- **Touch screens (`hud` gate):** every button at 1024x768 and 1366x1024 is 44 px or more (Apple's minimum); no
+  overlaps at four sizes. A shut shop whose keeper is out now says when they come; a shut place with nothing this week
+  (the stadium in the rains) says when it next opens ("in 13 weeks").
+- **Sim checks:** `founded-visits`, `game-on-plan` pass (the shop-hours bug is closed).
+- Not found: joint angles for a comfortable driver (Porter and Gyi 1998, Int J Vehicle Design 19(3) 255-266, is
+  paywalled). Seated driver, sit-to-stand and bicycle rider still to compare.
+
 ## Morning summary (12-13)
 
 Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
@@ -350,8 +375,7 @@ Stopped at a checkpoint on the owner's word: everything merged to main and pushe
 
 ### Left
 
-- Open bugs: shop trips ignore opening hours (`social/day.js`; people counted inside a shut grocer); the gate near the
-  spawn shows solid black behind its bars (seen, not looked into).
+- Open bugs: the gate near the spawn shows solid black behind its bars (fixed on the cloud branch, still to see in a still).
 - Failing checks, failing before today's last changes too: `tests/founded-visits.mjs` (the hours bug, grocer not busy at
   noon, 7 clinic visits by the well), `tests/game-on-plan.mjs` (households off a lot, occupancy counts),
   `tests/knockout.mjs` (no board counted the homes that moved).
