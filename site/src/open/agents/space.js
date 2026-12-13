@@ -18,10 +18,16 @@ import { dm } from '../../pow.js';
 // a turn are never planned exactly, and two crossing ways both in one box stand in each other's way for ever.
 
 export function obb(ax, az, ah, al, aw, bx, bz, bh, bl, bw) {   // boxes overlap? centre, heading, half length, half width
-  const dx = bx - ax, dz = bz - az, A = [dm.sin(ah), dm.cos(ah)], B = [dm.sin(bh), dm.cos(bh)];
-  for (const [ux, uz] of [A, [A[1], -A[0]], B, [B[1], -B[0]]]) {
-    const ra = al * Math.abs(ux * A[0] + uz * A[1]) + aw * Math.abs(ux * A[1] - uz * A[0]);
-    const rb = bl * Math.abs(ux * B[0] + uz * B[1]) + bw * Math.abs(ux * B[1] - uz * B[0]);
+  return obbSC(ax, az, dm.sin(ah), dm.cos(ah), al, aw, bx, bz, dm.sin(bh), dm.cos(bh), bl, bw);
+}
+// the same test with each heading's sine and cosine already worked out (a plan's poses carry theirs: tick asks this of
+// every pose against every claim near it, and the turns were most of its time)
+function obbSC(ax, az, as, ac, al, aw, bx, bz, bs, bc, bl, bw) {
+  const dx = bx - ax, dz = bz - az;
+  for (let k = 0; k < 4; k++) {
+    const ux = k === 0 ? as : k === 1 ? ac : k === 2 ? bs : bc, uz = k === 0 ? ac : k === 1 ? -as : k === 2 ? bc : -bs;
+    const ra = al * Math.abs(ux * as + uz * ac) + aw * Math.abs(ux * ac - uz * as);
+    const rb = bl * Math.abs(ux * bs + uz * bc) + bw * Math.abs(ux * bc - uz * bs);
     if (Math.abs(dx * ux + dz * uz) > ra + rb) return false;
   }
   return true;
@@ -48,7 +54,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
     const out = [], vmax = Math.max(a.want, a.v), acc = a.acc ?? 1.5;
     let d = 0, v = Math.max(a.v, 0.5), t = 0;
     for (let k = 0; k < 200; k++, t += step) {
-      const p = a.at(d); out.push({ t, d, x: p.x, z: p.z, h: p.h, box: !!p.box, ln: !!p.ln });
+      const p = a.at(d); out.push({ t, d, x: p.x, z: p.z, h: p.h, hs: dm.sin(p.h), hc: dm.cos(p.h), box: !!p.box, ln: !!p.ln });
       if (t >= horizon && !p.box) break;                                // past the horizon, but never end a plan mid-box
       v = Math.min(vmax, v + acc * step); d += Math.max(v, 1) * step;
     }
@@ -66,10 +72,16 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
     // a gap (above) or as a sneaker (townlife)
     const yields = a => !inBox(a) && !!a.yields;
     const order = [...agents].sort((a, b) => yields(a) - yields(b) || score(b) - score(a) || (a.id < b.id ? -1 : 1));
-    const now = new Map(agents.map(a => { const s = P.get(a.id)[0]; return [a.id, { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hl: a.hl, hw: a.hw, ln: s.ln }]; }));
     // claims in a grid of G-metre cells (plan 29 step 3.2): a pose looks only at the cells its box can reach. The same
     // first hit as a scan of every claim (the lowest index), so who waits on whom is unchanged
     const G = 8, grid = new Map(), cell = (i, j) => i * 73856093 ^ j * 19349663;
+    // the bodies not planned yet, where they stand, in a grid of their own: the first of them in the agents' order that
+    // a pose meets (the same one a scan of them all in that order finds)
+    const now = new Map(), nowGrid = new Map();
+    agents.forEach((a, n) => { const s = P.get(a.id)[0], c = { id: a.id, group: a.group, x: s.x, z: s.z, h: s.h, hs: s.hs, hc: s.hc, hl: a.hl, hw: a.hw, ln: s.ln, n }, r = c.hl + c.hw;
+      now.set(a.id, c);
+      for (let i = Math.floor((c.x - r) / G); i <= Math.floor((c.x + r) / G); i++) for (let j = Math.floor((c.z - r) / G); j <= Math.floor((c.z + r) / G); j++) {
+        const k = cell(i, j), b = nowGrid.get(k); if (b) b.push(c); else nowGrid.set(k, [c]); } });
     const claim = c => {
       c.i = claims.length; claims.push(c); const r = c.hl + c.hw;
       for (let i = Math.floor((c.x - r) / G); i <= Math.floor((c.x + r) / G); i++) for (let j = Math.floor((c.z - r) / G); j <= Math.floor((c.z + r) / G); j++) {
@@ -85,18 +97,19 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
         if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box && (c.inb || c.t < Math.max(gap, s.t + tau)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
-        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
+        if (obbSC(s.x, s.z, s.hs, s.hc, L, W, c.x, c.z, c.hs, c.hc, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
       }
       if (best) return best;
-      for (const c of now.values()) {                                    // bodies not planned yet: where they stand
+      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of nowGrid.get(cell(i, j)) || []) {
+        if (c.gone || (best && c.n >= best.n)) continue;                   // bodies not planned yet: where they stand
         if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
-        if (obb(s.x, s.z, s.h, L, W, c.x, c.z, c.h, c.hl, c.hw) && !skip?.(c, s, L, W)) return c;
+        if (obbSC(s.x, s.z, s.hs, s.hc, L, W, c.x, c.z, c.hs, c.hc, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
       }
-      return null;
+      return best;
     };
     for (const a of order) {
-      now.delete(a.id);
+      now.get(a.id).gone = true; now.delete(a.id);
       const S = P.get(a.id), out = !S[0].box; let k = 0, hit = null;
       const dp = (s, c, L, W) => depth({ x: s.x, z: s.z, h: s.h, hl: L, hw: W }, c), d0 = new Map();
       const skip = (c, s, L, W) => { if (!d0.has(c)) d0.set(c, dp(S[0], c, L, W)); const z = d0.get(c); return z > 0 && dp(s, c, L, W) <= z + 1e-3; };
