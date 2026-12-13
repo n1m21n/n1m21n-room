@@ -407,7 +407,7 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | not seen again on 4a6c23a (frames ran); the gate prints the page error if it comes back |
 | 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | fixed: they take the first such place the town built; 74/0 (run 49096447544). The corridor shot faces a wall (open) |
 | 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | the whole tour makes about 1000 stills, over the 500 the log takes: gates `tour-1` .. `tour-4` run a quarter each |
-| 12-13 | a new walker took 29 ms to build (painted face alone 10-30 ms in one step), so growing a street cost 4-5 ms a frame over its 1.5 ms | `person-steps` gate | the face is painted a layer a step; rerun due |
+| 12-13 | a new walker took 29 ms to build (painted face alone 10-30 ms in one step), so growing a street cost 4-5 ms a frame over its 1.5 ms | `person-steps` gate | fixed: the face is painted a layer a step, the head reshaped 800 points a step, tie-dye 32 rows a step, clothes and merges steps of their own. Worst step at p90 33 ms -> about 4 ms (runner noise), every median 1.4 ms or less (runs 49100806216, 49101388848) |
 
 | 12-13 | the town's history replay took 4 ms of every frame for the first half minute after arriving | `profile` street sample (society 2.8 ms) | fixed: it replays in a worker and is taken over whole (same town, checked 40 days on) |
 
