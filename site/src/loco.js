@@ -21,7 +21,8 @@ const Q = THREE.Quaternion, V3 = THREE.Vector3;
 const HEEL = [-0.07, -0.111], TIP = [0.19, -0.105];        // (z, y) of the heel and of the toe tip, from the ankle
 const HIP_W = 0.1;                                          // ankle half-width of a neutral stance
 const D_WALK = 0.6, D_RUN = 0.38;                          // stance share of the cycle
-const G = 9.81, STRIDE_K = 2.3, STRIDE_P = 0.3;            // Alexander 1976: stride / leg = 2.3 (v^2 / g leg)^0.3
+const G = 9.81, STRIDE_K = 2.3, STRIDE_P = 0.3;
+const STAND_AHEAD = 0.1;   // m: standing, a foot further than this in front of the hips steps back (squaring up at a counter)            // Alexander 1976: stride / leg = 2.3 (v^2 / g leg)^0.3
 const sstep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -173,8 +174,9 @@ export function makeLoco(man, opts = {}) {
       if (!busy) for (const ft of feet) {
         const want = tmp.set(c.x + l.x * ft.side * HIP_W, floor + ankleY, c.z + l.z * ft.side * HIP_W);
         const err = Math.hypot(want.x - ft.A0.x, want.z - ft.A0.z), yawErr = Math.abs(wrap(c.heading + ft.side * 0.07 - ft.yaw));
+        const ahead = (ft.A0.x - want.x) * f.x + (ft.A0.z - want.z) * f.z;   // a foot left a stride out in front when he stopped draws back under him
         const other = feet[1 - feet.indexOf(ft)];
-        if ((err > 0.16 || yawErr > 0.4) && !other.step) {
+        if ((err > 0.16 || ahead > STAND_AHEAD || yawErr > 0.4) && !other.step) {
           ft.step = { t: 0, dur: 0.22 + Math.min(err, 0.6) * 0.3, from: ft.ank.clone(), to: want.clone(), fromYaw: ft.yaw, toYaw: c.heading + ft.side * 0.07 };
           ft.st = 'swing'; break;
         }
