@@ -39,6 +39,11 @@ const res = await page.evaluate(async ({ FRAMES, W, H, TH, VIS, SPAWN }) => {
         return { uCut: cutV, meshes: g.children.length, stillChanged: off, bare };
       });
       out.again = left();
+      // is it the fading copies of the old materials, or the order they are drawn in? put the originals back and draw again
+      const F = Wd.fades.filter(F => F.old).at(-1);
+      if (F) { for (const [o, m] of F.out) o.material = m; out.originals = left(); for (const [o, , n] of F.out) o.material = n;
+        const keys = ['vertexColors', 'fog', 'lights', 'colorWrite', 'visible', 'transparent', 'depthWrite', 'forceSinglePass', 'alphaToCoverage', 'precision', 'glslVersion'];
+        out.copy = F.out.map(([o, m, n]) => [o.name || o.type, o.renderOrder, m.id, keys.filter(k => m[k] !== n[k]), Object.keys(m.uniforms).filter(k => k !== 'uCut' && k !== 'uStub' && m.uniforms[k] !== n.uniforms[k])]); }
     } catch (e) { out.err = String(e); }
     cam.aspect = a; cam.updateProjectionMatrix(); return out;
   };

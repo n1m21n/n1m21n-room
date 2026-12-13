@@ -3490,7 +3490,7 @@ const world = window.world = {
   // for the gates: what a body at (x, z) is pressed against, street solids and vehicles
   blockers: (x, z, r = 0.35) => ({ solids: solidsNear(x, z).filter(o => { const q = new THREE.Vector3(x, 0, z); collide(q, r, [o]); return Math.hypot(q.x - x, q.z - z) > 1e-4; }), vehicles: vehiclesNear(x, z, 3) }), partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
-  get fading() { return fades.length; },
+  get fading() { return fades.length; }, fades,   // tests/play/popin.mjs looks inside a swap's cross-fade
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
   input: INPUT, onb: () => ({ ONB, onbUse, onbLook, onbT, said: onbSay }), rescue: () => rescue(), get paused() { return paused; },
   teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
