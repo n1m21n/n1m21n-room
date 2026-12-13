@@ -159,7 +159,7 @@ if (SPIRAL) setTownWorld(SPIRAL);
 if (SPIRAL) { detSort(() => gameOnPlan(TOWN, SPIRAL.plan, WORLD)); TOWN._dz = SPIRAL.dz; }
 useSettled(await SETTLED_P, SETTLED_STAMP);
 addLiveJob('walking graph', () => warmWalk(TOWN));
-setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark('town');
+setPlots(WORLD, TOWN.map.plots); setStalls(WORLD, townRest(TOWN).stalls); mark(TOWN._settledUsed ? 'town' : `town (ran the five years: ${TOWN._settledWhy || 'no saved file'})`);   // the load timeline says when the saved years were not used
 try { const j = JSON.parse(localStorage.getItem(MARKS_KEY) || 'null'); restoreMarks(TOWN, j); finesRestore(TOWN, j?.fines); } catch { /* none saved */ }   // 35 physics r2: the street as you left it   // 35: contact.js planAt reads the world's z less dz   // START_HERE step 6: its households on their plan lots, their days to the agents' shops (open/agents/game.js)   // the stalls the sellers put up stand on the street
 const canvas = document.getElementById('c');
 let kbSeen = false;                                     // a real key has been pressed (an iPad with a keyboard shows key caps)
@@ -2608,6 +2608,9 @@ function doorState(f) {                                  // { open, opens: 'HH:M
   // step 17: a shop the agents founded is open only while one of its keepers is at work there (their own days, keeperOf)
   const st = lotStateNow(f), L = f.lot && LOT_SITES.get(f.id)?.L, open = st.open !== false && (!L || !!keeperOf(TOWN, L, day % 365, hour)); let opens = null;
   if (!open) try { const k = nextChange(f, m, { seed: Q.get('seed') || 'n1m21n' }); if (k != null) opens = hhmm(m + k); } catch { /* an unknown type */ }
+  // open by its hours but no keeper in now: it opens when one of them next comes to work (the hour, looked up to a day and a half on)
+  if (!open && !opens && L && st.open !== false) for (let k = 1; k <= 36 && !opens; k++) { const hh = hour + k, d = day + Math.floor(hh / 24), h = hh % 24;
+    if (keeperOf(TOWN, L, d % 365, h)) opens = hhmm(m + k * 60 - (hour % 1) * 60); }
   doorCache.set(f, s = { open, opens }); return s;
 }
 const doorMarks = () => WALKIN.map(f => ({ x: f.x, z: f.z, name: f.name, ...doorState(f) }));

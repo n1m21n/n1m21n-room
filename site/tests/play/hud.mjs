@@ -149,15 +149,19 @@ run(async () => {
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
   await hudPass(page, R, out, SIZES.touch, 'touch');
-  const shut = await page.evaluate(() => { const w = window.world.walkins(); return { n: w.length, shut: w.filter(q => !q.open).length, timed: w.filter(q => !q.open && q.opens).length, ex: w.filter(q => !q.open).slice(0, 3).map(q => `${q.name} ${q.opens}`) }; });
+  const shut = await page.evaluate(() => { const w = window.world.walkins(); return { n: w.length, shut: w.filter(q => !q.open).length, timed: w.filter(q => !q.open && q.opens).length, ex: [...w.filter(q => !q.open && !q.opens), ...w.filter(q => !q.open && q.opens)].slice(0, 3).map(q => `${q.name} ${q.opens}`) }; });
   R.expect(shut.shut > 0 && shut.timed === shut.shut, 'shut-marks', `${shut.shut} of ${shut.n} shut at 21:00, ${shut.timed} with the time they open (${shut.ex.join(', ')})`);
   // at a shut one's door: walk to the nearest built one and press E
   const door = await page.evaluate(async () => {
-    const W = window.world, h = W.H.pos, c = W.walkins().filter(q => !q.open).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z))[0];
-    if (!c) return null;
-    W.teleport(c.x, c.z + 30); for (let k = 0; k < 600 && [...W.chunks.values()].some(q => q.building); k += 10) W.step(10, 1 / 30, false);
-    let S = null; for (let k = 0; k < 40 && !S; k++) { W.step(10, 1 / 30, false); S = W.sites().find(s => s.name === c.name && Math.hypot(s.x - c.x, s.z - c.z) < 1); }
-    if (!S) return { name: c.name, nosite: true, sites: W.sites().map(s => s.name) };
+    // the nearest shut one with a walk-in door (a stadium or a ground has no door site): up to four tried
+    const W = window.world, h = W.H.pos, cs = W.walkins().filter(q => !q.open).sort((a, b) => Math.hypot(a.x - h.x, a.z - h.z) - Math.hypot(b.x - h.x, b.z - h.z)).slice(0, 4);
+    if (!cs.length) return null;
+    let S = null, c = null; const tried = [];
+    for (const q of cs) { c = q; tried.push(q.name);
+      W.teleport(c.x, c.z + 30); for (let k = 0; k < 600 && [...W.chunks.values()].some(q => q.building); k += 10) W.step(10, 1 / 30, false);
+      for (let k = 0; k < 40 && !S; k++) { W.step(10, 1 / 30, false); S = W.sites().find(s => s.name === c.name && Math.hypot(s.x - c.x, s.z - c.z) < 1); }
+      if (S) break; }
+    if (!S) return { name: tried.join(', '), nosite: true };
     W.teleport(S.door[0], S.door[1], S.yaw); W.cam.yaw = S.yaw; W.step(12, 1 / 30, true);
     const prompt = document.querySelector('.prompt').textContent; W.use(); W.step(2, 1 / 30, true);
     return { name: c.name, prompt, toast: document.querySelector('.toast').textContent };
