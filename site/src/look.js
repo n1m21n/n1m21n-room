@@ -36,7 +36,7 @@ export const shared = {
   uInBox: { value: new THREE.Vector4() }, uInFill: { value: 0 },
   // Block N: the nearest night lights (open/lights.js picks them each frame). uLP xyz = position, w = reach (0 = off);
   // uLC rgb = colour times strength, w = cone (cos of the pool's edge below a street head; 0 = all round). uNL = how many
-  uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
+  uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 }, uLampSh: { value: 1 },   // lamp shadows on (0 off: ?nolampsh and the low tier)
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility
@@ -249,9 +249,28 @@ export const toonFrag = /* glsl */`
   uniform sampler2D uShadow; uniform mat4 uShadowM; uniform float uShadowOn; uniform vec4 uShadowP; uniform vec3 uBounce;
   uniform vec4 uInBox; uniform float uInFill;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
-  uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
+  uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL; uniform float uLampSh;
+  #define LAMP_SH 4
   // Block N lamps: inverse-square from a 2 m core, windowed to zero at the reach; a street head only lights the cone
-  // below it, so it leaves a pool on the ground and lit faces near it. No lamp shadows (the plan's limit)
+  // below it, so it leaves a pool on the ground and lit faces near it. The nearest LAMP_SH lamps cast shadows: the ray
+  // to the lamp is marched over the contact height map (the near 48 m, people and posts included, redrawn every few
+  // frames), so a walker, a stall or a bench leaves a shadow in the pool, pointing away from the lamp
+  float lampShade(vec3 w, vec3 n, vec3 P){
+    if (uHeightP.w <= 0.0 || uLampSh <= 0.0) return 1.0;
+    vec3 o = w + n * 0.08; vec2 d = P.xz - o.xz; float dl = length(d);
+    if (dl < 0.3) return 1.0;                                                    // straight under the head: nothing between
+    float sh = 0.0;
+    for (int k = 1; k <= 6; k++) {
+      float t = float(k) / 8.0; vec3 p = mix(o, P, t);
+      if (dl * (1.0 - t) < 0.7 || dl * t < 0.12) continue;                      // the lamp's own pole and arm; the face itself
+      vec2 uv = (p.xz - uHeightP.xy) / (2.0 * uHeightP.z) + 0.5; uv.y = 1.0 - uv.y;
+      if (uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) break;
+      float hy = uHeightY.x - texture2D(uHeight, uv).r * uHeightY.y;
+      sh = max(sh, smoothstep(0.02, 0.14, hy - p.y));
+    }
+    vec2 e = abs(w.xz - uHeightP.xy) / uHeightP.z;
+    return 1.0 - sh * 0.86 * uLampSh * (1.0 - smoothstep(0.8, 0.97, max(e.x, e.y)));
+  }
   vec3 lamps(vec3 w, vec3 n){
     vec3 acc = vec3(0.0);
     for (int i = 0; i < 16; i++) {
@@ -261,7 +280,9 @@ export const toonFrag = /* glsl */`
       float q = d2 / (P.w * P.w), win = clamp(1.0 - q * q, 0.0, 1.0);
       float ndl = clamp((dot(n, L) + 0.2) / 1.2, 0.0, 1.0);
       float cone = C.w > 0.0 ? smoothstep(C.w - 0.35, C.w, L.y) : 1.0;
-      acc += C.rgb * (win * win / (1.0 + d2 * 0.25)) * ndl * cone;
+      vec3 add = C.rgb * (win * win / (1.0 + d2 * 0.25)) * ndl * cone;
+      if (i < LAMP_SH && dot(add, vec3(1.0)) > 0.006) add *= lampShade(w, n, P.xyz);
+      acc += add;
     }
     return acc;
   }

@@ -369,7 +369,7 @@ const SUN_SPREAD = Q.has('pcss') ? 0.04 : 0;   // owner pick 2026-12-06: the old
 const SHAFTS = Q.has('noshafts') ? 0 : 1;   // plan 13 step 5: sun shafts (look.js shaftFrag)
 comp.shafts = LOW ? 0 : SHAFTS; shared.uSurf.value = Q.has('nosurf') ? 0 : 1;
 comp.motesObj = makeMotes(LOW ? 400 : 1600); scene.add(comp.motesObj); comp.motes = Q.has('nomotes') || LOW ? 0 : 1;   // plan 13 step 5: dust in the sun
-comp.bloom = Q.has('nobloom') || LOW ? 0 : 0.35; shared.uRefl.value = Q.has('norefl') ? 0 : 1;   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
+comp.bloom = Q.has('nobloom') || LOW ? 0 : 0.35; shared.uRefl.value = Q.has('norefl') ? 0 : 1; shared.uLampSh.value = Q.has('nolampsh') || LOW ? 0 : 1;   // lamp shadows (look.js lampShade)   // plan 13 step 5: bloom + halation strength (look.js bloomDown / bloomUp)
 if (sunShadow) shared.uShadowP.value.w = sunShadow.cam.far * SUN_SPREAD;
 shared.uHaze.value = 1; shared.uHazeNear.value = LOW ? 70 : AIR_ON ? 100 : 55; shared.uHazeFar.value = LOW ? 150 : AIR_ON ? 215 : 200;
 if (LOW) { camera.far = 240; camera.updateProjectionMatrix(); }
