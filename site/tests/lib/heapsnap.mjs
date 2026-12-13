@@ -49,10 +49,13 @@ export function backingByHolder(S, { min = 65536, depth = 9, top = 30 } = {}) {
   const eT = M.edge_fields.indexOf('type'), eN = M.edge_fields.indexOf('name_or_index'), eTo = M.edge_fields.indexOf('to_node');
   const NT = M.node_types[0], ET = M.edge_types[0], count = N.length / NF;
   const first = new Uint32Array(count + 1); for (let i = 0, e = 0; i < count; i++) { first[i] = e; e += N[i * NF + nE] * EF; } first[count] = E.length;
+  // each node's retainer: a named one first (a property, a closure's variable, an array slot), V8's own links last (a
+  // first-found hidden link chained typed arrays to each other and named no owner)
+  const RANK = { property: 4, context: 4, element: 3, internal: 2, hidden: 1 }, rank = new Uint8Array(count);
   const ret = new Int32Array(count).fill(-1), retE = new Int32Array(count).fill(-1);
-  for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const t = ET[E[e + eT]]; if (t === 'weak' || t === 'shortcut') continue; const to = E[e + eTo] / NF; if (ret[to] < 0) { ret[to] = i; retE[to] = e; } }
-  const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40) : t; };
-  const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' || t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30); };
+  for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const r = RANK[ET[E[e + eT]]] || 0; if (!r) continue; const to = E[e + eTo] / NF; if (r > rank[to]) { rank[to] = r; ret[to] = i; retE[to] = e; } }
+  const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40).replace(/@\d+/g, '@') : t; };
+  const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' ? '[]' : t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30).replace(/\d+/g, '#'); };
   const by = new Map(), kinds = new Map(); let total = 0;
   for (let i = 0; i < count; i++) {
     const sz = N[i * NF + nS]; if (sz < min) continue;
@@ -60,7 +63,8 @@ export function backingByHolder(S, { min = 65536, depth = 9, top = 30 } = {}) {
     const kk = `${t} ${nm.slice(0, 40)}`; const ke = kinds.get(kk) || [0, 0]; ke[0]++; ke[1] += sz; kinds.set(kk, ke);
     if (!(t === 'native' || /ArrayBuffer|backing|string/i.test(nm) || t === 'string' || t === 'concatenated string')) continue;
     total += sz; const chain = []; let k = i;
-    for (let dd = 0; dd < depth && ret[k] >= 0; dd++) { chain.push(`${label(ret[k])}.${edgeName(retE[k])}`); k = ret[k]; }
+    const seen = new Set([k]);
+    for (let dd = 0; dd < depth && ret[k] >= 0 && !seen.has(ret[k]); dd++) { const l = `${label(ret[k])}.${edgeName(retE[k])}`; if (chain.at(-1) !== l) chain.push(l); else dd--; k = ret[k]; seen.add(k); if (seen.size > 400) break; }
     const key = `${t}:${nm.slice(0, 30)} <- ${chain.join(' <- ')}`; const e = by.get(key) || [0, 0]; e[0]++; e[1] += sz; by.set(key, e);
   }
   const fmt = m => [...m].sort((a, b) => b[1][1] - a[1][1]).slice(0, top).map(([k, [c, b]]) => `${(b / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(5)}x  ${k}`);

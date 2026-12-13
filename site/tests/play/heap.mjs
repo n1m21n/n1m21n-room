@@ -113,7 +113,7 @@ run(async () => {
     await new Promise(r => ws.end(r));
     console.log(`snapshot ${(fs.statSync(file).size / 1e6).toFixed(0)} MB`);
     const S = readSnapshot(file); fs.rmSync(file);
-    const r = backingByHolder(S, { min: 65536, depth: 10, top: 40 });
+    const r = backingByHolder(S, { min: 65536, depth: 16, top: 40 });
     console.log(`BACKING STORE IN THE SNAPSHOT: ${(r.total / 1e6).toFixed(0)} MB in pieces of 64 KB or more, by who holds it`); for (const l of r.holders) console.log(l);
     console.log('BIG NODES BY KIND'); for (const l of r.kinds) console.log(l);
   } catch (e) { console.log('snapshot failed: ' + String(e.stack || e).slice(0, 400)); }
