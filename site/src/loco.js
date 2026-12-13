@@ -144,7 +144,8 @@ export function makeLoco(man, opts = {}) {
       if (ft.st === 'swing' && !ft.step) {
         const s = Math.min(1, Math.max(0, (u - D) / (1 - D))), left = (1 - s) * (1 - D) / Math.max(rate / (2 * Math.PI), 0.4);
         ft.land ||= new V3();
-        ft.land.set(c.x + S.vx * left + f.x * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.x * ft.side * HIP_W, floor + ankleY, c.z + S.vz * left + f.z * a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) + l.z * ft.side * HIP_W);
+        const lead = S.moving ? a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) : 0;   // stopping: the last step closes beside the other, under the hips
+        ft.land.set(c.x + S.vx * left + f.x * lead + l.x * ft.side * HIP_W, floor + ankleY, c.z + S.vz * left + f.z * lead + l.z * ft.side * HIP_W);
         ft.landYaw = c.heading + ft.side * 0.07;
         const e = 1 - (1 - s) * (1 - s), phiL = 0.28;
         rolled(ft.land, ft.landYaw, phiL, land);                // the ankle as the heel strikes
