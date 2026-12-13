@@ -132,14 +132,20 @@ run(async () => {
           const c = P.b.cols.find(c => c.unit0?.rooms?.some(r => r.band === 'hall')) || P.b.cols.find(c => c.unit0); if (!c) return false;
           const R = c.unit0.rooms.find(r => r.band === 'hall'); if (!R) return false;
           const s = [...W.interiors.sites].find(s => s.id === id), xc = (R.rect.x0 + R.rect.x1) / 2 + c.ox, zc = (R.rect.z0 + R.rect.z1) / 2 + c.oz;
-          // down the corridor's long side (some floors lay the band front to back): stand 1.2 m from the core end (its door
-          // side, for one along x), look to the far one. 3.2 m in, so the camera has its 2.4 m behind him inside the corridor
-          const alongX = R.rect.x1 - R.rect.x0 >= R.rect.z1 - R.rect.z0, coreE = c.entrance === 'E';
-          const [a, b] = alongX ? (coreE ? [[R.rect.x1 + c.ox - 3.2, zc], [R.rect.x0 + c.ox, zc]] : [[R.rect.x0 + c.ox + 3.2, zc], [R.rect.x1 + c.ox, zc]])
-            : [[xc, R.rect.z1 + c.oz - 3.2], [xc, R.rect.z0 + c.oz]];
-          const p = new THREE.Vector3(a[0], 0, a[1]).applyMatrix4(s.anchor.matrixWorld), q = new THREE.Vector3(b[0], 0, b[1]).applyMatrix4(s.anchor.matrixWorld);
-          W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2; W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z)); W.cam.want = 2.4; W.cam.pitch = 0.1; return true; }, site.id);
+          // look down the corridor's longest clear run: from its middle, walk each of the four ways (0.3 m a step) while a body
+          // fits, take the axis with the longest run, stand a third of it in from the back end and look to the far one.
+          // (Taking the long side of the plan rect alone faced a notice board: a door, a desk or a turn can cut the band.)
+          const m = new THREE.Vector3(xc, 0, zc).applyMatrix4(s.anchor.matrixWorld); W.teleport(m.x, m.z, 0); W.step(10, 1 / 30, false);
+          const feet = W.H.pos.y, run = (dx, dz) => { const d = new THREE.Vector3(dx, 0, dz).transformDirection(s.anchor.matrixWorld); let r = 0;
+            while (r < 30 && W.bodyFreeAt(m.x + d.x * (r + 0.3), m.z + d.z * (r + 0.3), feet)) r += 0.3; return { r, d }; };
+          const axes = [[run(1, 0), run(-1, 0)], [run(0, 1), run(0, -1)]].map(([f, k]) => f.r >= k.r ? { far: f, back: k } : { far: k, back: f });
+          const A = axes[0].far.r + axes[0].back.r >= axes[1].far.r + axes[1].back.r ? axes[0] : axes[1], len = A.far.r + A.back.r;
+          const from = A.back.r - Math.min(len / 3, 3.2);
+          W.teleport(m.x + A.back.d.x * from, m.z + A.back.d.z * from, 0); W.H.pos.y = feet;
+          W.cam.yaw = Math.atan2(-A.far.d.x, -A.far.d.z); W.cam.want = Math.min(2.4, Math.max(1.2, len / 3 - 0.4)); W.cam.pitch = 0.1;
+          window.__hallRun = +len.toFixed(1); return true; }, site.id);
         if (!ok) R.warn(S.id, 'no corridor in the plan: straight in instead');
+        else { const len = await page.evaluate(() => window.__hallRun); (len >= 6 ? R.ok : R.warn)(`${S.id}:run`, `clear run down the corridor ${len} m`); }
         if (!ok) await place(-6);
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
         await settle(page, 300);
