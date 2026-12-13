@@ -1,4 +1,2 @@
-# heap: scene arrays beside the whole heap at each stop
+# heap: every reading after a full collection (the page has no gc)
 heap
-# profile: lot plans, merges, ground, room faces and parked cars in steps
-profile

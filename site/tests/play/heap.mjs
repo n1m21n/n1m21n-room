@@ -16,11 +16,13 @@ run(async () => {
   const facs = await page.evaluate(() => { const W = window.world, seen = new Set(), L = [];
     for (const f of W.town.plan.facilities) { if (seen.has(f.name)) continue; seen.add(f.name); const F = W.town.footOf?.(f); L.push({ name: f.name, x: F ? F.x : f.x, z: (F ? F.z : f.z) + W.town.dz }); }
     return L; });
-  const heap = () => page.evaluate(() => { window.gc?.(); window.gc?.(); const W = window.world, i = W.renderer.info;
+  // the page has no window.gc (no --expose-gc): every reading first asks the inspector for a full collection, so what
+  // is counted is what is held, not garbage still waiting
+  const heap = async () => { await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.collectGarbage'); return page.evaluate(() => { const W = window.world, i = W.renderer.info;
     // the arrays of every shape now in the scene (each buffer once): what the walk must hold. The heap less this is held elsewhere
     let objs = 0; const bufs = new Set(); let sceneB = 0;
     W.scene.traverse(o => { objs++; const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) { const b = a?.array?.buffer || a?.data?.array?.buffer; if (b && !bufs.has(b)) { bufs.add(b); sceneB += b.byteLength; } } });
-    return { mb: Math.round(performance.memory.usedJSHeapSize / 1e6), sceneMB: Math.round(sceneB / 1e6), geo: i.memory.geometries, tex: i.memory.textures, objs, chunks: W.chunks.size, sites: W.interiors.sites.size ?? [...W.interiors.sites].length, live: W.interiors.live().length }; });
+    return { mb: Math.round(performance.memory.usedJSHeapSize / 1e6), sceneMB: Math.round(sceneB / 1e6), geo: i.memory.geometries, tex: i.memory.textures, objs, chunks: W.chunks.size, sites: W.interiors.sites.size ?? [...W.interiors.sites].length, live: W.interiors.live().length }; }); };
   // inside too, as the tour goes: through the first door of the facility's site and into each ground-floor room
   const visit = async f => {
     await page.evaluate((x, z) => window.world.teleport(x, z, 0), f.x, f.z); await settle(page);
@@ -111,6 +113,7 @@ run(async () => {
   try {
     const file = path.join(out, 'heap.heapsnapshot'), ws = fs.createWriteStream(file);
     cdp.on('HeapProfiler.addHeapSnapshotChunk', e => ws.write(e.chunk));
+    console.log('AT THE SNAPSHOT ' + JSON.stringify({ ...(await heap()), ...(await usage()) }));
     await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false });
     await new Promise(r => ws.end(r));
     console.log(`snapshot ${(fs.statSync(file).size / 1e6).toFixed(0)} MB`);
