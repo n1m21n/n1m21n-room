@@ -1,0 +1,49 @@
+// Gate (played): a townsperson on a two-wheeler pulls up by him, gets off, stands by it, gets on and rides away. Nothing
+// may float or sink (soles within 25 cm of the road while stood, hips on the seat when back on), and the stop must end.
+// Stills of each phase go to build-cache/review/play/kerbstop/.
+//   node tests/play/kerbstop.mjs
+import path from 'node:path';
+import { boot, settle, byRoad, SPAWN } from './lib.mjs';
+import { run } from '../lib/harness.mjs';
+
+run(async () => {
+  const { page, out, R, done } = await boot('kerbstop', { hour: 8.5 });   // the morning rush: at 11:00 about two two-wheelers are out in the whole town
+  await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
+  await settle(page);
+  await byRoad(page); await settle(page);
+  // traffic goes out as riders are made: give it time, then ask for a stop every second until one fits
+  const started = await page.evaluate(() => { const W = window.world; W.step(600, 1 / 30, false); for (let k = 0; k < 120; k++) { if (W.kerbStop()) return true; W.step(30, 1 / 30, false); } return false; });
+  const why = await page.evaluate(() => JSON.stringify(window.world.kerbWhy()));
+  R.expect(started, 'a rider pulls up', started ? 'found one' : 'none in 120 s: ' + why);
+  console.log('refusals', why);
+  console.log('on the road', await page.evaluate(() => { const g = window.world.townLife.cars(); return `${g.length} vehicles, ${g.filter(o => o.userData.rider && o.userData.two).length} ridden two-wheelers`; }));
+  const seen = [];
+  const look = () => page.evaluate(() => {
+    const W = window.world, T = W.THREE, h = W.kerbState(); if (!h) return null;
+    const c = h.car, rd = c.rider, v = new T.Vector3(); c.m.updateMatrixWorld(true);
+    const y = n => rd.bones[n].getWorldPosition(v).y;
+    return { phase: h.phase, t: h.t, feet: [y('footL'), y('footR')], hips: y('hips') - y('footL'), at: [c.m.position.x, c.m.position.z], ry: c.m.rotation.y, out: c.m.worldToLocal(rd.bones.hips.getWorldPosition(v.clone())).x };
+  });
+  // a still from the kerb side, behind it: he stands where the camera sees the whole of the rider and the bike
+  // the camera is turned a little: he must not stand in front of them
+  const still = async name => {
+    await page.evaluate(() => { const W = window.world, c = W.kerbState()?.car; if (!c) return; const h = c.m.rotation.y, p = c.m.position;
+      const x = p.x + Math.cos(h) * 3.2 - Math.sin(h) * 1.5, z = p.z - Math.sin(h) * 3.2 - Math.cos(h) * 1.5;
+      W.teleport(x, z, Math.atan2(x - p.x, z - p.z) + 0.35); W.cam.pitch = 0.15; W.cam.dist = W.cam.want = 3; W.step(1, 1 / 30, true); });
+    await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 80 });
+  };
+  let prev = '', n = 0, low = 0;
+  for (let k = 0; started && k < 700; k++) {
+    const s = await look(); if (!s) break;
+    if (s.phase !== prev) { seen.push(s.phase); prev = s.phase; }
+    if (s.phase === 'stand') low = Math.max(low, Math.abs(Math.min(...s.feet)));
+    if ((s.phase === 'off' || s.phase === 'on') && Math.abs(s.t - 0.5) < 0.04) await still(`${n++}-${s.phase}-mid`);
+    else if (s.phase === 'stand' && Math.abs(s.t - 1) < 0.04) await still(`${n++}-stand`);
+    else if (s.phase === 'wait' && s.t < 0.04) await still(`${n++}-seated`);
+    await page.evaluate(() => window.world.step(2, 1 / 30, false));
+  }
+  R.expect(['off', 'stand', 'on', 'go'].every(p => seen.includes(p)), 'every phase runs', seen.join(' > '));
+  R.expect(low < 0.25, 'stood on the road', `lower sole ${low.toFixed(2)} m from the road`);
+  R.expect(started && !(await look()), 'the stop ends', 'rider gone on');
+  return done();
+});

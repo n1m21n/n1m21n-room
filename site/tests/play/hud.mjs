@@ -128,7 +128,7 @@ run(async () => {
     W.use(); return { toast: document.querySelector('.toast').textContent };
   }, SPAWN);
   R.expect(home && (home.skip || /private home/.test(home.toast)), 'home', home ? home.skip ? 'next to a walk-in place, skipped' : `E at a home: "${home.toast}"` : 'no lot near the spawn');
-  await done();
+  const day = await done();   // this half's fails count too
 
   // ---------------------------------------------------------------- touch, 21:00
   ({ page, out, R, done, ctx } = await boot('hud-touch', { w: 1024, h: 768, hour: 21, keepCards: true, query: '&touch=1' }));
@@ -152,5 +152,5 @@ run(async () => {
   await page.screenshot({ path: `${out}/door-shut.png` });
   await page.evaluate(() => { const W = window.world; W.mapZoom(-1); W.ui.map(true); });
   await page.screenshot({ path: `${out}/map-night.png` });
-  return done();
+  return (await done()) + day;
 });

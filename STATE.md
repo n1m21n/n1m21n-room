@@ -100,27 +100,31 @@ Scores: average over the 12 fully scored system cards (`complexity-map/pillars.j
 
 - Naman approved 12-12: merge `claude/traffic-mix` into `main`, deploy the whole site, keep going overnight; merge and
   deploy again whenever a solid batch passes its GitHub checks.
-- **Deployed 12-12: `599d304` is live on /world** (every asset and the settled town match the build). In it: taxis fixed (homes own cars, cabs a mix), drag to look,
-  dry start, rain slows traffic, get-on/off for every ride, grown-up riders with fitted saddles, headroom fix, the
-  swinging foot clears step edges.
-- **Deployed 12-13: `38c974b` is live on /world** (8 assets and the settled town match the build). The walking batch:
-  hero on the planted-foot gait on level ground, townspeople stand and gesture when spoken to, their footsteps are
-  heard, shoulders turn with handlebars, driver's palms on the rim, camera moves say why, character spec card
-  (`research/open-world/objects/character.md`). Passed on GitHub: player-walk, riders, ride-walls, traffic-view, falls,
-  vehicles-solid, collide, stairs, gameplay, mounts, seats. Squash-merged, because `claude/walk` had committed a
-  `site/node_modules` link by mistake (`.gitignore` now ignores it as a link too). Next work is on `claude/next`.
+- **Live now: `7967f80` on `main`** (deployed 12-13, every asset and the settled town match the build). Earlier batches
+  (`599d304`, `38c974b`) are inside it: taxis, drag to look, dry start, get-on/off for every ride, grown-up riders, the
+  planted walk, townspeople who gesture and are heard.
+- **On `claude/next`, not live:** wall-board standing spot (`d6f1429`), riders getting off and on at the kerb
+  (`open/kerbstop.js`), the talking mouth (`crowd.js` `say`, `pedestrians.js` `mouthAt`). Merge only after `kerbstop`,
+  `traffic-view` and `talk` pass and their stills have been looked at.
 - Riders check: fixed (the cause was children in the rider pool and a high saddle); `riders` passes.
-- Merged and deployed with two checks failing that the previous live code (4d883c9) also fails: stairs flight-steep foot
-  5.2 cm into a step (same numbers, run 49007270984; a look-ahead for the swinging foot did not move them, reverted) and
-  B2 stick walk 0.6 m (comes and goes; 93/93 on run 49005323092).
-- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; the hands stop following the wheel past 0.8 rad; townspeople never get on or off (their
-  rides appear already ridden): that needs trips that start and end at a parked two-wheeler.
+- Open: A8 camera jump comes and goes; falls `motorbike>wall@13` leaves hair in the wall for a frame; B2 stick walk
+  comes and goes (also on the live code; the check now prints his state); pop-in far-to-full swap of one roof line comes
+  and goes; stairs flight-steep foot 5.2 cm into a step; a trip that starts or ends at a parked two-wheeler is not built.
 - Browser tests run on GitHub only: `tests/physics.mjs` also launches a browser.
 
 ### Ride checks (12-12, branch claude/traffic-mix)
 
 - Getting on and off passes for bicycle, scooter, motorbike and car (mounts 15/15); gameplay 93/93.
 - `falls` 45/45 and `falls-c` 14/14 pass at b4796b3 (knock-downs rest on their outermost points).
+
+### Riders get off and on (12-13, `claude/next`, not live yet)
+
+- `open/kerbstop.js`: one two-wheeler in the kerb lane near him at a time pulls to the kerb, its rider swings off (the hero's
+  leg-over curve), stands 3-6 s, swings on, waits for a gap and rides on. A knock or a hard hit ends the stop. Gate
+  `tests/play/kerbstop.mjs` (every phase, soles on the road, stills): read its result and look at the stills before merging.
+  Two faults found on the way, both fixed: the gate passed while its checks failed (`await done()` must be `return done()`),
+  and a left-over name crashed the game at the first leg over (`2f0c880`).
+- This is a stop on the way, not a trip that starts or ends at a parked two-wheeler: that is still open.
 
 ### Borrowing from open source (Naman 12-12: match and borrow, with credit, rather than build it all)
 
@@ -228,13 +232,44 @@ file is newer.
 
 `7967f80` on `main`, live: every asset and the settled town match the build, `/world` 200.
 
+## Handover (12-13, usage limit)
+- `claude/next` head holds, not live: kerb stop, talking mouth, wordless voice (`audio.js` `theirvoice`), pose cross-fade
+  (`crowd.js` `hold`/`ease`), hud gate fix. Voice and cross-fade have no in-game check beyond the gates below.
+- Run queued by `ec36a33` (`.github/game-run`): kerbstop, talk, gameplay, collide, traffic-view, popin, riders, mounts.
+  Read the FAIL lines inside the logs (`gh run list`), and look at the `kerbstop` and `talk` stills.
+- If they pass (B2 stick walk and popin also come and go on the live code): merge to `main`, deploy, verify the assets.
+- Next: References side-by-side stills and character card re-score, sit/stand transitions, open-source adoptions.
+- Waiting on the owner: delete the remote branch `claude/walk` (it holds a local path)?
+
+### 12-13, after the limit (claude/next)
+- Rider stop "none in 120 s": the gate ran at 11:00, when the town has about two two-wheelers. Now 08:30. `riders`
+  failed because it measured a rider stood by their bike; it now leaves them to `kerbstop`.
+- Waving only reached the old streets' walkers, never the town roads' (live code too). Fixed; head turns and minds use
+  the same `townsfolk()` list (`main.js`).
+
+- kerbstop, talk and riders pass (run 49046597926; stills seen: rider off, stood, seated; mouth open and shut). The
+  gates stand him by a through road (`byRoad` in tests/play/lib.mjs): at SPAWN there are no road vehicles to stop.
+- Townspeople lower onto a seat (`SIT` in pedestrians.js; `hold(secs, tip)` in crowd.js) only in the old street
+  layout (`?town=street`). The live spiral town has nobody sitting out: its road walkers get a street with no doors or
+  items (townlife.js `st`), and no chunk is zoned `city`. Open: give the spiral town its sitters; do not score sit
+  transitions for townspeople until then.
+- Whole batch (run 49046936788, twice): pick, collide, traffic-view, kerbstop, mounts, talk, riders pass. Fail both times,
+  with the same numbers as the live build: `gameplay` B2 (stick walk 0.6 m of 1.5 m) and `popin` (one far-to-full swap,
+  27 px on one row). Both now say more: B2 names what is at the stall point, popin which side of the fade changed.
+  Not merged yet: find both causes first.
+
 ## Morning summary (12-13)
 
 - **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
   and get-off motions for every ride; grown-up riders; the hero's feet stay planted; townspeople near him walk a
   captured cycle so their feet do not slide, gesture when spoken to and are heard; driver's hands lie on the wheel; the
   body leans forward to sit and stand; the camera no longer jumps when a wall comes between.
-- **Checks:** seats, mounts, gameplay, traffic-view, collide, popin and the building tour passed.
+- **Checks:** seats, mounts, gameplay, traffic-view, collide and the building tour passed. Pop-in passed on the branch
+  and **failed on `main`** (run 49021568983): one far-to-full swap changes a thin roof line 70 m away (27 px).
+  It comes and goes: the passing run had the same code (only this file and the rebuilt settled town differ).
+- **Fixed, not yet live** (`d6f1429`, `claude/next`): a townsperson at a notice board or blackboard stood about 1.2 m in
+  the air (the standing spot took the height the board hangs at); found in the tour's staff-room still. The tour's other
+  oddity, the hero standing on tables, is the tour placing him by teleport.
 - **Known faults:** the stick-walk check (B2) passes now and fails on some builds (same spot, cause not found).
 - **Scores:** none re-marked: the table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References
   2.08, Interaction 2.17). The new walk, talk and footsteps have not been viewed side by side.
@@ -242,3 +277,4 @@ file is newer.
   needs trips that start and end at a parked one (`townlife.js`).
 - **Next:** view the walk and talk stills and re-score the character card; that parked two-wheeler trip; load speed and
   frame rate (D1-D3 still fail). The buildings review page has the 12-13 tour and is not yet reviewed.
+- 12-13 later: rider stops, talking mouth and voice, and smooth pose changes are built on `claude/next`, waiting on checks; nothing new is live.

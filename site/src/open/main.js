@@ -408,15 +408,19 @@ function solidsOf(p) {
 // once. After a teleport (a cut: cutT) chunks just appear. A mesh with no uCut (the plant instancer) still swaps
 const FADE = 0.6, fades = [], NOFADE = Q.has('nofade');
 let cutT = 0;
+// the copies are made in the originals' order (three draws by material id), one per material: where two faces lie in the
+// same place the same one stays in front through the fade
 function fadeMats(g, v) {
-  const L = [];
-  g.traverse(o => { const m = o.material; if (!o.isMesh || Array.isArray(m) || !m?.uniforms?.uCut) return;
-    const n = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: m.defines, side: m.side,
-      transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, toneMapped: m.toneMapped,
-      polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
-      uniforms: { ...m.uniforms, uCut: { value: v }, uStub: { value: -1e4 } } });
-    n.name = m.name; n.userData = m.userData; o.material = n; L.push([o, m, n]); });
-  return L;
+  const meshes = [], copy = new Map();
+  g.traverse(o => { const m = o.material; if (o.isMesh && !Array.isArray(m) && m?.uniforms?.uCut) meshes.push(o); });
+  return meshes.sort((a, b) => a.material.id - b.material.id).map(o => {
+    const m = o.material; let n = copy.get(m);
+    if (!n) { n = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: m.defines, side: m.side,
+        transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, toneMapped: m.toneMapped,
+        polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
+        uniforms: { ...m.uniforms, uCut: { value: v }, uStub: { value: -1e4 } } });
+      n.name = m.name; n.userData = m.userData; copy.set(m, n); }
+    o.material = n; return [o, m, n]; });
 }
 function endFade(F) {
   for (const [o, m, n] of F.in) { o.material = m; n.dispose(); }
@@ -595,7 +599,9 @@ const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOW
 const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
 // someone else's footfall: heard when they are near him, quieter with distance
 function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 9) audio.fx('theirstep', { gain: 0.16 * (1 - d / 9) }); }
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+// someone talking near him: a syllable each time their mouth opens (pedestrians.js mouthAt), their pitch their own
+function theirVoice(x, z, vowel, seed) { const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 7 && !inside) audio.fx('theirvoice', { gain: 0.07 * (1 - d / 7), f: 105 + (Math.abs(seed * 37) % 130), vowel }); }
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -1127,17 +1133,20 @@ function onKey(code) {
 const TALK = { reach: 3, hold: 6, here: 15 };   // here: m, as talk.js wayOf "right here"   // they stop for `hold` seconds; wave again in that time to ask the way
 let talking = null;
 const _talkP = new THREE.Vector3();
+// every walker in the town: the streets' own and the town roads' (townlife.js)
+function* townsfolk() { for (const c of chunks.values()) if (c.people) yield* c.people.people; if (townLife) yield* townLife.roadFolk(); }
+function stopFor(n, secs, x, z) { for (const c of chunks.values()) if (c.people?.people.includes(n)) return c.people.talk(n, secs, x, z); return townLife?.talk(n, secs, x, z); }
 function talkNear() {
-  let best = null, bc = null, bd = TALK.reach;
-  for (const c of chunks.values()) for (const n of c.people?.people || []) { if (n.pid == null || !n.p?.g) continue;
-    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; bc = c; } }
+  let best = null, bd = TALK.reach;
+  for (const n of townsfolk()) { if (n.pid == null || !n.p?.g) continue;
+    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; } }
   if (!best) return;
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
   const jl = !again && knockLine(p.traits, joltOf(TOWN, best.pid, nowMin()));  // 34 W5/W10: a blow they still feel comes first, taken by temper
-  if (jl) { bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
+  if (jl) { stopFor(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, hpz(), H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
-  bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
+  stopFor(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
   // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
   if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setPin({ x: r.to.x, z: r.to.z, name: `the ${r.to.use}` }); say(r.line + ' (on your map)'); }
   else say(r.line);
@@ -2506,7 +2515,7 @@ function lookTarget() {
   if (inside || ride || ui.mapOpen) return null;
   camera.getWorldDirection(_f); _f.y = 0; _f.normalize();
   let best = null, bs = -Infinity;
-  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+  for (const n of townsfolk()) {
     if (n.pid == null) continue;
     n.p.g.getWorldPosition(_v); const dx = _v.x - H.pos.x, dz = _v.z - H.pos.z, dd = Math.hypot(dx, dz);
     if (dd > 6.5 || dd < 0.4) continue;
@@ -3309,7 +3318,7 @@ function frame() {
   mk('stream');
   for (const c of chunks.values()) {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
-    c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, step: theirStep, stay: c.roster ? id => c.roster.has(id) : null });
+    c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, step: theirStep, voice: theirVoice, stay: c.roster ? id => c.roster.has(id) : null });
     if (c.traffic) stepTraffic(c, dt);
     c.visitors?.update(dt);
   }
@@ -3325,7 +3334,7 @@ function frame() {
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {
-    for (const c of chunks.values()) for (const n of c.people?.people || []) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
+    for (const n of townsfolk()) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
   mk('minds');
@@ -3459,6 +3468,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
+  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
   get S3() { return S3; },
   get agents() { return TOWN; },                                   // Work r1: the play check reads the town's posts   // tests: what he stands on
   sound: () => audio.report(),
@@ -3484,7 +3494,7 @@ const world = window.world = {
   // for the gates: what a body at (x, z) is pressed against, street solids and vehicles
   blockers: (x, z, r = 0.35) => ({ solids: solidsNear(x, z).filter(o => { const q = new THREE.Vector3(x, 0, z); collide(q, r, [o]); return Math.hypot(q.x - x, q.z - z) > 1e-4; }), vehicles: vehiclesNear(x, z, 3) }), partStats: PART_STATS, bodyFreeAt: (x, z, feet, r = BODY_R * 0.8, tall = HEAD_Y) => !S3.pushFlat(x, z, feet + STEP_UP, feet + tall, r, _so), dogTall: DOG_BODY.hip + 0.15, bodyFreeHere: () => bodyFree(S3, H.pos.x, H.pos.z, H.pos.y),
   travProbe: (yaw) => travProbe(yaw), startTrav: () => startTrav(), get trav() { return H.trav; }, get land() { return H.land; },
-  get fading() { return fades.length; },
+  get fading() { return fades.length; }, fades,   // tests/play/popin.mjs looks inside a swap's cross-fade
   glide(x, z, yaw = cam.yaw) { H.pos.set(x, groundAt(WORLD, x, z), z); cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); },   // tests/play/popin.mjs: moved along, no cut (chunks fade)
   input: INPUT, onb: () => ({ ONB, onbUse, onbLook, onbT, said: onbSay }), rescue: () => rescue(), get paused() { return paused; },
   teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
@@ -3528,7 +3538,7 @@ const world = window.world = {
   counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },
   buy: k => buy(k), ui, satchel, get eater() { return eater; }, eat: id => startEat(id),
   lookAtSomeone() {                                    // tests: stand a few steps from a townsperson, facing them
-    for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    for (const n of townsfolk()) {
       if (n.pid == null || n.kind !== 'walk') continue;
       n.p.g.getWorldPosition(_v); const x = _v.x, z = _v.z - 2.6;
       this.teleport(x, z, Math.atan2(0, 2.6) + Math.PI); H.yaw = 0; cam.yaw = Math.PI; return true;

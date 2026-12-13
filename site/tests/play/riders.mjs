@@ -3,24 +3,14 @@
 // its speed. Bars: hands within 3 cm of the grips, feet within 3 cm of the pegs / pedals, every moving bicycle's crank
 // turned. Stills (a scooter, a motorbike, a bicycle from the side, him hidden) go to build-cache/review/play/riders/.
 //   node tests/play/riders.mjs
-import { boot, settle, SPAWN } from './lib.mjs';
+import { boot, settle, byRoad, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
 
 run(async () => {
   const { page, out, R, done } = await boot('riders', { hour: 8.5 });   // the morning rush: at 11:00 about two two-wheelers are out in the whole town
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
-  // stand on the walk by the nearest through road (not a alley or lane), 20 m along it
-  const spot = await page.evaluate(() => {
-    const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z);
-    for (let rr = 0; rr <= 6; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
-      const e = T.index.get(i + ',' + j); if (!e) continue;
-      for (const k of e.roads) { const Rd = T.roads[k]; if (['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
-        const [ax, az] = Rd.pts[0], [bx, bz] = Rd.pts[1], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(1, 20 / L), tx = (bx - ax) / L, tz = (bz - az) / L, d = Rd.w / 2 + 1.2;
-        const x = ax + (bx - ax) * t - tz * d, z = az + (bz - az) * t + tx * d; W.teleport(x, z); return { kind: Rd.kind, x, z }; }
-    }
-    return null;
-  });
+  const spot = await byRoad(page);
   R.expect(!!spot, 'spot', spot ? `by a ${spot.kind} at ${spot.x.toFixed(0)},${spot.z.toFixed(0)}` : 'no through road near the spawn');
   await settle(page);
   await page.evaluate(() => window.world.step(300, 1 / 30, false));          // 10 s: the riders made, the roads filled
@@ -31,7 +21,9 @@ run(async () => {
     for (let f = 0; f < 600; f++) {
       W.step(1, 1 / 30, false);
       if (f % 4) continue;
+      const stop = W.kerbState(), stood = stop && ['off', 'stand', 'on'].includes(stop.phase) ? stop.car.m : null;   // off the bike by design: kerbstop.mjs checks them
       for (const g of L.cars()) {
+        if (g === stood) continue;
         const rd = g.userData.rider, M = g.userData.pts; if (!rd || !M || !rd.parent) continue;
         if (Math.hypot(g.position.x - h.x, g.position.z - h.z) > 40) continue;
         g.updateWorldMatrix(true, true);

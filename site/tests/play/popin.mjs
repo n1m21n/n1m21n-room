@@ -16,6 +16,37 @@ const res = await page.evaluate(async ({ FRAMES, W, H, TH, VIS, SPAWN }) => {
   const grab = buf => { const cam = Wd.camera, a = cam.aspect; cam.aspect = W / H; cam.updateProjectionMatrix(); rr.setRenderTarget(rt); rr.render(Wd.scene, cam); rr.readRenderTargetPixels(rt, 0, 0, W, H, buf); rr.setRenderTarget(null); cam.aspect = a; cam.updateProjectionMatrix(); };
   const swaps = [], shots = [];
   let live = false, mid = null;
+  // a failing swap says where it is: the changed pixels' box, and what stands behind the middle changed pixel after the
+  // swap (its world point and colour), so the piece can be found without running the game again
+  const where = (p) => {
+    const at = []; for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > TH) at.push(i / 4);
+    const xs = at.map(i => i % W), ys = at.map(i => H - 1 - (i / W | 0)), mid = at[at.length >> 1], cam = Wd.camera, a = cam.aspect;
+    const out = { box: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)], was: [...A.slice(mid * 4, mid * 4 + 3)], now: [...B.slice(mid * 4, mid * 4 + 3)], hits: [] };
+    try {
+      cam.aspect = W / H; cam.updateProjectionMatrix();
+      const rc = new THREE.Raycaster(); rc.setFromCamera(new THREE.Vector2((mid % W + 0.5) / W * 2 - 1, ((mid / W | 0) + 0.5) / H * 2 - 1), cam);
+      const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true; };
+      out.hits = rc.intersectObjects(Wd.scene.children, true).filter(h => h.object.isMesh && seen(h.object)).slice(0, 3)
+        .map(h => ({ d: +h.distance.toFixed(2), at: h.point.toArray().map(v => +v.toFixed(2)), mesh: h.object.name || h.object.parent?.name || h.object.type }));
+      // which side of the cross-fade it comes from: draw again without the new group, then without the ghost, and list
+      // what in either cannot fade (no uCut, or a list of materials)
+      const here = Wd.scene.children.filter(o => Math.abs(o.position.x - p.x) < 0.5 && Math.abs(o.position.z - p.z) < 0.5 && o.visible);
+      const left = () => { const C = new Uint8Array(A.length); grab(C); return at.filter(i => Math.max(Math.abs(A[i * 4] - C[i * 4]), Math.abs(A[i * 4 + 1] - C[i * 4 + 1]), Math.abs(A[i * 4 + 2] - C[i * 4 + 2])) > TH).length; };
+      out.groups = here.map(g => {
+        const bare = []; g.traverse(o => { const m = o.material; if (o.isMesh && (Array.isArray(m) || !m?.uniforms?.uCut) && bare.length < 4) bare.push(`${o.name || o.type}:${Array.isArray(m) ? 'list' : m?.type}`); });
+        let cutV = null; g.traverse(o => { cutV ??= o.material?.uniforms?.uCut?.value ?? null; });
+        g.visible = false; const off = left(); g.visible = true;
+        return { uCut: cutV, meshes: g.children.length, stillChanged: off, bare };
+      });
+      out.again = left();
+      // is it the fading copies of the old materials, or the order they are drawn in? put the originals back and draw again
+      const F = Wd.fades.filter(F => F.old).at(-1);
+      if (F) { for (const [o, m] of F.out) o.material = m; out.originals = left(); for (const [o, , n] of F.out) o.material = n;
+        const keys = ['vertexColors', 'fog', 'lights', 'colorWrite', 'visible', 'transparent', 'depthWrite', 'forceSinglePass', 'alphaToCoverage', 'precision', 'glslVersion'];
+        out.copy = F.out.map(([o, m, n]) => [o.name || o.type, o.renderOrder, m.id, keys.filter(k => m[k] !== n[k]), Object.keys(m.uniforms).filter(k => k !== 'uCut' && k !== 'uStub' && m.uniforms[k] !== n.uniforms[k])]); }
+    } catch (e) { out.err = String(e); }
+    cam.aspect = a; cam.updateProjectionMatrix(); return out;
+  };
   window.__swapHook = (ph, p, lod, old) => {
     if (!live) return;
     if (ph === 'pre') { grab(A); return; }
@@ -23,6 +54,7 @@ const res = await page.evaluate(async ({ FRAMES, W, H, TH, VIS, SPAWN }) => {
     for (let i = 0; i < A.length; i += 4) if (Math.max(Math.abs(A[i] - B[i]), Math.abs(A[i + 1] - B[i + 1]), Math.abs(A[i + 2] - B[i + 2])) > TH) n++;
     const d = Math.round(Math.hypot(p.x - Wd.camera.position.x, p.z - Wd.camera.position.z));
     const s = { key: p.key, zone: p.zone, kind: old ? `${old.lod}>${lod}` : `new>${lod}`, px: n, d, f: Wd.frames ?? 0 };
+    if (n > VIS) s.where = where(p);
     swaps.push(s); if (s.kind === 'far>full' && !mid) mid = { at: (Wd.frames ?? 0) + 9 };
     if (n > VIS) { const keep = shots.length < 6 || n > Math.min(...shots.map(q => q.px)); if (keep) { shots.push({ px: n, key: p.key, kind: s.kind, a: A.slice(), b: B.slice() }); shots.sort((x, y) => y.px - x.px); shots.length = Math.min(shots.length, 6); } }
   };
@@ -57,7 +89,7 @@ const res = await page.evaluate(async ({ FRAMES, W, H, TH, VIS, SPAWN }) => {
 const vis = res.swaps.filter(s => s.px > VIS), byKind = {};
 for (const s of res.swaps) { const k = s.kind, e = byKind[k] ??= { n: 0, vis: 0, maxPx: 0 }; e.n++; if (s.px > VIS) e.vis++; e.maxPx = Math.max(e.maxPx, s.px); }
 console.log('swaps', res.swaps.length, 'visible', vis.length, JSON.stringify(byKind));
-for (const s of [...vis].sort((a, b) => b.px - a.px).slice(0, 12)) console.log(String(s.px).padStart(6), s.kind.padEnd(10), s.key.padEnd(10), s.zone, s.d + ' m');
+for (const s of [...vis].sort((a, b) => b.px - a.px).slice(0, 12)) console.log(String(s.px).padStart(6), s.kind.padEnd(10), s.key.padEnd(10), s.zone, s.d + ' m', JSON.stringify(s.where));
 if (res.mid) fs.writeFileSync(path.join(out, 'mid-fade.png'), Buffer.from(res.mid.split(',')[1], 'base64'));
 res.shots.forEach((s, i) => { for (const w of ['a', 'b']) fs.writeFileSync(path.join(out, `${i}-${s.kind.replace('>', '-')}-${w}.png`), Buffer.from(s[w].split(',')[1], 'base64')); });
 R.note?.('byKind', byKind);

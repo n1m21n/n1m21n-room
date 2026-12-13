@@ -14,6 +14,13 @@ import { mapPt } from './kits/streetshape.js';
 const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
+// the mouth through someone's talk, at t seconds: phrases of about two seconds with a breath between, four or five
+// syllables a second. '' shut, 'a' open, 'o' rounded
+export function mouthAt(t, seed) {
+  if (Math.sin(t * 1.9 + seed) < -0.35) return '';
+  const v = Math.sin(t * 13 + seed) + 0.6 * Math.sin(t * 7.7 + seed * 2);
+  return v > 0.5 ? 'a' : v < -0.6 ? 'o' : '';
+}
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'alley' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a alley: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
@@ -99,6 +106,7 @@ export function passOn(B, x, z, others) {
   }
   return out;
 }
+const SIT = { secs: 1.1, tip: 0.45 };                    // sitting down: how long it takes, and how far the trunk leans forward on the way
 const REACH = 4;                                          // metres a walker, their stool and their wares reach from where they stand (cull.js)
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
@@ -256,7 +264,7 @@ export function spawnPeople(st, base, opts = {}) {
       if (n.home && n.kind !== 'walk' && !n.bump) {                        // pushed off their spot: back to it at a walk
         const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
         if (n.p.g.userData.stool) n.p.g.userData.stool.visible = d < 0.02;      // the stool is set down when they get there
-        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; if (n.kind === 'sit') n.p.sit(n.perch ?? 0.45); }
+        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.home.turn = n.p.g.rotation.y; if (n.kind === 'sit') { n.sit = { s: 0, from: n.home.turn, to: n.home.ry }; n.p.hold?.(SIT.secs, SIT.tip); n.p.sit(n.perch ?? 0.45); } else n.p.g.rotation.y = n.home.ry; n.home = null; }
         else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += dt * 3.5; q.walk(n.ph, 0.5); continue; }
       }
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
@@ -264,19 +272,28 @@ export function spawnPeople(st, base, opts = {}) {
         if (talk > 0.02 || n.pose === 'hang') { q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9); }   // a talker's hand leaves their hold
         q.set('head', 0.08 + Math.sin(n.t * 0.7 + n.ph) * 0.05, Math.sin(n.t * 0.21 + n.ph) * 0.5); continue;
       }
-      if (n.kind === 'sit') { q.set('head', 0.15 + Math.sin(n.t * 0.3) * 0.05, Math.sin(n.t * 0.17) * 0.4); continue; }
+      if (n.kind === 'sit') {
+        if (n.sit) {                                                      // coming down onto the seat: turning as they go
+          n.sit.s += dt; const k = Math.min(1, n.sit.s / SIT.secs), d = Math.atan2(Math.sin(n.sit.to - n.sit.from), Math.cos(n.sit.to - n.sit.from));
+          n.p.g.rotation.y = n.sit.from + d * k * k * (3 - 2 * k); n.p.sit(n.perch ?? 0.45);
+        }
+        q.set('head', 0.15 + Math.sin(n.t * 0.3) * 0.05, Math.sin(n.t * 0.17) * 0.4);
+        if (n.sit) { q.ease?.(dt); if (n.sit.s >= SIT.secs) n.sit = null; }
+        continue;
+      }
       if (n.kind === 'sell') { q.idle(n.t, 'hang'); q.set('upperarmR', 0.6 + Math.sin(n.t * 1.3) * 0.2, 0, -0.1); q.set('forearmR', 0.9); q.set('head', 0.3, Math.sin(n.t * 0.4) * 0.3); continue; }
       if (n.kind === 'shop') { q.idle(n.t, 'hang'); q.set('head', 0.45, Math.sin(n.t * 0.25) * 0.25); q.set('upperarmL', 0.4, 0, 0.1); q.set('forearmL', 1.1); continue; }
       const pos = q.g.position;
+      const as = m => { if (n.as !== m) { if (n.as) q.hold?.(); n.as = m; } };   // a new way of standing or walking: cross over to it
       // at the zebra: wait at the kerb for the walk phase, then cross
       if (n.state === 'wait') {
-        q.idle(n.t); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4);
+        as('wait'); q.idle(n.t); q.g.rotation.y = n.side > 0 ? Math.PI : 0; q.set('head', 0, Math.sin(n.t * 0.6) * 0.4); q.ease?.(dt);
         n.waitT = (n.waitT || 0) + dt;                                    // no signal (a street without cars): a look both ways, then go
         if ((phase === 'walk' && (ctx.walkLeft ?? 9) > st.road / 1.2) || (phase === 'none' && n.waitT > 1 + rng(n.seed + 7).range(0, 1.5))) { n.waitT = 0; n.state = 'cross'; n.crossV = 1.2 + rng(n.seed + 5).range(0, 0.25); }
         continue;
       }
       if (n.state === 'cross') {
-        pos.z -= n.side * n.crossV * dt; n.ph += dt * (2.4 + n.crossV * 1.6); q.walk(n.ph, 1); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
+        pos.z -= n.side * n.crossV * dt; n.ph += dt * (2.4 + n.crossV * 1.6); as('cross'); q.walk(n.ph, 1); q.ease?.(dt); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
         if (pos.z * -n.side >= n.z0) { n.side = -n.side; n.state = 'walk'; n.off = 0; n.lane = 0.15; }
         continue;
       }
@@ -353,6 +370,8 @@ export function spawnPeople(st, base, opts = {}) {
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
       n.ph += dt * (2.4 + v * 1.6);
+      if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) { q.say(n.mouth = m); if (m) { const e = q.g.matrixWorld.elements; ctx.voice?.(e[12], e[14], m, n.seed); } } }
+      as(n.hold > 0 ? 'talk' : hero && v > 0.2 && Math.hypot(pos.x - hero.x, pos.z - hero.z) < GAIT_NEAR ? 'gait' : 'swing');
       if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
         q.idle(n.t, q.pose === 'phone' ? 'hang' : q.pose);
         const k = Math.max(0, Math.sin(n.t * 1.9 + n.seed)) ** 2;           // a hand for a phrase, then down
@@ -364,6 +383,7 @@ export function spawnPeople(st, base, opts = {}) {
       if (beat !== n.beat) { if (v > 0.2 && n.beat != null) ctx.step?.(n.p.g.matrixWorld.elements[12], n.p.g.matrixWorld.elements[14]); n.beat = beat; }
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
+      q.ease?.(dt);
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
   }
