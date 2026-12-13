@@ -397,5 +397,6 @@ export function* bakeSteps(group, { ground = false } = {}) {
     yield* writeSteps(geos, ['position', 'normal', ...(thru ? ['aSway'] : [])], g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
   for (const o of keep) { if (due()) yield 'bake'; const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
+  if (due()) yield 'baked';                                   // what the caller does next is its own step, not the last merge's
   return out;
 }

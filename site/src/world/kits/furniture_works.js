@@ -26,6 +26,7 @@ const work = (x, z, face, h, label) => ({ kind: 'work', x, z, face, h, staffOnly
 const GREY = ['#8A9096', '#7A8A8A', '#9AA0A0', '#6E7E86'], TYRE = '#1E1E22';
 const plas = { ...F, mat: 'plastic' };
 const LAMP = ['#E83A2A', '#3EC84A', '#F0C030', '#F4EFE0'];
+const RELAY = ['#C9C2B0', '#B8B4A8', '#A8AEB0', '#D8D0BC'];   // relay covers: pale enamel and bakelite greys
 
 // a wheel: tyre and hub, its axle along x
 const wheel = (g, x, y, z, r0, w) => { const t = at(cyl(r0, r0, w, TYRE, { ...F, mat: 'plastic' }, 14), x, y, z); t.rotation.z = Math.PI / 2; g.add(t); const h = at(cyl(r0 * 0.5, r0 * 0.5, w + 0.02, '#9AA0A0', met(), 10), x, y, z); h.rotation.z = Math.PI / 2; g.add(h); };
@@ -169,14 +170,23 @@ export const FURN_WORKS = {
     size: { w: [1.8, 2.6], d: 0.5, h: [2.2, 2.5] }, place: 'free', clear: 0, tall: true,
     use: s => [work(0, s.d / 2 + 0.35, Math.PI, 1.3, 'patch a line'), work(0, -s.d / 2 - 0.35, 0, 1.3, 'patch a line')],
     make(r, s, c) {
-      const g = new THREE.Group(), col = r.pick(GREY), n = Math.max(3, Math.round(s.h / 0.3));
+      // an exchange frame is full, not a shelf: a steel back plate both faces share, rows of pale relay covers on rails,
+      // a lamp at a row's end, jumper wires looping between rows, and the cable ladder along the top. (The old rows of
+      // dark bars over a see-through frame read as an empty bookcase.)
+      const g = new THREE.Group(), col = r.pick(GREY), n = Math.max(3, Math.round(s.h / 0.3)), iw = s.w - 0.16;
       for (const x of [-1, 1]) g.add(at(box(0.08, s.h, s.d, col, met()), x * (s.w / 2 - 0.04), s.h / 2, 0));
       g.add(at(box(s.w, 0.08, s.d, col, met('x')), 0, s.h - 0.04, 0));
+      g.add(at(box(iw, s.h - 0.16, 0.04, '#4A4E54', met()), 0, s.h / 2, 0));                                               // the back plate
+      const cover = r.pick(RELAY);
       for (let i = 0; i < n - 1; i++) for (const z of [-1, 1]) {
-        const y = 0.2 + i * (s.h - 0.4) / (n - 1);
-        g.add(at(box(s.w - 0.16, 0.2, 0.05, r.chance(0.8) ? '#3A3A40' : '#5A5A60', met('x')), 0, y + 0.1, z * (s.d / 2 - 0.05)));   // a shelf of relays
-        if (r.chance(0.5)) g.add(at(box(s.w - 0.3, 0.008, 0.008, r.pick(['#C8302A', '#F4EFE0', '#2E6AB0', '#F0C030']), { ...F, mat: 'plastic' }), 0, y + 0.22, z * (s.d / 2 - 0.02)));   // a jumper wire
+        const y = 0.2 + i * (s.h - 0.4) / (n - 1), zf = z * (s.d / 2 - 0.1);
+        g.add(at(box(iw, 0.025, 0.16, col, met('x')), 0, y, zf));                                                           // the rail
+        if (r.chance(0.92)) g.add(at(box(iw - 0.04, 0.17, 0.12, r.chance(0.85) ? cover : r.pick(RELAY), { ...F, mat: 'plastic' }), 0, y + 0.1, zf));   // a row of relay covers
+        if (r.chance(0.3)) g.add(at(ball(0.018, r.pick(LAMP), { ink: false, unlit: true }), z * (iw / 2 - 0.06), y + 0.1, z * (s.d / 2 - 0.03)));
+        if (r.chance(0.5)) g.add(at(box(iw - 0.3, 0.008, 0.008, r.pick(['#C8302A', '#F4EFE0', '#2E6AB0', '#F0C030']), plas), 0, y + 0.2, z * (s.d / 2 - 0.02)));   // a jumper wire
       }
+      g.add(at(box(s.w + 0.1, 0.04, 0.34, '#6A6E72', met('x')), 0, s.h + 0.06, 0));                                       // the cable ladder
+      for (let k = 0; k < 3; k++) g.add(at(box(s.w * 0.8, 0.05, 0.05, r.pick(['#2A2A2E', '#3A4A6A', '#5A3A2A']), plas), 0, s.h + 0.11, -0.1 + k * 0.1));   // the cable bundles on it
       return g;
     },
   },
