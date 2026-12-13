@@ -404,9 +404,17 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | falls gate failing | `falls` | fixed (the gate's own sink test) |
 | 12-13 | stairs: run pace 68 % of flat (aim 37-54 %), toes 3 cm into treads, 10-11 cm lift a frame at a run | `stairs` 62/0, 15 warns | open |
 | 12-13 | memory climbs through a long walk: textures 400 -> 6000, heap 0.7 -> 7.7 GB over the tour | `tour` mem rows | fix in: keepers, waiters, rounders and interior walkers now free their faces, clothes and skeletons; tour rerun due |
-| 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | open: the gate now prints the page error; rerun on 4a6c23a |
-| 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | open (spot finders out of date) |
-| 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | open: run the tour in halves or log smaller stills |
+| 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | not seen again on 4a6c23a (frames ran); the gate prints the page error if it comes back |
+| 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | fixed: they take the first such place the town built; 74/0 (run 49096447544). The corridor shot faces a wall (open) |
+| 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | fixed: up to 500 stills at 300 px go in the log; tour rerun 49095991552 |
+
+| 12-13 | the town's history replay took 4 ms of every frame for the first half minute after arriving | `profile` street sample (society 2.8 ms) | fixed: it replays in a worker and is taken over whole (same town, checked 40 days on) |
+
+Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
+the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
+
+Batch 3 (12-13): lamp shadows (the nearest four lamps; walkers, stalls and posts shade the pool), ceiling fans turn in
+lived-in rooms, the history replay off the frame, look-spot finders fixed.
 
 New this batch (12-13): home trades at owners' doors (tea stall, tailor, tuition board) with the owner keeping them while
 home; the tea stall sells tea and a bun over the ledge, paid to their business. People and keepers glance at him when he
