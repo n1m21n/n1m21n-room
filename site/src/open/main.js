@@ -3504,7 +3504,7 @@ const world = window.world = {
   // a use point for the gate: an empty object at x, z turned yaw, carrying userData.use (use.js's contract)
   addUse(id, use, x, z, yaw = 0) { const o = new THREE.Group(); o.position.set(x, groundAt(WORLD, x, z), z); o.rotation.y = yaw; o.userData.use = use; scene.add(o); registerUse(o); (this._uses ||= []).push(o); return o; },
   clearBlocks() { for (const [id, g] of this._blocks || []) { S3.remove('test:' + id); g.removeFromParent(); } this._blocks = []; for (const o of this._uses || []) o.removeFromParent(); this._uses = []; USER?.stop(); },
-  get user() { return USER; }, useGap: () => USER?.gap(),
+  get user() { return USER; }, get loco() { return LOCO; }, get locoOn() { return locoOn; }, useGap: () => USER?.gap(),
   floorAt: (x, z, y, reach = STEP_UP) => { const base = groundAt(WORLD, x, z); return Math.max(base, boxFloor(x, z, y, y + reach, base)); },   // the surface a body standing at (x, y, z) is on (the gates read where people's feet are against it)
   boneOf: n => man?.bones?.[n], bodiesNear,
   // for the gates: what a body at (x, z) is pressed against, street solids and vehicles
