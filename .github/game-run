@@ -1,2 +1,3 @@
-# climb bisect 3: the two-bone reach at 6 passes (rig before 9a925f4)
+# climb after the head ball fix (headBall used the handlebar turn since 0e71d88); stairs and use-verbs with it
 climb
+stairs

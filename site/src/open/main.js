@@ -1964,7 +1964,7 @@ function startTrav(tv = travProbe()) {
 const _tv = new THREE.Vector3(), _hL = new THREE.Vector3(), _hR = new THREE.Vector3(), _hc = new THREE.Vector3();
 // the head as a ball: 10 cm out from the head bone along its own axis (the bone runs up through the skull)
 const _hq = new THREE.Quaternion();
-function headBall(hb, out) { hb.getWorldPosition(out); hb.getWorldQuaternion(_hq); return out.add(_hbU.set(0, 0.1, 0).applyQuaternion(_barQ)); }
+function headBall(hb, out) { hb.getWorldPosition(out); hb.getWorldQuaternion(_hq); return out.add(_hbU.set(0, 0.1, 0).applyQuaternion(_hq)); }
 const _hbU = new THREE.Vector3();
 // the head (a 12 cm ball) out of any box: tip it back at the neck, which leaves the shoulders, and so the hands, where they are
 function headClear() {
