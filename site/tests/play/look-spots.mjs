@@ -124,7 +124,7 @@ run(async () => {
       if (!site) { R.fail(S.id, 'no site'); continue; }
       const place = d => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
         const p = new THREE.Vector3(dx, 0, dzz).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
-        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
+        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.H.yaw = Math.atan2(f.x, f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
       await place(4);
       await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
       if (S.hall) {                          // stand in the plan's corridor band (public.js cells: 'hall'), 1.4 m from one end
@@ -142,7 +142,7 @@ run(async () => {
           const A = axes[0].far.r + axes[0].back.r >= axes[1].far.r + axes[1].back.r ? axes[0] : axes[1], len = A.far.r + A.back.r;
           const from = A.back.r - Math.min(len / 3, 3.2);
           W.teleport(m.x + A.back.d.x * from, m.z + A.back.d.z * from, 0); W.H.pos.y = feet;
-          W.cam.yaw = Math.atan2(-A.far.d.x, -A.far.d.z); W.cam.want = Math.min(2.4, Math.max(1.2, len / 3 - 0.4)); W.cam.pitch = 0.1;
+          W.cam.yaw = Math.atan2(-A.far.d.x, -A.far.d.z); W.H.yaw = Math.atan2(A.far.d.x, A.far.d.z);   // he faces the run too: going in, the lens swings to behind him W.cam.want = Math.min(2.4, Math.max(1.2, len / 3 - 0.4)); W.cam.pitch = 0.1;
           window.__hallRun = +len.toFixed(1); return true; }, site.id);
         if (!ok) R.warn(S.id, 'no corridor in the plan: straight in instead');
         else { const len = await page.evaluate(() => window.__hallRun); (len >= 6 ? R.ok : R.warn)(`${S.id}:run`, `clear run down the corridor ${len} m`); }
