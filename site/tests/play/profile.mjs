@@ -113,7 +113,7 @@ try {
     for (const top of scene.children) { if (!top.visible) continue; const kids = top.name === 'townlife' ? top.children : [top];
       for (const o of kids) { if (!o.visible) continue; const n = drawn(o); if (n >= 12) list.push({ n, what: say(o), parts: o.children.slice().sort((a, b) => drawn(b) - drawn(a)).slice(0, 4).map(c => `${say(c)} x${drawn(c)}`) }); } }
     const total = list.reduce((s, q) => s + q.n, 0), by = {};
-    for (const q of list) { const k = by[q.what] ||= { what: q.what, count: 0, meshes: 0, parts: q.parts }; k.count++; k.meshes += q.n; }
+    for (const q of list) { const key = q.what + ' :: ' + q.parts.map(p => p.replace(/ x\d+$/, '').replace(/:\d+/g, ':#')).join(' | '); const k = by[key] ||= { what: q.what, count: 0, meshes: 0, parts: q.parts }; k.count++; k.meshes += q.n; }   // alike by what it holds, not only by its own name
     return { total, top: Object.values(by).sort((a, b) => b.meshes - a.meshes).slice(0, 15) };
   });
   console.log(`\n== heaviest to draw (${report.heavy.total} meshes in groups of 12 or more)`);
