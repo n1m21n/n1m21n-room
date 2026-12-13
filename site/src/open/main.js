@@ -3258,6 +3258,16 @@ function lotKeepers() {
 }
 // a trade run from home (hometrade.js): its owner stands out front while awake at home (their own day), near enough to see
 const TRADE_KEEPERS = new Map();
+// keepers at a counter or a stall are people standing at work: they breathe, shift their weight, blink and fidget (the
+// idle every standing person has), and the stall's keeper pours while he is buying. Only those near enough to be seen moving
+const KEEP_MOVE = 40;
+function keepersTick(dt) {
+  for (const k of [...KEEPERS.values(), ...TRADE_KEEPERS.values()]) {
+    const q = k.p; if (Math.hypot(q.g.position.x - H.pos.x, q.g.position.z - H.pos.z) > KEEP_MOVE) continue;
+    k.t = (k.t || 0) + dt; q.blink(dt); q.idle(k.t);
+    if (STALL?.open && STALL.keeper === q) { q.set('upperarmR', 0.55 + Math.sin(k.t * 2) * 0.12, 0, -0.1); q.set('forearmR', 0.9); }
+  }
+}
 // the share of the town at home and awake now, by each person's own day (whereAt): that many of the fake rooms behind
 // windows (look.js roomUV) have someone in them. A spread sample of the town, read each quarter hour
 const HOME_SAMPLE = 600;
@@ -3463,7 +3473,7 @@ function frame() {
   mk('knock');
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
-  glances(dt);
+  keepersTick(dt); glances(dt);
   mk('townlife');
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
