@@ -12,6 +12,7 @@ import { dm } from '../pow.js';
 // clockwise seen from above: N left->right, E back->front, S right->left, W front->back.
 
 export const CELL = 0.1;
+const TRY_FREE = 400;                                    // free-standing spots tried, best first (placeFree)
 export const WALLS = ['N', 'E', 'S', 'W'];
 // PAST: one person's passage (0.6 m; Neufert, Architects' Data, the width a single walker needs) past an open door leaf
 export const PAST = 0.6;
@@ -226,12 +227,23 @@ export class Plan {
     return null;
   }
   // free-standing: grid positions, best = most room around it (score fn optional)
+  // (only the best 400 are ever tried: a hall's 0.1 m grid is a hundred thousand spots, and making and sorting them all as
+  // objects took up to a third of a second in one frame. The same spots, scores and draws, in the same order: the best
+  // 400 are cut out by their score, then put in order as a full sort would)
   placeFree(r, it, { score = null, rys = [0, Math.PI / 2] } = {}) {
-    const { W, D } = this.room, cands = [];
-    for (let x = -W / 2 + it.w / 2; x <= W / 2 - it.w / 2 + 1e-6; x += 0.1) for (let z = -D / 2 + it.d / 2; z <= D / 2 - it.d / 2 + 1e-6; z += 0.1)
-      for (const ry of rys) cands.push({ x, z, ry, s: (score ? score(x, z, ry) : -dm.hypot(x, z)) + r.f() * 0.3 });
-    cands.sort((a, b) => b.s - a.s);
-    for (const c of cands.slice(0, 400)) { const got = this.commit({ ...it, x: c.x, z: c.z, ry: c.ry }); if (got) return got; }
+    const { W, D } = this.room, xs = [], zs = [], nr = rys.length;
+    for (let x = -W / 2 + it.w / 2; x <= W / 2 - it.w / 2 + 1e-6; x += 0.1) xs.push(x);
+    for (let z = -D / 2 + it.d / 2; z <= D / 2 - it.d / 2 + 1e-6; z += 0.1) zs.push(z);
+    const nz = zs.length, n = xs.length * nz * nr, S = new Float64Array(n);
+    let k = 0;
+    for (const x of xs) for (const z of zs) for (const ry of rys) S[k++] = (score ? score(x, z, ry) : -dm.hypot(x, z)) + r.f() * 0.3;
+    const thr = n > TRY_FREE ? S.slice().sort()[n - TRY_FREE] : -Infinity, top = [];
+    for (let i = 0; i < n; i++) if (S[i] >= thr) top.push(i);
+    top.sort((a, b) => S[b] - S[a]);
+    for (const i of top.slice(0, TRY_FREE)) {
+      const ry = rys[i % nr], c = Math.floor(i / nr), got = this.commit({ ...it, x: xs[Math.floor(c / nz)], z: zs[c % nz], ry });
+      if (got) return got;
+    }
     return null;
   }
   // hung on a wall above the floor (y0..y1): avoid openings, other hung things, and tall floor items in front
