@@ -21,7 +21,7 @@ const Q = THREE.Quaternion, V3 = THREE.Vector3;
 const HEEL = [-0.07, -0.111], TIP = [0.19, -0.105];        // (z, y) of the heel and of the toe tip, from the ankle
 const HIP_W = 0.1;                                          // ankle half-width of a neutral stance
 const D_WALK = 0.6, D_RUN = 0.38;                          // stance share of the cycle
-const G = 9.81, STRIDE_K = 2.3, STRIDE_P = 0.3, RISER = 0.04;
+const G = 9.81, STRIDE_K = 2.3, STRIDE_P = 0.3;
 const STAND_AHEAD = 0.1;   // m: standing, a foot further than this in front of the hips steps back (squaring up at a counter)            // Alexander 1976: stride / leg = 2.3 (v^2 / g leg)^0.3
 const sstep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
@@ -46,9 +46,6 @@ function stancePhi(x, run) {
 export function makeLoco(man, opts = {}) {
   const B = man.bones, root = man.root;
   const place = opts.place || ((r, x, y, z, heading) => { r.position.set(x, y, z); r.rotation.set(0, heading, 0); });
-  // opts.ground(x, z, y): the floor under a point near height y (steps, kerbs, slopes), or null. With it each foot lands
-  // on its own floor, whole on one tread, and stays there while the body moves over it; without it the feet go with c.floor
-  const ground = opts.ground || null;
   const Rr = {}, Rrinv = {};                                 // each bone's rest orientation in the body frame
   let L = { thigh: 0.41, shin: 0.405 }, hipY = 0.93, ankleY = 0.115, hipX = 0.088, footRest = new Q();
   function calibrate() {
@@ -84,20 +81,6 @@ export function makeLoco(man, opts = {}) {
   const qy = new Q(), qx = new Q(), qf = new Q(), pq = new Q();
   const Y = new V3(0, 1, 0), X = new V3(1, 0, 0);
 
-  // the foot's floor: heel, ball and toe each probed; where they differ (a riser under the foot) the foot slides back or
-  // on, whichever is shorter, until it stands whole on one tread (people put the whole foot on a tread going up)
-  const FOOT_AT = [-0.06, 0.1, 0.17], FIT_MAX = 0.16, FIT_DS = 0.02;
-  const fy = (x, z, hx, hz, y) => { let m = -Infinity, lo = Infinity; for (const a of FOOT_AT) { const g = ground(x + hx * a, z + hz * a, y); if (g == null) return null; m = Math.max(m, g); lo = Math.min(lo, g); } return [m, lo]; };
-  function fitFoot(p, yaw, near) {
-    const hx = Math.sin(yaw), hz = Math.cos(yaw), y0 = near;
-    for (let d = 0; d <= FIT_MAX; d += FIT_DS) for (const sg of d ? [-1, 1] : [1]) {
-      const x = p.x + hx * d * sg, z = p.z + hz * d * sg, r = fy(x, z, hx, hz, y0);
-      if (!r) return;
-      if (r[0] - r[1] <= RISER) { p.x = x; p.z = z; p.y = r[0] + ankleY; return; }
-    }
-    const r = fy(p.x, p.z, hx, hz, y0); if (r) p.y = r[0] + ankleY;   // no flat spot near: on the highest of the three
-  }
-
   function reset(c) {                                         // feet where a neutral stance puts them (after a sit, a teleport)
     f.set(Math.sin(c.heading), 0, Math.cos(c.heading)); l.set(Math.cos(c.heading), 0, -Math.sin(c.heading));
     for (const ft of feet) {
@@ -120,7 +103,7 @@ export function makeLoco(man, opts = {}) {
     const sp = c.speed, run = c.run, floor = c.floor || 0;
     if (floor !== S.floor) {                                   // a step up or down under him: the whole gait moves with it
       const d = floor - S.floor; S.floor = floor;
-      if (!ground) for (const ft of feet) { ft.A0.y += d; ft.ank.y += d; if (ft.from.ank) ft.from.ank.y += d; if (ft.step) { ft.step.from.y += d; ft.step.to.y += d; } }
+      for (const ft of feet) { ft.A0.y += d; ft.ank.y += d; if (ft.from.ank) ft.from.ank.y += d; if (ft.step) { ft.step.from.y += d; ft.step.to.y += d; } }
     }
     f.set(Math.sin(c.heading), 0, Math.cos(c.heading)); l.set(Math.cos(c.heading), 0, -Math.sin(c.heading));
     S.vx = damp(S.vx, (c.x - S.px) / Math.max(dt, 1e-3), 14, dt); S.vz = damp(S.vz, (c.z - S.pz) / Math.max(dt, 1e-3), 14, dt);
@@ -165,12 +148,9 @@ export function makeLoco(man, opts = {}) {
         const lead = S.moving ? a * (0.6 + 0.4 * Math.min(1, sp / 1.2)) : 0;   // stopping: the last step closes beside the other, under the hips
         ft.land.set(c.x + S.vx * left + f.x * lead + l.x * ft.side * HIP_W, floor + ankleY, c.z + S.vz * left + f.z * lead + l.z * ft.side * HIP_W);
         ft.landYaw = c.heading + ft.side * 0.07;
-        if (ground) fitFoot(ft.land, ft.landYaw, floor);
         const e = 1 - (1 - s) * (1 - s), phiL = 0.28;
         rolled(ft.land, ft.landYaw, phiL, land);                // the ankle as the heel strikes
         ft.ank.lerpVectors(ft.from.ank, land, e);
-        const dy = land.y - ft.from.ank.y;                      // up a step the foot rises early, down one it drops late: clear of the nosing
-        if (Math.abs(dy) > RISER) ft.ank.y = ft.from.ank.y + dy * (dy > 0 ? 1 - (1 - s) ** 3 : s ** 3);
         ft.ank.y += (0.05 + 0.1 * run + 0.03 * Math.min(1, sp)) * Math.sin(Math.PI * Math.pow(s, 0.8));
         ft.yaw = lerpAng(ft.from.yaw, ft.landYaw, e);
         ft.phi = ft.from.phi + (phiL - ft.from.phi) * (1 - (1 - s) ** 3);
@@ -193,7 +173,6 @@ export function makeLoco(man, opts = {}) {
       }
       if (!busy) for (const ft of feet) {
         const want = tmp.set(c.x + l.x * ft.side * HIP_W, floor + ankleY, c.z + l.z * ft.side * HIP_W);
-        if (ground) { const fx = want.x, fz = want.z; fitFoot(want, c.heading + ft.side * 0.07, floor); want.x = fx; want.z = fz; }   // standing: only its height (no sliding a standing foot)
         const err = Math.hypot(want.x - ft.A0.x, want.z - ft.A0.z), yawErr = Math.abs(wrap(c.heading + ft.side * 0.07 - ft.yaw));
         const ahead = (ft.A0.x - want.x) * f.x + (ft.A0.z - want.z) * f.z;   // a foot left a stride out in front when he stopped draws back under him
         const other = feet[1 - feet.indexOf(ft)];

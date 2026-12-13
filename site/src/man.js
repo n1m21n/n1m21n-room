@@ -4,6 +4,7 @@ import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toon, addInk } from './look.js';
 import * as T from './textures.js';
+import { mergeByMaterial } from './mergeparts.js';
 
 const LOOK = {                                   // glTF material name -> toon options
   skin: ['#F7A39F', { shadeCol: '#C0568E', shade: 1, ink: 0.011 }],
@@ -45,8 +46,7 @@ export async function loadMan() {
   const root = gltf.scene;
   addToes(root);                                   // anim/toes.js: the rig has no toe bone
   const tee = T.teeTex(); tee.wrapS = tee.wrapT = THREE.RepeatWrapping;
-  const meshes = [];
-  root.traverse(o => { if (o.isMesh) meshes.push(o); });
+  const meshes = mergeByMaterial(root);           // ~34 pieces to ~11, one per material: ~45 fewer draws a frame for him
   for (const o of meshes) {
     const [color, opts] = LOOK[o.material.name] || ['#ff00ff', {}];
     const map = o.material.name === 'face' ? faceTex() : o.material.name === 'tee' ? tee : null;
