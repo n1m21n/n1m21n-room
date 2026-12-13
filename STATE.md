@@ -397,7 +397,7 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | his own hands hidden in the cockpit view | `seats` cockpit still | fixed: hands show (they read as red blobs at that size) |
 | 12-13 | full speed up stairs | `stairs` pace warn | fixed in code, rerun due |
 | 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | open (foot IK on steps) |
-| 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | open: the sweep's profile names them |
+| 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | fixed: they were the stray dogs; each is culled whole out of view and is 27 meshes (rigid shapes on a joint merged). Scene walk standing 2.5 -> 0.65 ms (run 49097886821) |
 | 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open; big build steps split (parked cars, hall, fruit stall: node steps now 3 ms or less); `far:plan` still up to 65 ms |
 | 12-13 | head through the ledge when climbing | `climb` | fixed: the head ball had been turned by a renamed quaternion since 0e71d88 (Dec 12) |
 | 12-13 | hands 8 cm short of the edge, 2.4 cm inside it, on the first held frame | `climb` | fixed: the hand goes only as far as the arm reaches and never into the box; held only once reached. `climb` passes |
@@ -412,6 +412,10 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
+
+Profile run 49097886821 (another runner, so frame times only roughly comparable): standing 33 ms busy (was 41), the scene
+walk 0.65 ms (was 2.5), street 45 ms busy, of it chunk streaming 8 ms and new walkers being built 5 ms. Room planning now
+scores its spots without a full sort or per-spot arrays (the same layouts; node: a fifth faster).
 
 Batch 3 (12-13): lamp shadows (the nearest four lamps; walkers, stalls and posts shade the pool), ceiling fans turn in
 lived-in rooms, the history replay off the frame, look-spot finders fixed.
