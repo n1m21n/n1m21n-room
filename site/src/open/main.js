@@ -2152,7 +2152,9 @@ function walkStep(dt) {
       const A = U.at || U.p.pos, dx = A.x - H.pos.x, dz = A.z - H.pos.z, d = Math.hypot(dx, dz);
       if (d > 0.3) dir.set(dx / d, 0, dz / d);
       else { placed = true; const g = Math.min(1, dt * 10); H.pos.x += dx * g; H.pos.z += dz * g; H.speed *= 0.5; let a = U.p.yaw - H.yaw; a = Math.atan2(Math.sin(a), Math.cos(a)); H.yaw += a * Math.min(1, dt * 9);
-        if (d < 0.01 && Math.abs(a) < 0.04) { H.pos.x = A.x; H.pos.z = A.z; H.yaw = U.p.yaw; H.speed = 0; U.there = true; } }
+        // there once both feet are down: the last stride and any squaring step finish before he reaches (a body does
+        // not use a counter on one foot; the clip used to start mid-step and the landing foot moved under it)
+        if (d < 0.01 && Math.abs(a) < 0.04) { H.pos.x = A.x; H.pos.z = A.z; H.yaw = U.p.yaw; H.speed = 0; U.there = feetDown(); } }
     }
   }
   if (U && U.there && dir.lengthSq() <= 0.01) placed = true;   // also while the use blends out
@@ -2259,6 +2261,8 @@ function walkStep(dt) {
   { const U = USER?.active; if (U && USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0) === 'done' && U.geo) H.snug = true; }
   return { moving, run };
 }
+// both feet planted and still (the planted gait's, when it has the legs)
+const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step);
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
 let onSteps = false;
 // ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor

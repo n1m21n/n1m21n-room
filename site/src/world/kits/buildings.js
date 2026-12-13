@@ -83,8 +83,8 @@ export function planBuilding(seed, opts = {}) {
   while (!(s = it.next()).done);
   return s.value;
 }
-// the same, stepped: a kit A floor plan yields between rooms (the home kits plan in one go)
-export function* planBuildingSteps(seed, opts = {}) {
+// the first draws of a plan: kind, floors, height, unit kind, depth and the columns, none of them furnished yet
+function frame(seed, opts) {
   const r = rng(childSeed(seed, 'building'));
   const kind = opts.kind || r.weighted({ bungalow: 1, house: 2, walkup: 3, block: 2 });
   const K = BUILDING_KINDS[kind];
@@ -108,6 +108,18 @@ export function* planBuildingSteps(seed, opts = {}) {
     const n = K.sections ? r.int(K.sections[0], K.sections[1]) : 1;   // units only face out at the row's two ends
     for (let k = 0; k < n; k++) cols.push({ type: 'unit', entrance: 'E', outside: outsideFor(k === 0 ? ['W'] : []) }, { type: 'core' }, { type: 'unit', entrance: 'W', outside: outsideFor(k === n - 1 ? ['E'] : []) });
   }
+  return { r, kind, K, pub, floors, H, FH, unitKind, D, coreW, party, cols };
+}
+// what a building is without planning its rooms: kind, floors and which columns are homes of which kind (the town's
+// sixty years need only this; the rooms are planned when the street is built, from the same seed)
+export function planBuildingShape(seed, opts = {}) {
+  const { kind, floors, unitKind, cols } = frame(seed, opts);
+  for (const c of cols) if (c.type === 'unit') c.unit0 = { kind: unitKind };
+  return { kind, floors, cols };
+}
+// the same, stepped: a kit A floor plan yields between rooms (the home kits plan in one go)
+export function* planBuildingSteps(seed, opts = {}) {
+  const { r, kind, K, pub, floors, H, FH, unitKind, D, coreW, party, cols } = frame(seed, opts);
   // fix each unit column's layout once (floor 0 proves it furnishes), then lay the columns out side by side
   let x = 0;
   for (const [i, c] of cols.entries()) {

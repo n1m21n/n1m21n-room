@@ -2,7 +2,7 @@
 // plots around it, all from the same planChunk the open world builds (so a person's home is a real door on a real
 // street, and a house built on a plot in the sim stands on that plot in the world).
 //   home key  "i,j:lot:floor:col" (core)  "i,j:N3:floor:col" (a plot)   site key  "i,j:lot:col" / "i,j:N3:s"
-import { planChunk, districtOf, zoneOf, CORE, EDGE_R, plotBuilding } from '../open/citygen.js';
+import { planChunk, districtOf, zoneOf, CORE, EDGE_R, plotShape } from '../open/citygen.js';
 import { HOME, LAND } from './kit.js';
 
 export const TOWN_CHUNKS = { i: [CORE.i[0] - EDGE_R, CORE.i[1] + EDGE_R], j: [CORE.j[0] - EDGE_R, CORE.j[1] + EDGE_R] };
@@ -45,7 +45,7 @@ export function townMap(world, area = TOWN_CHUNKS) {
 // put a building on a plot: its homes and shop join the map (the world builds the same one via setPlots)
 export function buildOnPlot(map, plot, use, year, shopKind) {
   plot.use = use; plot.built = year; plot.shopKind = shopKind;
-  const { b, shops } = plotBuilding(plot, use);
+  const { b, shops } = plotShape(plot, use);
   const u = unitsOf(plot.key, plot.chunk, plot.key.split(':')[1], b, shops, { land: plot.land });
   for (const h of u.homes) { map.homes.push(h); map.byKey.set(h.key, h); }
   for (const s of u.sites) { map.sites.push(s); map.siteByKey.set(s.key, s); }

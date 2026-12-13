@@ -10,7 +10,7 @@ import { rng, childSeed } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, tmat } from '../world/parts.js';
 import { finish } from '../world/finishes.js';
 import { planStreet, buildStreet, buildStreetSteps, runSteps, planLane } from '../world/kits/street.js';
-import { planBuilding } from '../world/kits/buildings.js';
+import { planBuilding, planBuildingShape } from '../world/kits/buildings.js';
 import { planShop } from '../world/kits/shops.js';
 import { planVehicle } from '../world/kits/vehicles.js';
 import { itemBox, lotBox, vehicleBox, hitsAny, parksCars, PARK, flatBox } from '../world/footprint.js';
@@ -60,9 +60,17 @@ export function stallRoom(world, i, j) {
   const p = planChunk(world, i, j);
   return p.stOpts ? planStreet(p.seed, { ...p.stOpts, stalls: 999 }).items.filter(it => it.id === 'stall').length : 0;
 }
+const plotKind = (plot, use) => { const s = childSeed(plot.seed, use); return { s, kind: use === 'rental' ? 'walkup' : use === 'shop' ? 'house' : rng(s).chance(0.5) ? 'house' : 'bungalow', floors: use === 'rental' ? 3 : undefined }; };
+// the building on a plot as the town's years need it: its kind, floors, home columns and shop, rooms not planned
+// (plotBuilding gives the same columns with their rooms, when the street is built)
+export function plotShape(plot, use) {
+  const { s, kind, floors } = plotKind(plot, use), b = planBuildingShape(s, { kind, floors }), shops = [];
+  if (use === 'shop') { const ci = b.cols.findIndex(c => c.type === 'unit'); shops.push({ ci, plan: planShop(childSeed(s, 'shop'), { kind: plot.shopKind }) }); }
+  return { b, shops };
+}
 export function plotBuilding(plot, use) {
-  const s = childSeed(plot.seed, use), kind = use === 'rental' ? 'walkup' : use === 'shop' ? 'house' : rng(s).chance(0.5) ? 'house' : 'bungalow';
-  const b = planBuilding(s, { kind, floors: use === 'rental' ? 3 : undefined });
+  const { s, kind, floors } = plotKind(plot, use);
+  const b = planBuilding(s, { kind, floors });
   const shops = [];
   if (use === 'shop') { const ci = b.cols.findIndex(c => c.type === 'unit'); shops.push({ ci, x0: b.cols[ci].x0, x1: b.cols[ci].x1, plan: planShop(childSeed(s, 'shop'), { kind: plot.shopKind }) }); }
   return { b, shops };
