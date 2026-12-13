@@ -1,6 +1,8 @@
 // Gate (played): a townsperson on a two-wheeler pulls up by him, gets off, leaves it parked, walks across the pavement
 // to the street's front and back, gets on and rides away. Nothing may float or sink (soles within 25 cm of the ground
 // while stood: the road, or the walk at its doorstep), and the stop must end.
+// Then one whose trip ends at home: they stop by a home's door, walk in, the bike stands parked with nobody on it, and
+// later they come out of that door, get on and ride away.
 // Stills of each phase go to build-cache/review/play/kerbstop/.
 //   node tests/play/kerbstop.mjs
 import fs from 'node:fs';
@@ -56,5 +58,32 @@ run(async () => {
   R.expect(seen.includes('there'), 'the bike is left parked for an errand at the front', seen.join(' > '));
   R.expect(kerbLow < 0.25, 'stood on the walk at the doorstep', `lower sole ${kerbLow.toFixed(2)} m from the walk`);
   R.expect(started && !(await look()), 'the stop ends', 'rider gone on');
+
+  // a trip that ends at a home's door (indoors 6 s here, so the test sees the way out too)
+  const home = await page.evaluate(() => { const W = window.world; for (let k = 0; k < 120; k++) { if (W.kerbStop({ home: true, quick: 6 })) { window._kc = W.kerbState().car; return true; } W.step(30, 1 / 30, false); } return false; });
+  const whyH = await page.evaluate(() => JSON.stringify(window.world.kerbWhy()));
+  R.expect(home, 'a rider pulls up by a home\'s door', home ? 'found one' : 'none in 120 s: ' + whyH);
+  const lookH = () => page.evaluate(() => {
+    const W = window.world, c = window._kc, now = W.kerbState(), h = now?.car === c ? now : W.kerbParked().find(q => q.car === c); if (!h) return null;
+    return { phase: h.phase, t: h.t, rider: !!c.rider, at: [c.m.position.x, c.m.position.z], inScene: !!c.m.parent };
+  });
+  const stillH = name => page.evaluate(() => {
+    const W = window.world, T = W.THREE, m = window._kc.m; m.updateMatrixWorld(true);
+    const at = m.localToWorld(new T.Vector3(1.6, 0, 0)); at.y = 0.9;                  // between the bike and the door
+    const eye = m.localToWorld(new T.Vector3(-1.5, 0, -6)); eye.y = 1.7;
+    const c = new T.PerspectiveCamera(40, innerWidth / innerHeight, 0.3, 300); c.position.copy(eye); c.lookAt(at); W.renderer.render(W.scene, c);
+    return W.renderer.domElement.toDataURL('image/jpeg', 0.85);
+  }).then(url => url && fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')));
+  const seenH = []; let prevH = '', parkedAt = null, moved = 0, ridden = 0;
+  for (let k = 0; home && k < 1500; k++) {
+    const s = await lookH(); if (!s) break;
+    if (s.phase !== prevH) { seenH.push(s.phase); prevH = s.phase; }
+    if (s.phase === 'inside') { parkedAt ??= s.at; moved = Math.max(moved, Math.hypot(s.at[0] - parkedAt[0], s.at[1] - parkedAt[1])); if (s.rider) ridden++; }
+    if ((s.phase === 'out' || s.phase === 'in' || s.phase === 'emerge') && Math.abs(s.t - 0.4) < 0.04) await stillH(`h${n++}-${s.phase}`);
+    else if (s.phase === 'inside' && Math.abs(s.t - 2) < 0.04) await stillH(`h${n++}-parked`);
+    await page.evaluate(() => window.world.step(2, 1 / 30, false));
+  }
+  R.expect(['in', 'inside', 'emerge', 'on', 'go'].every(p => seenH.includes(p)), 'in at the door, out again and away', seenH.join(' > '));
+  R.expect(parkedAt && ridden === 0 && moved < 0.3, 'the bike stands parked with nobody on it', parkedAt ? `moved ${moved.toFixed(2)} m, ridden ${ridden} frames` : 'never indoors');
   return done();
 });

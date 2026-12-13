@@ -27,6 +27,7 @@ import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
 import { WARY } from './contact.js';
 import { makeKerbStop } from './kerbstop.js';
+import { streetDoors } from '../world/kits/buildings.js';
 
 const WIN = 90, ON = 40, OFF = 70;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
@@ -59,7 +60,7 @@ function rideOf(R, r, narrow) {
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const BEND = 0.15;   // metres a box drawn on the window's straight plan can be off its car where the road curves
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, sitters = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, step = null, voice = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, sitters = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, step = null, voice = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null, homes = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.holds = true; scene.add(group);
@@ -238,7 +239,24 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     seated(c);
   }
   // townspeople pulling up, getting off and on again (kerbstop.js)
-  const kerb = makeKerbStop({ lanesOf, inBox: (T, c) => inBox(T, c), seated: c => seated(c), stats, walk: { w: WALK, y: WALK_Y } });
+  // Some stop at home (homes(): the town's built homes, towngen.js HOME_SITES): its street doors along each road, kept per
+  // road till more homes are built
+  const doorsAt = new Map();
+  function homeDoors(T) {
+    const S = homes?.(); if (!S?.size) return [];
+    const e = doorsAt.get(T.k); if (e && e.n === S.size) return e.list;
+    const R = T.R, list = [];
+    for (const h of S.values()) {
+      if (h.door === undefined) { const d = streetDoors(h.b)[0], cs = Math.cos(h.ry), sn = Math.sin(h.ry); h.door = d ? [h.at[0] + d[0] * cs + d[2] * sn, h.at[1] - d[0] * sn + d[2] * cs] : null; }
+      if (!h.door || Math.abs(h.door[0] - R.pts[0][0]) > R.total + 20) continue;
+      const q = project(R, h.door[0], h.door[1]);
+      if (q.d < R.w / 2 + WALK * 0.5 || q.d > R.w / 2 + WALK + 4) continue;   // on the walk itself, or set back past a front yard: not this road's door
+      list.push({ s: q.s, lat: q.lat });
+    }
+    doorsAt.set(T.k, { n: S.size, list }); return list;
+  }
+  const lose = (T, c) => { const i = T.cars.indexOf(c); if (i >= 0) { T.cars.splice(i, 1); drop(c); } };
+  const kerb = makeKerbStop({ lanesOf, inBox: (T, c) => inBox(T, c), seated: c => seated(c), stats, walk: { w: WALK, y: WALK_Y }, doors: homeDoors, ground: groundAt, lose, back: rd => free.push(rd) });
   // the pose itself; returns how far the worse foot still is from its peg or pedal, m
   function seated(c) {
     const rd = c.rider, M = c.pts;
@@ -752,6 +770,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const knock = (b, dvx, dvz, band) => {
     const c = b.c, T = b.T, hold = { brush: 0.8, bump: 2.5, hit: 4, crash: 6 }[band] || 1;
     if (c.two && c.rider && fallKit && downTwo && (band === 'hit' || band === 'crash')) return downRider(c, T, dvx, dvz, band);
+    if (c.two && !c.rider && c.halt?.phase === 'inside' && T && downTwo && (band === 'hit' || band === 'crash')) {      // parked with its rider indoors (kerbstop.js): it goes down alone
+      lose(T, c); c.down = true; downTwo(c.m, c.kind, dvx, dvz, band); stats.downs = (stats.downs || 0) + 1; return; }
     let va = 0, vl = 0;
     if (T) { const p = at(T.R, c.x); va = dvx * p.tx + dvz * p.tz; vl = dvx * -p.tz + dvz * p.tx; }
     c.hit = { t: Math.max(c.hit?.t || 0, hold), va, vl }; c.v = 0;
@@ -824,5 +844,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { haltNow: hero => kerb.pick(0, live, hero, true), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
+  return { haltNow: (hero, o) => kerb.pick(0, live, hero, true, o), parkedNow: () => kerb.parked().map(H => ({ phase: H.phase, t: H.t, car: H.c, rider: !!H.c.rider })), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }

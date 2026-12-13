@@ -41,7 +41,7 @@ setFacePx(256);
 setTeePx(128);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL, lotDoor } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL, lotDoor, HOME_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -604,7 +604,7 @@ const sittingOut = () => townCrowd().street.filter(q => q.act === 'sitting out')
 function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 9) audio.fx('theirstep', { gain: 0.16 * (1 - d / 9) }); }
 // someone talking near him: a syllable each time their mouth opens (pedestrians.js mouthAt), their pitch their own
 function theirVoice(x, z, vowel, seed) { const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 7 && !inside) audio.fx('theirvoice', { gain: 0.07 * (1 - d / 7), f: 105 + (Math.abs(seed * 37) % 130), vowel }); }
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, sitters: sittingOut, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, sitters: sittingOut, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, homes: () => HOME_SITES, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -3471,7 +3471,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
-  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbY: WALK_Y, kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
+  kerbStop: o => townLife.haltNow(H.pos, o), kerbParked: () => townLife.parkedNow(), kerbState: () => townLife.halting(), kerbY: WALK_Y, kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
   get S3() { return S3; },
   get agents() { return TOWN; },                                   // Work r1: the play check reads the town's posts   // tests: what he stands on
   sound: () => audio.report(),
