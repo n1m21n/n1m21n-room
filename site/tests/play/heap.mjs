@@ -2,12 +2,14 @@
 // collect garbage and read what the JS heap still holds. The tour saw it climb 0.7 -> 5 GB over 35 buildings; this
 // finds who holds it: a sampling heap profile over the walk, live objects only, summed by where they were made.
 //   node tests/play/heap.mjs [--stops=16]
+import fs from 'node:fs';
+import path from 'node:path';
 import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const STOPS = +(arg('stops') || 16);
 run(async () => {
-  const { page, R, done } = await boot('heap', { hour: 11 });
+  const { page, R, done, out } = await boot('heap', { hour: 11 });
   const cdp = await page.target().createCDPSession();
   await cdp.send('HeapProfiler.enable');
   const facs = await page.evaluate(() => { const W = window.world, seen = new Set(), L = [];
@@ -45,6 +47,9 @@ run(async () => {
       refs.push([new WeakRef(a), how + ' ' + st.replace(/^.*\/(src|node_modules)\//, '$1/').replace(/\?[^:]*/, '').replace(/\)$/, '').trim()]); };
     for (const N of ['Float32Array', 'Float64Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'Int8Array', 'ArrayBuffer']) {
       const O = window[N]; if (!O) continue; const P = new Proxy(O, { construct(t, args, nt) { const a = Reflect.construct(t, args, nt === P ? t : nt); mark(a, N); return a; } }); window[N] = P; }
+    window.__abufs = []; const BA = BaseAudioContext.prototype, da = BA.decodeAudioData, cb = BA.createBuffer;
+    BA.decodeAudioData = function (...a) { return da.apply(this, a).then(b => { window.__abufs.push(new WeakRef(b)); return b; }); };
+    BA.createBuffer = function (...a) { const b = cb.apply(this, a); window.__abufs.push(new WeakRef(b)); return b; };
     const C2 = CanvasRenderingContext2D.prototype, gi = C2.getImageData; C2.getImageData = function (...a) { const d = gi.apply(this, a); mark(d.data, 'getImageData'); return d; };
     const ci = C2.createImageData; C2.createImageData = function (...a) { const d = ci.apply(this, a); mark(d.data, 'createImageData'); return d; }; });
   const bufHeld = () => page.evaluate(() => { const W = window.world, by = new Map(), seen = new WeakSet(); let n = 0, bytes = 0; window.gc?.(); window.gc?.();
@@ -85,5 +90,35 @@ run(async () => {
   // revisiting the first places: a held cache stays put, a leak keeps climbing
   const grow = back.at(-1).mb - back[0].mb;
   (grow < 150 ? R.ok : R.warn)('revisit', `last four stops (revisits) heap ${back.map(b => b.mb).join(' -> ')} MB (${grow >= 0 ? '+' : ''}${grow})`);
+  // decoded sound held (AudioBuffers are array-buffer backing store too)
+  console.log('AUDIO HELD ' + JSON.stringify(await page.evaluate(() => { window.gc?.(); let n = 0, b = 0; for (const r of window.__abufs || []) { const a = r.deref(); if (a) { n++; b += a.length * a.numberOfChannels * 4; } } return { n, mb: Math.round(b / 1e6) }; })));
+  // the backing store by who holds it: a heap snapshot, its array-buffer data summed by the chain of objects above it
+  try {
+    const file = path.join(out, 'heap.heapsnapshot'), ws = fs.createWriteStream(file);
+    cdp.on('HeapProfiler.addHeapSnapshotChunk', e => ws.write(e.chunk));
+    await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false });
+    await new Promise(r => ws.end(r));
+    const size = fs.statSync(file).size; console.log(`snapshot ${(size / 1e6).toFixed(0)} MB`);
+    const S = JSON.parse(fs.readFileSync(file, 'utf8')); fs.rmSync(file);
+    const M = S.snapshot.meta, NF = M.node_fields.length, EF = M.edge_fields.length, N = S.nodes, E = S.edges, STR = S.strings;
+    const nT = M.node_fields.indexOf('type'), nN = M.node_fields.indexOf('name'), nS = M.node_fields.indexOf('self_size'), nE = M.node_fields.indexOf('edge_count');
+    const eT = M.edge_fields.indexOf('type'), eN = M.edge_fields.indexOf('name_or_index'), eTo = M.edge_fields.indexOf('to_node');
+    const NT = M.node_types[0], ET = M.edge_types[0], count = N.length / NF;
+    const first = new Int32Array(count + 1); for (let i = 0, e = 0; i < count; i++) { first[i] = e; e += N[i * NF + nE] * EF; } first[count] = E.length;
+    // retainers: for each node, one strong retainer (the first non-weak edge into it) and that edge's name
+    const ret = new Int32Array(count).fill(-1), retE = new Int32Array(count).fill(-1);
+    for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const t = ET[E[e + eT]]; if (t === 'weak' || t === 'shortcut') continue; const to = E[e + eTo] / NF; if (ret[to] < 0) { ret[to] = i; retE[to] = e; } }
+    const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40) : t; };
+    const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' || t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30); };
+    const by = new Map(); let total = 0;
+    for (let i = 0; i < count; i++) {
+      const nm = STR[N[i * NF + nN]] || '', sz = N[i * NF + nS]; if (sz < 65536 || !/ArrayBufferData|backing|AudioBuffer|ImageData/i.test(nm) && NT[N[i * NF + nT]] !== 'native') continue;
+      total += sz; const chain = []; let k = i;
+      for (let d = 0; d < 9 && ret[k] >= 0; d++) { chain.push(`${label(ret[k])}.${edgeName(retE[k])}`); k = ret[k]; }
+      const key = `${nm.slice(0, 30)} <- ${chain.join(' <- ')}`; const e = by.get(key) || [0, 0]; e[0]++; e[1] += sz; by.set(key, e);
+    }
+    console.log(`BACKING STORE IN THE SNAPSHOT: ${(total / 1e6).toFixed(0)} MB in pieces of 64 KB or more, by who holds it`);
+    for (const [k, [c, b]] of [...by].sort((a, b) => b[1][1] - a[1][1]).slice(0, 30)) console.log(`${(b / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(5)}x  ${k}`);
+  } catch (e) { console.log('snapshot failed: ' + String(e.message || e).slice(0, 200)); }
   return done();
 });
