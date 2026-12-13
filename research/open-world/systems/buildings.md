@@ -105,16 +105,16 @@ the reference.
 |---|---|---|---|
 | Dimensions | 2 | 2 | rooms and heights come from each program; doors and counters checked against a cited standard |
 | Location | 2 | 2 | on its plan point and road |
-| Look | 1 | 1 | 2026-12-13 later tour (bus stand, police station, post office, telephone exchange): rooms full and each its own, the bus stand office's black strip gone, practice, dance and changing rooms now furnished, civic fronts get an entry bay in the manner of their build year. Still 1: from the street most fronts still read as one flat box, the bay is small at street distance, and a few room shots still have a door leaf or wall end filling one side |
+| Look | 1 | 1 | 2026-12-13 evening tour-pick (police station, district office, fire station, library, post office, school; exchange, water works): machine halls full, counters staffed and clerks seated, public fronts dressed by their era (hoods, fins or floor bands, no flat balconies), a banded stair cabin with a tank over the stair. Still 1: from the street most fronts still read as one long box; the cabin and entry bay are small from 30 m |
 | Interaction | 1 | 2 | 57 of 57 types sell and serve at a counter (kita-till, kita-use), counters.mjs 4/4 in play |
 | Sound | 1 | 2 | 64 room beds, every sound file present; per-use foley and crowd murmur (roomtone.js); not judged by ear |
 | Society | 1 | 2 | staff, prices, day jobs; every counter card says who runs the place, the jobs there and how far the next one is if it shuts (standing.mjs, 61 kinds); cultural role thin; not yet seen in play |
 | Seeds | 2 | 2 | wall colour, paper, panelling and objects seeded per room |
 | Time | 2 | 2 | opening hours and the watchman; open places lit at night, shut ones dim (tour --hour=21) |
-| Life | 2 | 2 | people at work in most rooms |
+| Life | 2 | 2 | people at work in most rooms; staff at a post work it (hands at the work, lean in, look up), clerks sit on their stools at the windows, people start when he runs past (tour-pick 2026-12-13 evening) |
 | Systems | 1 | 2 | counters feed money; a grocer's shelf runs down as he buys; posts give people work; colleagues at one building are tied and can court (949 ties in the test town, graph.js); supply to other counters not modelled |
 | Collision | 1 | 2 | rooms-walk 0 shut off; overlap 40 streets 0; play-collide 12/0; vehicles-solid 7/0. pad-check passes (the open gate leaf no longer stands in the building or off the plot) |
-| Performance | 1 | 1 | 2026-12-13 later GitHub Mac run: street 25.5 fps, drive 24.7, standing 26.5 (busy 31.7 ms); longest merge step 144 to 49 ms, walker build 2.9 to 1.6 ms a frame; a street-piece step ran 91 ms (split since, not yet measured); below 30, no tablet measure yet |
+| Performance | 1 | 1 | 2026-12-13 evening GitHub Mac run 49111823737: street 29 fps, drive 27, standing 27.6 (busy about 25 ms); no build step over 15 ms on the walk, the 15-37 ms merge spikes left are garbage collections; still under 30, no tablet measure yet |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
 | Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
