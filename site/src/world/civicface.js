@@ -147,6 +147,28 @@ function crown(kind, r, band) {
   return g;
 }
 
+// The entry bay: the front's skyline over the street door, in the manner of the year it was built, so two civic fronts
+// on one street stop reading as the same box from 30 m. Built before the forties: a cornice all along and a stepped gable
+// over the door; the fifties and sixties: the stair bay carried up as a tower with fins; later: the parapet stepped up
+// in tiers. All of it stands on the parapet, above the board and the band, so nothing at the door changes.
+const ERA = y => y < 1945 ? 'gable' : y < 1970 ? 'tower' : 'tiers';
+function entryBay(g, F, b, dx, front, top, W, cx) {
+  const eave = top + Math.max(0.9, b.facade?.attic || 0), bw = Math.min(W - 1, 5.2), x = Math.max(cx - W / 2 + bw / 2 + 0.3, Math.min(cx + W / 2 - bw / 2 - 0.3, dx));
+  const wall = b.facade?.a || '#D9D2C2', z = front - 0.2, era = ERA(F.year);
+  const B = (w, h, d, c, mat, y, zz = z) => g.add(nocol(at(box(w, h, d, c, { mat }), x, y, zz)));
+  if (era === 'gable') {
+    g.add(nocol(at(box(W + 0.6, 0.22, 0.6, '#E4DED0', { mat: 'concrete' }), cx, eave + 0.11, front + 0.1)));   // the cornice, the whole front
+    for (let k = 0, n = 3; k < n; k++) B(bw * (1 - k * 0.28), 0.75, 0.42, k === n - 1 ? F.band : wall, k === n - 1 ? 'paint' : 'plaster', eave + 0.22 + 0.375 + k * 0.75);
+    B(0.5, 0.5, 0.1, '#F6F4EE', 'paint', eave + 1.0, z + 0.26);                                                // a roundel with the year
+  } else if (era === 'tower') {
+    const h = 3.2; B(bw * 0.62, h, 0.6, wall, 'plaster', eave + h / 2);
+    for (let k = -1; k <= 1; k++) g.add(nocol(at(box(0.16, h + 0.4, 0.5, '#E8E2D4', { mat: 'concrete' }), x + k * bw * 0.2, eave + (h + 0.4) / 2, z + 0.32)));
+    B(bw * 0.62 + 0.3, 0.3, 0.8, F.band, 'paint', eave + h + 0.15);
+  } else {
+    for (let k = 0; k < 3; k++) B(bw * (1 - k * 0.3), 0.55, 0.36, k === 2 ? F.band : wall, k === 2 ? 'paint' : 'plaster', eave + 0.275 + k * 0.55);
+  }
+}
+
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 
@@ -214,6 +236,7 @@ export function buildFace(type, b, town = 'town') {
     g.add(at(box(0.9, 1.3, 0.3, '#7D8590', { mat: 'metal' }), side, 0.9, front + 0.2));   // a meter cabinet with the board's yellow warning
     g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
   }
+  entryBay(g, F, b, dx, front, top, W, cx);
   if (CROWN[type]) {                                       // on the side of the roof away from the name board
     const c = crown(CROWN[type], rng(childSeed(town, 'crown:' + type)), F.band);
     c.position.set(cx + (dx > cx ? -1 : 1) * Math.max(0, W / 2 - 3.4), top, front - 1.4); g.add(c);
