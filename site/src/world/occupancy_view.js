@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { tmat } from './parts.js';
 import { addInk, hullGeometry } from '../look.js';
+import { LOOK } from '../crowd.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const h32 = (...a) => { let h = 2166136261 >>> 0; for (const c of a.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -114,7 +115,8 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
   return {
     group, pool,
     // agents, uses: live.agents and live.uses; eye: local position of the camera (nearest animate every frame); dt seconds
-    update(agents, uses, eye, dt) {
+    // me: where he stands, local (null: not inside) and in the world, so the people near him look up as he passes
+    update(agents, uses, eye, dt, me = null) {
       frame++;
       const seen = new Set(); let builds = 0;
       const order = agents.filter(a => a.state !== 'out').map(a => [a, (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2]).sort((u, v) => u[1] - v[1]);
@@ -132,9 +134,10 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         if (!e.p || (!tier0 && (frame + rank) % 3)) return;
         const step = tier0 ? dt : dt * 3;
         if (a.state === 'walk') { e.ph += step / 0.7 * Math.PI; e.p.walk(e.ph, 1); }
-        else if (a.state === 'use' && ['sit', 'watch'].includes(uses[a.use]?.kind)) e.p.sit(0.45);
-        else e.p.idle(performance.now() / 1000);
+        else if (a.state === 'use' && ['sit', 'watch'].includes(uses[a.use]?.kind)) { e.p.sit(0.45); e.p.sitIdle?.(performance.now() / 1000 + e.ph); }
+        else e.p.idle(performance.now() / 1000 + e.ph);
         e.p.blink?.(step);
+        if (me && e.p.look) { const near = Math.hypot(a.x - me.x, a.z - me.z) < LOOK.near; if (near || e.p._lw > 0) e.p.look(me.wx, me.wz, step, near); }
       });
       for (const [id, e] of pool) if (!seen.has(id)) { group.remove(e.g); e.p?.g.userData.free?.(); pool.delete(id); }   // their own face and clothes leave the card too
     },

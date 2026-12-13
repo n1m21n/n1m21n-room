@@ -72,14 +72,16 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     if (S.b && (S.b.userData.house?.length || 0) !== S.hn) close();   // S1 hands the seats over when it builds the inside (after we opened): open again with them
     if (!S.b && want) open(want);
     if (S.live) {
-      v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); S.live.step(dt, simMin(), insideOf(S.b, p) ? v : null);   // him too: the people inside step round him
+      const inHere = insideOf(S.b, p);
+      v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); S.live.step(dt, simMin(), inHere ? v : null);   // him too: the people inside step round him
+      const me = inHere ? { x: v.x, z: v.z, wx: p.x, wz: p.z } : null;
       if (solids) { const S3 = solids(); if (S3) for (const a of S.live.agents) {   // feet on the floor the building really has (a stage, a ramped house, a landing: the room boxes only say 0)
         if (a.state !== 'post' && a.state !== 'walk' && a.state !== 'wait') continue;
         w4.set(a.x, a.y, a.z); S.b.localToWorld(w4); const h = S3.down(w4.x, w4.z, w4.y + (a.state === 'post' ? FLOOR.post : FLOOR.up), w4.y - FLOOR.down, 1);
         if (h) { w4.y = h.y; S.b.worldToLocal(w4); a.y = w4.y; } } }
       S.crowd?.update(S.live.house.sat);
       world.camera.getWorldPosition(eye); S.b.worldToLocal(eye);
-      S.walkers.update(S.live.agents, S.live.uses, eye, dt);
+      S.walkers.update(S.live.agents, S.live.uses, eye, dt, me);
     }
     const ms = performance.now() - t0; S.ms = S.ms * 0.95 + ms * 0.05; S.msMax = Math.max(S.msMax, ms); S.frames++;
   }

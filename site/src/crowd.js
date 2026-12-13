@@ -627,6 +627,19 @@ export function* makePersonSteps(baseScene, P) {
         else if (pick === 'shift') { more('hips', 0, 0, -0.07 * w * Math.sign(w0 || 1)); more('spine', 0, 0, 0.05 * w * Math.sign(w0 || 1)); }
       }
     },
+    // seated and still (call after sit()): breath in the chest and, on their own clock as standing (FIDGET), something
+    // small now and then: a look round, a lean back into the seat, the weight moved over, the head dropping to the lap
+    // and up again. More often and slower the more worn out they are
+    sitIdle(t) {
+      const br = Math.sin(t * 1.6 + P.seed) * 0.014; more('chest', br); more('neck', -br * 0.6);
+      const tw = P.worn || 0, per = FIDGET.every * (1 - 0.4 * tw), k = Math.floor((t + P.seed % 97) / per), u = (t + P.seed % 97) - k * per, len = FIDGET.len * (1 + 0.5 * tw);
+      if (u >= len) return;
+      const w = Math.sin(Math.PI * u / len) ** 2, pick = SIT_FIDGETS[Math.floor(rng(P.seed + k * 131)() * SIT_FIDGETS.length)];
+      if (pick === 'look') more('head', 0, Math.sin(2 * Math.PI * u / len) * 0.6 * w);
+      else if (pick === 'lean') { more('spine', -0.1 * w); more('chest', -0.05 * w); more('head', 0.08 * w); }
+      else if (pick === 'shift') { more('hips', 0, 0, 0.05 * w * (k & 1 ? 1 : -1)); more('spine', 0, 0, -0.04 * w * (k & 1 ? 1 : -1)); }
+      else if (pick === 'nod') more('head', 0.28 * w);
+    },
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
     gait(speed, dt) {
@@ -774,6 +787,7 @@ export const IDLES = ['hang', 'hang', 'hips', 'cross', 'back', 'pocket'];
 export const LOOK = { near: 4, max: 1.3, rate: 2.5, neck: 0.35 };
 const _lq = new THREE.Quaternion(), _lp = new THREE.Quaternion(), _lv = new THREE.Vector3(), _ld = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 export const FIDGET = { every: 9, len: 2.6 }, FIDGETS = ['look', 'look', 'wrist', 'stretch', 'shift'];
+export const SIT_FIDGETS = ['look', 'look', 'lean', 'shift', 'nod'];
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }
 export const __shape = { shapeAt, shaped, P0 };   // tests: the basis against the exact field
