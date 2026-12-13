@@ -1,4 +1,2 @@
-# climb after the hero keeps all his bones shown (a bisect: pruneBones on the hero), falls with the downed-bike fix, gameplay-perf with the stepped far rebuilds
+# climb bisect 1: the hero rig pieces not merged (man.js before cdf4dd8)
 climb
-falls
-gameplay-perf
