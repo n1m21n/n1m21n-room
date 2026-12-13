@@ -14,7 +14,7 @@ import { toon } from '../look.js';
 
 // what they sit on and sell, in the world's own shading (a lit material draws black here: the town has no lamps to light it)
 const PAINTS = new Map(), paint = c => PAINTS.get(c) ?? PAINTS.set(c, toon(c)).get(c);
-const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
+const STOOL = new THREE.CylinderGeometry(0.17, 0.21, 0.42, 10), STOOL_BACK = 0.07;   // set back under the seat bones, so its back half shows behind the calves (a stool centred under the hips was hidden by the thighs and clothes: they read as sitting on air)
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
 // the mouth through someone's talk, at t seconds: phrases of about two seconds with a breath between, four or five
@@ -133,7 +133,7 @@ export function spawnPeople(st, base, opts = {}) {
       p.g.add(m); p.g.userData.stool = m;
     }
     else if (d.stool && !p.g.userData.stool) {                                  // the stool they brought out goes when they go
-      const s = new THREE.Mesh(STOOL, paint(d.stool)); s.position.y = 0.21 - Y + 0.15; p.g.add(s); p.g.userData.stool = s;
+      const s = new THREE.Mesh(STOOL, paint(d.stool)); s.position.set(0, 0.21 - Y + 0.15, -STOOL_BACK); p.g.add(s); p.g.userData.stool = s;
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
     const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };

@@ -256,11 +256,13 @@ export function rig(bones, root, h = 1) {
       return far;
     },
     // feet on the pegs or pedals: world targets for each sole; the ankle goes that high above it (2-bone IK, knee forward)
-    plant(tL, tR) {
+    // ankle: the targets are where the ankles go (their own height above is added), not the soles: at the pedals the sole
+    // aim rolled each foot onto its edge and put the ankles 6 cm inside the pedals
+    plant(tL, tR, ankle = false) {
       const k = ankleH(); root.updateWorldMatrix(true, true);
       both(sd => { const t = sd === 'L' ? tL : tR, th = bones['thigh' + sd], sh = bones['shin' + sd], f = bones['foot' + sd]; if (!t || !th || !sh || !f) return;
         _t.copy(t); _t.y += k; const aim = _t.clone(); reach2(th, sh, f, aim);
-        if (soleOff[sd]) for (let i = 0; i < 3; i++) {             // the foot is turned: aim the sole (not the ankle) at the target
+        if (soleOff[sd] && !ankle) for (let i = 0; i < 3; i++) {             // the foot is turned: aim the sole (not the ankle) at the target
           f.updateWorldMatrix(true, false); f.localToWorld(_f.copy(soleOff[sd])); _f.subVectors(t, _f); if (_f.lengthSq() < 1e-4) break;
           aim.add(_f); reach2(th, sh, f, aim); } });
     },

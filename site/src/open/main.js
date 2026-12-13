@@ -1422,16 +1422,17 @@ function carPose(L0, steer, k = 1) {
   const w = L0.wheelMesh, turned = w.rotation.z; w.rotation.z = THREE.MathUtils.clamp(turned, -HANDS, HANDS); w.updateWorldMatrix(true, false);
   const tL = w.localToWorld(_gripL.set(...L0.grips[0])), tR = w.localToWorld(_gripR.set(...L0.grips[1]));
   w.rotation.z = turned; w.updateWorldMatrix(true, false);
-  const pL = g.localToWorld(_footL.set(...L0.pedals[0])), pR = g.localToWorld(_footR.set(...L0.pedals[1]));
+  // the balls of the feet on the pedals, the heels on the floor behind: the ankles BALL back from each pedal
+  const pL = g.localToWorld(_footL.set(L0.pedals[0][0], L0.pedals[0][1], L0.pedals[0][2] - BALL)), pR = g.localToWorld(_footR.set(L0.pedals[1][0], L0.pedals[1][1], L0.pedals[1][2] - BALL));
   const b = man?.bones;
   if (k < 1 && b?.footL && b?.footR) { pL.lerpVectors(b.footL.getWorldPosition(_dB), pL, k); pR.lerpVectors(b.footR.getWorldPosition(_dC), pR, k); }
   // hands: solved on the rim itself, then turned there from where the arms were by k (a palm laid on a point half way
   // to the wheel has no rim to face, and the forearm spun 81 degrees in a frame)
   const arms = k < 1 ? ARMS.map(n => b?.[n]).filter(Boolean) : [], from = arms.map(x => x.quaternion.clone());
   R.grip(tL, tR, 0); handsOnWheel(L0, tL, tR); arms.forEach((x, i) => x.quaternion.slerpQuaternions(from[i], x.quaternion.clone(), k));
-  R.plant(pL, pR); hero.updateMatrixWorld(true);
+  R.plant(pL, pR, true); hero.updateMatrixWorld(true);
 }
-const HANDS = 0.8;
+const HANDS = 0.8, BALL = 0.1;   // BALL: the ball of the foot this far ahead of the ankle (the seats gate's own measure)
 const ARMS = ['L', 'R'].flatMap(sd => ['upperarm' + sd, 'forearm' + sd, 'hand' + sd]);
 // the palms laid on the rim, facing its centre, fingers over it (they were wrists placed on it with the hand left hanging)
 const _hub = new THREE.Vector3();
@@ -2269,8 +2270,8 @@ function walkStep(dt) {
   return { moving, run };
 }
 // both feet planted and still (the planted gait's, when it has the legs)
-const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
-const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step);
+const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], HEEL = 0.02;   // HEEL: rad of heel lift that counts as down
+const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step && Math.abs(ft.phi) < HEEL);   // and both heels down (a heel still up from the last push-off came down 3 cm under the clip)
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
 let onSteps = false;
 // ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor
