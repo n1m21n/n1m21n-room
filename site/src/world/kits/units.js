@@ -8,7 +8,8 @@
 // Room rectangles are interiors in unit coordinates (x right, z toward the front). Neighbours sit one wall thickness
 // apart; each side builds half of a shared wall.
 import { rng, childSeed } from '../seed.js';
-import { planRoom } from './rooms.js';
+import { planRoomSteps } from './rooms.js';
+import { due } from '../parts.js';
 import { scheme as makeScheme } from '../palette.js';
 
 const T = 0.12;
@@ -177,26 +178,28 @@ function layoutAt(layoutSeed, attempt, opts) {
   return U;
 }
 // the furnishing half: the home's look and every room's plan
-function furnish(U, seed, salt, opts) {
+function* furnishSteps(U, seed, salt, opts) {
   const hr = rng(childSeed(seed, 'home' + salt)), sc = opts.scheme || makeScheme(hr.child('scheme'));
   const home = {
     scheme: sc,
     floor: { kind: hr.pick(['planks', 'terrazzo', 'planks', 'tiles', 'concrete', 'lino']), a: hr.pick([sc.floor, sc.wood, sc.floor]), b: hr.pick([sc.wall2, '#FBF8E8', sc.accent2]), seed: hr.int(1, 1e6) },
     wall: { kind: hr.pick(['plaster', 'plaster', 'plaster', 'stripe', 'pattern']), a: sc.wall, b: hr.pick([sc.wall2, '#FBF8E8']), seed: hr.int(1, 1e6) },
   };
-  U.rooms.forEach((m, i) => { m.plan = planRoom(m.type, childSeed(seed, `room${i}` + (salt ? '#' + salt : '')), { W: m.W, D: m.D, H: U.H, openings: m.openings, home }); });
+  for (const [i, m] of U.rooms.entries()) { m.plan = yield* planRoomSteps(m.type, childSeed(seed, `room${i}` + (salt ? '#' + salt : '')), { W: m.W, D: m.D, H: U.H, openings: m.openings, home }); if (due()) yield 'plan'; }
   return home;
 }
 
 // opts: kind (1bhk | 2bhk | 3bhk | study), W/D to fit a building, H, entrance wall (S | E | W), outside walls that get
 // windows, layoutSeed (+ layoutAttempt once known) to share one layout between floors while each floor is furnished anew
-export function planUnit(seed, opts = {}) {
+export function planUnit(seed, opts = {}) { const it = planUnitSteps(seed, opts); let r; while (!(r = it.next()).done); return r.value; }
+// the same, stepped: yields between rooms and between a room's tries once the build clock is due
+export function* planUnitSteps(seed, opts = {}) {
   const ls = opts.layoutSeed ?? seed, fixed = opts.layoutAttempt != null;
   for (const a of fixed ? [opts.layoutAttempt] : Array.from({ length: 12 }, (_, k) => k)) {
     for (const salt of fixed ? [0, 1, 2, 3, 4, 5] : [0]) {
       const U = layoutAt(ls, a, opts); if (!U) break;          // fresh rooms each try: planRoom raises sills in place
       try {
-        const home = furnish(U, seed, salt, opts);
+        const home = yield* furnishSteps(U, seed, salt, opts);
         return { seed, attempt: a, kind: U.kind, W: U.W, D: U.D, H: U.H, bbox: U.bbox, home, rooms: U.rooms };
       } catch (e) { /* next salt / attempt */ }
     }

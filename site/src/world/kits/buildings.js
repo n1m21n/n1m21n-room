@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
 import { box, cyl, at, tiledBox, geoPart, bake } from '../parts.js';
 import { finish } from '../finishes.js';
-import { planUnit } from './units.js';
+import { planUnit, planUnitSteps } from './units.js';
 import { planPublicFloorSteps, PUBLIC } from './public.js';
 import { buildUnit, buildRoomSteps } from './build.js';
 import { PAL } from '../../textures.js';
@@ -127,7 +127,7 @@ export function* planBuildingSteps(seed, opts = {}) {
       c.layoutSeed = childSeed(seed, 'col' + i);
       c.uW = opts.unitW;                                             // a lot's width: the unit is laid out to it
       const u0 = pub ? yield* planPublicFloorSteps(childSeed(seed, `f0c${i}`), { type: pub, floors, floor: 0, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW })
-        : planUnit(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW });
+        : yield* planUnitSteps(childSeed(seed, `f0c${i}`), { kind: unitKind, D, H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, W: c.uW });
       c.layoutAttempt = u0.attempt; c.W = u0.bbox.x1 - u0.bbox.x0; c.unit0 = u0;
       c.ox = x - u0.bbox.x0; c.oz = -D / 2 - u0.bbox.z0;              // unit coords -> building coords
     } else c.W = coreW;
@@ -187,6 +187,11 @@ function classicFacade(fr, kind, want) {
 function publicFloorSteps(b, f, ci) {
   const c = b.cols[ci];
   return planPublicFloorSteps(childSeed(b.seed, `f${f}c${ci}`), { type: b.program, floors: b.floors, floor: f, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt, W: c.uW });
+}
+function* unitAtSteps(b, f, ci) {
+  const c = b.cols[ci];
+  if (b.program) return yield* publicFloorSteps(b, f, ci);
+  return yield* planUnitSteps(childSeed(b.seed, `f${f}c${ci}`), { kind: c.unit0.kind, D: b.D, H: b.H, entrance: c.entrance, outside: c.outside, layoutSeed: c.layoutSeed, layoutAttempt: c.layoutAttempt, W: c.uW });
 }
 export function unitAt(b, f, ci) {
   const c = b.cols[ci];
@@ -498,7 +503,7 @@ export function* floorInsideSteps(b, f, opts = {}) {
   const y = f * b.FH;
   for (const [ci, c] of b.cols.entries()) {
     if (c.type === 'core') { if (f > 0) { buildCore(grp, b, c, f, false, finish('plaster', '#E8E6DF', '#FBF8E8', b.seed % 1000 + 1)); yield 'core'; } continue; }
-    const u = b.program && f > 0 ? yield* publicFloorSteps(b, f, ci) : unitAt(b, f, ci), ug = new THREE.Group(); ug.position.set(c.ox, y, c.oz); ug.userData.unit = u; grp.add(ug);
+    const u = b.program && f > 0 ? yield* publicFloorSteps(b, f, ci) : f === 0 ? c.unit0 : yield* unitAtSteps(b, f, ci), ug = new THREE.Group(); ug.position.set(c.ox, y, c.oz); ug.userData.unit = u; grp.add(ug);
     yield 'plan';
     for (const m of u.rooms) {
       const rg = yield* buildRoomSteps(m.plan, { half: m.half, detail: opts.detail }); rg.position.set((m.rect.x0 + m.rect.x1) / 2, 0, (m.rect.z0 + m.rect.z1) / 2); rg.userData.room = m; ug.add(rg);

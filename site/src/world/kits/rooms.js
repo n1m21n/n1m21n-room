@@ -3,6 +3,7 @@ import { dm } from '../../pow.js';
 // pieces relate) + seed (size, door, windows, scheme, finishes, which optional pieces, where everything goes).
 // planRoom() is pure (sizes + positions, testable in node); buildRoom() turns a plan into a three.js group.
 import { rng, childSeed } from '../seed.js';
+import { due } from '../parts.js';
 import { scheme as makeScheme } from '../palette.js';
 import { Plan, makeOpenings, wallToRoom, itemPoint, wallLen, WALLS } from '../layout.js';
 import { FURN } from './furniture.js';
@@ -229,9 +230,13 @@ Plan.prototype.distFrom = function (x, z, it) {
 
 // the whole plan for (type, seed); same inputs = same room
 // opts: W, D, H, openings, door (fit a room into a unit), home: { scheme, floor, wall } shared across a unit
-export function planRoom(type, seed, opts = {}) {
+export function planRoom(type, seed, opts = {}) { const it = planRoomSteps(type, seed, opts); let r; while (!(r = it.next()).done); return r.value; }
+// the same, stepped: a try that would not fit hands the next one to the next slice of the build clock (a floor's plant
+// room failed up to 8 tries of 20-40 ms each in one step)
+export function* planRoomSteps(type, seed, opts = {}) {
   const kit = ROOMS[type]; if (!kit) throw new Error('no room kit ' + type);
   for (let attempt = 0; attempt < 8; attempt++) {
+    if (attempt && due()) yield 'plan';
     const r = rng(childSeed(seed, `${type}#${attempt}`));
     const W = opts.W ?? q(r.span(kit.size.W)), D = opts.D ?? q(r.span(kit.size.D)), H = opts.H ?? q(r.range(...(kit.H || [2.7, 3.0])));
     const room = { W, D, H };

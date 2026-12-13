@@ -15,7 +15,7 @@
 //                                    -> a unit (buildUnit takes it): { kind, W, D, H, bbox, home, rooms, program }
 import { FURN } from './furniture.js';
 import { rng, childSeed } from '../seed.js';
-import { planRoom, ROOMS } from './rooms.js';
+import { planRoomSteps, ROOMS } from './rooms.js';
 import { scheme as makeScheme } from '../palette.js';
 import { due } from '../parts.js';
 import { WALKER } from '../layout.js';
@@ -280,7 +280,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       for (const salt of ['', '#1', '#2']) {
         for (const k of [want, ...(c.band === 'hall' ? ['waiting'] : c.wet ? ['store'] : c.entry ? ['waiting', 'counter_hall', ...P.fill, 'store'] : [...P.fill, 'office', 'waiting', 'store'])]) {
           for (const blank of [false, true]) {               // its windows, then a blank wall
-            try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, show: P.show, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
+            try { plan = yield* planRoomSteps(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, show: P.show, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
           }
           if (plan) break;
           if (due()) yield 'plan';                         // a kind that would not fit: the next try waits for the next slice (one room took up to 147 ms of tries)
