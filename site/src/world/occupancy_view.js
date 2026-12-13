@@ -136,8 +136,8 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         else e.p.idle(performance.now() / 1000);
         e.p.blink?.(step);
       });
-      for (const [id, e] of pool) if (!seen.has(id)) { group.remove(e.g); pool.delete(id); }
+      for (const [id, e] of pool) if (!seen.has(id)) { group.remove(e.g); e.p?.g.userData.free?.(); pool.delete(id); }   // their own face and clothes leave the card too
     },
-    dispose() { for (const e of pool.values()) group.remove(e.g); pool.clear(); capGeo.dispose(); },
+    dispose() { for (const e of pool.values()) { group.remove(e.g); e.p?.g.userData.free?.(); } pool.clear(); capGeo.dispose(); },
   };
 }

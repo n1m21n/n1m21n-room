@@ -447,6 +447,9 @@ function stepFades(dt) {
   }
 }
 const dropPeople = o => { scene.remove(o); o.traverse(m => m.userData.free?.()); };
+// one person going for good: their own painted face, clothes and skeleton leave the graphics card with their meshes
+// (crowd.js userData.free); geometry alone left every keeper's and waiter's pictures behind on each visit
+const freePerson = g => { if (g.userData.free) g.userData.free(); else g.traverse(m => m.geometry?.dispose?.()); };
 function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
@@ -1884,7 +1887,7 @@ function setupShop(d, y0) {
 }
 function dropShop() {
   const S = inside?.shop; if (!S) return;
-  if (S.keeper) { scene.remove(S.keeper.g); S.keeper.g.traverse(m => m.geometry?.dispose?.()); }
+  if (S.keeper) { scene.remove(S.keeper.g); freePerson(S.keeper.g); }
   closeShop(); inside.shop = null;
 }
 const nearCounter = () => inside?.shop && Math.hypot(inside.shop.talk.x - H.pos.x, inside.shop.talk.z - H.pos.z) < 1.3;
@@ -3209,7 +3212,7 @@ function clinicBenches() {
     const s = sittingOn(TOWN, { x: L.x, z: L.z }, day % 365), on = s && hour >= s[0] && hour < s[1];
     const who = on ? waitingAt(L).slice(0, BENCH.max) : [], key = who.map(p => p.id).join(',');
     if (key === b.key) continue; b.key = key;
-    for (const q of b.people) { b.g.remove(q.g); q.g.traverse(m => m.geometry?.dispose?.()); } b.people = [];
+    for (const q of b.people) { b.g.remove(q.g); freePerson(q.g); } b.people = [];
     who.forEach((p, i) => {
       const q = makePerson(crowdBase, genPerson(hash32(`wait:${p.id}`), { style: 'everyday', carry: 'none', fem: p.sex === 'f', age: 'mid' }));
       if (i < BENCH.seats) { q.g.position.set(-BENCH.w / 2 + (i + 0.5) * BENCH.w / BENCH.seats, 0, 0); q.sit(0.45); }
@@ -3227,7 +3230,7 @@ function roundWalkers() {
     if (!q) { const p = makePerson(crowdBase, genPerson(hash32(`round:${R.kind}:${R.from.x | 0},${R.from.z | 0}`), { style: 'everyday', carry: R.kind === 'post' ? 'satchel' : 'paper', age: 'mid' })); scene.add(p.g); q = { p, x: w.x, z: w.z, ph: 0 }; ROUNDERS.set(id, q); }
     const moved = Math.hypot(w.x - q.x, w.z - q.z); q.ph += moved / 0.7 * Math.PI; q.x = w.x;   // half a turn of the walk is one 0.7 m step, or the feet slide q.z = w.z;
     q.p.g.position.set(w.x, groundAt(WORLD, w.x, w.z + DZ), w.z + DZ); if (moved > 1e-3) q.p.g.rotation.y = w.ry; q.p.walk(q.ph, moved > 1e-3 ? 1 : 0); q.p.g.userData.act = w.act; });
-  for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); q.p.g.traverse(m => m.geometry?.dispose?.()); ROUNDERS.delete(id); }
+  for (const [id, q] of ROUNDERS) if (!now.has(id)) { scene.remove(q.p.g); freePerson(q.p.g); ROUNDERS.delete(id); }
 }
 // step 17 (D8, schedules you can see): a founded shop's shutter is down while its door is shut (doorState: the hours,
 // and for a founded shop whether one of its keepers is at work there now). Read each quarter hour, near him only
@@ -3242,7 +3245,7 @@ function shutters() {
 const KEEPERS = new Map(), _kp = new THREE.Vector3();
 function lotKeepers() {
   if (!crowdBase) return;
-  for (const [id, k] of KEEPERS) { const S = k.S; if (!S.live.size || !doorState(walkinOf(id)).open) { scene.remove(k.p.g); k.p.g.traverse(m => m.geometry?.dispose?.()); KEEPERS.delete(id); } }
+  for (const [id, k] of KEEPERS) { const S = k.S; if (!S.live.size || !doorState(walkinOf(id)).open) { scene.remove(k.p.g); freePerson(k.p.g); KEEPERS.delete(id); } }
   for (const S of SITES) {
     const q = LOT_SITES.get(S.id); if (!q || KEEPERS.has(S.id) || !S.live.size || !doorState(walkinOf(S.id)).open) continue;
     // the keeper is a person of the town: an agent selling there now, else the one who opened it (found.js); nobody, no keeper
@@ -3269,7 +3272,7 @@ function tradeKeepers() {
   if (!crowdBase) return;
   const here = (e, p) => { if (!e.keeper || !e.bg?.parent?.parent || Math.hypot(e.keeper.x - H.pos.x, e.keeper.z - H.pos.z) > SHUT.near || !p || p.died != null || p.left != null) return false;
     const s = whereAt(TOWN, p, day % 365, hour); return s?.where === 'home' && s.act === 'home'; };
-  for (const [id, k] of TRADE_KEEPERS) if (TRADES.get(id) !== k.e || !here(k.e, TOWN.people[k.e.owner])) { scene.remove(k.p.g); k.p.g.traverse(m => m.geometry?.dispose?.()); TRADE_KEEPERS.delete(id); }
+  for (const [id, k] of TRADE_KEEPERS) if (TRADES.get(id) !== k.e || !here(k.e, TOWN.people[k.e.owner])) { scene.remove(k.p.g); freePerson(k.p.g); TRADE_KEEPERS.delete(id); }
   for (const [id, e] of TRADES) {
     const ag = TOWN.people[e.owner]; if (TRADE_KEEPERS.has(id) || !here(e, ag)) continue;
     const age = ageOf(TOWN, ag), p = makePerson(crowdBase, genPerson(hash32(`keeper:${ag.id}`), { style: 'everyday', carry: 'none', fem: ag.sex === 'f', age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
