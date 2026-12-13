@@ -351,7 +351,13 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 - **Draw calls:** people were 1552 of 2945 drawn meshes in `profile`, about 45 each (11 skinned parts, each with its
   own outline, plus add-ons). Each person's part outlines are now two meshes (body, fine parts) with a line width per
   vertex (`crowd.js` `mergeHulls`); the far-off detail rule (`main.js` `fine`) still drops the fine parts' outline past
-  18 m. Next: merge the untextured body fills (skin, boot, sole) the same way.
+  18 m. The untextured body fills are merged too (`mergeFills`, per-vertex colour), and his own ~34 rig pieces are
+  merged by material as the townspeople's are (`mergeparts.js`, about 45 fewer draws).
+- **Load after the fixes (`gameplay-perf`, run 49089175624):** first picture 996 ms (was 9216: the curtain now paints
+  before the town is made, the web font no longer holds it), 10.1 s in the page (D1 passes). D2 still fails: standing
+  27.5 fps with 1121 draws, walking 23.8, driving 40 (all p95 over 50 ms); D3 100 frames over 100 ms in 2 min.
+  Walking cost is spread thin (street building, society replay, the scene walk); `profile` now groups the heaviest
+  drawn things by what they hold, to find the 33 other groups of about 45 meshes.
 - **Gait:** step rate from leg length by dynamic similarity (`loco.js`, Alexander 1976): 124 steps a minute and 67 cm
   steps at 1.37 m/s (was 139 and 59; adult men measured 115-118 and 70-72 cm). Sources in `objects/character.md`.
   Stopping, the last step closes beside the other foot, and a foot left in front steps back under the hips (the longer
@@ -360,6 +366,13 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
   overlaps at four sizes. A shut shop whose keeper is out now says when they come; a shut place with nothing this week
   (the stadium in the rains) says when it next opens ("in 13 weeks").
 - **Sim checks:** `founded-visits`, `game-on-plan` pass (the shop-hours bug is closed).
+- **Sit and stand:** the move onto or off a seat now takes the measured time for its height, and the trunk leans as far
+  as measured (Yoshioka et al. 2014, Biomed Eng Online 13:27: 1.6 s and 35 deg at a 40 cm seat; was 0.35 s and 29 deg).
+  `seats` 128/0, `sitout` 3/0.
+- **Street sound (new gate `street-sound`):** a spectrogram of 24 s on a busy evening walk with every sound the game
+  starts ticked under it. First run: 82 of their steps, 3 syllables, mix -28.5 dBFS, no clipping, but the steps did not
+  show over the street bed. Their steps now fall off as one over the distance from his own step's level (were a straight
+  line from a third of it), and the gate measures how far a step lifts its band (3 dB or more is heard).
 - Not found: joint angles for a comfortable driver (Porter and Gyi 1998, Int J Vehicle Design 19(3) 255-266, is
   paywalled). Seated driver, sit-to-stand and bicycle rider still to compare.
 
