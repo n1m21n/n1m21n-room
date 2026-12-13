@@ -332,6 +332,11 @@ Naman logged out of the Mac, so work moved to a cloud session. Not merged, not l
   the toe, or the leg out of reach as he leans over the counter). Still open: at the
   wheel the balls of the feet sit 6-7 cm wide of the pedals (the feet turn out); the sit-out stool is hidden by the
   clothes, so from the front they read as sitting on air.
+- **Character, later (fa53cd7):** the use clip's foot drift was a heel still up from the last stride: a use now waits for
+  both heels down; use-verbs 76/0. At the wheel the ankles are aimed straight (the sole aim had rolled the feet): side
+  error gone, but they sit 5-6 cm forward of the aim (13 soft warns; inside the car, not seen). The sit-out stool is set
+  7 cm back and a little wider, and shows behind the calves. Interaction 1 to 2; character card average 2.06; Sound and
+  References (1 each) still fail it.
 
 ## Morning summary (12-13)
 

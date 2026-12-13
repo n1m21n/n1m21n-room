@@ -67,7 +67,7 @@ run(async () => {
       const A = U0.at || s, at = { x: W.H.pos.x - A.x, z: W.H.pos.z - A.z, yaw: W.H.yaw, off: U0.geo ? +(U0.geo.face - Math.hypot(A.x - s.x, A.z - s.z) * Math.sign(A.z - s.z || 1)).toFixed(3) : null };
       W.hero.updateWorldMatrix(true, true);
       const feet0 = ['footL', 'footR'].map(n => W.boneOf(n).getWorldPosition(new W.THREE.Vector3()));
-      const trace = []; let slideAt = '', gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null; const clip = { deep: 0, at: '', t: 0 };
+      let slideAt = '', gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null; const clip = { deep: 0, at: '', t: 0 };
       const held4 = ['read', 'buy', 'watch', 'work'].includes(kind);
       while (frames < 400) {
         W.step(1, 1 / 30, false); frames++;
@@ -77,10 +77,9 @@ run(async () => {
         const g = W.useGap();
         if (g && g.w > 0.999) { held++; if (g.gap > gap) { gap = g.gap; worst = `t ${g.t.toFixed(2)} s`; } }
         W.hero.updateWorldMatrix(true, true);
-        if (kind === 'buy' && frames % 8 === 0) { const r = W.boneOf('footR').getWorldPosition(new W.THREE.Vector3()), ft = W.loco?.feet?.[1]; trace.push(`${frames} t${(W.user.active?.t ?? -1).toFixed(2)} y${((r.y - feet0[1].y) * 100).toFixed(1)} z${((r.z - feet0[1].z) * 100).toFixed(1)} on${W.locoOn ? 1 : 0} ${ft ? ft.st + (ft.step ? '+step' : '') + ' phi' + ft.phi.toFixed(2) + ' A0z' + ((ft.A0.z - feet0[1].z) * 100).toFixed(1) + ' ankY' + ((ft.ank.y - feet0[1].y) * 100).toFixed(1) : ''} hy${(W.H.pos.y * 100).toFixed(1)}`); }
         ['footL', 'footR'].forEach((n, i) => { const d = W.boneOf(n).getWorldPosition(v).distanceTo(feet0[i]); if (d > slide) { slide = d; slideAt = `${n} at frame ${frames} (use ${(W.user.active?.t ?? -1).toFixed(2)} s${W.user.active?.out ? ', ending' : ''}) by ${['x', 'y', 'z'].map(a => a + ' ' + ((v[a] - feet0[i][a]) * 100).toFixed(1)).join(' ')} cm`; } });
       }
-      return { started: true, trace, arrive, there, at, gap, worst, held, slide, slideAt, frames, ended, clip };
+      return { started: true, arrive, there, at, gap, worst, held, slide, slideAt, frames, ended, clip };
     }, [kind, h, spot]);
     R.expect(res.started, kind + ':start', res.started ? 'E started the use' : 'E did nothing', JSON.stringify(res.prompt || null));
     if (!res.started) continue;
@@ -88,7 +87,6 @@ run(async () => {
     const hasHands = !['watch'].includes(kind);
     if (hasHands) R.expect(res.held > 5 && res.gap <= 0.03, kind + ':hands', `hands within ${(res.gap * 100).toFixed(1)} cm of the contact over ${res.held} held frames`, res.worst);
     R.expect(res.clip.deep <= 0.005, kind + ':clip', `deepest vertex of his body inside the counter or wardrobe: ${(res.clip.deep * 100).toFixed(1)} cm${res.clip.deep > 0.005 ? ` (${res.clip.at}, at ${res.clip.t?.toFixed(2)} s, hand weight ${res.clip.w?.toFixed(2)}, he is at z ${res.clip.hz}, vertex ${res.clip.pt}; ${res.clip.bz})` : ''}`);
-    if (res.trace?.length) console.log(kind + ' right foot over the use:\n  ' + res.trace.join('\n  '));
     R.expect(res.slide <= 0.03, kind + ':feet', `feet slid ${(res.slide * 100).toFixed(1)} cm from arrival to the end${res.slide > 0.03 ? ': ' + res.slideAt : ''}`);
     R.expect(res.ended, kind + ':end', `the use ended after ${(res.frames / 30).toFixed(1)} s`);
     // the still: again, stopped mid-use, three-quarter view

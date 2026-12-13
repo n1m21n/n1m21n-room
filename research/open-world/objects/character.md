@@ -64,6 +64,14 @@ townspeople, 11 use clips front and side, a townsperson sitting out, and riders 
 The other 13 stand as scored on 2026-12-12. Average over 16 scored: still 2.00; fails the gate on Interaction, Sound and
 References. Working now: a use waits until both feet are down before he reaches (the clip used to start mid-step).
 
+## Re-score, 2026-12-13 later (GitHub run on fa53cd7)
+
+| # | pillar | was | now | evidence |
+|---|---|---|---|---|
+| 4 | Interaction | 1 | 2 | use-verbs 76 checks, 0 fail (was 11 fails: the clip started with the last stride's heel still up, so the ankle came down 3 cm under it; a use now waits for both heels down); mounts 15/0; seats 128/0; sit-out stool now shows behind the calves (side and street stills). Not 3: at the wheel the ankles sit 5-6 cm forward of where they are aimed (13 soft warns, hidden inside the car); townspeople still walk on a sine pose |
+
+Average over 16 scored: 2.06. Still fails the gate on Sound (1) and References (1).
+
 ## Order of work (lowest first)
 1. Planted feet for townspeople near him (the hero has them).
 2. References: ours beside the reference for walk, sit, ride, talk (stills from the gates).
