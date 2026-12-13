@@ -93,6 +93,11 @@ export const GOODS = {
     { id: 'shoes', label: 'shoes', price: 45, eat: { pride: 0.12, comfort: 0.05 } },
     { id: 'jacket', label: 'a jacket', price: 65, eat: { pride: 0.18, comfort: 0.08 } },
   ],
+  // a tea stall run from home (open/hometrade.js): a glass of tea from the kettle, a bun off the stack; less than the cafe's
+  'tea stall': [
+    { id: 'tea', label: 'a glass of tea', price: 2, eat: { energy: 0.08, comfort: 0.06 } },
+    { id: 'bun', label: 'a bun', price: 1, eat: { hunger: 0.06 } },
+  ],
   cafe: [
     { id: 'coffee', label: 'a coffee', price: 4, eat: { energy: 0.15 } },
     { id: 'tea', label: 'a tea', price: 3, eat: { energy: 0.08, comfort: 0.06 } },

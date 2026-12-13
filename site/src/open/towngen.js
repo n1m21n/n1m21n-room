@@ -47,7 +47,7 @@ import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
 import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
-import { tradeFront, WIDTH as HT_WIDTH } from './hometrade.js';
+import { tradeFront, WIDTH as HT_WIDTH, DEPTH as HT_DEPTH } from './hometrade.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -698,7 +698,9 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
             const tf = tradeFront(t.kind, childSeed(world, `trade${Math.round(L.x)},${Math.round(L.z)}${t.kind}`), { x, z0: b.z1 + EDGE, away: side });
             if (!tf) continue; raw.add(tf.g);
             const k = tf.keeper, cs = Math.cos(kry), sn = Math.sin(kry), ax = L.x + fx * push, az = L.z + fz * push;   // the keeper's spot in the world (the building frame turned by kry)
-            const e = { ...t, x: L.x, z: L.z, bg: null, keeper: k && { x: ax + cs * k.x + sn * k.z, y: 0.15, z: az - sn * k.x + cs * k.z, ry: kry + k.ry } }; TRADES.set(`${lotSiteId(L)}:${t.kind}`, e); made.push(e);
+            const fz0 = b.z1 + EDGE + (HT_DEPTH[t.kind] || 0) + 0.55;                           // where a customer stands: before the counter, on the street side
+            const e = { ...t, x: L.x, z: L.z, bg: null, keeper: k && { x: ax + cs * k.x + sn * k.z, y: 0.15, z: az - sn * k.x + cs * k.z, ry: kry + k.ry },
+              front: { x: ax + cs * x + sn * fz0, z: az - sn * x + cs * fz0 } }; TRADES.set(`${lotSiteId(L)}:${t.kind}`, e); made.push(e);
           }
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
           yield 'townkit';

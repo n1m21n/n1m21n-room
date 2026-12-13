@@ -136,7 +136,7 @@ await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeo
 mark('curtain');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, tradeAt: (x, z) => { try { const out = []; for (const b of TOWN.biz) { if (!b.open || b.site) continue; const p = TOWN.people[b.owner], L = p && TOWN._plan?.E?.H.get(p.hh)?.lot; if (L && Math.round(L.x) === x && Math.round(L.z) === z) out.push({ kind: b.kind, owner: b.owner }); } return out; } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
+  detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, tradeAt: (x, z) => { try { const out = []; for (const b of TOWN.biz) { if (!b.open || b.site) continue; const p = TOWN.people[b.owner], L = p && TOWN._plan?.E?.H.get(p.hh)?.lot; if (L && Math.round(L.x) === x && Math.round(L.z) === z) out.push({ kind: b.kind, owner: b.owner, biz: b }); } return out; } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
 // step 14b: the town's own vehicles (a kerb or a lot holds only those)
 function parkedNow() { return fleetOf(TOWN); }
@@ -1144,7 +1144,7 @@ function onKey(code) {
     if (code === 'KeyE' || code === 'Escape') return UW.close();
     return;
   }
-  if (inside?.shop?.open) {
+  if (shopNow()?.open) {
     const n = /^Digit([1-9])$/.exec(code); if (n) return buy(+n[1] - 1);
     if (code === 'KeyE' || code === 'Escape') return closeShop();
   }
@@ -1253,6 +1253,7 @@ function use() {
     return;
   }
   const v = nearestVehicle(); if (v) return mount(v);
+  { const n = stallNear(); if (n) return openStall(n); }
   const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
   const kd = nearestDown(); if (kd) return standBack(kd);                                       // 35 physics r2
   { const pb = nearPaper(); if (pb) return pb.council ? ui.read({ lines: noticeLines(TOWN, day), note: 'pinned up at the council office' }) : readNow(false); }   // 35 media r1; 35 politics r2: the council's notices
@@ -1893,26 +1894,44 @@ function openShop() {
   S.open = true; H.move = null; drawShop('Hello! What can I get you?');
 }
 function drawShop(line = '') {
-  const S = inside.shop, b = S.biz;
+  const S = shopNow(), b = S.biz;
   ui.shop({ name: S.name, who: `${S.who.given} ${S.who.family}`, kind: b.kind, since: b.opened, speaker: S.who.given, line,
     items: S.prices.map(g => ({ label: g.label, price: money(g.price), short: H.money < g.price })), purse: money(H.money), bag: H.bag.length });
 }
-function closeShop() { if (UW?.shopOpen) return UW.close(); if (inside?.shop) inside.shop.open = false; ui.shop(null); }
+function closeShop() { if (UW?.shopOpen) return UW.close(); if (inside?.shop) inside.shop.open = false; if (STALL) STALL.open = false; ui.shop(null); }
+// a tea stall run from home (TRADES, hometrade.js): its keeper sells over the ledge while they are in (tradeKeepers);
+// the same counter card as a shop's, the money to their business through the town's ledger
+let STALL = null;
+const shopNow = () => inside?.shop || STALL;
+const STALL_REACH = 1.4;
+function stallNear() {
+  if (inside || ride || H.sit) return null;
+  for (const [id, k] of TRADE_KEEPERS) { const e = k.e; if (e.kind !== 'kitchen' || !e.front || !e.biz?.open) continue;
+    if (Math.hypot(e.front.x - H.pos.x, e.front.z - H.pos.z) < STALL_REACH) return { id, e, p: k.p }; }
+  return null;
+}
+function openStall(n) {
+  const who = TOWN.people[n.e.owner];
+  STALL = { stall: n.id, kind: 'tea stall', sh: null, biz: n.e.biz, who, name: `${who.given}'s tea`, talk: n.e.front, open: true, keeper: n.p,
+    prices: priceList({ kind: 'tea stall', seed: hash32(n.id) }) };
+  H.move = null; audio.fx('till'); drawShop('Tea? It is fresh.');
+}
 function buy(k) {
   if (UW?.shopOpen) return UW.buy(k);
-  const S = inside.shop, g = S.prices[k]; if (!g) return;
+  const S = shopNow(), g = S?.prices[k]; if (!g) return;
   if (H.money < g.price) return drawShop(`That's ${money(g.price)}. Short today?`);
   H.money -= g.price; pay(TOWN, 'ext:visitor', S.biz, g.price, 'visitor');
-  const cafe = S.sh.plan.kind === 'cafe' && ITEMS[g.id];
+  const kind = S.sh ? S.sh.plan.kind : S.kind, cafe = (kind === 'cafe' || kind === 'tea stall') && ITEMS[g.id];
   if (cafe) satchel.add(g.id);                         // a real thing now: it goes in the satchel and moves his needs when he eats it
   else for (const [mo, v] of Object.entries(g.eat || {})) if (mo in life.m) life.m[mo] = Math.min(1, life.m[mo] + v);
-  heroCore.cue?.({ act: S.sh.plan.kind === 'cafe' ? 'eat' : 'shop', secs: 30 });
-  if (S.sh.plan.kind !== 'cafe') H.bag.push(g.id);
+  heroCore.cue?.({ act: kind === 'cafe' || kind === 'tea stall' ? 'eat' : 'shop', secs: 30 });
+  if (!cafe) H.bag.push(g.id);
   satchel.save();
   audio.fx('till'); audio.fx('reward'); drawShop(cafe ? `Enjoy, that's ${money(g.price)}. F to have it now, or take a seat.` : `Here you go, that's ${money(g.price)}.`);
   if (cafe) satchel.offer(g.id);
 }
 function tickShop(dt) {
+  if (STALL && (inside || !TRADE_KEEPERS.has(STALL.stall) || Math.hypot(STALL.talk.x - H.pos.x, STALL.talk.z - H.pos.z) > STALL_REACH + 1)) { closeShop(); STALL = null; }
   const S = inside?.shop; if (!S) return;
   if (S.open && !nearCounter()) closeShop();
   const q = S.keeper; if (!q) return;
@@ -1937,7 +1956,7 @@ function homeHere() {
 // of the item's eat table. Stopping early (run, jump, ride, swim, crawl, a dance) puts the rest back in the satchel.
 function startEat(id) {
   if (!eater || eater.active || ride || H.swim || H.crawl || !H.onGround || H.move || (H.sit && H.sit.k < 0.95) || H.speed > 2.2) { say(ride ? 'get off first' : 'not now'); return false; }
-  if (inside?.shop?.open) closeShop();
+  if (shopNow()?.open) closeShop();
   const left = satchel.take(id); if (left == null) return false;
   eater.start(id, left || undefined); satchel.busy = true; say(`${ITEMS[id].verb === 'drink' ? 'drinking' : 'eating'} ${ITEMS[id].label}`);
   return true;
@@ -2571,7 +2590,9 @@ function hud() {
   const np = !v && !d && !up && !kd && !ride && !inside && !H.sit && nearPaper();
   const dg = !v && !d && !up && !kd && !np && !ride && !inside && !H.sit && !carried && nearDog();
   const sh = !v && !d && !up && !kd && !np && !dg && !ride && !inside && !H.sit && shutHere();
+  const ts = !v && !STALL?.open && stallNear();
   ui.prompt(ui.mapOpen ? [] : carried ? [['E', 'set the bin down'], ['G', 'throw it']] : v ? [['E', `${['hatch', 'sedan', 'taxi', 'van', 'kei', 'suv'].includes(kind) ? 'drive the ' : 'ride the '}${kind}`]]
+    : ts ? [['E', `buy tea from ${TOWN.people[ts.e.owner].given}`]]
     : d ? [['E', d.shop ? `go into ${d.shop.plan.name}` : `go into the ${d.lot.b.kind}`]]
     : up ? up
     : kd ? [['E', `stand the ${kd.type === 'bin' ? 'bin' : 'two-wheeler'} back up`], ...(kd.type === 'bin' ? [['G', 'pick it up']] : [])]

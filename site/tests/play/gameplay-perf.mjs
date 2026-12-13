@@ -44,7 +44,9 @@ try {
     return { n: a.length, median: q(0.5), p95: q(0.95), worst: s[s.length - 1], over100: a.filter(v => v > 100).length, over200: a.filter(v => v > 200).length, dpr: W.renderer.getPixelRatio(), calls: W.renderer.info.render.calls };
   }, setup, secs);
   const judge = (name, r) => {
-    rep[name] = r; const fps = 1000 / r.median;
+    rep[name] = r;
+    if (!r.n) { R.expect(false, 'D2', `${name}: no frames came at all (the frame loop stopped); page errors: ${errors.slice(0, 4).join(' | ') || 'none'}`); return; }
+    const fps = 1000 / r.median;
     console.log(`${name}: ${fps.toFixed(1)} fps median, p95 ${r.p95.toFixed(0)} ms, worst ${r.worst.toFixed(0)} ms, dpr ${r.dpr}, ${r.calls} calls`);
     R.expect(fps >= 30 && r.p95 <= 50, 'D2', `${name}: median ${fps.toFixed(1)} fps (min 30), p95 frame ${r.p95.toFixed(0)} ms (max 50)`);
   };
