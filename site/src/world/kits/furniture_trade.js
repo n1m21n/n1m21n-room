@@ -258,6 +258,49 @@ export const FURN_TRADE = {
       return g;
     },
   },
+  // ------------------------------------------------------------------ the slaughterhouse's cutting hall
+  // the overhead rail: two steel posts, the rail between them at a reach over the head, S-hooks hung along it, and the
+  // steel gutter on the floor under it that carries the wash water to the drain
+  hook_rail: {
+    size: { w: [2.4, 4.2], d: 0.45, h: [2.5, 2.8] }, place: 'free', clear: 0.5, tall: true,
+    use: s => [work(0, s.d / 2 + 0.35, Math.PI, 1.6, 'move the hooks along')],
+    make(r, s, c) {
+      const g = new THREE.Group(), post = 0.07;
+      for (const x of [-1, 1]) {
+        g.add(at(box(post, s.h, post, STEEL, met()), x * (s.w / 2 - post / 2), s.h / 2, 0));
+        g.add(at(box(0.3, 0.02, 0.3, STEEL, met('x')), x * (s.w / 2 - post / 2), 0.01, 0));                                 // its foot plate
+      }
+      g.add(at(box(s.w, 0.08, 0.06, STEEL, met('x')), 0, s.h - 0.04, 0));                                                    // the rail
+      for (let x = -s.w / 2 + 0.3; x < s.w / 2 - 0.25; x += r.range(0.3, 0.45)) {
+        const y = s.h - 0.08, l = r.range(0.22, 0.32);
+        g.add(at(box(0.012, l, 0.012, '#8A9098', met()), x, y - l / 2, 0));                                                // the hook's shank
+        g.add(at(box(0.012, 0.012, 0.07, '#8A9098', met('z')), x, y - l, 0.03));                                           // and its turn
+        g.add(at(box(0.012, 0.05, 0.012, '#8A9098', met()), x, y - l + 0.025, 0.065));
+      }
+      g.add(at(box(s.w - 0.2, 0.03, 0.22, '#5A6068', met('x')), 0, 0.015, 0));                                               // the gutter
+      g.add(at(box(s.w - 0.3, 0.005, 0.14, '#3E5A66', { ink: false, mat: 'glass' }), 0, 0.032, 0));                           // wet in it
+      return g;
+    },
+  },
+  // the cutting table: a steel top with a lip, a shelf under it, a wooden block, a scale pan and a tray of knives
+  steel_table: {
+    size: { w: [1.6, 2.2], d: [0.75, 0.9], h: 0.9 }, place: 'wall', clear: 0.8,
+    use: s => [work(-s.w / 4, s.d / 2 + 0.3, Math.PI, 0.9, 'cut and weigh'), work(s.w / 4, s.d / 2 + 0.3, Math.PI, 0.9, 'cut and weigh')],
+    make(r, s, c) {
+      const g = new THREE.Group();
+      for (const x of [-1, 1]) for (const z of [-1, 1]) g.add(at(box(0.04, s.h - 0.04, 0.04, STEEL, met()), x * (s.w / 2 - 0.05), (s.h - 0.04) / 2, z * (s.d / 2 - 0.05)));
+      g.add(at(box(s.w, 0.04, s.d, STEEL, met('x')), 0, s.h - 0.02, 0));                                                     // the top
+      for (const z of [-1, 1]) g.add(at(box(s.w, 0.04, 0.02, STEEL, met('x')), 0, s.h + 0.02, z * (s.d / 2 - 0.01)));        // its lip
+      g.add(at(box(s.w - 0.1, 0.02, s.d - 0.1, STEEL, met('x')), 0, 0.22, 0));                                                 // the shelf
+      const bk = r.pick([-1, 1]);
+      g.add(at(cyl(0.22, 0.24, 0.16, r.pick(TEAK), wood('y'), 10), bk * s.w / 4, s.h + 0.08, 0));                               // the block
+      g.add(at(box(0.36, 0.03, 0.26, '#B8BEC4', met('x')), -bk * s.w / 4, s.h + 0.015, -0.1));                                  // the tray
+      for (let i = 0; i < 3; i++) g.add(at(box(0.22, 0.01, 0.025, '#D8DCE0', met('x')), -bk * s.w / 4, s.h + 0.035, -0.18 + i * 0.07));
+      g.add(at(cyl(0.16, 0.16, 0.02, '#C8CCD0', met('x'), 12), -bk * s.w / 4, s.h + 0.01, 0.2));                                // the scale's pan
+      for (let i = 0, n = Math.min(r.int(1, 3), Math.floor((s.w - 0.2) / 0.6)); i < n; i++) g.add(at(box(0.5, 0.18, 0.36, r.pick(CRATE), plas), -s.w / 2 + 0.35 + i * 0.6, 0.33, 0));   // crates on the shelf
+      return g;
+    },
+  },
 };
 // the guest bed: the home bed, lain on from its foot (the head is on the wall, a nightstand at one side)
 FURN_TRADE.guest_bed = { ...FURN.bed, size: { ...FURN.bed.size, w: [1.2, 1.6] }, use: s => [{ kind: 'lie', x: 0, z: s.d / 2 - 0.35, face: 0, label: 'lie down' }] };

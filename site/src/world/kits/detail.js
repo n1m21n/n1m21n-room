@@ -439,6 +439,7 @@ export const DETAIL = {
   stall:        { wall: ['poster', 'calendar', 'notice'], n: [1, 2], track: ['stall_counter'], damp: 0.6, grime: 1.3 },
   shed:         { wall: ['calendar', 'notice'], n: [0, 1], track: ['platform_scale'], damp: 0.8, grime: 1.6 },
   cold_room:    { wall: ['notice'], n: [0, 1], track: ['cold_rack'], damp: 1, grime: 1.1 },
+  cutting_hall: { wall: ['notice', 'clock'], n: [1, 2], track: ['steel_table'], damp: 1, grime: 1.5 },
   auction_floor: { wall: ['board', 'notice', 'calendar'], n: [1, 2], track: ['auction_stand', 'platform_scale'], damp: 0.7, grime: 1.5 },
   hotel_lobby:  { wall: ['frame', 'map', 'frame', 'clock'], n: [1, 3], track: ['reception_desk'], damp: 0.3, grime: 0.6 },
   guest_room:   { wall: ['frame', 'notice'], n: [1, 1], track: ['guest_bed'], damp: 0.4, grime: 0.7 },
@@ -480,7 +481,7 @@ export const TRACE = {
   bedroom: HOME_T, living: HOME_T, kitchen: { coat: 0, sandals: 0.3, broom: 0.6 }, study: HOME_T, hall: HOME_T, guest_room: { coat: 0.4, sandals: 0.5, broom: 0 }, dormitory: HOME_T,
   sanctum: FAITH_T, prayer_hall: FAITH_T, shared_kitchen: FAITH_T, small_hall: { coat: 0, sandals: 0.3, broom: 0.3 }, ablution: { coat: 0, sandals: 0.6, broom: 0.3 },
   workshop: WORK_T, garage_bay: WORK_T, shed: WORK_T, stall: WORK_T, store: WORK_T, plant_room: WORK_T, machine_hall: WORK_T, big_kitchen: WORK_T, mess_hall: WORK_T,
-  operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, sandals: 0, broom: 0.4 },
+  operating_theatre: NONE_T, sample_lab: NONE_T, cold_room: NONE_T, cutting_hall: NONE_T, pool: NONE_T, auditorium: NONE_T, sports_hall: NONE_T, bandstand: NONE_T, platform: NONE_T, pyre_shelter: NONE_T, washing_pens: NONE_T, glasshouse: { coat: 0, sandals: 0, broom: 0.4 },
 };
 // kit A's story pieces (L5) that stand on the floor: a ladder leant on a free wall, a wooden step stool in a corner
 const STORY = { records: { ladder: 0.7, stool: 0.3 }, stacks: { ladder: 0.45, stool: 0.7 }, store: { ladder: 0.3, stool: 0 }, reading_room: { ladder: 0, stool: 0.25 } };

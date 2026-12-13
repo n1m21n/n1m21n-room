@@ -51,7 +51,7 @@ export const KINDS = {
 // aliases a kit may use for the same kind
 const ALIAS = { opd: 'counter_hall', counter: 'counter_hall', officer_cabin: 'cabin', records_room: 'records', waiting_room: 'waiting', toilet_block: 'toilet',
   book_stacks: 'stacks', sample_lab: 'lab', auction_floor: 'auction', consult_room: 'consult', operating_theatre: 'theatre', mess_hall: 'mess', big_kitchen: 'kitchen', lockup: 'cell',
-  judge_chamber: 'chamber', armoury: 'vault', gatehouse: 'guard_room', garage_bay: 'garage', projection_room: 'projection', changing_room: 'changing',
+  judge_chamber: 'chamber', armoury: 'vault', gatehouse: 'guard_room', garage_bay: 'garage', projection_room: 'projection', changing_room: 'changing', cutting_hall: 'ablution',
   hall: 'corridor', wash: 'ablution', music_room: 'classroom', dance_room: 'classroom', exchange: 'machine_hall' };
 // the kinds a shop's room may be, for its acoustics (rooms.js solveBox: the shop's room, not a home's)
 export const SHOP_KINDS = new Set(['shop', 'grocery']);

@@ -69,6 +69,25 @@ export function tradeRooms({ req, dress, fixtures }) {
         return true;
       },
     },
+    cutting_hall: {
+      ...base, wet: true, H: [3.6, 4.2], size: { W: [6, 10], D: [5, 8] }, floors: ['tiles', 'concrete'], windows: [1, 2],
+      plan(p, r) {
+        // the slaughterhouse's hall: hook rails down the middle over their gutters, steel cutting tables on the walls, a
+        // basin to wash at, the scale by the door, crates waiting for the cold store
+        const door = doorOf(p);
+        let n = 0;
+        for (let k = 0; k < 6 && n < 2; k++) if (p.placeFree(r.child('hr' + k), { ...req('hook_rail', r.child('h' + k)), needsReach: true }, { score: spread(p, (x, z) => -Math.hypot(x, z) * 0.1) })) n++;
+        if (!n) return false;
+        let t = 0;
+        for (let k = 0; k < 6 && t < 3; k++) if (p.placeOnWall(r.child('st' + k), req('steel_table', r.child('t' + k)), r.shuffle(WALLS.filter(w => w !== door.wall)), { step: 0.05 })) t++;
+        if (t < 2) return false;
+        p.placeOnWall(r.child('bs'), req('basin', r.child('bs')), r.shuffle(WALLS));
+        if (r.chance(0.7)) p.placeOnWall(r.child('sc'), req('platform_scale', r.child('scale')), sides(door.wall), { pref: (t1, w) => -p.doorDist(w, t1) * 0.3 });
+        if (r.chance(0.6)) p.placeOnWall(r.child('cs'), req('crate_stack', r.child('cs')), r.shuffle(WALLS));
+        fixtures(p, r);
+        return true;
+      },
+    },
     auction_floor: {
       ...base, shutter: true, H: [4.0, 4.8], size: { W: [8, 12], D: [7, 10] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [1, 2],
       plan(p, r) {
@@ -166,4 +185,4 @@ export function tradeRooms({ req, dress, fixtures }) {
     },
   };
 }
-export const TRADE_TYPES = ['stall', 'shed', 'cold_room', 'auction_floor', 'hotel_lobby', 'guest_room', 'restaurant'];
+export const TRADE_TYPES = ['stall', 'shed', 'cold_room', 'cutting_hall', 'auction_floor', 'hotel_lobby', 'guest_room', 'restaurant'];

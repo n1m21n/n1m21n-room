@@ -214,6 +214,10 @@ export const SPACES = [
     room: { w: 8, d: 5.75, h: 3.7, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',
       walls: [{ mat: 'open', area: 7.6 * 2.6 }, { mat: 'open', area: 5.75 * 1.0 }],   // the front, and the vents under the eaves
       extra: [{ mat: 'cloth_light', area: 16, on: 'concrete' }, { mat: 'water', area: 4, on: 'concrete' }, { mat: 'people', area: 4, on: 'concrete' }] } },
+  { name: 'cutting_hall', target: [1.0, 2.5], ref: 'a slaughterhouse hall: tile to the head, a wet floor, steel and a tin roof; a hard hall runs long (absorption tables; no measured source yet)',
+    room: { w: 8, d: 6.5, h: 3.9, floor: 'tile', ceiling: 'tin_roof', walls0: 'tile',
+      walls: [{ mat: 'glass', area: 2 * 1.2 * 1.4 }, { mat: 'open', area: 1.2 * 2.1 }, { mat: 'plaster', area: 26 }, { mat: 'open', area: 8 * 0.5 }],   // the windows, the door, the plaster over the tiles, the vents under the eaves
+      extra: [{ mat: 'furniture', area: 5, on: 'tile' }, { mat: 'water', area: 2, on: 'tile' }, { mat: 'people', area: 3, on: 'tile' }] } },
   // ---- room pack P7, works (research/open-world/objects/pack-p7-works.md): one space per kind at its middle size
   { name: 'garage_bay', target: [0.6, 1.5], ref: 'a depot bay open on its shutter front: bare concrete and steel, a vehicle or two filling it',
     room: { w: 9.5, d: 10, h: 5.0, floor: 'concrete', ceiling: 'tin_roof', walls0: 'plaster',

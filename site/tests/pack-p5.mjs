@@ -28,13 +28,14 @@ const MUST = {   // card section 1: [furniture id, at least]
   stall: [['stall_counter', 1], ['goods_plinth', 1]],
   shed: [['sack_stack', 3], ['platform_scale', 1], ['office_desk', 1]],
   cold_room: [['cold_rack', 2], ['cooling_unit', 1]],
+  cutting_hall: [['hook_rail', 1], ['steel_table', 2]],
   auction_floor: [['produce_heap', 3], ['auction_stand', 1], ['platform_scale', 1]],
   hotel_lobby: [['reception_desk', 1], ['sofa', 1], ['coffee_table', 1], ['armchair', 1]],
   guest_room: [['guest_bed', 1], ['nightstand', 1], ['wardrobe', 1], ['luggage_rack', 1]],
   restaurant: [['cash_counter', 1], ['cafe_table', 4], ['basin', 1], ['menu_board', 1]],
 };
 const USES = {   // card section 4: verbs each kind must offer
-  stall: ['buy', 'work'], shed: ['work'], cold_room: ['work'], auction_floor: ['watch', 'work'], hotel_lobby: ['buy', 'work', 'sit'],
+  stall: ['buy', 'work'], shed: ['work'], cold_room: ['work'], cutting_hall: ['work'], auction_floor: ['watch', 'work'], hotel_lobby: ['buy', 'work', 'sit'],
   guest_room: ['lie'], restaurant: ['sit', 'buy', 'work', 'wash'],
 };
 const OPEN_AIR = ['stall'];   // room tone: the street's

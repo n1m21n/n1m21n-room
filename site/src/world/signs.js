@@ -27,7 +27,7 @@ export const LABELS = {
   mess: { en: 'Mess' }, kitchen: { en: 'Kitchen' },
   cell: { en: 'Lock-up' }, courtroom: { en: 'Court Room' },
   chamber: { en: 'Chamber' }, vault: { en: 'Strong Room' },
-  guard_room: { en: 'Guard' }, shed: { en: 'Shed' }, cold_room: { en: 'Cold Store' },
+  guard_room: { en: 'Guard' }, shed: { en: 'Shed' }, cold_room: { en: 'Cold Store' }, cutting_hall: { en: 'Cutting Hall' },
   auction: { en: 'Auction Hall' }, hotel_lobby: { en: 'Reception' },
   guest_room: { en: 'Room' }, restaurant: { en: 'Restaurant' },
   sanctum: { en: 'Sanctum' }, prayer_hall: { en: 'Prayer Hall' },
