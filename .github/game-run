@@ -1,4 +1,2 @@
-# cloud 12-13: use clips wait for both feet down; boot time after the load changes (each gate prints "booted in")
+# cloud 12-13: use clips at a counter keep the drawn-back foot when the use ends
 use-verbs
-talk
-sitout

@@ -2258,10 +2258,18 @@ function walkStep(dt) {
   }
   // the use's clip over the stand: head, back and hands to their contacts (the clock waits until he is at the spot)
   // when a use at a counter ends he stays where he stood (snug: closer than the walking body allows) until he walks off
-  { const U = USER?.active; if (U && USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0) === 'done' && U.geo) H.snug = true; }
+  // a foot the use draws back off the thing's face is moved in the gait too, so it stays back when the use ends (it
+  // sprang 4 cm forward into the counter on the last frame)
+  { const U = USER?.active, keep = U?.geo && locoOn && LOCO && man?.bones?.footL;
+    if (keep) { hero.updateWorldMatrix(true, true); man.bones.footL.getWorldPosition(_fb[0]); man.bones.footR.getWorldPosition(_fb[1]); }
+    if (U && USER.tick(U.there || U.out || !USE_CLIPS[U.p.kind] ? dt : 0) === 'done' && U.geo) H.snug = true;
+    if (keep) { hero.updateWorldMatrix(true, true);
+      LOCO.feet.forEach((ft, i) => { const b = man.bones[i ? 'footR' : 'footL'].getWorldPosition(_fb[2]), dx = b.x - _fb[i].x, dz = b.z - _fb[i].z;
+        if (ft.st === 'stance' && !ft.step && dx * dx + dz * dz > 1e-6) { ft.A0.x += dx; ft.A0.z += dz; ft.ank.x += dx; ft.ank.z += dz; } }); } }
   return { moving, run };
 }
 // both feet planted and still (the planted gait's, when it has the legs)
+const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step);
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
 let onSteps = false;
