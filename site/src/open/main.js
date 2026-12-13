@@ -2000,7 +2000,7 @@ function travStep(dt) {
   // hands on the edge (both for a climb, the lead hand on top for a vault), blended on and off
   T.hands = s.hands; T.gap = 0;
   if (s.hands <= 0 && T.off && !done) { const lim = dt * 4; T.off += Math.max(-lim, Math.min(lim, -T.off)); H.pos.y = pathY + T.off; }
-  let arms = null, tL = null, tR = null;
+  let arms = null, tL = null, tR = null, short = false;   // short: a hold out of the arm's reach this frame (not holding yet)
   if (s.hands > 0) {
     hero.updateWorldMatrix(true, true);
     const at = (sd, out) => { const o = sd === 'L' ? 1 : -1, w = T.kind === 'vault' ? 0.12 : 0.24, back = T.kind === 'vault' ? Math.min(0.08, T.thick * 0.5) : 0.06;
@@ -2028,6 +2028,11 @@ function travStep(dt) {
       T.off += Math.max(-lim, Math.min(lim, want - T.off)); H.pos.y = pathY + T.off; hero.updateWorldMatrix(true, true);
     }
     arms = () => {
+      // a hold the body has not risen to yet (it rises at a jump's speed): the hand goes as far toward it as the arm
+      // reaches, and never into the edge on the way (a hand 3 cm clear of any box)
+      for (const [sd, t] of [['L', tL], ['R', tR]]) { const B = man.bones; if (!t || !B['upperarm' + sd] || !T.arm) continue; hero.updateWorldMatrix(true, true);
+        const sh = B['upperarm' + sd].getWorldPosition(_hc), d = t.distanceTo(sh), L = T.arm * 0.98; if (d > L) { t.sub(sh).multiplyScalar(L / d).add(sh); short = true; }
+        if (S3.push(t, 0.03, _push3)) { t.x += _push3.x; t.y += _push3.y; t.z += _push3.z; } }
       R.grip(tL, tR);
       // the grip leans him in: a head (a 12 cm ball) in a box tips back at the neck, which leaves the shoulders (and reach) where they are
       headClear();
@@ -2037,7 +2042,8 @@ function travStep(dt) {
         _tv.x += -T.side.x * o * 0.35 - T.dir.x * 0.25; _tv.z += -T.side.z * o * 0.35 - T.dir.z * 0.25; _tv.y -= 0.2; ik2(B['upperarm' + sd], B['forearm' + sd], B['hand' + sd], t, _tv); }
     };
     arms();
-    if (s.hands >= 1) { hero.updateWorldMatrix(true, true); for (const [sd, t] of [['L', tL], ['R', tR]]) if (t && man.bones['hand' + sd]) T.gap = Math.max(T.gap, man.bones['hand' + sd].getWorldPosition(_hc).distanceTo(t)); }
+    if (short) T.hands = Math.min(T.hands, 0.99);                                        // reaching for it, not on it
+    if (T.hands >= 1) { hero.updateWorldMatrix(true, true); for (const [sd, t] of [['L', tL], ['R', tR]]) if (t && man.bones['hand' + sd]) T.gap = Math.max(T.gap, man.bones['hand' + sd].getWorldPosition(_hc).distanceTo(t)); }
   }
   // all of it together (the clip's path, the hold, the knees below) rises no faster than a jump: 8 m/s
   if (T.kind === 'climb' && !done && T.prevY != null && H.pos.y - T.prevY > dt * 8) { const over = H.pos.y - T.prevY - dt * 8; H.pos.y -= over; T.off -= over; }
