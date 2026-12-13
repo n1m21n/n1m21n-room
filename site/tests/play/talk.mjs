@@ -2,13 +2,14 @@
 // phrases, then stays shut when the talk is over. Stills of the face go to build-cache/review/play/talk/.
 //   node tests/play/talk.mjs
 import path from 'node:path';
-import { boot, settle, SPAWN } from './lib.mjs';
+import { boot, settle, byRoad, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
 
 run(async () => {
   const { page, out, R, done } = await boot('talk');
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
+  await byRoad(page); await settle(page);
   // a walker with a life in the town: he steps in front of them and waves
   const found = await page.evaluate(() => {
     const W = window.world, v = new W.THREE.Vector3();
@@ -20,10 +21,13 @@ run(async () => {
       n.p.g.getWorldPosition(v); const ry = n.p.g.getWorldQuaternion(new W.THREE.Quaternion()), f = new W.THREE.Vector3(0, 0, 1).applyQuaternion(ry);
       W.teleport(v.x + f.x * 1.5, v.z + f.z * 1.5, Math.atan2(f.x, f.z)); W.step(1, 1 / 30, false); W.key('Digit6'); W.step(3, 1 / 30, false);
       if (n.hold > 0) { window.__talker = n; return true; }
+      window.__why = { folk: all.length, after: +d(n).toFixed(2), move: W.H.move || null, ride: !!W.ride, said: document.querySelector('.toast')?.textContent };
     }
     return false;
   });
-  R.expect(found, 'someone stops to talk', found ? 'yes' : 'no walker answered in 40 tries');
+  const why = await page.evaluate(() => { const W = window.world, f = [...W.townLife.roadFolk()], c = [...W.chunks.values()].flatMap(c => c.people?.people || []);
+    return JSON.stringify({ road: f.length, roadPid: f.filter(n => n.pid != null).length, street: c.length, streetPid: c.filter(n => n.pid != null).length, last: window.__why }); });
+  R.expect(found, 'someone stops to talk', found ? 'yes' : 'no walker answered in 40 tries: ' + why);
   // a close still of the face, from a metre in front, a little to one side
   const still = name => page.evaluate(() => {
     const W = window.world, T = W.THREE, n = window.__talker, at = new T.Vector3(); n.p.g.updateMatrixWorld(true);

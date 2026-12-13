@@ -43,3 +43,15 @@ export const giveCars = page => page.evaluate(() => {
   W.teleport(x + 700, z); W.step(300, 1 / 30, false); W.teleport(x, z); for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k += 10) W.step(10, 1 / 30, false);
   W.step(300, 1 / 30, false);
 });
+
+// stand him on the walk by the nearest through road (not an alley or lane), 20 m along it: where traffic and walkers are
+export const byRoad = page => page.evaluate(() => {
+  const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z);
+  for (let rr = 0; rr <= 6; rr++) for (let i = ci - rr; i <= ci + rr; i++) for (let j = cj - rr; j <= cj + rr; j++) {
+    const e = T.index.get(i + ',' + j); if (!e) continue;
+    for (const k of e.roads) { const Rd = T.roads[k]; if (['alley', 'lane'].includes(Rd.kind) || Rd.pts.length < 2 || Rd.total < 60) continue;
+      const [ax, az] = Rd.pts[0], [bx, bz] = Rd.pts[1], L = Math.hypot(bx - ax, bz - az) || 1, t = Math.min(1, 20 / L), tx = (bx - ax) / L, tz = (bz - az) / L, d = Rd.w / 2 + 1.2;
+      const x = ax + (bx - ax) * t - tz * d, z = az + (bz - az) * t + tx * d; W.teleport(x, z); return { kind: Rd.kind, x, z }; }
+  }
+  return null;
+});

@@ -3,18 +3,20 @@
 // Stills of each phase go to build-cache/review/play/kerbstop/.
 //   node tests/play/kerbstop.mjs
 import path from 'node:path';
-import { boot, settle, SPAWN } from './lib.mjs';
+import { boot, settle, byRoad, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
 
 run(async () => {
   const { page, out, R, done } = await boot('kerbstop', { hour: 8.5 });   // the morning rush: at 11:00 about two two-wheelers are out in the whole town
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
+  await byRoad(page); await settle(page);
   // traffic goes out as riders are made: give it time, then ask for a stop every second until one fits
   const started = await page.evaluate(() => { const W = window.world; W.step(600, 1 / 30, false); for (let k = 0; k < 120; k++) { if (W.kerbStop()) return true; W.step(30, 1 / 30, false); } return false; });
   const why = await page.evaluate(() => JSON.stringify(window.world.kerbWhy()));
   R.expect(started, 'a rider pulls up', started ? 'found one' : 'none in 120 s: ' + why);
   console.log('refusals', why);
+  console.log('on the road', await page.evaluate(() => { const g = window.world.townLife.cars(); return `${g.length} vehicles, ${g.filter(o => o.userData.rider && o.userData.two).length} ridden two-wheelers`; }));
   const seen = [];
   const look = () => page.evaluate(() => {
     const W = window.world, T = W.THREE, h = W.kerbState(); if (!h) return null;
