@@ -587,18 +587,23 @@ function gableRoof(grp, b, F) {
   }
   grp.add(at(box(Wr, 0.1, 0.1, F.trim, { mat: 'concrete', ink: 0.006 }), 0, y + rise + 0.16, 0));
 }
+// the stair bulkhead's height over the roof slab: a door and its lintel (CABIN.h); a public building's stands that clear
+// of its tall parapet (attic) too, so the skyline steps up over the stair from across the street (civicface.js bands it)
+export const CABIN = { h: 2.4, clear: 1.6 };
+export const cabinH = b => b.program && b.style === 'brutalist' ? Math.max(CABIN.h, (b.facade?.attic || 0) + CABIN.clear) : CABIN.h;
 function flatRoof(grp, b, F, fin, r) {
   const y = b.floors * b.FH - SLAB;
   grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { mat: 'concrete', ink: 0.01 }), 0, y + SLAB / 2, 0));
   if (F.style === 'brutalist') concreteRing(grp, b, y, SLAB + F.attic, F.edge + F.atticOv, fin);
   else for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y + SLAB, y + SLAB + 0.9, [], fin, 0.15, -0.15); }
   const cores = b.cols.filter(c => c.type === 'core');
+  const bh = cabinH(b);
   for (const core of cores) {                                                                  // stair bulkhead + door to the roof
     const zs = b.z1 - Math.min(4.2, b.D * 0.42), cw = core.x1 - core.x0 + 2 * T, cd = zs - b.z0 + 2 * T;
-    grp.add(at(box(cw, 2.4, cd, F.a, { mat: 'plaster', ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + 1.2, (b.z0 + zs) / 2));
+    grp.add(at(box(cw, bh, cd, F.a, { mat: 'plaster', ink: 0.01 }), (core.x0 + core.x1) / 2, y + SLAB + bh / 2, (b.z0 + zs) / 2));
     grp.add(at(box(0.8, 2.0, 0.05, F.door, { mat: 'paint', ink: 0.006 }), (core.x0 + core.x1) / 2, y + SLAB + 1.0, zs + T + 0.03));
     if (F.tank) {                                                              // a water tank on legs, wood or plastic
-      const wood = r.chance(0.2), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + 2.4;
+      const wood = r.chance(0.2), tx = (core.x0 + core.x1) / 2, tz = (b.z0 + zs) / 2, ty = y + SLAB + bh;
       for (const [lx, lz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) grp.add(at(box(0.08, 0.8, 0.08, PAL.ink, { mat: 'steel', ink: false }), tx + lx, ty + 0.4, tz + lz));
       grp.add(at(cyl(0.85, 0.85, 1.4, wood ? '#8C5A3C' : PAL.ink, { ink: 0.01, mat: wood ? 'wood' : 'plastic' }), tx, ty + 1.5, tz));
       if (wood) grp.add(at(cyl(0.15, 0.95, 0.5, '#8C5A3C', { mat: 'wood', ink: 0.008 }), tx, ty + 2.45, tz));

@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { box, cyl, at } from './parts.js';
 import { board, scriptsFor } from './signs.js';
-import { streetDoors } from './kits/buildings.js';
+import { streetDoors, cabinH } from './kits/buildings.js';
 import { rng, childSeed } from './seed.js';
 import { skylineTaken } from './landmarks.js';
 
@@ -170,22 +170,17 @@ function entryBay(g, F, b, dx, front, top, W, cx) {
   }
 }
 
-// The stair cabin: the room over the stair that lets the stairs out onto the roof, the commonest thing on a flat-roofed
-// public building's skyline. It stands over the stair zone behind the lobby (buildings.js buildCore), set back from the
-// front, as high as a door and its lintel clear of the parapet, in the front's own paint with the band on its edge, a
-// door onto the roof and a slit window to the street; on its lid the building's water tank
-const CABIN = { door: 2.1, lintel: 0.5, rim: 0.25, tank: 0.6 };
-function stairCabin(g, F, b, top) {
+// The stair cabin (buildings.js flatRoof builds it, cabinH tall): on a public building its lid is edged in the band, a
+// slit over the stair window looks to the street, and the water tank stands on it (when the roof has none of its own)
+const TANK = { h: 1.2, of: 0.3 };   // the tank's height (m), its radius as a share of the cabin's narrower side
+function stairCabin(g, F, b) {
   const c = b.cols?.find(q => q.type === 'core'); if (!c) return;
-  const lobby = Math.min(4.2, b.D * 0.42), x0 = c.x0 - 0.2, x1 = c.x1 + 0.2, z0 = b.z0 + 0.3, z1 = b.z1 - lobby + 0.4;
-  if (z1 - z0 < 2) return;
-  const wall = b.facade?.a || '#D9D2C2', h = CABIN.door + CABIN.lintel, w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
-  g.add(nocol(at(box(w, h, d, wall, { mat: 'plaster' }), cx, top + h / 2, cz)));
-  g.add(nocol(at(box(w + 0.3, CABIN.rim, d + 0.3, F.band, { mat: 'paint' }), cx, top + h + CABIN.rim / 2, cz)));
-  g.add(nocol(at(box(0.9, CABIN.door, 0.06, '#3A3F44', { mat: 'metal' }), cx, top + CABIN.door / 2, z0 - 0.03)));          // the door onto the roof, at the back
-  g.add(nocol(at(box(0.35, 1.2, 0.05, '#2A3036', { mat: 'glass' }), cx, top + h - 0.9, z1 + 0.03)));                          // a slit to the street
-  const r = Math.min(w, d) * 0.3;
-  if (r > 0.4 && !b.facade?.tank) g.add(nocol(at(cyl(r, r, CABIN.tank * 2, '#22262A', { mat: 'plastic' }), cx, top + h + CABIN.rim + CABIN.tank, cz)));
+  const lobby = Math.min(4.2, b.D * 0.42), x0 = c.x0 - 0.12, x1 = c.x1 + 0.12, z0 = b.z0 - 0.12, z1 = b.z1 - lobby + 0.12;
+  const base = b.floors * b.FH, h = cabinH(b), w = x1 - x0, d = z1 - z0, cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rim = 0.25;
+  g.add(nocol(at(box(w + 0.3, rim, d + 0.3, F.band, { mat: 'paint' }), cx, base + h + rim / 2, cz)));
+  g.add(nocol(at(box(0.35, Math.min(1.2, h - 1.2), 0.05, '#2A3036', { mat: 'glass' }), cx, base + h - 0.9, z1 + 0.03)));   // a slit to the street
+  const r = Math.min(w, d) * TANK.of;
+  if (r > 0.4 && !b.facade?.tank) g.add(nocol(at(cyl(r, r, TANK.h, '#22262A', { mat: 'plastic' }), cx, base + h + rim + TANK.h / 2, cz)));
 }
 
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
@@ -256,7 +251,7 @@ export function buildFace(type, b, town = 'town') {
     g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
   }
   if (!skylineTaken(type) && b.roof !== 'gable') entryBay(g, F, b, dx, front, top, W, cx);
-  if (b.roof !== 'gable') stairCabin(g, F, b, top);
+  if (b.roof === 'flat' && b.style === 'brutalist') stairCabin(g, F, b);
   if (CROWN[type]) {                                       // on the side of the roof away from the name board
     const c = crown(CROWN[type], rng(childSeed(town, 'crown:' + type)), F.band);
     c.position.set(cx + (dx > cx ? -1 : 1) * Math.max(0, W / 2 - 3.4), top, front - 1.4); g.add(c);
