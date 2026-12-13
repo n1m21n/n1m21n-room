@@ -73,6 +73,10 @@ if (want('B')) {
   R.expect(idle.vis && !idle.on && idle.x < 200 && idle.y > 600, 'B1', 'a ghost base shows the home spot when idle', JSON.stringify(idle));
 
   // B2 two hands: stick finger walks, look finger turns, neither cancels the other
+  // a walk needs ground to walk on: cars park where the town's own drivers leave them, the start spot included
+  const clear = () => W(() => { const w = window.world, P = w.H.pos; for (let d = 0.3; d <= 3.6; d += 0.3) { const x = P.x, z = P.z + d, b = w.blockers(x, z, 0.35);
+    if (b.solids.length || b.vehicles.some(([vx, vz, c, s, hw, hl]) => Math.abs((x - vx) * c + (z - vz) * s) < hl + 0.35 && Math.abs((z - vz) * c - (x - vx) * s) < hw + 0.35)) return false; } return true; });
+  for (const [dx, dz] of [[0, 0], [0, -8], [8, 0], [-8, 0], [0, 8], [16, 0], [-16, 0]]) { await place(dx, dz); if (await clear()) break; }
   const s0 = await state();
   await down(1, 200, 640); await moveTo(1, 200, 560);                    // 80 px up: a full push
   const trace = [];   // every 5 frames of the push, for when it falls short: where, how fast, and whether his body fits
