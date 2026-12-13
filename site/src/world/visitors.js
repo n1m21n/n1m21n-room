@@ -76,7 +76,7 @@ export function spawnVisitors(p, items, groups, base, { ageOf, look, height }) {
       }
       pos.x += n.dir * n.speed * dt;
       if (pos.x > W / 2 + 2) pos.x -= W + 4; else if (pos.x < -W / 2 - 2) pos.x += W + 4;
-      pos.y = height(pos.x, pos.z); q.walk(n.t * (2.4 + n.speed * 1.6), Math.min(1, n.speed / 1.1));
+      pos.y = height(pos.x, pos.z); q.walk(n.t * q.cadence(n.speed), Math.min(1, n.speed / 1.1));
       q.g.rotation.y = n.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
     }
   }

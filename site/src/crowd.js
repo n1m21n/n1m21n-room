@@ -190,6 +190,9 @@ export async function loadCrowdBase() {
 }
 
 const CYC = ['cycle_walk_slow', 'cycle_walk', 'cycle_walk_brisk'];
+// the drawn walk (person.walk): the thigh swings ±THIGH_SWING/2 at full amplitude, full from AMP_V m/s; a wrap or maxi
+// skirt shortens it. AMP_MIN keeps cadence() finite at a standstill
+const THIGH_SWING = 0.9, AMP_V = 1.1, AMP_MIN = 0.05, SHORT = d => d === 'wrap' ? 0.6 : d === 'maxi' ? 0.7 : 1;
 const e = new THREE.Euler(), q = new THREE.Quaternion(), m4 = new THREE.Matrix4();
 
 // a group on a bone whose axes are the model's (x right, y up, z forward) at rest: rigid add-ons are placed in plain model space
@@ -557,10 +560,10 @@ export function* makePersonSteps(baseScene, P) {
     P, g: outer, root, bones, head, S: P.h, set, more,
     // his gait (player.js), per bone: phase in radians, amp 0..1
     walk(ph, amp = 1) {
-      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'wrap' ? 0.6 : C.dress === 'maxi' ? 0.7 : 1;
+      const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = SHORT(C.dress);
       for (const [side, sg] of [['L', 1], ['R', -1]]) {
         const ss = s * sg;
-        set('thigh' + side, ss * A * 0.9 * short);
+        set('thigh' + side, ss * A * THIGH_SWING * short);
         set('shin' + side, -(0.08 + Math.max(0, Math.sin(ph * sg + 1.3)) * 0.5) * a * short);
         set('foot' + side, (Math.max(0, -ss) * 0.25 - Math.max(0, ss) ** 3 * 0.22) * a);
         set('upperarm' + side, -ss * A * 0.8 * G.arms, 0, (side === 'L' ? 1 : -1) * (0.04 + (Bd.build - 1) * 0.5 + Bd.belly * 0.3));
@@ -575,6 +578,13 @@ export function* makePersonSteps(baseScene, P) {
       set('neck', -ST * 0.8, 0, 0);
       set('head', -ST * 0.6, s * 0.12 * a, -c * 0.04 * a);
       root.position.y = -Math.abs(s) * 0.025 * a * G.bounce * P.h;
+    },
+    // the phase rate (rad/s) at which walk() keeps the feet planted at speed v (m/s): half a turn is one step, and a step
+    // is the span between the feet that the thigh swing opens, from his own hip height (measured once off the rig)
+    cadence(v, amp = Math.min(1, v / AMP_V)) {
+      if (this._hip == null) { outer.updateWorldMatrix(true, true); this._hip = Math.max(0.3, bones.thighL ? outer.worldToLocal(bones.thighL.getWorldPosition(_rA)).y : 0.5 * P.h); }
+      const step = 2 * this._hip * Math.sin(0.5 * Math.max(amp, AMP_MIN) * THIGH_SWING * SHORT(C.dress));
+      return Math.PI * v / step;
     },
     // standing still: weight moves from foot to foot every several seconds (the free knee eases), breath in the chest,
     // and one of a few idle holds for the arms, picked per person (IDLES); t in seconds
@@ -596,7 +606,7 @@ export function* makePersonSteps(baseScene, P) {
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
     gait(speed, dt) {
-      const cy = CYC.map(get); if (cy.some(c => !c)) { CYC.forEach(ensure); return this.walk(this._u = ((this._u || 0) + dt * (2.4 + speed * 1.6)), Math.min(1, speed / 1.1)); }
+      const cy = CYC.map(get); if (cy.some(c => !c)) { CYC.forEach(ensure); return this.walk(this._u = ((this._u || 0) + dt * this.cadence(speed)), Math.min(1, speed / AMP_V)); }
       const m = cy.map(c => ({ c, v: Math.hypot(...c.meta.cycle.travel) / c.meta.cycle.period, d: Math.hypot(...c.meta.cycle.travel), T: c.meta.cycle.period }));
       const sp = Math.min(Math.max(speed, 0.3), m[2].v * 1.15); let i = 0; while (i < 1 && sp > m[i + 1].v) i++;
       const a = m[i], b = m[i + 1], k = Math.min(1, Math.max(0, (sp - a.v) / (b.v - a.v)));

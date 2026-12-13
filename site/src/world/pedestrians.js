@@ -217,7 +217,7 @@ export function spawnPeople(st, base, opts = {}) {
     const look = rel(q.g, B.fx, B.fz, q.g.rotation.y);
     if (B.band === 'brush' || B.band === 'bump') {
       const a = Math.sin(Math.min(1, B.t / B.T) * Math.PI), sp = Math.hypot(B.vx, B.vz);
-      n.ph += dt * (2.4 + sp * 3); q.walk(n.ph, Math.min(1, sp * 1.5));
+      n.ph += dt * q.cadence(sp, Math.min(1, sp * 1.5)); q.walk(n.ph, Math.min(1, sp * 1.5));
       // the body answers where the touch came from (look: its angle off their facing). Met from in front they lean
       // back and the hands come up between them; from behind they lurch on and the arms go out ahead to catch; from a
       // side the touched shoulder turns away and the arms go wide. A brush is the shoulder and the glance only, smaller
@@ -268,7 +268,7 @@ export function spawnPeople(st, base, opts = {}) {
         const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
         if (n.p.g.userData.stool) n.p.g.userData.stool.visible = d < 0.02;      // the stool is set down when they get there
         if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.home.turn = n.p.g.rotation.y; if (n.kind === 'sit') { n.sit = { s: 0, from: n.home.turn, to: n.home.ry }; n.p.hold?.(SIT.secs, SIT.tip); n.p.sit(n.perch ?? 0.45); } else n.p.g.rotation.y = n.home.ry; n.home = null; }
-        else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += dt * 3.5; q.walk(n.ph, 0.5); continue; }
+        else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += q.cadence(st / Math.max(dt, 1e-4), 0.5) * dt; q.walk(n.ph, 0.5); continue; }
       }
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
         q.idle(n.t, n.pose ??= q.pose === 'phone' ? 'hang' : q.pose); const talk = Math.max(0, Math.sin(n.t * 0.5 + n.ph)) ** 3;
@@ -296,7 +296,7 @@ export function spawnPeople(st, base, opts = {}) {
         continue;
       }
       if (n.state === 'cross') {
-        pos.z -= n.side * n.crossV * dt; n.ph += dt * (2.4 + n.crossV * 1.6); as('cross'); q.walk(n.ph, 1); q.ease?.(dt); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
+        pos.z -= n.side * n.crossV * dt; n.ph += dt * q.cadence(n.crossV, 1); as('cross'); q.walk(n.ph, 1); q.ease?.(dt); q.g.rotation.y = n.side > 0 ? Math.PI : 0;
         if (pos.z * -n.side >= n.z0) { n.side = -n.side; n.state = 'walk'; n.off = 0; n.lane = 0.15; }
         continue;
       }
@@ -372,7 +372,7 @@ export function spawnPeople(st, base, opts = {}) {
         if (n.pid != null && ctx.stay && !ctx.stay(n.pid)) { remove(n); continue; }
         pos.x = -Math.sign(pos.x) * (st.L / 2 + 3);
       }
-      n.ph += dt * (2.4 + v * 1.6);
+      n.ph += dt * q.cadence(v);                                             // planted: the phase runs on distance, not time
       if (q.say) { const m = n.hold > 0 ? mouthAt(n.t, n.seed) : ''; if (m !== (n.mouth || '')) { q.say(n.mouth = m); if (m) { const e = q.g.matrixWorld.elements; ctx.voice?.(e[12], e[14], m, n.seed); } } }
       as(n.hold > 0 ? 'talk' : hero && v > 0.2 && Math.hypot(pos.x - hero.x, pos.z - hero.z) < GAIT_NEAR ? 'gait' : 'swing');
       if (n.hold > 0) {                                                    // stopped to talk with him: they stand easy, speak with a hand, nod
