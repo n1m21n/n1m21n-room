@@ -2372,6 +2372,7 @@ function windTick(dt, inside) {
   shared.uWind.value.set(WIND.dir[0], WIND.dir[1], inside ? 0 : WIND.s, WIND.t);
 }
 // the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
+const WARM_MS = 4;                                     // a frame at 30 fps is 33 ms: the history takes an eighth of it
 let SOC = null;                                        // the town's history, once replayed (boot: after he is in)
 function liveRain() {
   if (Q.has('rain')) return +Q.get('rain') || 0;   // ?rain=0..1 sets the weather (tests, previews)
@@ -3462,9 +3463,9 @@ async function boot() {
   { const [i, j] = chunkOf(x0, z0), p = planChunk(WORLD, i, j), w = $l('lwhere');
     w.lastChild.textContent = 'waking up in ' + (p.zone === 'city' ? `a ${p.st.kind} street` : PLACE[p.zone] || p.zone); w.hidden = false; }
   // D1 load: the town's 1966-on history (society/live.js) only feeds the weather's disasters and the settings' world tab,
-  // so it replays after he is in, a couple of months a frame (SOC is null till then: no disaster, the tab says it waits)
+  // so it replays after he is in, at most WARM_MS of each frame (a couple of months a frame on a laptop) (SOC is null till then: no disaster, the tab says it waits)
   const setUI = mountSettings({ host: document.querySelector('.chrome .rt'), society: null, buttonClass: 'pill setpill', rooms: true });
-  const warmLater = () => warmSociety(null, null, 60).then(s => { SOC = s; setUI.setSociety(s); mark('society'); });
+  const warmLater = () => warmSociety(null, null, 60, WARM_MS).then(s => { SOC = s; setUI.setSociety(s); mark('society'); });
   mountInteriors(world);                                // S1: building insides near their doors (world/interiors.js)
   // the streets: everything in range at far detail, then the street he stands in at full detail; the rest come in
   // while he walks (streamChunks builds them in steps)

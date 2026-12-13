@@ -292,14 +292,16 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
   }
   // run in slices so a loading screen (or the game's frames) can draw between them; onYear(year, fraction) after each
   // slice. slice: days a slice (the result is the same for any slice)
-  async function warm(target = 0, onYear = null, slice = 365 * 3) {
+  // budget (ms): with a frame on screen, stop a slice once it has taken this long and go on after the next frame is
+  // drawn, so the replay never takes more than that from a frame (back-to-back timeouts starved the frames on a tablet)
+  async function warm(target = 0, onYear = null, slice = 365 * 3, budget = 0) {
     if (!S) fresh();
-    const total = target - day0;
+    const total = target - day0, raf = budget > 0 && typeof requestAnimationFrame === 'function';
     while (day < target) {
-      const stop = Math.min(target, day + slice);
-      while (day < stop) stepDay();
+      const stop = Math.min(target, day + slice), t0 = raf ? performance.now() : 0;
+      while (day < stop && (!raf || performance.now() - t0 < budget)) stepDay();
       onYear?.(dateOf(day).getUTCFullYear(), (day - day0) / total, summary());
-      await new Promise(r => setTimeout(r, 0));
+      await new Promise(r => raf ? requestAnimationFrame(() => setTimeout(r, 0)) : setTimeout(r, 0));
     }
   }
   const dayOf = tMin => Math.floor(tMin / 1440);

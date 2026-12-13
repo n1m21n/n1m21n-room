@@ -9,4 +9,4 @@ let soc = null;
 export const todayDay = (ms = Date.now()) => Math.floor((ms - P.clock.epochMs) / 86400000);
 export function society(vol = null) { if (!soc) soc = makeSociety({ seed: SOCIETY_SEED, ...(vol ? { vol } : {}) }); return soc; }
 // replay the town's history up to today in slices (the loader draws the years as they pass)
-export async function warmSociety(onYear = null, vol = null, slice) { const s = society(vol); await s.warm(todayDay(), onYear, slice); return s; }
+export async function warmSociety(onYear = null, vol = null, slice, budget) { const s = society(vol); await s.warm(todayDay(), onYear, slice, budget); return s; }
