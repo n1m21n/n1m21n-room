@@ -33,6 +33,10 @@ export const LANDMARKS = {
 
 // how much larger than life a roof piece is built
 const ROOF = { marquee: 1.3, clocktower: 1.35, dome: 1.4, spire: 1.4, dumbbell: 1.35, book: 1.5, envelope: 1.5, coin: 1.5, hoarding: 1.3, paw: 1.5, fish: 1.4, dish: 1.4, watchtower: 1.25, chimney: 1.15 };
+// whether the front's skyline over the middle is already spoken for: a roof of its own shape, or a roof piece grown over
+// the middle of the front (civicface.js raises an entry bay only where neither is)
+const ASIDE = new Set(['watchtower', 'chimney', 'dish']);
+export const skylineTaken = type => !!ROOFLINE[type] || (LANDMARKS[type] || []).some(id => ROOF[id] && !ASIDE.has(id));
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 const M = { mat: 'metal' }, P = { mat: 'paint' }, C = { mat: 'concrete' }, W = { mat: 'wood' }, F = { mat: 'fabric' };
 const BRIGHT = ['#D7442E', '#E8A21E', '#2E7DB8', '#3C8C55', '#8E4A9E', '#E06A8A'];
@@ -434,7 +438,7 @@ export function landmarks(type, b, seed = 1) {
     const big = ROOF[id];
     if (!big) { MAKE[id](g, k); continue; }
     const sub = new THREE.Group(); MAKE[id](sub, k);                  // grown about its own foot, so it reads from the far kerb
-    sub.scale.setScalar(big); sub.position.set((1 - big) * (id === 'watchtower' ? b.x1 - 1.3 : id === 'chimney' || id === 'dish' ? b.x0 + 1.3 : cx), (1 - big) * top, (1 - big) * k.roofZ); g.add(sub);
+    sub.scale.setScalar(big); sub.position.set((1 - big) * (id === 'watchtower' ? b.x1 - 1.3 : ASIDE.has(id) ? b.x0 + 1.3 : cx), (1 - big) * top, (1 - big) * k.roofZ); g.add(sub);
   }
   g.userData.landmarks = list;
   return g;

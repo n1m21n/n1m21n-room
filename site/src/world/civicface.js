@@ -17,6 +17,7 @@ import { box, cyl, at } from './parts.js';
 import { board, scriptsFor } from './signs.js';
 import { streetDoors } from './kits/buildings.js';
 import { rng, childSeed } from './seed.js';
+import { skylineTaken } from './landmarks.js';
 
 const N = en => ({ en });
 export const FACE = {
@@ -236,7 +237,7 @@ export function buildFace(type, b, town = 'town') {
     g.add(at(box(0.9, 1.3, 0.3, '#7D8590', { mat: 'metal' }), side, 0.9, front + 0.2));   // a meter cabinet with the board's yellow warning
     g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
   }
-  entryBay(g, F, b, dx, front, top, W, cx);
+  if (!skylineTaken(type) && b.roof !== 'gable') entryBay(g, F, b, dx, front, top, W, cx);
   if (CROWN[type]) {                                       // on the side of the roof away from the name board
     const c = crown(CROWN[type], rng(childSeed(town, 'crown:' + type)), F.band);
     c.position.set(cx + (dx > cx ? -1 : 1) * Math.max(0, W / 2 - 3.4), top, front - 1.4); g.add(c);
