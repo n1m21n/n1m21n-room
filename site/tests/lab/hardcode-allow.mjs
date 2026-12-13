@@ -20,6 +20,7 @@ export const ALLOW = {
   'open/agents/settled.js': T('the settled-town file format: header size, file version, the digits a number counts to in the town fingerprint, the size above which a number list is stored as one block'),
   'pow.js': P('series lengths, constants and rounding thresholds of exp, log, sin, cos, atan, pow built from + - * / so every engine gives the same bits (about 1e-15 against the language functions); the merge sort that fixes how ties fall', { check: false }),
   'open/livetown.js': T('when the live town may do a slice of its background work: only after a frame short enough to leave room, so it never shows as a hitch'),
+  'open/hometrade.js': S('a trade run from home at its front: a cook\'s ledge, a tailor\'s table and rail, a tutor\'s board, their sizes, colours and where the keeper stands'),
   'open/touch.js': T('touch layout: stick size, thumb zones, tap time and slop'),
   'world/frontage.js': T('grid cell of the road-segment index: a speed-up with the same answer as the plain loop'),
   'open/camrig.js': S('camera rig'), 'open/clips.js': S('animation clips'), 'open/rig.js': S('body rig'),

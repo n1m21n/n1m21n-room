@@ -47,6 +47,7 @@ import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
 import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
+import { tradeFront, WIDTH as HT_WIDTH } from './hometrade.js';
 
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
@@ -223,6 +224,9 @@ export const LOT_SITES = new Map();
 // keepers is at work there (main.js reads that from the agents' own days, open/agents/game.js keeperOf). The shutters
 // built so far, for main.js to raise and lower: { g, lot }
 export const SHUTTERS = new Set();
+// a trade run from home (kitchen, tailoring, tuition) and where its keeper stands at the front; main.js shows the owner there in hours
+export const TRADES = new Map();
+const CANOPY = 1.05;   // m past a door's jamb that its canopy reaches (the widest kit: half of w + 1.8, and a hand)
 export function lotShutter(b, sh) {
   const w = sh.x1 - sh.x0 - 0.1, h = Math.min(2.7, b.FH - 0.35), g = new THREE.Group(), z = b.z1 + EDGE + 0.06, x = (sh.x0 + sh.x1) / 2;
   g.add(at(box(w, h, 0.03, '#8E959C', { mat: 'metal', ink: 0.006 }), x, h / 2, z));
@@ -283,7 +287,7 @@ const BARE = 0.2;
 // verges, the park keeper, pots, compost, children's feet, dogs). A ground grows that share of its planting. Unset: full
 // cardsNow(lotId) (35 Markets r2): the price cards a founded grocer chalks in its produce heaps, its own prices (market.js
 // grocerBase x localLevel x the town's price level). Unset: no cards (never dice prices)
-export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null, greenNow = () => null, cardsNow = () => null }) {
+export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standingNow = () => null, greenNow = () => null, cardsNow = () => null, tradeAt = () => null }) {
   const P = makeTownPlan(world, { founded: FOUNDED[world >>> 0] }); P.booths = BOOTHS[world >>> 0] || [];
   const dz = beachZ0 - LAND.beach, OUT = R_OUT + 360;
   const key = (i, j) => i + ',' + j, ci = x => Math.round(x / PX), cj = z => Math.round(z / PZ);
@@ -685,10 +689,22 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           if (due()) yield 'townplan';                                                   // the lot's plan and its shell apart (a whole lot ran 132 ms in one step)
           const home = !L.shop && !L.group && !L.founded && streetDoors(b).length > 0;   // step 15: a home's rooms stream in behind its door
           const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
+          const made = [], dr = home && b.floors && streetDoors(b)[0], ds = dr && streetDoorSpans(b).find(q => Math.abs(q[0] - dr[0]) < 0.01);
+          const near = ds ? { [-1]: ds[0] - ds[2] / 2 - CANOPY, [1]: ds[0] + ds[2] / 2 + CANOPY } : null;   // the trades stand clear of the door and its canopy
+          for (const t of (ds && tradeAt(Math.round(L.x), Math.round(L.z - dz))) || []) {   // a trade run from home shows at its front (hometrade.js)
+            const w = HT_WIDTH[t.kind] || 0, first = ds[0] > (b.x0 + b.x1) / 2 ? -1 : 1;   // the wider side of the door first
+            const side = [first, -first].find(sd => sd > 0 ? near[1] + w <= b.x1 : near[-1] - w >= b.x0); if (!side) continue;
+            const x = near[side] + side * w / 2; near[side] += side * (w + 0.3);
+            const tf = tradeFront(t.kind, childSeed(world, `trade${Math.round(L.x)},${Math.round(L.z)}${t.kind}`), { x, z0: b.z1 + EDGE, away: side });
+            if (!tf) continue; raw.add(tf.g);
+            const k = tf.keeper, cs = Math.cos(kry), sn = Math.sin(kry), ax = L.x + fx * push, az = L.z + fz * push;   // the keeper's spot in the world (the building frame turned by kry)
+            const e = { ...t, x: L.x, z: L.z, bg: null, keeper: k && { x: ax + cs * k.x + sn * k.z, y: 0.15, z: az - sn * k.x + cs * k.z, ry: kry + k.ry } }; TRADES.set(`${lotSiteId(L)}:${t.kind}`, e); made.push(e);
+          }
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
+          for (const e of made) e.bg = bg;                                                // the keeper shows while this building is in the scene
           if (L.shop) {                                                                 // plan 33 step 3: the founded shop's inside streams in
             const id = lotSiteId(L), sh = L.shop, dr = lotShopDoor(b, sh), anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
             addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh, id) }] });

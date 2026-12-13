@@ -41,7 +41,7 @@ setFacePx(256);
 setTeePx(128);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL, lotDoor, HOME_SITES } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, TRADES, lotSiteId, SHELF_FILL, lotDoor, HOME_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange, nextOpen } from '../world/hours.js';
@@ -136,7 +136,7 @@ await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeo
 mark('curtain');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
-  detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
+  detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, tradeAt: (x, z) => { try { const out = []; for (const b of TOWN.biz) { if (!b.open || b.site) continue; const p = TOWN.people[b.owner], L = p && TOWN._plan?.E?.H.get(p.hh)?.lot; if (L && Math.round(L.x) === x && Math.round(L.z) === z) out.push({ kind: b.kind, owner: b.owner }); } return out; } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
 // plan 21 C6: how full a pay-and-park lot is when its chunk is planned (its hours state now; noon before the clock exists)
 // step 14b: the town's own vehicles (a kerb or a lot holds only those)
 function parkedNow() { return fleetOf(TOWN); }
@@ -2532,7 +2532,7 @@ function hud() {
   }
   if (!ringDone && playT > RING_AT) {
     ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
-  if (SPIRAL) { lotKeepers(); shutters(); }                                                                                    // START_HERE step 3
+  if (SPIRAL) { lotKeepers(); tradeKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
   econDay();                                                                                                   // 35 A: the purse in each mind
   if (SPIRAL) clinicBenches();                                                                                 // 35 E: who waits at the clinic
@@ -3208,6 +3208,19 @@ function lotKeepers() {
     const kp = q.fit.keeper, p = makePerson(crowdBase, genPerson(hash32(ag ? `keeper:${ag.id}` : `founder:${who.founder.key}`), { style: 'everyday', carry: 'none', fem: ag ? ag.sex === 'f' : who.founder.fem, age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
     S.anchor.updateWorldMatrix(true, false); _kp.set(kp.x, 0, kp.z).applyMatrix4(S.anchor.matrixWorld);
     p.g.position.copy(_kp); p.g.rotation.y = q.ry + kp.ry; scene.add(p.g); p.walk(0, 0); KEEPERS.set(S.id, { S, p });
+  }
+}
+// a trade run from home (hometrade.js): its owner stands out front while awake at home (their own day), near enough to see
+const TRADE_KEEPERS = new Map();
+function tradeKeepers() {
+  if (!crowdBase) return;
+  const here = (e, p) => { if (!e.keeper || !e.bg?.parent?.parent || Math.hypot(e.keeper.x - H.pos.x, e.keeper.z - H.pos.z) > SHUT.near || !p || p.died != null || p.left != null) return false;
+    const s = whereAt(TOWN, p, day % 365, hour); return s?.where === 'home' && s.act === 'home'; };
+  for (const [id, k] of TRADE_KEEPERS) if (TRADES.get(id) !== k.e || !here(k.e, TOWN.people[k.e.owner])) { scene.remove(k.p.g); k.p.g.traverse(m => m.geometry?.dispose?.()); TRADE_KEEPERS.delete(id); }
+  for (const [id, e] of TRADES) {
+    const ag = TOWN.people[e.owner]; if (TRADE_KEEPERS.has(id) || !here(e, ag)) continue;
+    const age = ageOf(TOWN, ag), p = makePerson(crowdBase, genPerson(hash32(`keeper:${ag.id}`), { style: 'everyday', carry: 'none', fem: ag.sex === 'f', age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
+    p.g.position.set(e.keeper.x, e.keeper.y, e.keeper.z); p.g.rotation.y = e.keeper.ry; scene.add(p.g); p.walk(0, 0); TRADE_KEEPERS.set(id, { e, p });
   }
 }
 const _wl = new THREE.Vector3(), _wm = new THREE.Matrix4();
