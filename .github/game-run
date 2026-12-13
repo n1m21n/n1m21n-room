@@ -1,6 +1,4 @@
-# heap: drawn shapes dropped without dispose, by who made them
+# heap: who holds the big backing store (streamed snapshot)
 heap
-# profile: street building after the bake rewrite; build steps over 8 ms
+# profile: fresh settled town; build steps over 8 ms
 profile
-# look-spots: the corridor shot down the longest clear run
-look-spots

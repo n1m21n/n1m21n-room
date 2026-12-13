@@ -6,6 +6,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { boot, settle } from './lib.mjs';
 import { arg, run, sleep } from '../lib/harness.mjs';
+import { readSnapshot, backingByHolder } from '../lib/heapsnap.mjs';
 
 const STOPS = +(arg('stops') || 16);
 run(async () => {
@@ -103,5 +104,18 @@ run(async () => {
   (grow < 150 ? R.ok : R.warn)('revisit', `last four stops (revisits) heap ${back.map(b => b.mb).join(' -> ')} MB (${grow >= 0 ? '+' : ''}${grow})`);
   // decoded sound held (AudioBuffers are array-buffer backing store too)
   console.log('AUDIO HELD ' + JSON.stringify(await page.evaluate(() => { window.gc?.(); let n = 0, b = 0; for (const r of window.__abufs || []) { const a = r.deref(); if (a) { n++; b += a.length * a.numberOfChannels * 4; } } return { n, mb: Math.round(b / 1e6) }; })));
+  // the backing store by who holds it: a heap snapshot, read in a stream (too big for one string), its big array-buffer
+  // pieces summed by the chain of objects above them
+  try {
+    const file = path.join(out, 'heap.heapsnapshot'), ws = fs.createWriteStream(file);
+    cdp.on('HeapProfiler.addHeapSnapshotChunk', e => ws.write(e.chunk));
+    await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false });
+    await new Promise(r => ws.end(r));
+    console.log(`snapshot ${(fs.statSync(file).size / 1e6).toFixed(0)} MB`);
+    const S = readSnapshot(file); fs.rmSync(file);
+    const r = backingByHolder(S, { min: 65536, depth: 10, top: 40 });
+    console.log(`BACKING STORE IN THE SNAPSHOT: ${(r.total / 1e6).toFixed(0)} MB in pieces of 64 KB or more, by who holds it`); for (const l of r.holders) console.log(l);
+    console.log('BIG NODES BY KIND'); for (const l of r.kinds) console.log(l);
+  } catch (e) { console.log('snapshot failed: ' + String(e.stack || e).slice(0, 400)); }
   return done();
 });
