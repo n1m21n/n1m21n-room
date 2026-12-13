@@ -2818,9 +2818,10 @@ const DOG_GEO = (() => {
   };
 })();
 // in the world's own toon look (world/parts.js tmat, shared by coat) with its ink line, the hull of each shape made once
-const DOG_DARK = tmat('#16120F'), DOG_HULL = new Map(), DOG_INK = 0.006;
+const DOG_DARK = tmat('#16120F'), DOG_HULL = new Map(), DOG_INK = 0.006, DOG_REACH = 1;   // m round where it stands: nose to tail and a raised head
 function makeDog(id) {
   const g = new THREE.Group(), trunk = new THREE.Group(), m = tmat(DOG_COATS[id % DOG_COATS.length]), B = DOG_BODY;
+  g.userData.reach = DOG_REACH;                                      // world/cull.js: out of view, its 45 parts are not walked at all; far off, its eyes and ink drop as specks
   const part = (geo, x, y, z, to = trunk, mat = m) => {
     const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o);
     if (mat === m) addInk(o, DOG_INK, { hull: DOG_HULL.get(geo) || DOG_HULL.set(geo, hullGeometry(geo)).get(geo) });
