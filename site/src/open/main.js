@@ -106,14 +106,14 @@ import { ITEMS, DOCS } from './items.js';
 import { makeMindLOD } from './lod.js';
 import { makeSimCore } from '../sim/core.js';
 import { makeThoughtBank } from '../sim/thought_bank.js';
-import { mountHours, hoursSolids, insideShut } from './hoursfx.js';
+import { mountHours, hoursSolids, insideShut, forgetHours } from './hoursfx.js';
 import { mountInteriors, SITES } from '../world/interiors.js';
 import { DETAIL_TIER } from '../world/finishes.js';
 import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse, makeUser, realState } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse, forgetUse } from './useworld.js';
-import { stale } from './stale.js';
+import { stale, within } from './stale.js';
 import { showAt, goersAt } from './agents/fun.js';
 import { jobsBoard } from './agents/work.js';
 import { makeErrands } from './errands.js';
@@ -430,7 +430,7 @@ function fadeMats(g, v) {
 }
 function endFade(F) {
   for (const [o, m, n] of F.in) { o.material = m; n.dispose(); }
-  if (F.old) { scene.remove(F.old); forgetUse(F.old); release(F.old); }
+  if (F.old) { scene.remove(F.old); forgetParts(F.old); release(F.old); }
   for (const [, , n] of F.out) n.dispose();
   const k = fades.indexOf(F); if (k >= 0) fades.splice(k, 1);
 }
@@ -448,6 +448,13 @@ function stepFades(dt) {
     for (const [, , n] of F.out) n.uniforms.uCut.value = -(1 - c);
   }
 }
+// a street (or a left inside) going: every list that holds a part of it lets go now, not when it is next looked at
+function forgetParts(g) {
+  forgetUse(g); forgetHours(g);
+  for (const o of INSIDES) if (within(o, g)) INSIDES.delete(o);
+  for (const o of NIGHT_GLOWS) if (within(o, g)) NIGHT_GLOWS.delete(o);
+  for (const q of SHUTTERS) if (within(q.g, g)) SHUTTERS.delete(q);
+}
 const dropPeople = o => { scene.remove(o); o.traverse(m => m.userData.free?.()); };
 // one person going for good: their own painted face, clothes and skeleton leave the graphics card with their meshes
 // (crowd.js userData.free); geometry alone left every keeper's and waiter's pictures behind on each visit
@@ -456,7 +463,7 @@ function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old alley is kept, never disposed
-  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; if (k === 'people' || k === 'visitors') dropPeople(o); else { scene.remove(o); forgetUse(o); release(o); } }
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; if (k === 'people' || k === 'visitors') dropPeople(o); else { scene.remove(o); forgetParts(o); release(o); } }
   c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
@@ -1757,7 +1764,7 @@ function roomLight(night) {
 function enter(d, f) {
   const { c, lot } = d, b = lot.b;
   if (f > b.floors - 1) f = 0;
-  if (inside?.g) { scene.remove(inside.g); forgetUse(inside.g); release(inside.g); }
+  if (inside?.g) { scene.remove(inside.g); forgetParts(inside.g); release(inside.g); }
   dropShop();
   const facade = c.g.children.find(o => o.userData?.lot === lot) || c.g.getObjectByProperty?.('name', `building:${b.kind}:${b.seed}`);
   if (facade) facade.visible = false;
@@ -1814,7 +1821,7 @@ function stairs(dir) {
 }
 function leave() {
   dropShop();
-  scene.remove(inside.g); forgetUse(inside.g); release(inside.g);
+  scene.remove(inside.g); forgetParts(inside.g); release(inside.g);
   S3.remove('inside'); S3.only(null);
   if (inside.facade) inside.facade.visible = true;
   inside = null; audio.fx('door'); say('outside');

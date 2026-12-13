@@ -6,3 +6,5 @@ export const UNSEEN_MS = 60000;
 // and its street went, or when it was never shown in UNSEEN_MS (its street was dropped while still building). Kept, it held
 // that whole street through its parents
 export function stale(o, seen) { if (seen) return true; const u = o.userData, now = performance.now(); return now - (u.outAt ??= now) > UNSEEN_MS; }
+// is o g or inside it
+export const within = (o, g) => { for (let p = o; p; p = p.parent) if (p === g) return true; return false; };

@@ -11,7 +11,7 @@
 //   mountHours({ scene, now: () => ({ year, day, hour }), seed })   one call from open/main.js
 import * as THREE from 'three';
 import { stateAt, simMinOf } from '../world/hours.js';
-import { stale } from './stale.js';
+import { stale, within } from './stale.js';
 
 export const HOURS_PARTS = new Set();
 export const LIGHT_GATES = new Map();          // key -> false hides that light in lights.js pickLights
@@ -23,6 +23,8 @@ export const registerHours = (o, facility, part, by = null) => {
   if (o.boxes?.length) { o.userData.hours.own = { key: `hours:${o.uuid}`, boxes: o.boxes, on: false }; o.boxes = null; }
   HOURS_PARTS.add(o); return o;
 };
+// a street going: its parts leave the list with it (a part waiting to be seen held the whole street)
+export function forgetHours(g) { for (const o of HOURS_PARTS) if (within(o, g)) { HOURS_PARTS.delete(o); locked(o, false); solidWhileShown(o, false); } }
 function solidWhileShown(o, want) {
   const S = o.userData.hours.own; if (!S || !SOLIDS || o.userData.hours.lock) return;   // a locked doorway: the lock is its solid
   if (want === S.on) return;
