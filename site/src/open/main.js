@@ -113,6 +113,7 @@ import { mountRoomSense } from '../world/roomsense.js';
 import { mountUse, makeUser, realState } from './use.js';
 import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse, forgetUse } from './useworld.js';
+import { stale } from './stale.js';
 import { showAt, goersAt } from './agents/fun.js';
 import { jobsBoard } from './agents/work.js';
 import { makeErrands } from './errands.js';
@@ -319,7 +320,7 @@ function setSky() {
   const sun = sunDir(hour, day);
   sky.material.uniforms.uSun.value.copy(sun);
   const night = THREE.MathUtils.clamp(1 - THREE.MathUtils.smoothstep(sun.y, -0.12, 0.2), 0, 1) * 0.72;
-  if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
+  for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t === scene) gl.userData.glowSeen = true; else if (stale(gl, gl.userData.glowSeen)) NIGHT_GLOWS.delete(gl); }   // chunks gone
   // step 17 (D15, windows by household): a home's windows light only while one of its household is in and awake by
   // their own day (game.js agentsIn, the occupancy count), read each quarter hour
   const qk = Math.floor((day * 24 + hour) * 4); if (qk !== litKey) { litKey = qk; litHome.clear(); shared.uHome.value = homeShare(); }
@@ -901,7 +902,7 @@ function streamPeople(x, z) {
 const _ib = new THREE.Box3();
 function showInsides() {
   for (const ig of INSIDES) {
-    let t = ig; while (t.parent) t = t.parent; if (t !== scene) { if (ig.userData.seen) INSIDES.delete(ig); continue; }   // its chunk is gone (or still building)
+    let t = ig; while (t.parent) t = t.parent; if (t !== scene) { if (stale(ig, ig.userData.seen)) INSIDES.delete(ig); continue; }   // its chunk is gone (or still building)
     ig.userData.seen = true;
     if (!ig.userData.bb) { const v = ig.visible; ig.visible = true; ig.updateWorldMatrix(true, true); ig.userData.bb = _ib.setFromObject(ig).expandByScalar(8).clone(); ig.visible = v; }
     ig.visible = ig.userData.bb.containsPoint(camera.position);
@@ -3266,7 +3267,7 @@ const SHUT = { near: 150 };   // m: shutters past this are not looked at
 let shutKey = -1;
 function shutters() {
   const k = Math.floor((day * 24 + hour) * 4) * 1e4 + SHUTTERS.size; if (k === shutKey) return; shutKey = k;   // and when a street with shops streams in
-  for (const q of SHUTTERS) { if (!q.g.parent) { SHUTTERS.delete(q); continue; }
+  for (const q of SHUTTERS) { let t = q.g; while (t.parent) t = t.parent; if (t !== scene) { if (stale(q.g, q.seen)) SHUTTERS.delete(q); continue; } q.seen = true;   // a shutter keeps its building as parent: the street's top tells
     if (Math.hypot(q.x - H.pos.x, q.z - H.pos.z) > SHUT.near) continue;
     const f = walkinOf(lotSiteId(q.lot)); q.g.visible = !(f && doorState(f).open); }
 }
@@ -3308,7 +3309,7 @@ function homeShare() {
 }
 function tradeKeepers() {
   if (!crowdBase) return;
-  const here = (e, p) => { if (!e.keeper || !e.bg?.parent?.parent || Math.hypot(e.keeper.x - H.pos.x, e.keeper.z - H.pos.z) > SHUT.near || !p || p.died != null || p.left != null) return false;
+  const here = (e, p) => { if (!e.keeper || !e.bg?.deref()?.parent?.parent || Math.hypot(e.keeper.x - H.pos.x, e.keeper.z - H.pos.z) > SHUT.near || !p || p.died != null || p.left != null) return false;
     const s = whereAt(TOWN, p, day % 365, hour); return s?.where === 'home' && s.act === 'home'; };
   for (const [id, k] of TRADE_KEEPERS) if (TRADES.get(id) !== k.e || !here(k.e, TOWN.people[k.e.owner])) { scene.remove(k.p.g); freePerson(k.p.g); TRADE_KEEPERS.delete(id); }
   for (const [id, e] of TRADES) {

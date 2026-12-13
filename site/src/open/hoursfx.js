@@ -11,6 +11,7 @@
 //   mountHours({ scene, now: () => ({ year, day, hour }), seed })   one call from open/main.js
 import * as THREE from 'three';
 import { stateAt, simMinOf } from '../world/hours.js';
+import { stale } from './stale.js';
 
 export const HOURS_PARTS = new Set();
 export const LIGHT_GATES = new Map();          // key -> false hides that light in lights.js pickLights
@@ -67,7 +68,7 @@ export function mountHours({ scene, now, seed = 'n1m21n', say = null }) {
     if ((m / 5 | 0) + '' !== key) { key = (m / 5 | 0) + ''; cache.clear(); }   // states change on the 5-minute
     for (const o of HOURS_PARTS) {
       let t = o; while (t.parent) t = t.parent;
-      if (t !== scene) { if (o.userData.hours.seen) { HOURS_PARTS.delete(o); locked(o, false); solidWhileShown(o, false); } continue; }   // its chunk went (or is still building)
+      if (t !== scene) { if (stale(o, o.userData.hours.seen)) { HOURS_PARTS.delete(o); locked(o, false); solidWhileShown(o, false); } continue; }   // its chunk went (or is still building)
       o.userData.hours.seen = true;
       const { facility: f, part, by } = o.userData.hours, s = stateOf(f, m), any = by ? by.some(p => s.parts[p]) : s.open;
       if (part === 'shut') {

@@ -717,7 +717,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);
-          for (const e of made) e.bg = bg;                                                // the keeper shows while this building is in the scene
+          for (const e of made) e.bg = new WeakRef(bg);                                   // the keeper shows while this building is in the scene (weak: TRADES outlives the street)
           if (L.shop) {                                                                 // plan 33 step 3: the founded shop's inside streams in
             const id = lotSiteId(L), sh = L.shop, dr = lotShopDoor(b, sh), anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(bg.position); anchor.rotation.y = kry; g.add(anchor);
             addSite({ id, anchor, doors: [[dr.x, 0, dr.z]], box: [sh.x0, -1, b.z0, sh.x1, b.FH, b.z1 + EDGE], floors: [{ y0: -1, y1: b.FH, steps: () => lotShopInsideSteps(b, sh, id) }] });

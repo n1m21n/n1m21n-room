@@ -15,6 +15,7 @@ import { collectUse, pickUse, checkUse, promptFor, realState } from './use.js';
 import { makeQueue, HERO } from './queue.js';
 import { makeTill } from './till.js';
 import { rng, hash32 } from '../world/seed.js';
+import { UNSEEN_MS } from './stale.js';
 
 const ROOTS = new Set();
 export const registerUse = o => { o.userData.useAt = performance.now(); ROOTS.add(o); return o; };
@@ -25,9 +26,6 @@ export function forgetUse(g) {
   if (!g) return;
   for (const o of ROOTS) for (let p = o; p; p = p.parent) if (p === g) { ROOTS.delete(o); break; }
 }
-// [S: a shape] a root not in the scene this long after it was made never will be: a street built and dropped before
-// he looked (a stepped build takes well under this)
-const UNSEEN_MS = 60000;
 const live = o => { for (let p = o; p; p = p.parent) if (p.isScene) return true; return false; };
 
 // what a verb with no counter does when he uses it (the act itself is the pose; this is the line under it)

@@ -18,6 +18,8 @@ import * as THREE from 'three';
 import { STEP, BOX_N, release } from './parts.js';
 
 export const SITES = new Set();
+// [S: a shape] a site whose anchor is not in the scene this long after it was first looked at never will be (a stepped street build takes well under this)
+const UNSHOWN_MS = 60000;
 export function addSite(site) { site.live = new Map(); site.seen = false; SITES.add(site); return site; }
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inv = new THREE.Matrix4(), _bb = new THREE.Box3();
@@ -98,7 +100,7 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     // the sites still in the world, and how near he is to each
     const cand = [];
     for (const site of sites) {
-      if (rootOf(site.anchor) !== scene) { if (site.seen) { freeSite(site); sites.delete(site); } continue; }
+      if (rootOf(site.anchor) !== scene) { if (site.seen || performance.now() - (site.outAt ??= performance.now()) > UNSHOWN_MS) { freeSite(site); sites.delete(site); } continue; }   // gone, or its street was dropped while still building (its anchor held the whole street)
       site.seen = true;
       const w = where(site, hero); site.d = w.d; site.floor = w.floor;
       if (w.d <= near || (site.live.size || job?.site === site) && w.d < far) cand.push(site);
