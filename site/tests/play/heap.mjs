@@ -17,8 +17,10 @@ run(async () => {
     for (const f of W.town.plan.facilities) { if (seen.has(f.name)) continue; seen.add(f.name); const F = W.town.footOf?.(f); L.push({ name: f.name, x: F ? F.x : f.x, z: (F ? F.z : f.z) + W.town.dz }); }
     return L; });
   const heap = () => page.evaluate(() => { window.gc?.(); window.gc?.(); const W = window.world, i = W.renderer.info;
-    let objs = 0; W.scene.traverse(() => objs++);
-    return { mb: Math.round(performance.memory.usedJSHeapSize / 1e6), geo: i.memory.geometries, tex: i.memory.textures, objs, chunks: W.chunks.size, sites: W.interiors.sites.size ?? [...W.interiors.sites].length, live: W.interiors.live().length }; });
+    // the arrays of every shape now in the scene (each buffer once): what the walk must hold. The heap less this is held elsewhere
+    let objs = 0; const bufs = new Set(); let sceneB = 0;
+    W.scene.traverse(o => { objs++; const g = o.geometry; if (!g) return; for (const a of [...Object.values(g.attributes), g.index]) { const b = a?.array?.buffer || a?.data?.array?.buffer; if (b && !bufs.has(b)) { bufs.add(b); sceneB += b.byteLength; } } });
+    return { mb: Math.round(performance.memory.usedJSHeapSize / 1e6), sceneMB: Math.round(sceneB / 1e6), geo: i.memory.geometries, tex: i.memory.textures, objs, chunks: W.chunks.size, sites: W.interiors.sites.size ?? [...W.interiors.sites].length, live: W.interiors.live().length }; });
   // inside too, as the tour goes: through the first door of the facility's site and into each ground-floor room
   const visit = async f => {
     await page.evaluate((x, z) => window.world.teleport(x, z, 0), f.x, f.z); await settle(page);
