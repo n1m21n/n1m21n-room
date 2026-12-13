@@ -101,7 +101,14 @@ run(async () => {
         for (const [i, m] of rooms.entries()) {
           if (m.type === 'hall' && (m.x1 - m.x0) * (m.z1 - m.z0) > 200) continue;
           const cx = (m.x0 + m.x1) / 2, cz = (m.z0 + m.z1) / 2, ix = Math.min(0.5, (m.x1 - m.x0) / 4), iz = Math.min(0.5, (m.z1 - m.z0) / 4);
-          await place(cx, cz, m.y); await page.evaluate(() => window.world.step(20, 1 / 30, false));
+          // he stands on the room's floor clear of its things: the middle, else the nearest clear spot (stood in a kiosk's
+          // counter, the unstick lifted him onto it, and a still showed him standing on the counter)
+          const clear = await page.evaluate((id, m, cx, cz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), T = W.THREE, y = m.y || 0;
+            s.anchor.updateWorldMatrix(true, false); const at = (x, z) => new T.Vector3(x, 0, z).applyMatrix4(s.anchor.matrixWorld);
+            for (let r = 0; r <= 4; r += 0.3) for (let k = 0; k < Math.max(1, Math.round(r * 8)); k++) { const a = k / Math.max(1, Math.round(r * 8)) * Math.PI * 2, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r;
+              if (x < m.x0 + 0.35 || x > m.x1 - 0.35 || z < m.z0 + 0.35 || z > m.z1 - 0.35) continue; const p = at(x, z); if (W.bodyFreeAt(p.x, p.z, p.y + y)) return [x, z]; }
+            return [cx, cz]; }, site.id, m, cx, cz);
+          await place(clear[0], clear[1], m.y); await page.evaluate(() => window.world.step(20, 1 / 30, false));
           // from whichever of the four corners, then the middles of the four walls, sees furthest across the room (a
           // stack, a bus or an open door can fill one): by what is drawn, so a door leaf with no solid counts too; three
           // rays, to the aim and either side of it. A ray that first meets an outline from within means the camera
