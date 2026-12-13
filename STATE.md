@@ -250,7 +250,10 @@ file is newer.
 - kerbstop, talk and riders pass (run 49046597926; stills seen: rider off, stood, seated; mouth open and shut). The
   gates stand him by a through road (`byRoad` in tests/play/lib.mjs): at SPAWN there are no road vehicles to stop.
 - Townspeople now lower onto a seat (`SIT` in pedestrians.js; `hold(secs, tip)` in crowd.js). No gate shows it yet.
-- Next: the whole batch's checks on 3d81557, then merge and deploy if they pass (B2 trace added to `gameplay`).
+- Whole batch (run 49046936788, twice): pick, collide, traffic-view, kerbstop, mounts, talk, riders pass. Fail both times,
+  with the same numbers as the live build: `gameplay` B2 (stick walk 0.6 m of 1.5 m) and `popin` (one far-to-full swap,
+  27 px on one row). Both now say more: B2 names what is at the stall point, popin which side of the fade changed.
+  Not merged yet: find both causes first.
 
 ## Morning summary (12-13)
 
