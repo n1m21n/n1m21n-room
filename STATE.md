@@ -258,6 +258,14 @@ file is newer.
   lie in the same place the other one won; `fadeMats` now copies in the originals' order (1 px worst, was 27).
 - Whole batch then passed 8 of 8 (run 49052149450). Merged as `893b571`, deployed, live files match the build.
 
+### 12-13, sitters in the live town (claude/next, not live yet)
+
+- Townspeople whose day says "sitting out" get a stool at their own front door on the road window that holds it
+  (`open/townlife.js` `seat`, `open/towngen.js` `lotDoor`, `world/pedestrians.js` `seatAt`). Nobody appears or goes
+  within 60 m of him. Settled town rebuilt. Gate `tests/play/sitout.mjs`: result not read yet.
+- Kerb-stop stills read: leg swings over, hands reach the bars, feet on the walk. No pose fault seen.
+- Speed: `profile` queued with sitters in.
+
 ## Morning summary (12-13)
 
 - **Live** (`893b571`): riders pull up at the kerb, get off, stand about and get back on; talking and waving reach the
