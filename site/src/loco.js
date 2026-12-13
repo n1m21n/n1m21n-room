@@ -21,6 +21,7 @@ const Q = THREE.Quaternion, V3 = THREE.Vector3;
 const HEEL = [-0.07, -0.111], TIP = [0.19, -0.105];        // (z, y) of the heel and of the toe tip, from the ankle
 const HIP_W = 0.1;                                          // ankle half-width of a neutral stance
 const D_WALK = 0.6, D_RUN = 0.38;                          // stance share of the cycle
+const G = 9.81, STRIDE_K = 2.3, STRIDE_P = 0.3;            // Alexander 1976: stride / leg = 2.3 (v^2 / g leg)^0.3
 const sstep = x => x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x);
 const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
@@ -112,7 +113,10 @@ export function makeLoco(man, opts = {}) {
     const D = D_WALK + (D_RUN - D_WALK) * run;
     const wasMoving = S.moving;
     S.moving = sp > (wasMoving ? 0.1 : 0.22);
-    const sps = 1.5 + 0.6 * Math.min(sp, 1.7) + 0.3 * Math.max(0, Math.min(sp, 4.6) - 1.7);   // steps per second: short legs, brisk cadence
+    // steps per second from his own legs (dynamic similarity, Alexander 1976): a stride is STRIDE_K leg lengths times the
+    // Froude number v^2/(g leg) to the STRIDE_P, so a long-legged man takes longer, slower steps than a child at one speed
+    const legH = hipY, fr = Math.max(sp, 0.18) ** 2 / (G * legH);
+    const sps = Math.max(sp, 0.18) / (0.5 * STRIDE_K * legH * fr ** STRIDE_P);
     const u0 = ph => ((ph / (2 * Math.PI)) % 1 + 1) % 1;
     const uOf = (k, ph = S.phase) => (u0(ph) + (k ? 0.5 : 0)) % 1;
     if (S.moving && !wasMoving) {                              // a start: the rear foot lifts first

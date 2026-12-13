@@ -77,3 +77,17 @@ Average over 16 scored: 2.06. Still fails the gate on Sound (1) and References (
 2. References: ours beside the reference for walk, sit, ride, talk (stills from the gates).
 3. A mouth for talking.
 4. Sit and stand transitions; getting on and off for townspeople near him.
+
+## References: walking (2026-12-13)
+
+Sources (quoted, under 15 words each):
+- Men 20-59 in daily life, Geriatr Gerontol Int 2020 (doi 10.1111/ggi.13931), table 2: "Walking speed (m/s) 1.35-1.38; cadence 114.7-117.7 steps/min; step length 70-72 cm."
+- Hollman et al. 2011, Gait Posture (PMC3104090), adults 70+: men about 1.15 m/s, 103 steps/min, 66 cm; women 1.08 m/s, 112 steps/min, 57 cm.
+- Alexander 1976 (Nature, dinosaur speeds): stride / leg length = 2.3 (v² / g · leg)^0.3, for walking animals of any size.
+
+Ours beside them (`build-cache/review/fundamentals/character-gait.jpg`): his legs are adult (hip 0.93 m, foot 26 cm), but the
+gait clock took 139 steps a minute of 59 cm at 1.37 m/s, a fifth quicker and shorter than the measured men. The clock
+now takes the step from his own leg length by Alexander's rule (`src/loco.js`, no figure from the table as input):
+124 steps a minute of 67 cm at 1.37 m/s, 131 of 73 cm at his walking speed 1.6 m/s, about the same as before at a run.
+A child's shorter legs now give quicker steps at one speed. The table is only the check afterwards.
+Not yet compared: sitting down and standing up, a seated driver's knee and hip, a rider on a bicycle.
