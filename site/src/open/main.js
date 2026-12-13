@@ -130,6 +130,10 @@ if (Q.has('oldgrip')) globalThis.__oldGrip = 1;                 // A/B: ride arm
 const STEPS = !!Q.get('steps'), TEST = !!Q.get('test'), BUG = TEST ? Q.get('bug') || '' : '';
 if (TEST && Q.get('boxes')) globalThis.__boxNames = true;    // tests/parity: name every collision box by its part
 const WORLD = toSeed(Q.get('seed') || 'n1m21n');
+// let the curtain paint before the town is made: making it is seconds of work with no break, and nothing paints until it
+// ends (first picture at 9 s on the iPad profile). A frame, or a tenth of a second if frames are held (a hidden tab)
+await new Promise(r => { requestAnimationFrame(() => setTimeout(r, 0)); setTimeout(r, 100); });
+mark('curtain');
 // the spiral town plan (default; ?town=street for the old streets) (research/open-world/16) replaces the street chunks, stage 1 (towngen.js)
 const SPIRAL = (Q.get('town') || 'spiral') === 'spiral' ?   // the spiral town is the world (owner yes 2026-12-07); ?town=street = the old street chunks
   detSort(() => makeTownWorld(WORLD, { PX, PZ, beachZ0: BEACH_Z0, farMat, lotState: f => lotStateNow(f), standingNow: () => parkedNow(), greenNow: w => { try { return greenOf(TOWN, w); } catch { return null; } }, cardsNow: id => { try { return grocerBase(localLevel(TOWN, id) * priceLevel(TOWN)).filter(g => g.id === 'veg').map(g => String(Math.max(1, Math.round(g.price)))); } catch { return null; } } })) : null;
