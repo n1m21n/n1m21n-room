@@ -321,7 +321,7 @@ function setSky() {
   if (NIGHT_GLOWS.size > 8) for (const gl of NIGHT_GLOWS) { let t = gl; while (t.parent) t = t.parent; if (t !== scene) NIGHT_GLOWS.delete(gl); }   // chunks gone
   // step 17 (D15, windows by household): a home's windows light only while one of its household is in and awake by
   // their own day (game.js agentsIn, the occupancy count), read each quarter hour
-  const qk = Math.floor((day * 24 + hour) * 4); if (qk !== litKey) { litKey = qk; litHome.clear(); }
+  const qk = Math.floor((day * 24 + hour) * 4); if (qk !== litKey) { litKey = qk; litHome.clear(); shared.uHome.value = homeShare(); }
   for (const gl of NIGHT_GLOWS) { const L = gl.userData.home;
     gl.visible = night > 0.3 && (!L || (litHome.get(L) ?? litHome.set(L, homeIn({ type: 'home', src: L }, day % 365 * 1440 + Math.round(hour * 60)) > 0).get(L))); }
   setPools(THREE.MathUtils.smoothstep(night, 0.25, 0.6));           // the baked lamp pools (pools.js) fade in with the lamps
@@ -3234,6 +3234,16 @@ function lotKeepers() {
 }
 // a trade run from home (hometrade.js): its owner stands out front while awake at home (their own day), near enough to see
 const TRADE_KEEPERS = new Map();
+// the share of the town at home and awake now, by each person's own day (whereAt): that many of the fake rooms behind
+// windows (look.js roomUV) have someone in them. A spread sample of the town, read each quarter hour
+const HOME_SAMPLE = 600;
+function homeShare() {
+  const P = TOWN?.people; if (!P?.length) return 0;
+  const step = Math.max(1, Math.floor(P.length / HOME_SAMPLE)); let n = 0, in_ = 0;
+  for (let i = 0; i < P.length; i += step) { const p = P[i]; if (!p || p.died != null || p.left != null) continue; n++;
+    const s = whereAt(TOWN, p, day % 365, hour); if (s?.where === 'home' && s.act !== 'sleep') in_++; }
+  return n ? in_ / n : 0;
+}
 function tradeKeepers() {
   if (!crowdBase) return;
   const here = (e, p) => { if (!e.keeper || !e.bg?.parent?.parent || Math.hypot(e.keeper.x - H.pos.x, e.keeper.z - H.pos.z) > SHUT.near || !p || p.died != null || p.left != null) return false;

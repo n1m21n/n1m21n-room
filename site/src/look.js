@@ -20,6 +20,7 @@ export const shared = {
   uWarm: { value: new THREE.Color('#FFD27A') },
   uSoft: { value: 0 },                                   // block L: 0 = one hard terminator, 1 = a soft three-step ramp
   uNight: { value: 0 },                                  // the city lane after dark (city.js): fills sink toward indigo; unlit glows stay
+  uHome: { value: 0 },                                   // the share of townsfolk at home and awake this hour (open/main.js): that many fake rooms have someone in them
   uBlink: { value: 0 }, uLid: { value: null },
   // Block M (design/materials-light-PLAN.md): 0 = the drawn look as it was (the room); 1 = materials act on light:
   // relief from the marks, a highlight sized by roughness, sky in smooth and metal faces, wear. uGroundY: ground under the camera (grime line)
@@ -304,14 +305,37 @@ export const toonFrag = /* glsl */`
   // the pane from its middle, v = up from the room's floor. The view ray goes on into a 4 x 3 x 4 m box behind the glass;
   // where it hits is looked up in the cell's straight-in picture (the lab's &fake=1, taken ZC = 2 m outside the opening),
   // so the room shifts as he walks past
-  uniform float uRoom;
+  // v carries the pane's own number above 10 m (fakerooms.js fakePane: v + 10 x who): which pane may have someone in it
+  // (the share uHome, from the town's day), and where they stand and pace
+  uniform float uRoom; uniform float uHome;
+  float roomWho;                                      // set by roomUV: how much of this pixel is a person in the room (0..1)
+  float hsh(float a){ return fract(sin(a * 91.3458) * 47453.5453); }
   vec2 roomUV(vec2 q, vec3 w, vec3 n){
-    float cell = floor(q.x / 16.0); vec2 p = vec2(q.x - cell * 16.0 - 8.0, q.y);
+    float cell = floor(q.x / 16.0), who = floor(q.y / 10.0); vec2 p = vec2(q.x - cell * 16.0 - 8.0, q.y - who * 10.0);
     vec3 N = normalize(vec3(n.x, 0.0, n.z)), T = vec3(N.z, 0.0, -N.x), v = normalize(w - cameraPosition);
     vec3 d = vec3(dot(v, T), v.y, max(-dot(v, N), 1e-3));
     float tx = ((d.x > 0.0 ? 2.0 : -2.0) - p.x) / (abs(d.x) > 1e-4 ? d.x : 1e-4);
     float ty = ((d.y > 0.0 ? 3.0 : 0.0) - p.y) / (abs(d.y) > 1e-4 ? d.y : 1e-4);
     float t = min(min(max(tx, 0.0), max(ty, 0.0)), 4.0 / d.z);
+    roomWho = 0.0;
+    float k = who + cell * 0.37;
+    if (who > 0.5 && hsh(k) < uHome) {
+      // a person standing on a card across the room, facing the glass: the ray meets it before the far wall or not at all.
+      // Head, shoulders and body, legs; they pace across the room slowly, each at their own speed
+      float zd = 1.3 + 1.4 * hsh(k + 1.0), H = 1.5 + 0.28 * hsh(k + 2.0);
+      float px = -1.1 + 2.2 * hsh(k + 3.0) + 0.7 * sin(uTime * (0.04 + 0.07 * hsh(k + 4.0)) + 6.283 * hsh(k + 5.0));
+      float tc = zd / d.z;
+      if (tc < t) {
+        vec2 c = vec2(p.x + d.x * tc - px, p.y + d.y * tc);
+        float head = length(c - vec2(0.0, H - 0.12)) - 0.11;
+        vec2 bq = abs(c - vec2(0.0, (H - 0.25 + 0.82) * 0.5)) - vec2(0.15, (H - 0.25 - 0.82) * 0.5);
+        float body = length(max(bq, 0.0)) + min(max(bq.x, bq.y), 0.0) - 0.07;
+        vec2 lq = abs(c - vec2(0.0, 0.43)) - vec2(0.13, 0.43);
+        float legs = length(max(lq, 0.0)) + min(max(lq.x, lq.y), 0.0);
+        float sd = min(head, min(body, legs)), aa = max(length(fwidth(c)), 1e-3);
+        roomWho = 1.0 - smoothstep(-aa, aa, sd);
+      }
+    }
     vec3 h = vec3(p, 0.0) + d * t; float s = 2.0 / (2.0 + h.z);
     vec2 iu = clamp(vec2(0.5 + 0.25 * h.x * s, 0.5 + (h.y - 1.5) / 3.0 * s), 0.004, 0.996);
     return vec2((mod(cell, 8.0) + iu.x) / 8.0, 1.0 - (floor(cell / 8.0) + 1.0 - iu.y) / 4.0);
@@ -387,6 +411,7 @@ export const toonFrag = /* glsl */`
     if (uRestUV > 0.5) uv = vec2(atan(vRest.x, vRest.z) / 6.2832 + 0.5, vRest.y) * uRestScale;   // cylindrical, rest pose
     if (uRoom > 0.5) uv = roomUV(vUv, vW, vN);
     if (uHasMap > 0.5) base = texture2D(uMap, uv).rgb;
+    if (uRoom > 0.5) base = mix(base, base * 0.16 + vec3(0.035, 0.025, 0.03), roomWho * 0.92);   // someone between the glass and the room's lamp: dark against it
     if (uRoom > 1.5) {                                // by day (room 2): the room dim behind the glass, the sky on it at a slant
       float fr = 0.25 + 0.6 * pow(1.0 - abs(dot(normalize(vW - cameraPosition), normalize(vN))), 2.0);
       base = mix(base * vec3(0.5, 0.54, 0.62), vec3(0.81, 0.89, 0.97), fr);

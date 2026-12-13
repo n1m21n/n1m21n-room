@@ -17,7 +17,7 @@ import { planUnit } from './units.js';
 import { planPublicFloorSteps, PUBLIC } from './public.js';
 import { buildUnit, buildRoomSteps } from './build.js';
 import { PAL } from '../../textures.js';
-import { fakePane, fakeCell } from '../fakerooms.js';
+import { fakePane, fakeCell, WHO } from '../fakerooms.js';
 
 const T = 0.12, SKIN = 0.05, SLAB = 0.3;
 const q = v => Math.round(v * 10) / 10;
@@ -276,7 +276,9 @@ function pane(b, h, f, w, hh, z, col) {
   // plan 20 T8: a lit window shows its room lamp-lit; by day a bare window (no curtain) shows it dim behind the sky's glint
   const mode = h.core ? 0 : h.lit ? 1 : !h.night && !h.curtain ? 2 : 0;
   if (!mode) return at(box(w, hh, 0.02, h.lit ? '#F7D774' : col, { ink: false, unlit: true }), 0, h.y0 + hh / 2, z);
-  const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`)), mode); m.position.z = z + 0.011; return m;
+  // someone may be in a room people stay in (not a bathroom, hall or store): the pane's own number picks who and where
+  const key = `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`, stay = !['bathroom', 'toilet', 'hall', 'lobby', 'store'].includes(h.room);
+  const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, key)), mode, stay ? 1 + rng(childSeed(b.seed, key + ':who')).int(0, WHO - 1) : 0); m.position.z = z + 0.011; return m;
 }
 function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;

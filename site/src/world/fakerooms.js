@@ -27,10 +27,13 @@ export const fakeCell = (type, seed) => { const [a, n] = FAKE_CELLS[type] || FAK
 // a pane w x hh (m), its bottom y0 above the room's floor, facing +z, centred on x = 0. mode 1: lamp-lit (night), 2: by day.
 // A small window would show a slice of one wall; its uv is spread (k up to 2.5) so it shows more of the room, as a
 // smaller room seen through it
-export function fakePane(w, hh, y0, cell, mode = 1) {
+// who (0 = never anyone, else 1..WHO): the pane's own number, carried in v above 10 m; look.js decides from it and the
+// town's share at home (uHome) whether someone is in the room, where they stand and how they pace
+export const WHO = 30;
+export function fakePane(w, hh, y0, cell, mode = 1, who = 0) {
   const g = new THREE.PlaneGeometry(w, hh), uv = g.attributes.uv, k = Math.min(2.5, Math.max(1, 1.8 / w)), yc = y0 + hh / 2;
   for (let i = 0; i < uv.count; i++) {
-    const v = Math.min(2.95, Math.max(0.05, yc + (uv.getY(i) - 0.5) * hh * k));
+    const v = Math.min(2.95, Math.max(0.05, yc + (uv.getY(i) - 0.5) * hh * k)) + 10 * who;
     uv.setXY(i, cell * 16 + 8 + (uv.getX(i) - 0.5) * w * k, v);
   }
   const m = new THREE.Mesh(g, tmat('#ffffff', { map: fakeAtlas(), unlit: true, room: mode }));
