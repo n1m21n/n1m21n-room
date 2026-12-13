@@ -311,6 +311,25 @@ Naman logged out of the Mac, so work moved to a cloud session. Not merged, not l
   The kerbstop stills are drawn straight by the renderer (no look pass, so pale) and with people's detail set by his
   distance, so far riders show as plain blocks.
 
+- **Merged** to main on the owner's word (06:27 UTC, fast-forward to `3c21208`); not deployed. Work goes on in
+  `claude/project-thread-8ajj99`.
+- **Frame rate** (`profile`, run 49076777932, after the shared-space change): street 29.1 fps, busy 12.4 ms a frame
+  (22.1 ms before); drive 10.4 ms; standing 10.9 ms; 338 draw calls with culling on.
+- **Load:** (1) the 1966-on society replay (`society/live.js`, 1.5-2 s in node) runs after he is in, 60 days a frame
+  (it only feeds weather disasters and the settings' world tab, which waits for it); (2) the town's sixty years read a
+  building's kind, floors and home columns (`planBuildingShape`, `citygen.plotShape`) instead of furnishing every room
+  of every new rental, house and shop (`makeTown` 2.0 s to 1.5 s in node; the town is byte for byte the same). Boot to
+  playable in the play gates went from 10-14 s to 6 s (talk, sitout, run 49077799915). D1 itself (`gameplay-perf`,
+  2x CPU slowdown, cold) not re-run yet.
+- **Settled town:** `society.js` is one of the stamped sources, so a change there makes `settled-town.bin.gz` stale and
+  the game quietly runs the five years itself (32 s). Re-run `node tools/settle.mjs` after any change under
+  src/open/agents, src/social, src/world, src/society or src/settings.js.
+- **Character card** re-scored from the GitHub stills (`research/open-world/objects/character.md`): no score change,
+  average 2.00. In every use clip the feet moved 6-12 cm after arrival: a use now starts once both feet are down
+  (11 fails to 5), and a foot drawn back off a counter is moved in the gait too (run pending). Still open: at the
+  wheel the balls of the feet sit 6-7 cm wide of the pedals (the feet turn out); the sit-out stool is hidden by the
+  clothes, so from the front they read as sitting on air.
+
 ## Morning summary (12-13)
 
 Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
