@@ -74,7 +74,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
     const order = [...agents].sort((a, b) => yields(a) - yields(b) || score(b) - score(a) || (a.id < b.id ? -1 : 1));
     // claims in a grid of G-metre cells (plan 29 step 3.2): a pose looks only at the cells its box can reach. The same
     // first hit as a scan of every claim (the lowest index), so who waits on whom is unchanged
-    const G = 8, grid = new Map(), cell = (i, j) => i * 73856093 ^ j * 19349663;
+    const NONE = [], G = 8, grid = new Map(), cell = (i, j) => i * 73856093 ^ j * 19349663;
     // the bodies not planned yet, where they stand, in a grid of their own: the first of them in the agents' order that
     // a pose meets (the same one a scan of them all in that order finds)
     const now = new Map(), nowGrid = new Map();
@@ -92,7 +92,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
     // out of one than standing in it; else a body that stopped into another's stand holds that one, and both stand)
     const hits = (a, s, out, skip = null) => {
       const m = a.margin ?? margin, L = a.hl + m, W = a.hw + m, r = L + W; let best = null;   // 34 W11: a body may keep its own clearance (its temper)
-      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || []) {
+      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of grid.get(cell(i, j)) || NONE) {
         if (best && c.i >= best.i) continue;
         if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (c.t != null && Math.abs(c.t - s.t) > tau && !(reserve && out && s.box && c.box && (c.inb || c.t < Math.max(gap, s.t + tau)))) continue;
@@ -100,7 +100,7 @@ export function makeSpace({ horizon = 3, step = 0.25, tau = 0.8, margin = MARGIN
         if (obbSC(s.x, s.z, s.hs, s.hc, L, W, c.x, c.z, c.hs, c.hc, c.hl, c.hw) && !skip?.(c, s, L, W)) best = c;
       }
       if (best) return best;
-      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of nowGrid.get(cell(i, j)) || []) {
+      for (let i = Math.floor((s.x - r) / G); i <= Math.floor((s.x + r) / G); i++) for (let j = Math.floor((s.z - r) / G); j <= Math.floor((s.z + r) / G); j++) for (const c of nowGrid.get(cell(i, j)) || NONE) {
         if (c.gone || (best && c.n >= best.n)) continue;                   // bodies not planned yet: where they stand
         if (c.id === a.id || (a.group != null && c.group === a.group && (!lnUse.has(a.id) || (s.ln && c.ln)))) continue;
         if (Math.abs(c.x - s.x) > L + c.hl + c.hw + W || Math.abs(c.z - s.z) > L + c.hl + c.hw + W) continue;
