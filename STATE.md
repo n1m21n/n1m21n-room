@@ -403,14 +403,14 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 |---|---|---|---|
 | 12-13 | car feet 5-6 cm forward of the pedals | `seats` warns | fixed (reach2 16 tries), 0 warns |
 | 12-13 | his own hands hidden in the cockpit view | `seats` cockpit still | fixed: hands show (they read as red blobs at that size) |
-| 12-13 | full speed up stairs | `stairs` pace warn | fixed in code, rerun due |
+| 12-13 | full speed up stairs | `stairs` pace warn | fixed, seen: no pace warn in run 49113127541 (60 checks, 0 fail) |
 | 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | lift 9.5-9.8 cm now (the body rises with the flight's slope, kept half a second past the top tread; run 49100002764). Feet still 1-3 cm (foot IK on steps) |
 | 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | fixed: they were the stray dogs; each is culled whole out of view and is 27 meshes (rigid shapes on a joint merged). Scene walk standing 2.5 -> 0.65 ms (run 49097886821) |
 | 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open; big build steps split (parked cars, hall, fruit stall: node steps now 3 ms or less); `far:plan` still up to 65 ms |
 | 12-13 | head through the ledge when climbing | `climb` | fixed: the head ball had been turned by a renamed quaternion since 0e71d88 (Dec 12) |
 | 12-13 | hands 8 cm short of the edge, 2.4 cm inside it, on the first held frame | `climb` | fixed: the hand goes only as far as the arm reaches and never into the box; held only once reached. `climb` passes |
 | 12-13 | falls gate failing | `falls` | fixed (the gate's own sink test) |
-| 12-13 | stairs: run pace 68 % of flat (aim 37-54 %), toes 3 cm into treads, 10-11 cm lift a frame at a run | `stairs` 62/0, 15 warns | open |
+| 12-13 | stairs: run pace 68 % of flat (aim 37-54 %), toes 3 cm into treads, 10-11 cm lift a frame at a run | `stairs` 62/0, 15 warns | pace fixed (run 49113127541); toes 0.3-3 cm and a 9.5-9.8 cm one-frame lift at a run still open (12 warns) |
 | 12-13 | memory climbs through a long walk: textures 400 -> 6000, heap 0.7 -> 7.7 GB over the tour | `tour` mem rows | textures fixed (flat 160-1000 in tour 49095991552). The heap still read 0.7 -> 5 GB there. New `heap` gate (collects garbage at each stop): JS objects only 70 -> 200 MB over 19 stops; the rest is typed-array backing store, 250 -> 1400 MB by place and about 0.5 GB more on revisits. Held geometry is only 8 MB, so it is other big arrays. The renderer's shape count climbs 121 -> 552 at the same place on a revisit: shapes drawn and then dropped without `dispose()` were the lead, but the gate counted 0 such shapes at every stop (run 49102851010), so that is ruled out. Next: a heap snapshot read in a stream (the 640 MB file was too big to parse whole) sums the big arrays by who holds them (run due) |
 | 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | not seen again on 4a6c23a (frames ran); the gate prints the page error if it comes back |
 | 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | fixed: they take the first such place the town built; 74/0 (run 49096447544). The corridor shot faces a wall (open) |
@@ -433,6 +433,10 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | building people overran its budget (grow 2.5 ms a frame against 1.5); every street coming back rebuilt its walkers | `profile` | fixed: a step starts only if it fits; a closed street's plain walkers are kept (40) for its return. Run 49108920225, walking a street: building people 2.9 -> 1.6 ms a frame, grow 2.5 -> 1.2 |
 | 12-13 | one building merge step ran 144 ms (a hitch while walking into new streets): a big part, or the parts kept unmerged, went in one step | `profile` build steps | fixed in code (e5963e7): it looks at the clock inside a big part and while copying kept parts. Seen fixed in profile run 49109658158: worst merge step 49 ms |
 | 12-13 | a street-piece step ran 91 ms ('townwalk', street walk) | `profile` build steps | fixed: the piece's parts, its paint, its kerbs and each lamp now go a step apart. Profile run 49110874030: no build step over 15 ms on the walk |
+| 12-13 | exchange and water works machine halls read as empty black shelves | `tour-pick` stills | fixed: relay frames with a back plate, rows of relay covers, lamps, jumpers, a cable ladder; seen in run 49113127541 |
+| 12-13 | public buildings dressed as flats (balconies, a room on the roof, one flat repainted) | `tour-pick` fronts | fixed: fins by bay for 1945-70, a slab band at each floor after, no flat quirks; seen in run 49113127541 |
+| 12-13 | merge steps of 15-37 ms still on the drive | `profile` run 49111823737 | they are garbage collections (scavenges for typed-array memory) landing in the step, not the step's own work (node chunk bench with GC traced) |
+| 12-13 | staff at a work post stood idle with hands hanging | `counters`, `tour` halls | fixed: hands at the work's height, lean in, look up now and then (run 49137136172) |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
@@ -447,6 +451,11 @@ lived-in rooms, the history replay off the frame, look-spot finders fixed.
 New this batch (12-13): home trades at owners' doors (tea stall, tailor, tuition board) with the owner keeping them while
 home; the tea stall sells tea and a bun over the ledge, paid to their business. People and keepers glance at him when he
 passes close. Lit windows show someone in the room, as many as the town has home and awake this hour, pacing slowly.
+
+Batch 4 (12-13 evening): staff work at their posts; people inside start (draw back, hands up) when he runs past or
+brushes them; public buildings get the stair cabin on the roof (skyline step, band, tank); rain seen good (puddles,
+sheen, night reflections). Frame run 49111823737: street 29 fps, drive 27, standing 27.6 (busy about 25 ms, near the
+30 cap); the biggest single costs left are three.js drawing (8 ms) and the shared-space claims (1 ms).
 
 ## Morning summary (12-13)
 
