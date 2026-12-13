@@ -262,7 +262,11 @@ file is newer.
 
 - Townspeople whose day says "sitting out" get a stool at their own front door on the road window that holds it
   (`open/townlife.js` `seat`, `open/towngen.js` `lotDoor`, `world/pedestrians.js` `seatAt`). Nobody appears or goes
-  within 60 m of him. Settled town rebuilt. Gate `tests/play/sitout.mjs`: result not read yet.
+  within 60 m of him. Settled town rebuilt. Gate `tests/play/sitout.mjs`: first run found nobody, all year: `seatsAt` said the
+  plan had no seats, so no one ever chose to sit out. A plan home now has its doorstep (`agents/reach.js`), and the
+  spot is the road (it had been the same "[object Object]" for every home). Now 13-34 sit out on a late afternoon.
+- Failing before this change too, not looked into: `tests/game-on-plan.mjs` (234 households off a lot, occupancy
+  counts) and `tests/founded-visits.mjs` (grocer busy at the wrong hour, visits while shut, clinic).
 - Kerb-stop stills read: leg swings over, hands reach the bars, feet on the walk. No pose fault seen.
 - Speed: `profile` queued with sitters in.
 

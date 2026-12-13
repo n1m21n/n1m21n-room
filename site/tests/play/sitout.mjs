@@ -49,5 +49,5 @@ run(async () => {
     });
     R.expect(after.there && after.moved < 0.2, 'still at their door 40 s on', JSON.stringify(after));
   }
-  await done();
+  return done();
 });
