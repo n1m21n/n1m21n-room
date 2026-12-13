@@ -925,7 +925,7 @@ function footGround(x, z, from) {                      // the ground under one f
 }
 const PROBE = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]];
 // the going of a flight ahead of him: the run between the first two risers in STAIR_LOOK m (0 off a flight)
-const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06;
+const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06, STAIR_CATCH = 1.5;   // STAIR_CATCH: how much faster than the slope he may rise to catch up a lag
 function goingAhead(x, z, dx, dz, y) {
   let prev = null; const edges = [];
   for (let s = 0; s <= STAIR_LOOK && edges.length < 2; s += STAIR_DS) {
@@ -2313,12 +2313,12 @@ function walkStep(dt) {
   if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); const drop = H.fallTop - floorY; if (drop > 2.5 && !H.swim && !inside) fallDown(drop); else if (drop > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, drop / 2.5) }; H.fallTop = null; } }
   else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
   else {
-    // on a flight the body rides the line of the nosings, not each tread's edge: halfway between the floor here and the
-    // floor one going ahead (a snap of 10 cm a frame came at a run, a tread's whole rise taken in a few frames)
-    let lineY = floorY;
-    if (H.going > 0 && !H.swim) { const x2 = H.pos.x + Math.sin(H.yaw) * H.going, z2 = H.pos.z + Math.cos(H.yaw) * H.going, b2 = inside ? inside.yg : groundAt(WORLD, x2, z2), g2 = Math.max(b2, boxFloor(x2, z2, feet, feet + STEP_UP, b2));
-      if (Math.abs(g2 - floorY) <= STEP_UP) lineY = (floorY + g2) / 2; }
-    H.pos.y += (lineY - H.pos.y) * Math.min(1, dt * 14);
+    // on a flight the body rises with the flight's slope, as far up a frame as the ground he covered climbs (the rise
+    // between here and the floor a going ahead), not each tread's whole rise at once (a 10-13 cm snap a frame at a run)
+    let dy = (floorY - H.pos.y) * Math.min(1, dt * 14);
+    if (dy > 0 && H.going > 0) { const x2 = H.pos.x + Math.sin(H.yaw) * H.going, z2 = H.pos.z + Math.cos(H.yaw) * H.going, b2 = inside ? inside.yg : groundAt(WORLD, x2, z2), g2 = Math.max(b2, boxFloor(x2, z2, feet, feet + STEP_UP, b2)), rise = g2 - floorY;
+      if (rise > RISER_MIN && rise <= STEP_UP) dy = Math.min(dy, Math.max(H.speed, 1) * dt * rise / H.going * STAIR_CATCH); }
+    H.pos.y += dy;
   }
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
