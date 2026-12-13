@@ -414,6 +414,11 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | one floor plan attempt up to 274 ms in one step | node bench, every public type x 6 seeds | each attempt is its own step: worst 91 ms (mess hall); a single attempt (placing and reach) is left |
 
 | 12-13 | the town's history replay took 4 ms of every frame for the first half minute after arriving | `profile` street sample (society 2.8 ms) | fixed: it replays in a worker and is taken over whole (same town, checked 40 days on) |
+| 12-13 | the slaughterhouse's work rooms were the laundry's wash pens (stone pens, drying lines) | `tour` stills | fixed: a cutting hall of its own (hook rails over a gutter, steel tables, basin, scale), 60/60 seeds plan |
+| 12-13 | the heap gate's readings counted garbage: the page has no `window.gc`, so the per-stop heap was before any collection | reading the gate | each reading now follows a full collection through the inspector; the leak verdict waits on that run |
+| 12-13 | bus stand office still: a black strip down its left side | `tour` quarter 2 | open: likely the lens inside a wall the room box does not cover |
+| 12-13 | cemetery and cremation ground built as big closed halls | `tour` fronts | open: they want open grounds with a small office |
+| 12-13 | dance, practice and changing rooms near empty | `tour` interiors | open |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
