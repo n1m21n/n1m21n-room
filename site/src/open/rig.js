@@ -21,6 +21,15 @@ function reach2(b1, b2, end, t) {
   }
   b1.updateWorldMatrix(true, true);
 }
+// rising from a seat and sitting down, by seat height (m): the time the hips take from the seat to standing (s) and the
+// most the trunk leans forward on the way (rad). Measured (Yoshioka, Nagano, Hay, Fukashiro 2014, Biomed Eng Online
+// 13:27, 8 young adults, seats 10-60 cm): 2.2 / 2.0 / 2.0 / 1.6 / 1.6 / 1.5 s and 39.1 / 38.6 / 39.1 / 34.6 / 28.6 /
+// 22.2 deg. Read between the rows; a kerb or a car seat outside the range takes the nearest row.
+const RISE_H = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6], RISE_T = [2.2, 2.0, 2.0, 1.6, 1.6, 1.5], RISE_LEAN = [39.1, 38.6, 39.1, 34.6, 28.6, 22.2];
+export function riseOf(h) {
+  const x = Math.min(RISE_H.length - 1, Math.max(0, (h - RISE_H[0]) / (RISE_H[1] - RISE_H[0]))), i = Math.min(RISE_H.length - 2, Math.floor(x)), f = x - i;
+  return { t: RISE_T[i] + (RISE_T[i + 1] - RISE_T[i]) * f, lean: (RISE_LEAN[i] + (RISE_LEAN[i + 1] - RISE_LEAN[i]) * f) * Math.PI / 180 };
+}
 export function rig(bones, root, h = 1) {
   let ankle = null;                                        // foot bone height over the ground at rest (measured once)
   const soleOff = {};                                      // the sole under each ankle at rest, in the foot's own frame
@@ -286,8 +295,10 @@ export function rig(bones, root, h = 1) {
       ankleH();
       both((sd) => { set('thigh' + sd, 1.5 * k); set('shin' + sd, -1.45 * k); set('foot' + sd, -0.1 * k); set('upperarm' + sd, -0.2 * k, 0, 0.06); set('forearm' + sd, 0.15 + 0.45 * k); set('hand' + sd, -0.1); });
       // half way down or up the trunk tips forward to keep the weight over the feet (nobody rises from a seat bolt upright)
+      // as far as the measured lean for this seat's height (riseOf): six tenths of it in the lower back, four in the chest
+      root.parent.getWorldPosition(_a); const lean = riseOf(top - probe(_a.x, _a.z, top)).lean;
       const tip = Math.sin(Math.PI * THREE.MathUtils.clamp(k, 0, 1));
-      set('hips', 0, 0, 0); set('spine', 0.06 * k + 0.3 * tip); set('chest', 0.06 * k + 0.2 * tip); set('neck', -0.05 * k - 0.15 * tip); set('head', -0.04 * k - 0.15 * tip);
+      set('hips', 0, 0, 0); set('spine', 0.06 * k + 0.6 * lean * tip); set('chest', 0.06 * k + 0.4 * lean * tip); set('neck', -0.05 * k - 0.15 * tip); set('head', -0.04 * k - 0.15 * tip);
       root.position.y = 0; root.updateWorldMatrix(true, true);
       root.parent.getWorldPosition(_a); t0.getWorldPosition(_b);
       const hip = THREE.MathUtils.lerp(_b.y, top + 0.1, k); root.position.y = hip - _b.y; root.updateWorldMatrix(true, true);

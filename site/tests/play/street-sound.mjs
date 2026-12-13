@@ -12,19 +12,25 @@ const SECS = 24, DT = 0.1;
 run(async () => {
   const { page, out, R, done } = await boot('street-sound', { hour: 18.5 });
   await page.keyboard.press('ShiftLeft');                       // the sound starts on a first key, as for a player
-  await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
-  await settle(page);
-  // the busiest stretch of walk near the spawn: where the most townspeople are within 12 m
-  const spot = await page.evaluate(() => { const W = window.world, B = W.bodiesNear(W.H.pos.x, W.H.pos.z, 160).filter(b => b.sys === 'street');
+  // the busiest stretch of walk: where the most townspeople are within 12 m, looked for round the spawn (as couple.mjs)
+  const busiest = () => page.evaluate(() => { const W = window.world, B = W.bodiesNear(W.H.pos.x, W.H.pos.z, 160).filter(b => b.sys === 'street');
     let best = null, bn = 0; for (const b of B) { const n = B.filter(q => Math.hypot(q.x - b.x, q.z - b.z) < 12).length; if (n > bn) { bn = n; best = b; } }
-    if (!best) return null; W.teleport(best.x + 2, best.z + 2); return { x: best.x, z: best.z, near: bn }; });
-  if (!spot) await byRoad(page);
-  await settle(page);
+    return best ? { x: best.x, z: best.z, near: bn, all: B.length } : { all: B.length }; });
+  let spot = null;
+  for (const [ox, oz] of [[0, 0], [150, 0], [-150, 0], [0, 150], [0, -150]]) {
+    await page.evaluate(([x, z]) => window.world.teleport(x, z, 0), [SPAWN[0] + ox, SPAWN[1] + oz]);
+    await settle(page); await page.evaluate(() => window.world.step(150, 1 / 30, false));
+    const b = await busiest(); console.log(`at +${ox},+${oz}: ${b.all} townspeople drawn, ${b.near ?? 0} at the busiest spot`);
+    if (b.near >= 3 || (b.near && !spot)) spot = b;
+    if (spot?.near >= 3) break;
+  }
+  if (spot) { await page.evaluate(([x, z]) => window.world.teleport(x + 2, z + 2, 0), [spot.x, spot.z]); await settle(page); }
+  else await byRoad(page);
   console.log('stands at', JSON.stringify(spot));
   await page.evaluate(() => { const W = window.world, A = W.audio, fx = A.fx.bind(A); window.__fx = []; A.fx = (n, o) => { window.__fx.push([performance.now(), n, +(o?.gain ?? 1).toFixed(2)]); return fx(n, o); }; });
   const t0 = await page.evaluate(() => performance.now()), cols = [], lev = [];
   for (let i = 0; i < SECS / DT; i++) {
-    await page.evaluate(() => window.world.step(3, 1 / 30, false));
+    await page.evaluate(() => window.world.step(3, 1 / 30));
     await new Promise(r => setTimeout(r, DT * 1000));
     const s = await page.evaluate(() => { const A = window.world.audio, sp = A.spectrum(); if (!sp) return null; const n = sp.db.length, o = [];
       for (let k = 0; k < 96; k++) { const f = 40 * Math.pow(16000 / 40, k / 95), b = Math.min(n - 1, Math.round(f / (sp.rate / 2) * n)); o.push(Math.round(sp.db[b])); }   // 96 bands, 40 Hz to 16 kHz

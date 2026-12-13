@@ -85,7 +85,7 @@ import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf, whereAt } from '..
 import { roundsOn, walkerAt } from './agents/rounds.js';
 import { ridesUnderway, fleetOf } from '../social/travel.js';
 import { spawnVisitors, visitorsOn } from '../world/visitors.js';
-import { rig, MOVES } from './rig.js';
+import { rig, MOVES, riseOf } from './rig.js';
 import { talkOf, wayOf } from '../social/talk.js';
 import { sample as clipAt, clipDur } from './clips.js';
 import { ik2, calibrateHands, palmTo, shareTwist, hingeElbow } from '../acts.js';
@@ -1316,7 +1316,9 @@ function sitStep(dt) {
   const S = H.sit, moving = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].some(k => keys.has(k));
   if (moving && S.dir > 0 && S.k > 0.5) standUp();
   // k: 0 standing where he was, 0.5 on the free floor in front facing away from the seat, 1 seated
-  S.k = THREE.MathUtils.clamp(S.k + S.dir * dt / (S.k < 0.5 ? 0.9 : 0.7), 0, 1);
+  // the second half (onto the seat or up off it) takes the measured time for this seat's height (rig.js riseOf)
+  S.rise ??= riseOf(Math.max(0, S.top - standY(S.front.x, S.front.z))).t;
+  S.k = THREE.MathUtils.clamp(S.k + S.dir * dt * (S.k < 0.5 ? 1 / 0.9 : 0.5 / S.rise), 0, 1);
   const a = _sm(Math.min(1, S.k * 2)), b = _sm(Math.max(0, S.k * 2 - 1));
   const p0 = S.dir > 0 ? S.from : S.front;
   const fx = THREE.MathUtils.lerp(p0.x, S.front.x, S.dir > 0 ? a : 1), fz = THREE.MathUtils.lerp(p0.z, S.front.z, S.dir > 0 ? a : 1);
