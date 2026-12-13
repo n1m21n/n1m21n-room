@@ -11,6 +11,7 @@
 import * as THREE from 'three';
 import { box, cyl, ball, at, tiledBox, canvasTex, flatPic, due, bakeSteps } from '../parts.js';
 import { boxDetailSteps } from './detail.js';
+import { ceilingFan } from './furniture.js';
 import { finish } from '../finishes.js';
 import { rng, childSeed } from '../seed.js';
 
@@ -538,6 +539,39 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       for (const dx of [-bl / 2 + 0.1, bl / 2 - 0.1]) S(0.06, 0.39, 0.32, '#3A2E26', bx + dx, FL + 0.195, b - 0.24, { mat: 'metal', ink: false }).userData.noStep = true;
       for (let k = 0, m = fr.int(0, 3); k < m; k++) S(fr.range(0.24, 0.42), fr.range(0.16, 0.3), 0.24, fr.pick(['#3A2E26', '#8A4B3A', '#2F5DA8']), bx - bl / 2 + 0.25 + k * 0.48, FL + 0.57, b - 0.24, { mat: 'fabric', ink: 0.004 });
     }
+    if (due()) yield 'hall';
+    // the three rooms in use, not just dressed: a second row and the teacher's place in the drum room with a rack of spare
+    // drums, a ring of floor cushions round the organ, the dance room's mat pile and the accompanist's corner; a shoe rack
+    // inside each door (bare feet on the rugs and the teak), a clock over it, two fans under the soft-board
+    const ur = rng(childSeed(seed, 'school-use'));
+    const drumPair = (x, z, face) => {   // face: +1 the drums sit on +z of the cushion, -1 on -z
+      tgt.add(at(cyl(0.085, 0.095, 0.26, '#4A2E1E', { mat: 'wood', ink: 0.004 }), x - 0.13, FL + 0.23, z + face * 0.4));
+      tgt.add(at(cyl(0.13, 0.1, 0.22, ur.pick(['#9C6B3E', '#7C7C7C']), { mat: 'metal', ink: 0.004 }), x + 0.17, FL + 0.21, z + face * 0.4));
+    };
+    for (const x of [-19.2, -17.2]) { S(0.7, 0.08, 0.7, '#EDE6D6', x, FL + 0.06, -5.6, { mat: 'fabric', ink: 0.003 }); seats.push([x, FL, -5.6, Math.PI]); drumPair(x, -5.6, -1); }
+    S(0.85, 0.1, 0.85, '#B8452E', -18, FL + 0.07, -9.95, { mat: 'fabric', ink: 0.003 }); seats.push([-18, FL, -9.95, 0]); drumPair(-18, -9.95, 1);   // the teacher, facing the class
+    for (const y of [0.18, 0.62]) S(0.42, 0.04, 1.5, '#6B4A2E', cx0 - 0.3, FL + y, -5.35, { mat: 'wood', ink: 0.004 }).userData.noStep = true;   // the rack of spare drums
+    for (const dz of [-0.7, 0.7]) S(0.42, 0.66, 0.05, '#5A3A24', cx0 - 0.3, FL + 0.33, -5.35 + dz, { mat: 'wood', ink: 0.003 }).userData.noStep = true;
+    for (let k = 0; k < 4; k++) tgt.add(at(cyl(0.11, 0.1, 0.24, ur.pick(['#4A2E1E', '#9C6B3E', '#7C7C7C']), { mat: k % 2 ? 'metal' : 'wood', ink: 0.004 }), cx0 - 0.3, FL + (k < 2 ? 0.32 : 0.76), -5.35 + (k % 2 ? 0.35 : -0.35)));
+    for (let k = 0; k < 5; k++) {   // the singers sit round the organ, each facing it, a notebook on a low desk before them
+      const t = -1.05 + k * 0.525, x = -18 + 1.95 * Math.cos(t), z = -0.2 + 1.95 * Math.sin(t), yaw = Math.atan2(-18 - x, -0.2 - z);
+      S(0.6, 0.08, 0.6, ur.pick(['#EDE6D6', '#E0A84A', '#C9B27A']), x, FL + 0.06, z, { mat: 'fabric', ink: 0.003 }); seats.push([x, FL, z, yaw]);
+      const dx = Math.sin(yaw) * 0.5, dz = Math.cos(yaw) * 0.5;
+      const desk = S(0.46, 0.04, 0.28, '#6B4A2E', x + dx, FL + 0.24, z + dz, { mat: 'wood', ink: 0.003 }); desk.rotation.y = yaw; desk.userData.noStep = true;
+      const book = S(0.24, 0.015, 0.18, ur.pick(['#F1E9D4', '#E8DFC8']), x + dx, FL + 0.268, z + dz, { ink: false }); book.rotation.y = yaw + ur.range(-0.2, 0.2);
+    }
+    S(0.04, 1.1, 0.04, '#2B2622', -18, FL + 0.55, 0.45, { mat: 'metal', ink: 0.003 }); S(0.45, 0.32, 0.02, '#2B2622', -18, FL + 1.15, 0.42, { mat: 'metal', ink: 0.003 });   // the teacher's music stand
+    S(0.4, 0.28, 0.01, '#F1E9D4', -18, FL + 1.17, 0.405, { ink: false });
+    for (let k = 0, m = ur.int(4, 7); k < m; k++) S(1.6, 0.05, 0.6, ur.pick(['#3E7A52', '#2F5DA8', '#8E4A7A']), cx0 - 1.0, FL + 0.025 + k * 0.05, 6.8 + ur.range(-0.04, 0.04), { mat: 'fabric', ink: k === m - 1 ? 0.003 : false });   // the mat pile
+    S(0.7, 0.08, 0.7, '#B8452E', cx0 - 1.1, FL + 0.06, 8.05, { mat: 'fabric', ink: 0.003 }); seats.push([cx0 - 1.1, FL, 8.05, -Math.PI / 2]);   // the accompanist, facing the floor
+    tgt.add(at(cyl(0.13, 0.11, 0.4, '#4A2E1E', { mat: 'wood', ink: 0.004 }), cx0 - 1.55, FL + 0.2, 7.85));
+    for (const [door, side] of [[-8.5, -1], [-1.5, -1], [4.5, -1]]) {   // a shoe rack beside each door, inside, and a clock over the door
+      const zc = door + side * 0.55;
+      for (const y of [0.05, 0.3]) S(0.34, 0.03, 0.8, '#6B4A2E', cx0 - 0.25, FL + y, zc, { mat: 'wood', ink: 0.003 }).userData.noStep = true;
+      for (let k = 0, m = ur.int(2, 5); k < m; k++) S(0.11, 0.07, 0.26, ur.pick(['#3A2E26', '#8A4B3A', '#C9B27A', '#2B2622']), cx0 - 0.25 + ur.range(-0.06, 0.06), FL + (k % 2 ? 0.35 : 0.1), zc - 0.3 + Math.floor(k / 2) * 0.24 + (k % 2) * 0.12, { ink: false }).userData.noStep = true;
+      tgt.add(at(cyl(0.16, 0.16, 0.04, '#F1E9D4', { ink: 0.003 }), cx0 - 0.1, FL + 2.55, door + 0.5).rotateZ(Math.PI / 2));
+    }
+    for (const zc of [-7.5, -0.5, 5.85]) for (const x of [-20.6, -15.6]) { const f = ceilingFan(ur, { accent2: '#8C5A3C' }, 0.45); f.position.set(x, CEIL - 0.02, zc); tgt.add(f); }
     // tube lights, on while the school is open
     for (const [x, z] of TUBES) {
       S(1.3, 0.05, 0.08, '#F4F8FF', x, CEIL - 0.06, z, { ink: false, unlit: true }); S(1.35, 0.04, 0.12, '#D8D8D0', x, CEIL - 0.02, z, { mat: 'metal', ink: false });

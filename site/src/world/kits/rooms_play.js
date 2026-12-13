@@ -82,12 +82,20 @@ export function playRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // lockers on the walls, a bench before them, a shower in a corner, a basin
         const door = doorOf(p), walls = r.shuffle(WALLS.filter(w => w !== door.wall));
-        let l = 0; for (let k = 0; k < 4 && l < 2; k++) if (p.placeOnWall(r.child('lk' + k), req('locker_bank', r.child('l' + k)), walls)) l++;
+        // a bigger room takes more of each: a bank of lockers per ~8 m2 of floor, a shower per ~14, a bench per ~12, as many as fit
+        const area = p.room.W * p.room.D, want = (per, top) => Math.max(1, Math.min(top, Math.floor(area / per)));
+        let l = 0; for (let k = 0, n = want(8, 4); k < n * 2 && l < n; k++) if (p.placeOnWall(r.child('lk' + k), req('locker_bank', r.child('l' + k)), walls)) l++;
         if (!l) return false;
-        if (!p.placeOnWall(r.child('sh'), { ...req('shower', r.child('sh'), { w: 0.75, bw: 0.75, d: 0.75, bd: 0.75 }), reachLocal: [[0, 0.6]] }, r.shuffle(WALLS), { corner: true, pref: (t, w) => p.doorDist(w, t) })) return false;
-        const cb = req('changing_bench', r.child('cb'));
-        if (!p.placeFree(r.child('cbp'), withReach('changing_bench', cb), { score: spread(p, () => 0) })) return false;
+        const shower = k => p.placeOnWall(r.child('sh' + (k || '')), { ...req('shower', r.child('sh' + (k || '')), { w: 0.75, bw: 0.75, d: 0.75, bd: 0.75 }), reachLocal: [[0, 0.6]] }, r.shuffle(WALLS), { corner: true, pref: (t, w) => p.doorDist(w, t) });
+        if (!shower(0)) return false;
+        for (let k = 1, n = want(14, 3); k < n; k++) shower(k);
+        for (let k = 0, n = want(12, 2); k < n; k++) {
+          const cb = req('changing_bench', r.child('cb' + (k || '')));
+          if (!p.placeFree(r.child('cbp' + (k || '')), withReach('changing_bench', cb), { score: spread(p, () => 0) }) && !k) return false;
+        }
         p.placeOnWall(r.child('bs'), req('basin', r.child('bs')), r.shuffle(WALLS));
+        for (let k = 0, n = r.int(1, 2); k < n; k++) hangOn(p, r.child('tw' + k), req, 'towel_rail', r.shuffle(WALLS));   // towels drying by the showers
+        hangOn(p, r.child('nb'), req, 'notice_board', r.shuffle(WALLS));                                          // the pool's rules and timings
         return true;
       },
     },
