@@ -405,6 +405,7 @@ function buildQuirks(grp, b, F, opts) {
     grp.add(at(cyl(0.045, 0.045, top + 0.2, p.col, { mat: 'steel', ink: 0.004 }, 6), q2.x, (top + 0.2) / 2 + 0.02, q2.z));
     for (let y = 1.2; y < top; y += b.FH) grp.add(at(box(0.14, 0.05, 0.1, p.col, { mat: 'steel', ink: false }), q2.x, y, q2.z));
   }
+  weather(grp, b, F, opts);
   if (b.roof !== 'flat') return;
   const y = top;
   if (Q.addOn) {                                                                   // the extra room on the roof
@@ -415,6 +416,29 @@ function buildQuirks(grp, b, F, opts) {
     const rf = box(A.w + 0.5, 0.05, A.d + 0.5, A.roof, { ink: 0.006, mat: 'metal' }); rf.position.set(A.x, y + A.h + 0.15, A.z); rf.rotation.x = A.tin ? 0.08 : 0; grp.add(rf);
   }
   if (Q.dish) { const d = cyl(0.42, 0.06, 0.18, '#E8E6DF', { mat: 'metal', ink: 0.004 }, 14); d.position.set(b.x1 - 1.2, y + F.attic + 0.5, b.z1 - 0.6); d.rotation.x = -1.0; grp.add(d); }
+}
+// what the rains leave on a plastered front (refs: research/open-world/design/refs/streets.md, "buildings"): dark streaks
+// run down from the roof's edge where water spills over it, between the windows of the top floor, and the foot of every
+// open side is splashed and soiled to knee height, broken only where a door stands. Its own seed, so the plan is untouched
+const SOIL = { streak: [0.5, 2.6], gap: [1.6, 4.5], foot: [0.3, 0.65], dark: [0.62, 0.8] };   // [S: a shape] metres; how much darker than the wall
+function weather(grp, b, F, opts) {
+  const r = rng(childSeed(b.seed, 'weather')), top = b.floors * b.FH, tint = k => '#' + new THREE.Color(F.a).multiplyScalar(k).getHexString();
+  for (const s of ['S', 'N', 'E', 'W']) {
+    if (b.party.includes(s)) continue;
+    const sd = side(b, s), up = holes(b, s, b.floors - 1, opts.shopCols), dn = holes(b, s, 0, opts.shopCols).filter(h => (h.y0 ?? 0) < SOIL.foot[1]);
+    const free = (t, w, list) => !list.some(h => t + w / 2 > h.t0 - 0.1 && t - w / 2 < h.t1 + 0.1);
+    for (let t = r.range(0.4, 1.2); t < sd.len - 0.4; t += r.range(...SOIL.gap)) {   // streaks from the roof edge
+      const w = r.range(0.15, 0.6), len = Math.min(b.FH * 1.1, r.range(...SOIL.streak));
+      if (!free(t, w, up)) continue;
+      const p = sd.P(t, SKIN + 0.008), m = box(w, len, 0.01, tint(r.range(...SOIL.dark)), { mat: 'plaster', ink: false }); m.position.set(p.x, top - len / 2, p.z); m.rotation.y = sd.ry; grp.add(m);
+    }
+    const fh = r.range(...SOIL.foot), col = tint(r.range(SOIL.dark[0] + 0.05, SOIL.dark[1] + 0.05));   // the splash band, in runs between doors
+    const cuts = dn.map(h => [h.t0, h.t1]).sort((a, c) => a[0] - c[0]); let t0 = 0;
+    for (const [a, c] of [...cuts, [sd.len, sd.len]]) {
+      if (a - t0 > 0.3) { const p = sd.P((t0 + a) / 2, SKIN + 0.009), m = box(a - t0, fh, 0.01, col, { mat: 'plaster', ink: false }); m.position.set(p.x, fh / 2, p.z); m.rotation.y = sd.ry; grp.add(m); }
+      t0 = Math.max(t0, c);
+    }
+  }
 }
 // a band all round the building (slab edge, attic): front and back run past the corners, party sides stay flush
 function concreteRing(grp, b, y0, hgt, out, fin) {
