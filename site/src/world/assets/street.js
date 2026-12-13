@@ -231,6 +231,7 @@ export const STREET = {
         g.add(at(tag, cg.position.x + cw * 0.3, cg.position.y + 0.08, cg.position.z + (back ? 0.02 : cd / 2 - 0.02)));
       }
       if (s.melons) { const m = fruitHeap('melon', 0.6, 0.3, r.child('m'), 2); g.add(at(m, -w / 2 + 0.4, 0, d / 2 + 0.25)); g.add(at(crate(0.7, 0.4, 0.1, s.crate), -w / 2 + 0.4, 0, d / 2 + 0.25)); }
+      if (due()) yield 'stall';
       // canopy: four poles, a striped pitched cover, a scalloped valance front and back
       const top = 2.1;
       for (const [x, z] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) g.add(rod([x * (w / 2 - 0.02), bed, z * (d / 2 - 0.02)], [x * (w / 2 - 0.02), top + (z < 0 ? 0.15 : 0), z * (d / 2 - 0.02)], 0.016, 0.016, '#2A2A35', MET));
@@ -244,10 +245,12 @@ export const STREET = {
         const m = sheet(new THREE.ShapeGeometry(shp, 6), s.canopy[0], { ...FAB, ink: 0.004 }); m.position.set(0, y, z); return m;
       };
       g.add(valance(cvD / 2 + 0.05, top - 0.05)); g.add(valance(-cvD / 2 + 0.05, top + rise - 0.05));
+      if (due()) yield 'stall';
       // hung from the front bar: banana bunches, a grape bunch, a hanging scale
       g.add(rod([-w / 2, top - 0.04, d / 2 - 0.02], [w / 2, top - 0.04, d / 2 - 0.02], 0.014, 0.014, '#2A2A35', MET));
       if (s.bananas) for (const x of [-0.35, -0.15]) { const f = fuse(); bananaBunch(r, f, [0, 0, 0], 0); const m = f.mesh('#F4D84A', { mat: 'fruit', ink: 0.003 }); m.rotation.x = -1.2; m.position.set(x * w, top - 0.3, d / 2); g.add(m); g.add(rod([x * w, top - 0.04, d / 2], [x * w, top - 0.26, d / 2], 0.003, 0.003, '#6B3A26', { mat: 'fruit', ink: false })); }
       if (s.grapes) { const f = fuse(); grapeBunch(r, f); const m = f.mesh('#6A2A6E', { mat: 'fruit', ink: 0.002 }); m.rotation.x = Math.PI; m.position.set(0.05 * w, top - 0.12, d / 2); g.add(m); }
+      if (due()) yield 'stall';
       const sc = new THREE.Group();                                                                  // the scale: dial, rod, pan on three chains
       sc.add(at(cyl(0.08, 0.08, 0.04, '#FBF8E8', { mat: 'metal', ink: 0.003 }, 18), 0, 0, 0).rotateX(Math.PI / 2));
       sc.add(at(ring(0.08, 0.008, '#C8203A', { mat: 'paint', ink: false }), 0, 0, 0.0).rotateX(-Math.PI / 2));

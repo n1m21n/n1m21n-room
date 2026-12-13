@@ -283,6 +283,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
             try { plan = planRoom(k, childSeed(seed, `f${f}r${i}${salt}`), { W: c.W, D: c.D, H, openings: openings().filter(o => !blank || o.kind !== 'window'), home, show: P.show, body: WALKER, desk: f === 0 && (!!c.entry || (c.band === 'hall' && !rooms.some(q => served(q.plan)))) }); type = k; break; } catch (e) { /* next */ }
           }
           if (plan) break;
+          if (due()) yield 'plan';                         // a kind that would not fit: the next try waits for the next slice (one room took up to 147 ms of tries)
         }
         if (plan) break;
       }
@@ -290,7 +291,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
       rooms.push({ type, want, rect: { ...c.rect }, W: c.W, D: c.D, openings: plan.room.openings, outside: c.outside, half: c.half, band: c.band, plan });
       if (due()) yield 'plan';
     }
-    if (!ok) continue;
+    if (!ok) { if (due()) yield 'plan'; continue; }   // a layout that would not take its rooms: the next waits too
     return { seed, attempt: a, kind: 'public:' + opts.type, W: q(opts.W), D: q(opts.D), H, bbox: L.bbox, home, rooms, program: opts.type, floor: f };
   }
   throw new Error(`public ${opts.type} ${seed}: no layout`);

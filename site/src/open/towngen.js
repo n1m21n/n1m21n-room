@@ -682,6 +682,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
           if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
           if (L.shop?.plan.kind === 'grocery') L.shop.plan.cards = cardsNow(`lot:${Math.round(L.x)},${Math.round(L.z + dz)}`);   // 35 Markets r2
+          if (due()) yield 'townplan';                                                   // the lot's plan and its shell apart (a whole lot ran 132 ms in one step)
           const home = !L.shop && !L.group && !L.founded && streetDoors(b).length > 0;   // step 15: a home's rooms stream in behind its door
           const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
@@ -927,6 +928,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
             placeBooths(); const bq = boothAt.get(`${k},${n},${side}`);
             if (bq) { const s = { w: 0.95, d: 0.95, h: 2.3 }, B = FURN.phone_booth.make(rng(childSeed(world, `booth${bq.lot}`)), s, {});   // its own object: the handset is a use point (useworld.js)
               B.userData.use = FURN.phone_booth.use(s); B.userData.booth = bq; put(B, WALK - 0.55, WALK_Y, -a + (side > 0 ? 0 : Math.PI), 0.5, g); if (B.parent) registerUse(B); }
+            if (due()) yield 'townbooth';
             let pole = null;
             if (side === 1 && n % 4 === 1 && (pole = poleAt(n))) {
               const ry = -pole.a, top = WALK_Y + POLE_H;
@@ -945,6 +947,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
             // 2026-12-07 (owner: "where are the trees, the bushes, the things on the street"): a lamp every fourth
             // piece, kerb trees on the two between, and on the third a bin, a bench or (a market road) a stall on the road's edge.
             // Plan 22 R1: nothing stands within a metre of a crossing road (its carriageway is where turning traffic runs)
+            if (due()) yield 'townpole';
             if (lit && slot === 0) { const L = streetAsset('lamp', r); put(L, KERB + 0.35); if (L.parent) lightLamp(L); }
             else if ((green || R.kind === 'cross') && slot !== 0 && slot !== 2 && !pole && r.chance(0.8)) {
               const tree = STREET_PROPS.tree(r, {}, { pit: r.pick(['soil', 'guard', 'ring', 'grate']) }), turn = r.range(0, 6.28);   // drawn either way, so the rest of the road is unchanged
