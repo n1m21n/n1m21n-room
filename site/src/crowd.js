@@ -637,12 +637,14 @@ export function* makePersonSteps(baseScene, P) {
     },
     face(n) { if (head.material.uniforms.uMap.value !== faceOf(n)) head.material.uniforms.uMap.value = faceOf(n); },
     // a change of pose (walking to standing and back) is crossed over, not snapped: hold() keeps the pose of this moment,
-    // ease(dt) comes from it to whatever was posed since. Only the bones walk() sets every frame (the rest would stick)
-    hold() { this._from = EASED.map(n => bones[n]?.quaternion.clone()); this._fy = root.position.y; this._et = 0; },
+    // ease(dt) comes from it to whatever was posed since; the caller poses afresh each frame until it is done, or the
+    // blends pile up. `tip` leans the trunk forward half way through (getting down onto a seat)
+    hold(secs = EASE_S, tip = 0) { this._es = secs; this._tip = tip; this._from = EASED.map(n => bones[n]?.quaternion.clone()); this._fy = root.position.y; this._et = 0; },
     ease(dt) {
-      if (!this._from) return; this._et += dt; const k = this._et / EASE_S; if (k >= 1) { this._from = null; return; }
+      if (!this._from) return; this._et += dt; const k = this._et / this._es; if (k >= 1) { this._from = null; return; }
       const left = 1 - k * k * (3 - 2 * k); EASED.forEach((n, i) => bones[n]?.quaternion.slerp(this._from[i], left));
       root.position.y += (this._fy - root.position.y) * left;
+      if (this._tip) more('spine', this._tip * Math.sin(Math.PI * k));
     },
     say(m) { this.face(m ? P.face.mood + '+' + m : P.face.mood); },   // the mouth while talking; say() shuts it
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,

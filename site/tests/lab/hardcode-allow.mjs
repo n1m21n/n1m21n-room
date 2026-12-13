@@ -94,6 +94,7 @@ export const ALLOW = {
   'world/pedestrians.js#REACH': S('metres a walker with their stool and wares takes up round where they stand: only what the drawing skips when out of view (world/cull.js)'),
   'world/pedestrians.js#BODY_R': P('shoulder half-width 0.25 m (Fruin)'), 'world/pedestrians.js#CLR': P('hip clearance, plan 26'),
   'world/pedestrians.js#GAIT_NEAR': S('level of detail: within 16 m the captured walk is drawn, past it the cheap swing; changes only the drawing'),
+  'world/pedestrians.js#SIT': S('sitting down: seconds and trunk lean; changes only the drawing'),
   'world/pedestrians.js#walker': S('lane jitter'), 'world/pedestrians.js#make': S('gait jitter'),
   'world/pedestrians.js#add': S('gait seed'), 'world/pedestrians.js#STOOL': P('plastic stool 0.42 m seat, 0.16/0.19 m radii (the tea stand stool)'),
   'world/pedestrians.js#stoolAt': S('where along a house front the stool goes, its colour'),

@@ -106,6 +106,7 @@ export function passOn(B, x, z, others) {
   }
   return out;
 }
+const SIT = { secs: 1.1, tip: 0.45 };                    // sitting down: how long it takes, and how far the trunk leans forward on the way
 const REACH = 4;                                          // metres a walker, their stool and their wares reach from where they stand (cull.js)
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
@@ -263,7 +264,7 @@ export function spawnPeople(st, base, opts = {}) {
       if (n.home && n.kind !== 'walk' && !n.bump) {                        // pushed off their spot: back to it at a walk
         const pos = n.p.g.position, dx = n.home.x - pos.x, dz = n.home.z - pos.z, d = Math.hypot(dx, dz), st = Math.min(d, 0.8 * dt);
         if (n.p.g.userData.stool) n.p.g.userData.stool.visible = d < 0.02;      // the stool is set down when they get there
-        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.p.g.rotation.y = n.home.ry; n.home = null; if (n.kind === 'sit') n.p.sit(n.perch ?? 0.45); }
+        if (d < 0.02) { pos.x = n.home.x; pos.z = n.home.z; n.home.turn = n.p.g.rotation.y; if (n.kind === 'sit') { n.sit = { s: 0, from: n.home.turn, to: n.home.ry }; n.p.hold?.(SIT.secs, SIT.tip); n.p.sit(n.perch ?? 0.45); } else n.p.g.rotation.y = n.home.ry; n.home = null; }
         else { pos.x += dx / d * st; pos.z += dz / d * st; n.p.g.rotation.y = Math.atan2(dx, dz); n.ph += dt * 3.5; q.walk(n.ph, 0.5); continue; }
       }
       if (n.kind === 'chat') {                                            // standing in a knot: weight shifts, a hand when talking, looks round the group
@@ -271,7 +272,15 @@ export function spawnPeople(st, base, opts = {}) {
         if (talk > 0.02 || n.pose === 'hang') { q.set('upperarmR', 0.35 + talk * 0.5, 0, -0.1 - talk * 0.2); q.set('forearmR', 0.6 + talk * 0.9); }   // a talker's hand leaves their hold
         q.set('head', 0.08 + Math.sin(n.t * 0.7 + n.ph) * 0.05, Math.sin(n.t * 0.21 + n.ph) * 0.5); continue;
       }
-      if (n.kind === 'sit') { q.set('head', 0.15 + Math.sin(n.t * 0.3) * 0.05, Math.sin(n.t * 0.17) * 0.4); continue; }
+      if (n.kind === 'sit') {
+        if (n.sit) {                                                      // coming down onto the seat: turning as they go
+          n.sit.s += dt; const k = Math.min(1, n.sit.s / SIT.secs), d = Math.atan2(Math.sin(n.sit.to - n.sit.from), Math.cos(n.sit.to - n.sit.from));
+          n.p.g.rotation.y = n.sit.from + d * k * k * (3 - 2 * k); n.p.sit(n.perch ?? 0.45);
+        }
+        q.set('head', 0.15 + Math.sin(n.t * 0.3) * 0.05, Math.sin(n.t * 0.17) * 0.4);
+        if (n.sit) { q.ease?.(dt); if (n.sit.s >= SIT.secs) n.sit = null; }
+        continue;
+      }
       if (n.kind === 'sell') { q.idle(n.t, 'hang'); q.set('upperarmR', 0.6 + Math.sin(n.t * 1.3) * 0.2, 0, -0.1); q.set('forearmR', 0.9); q.set('head', 0.3, Math.sin(n.t * 0.4) * 0.3); continue; }
       if (n.kind === 'shop') { q.idle(n.t, 'hang'); q.set('head', 0.45, Math.sin(n.t * 0.25) * 0.25); q.set('upperarmL', 0.4, 0, 0.1); q.set('forearmL', 1.1); continue; }
       const pos = q.g.position;
