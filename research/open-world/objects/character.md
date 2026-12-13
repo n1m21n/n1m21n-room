@@ -49,6 +49,21 @@ the fitted stride (`rig.walk`) on steps. Townspeople still use a sine walk.
 Average over 16 scored: 2.00. Fails the gate (needs every pillar 2+ and 2.5+): Interaction, Sound, References are under 2. Scored before the planted
 gait, the talk movement and townspeople footsteps; those pass their checks but have not been looked at, so no re-mark yet.
 
+## Re-score from stills, 2026-12-13 (cloud; GitHub run 49076796791, stills read from the job logs)
+
+Looked at: getting into a sedan (walk up, open, sit, swing legs, shut), 11 car seats, the talking mouth (a, o, shut) on two
+townspeople, 11 use clips front and side, a townsperson sitting out, and riders parking at home and walking in (kerbstop).
+
+| # | pillar | was | now | evidence |
+|---|---|---|---|---|
+| 4 | Interaction | 1 | 1 | better: car entry reads in order; mounts 15/0; riders get off at the kerb and walk into their house (stills). Still poor: in all 11 use clips the feet move 6 to 12 cm after he arrives (use-verbs, 11 fails); at the wheel the balls of the feet sit 6 to 7 cm off the pedals (seats, 10 warns); a person sitting out has the stool hidden under the clothes, so from the front they read as sitting on air |
+| 5 | Sound | 1 | 1 | voices and townspeople's footsteps are built but not heard from here (no audio in a cloud run) |
+| 13 | Readability | 2 | 2 | the mouth now opens to a and o while talking (stills); the use clips at a bare box still do not say what is being used (no paper to read, no sink to wash at) |
+| 16 | References | 1 | 1 | still no picture of ours beside a reference |
+
+The other 13 stand as scored on 2026-12-12. Average over 16 scored: still 2.00; fails the gate on Interaction, Sound and
+References. Working now: a use waits until both feet are down before he reaches (the clip used to start mid-step).
+
 ## Order of work (lowest first)
 1. Planted feet for townspeople near him (the hero has them).
 2. References: ours beside the reference for walk, sit, ride, talk (stills from the gates).
