@@ -129,9 +129,12 @@ export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
 // the open world paints shirts at half size, as it does faces (setFacePx): people are small there
 let TEE_PX = 256;
-const MORPH_STEP = 800;                            // head points reshaped a build step (about 1 ms on the test Mac)
+const MORPH_STEP = 800, TIEDYE_ROWS = 32;   // head points reshaped, and tie-dye rows painted, a build step (each about 1 ms on the test Mac)
+const _MORPH_NOTE = 0; void _MORPH_NOTE;                            // head points reshaped a build step (about 1 ms on the test Mac)
 export const setTeePx = n => { TEE_PX = n; };
-function teeTex(C, seed, p = C.pattern) {
+function teeTex(C, seed, p = C.pattern) { const it = teeTexSteps(C, seed, p); for (;;) { const x = it.next(); if (x.done) return x.value; } }
+// the same, a yield every TIEDYE_ROWS rows of a tie-dye (painted pixel by pixel): a walker's shirt over a few build steps
+function* teeTexSteps(C, seed, p = C.pattern) {
   const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? Math.min(128, TEE_PX) : TEE_PX;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
   const g = cv.getContext('2d', { willReadFrequently: true }), a = C.top, b = C.accent, c3 = C.third || b, cols = [a, b, c3];   // D0: read back below; a CPU canvas keeps that off the GPU
   if (p !== 'tiedye') g.scale(cv.width / 256, cv.height / 256);   // the prints are drawn on a 256 square; tie-dye goes pixel by pixel
@@ -141,6 +144,7 @@ function teeTex(C, seed, p = C.pattern) {
     const n = cv.width, h = n / 2, im = g.getImageData(0, 0, n, n), rgbs = [a, b, c3, b].map(h => { const k = new THREE.Color(h); return [k.r, k.g, k.b].map(v => Math.round(Math.pow(v, 1 / 2.2) * 255)); });
     const turns = r.range(2.5, 4.5), wob = r.range(0.06, 0.14);
     for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      if (x === 0 && y && y % TIEDYE_ROWS === 0) yield 'person';
       const dx = (x - h) / h, dy = (y - h) / h, rad = Math.hypot(dx, dy), ang = Math.atan2(dy, dx);
       let f = (rad * turns + ang / (Math.PI * 2) + Math.sin(ang * 5 + rad * 9) * wob) % 1; if (f < 0) f += 1;
       const i = Math.floor(f * 4), j = (i + 1) % 4, t = Math.max(0, (f * 4 - i - 0.75) * 4), o = (y * n + x) * 4;
@@ -402,9 +406,9 @@ export function* makePersonSteps(baseScene, P) {
     hair: [P.hair.col, { shadeCol: shadeOf(P.hair.col, 0.5), shade: 0.6, ink: 0.014, twoSided: true }],
     hair_hi: [P.hair.hi, { ink: false, unlit: true, onTop: true }],
   };
-  const tee = teeTex(C, P.seed);
+  const tee = yield* teeTexSteps(C, P.seed);
   if (C.pantsPat) yield 'person';
-  const legs = C.pantsPat ? teeTex({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
+  const legs = C.pantsPat ? yield* teeTexSteps({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
   yield 'person';
   const faces = {}, faceOf = n => faces[n] || (faces[n] = paintFace(P, n));
   let head = null;
