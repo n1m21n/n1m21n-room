@@ -2387,6 +2387,16 @@ const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], HEE
 const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step && Math.abs(ft.phi) < HEEL) && LOCO.squared();   // and both heels down (a heel still up from the last push-off came down 3 cm under the clip)
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
 let onSteps = false;
+// on a flight the walk cycle swings the feet as if over level ground: a foot that would go into a tread (its sole under
+// the step's top at the ankle or the toe, TOE m ahead along his heading) is lifted onto it by the leg's own IK
+const TOE = 0.14, _ftT = new THREE.Vector3(), _fqT = [new THREE.Vector3(), new THREE.Vector3()];
+function footsOnTreads() {
+  hero.updateMatrixWorld(true); const k = R.ankleH(), fx = Math.sin(H.yaw), fz = Math.cos(H.yaw); let any = false;
+  const t = ['L', 'R'].map((sd, i) => { const b = man?.bones?.['foot' + sd]; if (!b) return null;
+    b.getWorldPosition(_ftT); const sole = _ftT.y - k, top = Math.max(footGround(_ftT.x, _ftT.z, _ftT.y + 0.3), footGround(_ftT.x + fx * TOE, _ftT.z + fz * TOE, _ftT.y + 0.3));
+    if (sole >= top) return null; any = true; return _fqT[i].set(_ftT.x, top, _ftT.z); });
+  if (any) R.plant(t[0], t[1], true);
+}
 // ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor
 function stepsAhead() {
   const fx = Math.sin(H.yaw), fz = Math.cos(H.yaw);
@@ -2394,7 +2404,7 @@ function stepsAhead() {
 }
 function strideOrStand(dt) {
   onSteps = H.onGround && stepsAhead();
-  if (!LOCO || H.swim || !H.onGround || onSteps) { R.walk(H.ph, 0); return; }
+  if (!LOCO || H.swim || !H.onGround || onSteps) { R.walk(H.ph, 0); if (onSteps && !H.swim && H.onGround) footsOnTreads(); return; }
   const sp = H.speed < 0.05 ? 0 : H.speed, a = Math.min(sp / 1.6, 1), run = THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1);
   if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
   R.rest(); locoT += dt; locoOn = true;
