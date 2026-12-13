@@ -9,6 +9,7 @@ import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
 import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release, due as stepDue } from '../world/parts.js';
@@ -2821,7 +2822,7 @@ const DOG_GEO = (() => {
 const DOG_DARK = tmat('#16120F'), DOG_HULL = new Map(), DOG_INK = 0.006, DOG_REACH = 1;   // m round where it stands: nose to tail and a raised head
 function makeDog(id) {
   const g = new THREE.Group(), trunk = new THREE.Group(), m = tmat(DOG_COATS[id % DOG_COATS.length]), B = DOG_BODY;
-  g.userData.reach = DOG_REACH;                                      // world/cull.js: out of view, its 45 parts are not walked at all; far off, its eyes and ink drop as specks
+  g.userData.reach = DOG_REACH;                                      // world/cull.js: out of view, its parts are not walked at all; far off, its eyes and ink drop as specks
   const part = (geo, x, y, z, to = trunk, mat = m) => {
     const o = new THREE.Mesh(geo, mat); o.position.set(x, y, z); to.add(o);
     if (mat === m) addInk(o, DOG_INK, { hull: DOG_HULL.get(geo) || DOG_HULL.set(geo, hullGeometry(geo)).get(geo) });
@@ -2829,18 +2830,21 @@ function makeDog(id) {
   };
   const pivot = (x, y, z, to = trunk) => { const o = new THREE.Group(); o.position.set(x, y, z); to.add(o); return o; };
   g.add(trunk);
-  part(DOG_GEO.torso, 0, 0.42, -0.02); part(DOG_GEO.chest, 0, 0.41, 0.17); part(DOG_GEO.rump, 0, 0.43, -0.22);
+  // rigid shapes on one joint are drawn as one mesh (shared per joint across dogs), so a dog is 14 meshes, not 24
+  const one = (key, items) => DOG_GEO[key] ||= mergeGeometries(items.map(([geo, x, y, z, rx = 0]) => geo.clone().rotateX(rx).translate(x, y, z)), false);
+  const HN = [0, (B.head[1] - B.neck[1]) / 2, (B.head[2] - B.neck[2]) / 2], HS = [0, B.head[1] - B.neck[1], B.head[2] - B.neck[2]];
+  part(one('trunkAll', [[DOG_GEO.torso, 0, 0.42, -0.02], [DOG_GEO.chest, 0, 0.41, 0.17], [DOG_GEO.rump, 0, 0.43, -0.22]]), 0, 0, 0);
   // the neck swings from the shoulders, so the nose reaches the ground at the food
-  const head = pivot(...B.neck), skull = pivot(0, B.head[1] - B.neck[1], B.head[2] - B.neck[2], head);
-  part(DOG_GEO.neck, 0, (B.head[1] - B.neck[1]) / 2, (B.head[2] - B.neck[2]) / 2, head).rotation.x = 0.75;
-  part(DOG_GEO.skull, 0, 0.02, 0.02, skull); part(DOG_GEO.snout, 0, -0.01, 0.13, skull); part(DOG_GEO.nose, 0, 0.005, 0.195, skull, DOG_DARK);
-  for (const s of [-1, 1]) part(DOG_GEO.eye, s * 0.04, 0.035, 0.09, skull, DOG_DARK);
+  const head = pivot(...B.neck), skull = pivot(...HS, head);
+  part(one('headAll', [[DOG_GEO.neck, ...HN, 0.75], [DOG_GEO.skull, HS[0], HS[1] + 0.02, HS[2] + 0.02], [DOG_GEO.snout, HS[0], HS[1] - 0.01, HS[2] + 0.13]]), 0, 0, 0, head);
+  part(one('darkAll', [[DOG_GEO.nose, 0, 0.005, 0.195], [DOG_GEO.eye, -0.04, 0.035, 0.09], [DOG_GEO.eye, 0.04, 0.035, 0.09]]), 0, 0, 0, skull, DOG_DARK);
   const ears = [-1, 1].map(s => { const e = part(DOG_GEO.ear, s * 0.045, 0.09, -0.01, skull); e.rotation.z = -s * 0.25; return e; });
   const tail = pivot(...B.tail); part(DOG_GEO.tail, 0, 0, 0, tail);
+  const shinPaw = one('shinPaw', [[DOG_GEO.shin, 0, 0, 0], [DOG_GEO.paw, 0, 0, 0]]);
   // front left, front right, hind left, hind right; the trot moves them in diagonal pairs (FL with HR)
   const legs = [[-1, 1, 0], [1, 1, Math.PI], [-1, -1, Math.PI], [1, -1, 0]].map(([sx, sz, off]) => {
     const hip = pivot(sx * B.legX, B.hip, sz * B.legZ); part(DOG_GEO.upper, 0, 0, 0, hip);
-    const knee = pivot(0, -B.upper, 0, hip); part(DOG_GEO.shin, 0, 0, 0, knee); part(DOG_GEO.paw, 0, 0, 0, knee);
+    const knee = pivot(0, -B.upper, 0, hip); part(shinPaw, 0, 0, 0, knee);
     return { hip, knee, front: sz > 0, off };
   });
   return { g, trunk, head, ears, tail, legs, x: 0, z: 0, ph: 0 };
