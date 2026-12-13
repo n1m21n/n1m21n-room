@@ -1,3 +1,9 @@
-# the pop-in with the fade copies in the originals' order, and the sit-down check
+# the whole batch, before merge and deploy
+kerbstop
+talk
+riders
+gameplay
+collide
+traffic-view
 popin
-sitdown
+mounts
