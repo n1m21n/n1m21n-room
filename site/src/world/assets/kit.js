@@ -2,8 +2,7 @@
 // turned (lathe) forms, rounded slabs, glass panes, and the drawn textures (cane weave, marble, chalk). Same frame as
 // every kit: metres, origin at the footprint centre on the floor, front +z. Ink follows DESIGN-SYSTEM.md: by part size.
 import * as THREE from 'three';
-import { geoPart, canvasTex, xform } from '../parts.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { geoPart, canvasTex, mergeMoved } from '../parts.js';
 import { GLASS_LAYER, hullGeometry } from '../../look.js';
 
 // ink width by the smallest side of a part (design system table)
@@ -87,30 +86,17 @@ export function fuse() {
   const geos = [], hulls = [], o3 = new THREE.Object3D(), S = new THREE.Matrix4();
   const add = (geo, p = [0, 0, 0], rot = [0, 0, 0], sc = [1, 1, 1], hh = null) => {
     o3.position.set(...p); o3.rotation.set(...rot); o3.scale.set(...sc); o3.updateMatrix();
-    hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m: o3.matrix.clone(), weld: !hh });
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.clearGroups(); xform(g, o3.matrix); geos.push(g); return api;
+    const m = o3.matrix.clone(); hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m, weld: !hh });
+    geos.push({ g: geo, m }); return api;                        // moved and merged in one pass (parts.js mergeMoved)
   };
   // a piece already placed by a full matrix (kits that keep their own frame stack), with an optional shared unit hull
   const addM = (geo, M, hh = null) => {
-    hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m: M.clone(), weld: !hh });
-    let g = geo.index ? geo.toNonIndexed() : geo.clone();
-    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
-    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
-    g.clearGroups(); xform(g, M); geos.push(g); return api;
+    const m = M.clone(); hulls.push({ g: hh ? hh.g : geo, s: hh ? hh.s : null, m, weld: !hh });
+    geos.push({ g: geo, m }); return api;
   };
   // the merged hull: each piece's welded shape, placed (normals ride the same transform), non-indexed, merged
   const hullGeo = () => {
-    const out = [];
-    for (const h of hulls) {
-      const src = h.weld ? hullGeometry(h.g) : h.g;
-      const g = src.index ? src.toNonIndexed() : src.clone();
-      for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal') g.deleteAttribute(k);
-      xform(g, h.s ? S.copy(h.m).multiply(new THREE.Matrix4().makeScale(...h.s)) : h.m); out.push(g);
-    }
-    const m = mergeGeometries(out); out.forEach(x => x.dispose()); return m;
+    return mergeMoved(hulls.map(h => ({ g: h.weld ? hullGeometry(h.g) : h.g, m: h.s ? h.m.clone().multiply(S.makeScale(...h.s)) : h.m })), ['position', 'normal']);
   };
   const api = {
     add, addM,
@@ -119,7 +105,7 @@ export function fuse() {
     ball: (r, p, sc = [1, 1, 1], seg = 10) => { const sh = Math.max(6, seg * 0.7 | 0); return add(new THREE.SphereGeometry(r, seg, sh), p, [0, 0, 0], sc, { g: unitHull(`b${seg}|${sh}`, () => new THREE.SphereGeometry(1, seg, sh)), s: [r, r, r] }); },
     rod(a, b, r0, r1 = r0, seg = 8) { const A = V(a), B = V(b), d = B.clone().sub(A), q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()), e = new THREE.Euler().setFromQuaternion(q), L = d.length(); return add(new THREE.CylinderGeometry(r1, r0, L, seg), A.addScaledVector(d, 0.5).toArray(), [e.x, e.y, e.z], undefined, cylHull(r1, r0, L, seg)); },
     get count() { return geos.length; },
-    geometry() { return geos.length ? mergeGeometries(geos) : null; },
+    geometry() { return geos.length ? mergeMoved(geos, ['position', 'normal', 'uv']) : null; },
     mesh(color, o = {}) { const g = api.geometry(); if (!g) return new THREE.Group(); const ink = { ink: 0.004, ...o }.ink; return geoPart(g, color, { ink: 0.004, ...o }, ink === false ? null : hullGeo); },
   };
   return api;

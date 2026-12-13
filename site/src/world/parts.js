@@ -156,6 +156,31 @@ function writeMerged(parts, names) {
   for (const k of names) out.setAttribute(k, new THREE.BufferAttribute(A[k], SIZES[k]));
   return out;
 }
+// a geometry's copy with only `attrs`, de-indexed (the bake's and fuse's slow path, for a shape the fast one can't read)
+function clean(g, attrs) {
+  let c;
+  if (Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) c = g.index ? g.toNonIndexed() : g.clone();
+  else {                                                     // only the kept attributes are copied (toNonIndexed or clone copied all, then dropped most)
+    c = new THREE.BufferGeometry(); const idx = g.index?.array, n = idx ? g.index.count : g.attributes.position.count;
+    for (const k of attrs) { const a = g.attributes[k]; if (!a) continue;
+      const s = a.itemSize, src = a.array, out = new src.constructor(n * s);
+      if (idx && s === 3) for (let i = 0, o = 0; i < n; i++, o += 3) { const j = idx[i] * 3; out[o] = src[j]; out[o + 1] = src[j + 1]; out[o + 2] = src[j + 2]; }
+      else if (idx && s === 2) for (let i = 0, o = 0; i < n; i++, o += 2) { const j = idx[i] * 2; out[o] = src[j]; out[o + 1] = src[j + 1]; }
+      else if (idx) for (let i = 0, o = 0; i < n; i++) { const j = idx[i] * s; for (let q = 0; q < s; q++) out[o++] = src[j + q]; }
+      else out.set(src.subarray(0, n * s));
+      c.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
+  }
+  for (const k of Object.keys(c.attributes)) if (!attrs.includes(k)) c.deleteAttribute(k);
+  if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
+  c.clearGroups(); return c;
+}
+// merge shapes each moved by its own matrix ({ g, m }) into one geometry of `names` (kit.js fuse: a fruit heap, a crate)
+export function mergeMoved(list, names) {
+  const uv = names.includes('uv');
+  const parts = list.map(({ g, m }) => { if (rawOK(g, uv)) return { g, e: m.elements, n: g.index ? g.index.count : g.attributes.position.count };
+    const c = xform(clean(g, names), m); return { done: c, n: c.attributes.position.count }; });
+  return writeMerged(parts, names);
+}
 function* writeSteps(parts, names, add) {
   let i = 0;
   while (i < parts.length) {
@@ -305,23 +330,6 @@ export function* bakeSteps(group, { ground = false } = {}) {
     const f = boxFlags(o, group); if (f < 0) return;
     const at = boxes.length; pushBox(boxes, o.geometry, m, f + boxCol(o.material) * 256);
     if (names && boxes.length > at) { const n = [], add = (boxes.length - at) / BOX_N; for (let p = o; p && p !== group; p = p.parent) if (p.name || p.userData.id) n.push(p.name || p.userData.id); const nm = (n.join('<') || '') + '|' + o.geometry.type.replace('Geometry', '') + '|' + (o.material?.userData?.key || o.material?.name || ''); for (let q = 0; q < add; q++) names.push(nm); }   // ?boxes debug
-  };
-  const clean = (g, attrs) => {
-    let c;
-    if (Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) c = g.index ? g.toNonIndexed() : g.clone();
-    else {                                                     // only the kept attributes are copied (toNonIndexed or clone copied all, then dropped most)
-      c = new THREE.BufferGeometry(); const idx = g.index?.array, n = idx ? g.index.count : g.attributes.position.count;
-      for (const k of attrs) { const a = g.attributes[k]; if (!a) continue;
-        const s = a.itemSize, src = a.array, out = new src.constructor(n * s);
-        if (idx && s === 3) for (let i = 0, o = 0; i < n; i++, o += 3) { const j = idx[i] * 3; out[o] = src[j]; out[o + 1] = src[j + 1]; out[o + 2] = src[j + 2]; }
-        else if (idx && s === 2) for (let i = 0, o = 0; i < n; i++, o += 2) { const j = idx[i] * 2; out[o] = src[j]; out[o + 1] = src[j + 1]; }
-        else if (idx) for (let i = 0, o = 0; i < n; i++) { const j = idx[i] * s; for (let q = 0; q < s; q++) out[o++] = src[j + q]; }
-        else out.set(src.subarray(0, n * s));
-        c.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
-    }
-    for (const k of Object.keys(c.attributes)) if (!attrs.includes(k)) c.deleteAttribute(k);
-    if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
-    c.clearGroups(); return c;
   };
   // sit spots (plan 11 P1.5): a kit's userData.use 'sit' entries, as [x, y, z, dx, dz] in this group's frame (dx, dz: the
   // way he faces when seated); a baked group inside hands its own on

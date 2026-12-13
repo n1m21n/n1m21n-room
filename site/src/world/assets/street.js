@@ -56,6 +56,7 @@ export function* fruitHeapSteps(kind, w, d, r, layers = 3) {   // a layer at a t
     const iw = w - L * s, id = d - L * s; if (iw < s * 0.9 || id < s * 0.9) break;
     const nx = Math.max(1, Math.floor(iw / s)), nz = Math.max(1, Math.floor(id / s));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
+      if (j === 0 && i && due()) yield 'heap';                     // a row at a time (a wholesale bed's layer is hundreds of fruit)
       if (L > 0 && r.chance(0.2)) continue;
       const x = -((nx - 1) * s) / 2 + i * s + r.jitter(F.r * 0.15), z = -((nz - 1) * s) / 2 + j * s + r.jitter(F.r * 0.15), y = L * F.r * 1.55;
       fs[r.int(0, cols.length - 1)].add(geo, [x, y, z], [r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3)], undefined, hh);
