@@ -765,9 +765,13 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           yield 'kitA';
           const own = b.cols.find(c => c.unit0)?.unit0.home?.char; if (own) paintFront(b.facade, own);   // 35 r3: painted in its own hue, as its rooms are
           const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
+          if (due()) yield 'kitA:shell';                                       // each part its own step (the five in one ran 50 ms)
           raw.add(buildFace(f.name, b, world));                                     // plan 21 C1: board, band, porch and mark
+          if (due()) yield 'kitA:face';
           raw.add(landmarks(f.name, b, world));                                     // what the place is, read from across the street
+          if (due()) yield 'kitA:mark';
           raw.add(roomFace(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
+          if (due()) yield 'kitA:rooms';
           raw.add(frontDetail(b, bs));                                       // 35 buildings r3: shades, grilles, flower boxes, the forecourt
           { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
             const dl = raw.userData.lights = raw.userData.lights || [];
