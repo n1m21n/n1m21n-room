@@ -23,7 +23,7 @@ try {
   const sample = async (name, setup, during) => {
     await page.evaluate(setup);
     await sleep(1500);
-    await page.evaluate(() => { const W = window.world; window.__n = 0; window.__t = []; W.onFrame = () => { window.__n++; window.__t.push([W.timing.update, W.timing.render]); }; });
+    await page.evaluate(() => { const W = window.world; window.__n = 0; window.__t = []; window.__slowSteps = []; W.onFrame = () => { window.__n++; window.__t.push([W.timing.update, W.timing.render]); }; });
     await cdp.send('Profiler.start');
     const end = Date.now() + SECS * 1000; let k = 0;
     while (Date.now() < end) { if (during) await page.evaluate(during, k++); await sleep(500); }
@@ -57,6 +57,10 @@ try {
     console.log('-- by file (ms per frame)'); for (const [v, k] of report[name].files) console.log(`${v}\t${k}`);
     console.log('-- own time (ms per frame)'); for (const [v, k] of report[name].self) console.log(`${v}\t${k}`);
     console.log('-- with everything called (ms per frame)'); for (const [v, k] of report[name].under) console.log(`${v}\t${k}`);
+    // build steps over 8 ms in this sample (?steps=1): each one is a frame hitch, whatever the budget said
+    const slow = await page.evaluate(() => { const m = new Map(); for (const [k, ms] of window.__slowSteps || []) { const n = k.replace(/[: ]\d+(?=,|$)/g, ""); const e = m.get(n) || [0, 0, 0]; e[0]++; e[1] += ms; e[2] = Math.max(e[2], ms); m.set(n, e); } return [...m].sort((a, b) => b[1][1] - a[1][1]).slice(0, 15); });
+    report[name].slowSteps = slow;
+    console.log('-- build steps over 8 ms (count, total ms, worst)'); for (const [k, [n, t, w]] of slow) console.log(`slow ${n}\t${t}\t${w}\t${k}`);
     console.log('-- who walks the scene (ms per frame)'); for (const [v, k] of report[name].who) console.log(`who ${v}\t${k}`);
   };
 
