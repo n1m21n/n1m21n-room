@@ -51,8 +51,9 @@ jobs:
         if: always()
         run: |
           [ -d build-cache/review ] || exit 0
-          n=$(find build-cache/review -name '*.jpg' | wc -l); [ "$n" -le 200 ] || exit 0
+          n=$(find build-cache/review -name '*.jpg' | wc -l); [ "$n" -le 500 ] || exit 0
           z=480; [ "$n" -le 40 ] || z=360        # a tour's 40-200 stills go in smaller, so the log stays a few MB
+          [ "$n" -le 200 ] || z=300              # a whole tour (about 300): smaller again, the log under 10 MB
           find build-cache/review -name '*.jpg' | sort | while IFS= read -r f; do
             sips -Z $z -s format jpeg -s formatOptions 60 "$f" --out /tmp/still.jpg >/dev/null || continue
             echo "STILL ${f#build-cache/review/}"; base64 -i /tmp/still.jpg | tr -d '\n'; echo; echo "END STILL"
