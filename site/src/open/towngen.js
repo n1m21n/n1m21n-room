@@ -940,14 +940,15 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         if (lod === 'full') {
           const bridge = !embanked.has(k + ',' + m) && water.some(Wt => lineD(mx, mz, Wt.pts) < Wt.w / 2 + BANK), F = jflags(k, n);
           const rp = roadPiece(R, { len, n, ...F, bridge, r: rng(childSeed(world, `road${k},${n}`)) }); drop = rp.dropKerb;
+          if (due()) yield 'townkit';                                                  // the piece's parts worked out, then built (a step ran 91 ms)
           const nx0 = -tz, nz0 = tx, W2 = (u, v) => [mx + tx * u + nx0 * v - ox, mz + tz * u + nz0 * v - oz];
           const put2 = (list, into) => { for (const [u, v, l, wd, h, y, col, mat, ry] of list) { const [x2, z2] = W2(u, v), c = Math.cos(ry), sn = Math.sin(ry);
             const o = into === paved ? geoPart(new THREE.PlaneGeometry(l, wd).rotateX(-Math.PI / 2), col, { mat, ink: false }) : box(l, h, wd, col, { mat, ink: 0.004 });   // paint and asphalt: a top face only
             into.add(at(o, x2, into === paved ? y + h / 2 : y, z2, -Math.atan2(c * tz + sn * nz0, c * tx + sn * nx0))); } };
-          put2(rp.ground, paved); put2(rp.solid, solid);
+          put2(rp.ground, paved); if (due()) yield 'townpaint'; put2(rp.solid, solid);
           put2(rp.plants, solid);                                                     // the median hedge is a body he walks round, not through (owner 12-08)
           if (due()) yield 'townpiece';                                                // D0: the road piece and its kerb lamps, a step apart
-          for (const q of rp.lamps) for (const sd of [1, -1]) { const o = streetAsset('lamp', rng(childSeed(world, `mlamp${k},${n}`))), [x2, z2] = W2(q.u, q.v); o.position.set(x2, 0.16, z2); o.rotation.y = -a + (sd > 0 ? 0 : Math.PI); props.add(o); lightLamp(o); }
+          for (const q of rp.lamps) for (const sd of [1, -1]) { const o = streetAsset('lamp', rng(childSeed(world, `mlamp${k},${n}`))), [x2, z2] = W2(q.u, q.v); o.position.set(x2, 0.16, z2); o.rotation.y = -a + (sd > 0 ? 0 : Math.PI); props.add(o); lightLamp(o); if (due()) yield 'townlamp'; }
         }
         {
           for (const side of [1, -1]) {
