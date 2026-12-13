@@ -201,7 +201,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     for (const c of T.cars) drop(c);
     for (let i = turning.length - 1; i >= 0; i--) if (turning[i].from === T || turning[i].T2 === T) { drop(turning[i].c); turning.splice(i, 1); }
     for (let i = queue.length - 1; i >= 0; i--) if (queue[i].T === T) queue.splice(i, 1);
-    if (T.people) { group.remove(T.people.group); T.people.group.traverse(o => o.userData.free?.()); }   // their own faces and clothes leave the graphics card (crowd.js)
+    if (T.people) { group.remove(T.people.group); T.people.release(); }   // plain walkers kept for the street's return, the rest's faces and clothes leave the graphics card (crowd.js)
   }
   // the window follows him: shift it, and anything it left behind comes in at the far end
   function follow(T, hx, hz) {
@@ -372,12 +372,14 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (mv.round) stats.uturns++; else stats.turns++;
   }
   // riders: people made a step at a time (like the walkers), kept in a pool; a two-wheeler goes out only with one on it
+  let riderMs = 0;
   function growRiders(ms) {
     const base = crowdBase(); if (!base || riderN >= RIDERS || free.length >= 3) return;
-    const end = performance.now() + ms;
-    while (performance.now() < end) {
+    const t0 = performance.now(), end = t0 + ms; let now = t0;
+    while (now === t0 || now + riderMs < end) {   // a step starts only if the costliest recent one fits (pedestrians.js grow)
       riderCur ||= makePersonSteps(base, genPerson(childSeed(world, 'rider' + riderN), { style: 'everyday', carry: 'none', age: pickRng(childSeed(world, 'riderage' + riderN)).wpick({ young: 0.45, mid: 0.37, old: 0.18 }) }));   // grown-ups only: these drive and ride
-      const r = riderCur.next(); if (r.done) { riderCur = null; riderN++; riders.push(r.value); free.push(r.value); break; }
+      const r = riderCur.next(); const t = performance.now(); riderMs = Math.max(t - now, riderMs * 0.9); now = t;
+      if (r.done) { riderCur = null; riderN++; riders.push(r.value); free.push(r.value); break; }
     }
   }
   // is a junction red for this road now (the half of its signal's cycle that isn't this road's)

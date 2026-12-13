@@ -110,6 +110,15 @@ export function passOn(B, x, z, others) {
   return out;
 }
 const SIT = { secs: 1.1, tip: 0.45 };                    // sitting down: how long it takes, and how far the trunk leans forward on the way
+// walkers a closed street let go, kept a while by who they are and how they look: when he turns back and the street opens
+// again, they come back as they were instead of each being built anew (a person is a few ms of steps). The oldest go first
+const SPARE = new Map(), SPARE_MAX = 40;   // [S: a shape] about two streets' walkers
+const lookKey = (d, look) => d.seed + ':' + JSON.stringify(look);
+function spare(k, p) {
+  const was = SPARE.get(k); if (was && was !== p) was.g.userData.free?.();
+  SPARE.delete(k); SPARE.set(k, p);
+  while (SPARE.size > SPARE_MAX) { const [k0, p0] = SPARE.entries().next().value; SPARE.delete(k0); p0.g.userData.free?.(); }
+}
 const REACH = 4;                                          // metres a walker, their stool and their wares reach from where they stand (cull.js)
 export function spawnPeople(st, base, opts = {}) {
   const g = new THREE.Group(), P = [];
@@ -136,7 +145,7 @@ export function spawnPeople(st, base, opts = {}) {
       const s = new THREE.Mesh(STOOL, paint(d.stool)); s.position.set(0, 0.21 - Y + 0.15, -STOOL_BACK); p.g.add(s); p.g.userData.stool = s;
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
-    const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
+    const n = { ...d, look: lookKey(d, lookOf(d)), p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
     if (n.mate != null) { const m = P.find(o => o.seed === n.mate); if (m) { const v = Math.min(m.speed, n.speed); m.speed = n.speed = v; m.with = n; n.with = m; } }   // one pace: the slower one's
     P.push(n); return n;
   };
@@ -144,19 +153,31 @@ export function spawnPeople(st, base, opts = {}) {
   // street filling up never stalls a frame; otherwise all at once
   const queue = planPeople(st, opts);
   // one person at a time is built in steps (makePersonSteps), so even one person never takes a whole frame
-  let cur = null;
+  // a step is not started unless the last ones show it fits in what is left (one always runs, so the street still fills):
+  // the budget was overrun by a whole step (grow 2.5 ms a frame against 1.5)
+  let cur = null, stepMs = 0;
   const grow = (ms = 3) => {
-    const end = performance.now() + ms;
-    while ((cur || queue.length) && performance.now() < end) {
-      if (!cur) { const d = queue.shift(); cur = { d, it: makePersonSteps(base, genPerson(d.seed, lookOf(d))) }; }
+    const t0 = performance.now(), end = t0 + ms; let now = t0;
+    while ((cur || queue.length) && (now === t0 || now + stepMs < end)) {
+      if (!cur) {
+        const d = queue.shift(), look = lookOf(d), k = lookKey(d, look), sp = d.kind === 'walk' && SPARE.get(k);
+        if (sp) { SPARE.delete(k); make(d, sp); now = performance.now(); continue; }   // seen on this street before: back as they were
+        cur = { d, it: makePersonSteps(base, genPerson(d.seed, look)) };
+      }
       const r = cur.it.next();
       if (r.done) { make(cur.d, r.value); cur = null; }
+      const t = performance.now(); stepMs = Math.max(t - now, stepMs * 0.9); now = t;   // the costliest recent step, fading
     }
     return queue.length + (cur ? 1 : 0);
   };
   if (!opts.lazy) grow(Infinity);
   const walkersOf = () => P.filter(n => n.kind === 'walk');
   const remove = n => { g.remove(n.p.g); n.p.g.userData.free?.(); P.splice(P.indexOf(n), 1); };
+  // the street closes: plain walkers (no stool, wares or seat) are kept for its return (SPARE), the rest leave the graphics card
+  const release = () => {
+    for (const n of P) { g.remove(n.p.g); if (n.kind === 'walk' && n.s == null && !n.p.g.userData.stool) spare(n.look, n.p); else n.p.g.userData.free?.(); }
+    P.length = 0; g.traverse(o => o.userData.free?.());
+  };
   // a townsperson setting out: they come in at one end of the street
   function add(look) {
     const r = rng(childSeed(look.seed, 'arrive')), doors = look.act === 'sitting out' ? doorsOf(st) : [];
@@ -398,5 +419,5 @@ export function spawnPeople(st, base, opts = {}) {
   const waiting = () => (cur ? [cur.d, ...queue] : [...queue]);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, seatAt, unseat, waiting, onRoad, grow, bump, talk, get chains() { return chains; }, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
+  return { group: g, people: P, update, add, release, seatAt, unseat, waiting, onRoad, grow, bump, talk, get chains() { return chains; }, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
 }
