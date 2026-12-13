@@ -408,15 +408,19 @@ function solidsOf(p) {
 // once. After a teleport (a cut: cutT) chunks just appear. A mesh with no uCut (the plant instancer) still swaps
 const FADE = 0.6, fades = [], NOFADE = Q.has('nofade');
 let cutT = 0;
+// the copies are made in the originals' order (three draws by material id), one per material: where two faces lie in the
+// same place the same one stays in front through the fade
 function fadeMats(g, v) {
-  const L = [];
-  g.traverse(o => { const m = o.material; if (!o.isMesh || Array.isArray(m) || !m?.uniforms?.uCut) return;
-    const n = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: m.defines, side: m.side,
-      transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, toneMapped: m.toneMapped,
-      polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
-      uniforms: { ...m.uniforms, uCut: { value: v }, uStub: { value: -1e4 } } });
-    n.name = m.name; n.userData = m.userData; o.material = n; L.push([o, m, n]); });
-  return L;
+  const meshes = [], copy = new Map();
+  g.traverse(o => { const m = o.material; if (o.isMesh && !Array.isArray(m) && m?.uniforms?.uCut) meshes.push(o); });
+  return meshes.sort((a, b) => a.material.id - b.material.id).map(o => {
+    const m = o.material; let n = copy.get(m);
+    if (!n) { n = new THREE.ShaderMaterial({ vertexShader: m.vertexShader, fragmentShader: m.fragmentShader, defines: m.defines, side: m.side,
+        transparent: m.transparent, depthWrite: m.depthWrite, depthTest: m.depthTest, blending: m.blending, toneMapped: m.toneMapped,
+        polygonOffset: m.polygonOffset, polygonOffsetFactor: m.polygonOffsetFactor, polygonOffsetUnits: m.polygonOffsetUnits,
+        uniforms: { ...m.uniforms, uCut: { value: v }, uStub: { value: -1e4 } } });
+      n.name = m.name; n.userData = m.userData; copy.set(m, n); }
+    o.material = n; return [o, m, n]; });
 }
 function endFade(F) {
   for (const [o, m, n] of F.in) { o.material = m; n.dispose(); }
