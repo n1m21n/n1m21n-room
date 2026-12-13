@@ -2332,13 +2332,16 @@ function cameraStep(dt, m) {
   camRig.step(cam, dt, { pivot: focus, ctx: ride && !dr ? 'vehicle' : inside || sr ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : sr ? siteRoom(sr) : null });
   // the cockpit: the lens at his eyes, about 0.5 m behind the wheel, looking down the road
   const hb = cockpit && ride && !dr && ride.live.ride === 'car' ? man?.bones?.head : null;
-  if (ride?.live.ride === 'car') hero.visible = !hb;          // in the cockpit his own body would fill the lens: hidden, the wheel shows
+  // in the cockpit his own head would fill the lens: it is shrunk to a point at his neck (its skin, hair and outline go
+  // with it), and the rest of him stays, so his arms and hands on the wheel are in the bottom of the picture
+  if (ride?.live.ride === 'car') hero.visible = true;
+  { const h = man?.bones?.head; if (h) { h.userData.size ??= h.scale.x; const k = hb ? 1e-3 : h.userData.size; if (h.scale.x !== k) h.scale.setScalar(k); } }
   { // a lens jammed against his head (a tight alley, a crowd at his back) would be filled by his own hair: hide him while it is that close, show him again as it comes out
     const dd = Math.hypot(camera.position.x - H.pos.x, camera.position.z - H.pos.z, camera.position.y - (H.pos.y + 1.0));
     if (ride?.live.ride !== 'car' && !hb) { if (dd < LENS_CLOSE) { hero.visible = false; heroHid = true; } else if (heroHid) { hero.visible = true; heroHid = false; } }
   }
   if (hb) { const g = ride.live.g; hb.getWorldPosition(_eye); _fw.set(0, 0, 1).applyQuaternion(g.quaternion);
-    camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his body is hidden, so the lens can sit inside his head)
+    camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his head is shrunk away, so the lens can sit where it was)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
     if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
   const sh = settings.get('look.shake') === false ? 0 : Math.max(ride?.shake || 0, cam.shake || 0);   // plan 26 D1: camera shake off
