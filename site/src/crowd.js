@@ -120,6 +120,7 @@ export function genPerson(seed, o = {}) {
   // step 17 (D7, tired): o.tired 0-1, how worn out the sim says they are (together.js moodOn worn): a slower step, a
   // deeper stoop, smaller arm swing. After every draw, so the same seed still makes the same person
   const t = Math.max(0, Math.min(1, o.tired || 0));
+  P.worn = t;
   if (t) { P.gait.speed *= 1 - TIRED.speed * t; P.gait.arms *= 1 - TIRED.arms * t; P.body.stoop += TIRED.stoop * t; }
   return P;
 }
@@ -590,7 +591,7 @@ export function* makePersonSteps(baseScene, P) {
     // and one of a few idle holds for the arms, picked per person (IDLES); t in seconds
     idle(t, pose = this.pose) {
       this.walk(0, 0);
-      const w = Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), br = Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.abs(w);
+      const w = Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), w0 = w, br = Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.abs(w);
       more('hips', 0, 0, 0.05 * w); more('spine', 0, 0, -0.035 * w); more('chest', br, 0, -0.02 * w); more('neck', -br * 0.6);
       more('thigh' + free, 0.06 * fs, 0, 0); more('shin' + free, -0.14 * fs); more('foot' + free, 0.06 * fs);
       root.position.y -= 0.006 * fs * P.h;
@@ -602,6 +603,16 @@ export function* makePersonSteps(baseScene, P) {
       else if (pose === 'back') for (const sd of ['L', 'R']) arm(sd, -0.35, 0, o(sd) * 0.1, 0.1, 0, 0), more('forearm' + sd, 0, 0, -o(sd) * 1.25);
       else if (pose === 'pocket') { arm('R', -0.12, 0, o('R') * 0.22, 0.15, 0, 0); more('forearmR', 0, 0, -o('R') * 0.8); }
       else if (pose === 'phone') { arm('R', 0.15, 0, -o('R') * 0.1, 1.5, 0, 0); more('forearmR', 0, 0, -o('R') * 0.35); more('head', 0.35); more('neck', 0.15); }
+      // now and then something small on top of the hold, each person on their own clock: a look round, a glance at the
+      // wrist, a stretch of the back, the weight moved right over. More often and slower the more worn out they are
+      const tw = P.worn || 0, per = FIDGET.every * (1 - 0.4 * tw), k = Math.floor((t + P.seed % 97) / per), u = (t + P.seed % 97) - k * per, len = FIDGET.len * (1 + 0.5 * tw);
+      if (u < len) {
+        const w = Math.sin(Math.PI * u / len) ** 2, pick = FIDGETS[Math.floor(rng(P.seed + k * 131)() * FIDGETS.length)];
+        if (pick === 'look') more('head', 0, Math.sin(2 * Math.PI * u / len) * 0.7 * w);
+        else if (pick === 'wrist' && (pose === 'hang' || pose === 'pocket')) { more('upperarmL', 0.15 * w, 0, -o('L') * 0.14 * w); more('forearmL', 1.3 * w); more('forearmL', 0, 0, -o('L') * 0.35 * w); more('head', 0.35 * w); more('neck', 0.12 * w); }
+        else if (pick === 'stretch') { more('spine', -0.12 * w); more('chest', -0.1 * w); more('head', -0.2 * w); }
+        else if (pick === 'shift') { more('hips', 0, 0, -0.07 * w * Math.sign(w0 || 1)); more('spine', 0, 0, 0.05 * w * Math.sign(w0 || 1)); }
+      }
     },
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
@@ -725,6 +736,9 @@ export function* makePersonSteps(baseScene, P) {
 const EASE_S = 0.35;   // seconds a body takes to change from one pose to another
 const EASED = ['hips', 'spine', 'chest', 'neck', 'head', ...['thigh', 'shin', 'foot', 'upperarm', 'forearm', 'hand', 'shoulder'].flatMap(n => [n + 'L', n + 'R'])];
 export const IDLES = ['hang', 'hang', 'hips', 'cross', 'back', 'pocket'];
+// standing fidgets on top of the idle hold (person.idle): one every FIDGET.every s for FIDGET.len s, picked per person
+// and per turn (reference library, animation: people shift weight, look round, check the time, stretch)
+export const FIDGET = { every: 9, len: 2.6 }, FIDGETS = ['look', 'look', 'wrist', 'stretch', 'shift'];
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }
 export const __shape = { shapeAt, shaped, P0 };   // tests: the basis against the exact field
