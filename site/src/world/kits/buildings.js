@@ -140,7 +140,12 @@ export function* planBuildingSteps(seed, opts = {}) {
   const style = opts.style || 'brutalist', roof = style === 'brutalist' ? 'flat' : K.roof;
   const fr = r.child('facade');
   const facade = style === 'brutalist' ? brutFacade(fr, kind, opts.facade, opts.scheme) : classicFacade(fr, kind, opts.facade);
+  // a public building is dressed as the department built it, not as flats: no balconies to hang washing on; the fifties
+  // and sixties carry deep fins between the bays, the seventies on a continuous slab band at each floor
+  const yr = pub && FACE[pub]?.year;
+  if (yr && style === 'brutalist') { facade.balcony = yr < 1970 || floors < 2 ? 'none' : 'band'; facade.fins = yr >= 1945 && yr < 1970 ? true : facade.fins && yr >= 1970; }
   const quirks = opts.quirks === false ? null : planQuirks(r.child('quirks'), { kind, floors, cols, W, D, roof, facade });
+  if (yr && quirks) { quirks.repaint = []; quirks.addOn = null; quirks.enclose = 0; }   // no one repaints their flat or builds a room on the police station's roof
   if (quirks?.tank) facade.tank = true;
   return { seed, kind, program: pub, style, roof, floors, H, FH, D, W, cols, facade, party, quirks, x0: -W / 2, x1: W / 2, z0: -D / 2, z1: D / 2,
     height: floors * FH + (roof === 'flat' ? Math.max(1.0, facade.attic || 0) : D * 0.35) + (quirks?.addOn ? quirks.addOn.h : 0) };

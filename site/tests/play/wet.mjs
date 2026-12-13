@@ -9,10 +9,15 @@ run(async () => {
   let bad = 0;
   for (const hour of [11, 21]) {
     const { page, out, R, done } = await boot(hour === 11 ? 'wet' : 'wet-night', { hour });
-    await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
+    // on the edge of the busiest road nearest the spawn, facing along it: where the wet tarmac and the kerb are in view
+    const yaw0 = await page.evaluate(([sx, sz]) => { const W = window.world, T = W.town; sz += T.dz; let best = null, bd = Infinity;
+      for (const R of T.roads) for (let k = 1; k < R.pts.length; k++) { const [ax, az] = R.pts[k - 1], [bx, bz] = R.pts[k], mx = (ax + bx) / 2, mz = (az + bz) / 2, d = Math.hypot(mx - sx, mz - sz) - 4 * (R.w || 0);
+        if (d < bd && Math.hypot(bx - ax, bz - az) > 12) { bd = d; best = { mx, mz, ux: (bx - ax), uz: (bz - az), w: R.w || 8 }; } }
+      const L = Math.hypot(best.ux, best.uz), ux = best.ux / L, uz = best.uz / L, off = best.w / 2 + 1.2;
+      W.teleport(best.mx - uz * off, best.mz + ux * off, 0); return Math.atan2(-ux, -uz); }, SPAWN);
     await page.evaluate(() => { const W = window.world; Object.assign(W.wet, { rain: 1, hold: 1, at: 1e9 }); W.step(240, 1 / 30, false); });
     await settle(page);
-    for (const [k, yaw] of [0, 1.6, 3.1].entries()) {
+    for (const [k, yaw] of [yaw0, yaw0 + 1.2, yaw0 + Math.PI].entries()) {
       await page.evaluate(y => { const W = window.world; W.cam.yaw = y; W.step(30, 1 / 30, true); }, yaw);
       await page.screenshot({ path: path.join(out, `wet-${hour}-${k}.png`) });
     }
