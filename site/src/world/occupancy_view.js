@@ -9,7 +9,7 @@
 import * as THREE from 'three';
 import { tmat } from './parts.js';
 import { addInk, hullGeometry } from '../look.js';
-import { LOOK } from '../crowd.js';
+import { LOOK, REACT } from '../crowd.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const h32 = (...a) => { let h = 2166136261 >>> 0; for (const c of a.join('|')) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return h >>> 0; };
@@ -105,7 +105,7 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
   const group = new THREE.Group(); group.name = 'occupancy:walkers';
   const pool = new Map(), capGeo = new THREE.CapsuleGeometry(0.2, 1.1, 3, 8).translate(0, 0.75, 0);
   const capMat = tmat('#8C8577');
-  let frame = 0;
+  let frame = 0, lastMe = null;
   const STYLE = { staff: 'everyday', clerk: 'everyday', usher: 'everyday', performer: 'party', watchman: 'everyday' };
   function bodyFor(a) {
     let e = pool.get(a.id);
@@ -118,6 +118,7 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
     // me: where he stands, local (null: not inside) and in the world, so the people near him look up as he passes
     update(agents, uses, eye, dt, me = null) {
       frame++;
+      const pace = me && lastMe && dt > 0 ? Math.hypot(me.x - lastMe.x, me.z - lastMe.z) / dt : 0; lastMe = me && { x: me.x, z: me.z };
       const seen = new Set(); let builds = 0;
       const order = agents.filter(a => a.state !== 'out').map(a => [a, (a.x - eye.x) ** 2 + (a.z - eye.z) ** 2]).sort((u, v) => u[1] - v[1]);
       order.forEach(([a], rank) => {
@@ -138,6 +139,12 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         else if (a.state === 'use' && uses[a.use]?.kind === 'work' && e.p.work) e.p.work(performance.now() / 1000 + e.ph, uses[a.use].h ?? 0.9);
         else e.p.idle(performance.now() / 1000 + e.ph);
         e.p.blink?.(step);
+        if (me && e.p.flinch) {                                     // he runs past or brushes them: they start
+          const d = Math.hypot(a.x - me.x, a.z - me.z);
+          if (pace > REACT.moving && (d < REACT.brush || (d < REACT.near && pace > REACT.speed)) && !(e.fl > -REACT.rest)) { e.fl = REACT.len; e.fs = Math.sign(Math.sin(Math.atan2(me.x - a.x, me.z - a.z) - (a.face || 0))); }
+          if (e.fl > -REACT.rest) e.fl -= step;
+          if (e.fl > 0) { const u = REACT.len - e.fl, k = u < REACT.rise ? u / REACT.rise : (e.fl / (REACT.len - REACT.rise)) ** 2; e.p.flinch(k, e.fs); }
+        }
         if (me && e.p.look) { const near = Math.hypot(a.x - me.x, a.z - me.z) < LOOK.near; if (near || e.p._lw > 0) e.p.look(me.wx, me.wz, step, near); }
       });
       for (const [id, e] of pool) if (!seen.has(id)) { group.remove(e.g); e.p?.g.userData.free?.(); pool.delete(id); }   // their own face and clothes leave the card too

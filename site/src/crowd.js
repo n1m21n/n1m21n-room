@@ -773,6 +773,13 @@ export function* makePersonSteps(baseScene, P) {
       }
       this._lk = { h0, n0, h1: hb.quaternion.clone(), n1: nb.quaternion.clone() };
     },
+    // a start when someone runs past or brushes them (k 0..1, struck after the frame's pose): the body draws back, the
+    // hands come up in front, the head pulls in; side: which way he came from (+1 their left), they lean away from it
+    flinch(k, side = 0) {
+      if (k <= 0) return;
+      more('spine', -REACT.lean * k, 0, -side * REACT.lean * 0.6 * k); more('chest', -REACT.lean * 0.5 * k); more('head', -REACT.lean * 0.8 * k);
+      for (const sd of ['L', 'R']) { more('upperarm' + sd, REACT.arms * k); more('forearm' + sd, REACT.arms * 1.4 * k); more('hand' + sd, -0.3 * k); }
+    },
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
     blink(dt) {
       this._blink -= dt; this._left -= dt;
@@ -800,6 +807,10 @@ export const IDLES = ['hang', 'hang', 'hips', 'cross', 'back', 'pocket'];
 // someone passing close: a glance their way, the head and neck turned in the world (whatever the bone frames), up to
 // LOOK.max either side and no further round than that (behind them they don't look), easing on and off at LOOK.rate a second
 export const LOOK = { near: 4, max: 1.3, rate: 2.5, neck: 0.35 };
+// a start (person.flinch): he passes within REACT.near m running (over REACT.speed m/s) or within REACT.brush m at any
+// pace (he is moving: over REACT.moving m/s); it rises in REACT.rise s and fades over REACT.len s, and the same person
+// starts again only REACT.rest s after; lean and arms are the most it moves the spine and arms
+export const REACT = { near: 1.2, brush: 0.55, speed: 2.4, moving: 0.3, rise: 0.12, len: 0.9, rest: 3, lean: 0.22, arms: 0.45 };
 const _lq = new THREE.Quaternion(), _lp = new THREE.Quaternion(), _lv = new THREE.Vector3(), _ld = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 export const FIDGET = { every: 9, len: 2.6 }, FIDGETS = ['look', 'look', 'wrist', 'stretch', 'shift'];
 export const SIT_FIDGETS = ['look', 'look', 'lean', 'shift', 'nod'];
