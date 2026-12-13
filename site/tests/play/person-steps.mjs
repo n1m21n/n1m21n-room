@@ -14,7 +14,7 @@ run(async () => {
     for (let k = 0; k < 6; k++) { const it = c.makePersonSteps(base, c.genPerson(9000 + k, {})); while (!it.next().done); }   // warm: shaders, shared caches
     for (let s = 0; s < 40; s++) {
       const it = c.makePersonSteps(base, c.genPerson(500 + s, {})); let i = 0, tot = 0;
-      for (;;) { const t = performance.now(), x = it.next(), d = performance.now() - t; tot += d; (by[i] ||= []).push(d); (lab[i] ||= x.value); i++; if (x.done) break; }
+      for (;;) { const t = performance.now(), x = it.next(), d = performance.now() - t; tot += d; (by[i] ||= []).push(d); (lab[i] ||= typeof x.value === 'string' ? x.value : 'end'); i++; if (x.done) break; }
       per.push(tot);
     }
     for (let s = 0; s < 40; s++) { const P = c.genPerson(500 + s, {}), t = performance.now(); cr.paintFace(P, P.face.mood); face.push(performance.now() - t); }
