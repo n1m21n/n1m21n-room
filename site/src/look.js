@@ -821,8 +821,10 @@ export function makeMotes(n = 1600) {
 
 export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 samples (the ink hulls still read clean)
   const size = new THREE.Vector2();
-  const mk = () => new THREE.WebGLRenderTarget(1, 1, { samples, type: THREE.HalfFloatType });
-  const rtF = mk(), rtK = mk();
+  const mk = type => new THREE.WebGLRenderTarget(1, 1, { samples, type });
+  // the ink plate is read as one channel of white on black: eight bits a channel hold it, at half the memory traffic of
+  // the fill plate's half floats on a full-size, multisampled target
+  const rtF = mk(THREE.HalfFloatType), rtK = mk(THREE.UnsignedByteType);
   rtF.depthTexture = new THREE.DepthTexture(1, 1); rtF.depthTexture.type = THREE.UnsignedIntType;   // step 5: screen-space passes read it
   const rtS = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
   const vtx = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }';
