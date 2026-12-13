@@ -120,9 +120,12 @@ run(async () => {
             W.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) meshes.push(o); });
             // a lens beside a wall, a door leaf or a curtain shows it as a black or coloured slab down one side: step in
             // toward the aim until nothing is within half a metre either side or behind
-            const near = (e, f) => [Math.PI / 2, -Math.PI / 2, Math.PI].some(a => { const r = new T.Raycaster(e, f.clone().applyAxisAngle(new T.Vector3(0, 1, 0), a), 0.01, 0.5); r.layers.enableAll(); return r.intersectObjects(meshes, false).length > 0; });
+            // (the frame's own edges, about 0.74 rad either side of the aim, are where such a slab stands; right beside the lens
+            // only what is nearer than its near side shows)
+            const half = Math.atan(Math.tan((W.camera?.fov ?? 60) * Math.PI / 360) * (W.camera?.aspect ?? 1.6)), RAYS = [[half, 0.75], [-half, 0.75], [half * 0.6, 0.75], [-half * 0.6, 0.75], [Math.PI / 2, 0.3], [-Math.PI / 2, 0.3]];
+            const near = (e, f) => RAYS.some(([a, len]) => { const r = new T.Raycaster(e, f.clone().applyAxisAngle(new T.Vector3(0, 1, 0), a), 0.01, len); r.layers.enableAll(); return r.intersectObjects(meshes, false).length > 0; });
             for (let i = 0; i < L.length; i += 2) { const e0 = new T.Vector3(...L[i]), f = new T.Vector3(...L[i + 1]).sub(e0).setY(0).normalize();
-              for (let k = 0; k < 3 && near(e0, f); k++) e0.addScaledVector(f, 0.3);
+              for (let k = 0; k < 4 && near(e0, f); k++) e0.addScaledVector(f, 0.3);
               L[i] = e0.toArray(); }
             for (let i = 0; i < L.length; i += 2) { const e = new T.Vector3(...L[i]), d = new T.Vector3(...L[i + 1]).sub(e), len = d.length(); let sum = 0;
               for (const turn of [-0.3, 0, 0.3]) { const dir = d.clone().normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn), ray = new T.Raycaster(e, dir, 0.01, len); ray.layers.enableAll();   // outlines are on their own layer

@@ -117,6 +117,7 @@ export const STEP = { t: 0, ms: 2 };
 export const due = () => performance.now() - STEP.t > STEP.ms;
 // merge many parts as a few meshes of at most MERGE_V vertices, one merge per step (one huge merge is one long frame)
 const MERGE_V = 40000;
+const PART_RUN = 8191;   // vertices written between looks at the clock inside one part (a mask: one less than a power of two)
 // The bake's own merge (was: copy each part's geometry de-indexed, move it, add its per-vertex values, then
 // mergeGeometries copied all of it once more): each part is read once from its own geometry, moved and written straight
 // into the merged arrays. A part is { g, e (its matrix into the baked frame), n (vertices), vals (plain colour's values),
@@ -135,9 +136,10 @@ function* writeMergedSteps(parts, names) {
     if (v && due()) yield 'merge';
     if (p.done) { for (const k of names) { const s = p.done.attributes[k]; if (s) A[k].set(s.array.subarray ? s.array.subarray(0, p.n * SIZES[k]) : s.array, v * SIZES[k]); } p.done.dispose(); v += p.n; continue; }
     const g = p.g, idx = g.index?.array, P = g.attributes.position.array, Nn = g.attributes.normal.array, U = A.uv && g.attributes.uv?.array, e = p.e;
-    const f = _N.getNormalMatrix(_M.fromArray(e)).elements;
+    const f = _N.getNormalMatrix(_M.fromArray(e)).elements.slice();   // its own copy: another bake may run between steps
     const OP = A.position, ON = A.normal, OU = A.uv, OR = A.aRest, OO = A.aON;
     for (let i = 0; i < p.n; i++) {
+      if ((i & PART_RUN) === PART_RUN && due()) yield 'merge';   // one big part (a whole street's road) is not one step either
       const j = idx ? idx[i] : i, j3 = j * 3, o3 = (v + i) * 3;
       const x = P[j3], y = P[j3 + 1], z = P[j3 + 2];
       OP[o3] = e[0] * x + e[4] * y + e[8] * z + e[12]; OP[o3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; OP[o3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
@@ -394,6 +396,6 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 }, ...(thru ? { uWind: shared.uWind } : {}) }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
     yield* writeSteps(geos, ['position', 'normal', ...(thru ? ['aSway'] : [])], g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
-  for (const o of keep) { const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
+  for (const o of keep) { if (due()) yield 'bake'; const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
   return out;
 }
