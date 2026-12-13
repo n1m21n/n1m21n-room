@@ -247,6 +247,8 @@ export function makeAudio() {
     // the graph, for modules that add their own sounds (src/world/roomtone.js); null until sound has started
     // loudness of everything heard now, dBFS over the last 2048 samples (the gameplay gate reads it: rain, music and the street are compared by it)
     level() { if (!meter) return null; const b = new Float32Array(meter.fftSize); meter.getFloatTimeDomainData(b); let e = 0; for (const v of b) e += v * v; return 10 * Math.log10(e / b.length + 1e-12); },
+    // what the player hears by frequency now: 1024 bins (0 to half the sample rate), dB (the street-sound gate draws it over time)
+    spectrum() { if (!meter) return null; const b = new Float32Array(meter.frequencyBinCount); meter.getFloatFrequencyData(b); return { db: b, rate: ctx.sampleRate }; },
     get shelter() { return shelterNow; },
     hooks() { return ctx && rec.bus ? { ctx, fxOut, inBus: rec.bus.in.g, roomIn: sp.roomIn, sp, rec } : null; },
     // 35 A: the day's radio programme (paper.js programmeOn); kept till the sound starts

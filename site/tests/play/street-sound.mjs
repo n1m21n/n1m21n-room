@@ -1,0 +1,61 @@
+// The street heard (Sound pillar): he stands on a busy walk in the evening and listens for 24 s. Every sound the game
+// starts is logged by name, what reaches the speakers is drawn as a spectrogram (time across, pitch up, log scale) with
+// the townspeople's steps and voices ticked under it. What it checks: their steps and voices play near him, the mix
+// is heard (above -50 dBFS) and never clips (under -1 dBFS).
+//   node tests/play/street-sound.mjs   -> build-cache/review/play/street-sound/spectrogram.png + report.json
+import fs from 'node:fs';
+import path from 'node:path';
+import { boot, settle, byRoad, SPAWN } from './lib.mjs';
+import { run } from '../lib/harness.mjs';
+
+const SECS = 24, DT = 0.1;
+run(async () => {
+  const { page, out, R, done } = await boot('street-sound', { hour: 18.5 });
+  await page.keyboard.press('ShiftLeft');                       // the sound starts on a first key, as for a player
+  await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
+  await settle(page);
+  // the busiest stretch of walk near the spawn: where the most townspeople are within 12 m
+  const spot = await page.evaluate(() => { const W = window.world, B = W.bodiesNear(W.H.pos.x, W.H.pos.z, 160).filter(b => b.sys === 'street');
+    let best = null, bn = 0; for (const b of B) { const n = B.filter(q => Math.hypot(q.x - b.x, q.z - b.z) < 12).length; if (n > bn) { bn = n; best = b; } }
+    if (!best) return null; W.teleport(best.x + 2, best.z + 2); return { x: best.x, z: best.z, near: bn }; });
+  if (!spot) await byRoad(page);
+  await settle(page);
+  console.log('stands at', JSON.stringify(spot));
+  await page.evaluate(() => { const W = window.world, A = W.audio, fx = A.fx.bind(A); window.__fx = []; A.fx = (n, o) => { window.__fx.push([performance.now(), n, +(o?.gain ?? 1).toFixed(2)]); return fx(n, o); }; });
+  const t0 = await page.evaluate(() => performance.now()), cols = [], lev = [];
+  for (let i = 0; i < SECS / DT; i++) {
+    await page.evaluate(() => window.world.step(3, 1 / 30, false));
+    await new Promise(r => setTimeout(r, DT * 1000));
+    const s = await page.evaluate(() => { const A = window.world.audio, sp = A.spectrum(); if (!sp) return null; const n = sp.db.length, o = [];
+      for (let k = 0; k < 96; k++) { const f = 40 * Math.pow(16000 / 40, k / 95), b = Math.min(n - 1, Math.round(f / (sp.rate / 2) * n)); o.push(Math.round(sp.db[b])); }   // 96 bands, 40 Hz to 16 kHz
+      return { o, l: A.level() }; });
+    if (s) { cols.push(s.o); lev.push(s.l); }
+  }
+  const fx = await page.evaluate(t0 => window.__fx.map(([t, n, g]) => [+((t - t0) / 1000).toFixed(2), n, g]), t0);
+  const count = {}; for (const [, n] of fx) count[n] = (count[n] || 0) + 1;
+  const ok = lev.filter(l => l != null && isFinite(l)), mean = ok.length ? 10 * Math.log10(ok.reduce((s, d) => s + 10 ** (d / 10), 0) / ok.length) : -Infinity, peak = ok.length ? Math.max(...ok) : -Infinity;
+  console.log('sounds started:', Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
+  console.log(`level: mean ${mean.toFixed(1)} dBFS, loudest 0.1 s ${peak.toFixed(1)} dBFS, ${cols.length} columns`);
+  // the spectrogram, drawn in the page (a canvas) and photographed
+  await page.evaluate(({ cols, fx, SECS }) => {
+    const W = 960, H = 384, c = document.createElement('canvas'); c.width = W; c.height = H + 90; const g = c.getContext('2d');
+    g.fillStyle = '#F1E9D2'; g.fillRect(0, 0, W, H + 90);
+    const cw = W / cols.length, bh = H / 96;
+    cols.forEach((col, i) => col.forEach((db, k) => { const v = Math.max(0, Math.min(1, (db + 100) / 70)); g.fillStyle = `hsl(${250 - 230 * v}, 70%, ${92 - 70 * v}%)`; g.fillRect(i * cw, H - (k + 1) * bh, cw + 0.5, bh + 0.5); }));
+    g.fillStyle = '#0A0618'; g.font = '11px monospace';
+    for (const [f, lab] of [[100, '100 Hz'], [1000, '1 kHz'], [4000, '4 kHz'], [10000, '10 kHz']]) { const y = H - Math.log(f / 40) / Math.log(16000 / 40) * H; g.fillRect(0, y, 6, 1); g.fillText(lab, 8, y + 4); }
+    const rows = { theirstep: ['#2E3BDB', 'their steps'], theirvoice: ['#E0368F', 'their voices'] }, other = ['#555', 'other sounds'];
+    const ys = { theirstep: H + 14, theirvoice: H + 34 }, oy = H + 54;
+    for (const [t, n] of fx) { const x = t / SECS * W; if (x > W) continue; const [col] = rows[n] || other; g.fillStyle = col; g.fillRect(x, ys[n] ?? oy, 2, 12); }
+    for (const [n, [col, lab]] of Object.entries(rows)) { g.fillStyle = col; g.fillText(lab, W - 110, ys[n] + 10); } g.fillStyle = other[0]; g.fillText(other[1], W - 110, oy + 10);
+    for (let s = 0; s <= SECS; s += 4) { g.fillStyle = '#0A0618'; g.fillText(s + ' s', s / SECS * W + 2, H + 84); }
+    c.id = '__spec'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; document.body.appendChild(c);
+  }, { cols, fx, SECS });
+  const el = await page.$('#__spec'); await el.screenshot({ path: path.join(out, 'spectrogram.png') });
+  fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ spot, count, mean, peak, fx }, null, 1));
+  R.expect((count.theirstep || 0) > 0, 'their-steps', `${count.theirstep || 0} of the townspeople's steps heard in ${SECS} s (${spot?.near ?? '?'} people within 12 m of where he stood)`);
+  R.expect((count.theirvoice || 0) > 0, 'their-voices', `${count.theirvoice || 0} syllables of the townspeople's talk heard`);
+  R.expect(mean > -50, 'heard', `mix ${mean.toFixed(1)} dBFS on average (above -50)`);
+  R.expect(peak < -1, 'no-clip', `loudest tenth of a second ${peak.toFixed(1)} dBFS (under -1)`);
+  return done();
+});
