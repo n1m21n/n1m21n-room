@@ -238,7 +238,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     seated(c);
   }
   // townspeople pulling up, getting off and on again (kerbstop.js)
-  const kerb = makeKerbStop({ lanesOf, inBox: (T, c) => inBox(T, c), seated: c => seated(c), stats });
+  const kerb = makeKerbStop({ lanesOf, inBox: (T, c) => inBox(T, c), seated: c => seated(c), stats, walk: { w: WALK, y: WALK_Y } });
   // the pose itself; returns how far the worse foot still is from its peg or pedal, m
   function seated(c) {
     const rd = c.rider, M = c.pts;

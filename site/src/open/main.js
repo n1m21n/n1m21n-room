@@ -3471,7 +3471,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
-  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
+  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbY: WALK_Y, kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
   get S3() { return S3; },
   get agents() { return TOWN; },                                   // Work r1: the play check reads the town's posts   // tests: what he stands on
   sound: () => audio.report(),

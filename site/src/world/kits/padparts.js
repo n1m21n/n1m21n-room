@@ -120,5 +120,5 @@ export function railGeo(len, h, gate = false) {
   gs.push(B(len, 0.04, 0.04, 0, h / 2 - 0.02, 0), B(len, 0.04, 0.04, 0, -h / 2 + 0.06, 0));
   for (let i = 1; i < bars; i++) gs.push(B(0.016, h - 0.1, 0.016, -len / 2 + i * len / bars, 0.02, 0));
   if (gate) { gs.push(B(len, 0.04, 0.04, 0, 0, 0)); const d = Math.hypot(len, h * 0.9), br = B(d, 0.035, 0.035, 0, 0, 0); br.rotateZ(Math.atan2(h * 0.9, len)); gs.push(br); }
-  const g = mergeGeometries(gs, false); g.computeBoundingBox(); g.computeBoundingSphere(); RAILS.set(k, g); return g;
+  const g = mergeGeometries(gs, false); g.computeBoundingBox(); g.computeBoundingSphere(); g._stable = true; RAILS.set(k, g); return g;   // shared and never edited: its ink hull is welded once
 }

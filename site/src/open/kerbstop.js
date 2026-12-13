@@ -1,7 +1,8 @@
-// A townsperson on a two-wheeler near him pulls to the kerb, swings off, stands a moment by it, swings on and rides
-// away: riders were only ever spawned mounted, so nobody was seen getting on or off. The leg over is the hero's
-// (main.js swingPose) on the rider's own body. One at a time; the bike stays a car of its lane, so the rest of the
-// traffic treats it as a stopped one (queues or goes round).
+// A townsperson on a two-wheeler near him pulls to the kerb, swings off, leaves it parked, walks across the pavement to
+// the street's front for their errand, walks back, swings on and rides away: riders were only ever spawned mounted, so
+// nobody was seen getting on or off, or leaving a parked bike. The leg over is the hero's (main.js swingPose) on the
+// rider's own body. One at a time; the bike stays a car of its lane, so the rest of the traffic treats it as a stopped
+// one (queues or goes round).
 import * as THREE from 'three';
 
 const SWING = 1.0, BESIDE = 0.5;        // [S: shapes] seconds for a leg over; how far beside the bike's middle they stand
@@ -9,11 +10,15 @@ const EVERY = 20;                       // [S: town] seconds between two such st
 const NEAR = [8, 35];                   // [S: shapes] metres from him a stop starts at: seen, and not on top of him
 const KERB = 0.95;                      // [S: shapes] metres from the road's edge to the bike's middle: room to stand beside it
 const DRIFT = 0.8;                      // metres the lane's middle must be in from that spot, else there is nowhere to pull to
-const STAND = [3, 6];                   // [S: town] seconds stood by it
+const STAND = [3, 6];                   // [S: town] seconds stood by it with no pavement to cross
+const TURN = 0.8;                       // [S: shapes] seconds to turn from the bike to the kerb once off
+const ERRAND = [6, 14];                 // [S: town] seconds at the street's front on their errand
+const PACE = 1.1;                       // [S: shapes] m/s across the pavement (a short, unhurried walk)
+const FRONT = 0.45;                     // [S: shapes] metres short of the walk's front edge they stop at (the doorstep)
 
 const _ease = x => x * x * (3 - 2 * x), _seg = (k, a, b) => _ease(THREE.MathUtils.clamp((k - a) / (b - a), 0, 1));
 
-export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
+export function makeKerbStop({ lanesOf, inBox, seated, stats, walk = null }) {   // walk: { w, y } the pavement's width and its kerb height
   let now = null, wait = 8;
   const clock = { t: 0 };
 
@@ -107,6 +112,25 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
     rd.g.position.set(A.x, 0, A.z); rd.g.rotation.set(0, Math.PI / 2 * _seg(Math.min(t, left), 0, 0.6), 0);
   }
 
+  // the errand: the way from beside the bike, over the kerb, to the doorstep at the walk's front (bike frame, +x the kerb)
+  // and back. The kerb line is where the road's edge is from the bike's middle now
+  function across(c, H) {
+    const A = beside(c), edge = (H.T.R.w / 2 - Math.abs(c.lat + (c.pass || 0))) + (c.pts.seat?.[0] || 0);
+    return { A, edge, to: walk ? edge + walk.w - FRONT : A.x };
+  }
+  // on the way at x (bike frame), facing out (+1) or back (-1): a stride on the road, a step up at the kerb
+  function walking(c, H, x, dirn) {
+    const rd = c.rider, W = across(c, H), up = walk ? walk.y * _seg(x, W.edge - 0.12, W.edge + 0.12) : 0;
+    H.ph = (H.ph || 0) + 1 / 30 * (2.4 + PACE * 3);
+    rd.root.position.set(0, 0, 0); rd.walk(H.ph, Math.min(1, PACE * 1.5)); rd.ease?.(1 / 30);
+    rd.g.position.set(x, up, W.A.z); rd.g.rotation.set(0, dirn * Math.PI / 2, 0);
+  }
+  function there(c, H, t) {
+    const rd = c.rider, W = across(c, H);
+    rd.root.position.set(0, 0, 0); rd.idle(clock.t, 'hang');
+    rd.g.position.set(W.to, walk ? walk.y : 0, W.A.z); rd.g.rotation.set(0, Math.PI / 2, 0);
+  }
+
   // after the lane's step, for each of its cars: hold the one stopping and pose them
   function hold(c, dt) {
     const H = c.halt; if (!H) return;
@@ -129,7 +153,18 @@ export function makeKerbStop({ lanesOf, inBox, seated, stats }) {
     c.v = 0; c.x = c.px; c.pass = c.passTo = H.pass; c.passX = null;
     H.t += dt;
     if (H.phase === 'off') { swing(c, 1 - Math.min(1, H.t / SWING)); if (H.t >= SWING) { H.phase = 'stand'; H.t = 0; } }
-    else if (H.phase === 'stand') { standing(c, H.t, H.stand - H.t); if (H.t >= H.stand) { H.phase = 'on'; H.t = 0; } }
+    else if (H.phase === 'stand') {
+      const W = across(c, H), far = W.to - W.A.x;
+      if (walk && far > 0.5) { standing(c, H.t, TURN); if (H.t >= TURN) { H.phase = 'out'; H.t = 0; H.far = far; H.stay = ERRAND[0] + (c.rider.P.h * 53 % 1) * (ERRAND[1] - ERRAND[0]); } }
+      else { standing(c, H.t, H.stand - H.t); if (H.t >= H.stand) { H.phase = 'on'; H.t = 0; } }
+    }
+    else if (H.phase === 'out') { const W = across(c, H), k = Math.min(1, H.t * PACE / H.far); walking(c, H, W.A.x + H.far * k, 1); if (k >= 1) { H.phase = 'there'; H.t = 0; } }
+    else if (H.phase === 'there') { there(c, H, H.t); if (H.t >= H.stay) { H.phase = 'back'; H.t = 0; } }
+    else if (H.phase === 'back') { const W = across(c, H), k = Math.min(1, H.t * PACE / H.far); walking(c, H, W.A.x + H.far * (1 - k), -1); if (k >= 1) { H.phase = 'turn'; H.t = 0; } }
+    else if (H.phase === 'turn') {                                          // back beside it, facing the bike: turn to its bars
+      const rd = c.rider, A = beside(c); rd.root.position.set(0, 0, 0); rd.idle(clock.t, 'hang');
+      rd.g.position.set(A.x, 0, A.z); rd.g.rotation.set(0, -Math.PI / 2 * (1 - _seg(H.t, 0, TURN)), 0);
+      if (H.t >= TURN) { H.phase = 'on'; H.t = 0; } }
     else if (H.phase === 'on') {
       swing(c, Math.min(1, H.t / SWING));
       if (H.t >= SWING) { c.rider.root.position.set(0, 0, 0); sit(c); H.phase = 'wait'; H.t = 0; }

@@ -458,8 +458,8 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       put(geoPart(G.coping, '#A9A497', { mat: 'concrete', ink: 0.01 }, () => boxHull(len + 0.02, 0.1, 0.34, 0, q.h / 2 - 0.05, 0)), q.y).rotation.y = ry;
       solidBox();
     }
-    else if (q.t === 'rail') { const len = q.along ? q.w : q.d;
-      put(geoPart(railGeo(len, q.h, q.gate), q.col, { mat: 'metal', ink: 0.004 }, () => boxHull(len, q.h, 0.06)), q.y).rotation.y = q.along ? 0 : Math.PI / 2;
+    else if (q.t === 'rail') { const len = q.along ? q.w : q.d;   // its ink is the bars' own outline: a box hull drew a black slab behind them
+      put(geoPart(railGeo(len, q.h, q.gate), q.col, { mat: 'metal', ink: 0.004 }), q.y).rotation.y = q.along ? 0 : Math.PI / 2;
       solidBox(); }
     else if (q.t === 'lamp') { put(box(1.2, 0.05, 0.06, '#F4F8FF', { ink: false, unlit: true }), q.y - 0.03); put(box(1.26, 0.04, 0.1, '#8A8F96', { mat: 'metal', ink: 0.004 }), q.y + 0.02); }   // a tube light (its pool: padLights)
     else if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);

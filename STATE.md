@@ -275,6 +275,31 @@ file is newer.
 - Kerb-stop stills read: leg swings over, hands reach the bars, feet on the walk. No pose fault seen.
 - Speed: `profile` queued with sitters in.
 
+## Cloud session (12-13, branch `claude/project-thread-8ajj99`, from `main` 00c8dee)
+
+Naman logged out of the Mac, so work moved to a cloud session. Not merged, not live.
+
+- **Shop hours:** nobody buys at a shut shop now. A shopping trip goes to their own shop if it is open for the whole
+  stay, else the nearest open one, else they skip it (`social/day.js` `openFor`, `shopAt`). Friends meeting at a shop
+  are inside only while it is open; when it shuts on them they talk on out front ('talking outside the shop', not a
+  visit). The 275 visits while shut were friends meeting after 22:00.
+- **Gate near spawn:** a railing's ink outline was a solid box (`towngen.js` rail, `boxHull`), drawn as a black slab
+  behind the bars. It now outlines the bars themselves (`padparts.js` `railGeo`, welded once). Check the `gameplay`
+  start still.
+- **Sim checks:** `founded-visits`, `game-on-plan`, `knockout` pass.
+  - `founded-visits` no longer expects the grocer busiest at noon: the agents shop after work, busiest at 19:00, which
+    is also the shape `hours.js` gives a shop. It now checks the busiest hour is an open hour. A clinic visit on a dog
+    bite's dose day (`clinic.js` `bittenOn`) counts as chosen care: those were the 7 'well' patients.
+  - `game-on-plan`: the households file was stale (re-ran `tests/lab/tools/found.mjs`). The occupancy check now counts
+    the town's other homes that shop like the sample (`visits.js` `crowdAt`, Markets r1), as the game does.
+  - `knockout` read the board's price line instead of its homes line.
+- **Parked two-wheelers:** a rider who pulls up at the kerb now leaves the bike parked, walks across the pavement to the
+  street's front (step up at the kerb), stays 6-14 s on their errand, walks back, turns to the bars and rides on
+  (`kerbstop.js` phases off > stand > out > there > back > turn > on). With no pavement it is the old short stand. Gate
+  `kerbstop` checks the feet at the doorstep and takes stills of out, there and back. Still open: a trip that starts
+  at a bike parked before he arrived (bikes parked at homes, `citygen.js` `parkVehicles`) and one that ends with the
+  rider going inside.
+
 ## Morning summary (12-13)
 
 Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
