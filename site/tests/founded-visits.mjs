@@ -1,7 +1,9 @@
 // START_HERE steps 4-5: customers and patients are agents. The people inside a founded grocer or clinic at an hour are
 // the agents whose own day has them there then (open/agents/visits.js); occupancy.js keeps no rate of its own for them.
-//   grocer  over a week: busy at noon, empty at 3 am; everyone inside chose to go out that day (together.js)
-//   clinic  over a week: only in its sittings, empty at 3 am; everyone inside is ill that day and chose care (clinic.js)
+//   grocer  over a week: busiest in its open hours (when its buyers are free: the agents' own days), empty at 3 am;
+//           everyone inside chose to go out that day (together.js)
+//   clinic  over a week: only in its sittings, empty at 3 am; everyone inside is ill that day and chose care, or is on a
+//           dog bite's dose day (clinic.js bittenOn)
 //   both    nobody is inside a shut place (hours.js); occupancy counts = the agents inside
 //   render  the busiest grocer at noon and the busiest clinic in a sitting, keeper and agents inside, to PNGs
 //   node tests/founded-visits.mjs [seed] [--out dir]      exit 1 on any failure
@@ -21,7 +23,7 @@ const { onPlan } = await import('../src/open/agents/reach.js');
 const { meetRounds } = await import('../src/open/agents/meet.js');
 const { outOn } = await import('../src/open/agents/together.js');
 const { visitsOn, insideAt } = await import('../src/open/agents/visits.js');
-const { sickOn, seesDoctorOn, townSick } = await import('../src/open/agents/clinic.js');
+const { sickOn, seesDoctorOn, townSick, bittenOn } = await import('../src/open/agents/clinic.js');
 const { makeOccupancy, BY_AGENTS } = await import('../src/world/occupancy.js');
 const { stateAt, simMinOf } = await import('../src/world/hours.js');
 const { toSeed, childSeed, rng } = await import('../src/world/seed.js');
@@ -44,8 +46,8 @@ const chose = (id, day) => { const o = outOn(T, id, day); if (o !== null) return
   return !!h && [...h.members].some(m => m !== id && outOn(T, m, day) === true && T.year - T.people[m].born >= 15); };
 const fails = [], DAYS = [100, 101, 102, 103, 104, 105, 106], world = toSeed(seed);
 const KINDS = {
-  grocer: { why: (id, day) => chose(id, day), whyNot: 'did not choose to go out that day', busyAt: 12, label: 'agents buying' },
-  clinic: { why: (id, day) => sickOn(T, id, day) === true && seesDoctorOn(T, id, day) === true, whyNot: 'were not ill and choosing care that day', busyAt: null, label: 'patients (agents ill that day who chose care)' },
+  grocer: { why: (id, day) => chose(id, day), whyNot: 'did not choose to go out that day', busyAt: null, label: 'agents buying' },
+  clinic: { why: (id, day) => sickOn(T, id, day) === true && seesDoctorOn(T, id, day) === true || bittenOn(T, id, day) === true, whyNot: 'were not ill and choosing care, nor on a bite dose, that day', busyAt: null, label: 'patients (agents ill that day who chose care)' },
 };
 const S0 = townSick(T);
 // step 9: the clinic is paid by the visit, at the fee that keeps it open over the visits it gets (settled with the share who come)
@@ -77,6 +79,8 @@ for (const [use, K] of Object.entries(KINDS)) {
   const busy = byHour[busyAt], night = byHour[3], mean = byHour.reduce((a, b) => a + b, 0) / 24;
   if (!lots.length) fails.push(`no ${use} on the plan`);
   if (!visits) fails.push(`no ${use} visits in a week`);
+  const openAtBusy = lots.some(L => DAYS.some(D => stateAt({ type: use, x: L.x, z: L.z }, simMinOf(T.year, D, busyAt + 0.5)).open));
+  if (!openAtBusy) fails.push(`${use}: its busiest hour ${busyAt}:00 is outside its opening hours`);
   if (!(busy > mean)) fails.push(`${use}: ${busyAt}:00 is not busy: ${busy.toFixed(2)} inside vs a mean hour ${mean.toFixed(2)}`);
   if (night !== 0) fails.push(`${use}: ${night.toFixed(2)} inside at 3 am`);
   if (notChosen) fails.push(`${use}: ${notChosen} visits by agents who ${K.whyNot}`);

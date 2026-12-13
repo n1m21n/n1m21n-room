@@ -26,7 +26,7 @@ const { toSeed } = await import('../src/world/seed.js');
 const { gameOnPlan, agentsIn, keeperOf, keptBy } = await import('../src/open/agents/game.js');
 const { homeOf } = await import('../src/open/agents/reach.js');
 const { dayOf } = await import('../src/social/day.js');
-const { insideAt } = await import('../src/open/agents/visits.js');
+const { insideAt, crowdAt } = await import('../src/open/agents/visits.js');
 const { makeOccupancy } = await import('../src/world/occupancy.js');
 const { stateAt, simMinOf } = await import('../src/world/hours.js');
 
@@ -67,10 +67,11 @@ for (const day of DAYS) for (const L of plan.lots) {
   if (L.use !== 'grocer' || !L.founded) continue;
   const n = insideAt(T, L, day, 12).length; noon += n; if (!busiest || n > busiest.n) busiest = { L, n, day };
 }
-for (const day of DAYS) for (const f of occ.facs) if (f.type === 'grocer') { occN += occ.counts(f, day * 1440 + 12 * 60).visitors; agN += insideAt(T, f.src, day, 12).length; }
-console.log(`\nnoon: ${noon} agent-visits inside founded grocers over ${DAYS.length} days; busiest has ${busiest?.n} on day ${busiest?.day}; occupancy counts ${occN}, agents ${agN}`);
+// the agents inside and the town's other homes that shop there as the sampled ones do (35 Markets r1: visits.js crowdAt)
+for (const day of DAYS) for (const f of occ.facs) if (f.type === 'grocer') { occN += occ.counts(f, day * 1440 + 12 * 60).visitors; const c = crowdAt(T, f.src, day, 12); agN += c.sample.length + c.more; }
+console.log(`\nnoon: ${noon} agent-visits inside founded grocers over ${DAYS.length} days; busiest has ${busiest?.n} on day ${busiest?.day}; occupancy counts ${occN}, agents and the homes they stand for ${agN}`);
 if (!(noon > 0)) fails.push('no agents inside any founded grocer at noon');
-if (occN !== agN) fails.push(`occupancy counts ${occN} at noon, the agents are ${agN}`);
+if (occN !== agN) fails.push(`occupancy counts ${occN} at noon, the agents and the homes they stand for are ${agN}`);
 
 // keepers: every open founded place has one of the town at its counter
 let keepers = 0, by = { agent: 0, founder: 0 }, none = 0, oldest = 0;

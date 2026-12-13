@@ -26,7 +26,7 @@ const W = T._plan, lots = W.plan.lots, homes = lots.filter(L => L.people > 0 && 
 const look = () => {
   const to = new Map(), m = new Map(); for (const L of homes) { const g = nearestPlace(T, SELL.use, L); to.set(L, g?.lot || null); }
   const dogs = new Map(); for (const d of strays(T)) dogs.set(d.site, (dogs.get(d.site) || 0) + 1);
-  const boards = new Map(); for (const s of new Set(to.values())) if (s) boards.set(s, +boardLines(T, s)[1][1].split(' ')[0]);
+  const boards = new Map(); for (const s of new Set(to.values())) if (s) boards.set(s, +boardLines(T, s).find(l => / shops? here$/.test(l[1]))[1].split(' ')[0]);   // the homes line (the board has gained price lines above it)
   return { to, dogs, boards, n: strays(T).length };
 };
 const pct = (a, q) => { const s = [...a].sort((x, y) => x - y); return s.length ? s[Math.floor(q * (s.length - 1))] : 0; };

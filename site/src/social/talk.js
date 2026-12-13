@@ -12,7 +12,7 @@ import { postOf } from '../open/agents/work.js';
 
 // what an act sounds like when someone says it of themself (the acts are day.js's own words)
 const NOW = { sleep: 'Can\'t talk, half asleep.', home: 'Just at home today.', work: 'At work.', 'buying': 'Getting a few things.',
-  'meeting friends': 'Out with friends.', 'calling on a friend': 'Visiting a friend.', 'sitting out': 'Sitting out a while.',
+  'meeting friends': 'Out with friends.', 'talking outside the shop': 'The shop shut on us, we\'re just talking.', 'calling on a friend': 'Visiting a friend.', 'sitting out': 'Sitting out a while.',
   'evening walk': 'Out for a walk.', 'morning walk': 'Out for a walk.', 'out in town': 'Just out in town.', school: 'School.',
   'seeing the doctor': 'At the doctor\'s.', 'getting ready': 'Only just up, getting ready.', 'reading the paper': 'Reading the paper.' };
 const NEXT = { work: 'to work', 'meeting friends': 'to meet some friends', 'calling on a friend': 'to see a friend', buying: 'to the shops',
