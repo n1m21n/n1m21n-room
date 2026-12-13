@@ -78,6 +78,8 @@ if (want('B')) {
   const trace = [];   // every 5 frames of the push, for when it falls short: where, how fast, and whether his body fits
   for (let i = 0; i < 9; i++) { await step(5); trace.push(await W(() => { const w = window.world, H = w.H; return [+H.pos.x.toFixed(2), +H.pos.z.toFixed(2), +H.speed.toFixed(2), !!H.snug, w.bodyFreeHere()]; })); }
   const s1 = await state();
+  // what is in front of him at that moment (before the camera turns him elsewhere)
+  trace.push(await W(() => { const w = window.world, P = w.H.pos; return w.blockers(P.x, P.z, 0.45); }));
   await down(2, 800, 400); await moveTo(2, 880, 410); await moveTo(2, 960, 420);
   await step(45); const s2 = await state();
   await moveTo(2, 1000, 420); await step(30); const s3 = await state();
