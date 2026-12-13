@@ -14,7 +14,7 @@ run(async () => {
     const W = window.world, v = new W.THREE.Vector3();
     for (let tries = 0; tries < 40; tries++) {
       W.step(30, 1 / 30, false);
-      const all = [...W.chunks.values()].flatMap(c => c.people?.people || []).concat(W.townLife.talkers().map(t => t.n)).filter(n => n.pid != null && n.kind === 'walk' && n.state === 'walk');
+      const all = [...W.chunks.values()].flatMap(c => c.people?.people || []).concat([...W.townLife.roadFolk()]).filter(n => n.pid != null && n.kind === 'walk' && n.state === 'walk');
       const d = n => (n.p.g.getWorldPosition(v), Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z));
       const n = all.sort((a, b) => d(a) - d(b))[0]; if (!n) continue;
       n.p.g.getWorldPosition(v); const ry = n.p.g.getWorldQuaternion(new W.THREE.Quaternion()), f = new W.THREE.Vector3(0, 0, 1).applyQuaternion(ry);

@@ -1129,19 +1129,20 @@ function onKey(code) {
 const TALK = { reach: 3, hold: 6, here: 15 };   // here: m, as talk.js wayOf "right here"   // they stop for `hold` seconds; wave again in that time to ask the way
 let talking = null;
 const _talkP = new THREE.Vector3();
+// every walker in the town: the streets' own and the town roads' (townlife.js)
+function* townsfolk() { for (const c of chunks.values()) if (c.people) yield* c.people.people; if (townLife) yield* townLife.roadFolk(); }
+function stopFor(n, secs, x, z) { for (const c of chunks.values()) if (c.people?.people.includes(n)) return c.people.talk(n, secs, x, z); return townLife?.talk(n, secs, x, z); }
 function talkNear() {
-  // the streets' own walkers and the town roads' walkers alike
-  let best = null, stop = null, bd = TALK.reach;
-  const near = [...chunks.values()].flatMap(c => (c.people?.people || []).map(n => ({ n, talk: (s, x, z) => c.people.talk?.(n, s, x, z) })));
-  for (const { n, talk } of near.concat(townLife?.talkers() || [])) { if (n.pid == null || !n.p?.g) continue;
-    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; stop = talk; } }
+  let best = null, bd = TALK.reach;
+  for (const n of townsfolk()) { if (n.pid == null || !n.p?.g) continue;
+    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; } }
   if (!best) return;
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
   const jl = !again && knockLine(p.traits, joltOf(TOWN, best.pid, nowMin()));  // 34 W5/W10: a blow they still feel comes first, taken by temper
-  if (jl) { stop(TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
+  if (jl) { stopFor(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, hpz(), H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
-  stop(TALK.hold, H.pos.x, H.pos.z); talking = best;
+  stopFor(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
   // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
   if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setPin({ x: r.to.x, z: r.to.z, name: `the ${r.to.use}` }); say(r.line + ' (on your map)'); }
   else say(r.line);
@@ -2510,7 +2511,7 @@ function lookTarget() {
   if (inside || ride || ui.mapOpen) return null;
   camera.getWorldDirection(_f); _f.y = 0; _f.normalize();
   let best = null, bs = -Infinity;
-  for (const c of chunks.values()) for (const n of c.people?.people || []) {
+  for (const n of townsfolk()) {
     if (n.pid == null) continue;
     n.p.g.getWorldPosition(_v); const dx = _v.x - H.pos.x, dz = _v.z - H.pos.z, dd = Math.hypot(dx, dz);
     if (dd > 6.5 || dd < 0.4) continue;
@@ -3329,7 +3330,7 @@ function frame() {
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
   if (mindT >= 0.25) {
-    for (const c of chunks.values()) for (const n of c.people?.people || []) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
+    for (const n of townsfolk()) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
   mk('minds');
@@ -3533,7 +3534,7 @@ const world = window.world = {
   counter() { const S = inside?.shop; if (!S) return false; H.pos.x = S.talk.x; H.pos.z = S.talk.z; openShop(); return !!S.open; },
   buy: k => buy(k), ui, satchel, get eater() { return eater; }, eat: id => startEat(id),
   lookAtSomeone() {                                    // tests: stand a few steps from a townsperson, facing them
-    for (const c of chunks.values()) for (const n of c.people?.people || []) {
+    for (const n of townsfolk()) {
       if (n.pid == null || n.kind !== 'walk') continue;
       n.p.g.getWorldPosition(_v); const x = _v.x, z = _v.z - 2.6;
       this.teleport(x, z, Math.atan2(0, 2.6) + Math.PI); H.yaw = 0; cam.yaw = Math.PI; return true;

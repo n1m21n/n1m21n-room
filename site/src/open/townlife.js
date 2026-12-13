@@ -79,7 +79,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
   const MS = stats.ms = {}, acc = (what, t0) => { const t = performance.now(); MS[what] = (MS[what] || 0) + t - t0; return t; };   // D0: each part's time, summed (tests/play/frames.mjs)
-  if (off) return { haltNow: () => false, halting: () => null, update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], talkers: () => [], walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, greet() { return false; }, touches: [], thrown: [] };
+  if (off) return { haltNow: () => false, halting: () => null, update() {}, stats, cars: () => [], bodies: () => [], knock() {}, walkers: () => [], roadFolk: () => [], talk: () => false, walkersOnRoad: () => [], people: () => [], shove() {}, nudge() {}, greet() { return false; }, touches: [], thrown: [] };
   // A2: the far crowd, everything past the live windows as instanced stand-ins (two-three draw calls)
   const far = makeFarCrowd(THREE, shared); scene.add(far.group);
 
@@ -777,9 +777,10 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   }
   // every live walker (for the play gates): its body, what it is doing, the boxes its window keeps it out of
   const walkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ g: n.p.g, pid: n.pid ?? null, act: n.act ?? null, mate: n.with ? (n.with.pid ?? -1) : null, apart: n.with?.p?.g && n.p.g ? n.p.g.position.distanceTo(n.with.p.g.position) : null, state: n.state, kind: n.kind, held: n.held || 0, walk: T.walk?.length || 0, lp: n.Lp && [n.Lp.x, n.Lp.z], L: T.st.L, near: n.Lp && T.walk?.map(b => ({ ...b, d: Math.max(Math.abs(n.Lp.x - b.x) - b.hx, Math.abs(n.Lp.z - b.z) - b.hz) })).sort((a, b) => a.d - b.d)[0] })) : []);
-  // the road walkers he may wave at, each with a way to stop them facing a world point (their walk is planned straight,
-  // so the point is put into their road's own frame)
-  const talkers = () => [...live.values()].flatMap(T => T.people ? T.people.people.map(n => ({ n, talk: (secs, wx, wz) => { const h = project(T.R, wx, wz); return T.people.talk(n, secs, h.s - T.mid, h.lat); } })) : []);
+  // the road walkers, and stopping one to face a world point (their walk is planned straight, so the point is put into
+  // their road's own frame). The streets' own walkers are main.js's; townsfolk() there is both
+  function* roadFolk() { for (const T of live.values()) if (T.people) yield* T.people.people; }
+  const talk = (n, secs, wx, wz) => { for (const T of live.values()) if (T.people?.people.includes(n)) { const h = project(T.R, wx, wz); return T.people.talk(n, secs, h.s - T.mid, h.lat); } return false; };
   // D0 (plan 26): every model built behind the loading card, a few per frame, so no car is built while he plays (each is
   // a 15-90 ms job, a hitch on its own). Returns the share done
   const todo = [...new Set([...TWO, ...FOUR])].flatMap(kind => Array.from({ length: VARS }, (_, v) => kind + ':' + v)), ALL = todo.length;
@@ -802,5 +803,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { haltNow: hero => kerb.pick(0, live, hero, true), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, talkers, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
+  return { haltNow: hero => kerb.pick(0, live, hero, true), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }
