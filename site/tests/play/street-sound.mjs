@@ -28,26 +28,30 @@ run(async () => {
   else await byRoad(page);
   console.log('stands at', JSON.stringify(spot));
   await page.evaluate(() => { const W = window.world, A = W.audio, fx = A.fx.bind(A); window.__fx = []; A.fx = (n, o) => { window.__fx.push([performance.now(), n, +(o?.gain ?? 1).toFixed(2)]); return fx(n, o); }; });
-  const t0 = await page.evaluate(() => performance.now()), cols = [], lev = [], times = [];
+  // the speakers are read in the page every 25 ms (a step's sound is over in about 0.1 s: read once between frames,
+  // every reading came after the steps of the frame before had died away)
+  const t0 = await page.evaluate(() => { const A = window.world.audio, t0 = performance.now(); window.__cols = [];
+    window.__iv = setInterval(() => { const sp = A.spectrum(); if (!sp) return; const n = sp.db.length, o = [];
+      for (let k = 0; k < 96; k++) { const f = 40 * Math.pow(16000 / 40, k / 95), b = Math.min(n - 1, Math.round(f / (sp.rate / 2) * n)); o.push(Math.round(sp.db[b])); }   // 96 bands, 40 Hz to 16 kHz
+      window.__cols.push([(performance.now() - t0) / 1000, A.level(), o]); }, 25);
+    return t0; });
   for (let i = 0; i < SECS / DT; i++) {
     await page.evaluate(() => window.world.step(3, 1 / 30));
     await new Promise(r => setTimeout(r, DT * 1000));
-    const s = await page.evaluate(() => { const A = window.world.audio, sp = A.spectrum(); if (!sp) return null; const n = sp.db.length, o = [];
-      for (let k = 0; k < 96; k++) { const f = 40 * Math.pow(16000 / 40, k / 95), b = Math.min(n - 1, Math.round(f / (sp.rate / 2) * n)); o.push(Math.round(sp.db[b])); }   // 96 bands, 40 Hz to 16 kHz
-      return { o, l: A.level() }; });
-    if (s) { cols.push(s.o); lev.push(s.l); times.push((await page.evaluate(() => performance.now()) - t0) / 1000); }
   }
+  const got = await page.evaluate(() => { clearInterval(window.__iv); return window.__cols; });
+  const times = got.map(g => g[0]), lev = got.map(g => g[1]), cols = got.map(g => g[2]);
   const fx = await page.evaluate(t0 => window.__fx.map(([t, n, g]) => [+((t - t0) / 1000).toFixed(2), n, g]), t0);
   const count = {}; for (const [, n] of fx) count[n] = (count[n] || 0) + 1;
   const ok = lev.filter(l => l != null && isFinite(l)), mean = ok.length ? 10 * Math.log10(ok.reduce((s, d) => s + 10 ** (d / 10), 0) / ok.length) : -Infinity, peak = ok.length ? Math.max(...ok) : -Infinity;
   console.log('sounds started:', Object.entries(count).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}`).join(', '));
   console.log(`level: mean ${mean.toFixed(1)} dBFS, loudest 0.1 s ${peak.toFixed(1)} dBFS, ${cols.length} columns`);
   // the spectrogram, drawn in the page (a canvas) and photographed
-  await page.evaluate(({ cols, fx, SECS }) => {
+  await page.evaluate(({ cols, times, fx, SECS }) => {
     const W = 960, H = 384, c = document.createElement('canvas'); c.width = W; c.height = H + 90; const g = c.getContext('2d');
     g.fillStyle = '#F1E9D2'; g.fillRect(0, 0, W, H + 90);
-    const cw = W / cols.length, bh = H / 96;
-    cols.forEach((col, i) => col.forEach((db, k) => { const v = Math.max(0, Math.min(1, (db + 100) / 70)); g.fillStyle = `hsl(${250 - 230 * v}, 70%, ${92 - 70 * v}%)`; g.fillRect(i * cw, H - (k + 1) * bh, cw + 0.5, bh + 0.5); }));
+    const cw = W / Math.max(1, cols.length) * 1.5, bh = H / 96;
+    cols.forEach((col, i) => col.forEach((db, k) => { const v = Math.max(0, Math.min(1, (db + 100) / 70)); g.fillStyle = `hsl(${250 - 230 * v}, 70%, ${92 - 70 * v}%)`; g.fillRect(times[i] / SECS * W, H - (k + 1) * bh, cw + 1, bh + 0.5); }));
     g.fillStyle = '#0A0618'; g.font = '11px monospace';
     for (const [f, lab] of [[100, '100 Hz'], [1000, '1 kHz'], [4000, '4 kHz'], [10000, '10 kHz']]) { const y = H - Math.log(f / 40) / Math.log(16000 / 40) * H; g.fillRect(0, y, 6, 1); g.fillText(lab, 8, y + 4); }
     const rows = { theirstep: ['#2E3BDB', 'their steps'], theirvoice: ['#E0368F', 'their voices'] }, other = ['#555', 'other sounds'];
@@ -56,7 +60,7 @@ run(async () => {
     for (const [n, [col, lab]] of Object.entries(rows)) { g.fillStyle = col; g.fillText(lab, W - 110, ys[n] + 10); } g.fillStyle = other[0]; g.fillText(other[1], W - 110, oy + 10);
     for (let s = 0; s <= SECS; s += 4) { g.fillStyle = '#0A0618'; g.fillText(s + ' s', s / SECS * W + 2, H + 84); }
     c.id = '__spec'; c.style.cssText = 'position:fixed;left:0;top:0;z-index:99999'; document.body.appendChild(c);
-  }, { cols, fx, SECS });
+  }, { cols, times, fx, SECS });
   const el = await page.$('#__spec'); await el.screenshot({ path: path.join(out, 'spectrogram.png') });
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ spot, count, mean, peak, fx }, null, 1));
   R.expect((count.theirstep || 0) > 0, 'their-steps', `${count.theirstep || 0} of the townspeople's steps heard in ${SECS} s (${spot?.near ?? '?'} people within 12 m of where he stood)`);
