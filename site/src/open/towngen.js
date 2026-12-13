@@ -45,6 +45,7 @@ import { padKit, PAD } from '../world/kits/pads.js';
 import { paintGrounds, walkPlants } from '../world/grounds.js';
 import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
+import { groundKitSteps } from '../world/kits/grounds.js';
 import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO20 } from '../world/kits/padparts.js';
 import { chunkPlants } from '../world/plantinst.js';
 import { tradeFront, WIDTH as HT_WIDTH, DEPTH as HT_DEPTH } from './hometrade.js';
@@ -796,6 +797,13 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           if (PUBLIC[f.name].stands) {                                    // an open-air ground: its stands round the field, short of the pavilion (stands.js)
             yield 'kitA'; const st = standsKit({ w: f.w, d: f.d, seed: childSeed(world, 'stands:' + id), gap: f.d / 2 - push - b.z0 + 6 });
             const sb = yield* bakeSteps(st); st.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); sb.position.set(f.x - ox, 0, f.z - oz); sb.rotation.y = ry; g.add(sb);
+          }
+          if (PUBLIC[f.name].ground) {                                    // a last-rites ground: graves or open pyres on the pad behind the building (grounds.js)
+            yield 'kitA'; const gk = yield* groundKitSteps({ kind: PUBLIC[f.name].ground, w: f.w, d: f.d, seed: childSeed(world, 'ground:' + id), gap: f.d / 2 - push - b.z0 + 4 });
+            for (const o of gk.userData.uses) gk.add(o);
+            const sb = yield* bakeSteps(gk); gk.traverse(o => { if (o.isMesh) o.geometry.dispose(); }); sb.position.set(f.x - ox, 0, f.z - oz); sb.rotation.y = ry; g.add(sb);
+            for (const o of gk.userData.uses) if (o.userData.use.some(u => u.kind !== 'sit')) sb.add(o);   // the bake keeps the seats; the graves' and pyres' other uses ride on it
+            registerUse(sb);
           }
           const anchor = new THREE.Object3D(); anchor.name = id + ':site'; anchor.position.copy(hb.position); anchor.rotation.y = ry; g.add(anchor);
           addSite({ id, anchor, plan: b, doors: streetDoors(b), box: [b.x0 - 0.6, -1, b.z0 - 0.6, b.x1 + 0.6, b.floors * b.FH + 1, b.z1 + 0.6],

@@ -91,8 +91,8 @@ export const PUBLIC = {
   'sewage treatment plant': { max: [24, 14], floors: 1, H: 5.4, entry: 'control_room', landing: 'waiting', rooms: ['plant_room', 'plant_room', 'sample_lab', 'store', 'toilet'], fill: ['plant_room', 'store'], hours: '24 h', uses: 'ask' },
   'substation': { big: ['machine_hall'], max: [20, 13], floors: 1, H: 5.4, entry: 'control_room', landing: 'waiting', rooms: ['machine_hall', 'store', 'toilet'], fill: ['store'], hours: '24 h', uses: 'report a fault' },
   'petrol pump': { max: [12, 11.5], floors: 1, entry: 'office', landing: 'waiting', rooms: ['store', 'toilet'], fill: ['store'], hours: '6-23', uses: 'fill up, pump air, pay' },
-  'cremation ground': { max: [22, 14], floors: 1, H: 4.6, entry: 'waiting', landing: 'waiting', rooms: ['pyre_shelter', 'pyre_shelter', 'small_hall', 'office', 'toilet'], fill: ['pyre_shelter'], hours: 'dawn to dusk', uses: 'mourn, register, pay' },
-  'cemetery': { big: ['small_hall'], max: [16, 13], floors: 1, H: 4.2, entry: 'office', landing: 'waiting', rooms: ['small_hall', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'mourn, register, visit' },
+  'cremation ground': { ground: 'pyres', max: [16, 10], floors: 1, H: 4.2, entry: 'waiting', landing: 'waiting', rooms: ['waiting', 'office', 'store', 'toilet'], fill: ['waiting'], hours: 'dawn to dusk', uses: 'mourn, register, pay' },
+  'cemetery': { ground: 'graves', max: [14, 10], floors: 1, H: 4.0, entry: 'office', landing: 'waiting', rooms: ['office', 'waiting', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'mourn, register, visit' },
   'hill shrine': { max: [16, 14], floors: 1, H: 4.6, entry: 'prayer_hall', landing: 'waiting', rooms: ['sanctum', 'store'], fill: ['prayer_hall', 'store'], hours: 'dawn to night', uses: 'pray, sit' },
 };
 export const PUBLIC_TYPES = Object.keys(PUBLIC);

@@ -1,2 +1,3 @@
-# heap: every reading after a full collection (the page has no gc)
+# heap: clean readings; tour-pick: cemetery, cremation ground and slaughterhouse as rebuilt
 heap
+tour-pick

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
-const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
+const ONLY = (arg('only') || process.env.TOUR_ONLY || '').split(';').filter(Boolean);   // ; between names: some names have commas
 // --part=k/n: the k-th of n even slices of the facility list (tour-1..4 run a quarter each, so each run's stills fit its log)
 const [PART, PARTS] = (arg('part') || process.env.TOUR_PART || '1/1').split('/').map(Number);
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
