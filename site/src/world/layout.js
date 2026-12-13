@@ -138,7 +138,8 @@ export class Plan {
     // (counted from a running total of the solids, and walked on a flat queue: the planner asks this after every piece it
     // tries, and a town being built under a moving car spent a tenth of each frame here)
     const { g, nx, nz } = this, rr = Math.round((this.room.body || BODY) / CELL), W1 = nx + 1;
-    const sum = new Int32Array(W1 * (nz + 1));                    // sum[(j,i)] = solids in rows < j, columns < i
+    // sum[(j,i)] = solids in rows < j, columns < i (row 0 and column 0 stay 0); it and the queue are kept for the next ask
+    const sum = this._sum?.length === W1 * (nz + 1) ? this._sum : (this._sum = new Int32Array(W1 * (nz + 1)));
     for (let j = 0, k = 0; j < nz; j++) for (let i = 0, row = 0; i < nx; i++, k++) { if (g[k] === SOLID) row++; sum[(j + 1) * W1 + i + 1] = sum[j * W1 + i + 1] + row; }
     // on a public floor a wall counts too: near one the body stands pushed off it, so a slot between a wall and a bench
     // has to be as wide as a gap between two benches
@@ -149,7 +150,7 @@ export class Plan {
       const a0 = Math.max(0, i - rr), a1 = Math.min(nx - 1, i + rr) + 1, b0 = Math.max(0, j - rr), b1 = Math.min(nz - 1, j + rr) + 1;
       return a1 <= a0 || b1 <= b0 || sum[b1 * W1 + a1] - sum[b0 * W1 + a1] - sum[b1 * W1 + a0] + sum[b0 * W1 + a0] === 0;
     };
-    const q = new Int32Array(g.length); let n = 0; q[n++] = s; seen[s] = 1;
+    const q = this._q?.length === g.length ? this._q : (this._q = new Int32Array(g.length)); let n = 0; q[n++] = s; seen[s] = 1;
     // a tight cell is reached (an approach at a counter's edge) but not walked on
     const step = k => { if (seen[k] || g[k] === SOLID) return; seen[k] = 1; if (roomy(k)) q[n++] = k; };
     while (n) {
