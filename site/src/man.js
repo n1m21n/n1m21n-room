@@ -4,7 +4,7 @@ import * as THREE from 'three'; import { BODY_MAT } from './world/materials.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { toon, addInk } from './look.js';
 import * as T from './textures.js';
-import { mergeByMaterial, pruneBones } from './mergeparts.js';
+import { mergeByMaterial } from './mergeparts.js';
 
 const LOOK = {                                   // glTF material name -> toon options
   skin: ['#F7A39F', { shadeCol: '#C0568E', shade: 1, ink: 0.011 }],
@@ -58,7 +58,6 @@ export async function loadMan() {
     if (opts.ink !== false) addInk(o, opts.ink);
   }
   await ready;
-  pruneBones(root);                                // the bones that carry nothing are skipped by the renderer's walk (mergeparts.js)
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
   const head = meshes.find(o => o.material.uniforms.uMap.value === faces.neutral);
