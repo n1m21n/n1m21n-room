@@ -307,8 +307,12 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
   const dayOf = tMin => Math.floor(tMin / 1440);
   function at(tMin = 0) { const d = dayOf(tMin); if (S && d <= day && states.has(d)) return states.get(d); advance(d); return states.get(d) || summary(); }
 
+  // the whole engine's state as plain data, and back: the history is replayed in a worker (warm.worker.js) and taken
+  // over here exactly where it stopped, so the replay costs the game's frames nothing
+  const snapshot = () => ({ S, day, prev, rs: rng?.state(), states: [...states], shocks: shocks.slice() });
+  function restore(o) { S = o.S; day = o.day; prev = o.prev; rng = makeRng(base); rng.setState(o.rs); states.clear(); for (const [k, v] of o.states) states.set(k, v); shocks.length = 0; shocks.push(...o.shocks); }
   return {
-    PILLARS, at, advance, warm, summary: () => summary(),
+    PILLARS, at, advance, warm, snapshot, restore, summary: () => summary(),
     get day() { return day; }, get people() { return S?.people || []; }, get history() { return S?.history || []; },
     get vol() { return { ...vol }; },
     setVol(k, x) { if (k in vol) { vol[k] = Math.max(0, Math.min(3, +x)); } },
