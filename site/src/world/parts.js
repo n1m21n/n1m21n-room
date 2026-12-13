@@ -125,11 +125,14 @@ const SIZES = { position: 3, normal: 3, uv: 2, aRest: 3, aON: 3, aCol: 3, aShade
 const _M = new THREE.Matrix4(), _N = new THREE.Matrix3();
 const f32 = (a, size) => a && a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute && a.itemSize === size;
 const rawOK = (g, uv) => f32(g.attributes.position, 3) && f32(g.attributes.normal, 3) && (!uv || !g.attributes.uv || f32(g.attributes.uv, 2)) && (!g.index || !g.index.isInterleavedBufferAttribute) && !g.morphAttributes?.position;
-function writeMerged(parts, names) {
+function writeMerged(parts, names) { const it = writeMergedSteps(parts, names); let r; while (!(r = it.next()).done); return r.value; }
+// the same, stepped: it may yield between parts (a 40 000 vertex merge ran up to 38 ms in one step)
+function* writeMergedSteps(parts, names) {
   const total = parts.reduce((a, p) => a + p.n, 0), A = {};
   for (const k of names) A[k] = new Float32Array(total * SIZES[k]);
   let v = 0;
   for (const p of parts) {
+    if (v && due()) yield 'merge';
     if (p.done) { for (const k of names) { const s = p.done.attributes[k]; if (s) A[k].set(s.array.subarray ? s.array.subarray(0, p.n * SIZES[k]) : s.array, v * SIZES[k]); } p.done.dispose(); v += p.n; continue; }
     const g = p.g, idx = g.index?.array, P = g.attributes.position.array, Nn = g.attributes.normal.array, U = A.uv && g.attributes.uv?.array, e = p.e;
     const f = _N.getNormalMatrix(_M.fromArray(e)).elements;
@@ -185,7 +188,7 @@ function* writeSteps(parts, names, add) {
   let i = 0;
   while (i < parts.length) {
     let n = 0, j = i; while (j < parts.length && (j === i || n + parts[j].n <= MERGE_V)) n += parts[j++].n;
-    yield 'merge'; add(writeMerged(parts.slice(i, j), names)); i = j;
+    yield 'merge'; add(yield* writeMergedSteps(parts.slice(i, j), names)); i = j;
   }
 }
 function swayOf(o, group, inv) {

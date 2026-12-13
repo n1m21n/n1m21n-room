@@ -193,17 +193,21 @@ export function lotDoor(L) {
 // stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
 // footprint fits the lot, at the plan's floors; a lot too narrow for any is a row house laid out to its width (a 1RK a
 // floor, the old-city pol / row house). Null if not even that fits (the caller puts up a plain block)
-export function lotBuilding(L, seed) {
+export function lotBuilding(L, seed) { const it = lotBuildingSteps(L, seed); let x; while (!(x = it.next()).done); return x.value; }
+// the same, stepped: each try its own step, and the rooms of a try yield as they are planned (one lot ran 41 ms)
+export function* lotBuildingSteps(L, seed) {
   const s = childSeed(seed, 'kit'), fits = b => b.W + 2 * EDGE <= L.w - GAP && b.D + 2 * EDGE <= L.d - 0.1 - inset(L);
   const D = L.d - 2 * EDGE - 0.2 - inset(L), fl = Math.max(1, L.floors || 1);
   const tries = fl >= 8 ? ['tower', 'block'] : L.w >= 20.5 ? ['walkup', 'shophouse'] : L.w >= 11.8 ? (fl >= 3 ? ['shophouse', 'house'] : ['house', 'bungalow']) : L.w >= 9 && fl <= 1 ? ['bungalow'] : [];
   for (const kind of tries) for (let k = 0; k < 3; k++) {
-    try { const b = planBuilding(childSeed(s, kind + k), { kind, floors: kind === 'bungalow' ? 1 : kind === 'house' ? 2 : fl, D }); if (fits(b)) return b; } catch (e) { /* next */ }
+    if (due()) yield 'lotplan';
+    try { const b = yield* planBuildingSteps(childSeed(s, kind + k), { kind, floors: kind === 'bungalow' ? 1 : kind === 'house' ? 2 : fl, D }); if (fits(b)) return b; } catch (e) { /* next */ }
   }
   const W = Math.floor(Math.min(7.5, L.w - GAP - 2 * EDGE - 0.1) * 10) / 10;            // rooms snap up to 0.1 m: leave that
   if (W < 3.4) return null;
   for (let k = 0; k < 8; k++) {
-    try { const b = planBuilding(childSeed(s, 'row' + k), { kind: 'row', floors: Math.min(4, fl), unitW: W, D }); if (fits(b)) return b; } catch (e) { /* next */ }
+    if (due()) yield 'lotplan';
+    try { const b = yield* planBuildingSteps(childSeed(s, 'row' + k), { kind: 'row', floors: Math.min(4, fl), unitW: W, D }); if (fits(b)) return b; } catch (e) { /* next */ }
   }
   return null;
 }
@@ -681,7 +685,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         continue;
       }
       if (lod === 'full') {                                                             // stage 2: the kit building, its front on the lot's road edge
-        if (!('b' in L)) L.b = lotBuilding(L, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
+        if (!('b' in L)) L.b = yield* lotBuildingSteps(L, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
         if (L.b) {
           const b = L.b, kry = L.side === 1 ? Math.PI - L.a : -L.a, fx = Math.sin(kry), fz = Math.cos(kry), push = L.d / 2 - b.z1 - EDGE - inset(L);
           if (!('shop' in L)) L.shop = lotShop(L, b, childSeed(world, `lot${Math.round(L.x)},${Math.round(L.z)}`));
