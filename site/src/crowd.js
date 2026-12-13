@@ -640,6 +640,21 @@ export function* makePersonSteps(baseScene, P) {
       else if (pick === 'shift') { more('hips', 0, 0, 0.05 * w * (k & 1 ? 1 : -1)); more('spine', 0, 0, -0.04 * w * (k & 1 ? 1 : -1)); }
       else if (pick === 'nod') more('head', 0.28 * w);
     },
+    // standing at work (a counter, a rack, a panel, a stove): the weight still moves (idle), the body leans in, both
+    // hands out at the work's height doing something small in turn, the eyes on the hands; on the fidget clock a look up
+    // from the work and back down. h: the work surface's height (m), so a lineman at a rack works higher than a cook
+    work(t, h = 0.9) {
+      this.idle(t, 'hang');
+      const o = sd => sd === 'L' ? 1 : -1, up = Math.min(Math.max((h - 0.9) / P.h, -0.2), 0.45);
+      const per = FIDGET.every, k = Math.floor((t + P.seed % 97) / per), u = (t + P.seed % 97) - k * per, len = FIDGET.len;
+      const lookUp = u < len ? Math.sin(Math.PI * u / len) ** 2 : 0, busy = 1 - 0.6 * lookUp;
+      more('spine', 0.1 * busy * (1 - up)); more('head', (0.3 - 0.5 * up) * busy - 0.15 * lookUp);
+      for (const sd of ['L', 'R']) {
+        const ph = t * WORK.rate * 2 * Math.PI + (sd === 'L' ? Math.PI : 0) + P.seed, m = Math.sin(ph) * busy;
+        set('upperarm' + sd, (0.55 + 1.6 * up) + 0.12 * m, 0, -o(sd) * 0.12); set('forearm' + sd, (1.05 - 0.9 * up) + 0.18 * Math.max(0, m), 0); set('hand' + sd, 0.15 * m);
+        more('forearm' + sd, 0, 0, -o(sd) * 0.3);
+      }
+    },
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
     gait(speed, dt) {
@@ -788,6 +803,7 @@ export const LOOK = { near: 4, max: 1.3, rate: 2.5, neck: 0.35 };
 const _lq = new THREE.Quaternion(), _lp = new THREE.Quaternion(), _lv = new THREE.Vector3(), _ld = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 export const FIDGET = { every: 9, len: 2.6 }, FIDGETS = ['look', 'look', 'wrist', 'stretch', 'shift'];
 export const SIT_FIDGETS = ['look', 'look', 'lean', 'shift', 'nod'];
+export const WORK = { rate: 0.55 };   // hand movements a second at a work post: a slow sort, file or tend, not a typing blur
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }
 export const __shape = { shapeAt, shaped, P0 };   // tests: the basis against the exact field
