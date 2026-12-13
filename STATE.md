@@ -398,7 +398,19 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | full speed up stairs | `stairs` pace warn | fixed in code, rerun due |
 | 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | open (foot IK on steps) |
 | 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | open: the sweep's profile names them |
-| 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open |
+| 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open; big build steps split (parked cars, hall, fruit stall: node steps now 3 ms or less); `far:plan` still up to 65 ms |
+| 12-13 | head through the ledge when climbing | `climb` | fixed: the head ball had been turned by a renamed quaternion since 0e71d88 (Dec 12) |
+| 12-13 | hands 8 cm short of the edge, 2.4 cm inside it, on the first held frame | `climb` | fixed: the hand goes only as far as the arm reaches and never into the box; held only once reached. `climb` passes |
+| 12-13 | falls gate failing | `falls` | fixed (the gate's own sink test) |
+| 12-13 | stairs: run pace 68 % of flat (aim 37-54 %), toes 3 cm into treads, 10-11 cm lift a frame at a run | `stairs` 62/0, 15 warns | open |
+| 12-13 | memory climbs through a long walk: textures 400 -> 6000, heap 0.7 -> 7.7 GB over the tour | `tour` mem rows | fix in: keepers, waiters, rounders and interior walkers now free their faces, clothes and skeletons; tour rerun due |
+| 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | open: the gate now prints the page error; rerun on 4a6c23a |
+| 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | open (spot finders out of date) |
+| 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | open: run the tour in halves or log smaller stills |
+
+New this batch (12-13): home trades at owners' doors (tea stall, tailor, tuition board) with the owner keeping them while
+home; the tea stall sells tea and a bun over the ledge, paid to their business. People and keepers glance at him when he
+passes close. Lit windows show someone in the room, as many as the town has home and awake this hour, pacing slowly.
 
 ## Morning summary (12-13)
 
