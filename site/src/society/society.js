@@ -290,12 +290,13 @@ export function makeSociety({ seed = 'n1m21n', vol: vol0 = {} } = {}) {
     if (!S || target < day) fresh();
     while (day < target) stepDay();
   }
-  // run in slices so a loading screen can draw between them; onYear(year, fraction) after each slice
-  async function warm(target = 0, onYear = null) {
+  // run in slices so a loading screen (or the game's frames) can draw between them; onYear(year, fraction) after each
+  // slice. slice: days a slice (the result is the same for any slice)
+  async function warm(target = 0, onYear = null, slice = 365 * 3) {
     if (!S) fresh();
     const total = target - day0;
     while (day < target) {
-      const stop = Math.min(target, day + 365 * 3);
+      const stop = Math.min(target, day + slice);
       while (day < stop) stepDay();
       onYear?.(dateOf(day).getUTCFullYear(), (day - day0) / total, summary());
       await new Promise(r => setTimeout(r, 0));

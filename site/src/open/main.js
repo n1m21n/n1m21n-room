@@ -98,7 +98,7 @@ const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace, underRoof } from './rooms.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
-import { society, warmSociety } from '../society/live.js';
+import { warmSociety } from '../society/live.js';
 import { makeSatchel, EAT } from './satchel.js';
 import { makeConsumer } from './consume.js';
 import { ITEMS, DOCS } from './items.js';
@@ -2350,9 +2350,10 @@ function windTick(dt, inside) {
   shared.uWind.value.set(WIND.dir[0], WIND.dir[1], inside ? 0 : WIND.s, WIND.t);
 }
 // the town's weather today (society climate): a rainy day rains in passing showers, a storm day all day
+let SOC = null;                                        // the town's history, once replayed (boot: after he is in)
 function liveRain() {
   if (Q.has('rain')) return +Q.get('rain') || 0;   // ?rain=0..1 sets the weather (tests, previews)
-  const c = society().summary().climate; if (!c) return 0;
+  const c = SOC?.summary().climate; if (!c) return 0;
   if (c.disaster && (c.disaster.kind === 'flood' || c.disaster.kind === 'cyclone')) return 1;
   const rain = rainOn(TOWN.seed, TOWN.year, day % 365);   // step 17: the one sky the town's people weighed today (sky.js)
   if (!rain) return 0;
@@ -3432,11 +3433,10 @@ async function boot() {
   const show = (step, f) => { $l('lstep').textContent = step; const k = Math.round(Math.min(1, f) * 100); $l('lbar').style.width = Math.max(3, k) + '%'; $l('lpct').textContent = k + '%'; };
   { const [i, j] = chunkOf(x0, z0), p = planChunk(WORLD, i, j), w = $l('lwhere');
     w.lastChild.textContent = 'waking up in ' + (p.zone === 'city' ? `a ${p.st.kind} street` : PLACE[p.zone] || p.zone); w.hidden = false; }
-  show('replaying the town', 0.02); await paint();
-  const y0 = 1966, y1 = new Date().getFullYear();
-  await warmSociety((y) => show(`replaying the town · ${y}`, 0.02 + 0.2 * Math.max(0, Math.min(1, (y - y0) / (y1 - y0)))));
-  mark('society');
-  mountSettings({ host: document.querySelector('.chrome .rt'), society: society(), buttonClass: 'pill setpill', rooms: true });
+  // D1 load: the town's 1966-on history (society/live.js) only feeds the weather's disasters and the settings' world tab,
+  // so it replays after he is in, a couple of months a frame (SOC is null till then: no disaster, the tab says it waits)
+  const setUI = mountSettings({ host: document.querySelector('.chrome .rt'), society: null, buttonClass: 'pill setpill', rooms: true });
+  const warmLater = () => warmSociety(null, null, 60).then(s => { SOC = s; setUI.setSociety(s); mark('society'); });
   mountInteriors(world);                                // S1: building insides near their doors (world/interiors.js)
   // the streets: everything in range at far detail, then the street he stands in at full detail; the rest come in
   // while he walks (streamChunks builds them in steps)
@@ -3468,6 +3468,7 @@ async function boot() {
   document.getElementById('curtain').classList.add('gone');
   if (!(TEST && Q.get('manual'))) renderer.setAnimationLoop(frame);    // manual: only world.step advances time (repeatable runs)
   world.ready = true; mark('ready');
+  warmLater();
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
