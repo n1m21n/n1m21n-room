@@ -44,6 +44,15 @@ jobs:
           find build-cache/review -name '*.png' -print0 | while IFS= read -r -d '' f; do
             sips -Z 1280 -s format jpeg -s formatOptions 70 "$f" --out "${f%.png}.jpg" >/dev/null && rm "$f"
           done
+      - name: small stills into the log (a cloud session can read the log but not download the artifact)
+        if: always()
+        run: |
+          [ -d build-cache/review ] || exit 0
+          n=$(find build-cache/review -name '*.jpg' | wc -l); [ "$n" -le 40 ] || exit 0
+          find build-cache/review -name '*.jpg' | sort | while IFS= read -r f; do
+            sips -Z 480 -s format jpeg -s formatOptions 60 "$f" --out /tmp/still.jpg >/dev/null || continue
+            echo "STILL ${f#build-cache/review/}"; base64 -i /tmp/still.jpg | tr -d '\n'; echo; echo "END STILL"
+          done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
