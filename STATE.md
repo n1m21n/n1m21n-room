@@ -296,9 +296,20 @@ Naman logged out of the Mac, so work moved to a cloud session. Not merged, not l
 - **Parked two-wheelers:** a rider who pulls up at the kerb now leaves the bike parked, walks across the pavement to the
   street's front (step up at the kerb), stays 6-14 s on their errand, walks back, turns to the bars and rides on
   (`kerbstop.js` phases off > stand > out > there > back > turn > on). With no pavement it is the old short stand. Gate
-  `kerbstop` checks the feet at the doorstep and takes stills of out, there and back. Still open: a trip that starts
-  at a bike parked before he arrived (bikes parked at homes, `citygen.js` `parkVehicles`) and one that ends with the
-  rider going inside.
+  `kerbstop` checks the feet at the doorstep and takes stills of out, there and back.
+- **Trips that end at home:** half the stopping riders (`kerbstop.js` HOME) pull up by a home's street door (towngen.js
+  `HOME_SITES`, its first street door; townlife.js `homeDoors`), walk in, and the bike stands parked at the kerb with
+  nobody on it for 30-90 s; then they come out of that door, get on and ride off (phases out > in > inside > emerge >
+  back > turn > on). Indoors the rider is off the bike and out of the scene; a hard knock on the empty bike knocks it
+  down alone; if the street window moves on past it, it leaves the traffic unseen and the rider goes back to the pool.
+  Gate `kerbstop` 9/9 (run 49076311358), stills seen: parked riderless bicycle, rider walking to the house and out.
+  Not built: a bike parked at a home before he got there (the baked `parkVehicles` ones) being taken by its owner.
+- **Shared space** (`agents/space.js`): the step is about twice as fast (a grid for bodies not yet planned, sin and cos
+  once per pose); the same answers on 400 agents, lab `space` and `traffic` pass. Not yet measured in the `profile` gate.
+- **Stills from the cloud:** the GitHub workflow now also prints small stills (up to 40 a gate) into the job log as
+  base64 between `STILL <name>` and `END STILL`, since a cloud session can read logs but not download artifacts.
+  The kerbstop stills are drawn straight by the renderer (no look pass, so pale) and with people's detail set by his
+  distance, so far riders show as plain blocks.
 
 ## Morning summary (12-13)
 
