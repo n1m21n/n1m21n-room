@@ -253,28 +253,19 @@ file is newer.
   layout (`?town=street`). The live spiral town has nobody sitting out: its road walkers get a street with no doors or
   items (townlife.js `st`), and no chunk is zoned `city`. Open: give the spiral town its sitters; do not score sit
   transitions for townspeople until then.
-- Whole batch (run 49046936788, twice): pick, collide, traffic-view, kerbstop, mounts, talk, riders pass. Fail both times,
-  with the same numbers as the live build: `gameplay` B2 (stick walk 0.6 m of 1.5 m) and `popin` (one far-to-full swap,
-  27 px on one row). Both now say more: B2 names what is at the stall point, popin which side of the fade changed.
-  Not merged yet: find both causes first.
+- Both failures were explained. `gameplay` B2: a parked car stands 1.34 m ahead of the check's start; it now starts on
+  clear ground. `popin`: the cross-fade's material copies drew in another order than the originals, so where two faces
+  lie in the same place the other one won; `fadeMats` now copies in the originals' order (1 px worst, was 27).
+- Whole batch then passed 8 of 8 (run 49052149450). Merged as `893b571`, deployed, live files match the build.
 
 ## Morning summary (12-13)
 
-- **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
-  and get-off motions for every ride; grown-up riders; the hero's feet stay planted; townspeople near him walk a
-  captured cycle so their feet do not slide, gesture when spoken to and are heard; driver's hands lie on the wheel; the
-  body leans forward to sit and stand; the camera no longer jumps when a wall comes between.
-- **Checks:** seats, mounts, gameplay, traffic-view, collide and the building tour passed. Pop-in passed on the branch
-  and **failed on `main`** (run 49021568983): one far-to-full swap changes a thin roof line 70 m away (27 px).
-  It comes and goes: the passing run had the same code (only this file and the rebuilt settled town differ).
-- **Fixed, not yet live** (`d6f1429`, `claude/next`): a townsperson at a notice board or blackboard stood about 1.2 m in
-  the air (the standing spot took the height the board hangs at); found in the tour's staff-room still. The tour's other
-  oddity, the hero standing on tables, is the tour placing him by teleport.
-- **Known faults:** the stick-walk check (B2) passes now and fails on some builds (same spot, cause not found).
-- **Scores:** none re-marked: the table above stands (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References
-  2.08, Interaction 2.17). The new walk, talk and footsteps have not been viewed side by side.
-- **Not built:** townspeople getting on and off their two-wheelers (they are only spawned out of sight, mounted); it
-  needs trips that start and end at a parked one (`townlife.js`).
-- **Next:** view the walk and talk stills and re-score the character card; that parked two-wheeler trip; load speed and
-  frame rate (D1-D3 still fail). The buildings review page has the 12-13 tour and is not yet reviewed.
-- 12-13 later: rider stops, talking mouth and voice, and smooth pose changes are built on `claude/next`, waiting on checks; nothing new is live.
+- **Live** (`893b571`): riders pull up at the kerb, get off, stand about and get back on; talking and waving reach the
+  people walking the town's roads, with a moving mouth and voice; no one reads a notice board standing in mid-air; the
+  far-building edge no longer flickers as detail swaps. Earlier in the night: taxi mix, drag to look, dry start, get-on
+  and get-off motions for every ride, planted feet.
+- **Scores:** none re-marked (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References 2.08, Interaction 2.17).
+- **Known gap:** nobody sits out in the spiral town; the new lower-onto-a-seat motion only runs in the old street layout.
+- **Next:** side-by-side stills of the walk, talk and kerb stop and re-score the character card; give the spiral town
+  its sitters; load speed and frame rate (D1-D3 still fail); open-source adoptions one at a time.
+- **Owner's call:** remote branch `claude/walk` still holds a committed `node_modules` link with a local path. Delete it?
