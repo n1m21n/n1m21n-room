@@ -723,7 +723,7 @@ function streamChunks(x, z, ms = 6) {
     for (const w of want) { if (!needs(w)) continue; if (nb >= 3) break; buildChunk(w.p, w.lod); building++; nb++; if (w.lod === 'full') break; }
     return;
   }
-  if (job && (!keep.has(job.p.key) || job.night !== isNight || want.find(w => w.p.key === job.p.key).lod !== 'full')) job = null;   // walked off, or night fell: drop it
+  if (job && (!keep.has(job.p.key) || job.night !== isNight || want.find(w => w.p.key === job.p.key).lod !== job.lod)) job = null;   // walked off, or night fell: drop it
   const end = performance.now() + ms;
   // no holes: anything missing appears at far detail first. D0 (plan 26): once the town is up, a missing chunk is built
   // in steps too (a far town chunk is 30-200 ms whole), the nearest first; it stays a hole for those few frames, at the
@@ -743,8 +743,7 @@ function streamChunks(x, z, ms = 6) {
   while (performance.now() < end) {
     if (!job) {
       const w = want.find(needs); if (!w) return;
-      if (w.lod === 'far') { const tf = performance.now(); buildChunk(w.p, 'far'); building++; if (STEPS && performance.now() - tf > 8) (window.__slowSteps ||= []).push(['to far:' + w.p.zone, Math.round(performance.now() - tf)]); continue; }   // dropping detail is cheap
-      job = { p: w.p, lod: 'full', night: isNight, gen: chunkSteps(w.p, 'full'), ms: 0, n: 0 };
+      job = { p: w.p, lod: w.lod, night: isNight, gen: chunkSteps(w.p, w.lod), ms: 0, n: 0 };   // dropping detail too goes in steps (a far town chunk took up to 243 ms whole)
     }
     const t = STEP.t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
     // a step is named by the label yielded before it ran (the work after `yield 'x'` is step x)
@@ -797,27 +796,29 @@ function buildChunk(p, lod) {
   placeChunk(p, lod, r.value, isNight, performance.now() - t0);
 }
 function placeChunk(p, lod, g, night, ms) {
-  const tp = STEPS ? performance.now() : 0;
+  const tp = STEPS ? performance.now() : 0, laps = []; let tl = tp; const lap = n => { if (!STEPS) return; const t = performance.now(); laps.push([n, t - tl]); tl = t; };
   const old = chunks.get(p.key), keep = old?.people || null;
   window.__swapHook?.('pre', p, lod, old);                    // plan 26 D3: tests/play/popin.mjs sees each swap
   let ghost = null;                                           // the old group, kept in the scene while it fades out
   if (old) { old.people = null; for (const F of [...fades]) if (F.g === old.g) endFade(F); ghost = old.g; old.g = null; dispose(old, true); }   // a relit street keeps its people
+  lap('dispose');
   const c = { p, lod, g, parked: null, traffic: null, people: keep, night };
   g.position.set(p.x, 0, p.z);
   if (p.zone === 'city') {
     if (p.oldAlley) { c.old = oldAlleyOf(p).city.group; scene.add(c.old); }
     if (lod === 'full') { bakeParked(c); c.traffic = makeTraffic(c); }
   }
-  if (p.zone === 'town' && lod === 'full') { bakeParked(c); KN.chunkIn(c, twoOf(c)); layMarks(c); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
-  if (lod === 'full') S3.add(p.key, g);                // plan 11 P1.1: the parts he stands on and bumps into
+  lap('city');
+  if (p.zone === 'town' && lod === 'full') { bakeParked(c); lap('parked'); KN.chunkIn(c, twoOf(c)); lap('knock'); layMarks(c); lap('marks'); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
+  if (lod === 'full') S3.add(p.key, g); lap('solids');                // plan 11 P1.1: the parts he stands on and bumps into
   g.userData.still = true; if (c.parked) c.parked.userData.still = true;
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
-  startFade(g, ghost);
+  lap('add'); startFade(g, ghost);
   for (const o of [c.parked, c.kn?.baked, c.traffic?.group]) if (o) startFade(o, null);   // its parked cars, bins and traffic come in with it
-  c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
-  c.rooms = roomsOf(c.g);                               // its declared acoustic rooms, world boxes (src/open/rooms.js)
+  lap('fade'); c.lights = [...lightsOf(c.g), ...lightsOf(c.old)]; lap('lights');   // Block N: this chunk's night light sources, world space
+  c.rooms = roomsOf(c.g); lap('rooms');                               // its declared acoustic rooms, world boxes (src/open/rooms.js)
   window.__swapHook?.('post', p, lod, old);
-  if (STEPS && performance.now() - tp > 8) (window.__slowSteps ||= []).push(['place:' + p.zone + ':' + lod, Math.round(performance.now() - tp)]);   // putting it in is one piece, outside the step budget
+  if (STEPS && performance.now() - tp > 8) (window.__slowSteps ||= []).push(['place:' + p.zone + ':' + lod + ':' + laps.sort((x, y) => y[1] - x[1]).slice(0, 2).map(([n, t]) => n + ' ' + Math.round(t)).join(','), Math.round(performance.now() - tp)]);   // putting it in is one piece, outside the step budget
 }
 // the town's whereabouts, worked out once per quarter hour
 let crowdKey = '', crowd = null;

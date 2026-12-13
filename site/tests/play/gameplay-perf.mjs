@@ -74,8 +74,8 @@ try {
   });
   rep.walk = walk;
   // what the long frames were made of: the build steps over 8 ms (?steps=1), largest first, by name
-  const slow = await page.evaluate(() => { const by = {}; for (const [n, ms] of window.__slowSteps || []) { const k = by[n] ||= { n: 0, ms: 0, worst: 0 }; k.n++; k.ms += ms; k.worst = Math.max(k.worst, ms); } return Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 15); });
-  for (const [n, k] of slow) console.log(`slow step ${n}: ${k.n} times, ${k.ms} ms in all, worst ${k.worst} ms`);
+  const slow = await page.evaluate(() => { const by = {}; for (const [full, ms] of window.__slowSteps || []) { const n = full.split(':').slice(0, 3).join(':'), k = by[n] ||= { n: 0, ms: 0, worst: 0, at: '' }; k.n++; k.ms += ms; if (ms > k.worst) { k.worst = ms; k.at = full.slice(n.length + 1); } } return Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 15); });
+  for (const [n, k] of slow) console.log(`slow step ${n}: ${k.n} times, ${k.ms} ms in all, worst ${k.worst} ms${k.at ? ' (' + k.at + ')' : ''}`);
   R.expect(walk.over200 === 0 && walk.over100 <= 3, 'D3', `2 min walk: ${walk.over200} frames over 200 ms, ${walk.over100} over 100 ms (worst ${walk.worst.toFixed(0)} ms)`);
   // memory that matters is what is still alive after a garbage collection, not what the collector has not got to yet
   await cdp.send('HeapProfiler.collectGarbage');
