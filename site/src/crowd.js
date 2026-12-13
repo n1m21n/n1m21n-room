@@ -13,6 +13,7 @@ import { addToes } from './anim/toes.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { toon, addInk, mesh, hullGeometry, hullVert, INK_LAYER } from './look.js';
+import { batchKey, batchMat, batchAttrs } from './batch.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
@@ -241,14 +242,49 @@ const BODY_MESHES = new Set(['skin', 'tee', 'pants', 'collar']);
 // were ~a third of the town's draw calls on the iPad profile.
 export const INKED_PARTS = new Set(['skin', 'tee', 'pants', 'hair', 'boot', 'face']);
 const hullVertW = hullVert.replace('uniform float uW;', 'uniform float uW; attribute float aW;').replace('n * uW * j', 'n * aW * uW * j');
+if (!hullVertW.includes('aW * uW * j')) throw new Error('crowd: look.js hull shader changed; update hullVertW');
+// The plain painted parts (no picture on them: skin, boots, soles; and the small ones, ears, collar, laces) merged the same
+// way into two skinned meshes with their colours per vertex (batch.js's look), their outlines moved along. Run before
+// mergeHulls. Returns the meshes left.
+const SMALL_PARTS = new Set(['collar', 'ear', 'lace']), OWN_FILL = new Set(['face', 'hair', 'hair_hi']);
+function mergeFills(meshes) {
+  const groups = new Map(), out = [];
+  for (const o of meshes) {
+    const part = o.userData.part, mt = o.material;
+    if (!o.parent || !o.isSkinnedMesh || OWN_FILL.has(part) || mt.uniforms.uHasMap?.value || mt.polygonOffset || !mt.uniforms.uShadeCol) { out.push(o); continue; }
+    const small = SMALL_PARTS.has(part);
+    const k = small + '|' + batchKey(mt) + '|' + o.parent.uuid + '|' + o.matrix.elements.join(',') + '|' + o.bindMatrix.elements.join(',');
+    if (!groups.has(k)) groups.set(k, []); groups.get(k).push(o);
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) { out.push(...list); continue; }
+    const keys = ['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].filter(k => list.every(o => o.geometry.attributes[k]));
+    const geos = list.map(o => {
+      const g = new THREE.BufferGeometry();
+      for (const k of keys) g.setAttribute(k, o.geometry.attributes[k]);
+      if (o.geometry.index) g.setIndex(o.geometry.index);
+      return batchAttrs(g, o.material);
+    });
+    const allIdx = geos.every(g => g.index), noIdx = geos.every(g => !g.index);
+    const merged = mergeGeometries(allIdx || noIdx ? geos : geos.map(g => g.index ? g.toNonIndexed() : g));
+    if (!merged) { out.push(...list); continue; }
+    const first = list[0], m = new THREE.SkinnedMesh(merged, batchMat(first.material));
+    m.name = 'body'; m.userData.part = SMALL_PARTS.has(first.userData.part) ? 'collar' : 'skin'; m.frustumCulled = false;
+    m.position.copy(first.position); m.quaternion.copy(first.quaternion); m.scale.copy(first.scale);
+    first.parent.add(m); m.bind(first.skeleton, first.bindMatrix);
+    for (const o of list) { for (const c of [...o.children]) { c.userData.part ??= o.userData.part; m.add(c); } o.removeFromParent(); o.material.dispose(); }
+    out.push(m);
+  }
+  return out;
+}
 function mergeHulls(meshes) {
   const groups = new Map();
   for (const o of meshes) {
     if (!o.parent || !o.isSkinnedMesh) continue;
-    const h = o.children.find(c => c.isSkinnedMesh && c.layers.mask !== 1 && c.material.uniforms?.uW && c.skeleton === o.skeleton);
-    if (!h) continue;
-    const k = INKED_PARTS.has(o.userData.part) + '|' + o.parent.uuid + '|' + o.matrix.elements.join(',') + '|' + o.bindMatrix.elements.join(',');
-    if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ o, h });
+    for (const h of o.children.filter(c => c.isSkinnedMesh && c.layers.mask !== 1 && c.material.uniforms?.uW && c.skeleton === o.skeleton)) {
+      const k = INKED_PARTS.has(h.userData.part ?? o.userData.part) + '|' + o.parent.uuid + '|' + o.matrix.elements.join(',') + '|' + o.bindMatrix.elements.join(',');
+      if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ o, h });
+    }
   }
   for (const list of groups.values()) {
     if (list.length < 2) continue;
@@ -265,7 +301,7 @@ function mergeHulls(meshes) {
     if (!merged) continue;
     const m0 = list[0].h.material;
     const mat = new THREE.ShaderMaterial({ uniforms: { ...m0.uniforms, uW: { value: 1 }, uCut: { value: 0 } }, vertexShader: hullVertW, fragmentShader: m0.fragmentShader, side: m0.side });
-    const hull = new THREE.SkinnedMesh(merged, mat); hull.name = 'ink';
+    const hull = new THREE.SkinnedMesh(merged, mat); hull.name = 'ink'; hull.userData.part = list[0].h.userData.part ?? list[0].o.userData.part;
     hull.layers.set(INK_LAYER); hull.renderOrder = 1; hull.frustumCulled = false;
     const host = list[0].o; host.add(hull); hull.bind(host.skeleton, host.bindMatrix);
     for (const { h } of list) { h.removeFromParent(); h.material.dispose(); }
@@ -421,7 +457,7 @@ export function* makePersonSteps(baseScene, P) {
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
     if (hull || name === 'face') yield 'person';
   }
-  mergeHulls(meshes);
+  mergeHulls(mergeFills(meshes));
   yield 'person';
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });

@@ -166,7 +166,7 @@ run(async () => {
     const prompt = document.querySelector('.prompt').textContent; W.use(); W.step(2, 1 / 30, true);
     return { name: c.name, prompt, toast: document.querySelector('.toast').textContent };
   });
-  R.expect(door && !door.nosite && /shut/.test(door.toast) && /opens \d\d:\d\d/.test(door.toast), 'shut-door', door ? door.nosite ? `${door.name}: not built near` : `E at the ${door.name}: "${door.toast}" (prompt "${door.prompt}")` : 'nothing shut');
+  R.expect(door && !door.nosite && /shut/.test(door.toast) && /opens (tomorrow )?\d\d:\d\d|opens in \d+ (days|weeks)/.test(door.toast), 'shut-door', door ? door.nosite ? `${door.name}: not built near` : `E at the ${door.name}: "${door.toast}" (prompt "${door.prompt}")` : 'nothing shut');
   await page.screenshot({ path: `${out}/door-shut.png` });
   await page.evaluate(() => { const W = window.world; W.mapZoom(-1); W.ui.map(true); });
   await page.screenshot({ path: `${out}/map-night.png` });

@@ -255,5 +255,7 @@ export function makeLoco(man, opts = {}) {
     }
     return { sFoot: S.sFoot, moving: S.moving, amt, run, roll: S.roll, shift: S.shiftA };
   }
-  return { update, reset, adopt, invalidate() { S.valid = false; }, state: S, feet };
+  // standing square: no foot further in front of the hips than a standing step brings back (a use waits for it)
+  const squared = () => feet.every(ft => (ft.A0.x - S.px) * Math.sin(S.yawPrev) + (ft.A0.z - S.pz) * Math.cos(S.yawPrev) <= STAND_AHEAD);
+  return { update, reset, adopt, invalidate() { S.valid = false; }, state: S, feet, squared };
 }

@@ -85,6 +85,8 @@ export function makeRouter(town) {
 
   function route(ax, az, bx, bz) {
     const A = nearest(ax, az), B = nearest(bx, bz); if (!A || !B) return null;
+    // already on the goal's own last leg (a big lot whose middle is far from its road): straight on, not back to the road
+    const crow = Math.hypot(bx - ax, bz - az); if (crow <= B.d) return { pts: [[ax, az], [bx, bz]], len: crow };
     const goal = along(roads[B.k], B.s), extra = new Map(), add = (k, s) => { const a = extra.get(k) || []; a.push(s); extra.set(k, a); };
     add(A.k, A.s); add(B.k, B.s);
     const key = (k, s) => k + ':' + (Math.round(s * 10) / 10), hGuess = (k, s) => { const [x, z] = along(roads[k], s); return Math.hypot(x - goal[0], z - goal[1]); };

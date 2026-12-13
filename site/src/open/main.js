@@ -2271,7 +2271,7 @@ function walkStep(dt) {
 }
 // both feet planted and still (the planted gait's, when it has the legs)
 const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], HEEL = 0.02;   // HEEL: rad of heel lift that counts as down
-const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step && Math.abs(ft.phi) < HEEL);   // and both heels down (a heel still up from the last push-off came down 3 cm under the clip)
+const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step && Math.abs(ft.phi) < HEEL) && LOCO.squared();   // and both heels down (a heel still up from the last push-off came down 3 cm under the clip)
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
 let onSteps = false;
 // ground that steps within a stride of him, ahead or behind: the planted gait holds its feet on one level floor
@@ -3246,7 +3246,7 @@ function setLOD(g, lv) {
 // the small parts and the fine ink of one person, shown or not
 function fine(g, on) {
   if (g.userData.fine === on) return; g.userData.fine = on;
-  const L = g.userData.lodP ??= (() => { const h = [], s = []; g.traverse(o => { if (!o.isMesh) return; const part = (o.layers.mask !== 1 ? o.parent : o).userData.part; if (o.layers.mask !== 1) { if (!INKED.has(part)) h.push(o); } else if (SMALL.has(part)) s.push(o); }); return { h, s }; })();
+  const L = g.userData.lodP ??= (() => { const h = [], s = []; g.traverse(o => { if (!o.isMesh) return; const part = o.userData.part ?? (o.layers.mask !== 1 ? o.parent : o).userData.part; if (o.layers.mask !== 1) { if (!INKED.has(part)) h.push(o); } else if (SMALL.has(part)) s.push(o); }); return { h, s }; })();
   for (const o of L.h) o.visible = on; for (const o of L.s) o.visible = on;
 }
 function peopleLOD() {
