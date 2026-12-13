@@ -29,6 +29,18 @@ const boxes = page => page.evaluate(() => {
 });
 const overlaps = ({ out }) => { const bad = []; for (let i = 0; i < out.length; i++) for (let j = i + 1; j < out.length; j++) { const a = out[i], b = out[j];
   if (a[1] < b[3] - 1 && a[3] > b[1] + 1 && a[2] < b[4] - 1 && a[4] > b[2] + 1) bad.push(`${a[0]} x ${b[0]}`); } return bad; };
+// touch: every visible thing a finger presses is at least 44 CSS px each way (17-quality-pillars.md, UI/UX: 44 pt)
+const TAP = 44;
+const taps = page => page.evaluate(TAP => {
+  const out = [];
+  for (const e of document.querySelectorAll('button, a[href], [role=button], .pill, .tbtn, .joy, input, select')) {
+    const cs = getComputedStyle(e); if (e.hidden || e.closest('[hidden]') || cs.display === 'none' || cs.visibility === 'hidden' || +cs.opacity < 0.05) continue;
+    const r = e.getBoundingClientRect(); if (r.width < 2 || r.height < 2 || r.right < 0 || r.bottom < 0 || r.left > innerWidth || r.top > innerHeight) continue;
+    if (cs.pointerEvents === 'none') continue;
+    out.push([(typeof e.className === 'string' && e.className ? e.className.split(' ').slice(0, 2).join('.') : e.tagName) + ':' + (e.textContent || '').trim().slice(0, 14), Math.round(r.width), Math.round(r.height)]);
+  }
+  return { all: out.length, small: out.filter(q => q[1] < TAP || q[2] < TAP) };
+}, TAP);
 const outside = ({ out, vw, vh }) => out.filter(b => b[1] < -0.5 || b[2] < -0.5 || b[3] > vw + 0.5 || b[4] > vh + 0.5).map(b => b[0]);
 
 // everything up at once
@@ -54,6 +66,8 @@ async function hudPass(page, R, out, sizes, mode) {
     R.expect(ov.length === 0, `hud-${w}x${h}`, `${b.out.length} HUD pieces, ${ov.length} overlaps`, ov.slice(0, 4).join('; '));
     R.expect(off.length === 0, `inside-${w}x${h}`, `${off.length} pieces past the screen edge`, off.join(', '));
     R.expect(['mini', 'guide', 'person', 'prompt'].every(k => b.out.some(q => q[0].includes(k))), `pieces-${w}x${h}`, 'minimap, guide, person card and prompt all on screen');
+    if (mode === 'touch') { const t = await taps(page); console.log(`  tap targets ${t.all}, under ${TAP} px: ${t.small.map(q => `${q[0]} ${q[1]}x${q[2]}`).join('; ') || 'none'}`);
+      R.expect(t.small.length === 0, `taps-${w}x${h}`, `${t.small.length} of ${t.all} tap targets under ${TAP} px`, t.small.slice(0, 6).map(q => `${q[0]} ${q[1]}x${q[2]}`).join('; ')); }
     await page.screenshot({ path: `${out}/hud-${mode}-${w}x${h}.png` });
   }
 }
