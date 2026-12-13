@@ -229,3 +229,14 @@ export function nextChange(f, simMin, o = {}) {
   for (let m = 15; m <= 7 * 1440; m += 15) if (stateAt(f, simMin + m, o).open !== s0) return m;
   return null;
 }
+// minutes until a shut place next opens, looking past the week a day at a time (a stadium with no match in the rains);
+// null if it does not open within `days`
+export function nextOpen(f, simMin, o = {}, days = 200) {
+  const k = nextChange(f, simMin, o); if (k != null || stateAt(f, simMin, o).open) return k;
+  const d0 = Math.floor(simMin / 1440);
+  for (let d = 7; d <= days; d++) {
+    const c = clockOf((d0 + d) * 1440 + 720); if (!spansOn(f, c.year, c.doy, o).spans.length && !spansOn(f, c.year, c.doy, o).events.length) continue;
+    for (let m = 0; m < 1440; m += 15) { const t = (d0 + d) * 1440 + m; if (stateAt(f, t, o).open) return t - simMin; }
+  }
+  return null;
+}

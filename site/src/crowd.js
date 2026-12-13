@@ -12,7 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addToes } from './anim/toes.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { toon, addInk, mesh, hullGeometry } from './look.js';
+import { toon, addInk, mesh, hullGeometry, hullVert, INK_LAYER } from './look.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
 import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
@@ -235,6 +235,42 @@ function mergeByMaterial(root) {
 }
 
 const BODY_MESHES = new Set(['skin', 'tee', 'pants', 'collar']);
+// One outline per person instead of one per part: the skinned parts' hulls (same skeleton, bind and place) merged into
+// two meshes, the body's (kept at every distance) and the fine parts' (collar, ear, lace, sole: open/main.js fine() drops
+// those past 18 m, as it did each hull), every vertex carrying its own part's line width (aW). ~11 hull draws a head
+// were ~a third of the town's draw calls on the iPad profile.
+export const INKED_PARTS = new Set(['skin', 'tee', 'pants', 'hair', 'boot', 'face']);
+const hullVertW = hullVert.replace('uniform float uW;', 'uniform float uW; attribute float aW;').replace('n * uW * j', 'n * aW * uW * j');
+function mergeHulls(meshes) {
+  const groups = new Map();
+  for (const o of meshes) {
+    if (!o.parent || !o.isSkinnedMesh) continue;
+    const h = o.children.find(c => c.isSkinnedMesh && c.layers.mask !== 1 && c.material.uniforms?.uW && c.skeleton === o.skeleton);
+    if (!h) continue;
+    const k = INKED_PARTS.has(o.userData.part) + '|' + o.parent.uuid + '|' + o.matrix.elements.join(',') + '|' + o.bindMatrix.elements.join(',');
+    if (!groups.has(k)) groups.set(k, []); groups.get(k).push({ o, h });
+  }
+  for (const list of groups.values()) {
+    if (list.length < 2) continue;
+    const keys = ['position', 'skinIndex', 'skinWeight', 'normal'].filter(k => list.every(({ h }) => h.geometry.attributes[k]));
+    const geos = list.map(({ h }) => {
+      const g = new THREE.BufferGeometry(), n = h.geometry.attributes.position.count;
+      for (const k of keys) g.setAttribute(k, h.geometry.attributes[k]);
+      if (h.geometry.index) g.setIndex(h.geometry.index);
+      g.setAttribute('aW', new THREE.BufferAttribute(new Float32Array(n).fill(h.material.uniforms.uW.value), 1));
+      return g;
+    });
+    const allIdx = geos.every(g => g.index), noIdx = geos.every(g => !g.index);
+    const merged = mergeGeometries(allIdx || noIdx ? geos : geos.map(g => g.index ? g.toNonIndexed() : g));
+    if (!merged) continue;
+    const m0 = list[0].h.material;
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...m0.uniforms, uW: { value: 1 }, uCut: { value: 0 } }, vertexShader: hullVertW, fragmentShader: m0.fragmentShader, side: m0.side });
+    const hull = new THREE.SkinnedMesh(merged, mat); hull.name = 'ink';
+    hull.layers.set(INK_LAYER); hull.renderOrder = 1; hull.frustumCulled = false;
+    const host = list[0].o; host.add(hull); hull.bind(host.skeleton, host.bindMatrix);
+    for (const { h } of list) { h.removeFromParent(); h.material.dispose(); }
+  }
+}
 // ---- the body field as a linear basis. The field (body.js) is near-linear in its inputs, so once per mesh we evaluate it
 // at a reference body and at one step along each input, and keep the sparse per-vertex deltas (position, and normal by
 // the field's Jacobian). A person is then the reference plus a weighted sum: ~0.3 ms instead of ~5 ms of field calls.
@@ -385,6 +421,8 @@ export function* makePersonSteps(baseScene, P) {
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
     if (hull || name === 'face') yield 'person';
   }
+  mergeHulls(meshes);
+  yield 'person';
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
   const HF = frame(root, bones.head), HP = frame(root, bones.hips), CH = frame(root, bones.chest), HR = frame(root, bones.handR);   // before the shape scales: add-ons grow with the body

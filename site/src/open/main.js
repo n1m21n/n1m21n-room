@@ -44,7 +44,7 @@ import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChu
 import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL, lotDoor, HOME_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
-import { stateAt, simMinOf, nextChange } from '../world/hours.js';
+import { stateAt, simMinOf, nextChange, nextOpen } from '../world/hours.js';
 import { makeRouter, remaining } from './route.js';
 import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
@@ -2514,7 +2514,7 @@ function hud() {
     : kd ? [['E', `stand the ${kd.type === 'bin' ? 'bin' : 'two-wheeler'} back up`], ...(kd.type === 'bin' ? [['G', 'pick it up']] : [])]
     : np ? [['E', np.council ? 'read the council notices' : 'read the paper']]
     : dg ? [['E', 'pet the dog'], ...(dogFood() ? [['G', `give it the ${dogFood() === 'groceries' ? 'groceries' : dogFood()}`]] : [])]
-    : sh ? [['E', `${sh.name}: shut${sh.opens ? ' till ' + sh.opens : ''}`]]
+    : sh ? [['E', `${sh.name}: shut${sh.opens ? ', opens ' + sh.opens : ''}`]]
     : inside?.shop && !inside.shop.open && nearCounter() ? [['E', inside.shop.biz ? `buy from ${inside.shop.who.given}` : 'the till']]
     : !H.sit && cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3] ? [['E', 'upstairs'], ['Q', 'downstairs']]
     : ride ? [['E', ride.live.ride === 'car' ? 'get out' : 'get off'], ['H', ride.live.ride === 'bicycle' ? 'bell' : 'horn'], ...(ride.live.ride === 'car' ? [['V', 'view']] : [])]
@@ -2600,6 +2600,9 @@ let mapZoom = 0;
 const ROUTER = SPIRAL ? makeRouter(SPIRAL) : null;
 const WALKIN = SPIRAL ? [...new Set([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)))].filter(f => PUBLIC[f.name] || f.name === 'town hall') : [];
 const simNow = () => simMinOf(TOWN.year, day % 365, hour);
+// when, from now: '14:00' today, 'tomorrow 07:30', 'in 4 days' within the week, 'in 12 weeks' past it
+const whenAt = (m, k) => { const days = Math.floor((m + k) / 1440) - Math.floor(m / 1440);
+  return days === 0 ? hhmm(m + k) : days === 1 ? `tomorrow ${hhmm(m + k)}` : days < 14 ? `in ${days} days` : `in ${Math.round(days / 7)} weeks`; };
 const hhmm = m => { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(m / 60 | 0).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; };
 let doorKey = -1; const doorCache = new Map();
 function doorState(f) {                                  // { open, opens: 'HH:MM' | null }, kept for the sim's 5 minutes
@@ -2607,10 +2610,10 @@ function doorState(f) {                                  // { open, opens: 'HH:M
   let s = doorCache.get(f); if (s) return s;
   // step 17: a shop the agents founded is open only while one of its keepers is at work there (their own days, keeperOf)
   const st = lotStateNow(f), L = f.lot && LOT_SITES.get(f.id)?.L, open = st.open !== false && (!L || !!keeperOf(TOWN, L, day % 365, hour)); let opens = null;
-  if (!open) try { const k = nextChange(f, m, { seed: Q.get('seed') || 'n1m21n' }); if (k != null) opens = hhmm(m + k); } catch { /* an unknown type */ }
+  if (!open) try { const k = nextOpen(f, m, { seed: Q.get('seed') || 'n1m21n' }); if (k != null) opens = whenAt(m, k); } catch { /* an unknown type */ }
   // open by its hours but no keeper in now: it opens when one of them next comes to work (the hour, looked up to a day and a half on)
   if (!open && !opens && L && st.open !== false) for (let k = 1; k <= 36 && !opens; k++) { const hh = hour + k, d = day + Math.floor(hh / 24), h = hh % 24;
-    if (keeperOf(TOWN, L, d % 365, h)) opens = hhmm(m + k * 60 - (hour % 1) * 60); }
+    if (keeperOf(TOWN, L, d % 365, h)) opens = whenAt(m, k * 60 - (hour % 1) * 60); }
   doorCache.set(f, s = { open, opens }); return s;
 }
 const doorMarks = () => WALKIN.map(f => ({ x: f.x, z: f.z, name: f.name, ...doorState(f) }));
