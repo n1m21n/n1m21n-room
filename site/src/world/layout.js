@@ -40,10 +40,10 @@ function wallRect(room, w, t0, t1, o0, o1) {
 }
 // an item-local rectangle (centred item at x, z, ry in quarter turns) -> room AABB
 export function itemRect(x, z, ry, lx0, lz0, lx1, lz1) {
-  const c = Math.round(dm.cos(ry)), s = Math.round(dm.sin(ry));
-  const pts = [[lx0, lz0], [lx1, lz0], [lx0, lz1], [lx1, lz1]].map(([u, v]) => [x + u * c + v * s, z - u * s + v * c]);
-  const xs = pts.map(p => p[0]), zs = pts.map(p => p[1]);
-  return [Math.min(...xs), Math.min(...zs), Math.max(...xs), Math.max(...zs)];
+  const c = Math.round(dm.cos(ry)), s = Math.round(dm.sin(ry));   // the four corners, without arrays (the planner calls this
+  const ax = x + lx0 * c + lz0 * s, bx = x + lx1 * c + lz0 * s, cx = x + lx0 * c + lz1 * s, ex = x + lx1 * c + lz1 * s;   // for every spot it tries)
+  const az = z - lx0 * s + lz0 * c, bz = z - lx1 * s + lz0 * c, cz = z - lx0 * s + lz1 * c, ez = z - lx1 * s + lz1 * c;
+  return [Math.min(ax, bx, cx, ex), Math.min(az, bz, cz, ez), Math.max(ax, bx, cx, ex), Math.max(az, bz, cz, ez)];
 }
 export function itemPoint(it, lx, lz) {
   const c = dm.cos(it.ry), s = dm.sin(it.ry);
@@ -60,6 +60,31 @@ export function leafRects(room) {
     if (w > 1.3) out.push(wallRect(room, op.wall, op.t1 - 0.08, op.t1, 0, lw));
   }
   return out;
+}
+// the k-th smallest of a (0-based), as a full ascending sort would put it at a[k], in place and in linear time (a hall's
+// 24 000 spot scores were sorted whole for each piece tried: a fifth of a room's planning)
+function kthSmallest(a, k) {
+  let lo = 0, hi = a.length - 1;
+  while (hi > lo) {
+    const m = (lo + hi) >> 1;                                   // median of three as the pivot
+    if (a[m] < a[lo]) [a[m], a[lo]] = [a[lo], a[m]];
+    if (a[hi] < a[lo]) [a[hi], a[lo]] = [a[lo], a[hi]];
+    if (a[hi] < a[m]) [a[hi], a[m]] = [a[m], a[hi]];
+    const v = a[m]; let i = lo, j = hi;
+    while (i <= j) { while (a[i] < v) i++; while (a[j] > v) j--; if (i <= j) { const t = a[i]; a[i] = a[j]; a[j] = t; i++; j--; } }
+    if (k <= j) hi = j; else if (k >= i) lo = i; else return a[k];
+  }
+  return a[k];
+}
+// a free spot's score that spreads a run of pieces out: its distance from the nearest one already down (capped at
+// `cap` m) plus base(x, z). The centres are taken once, as nothing is put down while the spots are scored
+export function spreadScore(p, base, cap = 3) {
+  const cs = []; for (const i of p.items) if (i.foot) cs.push((i.foot[0] + i.foot[2]) / 2, (i.foot[1] + i.foot[3]) / 2);
+  return (x, z) => {                                            // the nearest by its square, then its one true distance
+    let b = Infinity, bx = 0, bz = 0;
+    for (let k = 0; k < cs.length; k += 2) { const dx = x - cs[k], dz = z - cs[k + 1], d = dx * dx + dz * dz; if (d < b) { b = d; bx = dx; bz = dz; } }
+    return (b === Infinity ? cap : Math.min(cap, Math.hypot(bx, bz))) + base(x, z);
+  };
 }
 export class Plan {
   constructor(room) {
@@ -237,7 +262,7 @@ export class Plan {
     const nz = zs.length, n = xs.length * nz * nr, S = new Float64Array(n);
     let k = 0;
     for (const x of xs) for (const z of zs) for (const ry of rys) S[k++] = (score ? score(x, z, ry) : -dm.hypot(x, z)) + r.f() * 0.3;
-    const thr = n > TRY_FREE ? S.slice().sort()[n - TRY_FREE] : -Infinity, top = [];
+    const thr = n > TRY_FREE ? kthSmallest(S.slice(), n - TRY_FREE) : -Infinity, top = [];
     for (let i = 0; i < n; i++) if (S[i] >= thr) top.push(i);
     top.sort((a, b) => S[b] - S[a]);
     for (const i of top.slice(0, TRY_FREE)) {

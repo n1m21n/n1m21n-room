@@ -3,14 +3,14 @@
 // P1 public look and helpers; merged into ROOMS by rooms.js. The pavilion, the kiosk and the bandstand open on their
 // whole front (kit.shutter, as P5's stall).
 //   playRooms({ req, dress, fixtures }) -> { sports_hall: kit, ... }
-import { WALLS, wallLen, wallToRoom, itemRect } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, itemRect, spreadScore } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_play.js';                            // P8's pieces join FURN
 import { q, opposite, doorOf, depthFrom, sides, base } from './rooms_public.js';
 
 const hangOn = (p, r, req, id, walls, pref) => p.placeHang(r, { ...req(id, r.child(id + p.items.length)), y: r.range(...FURN[id].at) }, walls, pref ? { pref } : {});
 const frame = (p, B) => ({ L: wallLen(p.room, B), ext: depthFrom(p.room, B), ry: wallToRoom(p.room, B, 0, 0).ry, P: (t, o) => wallToRoom(p.room, B, t, o) });
-const spread = (p, base) => (x, z) => { let m = 3; for (const i of p.items) if (i.foot) m = Math.min(m, Math.hypot(x - (i.foot[0] + i.foot[2]) / 2, z - (i.foot[1] + i.foot[3]) / 2)); return m + base(x, z); };
+const spread = spreadScore;                           // layout.js: spread out from what is already down
 const usesReach = (id, it) => (FURN[id].use ? FURN[id].use({ w: it.bw, d: it.bd, h: it.h }) : []).map(u => [u.x, u.z]);
 const withReach = (id, it) => ({ ...it, needsReach: true, reachLocal: usesReach(id, it) });
 const benches = (p, r, req, walls, n, id = 'bench_steel') => { let b = 0; for (let k = 0; k < n * 3 && b < n; k++) if (p.placeOnWall(r.child('bn' + k), req(id, r.child('b' + k)), r.shuffle(walls))) b++; return b; };

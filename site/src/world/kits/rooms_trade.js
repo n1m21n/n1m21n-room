@@ -2,7 +2,7 @@
 // lobby, guest room, restaurant. The P1 public look and helpers; merged into ROOMS by rooms.js. The stall, shed and
 // auction floor open on a rolling shutter (kit.shutter: planRoom widens the door across the wall).
 //   tradeRooms({ req, dress, fixtures }) -> { stall: kit, ... }
-import { WALLS, wallLen, wallToRoom, itemPoint } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, itemPoint, spreadScore } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_trade.js';                           // P5's pieces join FURN
 import { q, opposite, doorOf, depthFrom, sides, base } from './rooms_public.js';
@@ -12,7 +12,7 @@ const seated = it => ({ ...it, reachLocal: seatReach(it) });
 const hangOn = (p, r, req, id, walls, pref) => p.placeHang(r, { ...req(id, r.child(id + p.items.length)), y: r.range(...FURN[id].at) }, walls, pref ? { pref } : {});
 // free spots scored by their distance from what is already down (capped), so a run of heaps or stacks spreads out
 // rather than every candidate crowding the first one's spot
-const spread = (p, base) => (x, z) => { let m = 3; for (const i of p.items) if (i.foot) m = Math.min(m, Math.hypot(x - (i.foot[0] + i.foot[2]) / 2, z - (i.foot[1] + i.foot[3]) / 2)); return m + base(x, z); };
+const spread = spreadScore;                           // layout.js: spread out from what is already down
 const doorPoint = p => { const d = doorOf(p); return wallToRoom(p.room, d.wall, (d.t0 + d.t1) / 2, 0.3); };
 // a counter set off a wall with the clerk behind it (reception, till): its buy and work points both reached
 const offWall = (p, r, req, id, walls, pref) => {

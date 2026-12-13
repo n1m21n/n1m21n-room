@@ -3,7 +3,7 @@
 // helpers; merged into ROOMS by rooms.js. The pyre shelter and the washing pens open on their whole front
 // (kit.shutter, as P5's stall).
 //   faithRooms({ req, dress, fixtures }) -> { sanctum: kit, ... }
-import { WALLS, wallLen, wallToRoom, itemRect, itemPoint } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, itemRect, itemPoint, spreadScore } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_faith.js';                           // P6's pieces join FURN
 import { q, opposite, doorOf, depthFrom, sides, base } from './rooms_public.js';
@@ -12,7 +12,7 @@ const seatReach = it => FURN[it.id].use({ w: it.bw, d: it.bd, h: it.h }).filter(
 const hangOn = (p, r, req, id, walls, pref) => p.placeHang(r, { ...req(id, r.child(id + p.items.length)), y: r.range(...FURN[id].at) }, walls, pref ? { pref } : {});
 const frame = (p, B) => ({ L: wallLen(p.room, B), ext: depthFrom(p.room, B), ry: wallToRoom(p.room, B, 0, 0).ry, P: (t, o) => wallToRoom(p.room, B, t, o) });
 const centred = L => t => -Math.abs(t - L / 2) * 3;
-const spread = (p, base) => (x, z) => { let m = 3; for (const i of p.items) if (i.foot) m = Math.min(m, Math.hypot(x - (i.foot[0] + i.foot[2]) / 2, z - (i.foot[1] + i.foot[3]) / 2)); return m + base(x, z); };
+const spread = spreadScore;                           // layout.js: spread out from what is already down
 const light = (p, r, req) => hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS), null);
 
 // lay flat pieces (mats, floor rugs, strips) in a grid off wall B, each facing B (or every other row turned, flip), on
