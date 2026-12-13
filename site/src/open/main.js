@@ -924,6 +924,13 @@ function goingAhead(x, z, dx, dz, y) {
   }
   return edges.length === 2 ? edges[1] - edges[0] : 0;
 }
+// the floor under one point of a foot near height y: a box top (a tread, a kerb, a slab) within a step, or the ground
+const FOOT_REACH = 0.25;
+function footFloor(x, z, y) {
+  if (ride || H.sit || H.swim || H.trav) return null;
+  const g = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, y + FOOT_REACH, y - FOOT_REACH, 1);   // 1: never onto furniture
+  return h && h.n[1] >= WALK_NY ? Math.max(g, h.y) : g;
+}
 function boxFloor(x, z, feet, reach, base) {           // the highest box top he can stand on under (x, z), or -Infinity
   let top = -Infinity;
   for (const [ox, oz] of PROBE) {
@@ -3510,7 +3517,7 @@ async function boot() {
   show('waking him up', 0.93); await paint();
   man = await manP; mark('man'); man.root.rotation.y = 0; calibrateHands(man); const FIT_H = statureFit(man.root); man.root.scale.setScalar(FIT_H); hero.add(man.root); R = rig(man.bones, man.root, FIT_H);
   hero.updateWorldMatrix(true, true);
-  LOCO = makeLoco(man, { place: (r, x, y, z, heading) => { const dx = x - H.pos.x, dz = z - H.pos.z, c = Math.cos(hero.rotation.y), s = Math.sin(hero.rotation.y);
+  LOCO = makeLoco(man, { ground: footFloor, place: (r, x, y, z, heading) => { const dx = x - H.pos.x, dz = z - H.pos.z, c = Math.cos(hero.rotation.y), s = Math.sin(hero.rotation.y);
     r.position.set(dx * c - dz * s, y - H.pos.y, dx * s + dz * c); r.rotation.set(0, heading - hero.rotation.y, 0); } });   // he stands the male mean, as the town does
   eater = makeConsumer({ hero, man, R, life, fx: eatFx });
   USER = makeUser({ R, hero, bones: man.bones, man, S3 });

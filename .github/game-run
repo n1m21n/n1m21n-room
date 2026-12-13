@@ -1,12 +1,4 @@
-# bug sweep 12-13 (owner: regular sweep), profile names the heavy groups, tour for the buildings re-score
-profile
-tour
-gameplay
-collide
-overlap
-vehicles-solid
-life-solids
-falls
-ride-walls
-popin
-rooms-walk
+# feet on treads (loco ground), stairs pace
+stairs
+use-verbs
+climb
