@@ -247,6 +247,11 @@ file is newer.
 - Waving only reached the old streets' walkers, never the town roads' (live code too). Fixed; head turns and minds use
   the same `townsfolk()` list (`main.js`).
 
+- kerbstop, talk and riders pass (run 49046597926; stills seen: rider off, stood, seated; mouth open and shut). The
+  gates stand him by a through road (`byRoad` in tests/play/lib.mjs): at SPAWN there are no road vehicles to stop.
+- Townspeople now lower onto a seat (`SIT` in pedestrians.js; `hold(secs, tip)` in crowd.js). No gate shows it yet.
+- Next: the whole batch's checks on 3d81557, then merge and deploy if they pass (B2 trace added to `gameplay`).
+
 ## Morning summary (12-13)
 
 - **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
