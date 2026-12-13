@@ -31,7 +31,9 @@ run(async () => {
     for (let f = 0; f < 600; f++) {
       W.step(1, 1 / 30, false);
       if (f % 4) continue;
+      const stop = W.kerbState(), stood = stop && ['off', 'stand', 'on'].includes(stop.phase) ? stop.car.m : null;   // off the bike by design: kerbstop.mjs checks them
       for (const g of L.cars()) {
+        if (g === stood) continue;
         const rd = g.userData.rider, M = g.userData.pts; if (!rd || !M || !rd.parent) continue;
         if (Math.hypot(g.position.x - h.x, g.position.z - h.z) > 40) continue;
         g.updateWorldMatrix(true, true);

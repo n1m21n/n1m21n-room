@@ -1,9 +1,5 @@
-# riders stop and get off, townspeople talk and change pose, and nothing else moved
+# the rider stop (at the morning rush), waving at road walkers, and the riders on their seats
 kerbstop
 talk
-gameplay
-collide
-traffic-view
-popin
 riders
-mounts
+gameplay

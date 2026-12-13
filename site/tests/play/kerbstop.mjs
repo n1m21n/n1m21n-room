@@ -7,7 +7,7 @@ import { boot, settle, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
 
 run(async () => {
-  const { page, out, R, done } = await boot('kerbstop');
+  const { page, out, R, done } = await boot('kerbstop', { hour: 8.5 });   // the morning rush: at 11:00 about two two-wheelers are out in the whole town
   await page.evaluate(([x, z]) => window.world.teleport(x, z + window.world.town.dz), SPAWN);
   await settle(page);
   // traffic goes out as riders are made: give it time, then ask for a stop every second until one fits

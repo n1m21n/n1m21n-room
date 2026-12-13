@@ -1130,16 +1130,18 @@ const TALK = { reach: 3, hold: 6, here: 15 };   // here: m, as talk.js wayOf "ri
 let talking = null;
 const _talkP = new THREE.Vector3();
 function talkNear() {
-  let best = null, bc = null, bd = TALK.reach;
-  for (const c of chunks.values()) for (const n of c.people?.people || []) { if (n.pid == null || !n.p?.g) continue;
-    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; bc = c; } }
+  // the streets' own walkers and the town roads' walkers alike
+  let best = null, stop = null, bd = TALK.reach;
+  const near = [...chunks.values()].flatMap(c => (c.people?.people || []).map(n => ({ n, talk: (s, x, z) => c.people.talk?.(n, s, x, z) })));
+  for (const { n, talk } of near.concat(townLife?.talkers() || [])) { if (n.pid == null || !n.p?.g) continue;
+    n.p.g.getWorldPosition(_talkP); const d = Math.hypot(_talkP.x - H.pos.x, _talkP.z - H.pos.z); if (d < bd) { bd = d; best = n; stop = talk; } }
   if (!best) return;
   const p = TOWN.people[best.pid], again = talking === best && best.hold > 0;
   const jl = !again && knockLine(p.traits, joltOf(TOWN, best.pid, nowMin()));  // 34 W5/W10: a blow they still feel comes first, taken by temper
-  if (jl) { bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
+  if (jl) { stop(TALK.hold, H.pos.x, H.pos.z); talking = null; return say(jl); }
   const r = again ? wayOf(TOWN, p, day % 365, H.pos.x, hpz(), H.yaw) : talkOf(TOWN, p, day % 365, hour);
   if (!r) return;
-  bc.people.talk?.(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
+  stop(TALK.hold, H.pos.x, H.pos.z); talking = best;
   // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
   if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setPin({ x: r.to.x, z: r.to.z, name: `the ${r.to.use}` }); say(r.line + ' (on your map)'); }
   else say(r.line);
@@ -3461,7 +3463,7 @@ async function boot() {
 }
 // test / tool hooks (stills harness, the sim tools)
 const world = window.world = {
-  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbWhy: () => townLife.stats.kerbNo,   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
+  kerbStop: () => townLife.haltNow(H.pos), kerbState: () => townLife.halting(), kerbWhy: () => ({ no: townLife.stats.kerbNo || {}, halts: townLife.stats.halts || 0, now: townLife.halting()?.phase || null }),   // tests/play/kerbstop.mjs: ask for a rider's stop, watch it
   get S3() { return S3; },
   get agents() { return TOWN; },                                   // Work r1: the play check reads the town's posts   // tests: what he stands on
   sound: () => audio.report(),
