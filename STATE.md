@@ -396,17 +396,18 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | car feet 5-6 cm forward of the pedals | `seats` warns | fixed (reach2 16 tries), 0 warns |
 | 12-13 | his own hands hidden in the cockpit view | `seats` cockpit still | fixed: hands show (they read as red blobs at that size) |
 | 12-13 | full speed up stairs | `stairs` pace warn | fixed in code, rerun due |
-| 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | open (foot IK on steps) |
+| 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | lift 9.5-9.8 cm now (the body rises with the flight's slope, kept half a second past the top tread; run 49100002764). Feet still 1-3 cm (foot IK on steps) |
 | 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | fixed: they were the stray dogs; each is culled whole out of view and is 27 meshes (rigid shapes on a joint merged). Scene walk standing 2.5 -> 0.65 ms (run 49097886821) |
 | 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open; big build steps split (parked cars, hall, fruit stall: node steps now 3 ms or less); `far:plan` still up to 65 ms |
 | 12-13 | head through the ledge when climbing | `climb` | fixed: the head ball had been turned by a renamed quaternion since 0e71d88 (Dec 12) |
 | 12-13 | hands 8 cm short of the edge, 2.4 cm inside it, on the first held frame | `climb` | fixed: the hand goes only as far as the arm reaches and never into the box; held only once reached. `climb` passes |
 | 12-13 | falls gate failing | `falls` | fixed (the gate's own sink test) |
 | 12-13 | stairs: run pace 68 % of flat (aim 37-54 %), toes 3 cm into treads, 10-11 cm lift a frame at a run | `stairs` 62/0, 15 warns | open |
-| 12-13 | memory climbs through a long walk: textures 400 -> 6000, heap 0.7 -> 7.7 GB over the tour | `tour` mem rows | fix in: keepers, waiters, rounders and interior walkers now free their faces, clothes and skeletons; tour rerun due |
+| 12-13 | memory climbs through a long walk: textures 400 -> 6000, heap 0.7 -> 7.7 GB over the tour | `tour` mem rows | textures fixed (flat 160-1000 in tour 49095991552). The heap still read 0.7 -> 5 GB there. New `heap` gate (collects garbage at each stop): JS objects only 70 -> 200 MB over 19 stops; the rest is typed-array backing store, 250 -> 1400 MB by place and about 0.5 GB more on revisits. Held geometry is only 8 MB, so it is other big arrays: the gate now names who makes them |
 | 12-13 | frame loop stopped about 10 s into the frame-rate run (no frames at all after standing) | `gameplay-perf` on 6c3a73c | not seen again on 4a6c23a (frames ran); the gate prints the page error if it comes back |
 | 12-13 | look spots `market` and `corridor` not found; `counter` camera inside a solid | `look-spots` | fixed: they take the first such place the town built; 74/0 (run 49096447544). The corridor shot faces a wall (open) |
-| 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | fixed: up to 500 stills at 300 px go in the log; tour rerun 49095991552 |
+| 12-13 | the tour's 200+ stills don't reach the log, so a cloud session can't score buildings from it | `tour` | the whole tour makes about 1000 stills, over the 500 the log takes: gates `tour-1` .. `tour-4` run a quarter each |
+| 12-13 | a new walker took 29 ms to build (painted face alone 10-30 ms in one step), so growing a street cost 4-5 ms a frame over its 1.5 ms | `person-steps` gate | the face is painted a layer a step; rerun due |
 
 | 12-13 | the town's history replay took 4 ms of every frame for the first half minute after arriving | `profile` street sample (society 2.8 ms) | fixed: it replays in a worker and is taken over whole (same town, checked 40 days on) |
 
