@@ -14,13 +14,15 @@ run(async () => {
   // a sitter near him, stood up a step from their seat: they walk back to it and sit, the way they arrive
   const found = await page.evaluate(() => {
     const W = window.world, v = new W.THREE.Vector3();
-    const all = [...W.chunks.values()].flatMap(c => c.people?.people || []).concat([...W.townLife.roadFolk()]).filter(n => n.kind === 'sit' && n.home);
+    const all = [...W.chunks.values()].flatMap(c => c.people?.people || []).concat([...W.townLife.roadFolk()]).filter(n => n.kind === 'sit');
     const d = n => (n.p.g.getWorldPosition(v), Math.hypot(v.x - W.H.pos.x, v.z - W.H.pos.z));
     const n = all.sort((a, b) => d(a) - d(b))[0];
     if (!n) return { folk: all.length };
     n.p.g.getWorldPosition(v);
     const f = new W.THREE.Vector3(0, 0, 1).applyQuaternion(n.p.g.getWorldQuaternion(new W.THREE.Quaternion()));
     W.teleport(v.x + f.x * 3.5, v.z + f.z * 3.5, Math.atan2(f.x, f.z)); W.step(10, 1 / 30, false);
+    n.home ||= { x: n.p.g.position.x, z: n.p.g.position.z, ry: n.p.g.rotation.y };   // as a knock records it
+    if (n.L) { n.home.x = n.L.x; n.home.z = n.L.z; n.home.ry = n.Lry; }
     window.__sitter = n; window.__front = { x: f.x, z: f.z };
     (n.L || n.p.g.position).x += 1.2;
     return { folk: all.length };
