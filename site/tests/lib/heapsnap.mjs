@@ -56,6 +56,11 @@ export function backingByHolder(S, { min = 65536, depth = 9, top = 30 } = {}) {
   const BACK = new Set(['parent', '__proto__', 'constructor']);
   const ret = new Int32Array(count).fill(-1), retE = new Int32Array(count).fill(-1);
   for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const r = RANK[ET[E[e + eT]]] || 0; if (!r || (ET[E[e + eT]] === 'property' && BACK.has(STR[E[e + eN]]))) continue; const to = E[e + eTo] / NF; if (r > rank[to]) { rank[to] = r; ret[to] = i; retE[to] = e; } }
+  // where that runs out (a group held only through a child's link back to it: something holds one of its descendants), the
+  // shortest path from the roots goes on: breadth first from the root over every strong link, parent links included
+  const pre = new Int32Array(count).fill(-1), preE = new Int32Array(count).fill(-1), q = new Int32Array(count); let qh = 0, qt = 0;
+  q[qt++] = 0; pre[0] = 0;
+  while (qh < qt) { const i = q[qh++]; for (let e = first[i]; e < first[i + 1]; e += EF) { if (ET[E[e + eT]] === 'weak') continue; const to = E[e + eTo] / NF; if (pre[to] >= 0) continue; pre[to] = i; preE[to] = e; q[qt++] = to; } }
   const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40).replace(/@\d+/g, '@') : t; };
   const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' ? '[]' : t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30).replace(/\d+/g, '#'); };
   const by = new Map(), kinds = new Map(); let total = 0;
@@ -66,7 +71,12 @@ export function backingByHolder(S, { min = 65536, depth = 9, top = 30 } = {}) {
     if (!(t === 'native' || /ArrayBuffer|backing|string/i.test(nm) || t === 'string' || t === 'concatenated string')) continue;
     total += sz; const chain = []; let k = i;
     const seen = new Set([k]);
-    for (let dd = 0; dd < depth && ret[k] >= 0 && !seen.has(ret[k]); dd++) { const l = `${label(ret[k])}.${edgeName(retE[k])}`; if (chain.at(-1) !== l) chain.push(l); else dd--; k = ret[k]; seen.add(k); if (seen.size > 400) break; }
+    let bfs = false;
+    for (let dd = 0; dd < depth + 8; dd++) {
+      if (!bfs && (ret[k] < 0 || seen.has(ret[k]))) { bfs = true; if (pre[k] >= 0 && pre[k] !== k && !seen.has(pre[k])) chain.push('^'); }   // from here: the shortest path from the roots
+      const up = bfs ? pre[k] : ret[k], ue = bfs ? preE[k] : retE[k]; if (up < 0 || up === k || seen.has(up) || (!bfs && dd >= depth)) break;
+      const l = `${label(up)}.${edgeName(ue)}`; if (chain.at(-1) !== l) chain.push(l); else dd--; k = up; seen.add(k); if (seen.size > 400) break;
+    }
     const key = `${t}:${nm.slice(0, 30)} <- ${chain.join(' <- ')}`; const e = by.get(key) || [0, 0]; e[0]++; e[1] += sz; by.set(key, e);
   }
   const fmt = m => [...m].sort((a, b) => b[1][1] - a[1][1]).slice(0, top).map(([k, [c, b]]) => `${(b / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(5)}x  ${k}`);
