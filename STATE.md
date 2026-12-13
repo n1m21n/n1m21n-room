@@ -241,6 +241,12 @@ file is newer.
 - Next: References side-by-side stills and character card re-score, sit/stand transitions, open-source adoptions.
 - Waiting on the owner: delete the remote branch `claude/walk` (it holds a local path)?
 
+### 12-13, after the limit (claude/next)
+- Rider stop "none in 120 s": the gate ran at 11:00, when the town has about two two-wheelers. Now 08:30. `riders`
+  failed because it measured a rider stood by their bike; it now leaves them to `kerbstop`.
+- Waving only reached the old streets' walkers, never the town roads' (live code too). Fixed; head turns and minds use
+  the same `townsfolk()` list (`main.js`).
+
 ## Morning summary (12-13)
 
 - **Live** (`7967f80`): taxis are a mix and homes own their cars; drag to look; starts dry, rain slows traffic; get-on
