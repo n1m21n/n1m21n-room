@@ -25,7 +25,7 @@ const rootOf = o => { while (o.parent) o = o.parent; return o; };
 
 export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, budget = 4, show = 8, sites = SITES } = {}) {
   const stats = { slices: 0, maxSlice: 0, sliceMs: [], built: 0, freed: 0, live: 0, peakLive: 0, buildMs: [], attachMs: 0, aborted: 0 };
-  let job = null;                                       // { site, k, gen, t0, ms, out }
+  let job = null, lastT = null;                         // { site, k, gen, t0, ms, out }; the last tick's time (fans)
 
   const key = (site, k) => 'int:' + site.id + ':' + k;
   // his distance to a site on plan (m) and the floor he is on (null: not inside the box)
@@ -88,6 +88,7 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     // bake keeps them apart) the meshes; never an ink hull
     const dl = []; g.traverse(o => { const d = o.userData.detail; if (d && !o.parent?.isMesh && !(o.isMesh && o.parent?.userData.detail && !o.userData.near)) dl.push([o, new THREE.Box3(new THREE.Vector3(d[0], d[1], d[2]), new THREE.Vector3(d[3], d[4], d[5])).applyMatrix4(o.matrixWorld).expandByScalar(o.userData.near ?? DETAIL_NEAR)]); });
     g.userData.details = dl;
+    const spins = []; g.traverse(o => { if (o.userData.spin) spins.push(o); }); g.userData.spins = spins;   // ceiling fans turning
     g.userData.still = true; scene.add(g); site.live.set(k, g); stats.built++;
     return true;
   }
@@ -134,10 +135,11 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
       }
     }
     // a live inside draws while the camera is within `show` m of it (as open/main.js showInsides did)
-    let live = 0;
+    let live = 0; const dt = Math.min(0.1, (t0 - (lastT ?? t0)) / 1000); lastT = t0;
     for (const site of sites) for (const g of site.live.values()) {
       live++; g.visible = !cam || g.userData.bb.containsPoint(cam);
       if (g.visible) for (const [o, b] of g.userData.details) o.visible = !cam || b.containsPoint(cam);
+      if (g.visible) for (const o of g.userData.spins || []) if (o.visible) o.rotation.y += o.userData.spin * dt;
     }
     stats.live = new Set([...sites].filter(s => s.live.size)).size; stats.peakLive = Math.max(stats.peakLive, stats.live);
     const ms = performance.now() - t0; stats.slices++; stats.maxSlice = Math.max(stats.maxSlice, ms);

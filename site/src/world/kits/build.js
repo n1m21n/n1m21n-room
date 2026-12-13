@@ -10,6 +10,7 @@ import { makeItem, counterRun, ceilingFan, FURN } from './furniture.js';
 import './furniture_public.js';                         // room pack P1's pieces join FURN
 import './furniture_learning.js';                       // room pack P2's pieces join FURN
 import { PAL } from '../../textures.js';
+const FAN_SEE = 3;                                 // m past its room's walls the turning blades are still drawn (through a door)
 import { roomDetail } from './detail.js';
 import { WEAR_VARIANTS } from '../finishes.js';
 
@@ -147,6 +148,7 @@ export function* buildRoomSteps(plan, opts = {}) {
   }
   if (plan.type !== 'bathroom' && !plan.noFan && !opts.noFan) {                            // the ceiling fan, centred (over the bed / sofa side a little)
     const fan = ceilingFan(r.child('fan'), c, room.H > 2.85 ? 0.45 : 0.32); fan.position.set(0, room.H, 0); fan.name = 'ceiling fan'; grp.add(fan);
+    fan.userData.blades.userData.detail = [-room.W / 2 - FAN_SEE, -room.H, -room.D / 2 - FAN_SEE, room.W / 2 + FAN_SEE, 0.1, room.D / 2 + FAN_SEE];   // its room and a few metres round it
   }
   if (opts.detail !== false) { if (due()) yield 'fan'; grp.add(roomDetail(plan, { cut: opts.cut })); }   // plan 20: wear, corner shade, clutter (three draw calls)
   grp.userData = { plan, W: room.W, D: room.D, H: room.H };

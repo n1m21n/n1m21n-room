@@ -11,6 +11,8 @@ import * as THREE from 'three'; import { MAT_IDS } from '../materials.js';
 import { box, cyl, ball, capsule, torus, at, flatPic, canvasTex, tmat } from '../parts.js';
 import { PAL } from '../../textures.js';
 import { rng } from '../seed.js';
+import { toon, addInk } from '../../look.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const W = { ink: 0.008 }, F = { ink: 0.006 };
 const wood = (c, axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
@@ -118,14 +120,20 @@ function succulent(r) {
   return g;
 }
 // ceiling fan: origin at the ceiling, it hangs down. Built by the room shell (not planned: nothing stands up there)
+const FAN_MAT = {}, FAN_SPIN = 6;   // rad/s: a fan on its lower settings, slow enough that the blades still read at 30 frames a second
 export function ceilingFan(r, c, drop = 0.4) {
   const g = new THREE.Group(), col = r.pick([PAL.white, PAL.white, '#8C5A3C', STEEL, c.accent2]), m = { ...F, mat: 'metal' };
   g.add(at(cyl(0.06, 0.06, 0.05, col, m, 14), 0, -0.025, 0));
   g.add(at(cyl(0.012, 0.012, drop, col, met(), 8), 0, -drop / 2, 0));
   g.add(at(cyl(0.11, 0.09, 0.09, col, m, 18), 0, -drop - 0.03, 0));
-  const blades = new THREE.Group(); blades.rotation.y = r.f() * 2;
-  for (let i = 0; i < 3; i++) { const b = at(box(0.55, 0.012, 0.11, col, m), 0, 0, 0); b.position.set(Math.cos(i * 2.094) * 0.38, -drop - 0.05, -Math.sin(i * 2.094) * 0.38); b.rotation.set(0.08, i * 2.094, 0); blades.add(b); }
-  g.add(blades); g.userData.blades = blades;                              // spin it when the room is lived in
+  // the three blades: one mesh in a material of its own, so a bake keeps it apart and the inside can turn it
+  // (interiors.js spins userData.spin rad/s; userData.detail: drawn while the camera is in or near the room)
+  const parts = [];
+  for (let i = 0; i < 3; i++) { const b = new THREE.BoxGeometry(0.55, 0.012, 0.11); b.rotateX(0.08); b.rotateY(i * 2.094); b.translate(Math.cos(i * 2.094) * 0.38, -drop - 0.05, -Math.sin(i * 2.094) * 0.38); parts.push(b.toNonIndexed()); b.dispose(); }
+  const blades = new THREE.Mesh(mergeGeometries(parts), FAN_MAT[col] ||= toon(col, { mat: 'metal' })); parts.forEach(q => q.dispose());
+  addInk(blades, 0.004); blades.rotation.y = r.f() * 2; blades.userData.phys = 'none';
+  blades.userData.spin = FAN_SPIN * (0.85 + 0.3 * r.f());
+  g.add(blades); g.userData.blades = blades;
   return g;
 }
 
