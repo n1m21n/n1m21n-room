@@ -389,6 +389,14 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 - **Street sound:** sampled every 25 ms in the page, their steps lift the 1-4 kHz band 2.4 dB over a busy evening street
   (3 dB counts as heard). The recorded street beds fall about 3 dB an octave (`main_a`), as a real street does.
 
+- **Later batch (12-13 afternoon):** room planning reads a body-fits mask once per walk from the door and keeps the last
+  walk when a piece lands out of every walker's reach (same rooms, hash checked, about a tenth faster; a sports hall try
+  is still 20-30 ms in node). The ink plate is 8 bits a channel (it holds white on black only). Profile run 49110874030
+  came on a faster runner: busy 8-13 ms a frame but 25-30 fps, the frame set by the graphics card (1.25x pixels: 34 to
+  25 ms), so pixels are now the cost there. Public buildings' windows get a hood by build year (FACE year: drip and
+  brackets before 1945, a slab boxed by fins to 1970, a thin slab after). Seated people inside breathe and fidget on
+  their own clock (crowd.js `sitIdle`), and look up at him within LOOK.near as he passes (occupancy_view.js).
+
 ### Bug list (running; the sweep is `profile tour gameplay collide overlap vehicles-solid life-solids falls ride-walls popin rooms-walk`)
 
 | found | bug | where seen | state |
@@ -424,7 +432,7 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | the hours list held about 380 MB of dropped streets (a part waits to be seen before it is let go; the gates step without drawing) | `heap` snapshot, holder chain now followed past parent links | fixed (947b170), seen in run 49108920225: the hours list no longer shows among the holders |
 | 12-13 | building people overran its budget (grow 2.5 ms a frame against 1.5); every street coming back rebuilt its walkers | `profile` | fixed: a step starts only if it fits; a closed street's plain walkers are kept (40) for its return. Run 49108920225, walking a street: building people 2.9 -> 1.6 ms a frame, grow 2.5 -> 1.2 |
 | 12-13 | one building merge step ran 144 ms (a hitch while walking into new streets): a big part, or the parts kept unmerged, went in one step | `profile` build steps | fixed in code (e5963e7): it looks at the clock inside a big part and while copying kept parts. Seen fixed in profile run 49109658158: worst merge step 49 ms |
-| 12-13 | a street-piece step ran 91 ms ('townwalk', street walk) | `profile` build steps | fixed in code: the piece's parts, its paint, its kerbs and each lamp now go a step apart. Profile due |
+| 12-13 | a street-piece step ran 91 ms ('townwalk', street walk) | `profile` build steps | fixed: the piece's parts, its paint, its kerbs and each lamp now go a step apart. Profile run 49110874030: no build step over 15 ms on the walk |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
