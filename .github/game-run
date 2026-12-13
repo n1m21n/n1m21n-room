@@ -1,4 +1,2 @@
-# stairs: slope kept past the top tread (no catch-up snap on the landing)
-stairs
-# heap: now inside each building too, with geometry held by maker
-heap
+# person-steps: how long each step of building a walker takes
+person-steps
