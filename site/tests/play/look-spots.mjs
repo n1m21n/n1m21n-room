@@ -133,12 +133,12 @@ run(async () => {
           const R = c.unit0.rooms.find(r => r.band === 'hall'); if (!R) return false;
           const s = [...W.interiors.sites].find(s => s.id === id), xc = (R.rect.x0 + R.rect.x1) / 2 + c.ox, zc = (R.rect.z0 + R.rect.z1) / 2 + c.oz;
           // down the corridor's long side (some floors lay the band front to back): stand 1.2 m from the core end (its door
-          // side, for one along x), look to the far one
+          // side, for one along x), look to the far one. 3.2 m in, so the camera has its 2.4 m behind him inside the corridor
           const alongX = R.rect.x1 - R.rect.x0 >= R.rect.z1 - R.rect.z0, coreE = c.entrance === 'E';
-          const [a, b] = alongX ? (coreE ? [[R.rect.x1 + c.ox - 1.2, zc], [R.rect.x0 + c.ox, zc]] : [[R.rect.x0 + c.ox + 1.2, zc], [R.rect.x1 + c.ox, zc]])
-            : [[xc, R.rect.z1 + c.oz - 1.2], [xc, R.rect.z0 + c.oz]];
+          const [a, b] = alongX ? (coreE ? [[R.rect.x1 + c.ox - 3.2, zc], [R.rect.x0 + c.ox, zc]] : [[R.rect.x0 + c.ox + 3.2, zc], [R.rect.x1 + c.ox, zc]])
+            : [[xc, R.rect.z1 + c.oz - 3.2], [xc, R.rect.z0 + c.oz]];
           const p = new THREE.Vector3(a[0], 0, a[1]).applyMatrix4(s.anchor.matrixWorld), q = new THREE.Vector3(b[0], 0, b[1]).applyMatrix4(s.anchor.matrixWorld);
-          W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2; W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z)); W.cam.want = 2.6; W.cam.pitch = 0.1; return true; }, site.id);
+          W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2; W.cam.yaw = Math.atan2(-(q.x - p.x), -(q.z - p.z)); W.cam.want = 2.4; W.cam.pitch = 0.1; return true; }, site.id);
         if (!ok) R.warn(S.id, 'no corridor in the plan: straight in instead');
         if (!ok) await place(-6);
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
