@@ -18,6 +18,7 @@ import { planPublicFloorSteps, PUBLIC } from './public.js';
 import { buildUnit, buildRoomSteps } from './build.js';
 import { PAL } from '../../textures.js';
 import { fakePane, fakeCell, WHO } from '../fakerooms.js';
+import { FACE } from '../civicface.js';                       // read only when a front is built (the two modules import each other)
 
 const T = 0.12, SKIN = 0.05, SLAB = 0.3;
 const q = v => Math.round(v * 10) / 10;
@@ -285,6 +286,21 @@ function pane(b, h, f, w, hh, z, col) {
   const key = `fake${f}:${h.ci}:${Math.round(h.t0 * 10)}`, stay = !['bathroom', 'toilet', 'hall', 'lobby', 'store'].includes(h.room);
   const m = fakePane(w, hh, h.y0, fakeCell(h.room, childSeed(b.seed, key)), mode, stay ? 1 + rng(childSeed(b.seed, key + ':who')).int(0, WHO - 1) : 0); m.position.z = z + 0.011; return m;
 }
+// a public building's windows wear the sun hood of the years it was built (civicface FACE year), so a front reads as
+// its decade from across the street: a moulded drip on brackets before the forties, a deep slab boxed in by side fins
+// through the fifties and sixties, a thin plain slab after
+const HOOD = { drip: { d: 0.2, t: 0.14, bw: 0.1, bh: 0.22 }, box: { d: 0.6, t: 0.08, fin: 0.08 }, slab: { d: 0.45, t: 0.07 }, lift: 0.12, over: 0.15, conc: '#C9C2B0' };
+function hood(g, b, h, w, o, F, fw = 0, fh = 0) {                 // fw, fh: the window's own frame (a concrete surround) it stands clear of
+  const yr = FACE[b.program]?.year; if (!yr) return;
+  const top = h.y1 + HOOD.lift + fh, over = HOOD.over + fw, B = (bw, bh, bd, c, x, y, z) => g.add(at(box(bw, bh, bd, c, { mat: 'concrete', ink: 0.006 }), x, y, z));
+  if (yr < 1945) {
+    const H = HOOD.drip; B(w + 2 * over + H.bw, H.t, H.d, F.trim, 0, top, o + H.d / 2);
+    for (const sx of [-1, 1]) B(H.bw, H.bh, H.d * 0.8, F.trim, sx * (w / 2 + over), top - H.t / 2 - H.bh / 2, o + H.d * 0.4);
+  } else if (yr < 1970) {
+    const H = HOOD.box, lo = h.y0 - HOOD.lift - fh; B(w + 2 * over, H.t, H.d, HOOD.conc, 0, top, o + H.d / 2);
+    for (const sx of [-1, 1]) B(H.fin, top - lo, H.d, HOOD.conc, sx * (w / 2 + over - H.fin / 2), (top + lo) / 2, o + H.d / 2);
+  } else { const H = HOOD.slab; B(w + 2 * over, H.t, H.d, HOOD.conc, 0, top, o + H.d / 2); }
+}
 function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
   const w = h.t1 - h.t0, hh = h.y1 - h.y0, mid = (h.t0 + h.t1) / 2;
   const g = new THREE.Group(), p = sd.P(mid, 0); g.position.set(p.x, y, p.z); g.rotation.y = sd.ry; grp.add(g);
@@ -307,6 +323,7 @@ function windowDressing(grp, b, sd, h, y, r, F, f, inner) {
     g.add(at(box(bw, bh, 0.05, F.trim, { mat: 'paint', ink: 0.005 }), x, yy, o + 0.025));
   g.add(at(box(w + 0.2, 0.06, 0.14, F.trim, { mat: 'paint', ink: 0.005 }), 0, h.y0 - 0.03, o + 0.07));   // sill
   if (inner) return;
+  if (b.program && !h.core) hood(g, b, h, w, o, F);
   // things outside some windows: stacked balconies on the front, AC boxes, flower boxes
   const cr = rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`));          // per column: the same every floor
   const fr2 = r;
@@ -360,6 +377,7 @@ function brutWindow(g, b, h, F, f, inner) {
   g.add(at(box(w + 2 * k, k, R, C, { mat: 'concrete', ink: 0.006 }), 0, h.y1 + k / 2, o + R / 2));                    // lintel
   g.add(at(box(w + 2 * k, k, R + 0.04, C, { mat: 'concrete', ink: 0.006 }), 0, h.y0 - k / 2, o + (R + 0.04) / 2));   // sill, a lip proud
   for (const sx of [-1, 1]) g.add(at(box(k, hh, R, C, { mat: 'concrete', ink: 0.006 }), sx * (w / 2 + k / 2), h.y0 + hh / 2, o + R / 2));
+  if (!inner && b.program && !h.core) hood(g, b, h, w, o, F, k, k);
   const Q = b.quirks, qr = rng(childSeed(b.seed, `q${f}:${h.ci}:${Math.round(h.t0 * 10)}`));   // per window, per floor
   const balc = !(inner || h.core || F.balcony !== 'box' || f === 0 || g.rotation.y !== 0 || h.room === 'bathroom') && rng(childSeed(b.seed, `w${h.ci}:${Math.round(h.t0 * 10)}`)).f() < F.balconyChance;
   if (Q && !h.core && qr.chance(Q.stain)) {                                        // rain streaks down from the sill
