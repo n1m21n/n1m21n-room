@@ -110,7 +110,7 @@ export class Plan {
     return out;
   }
   inside([x0, z0, x1, z1]) { const { W, D } = this.room, e = 0.001; return x0 >= -W / 2 - e && z0 >= -D / 2 - e && x1 <= W / 2 + e && z1 <= D / 2 + e; }
-  mark(rect, v) { for (const k of this.cells(rect)) if (v === SOLID || this.g[k] === FREE) this.g[k] = v; }
+  mark(rect, v) { if (v === SOLID) this._fresh = null; for (const k of this.cells(rect)) if (v === SOLID || this.g[k] === FREE) this.g[k] = v; }
   // a way through that nothing may be built on (a counter's staff gap): wall-local t0..t1, o0..o1 out from wall w
   keepClear(w, t0, t1, o0, o1) { this.mark(wallRect(this.room, w, t0, t1, o0, o1), DOOR); }
   // can a solid footprint + its clear zone go here?
@@ -144,27 +144,32 @@ export class Plan {
     // on a public floor a wall counts too: near one the body stands pushed off it, so a slot between a wall and a bench
     // has to be as wide as a gap between two benches
     const pushed = !!this.room.body;
-    const roomy = k => {
-      let i = k % nx, j = (k / nx) | 0;
-      if (pushed) { i = Math.max(rr, Math.min(nx - 1 - rr, i)); j = Math.max(rr, Math.min(nz - 1 - rr, j)); }
-      const a0 = Math.max(0, i - rr), a1 = Math.min(nx - 1, i + rr) + 1, b0 = Math.max(0, j - rr), b1 = Math.min(nz - 1, j + rr) + 1;
-      return a1 <= a0 || b1 <= b0 || sum[b1 * W1 + a1] - sum[b0 * W1 + a1] - sum[b1 * W1 + a0] + sum[b0 * W1 + a0] === 0;
-    };
-    const q = this._q?.length === g.length ? this._q : (this._q = new Int32Array(g.length)); let n = 0; q[n++] = s; seen[s] = 1;
+    // which cells a body fits on, worked out row by row from the totals before the walk (the walk asked a closure per
+    // cell, four times over: most of a hall's planning time)
+    const ok = this._ok?.length === g.length ? this._ok : (this._ok = new Uint8Array(g.length));
+    for (let j = 0, k = 0; j < nz; j++) {
+      const jj = pushed ? Math.max(rr, Math.min(nz - 1 - rr, j)) : j, b0 = Math.max(0, jj - rr), b1 = Math.min(nz - 1, jj + rr) + 1;
+      for (let i = 0; i < nx; i++, k++) {
+        const ii = pushed ? Math.max(rr, Math.min(nx - 1 - rr, i)) : i, a0 = Math.max(0, ii - rr), a1 = Math.min(nx - 1, ii + rr) + 1;
+        ok[k] = a1 <= a0 || b1 <= b0 || sum[b1 * W1 + a1] - sum[b0 * W1 + a1] - sum[b1 * W1 + a0] + sum[b0 * W1 + a0] === 0 ? 1 : 0;
+      }
+    }
     // a tight cell is reached (an approach at a counter's edge) but not walked on
-    const step = k => { if (seen[k] || g[k] === SOLID) return; seen[k] = 1; if (roomy(k)) q[n++] = k; };
+    // seen: 1 reached, 2 walked on (commit reads the 2s: a piece put down out of every walker's reach changes nothing)
+    const q = this._q?.length === g.length ? this._q : (this._q = new Int32Array(g.length)), N = g.length; let n = 0; q[n++] = s; seen[s] = 2;
     while (n) {
       const k = q[--n], i = k % nx;
-      if (i + 1 < nx) step(k + 1);
-      if (i > 0) step(k - 1);
-      if (k + nx < g.length) step(k + nx);
-      if (k >= nx) step(k - nx);
+      let m = k + 1; if (i + 1 < nx && !seen[m] && g[m] !== SOLID) { if (ok[m]) { seen[m] = 2; q[n++] = m; } else seen[m] = 1; }
+      m = k - 1; if (i > 0 && !seen[m] && g[m] !== SOLID) { if (ok[m]) { seen[m] = 2; q[n++] = m; } else seen[m] = 1; }
+      m = k + nx; if (m < N && !seen[m] && g[m] !== SOLID) { if (ok[m]) { seen[m] = 2; q[n++] = m; } else seen[m] = 1; }
+      m = k - nx; if (k >= nx && !seen[m] && g[m] !== SOLID) { if (ok[m]) { seen[m] = 2; q[n++] = m; } else seen[m] = 1; }
     }
+    this._fresh = { g, seen };
     return seen;
   }
   // every placed item's approach cell (middle of its clear zone, or any cell around it) is reachable
-  allReachable() {
-    const seen = this.reach(), rr = this.room.body ? Math.round(this.room.body / CELL) : 0;
+  allReachable(seen = this.reach()) {
+    const rr = this.room.body ? Math.round(this.room.body / CELL) : 0;
     const ru = Math.max(rr, Math.round(BODY / CELL));             // a use point: a body standing within its own half width of it can use it
     const got = (x, z, rr = ru) => { for (let dj = -rr; dj <= rr; dj++) for (let di = -rr; di <= rr; di++) { if (di * di + dj * dj > rr * rr) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };   // a public walker: within a body of it
     for (const it of this.items) {
@@ -204,8 +209,15 @@ export class Plan {
     };
     return (!!it.approach && !it.approach.some(open)) || (!!it.mustReach && !it.mustReach.every(open));
   }
-  snapshot() { return { g: this.g.slice(), n: this.items.length }; }
-  restore(s) { this.g = s.g; this.items.length = s.n; }
+  snapshot() { return { g: this.g.slice(), n: this.items.length, fresh: this._fresh?.g === this.g ? this._fresh.seen : null }; }
+  restore(s) { this.g = s.g; this.items.length = s.n; this._fresh = s.fresh ? { g: s.g, seen: s.fresh } : null; }
+  // is any cell a walker stood on within reach of this rectangle (two body widths and a cell: a solid that near changes
+  // where a body fits)? No: the walk from the door is the same with it put down
+  nearWalked(rect, seen) {
+    const e = (2 * Math.round((this.room.body || BODY) / CELL) + 1) * CELL + 1e-6;
+    for (const k of this.cells([rect[0] - e, rect[1] - e, rect[2] + e, rect[3] + e])) if (seen[k] === 2) return true;
+    return false;
+  }
 
   // try to commit an item; returns it or null. it = { id, x, z, ry, w, d, h, clear, wall?, t?, ... }
   commit(it) {
@@ -213,14 +225,16 @@ export class Plan {
     const clear = it.clear > 0 ? itemRect(it.x, it.z, it.ry, -it.w / 2, it.d / 2, it.w / 2, it.d / 2 + it.clear) : null;
     if (it.flat) { this.items.push(it); return it; }                // rugs: no footprint
     if (!this.fits(foot, clear, it.overKeep)) return null;
-    const snap = this.snapshot();
+    const snap = this.snapshot(), was = snap.fresh;
     this.mark(foot, SOLID); if (clear) this.mark(clear, KEEP);
     if (clear) { const a = itemPoint(it, 0, it.d / 2 + it.clear * 0.6), b = itemPoint(it, -it.w * 0.35, it.d / 2 + it.clear * 0.6), c = itemPoint(it, it.w * 0.35, it.d / 2 + it.clear * 0.6); it.approach = [[a.x, a.z], [b.x, b.z], [c.x, c.z]]; }
     else if (it.needsReach) { it.approach = [[0, 1], [0, -1], [1, 0], [-1, 0]].map(([u, v]) => { const p = itemPoint(it, u * (it.w / 2 + 0.2), v * (it.d / 2 + 0.2)); return [p.x, p.z]; }); }
     it.foot = foot;
     if (it.reachLocal) it.mustReach = it.reachLocal.map(([u, v]) => { const p = itemPoint(it, u, v); return [p.x, p.z]; });   // points of its own that must stay reached (a chair's back, the librarian's place)
     this.items.push(it);
-    if (this.noRoomBy(it) || !this.allReachable()) { this.restore(snap); return null; }
+    const same = was && !this.nearWalked(foot, was) ? was : null;   // out of reach of every walked cell: the last walk still holds
+    if (this.noRoomBy(it) || !this.allReachable(same || undefined)) { this.restore(snap); return null; }
+    if (same) this._fresh = { g: this.g, seen: same };
     return it;
   }
 
