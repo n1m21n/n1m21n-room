@@ -28,14 +28,14 @@ run(async () => {
   else await byRoad(page);
   console.log('stands at', JSON.stringify(spot));
   await page.evaluate(() => { const W = window.world, A = W.audio, fx = A.fx.bind(A); window.__fx = []; A.fx = (n, o) => { window.__fx.push([performance.now(), n, +(o?.gain ?? 1).toFixed(2)]); return fx(n, o); }; });
-  const t0 = await page.evaluate(() => performance.now()), cols = [], lev = [];
+  const t0 = await page.evaluate(() => performance.now()), cols = [], lev = [], times = [];
   for (let i = 0; i < SECS / DT; i++) {
     await page.evaluate(() => window.world.step(3, 1 / 30));
     await new Promise(r => setTimeout(r, DT * 1000));
     const s = await page.evaluate(() => { const A = window.world.audio, sp = A.spectrum(); if (!sp) return null; const n = sp.db.length, o = [];
       for (let k = 0; k < 96; k++) { const f = 40 * Math.pow(16000 / 40, k / 95), b = Math.min(n - 1, Math.round(f / (sp.rate / 2) * n)); o.push(Math.round(sp.db[b])); }   // 96 bands, 40 Hz to 16 kHz
       return { o, l: A.level() }; });
-    if (s) { cols.push(s.o); lev.push(s.l); }
+    if (s) { cols.push(s.o); lev.push(s.l); times.push((await page.evaluate(() => performance.now()) - t0) / 1000); }
   }
   const fx = await page.evaluate(t0 => window.__fx.map(([t, n, g]) => [+((t - t0) / 1000).toFixed(2), n, g]), t0);
   const count = {}; for (const [, n] of fx) count[n] = (count[n] || 0) + 1;
@@ -61,6 +61,14 @@ run(async () => {
   fs.writeFileSync(path.join(out, 'report.json'), JSON.stringify({ spot, count, mean, peak, fx }, null, 1));
   R.expect((count.theirstep || 0) > 0, 'their-steps', `${count.theirstep || 0} of the townspeople's steps heard in ${SECS} s (${spot?.near ?? '?'} people within 12 m of where he stood)`);
   R.expect((count.theirvoice || 0) > 0, 'their-voices', `${count.theirvoice || 0} syllables of the townspeople's talk heard`);
+  // a step heard over the street: in its band (1 to 4 kHz) the loudest moment within a quarter second after it, against
+  // the band's middle level over the whole listen
+  const band = cols.map(c => { const ks = c.map((d, k) => [d, 40 * Math.pow(16000 / 40, k / 95)]).filter(([, f]) => f >= 1000 && f <= 4000); return 10 * Math.log10(ks.reduce((a, [d]) => a + 10 ** (d / 10), 0) / ks.length); });
+  const mid = band.slice().sort((a, b) => a - b)[band.length >> 1];
+  const rise = fx.filter(([, n]) => n === 'theirstep').map(([t]) => Math.max(-99, ...band.filter((_, i) => times[i] > t && times[i] <= t + 0.25)) - mid).filter(r => r > -99);
+  const rmid = rise.length ? rise.slice().sort((a, b) => a - b)[rise.length >> 1] : null;
+  console.log(`their steps over the street (1-4 kHz): middle rise ${rmid?.toFixed(1)} dB over ${rise.length} steps (band middle ${mid.toFixed(1)} dB)`);
+  (rmid != null && rmid >= 3 ? R.ok : R.warn)('steps-stand-out', `a step lifts its band ${rmid?.toFixed(1) ?? '?'} dB over the street for the middle step (3 dB or more is heard)`);
   R.expect(mean > -50, 'heard', `mix ${mean.toFixed(1)} dBFS on average (above -50)`);
   R.expect(peak < -1, 'no-clip', `loudest tenth of a second ${peak.toFixed(1)} dBFS (under -1)`);
   return done();

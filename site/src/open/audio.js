@@ -38,7 +38,7 @@ export function makeAudio() {
     out = ctx.createGain(); out.gain.value = muted ? 0 : 0.85;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
     out.connect(comp).connect(ctx.destination);
-    meter = ctx.createAnalyser(); meter.fftSize = 2048; comp.connect(meter);   // what the player hears: read by level()
+    meter = ctx.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0; comp.connect(meter);   // what the player hears: read by level()
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
