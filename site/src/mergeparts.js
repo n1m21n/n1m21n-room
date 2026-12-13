@@ -33,3 +33,16 @@ export function mergeByMaterial(root) {
   }
   return out;
 }
+
+// Bones that carry nothing (fingers, toes, the far arm: no mesh, no add-on frame under them) are hidden. Their matrices
+// are still made every frame (updateMatrixWorld does not look at visible) and the skin still follows them, but the
+// renderer's walk of the scene, once a pass, no longer goes down them: about 40 objects a person less in every pass.
+// Anything later put on such a bone, or on one under it, shows its chain again.
+const ADD = THREE.Object3D.prototype.add;
+function addShow(...o) { for (let q = this; q?.isBone; q = q.parent) if (q._hidBone) { q._hidBone = false; q.visible = true; } return ADD.apply(this, o); }
+export function pruneBones(root) {
+  const carries = b => { let n = false; b.traverse(c => { if (!c.isBone) n = true; }); return n; };
+  const visit = b => { if (!carries(b)) { b.visible = false; b._hidBone = true; b.traverse(c => { if (c.isBone) c.add = addShow; }); return; } for (const c of b.children) if (c.isBone) visit(c); };
+  for (const c of root.children) { if (c.isBone) visit(c); else c.traverse(x => { if (x.isBone && x.parent && !x.parent.isBone) visit(x); }); }
+  return root;
+}

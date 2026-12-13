@@ -15,7 +15,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { toon, addInk, mesh, hullGeometry, hullVert, INK_LAYER } from './look.js';
 import { batchKey, batchMat, batchAttrs } from './batch.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
-import { POSES } from './man.js'; import { mergeByMaterial } from './mergeparts.js';
+import { POSES } from './man.js'; import { mergeByMaterial, pruneBones } from './mergeparts.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
 import { relaxHands, ik2 } from './acts.js';
@@ -433,6 +433,7 @@ export function* makePersonSteps(baseScene, P) {
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
   const HF = frame(root, bones.head), HP = frame(root, bones.hips), CH = frame(root, bones.chest), HR = frame(root, bones.handR);   // before the shape scales: add-ons grow with the body
+  pruneBones(root);                                                 // after the frames: the bones that carry nothing are skipped by the renderer's walk
 
   root.scale.setScalar(P.h);
   // ---- body shape: bone scales, the next bone up counter-scaled so the change stays local
