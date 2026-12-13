@@ -67,7 +67,7 @@ run(async () => {
       const A = U0.at || s, at = { x: W.H.pos.x - A.x, z: W.H.pos.z - A.z, yaw: W.H.yaw, off: U0.geo ? +(U0.geo.face - Math.hypot(A.x - s.x, A.z - s.z) * Math.sign(A.z - s.z || 1)).toFixed(3) : null };
       W.hero.updateWorldMatrix(true, true);
       const feet0 = ['footL', 'footR'].map(n => W.boneOf(n).getWorldPosition(new W.THREE.Vector3()));
-      let gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null; const clip = { deep: 0, at: '', t: 0 };
+      let slideAt = '', gap = 0, slide = 0, held = 0, frames = 0, worst = '', ended = false, mid = null; const clip = { deep: 0, at: '', t: 0 };
       const held4 = ['read', 'buy', 'watch', 'work'].includes(kind);
       while (frames < 400) {
         W.step(1, 1 / 30, false); frames++;
@@ -77,9 +77,9 @@ run(async () => {
         const g = W.useGap();
         if (g && g.w > 0.999) { held++; if (g.gap > gap) { gap = g.gap; worst = `t ${g.t.toFixed(2)} s`; } }
         W.hero.updateWorldMatrix(true, true);
-        ['footL', 'footR'].forEach((n, i) => { slide = Math.max(slide, W.boneOf(n).getWorldPosition(v).distanceTo(feet0[i])); });
+        ['footL', 'footR'].forEach((n, i) => { const d = W.boneOf(n).getWorldPosition(v).distanceTo(feet0[i]); if (d > slide) { slide = d; slideAt = `${n} at frame ${frames} (use ${(W.user.active?.t ?? -1).toFixed(2)} s${W.user.active?.out ? ', ending' : ''}) by ${['x', 'y', 'z'].map(a => a + ' ' + ((v[a] - feet0[i][a]) * 100).toFixed(1)).join(' ')} cm`; } });
       }
-      return { started: true, arrive, there, at, gap, worst, held, slide, frames, ended, clip };
+      return { started: true, arrive, there, at, gap, worst, held, slide, slideAt, frames, ended, clip };
     }, [kind, h, spot]);
     R.expect(res.started, kind + ':start', res.started ? 'E started the use' : 'E did nothing', JSON.stringify(res.prompt || null));
     if (!res.started) continue;
@@ -87,7 +87,7 @@ run(async () => {
     const hasHands = !['watch'].includes(kind);
     if (hasHands) R.expect(res.held > 5 && res.gap <= 0.03, kind + ':hands', `hands within ${(res.gap * 100).toFixed(1)} cm of the contact over ${res.held} held frames`, res.worst);
     R.expect(res.clip.deep <= 0.005, kind + ':clip', `deepest vertex of his body inside the counter or wardrobe: ${(res.clip.deep * 100).toFixed(1)} cm${res.clip.deep > 0.005 ? ` (${res.clip.at}, at ${res.clip.t?.toFixed(2)} s, hand weight ${res.clip.w?.toFixed(2)}, he is at z ${res.clip.hz}, vertex ${res.clip.pt}; ${res.clip.bz})` : ''}`);
-    R.expect(res.slide <= 0.03, kind + ':feet', `feet slid ${(res.slide * 100).toFixed(1)} cm from arrival to the end`);
+    R.expect(res.slide <= 0.03, kind + ':feet', `feet slid ${(res.slide * 100).toFixed(1)} cm from arrival to the end${res.slide > 0.03 ? ': ' + res.slideAt : ''}`);
     R.expect(res.ended, kind + ':end', `the use ended after ${(res.frames / 30).toFixed(1)} s`);
     // the still: again, stopped mid-use, three-quarter view
     const st = await page.evaluate(([kind, s]) => { const W = window.world; W.teleport(s.x + 0.25, s.z - 1.1, Math.PI); W.H.yaw = 0.3; W.step(4, 1 / 30, false); W.key('KeyE');
