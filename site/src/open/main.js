@@ -925,7 +925,7 @@ function footGround(x, z, from) {                      // the ground under one f
 }
 const PROBE = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]];
 // the going of a flight ahead of him: the run between the first two risers in STAIR_LOOK m (0 off a flight)
-const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06, STAIR_CATCH = 1.25;   // STAIR_CATCH: how much faster than the slope he may rise to catch up a lag
+const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06, STAIR_CATCH = 1.5, STAIR_HOLD = 0.5;   // STAIR_HOLD: s the slope is kept past the top tread; STAIR_CATCH: how much faster than the slope he may rise to catch up a lag
 function goingAhead(x, z, dx, dz, y) {
   let prev = null; const edges = [];
   for (let s = 0; s <= STAIR_LOOK && edges.length < 2; s += STAIR_DS) {
@@ -2317,7 +2317,11 @@ function walkStep(dt) {
     // between here and the floor a going ahead), not each tread's whole rise at once (a 10-13 cm snap a frame at a run)
     let dy = (floorY - H.pos.y) * Math.min(1, dt * 14);
     if (dy > 0 && H.going > 0) { const x2 = H.pos.x + Math.sin(H.yaw) * H.going, z2 = H.pos.z + Math.cos(H.yaw) * H.going, b2 = inside ? inside.yg : groundAt(WORLD, x2, z2), g2 = Math.max(b2, boxFloor(x2, z2, feet, feet + STEP_UP, b2)), rise = g2 - floorY;
-      if (rise > RISER_MIN && rise <= STEP_UP) dy = Math.min(dy, Math.max(H.speed, 1) * dt * rise / H.going * STAIR_CATCH); }
+      if (rise > RISER_MIN && rise <= STEP_UP) { H.climb = rise / H.going; H.climbT = STAIR_HOLD; } }
+    // the slope is kept a moment past the top tread: the lag the flight left is caught up at that rate on the landing,
+    // not in one frame there
+    if (dy > 0 && H.climbT > 0) { H.climbT -= dt; dy = Math.min(dy, Math.max(H.speed, 1) * dt * H.climb * STAIR_CATCH); }
+    else if (dy <= 0) H.climbT = 0;
     H.pos.y += dy;
   }
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
