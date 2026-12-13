@@ -925,7 +925,7 @@ function footGround(x, z, from) {                      // the ground under one f
 }
 const PROBE = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]];
 // the going of a flight ahead of him: the run between the first two risers in STAIR_LOOK m (0 off a flight)
-const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06, STAIR_CATCH = 1.5;   // STAIR_CATCH: how much faster than the slope he may rise to catch up a lag
+const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06, STAIR_CATCH = 1.25;   // STAIR_CATCH: how much faster than the slope he may rise to catch up a lag
 function goingAhead(x, z, dx, dz, y) {
   let prev = null; const edges = [];
   for (let s = 0; s <= STAIR_LOOK && edges.length < 2; s += STAIR_DS) {
