@@ -21,5 +21,5 @@ run(async () => {
     await page.evaluate(() => window.world.step(6, 1 / 30, true)); await page.screenshot({ path: path.join(out, `inside-${shot}.png`) });
     R.expect(ok, 'gameroom', `room ${q.i} opens and is entered`, id); shot++;
   }
-  process.exitCode = (await done()) ? 1 : 0;
+  return done();
 });

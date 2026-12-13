@@ -277,12 +277,22 @@ file is newer.
 
 ## Morning summary (12-13)
 
-- **Live** (`893b571`): riders pull up at the kerb, get off, stand about and get back on; talking and waving reach the
-  people walking the town's roads, with a moving mouth and voice; no one reads a notice board standing in mid-air; the
-  far-building edge no longer flickers as detail swaps. Earlier in the night: taxi mix, drag to look, dry start, get-on
-  and get-off motions for every ride, planted feet.
+Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
+
+- **Live** (`893b571`): kerb stops, talking and waving to road walkers, fade fix; earlier that night the taxi mix, drag
+  to look, dry start, get-on and get-off motions, planted feet.
+- **On main, not live:** people sit out on stools at their front doors (13-34 town-wide on a late afternoon); stools,
+  benches, news stands, shop A-boards and breakage bits no longer draw black.
 - **Scores:** none re-marked (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References 2.08, Interaction 2.17).
-- **Known gap:** nobody sits out in the spiral town; the new lower-onto-a-seat motion only runs in the old street layout.
-- **Next:** side-by-side stills of the walk, talk and kerb stop and re-score the character card; give the spiral town
-  its sitters; load speed and frame rate (D1-D3 still fail); open-source adoptions one at a time.
-- **Owner's call:** remote branch `claude/walk` still holds a committed `node_modules` link with a local path. Delete it?
+
+### Left
+
+- Open bugs: shop trips ignore opening hours (`social/day.js`; people counted inside a shut grocer); the gate near the
+  spawn shows solid black behind its bars (seen, not looked into).
+- Failing checks, failing before today's last changes too: `tests/founded-visits.mjs` (the hours bug, grocer not busy at
+  noon, 7 clinic visits by the well), `tests/game-on-plan.mjs` (households off a lot, occupancy counts),
+  `tests/knockout.mjs` (no board counted the homes that moved).
+- Trusting CI: a play gate that drops `done()`'s count stays green while printing FAIL (`sitout` and `gameroom`, fixed).
+- Unfinished: side-by-side stills and re-scoring the character card; load speed and frame rate (D1-D3, needs a real
+  iPad); townspeople getting on and off parked two-wheelers; open-source adoptions.
+- **Owner's call:** remote branch `claude/walk` holds a committed `node_modules` link with a local path. Delete it?
