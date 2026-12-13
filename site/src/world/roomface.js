@@ -17,7 +17,7 @@
 // Sizes are the body's and the thing's own: posts a body's reach apart, canopies a shade's depth, a tank a day's water.
 //   roomFace(b)     a THREE.Group in the building's frame (front +z, as buildings.js)
 import * as THREE from 'three';
-import { box, cyl, at } from './parts.js';
+import { box, cyl, at, due } from './parts.js';
 
 export const RF = {
   canopy: { h: 3.3, d: 3.2, post: 4.2 },      // a platform shade: a bus roof's height, a body lying down's depth deep, posts a span apart
@@ -58,10 +58,13 @@ function lean(g, w, d, y, col, post, th = 0.14) {
     g.add(at(cyl(0.11, 0.12, y, '#D8D2C4', { mat: 'concrete' }), px, y / 2, pz)); }
 }
 
-export function roomFace(b) {
+export function roomFace(b) { const it = roomFaceSteps(b); let r; while (!(r = it.next()).done); return r.value; }
+// the same, stepped: it may yield between rooms (a big building's ran 40 ms in one step)
+export function* roomFaceSteps(b) {
   const g = new THREE.Group(); g.name = 'roomface';
   const top = b.floors * b.FH, seen = { tank: 0 };
   for (const c of b.cols) if (c.type === 'unit' && c.unit0) for (const m of c.unit0.rooms) {
+    if (g.children.length && due()) yield 'roomface';
     const k = m.type, ox = c.ox || 0, cx = (m.rect.x0 + m.rect.x1) / 2 + ox, cz = (m.rect.z0 + m.rect.z1) / 2, rw = m.rect.x1 - m.rect.x0, rd = m.rect.z1 - m.rect.z0;
     for (const w of walls(b, c, m)) {
       const L = Math.hypot(w.e[0] - w.a[0], w.e[1] - w.a[1]), ry = Math.atan2(w.n[0], w.n[1]), mx = (w.a[0] + w.e[0]) / 2, mz = (w.a[1] + w.e[1]) / 2;

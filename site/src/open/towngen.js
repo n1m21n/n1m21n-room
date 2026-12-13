@@ -22,7 +22,7 @@ import { poolMesh } from './pools.js';
 import { hoursFor } from '../world/hours.js';
 import { buildFace } from '../world/civicface.js';
 import { frontDetail, paintFront } from '../world/frontdetail.js';
-import { roomFace } from '../world/roomface.js';
+import { roomFaceSteps } from '../world/roomface.js';
 import { planSigns, buildSign } from '../world/streetsigns.js';
 import { board } from '../world/signs.js';
 import { roomDetail } from '../world/kits/detail.js';
@@ -780,7 +780,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           if (due()) yield 'kitA:face';
           raw.add(landmarks(f.name, b, world));                                     // what the place is, read from across the street
           if (due()) yield 'kitA:mark';
-          raw.add(roomFace(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
+          raw.add(yield* roomFaceSteps(b));                                              // 35 buildings r2: each room's own thing on its wall and roof
           if (due()) yield 'kitA:rooms';
           raw.add(frontDetail(b, bs));                                       // 35 buildings r3: shades, grilles, flower boxes, the forecourt
           { // the night round: a tube light over each street door, its pool on the step (GTA's lit entrances read the building at night)
