@@ -38,6 +38,19 @@ run(async () => {
       refs.push([new WeakRef(g), st.replace(/^.*\/src\//, 'src/').replace(/\?[^:]*/, '').replace(/\)$/, '')]); };
     const sa = G.setAttribute, si = G.setIndex;
     G.setAttribute = function (n, a) { mark(this); return sa.call(this, n, a); }; G.setIndex = function (i) { mark(this); return si.call(this, i); }; });
+  // big typed arrays (64 KB or more) made from here on, by the first frame of our code that made them: the heap's
+  // backing store (not JS objects) is what climbs; read back from canvases too
+  await page.evaluate(() => { const W = window.world, refs = []; W.__bufs = refs;
+    const mark = (a, how) => { if (!a || a.byteLength < 65536) return; const st = new Error().stack.split('\n').slice(2).find(l => /\/src\//.test(l)) || new Error().stack.split('\n')[3] || '?';
+      refs.push([new WeakRef(a), how + ' ' + st.replace(/^.*\/(src|node_modules)\//, '$1/').replace(/\?[^:]*/, '').replace(/\)$/, '').trim()]); };
+    for (const N of ['Float32Array', 'Float64Array', 'Uint8Array', 'Uint8ClampedArray', 'Uint16Array', 'Int16Array', 'Uint32Array', 'Int32Array', 'Int8Array', 'ArrayBuffer']) {
+      const O = window[N]; if (!O) continue; const P = new Proxy(O, { construct(t, args, nt) { const a = Reflect.construct(t, args, nt === P ? t : nt); mark(a, N); return a; } }); window[N] = P; }
+    const C2 = CanvasRenderingContext2D.prototype, gi = C2.getImageData; C2.getImageData = function (...a) { const d = gi.apply(this, a); mark(d.data, 'getImageData'); return d; };
+    const ci = C2.createImageData; C2.createImageData = function (...a) { const d = ci.apply(this, a); mark(d.data, 'createImageData'); return d; }; });
+  const bufHeld = () => page.evaluate(() => { const W = window.world, by = new Map(), seen = new WeakSet(); let n = 0, bytes = 0; window.gc?.(); window.gc?.();
+    W.__bufs = W.__bufs.filter(([r, k]) => { const a = r.deref(); if (!a) return false; const buf = a.buffer || a; if (seen.has(buf)) return true; seen.add(buf); const b = buf.byteLength;
+      const e = by.get(k) || [0, 0]; e[0]++; e[1] += b; by.set(k, e); n++; bytes += b; return true; });
+    return { n, mb: Math.round(bytes / 1e6), top: [...by].sort((a, b) => b[1][1] - a[1][1]).slice(0, 30).map(([k, [c, b]]) => `${(b / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(6)} arrays  ${k}`) }; });
   const geoHeld = () => page.evaluate(() => { const W = window.world, by = new Map(); let n = 0, bytes = 0; window.gc?.(); window.gc?.();
     W.__geos = W.__geos.filter(([r, k]) => { const g = r.deref(); if (!g) return false; let b = 0; for (const a of Object.values(g.attributes)) b += a.array?.byteLength || 0; if (g.index) b += g.index.array.byteLength;
       const e = by.get(k) || [0, 0]; e[0]++; e[1] += b; by.set(k, e); n++; bytes += b; return true; });
@@ -49,7 +62,8 @@ run(async () => {
   const usage = async () => { const u = await cdp.send('Runtime.getHeapUsage'); return { jsMB: Math.round(u.usedSize / 1e6), backingMB: Math.round((u.backingStorageSize || 0) / 1e6), embedMB: Math.round((u.embedderHeapUsedSize || 0) / 1e6) }; };
   const plan = [...facs.slice(1, STOPS), ...facs.slice(0, 4)];                  // then back to the first four: a cache stays flat there, a leak keeps climbing
   for (const f of plan) { let rooms = 0; try { rooms = await visit(f); } catch (e) { console.log('visit failed', f.name, String(e.message).slice(0, 120)); }
-    const h = await heap(), u = await usage(), g = await geoHeld(); rows.push({ at: f.name, rooms, ...h, ...u, geoHeld: g.n, geoMB: g.mb }); console.log(JSON.stringify(rows.at(-1))); }
+    const h = await heap(), u = await usage(), g = await geoHeld(), b = await bufHeld(); rows.push({ at: f.name, rooms, ...h, ...u, geoHeld: g.n, geoMB: g.mb, bufs: b.n, bufMB: b.mb }); console.log(JSON.stringify(rows.at(-1))); }
+  { const b = await bufHeld(); console.log('BIG ARRAYS HELD AT THE END (64 KB or more, made since the walk began), by who made them'); for (const l of b.top) console.log(l); }
   { const g = await geoHeld(); console.log('GEOMETRY HELD AT THE END (made since the walk began), by who made it'); for (const l of g.top) console.log(l); }
   await page.evaluate(() => { window.gc?.(); window.gc?.(); });
   const { profile } = await cdp.send('HeapProfiler.getSamplingProfile');

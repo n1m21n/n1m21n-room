@@ -1,2 +1,2 @@
-# person-steps: the face painted a layer a step
-person-steps
+# heap: big typed arrays held, by maker (the backing store is what climbs)
+heap
