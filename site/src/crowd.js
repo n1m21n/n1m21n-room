@@ -17,7 +17,7 @@ import { batchKey, batchMat, batchAttrs } from './batch.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
 import { POSES } from './man.js'; import { mergeByMaterial, pruneBones } from './mergeparts.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
-  pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
+  pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace, paintFaceSteps } from './creator.js';
 import { relaxHands, ik2 } from './acts.js';
 import { get, ensure, applyClip, sampleRoot } from './anim/clips.js';
 
@@ -423,6 +423,7 @@ export function* makePersonSteps(baseScene, P) {
     if (name === 'ear') o.geometry = morphEar(o.geometry.clone(), morph, P.ears);
     if (name === 'face' || hull) yield 'person';
     if ((name === 'hair' || name === 'hair_hi') && !hisHair) { o.removeFromParent(); continue; }
+    if (name === 'face' && !faces[P.face.mood]) faces[P.face.mood] = yield* paintFaceSteps(P, P.face.mood);   // painted a layer a step
     const map = name === 'face' ? faceOf(P.face.mood) : name === 'tee' ? tee : name === 'pants' ? legs : null;
     o.material = toon(color, { mat: BODY_MAT[name], ...opts, map });
     if (opts.onTop) Object.assign(o.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 });

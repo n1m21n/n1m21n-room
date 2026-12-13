@@ -405,7 +405,9 @@ const css = (a, al) => al == null ? `rgb(${a.map(v => Math.round(Math.max(0, Mat
 
 // the two mouth shapes of speech: open, and rounded
 const SAY = { a: { mouthOpen: 0.45 }, o: { mouthOpen: 0, mouthO: 1 } };
-export function paintFace(P, expr) {
+// painted in steps (the open world builds a walker a step a frame): a yield between layers, the texture returned
+export function paintFace(P, expr) { const it = paintFaceSteps(P, expr); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+export function* paintFaceSteps(P, expr) {
   const [mood, m] = String(expr).split('+');     // 'content+a': that face, its mouth saying something
   const X = { ...(EXPR[mood] || EXPR.neutral), ...SAY[m] }, cv = document.createElement('canvas'); cv.width = cv.height = FACE_PX;
   const g = cv.getContext('2d', { willReadFrequently: true }); g.scale(FACE_PX / 1024, FACE_PX / 1024);   // D0: a CPU canvas: its layers are CPU too, and the texture upload reads it without a GPU stall
@@ -428,10 +430,14 @@ export function paintFace(P, expr) {
       const ex = 512 + s * (172 + P.eyes.gap + P.eyes.w + 18); for (const dy of [-14, 6, 26]) { g.beginPath(); g.moveTo(ex, 446 + dy); g.lineTo(ex + s * 30, 446 + dy * 1.6); g.stroke(); } }
   }
   const Q = P.quirk;                                // the one strange part (see strange() below)
+  yield 'face';
   strange(g, P, Q?.part === 'nose' && Q, 512, 676, 95, h => nose(h, P, sk));
-  for (const sd of [-1, 1]) { const E = P.eyes; strange(g, P, Q?.part === 'eye' && Q.side === sd && Q, 512 + sd * (172 + E.gap), 446 + E.y, E.w * 1.9 + 40, h => eye(h, P, sd, X)); }
+  for (const sd of [-1, 1]) { yield 'face'; const E = P.eyes; strange(g, P, Q?.part === 'eye' && Q.side === sd && Q, 512 + sd * (172 + E.gap), 446 + E.y, E.w * 1.9 + 40, h => eye(h, P, sd, X)); }
+  yield 'face';
   { const E = P.eyes, B = P.brows, sd = Q?.side || 1; strange(g, P, Q?.part === 'brow' && Q, 512 + sd * (172 + E.gap), (E._top ?? 400) - B.lift - 6, E.w * B.len * 1.1 + 60, h => brows(h, P, X, Q?.part === 'brow' && Q.fx === 'bolt' ? sd : 0)); }
+  yield 'face';
   strange(g, P, Q?.part === 'mouth' && Q, 505, 764 + (P.mouth.y || 0), P.mouth.w * 1.35 + 60, h => mouth(h, P, X));
+  yield 'face';
   if (M.tache) {
     g.fillStyle = g.strokeStyle = hc; const my = 735 + (P.mouth.y || 0), tk = (P.mouth.w + 30) / 112; g.save(); g.translate(505, 0); g.scale(tk, 1); g.translate(-505, 0);
     if (M.tache === 'thin') { g.lineWidth = 12; g.beginPath(); g.moveTo(420, my); g.quadraticCurveTo(505, my - 23, 590, my); g.stroke(); }
