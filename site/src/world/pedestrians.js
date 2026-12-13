@@ -388,7 +388,12 @@ export function spawnPeople(st, base, opts = {}) {
     }
   }
   update(0);
+  // someone who lives on this road sitting out at their own door (a road window's sitters: townlife.js): the stool set
+  // down in front of the house (l: the door front, { x, w, zf } on the straight plan), them on it facing the road
+  const seatAt = (who, l) => queue.push({ ...stoolAt(l, rng(childSeed(who.seed, 'stool'))), seed: who.seed, fem: who.fem, age: who.age, pid: who.pid });
+  const unseat = n => { const q = queue.indexOf(n); if (q >= 0) queue.splice(q, 1); else if (P.includes(n)) remove(n); };
+  const waiting = () => (cur ? [cur.d, ...queue] : [...queue]);
   // walkers on the carriageway (local x, z), for the traffic to hold for
   const onRoad = () => P.filter(n => n.state === 'cross').map(n => n.L || n.p.g.position);   // in the straight plan
-  return { group: g, people: P, update, add, onRoad, grow, bump, talk, get chains() { return chains; }, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
+  return { group: g, people: P, update, add, seatAt, unseat, waiting, onRoad, grow, bump, talk, get chains() { return chains; }, get pending() { return queue.length + (cur ? 1 : 0); }, has: pid => P.some(n => n.pid === pid) || queue.some(d => d.pid === pid) || cur?.d.pid === pid };   // cur: the one half built this frame
 }

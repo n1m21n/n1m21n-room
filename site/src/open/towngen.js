@@ -183,6 +183,12 @@ const YARD_X = 2.0, YARD_Z = 0.5;   // the ground a walk-in public building keep
 const LOT_GRAZE = 0.8;              // a house lot may touch its wall line by this much (the house sits in from its lot's edge)
 const inset = L => L.road === 'alley' ? 0.1 : Math.max(0.1, WALK + 0.15 - (BANDS[L.band]?.set || 0));
 
+// the middle of a lot's front wall (plan coords): where its household sits out
+export function lotDoor(L) {
+  const ry = L.side === 1 ? Math.PI - L.a : -L.a, d = L.d / 2 - inset(L);
+  return { x: L.x + Math.sin(ry) * d, z: L.z + Math.cos(ry) * d };
+}
+
 // stage 2: the kit building a lot gets (pure: the same lot always gets the same building). The widest kind whose
 // footprint fits the lot, at the plan's floors; a lot too narrow for any is a row house laid out to its width (a 1RK a
 // floor, the old-city pol / row house). Null if not even that fits (the caller puts up a plain block)

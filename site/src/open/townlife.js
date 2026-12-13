@@ -59,7 +59,7 @@ function rideOf(R, r, narrow) {
 
 const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
 const BEND = 0.15;   // metres a box drawn on the window's straight plan can be off its car where the road curves
-export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, step = null, voice = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
+export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = null, sitters = null, groundAt = () => 0, low = false, off = false, horn = null, fallKit = null, downTwo = null, step = null, voice = null, parked = null, bare = false, load = null, trips = () => 1, rides = () => null, wet = () => false, who = null }) {   // load: the lab's input (tests/lab), never a game rule: vehicles per 100 m of a lane, under the table's
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.holds = true; scene.add(group);
@@ -75,7 +75,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     return o;
   }
   let riderCur = null, riderN = 0, hero0 = null;
-  let clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
+  let seatT = 5, clock = 0, carsN = 0, cool = 0, time = 0, farClock = 1;
   const stats = { roads: 0, cars: 0, walkers: 0, farWalkers: 0, farCars: 0, stops: 0, slow: [], turns: 0, uturns: 0, seam: 0, seamNear: 0, spawned: 0, refused: 0, riders: 0 };
   const tm = (what, t0) => { const ms = performance.now() - t0; if (ms > 8) stats.slow.push(what + ':' + ms.toFixed(0)); };
   const MS = stats.ms = {}, acc = (what, t0) => { const t = performance.now(); MS[what] = (MS[what] || 0) + t - t0; return t; };   // D0: each part's time, summed (tests/play/frames.mjs)
@@ -171,9 +171,28 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const st = { seed: childSeed(world, 'townwalk' + k), L: span, road: R.w, front: R.w / 2 + WALK, kind: 'street', items: [], crossing: null };
       ends(T, st);
       T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), faces: who ? n => who(k, n, nearKeys) : null, mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
-      T.st = st; group.add(T.people.group);
+      T.st = st; group.add(T.people.group); seat(T, hx, hz, fresh);
     }
     return T;
+  }
+  // Townspeople sitting out (day.js) are at their own front door: the ones whose door is on this window's road (and no
+  // other window has them) get a stool there; they go in when their day moves on. Nobody comes or goes where he can see
+  function seat(T, hx, hz, fresh) {
+    if (!T.people || !sitters) return;
+    const P = T.people, mine = new Map();
+    for (const q of sitters()) {
+      const h = project(T.R, q.x, q.z), lat = Math.abs(h.lat);
+      if (lat > T.R.w / 2 + 6 || h.s < T.lo + 1 || h.s > T.hi - 1) continue;
+      if ([...live.values()].some(o => o !== T && o.people?.has(q.pid))) continue;
+      mine.set(q.pid, { q, h, lat });
+    }
+    const seen = s => { if (fresh) return false; const p = at(T.R, s); return Math.hypot(p.x - hx, p.z - hz) < SEEN; };
+    for (const n of [...P.waiting(), ...P.people]) if (n.s != null) { if (!mine.has(n.pid) && !(n.p && seen(n.s))) P.unseat(n); }
+    for (const [pid, { q, h, lat }] of mine) {
+      if (P.has(pid) || seen(h.s)) continue;
+      P.seatAt(q, { x: h.s - T.mid, w: q.w, zf: Math.sign(h.lat) * lat });
+      const d = P.waiting().at(-1); T.growing = 1; d.s = T.mid + d.x; d.lift = Math.abs(d.z) > T.R.w / 2 + WALK ? -WALK_Y : 0;   // a deep setback: the stool is on the yard's ground
+    }
   }
   // a car leaves the world: its rider back to the pool (clones of a shared model: nothing to dispose)
   function drop(c) { group.remove(c.m); carsN--; if (c.m.userData.damage) c.m.traverse(o => { if (o.userData.ownGeo) o.geometry.dispose(); }); /* plan 25 C5: a dented car had its own shapes */ if (c.rider) { c.m.remove(c.rider.g); free.push(c.rider); c.rider = null; } }
@@ -197,7 +216,8 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     }
     for (const c of T.cars) if (c.next === null) c.next = undefined;      // nothing was ahead: the moved window may hold a junction now
     roadBoxes(T); if (T.st) ends(T, T.st);
-    if (T.people) for (const n of T.people.people) { const p = n.Lp || n.p.g.position; p.x -= dl; if (p.x < -T.st.L / 2 - 3) p.x += T.st.L + 6; else if (p.x > T.st.L / 2 + 3) p.x -= T.st.L + 6; }
+    seat(T, hx, hz, false);
+    if (T.people) for (const n of T.people.people) { if (n.s != null) continue; const p = n.Lp || n.p.g.position; p.x -= dl; if (p.x < -T.st.L / 2 - 3) p.x += T.st.L + 6; else if (p.x > T.st.L / 2 + 3) p.x -= T.st.L + 6; }
   }
   // plan 22 R2: a rider's pose on his two-wheeler: seated, hands on the grips, feet on the pegs or the pedals (the crank's
   // +x arm is his left). In the vehicle's own frame, so a scooter's rider is posed once; a bicycle's when its crank turns
@@ -394,6 +414,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     };
     // cars are clones of a few models (two per kind), so a new car costs nothing; a model is built (a 20-40 ms job)
     // at most once every 0.4 s, and till it is, a car takes a model of its class (two wheels or four) already made
+    if ((seatT -= dt) <= 0) { seatT = 5; for (const T of live.values()) seat(T, hero.x, hero.z, false); }   // the day moves on: out to sit, in again
     cool -= dt;
     // speed: one body a frame is in the making, a rider's or a walker's by turns (both at once took 3 ms a frame
     // of tests/play/profile.mjs's walk)
@@ -538,7 +559,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       // walkers: back to the straight plan, a step, onto the curve
       const P = T.people; if (!P) continue;
       let t0 = performance.now(); if (!grew && T.growing !== 0) { T.growing = P.grow(1.5); grew = true; tm('grow', t0); } t0 = performance.now();   // one road fills a little each frame (grow's count includes the half-made one)
-      for (const n of P.people) if (n.Lp) { n.p.g.position.copy(n.Lp); n.p.g.rotation.y = n.Lry; }
+      for (const n of P.people) { if (n.Lp) { n.p.g.position.copy(n.Lp); n.p.g.rotation.y = n.Lry; } if (n.s != null && !n.bump) { n.p.g.position.x = n.s - T.mid; if (n.home) n.home.x = n.s - T.mid; } }   // a door stays put as the window moves
       let me = null;                                                       // plan 25 C2: him in this street's plan, if he is on it
       if (!ride && !inside) { const h = project(T.R, hero.x, hero.z); if (h.d < 15 && h.s > T.lo - 3 && h.s < T.hi + 3) me = { x: h.s - T.mid, z: h.lat }; }
       P.update(dt, { hero: me, step, voice, blocked: lyingIn(T), contact: (a, b, close) => { touches.push({ t: time, a, b, close }); if (touches.length > 50) touches.shift(); } });
