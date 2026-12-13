@@ -7,7 +7,7 @@ const e = new THREE.Euler(), q = new THREE.Quaternion();
 const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _t = new THREE.Vector3(), _f = new THREE.Vector3(), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion();
 // two bones (thigh, shin) turned so the end (foot) reaches t, world space; a few CCD passes, knee kept bending forward
 function reach2(b1, b2, end, t) {
-  for (let it = 0; it < 6; it++) {
+  for (let it = 0; it < 16; it++) {
     for (const b of [b2, b1]) {
       b.updateWorldMatrix(true, true);
       b.getWorldPosition(_a); end.getWorldPosition(_f);

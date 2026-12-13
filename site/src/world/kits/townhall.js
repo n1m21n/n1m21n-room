@@ -270,12 +270,14 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   const terr = finish('terrazzo', '#D8D0C0', '#8A7F70', childSeed(seed, 'thterr') % 1000);
   solid.add(at(tiledBox(2 * XI, FY, -11 - (fz + 0.6), terr.tex, terr.tile, { ink: false }), 0, FY / 2, (fz + 0.6 - 11) / 2));   // the foyer floor
   S(0.3, PL + fh, -11 - (fz + 0.6), PLAST, -hx, (PL + fh) / 2, (fz + 0.6 - 11) / 2, { mat: 'plaster' });                       // its west end wall
+  if (due()) yield 'hall';
   // the wall between foyer and house, its two doors at the top of the foyer stairs, onto the back cross aisle
   const DX0 = 8.8, DX1 = 10.4, DTOP = XLAND + 2.4;
   holed('z', -11, -XI, XI, 0, H1, 0.3, [[-DX1, -DX0, XLAND, DTOP], [DX0, DX1, XLAND, DTOP]], (w, h, d, x, y, z) => S(w, h, d, PLAST, x, y, z, { mat: 'plaster' }));
   // the house's back wall above the doors is perforated panelling: it takes the echo off the back so the stage does
   // not hear itself late (hall_house in spaces.js: 21.7 x 6 m)
   solid.add(at(tiledBox(2 * XI, H1 - DTOP - 0.2, 0.03, memo('perf', perfTex), 1.2, { mat: 'wood', ink: 0.004 }), 0, (DTOP + 0.2 + H1) / 2, -11 + 0.165));
+  if (due()) yield 'hall';
   // the house floor: 19 rows at 0.85, each 0.12 above the one before, the front row 1.0 below the stage. A row's tread
   // is one box from the ground; the back cross aisle at the top meets the doors
   const NR = 19, RP = 0.85, RR = 0.12, Z0 = 6.8, rowY = k => 0.15 + RR * k, rowZ = k => Z0 - RP * k;
@@ -283,8 +285,10 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   for (let k = 0; k < NR; k++) {
     const za = rowZ(k) - RP / 2, zb = k === 0 ? tz0 : rowZ(k) + RP / 2;              // the front row's tread runs to the stage
     solid.add(at(tiledBox(2 * XI, rowY(k), zb - za, carpet.tex, carpet.tile, { ink: 0.004 }), 0, rowY(k) / 2, (za + zb) / 2));
+    if (due()) yield 'hall';
   }
   { const za = -11 + 0.15, zb = rowZ(NR - 1) - RP / 2; solid.add(at(tiledBox(2 * XI, XLAND, zb - za, carpet.tex, carpet.tile, { ink: 0.004 }), 0, XLAND / 2, (za + zb) / 2)); }
+  if (due()) yield 'hall';
   // the stage: 1.15 high from the ground, an apron 1.3 m into the house, plank floor; the proscenium's painted frame
   const planks = finish('planks', '#8A6440', '#5E4128', childSeed(seed, 'thstage') % 1000);
   solid.add(at(tiledBox(2 * PX, PY0, 1.3, planks.tex, planks.tile, { ink: 0.006 }), 0, PY0 / 2, tz0 + 0.3 - 0.65));
@@ -299,6 +303,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
   }
   for (const sd of [-1, 1]) S(0.5, PY1 - PY0 + 0.5, 0.06, '#C9A45C', sd * (PX + 0.25), (PY0 + PY1 + 0.5) / 2, tz0 - 0.03, { mat: 'paint' });
   S(2 * PX + 1, 0.5, 0.06, '#C9A45C', 0, PY1 + 0.25, tz0 - 0.03, { mat: 'paint' });
+  if (due()) yield 'hall';
   // house walls: teak panelling to 3.2 m, a rail over it, plaster above (the board-marked concrete is the outside's),
   // and brass sconces lit while the hall is open
   const LIN = '#E2D6BE';
@@ -313,6 +318,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       S(0.16, 0.36, 0.2, '#FFE2A0', sd * (XI - 0.1), 5.25, z, { ink: false, unlit: true }); lights.push({ x: sd * (XI - 0.4), y: 5.2, z, kind: 'bulbs' });
     }
   }
+  if (due()) yield 'hall';
   // the furnishings' lamps are declared by the shell too (data, lit at night whether or not the inside is built)
   const GLOBES = [-6, -3, 0, 3, 6], TUBES = [[-18, -7.5], [-18, -0.5], [-18, 5.8], [-14.3, -13.5], [-20, -13.2], [-12.5, -6], [-12.5, 2]], s0 = seats.length;
   if (near && part !== 'shell') {

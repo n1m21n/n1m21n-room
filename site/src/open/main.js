@@ -11,7 +11,7 @@ import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on
 import { updateShown } from '../world/stillcache.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
-import { bake, STEP, tmat, release } from '../world/parts.js';
+import { bake, STEP, tmat, release, due as stepDue } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
@@ -583,12 +583,19 @@ function saveMarks() {
   }
   try { localStorage.setItem(MARKS_KEY, JSON.stringify({ ...saveOf(TOWN), fines: finesSave(TOWN) })); } catch { /* private mode */ }
 }
+// a town chunk's parked cars are built in the chunk's own steps, one at a time (all at once took up to 112 ms of a frame)
+function* parkedAhead(p) {
+  if (p.pre) for (const live of p.pre.values()) live.g.traverse(m => m.geometry?.dispose());   // a build of this chunk that was given up
+  const pre = new Map(); p.pre = pre;
+  for (const v of p.vehicles || []) { if (taken.has(v.id) || KN.knocked.has(v.id)) continue; pre.set(v.id, buildVehicle(v.plan)); if (stepDue()) yield 'parked'; }
+}
 function bakeParked(c) {
   if (c.parked) { scene.remove(c.parked); c.parked.traverse(m => m.geometry?.dispose()); c.parked = null; }
-  const list = (c.p.vehicles || []).filter(v => !taken.has(v.id) && !KN.knocked.has(v.id));
+  const list = (c.p.vehicles || []).filter(v => !taken.has(v.id) && !KN.knocked.has(v.id)), pre = c.p.pre; c.p.pre = null;
+  if (pre) for (const [id, live] of pre) if (!list.some(v => v.id === id)) live.g.traverse(m => m.geometry?.dispose());   // taken or knocked while it was being built
   if (!list.length) return;
   const g = new THREE.Group();
-  for (const v of list) { const live = buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
+  for (const v of list) { const live = pre?.get(v.id) || buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
   c.parked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.add(c.parked);
   c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
@@ -783,7 +790,7 @@ const OPEN_ALL = Q.has('openall');   // work only: every door opens, as before s
 const opens = (lot, sh) => OPEN_ALL || (sh ? sh.open : lot.open);
 function* chunkSteps(p, lod) {
   solidsOf(p); markOpen(p);
-  if (p.zone === 'town') return yield* SPIRAL.build(p, lod);
+  if (p.zone === 'town') { const g = yield* SPIRAL.build(p, lod); if (lod === 'full') yield* parkedAhead(p); return g; }
   if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
   if (lod !== 'full') return buildCityFar(p, WORLD);
   const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });

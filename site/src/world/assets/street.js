@@ -47,10 +47,12 @@ function grapeBunch(r, f, p = [0, 0, 0]) {
 }
 // a heap of one fruit filling w x d: a packed bottom layer, a smaller layer on top, a few on the peak
 const FGEO = new Map();
-export function fruitHeap(kind, w, d, r, layers = 3) {
+export function fruitHeap(kind, w, d, r, layers = 3) { const it = fruitHeapSteps(kind, w, d, r, layers); let x; while (!(x = it.next()).done); return x.value; }
+export function* fruitHeapSteps(kind, w, d, r, layers = 3) {   // a layer at a time when the frame's budget is spent (a crate's heap took up to 20 ms)
   const g = new THREE.Group(), F = FRUIT[kind], cols = F.col, fs = cols.map(() => fuse());
   const s = F.r * 2.05, geo = FGEO.get(kind) || FGEO.set(kind, F.geo()).get(kind), hh = { g: unitHull('fruit' + kind, F.geo), s: [1, 1, 1] };   // one shape and one welded hull per kind, shared
   for (let L = 0; L < layers; L++) {
+    if (L && due()) yield 'heap';
     const iw = w - L * s, id = d - L * s; if (iw < s * 0.9 || id < s * 0.9) break;
     const nx = Math.max(1, Math.floor(iw / s)), nz = Math.max(1, Math.floor(id / s));
     for (let i = 0; i < nx; i++) for (let j = 0; j < nz; j++) {
@@ -59,7 +61,7 @@ export function fruitHeap(kind, w, d, r, layers = 3) {
       fs[r.int(0, cols.length - 1)].add(geo, [x, y, z], [r.range(-0.3, 0.3), r.range(0, 6.3), r.range(-0.3, 0.3)], undefined, hh);
     }
   }
-  fs.forEach((f, i) => f.count && g.add(f.mesh(F.map ? '#ffffff' : cols[i], { mat: 'fruit', ink: inkFor(F.r * 2), ...(F.map ? { mat: 'fruit', map: F.map() } : {}) })));
+  for (const [i, f] of fs.entries()) { if (!f.count) continue; if (due()) yield 'heap'; g.add(f.mesh(F.map ? '#ffffff' : cols[i], { mat: 'fruit', ink: inkFor(F.r * 2), ...(F.map ? { mat: 'fruit', map: F.map() } : {}) })); }
   return g;
 }
 
@@ -221,7 +223,7 @@ export const STREET = {
         if (due()) yield 'stall';
         const back = k >= 3, cg = new THREE.Group();
         cg.add(crate(cw - 0.02, cd, 0.14, s.crate));
-        const heap = fruitHeap(fr[k], cw - 0.07, cd - 0.05, r.child('h' + k), 3); heap.position.y = 0.06; cg.add(heap);
+        const heap = yield* fruitHeapSteps(fr[k], cw - 0.07, cd - 0.05, r.child('h' + k), 3); heap.position.y = 0.06; cg.add(heap);
         cg.position.set(-w / 2 + 0.04 + (k % 3 + 0.5) * cw, bed + 0.03 + (back ? 0.2 : 0), back ? -cd / 2 - 0.02 : cd / 2 + 0.02);
         cg.rotation.x = back ? 0.28 : 0.12;
         g.add(cg);
