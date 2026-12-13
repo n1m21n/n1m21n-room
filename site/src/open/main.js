@@ -9,7 +9,7 @@ import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
 import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
-import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
+import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
@@ -509,7 +509,7 @@ function standBack(b) {
 // 35 physics r2 (Look): the pieces and road marks still lying (marks.js), near him; redrawn when they change
 let marksTick = 0;
 const MARKS_NEAR = 150, marksG = new THREE.Group(); scene.add(marksG); let marksSig = '';
-const MARK_MAT = { glass: new THREE.MeshLambertMaterial({ color: 0xbfd8e0, transparent: true, opacity: 0.8 }), plastic: new THREE.MeshLambertMaterial({ color: 0x2a2a2c }), produce: new THREE.MeshLambertMaterial({ color: 0xc9772e }),
+const MARK_MAT = { glass: new THREE.MeshBasicMaterial({ color: 0x8fa6ac, transparent: true, opacity: 0.8 }), plastic: toon('#2a2a2c'), produce: toon('#c9772e'),
   scuff: new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.35, depthWrite: false }) };
 // 35 physical (physics): each stuff breaks its own way: glass in thin sharp three-sided shards, a body panel in thick
 // bent pieces, produce in squashed rounds; every piece its own size and tilt (seeded by where it lies), so a heap reads
@@ -2787,7 +2787,7 @@ const PAPERS = new Map();
 const dropBoard = m => { scene.remove(m); m.geometry?.dispose?.(); m.material?.map?.dispose?.(); m.material?.dispose?.(); };
 // 35 media r1: the board is a stand the width of two pages, pinned with the front page and the second (paper.js PAGE,
 // a broadsheet front page each), its middle at eye height; the stand is a solid he walks round, and E beside it reads it
-const STAND_MAT = new THREE.MeshStandardMaterial({ color: '#5A5148', roughness: 0.9 });
+const STAND_MAT = toon('#5A5148');
 const dropStand = g => { scene.remove(g); S3.remove(g.userData.key); g.traverse(o => { if (o.isMesh && o.material !== STAND_MAT) { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); } }); };
 const READ_REACH = 1.8;
 function paperBoards() {
@@ -3065,7 +3065,7 @@ function feedDog(q) {
 // (strayAt 'eat': the shop is open and going hungry costs them more than the sun or rain), the scraps lie where they
 // gather: the middle of their eating spots, a dark patch on the ground. Gone when no dog of it is eating
 const FEED = { eat: new Map(), spots: new Map(), r: 0.45 };
-const feedMat = new THREE.MeshLambertMaterial({ color: '#5A4A3A' }), feedGeo = new THREE.CircleGeometry(1, 10);
+const feedMat = toon('#5A4A3A'), feedGeo = new THREE.CircleGeometry(1, 10);
 function feedSpots() {
   for (const [site, at] of FEED.eat) {
     let m = FEED.spots.get(site);
@@ -3079,7 +3079,7 @@ function feedSpots() {
 // seesDoctorOn) and whose clinic it is (clinicOf: the one their household knows, known.js) sit out front through the
 // sitting they go to (sittingOn); a bench seats BENCH.seats, the rest stand by it. Counted once a day
 const BENCH = { seats: 4, w: 2.0, max: 8 }, BENCHES = new Map(), WAITING = { day: -1, by: new Map() };
-const benchMat = new THREE.MeshLambertMaterial({ color: '#6B5A48' });
+const benchMat = toon('#6B5A48');
 function waitingAt(L) {
   if (WAITING.day !== day) { WAITING.day = day; WAITING.by.clear();
     for (const p of TOWN.people) { if (!isHere(p) || !(seesDoctorOn(TOWN, p.id, day % 365) || bittenOn(TOWN, p.id, day % 365) || caredOn(TOWN, p.id, day))) continue;   // 35 A: a dog bite's dose day too const c = clinicOf(TOWN, p); if (!c?.lot) continue;

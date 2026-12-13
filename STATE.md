@@ -267,6 +267,11 @@ file is newer.
   spot is the road (it had been the same "[object Object]" for every home). Now 13-34 sit out on a late afternoon.
 - Failing before this change too, not looked into: `tests/game-on-plan.mjs` (234 households off a lot, occupancy
   counts) and `tests/founded-visits.mjs` (grocer busy at the wrong hour, visits while shut, clinic).
+- Stills: sitter on a stool at their door, feet down, facing the road. The stool drew solid black: the town has no
+  lamps, so lit materials (stools, wares, benches, news stands, shop A-boards, breakage bits) were black. All now use
+  the world's shading. `tests/knockout.mjs` "no board counted the homes that moved" failed before this too.
+- Profile run 49053871348 (sitters in, but none yet found by the sim): street 28.3 fps (22.1 ms busy), drive 32.1
+  (15.9), standing 24.9 (21.5), 503 draw calls. Runner speed varies; no like-for-like before.
 - Kerb-stop stills read: leg swings over, hands reach the bars, feet on the walk. No pose fault seen.
 - Speed: `profile` queued with sitters in.
 

@@ -10,7 +10,10 @@ import { rng, childSeed } from './seed.js';
 import { itemBox } from './footprint.js';
 import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
+import { toon } from '../look.js';
 
+// what they sit on and sell, in the world's own shading (a lit material draws black here: the town has no lamps to light it)
+const PAINTS = new Map(), paint = c => PAINTS.get(c) ?? PAINTS.set(c, toon(c)).get(c);
 const STOOL = new THREE.CylinderGeometry(0.16, 0.19, 0.42, 10);
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
 const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
@@ -124,13 +127,13 @@ export function spawnPeople(st, base, opts = {}) {
     p.g.position.set(d.x, Y, d.z); p.g.userData.reach = REACH; g.userData.holds = true; g.add(p.g);
     if (d.kind === 'sit') { p.sit(d.perch ?? 0.45); p.g.rotation.y = d.ry; }
     if (d.mat && !p.g.userData.stool) {                                    // the cloth and the wares on it, in front of them
-      const m = new THREE.Group(), hr = rng(childSeed(d.seed, 'wares')), cloth = new THREE.Mesh(CLOTH, new THREE.MeshStandardMaterial({ color: d.mat, roughness: 0.9 }));
+      const m = new THREE.Group(), hr = rng(childSeed(d.seed, 'wares')), cloth = new THREE.Mesh(CLOTH, paint(d.mat));
       cloth.position.set(0, 0.155 - Y, 0.6); m.add(cloth);
-      for (let k = 0; k < 4; k++) { const h = new THREE.Mesh(HEAP, new THREE.MeshStandardMaterial({ color: hr.pick(['#C0392B', '#E67E22', '#7DA634', '#F1C40F', '#8E5A2B']), roughness: 0.8 })); h.position.set(-0.4 + k * 0.27, 0.215 - Y, 0.6 + hr.range(-0.15, 0.15)); m.add(h); }
+      for (let k = 0; k < 4; k++) { const h = new THREE.Mesh(HEAP, paint(hr.pick(['#C0392B', '#E67E22', '#7DA634', '#F1C40F', '#8E5A2B']))); h.position.set(-0.4 + k * 0.27, 0.215 - Y, 0.6 + hr.range(-0.15, 0.15)); m.add(h); }
       p.g.add(m); p.g.userData.stool = m;
     }
     else if (d.stool && !p.g.userData.stool) {                                  // the stool they brought out goes when they go
-      const s = new THREE.Mesh(STOOL, new THREE.MeshStandardMaterial({ color: d.stool, roughness: 0.6 })); s.position.y = 0.21 - Y + 0.15; p.g.add(s); p.g.userData.stool = s;
+      const s = new THREE.Mesh(STOOL, paint(d.stool)); s.position.y = 0.21 - Y + 0.15; p.g.add(s); p.g.userData.stool = s;
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
     const n = { ...d, p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
