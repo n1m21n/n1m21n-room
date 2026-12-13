@@ -3,8 +3,7 @@
 // centre on the floor, front facing +z.
 import * as THREE from 'three';
 import { toon, addInk, hullGeometry, shared } from '../look.js';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { batchAttrs, batchMat, batchKey } from '../batch.js';
+import { batchAttrs, batchMat, batchKey, batchVals } from '../batch.js';
 
 // geometry.applyMatrix4 without three's per-vertex Vector3 work: positions by m, normals by m's inverse transpose,
 // renormalised (bake and fuse move every piece of a street through this; it was a large share of building one)
@@ -17,7 +16,8 @@ export function xform(g, m) {
   P.needsUpdate = true;
   if (N) {
     const n = N.array, f = NM.getNormalMatrix(m).elements;
-    for (let i = 0; i < n.length; i += 3) { const x = n[i], y = n[i + 1], z = n[i + 2], a = f[0] * x + f[3] * y + f[6] * z, b = f[1] * x + f[4] * y + f[7] * z, c = f[2] * x + f[5] * y + f[8] * z, l = Math.hypot(a, b, c) || 1; n[i] = a / l; n[i + 1] = b / l; n[i + 2] = c / l; }
+    // renormalised every time: some parts come with normals that are not unit length (Math.sqrt, not Math.hypot: hypot was most of the bake)
+    for (let i = 0; i < n.length; i += 3) { const x = n[i], y = n[i + 1], z = n[i + 2], a = f[0] * x + f[3] * y + f[6] * z, b = f[1] * x + f[4] * y + f[7] * z, c = f[2] * x + f[5] * y + f[8] * z, l = Math.sqrt(a * a + b * b + c * c) || 1; n[i] = a / l; n[i + 1] = b / l; n[i + 2] = c / l; }
     N.needsUpdate = true;
   }
   if (g.boundingBox) g.computeBoundingBox(); if (g.boundingSphere) g.computeBoundingSphere();
@@ -115,14 +115,58 @@ const HULLS = new Map();
 // each step, so a slow CPU gets more, smaller steps instead of longer frames (a full build at once just never pauses)
 export const STEP = { t: 0, ms: 2 };
 export const due = () => performance.now() - STEP.t > STEP.ms;
-// merge many geometries as a few meshes of at most MERGE_V vertices, one merge per step (one huge merge is one long frame)
+// merge many parts as a few meshes of at most MERGE_V vertices, one merge per step (one huge merge is one long frame)
 const MERGE_V = 40000;
-function* mergeSteps(geos, add) {
-  let i = 0;
-  while (i < geos.length) {
-    let n = 0, j = i; while (j < geos.length && (j === i || n + geos[j].attributes.position.count <= MERGE_V)) n += geos[j++].attributes.position.count;
-    yield 'merge'; const part = geos.slice(i, j), g = mergeGeometries(part); part.forEach(x => x.dispose()); add(g); i = j;
+// The bake's own merge (was: copy each part's geometry de-indexed, move it, add its per-vertex values, then
+// mergeGeometries copied all of it once more): each part is read once from its own geometry, moved and written straight
+// into the merged arrays. A part is { g, e (its matrix into the baked frame), n (vertices), vals (plain colour's values),
+// sway ({ foot, H, amp } or null) }, or { done: geometry } for one the fast path can't read (written by the old way)
+const SIZES = { position: 3, normal: 3, uv: 2, aRest: 3, aON: 3, aCol: 3, aShadeCol: 3, aMatP: 4, aShadeAmt: 1, aSway: 1 };
+const _M = new THREE.Matrix4(), _N = new THREE.Matrix3();
+const f32 = (a, size) => a && a.array instanceof Float32Array && !a.normalized && !a.isInterleavedBufferAttribute && a.itemSize === size;
+const rawOK = (g, uv) => f32(g.attributes.position, 3) && f32(g.attributes.normal, 3) && (!uv || !g.attributes.uv || f32(g.attributes.uv, 2)) && (!g.index || !g.index.isInterleavedBufferAttribute) && !g.morphAttributes?.position;
+function writeMerged(parts, names) {
+  const total = parts.reduce((a, p) => a + p.n, 0), A = {};
+  for (const k of names) A[k] = new Float32Array(total * SIZES[k]);
+  let v = 0;
+  for (const p of parts) {
+    if (p.done) { for (const k of names) { const s = p.done.attributes[k]; if (s) A[k].set(s.array.subarray ? s.array.subarray(0, p.n * SIZES[k]) : s.array, v * SIZES[k]); } p.done.dispose(); v += p.n; continue; }
+    const g = p.g, idx = g.index?.array, P = g.attributes.position.array, Nn = g.attributes.normal.array, U = A.uv && g.attributes.uv?.array, e = p.e;
+    const f = _N.getNormalMatrix(_M.fromArray(e)).elements;
+    const OP = A.position, ON = A.normal, OU = A.uv, OR = A.aRest, OO = A.aON;
+    for (let i = 0; i < p.n; i++) {
+      const j = idx ? idx[i] : i, j3 = j * 3, o3 = (v + i) * 3;
+      const x = P[j3], y = P[j3 + 1], z = P[j3 + 2];
+      OP[o3] = e[0] * x + e[4] * y + e[8] * z + e[12]; OP[o3 + 1] = e[1] * x + e[5] * y + e[9] * z + e[13]; OP[o3 + 2] = e[2] * x + e[6] * y + e[10] * z + e[14];
+      const nx = Nn[j3], ny = Nn[j3 + 1], nz = Nn[j3 + 2];
+      let a = f[0] * nx + f[3] * ny + f[6] * nz, b = f[1] * nx + f[4] * ny + f[7] * nz, c = f[2] * nx + f[5] * ny + f[8] * nz;
+      const l = Math.sqrt(a * a + b * b + c * c) || 1; a /= l; b /= l; c /= l;
+      ON[o3] = a; ON[o3 + 1] = b; ON[o3 + 2] = c;
+      if (OR) { OR[o3] = x; OR[o3 + 1] = y; OR[o3 + 2] = z; OO[o3] = nx; OO[o3 + 1] = ny; OO[o3 + 2] = nz; }
+      if (U) { const o2 = (v + i) * 2, j2 = j * 2; OU[o2] = U[j2]; OU[o2 + 1] = U[j2 + 1]; }
+    }
+    if (p.vals) for (const k of ['aCol', 'aShadeCol', 'aMatP', 'aShadeAmt']) {
+      const s = SIZES[k], a = A[k].subarray(v * s, (v + p.n) * s), all = a.length, vals = p.vals[k];
+      if (all) { a.set(vals); for (let m = s; m < all; m *= 2) a.copyWithin(m, 0, Math.min(m, all - m)); }   // doubling copies, as batch.js fill
+    }
+    if (A.aSway && p.sway) { const { foot, H, amp } = p.sway, S = A.aSway; for (let i = 0; i < p.n; i++) { const t = Math.min(Math.max((OP[(v + i) * 3 + 1] - foot) / H, 0), 1); S[v + i] = t * t * amp; } }
+    v += p.n;
   }
+  const out = new THREE.BufferGeometry();
+  for (const k of names) out.setAttribute(k, new THREE.BufferAttribute(A[k], SIZES[k]));
+  return out;
+}
+function* writeSteps(parts, names, add) {
+  let i = 0;
+  while (i < parts.length) {
+    let n = 0, j = i; while (j < parts.length && (j === i || n + parts[j].n <= MERGE_V)) n += parts[j++].n;
+    yield 'merge'; add(writeMerged(parts.slice(i, j), names)); i = j;
+  }
+}
+function swayOf(o, group, inv) {
+  const root = swayRoot(o, group); if (!root) return null;
+  const H = Math.max(root.userData.sway, 0.3);
+  return { H, amp: (0.06 + 0.025 * H) * (root.userData.swayK ?? 1), foot: new THREE.Matrix4().multiplyMatrices(inv, root.matrixWorld).elements[13] };
 }
 export function bake(group, o) { const it = bakeSteps(group, o); let r; while (!(r = it.next()).done); return r.value; }
 // Collision boxes (plan 11 P1.1): every solid part leaves its bounding box, turned and scaled with it, in the baked
@@ -263,7 +307,18 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (names && boxes.length > at) { const n = [], add = (boxes.length - at) / BOX_N; for (let p = o; p && p !== group; p = p.parent) if (p.name || p.userData.id) n.push(p.name || p.userData.id); const nm = (n.join('<') || '') + '|' + o.geometry.type.replace('Geometry', '') + '|' + (o.material?.userData?.key || o.material?.name || ''); for (let q = 0; q < add; q++) names.push(nm); }   // ?boxes debug
   };
   const clean = (g, attrs) => {
-    let c = g.index ? g.toNonIndexed() : g.clone();
+    let c;
+    if (Object.values(g.attributes).some(a => a.isInterleavedBufferAttribute)) c = g.index ? g.toNonIndexed() : g.clone();
+    else {                                                     // only the kept attributes are copied (toNonIndexed or clone copied all, then dropped most)
+      c = new THREE.BufferGeometry(); const idx = g.index?.array, n = idx ? g.index.count : g.attributes.position.count;
+      for (const k of attrs) { const a = g.attributes[k]; if (!a) continue;
+        const s = a.itemSize, src = a.array, out = new src.constructor(n * s);
+        if (idx && s === 3) for (let i = 0, o = 0; i < n; i++, o += 3) { const j = idx[i] * 3; out[o] = src[j]; out[o + 1] = src[j + 1]; out[o + 2] = src[j + 2]; }
+        else if (idx && s === 2) for (let i = 0, o = 0; i < n; i++, o += 2) { const j = idx[i] * 2; out[o] = src[j]; out[o + 1] = src[j + 1]; }
+        else if (idx) for (let i = 0, o = 0; i < n; i++) { const j = idx[i] * s; for (let q = 0; q < s; q++) out[o++] = src[j + q]; }
+        else out.set(src.subarray(0, n * s));
+        c.setAttribute(k, new THREE.BufferAttribute(out, s, a.normalized)); }
+    }
     for (const k of Object.keys(c.attributes)) if (!attrs.includes(k)) c.deleteAttribute(k);
     if (attrs.includes('uv') && !c.attributes.uv) c.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(c.attributes.position.count * 2), 2));
     c.clearGroups(); return c;
@@ -295,29 +350,38 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
       const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) continue;   // kept parts keep their hulls
       const thru = o.parent && boxFlags(o.parent, group) < 0, k = w.toFixed(4) + '|' + o.layers.mask + (thru ? '|thru' : ''); m.multiplyMatrices(inv, o.matrixWorld);
-      const g = xform(clean(o.geometry, ['position', 'normal']), m);
-      if (thru) swayAttr(g, o.parent, group, inv);                // the hull sways with its part
-      (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(g);
+      let part;
+      if (rawOK(o.geometry, false)) part = { g: o.geometry, e: m.elements.slice(), n: o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count, sway: thru ? swayOf(o.parent, group, inv) : null };
+      else { const g = xform(clean(o.geometry, ['position', 'normal']), m); if (thru) swayAttr(g, o.parent, group, inv); part = { done: g, n: g.attributes.position.count }; }   // the hull sways with its part
+      (hulls.get(k) || hulls.set(k, { mat: o.material, geos: [] }).get(k)).geos.push(part);
       continue;
     }
     m.multiplyMatrices(inv, o.matrixWorld); addBoxes(o);
     if (!MATS_SET.has(o.material)) { keep.push(o); continue; }
     const mt = o.material, plain = !mt.uniforms.uMap.value && !mt.transparent && !NOVCOL;
-    const g = clean(o.geometry, ['position', 'normal', 'uv']);
-    if (plain) xform(batchAttrs(g, mt), m); else xform(g, m);     // plain colours share one per-vertex-colour material
     // parts he walks through (foliage, cloth: phys 'none') merge apart and keep the mark, so the body probes can tell a
     // bush he walks into by design from a wall he must not (plan 12: the batch material had lost it)
     const thru = boxFlags(o, group) < 0, key = (plain ? 'v' + batchKey(mt) : mt.uuid) + (thru ? '|thru' : '');
-    if (thru) swayAttr(g, o, group, inv);
-    (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [], thru }).get(key)).geos.push(g);
+    let part;
+    if (rawOK(o.geometry, true)) part = { g: o.geometry, e: m.elements.slice(), n: o.geometry.index ? o.geometry.index.count : o.geometry.attributes.position.count, vals: plain ? batchVals(mt) : null, sway: thru ? swayOf(o, group, inv) : null };
+    else {
+      const g = clean(o.geometry, ['position', 'normal', 'uv']);
+      if (plain) xform(batchAttrs(g, mt), m); else xform(g, m);     // plain colours share one per-vertex-colour material
+      if (thru) swayAttr(g, o, group, inv);
+      part = { done: g, n: g.attributes.position.count };
+    }
+    (solids.get(key) || solids.set(key, { mat: plain ? batchMat(mt) : mt, geos: [], thru, plain }).get(key)).geos.push(part);
   }
   const out = new THREE.Group(); out.name = group.name + ':baked'; out.userData = group.userData; out.boxes = boxes; if (names) out.boxNames = names; if (seats.length) out.seats = seats;
-  for (const { mat, geos, thru } of solids.values()) yield* mergeSteps(geos, g => { const me = new THREE.Mesh(g, mat); if (thru) me.userData.phys = 'none'; out.add(me); });
+  for (const { mat, geos, thru, plain } of solids.values()) {
+    const names = ['position', 'normal', 'uv', ...(plain ? ['aRest', 'aON', 'aCol', 'aShadeCol', 'aMatP', 'aShadeAmt'] : []), ...(thru ? ['aSway'] : [])];
+    yield* writeSteps(geos, names, g => { const me = new THREE.Mesh(g, mat); if (thru) me.userData.phys = 'none'; out.add(me); });
+  }
   for (const [k, { mat, geos }] of hulls) {
     const [w, mask] = k.split('|').map(Number), thru = k.endsWith('|thru');
     let hm = HULLS.get(k);
     if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 }, ...(thru ? { uWind: shared.uWind } : {}) }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
-    yield* mergeSteps(geos, g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
+    yield* writeSteps(geos, ['position', 'normal', ...(thru ? ['aSway'] : [])], g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
   for (const o of keep) { const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
   return out;

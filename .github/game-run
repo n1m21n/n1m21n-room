@@ -1,2 +1,6 @@
-# heap: snapshot at the end, backing store summed by who holds it; decoded sound held
+# heap: drawn shapes dropped without dispose, by who made them
 heap
+# profile: street building after the bake rewrite; build steps over 8 ms
+profile
+# look-spots: the corridor shot down the longest clear run
+look-spots

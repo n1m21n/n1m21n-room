@@ -5,7 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { boot, settle } from './lib.mjs';
-import { arg, run } from '../lib/harness.mjs';
+import { arg, run, sleep } from '../lib/harness.mjs';
 
 const STOPS = +(arg('stops') || 16);
 run(async () => {
@@ -35,11 +35,21 @@ run(async () => {
     return rooms.length;
   };
   // every geometry made from here on, by the first frame of our code that made it: held ones are summed by bytes at a stop
-  await page.evaluate(() => { const W = window.world, G = W.THREE.BufferGeometry.prototype, seen = new WeakSet(), refs = [];
-    W.__geos = refs; const mark = g => { if (seen.has(g)) return; seen.add(g); const st = new Error().stack.split('\n').find(l => /\/src\//.test(l) && !/heap/.test(l)) || '?';
-      refs.push([new WeakRef(g), st.replace(/^.*\/src\//, 'src/').replace(/\?[^:]*/, '').replace(/\)$/, '')]); };
-    const sa = G.setAttribute, si = G.setIndex;
-    G.setAttribute = function (n, a) { mark(this); return sa.call(this, n, a); }; G.setIndex = function (i) { mark(this); return si.call(this, i); }; });
+  // and of those, the ones drawn (the renderer listens for their dispose) then dropped without dispose(): the renderer's
+  // binding states keep their attributes (so their arrays) alive though the geometry itself is gone
+  await page.evaluate(() => { const W = window.world, G = W.THREE.BufferGeometry.prototype, seen = new WeakSet(), refs = [], state = new WeakMap();
+    W.__geos = refs; W.__leak = new Map();
+    const fin = new FinalizationRegistry(s => { if (s.up && !s.disp) { const e = W.__leak.get(s.st) || [0, 0]; e[0]++; e[1] += s.bytes; W.__leak.set(s.st, e); } });
+    const mark = g => { if (seen.has(g)) return; seen.add(g); const fr = new Error().stack.split('\n').filter(l => /\/src\//.test(l) && !/heap/.test(l));
+      const short = l => l.replace(/^.*\/src\//, 'src/').replace(/\?[^:]*/, '').replace(/\)$/, '').trim(), st = short(fr[0] || '?');
+      refs.push([new WeakRef(g), st]); const s = { st: fr.slice(0, 3).map(l => (l.trim().split(' ')[1] || '') + ' ' + short(l)).join(' < '), up: false, disp: false, bytes: 0 }; state.set(g, s); fin.register(g, s); };
+    const sa = G.setAttribute, si = G.setIndex, ae = G.addEventListener, dp = G.dispose;
+    G.setAttribute = function (n, a) { mark(this); return sa.call(this, n, a); }; G.setIndex = function (i) { mark(this); return si.call(this, i); };
+    G.addEventListener = function (t, f) { if (t === 'dispose') { const s = state.get(this); if (s && !s.up) { s.up = true; let b = 0; for (const a of Object.values(this.attributes)) b += a.array?.byteLength || 0; if (this.index) b += this.index.array.byteLength; s.bytes = b; } } return ae.call(this, t, f); };
+    G.dispose = function () { const s = state.get(this); if (s) s.disp = true; return dp.call(this); }; });
+  const leaked = async () => { await page.evaluate(() => window.gc?.()); await sleep(300); await page.evaluate(() => window.gc?.()); await sleep(300);
+    return page.evaluate(() => { let n = 0, b = 0; for (const [, [c, x]] of window.world.__leak) { n += c; b += x; }
+      return { n, mb: Math.round(b / 1e6), top: [...window.world.__leak].sort((a, b) => b[1][1] - a[1][1]).slice(0, 25).map(([k, [c, x]]) => `${(x / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(6)} geos  ${k}`) }; }); };
   // big typed arrays (64 KB or more) made from here on, by the first frame of our code that made them: the heap's
   // backing store (not JS objects) is what climbs; read back from canvases too
   await page.evaluate(() => { const W = window.world, refs = []; W.__bufs = refs;
@@ -67,8 +77,9 @@ run(async () => {
   const usage = async () => { const u = await cdp.send('Runtime.getHeapUsage'); return { jsMB: Math.round(u.usedSize / 1e6), backingMB: Math.round((u.backingStorageSize || 0) / 1e6), embedMB: Math.round((u.embedderHeapUsedSize || 0) / 1e6) }; };
   const plan = [...facs.slice(1, STOPS), ...facs.slice(0, 4)];                  // then back to the first four: a cache stays flat there, a leak keeps climbing
   for (const f of plan) { let rooms = 0; try { rooms = await visit(f); } catch (e) { console.log('visit failed', f.name, String(e.message).slice(0, 120)); }
-    const h = await heap(), u = await usage(), g = await geoHeld(), b = await bufHeld(); rows.push({ at: f.name, rooms, ...h, ...u, geoHeld: g.n, geoMB: g.mb, bufs: b.n, bufMB: b.mb }); console.log(JSON.stringify(rows.at(-1))); }
+    const h = await heap(), u = await usage(), g = await geoHeld(), b = await bufHeld(), lk = await leaked(); rows.push({ at: f.name, rooms, ...h, ...u, geoHeld: g.n, geoMB: g.mb, bufs: b.n, bufMB: b.mb, droppedUndisposed: lk.n, droppedMB: lk.mb }); console.log(JSON.stringify(rows.at(-1))); }
   { const b = await bufHeld(); console.log('BIG ARRAYS HELD AT THE END (64 KB or more, made since the walk began), by who made them'); for (const l of b.top) console.log(l); }
+  { const l = await leaked(); console.log(`DRAWN THEN DROPPED WITHOUT dispose(): ${l.n} geometries, ${l.mb} MB of arrays the renderer still holds, by who made them`); for (const x of l.top) console.log(x); }
   { const g = await geoHeld(); console.log('GEOMETRY HELD AT THE END (made since the walk began), by who made it'); for (const l of g.top) console.log(l); }
   await page.evaluate(() => { window.gc?.(); window.gc?.(); });
   const { profile } = await cdp.send('HeapProfiler.getSamplingProfile');
@@ -92,33 +103,5 @@ run(async () => {
   (grow < 150 ? R.ok : R.warn)('revisit', `last four stops (revisits) heap ${back.map(b => b.mb).join(' -> ')} MB (${grow >= 0 ? '+' : ''}${grow})`);
   // decoded sound held (AudioBuffers are array-buffer backing store too)
   console.log('AUDIO HELD ' + JSON.stringify(await page.evaluate(() => { window.gc?.(); let n = 0, b = 0; for (const r of window.__abufs || []) { const a = r.deref(); if (a) { n++; b += a.length * a.numberOfChannels * 4; } } return { n, mb: Math.round(b / 1e6) }; })));
-  // the backing store by who holds it: a heap snapshot, its array-buffer data summed by the chain of objects above it
-  try {
-    const file = path.join(out, 'heap.heapsnapshot'), ws = fs.createWriteStream(file);
-    cdp.on('HeapProfiler.addHeapSnapshotChunk', e => ws.write(e.chunk));
-    await cdp.send('HeapProfiler.collectGarbage'); await cdp.send('HeapProfiler.takeHeapSnapshot', { reportProgress: false, captureNumericValue: false });
-    await new Promise(r => ws.end(r));
-    const size = fs.statSync(file).size; console.log(`snapshot ${(size / 1e6).toFixed(0)} MB`);
-    const S = JSON.parse(fs.readFileSync(file, 'utf8')); fs.rmSync(file);
-    const M = S.snapshot.meta, NF = M.node_fields.length, EF = M.edge_fields.length, N = S.nodes, E = S.edges, STR = S.strings;
-    const nT = M.node_fields.indexOf('type'), nN = M.node_fields.indexOf('name'), nS = M.node_fields.indexOf('self_size'), nE = M.node_fields.indexOf('edge_count');
-    const eT = M.edge_fields.indexOf('type'), eN = M.edge_fields.indexOf('name_or_index'), eTo = M.edge_fields.indexOf('to_node');
-    const NT = M.node_types[0], ET = M.edge_types[0], count = N.length / NF;
-    const first = new Int32Array(count + 1); for (let i = 0, e = 0; i < count; i++) { first[i] = e; e += N[i * NF + nE] * EF; } first[count] = E.length;
-    // retainers: for each node, one strong retainer (the first non-weak edge into it) and that edge's name
-    const ret = new Int32Array(count).fill(-1), retE = new Int32Array(count).fill(-1);
-    for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const t = ET[E[e + eT]]; if (t === 'weak' || t === 'shortcut') continue; const to = E[e + eTo] / NF; if (ret[to] < 0) { ret[to] = i; retE[to] = e; } }
-    const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40) : t; };
-    const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' || t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30); };
-    const by = new Map(); let total = 0;
-    for (let i = 0; i < count; i++) {
-      const nm = STR[N[i * NF + nN]] || '', sz = N[i * NF + nS]; if (sz < 65536 || !/ArrayBufferData|backing|AudioBuffer|ImageData/i.test(nm) && NT[N[i * NF + nT]] !== 'native') continue;
-      total += sz; const chain = []; let k = i;
-      for (let d = 0; d < 9 && ret[k] >= 0; d++) { chain.push(`${label(ret[k])}.${edgeName(retE[k])}`); k = ret[k]; }
-      const key = `${nm.slice(0, 30)} <- ${chain.join(' <- ')}`; const e = by.get(key) || [0, 0]; e[0]++; e[1] += sz; by.set(key, e);
-    }
-    console.log(`BACKING STORE IN THE SNAPSHOT: ${(total / 1e6).toFixed(0)} MB in pieces of 64 KB or more, by who holds it`);
-    for (const [k, [c, b]] of [...by].sort((a, b) => b[1][1] - a[1][1]).slice(0, 30)) console.log(`${(b / 1e6).toFixed(1).padStart(7)} MB ${String(c).padStart(5)}x  ${k}`);
-  } catch (e) { console.log('snapshot failed: ' + String(e.message || e).slice(0, 200)); }
   return done();
 });

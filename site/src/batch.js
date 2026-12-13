@@ -80,11 +80,15 @@ export function batchMat(mt) {
 }
 // a plain geometry (position, normal, uv) -> the batch layout for material mt: rest position and normal kept, colour and
 // mark parameters as attributes. Call before moving the geometry into place
-export function batchAttrs(g, mt) {
+// the per-vertex values a plain material hands its vertices (world/parts.js bakeSteps writes them straight into its merge)
+export function batchVals(mt) {
   const u = mt.uniforms;
+  return { aCol: u.uColor.value.toArray(), aShadeCol: u.uShadeCol.value.toArray(), aMatP: [u.uMat.value, u.uMatAxis.value, u.uMatScale.value, u.uMatAmt.value], aShadeAmt: [u.uShadeAmt.value] };
+}
+export function batchAttrs(g, mt) {
+  const v = batchVals(mt);
   g.setAttribute('aRest', g.attributes.position.clone()); g.setAttribute('aON', g.attributes.normal.clone());
-  fill(g, 'aCol', 3, u.uColor.value.toArray()); fill(g, 'aShadeCol', 3, u.uShadeCol.value.toArray());
-  fill(g, 'aMatP', 4, [u.uMat.value, u.uMatAxis.value, u.uMatScale.value, u.uMatAmt.value]); fill(g, 'aShadeAmt', 1, [u.uShadeAmt.value]);
+  fill(g, 'aCol', 3, v.aCol); fill(g, 'aShadeCol', 3, v.aShadeCol); fill(g, 'aMatP', 4, v.aMatP); fill(g, 'aShadeAmt', 1, v.aShadeAmt);
   return g;
 }
 
