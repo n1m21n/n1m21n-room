@@ -563,20 +563,24 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     }
     return out;
   }
-  function groundTex(i, j, ppm) {
+  // painted over a few build steps (the whole ground in one ran up to 39 ms): the canvas is drawn after it is made, before
+  // the chunk is ever drawn
+  function* groundTexSteps(i, j, ppm) {
     const e = idx.get(key(i, j)), x0 = i * PX - PX / 2, z0 = j * PZ - PZ / 2, w = Math.round(PX * ppm), h = Math.round(PZ * ppm);
-    const t = canvasTex(w, h, c => {
+    let c = null; const t = canvasTex(w, h, cx => { c = cx; }, false);
+    {
       const X = x => (x - x0) * ppm, Z = z => (z - z0) * ppm, R = rng(childSeed(world, 'tg' + key(i, j)));
       c.fillStyle = openLand(e) ? '#8E9F68' : '#C8BFA4'; c.fillRect(0, 0, w, h);
       for (let k = 0; k < 140; k++) { c.fillStyle = R.pick(['rgba(120,104,80,0.10)', 'rgba(90,120,70,0.12)', 'rgba(255,250,235,0.10)']); c.fillRect(R.f() * w, R.f() * h, 2 + R.f() * 6 * ppm, 2 + R.f() * 4 * ppm); }
       const poly = (o, col, grow = 0) => { const cs = Math.cos(o.a), sn = Math.sin(o.a), a = o.w / 2 + grow, b = o.d / 2 + grow; c.fillStyle = col; c.beginPath();
         for (const [u, v] of [[-a, -b], [a, -b], [a, b], [-a, b]]) c.lineTo(X(o.x + cs * u - sn * v), Z(o.z + sn * u + cs * v)); c.closePath(); c.fill(); };
       const line = (pts, lw, col, dash) => { c.strokeStyle = col; c.lineWidth = lw * ppm; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash ? dash.map(d => d * ppm) : []); c.beginPath(); for (const [x, z] of pts) c.lineTo(X(x), Z(z)); c.stroke(); c.setLineDash([]); };
-      if (!e) return;
+      if (e) {
       for (const f of e.fac) poly(f, GREEN[f.name] != null ? '#8FA266' : GROUP_PAD[f.group] || '#D0C8B4', 0.5);
       // each plot's own ground; a neighbour chunk's too, whose drive may reach into this one
       const near = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of idx.get(key(i + a, j + b))?.fac || []) near.add(f);
-      if (ppm >= 3) for (const f of near) { const G = GREEN[f.name] == null && padOf(f)?.ground; if (G) paintGrounds(c, (u, v) => { const [x, z] = toWorld(f, u, v); return [X(x), Z(z)]; }, ppm, G, G.seed); }
+      if (ppm >= 3) for (const f of near) { const G = GREEN[f.name] == null && padOf(f)?.ground; if (G) { if (due()) yield 'townground:paint'; paintGrounds(c, (u, v) => { const [x, z] = toWorld(f, u, v); return [X(x), Z(z)]; }, ppm, G, G.seed); } }
+      if (due()) yield 'townground:paint';
       for (const L of e.lots) poly(L, L.open ? grassOf(L.ward) : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
@@ -584,7 +588,9 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       for (const R of rs) if (R.kind !== 'alley') line(R.pts, R.w + 2 * WALK + 0.6, '#B4AC9A');        // walks (the slabs sit on this)
       for (const R of rs) line(R.pts, R.w, R.kind === 'alley' ? '#9C9282' : R.kind === 'lane' ? '#6E6A70' : '#4A4652');
       if (ppm < 3) for (const R of rs) if (['spiral', 'radial', 'highway'].includes(R.kind)) line(R.pts, 0.3, '#F1EEE2', [3, 4]);   // far: painted; near: the road builder's paint
-    }, false);
+      }
+    }
+    t.needsUpdate = true;
     return t;
   }
 
@@ -663,7 +669,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       if (KIT_A && PUBLIC[f.name] && !PADS.has(f)) yield* kitAPlanSteps(f.whole);
     // the top face's uv runs 0..PX along x and PZ..0 along z (tiledBox, in metres). The toon shader reads raw uv (no
     // texture repeat), so the uvs are scaled to 0..1: one copy of the picture over the chunk
-    const tex = groundTex(p.i, p.j, lod === 'full' ? 4 : 1.5);
+    const tex = yield* groundTexSteps(p.i, p.j, lod === 'full' ? 4 : 1.5);
     const gm = tiledBox(PX, 0.1, PZ, tex, 1, { own: true, mat: 'concrete', ink: false }); at(gm, 0, -0.05, 0);
     { const uv = gm.geometry.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) / PX, uv.getY(k) / PZ); uv.needsUpdate = true; } gm.userData.ownTex = true; gm.userData.phys = 'none'; g.add(gm);   // the floor is groundAt, not a box
     if (e && e.water.size) {                                  // a chunk with water: the ground is a grid cut down into the channel
