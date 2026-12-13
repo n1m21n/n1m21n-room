@@ -12,7 +12,7 @@ import { updateShown } from '../world/stillcache.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
-import { bake, STEP, tmat, release, due as stepDue } from '../world/parts.js';
+import { bake, bakeSteps, STEP, tmat, release, due as stepDue } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
 import { makeCamRig } from './camrig.js';
 import { makeProbes } from './probes.js';
@@ -588,19 +588,31 @@ function saveMarks() {
   try { localStorage.setItem(MARKS_KEY, JSON.stringify({ ...saveOf(TOWN), fines: finesSave(TOWN) })); } catch { /* private mode */ }
 }
 // a town chunk's parked cars are built in the chunk's own steps, one at a time (all at once took up to 112 ms of a frame)
+// the parked cars of a chunk being built, built and baked ahead in steps (baked when it was put in, a street of them ran
+// 32-51 ms in one frame). p.pre: the baked mesh and the cars in it; it is used only if the same cars are still parked
+function parkedGroup(list, pre) {
+  const g = new THREE.Group();
+  for (const v of list) { const live = pre?.get(v.id) || buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
+  return g;
+}
+const parkedIds = list => list.map(v => v.id).join(',');
+const stillParked = p => (p.vehicles || []).filter(v => !taken.has(v.id) && !KN.knocked.has(v.id));
 function* parkedAhead(p) {
-  if (p.pre) for (const live of p.pre.values()) live.g.traverse(m => m.geometry?.dispose());   // a build of this chunk that was given up
-  const pre = new Map(); p.pre = pre;
-  for (const v of p.vehicles || []) { if (taken.has(v.id) || KN.knocked.has(v.id)) continue; pre.set(v.id, buildVehicle(v.plan)); if (stepDue()) yield 'parked'; }
+  if (p.pre) { p.pre.mesh?.traverse(m => m.geometry?.dispose()); p.pre = null; }   // a build of this chunk that was given up
+  const list = stillParked(p), live = new Map();
+  for (const v of list) { live.set(v.id, buildVehicle(v.plan)); if (stepDue()) yield 'parked'; }
+  if (!list.length) return;
+  const g = parkedGroup(list, live), mesh = yield* bakeSteps(g); g.traverse(m => m.geometry?.dispose());
+  p.pre = { ids: parkedIds(list), mesh };
 }
 function bakeParked(c) {
   if (c.parked) { scene.remove(c.parked); c.parked.traverse(m => m.geometry?.dispose()); c.parked = null; }
-  const list = (c.p.vehicles || []).filter(v => !taken.has(v.id) && !KN.knocked.has(v.id)), pre = c.p.pre; c.p.pre = null;
-  if (pre) for (const [id, live] of pre) if (!list.some(v => v.id === id)) live.g.traverse(m => m.geometry?.dispose());   // taken or knocked while it was being built
+  const list = stillParked(c.p), pre = c.p.pre; c.p.pre = null;
+  if (pre && pre.ids !== parkedIds(list)) pre.mesh.traverse(m => m.geometry?.dispose());   // one taken or knocked while it was being built
   if (!list.length) return;
-  const g = new THREE.Group();
-  for (const v of list) { const live = pre?.get(v.id) || buildVehicle(v.plan); live.g.position.set(v.x, v.y + groundAt(WORLD, v.x, v.z) - (v.y ? 0.15 : 0) + (v.y ? 0.15 : 0), v.z); live.g.rotation.y = v.ry; if (live.lean) live.g.rotation.z = 0.12; g.add(live.g); }
-  c.parked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.add(c.parked);
+  if (pre && pre.ids === parkedIds(list)) c.parked = pre.mesh;
+  else { const g = parkedGroup(list, null); c.parked = bake(g); g.traverse(m => m.geometry?.dispose()); }
+  scene.add(c.parked);
   c.parked.updateMatrixWorld(true); S3.add(c.p.key + ':parked', c.parked);
 }
 // the spiral town's moving life: cars and walkers on the roads near him (townlife.js). ?life=0 turns it off (A/B)
