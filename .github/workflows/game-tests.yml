@@ -29,6 +29,9 @@ jobs:
           node-version: 22
       - run: npm ci
         working-directory: site
+      - name: is the settled town current (a stale file makes the game run five years at start, about 30 s)
+        working-directory: site
+        run: 'node tools/settle.mjs --check || echo "::warning::settled-town.bin.gz is stale, run node tools/settle.mjs and commit it"'
       - name: empty art list (the pictures themselves are not in the repo)
         run: echo '{"halls":[]}' > site/public/data/art.json
       - name: ${{ matrix.gate }}
