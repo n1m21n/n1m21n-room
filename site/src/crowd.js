@@ -17,7 +17,7 @@ import { batchKey, batchMat, batchAttrs } from './batch.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
 import { POSES } from './man.js'; import { mergeByMaterial, pruneBones } from './mergeparts.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
-  pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace, paintFaceSteps } from './creator.js';
+  pickPart, pickQuirk, headMorph, morphGeometry, morphGeometrySteps, refineFront, morphEar, hairGeometry, paintFace, paintFaceSteps } from './creator.js';
 import { relaxHands, ik2 } from './acts.js';
 import { get, ensure, applyClip, sampleRoot } from './anim/clips.js';
 
@@ -129,6 +129,7 @@ export const TIRED = { speed: 0.3, arms: 0.45, stoop: 0.12 };   // at worn = 1: 
 // ---------------------------------------------------------------- cloth prints (tileable left to right: they wrap round the body)
 // the open world paints shirts at half size, as it does faces (setFacePx): people are small there
 let TEE_PX = 256;
+const MORPH_STEP = 800;                            // head points reshaped a build step (about 1 ms on the test Mac)
 export const setTeePx = n => { TEE_PX = n; };
 function teeTex(C, seed, p = C.pattern) {
   const r = rng(seed + 3), cv = document.createElement('canvas'); cv.width = cv.height = p === 'tiedye' ? Math.min(128, TEE_PX) : TEE_PX;   // tie-dye is soft bands painted pixel by pixel: a quarter of the pixels looks the same and paints four times as fast
@@ -401,7 +402,9 @@ export function* makePersonSteps(baseScene, P) {
     hair: [P.hair.col, { shadeCol: shadeOf(P.hair.col, 0.5), shade: 0.6, ink: 0.014, twoSided: true }],
     hair_hi: [P.hair.hi, { ink: false, unlit: true, onTop: true }],
   };
-  const tee = teeTex(C, P.seed), legs = C.pantsPat ? teeTex({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
+  const tee = teeTex(C, P.seed);
+  if (C.pantsPat) yield 'person';
+  const legs = C.pantsPat ? teeTex({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
   yield 'person';
   const faces = {}, faceOf = n => faces[n] || (faces[n] = paintFace(P, n));
   let head = null;
@@ -413,7 +416,7 @@ export function* makePersonSteps(baseScene, P) {
     const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}]; o.userData.part = name;
     if (name === 'face') yield 'person';                              // the face's refine and paint are steps of their own
     // the head shape is real geometry: face, ears and his hair all ride the same field
-    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = morphGeometry(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph);
+    if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = yield* morphGeometrySteps(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph, MORPH_STEP);   // a few thousand points a step
     let hull = null;
     if (bp && BODY_MESHES.has(name) && o.isSkinnedMesh && o.geometry.attributes.skinIndex) {
       const names = o.skeleton.bones.map(b => b.name);
@@ -433,7 +436,9 @@ export function* makePersonSteps(baseScene, P) {
     if (opts.ink !== false) addInk(o, opts.ink, { hull });
     if (hull || name === 'face') yield 'person';
   }
-  mergeHulls(mergeFills(meshes));
+  const fills = mergeFills(meshes);
+  yield 'person';
+  mergeHulls(fills);
   yield 'person';
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
@@ -473,6 +478,7 @@ export function* makePersonSteps(baseScene, P) {
   yield 'person';
   if (hg) { const m = new THREE.Mesh(hg, toon(hc, { mat: 'hair', shadeCol: shadeOf(hc, 0.5), shade: 0.6 })); m.material.side = THREE.DoubleSide; addInk(m, 0.012); m.position.copy(HF.userData.at).negate(); m.frustumCulled = false; HF.add(m);
     if (hg.userData.streaks) { const st = new THREE.Mesh(hg.userData.streaks, toon(P.hair.hi, { unlit: true })); Object.assign(st.material, { side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -6 }); st.frustumCulled = false; m.add(st); } }
+  yield 'person';
   const cv = P.hair.cover;
   if (cv === 'cap') { add(HF, new THREE.SphereGeometry(SKR * 1.18, 16, 8, 0, Math.PI * 2, 0, Math.PI * 0.47), C.accent, 0, SKY + 0.005, -0.005); add(HF, new THREE.BoxGeometry(0.2, 0.014, 0.12), C.accent, 0, SKY + 0.065, 0.155, { rot: [-0.12, 0, 0] }); }
   if (cv === 'turban') {                           // a wrapped dome: a raised, squashed shell, banded by wraps crossing at the front
@@ -515,6 +521,7 @@ export function* makePersonSteps(baseScene, P) {
     add(HP, new THREE.CylinderGeometry(0.17, 0.3, 0.92, 16, 1, true), C.accent, 0, -0.38, 0, { s: [1, 1, 0.85], ink: 0.009, map: tee });
     add(CH, new THREE.BoxGeometry(0.06, 0.5, 0.26), C.accent, -0.02, 0.02, 0.02, { rot: [0, 0, 0.62], ink: 0.007 });
   }
+  yield 'person';
   // city clothes: the tee mesh wears the outer colour; an inner panel shows down the open front
   // long sleeves: a tapered tube from one arm joint to the next, riding the upper bone
   const sleeve = (a, b, r0, r1, col, map = null) => {
@@ -544,6 +551,7 @@ export function* makePersonSteps(baseScene, P) {
     add(HR, new THREE.BoxGeometry(0.06, 0.3, 0.26), P.carry === 'satchel' ? '#F6E27A' : '#1F7A5C', 0, -0.2, 0, { ink: 0.006 });
     if (P.carry === 'veg') add(HR, new THREE.ConeGeometry(0.05, 0.18, 6), '#2AA198', 0, -0.02, 0.06, { ink: 0.004 });
   }
+  yield 'person';
   let prop = null;
   if (P.carry === 'cup') { const HL = frame(root, bones.handR); prop = add(HL, new THREE.CylinderGeometry(0.03, 0.022, 0.06, 8), '#B0432E', 0.0, -0.08, 0.04, { ink: 0.003 }); }
   if (P.carry === 'paper') prop = add(HR, new THREE.BoxGeometry(0.01, 0.26, 0.36), '#F4F1E8', 0.02, -0.08, 0.12, { ink: 0.003 });

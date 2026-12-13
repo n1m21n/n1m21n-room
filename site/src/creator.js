@@ -175,9 +175,12 @@ export function headMorph(F) {
 
 // apply a field to a geometry: positions move, normals follow the field's local stretch (inverse transpose of its Jacobian)
 const _p = new THREE.Vector3(), _a = new THREE.Vector3(), _n = new THREE.Vector3(), _J = new THREE.Matrix3();
-export function morphGeometry(geo, fn) {
+export function morphGeometry(geo, fn) { const it = morphGeometrySteps(geo, fn, Infinity); for (;;) { const r = it.next(); if (r.done) return r.value; } }
+// the same, a yield every `per` points (the open world reshapes a walker's head over a few frames)
+export function* morphGeometrySteps(geo, fn, per = Infinity) {
   const P = geo.attributes.position, N = geo.attributes.normal, e = 1e-3, cols = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
   for (let i = 0; i < P.count; i++) {
+    if (i && i % per === 0) yield 'person';
     _p.fromBufferAttribute(P, i); _a.copy(_p); if (fn(_a, i) === false) continue;           // false: the field leaves this vertex alone
     if (N) {
       for (let k = 0; k < 3; k++) { const q = _p.clone(); q.setComponent(k, q.getComponent(k) + e); fn(q, i); cols[k].subVectors(q, _a).divideScalar(e); }
