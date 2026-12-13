@@ -416,9 +416,11 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | the town's history replay took 4 ms of every frame for the first half minute after arriving | `profile` street sample (society 2.8 ms) | fixed: it replays in a worker and is taken over whole (same town, checked 40 days on) |
 | 12-13 | the slaughterhouse's work rooms were the laundry's wash pens (stone pens, drying lines) | `tour` stills | fixed: a cutting hall of its own (hook rails over a gutter, steel tables, basin, scale), 60/60 seeds plan |
 | 12-13 | the heap gate's readings counted garbage: the page has no `window.gc`, so the per-stop heap was before any collection | reading the gate | each reading now follows a full collection through the inspector; the leak verdict waits on that run |
-| 12-13 | bus stand office still: a black strip down its left side | `tour` quarter 2 | open: likely the lens inside a wall the room box does not cover |
-| 12-13 | cemetery and cremation ground built as big closed halls | `tour` fronts | open: they want open grounds with a small office |
-| 12-13 | dance, practice and changing rooms near empty | `tour` interiors | open |
+| 12-13 | bus stand office still: a black strip down its left side | `tour` quarter 2 | seen again in tour-pick (run 49107580989): the tour's lens stands inside the wall's thickness; a framing fault of the gate, not seen from his own camera. Open, low |
+| 12-13 | cemetery and cremation ground built as big closed halls | `tour` fronts | fixed: graves in rows by a walk, open pyres under tin canopies, a small office (`grounds.js`; tour-pick 49106362007 stills) |
+| 12-13 | dance, practice and changing rooms near empty | `tour` interiors | fixed in code: drum rows and rack, singers round the organ, mat pile, shoe racks, clocks, fans; changing rooms take lockers, showers, benches by floor area (pack-p8 60/60). Stills due |
+| 12-13 | memory: the stadium revisited held 784 MB against 256 the first time | `heap` gate | partly fixed: use roots (d1cd9f7) changed nothing; furnishings, night panes, shutters, hours parts and interior sites of streets dropped while building were never let go (f195e28): revisit 725 MB against 282, snapshot 883 MB held against 351 drawn. Deeper holder chains running |
+| 12-13 | building people overran its budget (grow 2.5 ms a frame against 1.5); every street coming back rebuilt its walkers | `profile` | fixed in code: a step starts only if it fits; a closed street's plain walkers are kept (40) for its return. Profile due |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
