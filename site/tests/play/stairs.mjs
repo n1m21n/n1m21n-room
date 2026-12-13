@@ -86,7 +86,7 @@ run(async () => {
       if (C.kind === 'flight') {
         const fp = flat[gait], ratio = up.pace / fp;
         soft(up.maxLift < 0.09, tag + ':lift', `biggest one-frame lift ${(up.maxLift * 100).toFixed(1)} cm (a snap per tread above 9 cm; GTA eases the body up with foot IK)`);
-        soft(ratio > 0.55 && ratio < 0.9, tag + ':pace', `pace up ${up.pace.toFixed(2)} m/s = ${(ratio * 100).toFixed(0)} % of the flat (people climb at about 70-85 %)`);
+        soft(ratio > 0.3 && ratio < 0.6, tag + ':pace', `pace up ${up.pace.toFixed(2)} m/s = ${(ratio * 100).toFixed(0)} % of the flat (Fujiyama and Tyler 2004: 37-54 % on 152-185 mm risers, walking and hurrying)`);
         // and down again: from the landing back to the ground, no landing clip on a flight
         const dn = await walk(-1, run, spot.z - 4, false);
         R.expect(!dn.stuck && Math.abs(dn.y - spot.y) < 0.1, tag + ':down', `down in ${(dn.frames / 30).toFixed(1)} s, ended y ${dn.y.toFixed(2)}${dn.stuck ? ', STUCK' : ''}`);

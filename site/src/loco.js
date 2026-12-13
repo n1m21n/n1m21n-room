@@ -257,5 +257,7 @@ export function makeLoco(man, opts = {}) {
   }
   // standing square: no foot further in front of the hips than a standing step brings back (a use waits for it)
   const squared = () => feet.every(ft => (ft.A0.x - S.px) * Math.sin(S.yawPrev) + (ft.A0.z - S.pz) * Math.cos(S.yawPrev) <= STAND_AHEAD);
-  return { update, reset, adopt, invalidate() { S.valid = false; }, state: S, feet, squared };
+  // one step's length at a speed on the flat, from his own legs (the same rule as the gait clock above)
+  const stepLen = v => { const u = Math.max(v, 0.18); return 0.5 * STRIDE_K * hipY * (u * u / (G * hipY)) ** STRIDE_P; };
+  return { update, reset, adopt, invalidate() { S.valid = false; }, state: S, feet, squared, stepLen };
 }

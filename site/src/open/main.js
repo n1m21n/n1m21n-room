@@ -912,6 +912,18 @@ function footGround(x, z, from) {                      // the ground under one f
   return h && h.n[1] >= WALK_NY ? Math.max(base, h.y) : base;
 }
 const PROBE = [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]];
+// the going of a flight ahead of him: the run between the first two risers in STAIR_LOOK m (0 off a flight)
+const STAIR_LOOK = 0.9, STAIR_DS = 0.03, RISER_MIN = 0.06;
+function goingAhead(x, z, dx, dz, y) {
+  let prev = null; const edges = [];
+  for (let s = 0; s <= STAIR_LOOK && edges.length < 2; s += STAIR_DS) {
+    const px = x + dx * s, pz = z + dz * s, g = inside ? inside.yg : groundAt(WORLD, px, pz), h = S3.down(px, pz, y + STEP_UP + 0.05, y - STEP_UP - 0.05, 0);
+    const t = h && h.n[1] >= WALK_NY ? Math.max(g, h.y) : g;
+    if (prev != null && Math.abs(t - prev) > RISER_MIN && Math.abs(t - prev) <= STEP_UP + 0.01) edges.push(s);
+    prev = t;
+  }
+  return edges.length === 2 ? edges[1] - edges[0] : 0;
+}
 function boxFloor(x, z, feet, reach, base) {           // the highest box top he can stand on under (x, z), or -Infinity
   let top = -Infinity;
   for (const [ox, oz] of PROBE) {
@@ -2174,7 +2186,12 @@ function walkStep(dt) {
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
-  const vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : mv.speed > 0 ? mv.speed : run ? INTUNE.RUN : INTUNE.WALK) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
+  let vmax = (H.crawl ? 0.6 : H.swim ? 1.2 : mv.speed > 0 ? mv.speed : run ? INTUNE.RUN : INTUNE.WALK) * (H.land && H.land.t < 0.5 ? 0.35 : 1);
+  // on a flight a foot goes on each tread (two at a run): the step is the going, so at his own cadence he climbs at
+  // the going over his flat step times his flat speed (Fujiyama and Tyler 2004: 0.56 m/s up a 175/250 flight, 1.40 on the flat)
+  if (moving && H.onGround && !H.swim && !H.crawl && frames % 3 === 0) H.going = goingAhead(H.pos.x, H.pos.z, dir.x / Math.hypot(dir.x, dir.z), dir.z / Math.hypot(dir.x, dir.z), H.pos.y);
+  if (!moving || !H.onGround) H.going = 0;
+  if (H.going > 0 && LOCO?.stepLen) vmax = Math.min(vmax, vmax * (run ? 2 : 1) * H.going / LOCO.stepLen(vmax));
   H.speed = followSpeed(H.speed, moving ? vmax : 0, dt);
   if (moving) { const want = Math.atan2(dir.x, dir.z); let d = want - H.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); H.yaw += d * Math.min(1, dt * 10); }
   // after a teleport the parts round him stream in over a few frames: if he lands in one (a hedge, a post, a wall), he
