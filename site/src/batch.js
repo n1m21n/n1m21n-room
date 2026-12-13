@@ -59,7 +59,7 @@ function bake(src, M, { uv }) {
 }
 const fill = (g, name, size, vals) => {
   const n = g.attributes.position.count, a = new Float32Array(n * size);
-  for (let i = 0; i < n; i++) a.set(vals, i * size);
+  if (n) { a.set(vals); for (let m = size, all = n * size; m < all; m *= 2) a.copyWithin(m, 0, Math.min(m, all - m)); }   // doubling copies: native, not a call per vertex
   g.setAttribute(name, new THREE.BufferAttribute(a, size));
 };
 const merge = gs => {
