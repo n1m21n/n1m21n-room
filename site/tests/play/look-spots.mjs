@@ -28,13 +28,13 @@ const histOf = (page, buf) => page.evaluate(async b64 => {
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
   { id: 'junction', how: 'junction' },
-  { id: 'market', how: 'pad', fac: 'covered market', part: 'canopy' },   // under the stall roofs, not the road outside its wall
+  { id: 'market', how: 'pad', fac: ['covered market', 'wholesale market and cold storage'], part: 'canopy' },   // under the stall roofs, not the road outside its wall (the first the town built)
   { id: 'bus', how: 'fac', fac: 'bus stand', side: 0 },
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
   { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
   { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [12] },   // shut after 17: no night shot inside
-  { id: 'corridor', how: 'inside', fac: 'hospital', hall: true },    // the ground-floor corridor, from its end, looking down it
+  { id: 'corridor', how: 'inside', fac: ['hospital', 'health centre', 'district office'], hall: true },    // the ground-floor corridor, from its end, looking down it
   { id: 'river', how: 'river' },
   { id: 'edge', how: 'edge' },
 ];
@@ -45,6 +45,8 @@ run(async () => {
   const spots = SPOTS.filter(s => !ONLY.length || ONLY.includes(s.id));
   const report = { tag: TAG, spots: {} };
   for (const S of spots) {
+    // a list of uses: the first this town has (what is built follows what the agents founded)
+    if (Array.isArray(S.fac)) S.fac = await page.evaluate(L => L.find(n => window.world.town.plan.facilities.some(f => f.name === n)) || L[0], S.fac);
     // 1. where he stands, which way the camera looks (in the page: the plan, the roads, the river)
     const at = await page.evaluate(S => {
       const W = window.world, T = W.town, P = T.plan, dz = T.dz;
@@ -138,7 +140,9 @@ run(async () => {
         if (!ok) await place(-6);
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
         await settle(page, 300);
-      } else await place(-S.depth);
+      } else for (const d of [S.depth, S.depth - 0.6, S.depth + 0.6, S.depth - 1.2]) {   // the first depth where he stands clear of the counter and the queue rail
+        await place(-d); await settle(page, 150); if (await page.evaluate(() => window.world.bodyFreeHere())) break;
+      }
       report.spots[S.id].site = site.id;
     } else {
       await page.evaluate(a => { const W = window.world; W.teleport(a.x, a.z, a.yaw); W.cam.want = a.want; W.cam.pitch = a.pitch; }, at);
