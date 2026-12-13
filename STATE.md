@@ -326,7 +326,10 @@ Naman logged out of the Mac, so work moved to a cloud session. Not merged, not l
   src/open/agents, src/social, src/world, src/society or src/settings.js.
 - **Character card** re-scored from the GitHub stills (`research/open-world/objects/character.md`): no score change,
   average 2.00. In every use clip the feet moved 6-12 cm after arrival: a use now starts once both feet are down
-  (11 fails to 5), and a foot drawn back off a counter is moved in the gait too (run pending). Still open: at the
+  (11 fails to 5). The 5 left are the counter verbs (buy, pay, wash, work, ring): the right ankle settles 3.1 cm down
+  and 2.8 cm back over the use, the same in all five (run 49078501804, the gate now prints which foot, when and which
+  way); moving the drawn-back foot into the gait did not change it, so the cause is still open (a heel lowering about
+  the toe, or the leg out of reach as he leans over the counter). Still open: at the
   wheel the balls of the feet sit 6-7 cm wide of the pedals (the feet turn out); the sit-out stool is hidden by the
   clothes, so from the front they read as sitting on air.
 
