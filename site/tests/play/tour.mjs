@@ -5,6 +5,8 @@ import path from 'node:path';
 import { boot, settle } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 const ONLY = (arg('only') || '').split(';').filter(Boolean);   // ; between names: some names have commas
+// --part=k/n: the k-th of n even slices of the facility list (tour-1..4 run a quarter each, so each run's stills fit its log)
+const [PART, PARTS] = (arg('part') || process.env.TOUR_PART || '1/1').split('/').map(Number);
 const slug = s => s.replace(/[^a-z0-9]+/gi, '-').toLowerCase();
 // the town hall is hand-built (kits/townhall.js), not a planned floor: its rooms as that kit declares them (x0 z0 x1 z1, floor height)
 // its entry shot is the foyer's own room shot: the game's camera behind him ends up in the hall's front wall
@@ -29,8 +31,8 @@ run(async () => {
   const facs = await page.evaluate(() => { const W = window.world, seen = new Set(), L = [];
     for (const f of W.town.plan.facilities) { if (seen.has(f.name)) continue; seen.add(f.name); const F = W.town.footOf?.(f); L.push({ name: f.name, x: F ? F.x : f.x, z: (F ? F.z : f.z) + W.town.dz, w: f.w || 20, d: f.d || 20, a: f.a || 0 }); }
     return L; });
-  const rows = [];
-  for (const f of facs) {
+  const rows = [], per = Math.ceil(facs.length / PARTS), mine = facs.slice((PART - 1) * per, PART * per);
+  for (const f of mine) {
     if (ONLY.length && !ONLY.includes(f.name)) continue;
     const row = { name: f.name, walkIn: false, inside: false };
     try {
