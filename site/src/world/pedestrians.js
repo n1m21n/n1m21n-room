@@ -145,7 +145,7 @@ export function spawnPeople(st, base, opts = {}) {
       const s = new THREE.Mesh(STOOL, paint(d.stool)); s.position.set(0, 0.21 - Y + 0.15, -STOOL_BACK); p.g.add(s); p.g.userData.stool = s;
     }
     else if (d.kind !== 'walk') { p.walk(0, 0); p.g.rotation.y = d.ry; }
-    const n = { ...d, look: lookKey(d, lookOf(d)), p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
+    const n = { ...d, spareKey: lookKey(d, lookOf(d)), p, ph: rng(d.seed).range(0, 6), off: 0, speed: 0.75 * p.P.gait.speed + 0.35, t: rng(d.seed + 1).range(0, 9), state: 'walk', passed: null };
     if (n.mate != null) { const m = P.find(o => o.seed === n.mate); if (m) { const v = Math.min(m.speed, n.speed); m.speed = n.speed = v; m.with = n; n.with = m; } }   // one pace: the slower one's
     P.push(n); return n;
   };
@@ -175,7 +175,7 @@ export function spawnPeople(st, base, opts = {}) {
   const remove = n => { g.remove(n.p.g); n.p.g.userData.free?.(); P.splice(P.indexOf(n), 1); };
   // the street closes: plain walkers (no stool, wares or seat) are kept for its return (SPARE), the rest leave the graphics card
   const release = () => {
-    for (const n of P) { g.remove(n.p.g); if (n.kind === 'walk' && n.s == null && !n.p.g.userData.stool) spare(n.look, n.p); else n.p.g.userData.free?.(); }
+    for (const n of P) { g.remove(n.p.g); if (n.kind === 'walk' && n.s == null && !n.p.g.userData.stool) spare(n.spareKey, n.p); else n.p.g.userData.free?.(); }
     P.length = 0; g.traverse(o => o.userData.free?.());
   };
   // a townsperson setting out: they come in at one end of the street
