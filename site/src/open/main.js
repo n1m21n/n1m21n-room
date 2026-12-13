@@ -9,7 +9,7 @@ import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
 import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
-import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
+import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
@@ -41,7 +41,7 @@ setFacePx(256);
 setTeePx(128);
 import { buildCity } from '../city.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
-import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL } from './towngen.js';
+import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, lotSiteId, SHELF_FILL, lotDoor } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange } from '../world/hours.js';
@@ -509,7 +509,7 @@ function standBack(b) {
 // 35 physics r2 (Look): the pieces and road marks still lying (marks.js), near him; redrawn when they change
 let marksTick = 0;
 const MARKS_NEAR = 150, marksG = new THREE.Group(); scene.add(marksG); let marksSig = '';
-const MARK_MAT = { glass: new THREE.MeshLambertMaterial({ color: 0xbfd8e0, transparent: true, opacity: 0.8 }), plastic: new THREE.MeshLambertMaterial({ color: 0x2a2a2c }), produce: new THREE.MeshLambertMaterial({ color: 0xc9772e }),
+const MARK_MAT = { glass: new THREE.MeshBasicMaterial({ color: 0x8fa6ac, transparent: true, opacity: 0.8 }), plastic: toon('#2a2a2c'), produce: toon('#c9772e'),
   scuff: new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.35, depthWrite: false }) };
 // 35 physical (physics): each stuff breaks its own way: glass in thin sharp three-sided shards, a body panel in thick
 // bent pieces, produce in squashed rounds; every piece its own size and tilt (seeded by where it lies), so a heap reads
@@ -597,11 +597,14 @@ const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderwa
 // Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
 const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
 const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
+// those sitting out now, each at the front door of the home they live in (townlife.js gives them a stool there)
+const sittingOut = () => townCrowd().street.filter(q => q.act === 'sitting out').flatMap(q => { const P = TOWN.people[q.id], L = TOWN._plan?.E.H.get(P.hh)?.lot; if (!L) return [];
+  const d = lotDoor(L); return [{ ...lookPid(q.id), x: d.x, z: d.z + SPIRAL.dz, w: L.w }]; });
 // someone else's footfall: heard when they are near him, quieter with distance
 function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 9) audio.fx('theirstep', { gain: 0.16 * (1 - d / 9) }); }
 // someone talking near him: a syllable each time their mouth opens (pedestrians.js mouthAt), their pitch their own
 function theirVoice(x, z, vowel, seed) { const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 7 && !inside) audio.fx('theirvoice', { gain: 0.07 * (1 - d / 7), f: 105 + (Math.abs(seed * 37) % 130), vowel }); }
-const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
+const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, sitters: sittingOut, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
   fallKit: { floorAt: (x, z, f) => FALLKIT.floorAt(x, z, f), wall: (...a) => FALLKIT.wall(...a), out3: (...a) => FALLKIT.out3(...a), inside: (...a) => FALLKIT.inside(...a), free: (x, z) => FALLKIT.free(x, z) },   // C6: FALLKIT is made after
   downTwo: (m, kind, vx, vz, band) => { const [i, j] = chunkOf(m.position.x, m.position.z), key = `${i},${j}`, c = chunks.get(key) || { p: { key } };
     m.updateWorldMatrix(true, true); const ry = m.rotation.y; KN.knock(c, { id: 'down:' + (++mineN), type: 'two', kind, obj: m, x: m.position.x, z: m.position.z, y: m.position.y, ry }, vx, vz, band); },
@@ -2784,7 +2787,7 @@ const PAPERS = new Map();
 const dropBoard = m => { scene.remove(m); m.geometry?.dispose?.(); m.material?.map?.dispose?.(); m.material?.dispose?.(); };
 // 35 media r1: the board is a stand the width of two pages, pinned with the front page and the second (paper.js PAGE,
 // a broadsheet front page each), its middle at eye height; the stand is a solid he walks round, and E beside it reads it
-const STAND_MAT = new THREE.MeshStandardMaterial({ color: '#5A5148', roughness: 0.9 });
+const STAND_MAT = toon('#5A5148');
 const dropStand = g => { scene.remove(g); S3.remove(g.userData.key); g.traverse(o => { if (o.isMesh && o.material !== STAND_MAT) { o.geometry?.dispose?.(); o.material?.map?.dispose?.(); o.material?.dispose?.(); } }); };
 const READ_REACH = 1.8;
 function paperBoards() {
@@ -3062,7 +3065,7 @@ function feedDog(q) {
 // (strayAt 'eat': the shop is open and going hungry costs them more than the sun or rain), the scraps lie where they
 // gather: the middle of their eating spots, a dark patch on the ground. Gone when no dog of it is eating
 const FEED = { eat: new Map(), spots: new Map(), r: 0.45 };
-const feedMat = new THREE.MeshLambertMaterial({ color: '#5A4A3A' }), feedGeo = new THREE.CircleGeometry(1, 10);
+const feedMat = toon('#5A4A3A'), feedGeo = new THREE.CircleGeometry(1, 10);
 function feedSpots() {
   for (const [site, at] of FEED.eat) {
     let m = FEED.spots.get(site);
@@ -3076,7 +3079,7 @@ function feedSpots() {
 // seesDoctorOn) and whose clinic it is (clinicOf: the one their household knows, known.js) sit out front through the
 // sitting they go to (sittingOn); a bench seats BENCH.seats, the rest stand by it. Counted once a day
 const BENCH = { seats: 4, w: 2.0, max: 8 }, BENCHES = new Map(), WAITING = { day: -1, by: new Map() };
-const benchMat = new THREE.MeshLambertMaterial({ color: '#6B5A48' });
+const benchMat = toon('#6B5A48');
 function waitingAt(L) {
   if (WAITING.day !== day) { WAITING.day = day; WAITING.by.clear();
     for (const p of TOWN.people) { if (!isHere(p) || !(seesDoctorOn(TOWN, p.id, day % 365) || bittenOn(TOWN, p.id, day % 365) || caredOn(TOWN, p.id, day))) continue;   // 35 A: a dog bite's dose day too const c = clinicOf(TOWN, p); if (!c?.lot) continue;
@@ -3499,6 +3502,7 @@ const world = window.world = {
   input: INPUT, onb: () => ({ ONB, onbUse, onbLook, onbT, said: onbSay }), rescue: () => rescue(), get paused() { return paused; },
   teleport(x, z, yaw = cam.yaw) { cutT = 1.5; H.sit = null; if (ride) dismount(); if (inside) leave(); H.pos.set(x, groundAt(WORLD, x, z), z); H.unstick = Q.has("nounstick") ? 0 : 3; cam.yaw = yaw; cam.target.set(x, H.pos.y + 1.4, z); camRig.cut(); },
   setHour(h) { hour = h; daySpeed = 0; },
+  sittingOut,
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
   get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..4 (tests can force one)

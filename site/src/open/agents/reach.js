@@ -139,7 +139,7 @@ export function stallsAt(T, c) {
 const SITS = new Set(['bench']);
 export function seatsAt(T, c) {
   if (!c) return 0;
-  if (isPlan(T)) return 0;                                             // the plan lays no seats out of doors yet
+  if (isPlan(T)) return 1;                                             // every home on the plan has its doorstep: a stool at the front door (townlife.js)
   const k = c + ''; T._seats ??= new Map();
   if (!T._seats.has(k)) { const st = planChunk(T.world, c[0], c[1]).st; T._seats.set(k, st ? st.items.filter(i => SITS.has(i.id)).length : 0); }
   return T._seats.get(k);

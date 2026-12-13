@@ -2,6 +2,7 @@
 // may float or sink (soles within 25 cm of the road while stood, hips on the seat when back on), and the stop must end.
 // Stills of each phase go to build-cache/review/play/kerbstop/.
 //   node tests/play/kerbstop.mjs
+import fs from 'node:fs';
 import path from 'node:path';
 import { boot, settle, byRoad, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
@@ -24,14 +25,17 @@ run(async () => {
     const y = n => rd.bones[n].getWorldPosition(v).y;
     return { phase: h.phase, t: h.t, feet: [y('footL'), y('footR')], hips: y('hips') - y('footL'), at: [c.m.position.x, c.m.position.z], ry: c.m.rotation.y, out: c.m.worldToLocal(rd.bones.hips.getWorldPosition(v.clone())).x };
   });
-  // a still from the kerb side, behind it: he stands where the camera sees the whole of the rider and the bike
-  // the camera is turned a little: he must not stand in front of them
-  const still = async name => {
-    await page.evaluate(() => { const W = window.world, c = W.kerbState()?.car; if (!c) return; const h = c.m.rotation.y, p = c.m.position;
-      const x = p.x + Math.cos(h) * 3.2 - Math.sin(h) * 1.5, z = p.z - Math.sin(h) * 3.2 - Math.cos(h) * 1.5;
-      W.teleport(x, z, Math.atan2(x - p.x, z - p.z) + 0.35); W.cam.pitch = 0.15; W.cam.dist = W.cam.want = 3; W.step(1, 1 / 30, true); });
-    await page.screenshot({ path: path.join(out, name + '.jpg'), type: 'jpeg', quality: 80 });
-  };
+  // a still from the side the rider steps off to; whatever stands nearer than the rider (a gate, a pole) is cut away
+  const still = name => page.evaluate(() => {
+    const W = window.world, T = W.THREE, h = W.kerbState(); if (!h) return null;
+    const m = h.car.m; m.updateMatrixWorld(true);
+    const hips = h.car.rider.bones.hips.getWorldPosition(new T.Vector3()), side = Math.sign(m.worldToLocal(hips.clone()).x) || 1;
+    const at = m.getWorldPosition(new T.Vector3()).add(hips).multiplyScalar(0.5); at.y = 0.85;
+    const eye = m.localToWorld(new T.Vector3(side * 4, 0, -1.4)); eye.y = 1.5;
+    const c = new T.PerspectiveCamera(34, innerWidth / innerHeight, Math.max(0.05, eye.distanceTo(at) - 1.6), 300);
+    c.position.copy(eye); c.lookAt(at); W.renderer.render(W.scene, c);
+    return W.renderer.domElement.toDataURL('image/jpeg', 0.85);
+  }).then(url => url && fs.writeFileSync(path.join(out, name + '.jpg'), Buffer.from(url.split(',')[1], 'base64')));
   let prev = '', n = 0, low = 0;
   for (let k = 0; started && k < 700; k++) {
     const s = await look(); if (!s) break;

@@ -4,6 +4,7 @@
 // year) and how many of its homes are short of their year's need. A ward where wages fall reads it on the board.
 //   boardLines(T, lot) -> [['en', text]]   cached per lot and year on T._plan.boards
 //   priceBoard(T, lot) -> a board mesh (world/signs.js board), or null off the plan
+import { toon } from '../look.js';
 import { purse, gap } from '../open/agents/purse.js';
 import { grocerBase, localLevel } from '../open/agents/market.js';
 import { priceLevel } from '../open/till.js';
@@ -46,7 +47,7 @@ let WOOD = null;
 export function priceBoard(T, lot) {
   if (!T._plan?.E?.H) return null;
   const lines = boardLines(T, lot), g = new THREE.Group(), A = AFRAME, L = A.h / Math.cos(A.spread);
-  WOOD ??= new THREE.MeshStandardMaterial({ color: A.colour, roughness: 0.85 });
+  WOOD ??= toon(A.colour);                      // the town has no lamps: a lit material draws black
   for (const s of [1, -1]) {
     const face = board(lines, { look: 'chalk', w: A.w - 2 * A.wood, h: L * 0.8, px: 320, hand: true });
     face.position.set(0, A.h - L * 0.45 * Math.cos(A.spread), s * L * 0.45 * Math.sin(A.spread) + s * 0.012);

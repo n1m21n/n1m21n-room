@@ -258,14 +258,41 @@ file is newer.
   lie in the same place the other one won; `fadeMats` now copies in the originals' order (1 px worst, was 27).
 - Whole batch then passed 8 of 8 (run 49052149450). Merged as `893b571`, deployed, live files match the build.
 
+### 12-13, sitters in the live town (claude/next, not live yet)
+
+- Townspeople whose day says "sitting out" get a stool at their own front door on the road window that holds it
+  (`open/townlife.js` `seat`, `open/towngen.js` `lotDoor`, `world/pedestrians.js` `seatAt`). Nobody appears or goes
+  within 60 m of him. Settled town rebuilt. Gate `tests/play/sitout.mjs`: first run found nobody, all year: `seatsAt` said the
+  plan had no seats, so no one ever chose to sit out. A plan home now has its doorstep (`agents/reach.js`), and the
+  spot is the road (it had been the same "[object Object]" for every home). Now 13-34 sit out on a late afternoon.
+- Failing before this change too, not looked into: `tests/game-on-plan.mjs` (234 households off a lot, occupancy
+  counts) and `tests/founded-visits.mjs` (grocer busy at the wrong hour, visits while shut, clinic).
+- Stills: sitter on a stool at their door, feet down, facing the road. The stool drew solid black: the town has no
+  lamps, so lit materials (stools, wares, benches, news stands, shop A-boards, breakage bits) were black. All now use
+  the world's shading. `tests/knockout.mjs` "no board counted the homes that moved" failed before this too.
+- Profile run 49053871348 (sitters in, but none yet found by the sim): street 28.3 fps (22.1 ms busy), drive 32.1
+  (15.9), standing 24.9 (21.5), 503 draw calls. Runner speed varies; no like-for-like before.
+- Kerb-stop stills read: leg swings over, hands reach the bars, feet on the walk. No pose fault seen.
+- Speed: `profile` queued with sitters in.
+
 ## Morning summary (12-13)
 
-- **Live** (`893b571`): riders pull up at the kerb, get off, stand about and get back on; talking and waving reach the
-  people walking the town's roads, with a moving mouth and voice; no one reads a notice board standing in mid-air; the
-  far-building edge no longer flickers as detail swaps. Earlier in the night: taxi mix, drag to look, dry start, get-on
-  and get-off motions for every ride, planted feet.
+Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
+
+- **Live** (`893b571`): kerb stops, talking and waving to road walkers, fade fix; earlier that night the taxi mix, drag
+  to look, dry start, get-on and get-off motions, planted feet.
+- **On main, not live:** people sit out on stools at their front doors (13-34 town-wide on a late afternoon); stools,
+  benches, news stands, shop A-boards and breakage bits no longer draw black.
 - **Scores:** none re-marked (Performance 2.00, UI/UX 2.00, Look 2.08, Sound 2.08, References 2.08, Interaction 2.17).
-- **Known gap:** nobody sits out in the spiral town; the new lower-onto-a-seat motion only runs in the old street layout.
-- **Next:** side-by-side stills of the walk, talk and kerb stop and re-score the character card; give the spiral town
-  its sitters; load speed and frame rate (D1-D3 still fail); open-source adoptions one at a time.
-- **Owner's call:** remote branch `claude/walk` still holds a committed `node_modules` link with a local path. Delete it?
+
+### Left
+
+- Open bugs: shop trips ignore opening hours (`social/day.js`; people counted inside a shut grocer); the gate near the
+  spawn shows solid black behind its bars (seen, not looked into).
+- Failing checks, failing before today's last changes too: `tests/founded-visits.mjs` (the hours bug, grocer not busy at
+  noon, 7 clinic visits by the well), `tests/game-on-plan.mjs` (households off a lot, occupancy counts),
+  `tests/knockout.mjs` (no board counted the homes that moved).
+- Trusting CI: a play gate that drops `done()`'s count stays green while printing FAIL (`sitout` and `gameroom`, fixed).
+- Unfinished: side-by-side stills and re-scoring the character card; load speed and frame rate (D1-D3, needs a real
+  iPad); townspeople getting on and off parked two-wheelers; open-source adoptions.
+- **Owner's call:** remote branch `claude/walk` holds a committed `node_modules` link with a local path. Delete it?

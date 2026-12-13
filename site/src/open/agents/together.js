@@ -152,7 +152,7 @@ export function restDays(T, { years = 5, social = 1, market = true, seed = 'rest
   }
   for (const a of A) a.purse = purses.get(a.p.hh) || null;
   // the person's own street, if there is somewhere on it to sit out; the walk is the in-street walk there and back
-  for (const a of A) { const c = homeOf(T, a.p); a.spot = c && near !== 'none' && (near === 'all' || seatsAt(T, c) > 0) ? c + '' : null; a.nearTrip = a.spot ? 2 * walkHours(c, c) : 0; a.near_ = 0; }
+  for (const a of A) { const c = homeOf(T, a.p); a.spot = c && near !== 'none' && (near === 'all' || seatsAt(T, c) > 0) ? (isPlan(T) ? 'road ' + T._plan.E.H.get(a.p.hh).lot.road : c + '') : null; a.nearTrip = a.spot ? 2 * walkHours(c, c) : 0; a.near_ = 0; }
   // where each goes to buy and meet: on the street town everyone shares the one square; on the plan (plan 32) each goes to
   // the shop nearest their home and meets there only the ties who use the same shop
   const plan = isPlan(T);
