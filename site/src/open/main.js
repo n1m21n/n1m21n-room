@@ -734,7 +734,8 @@ function streamChunks(x, z, ms = 6) {
     if (!chunks.size) { buildChunk(w.p, 'far'); building++; continue; }
     if (!farJob) farJob = { p: w.p, gen: chunkSteps(w.p, 'far'), ms: 0 };
     while (performance.now() < end) {
-      const t = STEP.t = performance.now(), r = farJob.gen.next(); farJob.ms += performance.now() - t;
+      const t = STEP.t = performance.now(), r = farJob.gen.next(), dt = performance.now() - t; farJob.ms += dt;
+      if (STEPS && dt > 8) (window.__slowSteps ||= []).push(['far:' + (farJob.last || farJob.p.zone), Math.round(dt)]); if (!r.done) farJob.last = r.value;
       if (r.done) { placeChunk(farJob.p, 'far', r.value, isNight, farJob.ms); building++; farJob = null; break; }
     }
     if (farJob || performance.now() > end) return;
@@ -742,7 +743,7 @@ function streamChunks(x, z, ms = 6) {
   while (performance.now() < end) {
     if (!job) {
       const w = want.find(needs); if (!w) return;
-      if (w.lod === 'far') { buildChunk(w.p, 'far'); building++; continue; }   // dropping detail is cheap
+      if (w.lod === 'far') { const tf = performance.now(); buildChunk(w.p, 'far'); building++; if (STEPS && performance.now() - tf > 8) (window.__slowSteps ||= []).push(['to far:' + w.p.zone, Math.round(performance.now() - tf)]); continue; }   // dropping detail is cheap
       job = { p: w.p, lod: 'full', night: isNight, gen: chunkSteps(w.p, 'full'), ms: 0, n: 0 };
     }
     const t = STEP.t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
@@ -796,6 +797,7 @@ function buildChunk(p, lod) {
   placeChunk(p, lod, r.value, isNight, performance.now() - t0);
 }
 function placeChunk(p, lod, g, night, ms) {
+  const tp = STEPS ? performance.now() : 0;
   const old = chunks.get(p.key), keep = old?.people || null;
   window.__swapHook?.('pre', p, lod, old);                    // plan 26 D3: tests/play/popin.mjs sees each swap
   let ghost = null;                                           // the old group, kept in the scene while it fades out
@@ -815,6 +817,7 @@ function placeChunk(p, lod, g, night, ms) {
   c.lights = [...lightsOf(c.g), ...lightsOf(c.old)];   // Block N: this chunk's night light sources, world space
   c.rooms = roomsOf(c.g);                               // its declared acoustic rooms, world boxes (src/open/rooms.js)
   window.__swapHook?.('post', p, lod, old);
+  if (STEPS && performance.now() - tp > 8) (window.__slowSteps ||= []).push(['place:' + p.zone + ':' + lod, Math.round(performance.now() - tp)]);   // putting it in is one piece, outside the step budget
 }
 // the town's whereabouts, worked out once per quarter hour
 let crowdKey = '', crowd = null;

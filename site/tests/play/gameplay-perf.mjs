@@ -21,7 +21,7 @@ try {
   // D1 load: navigation to the first playable frame, cold cache
   await page.setCacheEnabled(false);
   const t0 = Date.now();
-  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&touch=1', { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&touch=1&steps=1', { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
   const first = await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0, { timeout: 60000 * SLOW, polling: 100 }).then(h => h.jsonValue());
   await page.waitForFunction(() => window.world?.ready, { timeout: 300000 * SLOW, polling: 250 });
   const load = (Date.now() - t0) / 1000;
@@ -73,6 +73,9 @@ try {
     return { over100: a.filter(v => v > 100).length, over200: a.filter(v => v > 200).length, worst: Math.max(...a), mem };
   });
   rep.walk = walk;
+  // what the long frames were made of: the build steps over 8 ms (?steps=1), largest first, by name
+  const slow = await page.evaluate(() => { const by = {}; for (const [n, ms] of window.__slowSteps || []) { const k = by[n] ||= { n: 0, ms: 0, worst: 0 }; k.n++; k.ms += ms; k.worst = Math.max(k.worst, ms); } return Object.entries(by).sort((a, b) => b[1].ms - a[1].ms).slice(0, 15); });
+  for (const [n, k] of slow) console.log(`slow step ${n}: ${k.n} times, ${k.ms} ms in all, worst ${k.worst} ms`);
   R.expect(walk.over200 === 0 && walk.over100 <= 3, 'D3', `2 min walk: ${walk.over200} frames over 200 ms, ${walk.over100} over 100 ms (worst ${walk.worst.toFixed(0)} ms)`);
   // memory that matters is what is still alive after a garbage collection, not what the collector has not got to yet
   await cdp.send('HeapProfiler.collectGarbage');
