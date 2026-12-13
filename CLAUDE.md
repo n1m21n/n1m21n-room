@@ -84,6 +84,8 @@ Usual gates: `profile` (frame rate, 5 min), `markets`, `nature`, `cinema`, `coup
 - Without `gh`, use the repository's Actions tab or the GitHub tools your session has.
 - Runner speed varies a lot: compare frame times only within one run; compare draw calls across runs.
 - Logs are readable only after a job ends.
+- Artifacts can't be downloaded from a cloud session (blocked). A gate with 40 stills or fewer prints them, small, into
+  its job log between `STILL <name>` and `END STILL` (base64 JPEG): read the log with `gh api .../actions/jobs/<id>/logs`.
 - The art pictures are not in the repo; the workflow swaps in an empty art list.
 
 ## Review page
