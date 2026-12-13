@@ -2312,7 +2312,14 @@ function walkStep(dt) {
   const floorY = H.swim ? SEA_Y : gy;
   if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); const drop = H.fallTop - floorY; if (drop > 2.5 && !H.swim && !inside) fallDown(drop); else if (drop > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, drop / 2.5) }; H.fallTop = null; } }
   else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
-  else H.pos.y += (floorY - H.pos.y) * Math.min(1, dt * 14);
+  else {
+    // on a flight the body rides the line of the nosings, not each tread's edge: halfway between the floor here and the
+    // floor one going ahead (a snap of 10 cm a frame came at a run, a tread's whole rise taken in a few frames)
+    let lineY = floorY;
+    if (H.going > 0 && !H.swim) { const x2 = H.pos.x + Math.sin(H.yaw) * H.going, z2 = H.pos.z + Math.cos(H.yaw) * H.going, b2 = inside ? inside.yg : groundAt(WORLD, x2, z2), g2 = Math.max(b2, boxFloor(x2, z2, feet, feet + STEP_UP, b2));
+      if (Math.abs(g2 - floorY) <= STEP_UP) lineY = (floorY + g2) / 2; }
+    H.pos.y += (lineY - H.pos.y) * Math.min(1, dt * 14);
+  }
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
