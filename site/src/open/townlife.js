@@ -137,6 +137,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const hx = (len * c + wid * s) / 2 + BEND, hz = (len * s + wid * c) / 2 + BEND;
       if (Math.abs(h.lat) - hz <= far && Math.abs(h.lat) + hz > half - 0.3) T.walk.push({ x: h.s - T.mid, z: h.lat, hx, hz });
     }
+    out.sort((a, b) => a.x - b.x); T.boxHx = out.reduce((m, b) => Math.max(m, b.hx), 0);   // along the road in order: a car looks only at the boxes its length can reach
     T.boxes = out; T.walkAge = 0;
     return out;
   }
@@ -144,7 +145,13 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // into whatever stands there). R3's network will turn them onto the next road instead
   const ends = (T, st) => { st.x0 = T.lo <= 0.5 ? -T.mid : null; st.x1 = T.hi >= T.R.total - 0.5 ? T.R.total - T.mid : null; };
   // a car's body (its lane, any pull-out) against the window's boxes
-  const inBox = (T, c) => T.boxes?.some(b => Math.abs(c.x - T.mid - b.x) < c.len / 2 + b.hx && Math.abs(c.lat + (c.pass || 0) - b.z) < (c.wid || 1.8) / 2 + b.hz);
+  const inBox = (T, c) => {
+    const B = T.boxes; if (!B?.length) return false;
+    const x = c.x - T.mid, reach = c.len / 2 + (T.boxHx || 0), lat = c.lat + (c.pass || 0), hw = (c.wid || 1.8) / 2;
+    let lo = 0, hi = B.length; while (lo < hi) { const m = (lo + hi) >> 1; if (B[m].x < x - reach) lo = m + 1; else hi = m; }
+    for (let i = lo; i < B.length && B[i].x <= x + reach; i++) { const b = B[i]; if (Math.abs(x - b.x) < c.len / 2 + b.hx && Math.abs(lat - b.z) < hw + b.hz) return true; }
+    return false;
+  };
 
   function open(k, hx, hz, fresh = false) {
     const R = roads[k], h = project(R, hx, hz); arc(R);
