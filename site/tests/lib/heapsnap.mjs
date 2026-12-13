@@ -52,8 +52,10 @@ export function backingByHolder(S, { min = 65536, depth = 9, top = 30 } = {}) {
   // each node's retainer: a named one first (a property, a closure's variable, an array slot), V8's own links last (a
   // first-found hidden link chained typed arrays to each other and named no owner)
   const RANK = { property: 4, context: 4, element: 3, internal: 2, hidden: 1 }, rank = new Uint8Array(count);
+  // a child's link back to its parent names no owner: the chain went group -> child.parent -> group and stopped there
+  const BACK = new Set(['parent', '__proto__', 'constructor']);
   const ret = new Int32Array(count).fill(-1), retE = new Int32Array(count).fill(-1);
-  for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const r = RANK[ET[E[e + eT]]] || 0; if (!r) continue; const to = E[e + eTo] / NF; if (r > rank[to]) { rank[to] = r; ret[to] = i; retE[to] = e; } }
+  for (let i = 0; i < count; i++) for (let e = first[i]; e < first[i + 1]; e += EF) { const r = RANK[ET[E[e + eT]]] || 0; if (!r || (ET[E[e + eT]] === 'property' && BACK.has(STR[E[e + eN]]))) continue; const to = E[e + eTo] / NF; if (r > rank[to]) { rank[to] = r; ret[to] = i; retE[to] = e; } }
   const label = i => { const t = NT[N[i * NF + nT]], nm = STR[N[i * NF + nN]] || ''; return t === 'object' || t === 'closure' || t === 'native' ? nm.slice(0, 40).replace(/@\d+/g, '@') : t; };
   const edgeName = e => { const t = ET[E[e + eT]], v = E[e + eN]; return t === 'element' ? '[]' : t === 'hidden' ? `[${v}]` : String(STR[v] ?? v).slice(0, 30).replace(/\d+/g, '#'); };
   const by = new Map(), kinds = new Map(); let total = 0;

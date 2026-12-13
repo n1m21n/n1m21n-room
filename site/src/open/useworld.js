@@ -17,7 +17,17 @@ import { makeTill } from './till.js';
 import { rng, hash32 } from '../world/seed.js';
 
 const ROOTS = new Set();
-export const registerUse = o => { ROOTS.add(o); return o; };
+export const registerUse = o => { o.userData.useAt = performance.now(); ROOTS.add(o); return o; };
+// a group going away for good (a chunk, a ghost that faded out, an inside he left): its use roots go with it. Kept here,
+// a root held its whole building and, through its parent, the street around it: every street he drove past stayed in
+// memory (play/heap.mjs: the stadium visited twice, 256 MB of arrays the first time and 775 MB the second)
+export function forgetUse(g) {
+  if (!g) return;
+  for (const o of ROOTS) for (let p = o; p; p = p.parent) if (p === g) { ROOTS.delete(o); break; }
+}
+// [S: a shape] a root not in the scene this long after it was made never will be: a street built and dropped before
+// he looked (a stepped build takes well under this)
+const UNSEEN_MS = 60000;
 const live = o => { for (let p = o; p; p = p.parent) if (p.isScene) return true; return false; };
 
 // what a verb with no counter does when he uses it (the act itself is the pose; this is the line under it)
@@ -43,7 +53,8 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
     const lr = [...ROOTS].filter(live), k = lr.map(o => o.uuid).join();
     if (k !== key) {
       key = k; pts = lr.flatMap(o => collectUse(o)).filter(p => p.kind !== 'sit');
-      for (const o of ROOTS) if (lr.includes(o)) o.userData.useSeen = true; else if (o.userData.useSeen) ROOTS.delete(o);   // a floor the interiors runtime freed
+      const now = performance.now();
+      for (const o of ROOTS) if (lr.includes(o)) o.userData.useSeen = true; else if (o.userData.useSeen || now - (o.userData.useAt || 0) > UNSEEN_MS) ROOTS.delete(o);   // a floor the interiors runtime freed, or one never shown
       for (const p of pts) if (p.queue && !queues[p.queue]) {
         const b = { x: -Math.sin(p.yaw), z: -Math.cos(p.yaw) };     // the line runs back from the counter, away from where he faces
         queues[p.queue] = makeQueue({ id: p.queue, at: { x: p.pos.x, z: p.pos.z }, dir: b, cap: 6, serve: 4, gap: 0.85, rng: rng(hash32(p.queue)) });
