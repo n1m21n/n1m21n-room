@@ -714,6 +714,24 @@ export function* makePersonSteps(baseScene, P) {
       if (this._tip) more('spine', this._tip * Math.sin(Math.PI * k));
     },
     say(m) { this.face(m ? P.face.mood + '+' + m : P.face.mood); },   // the mouth while talking; say() shuts it
+    // a glance at (tx, tz) while `on`, called after the frame's pose. A pose not struck again this frame (a held sitter)
+    // still has last frame's glance on it: that is taken off first, so the turn never piles up
+    _lw: 0, _lk: null,
+    look(tx, tz, dt, on) {
+      const hb = bones.head, nb = bones.neck; if (!hb || !nb) return;
+      const k = this._lk; if (k && hb.quaternion.equals(k.h1) && nb.quaternion.equals(k.n1)) { hb.quaternion.copy(k.h0); nb.quaternion.copy(k.n0); }
+      hb.getWorldPosition(_lv); outer.getWorldDirection(_ld);
+      let rel = Math.atan2(tx - _lv.x, tz - _lv.z) - Math.atan2(_ld.x, _ld.z); rel = Math.atan2(Math.sin(rel), Math.cos(rel));
+      const want = on && Math.abs(rel) <= LOOK.max ? 1 : 0; this._lw = Math.max(0, Math.min(1, this._lw + Math.sign(want - this._lw) * dt * LOOK.rate));
+      if (this._lw <= 0) { this._lk = null; return; }
+      const a = Math.max(-LOOK.max, Math.min(LOOK.max, rel)) * this._lw * this._lw * (3 - 2 * this._lw);
+      const h0 = hb.quaternion.clone(), n0 = nb.quaternion.clone();
+      for (const [b, f] of [[nb, LOOK.neck], [hb, 1 - LOOK.neck]]) {          // a turn about the world's up, put into the bone's own frame
+        b.parent.updateWorldMatrix(true, false); b.parent.getWorldQuaternion(_lp);
+        _lq.setFromAxisAngle(_UP, a * f).premultiply(_lp.clone().invert()).multiply(_lp); b.quaternion.premultiply(_lq);
+      }
+      this._lk = { h0, n0, h1: hb.quaternion.clone(), n1: nb.quaternion.clone() };
+    },
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
     blink(dt) {
       this._blink -= dt; this._left -= dt;
@@ -738,6 +756,10 @@ const EASED = ['hips', 'spine', 'chest', 'neck', 'head', ...['thigh', 'shin', 'f
 export const IDLES = ['hang', 'hang', 'hips', 'cross', 'back', 'pocket'];
 // standing fidgets on top of the idle hold (person.idle): one every FIDGET.every s for FIDGET.len s, picked per person
 // and per turn (reference library, animation: people shift weight, look round, check the time, stretch)
+// someone passing close: a glance their way, the head and neck turned in the world (whatever the bone frames), up to
+// LOOK.max either side and no further round than that (behind them they don't look), easing on and off at LOOK.rate a second
+export const LOOK = { near: 4, max: 1.3, rate: 2.5, neck: 0.35 };
+const _lq = new THREE.Quaternion(), _lp = new THREE.Quaternion(), _lv = new THREE.Vector3(), _ld = new THREE.Vector3(), _UP = new THREE.Vector3(0, 1, 0);
 export const FIDGET = { every: 9, len: 2.6 }, FIDGETS = ['look', 'look', 'wrist', 'stretch', 'shift'];
 // one call: description + body
 export async function spawn(seed, o) { const b = await loadCrowdBase(); return makePerson(b, genPerson(seed, o)); }

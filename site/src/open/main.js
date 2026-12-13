@@ -30,7 +30,7 @@ import { priceLevel } from './till.js';
 const BLOWN = 0.08;
 import { spawnPeople } from '../world/pedestrians.js';
 import { loadMan } from '../man.js'; import { statureFit } from '../body.js';
-import { loadCrowdBase, genPerson, makePerson, setTeePx } from '../crowd.js';
+import { loadCrowdBase, genPerson, makePerson, setTeePx, LOOK } from '../crowd.js';
 import { mountOccupancy } from './occupancy_mount.js';
 import { detSort } from '../pow.js';
 import { liveTick, addLiveJob } from './livetown.js';
@@ -1175,6 +1175,15 @@ let talking = null;
 const _talkP = new THREE.Vector3();
 // every walker in the town: the streets' own and the town roads' (townlife.js)
 function* townsfolk() { for (const c of chunks.values()) if (c.people) yield* c.people.people; if (townLife) yield* townLife.roadFolk(); }
+// people he passes close to glance at him (crowd.js look), after their own pose this frame; not from inside, not when down
+const _gl = new THREE.Vector3();
+function glances(dt) {
+  for (const n of townsfolk()) { const q = n.p; if (!q?.look || !q.g?.visible) continue;
+    q.g.getWorldPosition(_gl); const near = !inside && !n.bump && Math.hypot(_gl.x - H.pos.x, _gl.z - H.pos.z) < LOOK.near;
+    if (near || q._lw > 0) q.look(H.pos.x, H.pos.z, dt, near); }
+  for (const k of [...KEEPERS.values(), ...TRADE_KEEPERS.values()]) { const q = k.p, near = Math.hypot(q.g.position.x - H.pos.x, q.g.position.z - H.pos.z) < LOOK.near;   // shopkeepers too
+    if (near || q._lw > 0) q.look(H.pos.x, H.pos.z, dt, near); }
+}
 function stopFor(n, secs, x, z) { for (const c of chunks.values()) if (c.people?.people.includes(n)) return c.people.talk(n, secs, x, z); return townLife?.talk(n, secs, x, z); }
 function talkNear() {
   let best = null, bd = TALK.reach;
@@ -3414,6 +3423,7 @@ function frame() {
   mk('knock');
   townLife?.update(dt, focus, { inside: !!inside, ride: ride?.live.ride || null });
   if (ride && townLife) carPeople(ride.live.g.position, _fwd.set(Math.sin(ride.h), 0, Math.cos(ride.h)), ride.live, true);   // C3: and out of anyone who moved into it since
+  glances(dt);
   mk('townlife');
   // the town's minds (lod.js): the walkers we can see tell it where they are; it steps 4 times a second around the hero
   mindT += dt;
