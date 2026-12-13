@@ -118,12 +118,18 @@ run(async () => {
           const W4 = await toWorld(spots.flatMap(([ex, ez, ax, az]) => [[ex, y + 1.65, ez], [ax, y + 0.9, az]]));
           const pick = await page.evaluate(L => { const W = window.world, T = W.THREE, meshes = []; let top = 0, far = -1;
             W.scene.traverseVisible(o => { if (o.isMesh && !o.isSkinnedMesh && !o.isInstancedMesh) meshes.push(o); });
+            // a lens beside a wall, a door leaf or a curtain shows it as a black or coloured slab down one side: step in
+            // toward the aim until nothing is within half a metre either side or behind
+            const near = (e, f) => [Math.PI / 2, -Math.PI / 2, Math.PI].some(a => { const r = new T.Raycaster(e, f.clone().applyAxisAngle(new T.Vector3(0, 1, 0), a), 0.01, 0.5); r.layers.enableAll(); return r.intersectObjects(meshes, false).length > 0; });
+            for (let i = 0; i < L.length; i += 2) { const e0 = new T.Vector3(...L[i]), f = new T.Vector3(...L[i + 1]).sub(e0).setY(0).normalize();
+              for (let k = 0; k < 3 && near(e0, f); k++) e0.addScaledVector(f, 0.3);
+              L[i] = e0.toArray(); }
             for (let i = 0; i < L.length; i += 2) { const e = new T.Vector3(...L[i]), d = new T.Vector3(...L[i + 1]).sub(e), len = d.length(); let sum = 0;
               for (const turn of [-0.3, 0, 0.3]) { const dir = d.clone().normalize().applyAxisAngle(new T.Vector3(0, 1, 0), turn), ray = new T.Raycaster(e, dir, 0.01, len); ray.layers.enableAll();   // outlines are on their own layer
                 const h = ray.intersectObjects(meshes, false)[0]; sum += !h ? len : h.object.material.side === T.BackSide ? 0 : h.distance; }
               if (sum / 3 > far + 0.2) { far = sum / 3; top = i; } }
-            return top; }, W4);
-          const eye = W4[pick], aim = W4[pick + 1];
+            return [top, L[top]]; }, W4);
+          const eye = pick[1], aim = W4[pick[0] + 1];
           const name = `${slug(f.name)}-c${String(i).padStart(2, '0')}-${m.type}`; await shot(name, { eye, aim }); row.rooms.push(name);
           if (hand && i === 0) fs.copyFileSync(path.join(out, name + '.png'), path.join(out, slug(f.name) + '-b-inside.png'));
         }
