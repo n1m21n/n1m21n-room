@@ -136,7 +136,7 @@ export function makeWalkers({ body = null, seed = 1, near = 12 } = {}) {
         const step = tier0 ? dt : dt * 3;
         if (a.state === 'walk') { e.ph += step / 0.7 * Math.PI; e.p.walk(e.ph, 1); }
         else if (a.state === 'use' && ['sit', 'watch'].includes(uses[a.use]?.kind)) { e.p.sit(0.45); e.p.sitIdle?.(performance.now() / 1000 + e.ph); }
-        else if (a.state === 'use' && uses[a.use]?.kind === 'work' && e.p.work) e.p.work(performance.now() / 1000 + e.ph, uses[a.use].h ?? 0.9);
+        else if (a.state === 'use' && uses[a.use]?.kind === 'work' && e.p.work) e.p.work(performance.now() / 1000 + e.ph, uses[a.use].h ?? 0.9, uses[a.use].seat || 0);
         else e.p.idle(performance.now() / 1000 + e.ph);
         e.p.blink?.(step);
         if (me && e.p.flinch) {                                     // he runs past or brushes them: they start

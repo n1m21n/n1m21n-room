@@ -29,6 +29,8 @@ function paperTex(pc) {
   return PAPERS.get(pc);
 }
 
+// the clerk's stool behind a counter window: its top (m), high enough to work at the 0.9 m counter top seated
+const CLERK_STOOL = 0.74;
 export const F = { ink: 0.006 }, W = { ink: 0.008 };
 export const met = (axis = 'y') => ({ ...F, mat: 'metal', matAxis: axis }), wood = (axis = 'x') => ({ ...W, mat: 'wood', matAxis: axis });
 export const paint = (axis = 'y') => ({ ...W, mat: 'paint', matAxis: axis }), paper = { ink: 0.003, mat: 'paper' }, fab = { ...W, mat: 'fabric' };
@@ -90,7 +92,7 @@ export const FURN_PUBLIC = {
     // each window: the public buys at the front (it is the head of a line), the clerk works behind it
     use: s => Array.from({ length: windowsOf(s.w) }, (_, i) => [
       { kind: 'buy', x: windowX(s.w, i), z: s.d / 2 + 0.35, face: Math.PI, h: s.h, queue: `w${i + 1}`, window: i + 1 },
-      { kind: 'work', x: windowX(s.w, i), z: -s.d / 2 - 0.45, face: 0, h: s.h, staffOnly: true, window: i + 1 },
+      { kind: 'work', x: windowX(s.w, i), z: -s.d / 2 - 0.45, face: 0, h: s.h, seat: CLERK_STOOL, staffOnly: true, window: i + 1 },   // on the stool behind the window
     ]).flat(),
     make(r, s, c) {
       const g = new THREE.Group(), n = windowsOf(s.w), body = r.pick([...TEAK, ...LAMINATE, '#5E7C6A']), top = r.pick(['#3B3B3B', '#C9BFA6', ...TEAK, '#E8E0CC']);
@@ -115,8 +117,8 @@ export const FURN_PUBLIC = {
         const num = flatPic(0.32, 0.2, boardTex([String(i + 1)], '#1F3A5A')); num.position.set(cx, y1 + 0.16, 0.035); g.add(num);
         g.add(at(box(0.34, 0.22, 0.02, frame, met('x')), cx, y1 + 0.16, 0.02));
         // the clerk's side: a stool, a register, a stamp; the public's side: a worn patch where hands rest
-        g.add(at(cyl(0.17, 0.17, 0.04, '#3A3A40', met(), 14), cx + r.jitter(0.1), 0.72, -s.d / 2 - 0.4));
-        g.add(at(cyl(0.02, 0.02, 0.7, STEEL, { ink: false, mat: 'metal' }, 6), cx, 0.35, -s.d / 2 - 0.4));
+        g.add(at(cyl(0.17, 0.17, 0.04, '#3A3A40', met(), 14), cx + r.jitter(0.1), CLERK_STOOL - 0.02, -s.d / 2 - 0.4));
+        g.add(at(cyl(0.02, 0.02, CLERK_STOOL - 0.04, STEEL, { ink: false, mat: 'metal' }, 6), cx, (CLERK_STOOL - 0.04) / 2, -s.d / 2 - 0.4));
         files(g, cx - 0.25, s.h, -0.12, r.child('f' + i), r.int(1, 4), 0.3, 0.22);
         g.add(at(box(0.07, 0.04, 0.05, PAL.ink, { ...F, mat: 'wood' }), cx + 0.2, s.h + 0.02, -0.12));
         g.add(at(box(pw * 0.6, 0.002, 0.18, '#8A7A62', { ink: false, mat: 'lino' }), cx, s.h + 0.001, s.d / 2 - 0.1));

@@ -643,8 +643,8 @@ export function* makePersonSteps(baseScene, P) {
     // standing at work (a counter, a rack, a panel, a stove): the weight still moves (idle), the body leans in, both
     // hands out at the work's height doing something small in turn, the eyes on the hands; on the fidget clock a look up
     // from the work and back down. h: the work surface's height (m), so a lineman at a rack works higher than a cook
-    work(t, h = 0.9) {
-      this.idle(t, 'hang');
+    work(t, h = 0.9, seat = 0) {
+      if (seat) this.sit(seat); else this.idle(t, 'hang');
       const o = sd => sd === 'L' ? 1 : -1, up = Math.min(Math.max((h - 0.9) / P.h, -0.2), 0.45);
       const per = FIDGET.every, k = Math.floor((t + P.seed % 97) / per), u = (t + P.seed % 97) - k * per, len = FIDGET.len;
       const lookUp = u < len ? Math.sin(Math.PI * u / len) ** 2 : 0, busy = 1 - 0.6 * lookUp;
