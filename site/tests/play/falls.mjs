@@ -21,6 +21,8 @@ const KIT = () => {
   W.__bare = fn => { const keep = [...S3.sets].filter(([k]) => k.startsWith('knock:')); for (const [k] of keep) S3.sets.delete(k); try { return fn(); } finally { for (const [k, v] of keep) S3.sets.set(k, v); } };
   // deepest any vertex is under the floor under it (m); lowest point's gap over its floor
   W.__sink = (root, step = 3, bare = true) => bare ? W.__bare(() => W.__sink0(root, step)) : W.__sink0(root, step);
+  // the same against the world with every other downed body in it (only this one's own bake left out)
+  W.__sinkOn = (b, step = 3) => { const k = 'knock:' + b.id, own = S3.sets.get(k); S3.sets.delete(k); try { return W.__sink0(b.obj, step); } finally { if (own) S3.sets.set(k, own); } };
   W.__sink0 = (root, step = 3) => {
     let sink = -1, gap = 1e9, at = null; root.updateWorldMatrix(true, false); root.updateMatrixWorld(true);   // updateMatrixWorld: a skinned mesh refreshes its bindMatrixInverse only there
     root.traverse(m => { if (!m.isMesh || !m.visible || !m.geometry?.attributes.position || m.name === 'smoke') return; const P = m.geometry.attributes.position;
@@ -130,7 +132,7 @@ run(async () => {
             W.step(1, 1 / 30, true); const url = W.renderer.domElement.toDataURL('image/png'); W.preRender = null; return url; };
           const w = W.__watch(() => W.fall || { phase: 'done' }, () => W.hero, 420, still ? shot : null);
           let settled = false, bs = null; for (let k = 0; k < 180 && bike && !bike.settled; k++) W.step(1, 1 / 30, false);
-          if (bike) { settled = bike.settled; bs = W.__sink(bike.obj, 2); }
+          if (bike) { settled = bike.settled; bs = W.__sink(bike.obj, 2); bs.onBody = W.__sinkOn(bike, 2).gap; }
           const walked = W.fall ? 0 : W.__walks();
           return { thrown: true, kl, wallAt, band: cause?.band, close: cause?.close, bike: !!bike, settled, bs, walked, ...w };
         }, [v, v === 13]);
@@ -145,7 +147,7 @@ run(async () => {
         if (m.touch.length && !m.wall.length) R.warn(tag + ':touch', `bones within 3 cm of a solid: ${m.touch.slice(0, 6).join(', ')}`);
         R.expect(m.walked > 1, tag + ':walks', `walked ${m.walked.toFixed(1)} m after getting up`);
         R.expect(m.bike && m.settled, tag + ':bike', m.bike ? (m.settled ? 'the bike went down and settled' : 'the bike still moving') : 'no bike body', JSON.stringify(m.kl));
-        if (m.bs) R.expect(m.bs.sink <= 0.03 && m.bs.gap <= 0.05, tag + ':bike-rests', `bike: deepest ${(m.bs.sink * 100).toFixed(1)} cm, lowest ${(m.bs.gap * 100).toFixed(1)} cm over the floor`, JSON.stringify(m.bs.at));
+        if (m.bs) R.expect(m.bs.sink <= 0.03 && (m.bs.gap <= 0.05 || m.bs.onBody <= 0.05), tag + ':bike-rests', `bike: deepest ${(m.bs.sink * 100).toFixed(1)} cm, lowest ${(m.bs.gap * 100).toFixed(1)} cm over the floor` + (m.bs.gap > 0.05 && m.bs.onBody <= 0.05 ? ` (it lies across another downed body: ${(m.bs.onBody * 100).toFixed(1)} cm over it)` : ''), JSON.stringify(m.bs.at));
         if (m.still) keep[`${kind}-${v}-lying`] = m.still;
       }
     }
@@ -213,7 +215,7 @@ run(async () => {
         const th = TL.thrown.find(t => t.rd === rider), bike = W.knock.live.find(k => k.obj === c.m);
         const w = th ? W.__watch(() => th.b, () => rider.g, 420) : null;
         let settled = false; for (let k = 0; k < 120 && bike && !bike.settled; k++) W.step(1, 1 / 30, false); settled = !!bike?.settled;
-        const bs = bike ? W.__sink(bike.obj, 2) : null;
+        const bs = bike ? W.__sink(bike.obj, 2) : null; if (bs) bs.onBody = W.__sinkOn(bike, 2).gap;   // the same with the other downed bodies' shapes: lying across another is resting
         return { thrown: !!th, n: TL.thrown.length - n0, w, bike: !!bike, settled, bs, onBike: rider.g.parent === c.m };
       });
       if (m.skip) { R.warn('car>rider', m.skip + (m.f != null ? ` ${JSON.stringify(m)}` : '')); continue; }
@@ -226,7 +228,7 @@ run(async () => {
         if (m.w.touch.length && !m.w.wall.length) R.warn(tag + ':touch', `bones within 3 cm of a solid: ${m.w.touch.slice(0, 6).join(', ')}`);
       }
       R.expect(m.bike && m.settled, tag + ':bike', m.bike ? (m.settled ? 'the bike went down and settled' : 'still moving') : 'no bike body');
-      if (m.bs) R.expect(m.bs.sink <= 0.03 && m.bs.gap <= 0.05, tag + ':bike-rests', `bike: deepest ${(m.bs.sink * 100).toFixed(1)} cm, lowest ${(m.bs.gap * 100).toFixed(1)} cm over the floor`, JSON.stringify(m.bs.at));
+      if (m.bs) R.expect(m.bs.sink <= 0.03 && (m.bs.gap <= 0.05 || m.bs.onBody <= 0.05), tag + ':bike-rests', `bike: deepest ${(m.bs.sink * 100).toFixed(1)} cm, lowest ${(m.bs.gap * 100).toFixed(1)} cm over the floor` + (m.bs.gap > 0.05 && m.bs.onBody <= 0.05 ? ` (it lies across another downed body: ${(m.bs.onBody * 100).toFixed(1)} cm over it)` : ''), JSON.stringify(m.bs.at));
     }
     R.expect(got >= 1, 'car>rider:runs', `${got} runs`);
     fails += await done();
