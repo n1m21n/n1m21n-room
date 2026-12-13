@@ -376,6 +376,30 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 - Not found: joint angles for a comfortable driver (Porter and Gyi 1998, Int J Vehicle Design 19(3) 255-266, is
   paywalled). Seated driver, sit-to-stand and bicycle rider still to compare.
 
+- **Owner's words, 09:11-09:15 UTC (voice call, relayed):** widen the goal to character animations (walk, sit, drive,
+  ride, their references and sound), buildings, facilities and interiors to top tier with no glitches, and a bug-hunting
+  "army" of bots run on every batch, with a running bug list here. Build, don't deploy; merge only when the goal areas are
+  done and the sweeps come back clean.
+- **Seats after the reach change (`seats` 128/0, 0 warns; was 13):** the car feet were 5-6 cm forward of the pedals because
+  the leg reach (`rig.js` `reach2`) stopped after 6 tries; it now takes up to 16 (a node test on his real legs missed by
+  up to 2 cm at 6, 0.3 cm at 16). In the cockpit view his head is shrunk away and his arms and hands show on the wheel.
+- **Stairs:** he climbed at 99 % of his flat pace (the gate's 70-85 % note had no source). People put one foot on each
+  tread, so he now climbs at the going over his flat step (two treads a step at a run): about 45 % of the flat on a
+  170/280 flight. Fujiyama and Tyler 2004 measured 0.56 m/s up 175/250 against 1.40 on the flat (40 %).
+- **Street sound:** sampled every 25 ms in the page, their steps lift the 1-4 kHz band 2.4 dB over a busy evening street
+  (3 dB counts as heard). The recorded street beds fall about 3 dB an octave (`main_a`), as a real street does.
+
+### Bug list (running; the sweep is `profile tour gameplay collide overlap vehicles-solid life-solids falls ride-walls popin rooms-walk`)
+
+| found | bug | where seen | state |
+|---|---|---|---|
+| 12-13 | car feet 5-6 cm forward of the pedals | `seats` warns | fixed (reach2 16 tries), 0 warns |
+| 12-13 | his own hands hidden in the cockpit view | `seats` cockpit still | fixed: hands show (they read as red blobs at that size) |
+| 12-13 | full speed up stairs | `stairs` pace warn | fixed in code, rerun due |
+| 12-13 | foot 1-5 cm into a tread nosing; a 10-16 cm one-frame lift at a run | `stairs` warns | open (foot IK on steps) |
+| 12-13 | 33 unknown groups of 45 meshes drawn (1485 draws) | `profile` heavy list | open: the sweep's profile names them |
+| 12-13 | frame rate 15-27 fps, p95 over 90 ms | `gameplay-perf` | open |
+
 ## Morning summary (12-13)
 
 Stopped at a checkpoint on the owner's word: everything merged to main and pushed, not deployed.
