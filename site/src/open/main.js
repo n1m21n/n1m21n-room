@@ -9,6 +9,7 @@ import { laneZ } from '../world/footprint.js';
 import * as THREE from 'three';
 import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
+import { makeGovernor } from './governor.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
@@ -3273,11 +3274,20 @@ function farInk() {                                    // chunks past INK_GONE (
     for (const o of c.hulls) o.visible = !far;
   }
 }
+// plan 36 L0: before any of those levels, the governor (open/governor.js) lowers the fill plate's scale in 0.1 steps to
+// 0.6 of the screen, ink still at full resolution; the levels above only start once it sits at that floor, and it steps
+// back up only once they are all back at 0. On for 'auto' and 'fast'; 'sharp' (and ?fill=, tests) turns it off
+const GOV = makeGovernor({ budget: LOW ? 33.3 : 16.7 }), GOV_GRACE = 4000;
+GOV.on = settings.get('look.quality') !== 'sharp' && !Q.get('dpr') && !Q.get('fill') && !TEST;
+if (Q.get('fill')) comp.fillScale = +Q.get('fill');                                  // ?fill=0.7 holds a scale (stills, A/B)
+settings.on((path, v) => { if (path !== 'look.quality') return; GOV.on = v !== 'sharp' && !Q.get('dpr') && !Q.get('fill') && !TEST; if (!GOV.on && !Q.get('fill')) comp.fillScale = 1; });
 function autoQuality(now) {
   const ft = AQ.last ? now - AQ.last : 16.7; AQ.last = now;
   if (frames % 30 === 0) farInk();
+  if (GOV.on && !document.hidden && world.ready && now > (GOV.t0 ??= now + GOV_GRACE) && GOV.sample(ft, now, AQ.level === 0)) comp.fillScale = GOV.scale;
   if (settings.get('look.quality') !== 'auto' || Q.get('dpr') || TEST || document.hidden || ft > 500) return;   // a tab switch or a load pause is not slowness
-  if (now < AQ.grace) { AQ.sum = AQ.n = 0; return; }   // the first seconds are shader builds and chunks arriving: not how the device runs, and a drop then would stay (the owner's 1/10 on a real laptop and iPad)
+  if (now < AQ.grace) { AQ.sum = AQ.n = 0; return; }
+  if (!GOV.atFloor) { AQ.sum = AQ.n = AQ.slow = 0; return; }                        // L0: the fill plate goes first   // the first seconds are shader builds and chunks arriving: not how the device runs, and a drop then would stay (the owner's 1/10 on a real laptop and iPad)
   AQ.sum += ft; if (++AQ.n < 30) return;
   const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
   // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
@@ -3505,7 +3515,7 @@ const world = window.world = {
   sittingOut,
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
-  get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..4 (tests can force one)
+  get quality() { return AQ.level; }, set quality(v) { setQuality(v); }, get fillScale() { return comp.fillScale || 1; }, set fillScale(v) { comp.fillScale = v; }, governor: GOV,   // auto quality level 0..4 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   // plan 22 R6 play gates (tests/play): a ride of this kind under him, facing h; unride takes it away whatever its speed
   rideHere(kind, h = H.yaw, seed = 7) {

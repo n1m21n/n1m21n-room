@@ -109,7 +109,7 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
       <div class="row"><label>paper grain</label>${range('look.grain', 0, 1, 0.05)}</div>
       <div class="row"><label>still lines</label>${seg('look.still', [[false, 'boil'], [true, 'still']])}<span></span></div>
       <div class="row"><label>camera shake</label>${seg('look.shake', [[true, 'on'], [false, 'off']])}<span></span></div>
-      <p class="note">fast lowers the pixel ratio for older phones. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes.</p>
+      <p class="note">fast lowers the pixel ratio for older phones. auto (and fast) softens the colour plate when frames run long, lines stay sharp; sharp never does. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes.</p>
       <button class="reset">reset everything</button>`;
     else if (tab === 'controls') body.innerHTML = `
       <div class="row"><label>look speed</label>${range('controls.look', 0.25, 3, 0.05, v => (+v).toFixed(2) + 'x')}</div>

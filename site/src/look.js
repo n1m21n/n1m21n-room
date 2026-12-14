@@ -822,11 +822,14 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
     render(scene, camera) {
       hideUnseen(scene, camera, unseen);
       renderer.getDrawingBufferSize(size);
-      if (rtF.width !== size.x || rtF.height !== size.y) { rtF.setSize(size.x, size.y); rtK.setSize(size.x, size.y); rtS.setSize(Math.ceil(size.x / 2), Math.ceil(size.y / 2)); rtB.forEach((r, i) => r.setSize(Math.max(1, Math.ceil(size.x / 2 ** (i + 1))), Math.max(1, Math.ceil(size.y / 2 ** (i + 1))))); }
+      // plan 36 L0: the fill plate (and the passes read from it) at fillScale of the screen; the ink plate stays full size
+      const fsc = Math.min(1, Math.max(0.25, this.fillScale || 1)), fx = Math.max(1, Math.ceil(size.x * fsc)), fy = Math.max(1, Math.ceil(size.y * fsc));
+      if (rtK.width !== size.x || rtK.height !== size.y) rtK.setSize(size.x, size.y);
+      if (rtF.width !== fx || rtF.height !== fy) { rtF.setSize(fx, fy); rtS.setSize(Math.ceil(fx / 2), Math.ceil(fy / 2)); rtB.forEach((r, i) => r.setSize(Math.max(1, Math.ceil(fx / 2 ** (i + 1))), Math.max(1, Math.ceil(fy / 2 ** (i + 1))))); this.resizes = (this.resizes || 0) + 1; }
       mat.uniforms.uRes.value.copy(size);
       const dpr = renderer.getPixelRatio();
       mat.uniforms.uOff.value.set(3 * dpr / 2, -2 * dpr / 2);
-      if (this.motesObj) { this.motesObj.visible = (this.motes || 0) > 0 && shared.uDbg.value < 0.5; this.motesObj.material.uniforms.uPx.value = renderer.getPixelRatio(); }
+      if (this.motesObj) { this.motesObj.visible = (this.motes || 0) > 0 && shared.uDbg.value < 0.5; this.motesObj.material.uniforms.uPx.value = renderer.getPixelRatio() * fsc; }
       // fill plate
       camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER); camera.layers.enable(NOCAST_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
@@ -837,7 +840,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       }
       mat.uniforms.uBloomK.value = shared.uDbg.value > 0.5 ? 0 : this.bloom || 0;
       if (mat.uniforms.uBloomK.value > 0) {             // bloom: down the chain, then back up adding each level
-        passMesh.material = downMat; let src = rtF.texture, w = size.x, h = size.y;
+        passMesh.material = downMat; let src = rtF.texture, w = rtF.width, h = rtF.height;
         downMat.uniforms.uExp.value = mat.uniforms.uTone.value > 0 ? mat.uniforms.uExposure.value : 1;
         for (let i = 0; i < rtB.length; i++) {
           downMat.uniforms.tSrc.value = src; downMat.uniforms.uTexel.value.set(0.5 / w, 0.5 / h); downMat.uniforms.uFirst.value = i === 0 ? 1 : 0;

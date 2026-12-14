@@ -7,7 +7,8 @@
 //   door    walk up to the nearest walk-in and go in
 //   room    walk round inside it
 // Every frame: its time, the game's own split (update, chunks, people, render), draw calls, triangles and the auto
-// quality level. A hitch is a frame over 50 ms; the budget allows at most 1 per run. The writes go to
+// quality level and the fill plate's scale (plan 36 L0: on the phone, door, room and drive must hold the budget with the
+// scale at 0.7 or more). A hitch is a frame over 50 ms; the budget allows at most 1 per run. The writes go to
 // build-cache/review/p26/frames.json and the usual play report (play-frames.json).
 //   node tests/play/frames.mjs [--profile=laptop|phone] [--secs=10]
 import fs from 'node:fs';
@@ -19,7 +20,7 @@ const PROFILES = [
   { name: 'laptop', w: 1440, h: 900, dpr: 2, touch: false, query: '', cpu: 1, budget: 16.7 },
   { name: 'phone', w: 390, h: 844, dpr: 3, touch: true, query: '&tier=low', cpu: 4, budget: 33.3 },
 ].filter(p => !arg('profile') || p.name === arg('profile'));
-const HITCH = 50, HITCH_MAX = 1;
+const HITCH = 50, HITCH_MAX = 1, GOV_RUNS = ['door', 'room', 'drive'], GOV_MIN = 0.7;
 const OUTD = path.resolve(ROOT, '../build-cache/review/p26'); fs.mkdirSync(OUTD, { recursive: true });
 
 const R = reporter('play-frames'), ctx = await start(), result = { when: new Date().toISOString(), gl: GL_NAME, secs: SECS, profiles: [] };
@@ -49,7 +50,7 @@ try {
           r.render = (sc, c) => { const a = r.info.render.calls; orig(sc, c); const t = r.getRenderTarget(); const k = (t ? (t.__n ||= 'rt' + (++n) + ':' + t.width + 'x' + t.height) : 'screen') + ' L' + c.layers.mask + (sc.overrideMaterial ? ' override' : '') + (sc.isScene && sc !== W.scene ? ' quad' : '');
             W.__pass[k] = (W.__pass[k] || 0) + r.info.render.calls - a; }; }
         W.__pass = {}; if (W.townLife?.stats) W.townLife.stats.slow.length = 0; W.slowParts = []; window.__slowSteps = [];
-        W.onFrame = () => { const t = performance.now(), T = W.timing || {}; window.__ft.push([t - last, T.update || 0, T.chunks || 0, T.people || 0, T.render || 0, r.info.render.calls, r.info.render.triangles, W.quality ?? 0]); last = t; };
+        W.onFrame = () => { const t = performance.now(), T = W.timing || {}; window.__ft.push([t - last, T.update || 0, T.chunks || 0, T.people || 0, T.render || 0, r.info.render.calls, r.info.render.triangles, W.quality ?? 0, W.fillScale ?? 1]); last = t; };
       });
       const tEnd = Date.now() + SECS * 1000; let k = 0;
       while (Date.now() < tEnd) { if (during) await page.evaluate(during, k++); await sleep(500); }
@@ -58,15 +59,17 @@ try {
       const ms = ft.map(f => f[0]).sort((a, b) => a - b), med = i => q(ft.map(f => f[i]).sort((a, b) => a - b), 0.5);
       const run = { name, frames: ft.length, fps: +(ft.length / SECS).toFixed(1), p50: +q(ms, 0.5).toFixed(1), p95: +q(ms, 0.95).toFixed(1), worst: +(ms.at(-1) || 0).toFixed(0),
         work95: +q(ft.map(f => f[1] + f[4]).sort((a, b) => a - b), 0.95).toFixed(1), hitches: ft.filter(f => f[0] > HITCH).length, update: +med(1).toFixed(1), chunks: +med(2).toFixed(1), people: +med(3).toFixed(1), render: +med(4).toFixed(1),
-        calls: Math.round(med(5)), tris: Math.round(med(6)), callsMax: Math.max(0, ...ft.map(f => f[5])), quality: [...new Set(ft.map(f => f[7]))], pass };
+        calls: Math.round(med(5)), tris: Math.round(med(6)), callsMax: Math.max(0, ...ft.map(f => f[5])), quality: [...new Set(ft.map(f => f[7]))], scaleMin: Math.min(1, ...ft.map(f => f[8] ?? 1)), scaleEnd: ft.at(-1)?.[8] ?? 1, pass };
       prof.runs.push(run);
-      const msg = `${P.name}/${name}: work p95 ${run.work95} ms, frame p95 ${run.p95} ms (p50 ${run.p50}, worst ${run.worst}), ${run.fps} fps, hitches ${run.hitches}, calls ${run.calls}, tris ${(run.tris / 1e6).toFixed(2)}M, update ${run.update} / render ${run.render} ms, quality ${run.quality.join('→')}`;
+      const msg = `${P.name}/${name}: work p95 ${run.work95} ms, frame p95 ${run.p95} ms (p50 ${run.p50}, worst ${run.worst}), ${run.fps} fps, hitches ${run.hitches}, calls ${run.calls}, tris ${(run.tris / 1e6).toFixed(2)}M, update ${run.update} / render ${run.render} ms, quality ${run.quality.join('→')}, fill scale ${run.scaleMin}..${run.scaleEnd}`;
       if (!ft.length) R.fail(`${P.name}:${name}`, 'no frames counted');
       // the budget is judged on the frame's own work (update + render, CPU), with the frame interval's median at the
       // budget too (the GPU keeps up): a headless frame interval jitters round vsync, so its own p95 sits a few ms over
       // 16.7 at a steady 60 fps. Hitches are judged on the real interval
       else if (run.work95 > P.budget || run.p50 > P.budget * 1.1) R.fail(`${P.name}:${name}:p95`, msg);
       else if (run.hitches > HITCH_MAX) R.fail(`${P.name}:${name}:hitch`, msg);
+      // plan 36 L0: the governor may soften the fill plate to hold the budget, but never below 0.7 on the phone's heavy runs
+      else if (P.name === 'phone' && GOV_RUNS.includes(name) && run.scaleMin < GOV_MIN) R.fail(`${P.name}:${name}:scale`, msg);
       else R.ok(`${P.name}:${name}`, msg);
       const hf = ft.filter(f => f[0] > HITCH); if (hf.length) console.log('   hitches: ' + hf.slice(0, 10).map(f => `${f[0].toFixed(0)}=u${f[1].toFixed(0)}/c${f[2].toFixed(0)}/p${f[3].toFixed(0)}/r${f[4].toFixed(0)}`).join(' '));
       if (slow?.length) console.log('   slow: ' + slow.join(' '));

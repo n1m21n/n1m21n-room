@@ -50,6 +50,8 @@ export const ALLOW = {
   'social/econ/ideas.js#maybeInvent': M('which idea a person invents when a need triggers'),
   'world/layout.js#makeOpenings': S('door widths'), 'world/townplan.js#run': S('placement jitter'),
   'world/townplan.js#makeTownPlan': S('lot jitter'), 'world/traffic_graph.js#buildTrafficGraph': S('signal phase offsets'),
+  'open/governor.js': T('plan 36 L0 frame-time governor: how fast the colour plate steps down and back up, so frames keep their budget'),
+  'world/looks.js': S('plan 36 L1 place looks: how far a place nudges the hour grade (exposure, air, shafts, bloom, split tones)'),
   'world/acoustics.js': P('Sabine/Eyring, Kuttruff air absorption, octave bands, measured absorption coefficients'),
   'world/spaces.js': C('NRC CBD-92 reverberation targets per room'),
 
