@@ -51,6 +51,7 @@ export const ALLOW = {
   'world/layout.js#makeOpenings': S('door widths'), 'world/townplan.js#run': S('placement jitter'),
   'world/townplan.js#makeTownPlan': S('lot jitter'), 'world/traffic_graph.js#buildTrafficGraph': S('signal phase offsets'),
   'open/governor.js': T('plan 36 L0 frame-time governor: how fast the colour plate steps down and back up, so frames keep their budget'),
+  'world/pedestrians.js#GLANCE_R': S('plan 36 L4: how near a walker is when they may look at him'),
   'world/pedestrians.js#NOPOSE': S('plan 36 L4: a skipped frame keeps its time for the body clock, at most a second of it'),
   'open/operator.js': S('plan 36 L3 camera operator: drift reach, lean cap, lens opening with speed, the settle at a stop (shake off zeroes all)'),
   'world/lens.js': P('plan 36 L2 thin-lens circle of confusion on a 24 mm sensor; play gate distances and the widest blur are shapes'),

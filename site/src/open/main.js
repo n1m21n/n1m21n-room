@@ -16,6 +16,7 @@ import { festivalOn } from '../world/events.js';
 import { pullFocus } from '../world/lens.js';
 import { WATER_N } from '../world/water.js';
 import { makeBodyClock } from '../world/bodyrhythm.js';
+import { MOTIVE_KEYS } from '../sim/utility.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
@@ -3436,7 +3437,7 @@ function frame() {
     // plan 36 L4: each body's rhythm follows its own mind: energy (motive), stress and valence (mood); the sim's 0..1 valence
     // read as -1 (low) .. 1 (high) round its neutral middle
     for (const n of townsfolk()) if (n.pid != null && n.p?.body) { const k = n.pid % mindLOD.count, M = mindLOD.motives, D = mindLOD.mood;
-      n.p.body.feel = { energy: M[k * (M.length / mindLOD.count)], stress: D[k * 3 + 2], valence: (D[k * 3] - 0.5) * 2 }; }
+      const nm = M.length / mindLOD.count; n.p.body.feel = { energy: M[k * nm + MOTIVE_KEYS.indexOf('energy')], social: M[k * nm + MOTIVE_KEYS.indexOf('social')], stress: D[k * 3 + 2], valence: (D[k * 3] - 0.5) * 2 }; }
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
   mk('minds');
