@@ -38,6 +38,7 @@ import { makeNudges } from './sim/nudges.js';
 import { makePosture } from './sim/posture.js';
 import { makeThoughts } from './thoughts.js';
 import { makeDirector } from './camera-director.js';
+import { pullFocus, STRONG_F } from './world/lens.js';
 import { makeErrands } from './errands/playback.js';
 import { makeFeed } from './errands/feed.js';
 import { makeBeats, moodClass, withBreaks, TABLE as BEAT_TABLE } from './beats.js';
@@ -887,6 +888,7 @@ const errands = makeErrands({ scene, desk: F.desk, chair: F.CHAIR, man, player, 
 const feed = makeFeed({ onEvent: (ev, at) => errands.push(ev, at), key: IS_STREAM ? new URLSearchParams(location.search).get('k') || '' : '' });
 // the automatic camera: runs while nobody touches the controls (any drag, tap, key or wheel turns it off, as routine.mine goes false; it comes
 // back when he is handed back to the live feed, after 2 idle minutes or 'go live'). The stream cuts quicker.
+let lensZ = 2;
 const director = makeDirector({ player, solids, pace: IS_STREAM ? 0.6 : 1 });
 let stream = null;                                            // the stream engine (src/stream/), only on ?stream=1
 boot.ready(() => {
@@ -923,6 +925,10 @@ renderer.setAnimationLoop(() => {
   player.update(dt, t);
   man.blink(dt); secondary(dt);
   if (routine.mine && !portals.busy) director.update(dt, { doing: routine.doing, walking: routine.walking });
+  { // plan 36 L2: the director's detail and face shots pull focus onto him with the lens open (world/lens.js 'strong');
+    // the wide and medium shots, the visitor's own orbit and 'lens focus: off' stay sharp
+    const close = routine.mine && !portals.busy && (director.shot === 'detail' || director.shot === 'face') && settings.get('look.focus') !== false;
+    lensZ = pullFocus(lensZ, player.st.dist || 2, dt); comp.focus = close ? { on: 2, z: lensZ, N: STRONG_F } : null; }
   stream?.update(dt);
   errands.update(dt);
   framePanels(dt);

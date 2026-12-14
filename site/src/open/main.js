@@ -15,6 +15,7 @@ import { placeLook, noLook, easeLook, lampWarmOf } from '../world/looks.js';
 import { festivalOn } from '../world/events.js';
 import { pullFocus } from '../world/lens.js';
 import { WATER_N } from '../world/water.js';
+import { makeBodyClock } from '../world/bodyrhythm.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
@@ -2278,7 +2279,7 @@ function strideOrStand(dt) {
   const sp = H.speed < 0.05 ? 0 : H.speed, a = Math.min(sp / 1.6, 1), run = THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1);
   if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
   R.rest(); locoT += dt; locoOn = true;
-  const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: Math.sin(locoT * 1.6) * 0.02 * (1 - a) });
+  const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: heroBreath(dt, sp) * (1 - a) });
   const amp = a * (0.5 + 0.35 * run);
   for (const [sd, sg] of [['L', 1], ['R', -1]]) {
     const ss = g.sFoot * sg;
@@ -2301,6 +2302,10 @@ function roomOf(I) {                                   // the floor he is on as 
   _room.y0 = I.y0 + e; _room.y1 = I.y0 + b.FH - e; return _room;
 }
 const OPERATOR = makeOperator(toSeed(WORLD + ':lens')), OPS = { fov: 0, yaw: null, out: null }, _opB = new THREE.Vector3();
+// plan 36 L4: his breath from his own body clock (world/bodyrhythm.js): his effort (a run leaves him breathing hard for a
+// while), his energy and stress (life.js motives)
+const HERO_BODY = makeBodyClock(toSeed(WORLD + ':breath'));
+function heroBreath(dt, sp) { HERO_BODY.feel = { energy: life.m.energy, stress: life.m.stress, valence: 0 }; return HERO_BODY.step(dt, sp).breath * 1.4; }
 let cockpit = false;
 const _eye = new THREE.Vector3(), _fw = new THREE.Vector3();
 function cameraStep(dt, m) {
@@ -3661,7 +3666,8 @@ const world = window.world = {
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
-    const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; } };
+    const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; },
+      focus: v => { comp.focus = v ? { on: 1, z: LENS.z } : null; }, water: v => { shared.uWater.value.x = v ? WATER_N : 0; } };   // plan 36 L2, L5
     // plan 20: the detail pass, every live interior's at once (not in 'all'; the runtime's T7 puts each back next frame)
     const detail = v => scene.traverse(o => { if (o.userData.detail && !o.parent?.userData.detail) o.visible = !!v; });
     // 'all': every plan 13 system at once (air, PCSS spread, surfaces, shafts, bloom, motes, reflections, wind), back to what it was after

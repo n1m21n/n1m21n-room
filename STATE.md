@@ -2,6 +2,26 @@
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 
+## Look pass, plan 36 L0-L5 (cloud session, 2026-12-14)
+
+Plan: `projects/n1m21n-room/36-look-pass.md` in the private notes repo. All six blocks are built; node checks
+`cd site && node tests/look-pass.mjs` (44 checks, about 1 s). Settings (look tab): `place light`, `lens focus`; camera
+shake off also stops the camera operator. Tests can hold blocks off with `world.lookOff` ('place', 'focus', 'operator',
+'water') or `?noplace`, `?nofocus`, `?nowater`.
+
+| block | what | where |
+|---|---|---|
+| L0 | frame-time governor: the colour plate drops in 0.1 steps to 0.6 when frames run long, ink stays full size | `open/governor.js`, `look.js` makeCompositor |
+| L1 | a look for each place from town data (street width, water, open ground, rooms, lamps, festival / rain), eased over ~5 s | `world/looks.js`, main.js `placeTick` |
+| L2 | lens: thin-lens blur from depth, far background only in play (past 25 m); the website director's detail and face shots open it up | `world/lens.js`, `look.js` compFrag `lensGather`, `src/main.js` |
+| L3 | camera operator: drift of a few cm, lean into turns (1.5 deg max), lens opens 2-6 deg with speed, settle at a stop | `open/operator.js`, main.js `cameraStep` |
+| L4 | bodies with rhythm from each person's own motives: breath 12/min calm to 30 after a run, sway gap, spine wave and slump from mood, blinks from tiredness; the hero's breath too | `world/bodyrhythm.js`, `crowd.js` idle / gait, main.js |
+| L5 | water: canals and the river use the water material with moving normals (swell, chop, rain rings); caustic lines on walls and bridge undersides next to the water, none at night | `world/water.js`, `look.js` toonFrag, `towngen.js` waterSegs |
+
+Gates: `play/look-pass.mjs` (GPU colour stills, each block off and on at the same moment, 20 stills printed into the
+job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the governor's scale on the phone.
+`look-spots` failing `market`, `corridor` (no place found) and `counter:body` also fails on main (checked 2026-12-14).
+
 ## Player-walk fixes and what was not merged (2026-12-12)
 
 After the owner's 1/10 test of the preview: rain and music mix, rain shut out of the town hall, driver job cars (taxis), people's feet on the real floor, a wall-entry check, auto quality grace (`GAMEPLAY_BENCHMARK.md` section F, gate `tests/play/player-walk.mjs`).
