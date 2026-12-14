@@ -256,7 +256,7 @@ export function spawnPeople(st, base, opts = {}) {
     }
     return true;
   }
-  const NOPOSE = { blink() {}, idle() {}, set() {}, more() {}, walk() {}, sit() {} };
+  const NOPOSE = { blink(dt) { const p = Object.getPrototypeOf(this); p._dtSkip = Math.min(1, (p._dtSkip || 0) + dt); }, idle() {}, set() {}, more() {}, walk() {}, sit() {} };   // L4: a skipped frame's time is kept for the body clock
   const still = p => p.still ??= Object.assign(Object.create(p), NOPOSE);
   function step(dt, ctx) {
     if (opts.boxes) boxes = own.concat(opts.boxes());

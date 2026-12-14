@@ -18,6 +18,7 @@ import { POSES } from './man.js';
 import { HEAD as HEAD_SHAPES, EYES as EYE_SHAPES, BROWS as BROW_SHAPES, NOSE as NOSE_SHAPES, MOUTH as MOUTH_SHAPES, HAIR as HAIR_STYLES, BODY, IRIS,
   pickPart, pickQuirk, headMorph, morphGeometry, refineFront, morphEar, hairGeometry, paintFace } from './creator.js';
 import { relaxHands, ik2 } from './acts.js';
+import { makeBodyClock, waveAt } from './world/bodyrhythm.js';
 import { get, ensure, applyClip, sampleRoot } from './anim/clips.js';
 
 // ---------------------------------------------------------------- seeded random
@@ -534,8 +535,12 @@ export function* makePersonSteps(baseScene, P) {
     // and one of a few idle holds for the arms, picked per person (IDLES); t in seconds
     idle(t, pose = this.pose) {
       this.walk(0, 0);
-      const w = Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), br = Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.abs(w);
-      more('hips', 0, 0, 0.05 * w); more('spine', 0, 0, -0.035 * w); more('chest', br, 0, -0.02 * w); more('neck', -br * 0.6);
+      // plan 36 L4: breath, weight shift and posture from the body clock (world/bodyrhythm.js: the person's own motives);
+      // a body whose clock has not run yet keeps the old even rhythm
+      const B = this.body.out, live = this.body.st.breath !== this._b0;
+      const w = live ? B.sway / 0.05 : Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), br = live ? B.breath : Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.min(1, Math.abs(w));
+      more('hips', 0, 0, 0.05 * w); more('spine', live ? B.slump * 0.6 : 0, 0, -0.035 * w); more('chest', br, 0, -0.02 * w); more('neck', -br * 0.6 - (live ? B.slump * 0.4 : 0));
+      if (live) { more('shoulderL', 0, 0, br * 0.5); more('shoulderR', 0, 0, -br * 0.5); }   // the shoulders rise with the in-breath
       more('thigh' + free, 0.06 * fs, 0, 0); more('shin' + free, -0.14 * fs); more('foot' + free, 0.06 * fs);
       root.position.y -= 0.006 * fs * P.h;
       const arm = (sd, ux, uy, uz, fx, fy = 0, hx = 0) => { set('upperarm' + sd, ux, uy, uz); set('forearm' + sd, fx, fy); set('hand' + sd, hx); };
@@ -561,6 +566,13 @@ export function* makePersonSteps(baseScene, P) {
       if (k > 0) applyClip(person, b.c, this._g * b.T, { weight: k, root: false });
       const ya = sampleRoot(a.c, this._g * a.T).y, yb = sampleRoot(b.c, this._g * b.T).y; root.position.y = (ya + (yb - ya) * k) * P.h;
       more('spine', ST); more('neck', -ST * 0.5);
+      this._speed = speed;
+      // plan 36 L4: the walk's spine wave, hips to head, its size from mood; breath on the chest; a sad or tired body bent
+      // forward. Near people only (lod 0); the feet stay on the clip's plant
+      const B = this.body.out;
+      if (!(outer.userData.lod > 0)) { const ph = this._g * Math.PI * 2, amp = B.wave * Math.min(1, speed / 1.2);
+        ['hips', 'spine', 'chest', 'neck', 'head'].forEach((n, i) => more(n, 0, waveAt(ph + 0.8, amp * 0.4, i), waveAt(ph, amp * (i === 0 ? 0.6 : 0.35), i))); }
+      more('spine', B.slump * 0.5); more('chest', B.breath * 0.6); more('neck', -B.slump * 0.3);
     },
     // his seated pose: the seat (m above ground) carries the hips
     sit(seat = 0.45) {
@@ -648,10 +660,12 @@ export function* makePersonSteps(baseScene, P) {
     },
     say(m) { this.face(m ? P.face.mood + '+' + m : P.face.mood); },   // the mouth while talking; say() shuts it
     _blink: 2 + rng(P.seed + 11)() * 3, _left: 0,
+    // plan 36 L4: blink and the body clock run together each frame (the blink rate from tiredness); called for near people
+    body: makeBodyClock(P.seed), _b0: null,
     blink(dt) {
-      this._blink -= dt; this._left -= dt;
-      if (this._blink <= 0) { this._left = 0.12; this._blink = 2.5 + Math.random() * 3.5; }
-      head.material.uniforms.uBlink.value = this._left > 0 ? 1 : 0;
+      this._b0 ??= this.body.st.breath;
+      const B = this.body.step(dt + (this._dtSkip || 0), this._speed || 0); this._speed = 0; this._dtSkip = 0;
+      head.material.uniforms.uBlink.value = B.blink;
     },
     prop,
   };

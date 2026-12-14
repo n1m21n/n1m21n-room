@@ -9,6 +9,9 @@ import { boot, settle, PLAY_OUT } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const TAG = arg('tag') || 'base', ONLY = (arg('spots') || '').split(',').filter(Boolean);
+// plan 36: --ab=place,focus,operator,water shoots each still with those blocks held off, then on (-off / -on files), and
+// reports how far the picture moved (mean abs. channel difference, 0..255). --tier=high turns on shafts, bloom and motes
+const AB = (arg('ab') || '').split(',').filter(Boolean), TIER = arg('tier') || 'low';
 // plan 26 D2: five hours by default (dawn, noon, golden, dusk, night); --hours=11,21 gives the old day / night pair
 const HOURS = (arg('hours') || '6.5,12,17,18.8,22').split(',').map(Number);
 const NAME = h => HOURS.length === 2 ? (h >= 6 && h < 18.5 ? 'day' : 'night') : h < 8 ? 'dawn' : h < 16 ? 'noon' : h < 18.4 ? 'golden' : h < 20 ? 'dusk' : 'night';
@@ -25,6 +28,18 @@ const histOf = (page, buf) => page.evaluate(async b64 => {
   return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)) };
 }, Buffer.from(buf).toString('base64'));
 
+// plan 36 A/B: mean abs. difference of two stills, and the ink edge share (dark pixels next to a much lighter one: the
+// riso key plate) in the whole frame and in its top third (the far background in a street shot)
+const diffOf = (page, a, b) => page.evaluate(async (a64, b64) => {
+  const load = async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const bm = await createImageBitmap(new Blob([u], { type: 'image/png' })), cv = new OffscreenCanvas(bm.width, bm.height), g = cv.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
+  const A = await load(a64), B = await load(b64), w = A.width, h = A.height; let s = 0, mx = 0, n = 0;
+  for (let i = 0; i < A.data.length; i += 4) for (let c = 0; c < 3; c++) { const d = Math.abs(A.data[i + c] - B.data[i + c]); s += d; mx = Math.max(mx, d); n++; }
+  const L = (D, i) => 0.2126 * D[i] + 0.7152 * D[i + 1] + 0.0722 * D[i + 2];
+  const edges = (D, y0, y1) => { let e = 0, k = 0; for (let y = y0; y < y1 - 1; y += 2) for (let x = 0; x < w - 1; x += 2) { const i = (y * w + x) * 4; const g = Math.abs(L(D, i) - L(D, i + 4)) + Math.abs(L(D, i) - L(D, i + w * 4)); if (g > 40) e++; k++; } return +(e / k).toFixed(4); };
+  return { mean: +(s / n).toFixed(2), max: mx, edgeOff: edges(A.data, 0, h), edgeOn: edges(B.data, 0, h), farOff: edges(A.data, 0, h / 3 | 0), farOn: edges(B.data, 0, h / 3 | 0) };
+}, Buffer.from(a).toString('base64'), Buffer.from(b).toString('base64'));
+
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
   { id: 'junction', how: 'junction' },
@@ -40,7 +55,7 @@ const SPOTS = [
 ];
 
 run(async () => {
-  const { page, R, done } = await boot('look-spots', { w: 1280, h: 800, keepCards: false });
+  const { page, R, done } = await boot('look-spots', { w: 1280, h: 800, keepCards: false, tier: TIER });
   const out = path.resolve(PLAY_OUT, '../p23/look'); fs.mkdirSync(out, { recursive: true });   // kept across runs: base vs after
   const spots = SPOTS.filter(s => !ONLY.length || ONLY.includes(s.id));
   const report = { tag: TAG, spots: {} };
@@ -156,8 +171,15 @@ run(async () => {
     if (body.free) R.ok(`${S.id}:body`, `he stands clear at ${body.at}`); else R.fail(`${S.id}:body`, `he is inside a solid at ${body.at}`);
     for (const hr of (S.hours || HOURS).filter(h => HOURS.includes(h))) {
       await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
-      const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
+      let file = `${TAG}-${S.id}-${NAME(hr)}.png`, bufOff = null;
+      if (AB.length) {
+        await page.evaluate(ab => { const W = window.world; ab.forEach(k => W.lookOff.add(k)); W.placeLook.snap(); W.step(1, 1e-4); }, AB);
+        bufOff = await page.screenshot({ path: `${out}/${file.replace('.png', '-off.png')}` });
+        await page.evaluate(ab => { const W = window.world; ab.forEach(k => W.lookOff.delete(k)); W.placeLook.snap(); W.step(1, 1e-4); }, AB);
+        file = file.replace('.png', '-on.png');
+      }
       const buf = await page.screenshot({ path: `${out}/${file}` }), H = await histOf(page, buf);
+      if (bufOff) { const d = await diffOf(page, bufOff, buf); report.spots[S.id]['ab_' + NAME(hr)] = { ...d, look: await page.evaluate(() => window.world.placeLook.look) }; R.ok(`${S.id}@${NAME(hr)}:ab`, `moved ${d.mean} levels (max channel ${d.max}), edges ${d.edgeOff}->${d.edgeOn}, far edges ${d.farOff}->${d.farOn}`); }
       report.spots[S.id]['hist_' + NAME(hr)] = H;
       const bad = [H.crushed > LIM.crushed && `crushed ${(H.crushed * 100).toFixed(1)}%`, H.clipped > LIM.clipped && `blown ${(H.clipped * 100).toFixed(1)}%`,
         NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`].filter(Boolean);

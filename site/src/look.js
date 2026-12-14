@@ -4,6 +4,8 @@ import * as THREE from 'three';
 import { hideUnseen, showAgain } from './world/cull.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT_IDS, MAT_GLSL } from './world/materials.js';
+import { waterGLSL, WATER_N } from './world/water.js';
+import { focalMM, PLAY_F, STRONG_F, FAR_FROM, RAMP, MAX_PX } from './world/lens.js';
 
 export const INK_LAYER = 1;
 export const CUT_LAYER = 2;                              // alpha cut-outs (2D sprites): colour in the fill pass, black mask in the ink pass
@@ -36,6 +38,9 @@ export const shared = {
   // Block N: the nearest night lights (open/lights.js picks them each frame). uLP xyz = position, w = reach (0 = off);
   // uLC rgb = colour times strength, w = cone (cos of the pool's edge below a street head; 0 = all round). uNL = how many
   uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
+  // plan 36 L5 (world/water.js): the water near the eye, x0 z0 x1 z1 and half width per segment; uWater = count, surface
+  // y, the sun on the water (0 at night, under cloud or with L5 off), rain
+  uWS: { value: Array.from({ length: WATER_N }, () => new THREE.Vector4()) }, uWH: { value: new Array(WATER_N).fill(0) }, uWater: { value: new THREE.Vector4(0, 0, 0, 0) },
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility
@@ -249,6 +254,7 @@ export const toonFrag = /* glsl */`
   uniform vec4 uInBox; uniform float uInFill;
   uniform sampler2D uHeight; uniform vec4 uHeightP; uniform vec2 uHeightY;
   uniform vec4 uLP[16]; uniform vec4 uLC[16]; uniform int uNL;
+  ${waterGLSL}
   // Block N lamps: inverse-square from a 2 m core, windowed to zero at the reach; a street head only lights the cone
   // below it, so it leaves a pool on the ground and lit faces near it. No lamp shadows (the plan's limit)
   vec3 lamps(vec3 w, vec3 n){
@@ -437,6 +443,7 @@ export const toonFrag = /* glsl */`
       h *= mp.z * uReal * (1.0 - smoothstep(0.02, 0.08, pix));
       vec3 dx = dFdx(vW), dy = dFdy(vW), r1 = cross(dy, n), r2 = cross(n, dx); float det = dot(dx, r1);
       nb = normalize(abs(det) * n - sign(det) * (dFdx(h) * r1 + dFdy(h) * r2));
+      if (mi == 25 && n.y > 0.7 && uWater.x > -0.5) { nb = waveNormal(vW.xz, uTime, uWater.w); mp.x = min(mp.x, 0.08); }   // L5: moving water: swell, chop, rain rings
     }
     vec3 albedo = base;
     float key = dot(n, uKeyDir);
@@ -456,6 +463,7 @@ export const toonFrag = /* glsl */`
     vec3 c = mix(shade, base * uSunCol * mix(vec3(1.0), pg, 0.3), lit);
     c *= 1.0 - uHemi * 0.12 * clamp(-n.y, 0.0, 1.0) * (1.0 - inF);                                                   // undersides darker (no sky)
     c += uBounce * base * clamp(0.35 - n.y * 0.45, 0.0, 1.0) * (1.0 - lit);
+    if (uReal > 0.0 && mi != 25 && uWater.x > 0.5) c += base * uSunCol * caustic(vW, n, uNight, uTime) * (1.0 - inF);   // L5: light thrown up off the water
     c *= ct;                                                                                // Block D: dark where things meet the ground                            // ground bounce: warm light from below into shade
     if (uReal > 0.0) {
       vec3 V = normalize(cameraPosition - vW);
@@ -658,6 +666,26 @@ const compFrag = /* glsl */`
     return mix(mix(a,b,f.x), mix(c,d,f.x), f.y); }
   uniform float uPaint;     // block L: 0 = the print look as it was; 1 = painted (wobble, bleed, edge pooling, broken ink)
   vec3 fillAt(vec2 uv){ vec4 f = texture2D(tFill, uv); return mix(uPaper, f.rgb, f.a); }
+  // plan 36 L2: the lens (world/lens.js has the same maths and the node check). uLens: near, far, focus (m), focal length
+  // (m); uLens2: f-number, far-from (m), ramp (m), widest circle (px). uFocusOn: 0 off, 1 play (far background only), 2 strong
+  uniform sampler2D tDepth; uniform float uFocusOn; uniform vec4 uLens; uniform vec4 uLens2;
+  float linZ(vec2 uv){ float d = texture2D(tDepth, uv).r, n = uLens.x, f = uLens.y; return n * f / (f - d * (f - n)); }
+  float coc(float z){ float zf = uLens.z, fl = uLens.w;
+    float px = fl * fl / (uLens2.x * (zf - fl)) * abs(z - zf) / z / 0.024 * uRes.y;
+    if (uFocusOn < 1.5) { float s = max(uLens2.y, zf); px *= smoothstep(s, s + uLens2.z, z) * step(zf, z); }
+    return min(px, uLens2.w * uRes.y / 900.0); }
+  // a 2-ring gather (6 taps at half the circle, 12 at its edge); a tap only counts as far as it is itself out of focus,
+  // so a sharp thing in front never smears over the blurred one behind it
+  vec4 lensGather(vec2 uv, vec4 F, out float r){
+    r = coc(linZ(uv)); if (r < 0.5) return F;
+    vec4 acc = F; float ws = 1.0; vec2 px = 1.0 / uRes;
+    for (int i = 0; i < 18; i++) {
+      float ring = i < 6 ? 0.5 : 1.0, a = i < 6 ? float(i) * 1.0472 + 0.5236 : float(i - 6) * 0.5236;
+      vec2 o = vec2(cos(a), sin(a)) * r * 0.5 * ring * px, q = uv + o;
+      float w = clamp(coc(linZ(q)) / max(r * ring * 0.5, 0.5), 0.0, 1.0);
+      acc += texture2D(tFill, q) * w; ws += w;
+    }
+    return acc / ws; }
   void main(){
     vec2 px = 1.0 / uRes;
     vec2 g = gl_FragCoord.xy;
@@ -665,6 +693,7 @@ const compFrag = /* glsl */`
     vec2 wob = (vec2(vnoise(g / 23.0), vnoise(g / 23.0 + 17.3)) - 0.5) * 5.0 * uPaint * px * (uRes.y / 900.0);
     vec2 fuv = vUv - uOff * px + wob;
     vec4 F = texture2D(tFill, fuv);                          // misregistered colour plate
+    float lensR = 0.0; if (uFocusOn > 0.0) F = lensGather(fuv, F, lensR);
     if (uShaftK > 0.0) {                                     // the half-res march, softened by a 5-tap tent
       // lit air glows, air in shadow loses the glow the haze already gave it: beams by contrast, not a wash
       vec2 hp = 2.0 * px; vec2 sh = texture2D(tShaft, fuv).rg * 0.4;
@@ -675,6 +704,7 @@ const compFrag = /* glsl */`
     if (uBloomK > 0.0) F.rgb += texture2D(tBloom, vUv).rgb * vec3(1.0, 0.62, 0.45) * uBloomK;   // film: red spreads furthest
     F.rgb = tone(grade(F.rgb));   // the grade first, so its gain never pushes past the shoulder
     float K = texture2D(tInk, vUv + wob * 0.6).r;
+    K *= 1.0 - 0.5 * smoothstep(0.5, 6.0, lensR);            // L2: the key plate stays drawn, lighter where the lens has let go
     float mott = vnoise(g / 7.0) * 0.6 + vnoise(g / 31.0) * 0.4;   // fine tooth + soft ink coverage
     float speck = step(0.985, hash(g));
     float cover = clamp(1.0 - uCoverage * mott - 0.7 * speck * uCoverage, 0.0, 1.0);
@@ -800,6 +830,7 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       tBloom: { value: rtB[0].texture }, uBloomK: { value: 0 },
       uLift: { value: new THREE.Vector3() }, uGamma: { value: new THREE.Vector3(1, 1, 1) }, uGain: { value: new THREE.Vector3(1, 1, 1) },
       uSplitS: { value: new THREE.Vector3(1, 1, 1) }, uSplitH: { value: new THREE.Vector3(1, 1, 1) }, uGradeOn: { value: 0 },
+      tDepth: { value: rtF.depthTexture }, uFocusOn: { value: 0 }, uLens: { value: new THREE.Vector4(0.1, 420, 8, 0.024) }, uLens2: { value: new THREE.Vector4(PLAY_F, FAR_FROM, RAMP, MAX_PX) },
     },
     vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.0,1.0); }',
     fragmentShader: compFrag, depthTest: false, depthWrite: false,
@@ -834,6 +865,10 @@ export function makeCompositor(renderer, { samples = 4 } = {}) {   // phones: 2 
       camera.layers.set(0); camera.layers.enable(CUT_LAYER); camera.layers.enable(GLASS_LAYER); camera.layers.enable(NOCAST_LAYER);
       renderer.setRenderTarget(rtF); renderer.setClearColor(black, 0); renderer.clear(); renderer.render(scene, camera);
       mat.uniforms.uShaftK.value = shared.uDbg.value > 0.5 ? 0 : this.shafts || 0;   // never in a debug view
+      // plan 36 L2: the lens. this.focus = { on: 0 | 1 play | 2 strong, z: focus metres, N: f-number }
+      const fo = this.focus, U = mat.uniforms;
+      U.uFocusOn.value = fo && fo.on && camera.isPerspectiveCamera && shared.uDbg.value < 0.5 ? fo.on : 0;
+      if (U.uFocusOn.value) { U.uLens.value.set(camera.near, camera.far, Math.max(fo.z, camera.near * 2), focalMM(camera.getEffectiveFOV()) / 1000); U.uLens2.value.x = fo.N || (fo.on > 1.5 ? STRONG_F : PLAY_F); }
       if (mat.uniforms.uShaftK.value > 0) {             // shafts: half-res march against the fill plate's depth
         shaftMat.uniforms.uInvVP.value.multiplyMatrices(camera.matrixWorld, camera.projectionMatrixInverse);
         renderer.setRenderTarget(rtS); renderer.render(shaftScene, quadCam);
