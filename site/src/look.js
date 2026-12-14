@@ -678,8 +678,9 @@ const compFrag = /* glsl */`
   // so a sharp thing in front never smears over the blurred one behind it
   vec4 lensGather(vec2 uv, vec4 F, out float r){
     r = coc(linZ(uv)); if (r < 0.5) return F;
-    vec4 acc = F; float ws = 1.0; vec2 px = 1.0 / uRes;
-    for (int i = 0; i < 18; i++) {
+    if (texture2D(tDepth, uv).x >= 1.0) return F;              // the sky is soft already: no taps spent on it (r still lightens the ink)
+    vec4 acc = F; float ws = 1.0; vec2 px = 1.0 / uRes; int n = r < 3.0 ? 6 : 18;   // a circle under 1.5 px across: the inner ring is enough
+    for (int i = 0; i < 18; i++) { if (i >= n) break;
       float ring = i < 6 ? 0.5 : 1.0, a = i < 6 ? float(i) * 1.0472 + 0.5236 : float(i - 6) * 0.5236;
       vec2 o = vec2(cos(a), sin(a)) * r * 0.5 * ring * px, q = uv + o;
       float w = clamp(coc(linZ(q)) / max(r * ring * 0.5, 0.5), 0.0, 1.0);
