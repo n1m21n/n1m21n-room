@@ -25,6 +25,9 @@ job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the go
 and ground code are the same as main's (settled file differs only in its 14-byte source hash), so it is not from this pass.
 First GPU price (run 49272460881): water 1.5-1.75 ms on a slow runner (cap 0.5 ms), so the caustic now tests height
 and a box round the live water before its segment loop, and the price turns on only the live segments.
+The lens gathers 6 taps on its edge, not 18, for circles under 1.5 px (software GL, tier high, noon: far edges -14.8%
+at the junction, -6.3% at the river; before -12.9%, -5.7%). Lens focus is off on the low tier, so its A/B needs
+`--tier=high`. `frames` fails on the GPU runner's budget; in software GL main and the branch give the same frame times.
 `parity/poses` fails on main too, with the same numbers (stand float 0.76 m, scooter and motorbike not found; checked
 2026-12-14 in software GL), and needs a Mac font for its sheet. `body-basis` passes.
 
