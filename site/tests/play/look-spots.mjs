@@ -208,7 +208,13 @@ run(async () => {
       const msg = p ? `${k}: ${p.cost} ms (off ${p.off}, on ${p.on})` : `${k}: no price`;
       // judged as a share of the frame measured in the same run (runner speed varies a lot): the cap's share of the 16.7 ms budget
       const share = p && p.off > 0 ? p.cost / p.off : 0, capShare = CAP[k] / 16.7;
-      if (p && process.platform === 'darwin' && !process.env.CI && share > capShare) R.fail(`${S.id}:price:${k}`, msg + `: ${(share * 100).toFixed(1)}% of the frame, over ${(capShare * 100).toFixed(1)}% (${CAP[k]} of 16.7 ms)`); else R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%)`); }
+      // a cost over the cap counts only when it stands clear of the rounds' own spread: two standard errors of the median
+      // difference (1.4826 x the median absolute deviation estimates one standard deviation of normal noise)
+      const mid = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+      const noise = p?.d?.length ? 2 * 1.4826 * mid(p.d.map(x => Math.abs(x - p.cost))) / Math.sqrt(p.d.length) : 0;
+      const clear = p ? p.cost - capShare * p.off > noise : false;
+      if (p && share > capShare && !clear) R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%, within the noise of ${noise.toFixed(2)} ms)`);
+      else if (p && process.platform === 'darwin' && !process.env.CI && share > capShare) R.fail(`${S.id}:price:${k}`, msg + `: ${(share * 100).toFixed(1)}% of the frame, over ${(capShare * 100).toFixed(1)}% (${CAP[k]} of 16.7 ms)`); else R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%)`); }
     R.ok(S.id, at.what || S.fac);
   }
   fs.writeFileSync(`${out}/${TAG}-report.json`, JSON.stringify(report, null, 1));
