@@ -21,6 +21,8 @@ shake off also stops the camera operator. Tests can hold blocks off with `world.
 Gates: `play/look-pass.mjs` (GPU colour stills, each block off and on at the same moment, 20 stills printed into the
 job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the governor's scale on the phone.
 `look-spots` failing `market`, `corridor` (no place found) and `counter:body` also fails on main (checked 2026-12-14).
+`parity/poses` fails on main too, with the same numbers (stand float 0.76 m, scooter and motorbike not found; checked
+2026-12-14 in software GL), and needs a Mac font for its sheet. `body-basis` passes.
 
 ## Player-walk fixes and what was not merged (2026-12-12)
 
