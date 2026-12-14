@@ -506,12 +506,18 @@ export function* makePersonSteps(baseScene, P) {
   // ---- motion
   const set = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.copy(b.userData.rest).multiply(q.setFromEuler(e.set(x, y, z))); };
   const more = (n, x = 0, y = 0, z = 0) => { const b = bones[n]; if (b) b.quaternion.multiply(q.setFromEuler(e.set(x, y, z))); };
+  // plan 36 L4: where each foot goes (in the root's parent frame, x and z) when the hips roll by the idle sway's full 0.05
+  const swayFix = () => { const h = bones.hips, fL = bones.footL, fR = bones.footR, par = root.parent; if (!h || !fL || !fR || !par) return { L: [0, 0], R: [0, 0] };
+    const q0 = h.quaternion.clone(), at = b => par.worldToLocal(b.getWorldPosition(new THREE.Vector3()));
+    root.updateMatrixWorld(true); const a = [at(fL), at(fR)]; more('hips', 0, 0, 0.05); root.updateMatrixWorld(true); const b = [at(fL), at(fR)]; h.quaternion.copy(q0); root.updateMatrixWorld(true);
+    return { L: [b[0].x - a[0].x, b[0].z - a[0].z], R: [b[1].x - a[1].x, b[1].z - a[1].z] }; };
   relaxHands(bones);
   const G = P.gait, ST = P.body.stoop;
   const person = {
     P, g: outer, root, bones, head, S: P.h, set, more,
     // his gait (player.js), per bone: phase in radians, amp 0..1
     walk(ph, amp = 1) {
+      if (this._sx || this._sz) { root.position.x -= this._sx; root.position.z -= this._sz; this._sx = this._sz = 0; }   // the idle sway's offset off
       const s = Math.sin(ph), c = Math.cos(ph), a = amp, A = 0.5 * a, short = C.dress === 'wrap' ? 0.6 : C.dress === 'maxi' ? 0.7 : 1;
       for (const [side, sg] of [['L', 1], ['R', -1]]) {
         const ss = s * sg;
@@ -539,6 +545,10 @@ export function* makePersonSteps(baseScene, P) {
       // a body whose clock has not run yet keeps the old even rhythm
       const B = this.body.out, live = this.body.st.breath !== this._b0;
       const w = live ? B.sway / 0.05 : Math.tanh(Math.sin(t * 0.23 + P.seed) * 3), br = live ? B.breath : Math.sin(t * 1.6 + P.seed) * 0.014, free = w > 0 ? 'R' : 'L', fs = Math.min(1, Math.abs(w));
+      // the hips' roll would carry the standing foot sideways: the body moves the other way so that foot stays planted
+      // (per person, once: how far each foot travels for one unit of roll, measured on the rig)
+      const fix = this._swayFix ??= swayFix(), sf = fix[w > 0 ? 'L' : 'R'], sx = -sf[0] * w, sz = -sf[1] * w;
+      root.position.x += sx; root.position.z += sz; this._sx = sx; this._sz = sz;           // walk() above took the last one off
       more('hips', 0, 0, 0.05 * w); more('spine', live ? B.slump * 0.6 : 0, 0, -0.035 * w); more('chest', br, 0, -0.02 * w); more('neck', -br * 0.6 - (live ? B.slump * 0.4 : 0));
       if (live) { more('shoulderL', 0, 0, br * 0.5); more('shoulderR', 0, 0, -br * 0.5); }   // the shoulders rise with the in-breath
       more('thigh' + free, 0.06 * fs, 0, 0); more('shin' + free, -0.14 * fs); more('foot' + free, 0.06 * fs);
@@ -555,6 +565,7 @@ export function* makePersonSteps(baseScene, P) {
     pose: P.carry === 'phone' || P.carry === 'umbrella' ? 'phone' : IDLES[Math.floor(rng(P.seed + 23)() * IDLES.length)],
     // mocap walk (the same cycle clips as his state graph): speed in m/s, phase carried on the person; falls back to walk() until loaded
     gait(speed, dt) {
+      if (this._sx || this._sz) { root.position.x -= this._sx; root.position.z -= this._sz; this._sx = this._sz = 0; }   // the idle sway's offset off
       const cy = CYC.map(get); if (cy.some(c => !c)) { CYC.forEach(ensure); return this.walk(this._u = ((this._u || 0) + dt * (2.4 + speed * 1.6)), Math.min(1, speed / 1.1)); }
       const m = cy.map(c => ({ c, v: Math.hypot(...c.meta.cycle.travel) / c.meta.cycle.period, d: Math.hypot(...c.meta.cycle.travel), T: c.meta.cycle.period }));
       const sp = Math.min(Math.max(speed, 0.3), m[2].v * 1.15); let i = 0; while (i < 1 && sp > m[i + 1].v) i++;
@@ -576,6 +587,7 @@ export function* makePersonSteps(baseScene, P) {
     },
     // his seated pose: the seat (m above ground) carries the hips
     sit(seat = 0.45) {
+      if (this._sx || this._sz) { root.position.x -= this._sx; root.position.z -= this._sz; this._sx = this._sz = 0; }   // the idle sway's offset off
       const p = POSES.seated;
       for (const [n, b] of Object.entries(bones)) if (!/^(idx|mid|rng|pky|thb)/.test(n)) { b.quaternion.copy(b.userData.rest); const d = p[n]; if (d) b.quaternion.multiply(q.setFromEuler(e.set(d[0], d[1], d[2]))); }
       root.position.y = seat + 0.08 * P.h - 0.93 * P.h;
@@ -584,6 +596,7 @@ export function* makePersonSteps(baseScene, P) {
     // plan 22 R3: riding a two-wheeler (the hero's rig.ride angles): hips on the seat, hands forward to the bars, feet on
     // the pegs / floor / pedals (crank turns the pedals). The caller puts g at the seat's x, z and passes the seat height
     ride(kind, seat = 0.8, crank = 0) {
+      if (this._sx || this._sz) { root.position.x -= this._sx; root.position.z -= this._sz; this._sx = this._sz = 0; }   // the idle sway's offset off
       if (!this._sole) {                                    // once: his sole under each ankle and the ball of each foot, at rest, in the foot's frame
         for (const b of Object.values(bones)) if (b.userData.rest) b.quaternion.copy(b.userData.rest);
         root.position.set(root.position.x, 0, 0); outer.updateWorldMatrix(true, true); this._sole = {}; this._ball = {};
@@ -612,6 +625,7 @@ export function* makePersonSteps(baseScene, P) {
     // veh = the vehicle's object: +z its forward, +x his left). The back leans in while a grip is out of reach, then each
     // limb is the analytic 2-bone IK: elbows out and down, knees forward
     grip(hands, feet, veh, ball = true) {
+      if (this._sx || this._sz) { root.position.x -= this._sx; root.position.z -= this._sz; this._sx = this._sz = 0; }   // the idle sway's offset off
       veh.updateWorldMatrix(true, false); root.updateWorldMatrix(true, true);
       _rF.set(0, 0, 1).transformDirection(veh.matrixWorld); _rS.set(1, 0, 0).transformDirection(veh.matrixWorld);
       const SD = [['L', 1], ['R', -1]];

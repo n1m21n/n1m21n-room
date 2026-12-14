@@ -161,8 +161,10 @@ if (on('L5')) {
   check('L5', 'wave normals stay unit and gentle', unit < 1e-9 && tilt < 0.6, `tilt ${(tilt * 180 / Math.PI).toFixed(1)} deg at most`);
   { const G = nearGrid(segs, 0, 0, 87, 128), st = 87 / 128; let err = 0, over = 0;   // the map against the exact distance, at texel centres
     for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const x = G.x0 + (i + 0.5) * st, z = G.z0 + (j + 0.5) * st, d = edgeDist(x, z, segs), v = G.data[j * 128 + i] / 255;
-      const want = d < -0.05 || d > CAUSTIC_REACH ? 0 : 1 - (t => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, d) / CAUSTIC_REACH)); err = Math.max(err, Math.abs(v - want)); if (d < -0.05 && v > 0) over++; }
-    check('L5', 'nearness map matches the edge distance', err < 0.003 && over === 0, `worst ${err.toFixed(4)}, ${over} lit over the water`); }
+      const want = d > CAUSTIC_REACH ? 0 : 1 - (t => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, d) / CAUSTIC_REACH)); err = Math.max(err, Math.abs(v - want)); if (d < 0 && v < 1) over++; }
+    check('L5', 'nearness map matches the edge distance', err < 0.003 && over === 0, `worst ${err.toFixed(4)}, ${over} not full over the water`); }
+  { let soffit = 0, back = 0; for (let t = 0; t < 10; t += 0.37) { soffit = Math.max(soffit, causticAt({ x: 1, y: 1.5, z: 0 }, { x: 0, y: -1, z: 0 }, segs, { t })); back = Math.max(back, causticAt({ x: 1, y: 0.5, z: 4.6 }, { x: 0, y: 0, z: 1 }, segs, { t })); }
+    check('L5', 'a soffit over the water lit, a wall turned away not', soffit > 0.05 && back === 0, `soffit ${soffit.toFixed(3)}, back ${back}`); }
   check('L5', 'GLSL has the same pieces', /float caustic\(/.test(waterGLSL) && /vec3 waveNormal\(/.test(waterGLSL) && /causticNet/.test(waterGLSL));
 }
 

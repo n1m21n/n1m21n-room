@@ -3688,9 +3688,11 @@ const world = window.world = {
     if (!set) return null;
     const gl = renderer.getContext(), px = new Uint8Array(4), keep = name === 'all' || name === 'detail' ? 1 : { ...was, wind: 1 }[name], T = [[], []];
     const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
-    for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
-    set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];
-    return { off: +med(T[0]).toFixed(2), on: +med(T[1]).toFixed(2), cost: +(med(T[1]) - med(T[0])).toFixed(2) };
+    // off and on take turns going first, and the cost is the median of each round's own difference (a slow spell on a
+    // shared machine lands in one round, not in one side)
+    for (let r = 0; r < rounds; r++) for (const v of r % 2 ? [1, 0] : [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
+    set(keep); const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+    return { off: +med(T[0]).toFixed(2), on: +med(T[1]).toFixed(2), cost: +med(T[1].map((t, r) => t - T[0][r])).toFixed(2) };
   },
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },

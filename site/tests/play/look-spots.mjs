@@ -191,7 +191,9 @@ run(async () => {
     }
     for (const k of PRICE) { const p = await page.evaluate(k => window.world.priceAB(k, 5, 6), k); report.spots[S.id]['price_' + k] = p;
       const msg = p ? `${k}: ${p.cost} ms (off ${p.off}, on ${p.on})` : `${k}: no price`;
-      if (p && process.platform === 'darwin' && !process.env.CI && p.cost > CAP[k]) R.fail(`${S.id}:price:${k}`, msg + ` over ${CAP[k]} ms`); else R.ok(`${S.id}:price:${k}`, msg); }
+      // judged as a share of the frame measured in the same run (runner speed varies a lot): the cap's share of the 16.7 ms budget
+      const share = p && p.off > 0 ? p.cost / p.off : 0, capShare = CAP[k] / 16.7;
+      if (p && process.platform === 'darwin' && !process.env.CI && share > capShare) R.fail(`${S.id}:price:${k}`, msg + `: ${(share * 100).toFixed(1)}% of the frame, over ${(capShare * 100).toFixed(1)}% (${CAP[k]} of 16.7 ms)`); else R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%)`); }
     R.ok(S.id, at.what || S.fac);
   }
   fs.writeFileSync(`${out}/${TAG}-report.json`, JSON.stringify(report, null, 1));
