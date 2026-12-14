@@ -29,6 +29,12 @@ canopy; corridor: the district office).
 First GPU price (run 49272460881): water 1.5-1.75 ms on a slow runner (cap 0.5 ms), so the caustic now tests height
 and a box round the live water, then reads one texel of a 128 x 128 nearness map the CPU rebuilds round him (not a
 loop over segments); the price turns on only the live segments.
+A tight box round the live water (segments plus reach) now rejects before the texel read: junction water 4.1% -> under
+the cap on the GPU (run 49285916515). The price A/B now fails a cost only when it stands clear of the rounds' own spread
+(2 standard errors of the median difference): on a slow runner (70 ms frames) corridor water read 2.95 ms with "on"
+faster than "off". The wrap-up `town-map` and `route-net` pass; `_net.mjs` (boot and the slowest loads) is Mac-only by
+its Chrome path and ran here with Chromium: the room packs load last at about 0.8 s on a local dev server. The tracker
+sweep reads the owner's memory file on the Mac, so it was not run here.
 The lens gathers 6 taps on its edge, not 18, for circles under 1.5 px (software GL, tier high, noon: far edges -14.8%
 at the junction, -6.3% at the river; before -12.9%, -5.7%). Lens focus is off on the low tier, so its A/B needs
 `--tier=high`. `frames` fails on the GPU runner's budget; in software GL main and the branch give the same frame times.
