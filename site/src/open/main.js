@@ -3327,6 +3327,8 @@ function waterTick(night) {
     const G = nearGrid(segs, F.x, F.z, 2 * (WATER_LOOK + CAUSTIC_REACH), NEAR_TEX, WATER_NEAR_TEX.image.data);
     WATER_NEAR_TEX.needsUpdate = true; shared.uWB.value.set(G.x0, G.z0, 1 / G.size, 0); PLOOKS.near = { key, x: F.x, z: F.z };
   }
+  const B = shared.uWBox.value.set(Infinity, Infinity, -Infinity, -Infinity);   // the live water and its reach, for the shader's first no
+  for (const g of segs) { const r = g.hw + CAUSTIC_REACH; B.set(Math.min(B.x, g.x0 - r, g.x1 - r), Math.min(B.y, g.z0 - r, g.z1 - r), Math.max(B.z, g.x0 + r, g.x1 + r), Math.max(B.w, g.z0 + r, g.z1 + r)); }
   PLOOKS.waterN = segs.length;
   const cloud = sky.material.uniforms.uCloud.value.x;
   W.set(segs.length, SPIRAL.waterY, Math.max(0, 1 - night / 0.72) * Math.min(1, shadowOn / 0.92) * (1 - 0.6 * cloud) * (1 - 0.8 * (WET.rain || 0)), WET.rain || 0);

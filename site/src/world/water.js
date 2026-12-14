@@ -70,17 +70,18 @@ export function nearGrid(segs, cx, cz, size, n = NEAR_TEX, out = new Uint8Array(
   return { data: out, x0, z0, size };
 }
 
-// the same in GLSL, for toonFrag. tWaterNear = the nearness map, uWB = (x0, z0, 1 / size, 0) of it,
+// the same in GLSL, for toonFrag. tWaterNear = the nearness map, uWB = (x0, z0, 1 / size, 0) of it, uWBox = the box
+// round the live water and its reach (x0, z0, x1, z1: a cheap no before the texel read),
 // uWater = (segments live, surface y, sun on it, rain)
 export const waterGLSL = /* glsl */`
-  uniform sampler2D tWaterNear; uniform vec4 uWater; uniform vec4 uWB;
+  uniform sampler2D tWaterNear; uniform vec4 uWater; uniform vec4 uWB; uniform vec4 uWBox;
   float causticNet(vec3 w, float t){
     float a = sin(w.x * 1.7 + t * 1.3 + sin(w.z * 1.1 + t * 0.7) * 1.6), b = sin(w.z * 1.9 - t * 1.1 + sin(w.x * 0.9 - t * 0.6) * 1.6), c = sin((w.x + w.z) * 1.3 + w.y * 0.8 + t * 0.9);
     float v = 1.0 - abs(a + b + c) / 3.0; return pow(v, 6.0); }
   float caustic(vec3 w, vec3 n, float night, float t){
     if (uWater.x < 0.5 || uWater.z <= 0.0) return 0.0;
     float up = w.y - uWater.y, far = distance(w, cameraPosition); vec2 uv = (w.xz - uWB.xy) * uWB.z;
-    if (far > ${CAUSTIC_FAR.toFixed(1)} || up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)} || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+    if (far > ${CAUSTIC_FAR.toFixed(1)} || w.x < uWBox.x || w.z < uWBox.y || w.x > uWBox.z || w.z > uWBox.w || up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)} || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
     float near = texture2D(tWaterNear, uv).r; if (near < 0.004) return 0.0;
     near *= 1.0 - smoothstep(0.0, ${CAUSTIC_UP.toFixed(2)}, up);
     // only what faces the water: a soffit over it, or a wall turned toward it (nearness rises toward the water)
