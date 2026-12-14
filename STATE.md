@@ -21,6 +21,10 @@ shake off also stops the camera operator. Tests can hold blocks off with `world.
 Gates: `play/look-pass.mjs` (GPU colour stills, each block off and on at the same moment, 20 stills printed into the
 job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the governor's scale on the phone.
 `look-spots` failing `market`, `corridor` (no place found) and `counter:body` also fails on main (checked 2026-12-14).
+`nature` fails `the green / bare ward has a ground to look at` (wards 16, 12) on the GPU run; the branch's town
+and ground code are the same as main's (settled file differs only in its 14-byte source hash), so it is not from this pass.
+First GPU price (run 49272460881): water 1.5-1.75 ms on a slow runner (cap 0.5 ms), so the caustic now tests height
+and a box round the live water before its segment loop, and the price turns on only the live segments.
 `parity/poses` fails on main too, with the same numbers (stand float 0.76 m, scooter and motorbike not found; checked
 2026-12-14 in software GL), and needs a Mac font for its sheet. `body-basis` passes.
 

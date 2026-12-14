@@ -56,7 +56,7 @@ export function waveNormal(x, z, t, rain = 0) {
 
 // the same in GLSL, for toonFrag. uWS[i] = x0 z0 x1 z1, uWH[i] = half width (x), uWater = (count, surface y, sun on it, rain)
 export const waterGLSL = /* glsl */`
-  uniform vec4 uWS[${WATER_N}]; uniform float uWH[${WATER_N}]; uniform vec4 uWater;
+  uniform vec4 uWS[${WATER_N}]; uniform float uWH[${WATER_N}]; uniform vec4 uWater; uniform vec4 uWB;
   float waterEdge(vec2 p){ float d = 1e4;
     for (int i = 0; i < ${WATER_N}; i++) { if (float(i) >= uWater.x) break;
       vec4 s = uWS[i]; vec2 a = s.xy, ab = s.zw - s.xy; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
@@ -67,8 +67,10 @@ export const waterGLSL = /* glsl */`
     float v = 1.0 - abs(a + b + c) / 3.0; return pow(v, 6.0); }
   float caustic(vec3 w, vec3 n, float night, float t){
     if (uWater.x < 0.5 || uWater.z <= 0.0) return 0.0;
-    float d = waterEdge(w.xz), up = w.y - uWater.y;
-    if (d < -0.05 || d > ${CAUSTIC_REACH.toFixed(2)} || up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)}) return 0.0;
+    float up = w.y - uWater.y;   // cheap tests first: height over the water, then the box round its live segments (uWB)
+    if (up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)} || w.x < uWB.x || w.z < uWB.y || w.x > uWB.z || w.z > uWB.w) return 0.0;
+    float d = waterEdge(w.xz);
+    if (d < -0.05 || d > ${CAUSTIC_REACH.toFixed(2)}) return 0.0;
     float near = (1.0 - smoothstep(0.0, ${CAUSTIC_REACH.toFixed(2)}, d)) * (1.0 - smoothstep(0.0, ${CAUSTIC_UP.toFixed(2)}, up));
     float face = clamp(0.35 + 0.65 * max(-n.y, length(n.xz)), 0.0, 1.0);
     return ${CAUSTIC_K.toFixed(3)} * near * face * uWater.z * (1.0 - night) * causticNet(w, t); }

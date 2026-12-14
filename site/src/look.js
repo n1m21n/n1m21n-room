@@ -40,7 +40,7 @@ export const shared = {
   uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
   // plan 36 L5 (world/water.js): the water near the eye, x0 z0 x1 z1 and half width per segment; uWater = count, surface
   // y, the sun on the water (0 at night, under cloud or with L5 off), rain
-  uWS: { value: Array.from({ length: WATER_N }, () => new THREE.Vector4()) }, uWH: { value: new Array(WATER_N).fill(0) }, uWater: { value: new THREE.Vector4(0, 0, 0, 0) },
+  uWS: { value: Array.from({ length: WATER_N }, () => new THREE.Vector4()) }, uWH: { value: new Array(WATER_N).fill(0) }, uWater: { value: new THREE.Vector4(0, 0, 0, 0) }, uWB: { value: new THREE.Vector4(0, 0, 0, 0) },
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility

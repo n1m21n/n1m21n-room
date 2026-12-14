@@ -14,7 +14,7 @@ import { makeOperator } from './operator.js';
 import { placeLook, noLook, easeLook, lampWarmOf } from '../world/looks.js';
 import { festivalOn } from '../world/events.js';
 import { pullFocus } from '../world/lens.js';
-import { WATER_N } from '../world/water.js';
+import { WATER_N, CAUSTIC_REACH } from '../world/water.js';
 import { makeBodyClock } from '../world/bodyrhythm.js';
 import { MOTIVE_KEYS } from '../sim/utility.js';
 import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
@@ -3317,11 +3317,16 @@ function lookPlaceOf(night) {
 }
 // plan 36 L5: the water near him for the toon shader (world/water.js): its nearest segments, the surface height, and
 // how much sun is on it (none at night, less under cloud and in rain). ?nowater / lookOff 'water': none of it
+const WATER_LOOK = 40;   // m round him that the water's caustics reach for
 function waterTick(night) {
   const W = shared.uWater.value, F = ride ? ride.live.g.position : H.pos;
   if (LOOK_OFF.has('water') || !SPIRAL?.waterSegs || inside) { W.set(LOOK_OFF.has('water') ? -1 : 0, 0, 0, 0); return; }
-  const segs = SPIRAL.waterSegs(F.x, F.z, 40).slice(0, WATER_N);
-  segs.forEach((g, i) => { shared.uWS.value[i].set(g.x0, g.z0, g.x1, g.z1); shared.uWH.value[i] = g.hw; });
+  const segs = SPIRAL.waterSegs(F.x, F.z, WATER_LOOK).slice(0, WATER_N);
+  const B = shared.uWB.value.set(Infinity, Infinity, -Infinity, -Infinity);
+  segs.forEach((g, i) => { shared.uWS.value[i].set(g.x0, g.z0, g.x1, g.z1); shared.uWH.value[i] = g.hw; const r = g.hw + CAUSTIC_REACH;
+    B.set(Math.min(B.x, g.x0 - r, g.x1 - r), Math.min(B.y, g.z0 - r, g.z1 - r), Math.max(B.z, g.x0 + r, g.x1 + r), Math.max(B.w, g.z0 + r, g.z1 + r)); });
+  const L = WATER_LOOK + CAUSTIC_REACH; B.set(Math.max(B.x, F.x - L), Math.max(B.y, F.z - L), Math.min(B.z, F.x + L), Math.min(B.w, F.z + L));   // no farther than the segments were looked for
+  PLOOKS.waterN = segs.length;
   const cloud = sky.material.uniforms.uCloud.value.x;
   W.set(segs.length, SPIRAL.waterY, Math.max(0, 1 - night / 0.72) * Math.min(1, shadowOn / 0.92) * (1 - 0.6 * cloud) * (1 - 0.8 * (WET.rain || 0)), WET.rain || 0);
 }
@@ -3673,7 +3678,7 @@ const world = window.world = {
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
     const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; },
-      focus: v => { comp.focus = v ? { on: 1, z: LENS.z } : null; }, water: v => { shared.uWater.value.x = v ? WATER_N : 0; } };   // plan 36 L2, L5
+      focus: v => { comp.focus = v ? { on: 1, z: LENS.z } : null; }, water: v => { shared.uWater.value.x = v ? PLOOKS.waterN || 0 : 0; } };   // plan 36 L2, L5
     // plan 20: the detail pass, every live interior's at once (not in 'all'; the runtime's T7 puts each back next frame)
     const detail = v => scene.traverse(o => { if (o.userData.detail && !o.parent?.userData.detail) o.visible = !!v; });
     // 'all': every plan 13 system at once (air, PCSS spread, surfaces, shafts, bloom, motes, reflections, wind), back to what it was after
