@@ -32,8 +32,18 @@ loop over segments); the price turns on only the live segments.
 The lens gathers 6 taps on its edge, not 18, for circles under 1.5 px (software GL, tier high, noon: far edges -14.8%
 at the junction, -6.3% at the river; before -12.9%, -5.7%). Lens focus is off on the low tier, so its A/B needs
 `--tier=high`. `frames` fails on the GPU runner's budget; in software GL main and the branch give the same frame times.
-`parity/poses` fails on main too, with the same numbers (stand float 0.76 m, scooter and motorbike not found; checked
-2026-12-14 in software GL), and needs a Mac font for its sheet. `body-basis` passes.
+`parity/poses` passes 12/12 (it failed on main): its fixed spot (0, 4.2) is a canal now ("stand" was him swimming), so
+it finds a dry open spot near the start; with no scooter or motorbike parked near it puts one under him
+(`world.rideHere`); hands are measured at the palm, where `acts.js palmTo` lays them on the grip (the wrist is 13 cm
+back, which was the whole "hand 0.13 m"); the sheet falls back to DejaVu off the Mac. `body-basis` passes.
+L4 foot plant: `node tests/body-sway.mjs` (12 people of every build, 60 s idle): the standing foot slipped up to 15 mm
+with the hips' sway; `crowd.js idle` now moves the body against it (per person, measured once on the rig): 5.5 mm worst,
+under the plan's 1 cm. Crowd LOD for the body layer uses the town's own bands (`townlife.js`: full under 18 m, breath and
+sway to 45 m, not drawn past 50), not a second set at 15 / 40.
+`frames` (GPU, both runs): every run over budget on laptop and phone, the governor at its 0.6 floor. The time is the
+game's update (17-60 ms median: town life, which builds a rider's body every other frame, walkers, kerb and shared
+space; chunk merges and bakes in the hitches), not the look pass (none of its functions is in `profile`'s top costs).
+Bringing it under 16.7 / 33 ms on this runner is its own performance batch.
 
 ## Player-walk fixes and what was not merged (2026-12-12)
 

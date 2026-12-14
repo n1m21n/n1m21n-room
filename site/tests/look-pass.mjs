@@ -29,6 +29,10 @@ if (on('L0')) {
   const h = makeGovernor({ budget: 16.7 }); t = 0;
   for (let f = 0; f < 3000; f++) { t += 40; h.sample(40, t); }
   check('L0', 'floor 0.6', Math.abs(h.scale - 0.6) < 1e-6 && h.atFloor, `scale ${h.scale}`);
+  // a slow phone (8 fps) gets to the floor within a ten-second walk, not one step in it
+  const ph = makeGovernor({ budget: 33.3 }); let tf = 0, at06 = null;
+  for (let f = 0; f < 80; f++) { tf += 125; ph.sample(125, tf); if (at06 == null && ph.atFloor) at06 = tf; }
+  check('L0', 'a slow phone reaches the floor in under 8 s', at06 != null && at06 < 8000, `${at06} ms`);
   // back up: a fast device after the slow spell climbs to 1, and only while canUp
   t += 100; for (let f = 0; f < 600; f++) { t += 10; h.sample(10, t, false); }
   check('L0', 'waits for coarser steps', Math.abs(h.scale - 0.6) < 1e-6, `scale ${h.scale}`);

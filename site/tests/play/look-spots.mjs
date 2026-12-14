@@ -138,9 +138,9 @@ run(async () => {
       await page.evaluate((x, z) => { const W = window.world; W.teleport(x, z); }, at.cx, at.cz); await settle(page, 600);
       const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, at.name);
       if (!site) { R.fail(S.id, 'no site'); continue; }
-      const place = d => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
+      const place = (d, side = 0) => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
         const p = new THREE.Vector3(dx, 0, dzz).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
-        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
+        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0] + side, site.door[2] + d);
       await place(4);
       await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
       if (S.hall) {                          // stand in the plan's corridor band (public.js cells: 'hall'), 1.4 m from one end
@@ -156,7 +156,12 @@ run(async () => {
         if (!ok) await place(-6);
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
         await settle(page, 300);
-      } else await place(-S.depth);
+      } else {   // S.depth m in; if that is inside the furniture (a counter), the nearest clear place round it
+        await place(-S.depth); await settle(page, 200);
+        for (const [dd, sd] of [[0, 0], [-0.6, 0], [0.6, 0], [0, 0.8], [0, -0.8], [-1.2, 0], [0.6, 0.8], [0.6, -0.8], [-1.2, 0.8], [-1.2, -0.8]]) {
+          if (dd || sd) { await place(-S.depth + dd, sd); await page.evaluate(() => window.world.step(4, 1 / 30, false)); }
+          if (await page.evaluate(() => window.world.bodyFreeHere())) break; }
+      }
       report.spots[S.id].site = site.id;
     } else {
       await page.evaluate(a => { const W = window.world; W.teleport(a.x, a.z, a.yaw); W.cam.want = a.want; W.cam.pitch = a.pitch; }, at);
