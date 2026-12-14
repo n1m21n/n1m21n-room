@@ -28,9 +28,12 @@ export const setPools = k => { U.uK.value = k; };
 
 // lights: [{ x, y, z, kind }] in the frame the mesh will sit in; y0: the ground height there (or a function of the light)
 export function poolMesh(lights, y0 = 0) {
-  const gs = [], c = new THREE.Color();
+  const gs = [], c = new THREE.Color(), kept = [];
   for (const l of lights) {
     const P = POOL[l.kind]; if (!P) continue;
+    // the pools multiply the ground (dst * (1 + k)), so stacked ones compound: a row of stall tubes over one patch ran
+    // past what the plate holds (a black square after the bloom). One pool for lamps closer than half its radius
+    if (kept.some(q => q.kind === l.kind && Math.hypot(q.x - l.x, q.z - l.z) < P.r * 0.5)) continue; kept.push(l);
     const g = new THREE.CircleGeometry(P.r, 20).rotateX(-Math.PI / 2), pos = g.attributes.position, col = new Float32Array(pos.count * 3);
     c.set(P.col);
     for (let i = 0; i < pos.count; i++) {

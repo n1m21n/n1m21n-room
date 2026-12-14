@@ -695,7 +695,7 @@ const compFrag = /* glsl */`
     // paper wobble: the whole picture sits on slightly uneven paper, so every edge wanders by a pixel or two (boils on twos)
     vec2 wob = (vec2(vnoise(g / 23.0), vnoise(g / 23.0 + 17.3)) - 0.5) * 5.0 * uPaint * px * (uRes.y / 900.0);
     vec2 fuv = vUv - uOff * px + wob;
-    vec4 F = texture2D(tFill, fuv);                          // misregistered colour plate
+    vec4 F = texture2D(tFill, fuv); if (!(F.r == F.r && F.g == F.g && F.b == F.b)) F.rgb = vec3(0.0); F.rgb = clamp(F.rgb, 0.0, 64.0);   // misregistered colour plate (clamped: an overflowed pixel stays white, not NaN)
     float lensR = 0.0; if (uFocusOn > 0.0) F = lensGather(fuv, F, lensR);
     if (uShaftK > 0.0) {                                     // the half-res march, softened by a 5-tap tent
       // lit air glows, air in shadow loses the glow the haze already gave it: beams by contrast, not a wash
@@ -759,7 +759,7 @@ const shaftFrag = /* glsl */`
 // cannot flash (Karis); the way back up adds each level into the next bigger one through a 3x3 tent.
 const bloomDown = /* glsl */`
   uniform sampler2D tSrc; uniform vec2 uTexel; uniform float uFirst; uniform float uExp; varying vec2 vUv;
-  vec3 pick(vec2 uv){ vec3 c = texture2D(tSrc, uv).rgb;
+  vec3 pick(vec2 uv){ vec3 c = texture2D(tSrc, uv).rgb; if (!(c.r == c.r && c.g == c.g && c.b == c.b)) c = vec3(0.0); c = clamp(c, 0.0, 64.0);   // no NaN spread, nothing past the plate's range
     if (uFirst > 0.5) { c *= uExp; float m = max(max(c.r, c.g), c.b), k = clamp(m - 0.95, 0.0, 0.3); k = k * k / 0.6; c *= max(k, m - 1.1) / max(m, 1e-4); c /= 1.0 + dot(c, vec3(0.3, 0.59, 0.11)); }
     return c; }
   void main(){ vec2 d = uTexel; gl_FragColor = vec4((pick(vUv + vec2(-d.x, -d.y)) + pick(vUv + vec2(d.x, -d.y)) + pick(vUv + vec2(-d.x, d.y)) + pick(vUv + d)) * 0.25, 1.0); }`;

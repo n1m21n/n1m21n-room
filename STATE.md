@@ -40,6 +40,11 @@ L4 foot plant: `node tests/body-sway.mjs` (12 people of every build, 60 s idle):
 with the hips' sway; `crowd.js idle` now moves the body against it (per person, measured once on the rig): 5.5 mm worst,
 under the plan's 1 cm. Crowd LOD for the body layer uses the town's own bands (`townlife.js`: full under 18 m, breath and
 sway to 45 m, not drawn past 50), not a second set at 15 / 40.
+The black square over the street at night (GPU only, from f05e9ce, when the gate began visiting the market): lamp pools
+multiply the ground (dst x (1 + k)), so a row of stall tubes over one patch compounded past the half-float plate, and
+the bloom's first step made NaN of it (a 160 px block). `pools.js` gives lamps closer than half a pool's radius one
+pool, and the bloom and the compositor drop NaN and clamp at 64. `look-spots` now fails any still with a block of
+pure black and names what a ray through it meets.
 `frames` (GPU, both runs): every run over budget on laptop and phone, the governor at its 0.6 floor. The time is the
 game's update (17-60 ms median: town life, which builds a rider's body every other frame, walkers, kerb and shared
 space; chunk merges and bakes in the hitches), not the look pass (none of its functions is in `profile`'s top costs).
