@@ -28,8 +28,18 @@ const histOf = (page, buf) => page.evaluate(async b64 => {
   const d = g.getImageData(0, 0, bm.width, bm.height).data; let n = 0, crushed = 0, clipped = 0, chan = 0, sum = 0; const bins = new Array(8).fill(0);
   for (let i = 0; i < d.length; i += 16) { const R = d[i], G = d[i + 1], B = d[i + 2], l = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
     n++; sum += l; bins[Math.min(7, l * 8 | 0)]++; if (l <= 3 / 255) crushed++; if (l >= 250 / 255) clipped++; if (Math.max(R, G, B) >= 254) chan++; }
-  return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)) };
+  // a hole: 32 px cells that are all but pure black (no shade of night is that flat), the box round them, the centre in NDC
+  const C = 32, cw = Math.floor(bm.width / C), ch = Math.floor(bm.height / C); let hx0 = 1e9, hy0 = 1e9, hx1 = -1, hy1 = -1, cells = 0;
+  for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { let blk = 0, m = 0;
+    for (let y = cy * C; y < cy * C + C; y += 4) for (let x = cx * C; x < cx * C + C; x += 4) { const i = (y * bm.width + x) * 4; m++; if (d[i] <= 2 && d[i + 1] <= 2 && d[i + 2] <= 2) blk++; }
+    if (blk >= m * 0.97) { cells++; hx0 = Math.min(hx0, cx); hy0 = Math.min(hy0, cy); hx1 = Math.max(hx1, cx); hy1 = Math.max(hy1, cy); } }
+  const hole = cells >= 6 ? { cells, ndc: [((hx0 + hx1 + 1) / 2 * C / bm.width) * 2 - 1, 1 - ((hy0 + hy1 + 1) / 2 * C / bm.height) * 2] } : null;
+  return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)), hole };
 }, Buffer.from(buf).toString('base64'));
+// what a hole is: the first things a ray from the camera through it meets (name, mesh kind, material, its parents' keys)
+const holeAt = (page, ndc) => page.evaluate(([x, y]) => { const W = window.world, T = W.THREE, rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(x, y), W.camera);
+  return rc.intersectObjects(W.scene.children, true).filter(h => h.object.visible).slice(0, 4).map(h => { const o = h.object, up = []; for (let p = o.parent; p && up.length < 4; p = p.parent) up.push(p.name || Object.keys(p.userData || {}).slice(0, 3).join('/') || p.type);
+    return { d: +h.distance.toFixed(1), name: o.name, type: o.type, mat: o.material?.type + ':' + (o.material?.name || ''), ud: Object.keys(o.userData || {}).slice(0, 5).join(','), up: up.join(' < ') }; }); }, ndc);
 
 // plan 36 A/B: mean abs. difference of two stills, and the ink edge share (dark pixels next to a much lighter one: the
 // riso key plate) in the whole frame and in its top third (the far background in a street shot)
@@ -190,11 +200,11 @@ run(async () => {
       if (bufOff) { const d = await diffOf(page, bufOff, buf); report.spots[S.id]['ab_' + NAME(hr)] = { ...d, look: await page.evaluate(() => window.world.placeLook.look) }; R.ok(`${S.id}@${NAME(hr)}:ab`, `moved ${d.mean} levels (max channel ${d.max}), edges ${d.edgeOff}->${d.edgeOn}, far edges ${d.farOff}->${d.farOn}`); }
       report.spots[S.id]['hist_' + NAME(hr)] = H;
       const bad = [H.crushed > LIM.crushed && `crushed ${(H.crushed * 100).toFixed(1)}%`, H.clipped > LIM.clipped && `blown ${(H.clipped * 100).toFixed(1)}%`,
-        NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`].filter(Boolean);
+        NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`, H.hole && `a black hole of ${H.hole.cells} cells: ${JSON.stringify(await holeAt(page, H.hole.ndc))}`].filter(Boolean);
       if (bad.length) R.fail(`${S.id}@${NAME(hr)}`, bad.join(', ') + ` (mean ${H.mean})`); else R.ok(`${S.id}@${NAME(hr)}`, `mean ${H.mean}, crushed ${(H.crushed * 100).toFixed(1)}%, blown ${(H.clipped * 100).toFixed(1)}%, chan ${(H.chan * 100).toFixed(1)}%`);
       report.spots[S.id].shots.push(file); report.spots[S.id]['lamps_' + NAME(hr)] = await page.evaluate(() => window.world.stats().lamps);
     }
-    for (const k of PRICE) { const p = await page.evaluate(k => window.world.priceAB(k, 5, 6), k); report.spots[S.id]['price_' + k] = p;
+    for (const k of PRICE) { const p = await page.evaluate(k => window.world.priceAB(k, 15, 6), k); report.spots[S.id]['price_' + k] = p;
       const msg = p ? `${k}: ${p.cost} ms (off ${p.off}, on ${p.on})` : `${k}: no price`;
       // judged as a share of the frame measured in the same run (runner speed varies a lot): the cap's share of the 16.7 ms budget
       const share = p && p.off > 0 ? p.cost / p.off : 0, capShare = CAP[k] / 16.7;
