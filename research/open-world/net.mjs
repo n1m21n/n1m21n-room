@@ -2,7 +2,8 @@ import fs from 'node:fs'; import path from 'node:path';
 const root = process.argv[2];
 const SYS = [
  ['physics', /^(physics\.js|open\/(collide|contact|damage|knock|thrown|touch|solids3d|traverse|ground)\.js)$/],
- ['body', /^(body\.js|sim\/(neuro|hazard|posture|life)\.js|open\/consume\.js)$/],
+ ['body', /^(body\.js|sim\/(neuro|hazard|posture|life)\.js|open\/consume\.js|world\/bodyrhythm\.js)$/],
+ ['look', /^(look\.js|world\/(looks|lens|water)\.js|open\/(operator|governor)\.js|camera-director\.js)$/],   // plan 36: the picture (grade, place light, lens, camera operator, water light)
  ['mind', /^(sim\/(brain|emotion|memory|reward|utility|intent|outcome|self_model|thought_bank|thought_gen|workspace|plan|chains|profile|meta|nudges|music_mind|tune|core|ledger|spatial|instability|persist|era|art|grid|world|rng)\.js|thoughts\.js|thought-lines\.js|open\/mind_lite\.js|open\/agents\/temper\.js|routine\.js)$/],
  ['social', /^(open\/agents\/(together|meet|crowded|laws|rounds)\.js|social\/(graph|kin|talk|town|day|names|homes|profile|kit)\.js|society\/.*)$/],
  ['economy', /^(social\/econ\/(econ|goods|regimes|ideas|spatial)\.js|open\/(till|items|errands|queue)\.js|errands\/.*)$/],

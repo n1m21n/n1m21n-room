@@ -99,7 +99,7 @@ import { ik2, calibrateHands, palmTo, shareTwist, hingeElbow } from '../acts.js'
 import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
-import { lightsOf, pickLights } from './lights.js';
+import { lightsOf, pickLights, KINDS } from './lights.js';
 import { setPools } from './pools.js';
 const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace, underRoof } from './rooms.js';
@@ -3292,7 +3292,7 @@ function focusTick(dt) {
 const LOOK_OFF = new Set(Q.has('nofocus') ? ['focus'] : []); if (Q.has('nowater')) LOOK_OFF.add('water');
 if (Q.has('noplace')) LOOK_OFF.add('place');   // plan 36: blocks held off at run time (tests' A/B stills: world.lookOff)
 const PLOOKS_ON = () => !LOOK_OFF.has('place') && settings.get('look.place') !== false;
-const _lc = [];
+const _lc = [], LAMP_COL = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, new THREE.Color(v.col)]));
 function lookPlaceOf(night) {
   const F = ride ? ride.live.g.position : H.pos, x = F.x, z = F.z, zone = zoneOf(...chunkOf(x, z));
   const P = { indoor: inside || shared.uInFill.value > 0.5 ? 1 : 0, roomH: inside ? (inside.lot?.b?.FH || 3) : 3 };
@@ -3305,6 +3305,11 @@ function lookPlaceOf(night) {
   const LC = shared.uLC.value, n = shared.uNL.value; let sum = 0; _lc.length = 0;
   for (let i = 0; i < n; i++) { const c = LC[i]; _lc.push({ r: c.x, g: c.y, b: c.z }); sum += c.x + c.y + c.z; }
   P.lampK = THREE.MathUtils.smoothstep(night, 0.25, 0.6) * Math.min(1, sum / 24); P.lampWarm = lampWarmOf(_lc);   // [S] 24: about four street heads in reach
+  if (inside) {                                       // a room is lit by its own lamps day and night: tubes read cool, bulbs warm
+    const B = roomOf(inside); _lc.length = 0;
+    for (const c of chunks.values()) for (const l of c.lights || []) if (l.x > B.x0 - 1 && l.x < B.x1 + 1 && l.z > B.z0 - 1 && l.z < B.z1 + 1 && l.y > B.y0 - 1 && l.y < B.y1 + 1) _lc.push(LAMP_COL[l.kind]);
+    if (_lc.length) { P.lampK = 1; P.lampWarm = lampWarmOf(_lc); }
+  }
   const f = festivalOn(TOWN.year, day % 365);
   P.mood = (f ? 1 : 0) - (WET.rain || 0);
   return P;
