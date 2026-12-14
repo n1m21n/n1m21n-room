@@ -6,5 +6,5 @@
 //   node tests/play/look-pass.mjs
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'look-spots.mjs'), '--spots=river,junction,market,corridor,edge', '--hours=12,22', '--ab=place,focus,operator,water', '--tier=high', '--tag=pass', ...process.argv.slice(2)], { stdio: 'inherit' });
+const r = spawnSync(process.execPath, [path.join(import.meta.dirname, 'look-spots.mjs'), '--spots=river,junction,market,corridor,edge', '--hours=12,22', '--ab=place,focus,operator,water', '--tier=high', '--tag=pass', '--price=focus,water', ...process.argv.slice(2)], { stdio: 'inherit' });
 process.exit(r.status ?? 1);

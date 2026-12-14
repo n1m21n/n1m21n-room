@@ -12,6 +12,9 @@ const TAG = arg('tag') || 'base', ONLY = (arg('spots') || '').split(',').filter(
 // plan 36: --ab=place,focus,operator,water shoots each still with those blocks held off, then on (-off / -on files), and
 // reports how far the picture moved (mean abs. channel difference, 0..255). --tier=high turns on shafts, bloom and motes
 const AB = (arg('ab') || '').split(',').filter(Boolean), TIER = arg('tier') || 'low';
+// --price=focus,water: each system's own frame cost at each spot's first hour (world.priceAB, GPU-synced medians, ms;
+// plan 36 caps: lens 1.2 ms, water light 0.5 ms on a laptop). Real only on a GPU; in software it is reported, not judged
+const PRICE = (arg('price') || '').split(',').filter(Boolean), CAP = { focus: 1.2, water: 0.5 };
 // plan 26 D2: five hours by default (dawn, noon, golden, dusk, night); --hours=11,21 gives the old day / night pair
 const HOURS = (arg('hours') || '6.5,12,17,18.8,22').split(',').map(Number);
 const NAME = h => HOURS.length === 2 ? (h >= 6 && h < 18.5 ? 'day' : 'night') : h < 8 ? 'dawn' : h < 16 ? 'noon' : h < 18.4 ? 'golden' : h < 20 ? 'dusk' : 'night';
@@ -186,6 +189,9 @@ run(async () => {
       if (bad.length) R.fail(`${S.id}@${NAME(hr)}`, bad.join(', ') + ` (mean ${H.mean})`); else R.ok(`${S.id}@${NAME(hr)}`, `mean ${H.mean}, crushed ${(H.crushed * 100).toFixed(1)}%, blown ${(H.clipped * 100).toFixed(1)}%, chan ${(H.chan * 100).toFixed(1)}%`);
       report.spots[S.id].shots.push(file); report.spots[S.id]['lamps_' + NAME(hr)] = await page.evaluate(() => window.world.stats().lamps);
     }
+    for (const k of PRICE) { const p = await page.evaluate(k => window.world.priceAB(k, 5, 6), k); report.spots[S.id]['price_' + k] = p;
+      const msg = p ? `${k}: ${p.cost} ms (off ${p.off}, on ${p.on})` : `${k}: no price`;
+      if (p && process.platform === 'darwin' && !process.env.CI && p.cost > CAP[k]) R.fail(`${S.id}:price:${k}`, msg + ` over ${CAP[k]} ms`); else R.ok(`${S.id}:price:${k}`, msg); }
     R.ok(S.id, at.what || S.fac);
   }
   fs.writeFileSync(`${out}/${TAG}-report.json`, JSON.stringify(report, null, 1));
