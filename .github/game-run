@@ -1,9 +1,2 @@
-# plan 36 look pass (L0-L5), before the fast-forward to main: its own gates, then the usual merge set (final code)
+# plan 36 look pass: water price after the caustic early-outs (8e6cc8c); the merge set ran on 5014d77
 look-pass
-frames
-settings
-profile
-nature
-couple
-markets
-player-walk
