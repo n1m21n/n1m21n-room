@@ -20,11 +20,15 @@ shake off also stops the camera operator. Tests can hold blocks off with `world.
 
 Gates: `play/look-pass.mjs` (GPU colour stills, each block off and on at the same moment, 20 stills printed into the
 job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the governor's scale on the phone.
-`look-spots` failing `market`, `corridor` (no place found) and `counter:body` also fails on main (checked 2026-12-14).
-`nature` fails `the green / bare ward has a ground to look at` (wards 16, 12) on the GPU run; the branch's town
-and ground code are the same as main's (settled file differs only in its 14-byte source hash), so it is not from this pass.
+`look-spots` `counter:body` also fails on main (checked 2026-12-14).
+`nature` failed `the green / bare ward has a ground to look at` (wards 16, 12; on main too): facility pieces in the
+town index carried no ward, so tot lots and fields never counted for theirs. Fixed in `towngen.js` (each piece keeps its
+facility's ward). `look-spots` `market` and `corridor` asked for kinds the agents did not build on this seed (covered
+market, hospital): each spot now takes the first of a list of kinds that the town has (market: the wholesale market's
+canopy; corridor: the district office).
 First GPU price (run 49272460881): water 1.5-1.75 ms on a slow runner (cap 0.5 ms), so the caustic now tests height
-and a box round the live water before its segment loop, and the price turns on only the live segments.
+and a box round the live water, then reads one texel of a 128 x 128 nearness map the CPU rebuilds round him (not a
+loop over segments); the price turns on only the live segments.
 The lens gathers 6 taps on its edge, not 18, for circles under 1.5 px (software GL, tier high, noon: far edges -14.8%
 at the junction, -6.3% at the river; before -12.9%, -5.7%). Lens focus is off on the low tier, so its A/B needs
 `--tier=high`. `frames` fails on the GPU runner's budget; in software GL main and the branch give the same frame times.

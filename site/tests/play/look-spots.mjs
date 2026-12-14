@@ -46,13 +46,13 @@ const diffOf = (page, a, b) => page.evaluate(async (a64, b64) => {
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
   { id: 'junction', how: 'junction' },
-  { id: 'market', how: 'pad', fac: 'covered market', part: 'canopy' },   // under the stall roofs, not the road outside its wall
+  { id: 'market', how: 'pad', fac: ['covered market', 'weekly market', 'wholesale market and cold storage'], part: 'canopy' },   // under the stall roofs, not the road outside its wall
   { id: 'bus', how: 'fac', fac: 'bus stand', side: 0 },
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
   { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
   { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [12] },   // shut after 17: no night shot inside
-  { id: 'corridor', how: 'inside', fac: 'hospital', hall: true },    // the ground-floor corridor, from its end, looking down it
+  { id: 'corridor', how: 'inside', fac: ['hospital', 'health centre', 'district office', 'office block', 'college'], hall: true },    // the ground-floor corridor, from its end, looking down it
   { id: 'river', how: 'river' },
   { id: 'edge', how: 'edge' },
 ];
@@ -75,9 +75,9 @@ run(async () => {
       };
       const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
       if (S.how === 'fac' || S.how === 'inside') {
-        const f = P.facilities.find(f => f.name === S.fac); if (!f) return null;
+        const f = [].concat(S.fac).map(n => P.facilities.find(f => f.name === n)).find(Boolean); if (!f) return null;   // the first of these kinds the agents built
         const fx = f.x, fz = f.z + dz;
-        if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz };
+        if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz, name: f.name };
         const r = near(fx, fz, ['alley']);
         // stand on the facility's side of the road, at its edge; S.side slides along the road to look at the wall obliquely
         const nx = (fx - r.x) / (r.d || 1), nz = (fz - r.z) / (r.d || 1), off = r.w / 2 + 1.5, sl = S.side ? 18 : 0;
@@ -86,8 +86,8 @@ run(async () => {
         return { x, z, yaw: yawTo(x, z, tx, tz), want: S.side ? 6 : 8, pitch: 0.22, what: `${S.fac}, ${r.d.toFixed(0)} m from a ${r.kind}` };
       }
       if (S.how === 'pad') {                  // a pad part (pads.js) of the facility: the outermost container, or a wall run
-        const pieces = []; for (const e of T.index.values()) for (const q of e.fac) if (q.name === S.fac && !pieces.includes(q)) pieces.push(q);
         let best = null;
+        for (const name of [].concat(S.fac)) { if (best) break; const pieces = []; for (const e of T.index.values()) for (const q of e.fac) if (q.name === name && !pieces.includes(q)) pieces.push(q);
         for (const pc of pieces) { const PD = T.padOf(pc); if (!PD) continue; const cx = pc.x, cz = pc.z;
           for (const q of PD.parts) {
             const isC = q.t === 'container' || (q.t === 'box' && Math.abs(q.h - 2.55) < 0.01), isW = !!q.wall && q.h > 2;
@@ -96,7 +96,7 @@ run(async () => {
             const [x, z] = T.toWorld(pc, q.u, q.v), d = Math.hypot(x - cx, z - cz), len = Math.max(q.w, q.d);
             const score = S.part === 'canopy' ? d : S.part === 'wall' ? len - Math.hypot(x - W.H.pos.x, z - W.H.pos.z) * 0.001 : d;
             if (!best || score > best.score) best = { score, x, z, cx, cz, q, a: pc.a };
-          } }
+          } } }
         if (!best) return null;
         const ox = best.x - best.cx, oz = best.z - best.cz, ol = Math.hypot(ox, oz) || 1;
         if (S.part === 'canopy') { const x = best.x - ox / ol * 7, z = best.z - oz / ol * 7; return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 3.2, pitch: 0.0, what: 'market canopy' }; }
@@ -136,7 +136,7 @@ run(async () => {
     if (S.how === 'inside') {
       // like kita-browser: go to the facility, let its site build, stand S.depth m in from the main door looking in
       await page.evaluate((x, z) => { const W = window.world; W.teleport(x, z); }, at.cx, at.cz); await settle(page, 600);
-      const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, S.fac);
+      const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, at.name);
       if (!site) { R.fail(S.id, 'no site'); continue; }
       const place = d => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
         const p = new THREE.Vector3(dx, 0, dzz).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;

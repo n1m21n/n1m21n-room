@@ -7,13 +7,15 @@
 //            steps down to the water. A few sines make the net of bright lines; its strength falls off with distance from
 //            the water's edge and height above it, faces turned toward the water take most, and it needs the sun on the
 //            water: 0 at night (the lamps' streaks carry the water then), 0 under a full overcast
-// The water near the eye comes in as up to WATER_N segments (main.js from towngen waterAt), so the shader never scans
-// the whole river: x0 z0 x1 z1 per segment and its half width, the water's surface height.
+// The water near the eye comes in as up to WATER_N segments (main.js from towngen waterSegs). The CPU turns them into a
+// small square map of how near each spot is to the water's edge (nearGrid, every half second), so a fragment reads one
+// texel instead of measuring every segment: the shader's cost does not grow with the water in view.
 export const WATER_N = 8;          // [S] segments sent per frame: a bend of river and a canal crossing it
 export const CAUSTIC_REACH = 3.5;  // [S] metres from the water's edge a caustic still lights a wall
 export const CAUSTIC_UP = 3;       // [S] metres above the surface it reaches (a bridge soffit, a quay wall's top)
 export const CAUSTIC_K = 0.35;     // [S] the brightest a caustic line adds, as a share of the sunlit colour
 export const WAVE_K = 0.12;        // [S] how far the waves tip the surface normal (radians, about 7 degrees)
+export const NEAR_TEX = 128;       // [S] texels a side of the nearness map: 0.7 m each over the 88 m round him, a fifth of the reach
 
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
@@ -54,24 +56,30 @@ export function waveNormal(x, z, t, rain = 0) {
   return { x: nx / l, y: 1 / l, z: nz / l };
 }
 
-// the same in GLSL, for toonFrag. uWS[i] = x0 z0 x1 z1, uWH[i] = half width (x), uWater = (count, surface y, sun on it, rain)
+// the nearness map round (cx, cz), size m a side, n texels: 0..255 = (1 - smooth(0, reach, d)), 0 over the water or out
+// of reach; returns { data, x0, z0, size } (row j is z, column i is x, texel centres)
+export function nearGrid(segs, cx, cz, size, n = NEAR_TEX, out = new Uint8Array(n * n)) {
+  const x0 = cx - size / 2, z0 = cz - size / 2, step = size / n;
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const d = segs.length ? edgeDist(x0 + (i + 0.5) * step, z0 + (j + 0.5) * step, segs) : Infinity;
+    out[j * n + i] = d < -0.05 || d > CAUSTIC_REACH ? 0 : Math.round(255 * (1 - smooth(0, CAUSTIC_REACH, Math.max(0, d))));
+  }
+  return { data: out, x0, z0, size };
+}
+
+// the same in GLSL, for toonFrag. tWaterNear = the nearness map, uWB = (x0, z0, 1 / size, 0) of it,
+// uWater = (segments live, surface y, sun on it, rain)
 export const waterGLSL = /* glsl */`
-  uniform vec4 uWS[${WATER_N}]; uniform float uWH[${WATER_N}]; uniform vec4 uWater; uniform vec4 uWB;
-  float waterEdge(vec2 p){ float d = 1e4;
-    for (int i = 0; i < ${WATER_N}; i++) { if (float(i) >= uWater.x) break;
-      vec4 s = uWS[i]; vec2 a = s.xy, ab = s.zw - s.xy; float t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-4), 0.0, 1.0);
-      d = min(d, length(p - a - ab * t) - uWH[i]); }
-    return d; }
+  uniform sampler2D tWaterNear; uniform vec4 uWater; uniform vec4 uWB;
   float causticNet(vec3 w, float t){
     float a = sin(w.x * 1.7 + t * 1.3 + sin(w.z * 1.1 + t * 0.7) * 1.6), b = sin(w.z * 1.9 - t * 1.1 + sin(w.x * 0.9 - t * 0.6) * 1.6), c = sin((w.x + w.z) * 1.3 + w.y * 0.8 + t * 0.9);
     float v = 1.0 - abs(a + b + c) / 3.0; return pow(v, 6.0); }
   float caustic(vec3 w, vec3 n, float night, float t){
     if (uWater.x < 0.5 || uWater.z <= 0.0) return 0.0;
-    float up = w.y - uWater.y;   // cheap tests first: height over the water, then the box round its live segments (uWB)
-    if (up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)} || w.x < uWB.x || w.z < uWB.y || w.x > uWB.z || w.z > uWB.w) return 0.0;
-    float d = waterEdge(w.xz);
-    if (d < -0.05 || d > ${CAUSTIC_REACH.toFixed(2)}) return 0.0;
-    float near = (1.0 - smoothstep(0.0, ${CAUSTIC_REACH.toFixed(2)}, d)) * (1.0 - smoothstep(0.0, ${CAUSTIC_UP.toFixed(2)}, up));
+    float up = w.y - uWater.y; vec2 uv = (w.xz - uWB.xy) * uWB.z;
+    if (up < -0.05 || up > ${CAUSTIC_UP.toFixed(2)} || uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0) return 0.0;
+    float near = texture2D(tWaterNear, uv).r; if (near < 0.004) return 0.0;
+    near *= 1.0 - smoothstep(0.0, ${CAUSTIC_UP.toFixed(2)}, up);
     float face = clamp(0.35 + 0.65 * max(-n.y, length(n.xz)), 0.0, 1.0);
     return ${CAUSTIC_K.toFixed(3)} * near * face * uWater.z * (1.0 - night) * causticNet(w, t); }
   vec3 waveNormal(vec2 p, float t, float rain){

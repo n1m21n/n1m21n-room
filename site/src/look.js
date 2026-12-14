@@ -4,7 +4,10 @@ import * as THREE from 'three';
 import { hideUnseen, showAgain } from './world/cull.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { MAT_IDS, MAT_GLSL } from './world/materials.js';
-import { waterGLSL, WATER_N } from './world/water.js';
+import { waterGLSL, NEAR_TEX } from './world/water.js';
+// plan 36 L5: the nearness-to-water map the caustics read (main.js fills it from world/water.js nearGrid)
+export const WATER_NEAR_TEX = (() => { const t = new THREE.DataTexture(new Uint8Array(NEAR_TEX * NEAR_TEX), NEAR_TEX, NEAR_TEX, THREE.RedFormat, THREE.UnsignedByteType);
+  t.minFilter = t.magFilter = THREE.LinearFilter; t.wrapS = t.wrapT = THREE.ClampToEdgeWrapping; t.needsUpdate = true; return t; })();
 import { focalMM, PLAY_F, STRONG_F, FAR_FROM, RAMP, MAX_PX } from './world/lens.js';
 
 export const INK_LAYER = 1;
@@ -38,9 +41,9 @@ export const shared = {
   // Block N: the nearest night lights (open/lights.js picks them each frame). uLP xyz = position, w = reach (0 = off);
   // uLC rgb = colour times strength, w = cone (cos of the pool's edge below a street head; 0 = all round). uNL = how many
   uLP: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uLC: { value: Array.from({ length: 16 }, () => new THREE.Vector4()) }, uNL: { value: 0 },
-  // plan 36 L5 (world/water.js): the water near the eye, x0 z0 x1 z1 and half width per segment; uWater = count, surface
+  // plan 36 L5 (world/water.js): the water near the eye as a nearness map (uWB = its x0, z0, 1 / size); uWater = count, surface
   // y, the sun on the water (0 at night, under cloud or with L5 off), rain
-  uWS: { value: Array.from({ length: WATER_N }, () => new THREE.Vector4()) }, uWH: { value: new Array(WATER_N).fill(0) }, uWater: { value: new THREE.Vector4(0, 0, 0, 0) }, uWB: { value: new THREE.Vector4(0, 0, 0, 0) },
+  tWaterNear: { value: WATER_NEAR_TEX }, uWater: { value: new THREE.Vector4(0, 0, 0, 0) }, uWB: { value: new THREE.Vector4(0, 0, 0, 0) },
   // Block D contact darkening (makeContactMap): a top-down height map of the near ring; x, z centre, y half size, w on
   uHeight: { value: null }, uHeightP: { value: new THREE.Vector4(0, 0, 24, 0) }, uHeightY: { value: new THREE.Vector2(150, 300) },          // light bounced up off the ground onto faces that look down
   // plan 13 light probe (tests/light-probe.mjs): 0 = the picture; 1 = albedo (marks and wear, no light), 2 = sun visibility

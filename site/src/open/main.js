@@ -14,10 +14,10 @@ import { makeOperator } from './operator.js';
 import { placeLook, noLook, easeLook, lampWarmOf } from '../world/looks.js';
 import { festivalOn } from '../world/events.js';
 import { pullFocus } from '../world/lens.js';
-import { WATER_N, CAUSTIC_REACH } from '../world/water.js';
+import { WATER_N, CAUSTIC_REACH, NEAR_TEX, nearGrid } from '../world/water.js';
 import { makeBodyClock } from '../world/bodyrhythm.js';
 import { MOTIVE_KEYS } from '../sim/utility.js';
-import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
+import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry, WATER_NEAR_TEX } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, STEP, tmat, release } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
@@ -3322,10 +3322,11 @@ function waterTick(night) {
   const W = shared.uWater.value, F = ride ? ride.live.g.position : H.pos;
   if (LOOK_OFF.has('water') || !SPIRAL?.waterSegs || inside) { W.set(LOOK_OFF.has('water') ? -1 : 0, 0, 0, 0); return; }
   const segs = SPIRAL.waterSegs(F.x, F.z, WATER_LOOK).slice(0, WATER_N);
-  const B = shared.uWB.value.set(Infinity, Infinity, -Infinity, -Infinity);
-  segs.forEach((g, i) => { shared.uWS.value[i].set(g.x0, g.z0, g.x1, g.z1); shared.uWH.value[i] = g.hw; const r = g.hw + CAUSTIC_REACH;
-    B.set(Math.min(B.x, g.x0 - r, g.x1 - r), Math.min(B.y, g.z0 - r, g.z1 - r), Math.max(B.z, g.x0 + r, g.x1 + r), Math.max(B.w, g.z0 + r, g.z1 + r)); });
-  const L = WATER_LOOK + CAUSTIC_REACH; B.set(Math.max(B.x, F.x - L), Math.max(B.y, F.z - L), Math.min(B.z, F.x + L), Math.min(B.w, F.z + L));   // no farther than the segments were looked for
+  const was = PLOOKS.near, key = segs.map(g => g.x0 + ',' + g.z0).join(';');   // the map moves with him only once he is a tenth of it away, or the water changed
+  if (!was || was.key !== key || Math.hypot(F.x - was.x, F.z - was.z) > WATER_LOOK / 10) {
+    const G = nearGrid(segs, F.x, F.z, 2 * (WATER_LOOK + CAUSTIC_REACH), NEAR_TEX, WATER_NEAR_TEX.image.data);
+    WATER_NEAR_TEX.needsUpdate = true; shared.uWB.value.set(G.x0, G.z0, 1 / G.size, 0); PLOOKS.near = { key, x: F.x, z: F.z };
+  }
   PLOOKS.waterN = segs.length;
   const cloud = sky.material.uniforms.uCloud.value.x;
   W.set(segs.length, SPIRAL.waterY, Math.max(0, 1 - night / 0.72) * Math.min(1, shadowOn / 0.92) * (1 - 0.6 * cloud) * (1 - 0.8 * (WET.rain || 0)), WET.rain || 0);

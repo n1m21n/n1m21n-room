@@ -141,7 +141,7 @@ if (on('L4')) {
 }
 
 if (on('L5')) {
-  const { causticAt, waveNormal, edgeDist, CAUSTIC_REACH, waterGLSL } = await import('../src/world/water.js');
+  const { causticAt, waveNormal, edgeDist, nearGrid, CAUSTIC_REACH, waterGLSL } = await import('../src/world/water.js');
   const segs = [{ x0: -50, z0: 0, x1: 50, z1: 0, hw: 4 }];                           // an 8 m canal along x
   let away = 0, night = 0, nearMax = 0, lid = 0, wall = 0;
   for (let t = 0; t < 10; t += 0.37) for (let x = -20; x <= 20; x += 0.7) {
@@ -159,6 +159,10 @@ if (on('L5')) {
   check('L5', 'edge distance', Math.abs(edgeDist(0, 6, segs) - 2) < 1e-9 && edgeDist(0, 0, segs) < 0);
   let unit = 0, tilt = 0; for (let t = 0; t < 20; t += 0.5) for (let x = -10; x < 10; x += 0.9) for (const rain of [0, 1]) { const n = waveNormal(x, x * 0.7, t, rain); unit = Math.max(unit, Math.abs(Math.hypot(n.x, n.y, n.z) - 1)); tilt = Math.max(tilt, Math.acos(n.y)); }
   check('L5', 'wave normals stay unit and gentle', unit < 1e-9 && tilt < 0.6, `tilt ${(tilt * 180 / Math.PI).toFixed(1)} deg at most`);
+  { const G = nearGrid(segs, 0, 0, 87, 128), st = 87 / 128; let err = 0, over = 0;   // the map against the exact distance, at texel centres
+    for (let j = 0; j < 128; j++) for (let i = 0; i < 128; i++) { const x = G.x0 + (i + 0.5) * st, z = G.z0 + (j + 0.5) * st, d = edgeDist(x, z, segs), v = G.data[j * 128 + i] / 255;
+      const want = d < -0.05 || d > CAUSTIC_REACH ? 0 : 1 - (t => t * t * (3 - 2 * t))(Math.min(1, Math.max(0, d) / CAUSTIC_REACH)); err = Math.max(err, Math.abs(v - want)); if (d < -0.05 && v > 0) over++; }
+    check('L5', 'nearness map matches the edge distance', err < 0.003 && over === 0, `worst ${err.toFixed(4)}, ${over} lit over the water`); }
   check('L5', 'GLSL has the same pieces', /float caustic\(/.test(waterGLSL) && /vec3 waveNormal\(/.test(waterGLSL) && /causticNet/.test(waterGLSL));
 }
 

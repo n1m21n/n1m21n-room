@@ -56,7 +56,7 @@ export const ALLOW = {
   'open/operator.js': S('plan 36 L3 camera operator: drift reach, lean cap, lens opening with speed, the settle at a stop (shake off zeroes all)'),
   'world/lens.js': P('plan 36 L2 thin-lens circle of confusion on a 24 mm sensor; play gate distances and the widest blur are shapes'),
   'world/bodyrhythm.js': P('plan 36 L4 body rhythm: resting and post-effort breath rates, blink length; sway and blink gaps are shapes, tempo comes from motives'),
-  'world/water.js': S('plan 36 L5 water light: caustic reach, height and strength, wave tilt, segments sent per frame'),
+  'world/water.js': S('plan 36 L5 water light: caustic reach, height and strength, wave tilt, segments sent per frame, nearness map texels'),
   'world/looks.js': S('plan 36 L1 place looks: how far a place nudges the hour grade (exposure, air, shafts, bloom, split tones)'),
   'world/acoustics.js': P('Sabine/Eyring, Kuttruff air absorption, octave bands, measured absorption coefficients'),
   'world/spaces.js': C('NRC CBD-92 reverberation targets per room'),
