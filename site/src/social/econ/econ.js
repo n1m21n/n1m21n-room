@@ -19,6 +19,7 @@ import { G, GN, NG, gid, R, rid, HOUSE, CRAFTS, LAND, HAUL_KG_STEP, labourCost }
 
 const FELL = rid.fell_timber, NC = CRAFTS.length, WEEK_L = 60, K_CONTACTS = 8;
 const FOOD = [gid.fish, gid.fruit, gid.dried_fish, gid.grain];               // eaten in this order (shortest life first)
+const dg = (E, k, n = 1) => { if (E.diag) E.diag[k] = (E.diag[k] || 0) + n; };
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 const massOf = s => { let m = 0; for (let g = 0; g < NG; g++) m += s[g] * G[g].g; return m; };
 // land per week (est.): field and grove in recipe batches, fish as a regrowing stock; pit, quarry, sand, salt endless
@@ -248,11 +249,27 @@ const urgOf = (H, g) => H.u[g];
 function setUrg(H) { for (const g of FOOD) H.u[g] = 1 + 4 * (H.hunger || 0); H.u[gid.firewood] = 1 + 2 * (H.cold || 0); }
 // what one more unit is worth to this household, in tenth-days: belief times how badly it is wanted; above the target
 // a good is worth only what it would fetch (belief times acceptance)
+// Two different questions get two different answers (review 2026-12-05):
+//   val(H, g)      what parting with one unit of his own costs him: below target its use, above target what it
+//                  fetches in trade (his belief), less the more of it piles up. No acceptance discount: a farmer
+//                  selling his own spare grain asks what grain goes for, not what he would give for grain he
+//                  cannot use.
+//   valRecv(H, g)  what taking one more unit as payment is worth: below target its use; above target only what he
+//                  expects to pass it on for, so belief times acceptance (saleability, Menger 1892). This is where
+//                  indirect exchange is weighed, and so where a medium can win.
+// Before, both were belief x acceptance, so every seller asked a fraction of his own belief, each deal's midpoint
+// pulled beliefs down, and nearly every good sat on the 0.2x labour-cost floor (median belief/cost 0.20).
 function val(H, g) {
   const tg = H.t[g], have = H.s[g];
   if (have < tg) return H.b[g] * (1 + urgOf(H, g) * (tg - have) / tg);
-  // spare: worth what it would fetch, less the more of it piles up; what piles up without loss is what he has been
-  // selling or paying with lately (about 20 weeks of it), or a month's labour of it
+  // what piles up without loss is what he has been selling or paying with lately (about 20 weeks of it), or a
+  // month's labour of it
+  const lot = Math.max(tg, 300 / H.b[g], H.sold[g], H.paidM[g]);
+  return H.b[g] / (1 + (have - tg) / lot);
+}
+function valRecv(H, g) {
+  const tg = H.t[g], have = H.s[g];
+  if (have < tg) return H.b[g] * (1 + urgOf(H, g) * (tg - have) / tg);
   const lot = Math.max(tg, 300 / H.b[g], H.sold[g], H.paidM[g]);
   return (H.b[g] * Math.max(H.a[g], 0.05)) / (1 + (have - tg) / lot);
 }
@@ -310,30 +327,40 @@ function trade(E, A, B, P, Q) {
   const y0 = topWant(A);
   if (y0 >= 0 && spareOf(B, y0) <= 0 && !G[y0].kcal) B.ord[y0] = Math.max(B.ord[y0], (A.t[y0] - A.s[y0]) / 3);
   const y = topWant(A, B);
-  if (y < 0) return false;
+  if (y < 0) { dg(E,'t_noWantSpare'); return false; }
   const sB = spareOf(B, y);
   if (sB <= 0) return false;
-  const need = A.t[y] - A.s[y], ra = val(A, y), rb = Math.max(B.b[y] * Math.max(B.a[y], 0.05), E.cost[y] * REST_V * B.lvl);
+  const need = A.t[y] - A.s[y], ra = val(A, y), rb = Math.max(val(B, y), E.cost[y] * REST_V * B.lvl);
   E.yr.tries++;
-  if (ra <= rb) { B.b[y] = Math.max(E.lo[y], E.cost[y] * REST_V * B.lvl, B.b[y] * (1 - PRICE_STEP)); return false; }
+  if (ra <= rb) { dg(E,'t_resv'); B.b[y] = Math.max(E.lo[y], E.cost[y] * REST_V * B.lvl, B.b[y] * (1 - PRICE_STEP)); return false; }
   const p = (ra + rb) / 2;
-  // the payment: A's spare good with the best ratio of B's value to A's
-  let x = -1, best = 1;
+  // the payment: A's spare goods ranked by B's value over A's. A gains as long as that ratio beats p / ra (he pays p
+  // in B's terms for something worth ra to him), so the bar is p / ra, not 1. The first three that close the deal
+  // in whole units are tried (a kiln cannot pay for a pot; the next good can).
+  const bar = p / ra, cand = PAYC; cand.length = 0;
   for (let g = 0; g < NG; g++) {
     if (g === y || spareOf(A, g) <= 0) continue;
-    const ratio = val(B, g) / val(A, g);
-    if (ratio > best) { best = ratio; x = g; }
+    const ratio = valRecv(B, g) / val(A, g);
+    if (ratio > bar) cand.push(ratio, g);
   }
-  if (x < 0) return false;
-  const vb = val(B, x), va = val(A, x), sA = spareOf(A, x);
-  let qy = Math.min(sB, need), qx = Math.ceil((qy * p) / vb);
-  if (qx > sA) { qy = Math.floor((sA * vb) / p); qx = Math.ceil((qy * p) / vb); }
-  // one unit of x worth more than the whole purchase: take more y, if A still gains on the extra units
-  if (qy * p < vb * 0.999 && qx === 1) qy = Math.min(sB, Math.ceil(vb / p));
-  if (qy < 1 || qx < 1 || qx > sA) return false;
-  const gainA = Math.min(qy, need) * ra + Math.max(0, qy - need) * A.b[y] * Math.max(A.a[y], 0.05) - qx * va;
-  const gainB = qx * vb - qy * rb;
-  if (gainA <= 0 || gainB <= 0) return false;
+  if (!cand.length) { dg(E,'t_noPay'); return false; }
+  let x = -1, qy = 0, qx = 0, vb = 0, va = 0;
+  for (let tries = 0; tries < 3 && x < 0; tries++) {
+    let bi = -1; for (let i = 0; i < cand.length; i += 2) if (cand[i] > 0 && (bi < 0 || cand[i] > cand[bi])) bi = i;
+    if (bi < 0) break;
+    const g = cand[bi + 1]; cand[bi] = -1;
+    const vb1 = valRecv(B, g), va1 = val(A, g), sA = spareOf(A, g);
+    let qy1 = Math.min(sB, need), qx1 = Math.ceil((qy1 * p) / vb1);
+    if (qx1 > sA) { qy1 = Math.floor((sA * vb1) / p); qx1 = Math.ceil((qy1 * p) / vb1); }
+    // one unit of x worth more than the whole purchase: take more y, if A still gains on the extra units
+    if (qy1 * p < vb1 * 0.999 && qx1 === 1) qy1 = Math.min(sB, Math.ceil(vb1 / p));
+    if (qy1 < 1 || qx1 < 1 || qx1 > sA) continue;
+    const gA = Math.min(qy1, need) * ra + Math.max(0, qy1 - need) * valRecv(A, y) - qx1 * va1, gB = qx1 * vb1 - qy1 * rb;
+    if (gA <= 0 || gB <= 0) continue;
+    x = g; qy = qy1; qx = qx1; vb = vb1; va = va1;
+  }
+  if (x < 0) { dg(E,'t_qty'); return false; }
+  dg(E,'t_ok'); if (H_wantsUse(B,x,qx)) dg(E,'t_directCoinc'); else dg(E,'t_indirect');
   // the deal
   A.s[y] += qy; B.s[y] -= qy; A.s[x] -= qx; B.s[x] += qx;
   const unit = (qy * p) / qx;
@@ -352,6 +379,7 @@ function trade(E, A, B, P, Q) {
   if (E.logNow) { (P.last ||= []).push(`bought ${qy} ${GN[y]} for ${qx} ${GN[x]}`); (Q.last ||= []).push(`sold ${qy} ${GN[y]} for ${qx} ${GN[x]}`); }
   return true;
 }
+const H_wantsUse = (H, x, q) => H.t[x] > H.s[x] - q;
 // acceptance learning (Kiyotaki–Wright): a good taken in payment and passed on within 4 weeks was a good thing to take
 function received(E, H, x, q, forGood) {
   const yr = E.yr;
@@ -371,7 +399,7 @@ function hire(E, A, P, Q, B) {
   if (!job || !(job.vpt > Q.asp * 1.05)) return false;
   const d = 30, wage = ((job.vpt + Q.asp) / 2) * d * 0.5;          // half the value of the labour goes to the worker
   let x = -1, best = 0;
-  for (let g = 0; g < NG; g++) { if (spareOf(A, g) <= 0) continue; const v = val(B, g); if (v > best) { best = v; x = g; } }
+  for (let g = 0; g < NG; g++) { if (spareOf(A, g) <= 0) continue; const v = valRecv(B, g); if (v > best) { best = v; x = g; } }
   if (x < 0) return false;
   const qx = Math.max(1, Math.round(wage / best));
   if (qx > spareOf(A, x)) return false;
@@ -425,7 +453,7 @@ function topWants(H) {
   if (a >= 0 && sa < food) out.push(a); if (b >= 0 && sb < food) out.push(b); if (c >= 0 && sc < food) out.push(c);
   return out;
 }
-const WANTS = [];
+const WANTS = [], PAYC = [];
 function chainRecipe(E, H, g) {
   for (let k = 0; g >= 0 && k < 4; k++) {
     // the cheapest maker he could use: one whose tool (a kiln) he has, else the next
@@ -454,7 +482,7 @@ function houseValue(E, H, P) {
   const p = H.proj;
   if (!p || E.w < p.until) return -1;
   const part = HOUSE[p.part];
-  if (!p.reserved) for (const [g, q] of part.inL) if (H.s[g] < q) return -1;
+  if (!p.reserved) for (const [g, q] of part.inL) if (H.s[g] < q) { dg(E,'house_wait_'+GN[g]); return -1; }
   // a roof over his own family: worth the materials and the labour, more the longer they have waited
   let m = 0; for (const [g, q] of part.inL) m += q * H.b[g];
   return ((m + part.L) / part.L) * 1.2 * P.sk[CRAFTS.indexOf('build')];
@@ -490,7 +518,7 @@ function work(E, P) {
     // what the household lacks most: the recipe that makes it is in mind too
     const mk = needRecipe(E, H);
     if (mk && !opts.some(o => o[0] === mk)) opts.push([mk, optionValue(E, H, P, mk)]);
-    if (!opts.length) break;
+    if (!opts.length) { dg(E,'rest_noOpts',avail); if (H.hunger>0) dg(E,'rest_noOpts_hungry',avail); break; }
     // needs before habit: the house, or making what the household lacks, if it clears his aspiration
     let need = null;
     for (const o of opts) if ((o[0] === 'house' || o[0] === mk) && o[1] > restV && (!need || o[1] > need[1])) need = o;
@@ -505,7 +533,7 @@ function work(E, P) {
       if (!pick) for (const o of opts) { const v = o[1] * (1 + 0.1 * (E.r.f() * 2 - 1)); if (v > bv) { bv = v; best = o; } }
       pick ||= best;
     }
-    if (!pick) { E.yr.rest += avail; if (P.last) P.last.push('rested'); break; }
+    if (!pick) { dg(E,'rest_lowValue',avail); if (H.proj) dg(E,'rest_withProj',avail); if (H.hunger>0) dg(E,'rest_hungry',avail); E.yr.rest += avail; if (P.last) P.last.push('rested'); break; }
     const used = pick[0] === 'house' ? doHouse(E, H, P, avail) : doRecipe(E, H, P, pick[0], avail);
     P.asp += 0.1 * (pick[1] - P.asp);
     if (used <= 0) break;
