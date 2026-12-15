@@ -306,7 +306,7 @@ export function chiller(B, Bf, g, r, doors = 2, { body = '#EDEBE2', head = '#2E3
 }
 // till: counter with a front panel and toe kick, register with a tilted screen, a card reader, a gum rack on the customer side
 export function till(B, Bf, r, w, { body = '#8C5A3C', top = '#FBF8E8', face = null } = {}) {
-  const H = 0.95, D = 0.6;
+  const H = 0.9, D = 0.6;                                                 // a counter low enough to serve from a chair: "36 inches (915 mm) high maximum" (ADA 904.4.1)
   Bf.box(IRON, w - 0.06, 0.1, D - 0.1, [0, 0.05, -0.03]);
   Bf.box(body, w, H - 0.14, D - 0.04, [0, 0.1 + (H - 0.14) / 2, 0]);
   if (face) for (let x = -w / 2 + 0.08; x < w / 2 - 0.05; x += 0.12) Bf.box(face, 0.1, H - 0.2, 0.012, [x + 0.05, 0.12 + (H - 0.2) / 2, D / 2 - 0.01]);
