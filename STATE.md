@@ -213,6 +213,13 @@ Stages, in order (each starts with references and a score, ends with before/afte
 3. All systems linked to each other, each passing the 17 pillars.
 4. Collision right in real play: people, vehicles and animals never pass through each other, walls, shelves or stalls.
 
+Batch 6 (12-15): birds at the grocers (a flock per shop from the food spilt on its walk, down at the morning and
+evening feed, up into the nearest trees when he walks at them; `systems` 126 checks, the birds pass). Birds come down
+to his crumbs when he eats in a park. Markets references quoted (aisle, shelf heights, counter 0.9 m, which was 0.95).
+End bays found by the front's own openings. Profile with the graphics card's own timer (run 49539456726): every effect
+costs 1 ms or less on the card (water 1.0, lamp shadows 0.7); a frame is about 9-11 ms of CPU and 7-10 ms of GPU, so the
+runner's 25-28 fps gap is the runner, not the game. Tablet tier run (`gameplay-perf`) queued.
+
 ## Scores
 
 Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/complexity-map/pillars.json` and the cards.
@@ -494,6 +501,11 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-15 | `founded-visits`, `game-on-plan`, `knockout` failing | node checks | pass again on the work branch (12-15) |
 | 12-15 | a big office stood near empty (2-6 desks whatever its size) | `tour-pick` police station office | fixed: desks by floor area (about 7 m2 a desk, `rooms_public.js` CLERK); stills due |
 | 12-15 | `pack-p1`: 11 rooms short of a second chair, stall or desk (cabin 7, office 2, toilet 2 of 60 seeds) | `pack-p1` | open, the same before and after the office change; low |
+| 12-15 | up to 81 stray dogs lined down one grocer's walk (they read as a herd) | `systems` still nature-shopbirds | fixed: the shop's walk holds what fits along its front (20 at most); the rest eat at the home gate where they lie up |
+| 12-15 | dog checks: pet (wag), run into (flee), growl at its food | `systems` | growl was silenced by a huff from a brush (shared gap): fixed; pet and flee were read on one frame: now over frames. Rerun due |
+| 12-15 | a counter charged a price that moved while his card was open | `edge-cases` | fixed: refused with words, nothing paid |
+| 12-15 | a wage, and a grocer's slate paid back, were not saved at once (lost, or paid twice, on a closed tab) | `edge-cases` | fixed: the save follows every sale |
+| 12-15 | nature stills: bare ground black (eye in a house), shop birds seen through a wall | `systems` | framing fixed; rerun due |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
