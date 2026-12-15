@@ -320,6 +320,9 @@ run(async () => {
           const k = card.findIndex(([l]) => /week/.test(l || ''));
           const sale = await page.evaluate(k => { const W = window.world; W.setHour(9.5); W.step(1, 1 / 30, false); W.H.money = Math.max(W.H.money || 0, 500); const r = W.uw.buy(k); return r && { ok: r.ok, say: r.say }; }, k);
           R.expect(!!sale?.ok && /mine/.test(sale.say || ''), 'systems', 'bought a week\'s food; the keeper says what of it is theirs', JSON.stringify(sale));
+          // 35 Markets r4: the receipt in his satchel says where, what, how much and the keeper's share
+          const slip = await page.evaluate(() => window.world.satchel.slips?.at(-1) ?? null);
+          R.expect(/week/.test(slip || '') && /keeper/.test(slip || '') && /\d/.test(slip || ''), 'systems', 'the receipt says what he bought, where, and for how much', JSON.stringify(slip));
           // 35 Markets r3: with an empty purse the keeper who has made enough from him gives rice on the slate
           const slate = await page.evaluate(lot => { const W = window.world, items = () => W.uw.card.items, at = re => items().findIndex(g => re.test(g.label));
             // the shelf is filled again between buys: a small grocer runs out before the keeper has made enough from him

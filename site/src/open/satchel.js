@@ -7,6 +7,7 @@ import { ITEMS, ITEM_IDS, DOCS, ALL_IDS, defOf, isDoc } from './items.js';
 import { GOODS } from '../world/kits/shopgoods.js';
 
 const KEY = 'n1m21n.world.v1';
+const SLIPS = 5;   // receipts he can read back: the last few, like a pocket of slips
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 // what each bite moves, from the shop's own table (so the till and the satchel never disagree)
 export const EAT = Object.fromEntries(ITEM_IDS.map(id => [id, GOODS.cafe.find(g => g.id === id)?.eat || {}]));
@@ -54,6 +55,8 @@ for (const [id, d] of Object.entries(DOCS)) {
 export function makeSatchel({ onUse, onDoc, say = () => {}, money = { get: () => 0, set() {} }, touch = () => document.body.classList.contains('touch'), key: KEY_ = KEY } = {}) {
   const st = document.createElement('style'); st.textContent = CSS; document.head.append(st);
   const items = {};
+  // 35 Markets r4 (Readability): each receipt is a slip saying where, what and how much; the newest few are kept
+  const slips = [];
   let on = false, busy = false;
   // ---- save
   const load = () => {
@@ -61,9 +64,10 @@ export function makeSatchel({ onUse, onDoc, say = () => {}, money = { get: () =>
       const j = JSON.parse(localStorage.getItem(KEY_) || 'null'); if (!j) return;
       for (const [id, v] of Object.entries(j.items || {})) if (defOf(id) && v && v.n >= 0) items[id] = { n: Math.min(99, v.n | 0), left: Math.max(0, v.left | 0) };
       if (typeof j.money === 'number' && isFinite(j.money)) money.set(Math.max(0, j.money));
+      if (Array.isArray(j.slips)) slips.push(...j.slips.filter(t => typeof t === 'string').slice(-SLIPS).map(t => t.slice(0, 160)));
     } catch { /* private mode or corrupt: start empty */ }
   };
-  const save = () => { try { localStorage.setItem(KEY_, JSON.stringify({ money: +money.get().toFixed(2), items })); } catch { /* private mode */ } };
+  const save = () => { try { localStorage.setItem(KEY_, JSON.stringify({ money: +money.get().toFixed(2), items, slips })); } catch { /* private mode */ } };
   // ---- the card
   const card = document.createElement('div'); card.className = 'card satchel'; card.hidden = true; card.setAttribute('role', 'dialog'); card.setAttribute('aria-label', 'satchel');
   const btn = document.createElement('button'); btn.className = 'pill satbtn'; btn.innerHTML = '<kbd>I</kbd>satchel <small></small>'; btn.type = 'button';
@@ -79,14 +83,16 @@ export function makeSatchel({ onUse, onDoc, say = () => {}, money = { get: () =>
     const list = ALL_IDS.filter(id => have(id));
     card.innerHTML = '<div class="shead"><h3>satchel</h3><button class="x" aria-label="close satchel">I</button></div>' + (list.length
       ? `<div class="rows">${list.map((id, i) => { const it = items[id], d = defOf(id);
-        return `<button class="row${busy ? ' busy' : ''}" data-id="${id}"><span class="ic" style="background:${TINT[id]}">${ICON[id]}</span><span><b>${esc(d.label)}${it.left ? ' (started)' : ''}</b><small>${esc(effectText(id))}</small></span><span><i class="n">x${it.n}</i> <span class="go">${touch() || i > 8 ? '' : `<kbd style="margin:0 5px 0 0">${i + 1}</kbd>`}${d.verb}</span></span></button>`; }).join('')}</div>`
+        return `<button class="row${busy ? ' busy' : ''}" data-id="${id}"><span class="ic" style="background:${TINT[id]}">${ICON[id]}</span><span><b>${esc(d.label)}${it.left ? ' (started)' : ''}</b><small>${esc(id === 'receipt' && slips.length ? slips[slips.length - 1] : effectText(id))}</small></span><span><i class="n">x${it.n}</i> <span class="go">${touch() || i > 8 ? '' : `<kbd style="margin:0 5px 0 0">${i + 1}</kbd>`}${d.verb}</span></span></button>`; }).join('')}</div>`
       : '<p class="empty">nothing in it yet. the café sells a sandwich, a pastry, coffee, tea and juice; counters sell stamps, tickets and more.</p>') +
       `<p class="foot">${touch() ? 'tap one to use or show it.' : 'F eats or drinks the newest. 1-9 or a click uses or shows one.'}</p>`;
   }
   card.addEventListener('click', e => { if (e.target.closest('.x')) return api.close(); const r = e.target.closest('[data-id]'); if (r) api.use(r.dataset.id); });
   btn.addEventListener('click', () => api.toggle());
   const api = {
-    items, load, save, have, total, draw,
+    items, load, save, have, total, draw, slips,
+    // a receipt's words: kept with the bag (the newest SLIPS), read back when he reads a receipt
+    slip(t) { slips.push(String(t).slice(0, 160)); slips.splice(0, Math.max(0, slips.length - SLIPS)); },
     get open() { return on; },
     get busy() { return busy; }, set busy(v) { busy = v; draw(); },
     add(id, n = 1) { if (!defOf(id)) return; (items[id] ||= { n: 0, left: 0 }).n = Math.min(99, items[id].n + n); save(); draw(); },
@@ -101,7 +107,7 @@ export function makeSatchel({ onUse, onDoc, say = () => {}, money = { get: () =>
     open_() { on = true; card.hidden = false; draw(); },
     close() { on = false; card.hidden = true; },
     toggle() { on ? api.close() : api.open_(); },
-    use(id) { offerBtn.hidden = true; if (!have(id)) return false; if (isDoc(id)) { (onDoc || (d => say(`${DOCS[d].label}: ${DOCS[d].blurb}`)))(id); return true; } if (busy) return false; const ok = onUse?.(id); if (ok !== false) api.close(); return ok !== false; },
+    use(id) { offerBtn.hidden = true; if (!have(id)) return false; if (isDoc(id)) { if (id === 'receipt' && slips.length) { say(`receipt: ${slips[slips.length - 1]}`); return true; } (onDoc || (d => say(`${DOCS[d].label}: ${DOCS[d].blurb}`)))(id); return true; } if (busy) return false; const ok = onUse?.(id); if (ok !== false) api.close(); return ok !== false; },
     useNewest() { const id = [...ITEM_IDS].reverse().find(have); return id ? api.use(id) : (say('nothing to eat or drink'), false); },
     // keys: returns true if it took the key (so main.js can stop there)
     key(code) {

@@ -228,7 +228,8 @@ for (const [w, label] of [[0.8, 'on foot'], [2.2, 'on a scooter']]) {
 {
   const { makeTill } = await import('../src/open/till.js');
   let money = 50, saved = null, books = null; const bag = {};
-  const satchel = { have: id => bag[id] || 0, total: () => 0, add: (id, k = 1) => { bag[id] = (bag[id] || 0) + k; }, remove: (id, k = 1) => { bag[id] -= k; },
+  const slips = [];
+  const satchel = { have: id => bag[id] || 0, total: () => 0, add: (id, k = 1) => { bag[id] = (bag[id] || 0) + k; }, remove: (id, k = 1) => { bag[id] -= k; }, slip: t => slips.push(t),
     save: () => { saved = JSON.stringify({ money, bag }); } };
   const T = { people: [{ inc: 100 }, { inc: 100 }], pool: 'town' }, wallet = { get: () => money, set: v => { money = v; } };
   const till = makeTill({ T, pay: null, facility: { id: 'p', type: 'post office' }, wallet, satchel });
@@ -241,6 +242,8 @@ for (const [w, label] of [[0.8, 'on foot'], [2.2, 'on a scooter']]) {
   if (moved.ok || moved.why !== 'price' || !moved.say || money !== 50 || bag[gives] || bag.receipt) fail('mid-sale: sold at a price he was not shown');
   const fresh = till.goods.map(g => g.price), ok = till.ring(mk, fresh[mk]);
   if (!ok.ok || JSON.parse(saved).money !== money || !JSON.parse(saved).bag.receipt) fail('mid-sale: the sale is not in the save');
+  const slip = slips.at(-1) || '';
+  if (slips.length !== 1 || !slip.includes(till.goods[mk].label) || !slip.includes(String(fresh[mk]))) fail(`receipt: the slip does not say what he bought and for how much ("${slip}")`);
   const job = makeTill({ T, pay: null, facility: { id: 'w', type: 'laundry yard' }, wallet, satchel }), jk = job.goods.findIndex(g => g.price < 0);
   saved = null; const before = money, w = job.ring(jk);
   if (!w.ok || money <= before || !saved || JSON.parse(saved).money !== money) fail('mid-sale: a wage is not saved when it is paid');
@@ -250,6 +253,8 @@ for (const [w, label] of [[0.8, 'on foot'], [2.2, 'on a scooter']]) {
   money = 5 * gp; const paid = grocer.ring(gk);                          // pays for this and clears the slate
   const sv = JSON.parse(saved), bk = JSON.parse(books);
   if (!slate.ok || !paid.ok || bk.owed !== 0 || sv.money !== money || sv.money !== 3 * gp) fail(`mid-sale: the slate and the purse disagree in the save (owed ${bk.owed}, saved ${sv.money}, purse ${money})`);
+  if (slips.length !== 2 || !/keeper/.test(slips[1])) fail(`receipt: a grocer's slip does not say the keeper's share (${slips.length} slips: "${slips[1]}")`);
+  console.log(`receipt: "${slips[0]}" · "${slips[1]}"`);
   console.log(`\nmid-sale: rain moved no price · price moved: "${moved.say}" · wage saved ${JSON.parse(saved).money === money} · slate cleared and purse saved together`);
 }
 

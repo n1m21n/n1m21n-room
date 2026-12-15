@@ -185,7 +185,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       if (g.kg && stock) stock.take(g.kg);
       for (const id of g.takes) satchel.remove(id, 1);
       for (const id of g.gives) satchel.add(id, 1);
-      const gave = [...g.gives]; if (g.price > 0 && !q.credit) { satchel.add('receipt', 1); gave.push('receipt'); }
+      const gave = [...g.gives]; if (g.price > 0 && !q.credit) { satchel.add('receipt', 1); gave.push('receipt'); satchel.slip?.(`${facility.name || facility.type}: ${g.label}, ${money(g.price)}${facility.type === 'grocer' ? `, ${money(Math.round(keeperCut(g.price)))} to the keeper` : ''}`); }
       const said = g.gives.length ? `Here's your ${g.gives.map(lab).join(' and ')}` : g.takes.length ? `I'll take the ${g.takes.map(lab).join(' and ')}` : 'There you are';
       if (g.price < 0) return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, say: `Good work. Here's ${money(-g.price)}.` };
       if (q.credit) return { ok: true, good: g, gave, took: [...g.takes], paid: 0, cut: 0, say: `${said}. Short today? Pay me the ${money(slate.owed)} next time.` };
