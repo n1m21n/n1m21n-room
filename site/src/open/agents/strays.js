@@ -91,7 +91,7 @@ export function strays(T) {
       list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * dm.cos(a), z: s.z + rr * dm.sin(a) });
     }
   });
-  W.strays = { year: T.year, list };
+  W.strays = { year: T.year, list, sites, fed };   // sites and the people each feeds: the birds (birds.js) live off the same scraps
   return list;
 }
 

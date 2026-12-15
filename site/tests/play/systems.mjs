@@ -382,6 +382,24 @@ run(async () => {
         await shot('nature-birds-up', { eye: [far.at.x + 6, far.at.y + 2.5, far.at.z + 6], aim: [far.at.x, far.at.y + 2, far.at.z] });
       }
     }
+    // the grocers' birds (agents/birds.js, shopbirds.js): down on the shop walk at the morning feed, up into the trees when he walks in
+    if (dry != null) {
+      const site = await page.evaluate(async () => { const W = window.world, B = await import('/src/open/agents/birds.js'), L = B.birds(W.sim), per = new Map();
+        for (const b of L) per.set(b.site, [...(per.get(b.site) || []), b]); const best = [...per.values()].sort((a, b) => b.length - a.length)[0]; return best ? { x: best[0].x, z: best[0].z + W.town.dz, n: best.length, all: L.length } : null; });
+      R.expect(!!site && site.n > 0, 'systems', 'the grocers keep birds', JSON.stringify(site));
+      if (site) {
+        await page.evaluate(() => window.world.setHour(7.3)); await go(site.x + 25, site.z);
+        const down = await page.evaluate(() => { const W = window.world; W.step(600, 1 / 30, false); const L = W.shopBirds.list; return { n: L.length, ground: L.filter(b => b.mode === 'ground').length, perch: L.filter(b => b.mode === 'perch').length, at: L.find(b => b.mode === 'ground') || null }; });
+        R.expect(down.ground > 0, 'systems', 'birds down on a grocer\'s walk at the morning feed', JSON.stringify(down));
+        if (down.at) {
+          await shot('nature-shopbirds', { eye: [down.at.x + 3, down.at.y + 1.4, down.at.z + 3], aim: [down.at.x, down.at.y + 0.2, down.at.z] });
+          const up = await page.evaluate(at => { const W = window.world; W.teleport(at.x, at.z); W.step(10, 1 / 30, false); const L = W.shopBirds.list; return { fly: L.filter(b => b.mode === 'fly').length, ground: L.filter(b => Math.hypot(b.x - at.x, b.z - at.z) < 3 && b.mode === 'ground').length }; }, down.at);
+          R.expect(up.fly > 0, 'systems', 'the grocer\'s birds go up when he walks in', JSON.stringify(up));
+          await shot('nature-shopbirds-up', { eye: [down.at.x + 7, down.at.y + 3, down.at.z + 7], aim: [down.at.x, down.at.y + 3, down.at.z] });
+        }
+        await page.evaluate(() => window.world.setHour(11));
+      }
+    }
   }
   fs.writeFileSync(path.join(out, 'files.txt'), fs.readdirSync(out).join('\n'));
   return done();

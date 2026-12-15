@@ -32,6 +32,7 @@ import { spilled, laidDown, struck, stoodUp, onStreet, freshSpots, saveOf, resto
 import { massOf, band as bandOf, bandPeople, tieOf, meetSecs, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { makeRain, makeBirds } from './skylife.js';
+import { makeShopBirds } from './shopbirds.js';
 import { gustOn, tipGust, greenOf } from './agents/green.js';
 import { grocerBase, localLevel } from './agents/market.js';
 import { priceLevel } from './till.js';
@@ -256,7 +257,11 @@ const ground = new THREE.Mesh(new THREE.PlaneGeometry(1200, 1200).rotateX(-Math.
 ground.position.y = SEA_Y - 0.95; ground.layers.set(NOCAST_LAYER); scene.add(ground);                             // under everything (below the lowest sand, so the sea shows): never a hole to the void
 const sea = makeSea(sky.material.uniforms); sea.position.y = SEA_Y; sea.layers.set(NOCAST_LAYER); scene.add(sea);
 const RAIN_FX = makeRain(); scene.add(RAIN_FX.mesh);   // 35 nature r2: the rain falls (skylife.js)
-const BIRDS = SPIRAL ? makeBirds({ grounds: SPIRAL.openGrounds, green: w => { try { return greenOf(TOWN, w) ?? 0.5; } catch { return 0.5; } }, floor: (x, z) => groundAt(WORLD, x, z) }) : null; if (BIRDS) scene.add(BIRDS.group); sea.material.uniforms.uShore.value = SHORE_Z;
+const BIRDS = SPIRAL ? makeBirds({ grounds: SPIRAL.openGrounds, green: w => { try { return greenOf(TOWN, w) ?? 0.5; } catch { return 0.5; } }, floor: (x, z) => groundAt(WORLD, x, z) }) : null; if (BIRDS) scene.add(BIRDS.group);
+// 35 nature (life): the grocers' street birds (shopbirds.js, agents/birds.js), on the walk and in the trees round it
+const SHOP_BIRDS = SPIRAL && !Q.has('noshopbirds') ? makeShopBirds({ T: () => TOWN, trees: () => [...chunks.values()].map(c => c.g), dz: SPIRAL.dz || 0,
+  floor: (x, z) => { const g = groundAt(WORLD, x, z); return KN.floorAt(x, z, g + 0.5) ?? g; } }) : null; if (SHOP_BIRDS) scene.add(SHOP_BIRDS.group);
+sea.material.uniforms.uShore.value = SHORE_Z;
 // plan 21 A3: the horizon layer, the whole world past the chunk ring (world/horizon.js); ?nohorizon: the old haze wall
 const HORIZON = SPIRAL && !Q.has('nohorizon') ? (() => {
   const t = performance.now(), zh = (x, z, zn) => zn === 'town' ? SPIRAL.ground(x, z) : zn === 'jungle' ? jungleHeight(x, z) : zn === 'country' ? countryHeight(x, z) : beachHeight(z);
@@ -3646,6 +3651,7 @@ function frame() {
   RAIN_FX.tick(dt, camera.position, WET.rain || 0, WIND, night, !!inside || underRoof(camera.position, chunks.values()) || underRoof(camera.position, liveRooms()));
   if (BIRDS) { BIRDS.group.visible = !inside; if (!inside) BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, rain: WET.rain || 0, night,
     dropped: eater?.active ? { x: H.pos.x + Math.sin(H.yaw) * CRUMBS_AHEAD, z: H.pos.z + Math.cos(H.yaw) * CRUMBS_AHEAD } : null }); }
+  if (SHOP_BIRDS) { SHOP_BIRDS.group.visible = !inside; if (!inside) SHOP_BIRDS.tick(Math.min(dt, 0.05), { x: focus.x, z: focus.z, speed: ride ? ride.v : H.speed, doy: day % 365, hour }); }
   blowTick(dt);
   probes.update(focus, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value, PROBES_ON * passesOn * (inside || PROBES_STREET ? 1 : 0), 1.5);
   shared.uGroundY.value = groundAt(WORLD, focus.x, focus.z);                     // Block M: grime rises from the ground here
@@ -3862,7 +3868,7 @@ const world = window.world = {
     return { w, h, px };
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
-  wet: WET, wind: WIND, rainFx: RAIN_FX, birds: BIRDS, grounds: SPIRAL?.openGrounds, standBack,   // 35 nature r2
+  wet: WET, wind: WIND, rainFx: RAIN_FX, birds: BIRDS, shopBirds: SHOP_BIRDS, grounds: SPIRAL?.openGrounds, standBack,   // 35 nature r2
   acoustic: () => { acAt = 0; return acousticNow(soundPlace(H.pos.x, H.pos.z)); },   // the room he is heard in (tests/play/cinema.mjs)
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
