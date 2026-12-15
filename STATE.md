@@ -230,7 +230,7 @@ Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/compl
 | work | 2.06 | 2 | no |
 | entertainment | 2.00 | 2 | no |
 | bonds | 2.00 | 2 | no |
-| buildings | 1.88 | 1 (Look, Performance) | no |
+| buildings | 1.94 | 1 (Performance) | no |
 
 body, mind, shared, society, municipal, space and play have no scored card yet. Technology and Culture wait for the
 owner's yes.
