@@ -380,6 +380,12 @@ run(async () => {
         const near = await page.evaluate(at => { const W = window.world; W.teleport(at.x, at.z); W.step(8, 1 / 30, false); return W.birds.list.filter(b => b.state === 'fly').length; }, far.at);
         R.expect(near > 0, 'systems', 'they go up when he walks in', `${near} in the air`);
         await shot('nature-birds-up', { eye: [far.at.x + 6, far.at.y + 2.5, far.at.z + 6], aim: [far.at.x, far.at.y + 2, far.at.z] });
+        // his food: what falls while he eats on the grass brings the hungry ones down to his feet (skylife.js drop)
+        const crumbs = await page.evaluate(at => { const W = window.world; W.teleport(at.x, at.z, 0); W.step(450, 1 / 30, false); W.satchel.add('sandwich', 1); W.eat('sandwich');
+          let most = 0; for (let k = 0; k < 20; k++) { W.step(30, 1 / 30, false); const fx = W.H.pos.x + Math.sin(W.H.yaw) * 1.3, fz = W.H.pos.z + Math.cos(W.H.yaw) * 1.3;
+            most = Math.max(most, W.birds.list.filter(b => b.state === 'grass' && Math.hypot(b.x - fx, b.z - fz) < 1.6).length); } return { most, eating: !!W.eater?.active }; }, far.at);
+        R.expect(crumbs.most > 0, 'systems', 'birds come down to the crumbs at his feet while he eats', JSON.stringify(crumbs));
+        if (crumbs.most > 0) await shot('nature-birds-crumbs', await camAt(far.at.x, far.at.z, 2.4, 3, 1.4, 0.3));
       }
     }
     // the grocers' birds (agents/birds.js, shopbirds.js): down on the shop walk at the morning feed, up into the trees when he walks in
