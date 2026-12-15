@@ -126,10 +126,10 @@ export function faithRooms({ req, dress, fixtures }) {
         if (!hangOn(p, r.child('cx'), req, 'wall_plaque', [B], t => -Math.abs(t - a.t) * 4)) return false;
         const side = r.pick([-1, 1]), le = req('lectern', r.child('lect')), lp = f.P(a.t + side * (a.w / 2 + 0.9), FURN.altar.size.d[1] + 0.9);
         p.commit({ ...le, x: lp.x, z: lp.z, ry: f.ry, needsReach: true, reachLocal: [[0, -le.d / 2 - 0.3]] });   // the lectern where a body still gets round it
-        const bw = q(Math.min(3.2, (f.L - 1.0 - 1.0) / 2));
+        const bw = q(Math.min(3.2, (f.L - 1.0 - 2 * p.bodyGap(0.5)) / 2));   // a walker's way down each side too (a 0.55 m slot by the wall closed one side's pews on public floors)
         if (bw < 2.0) return false;
         let rows = 0;
-        const pitch = Math.max(1.0, (+FURN.pew.size.d[1] || +FURN.pew.size.d) + 2 * (p.room.body || 0.22) + 0.1);   // a pew and a body's way past it
+        const pitch = Math.max(1.0, (+FURN.pew.size.d[1] || +FURN.pew.size.d) + p.bodyGap(0));   // a pew and a body's way past it
         for (let o = 2.6 + 0.3; o + 0.3 <= f.ext - 1.2 && rows < 8; o += pitch) {
           let got = 0;
           for (const s of [-1, 1]) {
