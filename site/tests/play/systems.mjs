@@ -205,7 +205,7 @@ run(async () => {
       await page.evaluate(() => window.world.step(240, 1 / 30, false));   // the gift eaten
       // run into it: it yelps, runs clear, tail tucked
       // he runs straight at it from 2 m (W held, the camera turned so ahead is the dog)
-      await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 2, z + Math.cos(a) * 2, 0); W.cam.yaw = Math.atan2(Math.sin(a), Math.cos(a)); W.dogSaid = null; W.dogLog = []; W.dogRan = false; }, [d0.x, d0.z, best]);
+      await page.evaluate(([x, z, a, id]) => { const W = window.world; W.teleport(x + Math.sin(a) * 2, z + Math.cos(a) * 2, 0); W.cam.yaw = Math.atan2(Math.sin(a), Math.cos(a)); W.dogSaid = null; W.dogLog = []; W.dogRan = false; W.dogScared = id; }, [d0.x, d0.z, best, d0.id]);
       await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); for (let k = 0; k < 6; k++) await page.evaluate(id => { const W = window.world; for (let f = 0; f < 5; f++) { W.step(1, 1 / 30, false); W.dogRan ||= !!W.dogs().find(d => d.id === id)?.fled; } }, d0.id); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
       // over the next two thirds of a second: did it run (it stops once clear of him, so one frame can miss it)
       const fl = await page.evaluate(id => { const W = window.world; let ran = !!W.dogRan; for (let k = 0; k < 20; k++) { W.step(1, 1 / 30, false); ran ||= !!W.dogs().find(d => d.id === id)?.fled; } const d = W.dogs().find(d => d.id === id); return { said: W.dogLog?.find(s => s.id === id && s.kind === 'yelp') || W.dogSaid, ran, away: d ? Math.hypot(d.x - W.H.pos.x, d.z - W.H.pos.z) : null, d }; }, d0.id);
@@ -219,10 +219,11 @@ run(async () => {
     await page.evaluate(h => { window.world.setHour(h ?? 19.2); window.world.step(60, 1 / 30, false); }, dusk);
     const split = await page.evaluate(() => { const D = window.world.dogs(); return [D.filter(d => d.act === 'eat').length, D.length]; });
     R.expect(split[0] > 0 && split[0] < split[1], 'systems', `a shop's dogs do not all eat in the same hour (${split[0]} of ${split[1]} eating at ${dusk}h)`);
-    let eater = null; const trail = []; for (let k = 0; k < 12 && !eater; k++) { await page.evaluate(() => window.world.step(300, 1 / 30, false)); D = await dogs(); eater = D.find(d => d.act === 'eat' && d.there); trail.push([+(await page.evaluate(() => window.world.hour ?? null))?.toFixed?.(2), D.length, D.filter(d => d.act === 'eat').length, D.filter(d => d.path).length]); }
+    const scared = await page.evaluate(() => window.world.dogScared ?? null);   // the dog he ran into runs from him: it is not the one to test the growl on
+    let eater = null; const trail = []; for (let k = 0; k < 12 && !eater; k++) { await page.evaluate(() => window.world.step(300, 1 / 30, false)); D = await dogs(); eater = D.find(d => d.act === 'eat' && d.there && !d.fled && d.id !== scared); trail.push([+(await page.evaluate(() => window.world.hour ?? null))?.toFixed?.(2), D.length, D.filter(d => d.act === 'eat').length, D.filter(d => d.path).length]); }
     R.expect(!!eater, 'systems', 'dogs out at the food at dusk', `${dusk}h ${JSON.stringify(trail)}`);
     if (eater) {
-      const g = await page.evaluate(([x, z]) => { const W = window.world; W.step(200, 1 / 30, false); { const e = W.dogs().find(d => d.act === 'eat' && d.there); if (e) { x = e.x; z = e.z; } } W.teleport(x + 1.2, z, 0); W.dogSaid = null; W.step(10, 1 / 30, false); return W.dogSaid || { none: true, p: [W.H.pos.x - x, W.H.pos.z - z], d: W.dogs().filter(d => d.act === 'eat').map(d => [d.id, +Math.hypot(d.x - W.H.pos.x, d.z - W.H.pos.z).toFixed(2), d.gift, d.fled]).sort((a, b) => a[1] - b[1]).slice(0, 3) }; }, [eater.x, eater.z]);
+      const g = await page.evaluate(([x, z]) => { const W = window.world; W.step(200, 1 / 30, false); { const e = W.dogs().find(d => d.act === 'eat' && d.there && !d.fled && d.id !== W.dogScared); if (e) { x = e.x; z = e.z; } } W.teleport(x + 1.2, z, 0); W.dogSaid = null; W.step(10, 1 / 30, false); return W.dogSaid || { none: true, p: [W.H.pos.x - x, W.H.pos.z - z], d: W.dogs().filter(d => d.act === 'eat').map(d => [d.id, +Math.hypot(d.x - W.H.pos.x, d.z - W.H.pos.z).toFixed(2), d.gift, d.fled]).sort((a, b) => a[1] - b[1]).slice(0, 3) }; }, [eater.x, eater.z]);
       R.expect(g && (g.kind === 'growl' || g.kind === 'bark'), 'systems', 'a dog at its food growls at him', JSON.stringify(g));
       await shot('dog-eat', await camAt(eater.x, eater.z, Math.PI / 3, 2.4, 1.4, 0.3));
     }
