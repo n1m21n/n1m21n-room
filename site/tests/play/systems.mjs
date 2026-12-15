@@ -333,6 +333,14 @@ run(async () => {
             const c = W.uw.card; return { bought: n, name: c.name, prices: c.items.map(g => g.price) }; });
           R.expect(bare.prices.includes('sold out'), 'systems', 'bought down, the card says sold out', JSON.stringify(bare));
           await shot('grocer-sold-out');
+          // the shelves as he finds them next time in: built from what is left (towngen SHELF_FILL), beside grocer-inside-plan
+          await page.evaluate(() => window.world.uw.close());
+          await page.evaluate(() => { const W = window.world; W.teleport(W.H.pos.x + 300, W.H.pos.z, 0); W.step(60, 1 / 30, false); });
+          await page.waitForFunction(id => !window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
+          await place(dx, dz + 2, true);
+          await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 60000, polling: 100 }, site.id).catch(() => {});
+          await place(dx, dz - 1.2, true); await page.evaluate(() => window.world.step(30, 1 / 30, false));
+          await shot('grocer-bare-plan', look);
         }
       }
     }
