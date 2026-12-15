@@ -15,7 +15,7 @@
 import * as THREE from 'three';
 import { box, cyl, at } from './parts.js';
 import { board, scriptsFor } from './signs.js';
-import { streetDoors, cabinH } from './kits/buildings.js';
+import { streetDoors, cabinH, frontOpenings } from './kits/buildings.js';
 import { rng, childSeed } from './seed.js';
 import { skylineTaken } from './landmarks.js';
 
@@ -217,18 +217,22 @@ const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; retu
 
 // The end bays: from the fifties a long public front is told in three, its two end bays carried up past the parapet as
 // framed piers (deep fins from the first floor up and a raised attic capped in the band), so from across the street it
-// reads as two ends and an entrance, not one long box. Only on the column lines (the walls between rooms), never over a
-// window; a side the entrance stands in is left to the entry bay.
-const ENDS = { min: 16, rise: 0.8, fin: 0.3, finD: 0.9, cap: 0.18, share: 0.3 };   // m of front it takes, m the attic rises, fin size, cap depth, most of the front a bay takes
+// reads as two ends and an entrance, not one long box. A pier stands only on solid wall, never over a window; a side the
+// entrance stands in is left to the entry bay.
+const ENDS = { min: 16, bay: 3.6, rise: 0.8, fin: 0.3, finD: 0.9, cap: 0.18, share: 0.3 };   // m of front it takes, a bay's wanted width, m the attic rises, fin size, cap depth, most of the front a bay takes
 function endBays(g, F, b, dx, front, top, W, py) {
-  if (F.year < 1945 || b.floors < 2 || W < ENDS.min || !b.cols || b.cols.length < 3) return;
-  const eave = top + Math.max(0.9, b.facade?.attic || 0), wall = b.facade?.a || '#D9D2C2', z = front - 0.14;
-  for (const [a, c] of [[b.x0, b.cols[1].x0 - 0.06], [b.cols[b.cols.length - 1].x0 - 0.06, b.x1]]) {
-    const w = c - a, x = (a + c) / 2; if (w < 2 || w > W * ENDS.share || (dx > a - 1 && dx < c + 1)) continue;
+  if (F.year < 1945 || b.floors < 2 || W < ENDS.min) return;
+  const eave = top + Math.max(0.9, b.facade?.attic || 0), wall = b.facade?.a || '#D9D2C2', z = front - 0.14, open = frontOpenings(b);
+  const clear = x => !open.some(([a, c]) => x > a - ENDS.fin / 2 - 0.1 && x < c + ENDS.fin / 2 + 0.1);
+  // the solid wall nearest the wanted width, between 2 m and the share of the front
+  const edge = (from, dir) => { for (let k = 0; k <= 40; k++) for (const s of [1, -1]) { const w = ENDS.bay + s * k * 0.1; if (w >= 2 && w <= W * ENDS.share && clear(from + dir * w)) return from + dir * w; } return null; };
+  for (const dir of [1, -1]) {
+    const o = dir > 0 ? b.x0 : b.x1, e = edge(o, dir); if (e == null) continue;
+    const a = Math.min(o, e), c = Math.max(o, e), w = c - a, x = (a + c) / 2; if (dx > a - 1 && dx < c + 1) continue;
     g.add(nocol(at(box(w + 0.2, ENDS.rise, 0.35, wall, { mat: 'plaster' }), x, eave + ENDS.rise / 2, z + 0.12)));
     g.add(nocol(at(box(w + 0.2 + 2 * ENDS.fin, ENDS.cap, ENDS.finD + 0.1, F.band, { mat: 'paint' }), x, eave + ENDS.rise + ENDS.cap / 2, z + ENDS.finD / 2)));
     const y0 = py + 0.2, h = eave + ENDS.rise - y0;
-    for (const e of [a - ENDS.fin / 2 + 0.06, c + ENDS.fin / 2 - 0.06]) g.add(nocol(at(box(ENDS.fin, h, ENDS.finD, '#E4DED0', { mat: 'concrete' }), e, y0 + h / 2, z + ENDS.finD / 2)));
+    for (const p of [a - ENDS.fin / 2 + 0.06, c + ENDS.fin / 2 - 0.06]) g.add(nocol(at(box(ENDS.fin, h, ENDS.finD, '#E4DED0', { mat: 'concrete' }), p, y0 + h / 2, z + ENDS.finD / 2)));
   }
 }
 

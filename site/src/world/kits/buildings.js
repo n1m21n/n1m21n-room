@@ -226,6 +226,12 @@ function openingOnSide(b, sd, c, rect, o) {
 export function streetDoorX(b, shopCols = []) {
   const h = holes(b, 'S', 0, shopCols).find(o => o.kind === 'door'); return h ? side(b, 'S').P((h.t0 + h.t1) / 2, 0).x : null;
 }
+// the street front's openings on every floor, as x spans in the building frame (civicface.js keeps its piers off them)
+export function frontOpenings(b) {
+  const sd = side(b, 'S'), out = [];
+  for (let f = 0; f < b.floors; f++) for (const h of holes(b, 'S', f)) { const a = sd.P(h.t0, 0).x, e = sd.P(h.t1, 0).x; out.push([Math.min(a, e), Math.max(a, e)]); }
+  return out;
+}
 // every hole in side s on a floor: unit windows (same every floor) and the core's door / stair windows
 function holes(b, s, f, shopCols = []) {
   const sd = side(b, s), out = [];
