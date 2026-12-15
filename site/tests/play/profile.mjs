@@ -149,15 +149,26 @@ try {
     if (k === 'fill') { W.fillScale = off ? 0.75 : 1; return; }
     if (k === 'motes') { W.comp.motes = off ? 0 : 1; return; }
     if (off) L.add(k); else L.delete(k); }, [off, k]);
-  const frameNow = () => page.evaluate(async () => { const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; }; await new Promise(r => setTimeout(r, 2500)); W.onFrame = null; a.sort((x, y) => x - y); return a[a.length >> 1]; });
+  // the card's own time: a timer query round every renderer.render of a frame (EXT_disjoint_timer_query_webgl2), summed per
+  // frame; the runner's other loads do not show in it, as they do in the gap between frames
+  const gpuOn = await page.evaluate(() => { const W = window.world, R = W.renderer, gl = R.getContext(), ext = gl.getExtension('EXT_disjoint_timer_query_webgl2'); if (!ext) return false;
+    const G = window.__gpu = { pend: [], frames: [], cur: 0 }, render = R.render.bind(R);
+    R.render = (...a) => { const q = gl.createQuery(); gl.beginQuery(ext.TIME_ELAPSED_EXT, q); render(...a); gl.endQuery(ext.TIME_ELAPSED_EXT); G.pend.push([q, G.cur]); };
+    const tick = () => { G.cur++; const keep = [], sum = new Map(); let bad = gl.getParameter(ext.GPU_DISJOINT_EXT);
+      for (const [q, f] of G.pend) { if (!gl.getQueryParameter(q, gl.QUERY_RESULT_AVAILABLE)) { keep.push([q, f]); continue; } if (!bad) sum.set(f, (sum.get(f) || 0) + gl.getQueryParameter(q, gl.QUERY_RESULT) / 1e6); gl.deleteQuery(q); }
+      G.pend = keep; for (const v of sum.values()) G.frames.push(v); requestAnimationFrame(tick); };
+    requestAnimationFrame(tick); return true; });
+  console.log(`gpu timer ${gpuOn ? 'on' : 'not offered'}`);
+  const frameNow = () => page.evaluate(async () => { const W = window.world, a = [], G = window.__gpu; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; }; if (G) G.frames = []; await new Promise(r => setTimeout(r, 2500)); W.onFrame = null; a.sort((x, y) => x - y); const g = G ? [...G.frames].sort((x, y) => x - y) : []; return [a[a.length >> 1], g.length ? g[g.length >> 1] : null]; });
   await page.evaluate(() => { const W = window.world; W.keys.clear(); W.quality = 0; });
   console.log('\n== what each look costs, standing (frame ms with it on, then off; median of three by turns)');
   for (const k of ['bloom', 'shafts', 'focus', 'water', 'lampsh', 'refl', 'motes', 'fill']) {
     const on = [], off = [];
     for (let i = 0; i < 3; i++) { await flip(false, k); await sleep(600); on.push(await frameNow()); await flip(true, k); await sleep(600); off.push(await frameNow()); }
     await flip(false, k);
-    const m = v => +v.sort((x, y) => x - y)[1].toFixed(1); report.price.push({ k, on: m(on), off: m(off) });
-    console.log(`price ${k.padEnd(7)} on ${m(on)} ms  off ${m(off)} ms  saves ${(m(on) - m(off)).toFixed(1)} ms`);
+    const m = (v, j) => { const a = v.map(x => x[j]).filter(x => x != null).sort((x, y) => x - y); return a.length ? +a[a.length >> 1].toFixed(2) : null; };
+    report.price.push({ k, on: m(on, 0), off: m(off, 0), gpuOn: m(on, 1), gpuOff: m(off, 1) });
+    console.log(`price ${k.padEnd(7)} on ${m(on, 0)} ms  off ${m(off, 0)} ms  saves ${(m(on, 0) - m(off, 0)).toFixed(1)} ms   gpu on ${m(on, 1)} off ${m(off, 1)} saves ${m(on, 1) != null ? (m(on, 1) - m(off, 1)).toFixed(2) : '?'} ms`);
   }
   // one thing off at a time, same view. quality 0 all on; 1 one pixel per css pixel; 2 no sun shadow; 3 no far ink
   report.off = [];
