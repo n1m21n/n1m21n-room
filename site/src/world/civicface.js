@@ -183,6 +183,23 @@ function stairCabin(g, F, b) {
   if (r > 0.4 && !b.facade?.tank) g.add(nocol(at(cyl(r, r, TANK.h, '#22262A', { mat: 'plastic' }), cx, base + h + rim + TANK.h / 2, cz)));
 }
 
+// The screen over the entrance: from the fifties on a public front carries its stair and entrance bay up as a framed
+// concrete grille (jaali) standing off the wall, from over the name board to the parapet: the one part of the front that
+// steps forward, so the long box reads as a front with a middle from across the street. The windows behind show through
+// its cells. Only where nothing hangs over the board (a cross, a lamp, the scales) and there are two floors or more
+const SCREEN = { off: 0.7, cell: 0.42, bar: 0.07, fin: 0.28, min: 2.4 };
+function entryScreen(g, F, b, dx, front, top, W, cx, y0) {
+  if (F.year < 1945 || b.floors < 2 || ['redcross', 'greencross', 'lamp', 'bluelamp', 'scales'].includes(F.mark)) return;
+  const y1 = top + Math.min(0.6, b.facade?.attic || 0.6), h = y1 - y0; if (h < SCREEN.min) return;
+  const bw = Math.min(W - 1, 4.6), x = Math.max(cx - W / 2 + bw / 2 + 0.3, Math.min(cx + W / 2 - bw / 2 - 0.3, dx)), z = front + SCREEN.off;
+  const frame = '#E4DED0', B = (w, hh, d, c, xx, y, zz = z) => g.add(nocol(at(box(w, hh, d, c, { mat: 'concrete' }), xx, y, zz)));
+  for (const s of [-1, 1]) B(SCREEN.fin, h + 0.3, SCREEN.off + 0.25, frame, x + s * (bw / 2 + SCREEN.fin / 2), y0 + (h + 0.3) / 2 - 0.15, front + (SCREEN.off + 0.25) / 2);
+  B(bw + 2 * SCREEN.fin, 0.3, SCREEN.off + 0.35, F.band, x, y1 + 0.15, front + (SCREEN.off + 0.35) / 2);   // its lid in the band
+  const nx = Math.max(2, Math.round(bw / SCREEN.cell)), ny = Math.max(2, Math.round(h / SCREEN.cell));
+  for (let i = 1; i < nx; i++) B(SCREEN.bar, h, 0.12, frame, x - bw / 2 + bw * i / nx, y0 + h / 2);
+  for (let j = 0; j <= ny; j++) B(bw, SCREEN.bar, 0.12, frame, x, y0 + h * j / ny);
+}
+
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 
@@ -251,6 +268,7 @@ export function buildFace(type, b, town = 'town') {
     g.add(nocol(at(box(0.5, 0.3, 0.02, '#F2C641', { mat: 'paint' }), side, 1.2, front + 0.36)));
   }
   if (!skylineTaken(type) && b.roof !== 'gable') entryBay(g, F, b, dx, front, top, W, cx);
+  if (b.roof === 'flat' && b.style === 'brutalist') entryScreen(g, F, b, dx, front, top, W, cx, by + bh / 2 + 0.25);
   if (b.roof === 'flat' && b.style === 'brutalist') stairCabin(g, F, b);
   if (CROWN[type]) {                                       // on the side of the roof away from the name board
     const c = crown(CROWN[type], rng(childSeed(town, 'crown:' + type)), F.band);
