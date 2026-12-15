@@ -200,6 +200,18 @@ function entryScreen(g, F, b, dx, front, top, W, cx, y0) {
   for (let j = 0; j <= ny; j++) B(bw, SCREEN.bar, 0.12, frame, x, y0 + h * j / ny);
 }
 
+// The street shade (chajja): from the fifties a public front runs a thin concrete sunshade along its whole length over the
+// ground floor's windows, its lip in the band, broken only where the porch stands. Its shadow line splits the front into
+// a base and the floors over it, which is what reads first from across the street
+const SHADE = { d: 0.9, t: 0.12, lip: 0.22 };
+function streetShade(g, F, b, front, W, cx, py, gap) {
+  if (F.year < 1945 || b.floors < 2) return;
+  const x0 = cx - W / 2 - 0.15, x1 = cx + W / 2 + 0.15, segs = gap ? [[x0, gap[0]], [gap[1], x1]] : [[x0, x1]];
+  for (const [a, c] of segs) { const w = c - a; if (w < 1.2) continue;
+    g.add(nocol(at(box(w, SHADE.t, SHADE.d, '#E4DED0', { mat: 'concrete' }), (a + c) / 2, py, front + SHADE.d / 2)));
+    g.add(nocol(at(box(w, SHADE.lip, 0.08, F.band, { mat: 'paint' }), (a + c) / 2, py + SHADE.t / 2 - SHADE.lip / 2 + 0.04, front + SHADE.d))); }
+}
+
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 
@@ -228,6 +240,8 @@ export function buildFace(type, b, town = 'town') {
     for (const s of [-1, 1]) g.add(at(box(0.35, 2.7, 0.35, '#E6DDCB', { mat: 'plaster' }), dx + s * 1.6, 1.35, gz));
     g.add(at(box(3.55, 0.45, 0.35, F.band, { mat: 'paint' }), dx, 2.92, gz));
   }
+  if (b.roof === 'flat' && b.style === 'brutalist') { const pwd = F.porch === 'drive' ? 6.4 : F.porch === 'portico' || F.porch === 'canopy' ? pw : 0;
+    streetShade(g, F, b, front, W, cx, py, pwd ? [dx - pwd / 2 - 0.1, dx + pwd / 2 + 0.1] : null); }
   // the name board over the door (on the porch's fascia for a portico; on the arch for an arch gate)
   const lines = F.scripts.filter(s => F.name[s]).map(s => [s, F.name[s]]);
   const bh = MAIN_H + LINE_H * (lines.length - 1), bw = Math.min(W - 0.4, Math.max(3.2, 1.2 + 0.32 * Math.max(...lines.map(([, t]) => t.length))));
