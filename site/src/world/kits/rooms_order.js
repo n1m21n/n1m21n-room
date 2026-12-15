@@ -104,6 +104,13 @@ export function orderRooms({ req, dress, fixtures }) {
         for (let k = 0; k < r.int(1, 2) + 1 && s < 2; k++) if (p.placeOnWall(r.child('sf' + k), req('safe', r.child('s' + k)), r.shuffle(WALLS))) s++;
         if (!s) return false;
         if (r.chance(0.7)) p.placeOnWall(r.child('am'), req('ammo_boxes', r.child('am')), r.shuffle(WALLS));
+        // 35 buildings r4 (Look): the room is kept as well as stored in: a bench where rifles are cleaned with a stool to
+        // it, the keys to the racks on a board by the register, a steel cupboard for the books and a notice of who drew what
+        if (p.placeOnWall(r.child('wb'), req('workbench', r.child('wb')), r.shuffle(WALLS.filter(w => w !== door.wall))))
+          p.placeFree(r.child('ws'), { ...req('steel_chair', r.child('ws')), needsReach: true }, { score: (x, z) => -Math.hypot(x - p.items.at(-1).x, z - p.items.at(-1).z) * 2 });
+        hangOn(p, r.child('kb'), req, 'key_board', [door.wall, ...sides(door.wall)]);
+        if (r.chance(0.6)) p.placeOnWall(r.child('al'), req('almirah', r.child('al')), r.shuffle(WALLS));
+        hangOn(p, r.child('nb'), req, 'notice_board', r.shuffle(WALLS));
         fixtures(p, r);
         return true;
       },
