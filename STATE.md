@@ -213,13 +213,6 @@ Stages, in order (each starts with references and a score, ends with before/afte
 3. All systems linked to each other, each passing the 17 pillars.
 4. Collision right in real play: people, vehicles and animals never pass through each other, walls, shelves or stalls.
 
-Batch 6 (12-15): birds at the grocers (a flock per shop from the food spilt on its walk, down at the morning and
-evening feed, up into the nearest trees when he walks at them; `systems` 126 checks, the birds pass). Birds come down
-to his crumbs when he eats in a park. Markets references quoted (aisle, shelf heights, counter 0.9 m, which was 0.95).
-End bays found by the front's own openings. Profile with the graphics card's own timer (run 49539456726): every effect
-costs 1 ms or less on the card (water 1.0, lamp shadows 0.7); a frame is about 9-11 ms of CPU and 7-10 ms of GPU, so the
-runner's 25-28 fps gap is the runner, not the game. Tablet tier run (`gameplay-perf`) queued.
-
 ## Scores
 
 Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/complexity-map/pillars.json` and the cards.
@@ -532,6 +525,13 @@ more two raised end bays, so the front reads as two ends and an entrance. The su
 between redraws and draws only what moves on top (profile run 49533131860, walking, by turns: 33.8 -> 32.6 ms a frame,
 shadows the same in the stills); that runner was bound by its graphics card, not by drawing calls. Stairs gate 60/0
 with 12 small foot warnings.
+
+Batch 6 (12-15): birds at the grocers (a flock per shop from the food spilt on its walk, down at the morning and
+evening feed, up into the nearest trees when he walks at them; `systems` 126 checks, the birds pass). Birds come down
+to his crumbs when he eats in a park. Markets references quoted (aisle, shelf heights, counter 0.9 m, which was 0.95).
+End bays found by the front's own openings. Profile with the graphics card's own timer (run 49539456726): every effect
+costs 1 ms or less on the card (water 1.0, lamp shadows 0.7); a frame is about 9-11 ms of CPU and 7-10 ms of GPU, so the
+runner's 25-28 fps gap is the runner, not the game. Tablet tier run (`gameplay-perf`) queued.
 
 ## Morning summary (12-13)
 
