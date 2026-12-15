@@ -377,7 +377,7 @@ run(async () => {
       await go(L.x, L.z + 12, Math.PI);
       // from over the ground's own near edge, across it (an eye outside it can sit in a house or over the trees)
       const nx = -Math.sin(L.a || 0), nz = Math.cos(L.a || 0), half = Math.max(3, (L.d || 10) * 0.42), ex = L.x + nx * half, ez = L.z + nz * half, ax = L.x - nx * half * 0.3, az = L.z - nz * half * 0.3;
-      await shot(`nature-ground-${tag}`, { eye: [ex, (await floor(ex, ez)) + 5, ez], aim: [ax, await floor(ax, az), az] });
+      await shot(`nature-ground-${tag}`, { eye: [ex, (await floor(ex, ez)) + 1.7, ez], aim: [ax, (await floor(ax, az)) + 0.4, az] });   // at his eye: 5 m up sat in the trees' crowns
     }
     // r2: birds on a green ground on a dry day: they come down to eat, and go up when he walks in among them
     const dry = await page.evaluate(async () => { const W = window.world, { rainOn } = await import('/src/world/sky.js'), T = W.sim; for (let k = 0; k < 365; k++) if (!rainOn(T.seed, T.year, k)) { W.setDay(k); return k; } return null; });
