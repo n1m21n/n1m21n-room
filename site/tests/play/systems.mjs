@@ -195,8 +195,8 @@ run(async () => {
       // pet it: E beside it; it wags
       await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 0.9, z + Math.cos(a) * 0.9, 0); }, [d0.x, d0.z, best]);
       await page.evaluate(() => window.world.step(5, 1 / 30, false));
-      const pet = await page.evaluate(() => { const W = window.world, n = W.nearDog(), ok = W.petDog(); W.step(10, 1 / 30, false); return { n, ok, d: W.dogs().find(d => d.id === n) }; });
-      R.expect(pet.ok && Math.abs(pet.d?.wag ?? 0) > 0.05, 'systems', 'pet a dog: it wags', JSON.stringify(pet));
+      const pet = await page.evaluate(() => { const W = window.world, n = W.nearDog(), ok = W.petDog(); let most = 0; for (let k = 0; k < 15; k++) { W.step(1, 1 / 30, false); most = Math.max(most, Math.abs(W.dogs().find(d => d.id === n)?.wag ?? 0)); } return { n, ok, most, d: W.dogs().find(d => d.id === n) }; });
+      R.expect(pet.ok && pet.most > 0.05, 'systems', 'pet a dog: it wags', JSON.stringify(pet));
       await shot('dog-pet', await camAt(d0.x, d0.z, best + 0.9, 2.2, 1.4, 0.3));
       // feed it: G with a sandwich in the satchel; it stands and eats there, and its hunger goes
       const fed = await page.evaluate(() => { const W = window.world; W.satchel.add('sandwich', 1); const before = W.satchel.have('sandwich'), n = W.nearDog(), ok = W.feedDog(); W.step(15, 1 / 30, false); return { ok, before, after: W.satchel.have('sandwich'), d: W.dogs().find(d => d.id === n) }; });
@@ -205,11 +205,11 @@ run(async () => {
       await page.evaluate(() => window.world.step(240, 1 / 30, false));   // the gift eaten
       // run into it: it yelps, runs clear, tail tucked
       // he runs straight at it from 2 m (W held, the camera turned so ahead is the dog)
-      await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 2, z + Math.cos(a) * 2, 0); W.cam.yaw = Math.atan2(Math.sin(a), Math.cos(a)); W.dogSaid = null; }, [d0.x, d0.z, best]);
-      await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); for (let k = 0; k < 6; k++) await page.evaluate(() => window.world.step(5, 1 / 30, false)); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
-      await page.evaluate(() => window.world.step(20, 1 / 30, false));
-      const fl = await page.evaluate(id => { const W = window.world; return { said: W.dogSaid, d: W.dogs().find(d => d.id === id) }; }, d0.id);
-      R.expect(fl.said?.kind === 'yelp' && fl.d?.fled && fl.d.tail < -3, 'systems', 'a dog run into yelps and runs off, tail tucked', JSON.stringify(fl));
+      await page.evaluate(([x, z, a]) => { const W = window.world; W.teleport(x + Math.sin(a) * 2, z + Math.cos(a) * 2, 0); W.cam.yaw = Math.atan2(Math.sin(a), Math.cos(a)); W.dogSaid = null; W.dogLog = []; W.dogRan = false; }, [d0.x, d0.z, best]);
+      await page.keyboard.down('ShiftLeft'); await page.keyboard.down('KeyW'); for (let k = 0; k < 6; k++) await page.evaluate(id => { const W = window.world; for (let f = 0; f < 5; f++) { W.step(1, 1 / 30, false); W.dogRan ||= !!W.dogs().find(d => d.id === id)?.fled; } }, d0.id); await page.keyboard.up('KeyW'); await page.keyboard.up('ShiftLeft');
+      // over the next two thirds of a second: did it run (it stops once clear of him, so one frame can miss it)
+      const fl = await page.evaluate(id => { const W = window.world; let ran = !!W.dogRan; for (let k = 0; k < 20; k++) { W.step(1, 1 / 30, false); ran ||= !!W.dogs().find(d => d.id === id)?.fled; } const d = W.dogs().find(d => d.id === id); return { said: W.dogLog?.find(s => s.id === id && s.kind === 'yelp') || W.dogSaid, ran, away: d ? Math.hypot(d.x - W.H.pos.x, d.z - W.H.pos.z) : null, d }; }, d0.id);
+      R.expect(fl.said?.kind === 'yelp' && fl.ran && fl.d.tail < -3, 'systems', 'a dog run into yelps and runs off, tail tucked', JSON.stringify(fl));
       await shot('dog-flee', await camAt(fl.d.x, fl.d.z, best, 3.5, 1.6, 0.3));
     }
     // at its food at dusk it warns him off
@@ -366,7 +366,9 @@ run(async () => {
       R.expect(!!L, 'systems', `the ${tag} ward has a ground to look at`, `ward ${w.ward}`);
       if (!L) continue;
       await go(L.x, L.z + 12, Math.PI);
-      await shot(`nature-ground-${tag}`, { eye: [L.x, (await floor(L.x, L.z + 14)) + 9, L.z + 14], aim: [L.x, await floor(L.x, L.z), L.z] });
+      // from over the ground's own near edge, across it (an eye outside it can sit in a house or over the trees)
+      const nx = -Math.sin(L.a || 0), nz = Math.cos(L.a || 0), half = Math.max(3, (L.d || 10) * 0.42), ex = L.x + nx * half, ez = L.z + nz * half, ax = L.x - nx * half * 0.3, az = L.z - nz * half * 0.3;
+      await shot(`nature-ground-${tag}`, { eye: [ex, (await floor(ex, ez)) + 5, ez], aim: [ax, await floor(ax, az), az] });
     }
     // r2: birds on a green ground on a dry day: they come down to eat, and go up when he walks in among them
     const dry = await page.evaluate(async () => { const W = window.world, { rainOn } = await import('/src/world/sky.js'), T = W.sim; for (let k = 0; k < 365; k++) if (!rainOn(T.seed, T.year, k)) { W.setDay(k); return k; } return null; });
@@ -398,10 +400,12 @@ run(async () => {
         const down = await page.evaluate(() => { const W = window.world; W.step(600, 1 / 30, false); const L = W.shopBirds.list; return { n: L.length, ground: L.filter(b => b.mode === 'ground').length, perch: L.filter(b => b.mode === 'perch').length, at: L.find(b => b.mode === 'ground') || null }; });
         R.expect(down.ground > 0, 'systems', 'birds down on a grocer\'s walk at the morning feed', JSON.stringify(down));
         if (down.at) {
-          await shot('nature-shopbirds', { eye: [down.at.x + 3, down.at.y + 1.4, down.at.z + 3], aim: [down.at.x, down.at.y + 0.2, down.at.z] });
+          // from the road side of the walk (the side nearest a road edge), low, so the shop front stands behind them
+          let side = 0, be = Infinity; for (let q = 0; q < 8; q++) { const a = q * Math.PI / 4, e = await edgeOf(down.at.x + Math.sin(a) * 2, down.at.z + Math.cos(a) * 2); if (e < be) { be = e; side = a; } }
+          await shot('nature-shopbirds', await camAt(down.at.x, down.at.z, side, 3.2, 1.2, 0.15));
           const up = await page.evaluate(at => { const W = window.world; W.teleport(at.x, at.z); W.step(10, 1 / 30, false); const L = W.shopBirds.list; return { fly: L.filter(b => b.mode === 'fly').length, ground: L.filter(b => Math.hypot(b.x - at.x, b.z - at.z) < 3 && b.mode === 'ground').length }; }, down.at);
           R.expect(up.fly > 0, 'systems', 'the grocer\'s birds go up when he walks in', JSON.stringify(up));
-          await shot('nature-shopbirds-up', { eye: [down.at.x + 7, down.at.y + 3, down.at.z + 7], aim: [down.at.x, down.at.y + 3, down.at.z] });
+          await shot('nature-shopbirds-up', await camAt(down.at.x, down.at.z, side, 6, 1.6, 2.4));
         }
         await page.evaluate(() => window.world.setHour(11));
       }

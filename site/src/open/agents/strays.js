@@ -76,7 +76,7 @@ export function strays(T) {
     // more often: more scraps, more of a welcome), either side of its gate and clear of it (world/frontage.js), and comes
     // to the shop only to eat: there they line up along its walk, two deep, a dog's length apart, either side of the way
     // in. With no walk (no road in front): round the site, as before
-    const F = feeders[i];
+    const F = feeders[i], room = 4 * (Math.floor(Math.max(0, (s.w || 0) / 2 - STAND_ALONG) / LIE.gap) + 1);
     for (let k = 0; k < n; k++) {
       let r = hash(s.x, s.z, k, 5) * fed[i], home = F[F.length - 1] || s; for (const L of F) { r -= L.people; if (r <= 0) { home = L; break; } }
       const side = hash(s.x, s.z, k, 3) < 0.5 ? -1 : 1, into = f => (WALK - KERB) * (LIE.into[0] + (LIE.into[1] - LIE.into[0]) * f);
@@ -85,7 +85,9 @@ export function strays(T) {
         w = frontWalk(W.plan.roads, home, { along: side * (STAND_ALONG + LIE.along * hash(s.x, s.z, k, 2) + LIE.gap * t), into: into(hash(s.x, s.z, k, 4)) });
         if (!w || !list.some(o => dm.hypot(o.x - w.x, o.z - w.z) < LIE.gap)) break;
       }
-      const e = frontWalk(W.plan.roads, s, { along: (k & 2 ? 1 : -1) * (STAND_ALONG + LIE.gap * (k >> 2)), into: into(k & 1) });
+      // the shop's own walk holds as many as fit along its front, two deep either side of the way in; a dog that finds no
+      // room there eats what its home throws out, at the gate where it lies up (no pack of dogs down the whole street)
+      const e = k < room ? frontWalk(W.plan.roads, s, { along: (k & 2 ? 1 : -1) * (STAND_ALONG + LIE.gap * (k >> 2)), into: into(k & 1) }) : w && { x: w.x, z: w.z };
       if (w && e) { list.push({ id: list.length, site: s, ward: s.ward, home, x: w.x, z: w.z, ex: e.x, ez: e.z, keeper: keeperOf(home) }); continue; }
       const a = 2 * Math.PI * hash(s.x, s.z, k, 1), rr = 2 + 4 * hash(s.x, s.z, k, 2);
       list.push({ id: list.length, site: s, ward: s.ward, x: s.x + rr * dm.cos(a), z: s.z + rr * dm.sin(a) });

@@ -3031,7 +3031,9 @@ function fleeTo(q, hx, hz, hd) {
 // knocked; a growl, then a bark, when he comes too close to it at its food; each dog at most once in BARK.gap seconds
 const BARK = { gap: 6, ref: 2, answer: 0.8 };
 function dogSay(q, kind, dist, t) {
-  if (dist > DOG.hear || q.saidT > t - BARK.gap * 1000) return; q.saidT = t;
+  // a huff (brushed past by a walker or another dog) keeps its own gap: it never stops the growl or bark that warns him off
+  const gap = kind === 'huff' ? 'huffT' : 'saidT';
+  if (dist > DOG.hear || q[gap] > t - BARK.gap * 1000) return; q[gap] = t;
   audio.fx('dog', { kind, gain: Math.min(1, BARK.ref / Math.max(BARK.ref, dist)) });
   world.dogSaid = { kind, at: +(t / 1000).toFixed(1), id: q.d.id };
   (world.dogLog ||= []).push(world.dogSaid); if (world.dogLog.length > 40) world.dogLog.shift();
