@@ -110,7 +110,7 @@ export function learningRooms({ req, dress, fixtures }) {
     reading_room: {
       ...base, plain: true, size: { W: [6, 10], D: [5, 8] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [2, 3],
       plan(p, r) {
-        const idk = req('issue_desk', r.child('id')), gap = p.staffGap(FURN.issue_desk.gap);
+        const idk = req('issue_desk', r.child('id')), gap = p.bodyGap(FURN.issue_desk.gap);
         if (!p.placeOnWall(r.child('desk'), { ...idk, gap, reachLocal: [[0, -idk.d / 2 - gap / 2]] }, r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) })) return false;   // by the door
         let n = 0; const want = r.int(2, 4);
         // tables spread out: prefer spots far from the tables already down (placeFree tries only its best 400)

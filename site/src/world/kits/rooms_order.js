@@ -1,7 +1,7 @@
 // Room pack P4, order (research/open-world/objects/pack-p4-order.md): lock-up, courtroom, judge's chamber, armoury,
 // guard room. The P1 public look and helpers; merged into ROOMS by rooms.js.
 //   orderRooms({ req, dress, fixtures }) -> { lockup: kit, ... }
-import { WALLS, wallLen, wallToRoom } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, CELL } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_learning.js';
 import './furniture_order.js';                           // P4's pieces join FURN
@@ -61,14 +61,22 @@ export function orderRooms({ req, dress, fixtures }) {
           if (p.commit(seated({ ...bt0, x: at.x, z: at.z, ry: f.ry + Math.PI }))) bars++;
         }
         if (!bars) return false;
-        // the gallery: from behind the bar tables to the door, a 1.0 m middle aisle
-        const g0 = bto + req('bar_table', r.child('bt0')).d + 0.75, bw = q(Math.min(3.2, (f.L - 1.0 - 1.2) / 2));
-        if (bw < 2.0) return false;
+        // the gallery: from behind the bar tables to the door, a middle aisle that runs to the door: as wide as the doorway
+        // and a cell each side, so the door's swing stays clear of the back rows (a 1.0 m aisle at the wall's middle put a
+        // bench in the swing of a door off the middle or wider than it, and the court lost its back rows)
+        const p0 = f.P(0, 0), p1 = f.P(1, 0), dm0 = wallToRoom(p.room, door.wall, (door.t0 + door.t1) / 2, 0);
+        // (a door near a corner leaves one side too short for a bench: then the aisle keeps to the middle, as before)
+        const sidesFor = (ac, aw) => ({ ac, aw, [-1]: q(Math.min(3.2, ac - aw / 2 - 0.6)), [1]: q(Math.min(3.2, f.L - ac - aw / 2 - 0.6)) });
+        const dw = Math.max(1.0, door.t1 - door.t0 + 2 * CELL), byDoor = sidesFor(Math.max(dw / 2, Math.min(f.L - dw / 2, (dm0.x - p0.x) * (p1.x - p0.x) + (dm0.z - p0.z) * (p1.z - p0.z))), dw);
+        const bws = Math.min(byDoor[-1], byDoor[1]) >= 2.0 ? byDoor : sidesFor(f.L / 2, 1.0), { ac, aw } = bws;
+        const g0 = bto + req('bar_table', r.child('bt0')).d + 0.75;
+        if (Math.min(bws[-1], bws[1]) < 2.0) return false;
         let rows = 0;
-        for (let o = g0 + 0.25; o + 0.25 <= f.ext - 1.1 && rows < 5; o += q(r.range(1.1, 1.2))) {
+        for (let o = g0 + 0.25; o + 0.25 <= f.ext - 1.1 && rows < 5; o += q(Math.max(r.range(1.1, 1.2), FURN.court_bench.size.d + p.bodyGap(0)))) {   // a walker's way between the rows
           let got = 0;
           for (const s of [-1, 1]) {
-            const cb = req('court_bench', r.child('cb' + rows + s), { w: bw, bw }), at = f.P(f.L / 2 + s * (0.5 + bw / 2), o);
+            const bw = bws[s]; if (bw < 2.0) continue;
+            const cb = req('court_bench', r.child('cb' + rows + s), { w: bw, bw }), at = f.P(ac + s * (aw / 2 + bw / 2), o);
             if (p.commit({ ...cb, x: at.x, z: at.z, ry: f.ry + Math.PI, needsReach: true })) got++;
           }
           if (got) rows++;
