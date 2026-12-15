@@ -4,6 +4,7 @@
 //   sfx       effects at 0.3 → his own sounds' bus (fxOut) gain 0.3; back to 1 → 1
 //   music     music at 0.3 → the playlist's level is half its default (0.6 → 0.3); 0 → silent
 //   shake     a jolt with shake on moves the lens; with shake off the same jolt moves it 0
+//   operator  plan 36 L3: shake off holds the camera operator (drift, lean, lens) at exactly 0; on, inside its bounds
 //   first     the first 60 s of play: no blocking overlay (a visible element over 30% of the screen that takes taps),
 //             and the phone rings with the first errand at 40-50 s
 //   node tests/play/settings.mjs
@@ -49,6 +50,15 @@ try {
     W.camShake(1); for (let k = 0; k < 20; k++) { await new Promise(r => requestAnimationFrame(r)); mx = Math.max(mx, W.shakeAmp); } return mx; })()`), on);
   const sOn = await jolt(true), sOff = await jolt(false); await jolt(true);
   R.expect(sOn > 0.01 && sOff === 0, 'shake', `a full jolt: on ${(sOn * 100).toFixed(1)} cm, off ${(sOff * 100).toFixed(1)} cm`);
+
+  // plan 36 L3: the camera operator (drift, lean, lens). Shake off: every offset exactly 0 over 60 frames of walking and
+  // turning; on: inside its bounds (a few cm, 1.5 degrees, 6 degrees of lens)
+  const op = async on => page.evaluate(new Function('on', `return (async () => { ${S} settings.set('look.shake', on); const W = window.world; let d = 0, r = 0, f = 0;
+    for (let k = 0; k < 60; k++) { W.cam.yaw += 0.03; await new Promise(q => requestAnimationFrame(q)); const o = W.operator; if (o) { d = Math.max(d, Math.hypot(o.x, o.y, o.z)); r = Math.max(r, Math.abs(o.roll)); f = Math.max(f, Math.abs(o.fov)); } }
+    return [d, r, f]; })()`), on);
+  const oOn = await op(true), oOff = await op(false); await op(true);
+  R.expect(oOff.every(v => v === 0) && oOn[0] < 0.06 && oOn[1] <= 1.5 * Math.PI / 180 + 1e-6 && oOn[2] <= 6.001, 'operator',
+    `on: drift ${(oOn[0] * 100).toFixed(1)} cm, lean ${(oOn[1] * 180 / Math.PI).toFixed(2)} deg, lens +${oOn[2].toFixed(1)} deg; off: ${oOff.join(', ')}`);
 
   const panel = await page.evaluate(async () => {
     const g = document.querySelector('.setpill'); if (!g) return null; g.click(); await new Promise(r => setTimeout(r, 300));

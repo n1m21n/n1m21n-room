@@ -16,6 +16,7 @@ import { toon } from '../look.js';
 const PAINTS = new Map(), paint = c => PAINTS.get(c) ?? PAINTS.set(c, toon(c)).get(c);
 const STOOL = new THREE.CylinderGeometry(0.17, 0.21, 0.42, 10), STOOL_BACK = 0.07;   // set back under the seat bones, so its back half shows behind the calves (a stool centred under the hips was hidden by the thighs and clothes: they read as sitting on air)
 const Y = 0.15, BODY_R = 0.25, CLR = 0.2, _bb = new THREE.Box3();   // CLR: how far a walker's centre keeps off a box (plan 26: 0.15 put hips and shoulders into posts and pits)                                              // sidewalk top; a walker's body (plan 25 C2)                                                              // sidewalk top
+const GLANCE_R = 6;     // [S] m: how near a walker coming toward him is when they may look at him (plan 36 L4)
 const GAIT_NEAR = 16;   // m from him within which a walker takes the captured walk (crowd.js gait), past it the cheap swing
 // the mouth through someone's talk, at t seconds: phrases of about two seconds with a breath between, four or five
 // syllables a second. '' shut, 'a' open, 'o' rounded
@@ -277,7 +278,7 @@ export function spawnPeople(st, base, opts = {}) {
     }
     return true;
   }
-  const NOPOSE = { blink() {}, idle() {}, set() {}, more() {}, walk() {}, sit() {} };
+  const NOPOSE = { blink(dt) { const p = Object.getPrototypeOf(this); p._dtSkip = Math.min(1, (p._dtSkip || 0) + dt); }, idle() {}, set() {}, more() {}, walk() {}, sit() {} };   // L4: a skipped frame's time is kept for the body clock
   const still = p => p.still ??= Object.assign(Object.create(p), NOPOSE);
   function step(dt, ctx) {
     if (opts.boxes) boxes = own.concat(opts.boxes());
@@ -405,6 +406,12 @@ export function spawnPeople(st, base, opts = {}) {
       else { q.walk(n.ph, Math.min(1, v / 1.1)); q._g = null; }
       const beat = q._g != null ? Math.floor(q._g * 2) : Math.floor(n.ph / Math.PI - 0.5);   // a foot down, twice a cycle
       if (beat !== n.beat) { if (v > 0.2 && n.beat != null) ctx.step?.(n.p.g.matrixWorld.elements[12], n.p.g.matrixWorld.elements[14]); n.beat = beat; }
+      // plan 36 L4: attention. Coming toward him, a walker may glance at him once a pass: the lonelier they are (their social
+      // motive low, main.js feel), the likelier; a glance lasts about a second and a half
+      if (hero && !n.look) { const dh = Math.hypot(pos.x - hero.x, pos.z - hero.z), ahead = (hero.x - pos.x) * n.dir > 0;
+        if (dh < GLANCE_R && ahead && !n.glanced) { n.glanced = true; const need = 1 - (q.body?.st.feel.social ?? 0.7);
+          if (rng(childSeed(n.seed, 'glance' + Math.floor(n.t))).f() < need) n.look = { t: 1 + need, o: hero }; }
+        else if (dh > GLANCE_R + 3) n.glanced = false; }
       if (n.look && (n.look.t -= dt) > 0) { const o = n.look.o.p ? n.look.o.p.g.position : n.look.o; q.set('head', 0.05, THREE.MathUtils.clamp(rel(q.g, o.x, o.z, n.dir > 0 ? Math.PI / 2 : -Math.PI / 2), -1.1, 1.1)); } else n.look = null;
       if (q.P.carry === 'phone') { q.set('upperarmR', 0.55, 0, -0.1); q.set('forearmR', 1.75); q.set('handR', -0.3); q.more('head', 0.35); }
       q.ease?.(dt);

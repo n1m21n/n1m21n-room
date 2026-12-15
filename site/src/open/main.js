@@ -10,7 +10,15 @@ import * as THREE from 'three';
 import { makeLoco } from '../loco.js';   // planted-foot gait: the clock runs on distance, a foot in stance stays put
 import { updateShown } from '../world/stillcache.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry } from '../look.js';
+import { makeGovernor } from './governor.js';
+import { makeOperator } from './operator.js';
+import { placeLook, noLook, easeLook, lampWarmOf } from '../world/looks.js';
+import { festivalOn } from '../world/events.js';
+import { pullFocus } from '../world/lens.js';
+import { WATER_N, CAUSTIC_REACH, NEAR_TEX, nearGrid } from '../world/water.js';
+import { makeBodyClock } from '../world/bodyrhythm.js';
+import { MOTIVE_KEYS } from '../sim/utility.js';
+import { makeCompositor, makeMotes, WIND, shared, mesh as lookMesh, makeSunShadow, toon, makeContactMap, NOCAST_LAYER, INK_LAYER, addInk, hullGeometry, WATER_NEAR_TEX } from '../look.js';
 import { toSeed, rng, childSeed } from '../world/seed.js';
 import { bake, bakeSteps, STEP, tmat, release, due as stepDue } from '../world/parts.js';
 import { makeSolids, BODY, bodyPush, bodyFree, headroom } from './solids3d.js';
@@ -93,7 +101,7 @@ import { ik2, calibrateHands, palmTo, shareTwist, hingeElbow } from '../acts.js'
 import { findTraverse } from './traverse.js';
 import { makeAudio } from './audio.js';
 import { makeJukebox } from './jukebox.js';
-import { lightsOf, pickLights } from './lights.js';
+import { lightsOf, pickLights, KINDS } from './lights.js';
 import { setPools } from './pools.js';
 const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace, underRoof } from './rooms.js';
@@ -2408,7 +2416,7 @@ function strideOrStand(dt) {
   const sp = H.speed < 0.05 ? 0 : H.speed, a = Math.min(sp / 1.6, 1), run = THREE.MathUtils.clamp((sp - 1.6) / 2.6, 0, 1);
   if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
   R.rest(); locoT += dt; locoOn = true;
-  const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: Math.sin(locoT * 1.6) * 0.02 * (1 - a) });
+  const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: heroBreath(dt, sp) * (1 - a) });
   const amp = a * (0.5 + 0.35 * run);
   for (const [sd, sg] of [['L', 1], ['R', -1]]) {
     const ss = g.sFoot * sg;
@@ -2430,6 +2438,11 @@ function roomOf(I) {                                   // the floor he is on as 
   _room.x0 = Math.min(p.x, q.x) + e; _room.x1 = Math.max(p.x, q.x) - e; _room.z0 = Math.min(p.z, q.z) + e; _room.z1 = Math.max(p.z, q.z) - e;
   _room.y0 = I.y0 + e; _room.y1 = I.y0 + b.FH - e; return _room;
 }
+const OPERATOR = makeOperator(toSeed(WORLD + ':lens')), OPS = { fov: 0, yaw: null, out: null }, _opB = new THREE.Vector3();
+// plan 36 L4: his breath from his own body clock (world/bodyrhythm.js): his effort (a run leaves him breathing hard for a
+// while), his energy and stress (life.js motives)
+const HERO_BODY = makeBodyClock(toSeed(WORLD + ':breath'));
+function heroBreath(dt, sp) { HERO_BODY.feel = { energy: life.m.energy, stress: life.m.stress, valence: 0 }; return HERO_BODY.step(dt, sp).breath * 1.4; }
 let cockpit = false;
 const _eye = new THREE.Vector3(), _fw = new THREE.Vector3();
 function cameraStep(dt, m) {
@@ -2443,6 +2456,7 @@ function cameraStep(dt, m) {
   // a walk-in the interiors runtime streams (a founded shop, kit A) sets no `inside`: the room he stands in (roomsense)
   // makes it an interior for the lens too, its box the lens' bounds (owner 2026-12-10: the street lens in a shop)
   const sr = !inside && !ride ? RSENSE?.room : null;
+  if (OPS.fov) { camera.fov -= OPS.fov; OPS.fov = 0; camera.updateProjectionMatrix(); }   // L3: the rig eases its own lens, without the operator's
   camRig.step(cam, dt, { pivot: focus, ctx: ride && !dr ? 'vehicle' : inside || sr ? 'interior' : 'street', run: !ride && m?.moving && m?.run, ride: ride?.live, heading: H.yaw, room: inside ? roomOf(inside) : sr ? siteRoom(sr) : null });
   // the cockpit: the lens at his eyes, about 0.5 m behind the wheel, looking down the road
   const hb = cockpit && ride && !dr && ride.live.ride === 'car' ? man?.bones?.head : null;
@@ -2458,6 +2472,17 @@ function cameraStep(dt, m) {
     camera.position.copy(_eye).addScaledVector(_fw, 0.04).y += 0.16;   // his eyes: the head bone is at the neck (his head is shrunk away, so the lens can sit where it was)
     camera.lookAt(_dA.copy(camera.position).addScaledVector(_fw, 10).add(_dD.set(0, -1.7, 0)));   // 13 degrees down: the wheel's rim and his hands in the bottom of the frame
     if (camera.fov !== 70) { camera.fov = 70; camera.updateProjectionMatrix(); } }
+  { // plan 36 L3: the operator (open/operator.js): drift, a lean into turns, the lens opening with speed, a settle at a stop
+    const turn = dt > 0 ? Math.atan2(Math.sin(cam.yaw - (OPS.yaw ?? cam.yaw)), Math.cos(cam.yaw - (OPS.yaw ?? cam.yaw))) / dt : 0; OPS.yaw = cam.yaw;
+    const o = OPERATOR.step(dt, { on: settings.get('look.shake') !== false && !LOOK_OFF.has('operator') && !hb && !world.lens, speed: ride && !dr ? Math.abs(ride.v) : H.speed || 0, turn });
+    if (o.x || o.y || o.z || o.roll || o.fov) {
+      _opB.setFromMatrixColumn(camera.matrixWorld, 0); camera.position.addScaledVector(_opB, o.x);
+      _opB.setFromMatrixColumn(camera.matrixWorld, 1); camera.position.addScaledVector(_opB, o.y);
+      _opB.setFromMatrixColumn(camera.matrixWorld, 2); camera.position.addScaledVector(_opB, -o.z);   // the lens looks down -z: +z is forward
+      camera.rotateZ(o.roll); camera.fov += o.fov; OPS.fov = o.fov; camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    }
+    OPS.out = o;
+  }
   const sh = settings.get('look.shake') === false ? 0 : Math.max(ride?.shake || 0, cam.shake || 0);   // plan 26 D1: camera shake off
   if (sh > 0.01) {                                     // plan 25: a jolt of the lens on contact (or a fall, C6), dying in about half a second
     const k = sh * sh * 0.09, t = performance.now() / 1000;
@@ -3435,6 +3460,75 @@ function lodOf(g) {
   const d = SPH.center.distanceTo(camera.position);
   return d > 75 || (d > 8 && !FR.intersectsSphere(SPH)) ? 2 : d > 18 ? 1 : 0;
 }
+// plan 36 L1: a look for each place (world/looks.js). Read twice a second from the town's own data where he stands:
+// indoors and the room's height, the street's width, water and open ground near, the lamps lighting him, and the town's
+// day (a festival lifts it, rain greys it). The live offsets ease toward that over about five seconds and multiply the
+// hour's grade, air, shafts, bloom and exposure that setSky just set. Off (settings 'place light' or ?noplace): identity
+const PLOOKS = { at: 0, T: noLook(), base: null }, PLOOK = noLook();
+// plan 36 L2: the lens (world/lens.js). The focus puller holds on him (the camera's subject in play) and eases onto a new
+// distance in about 0.3 s; play blurs only the far background. Off: settings 'lens focus', the low tier, or ?nofocus.
+// world.lens = { on: 2, z, N } (the director, photo mode, stills) takes over until set back to null
+const LENS = { z: 6, on: 0 };
+function focusTick(dt) {
+  const off = LOOK_OFF.has('focus') || settings.get('look.focus') === false || (LOW && !Q.has('focus'));
+  if (world.lens) { comp.focus = { ...world.lens, z: LENS.z = pullFocus(LENS.z, world.lens.z ?? LENS.z, dt) }; return; }
+  const P = ride ? ride.live.g.position : H.pos, want = Math.max(1.5, Math.hypot(camera.position.x - P.x, camera.position.y - P.y - 1.4, camera.position.z - P.z));
+  LENS.z = dt > 0 ? pullFocus(LENS.z, want, dt) : want;
+  comp.focus = off ? null : { on: 1, z: LENS.z };
+}
+const LOOK_OFF = new Set(Q.has('nofocus') ? ['focus'] : []); if (Q.has('nowater')) LOOK_OFF.add('water');
+if (Q.has('noplace')) LOOK_OFF.add('place');   // plan 36: blocks held off at run time (tests' A/B stills: world.lookOff)
+const PLOOKS_ON = () => !LOOK_OFF.has('place') && settings.get('look.place') !== false;
+const _lc = [], LAMP_COL = Object.fromEntries(Object.entries(KINDS).map(([k, v]) => [k, new THREE.Color(v.col)]));
+function lookPlaceOf(night) {
+  const F = ride ? ride.live.g.position : H.pos, x = F.x, z = F.z, zone = zoneOf(...chunkOf(x, z));
+  const P = { indoor: inside || shared.uInFill.value > 0.5 ? 1 : 0, roomH: inside ? (inside.lot?.b?.FH || 3) : 3 };
+  const st = SPIRAL && zone === 'town' ? SPIRAL.streetAt(x, z) : null, pc = zone === 'city' ? planChunk(WORLD, ...chunkOf(x, z)) : null;
+  P.streetW = st?.w || (pc?.st ? ({ alley: 4, market: 9, main: 16 })[pc.oldAlley ? 'alley' : pc.st.kind] || 8 : 0);   // [S] the city kit's carriageway plus walks, by street kind
+  P.open = zone === 'country' || zone === 'jungle' || zone === 'beach' ? 1 : 0;
+  const wd = Math.min(SPIRAL?.waterAt?.(x, z) ?? Infinity, zone === 'beach' ? Math.max(0, SHORE_Z - z) : Infinity);
+  P.water = 1 - THREE.MathUtils.smoothstep(wd, 2, 30);
+  // the lamps: what pickLights sent the shader this frame, as one colour and a strength
+  const LC = shared.uLC.value, n = shared.uNL.value; let sum = 0; _lc.length = 0;
+  for (let i = 0; i < n; i++) { const c = LC[i]; _lc.push({ r: c.x, g: c.y, b: c.z }); sum += c.x + c.y + c.z; }
+  P.lampK = THREE.MathUtils.smoothstep(night, 0.25, 0.6) * Math.min(1, sum / 24); P.lampWarm = lampWarmOf(_lc);   // [S] 24: about four street heads in reach
+  if (inside) {                                       // a room is lit by its own lamps day and night: tubes read cool, bulbs warm
+    const B = roomOf(inside); _lc.length = 0;
+    for (const c of chunks.values()) for (const l of c.lights || []) if (l.x > B.x0 - 1 && l.x < B.x1 + 1 && l.z > B.z0 - 1 && l.z < B.z1 + 1 && l.y > B.y0 - 1 && l.y < B.y1 + 1) _lc.push(LAMP_COL[l.kind]);
+    if (_lc.length) { P.lampK = 1; P.lampWarm = lampWarmOf(_lc); }
+  }
+  const f = festivalOn(TOWN.year, day % 365);
+  P.mood = (f ? 1 : 0) - (WET.rain || 0);
+  return P;
+}
+// plan 36 L5: the water near him for the toon shader (world/water.js): its nearest segments, the surface height, and
+// how much sun is on it (none at night, less under cloud and in rain). ?nowater / lookOff 'water': none of it
+const WATER_LOOK = 40;   // m round him that the water's caustics reach for
+function waterTick(night) {
+  const W = shared.uWater.value, F = ride ? ride.live.g.position : H.pos;
+  if (LOOK_OFF.has('water') || !SPIRAL?.waterSegs || inside) { W.set(LOOK_OFF.has('water') ? -1 : 0, 0, 0, 0); return; }
+  const segs = SPIRAL.waterSegs(F.x, F.z, WATER_LOOK).slice(0, WATER_N);
+  const was = PLOOKS.near, key = segs.map(g => g.x0 + ',' + g.z0).join(';');   // the map moves with him only once he is a tenth of it away, or the water changed
+  if (!was || was.key !== key || Math.hypot(F.x - was.x, F.z - was.z) > WATER_LOOK / 10) {
+    const G = nearGrid(segs, F.x, F.z, 2 * (WATER_LOOK + CAUSTIC_REACH), NEAR_TEX, WATER_NEAR_TEX.image.data);
+    WATER_NEAR_TEX.needsUpdate = true; shared.uWB.value.set(G.x0, G.z0, 1 / G.size, 0); PLOOKS.near = { key, x: F.x, z: F.z };
+  }
+  const B = shared.uWBox.value.set(Infinity, Infinity, -Infinity, -Infinity);   // the live water and its reach, for the shader's first no
+  for (const g of segs) { const r = g.hw + CAUSTIC_REACH; B.set(Math.min(B.x, g.x0 - r, g.x1 - r), Math.min(B.y, g.z0 - r, g.z1 - r), Math.max(B.z, g.x0 + r, g.x1 + r), Math.max(B.w, g.z0 + r, g.z1 + r)); }
+  PLOOKS.waterN = segs.length;
+  const cloud = sky.material.uniforms.uCloud.value.x;
+  W.set(segs.length, SPIRAL.waterY, Math.max(0, 1 - night / 0.72) * Math.min(1, shadowOn / 0.92) * (1 - 0.6 * cloud) * (1 - 0.8 * (WET.rain || 0)), WET.rain || 0);
+}
+function placeTick(dt, night) {
+  PLOOKS.base ??= { bloom: comp.bloom, shafts: comp.shafts };
+  if ((PLOOKS.at -= dt) <= 0) { PLOOKS.at = 0.5; PLOOKS.T = PLOOKS_ON() ? placeLook(lookPlaceOf(night)) : noLook(); waterTick(night); }
+  if (PLOOKS_ON()) easeLook(PLOOK, PLOOKS.T, dt); else Object.assign(PLOOK, noLook());
+  const u = comp.mat.uniforms;
+  u.uSplitS.value.x *= PLOOK.splitS[0]; u.uSplitS.value.y *= PLOOK.splitS[1]; u.uSplitS.value.z *= PLOOK.splitS[2];
+  u.uSplitH.value.x *= PLOOK.splitH[0]; u.uSplitH.value.y *= PLOOK.splitH[1]; u.uSplitH.value.z *= PLOOK.splitH[2];
+  shared.uAir.value.x *= PLOOK.airNear; shared.uAir.value.y *= PLOOK.airMist;
+  comp.bloom = PLOOKS.base.bloom * PLOOK.bloom; comp.shafts = PLOOKS.base.shafts * PLOOK.shafts;
+}
 // Plan 10 A3, auto quality (look.quality 'auto' only): when frames stay slow, step down one thing at a time: first the
 // resolution (1 pixel per CSS pixel), then the sun shadow, then outlines on chunks more than INK_FAR m away; step back up
 // once there is room. Averages over 30 frames; down after three slow windows (over 36 ms a frame), none in the first 20 s, up after eight quick ones
@@ -3459,11 +3553,20 @@ function farInk() {                                    // chunks past INK_GONE (
     for (const o of c.hulls) o.visible = !far;
   }
 }
+// plan 36 L0: before any of those levels, the governor (open/governor.js) lowers the fill plate's scale in 0.1 steps to
+// 0.6 of the screen, ink still at full resolution; the levels above only start once it sits at that floor, and it steps
+// back up only once they are all back at 0. On for 'auto' and 'fast'; 'sharp' (and ?fill=, tests) turns it off
+const GOV = makeGovernor({ budget: LOW ? 33.3 : 16.7 }), GOV_GRACE = 4000;
+GOV.on = settings.get('look.quality') !== 'sharp' && !Q.get('dpr') && !Q.get('fill') && !TEST;
+if (Q.get('fill')) comp.fillScale = +Q.get('fill');                                  // ?fill=0.7 holds a scale (stills, A/B)
+settings.on((path, v) => { if (path !== 'look.quality') return; GOV.on = v !== 'sharp' && !Q.get('dpr') && !Q.get('fill') && !TEST; if (!GOV.on && !Q.get('fill')) comp.fillScale = 1; });
 function autoQuality(now) {
   const ft = AQ.last ? now - AQ.last : 16.7; AQ.last = now;
   if (frames % 30 === 0) farInk();
+  if (GOV.on && !document.hidden && world.ready && now > (GOV.t0 ??= now + GOV_GRACE) && GOV.sample(ft, now, AQ.level === 0)) comp.fillScale = GOV.scale;
   if (settings.get('look.quality') !== 'auto' || Q.get('dpr') || TEST || document.hidden || ft > 500) return;   // a tab switch or a load pause is not slowness
-  if (now < AQ.grace) { AQ.sum = AQ.n = 0; return; }   // the first seconds are shader builds and chunks arriving: not how the device runs, and a drop then would stay (the owner's 1/10 on a real laptop and iPad)
+  if (now < AQ.grace) { AQ.sum = AQ.n = 0; return; }
+  if (!GOV.atFloor) { AQ.sum = AQ.n = AQ.slow = 0; return; }                        // L0: the fill plate goes first   // the first seconds are shader builds and chunks arriving: not how the device runs, and a drop then would stay (the owner's 1/10 on a real laptop and iPad)
   AQ.sum += ft; if (++AQ.n < 30) return;
   const avg = AQ.sum / AQ.n; AQ.sum = AQ.n = 0;
   // plan 26 D0: the budget is 60 fps on a laptop, 30 on a phone: step down past 22 ms (laptop) or 36 ms (low tier); back up only well under
@@ -3487,6 +3590,7 @@ function frame() {
   mk('start');
   frames++; fps += (1 / Math.max(dt, 1e-3) - fps) * 0.05;
   simT += dt; const h2 = hour + dt * daySpeed; if (h2 >= 24) day++; hour = h2 % 24; const night = setSky();
+  placeTick(dt, night);
   mk('sky');
   if ((WET.at = (WET.at ?? 0) - dt) <= 0) { WET.at = 1; try { WET.rain = liveRain(); } catch { WET.rain = 0; } }   // the climate, once a second
   shared.uWet.value = inside ? 0 : WET.tick(dt, WET.rain); windTick(dt, inside); roomLight(night);
@@ -3525,6 +3629,10 @@ function frame() {
   mindT += dt;
   if (mindT >= 0.25) {
     for (const n of townsfolk()) if (n.pid != null && n.p?.g) { n.p.g.getWorldPosition(_v); mindLOD.setPosition(n.pid % mindLOD.count, _v.x, _v.z); }
+    // plan 36 L4: each body's rhythm follows its own mind: energy (motive), stress and valence (mood); the sim's 0..1 valence
+    // read as -1 (low) .. 1 (high) round its neutral middle
+    for (const n of townsfolk()) if (n.pid != null && n.p?.body) { const k = n.pid % mindLOD.count, M = mindLOD.motives, D = mindLOD.mood;
+      const nm = M.length / mindLOD.count; n.p.body.feel = { energy: M[k * nm + MOTIVE_KEYS.indexOf('energy')], social: M[k * nm + MOTIVE_KEYS.indexOf('social')], stress: D[k * 3 + 2], valence: (D[k * 3] - 0.5) * 2 }; }
     mindLOD.step(mindT, { px: focus.x, pz: focus.z }); mindT = 0;
   }
   mk('minds');
@@ -3570,7 +3678,8 @@ function frame() {
   showInsides();
   // eye adaptation: indoors the eye opens up a little, a low sun or dusk a little too; eased over about two seconds
   const expWant = (inside || shared.uInFill.value ? 1.12 : 1) * (1 + 0.08 * THREE.MathUtils.smoothstep(night, 0.1, 0.6)) * (1 + 0.05 * (1 - THREE.MathUtils.smoothstep(shared.uKeyDir.value.y, 0.12, 0.4)));
-  exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure;
+  exposure += (expWant - exposure) * Math.min(1, dt / 2); comp.mat.uniforms.uExposure.value = exposure * PLOOK.exposure;
+  focusTick(dt);
   if (drawFrame) {                                     // Block N: the nearest night lights for this frame
     lightLists.length = 0; for (const c of chunks.values()) if (c.lights?.length) lightLists.push(c.lights);
     if (townLife && night > 0.25) { heads.length = 0; for (const m of townLife.cars()) { if (!m?.visible || m.position.distanceToSquared(camera.position) > 2500) continue; const v = m.localToWorld(HEAD_AT.clone()); heads.push({ x: v.x, y: v.y, z: v.z, kind: 'head' }); } if (heads.length) lightLists.push(heads); }   // the pool a car's headlamps throw on the road ahead
@@ -3692,7 +3801,7 @@ const world = window.world = {
   sittingOut,
   set passes(v) { passesOn = v ? 1 : 0; },
   probes, flushProbes() { const f = ride ? ride.live.g.position : H.pos; probes.flush(f, inside ? roomOf(inside) : null, sky.material.uniforms.uSun.value, shared.uSunCol.value, shared.uSkyCol.value); return probes.stats; },
-  get quality() { return AQ.level; }, set quality(v) { setQuality(v); },   // auto quality level 0..4 (tests can force one)
+  get quality() { return AQ.level; }, set quality(v) { setQuality(v); }, get fillScale() { return comp.fillScale || 1; }, set fillScale(v) { comp.fillScale = v; }, governor: GOV, lookOff: LOOK_OFF, get operator() { return OPS.out; }, placeLook: { get look() { return PLOOK; }, get target() { return PLOOKS.T; }, now() { PLOOKS.at = 0; }, snap() { PLOOKS.at = 0; placeTick(0, shared.uNight.value); const T = PLOOKS.T; Object.assign(PLOOK, { ...T, splitS: [...T.splitS], splitH: [...T.splitH] }); } },   // plan 36 L1; level 0..4 (tests can force one)
   setDay(d) { day = d; }, get day() { return day; }, get crowd() { return townCrowd(); }, get simT() { return simT; }, set simT(v) { simT = v; },
   // plan 22 R6 play gates (tests/play): a ride of this kind under him, facing h; unride takes it away whatever its speed
   rideHere(kind, h = H.yaw, seed = 7) {
@@ -3758,7 +3867,8 @@ const world = window.world = {
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms
   priceAB(name, rounds = 7, n = 8) {
-    const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; } };
+    const one = { shafts: v => { comp.shafts = v; }, surf: v => { shared.uSurf.value = v; }, bloom: v => { comp.bloom = v; }, motes: v => { comp.motes = v; }, refl: v => { shared.uRefl.value = v; }, wind: v => { shared.uWind.value.z = v * WIND.s; },
+      focus: v => { comp.focus = v ? { on: 1, z: LENS.z } : null; }, water: v => { shared.uWater.value.x = v ? PLOOKS.waterN || 0 : 0; } };   // plan 36 L2, L5
     // plan 20: the detail pass, every live interior's at once (not in 'all'; the runtime's T7 puts each back next frame)
     const detail = v => scene.traverse(o => { if (o.userData.detail && !o.parent?.userData.detail) o.visible = !!v; });
     // 'all': every plan 13 system at once (air, PCSS spread, surfaces, shafts, bloom, motes, reflections, wind), back to what it was after
@@ -3767,9 +3877,12 @@ const world = window.world = {
     if (!set) return null;
     const gl = renderer.getContext(), px = new Uint8Array(4), keep = name === 'all' || name === 'detail' ? 1 : { ...was, wind: 1 }[name], T = [[], []];
     const draw = () => { comp.render(scene, camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); };
-    for (let r = 0; r < rounds; r++) for (const v of [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
-    set(keep); const med = a => a.sort((x, y) => x - y)[a.length >> 1];
-    return { off: +med(T[0]).toFixed(2), on: +med(T[1]).toFixed(2), cost: +(med(T[1]) - med(T[0])).toFixed(2) };
+    // off and on take turns going first, and the cost is the median of each round's own difference (a slow spell on a
+    // shared machine lands in one round, not in one side)
+    for (let r = 0; r < rounds; r++) for (const v of r % 2 ? [1, 0] : [0, 1]) { set(v); draw(); const t = performance.now(); for (let i = 0; i < n; i++) draw(); T[v].push((performance.now() - t) / n); }
+    set(keep); const med = a => [...a].sort((x, y) => x - y)[a.length >> 1];
+    const d = T[1].map((t, r) => +(t - T[0][r]).toFixed(2));
+    return { off: +med(T[0]).toFixed(2), on: +med(T[1]).toFixed(2), cost: +med(d).toFixed(2), d };
   },
   light() { return { M: shared.uShadowM.value.elements.slice(), key: shared.uKeyDir.value.toArray(), on: shared.uShadowOn.value, tx: shared.uShadowP.value.x }; },   // tests/glitch.mjs: the sun shadow's frame
   stats() { let meshes = 0; scene.traverse(o => { if (o.isMesh && o.visible) meshes++; }); return { meshes, chunks: chunks.size, full: [...chunks.values()].filter(c => c.lod === 'full').length, built: building, calls: lastCalls, lamps: lampN }; },

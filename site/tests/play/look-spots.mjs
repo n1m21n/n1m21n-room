@@ -9,6 +9,12 @@ import { boot, settle, PLAY_OUT } from './lib.mjs';
 import { arg, run } from '../lib/harness.mjs';
 
 const TAG = arg('tag') || 'base', ONLY = (arg('spots') || '').split(',').filter(Boolean);
+// plan 36: --ab=place,focus,operator,water shoots each still with those blocks held off, then on (-off / -on files), and
+// reports how far the picture moved (mean abs. channel difference, 0..255). --tier=high turns on shafts, bloom and motes
+const AB = (arg('ab') || '').split(',').filter(Boolean), TIER = arg('tier') || 'low';
+// --price=focus,water: each system's own frame cost at each spot's first hour (world.priceAB, GPU-synced medians, ms;
+// plan 36 caps: lens 1.2 ms, water light 0.5 ms on a laptop). Real only on a GPU; in software it is reported, not judged
+const PRICE = (arg('price') || '').split(',').filter(Boolean), CAP = { focus: 1.2, water: 0.5 };
 // plan 26 D2: five hours by default (dawn, noon, golden, dusk, night); --hours=11,21 gives the old day / night pair
 const HOURS = (arg('hours') || '6.5,12,17,18.8,22').split(',').map(Number);
 const NAME = h => HOURS.length === 2 ? (h >= 6 && h < 18.5 ? 'day' : 'night') : h < 8 ? 'dawn' : h < 16 ? 'noon' : h < 18.4 ? 'golden' : h < 20 ? 'dusk' : 'night';
@@ -22,25 +28,47 @@ const histOf = (page, buf) => page.evaluate(async b64 => {
   const d = g.getImageData(0, 0, bm.width, bm.height).data; let n = 0, crushed = 0, clipped = 0, chan = 0, sum = 0; const bins = new Array(8).fill(0);
   for (let i = 0; i < d.length; i += 16) { const R = d[i], G = d[i + 1], B = d[i + 2], l = (0.2126 * R + 0.7152 * G + 0.0722 * B) / 255;
     n++; sum += l; bins[Math.min(7, l * 8 | 0)]++; if (l <= 3 / 255) crushed++; if (l >= 250 / 255) clipped++; if (Math.max(R, G, B) >= 254) chan++; }
-  return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)) };
+  // a hole: 32 px cells that are all but pure black (no shade of night is that flat), the box round them, the centre in NDC
+  const C = 32, cw = Math.floor(bm.width / C), ch = Math.floor(bm.height / C); let hx0 = 1e9, hy0 = 1e9, hx1 = -1, hy1 = -1, cells = 0;
+  for (let cy = 0; cy < ch; cy++) for (let cx = 0; cx < cw; cx++) { let blk = 0, m = 0;
+    for (let y = cy * C; y < cy * C + C; y += 4) for (let x = cx * C; x < cx * C + C; x += 4) { const i = (y * bm.width + x) * 4; m++; if (d[i] <= 2 && d[i + 1] <= 2 && d[i + 2] <= 2) blk++; }
+    if (blk >= m * 0.97) { cells++; hx0 = Math.min(hx0, cx); hy0 = Math.min(hy0, cy); hx1 = Math.max(hx1, cx); hy1 = Math.max(hy1, cy); } }
+  const hole = cells >= 6 ? { cells, ndc: [((hx0 + hx1 + 1) / 2 * C / bm.width) * 2 - 1, 1 - ((hy0 + hy1 + 1) / 2 * C / bm.height) * 2] } : null;
+  return { mean: +(sum / n).toFixed(3), crushed: +(crushed / n).toFixed(4), clipped: +(clipped / n).toFixed(4), chan: +(chan / n).toFixed(4), bins: bins.map(b => +(b / n).toFixed(3)), hole };
 }, Buffer.from(buf).toString('base64'));
+// what a hole is: the first things a ray from the camera through it meets (name, mesh kind, material, its parents' keys)
+const holeAt = (page, ndc) => page.evaluate(([x, y]) => { const W = window.world, T = W.THREE, rc = new T.Raycaster(); rc.setFromCamera(new T.Vector2(x, y), W.camera);
+  return rc.intersectObjects(W.scene.children, true).filter(h => h.object.visible).slice(0, 4).map(h => { const o = h.object, up = []; for (let p = o.parent; p && up.length < 4; p = p.parent) up.push(p.name || Object.keys(p.userData || {}).slice(0, 3).join('/') || p.type);
+    return { d: +h.distance.toFixed(1), name: o.name, type: o.type, mat: o.material?.type + ':' + (o.material?.name || ''), ud: Object.keys(o.userData || {}).slice(0, 5).join(','), up: up.join(' < ') }; }); }, ndc);
+
+// plan 36 A/B: mean abs. difference of two stills, and the ink edge share (dark pixels next to a much lighter one: the
+// riso key plate) in the whole frame and in its top third (the far background in a street shot)
+const diffOf = (page, a, b) => page.evaluate(async (a64, b64) => {
+  const load = async b64 => { const bin = atob(b64), u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
+    const bm = await createImageBitmap(new Blob([u], { type: 'image/png' })), cv = new OffscreenCanvas(bm.width, bm.height), g = cv.getContext('2d'); g.drawImage(bm, 0, 0); return g.getImageData(0, 0, bm.width, bm.height); };
+  const A = await load(a64), B = await load(b64), w = A.width, h = A.height; let s = 0, mx = 0, n = 0;
+  for (let i = 0; i < A.data.length; i += 4) for (let c = 0; c < 3; c++) { const d = Math.abs(A.data[i + c] - B.data[i + c]); s += d; mx = Math.max(mx, d); n++; }
+  const L = (D, i) => 0.2126 * D[i] + 0.7152 * D[i + 1] + 0.0722 * D[i + 2];
+  const edges = (D, y0, y1) => { let e = 0, k = 0; for (let y = y0; y < y1 - 1; y += 2) for (let x = 0; x < w - 1; x += 2) { const i = (y * w + x) * 4; const g = Math.abs(L(D, i) - L(D, i + 4)) + Math.abs(L(D, i) - L(D, i + w * 4)); if (g > 40) e++; k++; } return +(e / k).toFixed(4); };
+  return { mean: +(s / n).toFixed(2), max: mx, edgeOff: edges(A.data, 0, h), edgeOn: edges(B.data, 0, h), farOff: edges(A.data, 0, h / 3 | 0), farOn: edges(B.data, 0, h / 3 | 0) };
+}, Buffer.from(a).toString('base64'), Buffer.from(b).toString('base64'));
 
 // each spot: how to find it in the plan (in the page) and where the camera goes
 const SPOTS = [
   { id: 'junction', how: 'junction' },
-  { id: 'market', how: 'pad', fac: ['covered market', 'wholesale market and cold storage'], part: 'canopy' },   // under the stall roofs, not the road outside its wall (the first the town built)
+  { id: 'market', how: 'pad', fac: ['covered market', 'weekly market', 'wholesale market and cold storage'], part: 'canopy' },   // under the stall roofs, not the road outside its wall
   { id: 'bus', how: 'fac', fac: 'bus stand', side: 0 },
   { id: 'hostel', how: 'fac', fac: "women's hostel", side: 0 },
   { id: 'containers', how: 'pad', fac: 'goods yard', part: 'container' },
   { id: 'wall', how: 'pad', fac: 'industrial estate', part: 'wall' },
   { id: 'counter', how: 'inside', fac: 'post office', depth: 3.2, hours: [12] },   // shut after 17: no night shot inside
-  { id: 'corridor', how: 'inside', fac: ['hospital', 'health centre', 'district office'], hall: true },    // the ground-floor corridor, from its end, looking down it
+  { id: 'corridor', how: 'inside', fac: ['hospital', 'health centre', 'district office', 'office block', 'college'], hall: true },    // the ground-floor corridor, from its end, looking down it
   { id: 'river', how: 'river' },
   { id: 'edge', how: 'edge' },
 ];
 
 run(async () => {
-  const { page, R, done } = await boot('look-spots', { w: 1280, h: 800, keepCards: false });
+  const { page, R, done } = await boot('look-spots', { w: 1280, h: 800, keepCards: false, tier: TIER });
   const out = path.resolve(PLAY_OUT, '../p23/look'); fs.mkdirSync(out, { recursive: true });   // kept across runs: base vs after
   const spots = SPOTS.filter(s => !ONLY.length || ONLY.includes(s.id));
   const report = { tag: TAG, spots: {} };
@@ -59,9 +87,9 @@ run(async () => {
       };
       const yawTo = (x, z, tx, tz) => Math.atan2(-(tx - x), -(tz - z));
       if (S.how === 'fac' || S.how === 'inside') {
-        const f = P.facilities.find(f => f.name === S.fac); if (!f) return null;
+        const f = [].concat(S.fac).map(n => P.facilities.find(f => f.name === n)).find(Boolean); if (!f) return null;   // the first of these kinds the agents built
         const fx = f.x, fz = f.z + dz;
-        if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz };
+        if (S.how === 'inside') return { fac: [f.x, f.z], cx: fx, cz: fz, name: f.name };
         const r = near(fx, fz, ['alley']);
         // stand on the facility's side of the road, at its edge; S.side slides along the road to look at the wall obliquely
         const nx = (fx - r.x) / (r.d || 1), nz = (fz - r.z) / (r.d || 1), off = r.w / 2 + 1.5, sl = S.side ? 18 : 0;
@@ -70,8 +98,8 @@ run(async () => {
         return { x, z, yaw: yawTo(x, z, tx, tz), want: S.side ? 6 : 8, pitch: 0.22, what: `${S.fac}, ${r.d.toFixed(0)} m from a ${r.kind}` };
       }
       if (S.how === 'pad') {                  // a pad part (pads.js) of the facility: the outermost container, or a wall run
-        const pieces = []; for (const e of T.index.values()) for (const q of e.fac) if (q.name === S.fac && !pieces.includes(q)) pieces.push(q);
         let best = null;
+        for (const name of [].concat(S.fac)) { if (best) break; const pieces = []; for (const e of T.index.values()) for (const q of e.fac) if (q.name === name && !pieces.includes(q)) pieces.push(q);
         for (const pc of pieces) { const PD = T.padOf(pc); if (!PD) continue; const cx = pc.x, cz = pc.z;
           for (const q of PD.parts) {
             const isC = q.t === 'container' || (q.t === 'box' && Math.abs(q.h - 2.55) < 0.01), isW = !!q.wall && q.h > 2;
@@ -80,7 +108,7 @@ run(async () => {
             const [x, z] = T.toWorld(pc, q.u, q.v), d = Math.hypot(x - cx, z - cz), len = Math.max(q.w, q.d);
             const score = S.part === 'canopy' ? d : S.part === 'wall' ? len - Math.hypot(x - W.H.pos.x, z - W.H.pos.z) * 0.001 : d;
             if (!best || score > best.score) best = { score, x, z, cx, cz, q, a: pc.a };
-          } }
+          } } }
         if (!best) return null;
         const ox = best.x - best.cx, oz = best.z - best.cz, ol = Math.hypot(ox, oz) || 1;
         if (S.part === 'canopy') { const x = best.x - ox / ol * 7, z = best.z - oz / ol * 7; return { x, z, yaw: yawTo(x, z, best.x, best.z), want: 3.2, pitch: 0.0, what: 'market canopy' }; }
@@ -120,11 +148,11 @@ run(async () => {
     if (S.how === 'inside') {
       // like kita-browser: go to the facility, let its site build, stand S.depth m in from the main door looking in
       await page.evaluate((x, z) => { const W = window.world; W.teleport(x, z); }, at.cx, at.cz); await settle(page, 600);
-      const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, S.fac);
+      const site = await page.evaluate(t => { const s = [...window.world.interiors.sites].find(s => s.id.startsWith('fac:' + t + ':')); return s && { id: s.id, door: s.doors[0] }; }, at.name);
       if (!site) { R.fail(S.id, 'no site'); continue; }
-      const place = d => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
+      const place = (d, side = 0) => page.evaluate((id, dx, dzz) => { const W = window.world, s = [...W.interiors.sites].find(s => s.id === id), THREE = W.THREE;
         const p = new THREE.Vector3(dx, 0, dzz).applyMatrix4(s.anchor.matrixWorld); W.teleport(p.x, p.z, 0); W.H.pos.y = 0.2;
-        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.H.yaw = Math.atan2(f.x, f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0], site.door[2] + d);
+        const f = new THREE.Vector3(0, 0, -1).transformDirection(s.anchor.matrixWorld); W.cam.yaw = Math.atan2(-f.x, -f.z); W.H.yaw = Math.atan2(f.x, f.z); W.cam.want = 3.4; W.cam.pitch = 0.12; }, site.id, site.door[0] + side, site.door[2] + d);
       await place(4);
       await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
       if (S.hall) {                          // stand in the plan's corridor band (public.js cells: 'hall'), 1.4 m from one end
@@ -149,8 +177,11 @@ run(async () => {
         if (!ok) await place(-6);
         await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 40000, polling: 100 }, site.id).catch(() => {});
         await settle(page, 300);
-      } else for (const d of [S.depth, S.depth - 0.6, S.depth + 0.6, S.depth - 1.2]) {   // the first depth where he stands clear of the counter and the queue rail
-        await place(-d); await settle(page, 150); if (await page.evaluate(() => window.world.bodyFreeHere())) break;
+      } else {   // S.depth m in; if that is inside the furniture (a counter), the nearest clear place round it
+        await place(-S.depth); await settle(page, 200);
+        for (const [dd, sd] of [[0, 0], [-0.6, 0], [0.6, 0], [0, 0.8], [0, -0.8], [-1.2, 0], [0.6, 0.8], [0.6, -0.8], [-1.2, 0.8], [-1.2, -0.8]]) {
+          if (dd || sd) { await place(-S.depth + dd, sd); await page.evaluate(() => window.world.step(4, 1 / 30, false)); }
+          if (await page.evaluate(() => window.world.bodyFreeHere())) break; }
       }
       report.spots[S.id].site = site.id;
     } else {
@@ -169,14 +200,38 @@ run(async () => {
     if (body.free) R.ok(`${S.id}:body`, `he stands clear at ${body.at}`); else R.fail(`${S.id}:body`, `he is inside a solid at ${body.at}`);
     for (const hr of (S.hours || HOURS).filter(h => HOURS.includes(h))) {
       await page.evaluate(hr => { const W = window.world; W.setHour(hr); W.step(45, 1 / 30, false); W.step(6); }, hr);
-      const file = `${TAG}-${S.id}-${NAME(hr)}.png`;
+      let file = `${TAG}-${S.id}-${NAME(hr)}.png`, bufOff = null;
+      if (AB.length) {
+        await page.evaluate(ab => { const W = window.world; ab.forEach(k => W.lookOff.add(k)); W.placeLook.snap(); W.step(1, 1e-4); }, AB);
+        bufOff = await page.screenshot({ path: `${out}/${file.replace('.png', '-off.png')}` });
+        await page.evaluate(ab => { const W = window.world; ab.forEach(k => W.lookOff.delete(k)); W.placeLook.snap(); W.step(1, 1e-4); }, AB);
+        file = file.replace('.png', '-on.png');
+      }
       const buf = await page.screenshot({ path: `${out}/${file}` }), H = await histOf(page, buf);
+      if (bufOff) { const d = await diffOf(page, bufOff, buf); report.spots[S.id]['ab_' + NAME(hr)] = { ...d, look: await page.evaluate(() => window.world.placeLook.look) }; R.ok(`${S.id}@${NAME(hr)}:ab`, `moved ${d.mean} levels (max channel ${d.max}), edges ${d.edgeOff}->${d.edgeOn}, far edges ${d.farOff}->${d.farOn}`); }
       report.spots[S.id]['hist_' + NAME(hr)] = H;
       const bad = [H.crushed > LIM.crushed && `crushed ${(H.crushed * 100).toFixed(1)}%`, H.clipped > LIM.clipped && `blown ${(H.clipped * 100).toFixed(1)}%`,
-        NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`].filter(Boolean);
+        NAME(hr) === 'night' && H.mean < LIM.nightMean && `night mean ${H.mean}`, H.hole && `a black hole of ${H.hole.cells} cells: ${JSON.stringify(await holeAt(page, H.hole.ndc))}`].filter(Boolean);
       if (bad.length) R.fail(`${S.id}@${NAME(hr)}`, bad.join(', ') + ` (mean ${H.mean})`); else R.ok(`${S.id}@${NAME(hr)}`, `mean ${H.mean}, crushed ${(H.crushed * 100).toFixed(1)}%, blown ${(H.clipped * 100).toFixed(1)}%, chan ${(H.chan * 100).toFixed(1)}%`);
       report.spots[S.id].shots.push(file); report.spots[S.id]['lamps_' + NAME(hr)] = await page.evaluate(() => window.world.stats().lamps);
     }
+    for (const k of PRICE) {
+      // a shared runner's slow spells only ever add to a cost, so one over the cap is taken again (up to 3 times) and the
+      // lowest share stands
+      let p = null;
+      for (let t = 0; t < 3; t++) { const q = await page.evaluate(k => window.world.priceAB(k, 15, 6), k);
+        if (q && (!p || q.cost / q.off < p.cost / p.off)) p = q; if (!p || p.cost / p.off <= CAP[k] / 16.7) break; }
+      report.spots[S.id]['price_' + k] = p;
+      const msg = p ? `${k}: ${p.cost} ms (off ${p.off}, on ${p.on})` : `${k}: no price`;
+      // judged as a share of the frame measured in the same run (runner speed varies a lot): the cap's share of the 16.7 ms budget
+      const share = p && p.off > 0 ? p.cost / p.off : 0, capShare = CAP[k] / 16.7;
+      // a cost over the cap counts only when it stands clear of the rounds' own spread: two standard errors of the median
+      // difference (1.4826 x the median absolute deviation estimates one standard deviation of normal noise)
+      const mid = a => { const s = [...a].sort((x, y) => x - y); return s[s.length >> 1]; };
+      const noise = p?.d?.length ? 2 * 1.4826 * mid(p.d.map(x => Math.abs(x - p.cost))) / Math.sqrt(p.d.length) : 0;
+      const clear = p ? p.cost - capShare * p.off > noise : false;
+      if (p && share > capShare && !clear) R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%, within the noise of ${noise.toFixed(2)} ms)`);
+      else if (p && process.platform === 'darwin' && !process.env.CI && share > capShare) R.fail(`${S.id}:price:${k}`, msg + `: ${(share * 100).toFixed(1)}% of the frame, over ${(capShare * 100).toFixed(1)}% (${CAP[k]} of 16.7 ms)`); else R.ok(`${S.id}:price:${k}`, msg + ` (${(share * 100).toFixed(1)}%)`); }
     R.ok(S.id, at.what || S.fac);
   }
   fs.writeFileSync(`${out}/${TAG}-report.json`, JSON.stringify(report, null, 1));

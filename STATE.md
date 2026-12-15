@@ -2,6 +2,60 @@
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 
+## Look pass, plan 36 L0-L5 (cloud session, 2026-12-14)
+
+Plan: `projects/n1m21n-room/36-look-pass.md` in the private notes repo. All six blocks are built; node checks
+`cd site && node tests/look-pass.mjs` (44 checks, about 1 s). Settings (look tab): `place light`, `lens focus`; camera
+shake off also stops the camera operator. Tests can hold blocks off with `world.lookOff` ('place', 'focus', 'operator',
+'water') or `?noplace`, `?nofocus`, `?nowater`.
+
+| block | what | where |
+|---|---|---|
+| L0 | frame-time governor: the colour plate drops in 0.1 steps to 0.6 when frames run long, ink stays full size | `open/governor.js`, `look.js` makeCompositor |
+| L1 | a look for each place from town data (street width, water, open ground, rooms, lamps, festival / rain), eased over ~5 s | `world/looks.js`, main.js `placeTick` |
+| L2 | lens: thin-lens blur from depth, far background only in play (past 25 m); the website director's detail and face shots open it up | `world/lens.js`, `look.js` compFrag `lensGather`, `src/main.js` |
+| L3 | camera operator: drift of a few cm, lean into turns (1.5 deg max), lens opens 2-6 deg with speed, settle at a stop | `open/operator.js`, main.js `cameraStep` |
+| L4 | bodies with rhythm from each person's own motives: breath 12/min calm to 30 after a run, sway gap, spine wave and slump from mood, blinks from tiredness; the hero's breath too | `world/bodyrhythm.js`, `crowd.js` idle / gait, main.js |
+| L5 | water: canals and the river use the water material with moving normals (swell, chop, rain rings); caustic lines on walls and bridge undersides next to the water, none at night | `world/water.js`, `look.js` toonFrag, `towngen.js` waterSegs |
+
+Gates: `play/look-pass.mjs` (GPU colour stills, each block off and on at the same moment, 20 stills printed into the
+job log), `play/settings.mjs` gained `operator`, `play/frames.mjs` checks the governor's scale on the phone.
+`look-spots` `counter:body` also fails on main (checked 2026-12-14).
+`nature` failed `the green / bare ward has a ground to look at` (wards 16, 12; on main too): facility pieces in the
+town index carried no ward, so tot lots and fields never counted for theirs. Fixed in `towngen.js` (each piece keeps its
+facility's ward). `look-spots` `market` and `corridor` asked for kinds the agents did not build on this seed (covered
+market, hospital): each spot now takes the first of a list of kinds that the town has (market: the wholesale market's
+canopy; corridor: the district office).
+First GPU price (run 49272460881): water 1.5-1.75 ms on a slow runner (cap 0.5 ms), so the caustic now tests height
+and a box round the live water, then reads one texel of a 128 x 128 nearness map the CPU rebuilds round him (not a
+loop over segments); the price turns on only the live segments.
+A tight box round the live water (segments plus reach) now rejects before the texel read: junction water 4.1% -> under
+the cap on the GPU (run 49285916515). The price A/B now fails a cost only when it stands clear of the rounds' own spread
+(2 standard errors of the median difference): on a slow runner (70 ms frames) corridor water read 2.95 ms with "on"
+faster than "off". The wrap-up `town-map` and `route-net` pass; `_net.mjs` (boot and the slowest loads) is Mac-only by
+its Chrome path and ran here with Chromium: the room packs load last at about 0.8 s on a local dev server. The tracker
+sweep reads the owner's memory file on the Mac, so it was not run here.
+The lens gathers 6 taps on its edge, not 18, for circles under 1.5 px (software GL, tier high, noon: far edges -14.8%
+at the junction, -6.3% at the river; before -12.9%, -5.7%). Lens focus is off on the low tier, so its A/B needs
+`--tier=high`. `frames` fails on the GPU runner's budget; in software GL main and the branch give the same frame times.
+`parity/poses` passes 12/12 (it failed on main): its fixed spot (0, 4.2) is a canal now ("stand" was him swimming), so
+it finds a dry open spot near the start; with no scooter or motorbike parked near it puts one under him
+(`world.rideHere`); hands are measured at the palm, where `acts.js palmTo` lays them on the grip (the wrist is 13 cm
+back, which was the whole "hand 0.13 m"); the sheet falls back to DejaVu off the Mac. `body-basis` passes.
+L4 foot plant: `node tests/body-sway.mjs` (12 people of every build, 60 s idle): the standing foot slipped up to 15 mm
+with the hips' sway; `crowd.js idle` now moves the body against it (per person, measured once on the rig): 5.5 mm worst,
+under the plan's 1 cm. Crowd LOD for the body layer uses the town's own bands (`townlife.js`: full under 18 m, breath and
+sway to 45 m, not drawn past 50), not a second set at 15 / 40.
+The black square over the street at night (GPU only, from f05e9ce, when the gate began visiting the market): lamp pools
+multiply the ground (dst x (1 + k)), so a row of stall tubes over one patch compounded past the half-float plate, and
+the bloom's first step made NaN of it (a 160 px block). `pools.js` gives lamps closer than half a pool's radius one
+pool, and the bloom and the compositor drop NaN and clamp at 64. `look-spots` now fails any still with a block of
+pure black and names what a ray through it meets.
+`frames` (GPU, both runs): every run over budget on laptop and phone, the governor at its 0.6 floor. The time is the
+game's update (17-60 ms median: town life, which builds a rider's body every other frame, walkers, kerb and shared
+space; chunk merges and bakes in the hitches), not the look pass (none of its functions is in `profile`'s top costs).
+Bringing it under 16.7 / 33 ms on this runner is its own performance batch.
+
 ## Player-walk fixes and what was not merged (2026-12-12)
 
 After the owner's 1/10 test of the preview: rain and music mix, rain shut out of the town hall, driver job cars (taxis), people's feet on the real floor, a wall-entry check, auto quality grace (`GAMEPLAY_BENCHMARK.md` section F, gate `tests/play/player-walk.mjs`).

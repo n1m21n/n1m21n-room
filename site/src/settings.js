@@ -8,7 +8,7 @@ import { PILLARS } from './society/society.js';
 
 const KEY = 'n1m21n.settings';
 export const DEFAULTS = {
-  look: { quality: 'auto', style: 'print', grain: 1, still: false, shake: true },
+  look: { quality: 'auto', style: 'print', grain: 1, still: false, shake: true, place: true, focus: true },
   controls: { look: 1, invert: false, hands: 'right', capture: false },
   sound: { master: 1, music: 0.6, sfx: 1, spatial: 'binaural', rooms: true, cafe: true, cafeVol: 0.7, ambience: 1 },
   world: { vol: Object.fromEntries(PILLARS.map(k => [k, 1])) },
@@ -109,7 +109,9 @@ export function mountSettings({ host, society = null, mind = null, buttonClass =
       <div class="row"><label>paper grain</label>${range('look.grain', 0, 1, 0.05)}</div>
       <div class="row"><label>still lines</label>${seg('look.still', [[false, 'boil'], [true, 'still']])}<span></span></div>
       <div class="row"><label>camera shake</label>${seg('look.shake', [[true, 'on'], [false, 'off']])}<span></span></div>
-      <p class="note">fast lowers the pixel ratio for older phones. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes.</p>
+      <div class="row"><label>place light</label>${seg('look.place', [[true, 'on'], [false, 'off']])}<span></span></div>
+      <div class="row"><label>lens focus</label>${seg('look.focus', [[true, 'on'], [false, 'off']])}<span></span></div>
+      <p class="note">fast lowers the pixel ratio for older phones. auto (and fast) softens the colour plate when frames run long, lines stay sharp; sharp never does. still lines stops the hand-drawn boil (also on when your system asks for reduced motion). camera shake off keeps the view steady on bumps, landings and crashes, and stops the camera's drift. place light lets a lane, a canal or a hall light itself its own way. lens focus softens the far background.</p>
       <button class="reset">reset everything</button>`;
     else if (tab === 'controls') body.innerHTML = `
       <div class="row"><label>look speed</label>${range('controls.look', 0.25, 3, 0.05, v => (+v).toFixed(2) + 'x')}</div>

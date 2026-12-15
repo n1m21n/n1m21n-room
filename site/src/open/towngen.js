@@ -311,7 +311,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   for (const L of P.lots) { const o = { ...L, z: L.z + dz }; const r = Math.hypot(L.w, L.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
   const WHOLES = [];
-  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, whole }; const r = Math.hypot(q.w, q.d) / 2;
+  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, ward: f.ward, whole }; const r = Math.hypot(q.w, q.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
   // plan 21 C2: street-name posts at every junction, direction boards on the main roads, a post and shelter at every stop
   const SIGNS = new Map();
@@ -1013,7 +1013,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         const [ax, az] = Wt.pts[m - 1], [bx, bz] = Wt.pts[m], len = Math.hypot(bx - ax, bz - az), n = Math.ceil(len / 8);
         for (let q = 0; q < n; q++) {
           const mx = ax + (bx - ax) * (q + 0.5) / n, mz = az + (bz - az) * (q + 0.5) / n; if (ci(mx) !== p.i || cj(mz) !== p.j) continue;
-          wet.add(at(box(len / n + 1.5, 0.04, Wt.w + 1.2, Wt.kind === 'drain' ? '#4E6A5A' : '#3F7590', { mat: 'paint', ink: false }), mx - ox, waterY(Wt), mz - oz, -Math.atan2(bz - az, bx - ax)));
+          wet.add(at(box(len / n + 1.5, 0.04, Wt.w + 1.2, Wt.kind === 'drain' ? '#4E6A5A' : '#3F7590', { mat: 'water', ink: false }), mx - ox, waterY(Wt), mz - oz, -Math.atan2(bz - az, bx - ax)));
         }
       }
     }
@@ -1098,10 +1098,24 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     for (const k of e.roads) { const R = roads[k], d = lineD(x, z, R.pts) - R.w / 2; if (d < 8 && d < bd) { bd = d; best = R; } }
     return best ? { kind: best.kind, w: best.w } : null;
   }
+  // plan 36 L1/L5: metres from (x, z) to the nearest water's edge in its index cell (river, canal, drain), Infinity if none near
+  function waterAt(x, z) {
+    const e = idx.get(key(ci(x), cj(z))); if (!e || !e.water.size) return Infinity; let d = Infinity;
+    for (const k of e.water) d = Math.min(d, lineD(x, z, water[k].pts) - water[k].w / 2);
+    return d;
+  }
+  // plan 36 L5: the water's segments within R metres of (x, z), nearest first: { x0, z0, x1, z1, hw }
+  function waterSegs(x, z, R = 30) {
+    const out = [];
+    water.forEach(Wt => { for (let m = 1; m < Wt.pts.length; m++) { const [ax, az] = Wt.pts[m - 1], [bx, bz] = Wt.pts[m], d = lineD(x, z, [Wt.pts[m - 1], Wt.pts[m]]) - Wt.w / 2;
+      if (d < R) out.push({ x0: ax, z0: az, x1: bx, z1: bz, hw: Wt.w / 2, d }); } });
+    return out.sort((a, b) => a.d - b.d);
+  }
+  const WATER_Y = waterY({}) + 0.02;                                   // the surface box's top
   // where a facility's walk-in building stands, given a plan facility or a piece of one; back in the plan's frame (z less dz)
   function footOf(f) {
     const W = f.whole || WHOLES.find(w => w.name === f.name && w.x === f.x && Math.abs(w.z - dz - f.z) < 0.01), F = W && kitAFoot(W);
     return F ? { ...F, z: F.z - dz } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
+  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, waterAt, waterSegs, get waterY() { return WATER_Y; }, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
 }

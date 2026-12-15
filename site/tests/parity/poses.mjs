@@ -22,7 +22,16 @@ await page.goto(ctx.url + '/world.html?test=1&manual=1&hour=11&dpr=1&x=0&z=4.2' 
 await page.waitForFunction(() => window.world?.ready, { timeout: 180000 });
 await page.evaluate(installParity);
 await page.evaluate(() => { const W = world; for (let i = 0; i < 900; i++) { W.step(1, 1 / 30, false); let n = 0; for (const c of W.chunks.values()) if (c.lod === 'full' && c.g) n++; if (n >= 9) break; }
-  W.teleport(0, 4.2, 0); W.step(60, 1 / 30, false); P.calibrate();
+  // a dry, flat, open spot near the start (the town moves under fixed coordinates: (0, 4.2) became a canal), away from
+  // water, roads and walls, with room for the side camera
+  window.SPOT = null; const T0 = W.town;
+  search: for (let r = 0; r < 160; r += 4) for (let a = 0; a < 6.283; a += r ? 4 / r : 7) { const x = Math.cos(a) * r, z = 4.2 + Math.sin(a) * r;
+    if ((T0?.waterAt?.(x, z) ?? Infinity) < 6 || T0?.streetAt?.(x, z)) continue;
+    W.teleport(x, z, 0); W.step(4, 1 / 30, false); const gy = W.groundAt(x, z);
+    if (W.inside || Math.abs(W.H.pos.y - gy) > 0.02 || !W.bodyFreeHere() || [0.9, -0.9].some(d => Math.abs(W.groundAt(x + d, z + d) - gy) > 0.05)) continue;
+    window.SPOT = { x, z }; break search; }
+  const S0 = window.SPOT || { x: 0, z: 4.2 };
+  W.teleport(S0.x, S0.z, 0); W.step(60, 1 / 30, false); P.calibrate();
   // the side camera: 3.2 m off his right (or the vehicle's), chest high, looking at him
   const T = W.THREE, at = new T.Vector3();
   // on whichever side is open (a parked bike stands by a wall): the side whose ray from his chest runs further
@@ -44,20 +53,25 @@ const CASES = [
 ];
 const rows = [];
 for (const [name, k] of CASES) {
-  const r = await page.evaluate((name, k) => {
-    const W = world, T = W.THREE; W.keys.clear(); if (W.ride) W.teleport(W.H.pos.x, W.H.pos.z); W.crawl(false); W.move(null);
+  const r = await page.evaluate(async (name, k) => {
+    const A = await import('/src/acts.js'), W = world, T = W.THREE; W.keys.clear(); if (W.ride) W.teleport(W.H.pos.x, W.H.pos.z); W.crawl(false); W.move(null);
     const out = { name };
     if (['bicycle', 'scooter', 'motorbike'].includes(k)) {
       // each parked one of this kind in turn, until a ride ends out in the open (one rode into a shop and the tile was a wall)
       const list0 = []; for (const c of W.chunks.values()) for (const x of c.p.vehicles || []) if (x.plan.kind === k) list0.push(x);
       const rc = new T.Raycaster(), open = () => { const g = W.ride.live.g, o = g.getWorldPosition(new T.Vector3()); o.y += 0.9; let m = 0;
         for (let a = 0; a < 6.28; a += 0.785) { rc.set(o, new T.Vector3(Math.cos(a), 0, Math.sin(a))); rc.far = 4; const h = rc.intersectObjects(W.scene.children, true).find(i => i.object.isMesh && i.object.visible && !(function m(p) { return p && (p === g || p === W.hero || m(p.parent)); })(i.object)); m = Math.max(m, h ? h.distance : 4); } return m; };
-      let ok = false; for (const v of list0.slice(0, 8)) { if (W.ride) W.teleport(W.H.pos.x, W.H.pos.z);
+      let ok = false; for (const v of list0.slice(0, 24)) { if (W.ride) W.teleport(W.H.pos.x, W.H.pos.z);
         W.teleport(v.x + 0.9, v.z + 0.4); W.step(3, 1 / 30, false); if (!W.mount() || W.ride?.live.ride !== k) continue;
         W.keys.add('KeyW'); W.step(45, 1 / 30, false); W.keys.clear(); W.step(10, 1 / 30, false); if (!W.inside && open() >= 3) { ok = true; break; } }
+      // none parked near: one put under him on the open spot (world.rideHere), ridden a little way
+      if (!ok && SPOT) { if (W.ride) W.teleport(W.H.pos.x, W.H.pos.z); W.teleport(SPOT.x, SPOT.z, 0); W.step(3, 1 / 30, false); W.rideHere(k);
+        W.keys.add('KeyW'); W.step(30, 1 / 30, false); W.keys.clear(); W.step(10, 1 / 30, false); ok = !!W.ride && !W.inside; }
       if (!ok) return { name, missing: true };
       const L0 = W.ride.live, g = L0.g, st = L0.steer?.[0] || g, ps = P.points(); W.scene.updateMatrixWorld();
-      if (L0.grips) { const gl = st.localToWorld(L0.grips[0].clone()), gr = st.localToWorld(L0.grips[1].clone()); out.hand = Math.max(ps.handL.distanceTo(gl), ps.handR.distanceTo(gr)); }
+      // the hand is laid palm-on (acts.js palmTo puts the palm's surface on the grip, the wrist 13 cm back): measure that point
+      const palm = h => { const f = A.palmFrame(W.man, h); return W.man.root.localToWorld(f.pos.clone().addScaledVector(f.N, f.PALM_T)); };
+      if (L0.grips) { const gl = st.localToWorld(L0.grips[0].clone()), gr = st.localToWorld(L0.grips[1].clone()); out.hand = Math.max(palm('handL').distanceTo(gl), palm('handR').distanceTo(gr)); }
       else out.hand = 9;
       let fl = null, fr = null;
       if (L0.crank) { const arms = L0.crank.children.filter(o => o.isGroup); fl = arms[1].localToWorld(new T.Vector3(0.13, -0.17, 0)); fr = arms[0].localToWorld(new T.Vector3(-0.13, -0.17, 0)); }
@@ -66,7 +80,7 @@ for (const [name, k] of CASES) {
       const list = P.meshes(ps.hips, 2.5); let pen = 0, at = ''; for (const j of ['soleL', 'soleR', 'kneeL', 'kneeR', 'hips', 'handL', 'handR']) { const d = P.depth(ps[j], list); if (d > pen) { pen = d; at = j; } }
       out.pen = pen; out.at = at;
     } else {
-      W.teleport(2, 6.5, Math.PI / 2); W.step(10, 1 / 30, false);
+      W.teleport(SPOT ? SPOT.x : 2, SPOT ? SPOT.z : 6.5, Math.PI / 2); W.step(10, 1 / 30, false);
       if (k === 'crawl') W.crawl(true); else if (k && k !== 'walk' && k !== 'run') W.move(k);
       if (k === 'walk' || k === 'run' || k === 'crawl') { W.cam.yaw = W.H.yaw + Math.PI; if (k === 'run') W.keys.add('ShiftLeft'); W.keys.add('KeyW'); }
       W.step(k ? 40 : 10, 1 / 30, false);
@@ -94,7 +108,7 @@ from PIL import Image, ImageDraw, ImageFont
 d = sys.argv[1]; L = json.load(open(d + '/labels.json')); fs = sorted(glob.glob(d + '/[0-9][0-9].png'))
 w, h = Image.open(fs[0]).size; cols = 4; rows = (len(fs) + cols - 1) // cols
 s = Image.new('RGB', (cols * w + (cols - 1) * 6, rows * h + (rows - 1) * 6), 'white'); g = ImageDraw.Draw(s)
-f = ImageFont.truetype('/System/Library/Fonts/Helvetica.ttc', 22)
+f = next((ImageFont.truetype(p, 22) for p in ['/System/Library/Fonts/Helvetica.ttc', '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf'] if __import__('os').path.exists(p)), None) or ImageFont.load_default()
 for i, p in enumerate(fs):
     x, y = (i % cols) * (w + 6), (i // cols) * (h + 6); s.paste(Image.open(p).convert('RGB'), (x, y))
     t = L[i]; tw = g.textlength(t, font=f); g.rectangle([x, y + h - 36, x + tw + 20, y + h], fill='#0a7a2a' if t.startswith('OK') else '#b00020'); g.text((x + 10, y + h - 31), t, fill='white', font=f)

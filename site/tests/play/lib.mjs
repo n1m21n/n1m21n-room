@@ -10,7 +10,7 @@ export const PLAY_OUT = path.resolve(ROOT, '../build-cache/review/play');
 export const SPAWN = [26, -924];                       // seed n1m21n, the spiral town's spawn (21-next-session.md)
 
 // boot the spiral town on a manual clock at a fixed hour; returns { ctx, page, errors, out, R, done }
-export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', keepCards = false, touch = false } = {}) {
+export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', keepCards = false, touch = false, tier = 'low' } = {}) {
   const out = path.join(PLAY_OUT, gate); fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(out, { recursive: true });
   const ctx = await start(), R = reporter('play-' + gate);
   const page = await ctx.browser.newPage(), errors = [];
@@ -19,7 +19,7 @@ export async function boot(gate, { w = 1280, h = 800, hour = 11, query = '', kee
   await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, hasTouch: touch, isMobile: false });
   const t0 = Date.now();
   try {
-    await page.goto(ctx.url + `/world.html?town=spiral&test=1&manual=1&tier=low&dpr=1&hour=${hour}${query}`, { waitUntil: 'domcontentloaded', timeout: 30000 * SLOW });
+    await page.goto(ctx.url + `/world.html?town=spiral&test=1&manual=1&tier=${tier}&dpr=1&hour=${hour}${query}`, { waitUntil: 'domcontentloaded', timeout: 30000 * SLOW });
     await page.waitForFunction(() => window.world?.ready, { timeout: 180000 * SLOW, polling: 250 });
     console.log(`booted in ${Math.round((Date.now() - t0) / 1000)} s on ${await page.evaluate(() => { const g = window.world.renderer.getContext(), x = g.getExtension('WEBGL_debug_renderer_info'); return x ? g.getParameter(x.UNMASKED_RENDERER_WEBGL) : 'unknown'; })}`);
   } catch (e) { await ctx.close(); throw new Error('world never booted: ' + (errors.slice(0, 3).join(' | ') || e.message)); }

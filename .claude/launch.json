@@ -63,6 +63,20 @@
         "127.0.0.1"
       ],
       "port": 5241
+    },
+    {
+      "name": "tam-timing",
+      "runtimeExecutable": "python3",
+      "runtimeArgs": [
+        "-m",
+        "http.server",
+        "8767",
+        "--bind",
+        "127.0.0.1",
+        "--directory",
+        "/Users/namansoni/music videos/teri-aankhon-mein/timing"
+      ],
+      "port": 8767
     }
   ]
 }
