@@ -11,7 +11,7 @@
 import { buildFit } from './shopfit.js';
 import * as THREE from 'three';
 import { rng, childSeed } from '../seed.js';
-import { box, cyl, at, tiledBox, geoPart, bake } from '../parts.js';
+import { box, cyl, at, tiledBox, geoPart, bake, due } from '../parts.js';
 import { finish } from '../finishes.js';
 import { planUnit, planUnitSteps } from './units.js';
 import { planPublicFloorSteps, PUBLIC } from './public.js';
@@ -671,7 +671,10 @@ function cellLid(grp, b, f, coreFin, fin) {
 // opts.cell (with interiors: n): floor n is a closed room instead of a cutaway (plan 12 step 2): full walls, the slab
 // above as its ceiling, and the stairwell walled one floor further and capped, so nothing outside shows but through
 // windows and doors
-export function buildBuilding(b, opts = {}) {
+export function buildBuilding(b, opts = {}) { const it = buildBuildingSteps(b, opts); let s; while (!(s = it.next()).done); return s.value; }
+// the same, stepped: a tower's shell is thousands of parts (one took up to 120 ms whole); it hands on a floor's side at a
+// time when the build clock says so (the same parts, in the same order)
+export function* buildBuildingSteps(b, opts = {}) {
   const grp = new THREE.Group(); grp.name = `building:${b.kind}:${b.seed}`;
   const r = rng(childSeed(b.seed, 'build')), F = b.facade;
   const fin = finish(F.kind, F.a, F.b, F.seed), bfin = F.base ? finish(F.base.kind, F.base.a, '#FBF8E8', F.base.seed) : fin;
@@ -683,6 +686,7 @@ export function buildBuilding(b, opts = {}) {
   grp.add(at(box(b.W + 2 * T + 2 * SKIN + 0.3, 0.45, b.D + 2 * T + 2 * SKIN + 0.3, '#8C8577', { mat: 'concrete', ink: 0.01 }), 0, -0.3, 0));
   const wl = {};                                                         // Block N: lit windows of the low floors, one soft light per side
   for (let f = 0; f <= top; f++) {
+    if (f && due()) yield 'shell';
     const y = f * b.FH, cut = f === cutAt && !cell, wallTop = cut ? 1.0 : b.H, withIn = inter === 'all' || (cutAt != null && f <= cutAt);
     // slab under the floor (not over the stair zone)
     if (f > 0) {
@@ -704,6 +708,7 @@ export function buildBuilding(b, opts = {}) {
       if (f > 0 && F.style !== 'brutalist') strip(grp, sd, sd.len, y - SLAB, y, [], F.band ? finish('plaster', F.band, F.band, 7) : skin, SKIN + (F.band ? 0.03 : 0), 0);
       if (cut) continue;
       for (const h of hs) if (!(f === 0 && s === 'S' && opts.shopCols?.includes(h.ci))) if (!b.party.includes(s) || h.core) windowDressing(grp, b, sd, h, y, r.child(`d${f}${s}${Math.round(h.t0 * 10)}`), F, f, withIn);
+      if (due()) yield 'shell';
     }
     // inside: the core, and the flats
     for (const [ci, c] of b.cols.entries()) {
@@ -719,6 +724,7 @@ export function buildBuilding(b, opts = {}) {
       ug.position.set(c.ox, y, c.oz); grp.add(ug);
     }
   }
+  if (due()) yield 'shell';
   if (cell) cellLid(grp, b, cutAt, coreFin, fin);
   if (cutAt == null) { if ((b.roof || BUILDING_KINDS[b.kind].roof) === 'gable') gableRoof(grp, b, F); else flatRoof(grp, b, F, fin, r.child('roof')); }
   if (F.style === 'brutalist' && cutAt == null) brutFront(grp, b, F, fin);

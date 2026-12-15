@@ -778,8 +778,10 @@ function streamChunks(x, z, ms = 6) {
     if (!chunks.size) { buildChunk(w.p, 'far'); building++; continue; }
     if (!farJob) farJob = { p: w.p, gen: chunkSteps(w.p, 'far'), ms: 0 };
     while (performance.now() < end) {
-      const t = STEP.t = performance.now(), r = farJob.gen.next(), dt = performance.now() - t; farJob.ms += dt;
-      if (STEPS && dt > 8) (window.__slowSteps ||= []).push(['far:' + (farJob.last || farJob.p.zone), Math.round(dt)]); if (!r.done) farJob.last = r.value;
+      const t = STEP.t = performance.now(), r = bgNext(farJob.gen), dt = performance.now() - t; farJob.ms += dt;
+      if (STEPS && dt > 8) (window.__slowSteps ||= []).push(['far:' + (farJob.last || farJob.p.zone), Math.round(dt)]);
+      if (r.value === 'wait') return;                     // a plan being made off the main thread: the frame gets the rest
+      if (!r.done) farJob.last = r.value;
       if (r.done) { placeChunk(farJob.p, 'far', r.value, isNight, farJob.ms); building++; farJob = null; break; }
     }
     if (farJob || performance.now() > end) return;
@@ -789,7 +791,8 @@ function streamChunks(x, z, ms = 6) {
       const w = want.find(needs); if (!w) return;
       job = { p: w.p, lod: w.lod, night: isNight, gen: chunkSteps(w.p, w.lod), ms: 0, n: 0 };   // dropping detail too goes in steps (a far town chunk took up to 243 ms whole)
     }
-    const t = STEP.t = performance.now(), r = job.gen.next(), dt = performance.now() - t; job.ms += dt; job.n++;
+    const t = STEP.t = performance.now(), r = bgNext(job.gen), dt = performance.now() - t; job.ms += dt; job.n++;
+    if (r.value === 'wait') return;
     // a step is named by the label yielded before it ran (the work after `yield 'x'` is step x)
     const name = job.last || 'start:' + job.p.zone; if (dt > (job.big?.[1] || 0)) job.big = [name, Math.round(dt)];
     if (STEPS && dt > 8) (window.__slowSteps ||= []).push([name, Math.round(dt)]);   // ?steps=1 (tests/walk-perf.mjs): the slow build steps
@@ -825,6 +828,8 @@ function markOpen(p) {
 }
 const OPEN_ALL = Q.has('openall');   // work only: every door opens, as before step 3
 const opens = (lot, sh) => OPEN_ALL || (sh ? sh.open : lot.open);
+// a stepped build may wait for a plan made off the main thread (towngen.js askPlan); a build run whole may not
+function bgNext(gen) { const bg = SPIRAL?.planBG; if (bg) bg.on = true; try { return gen.next(); } finally { if (bg) bg.on = false; } }
 function* chunkSteps(p, lod) {
   solidsOf(p); markOpen(p);
   if (p.zone === 'town') { const g = yield* SPIRAL.build(p, lod); if (lod === 'full') yield* parkedAhead(p); return g; }

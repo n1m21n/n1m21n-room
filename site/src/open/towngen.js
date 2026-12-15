@@ -16,7 +16,7 @@ import { rng, childSeed, hash32 } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { buildFit, planFit } from '../world/kits/shopfit.js';
-import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans, COVER } from '../world/kits/buildings.js';
+import { planBuilding, planBuildingSteps, buildBuilding, buildBuildingSteps, floorInsideSteps, streetDoors, streetDoorSpans, COVER } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
 import { hoursFor } from '../world/hours.js';
@@ -356,10 +356,30 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   // entry is at one end of the front, not the middle), and the build below uses the same plan
   const KITA_PLAN = new Map();
   const kitAId = f => `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`;
+  // On the page a plan is made off the main thread (world/planworker.js) while the stepped build waits: it yields 'wait',
+  // and the build loop then gives the rest of its slice back to the frame. Only when the caller can wait (BG.on, set
+  // round the stepped loops in main.js); a build run whole (the first chunk, tests, node) plans here as before
+  const BG = { on: false, off: false, w: null, ask: new Map(), n: 0 };
+  function askPlan(f, seed, opts) {
+    if (!BG.w) { BG.w = new Worker(new URL('../world/planworker.js', import.meta.url), { type: 'module' }); BG.w.onmessage = e => { const q = [...BG.ask.values()].find(q => q.id === e.data.id); if (q) { q.done = true; q.b = e.data.b || null; q.err = e.data.error; } }; BG.w.onerror = () => { BG.off = true; for (const q of BG.ask.values()) q.done = q.err = true; }; }
+    const q = { id: ++BG.n, done: false }; BG.ask.set(f, q); BG.w.postMessage({ id: q.id, seed, opts }); return q;
+  }
+  const planArgs = f => { const { W, D } = publicSize(f.name, f.w, f.d); return [childSeed(world, kitAId(f)), { kind: 'public', program: f.name, unitW: W, D }]; };
+  function askFor(f) {
+    if (KITA_PLAN.has(f) || BG.ask.has(f) || !BG.on || BG.off || typeof Worker === 'undefined') return BG.ask.get(f);
+    try { return askPlan(f, ...planArgs(f)); } catch { BG.off = true; return null; }
+  }
   function* kitAPlanSteps(f) {
     if (KITA_PLAN.has(f)) return KITA_PLAN.get(f);
-    const id = kitAId(f), { W, D } = publicSize(f.name, f.w, f.d); let b = null;
-    try { b = yield* planBuildingSteps(childSeed(world, id), { kind: 'public', program: f.name, unitW: W, D }); } catch (err) { console.warn('kit A', id, err.message); }
+    const id = kitAId(f), [seed, opts] = planArgs(f); let b = null;
+    const q = askFor(f);
+    while (q && !q.done && BG.on) yield 'wait';
+    if (q) BG.ask.delete(f);
+    if (q?.done && q.err !== true) {                             // its plan (or its planner's own failure, as here: none)
+      if (q.err) console.warn('kit A', id, q.err);
+      if (!KITA_PLAN.has(f)) KITA_PLAN.set(f, q.b); return KITA_PLAN.get(f);
+    }                                                             // else the worker broke, or no one can wait: plan it here
+    try { b = yield* planBuildingSteps(seed, opts); } catch (err) { console.warn('kit A', id, err.message); }
     if (!KITA_PLAN.has(f)) KITA_PLAN.set(f, b);                    // someone may have needed it whole in between
     return KITA_PLAN.get(f);
   }
@@ -666,8 +686,10 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     const e = idx.get(key(p.i, p.j)), g = new THREE.Group(), solid = new THREE.Group(), ox = p.x, oz = p.z;
     // the ground paints each nearby plot's drive from its door, so those buildings are planned first, a room at a time,
     // not all inside one frame
-    for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const f of idx.get(key(p.i + a, p.j + c))?.fac || [])
-      if (KIT_A && PUBLIC[f.name] && !PADS.has(f)) yield* kitAPlanSteps(f.whole);
+    const need = []; for (let a = -1; a <= 1; a++) for (let c = -1; c <= 1; c++) for (const f of idx.get(key(p.i + a, p.j + c))?.fac || [])
+      if (KIT_A && PUBLIC[f.name] && !PADS.has(f) && !KITA_PLAN.has(f.whole) && !need.includes(f.whole)) need.push(f.whole);
+    for (const f of need) askFor(f);                              // all asked at once (the worker takes them in turn)
+    for (const f of need) yield* kitAPlanSteps(f);
     // the top face's uv runs 0..PX along x and PZ..0 along z (tiledBox, in metres). The toon shader reads raw uv (no
     // texture repeat), so the uvs are scaled to 0..1: one copy of the picture over the chunk
     const tex = yield* groundTexSteps(p.i, p.j, lod === 'full' ? 4 : 1.5);
@@ -699,7 +721,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           if (L.shop?.plan.kind === 'grocery') L.shop.plan.cards = cardsNow(`lot:${Math.round(L.x)},${Math.round(L.z + dz)}`);   // 35 Markets r2
           if (due()) yield 'townplan';                                                   // the lot's plan and its shell apart (a whole lot ran 132 ms in one step)
           const home = !L.shop && !L.group && !L.founded && streetDoors(b).length > 0;   // step 15: a home's rooms stream in behind its door
-          const raw = buildBuilding(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
+          const raw = yield* buildBuildingSteps(b, { interiors: 'none', bake: false, glow: true, hollow: home, shopCols: L.shop ? [L.shop.ci] : [], hollowCols: L.shop ? [L.shop.ci] : [] }), gl = raw.userData.glow;
           const made = [], dr = home && b.floors && streetDoors(b)[0], ds = dr && streetDoorSpans(b).find(q => Math.abs(q[0] - dr[0]) < 0.01);
           const near = ds ? { [-1]: ds[0] - ds[2] / 2 - CANOPY, [1]: ds[0] + ds[2] / 2 + CANOPY } : null;   // the trades stand clear of the door and its canopy
           for (const t of (ds && tradeAt(Math.round(L.x), Math.round(L.z - dz))) || []) {   // a trade run from home shows at its front (hometrade.js)
@@ -778,7 +800,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           const push = Math.max(0, f.d / 2 - (b.z1 + 0.4) - 3), hx = f.x - ox + Math.sin(ry) * push, hz = f.z - oz + Math.cos(ry) * push;
           yield 'kitA';
           const own = b.cols.find(c => c.unit0)?.unit0.home?.char; if (own) paintFront(b.facade, own);   // 35 r3: painted in its own hue, as its rooms are
-          const raw = buildBuilding(b, { interiors: 'none', hollow: true, bake: false });
+          const raw = yield* buildBuildingSteps(b, { interiors: 'none', hollow: true, bake: false });
           if (due()) yield 'kitA:shell';                                       // each part its own step (the five in one ran 50 ms)
           raw.add(buildFace(f.name, b, world));                                     // plan 21 C1: board, band, porch and mark
           if (due()) yield 'kitA:face';
@@ -1121,5 +1143,5 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     const W = f.whole || WHOLES.find(w => w.name === f.name && w.x === f.x && Math.abs(w.z - dz - f.z) < 0.01), F = W && kitAFoot(W);
     return F ? { ...F, z: F.z - dz } : null;
   }
-  return { plan: P, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, waterAt, waterSegs, get waterY() { return WATER_Y; }, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
+  return { plan: P, planBG: BG, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, waterAt, waterSegs, get waterY() { return WATER_Y; }, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
 }
