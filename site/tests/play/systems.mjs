@@ -239,8 +239,8 @@ run(async () => {
       // 3 m off it on a side where he stands (a gate dog: one side is the house, and a body put in a wall is pushed out far)
       let gap = null;
       for (const [ox, oz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { W.teleport(d.x + ox, d.z + oz, 0); W.step(10, 1 / 30, false); const q = W.dogs().find(g => g.id === d.id); gap = q && Math.hypot(W.H.pos.x - q.x, W.H.pos.z - q.z); if (gap != null && gap < 4) break; }
-      W.step(80, 1 / 30, false); const q = W.dogs().find(g => g.id === d.id);
-      return { id: d.id, gap: gap && +gap.toFixed(2), act: q?.act, fled: q?.fled, lying: q?.lying, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
+      W.step(200, 1 / 30, false); const q = W.dogs().find(g => g.id === d.id);   // past BARK.gap: a dog that spoke a moment ago (at its food) waits before it speaks again
+      return { id: d.id, gap: gap && +gap.toFixed(2), act: q?.act, fled: q?.fled, lying: q?.lying, known: q?.known, pet: q?.petT, saidAgo: q && W.dogNight.t - q.saidT, ...W.dogNight, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
     });
     R.expect(!!night && night.log.some(([i, k]) => i === night.id && k === 'bark'), 'systems', 'at night a dog lying up barks at him', JSON.stringify(night));
     R.expect(!!night && new Set(night.log.filter(([, k]) => k === 'bark').map(([i]) => i)).size > 1, 'systems', `the street answers (${night ? new Set(night.log.map(([i]) => i)).size : 0} dogs barked)`, JSON.stringify(night));
@@ -390,17 +390,23 @@ run(async () => {
       // tree sits inside its ink hull and the still comes out black (5 m up sat in the crowns)
       const nx = -Math.sin(L.a || 0), nz = Math.cos(L.a || 0), half = Math.max(3, (L.d || 10) * 0.42);
       const view = await page.evaluate((L, nx, nz, half) => { const W = window.world, T = W.THREE, rc = new T.Raycaster(); let pick = null;
+        W.hero.visible = false;                         // his own head is where the eye goes (its ink hull: a black still)
         for (const f of [1, 0.6, 0.3, 0, -0.3]) {
           const ex = L.x + nx * half * f, ez = L.z + nz * half * f, ax = ex - nx * half, az = ez - nz * half;
           W.teleport(ex, ez, 0); W.step(10, 1 / 30, false); const y = W.H.pos.y;
           const eye = new T.Vector3(ex, y + 1.7, ez), dir = new T.Vector3(ax - ex, -1.3, az - ez).normalize(); rc.set(eye, dir); rc.far = 4;
-          const hit = rc.intersectObjects(W.scene.children, true).find(h => h.object.visible && h.object !== W.hero);
-          const v = { eye: [ex, y + 1.7, ez], aim: [ax, y + 0.4, az], f, near: hit ? +hit.distance.toFixed(2) : null };
-          pick ||= v; if (!hit || hit.distance > 2.5) return v;
+          const hit = rc.intersectObjects(W.scene.children, true).find(h => { for (let o = h.object; o; o = o.parent) if (!o.visible) return false; return true; });
+          // a ray from inside a box meets none of its faces (they face out): ask the boxes round the eye too
+          const bb = new T.Box3(); let inBox = null;
+          W.scene.traverseVisible(o => { if (inBox || !o.isMesh || !o.geometry || o === W.hero) return; bb.setFromObject(o); const sz = bb.max.x - bb.min.x + bb.max.z - bb.min.z;
+            if (sz < 120 && bb.max.y - bb.min.y > 0.5 && bb.containsPoint(eye)) inBox = (o.name || o.parent?.name || o.type).slice(0, 40); });
+          const v = { eye: [ex, y + 1.7, ez], aim: [ax, y + 0.4, az], f, near: hit ? +hit.distance.toFixed(2) : null, inBox, y: +y.toFixed(2) };
+          pick ||= v; if (!inBox && (!hit || hit.distance > 2.5)) return v;
         }
         return pick; }, L, nx, nz, half);
-      R.expect(true, 'systems', `the ${tag} ground seen from ${view.f} of the way in (first thing in view ${view.near ?? 'over 4'} m)`);
+      console.log(`the ${tag} ground seen from ${view.f} of the way in: ${JSON.stringify(view)} ground ${JSON.stringify(L)}`);
       await shot(`nature-ground-${tag}`, { eye: view.eye, aim: view.aim });
+      await page.evaluate(() => { window.world.hero.visible = true; });
     }
     // r2: birds on a green ground on a dry day: they come down to eat, and go up when he walks in among them
     const dry = await page.evaluate(async () => { const W = window.world, { rainOn } = await import('/src/world/sky.js'), T = W.sim; for (let k = 0; k < 365; k++) if (!rainOn(T.seed, T.year, k)) { W.setDay(k); return k; } return null; });
