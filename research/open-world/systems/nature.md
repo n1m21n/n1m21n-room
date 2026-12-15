@@ -33,12 +33,12 @@ look.js WIND and uWet; audio.js rain, wind, birds.
 | 1 | Dimensions | 2 | 2 | species heights (trees.js plantHeight), bins 15 kg 0.9 m for the gust law |
 | 2 | Location | 2 | 2 | beach band, jungle, parks and grounds where the plan puts them |
 | 3 | Look | 2 | 2 | wind in the plants, wet shine; grounds now thin or thick by ward (play: nature-ground shots); a storm day reads as dusk, not rain |
-| 4 | Interaction | 1 | 2 | a storm's bins lie where they blew; stand them up (E) or carry one (G) |
+| 4 | Interaction | 1 | 3 | a storm's bins lie where they blew; stand them up (E) or carry one (G); 2026-12-15 play (systems, run 49542183545): birds come down to the crumbs at his feet while he eats in a park (nature-birds-crumbs), and a grocer's flock takes off when he walks at it faster than its nerve allows |
 | 5 | Sound | 2 | 2 | rain out and in, wind with gusts, birds and gulls by place |
 | 6 | Society | 2 | 3 | the green is the town's doing, ward by ward; the rain is what people plan their day round |
 | 7 | Seeds | 1 | 3 | rain, storms, gusts and showers all from (seed, year, day, game hour); no real-clock draw left |
 | 8 | Time/state | 2 | 3 | wet season bump, storm days, showers on the game clock, a year's green cached per year |
-| 9 | Life | 2 | 2 | birds and insects heard; nothing alive seen in the trees |
+| 9 | Life | 2 | 3 | birds and insects heard; 2026-12-15 play: birds feed on the open grounds and on every grocer's walk at the morning and evening feed, up in the nearest trees between (nature-shopbirds, nature-shopbirds-up: on the walk, in the air, in the tree over the shop); dogs lie up, eat and shelter by their own day |
 | 10 | Systems | 2 | 3 | ten systems feed the green; it reaches space, physics, media, politics |
 | 11 | Collision | 2 | 2 | plants and bins solid; a blown bin is a live body that settles |
 | 12 | Performance | 2 | 2 | instanced plants; the green once a year; a storm only knocks the bins of chunks as they load |
@@ -60,7 +60,7 @@ Next lifts (r2): Look 3 (a storm day dark and raining on screen), Life 3 (birds 
 - 50/50: the storm's tipped bins and the ward's green lived only in the paper; now built in the street and the parks.
 
 ## Open
-- Life: birds seen, not only heard. Dogs sheltering in rain.
+- Life: done 12-15 (birds seen on the walks and in the trees).
 - Look: the verges' colour by ward (now only planting count).
 
 ## r3 scored from the cloud run (2026-12-11, run 48781033074: play-systems 6 checks, 0 fail)
@@ -68,3 +68,9 @@ Next lifts (r2): Look 3 (a storm day dark and raining on screen), Life 3 (birds 
 - Edge cases 2 → 3: a bin stood up in a storm blows over again.
 - Average 40/17 = 2.35. Not passing yet. Birds are built but only one is seen in the pictures (Life stays 2); the
   verge colour by ward needs a side-by-side picture (Readability stays 2); crumbs have no play check yet (Interaction 2).
+
+## r4 (2026-12-15, run 49542183545: play-systems 97 checks, the birds and crumbs pass)
+- Life 2 → 3: grocers' flocks on the walk, in the air and in the tree over the shop (nature-shopbirds, -up).
+- Interaction 2 → 3: birds come to his crumbs (nature-birds-crumbs); a flock lifts when he comes at it.
+- Average 42/17 = 2.47. Not passing yet: Readability needs the green and bare grounds side by side (those stills sat in
+  the tree crowns; reframed at his eye, rerun due).

@@ -224,7 +224,7 @@ Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/compl
 | media | 2.53 | 2 | yes |
 | money (card) | 2.50 | 2 | yes |
 | politics (card) | 2.50 | 2 | yes |
-| nature | 2.35 | 2 | no |
+| nature | 2.47 | 2 | no (Readability: ground stills due) |
 | markets | 2.29 | 2 | no |
 | collision | 2.06 | 2 | no |
 | work | 2.06 | 2 | no |
