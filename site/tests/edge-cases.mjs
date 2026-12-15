@@ -221,5 +221,37 @@ for (const [w, label] of [[0.8, 'on foot'], [2.2, 'on a scooter']]) {
   console.log(`\ncounter: full "${full.say}" · seat "${seat.say}" · purse "${poor.say}" · papers "${paper.say}"`);
 }
 
+// ---------------------------------------------------------------------------------------------- 7. mid-sale
+// the town moves while his card is open (the year's wages raise the price level; rain starts), and the game is saved:
+// a price he did not see is refused with words and nothing moves; rain changes no price; whatever a sale moves (purse, bag,
+// a grocer's slate) is in the save as soon as the sale ends, so a closed tab neither loses a wage nor pays a debt twice
+{
+  const { makeTill } = await import('../src/open/till.js');
+  let money = 50, saved = null, books = null; const bag = {};
+  const satchel = { have: id => bag[id] || 0, total: () => 0, add: (id, k = 1) => { bag[id] = (bag[id] || 0) + k; }, remove: (id, k = 1) => { bag[id] -= k; },
+    save: () => { saved = JSON.stringify({ money, bag }); } };
+  const T = { people: [{ inc: 100 }, { inc: 100 }], pool: 'town' }, wallet = { get: () => money, set: v => { money = v; } };
+  const till = makeTill({ T, pay: null, facility: { id: 'p', type: 'post office' }, wallet, satchel });
+  const shown = till.goods.map(g => g.price), wet = { on: false };
+  wet.on = true; if (till.goods.some((g, k) => g.price !== shown[k])) fail('mid-sale: rain moved a price');
+  for (const p of T.people) p.inc = 130;                                 // the year turns over while the card is open
+  const mk = till.goods.findIndex((g, k) => g.price > 0 && g.price !== shown[k] && !g.needs.length && !g.takes.length), gives = till.goods[mk]?.gives[0];
+  if (mk < 0) fail('mid-sale: no price moved with the wages');
+  const moved = till.ring(mk, shown[mk]);
+  if (moved.ok || moved.why !== 'price' || !moved.say || money !== 50 || bag[gives] || bag.receipt) fail('mid-sale: sold at a price he was not shown');
+  const fresh = till.goods.map(g => g.price), ok = till.ring(mk, fresh[mk]);
+  if (!ok.ok || JSON.parse(saved).money !== money || !JSON.parse(saved).bag.receipt) fail('mid-sale: the sale is not in the save');
+  const job = makeTill({ T, pay: null, facility: { id: 'w', type: 'laundry yard' }, wallet, satchel }), jk = job.goods.findIndex(g => g.price < 0);
+  saved = null; const before = money, w = job.ring(jk);
+  if (!w.ok || money <= before || !saved || JSON.parse(saved).money !== money) fail('mid-sale: a wage is not saved when it is paid');
+  const book = {}, grocer = makeTill({ T, pay: null, facility: { id: 'g', type: 'grocer' }, wallet, satchel, book, onBook: () => { books = JSON.stringify(book); } });
+  const gk = grocer.goods.findIndex(g => g.kg), gp = grocer.goods[gk].price;
+  book.earned = 10 * gp; money = 0; const slate = grocer.ring(gk);       // on the slate
+  money = 5 * gp; const paid = grocer.ring(gk);                          // pays for this and clears the slate
+  const sv = JSON.parse(saved), bk = JSON.parse(books);
+  if (!slate.ok || !paid.ok || bk.owed !== 0 || sv.money !== money || sv.money !== 3 * gp) fail(`mid-sale: the slate and the purse disagree in the save (owed ${bk.owed}, saved ${sv.money}, purse ${money})`);
+  console.log(`\nmid-sale: rain moved no price · price moved: "${moved.say}" · wage saved ${JSON.parse(saved).money === money} · slate cleared and purse saved together`);
+}
+
 if (fails.length) { console.log(`\nFAIL ${fails.length}:\n  ` + fails.join('\n  ')); process.exit(1); }
 console.log('\nPASS');

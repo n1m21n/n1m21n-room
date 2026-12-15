@@ -169,9 +169,16 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       if (g.price > 0 && wallet.get() < g.price) return trusts(g) ? { ok: true, credit: true } : { ok: false, why: 'money', say: `That's ${money(g.price)}. Short today?` };
       return { ok: true };
     },
-    ring(k) {
+    // seen: the price the card showed him; if the town's prices moved while the card was open, he is told and pays nothing
+    ring(k, seen = null) {
       const q = till.quote(k); if (!q.ok) return q;
       const g = list[k];
+      if (seen != null && g.price !== seen) return { ok: false, why: 'price', say: g.price < 0 ? `It pays ${money(-g.price)} now.` : `It's ${money(g.price)} now, not ${money(seen)}.`, price: g.price };
+      const r = sell(k, q, g); satchel.save?.(); return r;   // the purse and the bag go to the save together, after the whole sale
+    },
+  };
+  function sell(k, q, g) {
+    {   // (the sale itself: purse, ledger, shelf, papers)
       if (q.credit) { slate.owed += g.price; onBook(); }
       else if (g.price > 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, 'ext:visitor', to, g.price, g.why); }
       else if (g.price < 0) { wallet.set(wallet.get() - g.price); if (T && pay) pay(T, to, 'ext:visitor', -g.price, g.why); }   // a job: the town pays him
@@ -192,7 +199,9 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       // 35 Markets r1 (Meaning): at a grocer, the keeper's share of what he paid (the rest bought the stock)
       const cut = facility.type === 'grocer' && g.price > 0 ? Math.round(keeperCut(g.price)) : 0;
       return { ok: true, good: g, gave, took: [...g.takes], paid: g.price, cut, say: g.price ? `${said}. That's ${money(g.price)}.${cut ? ` ${money(cut)} of it is mine; the rest paid for the stock.` : ''}${back ? ` And that's your ${money(back)} from before, thanks.` : ''}` : `${said}.` };
-    },
+    }
+  }
+  Object.assign(till, {
     // for ui.shop(): the counter in the shop card's words
     card(line = '', clerk = { name: 'the clerk', given: 'clerk' }) {
       const kg = stock?.get(), bare = kg != null && kg < 0.5;
@@ -201,7 +210,7 @@ export function makeTill({ T, pay, facility, payee = null, wallet, satchel, seed
       return { name: (facility.name || facility.type) + (kg == null ? '' : bare ? ' · shelves bare, more tomorrow' : ` · ${Math.floor(kg)} kg on the shelves`) + (slate.owed ? ` · you owe ${money(slate.owed)}` : ''), who: clerk.name, kind: facility.type, since: facility.since ?? '', speaker: clerk.given, line,
         items: fresh().map(g => ({ label: g.label, price: gone(g) ? 'sold out' : g.price > 0 ? money(g.price) : g.price < 0 ? `earn ${money(-g.price)}` : 'free', short: (wallet.get() < g.price && !trusts(g)) || gone(g) })), purse: money(wallet.get()), bag: satchel.total() };
     },
-  };
+  });
   return till;
 }
 // pillar evidence (pillar 6): per facility type, what its counter sells, at what price and to whose books

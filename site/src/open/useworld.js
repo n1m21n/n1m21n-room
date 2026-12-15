@@ -84,7 +84,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
     const type = p.till || p.facility?.type || p.facility;
     return tills[p.lot || type] ||= makeTill({ T, pay, show: () => showOf(p), book: type === 'grocer' ? (books[p.lot || type] ||= {}) : {}, onBook: keepBooks, facility: { id: `use:${p.lot || type}`, type, name: p.name || (type === 'town hall tickets' ? 'Town hall box office' : type === 'town hall' ? 'Town hall office' : type) }, wallet, satchel, seed: hash32(p.lot || type), currency, stock: stockOf(p), local: p.lot && type === 'grocer' ? () => localLevel(T, p.lot) : null });   // 35 Markets r1
   }
-  function draw(line) { ui.shop({ ...open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' }), about: about(open.p)?.line }); }
+  function draw(line) { open.shown = open.till.goods.map(g => g.price); ui.shop({ ...open.till.card(line, CLERKS[open.till.facility.type] || { name: 'the counter', given: 'Clerk' }), about: about(open.p)?.line }); }
   function openTill(p) {
     open = { p, till: tillOf(p) }; ui.prompt([]); draw(greet(p) || 'Yes? What will it be?');   // 35 A: the counter's day (main.js greet)
     user?.start(p);
@@ -121,7 +121,7 @@ export function makeUseWorld({ T, pay, wallet, satchel, say, ui, currency, staff
     },
     leave() { for (const q of Object.values(queues)) if (q.placeOf(HERO) >= 0) { q.leave(HERO); say('You step out of the line.'); return true; } return false; },
     openCounter(p) { openTill(p); },                                  // the counter's card for a use point p (E at the counter; tests)
-    buy(k) { if (!open) return; const r = open.till.ring(k); draw(r.say); if (r.ok) onSale?.(open.till.facility.type, r.good); return r; },   // onSale: errands.js (plan 21 B6)
+    buy(k) { if (!open) return; const r = open.till.ring(k, open.shown?.[k] ?? null); draw(r.say); if (r.ok) onSale?.(open.till.facility.type, r.good); return r; },   // onSale: errands.js (plan 21 B6)
     close() {
       if (!open) return; const p = open.p; open = null; ui.shop(null); user?.stop();
       if (p.queue) queues[p.queue].done(HERO);
