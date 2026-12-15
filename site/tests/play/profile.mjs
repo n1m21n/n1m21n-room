@@ -141,6 +141,24 @@ try {
   console.log(`\n== heaviest to draw (${report.heavy.total} meshes in groups of 12 or more)`);
   for (const q of report.heavy.top) console.log(`heavy ${q.meshes} meshes in ${q.count} of ${q.what} :: ${q.parts.join(' | ')}\n   first mesh: ${q.deep}\n   meshes: ${q.names}`);
 
+  // what each look costs the graphics card: all on, then that one off, by turns (three each), standing; frame = the gap
+  // between frames, so the card's time shows even when the page's own work is small
+  report.price = [];
+  const flip = async (off, k) => page.evaluate(([off, k]) => { const W = window.world, L = W.lookOff;
+    if (k === 'lampsh' || k === 'refl') { const u = k === 'lampsh' ? 'uLampSh' : 'uRefl'; return import('/src/look.js').then(m => { m.shared[u].value = off ? 0 : 1; }); }
+    if (k === 'fill') { W.fillScale = off ? 0.75 : 1; return; }
+    if (k === 'motes') { W.comp.motes = off ? 0 : 1; return; }
+    if (off) L.add(k); else L.delete(k); }, [off, k]);
+  const frameNow = () => page.evaluate(async () => { const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push(t - last); last = t; }; await new Promise(r => setTimeout(r, 2500)); W.onFrame = null; a.sort((x, y) => x - y); return a[a.length >> 1]; });
+  await page.evaluate(() => { const W = window.world; W.keys.clear(); W.quality = 0; });
+  console.log('\n== what each look costs, standing (frame ms with it on, then off; median of three by turns)');
+  for (const k of ['bloom', 'shafts', 'focus', 'water', 'lampsh', 'refl', 'motes', 'fill']) {
+    const on = [], off = [];
+    for (let i = 0; i < 3; i++) { await flip(false, k); await sleep(600); on.push(await frameNow()); await flip(true, k); await sleep(600); off.push(await frameNow()); }
+    await flip(false, k);
+    const m = v => +v.sort((x, y) => x - y)[1].toFixed(1); report.price.push({ k, on: m(on), off: m(off) });
+    console.log(`price ${k.padEnd(7)} on ${m(on)} ms  off ${m(off)} ms  saves ${(m(on) - m(off)).toFixed(1)} ms`);
+  }
   // one thing off at a time, same view. quality 0 all on; 1 one pixel per css pixel; 2 no sun shadow; 3 no far ink
   report.off = [];
   const measure = async (what, set) => {

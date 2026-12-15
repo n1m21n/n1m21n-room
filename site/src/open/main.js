@@ -3527,7 +3527,7 @@ function placeTick(dt, night) {
   u.uSplitS.value.x *= PLOOK.splitS[0]; u.uSplitS.value.y *= PLOOK.splitS[1]; u.uSplitS.value.z *= PLOOK.splitS[2];
   u.uSplitH.value.x *= PLOOK.splitH[0]; u.uSplitH.value.y *= PLOOK.splitH[1]; u.uSplitH.value.z *= PLOOK.splitH[2];
   shared.uAir.value.x *= PLOOK.airNear; shared.uAir.value.y *= PLOOK.airMist;
-  comp.bloom = PLOOKS.base.bloom * PLOOK.bloom; comp.shafts = PLOOKS.base.shafts * PLOOK.shafts;
+  comp.bloom = LOOK_OFF.has('bloom') ? 0 : PLOOKS.base.bloom * PLOOK.bloom; comp.shafts = LOOK_OFF.has('shafts') ? 0 : PLOOKS.base.shafts * PLOOK.shafts;   // tests price each by turns (profile)
 }
 // Plan 10 A3, auto quality (look.quality 'auto' only): when frames stay slow, step down one thing at a time: first the
 // resolution (1 pixel per CSS pixel), then the sun shadow, then outlines on chunks more than INK_FAR m away; step back up
