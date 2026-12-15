@@ -30,6 +30,15 @@ run(async () => {
     await page.evaluate(() => window.world.uw.close());
   } else R.fail('cinema', 'not walk-in');
 
+  // edge case: on a scooter at a counter, E gets him off; no card opens from the saddle (main.js use: dismount first)
+  {
+    const v = await page.evaluate(() => { const W = window.world; W.teleport(W.H.pos.x, W.H.pos.z + 40, 0); W.step(30, 1 / 30, false); W.rideHere('scooter'); W.step(30, 1 / 30, false);
+      const p = W.uw.points.find(p => p.till || p.queue); return { ride: !!W.ride, near: p ? Math.hypot(p.pos.x - W.H.pos.x, p.pos.z - W.H.pos.z) : null }; });
+    await page.keyboard.press('KeyE'); await page.evaluate(() => window.world.step(20, 1 / 30, false));
+    const after = await page.evaluate(() => ({ ride: !!window.world.ride, card: !!window.world.uw.card }));
+    (v.ride && !after.ride && !after.card ? R.ok : R.fail)('on a scooter, E gets off first and opens no counter', JSON.stringify({ v, after }));
+  }
+
   let said = null;
   for (const name of ['town hall', 'ward office', 'ward reading room', 'post office', 'library', 'community hall', 'municipal council', 'police station', 'railway station']) {
     if (!await inside(name)) continue;

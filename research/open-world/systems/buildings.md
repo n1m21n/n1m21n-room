@@ -117,7 +117,7 @@ the reference.
 | Performance | 1 | 1 | 2026-12-13 evening GitHub Mac run 49111823737: street 29 fps, drive 27, standing 27.6 (busy about 25 ms); no build step over 15 ms on the walk, the 15-37 ms merge spikes left are garbage collections; still under 30, no tablet measure yet |
 | Readability | 2 | 2 | every built front has its name, porch and mark; trees hide three signs |
 | Meaning | 1 | 2 | why the town has them (above); in the game each counter card says what goes if the place shuts |
-| Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; rain and save mid-sale not covered |
+| Edge cases | 1 | 2 | edge-cases.mjs: full lot, warden's door, car blocked by him, shut hours, shut with him inside, full line, taken seat, empty purse, missing paper, leaving the line; 2026-12-15 mid-sale: a price moved by the year's wages while the card is open is refused with words, rain moves no price, and the purse, bag and a grocer's slate are in the save as each sale ends (a wage and a slate paid back were lost or paid twice before). Vehicle case (E on a scooter gets off first, no card) added to counters.mjs, waiting on its run: 3 once it passes |
 | References | 0 | 2 | size, layout, use and one game quote above; many room kinds unsourced, no side-by-side |
 | UI/UX | 1 | 2 | keys on a laptop; on phone and iPad sizes the counter card, reading card and door prompt have 44 px+ buttons, no key hints, on screen (touch-cards.mjs 6/6); not tried on a real device |
 | **Average** | 1.29 | **1.88** | fails: needs every pillar 2+ and 2.5 average |
