@@ -491,6 +491,9 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-13 | public buildings dressed as flats (balconies, a room on the roof, one flat repainted) | `tour-pick` fronts | fixed: fins by bay for 1945-70, a slab band at each floor after, no flat quirks; seen in run 49113127541 |
 | 12-13 | merge steps of 15-37 ms still on the drive | `profile` run 49111823737 | they are garbage collections (scavenges for typed-array memory) landing in the step, not the step's own work (node chunk bench with GC traced) |
 | 12-13 | staff at a work post stood idle with hands hanging | `counters`, `tour` halls | fixed: hands at the work's height, lean in, look up now and then (run 49137136172) |
+| 12-15 | `founded-visits`, `game-on-plan`, `knockout` failing | node checks | pass again on the work branch (12-15) |
+| 12-15 | a big office stood near empty (2-6 desks whatever its size) | `tour-pick` police station office | fixed: desks by floor area (about 7 m2 a desk, `rooms_public.js` CLERK); stills due |
+| 12-15 | `pack-p1`: 11 rooms short of a second chair, stall or desk (cabin 7, office 2, toilet 2 of 60 seeds) | `pack-p1` | open, the same before and after the office change; low |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
@@ -510,6 +513,13 @@ Batch 4 (12-13 evening): staff work at their posts; people inside start (draw ba
 brushes them; public buildings get the stair cabin on the roof (skyline step, band, tank); rain seen good (puddles,
 sheen, night reflections). Frame run 49111823737: street 29 fps, drive 27, standing 27.6 (busy about 25 ms, near the
 30 cap); the biggest single costs left are three.js drawing (8 ms) and the shared-space claims (1 ms).
+
+Batch 5 (12-15, after the restart): main's look pass merged into the work branch. Public fronts from the fifties on
+carry a framed concrete grille over the entrance, a ground-floor sunshade broken at the porch, and on fronts of 16 m or
+more two raised end bays, so the front reads as two ends and an entrance. The sun shadow keeps the still blocks' depth
+between redraws and draws only what moves on top (profile run 49533131860, walking, by turns: 33.8 -> 32.6 ms a frame,
+shadows the same in the stills); that runner was bound by its graphics card, not by drawing calls. Stairs gate 60/0
+with 12 small foot warnings.
 
 ## Morning summary (12-13)
 
