@@ -35,7 +35,7 @@ priceBoards, keeperOf; useworld.js tillOf.
 | 1 | Dimensions | 2 | 2 | the shopfront unit 2.4 m+ wide, counter 0.55 m deep, keeper's and customer's spots (shopfit planFit); kilos at the counter |
 | 2 | Location | 2 | 3 | founded where the margin covers rent; each grocer's prices follow the homes in walking reach; the A-frame on its walk |
 | 3 | Look | 2 | 2 | fitted shelves, counter, keeper of the town's own day, shutter when shut; no stock on the shelves that empties |
-| 4 | Interaction | 2 | 2 | walk in, line up, open the counter, buy by the kilo or a week's food; prices now worth thinking about |
+| 4 | Interaction | 2 | 3 | walk in, line up, open the counter, buy by the kilo or a week's food; 2026-12-15 play (systems, run 49542183545): with an empty purse the keeper who has made enough from him puts rice on the slate, the card says what he owes, and it is cleared the next time he can pay |
 | 5 | Sound | 0 | 2 | play: the room is heard as a grocery (its own bed, walls 0.85), the murmur counts the 24 shoppers in (roomtone lastN) |
 | 6 | Society | 2 | 3 | founded by the town, priced by what its homes spend, the keeper's cut said out loud |
 | 7 | Seeds | 2 | 2 | pure from plan and day; the crowd's extra shoppers drawn from the lot and quarter-hour |
@@ -46,7 +46,7 @@ priceBoards, keeperOf; useworld.js tillOf.
 | 12 | Performance | 2 | 2 | 24 walkers drawn in the room; the price law cached per year; the shop room built only at full detail |
 | 13 | Readability | 1 | 2 | the A-frame's rice, dal and a week's food; the counter says the keeper's cut; kilos on the shelves in the card's title |
 | 14 | Meaning | 1 | 2 | a week's food now costs a week of the town's food money: what a household spends there matters |
-| 15 | Edge cases | 2 | 2 | shut day: walk on to the next; no plan: level 1; a grocer no homes walk to: level 1, "0 homes"; full line: turn back at the door |
+| 15 | Edge cases | 2 | 3 | shut day: walk on to the next; no plan: level 1; a grocer no homes walk to: level 1, "0 homes"; full line: turn back at the door; bought bare: the card says sold out and when it fills (systems); short: the slate (systems); 2026-12-15 mid-sale (edge-cases.mjs): a price that moved while the card was open is refused with words, and the purse and the slate paid back are in the save as the sale ends |
 | 16 | References | 1 | 2 | 2026-12-15, ours beside each (shopfit.js): aisle "42-48 inches is recommended for comfortable two-way traffic" ([gondola guide](https://txstorefixtures.com/gondola-shelving-buying-guide/)), ours 1.23 m (48 in) between the double gondolas; gondolas "54″, 72″ or 96″ tall", ours 1.5-1.9 m (59-75 in); "Shelf depths are 16, 19, and 22 inches", ours 0.36-0.42 m (14-17 in); a counter's low part "36 inches (915 mm) high maximum" ([ADA 904.4.1](https://www.access-board.gov/ada/chapter/ch09/)), ours 0.9 m (was 0.95, lowered 2026-12-15). Prices: the town's own food money, no outside figure. No game reference, no side-by-side picture |
 | 17 | UI/UX | 2 | 2 | the counter card: kilos and prices, purse, bag; E to open and close |
 
@@ -55,6 +55,11 @@ Scores after: 2 3 2 2 2 3 2 3 3 3 2 2 2 2 2 2 2 = 39 / 17 = **2.29: every pillar
 Next lifts (r2): Look 3 (stock seen on the shelves, thinning as the day's kilos sell), Interaction 3 (ask the
 keeper for credit as the town's friends get it), Readability 3 (the till slip: what was bought, the cut), Edge
 cases 3 (shelf empty: the card greys the kilos, the keeper says when the stock comes), Seeds 3 (same-seed crowd).
+
+## r3 (2026-12-15)
+Interaction 2 → 3 (the slate, in play), Edge cases 2 → 3 (sold out, slate, mid-sale). 41 / 17 = **2.41, not passing**.
+Next: Look 3 once the bare-shelf still (grocer-bare-plan beside grocer-inside-plan) shows the shelves thin; one more 3
+(Readability: a slip of what he bought; or Seeds: the same crowd from the same seed, checked).
 
 ## Pattern register (rule 8)
 | scale | pattern to see | held back |
