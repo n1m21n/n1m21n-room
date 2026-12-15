@@ -67,10 +67,11 @@ export function worksRooms({ req, dress, fixtures }) {
         // pumps on their plinths across the floor, pipes along the far wall, gauges, the starter panel on a side wall
         const door = doorOf(p), B = opposite[door.wall], dp = wallToRoom(p.room, door.wall, (door.t0 + door.t1) / 2, 0.3);
         if (!hangOn(p, r.child('pr'), req, 'pipe_run', [B]) && !sides(B).some(w => hangOn(p, r.child('pr' + w), req, 'pipe_run', [w]))) return false;   // a side wall where a window takes the far one
+        // the starter panel first: four pumps spread over a small floor left it no wall (two in three plans failed there)
+        if (!p.placeOnWall(r.child('sg'), withReach('switchgear', req('switchgear', r.child('sg'))), r.shuffle(sides(door.wall)))) return false;
         let n = 0;
         for (let k = 0; k < 8 && n < 4; k++) if (p.placeFree(r.child('ps' + k), withReach('pump_set', req('pump_set', r.child('p' + k))), { score: spread(p, (x, z) => Math.hypot(x - dp.x, z - dp.z) * 0.2) })) n++;
         if (n < 2) return false;
-        if (!p.placeOnWall(r.child('sg'), withReach('switchgear', req('switchgear', r.child('sg'))), r.shuffle(sides(door.wall)))) return false;
         if (!hangOn(p, r.child('gb'), req, 'gauge_board', r.shuffle(WALLS))) return false;
         if (r.chance(0.5)) p.placeOnWall(r.child('od'), req('oil_drums', r.child('od')), r.shuffle(WALLS));
         hangOn(p, r.child('tube'), req, 'tube_light', r.shuffle(WALLS));
