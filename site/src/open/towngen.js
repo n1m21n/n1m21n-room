@@ -16,7 +16,7 @@ import { rng, childSeed, hash32 } from '../world/seed.js';
 import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../world/parts.js';
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { buildFit, planFit } from '../world/kits/shopfit.js';
-import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans } from '../world/kits/buildings.js';
+import { planBuilding, planBuildingSteps, buildBuilding, floorInsideSteps, streetDoors, streetDoorSpans, COVER } from '../world/kits/buildings.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
 import { hoursFor } from '../world/hours.js';
@@ -740,6 +740,9 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       const hgt = L.floors * FH, bw = Math.max(2, L.w - 0.4), bd = Math.max(2, L.d - 0.6 - sb), col = L.group ? '#E9D9B4' : ERA_WALL[L.band] || '#E4E1D8';
       solid.add(at(tiledBox(bw, hgt, bd, farMat(col), 3, { mat: 'plaster', ink: 0.02 }), bx, hgt / 2, bz, ry));
       solid.add(at(box(bw + 0.2, 0.35, bd + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), bx, hgt + 0.17, bz, ry));   // the parapet
+      // 35 buildings r4: its roof is finished like a near one's (buildings.js roofCover): tar felt, now and then white tiles
+      const tiled = (Math.round(L.x * 7 + L.z * 13) & 3) === 0;
+      solid.add(at(box(bw - 2 * COVER.edge, COVER.h, bd - 2 * COVER.edge, tiled ? COVER.tile : COVER.tar, { mat: tiled ? 'glaze' : 'asphalt', ink: 0.004 }), bx, hgt + 0.35 + COVER.h / 2, bz, ry));
     }
     const kitA = new Set();                                                              // kit A facilities built in this chunk (one per facility)
     for (const piece of e.fac) {

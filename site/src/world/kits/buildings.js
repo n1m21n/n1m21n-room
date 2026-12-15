@@ -593,6 +593,32 @@ function gableRoof(grp, b, F) {
   }
   grp.add(at(box(Wr, 0.1, 0.1, F.trim, { mat: 'concrete', ink: 0.006 }), 0, y + rise + 0.16, 0));
 }
+// 35 buildings r4 (Look): what a flat roof is finished in, seen from the street and the next roof up. The bare slab
+// takes a cover: tar felt (dark, the common one) or broken white tiles (laid to keep the top floor cool), patched
+// where it leaked; a home's roof has a washing line between two posts, since that is where its washing dries
+export const COVER = { tar: '#5B5852', tile: '#E3DFD4', patchTar: '#46443F', patchTile: '#CFCABD', edge: 0.35, h: 0.03 };
+const LINE = { post: 1.7, sag: 0.12, cloth: ['#C8553D', '#2E5C8A', '#E8E2C8', '#6E8B5A', '#D9A441', '#7A4A6E'] };
+function roofCover(grp, b, y, r) {
+  const tile = r.chance(0.35), w = b.W + 2 * T - 2 * COVER.edge, d = b.D + 2 * T - 2 * COVER.edge;
+  grp.add(at(box(w, COVER.h, d, tile ? COVER.tile : COVER.tar, { mat: tile ? 'glaze' : 'asphalt', ink: 0.004 }), 0, y + COVER.h / 2, 0));
+  for (let k = r.int(1, 4); k > 0; k--) {                                         // repairs: a square laid over a leak
+    const pw = r.range(0.8, Math.min(3, w * 0.4)), pd = r.range(0.8, Math.min(3, d * 0.4));
+    grp.add(at(box(pw, COVER.h, pd, tile ? COVER.patchTile : COVER.patchTar, { mat: tile ? 'glaze' : 'asphalt', ink: 0.003 }), r.range(-w / 2 + pw / 2, w / 2 - pw / 2), y + COVER.h * 1.5, r.range(-d / 2 + pd / 2, d / 2 - pd / 2), r.range(-0.2, 0.2)));
+  }
+  // the line runs along the front, clear of the stair cabins (behind the lobby line) and of a room built on the roof
+  const zs = b.z1 - Math.min(4.2, b.D * 0.42), A = b.quirks?.addOn;
+  if (b.program || !r.chance(0.6) || b.z1 - zs < 1.6) return;                     // a public roof dries no one's washing
+  const zl = r.range(zs + 0.7, b.z1 - 0.7);
+  let x0 = -w / 2 + 0.8, x1 = w / 2 - 0.8;
+  if (A && A.z + A.d / 2 > zl - 0.4) { if (A.x < 0) x0 = Math.max(x0, A.x + A.w / 2 + 0.6); else x1 = Math.min(x1, A.x - A.w / 2 - 0.6); }
+  const len = x1 - x0; if (len < 3) return;
+  for (const x of [x0, x1]) grp.add(at(box(0.06, LINE.post, 0.06, PAL.ink, { mat: 'steel', ink: false }), x, y + LINE.post / 2, zl));
+  grp.add(at(box(len, 0.012, 0.012, PAL.ink, { mat: 'steel', ink: false }), (x0 + x1) / 2, y + LINE.post - LINE.sag, zl));
+  for (let x = x0 + r.range(0.3, 0.8); x < x1 - 0.5; x += r.range(0.6, 1.4)) {   // what hangs on it today
+    const cw = r.range(0.35, 0.9), ch = r.range(0.4, 1.0);
+    grp.add(at(box(cw, ch, 0.01, r.pick(LINE.cloth), { mat: 'fabric', ink: 0.003 }), x + cw / 2, y + LINE.post - LINE.sag - ch / 2, zl));
+  }
+}
 // the stair bulkhead's height over the roof slab: a door and its lintel (CABIN.h); a public building's stands that clear
 // of its tall parapet (attic) too, so the skyline steps up over the stair from across the street (civicface.js bands it)
 export const CABIN = { h: 2.4, clear: 1.6 };
@@ -600,6 +626,7 @@ export const cabinH = b => b.program && b.style === 'brutalist' ? Math.max(CABIN
 function flatRoof(grp, b, F, fin, r) {
   const y = b.floors * b.FH - SLAB;
   grp.add(at(box(b.W + 2 * T + 2 * SKIN, SLAB, b.D + 2 * T + 2 * SKIN, '#C9C2B0', { mat: 'concrete', ink: 0.01 }), 0, y + SLAB / 2, 0));
+  roofCover(grp, b, y + SLAB, r.child('cover'));
   if (F.style === 'brutalist') concreteRing(grp, b, y, SLAB + F.attic, F.edge + F.atticOv, fin);
   else for (const s of ['N', 'E', 'S', 'W']) { const sd = side(b, s); strip(grp, sd, sd.len, y + SLAB, y + SLAB + 0.9, [], fin, 0.15, -0.15); }
   const cores = b.cols.filter(c => c.type === 'core');
