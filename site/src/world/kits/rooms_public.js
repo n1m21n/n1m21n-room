@@ -64,6 +64,9 @@ export const base = { H: [3.2, 3.6], look, public: true };
 export const STOCK = { wallEvery: 3.2, small: 14, rowM2: 9, wallGap: 2, aisle: 2.4, bay: 2, gapOdds: 0.25 };
 // those who wait want a seat: a bench for so much floor, and past a small room rows of them out in the middle
 export const WAIT = { benchM2: 7, rowM2: 22, most: 12 };
+// clerks follow the floor: a desk, its chair and the walk round them take about this much of an office (the rows below
+// still decide how many fit); a small office keeps two
+export const CLERK = { deskM2: 7, least: 2 };
 
 export function publicRooms({ req, dress, fixtures }) {
   const P = {
@@ -112,7 +115,7 @@ export function publicRooms({ req, dress, fixtures }) {
       plan(p, r) {
         // tables in rows facing the door (the clerk looks at whoever comes in), almirahs on the walls
         const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
-        const want = r.int(2, 6), dk = req('office_desk', r.child('desk'));
+        const want = Math.max(CLERK.least, Math.round(p.room.W * p.room.D / CLERK.deskM2 * r.range(0.8, 1.1))), dk = req('office_desk', r.child('desk'));
         const cols = Math.max(1, Math.floor((L - 0.6) / (dk.w + 0.9))), rows = Math.max(1, Math.floor((ext - 0.7 - 1.7 - dk.d) / (dk.d + 1.5)) + 1);   // a row while its chair still clears the far wall
         let placed = 0;
         for (let j = 0; j < rows && placed < want; j++) for (let i = 0; i < cols && placed < want; i++) {
