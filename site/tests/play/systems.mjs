@@ -235,7 +235,7 @@ run(async () => {
     // at night a dog lying up barks at a stranger coming near, and the street answers
     const night = await page.evaluate(() => {
       const W = window.world; W.setHour(23.2); W.step(2, 1 / 30, false); W.dogLog = [];
-      const d = W.dogs().find(d => d.lying && !d.fled && d.id !== W.dogPet && d.id !== W.dogFed); if (!d) return null;
+      const d = W.dogs().find(d => d.lying && !d.fled && d.id !== W.dogPet && d.id !== W.dogFed && d.id !== W.dogScared); if (!d) return null;   // not the one he ran into: it keeps clear of him, quiet
       W.teleport(d.x + 3, d.z, 0); W.step(90, 1 / 30, false);
       return { id: d.id, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
     });
@@ -341,6 +341,9 @@ run(async () => {
           await page.evaluate(() => window.world.uw.close());
           await page.evaluate(() => { const W = window.world; W.teleport(W.H.pos.x + 300, W.H.pos.z, 0); W.step(60, 1 / 30, false); });
           await page.waitForFunction(id => !window.world.interiors.live().some(s => s.id === id), { timeout: 30000, polling: 200 }, site.id).catch(() => {});
+          // 300 m off, the grocer's chunk was let go: walk back first, so its site is streamed in again before standing at its door
+          await go(gi.x, gi.z);
+          await page.waitForFunction(id => [...window.world.interiors.sites].some(s => s.id === id), { timeout: 30000, polling: 300 }, site.id).catch(() => {});
           await place(dx, dz + 2, true);
           await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 60000, polling: 100 }, site.id).catch(() => {});
           await place(dx, dz - 1.2, true); await page.evaluate(() => window.world.step(30, 1 / 30, false));
