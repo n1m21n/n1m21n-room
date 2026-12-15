@@ -34,8 +34,8 @@ run(async () => {
   {
     const v = await page.evaluate(() => { const W = window.world; W.teleport(W.H.pos.x, W.H.pos.z + 40, 0); W.step(30, 1 / 30, false); W.rideHere('scooter'); W.step(30, 1 / 30, false);
       const p = W.uw.points.find(p => p.till || p.queue); return { ride: !!W.ride, near: p ? Math.hypot(p.pos.x - W.H.pos.x, p.pos.z - W.H.pos.z) : null }; });
-    await page.keyboard.press('KeyE'); await page.evaluate(() => window.world.step(20, 1 / 30, false));
-    const after = await page.evaluate(() => ({ ride: !!window.world.ride, card: !!window.world.uw.card }));
+    // E as the game takes it (world.use: what onKey calls); a mount still swinging on takes the press as nothing, so let it settle
+    const after = await page.evaluate(() => { const W = window.world; W.step(60, 1 / 30, false); W.use(); W.step(60, 1 / 30, false); return { ride: !!W.ride, card: !!W.uw.card }; });
     (v.ride && !after.ride && !after.card ? R.ok : R.fail)('on a scooter, E gets off first and opens no counter', JSON.stringify({ v, after }));
   }
 
