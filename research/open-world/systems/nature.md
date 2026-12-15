@@ -23,7 +23,8 @@ look.js WIND and uWet; audio.js rain, wind, birds.
 | nature → sound | wind gusts rise with rain, rain beds outside and on the roof inside, birds by the jungle, gulls by the sea (audio.js) | built (plan 13, S6) |
 | nature → time | showers come and go on the game clock and the seed (main.js liveRain), so a replay rains the same | built 2026-12-10 (35 nature r1; was the real clock) |
 | nature → look | wind bends the plants (look.js uWind), wet streets shine (uWet) | built (plan 13) |
-| nature → animals | dogs shelter in rain | open |
+| nature → animals | dogs shelter in rain (strays.js: a wet hour sends them under cover) | built (34 W6) |
+| nature → animals → markets | the grocers' street birds: a flock per grocer from the food spilt on its walk over a bird's day of energy (Nagy 1987), feeding in the morning and evening by the dogs' law of hunger against heat and rain, in the nearest trees otherwise, up when he comes at them faster than their nerve allows (agents/birds.js, shopbirds.js) | built 2026-12-15 |
 | nature → markets | seasonal stock and prices | open (markets card) |
 
 ## Pillars

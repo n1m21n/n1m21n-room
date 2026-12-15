@@ -47,7 +47,7 @@ priceBoards, keeperOf; useworld.js tillOf.
 | 13 | Readability | 1 | 2 | the A-frame's rice, dal and a week's food; the counter says the keeper's cut; kilos on the shelves in the card's title |
 | 14 | Meaning | 1 | 2 | a week's food now costs a week of the town's food money: what a household spends there matters |
 | 15 | Edge cases | 2 | 2 | shut day: walk on to the next; no plan: level 1; a grocer no homes walk to: level 1, "0 homes"; full line: turn back at the door |
-| 16 | References | 0 | 1 | struck 2026-12-10 (owner): outside prices removed; prices now come from the town's own food money. kit.js FOOD itself still carries a survey figure (legacy, the money system's pass) |
+| 16 | References | 1 | 2 | 2026-12-15, ours beside each (shopfit.js): aisle "42-48 inches is recommended for comfortable two-way traffic" ([gondola guide](https://txstorefixtures.com/gondola-shelving-buying-guide/)), ours 1.23 m (48 in) between the double gondolas; gondolas "54″, 72″ or 96″ tall", ours 1.5-1.9 m (59-75 in); "Shelf depths are 16, 19, and 22 inches", ours 0.36-0.42 m (14-17 in); a counter's low part "36 inches (915 mm) high maximum" ([ADA 904.4.1](https://www.access-board.gov/ada/chapter/ch09/)), ours 0.95 m with no lower part (misses by 3.5 cm: open). Prices: the town's own food money, no outside figure. No game reference, no side-by-side picture |
 | 17 | UI/UX | 2 | 2 | the counter card: kilos and prices, purse, bag; E to open and close |
 
 ## Result r1 (2026-12-10)
