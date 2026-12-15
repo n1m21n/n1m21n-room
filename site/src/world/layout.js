@@ -102,15 +102,25 @@ export class Plan {
     }
     for (const r of leafRects(room)) this.mark(r, SOLID);         // the open leaf itself
   }
-  cells([x0, z0, x1, z1]) {
-    const { W, D } = this.room, e = 1e-6;
-    const i0 = Math.max(0, Math.floor((x0 + W / 2) / CELL + e)), i1 = Math.min(this.nx - 1, Math.ceil((x1 + W / 2) / CELL - e) - 1);
-    const j0 = Math.max(0, Math.floor((z0 + D / 2) / CELL + e)), j1 = Math.min(this.nz - 1, Math.ceil((z1 + D / 2) / CELL - e) - 1);
-    const out = []; for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push(j * this.nx + i);
+  // the cell range a rectangle covers, inclusive (into one reused array: fits, mark and nearWalked run thousands of times
+  // a room, and building a list of cells for each was a fifth of a floor plan's time, half of it the garbage)
+  span([x0, z0, x1, z1]) {
+    const { W, D } = this.room, e = 1e-6, o = this._span ||= [0, 0, 0, 0];
+    o[0] = Math.max(0, Math.floor((x0 + W / 2) / CELL + e)); o[1] = Math.min(this.nx - 1, Math.ceil((x1 + W / 2) / CELL - e) - 1);
+    o[2] = Math.max(0, Math.floor((z0 + D / 2) / CELL + e)); o[3] = Math.min(this.nz - 1, Math.ceil((z1 + D / 2) / CELL - e) - 1);
+    return o;
+  }
+  cells(rect) {
+    const [i0, i1, j0, j1] = this.span(rect), out = [];
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) out.push(j * this.nx + i);
     return out;
   }
   inside([x0, z0, x1, z1]) { const { W, D } = this.room, e = 0.001; return x0 >= -W / 2 - e && z0 >= -D / 2 - e && x1 <= W / 2 + e && z1 <= D / 2 + e; }
-  mark(rect, v) { if (v === SOLID) this._fresh = null; for (const k of this.cells(rect)) if (v === SOLID || this.g[k] === FREE) this.g[k] = v; }
+  mark(rect, v) {
+    if (v === SOLID) this._fresh = null;
+    const [i0, i1, j0, j1] = this.span(rect), g = this.g, nx = this.nx;
+    for (let j = j0; j <= j1; j++) for (let k = j * nx + i0, ke = j * nx + i1; k <= ke; k++) if (v === SOLID || g[k] === FREE) g[k] = v;
+  }
   // a way through that nothing may be built on (a counter's staff gap): wall-local t0..t1, o0..o1 out from wall w
   keepClear(w, t0, t1, o0, o1) { this.mark(wallRect(this.room, w, t0, t1, o0, o1), DOOR); }
   // can a solid footprint + its clear zone go here?
@@ -118,8 +128,11 @@ export class Plan {
   // pulled up to the coffee table); the reachability check still has the last word
   fits(foot, clear, overKeep = false) {
     if (!this.inside(foot)) return false;
-    for (const k of this.cells(foot)) if (overKeep ? this.g[k] === SOLID || this.g[k] === DOOR : this.g[k] !== FREE) return false;
-    if (clear) { if (!this.inside(clear)) return false; for (const k of this.cells(clear)) if (this.g[k] === SOLID) return false; }
+    const g = this.g, nx = this.nx;
+    { const [i0, i1, j0, j1] = this.span(foot);
+      for (let j = j0; j <= j1; j++) for (let k = j * nx + i0, ke = j * nx + i1; k <= ke; k++) if (overKeep ? g[k] === SOLID || g[k] === DOOR : g[k] !== FREE) return false; }
+    if (clear) { if (!this.inside(clear)) return false; const [i0, i1, j0, j1] = this.span(clear);
+      for (let j = j0; j <= j1; j++) for (let k = j * nx + i0, ke = j * nx + i1; k <= ke; k++) if (g[k] === SOLID) return false; }
     return true;
   }
   cellAt(x, z) {
@@ -191,12 +204,18 @@ export class Plan {
     if (!door || (!it.approach && !it.mustReach)) return false;
     const { g, nx, nz } = this, body = this.room.body, rr = Math.round((body || BODY) / CELL), ru = Math.max(body ? Math.round(body / CELL) : 0, Math.round(BODY / CELL));
     const p = wallToRoom(this.room, door.wall, (door.t0 + door.t1) / 2, 0.15), s = this.cellAt(p.x, p.z);
+    // each cell's answer is kept for this call (the points' disks and their four neighbours ask for the same cells
+    // over and over): 0 not asked, 1 no, 2 yes
+    const memo = this._wk?.length === g.length ? this._wk : (this._wk = new Uint8Array(g.length)), asked = this._wkList ||= []; asked.length = 0;
     const walked = (i, j) => {                                   // as reach(): the way in, or a body's room round the cell
-      if (i < 0 || j < 0 || i >= nx || j >= nz || g[j * nx + i] === SOLID) return false;
-      if (j * nx + i === s) return true;
-      if (body) { i = Math.max(rr, Math.min(nx - 1 - rr, i)); j = Math.max(rr, Math.min(nz - 1 - rr, j)); }
-      for (let b = Math.max(0, j - rr); b <= Math.min(nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(nx - 1, i + rr); a++) if (g[b * nx + a] === SOLID) return false;
-      return true;
+      if (i < 0 || j < 0 || i >= nx || j >= nz) return false;
+      const c = j * nx + i; if (memo[c]) return memo[c] === 2;
+      let yes = g[c] !== SOLID;
+      if (yes && c !== s) {
+        if (body) { i = Math.max(rr, Math.min(nx - 1 - rr, i)); j = Math.max(rr, Math.min(nz - 1 - rr, j)); }
+        out: for (let b = Math.max(0, j - rr); b <= Math.min(nz - 1, j + rr); b++) for (let a = Math.max(0, i - rr); a <= Math.min(nx - 1, i + rr); a++) if (g[b * nx + a] === SOLID) { yes = false; break out; }
+      }
+      memo[c] = yes ? 2 : 1; asked.push(c); return yes;
     };
     const open = ([x, z]) => {
       for (let dj = -ru; dj <= ru; dj++) for (let di = -ru; di <= ru; di++) {
@@ -207,7 +226,9 @@ export class Plan {
       }
       return false;
     };
-    return (!!it.approach && !it.approach.some(open)) || (!!it.mustReach && !it.mustReach.every(open));
+    const no = (!!it.approach && !it.approach.some(open)) || (!!it.mustReach && !it.mustReach.every(open));
+    for (const c of asked) memo[c] = 0;
+    return no;
   }
   snapshot() { return { g: this.g.slice(), n: this.items.length, fresh: this._fresh?.g === this.g ? this._fresh.seen : null }; }
   restore(s) { this.g = s.g; this.items.length = s.n; this._fresh = s.fresh ? { g: s.g, seen: s.fresh } : null; }
@@ -215,7 +236,8 @@ export class Plan {
   // where a body fits)? No: the walk from the door is the same with it put down
   nearWalked(rect, seen) {
     const e = (2 * Math.round((this.room.body || BODY) / CELL) + 1) * CELL + 1e-6;
-    for (const k of this.cells([rect[0] - e, rect[1] - e, rect[2] + e, rect[3] + e])) if (seen[k] === 2) return true;
+    const [i0, i1, j0, j1] = this.span([rect[0] - e, rect[1] - e, rect[2] + e, rect[3] + e]), nx = this.nx;
+    for (let j = j0; j <= j1; j++) for (let k = j * nx + i0, ke = j * nx + i1; k <= ke; k++) if (seen[k] === 2) return true;
     return false;
   }
 

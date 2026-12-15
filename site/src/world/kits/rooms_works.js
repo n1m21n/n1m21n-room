@@ -29,14 +29,15 @@ export function worksRooms({ req, dress, fixtures }) {
         let pitOk = p.commit({ ...withReach('service_pit', pit), x: pp.x, z: pp.z, ry: f.ry });
         if (!pitOk) pitOk = p.placeFree(r.child('pf'), withReach('service_pit', pit), { rys: [f.ry], score: (x, z) => -Math.hypot(x, z) * 0.1 });
         if (!pitOk) return false;
-        let v = 0;
+        let v = 0; const big = [];                                     // a vehicle that would not go in: none at least as big will
         for (let k = 0; k < 4 && v < 2; k++) {
-          const vh = req('vehicle', r.child('v' + k));
-          if (p.placeFree(r.child('vp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [f.ry], score: spread(p, () => 0) })) v++;
+          const vh = req('vehicle', r.child('v' + k)); if (big.some(b => vh.w >= b.w && vh.d >= b.d)) continue;
+          if (p.placeFree(r.child('vp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [f.ry], score: spread(p, () => 0) })) v++; else big.push(vh);
         }
         // none of the long ones fits: a short one, in whichever way round it goes
         for (let k = 0; k < 4 && !v; k++) {
           const vh = { ...req('vehicle', r.child('short' + k)), w: 2.2, d: k < 2 ? 5.5 : 4.8 };
+          if (k % 2 === 0 && big.some(b => b.w <= 2.2 && b.d <= vh.d)) continue;       // the same way round as a long one that would not go in
           if (p.placeFree(r.child('sp' + k), { ...vh, needsReach: true, reachLocal: [[vh.w / 2 + 0.4, 0], [-vh.w / 2 - 0.4, 0]] }, { rys: [k % 2 ? f.ry + Math.PI / 2 : f.ry], score: spread(p, () => 0) })) v++;
         }
         // no vehicle fits between the doors: it is out on its run, the pit and the bench stay
