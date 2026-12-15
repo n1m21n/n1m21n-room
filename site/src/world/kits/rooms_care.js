@@ -30,7 +30,7 @@ function bedRows(p, r, req, id, walls, pitch, max) {
 export function careRooms({ req, dress, fixtures }) {
   return {
     consult_room: {
-      ...base, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
       plan(p, r) {
         // the doctor's desk off the wall facing the door, his chair behind it; the couch on another wall, the screen by it
         const door = doorOf(p), dk = req('doctor_desk', r.child('desk'));
@@ -51,7 +51,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     ward: {
-      ...base, size: { W: [7, 12], D: [6, 8] }, floors: ['terrazzo', 'terrazzo', 'tiles'], windows: [2, 3],
+      ...base, plain: true, size: { W: [7, 12], D: [6, 8] }, floors: ['terrazzo', 'terrazzo', 'tiles'], windows: [2, 3],
       plan(p, r) {
         // beds down the two long walls, a 2 m aisle between; the nurse's table at one end
         const [a, b] = byLength(p).filter((w, i, all) => i === 0 || w === opposite[all[0]]).slice(0, 2);
@@ -65,7 +65,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     pharmacy: {
-      ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 5] }, floors: ['terrazzo', 'tiles'], windows: [1, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 5] }, floors: ['terrazzo', 'tiles'], windows: [1, 1],
       plan(p, r) {
         // the counter across the room, facing the door; a staff gap at one end; racks on the wall behind
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
@@ -92,7 +92,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     operating_theatre: {
-      ...base, wet: true, size: { W: [5, 7], D: [5, 7] }, floors: ['tiles', 'terrazzo'], windows: [0, 0],
+      ...base, plain: true, wet: true, size: { W: [5, 7], D: [5, 7] }, floors: ['tiles', 'terrazzo'], windows: [0, 0],
       plan(p, r) {
         // the table in the middle (its long side across the door's view), the machine at its head, the trolley at its foot
         const door = doorOf(p), ry = wallToRoom(p.room, sides(door.wall)[0], 0, 0).ry + Math.PI / 2;
@@ -116,7 +116,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     sample_lab: {
-      ...base, H: [3.0, 3.4], wet: true, size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['tiles', 'terrazzo', 'lino'], windows: [1, 1],
+      ...base, plain: true, H: [3.0, 3.4], wet: true, size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['tiles', 'terrazzo', 'lino'], windows: [1, 1],
       plan(p, r) {
         const door = doorOf(p);
         let n = 0;
@@ -131,7 +131,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     dormitory: {
-      ...base, lodges: true, H: [3.0, 3.4], size: { W: [6, 10], D: [5, 8] }, floors: ['concrete', 'terrazzo', 'tiles'], windows: [2, 3],
+      ...base, plain: true, lodges: true, H: [3.0, 3.4], size: { W: [6, 10], D: [5, 8] }, floors: ['concrete', 'terrazzo', 'tiles'], windows: [2, 3],
       plan(p, r) {
         const [a, b] = byLength(p).filter((w, i, all) => i === 0 || w === opposite[all[0]]).slice(0, 2);
         const n = bedRows(p, r, req, 'iron_cot', [a, b], r.range(1.6, 1.8), 16);
@@ -142,7 +142,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     mess_hall: {
-      ...base, size: { W: [8, 14], D: [6, 10] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [2, 3],
+      ...base, plain: true, size: { W: [8, 14], D: [6, 10] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [2, 3],
       plan(p, r) {
         const door = doorOf(p), far = opposite[door.wall];
         if (!p.placeOnWall(r.child('sc'), req('serving_counter', r.child('sc')), [far, ...r.shuffle(sides(far))])) return false;
@@ -160,7 +160,7 @@ export function careRooms({ req, dress, fixtures }) {
       },
     },
     big_kitchen: {
-      ...base, wet: true, size: { W: [5, 9], D: [4, 7] }, floors: ['concrete', 'tiles', 'concrete'], windows: [1, 2],
+      ...base, plain: true, wet: true, size: { W: [5, 9], D: [4, 7] }, floors: ['concrete', 'tiles', 'concrete'], windows: [1, 2],
       plan(p, r) {
         const door = doorOf(p);
         if (!p.placeOnWall(r.child('cr'), req('cooking_range', r.child('range')), r.shuffle(WALLS.filter(w => w !== door.wall)), { pref: (t, w) => p.doorDist(w, t) * 0.2 })) return false;

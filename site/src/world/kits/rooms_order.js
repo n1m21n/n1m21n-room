@@ -16,7 +16,7 @@ export function orderRooms({ req, dress, fixtures }) {
   const PUB = publicRooms({ req, dress, fixtures });
   return {
     lockup: {
-      ...base, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
       plan(p, r) {
         // the bars across the room facing the door, the gate (left open) at one end; the cell behind, the corridor in front
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
@@ -36,7 +36,7 @@ export function orderRooms({ req, dress, fixtures }) {
       },
     },
     courtroom: {
-      ...base, H: [3.6, 4.2], size: { W: [9, 13], D: [9, 12] }, floors: ['terrazzo', 'terrazzo', 'tiles'], windows: [2, 3],
+      ...base, plain: true, H: [3.6, 4.2], size: { W: [9, 13], D: [9, 12] }, floors: ['terrazzo', 'terrazzo', 'tiles'], windows: [2, 3],
       plan(p, r) {
         // from the far wall toward the door: the judge's dais, the steno, the witness box and dock either side, the bar
         // tables, then the gallery's rows of benches either side of a middle aisle
@@ -83,7 +83,7 @@ export function orderRooms({ req, dress, fixtures }) {
       },
     },
     judge_chamber: {
-      ...base, H: [3.2, 3.6], size: { W: [3.5, 5], D: [3.5, 5] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
+      ...base, plain: true, H: [3.2, 3.6], size: { W: [3.5, 5], D: [3.5, 5] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
       plan(p, r) {
         // the officer's cabin (P1), lined with law books
         if (!PUB.cabin.plan(p, r)) return false;
@@ -93,7 +93,7 @@ export function orderRooms({ req, dress, fixtures }) {
       },
     },
     armoury: {
-      ...base, H: [3.0, 3.4], size: { W: [3, 5], D: [3, 4.5] }, floors: ['concrete', 'terrazzo'], windows: [0, 0],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3, 5], D: [3, 4.5] }, floors: ['concrete', 'terrazzo'], windows: [0, 0],
       plan(p, r) {
         const door = doorOf(p);
         if (!p.placeOnWall(r.child('rt'), req('office_desk', r.child('reg')), [door.wall, ...sides(door.wall)], { pref: (t, w) => -p.doorDist(w, t) * 0.3 })) return false;
@@ -109,7 +109,7 @@ export function orderRooms({ req, dress, fixtures }) {
       },
     },
     guard_room: {
-      ...base, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['concrete', 'terrazzo'], windows: [1, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['concrete', 'terrazzo'], windows: [1, 1],
       plan(p, r) {
         const door = doorOf(p);
         if (!p.placeOnWall(r.child('dt'), req('office_desk', r.child('duty')), r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) * 0.3 })) return false;

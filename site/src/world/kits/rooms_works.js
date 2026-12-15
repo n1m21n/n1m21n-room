@@ -17,7 +17,7 @@ const fromFront = it => ({ ...it, needsReach: true, reachLocal: [[0, (it.bd ?? i
 export function worksRooms({ req, dress, fixtures }) {
   return {
     garage_bay: {
-      ...base, shutter: true, H: [4.5, 5.5], size: { W: [7, 12], D: [8, 12] }, floors: ['concrete'], windows: [0, 1], noFan: true,
+      ...base, plain: true, shutter: true, H: [4.5, 5.5], size: { W: [7, 12], D: [8, 12] }, floors: ['concrete'], windows: [0, 1], noFan: true,
       plan(p, r) {
         // the vehicles nose-out to the shutter, a pit in one bay, the bench and tyres along the walls
         const door = doorOf(p), B = opposite[door.wall], f = frame(p, B);
@@ -46,7 +46,7 @@ export function worksRooms({ req, dress, fixtures }) {
       },
     },
     control_room: {
-      ...base, H: [3.2, 3.6], size: { W: [4, 7], D: [4, 6] }, floors: ['lino', 'terrazzo', 'tiles'], windows: [1, 2],
+      ...base, plain: true, H: [3.2, 3.6], size: { W: [4, 7], D: [4, 6] }, floors: ['lino', 'terrazzo', 'tiles'], windows: [1, 2],
       plan(p, r) {
         // the panel along the far wall, the duty desk with its phones on a side wall, a records rack
         const door = doorOf(p), B = opposite[door.wall], L = wallLen(p.room, B);
@@ -61,7 +61,7 @@ export function worksRooms({ req, dress, fixtures }) {
       },
     },
     plant_room: {
-      ...base, H: [3.6, 4.4], size: { W: [5, 9], D: [4, 7] }, floors: ['concrete'], windows: [0, 1],
+      ...base, plain: true, H: [3.6, 4.4], size: { W: [5, 9], D: [4, 7] }, floors: ['concrete'], windows: [0, 1],
       plan(p, r) {
         // pumps on their plinths across the floor, pipes along the far wall, gauges, the starter panel on a side wall
         const door = doorOf(p), B = opposite[door.wall], dp = wallToRoom(p.room, door.wall, (door.t0 + door.t1) / 2, 0.3);
@@ -83,7 +83,7 @@ export function worksRooms({ req, dress, fixtures }) {
       },
     },
     machine_hall: {
-      ...base, H: [3.6, 4.2], size: { W: [8, 14], D: [6, 10] }, floors: ['terrazzo', 'lino'], windows: [1, 2],
+      ...base, plain: true, H: [3.6, 4.2], size: { W: [8, 14], D: [6, 10] }, floors: ['terrazzo', 'lino'], windows: [1, 2],
       plan(p, r) {
         // the exchange: rows of racks across the hall with 1.2 m aisles, the switchgear on a wall, the lineman's desk
         const door = doorOf(p), B = opposite[door.wall], f = frame(p, B);
@@ -101,7 +101,7 @@ export function worksRooms({ req, dress, fixtures }) {
       },
     },
     platform: {
-      ...base, shutter: true, H: [4.0, 5.0], size: { W: [10, 16], D: [4.5, 7] }, floors: ['concrete', 'terrazzo'], windows: [0, 0],
+      ...base, plain: true, shutter: true, H: [4.0, 5.0], size: { W: [10, 16], D: [4.5, 7] }, floors: ['concrete', 'terrazzo'], windows: [0, 0],
       plan(p, r) {
         // the platform shed, open to the track: benches and the tea stall on the back wall, the clock over the middle
         const door = doorOf(p), B = opposite[door.wall], L = wallLen(p.room, B);
@@ -119,7 +119,7 @@ export function worksRooms({ req, dress, fixtures }) {
       },
     },
     weighbridge: {
-      ...base, H: [3.0, 3.4], size: { W: [3, 4.5], D: [3, 4] }, floors: ['concrete', 'terrazzo'], windows: [1, 2],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3, 4.5], D: [3, 4] }, floors: ['concrete', 'terrazzo'], windows: [1, 2],
       plan(p, r) {
         // the cabin by the bridge: the desk under the window, the readout over it, the slips in a rack
         if (!p.placeOnWall(r.child('dk'), req('office_desk', r.child('desk')), r.shuffle(WALLS), { pref: (t, w) => (p.under(w, t) ? 2 : 0) - p.doorDist(w, t) * -0.1 })) return false;

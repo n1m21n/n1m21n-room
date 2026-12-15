@@ -24,7 +24,7 @@ export function learningRooms({ req, dress, fixtures }) {
   }
   return {
     classroom: {
-      ...base, size: { W: [6, 9], D: [5.5, 7.5] }, floors: ['terrazzo', 'concrete', 'concrete', 'tiles'], windows: [2, 3],
+      ...base, plain: true, size: { W: [6, 9], D: [5.5, 7.5] }, floors: ['terrazzo', 'concrete', 'concrete', 'tiles'], windows: [2, 3],
       plan(p, r) {
         const b = board(p, r); if (!b) return false;
         const { f } = b, bt = b.board.t;
@@ -50,7 +50,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     staff_room: {
-      ...base, lodges: true, size: { W: [4.5, 7], D: [4, 6] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [1, 2],
+      ...base, plain: true, lodges: true, size: { W: [4.5, 7], D: [4, 6] }, floors: ['terrazzo', 'concrete', 'tiles'], windows: [1, 2],
       plan(p, r) {
         if (!p.placeFree(r.child('t'), seated(req('staff_table', r.child('tab'))))) return false;
         let a = 0;
@@ -63,7 +63,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     lab: {
-      ...base, size: { W: [7, 10], D: [6, 8] }, floors: ['terrazzo', 'tiles', 'checker'], windows: [2, 3],
+      ...base, plain: true, size: { W: [7, 10], D: [6, 8] }, floors: ['terrazzo', 'tiles', 'checker'], windows: [2, 3],
       plan(p, r) {
         const b = board(p, r, false), { f } = b, bt = b.board ? b.board.t : f.L / 2;
         // in front of the board, or as near it as the door lets it stand
@@ -91,7 +91,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     workshop: {
-      ...base, size: { W: [7, 12], D: [6, 9] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [2, 3], H: [3.6, 4.2],
+      ...base, plain: true, size: { W: [7, 12], D: [6, 9] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [2, 3], H: [3.6, 4.2],
       plan(p, r) {
         let n = 0; const want = r.int(2, 4);
         for (let k = 0; k < want + 3 && n < want; k++) if (p.placeOnWall(r.child('wb' + k), req('workbench', r.child('b' + k)), r.shuffle(WALLS), { pref: (t, w) => (p.under(w, t) ? 0.4 : 0) })) n++;   // benches under the windows, for the light
@@ -108,7 +108,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     reading_room: {
-      ...base, size: { W: [6, 10], D: [5, 8] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [2, 3],
+      ...base, plain: true, size: { W: [6, 10], D: [5, 8] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [2, 3],
       plan(p, r) {
         const idk = req('issue_desk', r.child('id'));
         if (!p.placeOnWall(r.child('desk'), { ...idk, gap: FURN.issue_desk.gap, reachLocal: [[0, -idk.d / 2 - 0.3]] }, r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) })) return false;   // by the door
@@ -127,7 +127,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     stacks: {
-      ...base, size: { W: [5, 9], D: [5, 8] }, floors: ['terrazzo', 'lino', 'tiles'], windows: [1, 2],
+      ...base, plain: true, size: { W: [5, 9], D: [5, 8] }, floors: ['terrazzo', 'lino', 'tiles'], windows: [1, 2],
       plan(p, r) {
         // rows of double-sided stacks running away from the door's wall, so you look down the aisles as you come in
         const A = r.pick(sides(doorOf(p).wall)), f = frame(p, A), full = req('book_stack', r.child('stack'));
@@ -146,7 +146,7 @@ export function learningRooms({ req, dress, fixtures }) {
       },
     },
     creche: {
-      ...base, H: [3.0, 3.4], size: { W: [4, 6], D: [4, 5] }, floors: ['tiles', 'terrazzo', 'lino'], windows: [1, 2],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [4, 6], D: [4, 5] }, floors: ['tiles', 'terrazzo', 'lino'], windows: [1, 2],
       plan(p, r) {
         let c = 0; const want = r.int(2, 5);
         for (let k = 0; k < want + 2 && c < want; k++) if (p.placeOnWall(r.child('cot' + k), req('baby_cot', r.child('c' + k)), r.shuffle(WALLS))) c++;

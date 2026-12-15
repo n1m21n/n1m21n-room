@@ -39,8 +39,11 @@ export function look(fr, c, kit, opts = {}, room = null) {
   const dh = hue + fr.pick([0, 180]) + fr.range(-30, 30), dado = hsl(dh, fr.range(...L.dadoS) * dull, fr.range(...L.dadoL));
   c.wall = wallA; c.trim = dado; c.wall2 = hsl(hue + fr.range(...L.accentHue), fr.range(...L.wallS), fr.range(...L.wallL));
   c.fabric = hsl(hue + fr.range(...L.accentHue), 0.45 * dull + 0.1, 0.5); c.fabric2 = hsl(hue + 180, 0.35 * dull + 0.1, 0.42);
-  // the wall: a room that is cared for and has means is papered or panelled; a hall is bare or brick; the rest distemper
-  const w = { plaster: 0.8 + ch.age * 1.4, stripe: ch.means * ch.upkeep * 3 * (big ? 0.3 : 1), pattern: ch.upkeep * (1 - ch.age) * 2 * (big ? 0.3 : 1),
+  // the wall: a room that is cared for and has means is papered or panelled; a hall is bare or brick; the rest distemper.
+  // A room the town keeps (kit.plain: offices, schools, clinics, works, stations) is painted, never papered: the public
+  // works paint it by the tin, and paper would not last its traffic
+  const paper = kit.plain ? 0 : 1;
+  const w = { plaster: 0.8 + ch.age * 1.4, stripe: paper * ch.means * ch.upkeep * 3 * (big ? 0.3 : 1), pattern: paper * ch.upkeep * (1 - ch.age) * 2 * (big ? 0.3 : 1),
     panel: ch.means * 1.5, brick: big ? 1.2 + ch.age : 0.2, board: big ? 0.8 : 0.1 };
   const tot = Object.values(w).reduce((a, b) => a + b, 0); let x = fr.f() * tot, wk = 'plaster';
   for (const [k, v] of Object.entries(w)) { if ((x -= v) < 0) { wk = k; break; } }
@@ -71,7 +74,7 @@ export const CLERK = { deskM2: 7, least: 2 };
 export function publicRooms({ req, dress, fixtures }) {
   const P = {
     counter_hall: {
-      ...base, size: { W: [7, 12], D: [6, 9] }, floors: ['terrazzo', 'terrazzo', 'concrete', 'tiles'], windows: [1, 3],
+      ...base, plain: true, size: { W: [7, 12], D: [6, 9] }, floors: ['terrazzo', 'terrazzo', 'concrete', 'tiles'], windows: [1, 3],
       plan(p, r) {
         // the counter runs across the room, wall to wall, facing the door; one end is the staff's gap
         const door = doorOf(p), back = opposite[door.wall], L = wallLen(p.room, back), ext = depthFrom(p.room, back);
@@ -111,7 +114,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     office: {
-      ...base, size: { W: [5, 9], D: [4, 7] }, floors: ['terrazzo', 'concrete', 'lino', 'tiles'],
+      ...base, plain: true, size: { W: [5, 9], D: [4, 7] }, floors: ['terrazzo', 'concrete', 'lino', 'tiles'],
       plan(p, r) {
         // tables in rows facing the door (the clerk looks at whoever comes in), almirahs on the walls
         const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
@@ -136,7 +139,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     cabin: {
-      ...base, H: [3.0, 3.4], size: { W: [3, 4.2], D: [3, 4] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3, 4.2], D: [3, 4] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
       plan(p, r) {
         // the officer's table across the room, his back to the far wall, two visitor chairs in front of it
         const door = doorOf(p), dw = door.wall, L = wallLen(p.room, dw), ext = depthFrom(p.room, dw), ry = wallToRoom(p.room, dw, 0, 0).ry;
@@ -167,7 +170,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     records: {
-      ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [4, 6] }, floors: ['concrete', 'terrazzo'], windows: [0, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [4, 7], D: [4, 6] }, floors: ['concrete', 'terrazzo'], windows: [0, 1],
       plan(p, r) {
         let n = 0; const want = Math.max(3, Math.min(8, Math.round(p.room.W * p.room.D / 5) + r.int(0, 2)));   // a rack per 5 m² or so: a records room is full
         for (let k = 0; k < want + 4 && n < want; k++) if (p.placeOnWall(r.child('w' + k), req('records_rack', r.child('r' + k)), r.shuffle(WALLS), { step: 0.05 })) n++;
@@ -179,7 +182,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     waiting: {
-      ...base, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 6] }, floors: ['terrazzo', 'concrete', 'tiles'],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [4, 7], D: [3.5, 6] }, floors: ['terrazzo', 'concrete', 'tiles'],
       plan(p, r) {
         const door = doorOf(p);
         const area = p.room.W * p.room.D;
@@ -197,7 +200,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     toilet: {
-      ...base, H: [3.0, 3.4], size: { W: [3, 5], D: [3, 4.5] }, floors: ['tiles', 'checker', 'terrazzo'], windows: [1, 1], bath: true, wet: true, noFan: true,
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [3, 5], D: [3, 4.5] }, floors: ['tiles', 'checker', 'terrazzo'], windows: [1, 1], bath: true, wet: true, noFan: true,
       plan(p, r) {
         // the stalls in a row along the longest clear wall, the basins on another
         const door = doorOf(p);
@@ -225,7 +228,7 @@ export function publicRooms({ req, dress, fixtures }) {
       },
     },
     store: {
-      ...base, H: [3.0, 3.4], size: { W: [2.5, 4.5], D: [2.5, 4] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
+      ...base, plain: true, H: [3.0, 3.4], size: { W: [2.5, 4.5], D: [2.5, 4] }, floors: ['concrete', 'concrete', 'terrazzo'], windows: [0, 1],
       plan(p, r) {
         // stock follows the room: racks along the walls, rows out on the floor of a big one, cartons and sacks between
         const { W, D } = p.room, wallRacks = Math.max(r.int(2, 4), Math.round(2 * (W + D) / STOCK.wallEvery)), rows = Math.max(0, Math.floor((W * D - STOCK.small) / STOCK.rowM2));
