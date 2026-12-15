@@ -230,7 +230,7 @@ Pass = all 17 pillars at 2+ and average 2.5+. Source: `research/open-world/compl
 | work | 2.06 | 2 | no |
 | entertainment | 2.00 | 2 | no |
 | bonds | 2.00 | 2 | no |
-| buildings | 1.94 | 1 (Performance) | no |
+| buildings | 2.00 | 1 (Performance) | no |
 
 body, mind, shared, society, municipal, space and play have no scored card yet. Technology and Culture wait for the
 owner's yes.
@@ -499,6 +499,9 @@ UI/UX (2.0), Look (2.1), then sound, dimensions, location, meaning. Not merged s
 | 12-15 | a counter charged a price that moved while his card was open | `edge-cases` | fixed: refused with words, nothing paid |
 | 12-15 | a wage, and a grocer's slate paid back, were not saved at once (lost, or paid twice, on a closed tab) | `edge-cases` | fixed: the save follows every sale |
 | 12-15 | nature stills: bare ground black (eye in a house), shop birds seen through a wall | `systems` | framing fixed; rerun due |
+| 12-15 | 61 public rooms built as a filler, not what was asked (every hospital and clinic consult room, every library reading room, courtrooms, prayer halls, plant rooms, small restaurants): the desk's back slot, the gaps between pews and the courtroom aisle were sized for a home's walker, not a public floor's wider one | node probe, every public type x 4 seeds | fixed: `Plan.bodyGap`; the courtroom aisle runs to the door; plant room puts its panel up first. 81 of 1829 rooms wrong, now 20; floor planning about 35% faster |
+| 12-15 | `systems` stopped at the grocer revisit (its site was let go 300 m off, then read back at once); the night bark was tried on the dog he had just run into | `systems` run 49545911161 | test fixed, waiting on run 49549412443 |
+| 12-15 | dormitory, stacks and pharmacy cells on public floors still too tight for their pieces (7 rooms) | node probe | open |
 
 Profile run 49096019694 (this runner): standing 28 ms a frame (35 fps), street 22 fps, driving 26 fps. Biggest steady costs:
 the scene's matrix walk (2-4 ms), traffic and walkers (`townlife` 8-9 ms with spawning), the sun shadow pass (3 ms).
