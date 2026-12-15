@@ -83,6 +83,23 @@ try {
     ab[off ? 'off' : 'on'].push(r);
     if (k < 2) await page.screenshot({ path: path.join(OUTD, `cull-${off ? 'off' : 'on'}.jpg`), type: 'jpeg', quality: 70 });   // to see nothing in view went
   }
+  // the still blocks' sun depth kept between redraws (look.js SUNCACHE), off and on by turns in the same view, walking
+  const sab = { off: [], on: [] };
+  await page.evaluate(() => { const W = window.world; W.keys.clear(); W.keys.add('KeyW'); });
+  for (let k = 0; k < 10; k++) {
+    const off = k % 2 === 0;
+    const r = await page.evaluate(async off => {
+      const L = await import('/src/look.js'); L.SUNCACHE.on = !off; const r0 = L.SUNCACHE.redraws; await new Promise(r => setTimeout(r, 700));
+      const W = window.world, a = []; let last = performance.now(); W.onFrame = () => { const t = performance.now(); a.push([t - last, W.timing.render, W.renderer.info.render.calls]); last = t; };
+      await new Promise(r => setTimeout(r, 4000)); W.onFrame = null; const m = i => a.map(f => f[i]).sort((x, y) => x - y)[a.length >> 1]; return [m(0), m(1), m(2), (L.SUNCACHE.redraws - r0) / Math.max(1, a.length)];
+    }, off);
+    sab[off ? 'off' : 'on'].push(r);
+    if (k < 2) await page.screenshot({ path: path.join(OUTD, `suncache-${off ? 'off' : 'on'}.jpg`), type: 'jpeg', quality: 70 });   // the shadows look the same
+  }
+  await page.evaluate(async () => { (await import('/src/look.js')).SUNCACHE.on = true; window.world.keys.clear(); });
+  report.sunCache = {};
+  console.log('\n== still sun map kept (on) or redrawn whole (off), by turns, walking');
+  for (const [k, v] of Object.entries(sab)) { const m = i => +v.map(f => f[i]).sort((x, y) => x - y)[v.length >> 1].toFixed(2); report.sunCache[k] = { frame: m(0), render: m(1), calls: m(2), stillPerFrame: m(3) }; console.log(`suncache ${k.padEnd(4)} frame ${m(0)} ms  render ${m(1)} ms  calls ${m(2)}  still redraws per frame ${m(3)}`); }
   // far people redone every 2nd or 3rd walk (stillcache.js), off and on by turns: the scene walk alone, timed
   report.farPeople = await page.evaluate(async () => {
     const { CULL } = await import('/src/world/cull.js'), { updateShown } = await import('/src/world/stillcache.js');

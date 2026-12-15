@@ -984,29 +984,57 @@ function renderCasters(renderer, scene, cam, focus, k) {
   for (const o of _hid) o.visible = true;
 }
 
+// Speed. The town's blocks don't move (userData.still), so their depth from the sun is drawn into a map of its own and
+// kept while the sun and the walker stay put (a few metres, a fraction of a degree). Every redraw then copies that map
+// and adds only what moves: people, vehicles, animals, plants in the wind. SUNCACHE.on = false draws everything each time.
+export const SUNCACHE = { on: true, slide: 4, turn: 0.9999985, keep: 45, redraws: 0 };   // metres the focus slides, cos of the sun's turn, frames a kept map lasts (doors, fades), still redraws so far
+const _cpyCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), _cpyScene = new THREE.Scene();
+const _cpyMat = new THREE.ShaderMaterial({ uniforms: { tD: { value: null } }, colorWrite: false, depthTest: true, depthWrite: true, depthFunc: THREE.AlwaysDepth,
+  vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+  fragmentShader: 'uniform sampler2D tD; varying vec2 vUv; void main(){ gl_FragDepth = texture2D(tD, vUv).r; }' });
+{ const q = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), _cpyMat); q.frustumCulled = false; _cpyScene.add(q); }
+function setStill(scene, on) { for (const o of scene.children) if (o.userData.still) { if (!on && o.visible) { o.visible = false; _off.push(o); } } else if (on && o.visible && !o.isLight) { o.visible = false; _off.push(o); } }
+const _off = [];
 export function makeSunShadow(renderer, { size = 2048, half = 40, depth = 260, every = 2, snap = true } = {}) {   // every: redraw the map every n frames (the sun creeps; a walker's shadow lags one frame at most)
-  const rt = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true });
-  rt.depthTexture = new THREE.DepthTexture(size, size); rt.depthTexture.type = THREE.UnsignedIntType;
+  const mk = () => { const r = new THREE.WebGLRenderTarget(size, size, { depthBuffer: true }); r.depthTexture = new THREE.DepthTexture(size, size); r.depthTexture.type = THREE.UnsignedIntType; return r; };
+  const rt = mk(), rtS = mk();                                   // rtS: the still blocks alone, kept
   const cam = new THREE.OrthographicCamera(-half, half, half, -half, 0, depth);
   const caster = windy(new THREE.MeshBasicMaterial({ colorWrite: false, side: THREE.DoubleSide }));
   const tx = 2 * half / size, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4(), c = new THREE.Vector3(), cl = new THREE.Vector3();
+  const atF = new THREE.Vector3(Infinity, 0, 0), atD = new THREE.Vector3();
   shared.uShadow.value = rt.depthTexture; shared.uShadowP.value.set(1 / size, tx, 0, 0);
-  let n = 0;
+  let n = 0, age = Infinity;
+  const aim = (d, focus) => {
+    m.lookAt(d, new THREE.Vector3(), up); const inv = m.clone().invert();
+    cl.copy(focus).applyMatrix4(inv); if (snap) { cl.x = Math.round(cl.x / tx) * tx; cl.y = Math.round(cl.y / tx) * tx; } c.copy(cl).applyMatrix4(m);
+    cam.position.copy(c).addScaledVector(d, depth * 0.5); cam.quaternion.setFromRotationMatrix(m);
+    cam.updateMatrixWorld(); cam.updateProjectionMatrix();
+    shared.uShadowM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
+  };
   return {
     cam, rt,
     update(scene, focus, dir, on = 1) {
-      shared.uShadowOn.value = on; if (on <= 0 || n++ % every) return;
+      shared.uShadowOn.value = on; age++; if (on <= 0) { age = Infinity; return; } if (n++ % every) return;
       const d = dir.clone().normalize();
       if (Math.abs(d.y) > 0.999) d.x += 1e-3;
-      // light frame: snap the focus to whole texels across the light's view, so the map slides texel by texel
-      m.lookAt(d, new THREE.Vector3(), up); const inv = m.clone().invert();
-      cl.copy(focus).applyMatrix4(inv); if (snap) { cl.x = Math.round(cl.x / tx) * tx; cl.y = Math.round(cl.y / tx) * tx; } c.copy(cl).applyMatrix4(m);
-      cam.position.copy(c).addScaledVector(d, depth * 0.5); cam.quaternion.setFromRotationMatrix(m);
-      cam.updateMatrixWorld(); cam.updateProjectionMatrix();
-      shared.uShadowM.value.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse);
       const bg = scene.background, cc = renderer.getClearColor(new THREE.Color()), ca = renderer.getClearAlpha();
       scene.background = null; scene.overrideMaterial = caster; cam.layers.set(0);
-      renderer.setRenderTarget(rt); renderer.clear(); renderCasters(renderer, scene, cam, focus, 0.035);
+      if (!SUNCACHE.on) {
+        aim(d, focus); renderer.setRenderTarget(rt); renderer.clear(); renderCasters(renderer, scene, cam, focus, 0.035); age = Infinity;
+      } else {
+        // light frame: kept while the walker and the sun stay near where the still map was drawn (snapped to whole texels, so it never swims)
+        if (age > SUNCACHE.keep || focus.distanceTo(atF) > SUNCACHE.slide || d.dot(atD) < SUNCACHE.turn) {
+          aim(d, focus); atF.copy(focus); atD.copy(d); age = 0; SUNCACHE.redraws++;
+          _off.length = 0; setStill(scene, true);
+          renderer.setRenderTarget(rtS); renderer.clear(); renderCasters(renderer, scene, cam, atF, 0.035);
+          for (const o of _off) o.visible = true;
+        }
+        _cpyMat.uniforms.tD.value = rtS.depthTexture; scene.overrideMaterial = null;
+        renderer.setRenderTarget(rt); renderer.render(_cpyScene, _cpyCam); scene.overrideMaterial = caster;
+        _off.length = 0; setStill(scene, false);
+        const ac = renderer.autoClear; renderer.autoClear = false; renderCasters(renderer, scene, cam, atF, 0.035); renderer.autoClear = ac;   // on top of the copy, not cleared
+        for (const o of _off) o.visible = true; _off.length = 0;
+      }
       scene.overrideMaterial = null; scene.background = bg; renderer.setRenderTarget(null); renderer.setClearColor(cc, ca);
     },
   };
