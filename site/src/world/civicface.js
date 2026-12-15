@@ -215,6 +215,23 @@ function streetShade(g, F, b, front, W, cx, py, gap) {
 const MAIN_H = 0.5, LINE_H = 0.3;                          // the board: its first line, then each other line (m)
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 
+// The end bays: from the fifties a long public front is told in three, its two end bays carried up past the parapet as
+// framed piers (deep fins from the first floor up and a raised attic capped in the band), so from across the street it
+// reads as two ends and an entrance, not one long box. Only on the column lines (the walls between rooms), never over a
+// window; a side the entrance stands in is left to the entry bay.
+const ENDS = { min: 16, rise: 0.8, fin: 0.3, finD: 0.9, cap: 0.18, share: 0.3 };   // m of front it takes, m the attic rises, fin size, cap depth, most of the front a bay takes
+function endBays(g, F, b, dx, front, top, W, py) {
+  if (F.year < 1945 || b.floors < 2 || W < ENDS.min || !b.cols || b.cols.length < 3) return;
+  const eave = top + Math.max(0.9, b.facade?.attic || 0), wall = b.facade?.a || '#D9D2C2', z = front - 0.14;
+  for (const [a, c] of [[b.x0, b.cols[1].x0 - 0.06], [b.cols[b.cols.length - 1].x0 - 0.06, b.x1]]) {
+    const w = c - a, x = (a + c) / 2; if (w < 2 || w > W * ENDS.share || (dx > a - 1 && dx < c + 1)) continue;
+    g.add(nocol(at(box(w + 0.2, ENDS.rise, 0.35, wall, { mat: 'plaster' }), x, eave + ENDS.rise / 2, z + 0.12)));
+    g.add(nocol(at(box(w + 0.2 + 2 * ENDS.fin, ENDS.cap, ENDS.finD + 0.1, F.band, { mat: 'paint' }), x, eave + ENDS.rise + ENDS.cap / 2, z + ENDS.finD / 2)));
+    const y0 = py + 0.2, h = eave + ENDS.rise - y0;
+    for (const e of [a - ENDS.fin / 2 + 0.06, c + ENDS.fin / 2 - 0.06]) g.add(nocol(at(box(ENDS.fin, h, ENDS.finD, '#E4DED0', { mat: 'concrete' }), e, y0 + h / 2, z + ENDS.finD / 2)));
+  }
+}
+
 export function buildFace(type, b, town = 'town') {
   const F = faceOf(type), g = new THREE.Group(); g.name = 'civic:' + type;
   if (!F) return g;
@@ -241,7 +258,7 @@ export function buildFace(type, b, town = 'town') {
     g.add(at(box(3.55, 0.45, 0.35, F.band, { mat: 'paint' }), dx, 2.92, gz));
   }
   if (b.roof === 'flat' && b.style === 'brutalist') { const pwd = F.porch === 'drive' ? 6.4 : F.porch === 'portico' || F.porch === 'canopy' ? pw : 0;
-    streetShade(g, F, b, front, W, cx, py, pwd ? [dx - pwd / 2 - 0.1, dx + pwd / 2 + 0.1] : null); }
+    streetShade(g, F, b, front, W, cx, py, pwd ? [dx - pwd / 2 - 0.1, dx + pwd / 2 + 0.1] : null); endBays(g, F, b, dx, front, top, W, py); }
   // the name board over the door (on the porch's fascia for a portico; on the arch for an arch gate)
   const lines = F.scripts.filter(s => F.name[s]).map(s => [s, F.name[s]]);
   const bh = MAIN_H + LINE_H * (lines.length - 1), bw = Math.min(W - 0.4, Math.max(3.2, 1.2 + 0.32 * Math.max(...lines.map(([, t]) => t.length))));
