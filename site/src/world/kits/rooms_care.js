@@ -33,8 +33,8 @@ export function careRooms({ req, dress, fixtures }) {
       ...base, plain: true, H: [3.0, 3.4], size: { W: [3.5, 5], D: [3, 4.5] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [1, 1],
       plan(p, r) {
         // the doctor's desk off the wall facing the door, his chair behind it; the couch on another wall, the screen by it
-        const door = doorOf(p), dk = req('doctor_desk', r.child('desk'));
-        if (!p.placeOnWall(r.child('dd'), { ...dk, gap: FURN.doctor_desk.gap, reachLocal: [[0, -dk.d / 2 - 0.3]] }, r.shuffle(WALLS.filter(w => w !== door.wall)), { pref: (t, w) => (w === opposite[door.wall] ? 1 : 0) })) return false;
+        const door = doorOf(p), dk = req('doctor_desk', r.child('desk')), gap = p.staffGap(FURN.doctor_desk.gap);
+        if (!p.placeOnWall(r.child('dd'), { ...dk, gap, reachLocal: [[0, -dk.d / 2 - gap / 2]] }, r.shuffle(WALLS.filter(w => w !== door.wall)), { pref: (t, w) => (w === opposite[door.wall] ? 1 : 0) })) return false;
         const desk = p.items.find(i => i.id === 'doctor_desk');
         const couch = p.placeOnWall(r.child('cc'), req('exam_couch', r.child('couch')), r.shuffle(WALLS.filter(w => w !== desk.wall)), { pref: (t, w) => p.doorDist(w, t) * 0.3 });
         if (!couch) return false;

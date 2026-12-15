@@ -82,6 +82,7 @@ export function publicRooms({ req, dress, fixtures }) {
         const slim = r.range(1.9, 2.3), roomy = p.room.openings.some(o => o.kind === 'door' && o.wall === back) ? Math.max(slim, Math.min(slim + 0.5, ext - 3.6)) : slim;
         const staff = q(roomy), gap = q(r.range(1.15, 1.35)), Lc = q(L - gap);   // 35: a 0.95 m gap left him 0.4 m past the wall's skirting and the flap
         if (ext - staff - 0.6 < 3.0 || Lc < 3.0) return false;
+        if (Math.min(2.8, ext - staff - 0.6 - 2.1) < 1.2) return false;   // no room for the lanes' rails (below): it would fail after all the placing
         const atStart = r.chance(0.5), t = atStart ? gap + Lc / 2 : Lc / 2, pt = wallToRoom(p.room, back, t, staff + 0.3);
         const ci = req('counter_grille', r.child('counter'), { w: Lc, bw: Lc });
         const n = windowsOf(Lc), wx = i => -Lc / 2 + Lc * (i + 0.5) / n;

@@ -339,6 +339,9 @@ export class Plan {
     return null;
   }
   // how far a wall point is from the door (prefer far for beds, sofas)
+  // the slot behind a desk that stands off the wall for someone to sit in (a librarian, a doctor): at least its own
+  // gap, and wide enough for this room's walker (a public floor's is wider than a home's) with a cell each side
+  staffGap(g) { return Math.max(g, 2 * (this.room.body || BODY) + 2 * CELL); }
   doorDist(w, t) {
     const d = this.openings.find(o => o.kind === 'door'); if (!d) return 0;
     const a = wallToRoom(this.room, w, t, 0), b = wallToRoom(this.room, d.wall, (d.t0 + d.t1) / 2, 0);

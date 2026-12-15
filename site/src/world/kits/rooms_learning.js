@@ -110,13 +110,13 @@ export function learningRooms({ req, dress, fixtures }) {
     reading_room: {
       ...base, plain: true, size: { W: [6, 10], D: [5, 8] }, floors: ['terrazzo', 'tiles', 'lino'], windows: [2, 3],
       plan(p, r) {
-        const idk = req('issue_desk', r.child('id'));
-        if (!p.placeOnWall(r.child('desk'), { ...idk, gap: FURN.issue_desk.gap, reachLocal: [[0, -idk.d / 2 - 0.3]] }, r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) })) return false;   // by the door
+        const idk = req('issue_desk', r.child('id')), gap = p.staffGap(FURN.issue_desk.gap);
+        if (!p.placeOnWall(r.child('desk'), { ...idk, gap, reachLocal: [[0, -idk.d / 2 - gap / 2]] }, r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) })) return false;   // by the door
         let n = 0; const want = r.int(2, 4);
         // tables spread out: prefer spots far from the tables already down (placeFree tries only its best 400)
         const spread = (x, z) => Math.min(4, ...p.items.filter(i => i.id === 'reading_table').map(i => Math.hypot(i.x - x, i.z - z))) - Math.hypot(x, z) * 0.15;
         for (let k = 0; k < want + 2 && n < want; k++) if (p.placeFree(r.child('t' + k), seated(req('reading_table', r.child('rt' + k))), { score: spread })) n++;
-        if (n < 2) return false;
+        if (!n) return false;                            // a small branch library's room takes one table
         let s = 0;
         for (let k = 0; k < r.int(1, 2); k++) if (p.placeOnWall(r.child('ps' + k), req('paper_stand', r.child('p' + k)), r.shuffle(WALLS))) s++;
         if (!s) return false;

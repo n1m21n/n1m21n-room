@@ -27,7 +27,7 @@ const MUST = {   // card section 1: [furniture id, at least]
   staff_room: [['staff_table', 1], ['almirah', 1], ['notice_board', 1]],
   lab: [['lab_bench', 2], ['demo_table', 1], ['glass_cupboard', 1]],
   workshop: [['workbench', 2], ['tool_board', 1]],
-  reading_room: [['reading_table', 2], ['paper_stand', 1], ['issue_desk', 1]],
+  reading_room: [['reading_table', 1], ['paper_stand', 1], ['issue_desk', 1]],
   stacks: [['book_stack', 3], ['bookshelf', 1]],
   creche: [['baby_cot', 2], ['toy_shelf', 1]],
 };
