@@ -236,8 +236,11 @@ run(async () => {
     const night = await page.evaluate(() => {
       const W = window.world; W.setHour(23.2); W.step(2, 1 / 30, false); W.dogLog = [];
       const d = W.dogs().find(d => d.lying && !d.fled && d.id !== W.dogPet && d.id !== W.dogFed && d.id !== W.dogScared); if (!d) return null;   // not the one he ran into: it keeps clear of him, quiet
-      W.teleport(d.x + 3, d.z, 0); W.step(90, 1 / 30, false);
-      return { id: d.id, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
+      // 3 m off it on a side where he stands (a gate dog: one side is the house, and a body put in a wall is pushed out far)
+      let gap = null;
+      for (const [ox, oz] of [[3, 0], [-3, 0], [0, 3], [0, -3]]) { W.teleport(d.x + ox, d.z + oz, 0); W.step(10, 1 / 30, false); const q = W.dogs().find(g => g.id === d.id); gap = q && Math.hypot(W.H.pos.x - q.x, W.H.pos.z - q.z); if (gap != null && gap < 4) break; }
+      W.step(80, 1 / 30, false); const q = W.dogs().find(g => g.id === d.id);
+      return { id: d.id, gap: gap && +gap.toFixed(2), act: q?.act, fled: q?.fled, lying: q?.lying, log: (W.dogLog || []).map(e => [e.id, e.kind]) };
     });
     R.expect(!!night && night.log.some(([i, k]) => i === night.id && k === 'bark'), 'systems', 'at night a dog lying up barks at him', JSON.stringify(night));
     R.expect(!!night && new Set(night.log.filter(([, k]) => k === 'bark').map(([i]) => i)).size > 1, 'systems', `the street answers (${night ? new Set(night.log.map(([i]) => i)).size : 0} dogs barked)`, JSON.stringify(night));
@@ -347,7 +350,9 @@ run(async () => {
           await place(dx, dz + 2, true);
           await page.waitForFunction(id => window.world.interiors.live().some(s => s.id === id), { timeout: 60000, polling: 100 }, site.id).catch(() => {});
           await place(dx, dz - 1.2, true); await page.evaluate(() => window.world.step(30, 1 / 30, false));
+          await page.evaluate(() => { window.world.hero.visible = false; });   // he stands just inside, under this lens: the shelves are the subject
           await shot('grocer-bare-plan', look);
+          await page.evaluate(() => { window.world.hero.visible = true; });
         }
       }
     }
@@ -381,9 +386,21 @@ run(async () => {
       R.expect(!!L, 'systems', `the ${tag} ward has a ground to look at`, `ward ${w.ward}`);
       if (!L) continue;
       await go(L.x, L.z + 12, Math.PI);
-      // from over the ground's own near edge, across it (an eye outside it can sit in a house or over the trees)
-      const nx = -Math.sin(L.a || 0), nz = Math.cos(L.a || 0), half = Math.max(3, (L.d || 10) * 0.42), ex = L.x + nx * half, ez = L.z + nz * half, ax = L.x - nx * half * 0.3, az = L.z - nz * half * 0.3;
-      await shot(`nature-ground-${tag}`, { eye: [ex, (await floor(ex, ez)) + 1.7, ez], aim: [ax, (await floor(ax, az)) + 0.4, az] });   // at his eye: 5 m up sat in the trees' crowns
+      // across the ground at his eye, from the first spot in from its near edge whose view is open: an eye in a hedge or a
+      // tree sits inside its ink hull and the still comes out black (5 m up sat in the crowns)
+      const nx = -Math.sin(L.a || 0), nz = Math.cos(L.a || 0), half = Math.max(3, (L.d || 10) * 0.42);
+      const view = await page.evaluate((L, nx, nz, half) => { const W = window.world, T = W.THREE, rc = new T.Raycaster(); let pick = null;
+        for (const f of [1, 0.6, 0.3, 0, -0.3]) {
+          const ex = L.x + nx * half * f, ez = L.z + nz * half * f, ax = ex - nx * half, az = ez - nz * half;
+          W.teleport(ex, ez, 0); W.step(10, 1 / 30, false); const y = W.H.pos.y;
+          const eye = new T.Vector3(ex, y + 1.7, ez), dir = new T.Vector3(ax - ex, -1.3, az - ez).normalize(); rc.set(eye, dir); rc.far = 4;
+          const hit = rc.intersectObjects(W.scene.children, true).find(h => h.object.visible && h.object !== W.hero);
+          const v = { eye: [ex, y + 1.7, ez], aim: [ax, y + 0.4, az], f, near: hit ? +hit.distance.toFixed(2) : null };
+          pick ||= v; if (!hit || hit.distance > 2.5) return v;
+        }
+        return pick; }, L, nx, nz, half);
+      R.expect(true, 'systems', `the ${tag} ground seen from ${view.f} of the way in (first thing in view ${view.near ?? 'over 4'} m)`);
+      await shot(`nature-ground-${tag}`, { eye: view.eye, aim: view.aim });
     }
     // r2: birds on a green ground on a dry day: they come down to eat, and go up when he walks in among them
     const dry = await page.evaluate(async () => { const W = window.world, { rainOn } = await import('/src/world/sky.js'), T = W.sim; for (let k = 0; k < 365; k++) if (!rainOn(T.seed, T.year, k)) { W.setDay(k); return k; } return null; });
