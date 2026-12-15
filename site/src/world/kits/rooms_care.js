@@ -1,7 +1,7 @@
 // Room pack P3, care (research/open-world/objects/pack-p3-care.md): consult room, ward, pharmacy, operating theatre,
 // sample lab, dormitory, mess hall, big kitchen. The P1 public look and helpers; merged into ROOMS by rooms.js.
 //   careRooms({ req, dress, fixtures }) -> { consult_room: kit, ... }
-import { WALLS, wallLen, wallToRoom, itemPoint } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, itemPoint, spreadFrom } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_learning.js';
 import './furniture_care.js';                            // P3's pieces join FURN
@@ -149,7 +149,7 @@ export function careRooms({ req, dress, fixtures }) {
         if (!p.placeOnWall(r.child('wt'), req('wash_trough', r.child('wt')), r.shuffle(WALLS.filter(w => w !== far)), { pref: (t, w) => -p.doorDist(w, t) * 0.2 })) return false;
         // long tables, all one way (along the room's long side), spread over the floor
         const ry = p.room.W >= p.room.D ? 0 : Math.PI / 2;
-        const spread = (x, z) => Math.min(4, ...p.items.filter(i => i.id === 'mess_table').map(i => Math.hypot(i.x - x, i.z - z))) - Math.hypot(x, z) * 0.1;
+        const spread = spreadFrom(p, 'mess_table', 4, (x, z) => -Math.hypot(x, z) * 0.1);
         let n = 0; const want = r.int(3, 6);
         for (let k = 0; k < want + 3 && n < want; k++) if (p.placeFree(r.child('t' + k), seated(req('mess_table', r.child('mt' + k))), { score: spread, rys: [ry] })) n++;
         if (n < 2) return false;

@@ -86,6 +86,16 @@ export function spreadScore(p, base, cap = 3) {
     return (b === Infinity ? cap : Math.min(cap, Math.hypot(bx, bz))) + base(x, z);
   };
 }
+// the same for one kind of piece (its centres): spread from the tables already down. The list is read once per piece put
+// down, not once per spot tried (a mess hall asked it for each of ten thousand spots, filtering every item each time)
+export function spreadFrom(p, id, cap, base) {
+  let n = -1; const cs = [];
+  return (x, z) => {
+    if (p.items.length !== n) { n = p.items.length; cs.length = 0; for (const i of p.items) if (i.id === id) cs.push(i.x, i.z); }
+    let m = cap; for (let k = 0; k < cs.length; k += 2) m = Math.min(m, Math.hypot(cs[k] - x, cs[k + 1] - z));
+    return m + base(x, z);
+  };
+}
 export class Plan {
   constructor(room) {
     this.room = room;
@@ -317,7 +327,7 @@ export class Plan {
     }
     cands.sort((a, b) => b.s - a.s);
     const y0 = it.y, y1 = it.y + it.h;
-    const seen = it.reachFront ? this.reach() : null;             // something to be read: the spot in front of it must be walked to
+    const seen = it.reachFront ? (this._fresh?.g === this.g ? this._fresh.seen : this.reach()) : null;   // something to be read: the spot in front of it must be walked to (the last walk, if nothing solid has gone down since)
     const walked = (x, z) => { for (let dj = -2; dj <= 2; dj++) for (let di = -2; di <= 2; di++) { if (di * di + dj * dj > 4) continue; const k = this.cellAt(x + di * CELL, z + dj * CELL); if (k >= 0 && seen[k]) return true; } return false; };
     for (const c of cands) {
       const t0 = c.t - it.w / 2, t1 = c.t + it.w / 2;

@@ -1,7 +1,7 @@
 // Room pack P2, learning (research/open-world/objects/pack-p2-learning.md): classroom, staff room, lab, workshop,
 // reading room, book stacks, creche. The P1 public look and helpers; merged into ROOMS by rooms.js.
 //   learningRooms({ req, dress, fixtures }) -> { classroom: kit, ... }
-import { WALLS, wallLen, wallToRoom } from '../layout.js';
+import { WALLS, wallLen, wallToRoom, spreadFrom } from '../layout.js';
 import { FURN } from './furniture.js';
 import './furniture_learning.js';                        // P2's pieces join FURN
 import { q, opposite, doorOf, depthFrom, sides, base } from './rooms_public.js';
@@ -114,7 +114,7 @@ export function learningRooms({ req, dress, fixtures }) {
         if (!p.placeOnWall(r.child('desk'), { ...idk, gap, reachLocal: [[0, -idk.d / 2 - gap / 2]] }, r.shuffle(WALLS), { pref: (t, w) => -p.doorDist(w, t) })) return false;   // by the door
         let n = 0; const want = r.int(2, 4);
         // tables spread out: prefer spots far from the tables already down (placeFree tries only its best 400)
-        const spread = (x, z) => Math.min(4, ...p.items.filter(i => i.id === 'reading_table').map(i => Math.hypot(i.x - x, i.z - z))) - Math.hypot(x, z) * 0.15;
+        const spread = spreadFrom(p, 'reading_table', 4, (x, z) => -Math.hypot(x, z) * 0.15);
         for (let k = 0; k < want + 2 && n < want; k++) if (p.placeFree(r.child('t' + k), seated(req('reading_table', r.child('rt' + k))), { score: spread })) n++;
         if (!n) return false;                            // a small branch library's room takes one table
         let s = 0;
