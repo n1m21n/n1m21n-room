@@ -12,6 +12,7 @@ import { WALK, WALK_Y } from '../world/frontage.js';
 import { rng, childSeed } from '../world/seed.js';
 import { streetPaint } from '../world/kits/cars.js';
 import { lineD } from '../world/townplan.js';
+import { drawOf } from '../world/occupancy.js';
 const NEUTRAL = ['#F4F1E6', '#C9CCD1', '#9A9DA3', '#5E6168', '#1C1B24', '#E9E4D4'];
 const BRIGHT = ['#E8263F', '#2E3BDB', '#3FC1B0', '#E0368F', '#2E9E5B', '#F2643A', '#B8B5F0', '#5A22B8', '#8A1F3D', '#2F6F8F'];
 const BIKEPAINT = ['#E8263F', '#2E3BDB', '#141026', '#3FC1B0', '#F4D35E', '#FBF8E8', '#E0368F', '#2E9E5B', '#6B4E3A'];
@@ -154,6 +155,16 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     return false;
   };
 
+  // a place that draws callers fills its street: the walkers on a window grow with what the places beside it pull (occupancy
+  // drawOf), a station's forecourt is busier than a lane of houses
+  const pull = (R, lo, hi) => {
+    let n = 0;
+    for (const f of town.plan?.facilities || []) {
+      const h = project(R, f.x, f.z + (town.dz || 0)); if (h.s < lo - 20 || h.s > hi + 20 || Math.abs(h.lat) > 35) continue;
+      n += drawOf(f) / 4;
+    }
+    return n;
+  };
   function open(k, hx, hz, fresh = false) {
     const R = roads[k], h = project(R, hx, hz); arc(R);
     const lo = Math.max(0, h.s - WIN), hi = Math.min(R.total, h.s + WIN), T = { k, R, lo, hi, cars: [], people: null, mid: (lo + hi) / 2 };
@@ -179,7 +190,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (base && FOOT[R.kind]) {
       const st = { seed: childSeed(world, 'townwalk' + k), L: span, road: R.w, front: R.w / 2 + WALK, kind: 'street', items: [], crossing: null };
       ends(T, st);
-      T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round(FOOT[R.kind] * span / 100 * scale)), faces: who ? n => who(k, n, nearKeys) : null, mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
+      T.people = spawnPeople(st, base, { lazy: true, boxes: () => spotBoxes(T), walkers: Math.max(2, Math.round((FOOT[R.kind] * span / 100 + pull(R, lo, hi)) * scale)), faces: who ? n => who(k, n, nearKeys) : null, mix: R.kind === 'spiral' || R.kind === 'radial' ? 0.5 : 0.3 });
       T.st = st; group.add(T.people.group); seat(T, hx, hz, fresh);
     }
     return T;

@@ -80,6 +80,7 @@ const VISIT = {
   clinic: { stay: 20, need: 'energy', uses: ['sit', 'pay'] }, home: { stay: 80, need: 'social', uses: ['sit'] }, 'town hall': { rate: 5, stay: 45, need: 'fun', uses: ['sit', 'pay', 'watch'] },
 };
 const visitOf = f => VISIT[f.type] || VISIT[f.group] || VISIT.default;
+export const drawOf = f => visitOf(f).rate ?? VISIT.default.rate;   // how many callers an hour a place pulls: the walkers on its street
 // START_HERE step 4: places whose visitors are the agents who chose them (open/agents/visits.js), not a rate from this
 // table. makeOccupancy's agentsIn(f, simMin) says how many are inside; without it nobody is (no agents, no customers)
 export const BY_AGENTS = new Set(['grocer', 'clinic', 'home', 'municipal council', 'cinema', 'pool, gym and indoor hall']);   // Entertainment r1: the roofed venues' house is the town's goers (agents/fun.js)
