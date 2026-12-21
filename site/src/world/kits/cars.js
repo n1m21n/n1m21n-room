@@ -40,9 +40,10 @@ export const CAR_STYLES = {
   suv:    { wb: [2.6, 2.75], ohF: [0.82, 0.9], ohR: [0.8, 0.92], W: [1.82, 1.9], R: [0.36, 0.39], clr: [0.21, 0.24], belt: [1.1, 1.18], H: [1.68, 1.78], hood: [0.98, 1.05], cowl: [0.45, 0.58], rakeA: [0.65, 0.78], tail: 'box', rearRun: [0.14, 0.22], doors: 4, k: 6, clad: true },
   pickup: { wb: [3.0, 3.2], ohF: [0.85, 0.95], ohR: [1.1, 1.3], W: [1.84, 1.9], R: [0.37, 0.39], clr: [0.23, 0.26], belt: [1.08, 1.15], H: [1.76, 1.84], hood: [1.0, 1.06], cowl: [0.55, 0.65], rakeA: [0.6, 0.7], tail: 'bed', cab: [1.45, 1.75], doors: 4, k: 7, clad: true },
   van:    { wb: [3.0, 3.25], ohF: [0.55, 0.68], ohR: [0.8, 0.98], W: [1.9, 2.0], R: [0.32, 0.34], clr: [0.17, 0.2], belt: [1.02, 1.1], H: [1.95, 2.1], hood: [0.92, 1.0], cowl: [-0.3, -0.12], rakeA: [0.45, 0.6], tail: 'box', rearRun: [0.08, 0.12], doors: 3, k: 8 },
+  bus:    { wb: [5.4, 5.8], ohF: [0.75, 0.85], ohR: [1.9, 2.2], W: [2.4, 2.5], R: [0.5, 0.52], clr: [0.24, 0.28], belt: [1.5, 1.6], H: [3.0, 3.2], hood: [1.45, 1.55], cowl: [-0.35, -0.2], rakeA: [0.35, 0.45], tail: 'box', rearRun: [0.04, 0.08], doors: 2, k: 10, clad: true },
   kei:    { wb: [2.28, 2.4], ohF: [0.32, 0.42], ohR: [0.28, 0.36], W: [1.44, 1.48], R: [0.26, 0.28], clr: [0.15, 0.17], belt: [0.92, 0.98], H: [1.6, 1.72], hood: [0.84, 0.9], cowl: [-0.12, 0.05], rakeA: [0.4, 0.52], tail: 'box', rearRun: [0.06, 0.1], doors: 4, k: 9 },
 };
-export const CAR_KINDS = [...Object.keys(CAR_STYLES), 'taxi'];
+export const CAR_KINDS = [...Object.keys(CAR_STYLES).filter(k => k !== 'bus'), 'taxi'];   // a bus is the town's, driven by its drivers: never parked at a kerb
 
 export function planCar(seed, opts = {}) {
   const r = rng(childSeed(seed, 'car')), kind = opts.kind || r.weighted({ hatch: 4, sedan: 4, wagon: 1, coupe: 1, suv: 3, pickup: 1, van: 1, kei: 2, taxi: 1 });

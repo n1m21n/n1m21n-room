@@ -114,7 +114,7 @@ export function installProbe() {
     if (W.ride) {
       const L = W.ride.live, gp = L.g.position, up = new T.Vector3(0, 1, 0).applyQuaternion(L.g.quaternion);
       if (up.y < 0.35) out.push({ kind: 'ride-flipped', sev: 2, msg: `his ${L.ride} is on its side or roof (up ${up.y.toFixed(2)})`, at, key: L.ride });
-      if (S3.pushFlat(gp.x, gp.z, gp.y + 0.35, gp.y + 1.1, Math.max(0.2, (L.radius || 0.5) * 0.6), tmp)) out.push({ kind: 'ride-in-solid', sev: 2, msg: `his ${L.ride} is inside a wall`, at, key: `${L.ride} ${Math.round(p.x / 6)},${Math.round(p.z / 6)}` });
+      if (S3.pushFlat(gp.x, gp.z, gp.y + 0.35, gp.y + 1.1, Math.max(0.2, (L.radius || 0.5) * 0.6), tmp)) out.push({ kind: 'ride-in-solid', sev: 2, msg: `his ${L.ride} is inside a wall ` + JSON.stringify((() => { try { const bx = []; S3.each(gp.x - 0.8, gp.y + 0.3, gp.z - 0.8, gp.x + 0.8, gp.y + 1.1, gp.z + 0.8, (q, i) => { if (bx.length < 4) bx.push([q[i], q[i + 1], q[i + 2], q[i + 12], q[i + 13], q[i + 14], q[i + 15]].map(n => +n.toFixed(2))); }); const b = W.blockers(gp.x, gp.z, L.radius || 0.5); return { s3: bx, car: [+gp.x.toFixed(1), +gp.y.toFixed(2), +gp.z.toFixed(1)], solids: b.solids.slice(0, 4).map(o => Array.isArray(o) ? o.map(n => +n.toFixed?.(2) ?? n) : (o.kind || o.id || Object.keys(o).slice(0, 6))), veh: b.vehicles.length }; } catch (e) { return String(e); } })()), at, key: `${L.ride} ${Math.round(p.x / 6)},${Math.round(p.z / 6)}` });
     }
     // weather heard indoors: under a roof with walls, in rain, the street bus should be shut down (shelter near 1)
     const rain = ctx.rain ?? (W.wet?.rain || 0), ind = indoors(p);

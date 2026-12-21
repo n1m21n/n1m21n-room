@@ -1296,9 +1296,11 @@ function use() {
     const cr = coreRect(inside); if (cr && H.pos.x > cr[0] && H.pos.x < cr[2] && H.pos.z > cr[1] && H.pos.z < cr[3]) return stairs(+1);
     return;
   }
-  const v = nearestVehicle(); if (v) return mount(v);
+  const v = nearestVehicle(), dr = nearestDoor();
+  // a door he is standing at beats a bike parked a little nearer to him than it: the nearer of the two takes the key
+  if (v && !(dr && !dr.shut && Math.hypot(dr.x - H.pos.x, dr.z - H.pos.z) < 1.2)) return mount(v);
   { const n = stallNear(); if (n) return openStall(n); }
-  const d = nearestDoor(); if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
+  const d = dr; if (d) return d.shut ? say(d.shop ? `${d.shop.plan.name}  -  shut, no business here` : 'private home  -  locked') : enter(d, 0);
   const kd = nearestDown(); if (kd) return standBack(kd);                                       // 35 physics r2
   { const pb = nearPaper(); if (pb) return pb.council ? ui.read({ lines: noticeLines(TOWN, day), note: 'pinned up at the council office' }) : readNow(false); }   // 35 media r1; 35 politics r2: the council's notices
   { const q = nearDog(); if (q) return petDog(q); }                                                // 35 Animals

@@ -30,7 +30,7 @@ import { shoulderR } from '../world/bodyspace.js';
 import { makeKerbStop } from './kerbstop.js';
 import { streetDoors } from '../world/kits/buildings.js';
 
-const WIN = 90, ON = 40, OFF = 70;
+const WIN = 90, ON = 70, OFF = 100;
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
 // far crowd have it); a car takes a junction's other road when its driver's way lies there (plan 31 T4: routes.js, no
 // turn dice), always at its road's end, or turns round at a dead end; VARS models of each kind, each its own seed

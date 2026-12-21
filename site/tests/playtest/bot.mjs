@@ -106,8 +106,18 @@ async function main() {
   };
   B.go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw ?? window.world.cam.yaw), x, z, yaw); await settle(page); await page.evaluate(() => window.world.step(20, 1 / 30, false)); };
   B.drive = o => page.evaluate(o => window.__pt.drive(o), { ctx: B.ctxOf, ...o });
+  // where a player stands to look at a place: 8 m out from its street door (the spot as given when it has none built)
+  B.front = async (name, x, z) => {
+    await B.go(x, z, 0.6); let site = null;
+    for (let k = 0; k < 12 && !site; k++) {
+      site = await page.evaluate(([n, x, z]) => { const L = window.world.sites().filter(s => s.name === n).sort((a, b) => Math.hypot(a.x - x, a.z - z) - Math.hypot(b.x - x, b.z - z)); return L[0] && Math.hypot(L[0].x - x, L[0].z - z) < 80 ? L[0] : null; }, [name, x, z]);
+      if (!site) await page.evaluate(() => window.world.step(15, 1 / 30, false));
+    }
+    if (!site) return [x, z, 0.6];
+    const [dx, dz] = site.door; return [dx - -Math.sin(site.yaw) * 8, dz - -Math.cos(site.yaw) * 8, site.yaw];
+  };
 
-  const J = { buildings, walls, rides, edges, spam, hours, show };
+  const J = { buildings, walls, rides, edges, spam, hours, show, streetdiag };
   for (const name of JOURNEYS) {
     if (!J[name]) { console.log('no journey', name); continue; }
     const t = Date.now(); console.log(`\n== ${name}`);
@@ -367,13 +377,12 @@ async function hours(B) {
   const { page } = B;
   const dz = await page.evaluate(() => window.world.town.dz);
   const spots = await page.evaluate(dz => { const W = window.world, F = W.town.plan.facilities, by = n => F.find(f => f.name === n);
-    const L = [['spawn street', 26, -924 + 0]]; for (const n of ['town hall', 'market', 'bus station', 'railway station', 'park']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
+    const L = [['start street', W.H.pos.x, W.H.pos.z]]; for (const n of ['town hall', 'weekly market', 'covered market', 'bus stand', 'railway station', 'park']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
     return L; }, dz);
-  spots[0][2] += dz;
   const H = [6, 9, 13, 17.5, 20, 23, 2];
   const all = { cars: 0, kinds: {} };
   for (const [name, x, z] of spots.filter((_, i) => i % NSH === SH || NSH > spots.length)) {
-    await B.go(x, z, 0.6);
+    const [fx, fz, fy] = await B.front(name, x, z); await B.go(fx, fz, fy);
     for (const h of H) {
       B.hour = h;
       await page.evaluate(h => { const W = window.world; W.setHour(h); W.__hour = h; W.step(240, 1 / 30, false); }, h);
@@ -421,4 +430,23 @@ async function show(B) {
   coverage.show.push({ people: P?.people, seated: P?.seated, seats: P?.seats, expect: P?.expect, outside, inside, still: 'stills/show-townhall-inside.jpg' });
   console.log(`  town hall show night: ${P?.people} standing, ${P?.seated} seated; shelter outside ${outside.shelter} inside ${inside.shelter}, level ${outside.lvl?.toFixed?.(1)} -> ${inside.lvl?.toFixed?.(1)} dB`);
   B.hour = null;
+}
+
+// ---- streetdiag: why a place is empty: which roads the town index offers round a spot, what is live there ----
+async function streetdiag(B) {
+  const { page } = B;
+  const spots = await page.evaluate(() => { const W = window.world, dz = W.town.dz, F = W.town.plan.facilities, L = [['start street', W.H.pos.x, W.H.pos.z]];
+    for (const n of ['town hall', 'weekly market', 'covered market', 'bus stand', 'railway station']) { const f = F.find(f => f.name === n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); } return L; });
+  console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, dz = W.town.dz; return W.town.plan.facilities.filter(f => /market|station|bus|square|bazaar/.test(f.name)).map(f => [f.name, Math.round(f.x), Math.round(f.z + dz)]); })));
+  console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, T = W.town, dz = T.dz, out = {}; for (const k of ['facilities', 'lots', 'town']) { const a = T.plan[k]; out[k] = Array.isArray(a) ? a.length : typeof a; }
+    out.mk = (T.plan.facilities || []).concat(T.plan.lots || []).filter(f => /market/.test(f.name || f.kind || '')).slice(0, 6).map(f => [f.name, f.group, Math.round(f.x), Math.round(f.z + dz)]);
+    const st = T.plan.facilities.find(f => f.name === 'railway station'), near = []; for (const [k, R] of Object.entries(T.roads)) { let d = 1e9; for (const [x, z] of R.pts) d = Math.min(d, Math.hypot(x - st.x, z - (st.z + dz))); near.push([d | 0, R.kind, R.w, k]); } near.sort((a, b) => a[0] - b[0]); out.rail = near.slice(0, 6); return out; })));
+  for (const [name, x, z] of spots) {
+    await B.go(x, z, 0.6);
+    await page.evaluate(() => { const W = window.world; W.setHour(13); W.step(240, 1 / 30, false); });
+    const r = await page.evaluate(() => { const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z), kinds = {}; let n = 0;
+      for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const e = T.index.get(i + ',' + j); if (!e) continue; for (const k of e.roads) { const R = T.roads[k]; kinds[R.kind] = (kinds[R.kind] || 0) + 1; n++; } }
+      const s = W.townLife.stats; return { at: [+h.x.toFixed(0), +h.z.toFixed(0)], kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
+    console.log(' ', name, JSON.stringify(r));
+  }
 }

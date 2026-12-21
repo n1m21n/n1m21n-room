@@ -38,7 +38,7 @@ export const RIDES = new Set(['cycle', 'two', 'car']);           // the ways tha
 // with it, still fits that share
 export const CONVEY = 0.085;
 // what a driver by trade is out in (one draw each, a shape): the black-and-yellow taxi, or a private cab of some kind
-const CABS = { taxi: 3, hatch: 3, sedan: 3, van: 1 };
+const CABS = { taxi: 3, hatch: 3, sedan: 3, van: 1, bus: 3 };   // what a driver's employer puts on the road: the town's buses are its drivers' shifts
 
 // who goes out to work each working day
 const commutes = (T, p) => { const a = archetypeOf(T, p); return a === 'worker' || a === 'night shift'; };
