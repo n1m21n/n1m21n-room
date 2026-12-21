@@ -20,6 +20,7 @@ import { cost } from './laws.js';
 import { rainOn } from '../../world/sky.js';
 import { sunrise, sunset, Y0, YEAR } from '../../world/events.js';
 import { SELL } from './found.js';
+import { VENUES } from './venues.js';
 import { spansOn } from '../../world/hours.js';
 import { strike, joltOf } from './jolt.js';
 import { bandPeople, massOf } from '../contact.js';
@@ -48,7 +49,7 @@ const hash = (...a) => { let h = 2166136261; for (const v of a) h = Math.imul(h 
 export function strays(T) {
   const W = T._plan; if (!W) return [];
   if (W.strays?.year === T.year) return W.strays.list;
-  const lots = W.plan.lots, sites = lots.filter(L => L.founded && L.use === SELL.use && L.era <= T.year);
+  const lots = W.plan.lots, sites = lots.filter(L => (L.founded && L.use === SELL.use || VENUES[L.use]?.show) && L.era <= T.year);   // 35 animals <- entertainment: a cinema throws its spilt food out too
   const fed = new Float64Array(sites.length), spare = new Map();
   // the share of each ward's homes with scraps to spare (not short of the year's need)
   const inLot = new Map();   // each lot's households and what they have over the year's need
@@ -65,6 +66,9 @@ export function strays(T) {
   if (sites.length) for (const L of lots) {
     if (!(L.people > 0) || L.era > T.year) continue;
     let b = idx.get(nearestPlace(T, SELL.use, L)?.lot);
+    // a cinema nearer the home than its grocer is where its scraps go (the crowd leaving drops food: venues.js show)
+    const g = b != null ? sites[b] : null, d2 = s => (s.x - L.x) ** 2 + (s.z - L.z) ** 2;
+    for (const [i, s] of sites.entries()) if (VENUES[s.use]?.show && (!g || d2(s) < d2(g))) { b = i; break; }
     if (b == null) { let bd = Infinity; sites.forEach((s, i) => { const d = (s.x - L.x) ** 2 + (s.z - L.z) ** 2; if (d < bd) { bd = d; b = i; } }); }
     fed[b] += L.people; feeders[b].push(L);
   }

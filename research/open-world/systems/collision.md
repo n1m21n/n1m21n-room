@@ -66,6 +66,8 @@ Each crowd avoided only its own kind, in its own frame:
 | animals → collision | dogs are bodies in the one space | built r1 |
 | transport → collision | cars as boxes; a walker pushed off a car's box | built r1 |
 | buildings → collision | solids (walls, shelves, stalls) push bodies out | built r1 |
+| collision → money | a vehicle's hard hit on a street person: their household pays the repair | built: bodyspace.js knockBill via contact.js repairBill and purse.js spend (main.js contacts) |
+| collision → room | the room's man's room to pass is his shoulder width | built: main.js makeNav(solids, shoulderR(false)) |
 | collision → mind | a knock's fright (jolt.js) via the street bump | built (physics) |
 | collision → society | a brush with someone known (kin, roof, work, or met in the town's day): a word, not a stumble | built r2 (0 seen: ties too thin) |
 | collision → sound | every contact heard (band, material), a dog's yelp | built r2 |

@@ -8,7 +8,8 @@ import { dm } from '../../pow.js';
 //   goersAt(T, fac, day, hour, whereAt) -> { sample, more }    the sample inside now and the town's share (game.js)
 import { isHere, ageOf } from '../../social/town.js';
 import { townRest } from './together.js';
-import { VENUE_ACTS } from './venues.js';
+import { VENUE_ACTS, VENUES } from './venues.js';
+import { bandPeople } from '../contact.js';
 import { popScale } from './work.js';
 import { townName } from '../../social/names.js';
 
@@ -28,9 +29,13 @@ export function filmOn(T, fac, day) {
   return [`The Road to ${a}`, `${a} and ${b}`, `Night Over ${a}`, `The ${a} Letters`, `Return to ${a}`][(week + Math.round(Math.abs(fac.x))) % 5];
 }
 
+// 35 entertainment <- physics: two players meeting at the activity's pace are a knock of the band contact.js gives that
+// closing speed (a run on the pitch bumps, a jog at the gym brushes); null where nobody runs
+export const playKnock = name => { const v = VENUES[name]; return v?.pace ? bandPeople(2 * v.pace) : null; };
+
 // the counter of the place at (x, z), plan coords: the fee the town's own goers pay there now, and what is on
 export function showAt(T, name, x, z, day) {
   let best = null, bd = Infinity;
   for (const v of townRest(T).venues) { if (v.f.name !== name) continue; const d = dm.hypot(v.f.x - x, v.f.z - z); if (d < bd) { bd = d; best = v; } }
-  return best && { fee: best.fee, title: name === 'cinema' ? filmOn(T, best.f, day) : null };
+  return best && { fee: best.fee, title: name === 'cinema' ? filmOn(T, best.f, day) : null, knock: playKnock(name) };
 }

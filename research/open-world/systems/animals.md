@@ -10,6 +10,7 @@ Files: `open/agents/strays.js` (the town's free-roaming dogs), `snake.js` (the r
 | animals → society | how many dogs follows how many people (1 to 20, WHO/WSPA 1990) | built 2026-12-09 |
 | animals → markets | each dog keeps to the grocer nearest the most homes; food only while it is open | built 2026-12-09 |
 | animals → municipal | the grocer's hours (world/hours.js) are when scraps come out | built 2026-12-09 |
+| entertainment → animals | a cinema nearer a home than its grocer is where that home's dogs eat the spilt food | built: strays.js sites include a venue with a show (venues.js) |
 | animals → nature | the sun's height drives them into shade at midday; a downpour keeps them under cover | built 2026-12-09 |
 | animals → mind | the same cost law as people's (laws.js cost): hunger against heat and wet | built 2026-12-09 |
 | play → animals | dogs within 60 m drawn as jointed bodies in the world's toon look: lying up, trotting (a diagonal gait), running, head down at the food | built 2026-12-10 (35) |

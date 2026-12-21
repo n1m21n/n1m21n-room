@@ -39,6 +39,7 @@ import { makePosture } from './sim/posture.js';
 import { makeThoughts } from './thoughts.js';
 import { makeDirector } from './camera-director.js';
 import { pullFocus, STRONG_F } from './world/lens.js';
+import { shoulderR } from './world/bodyspace.js';   // collision -> room: the man's room to pass is his own shoulder width (body survey), not a typed 0.26
 import { makeErrands } from './errands/playback.js';
 import { makeFeed } from './errands/feed.js';
 import { makeBeats, moodClass, withBreaks, TABLE as BEAT_TABLE } from './beats.js';
@@ -157,7 +158,7 @@ function loadTown() {
 }
 addEventListener('pagehide', () => { try { simCore.save(); } catch {} });
 const posture = makePosture({ getMotives: () => utility.motives, getSnakePos: () => snk.head.position });
-let navNow = makeNav(solids, 0.26), navBias = 0;
+let navNow = makeNav(solids, shoulderR(false)), navBias = 0;
 const nav = { path: (...a) => navNow.path(...a), free: (x, z) => navNow.free(x, z), setBias: v => { navBias = v; navNow.setBias(v); } };
 const navSolids = solids.slice();                              // as baked: without the doors added below
 const ROUTE_BIAS = { anxious: -0.6, lonely: -0.5, sad: -0.35, given_up: -0.4, uneasy: -0.4, embarrassed: -0.5, joyful: 0.5, excited: 0.5, proud: 0.4, triumph: 0.5, delighted: 0.35, restless: 0.3 };   // <0 hugs walls, >0 takes the open floor
@@ -207,7 +208,7 @@ let cityLoading = null, goSeq = 0;
 const loadCity = () => cityLoading ||= import('./city.js').then(m => {
   const from = solids.length;
   const built = m.buildCity({ solid }); scene.add(built.group);
-  navSolids.push(...solids.slice(from)); navNow = makeNav(navSolids, 0.26); navNow.setBias(navBias);
+  navSolids.push(...solids.slice(from)); navNow = makeNav(navSolids, shoulderR(false)); navNow.setBias(navBias);
   return (city = built);
 }).catch(e => { cityLoading = null; console.warn('city failed to load', e); });
 const goTo0 = player.goTo;

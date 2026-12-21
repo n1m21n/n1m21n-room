@@ -1,6 +1,6 @@
 # Status: pillars and links
 
-Built from pillars.json and data.json (2026-12-21, bfd86d0). Pass = every scored pillar 2+ and average 2.5+ (17-quality-pillars.md). A blank cell is not scored: nothing is assumed.
+Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored pillar 2+ and average 2.5+ (17-quality-pillars.md). A blank cell is not scored: nothing is assumed.
 
 ## Pillar table
 
@@ -52,7 +52,7 @@ Built from pillars.json and data.json (2026-12-21, bfd86d0). Pass = every scored
 9 built, 0 not.
 
 
-Card channel tables: 83 system pairs have a built link; 9 more are listed but not built.
+Card channel tables: 90 system pairs have a built link; 8 more are listed but not built.
 
 Links seen working in a node test (links-evidence.json): 30.
 
@@ -91,27 +91,27 @@ Links seen working in a node test (links-evidence.json): 30.
 
 | | physics | collision | nature | body | animals | mind | shared | society | bonds | work | entertainment | markets | money | politics | municipal | media | space | buildings | play | room |
 |--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
-| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | 0 | 0 | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 14 | 3 |
-| collision | 1 | - | 0 | 1 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | . | 0 | 0 | 0 | 0 | 0 | 2 | . |
-| nature | 2 | 0 | - | 2 | 2 | 3 | 3 | 4 | 0 | 0 | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 4 |
+| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 5 | 0 | 0 | 1 | 4 | 2 | 4 | 2 | 2 | 2 | 3 | 16 | 1 |
+| collision | 1 | - | 0 | 1 | 0 | 0 | 1 | 1 | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 | 3 | 1 |
+| nature | 2 | 0 | - | 2 | 4 | 3 | 3 | 4 | 0 | 0 | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 2 |
 | body | 2 | 1 | 2 | - | 3 | 11 | 2 | 3 | 0 | 0 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 6 |
-| animals | 2 | 0 | 2 | 3 | - | 2 | 3 | 3 | 0 | 0 | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 3 |
-| mind | 2 | 0 | 3 | 11 | 2 | - | 15 | 3 | 0 | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 11 | 24 |
+| animals | 2 | 0 | 4 | 3 | - | 3 | 3 | 4 | 0 | 0 | 1 | 3 | 3 | 2 | 3 | 2 | 2 | 5 | 3 | 3 |
+| mind | 2 | 0 | 3 | 11 | 3 | - | 15 | 3 | 0 | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 11 | 23 |
 | shared | 2 | 1 | 3 | 2 | 3 | 15 | - | 18 | 1 | 3 | 2 | 4 | 4 | 2 | 3 | 2 | 9 | 3 | 6 | 9 |
-| society | 4 | 1 | 4 | 3 | 3 | 3 | 18 | - | 2 | 4 | 6 | 5 | 4 | 7 | 5 | 3 | 14 | 5 | 13 | 17 |
-| bonds | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 2 | - | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | . | 1 | . |
+| society | 5 | 1 | 4 | 3 | 4 | 3 | 18 | - | 2 | 4 | 6 | 9 | 4 | 7 | 5 | 3 | 14 | 5 | 13 | 11 |
+| bonds | 0 | 1 | 0 | 0 | 0 | 0 | 1 | 2 | - | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 0 |
 | work | 0 | 0 | 0 | 0 | 0 | 1 | 3 | 4 | 0 | - | 1 | 1 | 0 | 1 | 0 | 1 | 1 | 0 | 1 | 1 |
-| entertainment | . | 0 | 0 | 0 | . | 0 | 2 | 6 | 0 | 1 | - | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 1 |
-| markets | 2 | 0 | 2 | 3 | 2 | 4 | 4 | 5 | 0 | 1 | 1 | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 8 |
-| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | 0 | 0 | 0 | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 3 |
-| politics | 2 | 0 | 2 | 2 | 2 | 2 | 2 | 7 | 0 | 1 | 0 | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 3 |
-| municipal | 2 | 0 | 2 | 2 | 2 | 2 | 3 | 5 | 0 | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 9 | 4 | 2 |
-| media | 2 | 0 | 3 | 2 | 2 | 2 | 2 | 3 | 0 | 1 | 1 | 4 | 2 | 2 | 2 | - | 7 | 10 | 15 | 14 |
-| space | 2 | 0 | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 3 | 3 | 2 | 3 | 7 | - | 60 | 14 | 11 |
-| buildings | 3 | 0 | 12 | 3 | 4 | 5 | 3 | 5 | . | 0 | 0 | 7 | 2 | 3 | 9 | 10 | 60 | - | 68 | 34 |
-| play | 14 | 2 | 7 | 6 | 2 | 11 | 6 | 13 | 1 | 1 | 1 | 9 | 2 | 2 | 4 | 15 | 14 | 68 | - | 52 |
-| room | 3 | . | 4 | 6 | 3 | 24 | 9 | 17 | . | 1 | 1 | 8 | 3 | 3 | 2 | 14 | 11 | 34 | 52 | - |
+| entertainment | 1 | 0 | 0 | 0 | 1 | 0 | 2 | 6 | 0 | 1 | - | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 1 |
+| markets | 4 | 0 | 2 | 3 | 3 | 4 | 4 | 9 | 0 | 1 | 1 | - | 6 | 2 | 4 | 5 | 6 | 11 | 10 | 4 |
+| money | 2 | 1 | 2 | 2 | 3 | 2 | 4 | 4 | 0 | 0 | 0 | 6 | - | 2 | 2 | 2 | 3 | 2 | 2 | 2 |
+| politics | 4 | 0 | 2 | 2 | 2 | 2 | 2 | 7 | 0 | 1 | 0 | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 1 |
+| municipal | 2 | 0 | 2 | 2 | 3 | 2 | 3 | 5 | 0 | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 9 | 4 | 1 |
+| media | 2 | 0 | 3 | 2 | 2 | 2 | 2 | 3 | 1 | 1 | 1 | 5 | 2 | 2 | 2 | - | 7 | 10 | 15 | 9 |
+| space | 2 | 0 | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 6 | 3 | 2 | 3 | 7 | - | 60 | 14 | 8 |
+| buildings | 3 | 0 | 12 | 3 | 5 | 5 | 3 | 5 | 1 | 0 | 0 | 11 | 2 | 3 | 9 | 10 | 60 | - | 68 | 29 |
+| play | 16 | 3 | 7 | 6 | 3 | 11 | 6 | 13 | 1 | 1 | 1 | 10 | 2 | 2 | 4 | 15 | 14 | 68 | - | 43 |
+| room | 1 | 1 | 2 | 6 | 3 | 23 | 9 | 11 | 0 | 1 | 1 | 4 | 2 | 1 | 1 | 9 | 8 | 29 | 43 | - |
 
-6 of 190 pairs have no link yet:
+0 of 190 pairs have no link yet:
 
-collision - money; collision - room; animals - entertainment; bonds - buildings; bonds - room; entertainment - physics
+

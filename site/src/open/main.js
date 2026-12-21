@@ -60,7 +60,7 @@ import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
-import { part, avoid, tieBetween } from '../world/bodyspace.js';
+import { part, avoid, tieBetween, knockBill } from '../world/bodyspace.js';
 import { STEER } from '../world/occupancy.js';
 import { standingOf } from '../social/standing.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
@@ -3149,6 +3149,7 @@ function holdApart(dt) {
       if (me.sys !== 'street') continue;
       const share = o.fixed ? 1 : o.m / (me.m + o.m), dv = Math.max(c.close * share, 0.25);   // a glance at least
       townLife.shove(me.ref, sg * c.nx * dv, sg * c.nz * dv, band, o.x, o.z);
+      if (o.hl) knockBill(TOWN, band, me.ref, ((String(me.uid).length * 2654435761 + Math.round(me.x * 7)) >>> 0) / 2 ** 32);   // a car hit them: their household pays the repair
     }
     // heard: a body's knock and cloth, louder the harder and the nearer (audio.js impact); a dog trodden on yelps
     const g = Math.min(1, BARK.ref / Math.max(BARK.ref, d));

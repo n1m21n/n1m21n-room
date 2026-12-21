@@ -68,9 +68,11 @@ both partners out at the one hour.
 | entertainment → bonds | where dates happen | built: a date at the cinema, gym or field, both there 516 of 516 (tests/bonds-date.mjs) |
 | work → bonds | meeting at work (coworker ties) | built: coworkers (a shop's staff, or posts in one public building) are ties at TIE.cowork 0.4 (social/graph.js), the ties a bond grows from |
 | bonds → society | the bond is a tie in graph.js | built: the courting bond is a tie at its own strength (graph.js, p.court) |
-| bonds → collision | couples walk together; known faces greet instead of shove | planned |
+| bonds → collision | couples walk together; known faces greet instead of shove | built: wed and courting pairs stand closer (bodyspace.js tieBetween) and walk out together (pedestrians.js pairBond) |
 | bonds → space | moving in together needs a home | planned |
 | bonds → body | age; children wanted | planned |
+| buildings → bonds | a couple packed into a flat strains on each other | built: bondYear takes the worse of debt and crowding over ROOMS.over to a room (world/fabric.js roomsOf) |
+| bonds → room | a listener with a spouse at home ends the evening less alone, so the radio plays them less lonely | built: paper.js programmeOn (bond strength) |
 | bonds → media | matrimonials | planned |
 | bonds → municipal | marriage registration | planned |
 | nature → bonds | rain calls off an evening walk unless one of the two has an umbrella (social/day.js). Built; checked in node only (bonds-date 516 of 516), not yet watched in play | built (node) |

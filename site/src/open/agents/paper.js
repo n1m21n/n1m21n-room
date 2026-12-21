@@ -7,6 +7,7 @@ import { dm } from '../../pow.js';
 //   notice(plan, q)          a seller's notice of opening or shutting, printed the year it happens
 //   edition(T, day)          -> [['en', text]] the day's front page
 //   programmeOn(T, day)      -> { feel, list: [{ id, file, title }] } the radio's pieces today, for how its listeners felt
+import { pairBond } from '../../social/bonds.js';
 import { SELL } from './found.js';
 import { townRest } from './together.js';
 import { filmOn } from './fun.js';
@@ -105,11 +106,13 @@ export function pieceTitle(id) {
   m = /^gen-(\d+)$/.exec(a); if (m) return `Piano piece No. ${+m[1]}`;
   return a.replace(/[-_]+/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
 }
+// 35 bonds -> room: a listener with a spouse at home (social/bonds.js) ends the evening less alone, by how strong their bond is
+const bondOf = (T, p) => pairBond(T, p, T.people[p.spouse]) === 'spouse' ? p.bond ?? 0 : 0;
 export function programmeOn(T, day) {
   const d = ((day % YEAR) + YEAR) % YEAR;
   if (T._prog?.day === d && T._prog.year === T.year) return T._prog.v;
   let n = 0, alone = 0, broke = 0, worn = 0;
-  for (const p of T.people) { if (!radioOn(T, p.id, d - 1)) continue; const m = moodOn(T, p.id, d - 1); if (!m) continue; n++; alone += m.alone; broke += m.broke; worn += m.worn; }
+  for (const p of T.people) { if (!radioOn(T, p.id, d - 1)) continue; const m = moodOn(T, p.id, d - 1); if (!m) continue; n++; alone += m.alone * (1 - bondOf(T, p)); broke += m.broke; worn += m.worn; }
   if (n) { alone /= n; broke /= n; worn /= n; }
   const w = { lonely: alone, anxious: broke, sad: (alone + broke) / 2, drowsy: worn, calm: worn / 2, content: Math.max(0, 1 - Math.max(alone, broke, worn)) };
   const ws = Object.values(w).reduce((a, b) => a + b, 0) || 1;

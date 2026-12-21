@@ -8,10 +8,10 @@ const HERE = path.dirname(fileURLToPath(import.meta.url)), ROOT = path.resolve(H
 // the systems, bottom of the stack first (34-direction.md section 2). layer: the row it sits in on the map
 const SYSTEMS = [
   { id: 'physics', name: 'Physics', layer: 0, say: 'Bodies, contact, collision, falls, things thrown',
-    files: /^(physics|open\/(collide|contact|damage|knock|thrown|touch|solids3d|traverse|ground))\.js$/,
+    files: /^(physics|open\/(collide|contact|damage|knock|thrown|touch|solids3d|traverse|ground|fines|marks))\.js$/,
     words: /\b(collide|collision|impulse|contact|knock|gravity|velocity|solids?)\b/g },
   { id: 'collision', name: 'Collision', layer: 0, say: 'Bodies held apart: walkers, dogs, cars and him, out of walls',
-    files: /^world\/bodyspace\.js$/, words: /\b(part|overlap\w*|bodiesNear|holdApart|solidOut)\b/g },
+    files: /^(world\/bodyspace|open\/kerbstop)\.js$/, words: /\b(part|overlap\w*|bodiesNear|holdApart|solidOut)\b/g },
   { id: 'nature', name: 'Nature and weather', layer: 0, say: 'Sky, sun, rain, seasons, trees, water',
     files: /^(world\/(sky|plantinst|horizon)|sim\/weather|open\/(nature|agents\/green)|nature|nature-sound)\.js$/,
     words: /\b(rainOn|rain|wet|monsoon|sunDir|season|tree|river)\b/g },
@@ -19,7 +19,7 @@ const SYSTEMS = [
     files: /^(body|sim\/(neuro|hazard|posture|life)|open\/(consume|agents\/(clinic|jolt|gait)))\.js$/,
     words: /\b(strain|hunger|sleep|energy|sick\w*|health|BODY|warmth|chill)\b/g },
   { id: 'animals', name: 'Animals', layer: 1, say: 'Creatures with bodies of their own',
-    files: /^(snake|open\/agents\/strays)\.js$/, words: /\b(dog|cow|goat|bird|crow|pigeon|snake)s?\b/g },
+    files: /^(snake|open\/(agents\/(strays|birds)|shopbirds))\.js$/, words: /\b(dog|cow|goat|bird|crow|pigeon|snake)s?\b/g },
   { id: 'mind', name: 'Individual mind', layer: 2, say: 'Drives, value, expectation, learning, emotion, memory',
     files: /^(sim\/(?!weather|neuro|hazard|posture|life|data\/).*|sim\/data\/(activities|emotions|feel|brain_weights|follow)\.gen|thoughts|thought-lines|routine|moodpanel|open\/(mind_lite|reasons|agents\/(laws|temper|known)))\.js$/,
     words: /\b(predict|learn|choose|emotion|memory|mood\w*|drive|reward|belong\w*)\b/g },
@@ -36,7 +36,7 @@ const SYSTEMS = [
   { id: 'entertainment', name: 'Entertainment', layer: 5, say: 'Going out: cinema, grounds, gyms, halls, the fun want',
     files: /^open\/agents\/(fun|venues)\.js$/, words: /\b(fun|venue\w*|cinema|show\w*|ticket\w*|stadium|gym)\b/g },
   { id: 'markets', name: 'Markets', layer: 4, say: 'Shops, stalls, shelves, stock, buying and selling',
-    files: /^(open\/(till|items|queue|errands|agents\/found)|errands\/.*|social\/econ\/goods)\.js$/,
+    files: /^(open\/(till|items|queue|errands|agents\/found)|errands\/.*|social\/(econ\/goods|prices)|open\/(hometrade|agents\/market))\.js$/,
     words: /\b(shop\w*|stall\w*|shelf|stock\w*|sell\w*|buy\w*|price\w*|grocer)\b/g },
   { id: 'money', name: 'Money and finance', layer: 4, say: 'Purses, wages, prices, loans, the economy',
     files: /^(social\/econ\/(econ|regimes|ideas|spatial)|open\/agents\/purse)\.js$/,
@@ -47,7 +47,7 @@ const SYSTEMS = [
     files: /^(social\/econ\/city_services|world\/(hours|civicface|founded)|open\/(hours_stub|agents\/upkeep))\.js$/,
     words: /\b(clinic|school|sanitation|service\w*|municipal|ward)\b/g },
   { id: 'media', name: 'Media and communication', layer: 6, say: 'Talk, phones, letters, the paper, radio, TV, music, signs',
-    files: /^(telly|music|cafe-music|sfx|beats|open\/(jukebox|audio|agents\/paper)|instruments\/.*|world\/(signs|streetsigns|roomtone|acoustics|priceboard))\.js$/,
+    files: /^(telly|music|cafe-music|sfx|beats|open\/(jukebox|audio|audio-resample|agents\/paper)|sound\/.*|instruments\/.*|world\/(signs|streetsigns|roomtone|acoustics|priceboard))\.js$/,
     words: /\b(radio|paper|letter|phone|ring\w*|news|advert\w*|telly|tv|sign)\b/g },
   { id: 'space', name: 'Space and awareness', layer: 6, say: 'Distance, routes, what is near, what each person knows of the map',
     files: /^(nav|spatial|world\/(seed|traffic_graph|roadspec|layout|spaces|footprint|roomsense|fakerooms)|social\/travel|open\/(route|townmap|agents\/(reach|routes|space)))\.js$/,
@@ -56,7 +56,7 @@ const SYSTEMS = [
     files: /^(world\/(?!sky|pedestrians|seed|bodyspace).*|open\/(towngen|citygen|rooms|use|useworld|lod|pools|lights)|room|furniture|props|textures|doors|annex|portal|gallery)\.js$/,
     words: /\b(building|interior|kit|lot|room|door|facility|storey)\b/g },
   { id: 'play', name: 'Play', layer: 8, say: 'What the player sees and does: camera, controls, walkers, cars, HUD',
-    files: /^(open\/(main|ui|satchel|camrig|rig|clips|probes|life|hoursfx|uselab|townlife|mind_lite_x)|crowd|player|man|camera-director|settings|look|outfits|wardrobe|secondary|acts|creator|stream\/.*|world\/(pedestrians|traffic|farcrowd|parkinglot))\.js$/,
+    files: /^(open\/(main|ui|satchel|camrig|rig|clips|probes|life|hoursfx|uselab|townlife|mind_lite_x|input|operator|governor|livetown)|crowd|player|man|camera-director|settings|look|outfits|wardrobe|secondary|acts|creator|stream\/.*|world\/(pedestrians|traffic|farcrowd|parkinglot))\.js$/,
     words: /\b(player|camera|HUD|toast|key\w*|touch\w*)\b/g },
 ];
 const OTHER = { id: 'room', name: 'Room studio', layer: 8, say: 'The music room and its character, the lab tools' };

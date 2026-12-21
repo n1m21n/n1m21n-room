@@ -43,6 +43,7 @@ the price is the place's own cost.
 | mind → entertainment | the fun want (PLAY), measured in the census (wants.mjs: fun row) | built r1 |
 | entertainment → money | the fee comes out of the household purse (payWorth) | built r1 |
 | work → entertainment | the fee is the staff's pay; the staff are posted people (work.js) | built r1 |
+| entertainment → physics | two players meeting at an activity's pace (VENUES.pace) are a knock of the band contact.js gives that closing speed | built: fun.js playKnock (field: hit, gym: bump) |
 | society → entertainment | ties expected at a place, learned by going; ties who chose the same place tonight are company | built r1 |
 | entertainment → time | open hours (hours.js), a show's length, evenings after work | built r1 |
 | nature → entertainment | rain weighs on an open ground (chill), not under a roof | built r1 |

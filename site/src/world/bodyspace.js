@@ -5,7 +5,8 @@
 // pushed out sideways. A pair that has just met is a contact: its closing speed picks the band (contact.js), and the
 // systems that own the two bodies play the reaction (a glance and a half-step, a stumble, a fall).
 // Pure: no scene. A body is { sys, id, kind, x, z, r | (hl, hw, ry), m, vx, vz, fixed, y, ref }.
-import { massOf } from '../open/contact.js';
+import { massOf, repairBill } from '../open/contact.js';
+import { spend } from '../open/agents/purse.js';
 import { ANSUR } from '../body.js';
 import { TIE } from '../social/graph.js';
 import { pairBond } from '../social/bonds.js';
@@ -20,6 +21,12 @@ const closeness = (kin, a, b) => { const t = kin ? kin(a, b) : null; return t ? 
 
 // collision <- body: a person's circle is half their shoulder breadth (bideltoid, ANSUR II, in the body model),
 // so a broad man and a slight woman do not take the same room on a street (a body-measure reference; the 0.25 m it replaces was the mean)
+// 35 collision -> money: a street person struck by a vehicle hard (hit or crash) has their own household pay to put right what
+// the knock broke (glasses, a bag, a coat: contact.js repairBill), from its purse, what it cannot pay it owes (purse.js spend)
+export function knockBill(T, band, victim, u = 0.5) {
+  const p = victim && T.people[victim.pid ?? victim.n?.pid]; if (!p || p.hh == null) return 0;
+  const bill = repairBill(T, band, u); return bill > 0 ? spend(T, T.hh?.get(p.hh), bill) : 0;
+}
 export const shoulderR = fem => ANSUR.bideltoid[fem ? 2 : 0] / 200;
 
 // m: a body's own mass for the share; fixed bodies (a car that is not being shoved, him on his own two feet in his own

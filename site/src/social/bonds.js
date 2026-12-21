@@ -14,6 +14,7 @@
 import { rng, childSeed } from '../world/seed.js';
 import { isHere, ageOf, householdOf } from './town.js';
 import { marriageBlocked } from './kin.js';
+import { roomsOf, ROOMS } from '../world/fabric.js';
 
 export const BOND = { halfLife: 0.5 };
 const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -86,7 +87,10 @@ export function bondYear(T) {
     if (!isHere(p) || p.spouse == null || p.spouse < p.id) continue;
     const q = T.people[p.spouse]; if (!q || !isHere(q)) continue;
     const h = householdOf(T, p), together = p.hh === q.hh ? 1 : 0.3;
-    const pay = Math.max(1, (p.inc || 0) + (q.inc || 0)), strain = h && h.money < 0 ? clamp(-h.money / pay) : 0;
+    // 35 bonds <- buildings: a couple packed into a flat (more than ROOMS.over to a room, world/fabric.js) strain on each other
+    // as much as a debt does: the worse of the two
+    const rooms = h && roomsOf(T, h), live = rooms ? [...h.members].filter(i => isHere(T.people[i])).length / rooms : 0;
+    const pay = Math.max(1, (p.inc || 0) + (q.inc || 0)), strain = Math.max(h && h.money < 0 ? clamp(-h.money / pay) : 0, clamp(live / ROOMS.over - 1));
     const fit = (drawTo(T, p, q) + drawTo(T, q, p)) / 2 || p.compat || 0.5;
     const b = clamp(move(p.bond ?? p.compat ?? 0.6, fit * together * (1 - strain) + 0.5 * (p.kids.length > 0)  * (1 - fit) * together));   // children hold a home together a while
     p.bond = q.bond = +b.toFixed(3);
