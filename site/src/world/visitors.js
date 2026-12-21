@@ -83,3 +83,18 @@ export function spawnVisitors(p, items, groups, base, { ageOf, look, height }) {
   update(0);
   return { group: g, people: P, update };
 }
+
+// the hands at a works yard's gate (towngen.js userData.yardFolk, chunk-local): they stand watching the street, or turn on the spot at a task
+export function spawnYardFolk(list, base) {
+  const g = new THREE.Group(), P = [];
+  for (const d of list) {
+    const q = makePerson(base, genPerson(d.seed, { style: 'everyday', carry: 'none', fem: d.fem, age: d.age }));
+    q.g.position.set(d.x, 0, d.z); q.g.rotation.y = d.ry; q.g.userData.reach = 4; g.userData.holds = true; g.add(q.g); q.walk(0, 0);
+    P.push({ ...d, q, t: rng(d.seed).range(0, 9) });
+  }
+  function update(dt) {
+    for (const n of P) { n.t += dt; n.q.blink(dt); n.q.set('head', -0.05 + (n.kind === 'work' ? 0.35 : 0), Math.sin(n.t * 0.2) * 0.4); if (n.kind === 'work') n.q.g.rotation.y = n.ry + Math.sin(n.t * 0.4) * 0.5; }
+  }
+  update(0);
+  return { group: g, people: P, update };
+}

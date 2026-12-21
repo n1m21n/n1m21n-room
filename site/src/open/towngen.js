@@ -42,6 +42,8 @@ import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
 import { buildLot, fillOf, takenBays, planLot } from '../world/parkinglot.js';
 import { padKit, PAD } from '../world/kits/pads.js';
+import { STAFF } from '../world/occupancy.js';
+const STAFF_N = name => (STAFF[name] || []).reduce((n, [, c]) => n + (Array.isArray(c) ? c[0] : c), 0);
 import { paintGrounds, walkPlants } from '../world/grounds.js';
 import { landmarks, waterTower, playSet } from '../world/landmarks.js';
 import { standsKit } from '../world/kits/stands.js';
@@ -874,6 +876,12 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       // a place with no walk-in building has no door to carry its name: it goes up on an arch over the gate
       if (P.arch && lod === 'full' && !(KIT_A && PUBLIC[piece.name])) { const [wx, wz] = toWorld(piece, P.arch.u, P.arch.v);
         if (ci(wx) === p.i && cj(wz) === p.j) { const ry = -piece.a + (P.arch.out < 0 ? Math.PI : 0), sign = gateArch(piece.name, solid, wx - ox, wz - oz, ry); g.add(sign); } }
+      // yard folk: the place's own hands wait at its gate, inside (open/main.js stands them up); who is on shift is the roster's size
+      if (P.arch && lod === 'full') {
+        const yr = rng(childSeed(world, `yardfolk${Math.round(piece.x)},${Math.round(piece.z)}`)), hands = Math.max(1, Math.min(3, Math.round(STAFF_N(piece.name) / 8)));
+        for (let k = 0; k < hands; k++) { const [wx, wz] = toWorld(piece, P.arch.u + (k % 2 ? 1 : -1) * (6.2 + Math.floor(k / 2) * 1.6 + yr.range(0, 1.2)), P.arch.v - P.arch.out * yr.range(1.6, 2.6));
+          if (ci(wx) === p.i && cj(wz) === p.j && !(foot && pierces(foot, piece, TRUNK, wx, wz))) (g.userData.yardFolk ||= []).push({ x: wx - ox, z: wz - oz, ry: -piece.a + (P.arch.out < 0 ? 0 : Math.PI) + yr.range(-0.6, 0.6), seed: yr.int(1, 1e6), fem: yr.chance(0.4), age: yr.int(22, 58), kind: yr.chance(0.5) ? 'stand' : 'work' }); }
+      }
       for (const q of P.parts) { if (q.small && lod !== 'full') continue; const [wx, wz] = toWorld(piece, q.u, q.v); if (ci(wx) !== p.i || cj(wz) !== p.j) continue;
         if (foot && pierces(foot, piece, q, wx, wz)) continue;     // plan 23: a pad part through the walk-in building (its wall across the corridor)
         solid.add(at(padMesh(q, lod), wx - ox, 0, wz - oz, -piece.a)); if (q.t === 'lamp') padLights.push({ x: wx - ox, y: q.y - 0.1, z: wz - oz, kind: 'canopy' }); }

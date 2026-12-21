@@ -94,7 +94,7 @@ import { driverOf, stepLane, signalFor, phaseOf } from '../world/traffic.js';
 import { crowdAt, streetPeople, lookOf, tripsUnderway, dayOf, whereAt } from '../social/day.js';
 import { roundsOn, walkerAt } from './agents/rounds.js';
 import { ridesUnderway, fleetOf } from '../social/travel.js';
-import { spawnVisitors, visitorsOn } from '../world/visitors.js';
+import { spawnVisitors, visitorsOn, spawnYardFolk } from '../world/visitors.js';
 import { rig, MOVES, riseOf } from './rig.js';
 import { talkOf, wayOf } from '../social/talk.js';
 import { sample as clipAt, clipDur } from './clips.js';
@@ -476,8 +476,8 @@ function dispose(c, keep = false) {
   for (const F of [...fades]) if (F.g === c.g || F.g === c.parked) endFade(F);
   S3.remove(c.p.key); S3.remove(c.p.key + ':parked'); KN.chunkOut(c, keep);
   if (c.old) { scene.remove(c.old); c.old = null; }                                      // the old alley is kept, never disposed
-  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors']) { const o = c[k]?.group || c[k]; if (!o) continue; if (k === 'people' || k === 'visitors') dropPeople(o); else { scene.remove(o); forgetParts(o); release(o); } }
-  c.g = c.parked = c.traffic = c.people = c.visitors = null; c.visitAt = null; c.lights = null; c.rooms = null;
+  for (const k of ['g', 'parked', 'traffic', 'people', 'visitors', 'yard']) { const o = c[k]?.group || c[k]; if (!o) continue; if (k === 'people' || k === 'visitors' || k === 'yard') dropPeople(o); else { scene.remove(o); forgetParts(o); release(o); } }
+  c.g = c.parked = c.traffic = c.people = c.visitors = c.yard = null; c.visitAt = null; c.lights = null; c.rooms = null;
 }
 // the parked vehicles of a chunk in one bake (rebuilt when he takes one)
 // 35 physics r2: what the street remembers lying in this chunk (marks.js) is laid down as it was; the save carries it
@@ -919,6 +919,10 @@ function streamPeople(x, z) {
         c.visitors.group.position.set(c.p.x, 0, c.p.z); scene.add(c.visitors.group); n++;
       }
     } else if (c.visitors && d > 50) { dropPeople(c.visitors.group); c.visitors = null; c.visitAt = null; }
+    // the hands at a works yard's gate, while he is near
+    const yf = c.g?.userData?.yardFolk;
+    if (yf && c.lod === 'full' && d < 60 && !c.yard && n === 0) { c.yard = spawnYardFolk(yf, crowdBase); c.yard.group.position.set(c.p.x, 0, c.p.z); scene.add(c.yard.group); n++; }
+    else if (c.yard && d > 90) { dropPeople(c.yard.group); c.yard = null; }
   }
 }
 
@@ -3637,7 +3641,7 @@ function frame() {
     const sig = c.traffic?.sig, u = sig ? (simT + sig.offset) % sig.C : 0;
     c.people?.update(dt, { phase: sig ? phaseOf(sig, simT) : 'none', walkLeft: sig ? sig.green + sig.amber + sig.clear + sig.walk - u : 0, step: theirStep, voice: theirVoice, stay: c.roster ? id => c.roster.has(id) : null });
     if (c.traffic) stepTraffic(c, dt);
-    c.visitors?.update(dt);
+    c.visitors?.update(dt); c.yard?.update(dt);
   }
   mk('chunkpeople');
   stallStrike();
