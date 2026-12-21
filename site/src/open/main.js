@@ -2455,6 +2455,7 @@ const HERO_BODY = makeBodyClock(toSeed(WORLD + ':breath'));
 function heroBreath(dt, sp) { HERO_BODY.feel = { energy: life.m.energy, stress: life.m.stress, valence: 0 }; return HERO_BODY.step(dt, sp).breath * 1.4; }
 let cockpit = false;
 const _eye = new THREE.Vector3(), _fw = new THREE.Vector3();
+const _camPush = { x: 0, y: 0, z: 0 };
 function cameraStep(dt, m) {
   const dr = ride?.door;                               // getting in or out: the lens stays on him as on foot (GTA), not on the car
   const focus = dr ? hero.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0, 1.45, 0)) : ride ? ride.live.g.position.clone().add(new THREE.Vector3(0, ride.live.ride === 'car' ? 1.3 : 1.4, 0)) : H.pos.clone().add(new THREE.Vector3(0, H.crawl || H.swim ? 0.6 : 1.55 - (H.sit ? 0.4 * _sm(Math.max(0, H.sit.k * 2 - 1)) : 0), 0));
@@ -2499,6 +2500,7 @@ function cameraStep(dt, m) {
     camera.position.x += Math.sin(t * 71) * k; camera.position.y += Math.sin(t * 53 + 1) * k * 0.7; camera.position.z += Math.sin(t * 67 + 2) * k;
     shakeAmp = k;
   } else shakeAmp = 0;
+  if (!hb) { for (let k = 0; k < 3 && S3.push(camera.position, 0.1, _camPush); k++) camera.position.set(camera.position.x + _camPush.x, camera.position.y + _camPush.y, camera.position.z + _camPush.z); camera.updateMatrixWorld(); }   // the operator's drift and the jolt are added after the rig's own wall check: the lens never ends inside a solid
   if (ride) ride.shake = (ride.shake || 0) * Math.exp(-dt * 7);   // dies away even with shake off, so turning it on never fires an old jolt
   cam.shake = (cam.shake || 0) * Math.exp(-dt * 7);
 }

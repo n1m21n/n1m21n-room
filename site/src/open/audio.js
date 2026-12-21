@@ -23,7 +23,7 @@ import { settings } from '../settings.js';
 const KEY = 'n1m21n-sound';
 // 35 physics Sound: each band's [gain, playback rate] (a crash is loudest and lowest), and the glass's shards
 // how much of the street a room's walls keep out (places.json walls); a streamed building's rooms are named 'site/room', so the site prefix is dropped (the town hall's foyer was heard in full rain)
-const wallShare = (pl, ac) => { const w = pl?.walls; if (!w || !ac) return 0; const sp = ac.space, base = typeof sp === 'string' ? sp.slice(sp.lastIndexOf('/') + 1) : sp; return w[sp] ?? w[base] ?? w[ac.kind] ?? 0; };
+const wallShare = (pl, ac) => { const w = pl?.walls; if (!w || !ac) return 0; const sp = ac.space, base = typeof sp === 'string' ? sp.slice(sp.lastIndexOf('/') + 1) : sp; return w[sp] ?? w[base] ?? w[ac.kind] ?? (typeof ac.key === 'string' && ac.key.startsWith('room:') ? 0.85 : 0); };   // a solved kit room with no row of its own is still a roofed room with walls (the playtest heard rain at full in the town hall)
 export const IMPACT = { band: { brush: [0.35, 1.2], bump: [0.6, 1], hit: [0.85, 0.85], fall: [0.75, 0.85], crash: [1, 0.7] }, shards: 6 };
 
 export function makeAudio() {
