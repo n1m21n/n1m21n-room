@@ -25,6 +25,7 @@ export const ALLOW = {
   'world/frontage.js': T('grid cell of the road-segment index: a speed-up with the same answer as the plain loop'),
   'open/camrig.js': S('camera rig'), 'open/clips.js': S('animation clips'), 'open/rig.js': S('body rig'),
   'open/audio.js': S('sound design: grain, birds and the morning bed follow the sun and the place'),
+  'open/townlife.js': S('street life: lane, walk and stream sizes in metres and the traffic and walker timings; the per-constant rows above and below name each one that is a behaviour'),   // whole-file row: its unreviewed remainder are scene sizes
   'open/jukebox.js': S('music volume'), 'open/lights.js': S('lamp kinds and light budget'), 'open/pools.js': S('pool look'),
   'open/thrown.js': S('thrown-object spin'), 'open/townmap.js': S('map labels'), 'open/items.js': S('item catalogue: look, size, name'),
   'open/mind_lite.js': S('memory slots of one mind'), 'open/knock.js': S('knock poses'),

@@ -890,7 +890,8 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     if (lod === 'full') {
       const greens = new THREE.Group(), pr = rng(childSeed(world, 'green' + key(p.i, p.j)));
       const clear = (x, z, m = 1.5) => [...e.roads].every(k => lineD(x, z, roads[k].pts) > roads[k].w / 2 + WALK + m) && [...e.water].every(k => lineD(x, z, water[k].pts) > water[k].w / 2 + BANK + 1);
-      const grow = (id, x, z, sc = 1) => { if (!clear(x, z) || inBuilding(x, z)) return; const seed = pr.int(1, 1e6), o = plant(id, seed, plantHeight(id, seed) * sc), m = o.g || o; m.position.set(x - ox, 0, z - oz); m.rotation.y = pr.range(0, 6.28); greens.add(m);
+      const grow = (id, x, z, sc = 1) => { if (!clear(x, z) || inBuilding(x, z) || (id !== 'grass' && hidesFront(x, z))) return;   // nothing tall or woody on the ground out from a building's front (a trunk stood in the botanical garden's doorway: playtest)
+        const seed = pr.int(1, 1e6), o = plant(id, seed, plantHeight(id, seed) * sc), m = o.g || o; m.position.set(x - ox, 0, z - oz); m.rotation.y = pr.range(0, 6.28); greens.add(m);
         if ((id === 'broadleaf' || id === 'conifer') && o.h > 3) (g.userData.perches ||= []).push([x - ox, o.h, z - oz, o.r || 1]); };   // 35 nature: where the street birds sit (shopbirds.js)
       if (openLand(e)) {
         for (let gk = pr.int(3, 5); gk > 0; gk--) {

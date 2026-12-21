@@ -108,7 +108,7 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
       for (let i = 0; i < a.length; i++) for (let j = i + 1; j < a.length; j++) if (Math.abs(a[i].y - a[j].y) < 1 && Math.hypot(a[i].x - a[j].x, a[i].z - a[j].z) < 2 * PART_R - 0.08) n++;
       let me = 0; { const p = hero(); if (insideOf(S.b, p)) { v.set(p.x, p.y ?? 0, p.z); S.b.worldToLocal(v); for (const q of a) if (Math.abs(q.y - v.y) < 1 && Math.hypot(q.x - v.x, q.z - v.z) < 2 * PART_R - 0.08) me++; } }   // and anyone in him
       return { n: n + me, of: a.length, me }; },
-    clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; for (const a of S.live.agents) if (a.state !== 'out') { of++; if (!S.free(a.x, a.y, a.z)) n++; } return { n, of }; },
+    clipped() { if (!S.live || !S.free) return null; let n = 0, of = 0; const who = []; for (const a of S.live.agents) if (a.state !== 'out') { of++; if (!S.free(a.x, a.y, a.z)) { n++; who.push({ role: a.role ?? a.kind, state: a.state, x: +a.x.toFixed(2), y: +a.y.toFixed(2), z: +a.z.toFixed(2) }); } } return { n, of, who }; },
   };
   return world.occupancy;
 }

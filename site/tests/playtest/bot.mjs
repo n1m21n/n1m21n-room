@@ -187,7 +187,7 @@ async function buildings(B) {
         if (P) { cov.people = P.people + P.seated; cov.expect = P.expect;
           const want = P.expect ? (P.expect.staff || 0) + (P.expect.visitors || 0) : 0;
           if (P.inRoom && want >= 3 && cov.people === 0) await B.note('buildings', f.name, steps, [{ kind: 'empty-interior', sev: 2, msg: `the ${f.name} is empty at ${B.hour ?? HOUR}:00 though the sim has ${P.expect.staff} staff and ${P.expect.visitors} visitors there`, at: [r.end.x, r.end.y, r.end.z], key: 'people' }]);
-          if (P.clipped?.n) await B.note('buildings', f.name, steps, [{ kind: 'npc-in-solid', sev: 3, msg: `${P.clipped.n} of ${P.clipped.of} people inside the ${f.name} stand where a body does not fit`, at: [r.end.x, r.end.y, r.end.z], key: 'clipped' }]);
+          if (P.clipped?.n) await B.note('buildings', f.name, steps, [{ kind: 'npc-in-solid', sev: 3, msg: `${P.clipped.n} of ${P.clipped.of} people inside the ${f.name} stand where a body does not fit ${JSON.stringify(P.clipped.who || [])}`, at: [r.end.x, r.end.y, r.end.z], key: 'clipped' }]);
           if (P.overlaps?.n > 2) await B.note('buildings', f.name, steps, [{ kind: 'npc-overlap', sev: 3, msg: `${P.overlaps.n} pairs of people inside the ${f.name} stand inside each other`, at: [r.end.x, r.end.y, r.end.z], key: 'overlap' }]);
         } else if (cov.how === 'walked') cov.people = await page.evaluate(() => window.world.occupancy?.live?.agents?.length ?? null);
         await B.shot(`look-inside-${slug(f.name)}`); await B.room(`room-${slug(f.name)}`); cov.room = `stills/room-${slug(f.name)}.jpg`;
