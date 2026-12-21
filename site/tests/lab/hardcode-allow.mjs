@@ -41,6 +41,8 @@ export const ALLOW = {
   'open/useworld.js': T('use maths'), 'open/stale.js': S('how long a registry waits for a street still building'), 'open/lod.js': T('level-of-detail buckets and tries'), 'open/solids3d.js#CELL': T('collision grid'),
   'open/life.js': T('sim minutes per real second'), 'open/hours_stub.js': P('1440 minutes a day'),
   'open/main.js': S('render, sky, grade, camera, HUD and walk feel'),
+  'world/bodyspace.js#PROX': B('company: kin and a household stand closer than strangers (the share of their body widths they give up)', 'social/graph.js ties: the closer the tie, the closer they stand', 'collision link'),
+  'world/bodyspace.js': P('body widths from the ANSUR survey (bideltoid breadth), and the push that keeps two bodies apart'),
   'open/main.js#hud': T('HUD clock text'), 'open/main.js#simNow': T('sim minute of the calendar'),
   'open/main.js#phase': P('dawn and dusk from the sun hours'),
   'open/main.js#spawnPoint': S("where the player starts (the game's choice, not an agent's)"),

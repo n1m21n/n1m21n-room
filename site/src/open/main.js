@@ -956,6 +956,8 @@ function makeTwo(v) { const live = buildVehicle(v.plan); live.g.position.set(v.x
 hoursSolids(S3, () => H.pos);                           // plan 21 B3: a shut building's doorway locks (hoursfx.js)
 // the body against the boxes (plan 11 P1.2): solids3d.js bodyPush, run at every sub-step of walkStep (plan 21 B5)
 const { STEP_UP, R: BODY_R, HEAD: HEAD_Y } = BODY, WALK_NY = 0.7, _push = { x: 0, z: 0 };
+const RIDE_IN = 0.03;                                  // a ride's circles may be this far into a wall (m) before a frame is refused
+const _fwd0 = new THREE.Vector3();
 const RIDE_CLEAR = 0.28;                               // plan 22 R1: a wheel rolls over a kerb, not a step or a plinth
 function footGround(x, z, from) {                      // the ground under one foot: groundAt or his floor, or a box top
   const base = inside ? inside.yg : groundAt(WORLD, x, z), h = S3.down(x, z, from, base - 0.3);
@@ -1692,6 +1694,7 @@ function driveStep(dt) {
   ride.v = THREE.MathUtils.clamp(ride.v, -L0.maxV * 0.25, L0.maxV);
   const want = st * L0.steerMax / (1 + Math.abs(ride.v) * 0.07);
   ride.steer += (want - ride.steer) * Math.min(1, dt * 6);
+  const h0 = ride.h;
   ride.h += ride.v / L0.wb * Math.tan(ride.steer) * dt;
   const fwd = new THREE.Vector3(Math.sin(ride.h), 0, Math.cos(ride.h));
   // plan 22 R1: the same world walking meets (the 2D street solids and the box world S3), in sub-steps of at most 15 cm
@@ -1726,6 +1729,10 @@ function driveStep(dt) {
     if (left && rideDepth(p, fwd, ends, feet, L0.radius) > rideDepth(_last.set(lx, 0, lz), fwd, ends, feet, L0.radius) + 1e-3) { p.x = lx; p.z = lz; break; }   // deeper in: not taken (a ride already touching can still back out)
     carPeople(p, fwd, L0);                             // plan 25 C3: the people on the street, each sub-step (a fast car can't pass one)
   }
+  // turning in a tight place swings the body into a wall the circles had cleared a moment before: a frame that ends deeper in
+  // than it began (position and heading both) is not taken (playtest: a car left inside a yard's truck and a wall)
+  { const d1 = rideDepth(p, fwd, ends, feet, L0.radius);
+    if (d1 > RIDE_IN && d1 > rideDepth(g.position, _fwd0.set(Math.sin(h0), 0, Math.cos(h0)), ends, feet, L0.radius)) { p.copy(g.position); ride.h = h0; ride.v *= 0.3; } }
   if (hitB) {                                          // plan 25: one impulse along the contact normal, shared by mass
     const n = pushB.lengthSq() > 1e-8 ? pushB.clone().normalize() : fwd.clone().negate();   // from them toward him
     const u = fwd.clone().multiplyScalar(ride.v), w = new THREE.Vector3(Math.sin(hitB.ry), 0, Math.cos(hitB.ry)).multiplyScalar(hitB.v);
