@@ -51,7 +51,11 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     S.hn = b.userData.house?.length || 0;
     // a body fits where the game's own solids leave room (the hero's test, solids3d.js bodyFree), read in the world
     const w3 = new THREE.Vector3(); b.updateMatrixWorld(true);
-    const free = solids ? (x, y, z) => { const S3 = solids(); if (!S3) return true; w3.set(x, y, z); b.localToWorld(w3); return bodyFree(S3, w3.x, w3.z, w3.y); } : null;
+    // the floor under a spot is the one the building really has (a stage stands above the room boxes' 0): a post on a stage is
+    // not "inside" the stage's own slab (playtest: the town hall's post)
+    const free = solids ? (x, y, z) => { const S3 = solids(); if (!S3) return true; w3.set(x, y, z); b.localToWorld(w3);
+      if (bodyFree(S3, w3.x, w3.z, w3.y)) return true;
+      const h = S3.down(w3.x, w3.z, w3.y + FLOOR.up, w3.y - FLOOR.down, 1); return !!h && h.y > w3.y + 1e-3 && bodyFree(S3, w3.x, w3.z, h.y); } : null;
     S.free = free; S.b = b; S.live = occ.live(f, frame, { cap: low ? 24 : 40, t0: simMin(), seed, warm: true, free });   // he walks in mid-day: the day already under way
     if (frame.house.length) { S.crowd = makeHouseCrowd(frame.house, { seed, ink: low ? 0 : 0.008 }); b.add(S.crowd.group); }
     S.walkers = makeWalkers({ body, seed, near: low ? 8 : 12 }); b.add(S.walkers.group);

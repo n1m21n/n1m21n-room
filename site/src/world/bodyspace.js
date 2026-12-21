@@ -8,11 +8,14 @@
 import { massOf } from '../open/contact.js';
 import { ANSUR } from '../body.js';
 import { TIE } from '../social/graph.js';
+import { pairBond } from '../social/bonds.js';
 
 // collision <- shared: people who share a household (or are kin) stand and walk nearer each other than strangers do (proxemics: the
 // personal zone shrinks with the tie). kin(a, b) names the tie ('household', 'spouse', 'parent'...), its TIE strength (shared mind, graph.js)
 // takes this share off the gap they keep [S: a shape, the share]
 export const PROX = { share: 0.35 };
+// the tie two street people keep: a bond (wed, courting) or one home; the nearest kind wins
+export const tieBetween = (T, p, q) => pairBond(T, p, q) || (p && q && p.hh != null && p.hh === q.hh ? 'household' : null);
 const closeness = (kin, a, b) => { const t = kin ? kin(a, b) : null; return t ? PROX.share * (TIE[t] ?? 0) : 0; };
 
 // collision <- body: a person's circle is half their shoulder breadth (bideltoid, ANSUR II, in the body model),

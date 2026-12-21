@@ -11,6 +11,7 @@ import { itemBox } from './footprint.js';
 import { genPerson, makePerson, makePersonSteps } from '../crowd.js';
 import { mapPt } from './kits/streetshape.js';
 import { toon } from '../look.js';
+import { pairBond } from '../social/bonds.js';
 
 // what they sit on and sell, in the world's own shading (a lit material draws black here: the town has no lamps to light it)
 const PAINTS = new Map(), paint = c => PAINTS.get(c) ?? PAINTS.set(c, toon(c)).get(c);
@@ -54,7 +55,7 @@ export function planPeople(st, opts = {}) {
   else { const n = opts.walkers ?? Math.round(st.L / (st.kind === 'alley' ? 2 : st.kind === 'market' ? 2.2 : 3)) /* B4: 2.5x the walkers */, F = opts.faces?.(n) || [];   // faces: townspeople out on this road now (the rest stay passers-by)
     for (let i = 0; i < n; i++) out.push(walker(st, F[i]?.seed ?? childSeed(st.seed, 'p' + i), i, r, F[i] || null));
     for (let i = 1; i < n; i++) { const a = F[i - 1], b = F[i], A = out[i - 1];
-      if (!a || !b || a.hh == null || a.hh !== b.hh || a.act !== b.act || A.mate != null) continue;
+      if (!a || !b || a.act !== b.act || A.mate != null || !(a.hh != null && a.hh === b.hh || pairBond(null, { id: a.pid, spouse: a.spouse, court: a.court }, { id: b.pid, spouse: b.spouse, court: b.court }))) continue;   // one roof, or wed or courting: out together
       const w = A.z1 - A.z0, dl = PAIR.gap / w;                             // the partner a gap across the walk (its lane: the walk's width share)
       if (dl > 1) continue;                                                  // a walk too narrow for two abreast: they go one behind the other
       if (A.lane + dl > 1 && A.lane - dl < 0) { A.lane = (1 - dl) / 2; A.z = A.side * (A.z0 + w * A.lane); }   // no room beside where the first one walks: the two share the walk, each a step off its middle

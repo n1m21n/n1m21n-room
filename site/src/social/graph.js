@@ -7,7 +7,7 @@ import { rng, childSeed } from '../world/seed.js';
 import { blood } from './kin.js';
 import { isHere } from './town.js';
 
-export const TIE = { household: 1.0, spouse: 1.0, parent: 0.8, sibling: 0.6, grand: 0.45, aunt: 0.3, cousin: 0.25, inlaw: 0.35, neighbour: 0.15, cowork: 0.4 };
+export const TIE = { household: 1.0, spouse: 1.0, parent: 0.8, sibling: 0.6, grand: 0.45, aunt: 0.3, cousin: 0.25, inlaw: 0.35, neighbour: 0.15, cowork: 0.4, courting: 0.7 };
 
 export function ties(T) {
   const here = T.people.filter(isHere), G = new Map(here.map(p => [p.id, new Map()]));

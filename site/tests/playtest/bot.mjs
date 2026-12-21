@@ -197,6 +197,14 @@ async function buildings(B) {
         if (cov.how === 'E' || r.end.inside) { await page.evaluate(() => window.world.key('KeyQ')); await page.evaluate(() => window.world.key('KeyE')); }
         r = await B.drive({ n: 360, keys: ['KeyW'], aim: [dx - fx * 2, dz - fz * 2], stopAt: [dx - fx * 2, dz - fz * 2], stopR: 1.2 });
         await B.note('buildings', f.name, steps, r);
+        // a player who is stopped by a bench turns and goes round it: sidestep a few times (alternating sides, widening) before the
+        // way out is called lost; only a place he cannot leave this way is a finding
+        for (let k = 0; k < 6 && !(r.stop === 'at' || (!r.ind && !r.end.inside)); k++) {
+          const p = await page.evaluate(() => window.__pt.heroPos()), off = (k % 2 ? -1 : 1) * (0.9 + 0.5 * Math.floor(k / 2)),
+            yaw = Math.atan2(-(dx - fx * 2 - p.x), -(dz - fz * 2 - p.z)) + off;
+          await B.drive({ n: 40, keys: ['KeyW'], yaw });
+          r = await B.drive({ n: 150, keys: ['KeyW'], aim: [dx - fx * 2, dz - fz * 2], stopAt: [dx - fx * 2, dz - fz * 2], stopR: 1.2 });
+        }
         cov.out = r.stop === 'at' || (!r.ind && !r.end.inside);
         if (!cov.out) await B.note('buildings', f.name, steps, [{ kind: 'no-way-out', sev: 3, msg: `steering straight for the ${f.name}'s door from inside, he did not get out in 12 s (${r.stuck ? 'stuck ' + (r.stuck / 30).toFixed(1) + ' s' : 'moved ' + r.moved + ' m'}); a player may get lost or blocked`, at: [r.end.x, r.end.y, r.end.z], key: 'exit' }]);
       }

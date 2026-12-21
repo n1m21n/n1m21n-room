@@ -46,6 +46,10 @@ export function seenOf(T, p, q, P = placesOf(T)) {
   return s;
 }
 
+// how two people on the street stand to each other as a bond: wed, or courting (a bond the town holds, not yet a household).
+// The street keeps them closer than strangers (world/bodyspace.js tieBetween: they walk shoulder to shoulder)
+export const pairBond = (T, p, q) => !p || !q ? null : p.spouse === q.id || q.spouse === p.id ? 'spouse' : p.court === q.id || q.court === p.id ? 'courting' : null;
+
 const move = (b, to) => +(b + BOND.halfLife * (to - b)).toFixed(3);
 
 export function courtYear(T) {

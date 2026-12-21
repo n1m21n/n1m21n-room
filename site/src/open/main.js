@@ -60,7 +60,7 @@ import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
 import { makeTownLife } from './townlife.js';
-import { part, avoid } from '../world/bodyspace.js';
+import { part, avoid, tieBetween } from '../world/bodyspace.js';
 import { STEER } from '../world/occupancy.js';
 import { standingOf } from '../social/standing.js';
 import { mapPt, unmapZ } from '../world/kits/streetshape.js';
@@ -644,7 +644,7 @@ const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderwa
 // roads he is among, so no one walks two at once), as many as the road's walk holds; the rest of the walk is passers-by
 // Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
 const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
-const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => ({ ...lookPid(q.id), act: q.act, hh: walkKey(q.id) })); };
+const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => { const L = lookPid(q.id), p = TOWN.people[L.pid]; return { ...L, act: q.act, hh: walkKey(q.id), spouse: p?.spouse ?? null, court: p?.court ?? null }; }); };
 // those sitting out now, each at the front door of the home they live in (townlife.js gives them a stool there)
 const sittingOut = () => townCrowd().street.filter(q => q.act === 'sitting out').flatMap(q => { const P = TOWN.people[q.id], L = TOWN._plan?.E.H.get(P.hh)?.lot; if (!L) return [];
   const d = lotDoor(L); return [{ ...lookPid(q.id), x: d.x, z: d.z + SPIRAL.dz, w: L.w }]; });
@@ -3132,7 +3132,7 @@ function holdApart(dt) {
     if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz); else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; }
     b.x += m.dx; b.z += m.dz; PART_STATS.steered = (PART_STATS.steered || 0) + 1;
   }
-  const R = part(B, { solidOut, seen: PART_SEEN, kin: (a, b) => { if (a.sys !== 'street' || b.sys !== 'street') return null; const pa = TOWN.people[a.ref.n?.pid ?? a.ref.pid], pb = TOWN.people[b.ref.n?.pid ?? b.ref.pid]; return pa && pb && pa.hh != null && pa.hh === pb.hh ? 'household' : null; } });
+  const R = part(B, { solidOut, seen: PART_SEEN, kin: (a, b) => { if (a.sys !== 'street' || b.sys !== 'street') return null; const pa = TOWN.people[a.ref.n?.pid ?? a.ref.pid], pb = TOWN.people[b.ref.n?.pid ?? b.ref.pid]; return tieBetween(TOWN, pa, pb); } });
   for (const [b, m] of R.moves) {
     if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz);
     else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; q.g.position.x = q.x; q.g.position.z = q.z; }
