@@ -1,6 +1,6 @@
 # Status: pillars and links
 
-Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored pillar 2+ and average 2.5+ (17-quality-pillars.md). A blank cell is not scored: nothing is assumed.
+Built from pillars.json and data.json (2026-12-21, cdeaeaa). Pass = every scored pillar 2+ and average 2.5+ (17-quality-pillars.md). A blank cell is not scored: nothing is assumed.
 
 ## Pillar table
 
@@ -54,7 +54,7 @@ Built from pillars.json and data.json (2026-12-11, 0ec8b5b). Pass = every scored
 
 Card channel tables: 83 system pairs have a built link; 9 more are listed but not built.
 
-Links seen working in a node test (links-evidence.json): 29.
+Links seen working in a node test (links-evidence.json): 30.
 
 - nature - work (tests/links-b.mjs): on 51 heavy-rain days, 61 labourers stay home and 0 go to work
 - body - municipal (tests/links-a.mjs): clinic walk over the town-mean walk: 0.94 in their 30s, 1.12 at 70+
@@ -85,32 +85,33 @@ Links seen working in a node test (links-evidence.json): 29.
 - bonds - physics (site/tests/links-d.mjs): day 16: couple out together before the partner is knocked, not after
 - media - work (site/tests/links-d.mjs): paper day 5: 'Jobs in town: 1059 of 1097 posts filled. Wanted: 15 fisher...' (jobsBoard)
 - bonds - media (site/tests/links-d.mjs): paper day 6: '474 married couples in the town, 15 courting'
+- nature - collision (tests/vehicles.mjs): rain: drivers slow and leave longer gaps (traffic.js weatherOn)
 
 ## System to system (file imports either way; 0 = a link a card or the wanted list records as built, not seen in imports; . = none)
 
 | | physics | collision | nature | body | animals | mind | shared | society | bonds | work | entertainment | markets | money | politics | municipal | media | space | buildings | play | room |
 |--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
-| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | 0 | 0 | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 13 | 3 |
-| collision | 1 | - | . | . | 0 | 0 | . | 1 | . | 0 | 0 | 0 | . | 0 | 0 | 0 | 0 | 0 | 1 | . |
-| nature | 2 | . | - | 2 | 2 | 3 | 3 | 4 | 0 | 0 | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 1 |
-| body | 2 | . | 2 | - | 3 | 11 | 2 | 3 | 0 | 0 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 4 |
-| animals | 2 | 0 | 2 | 3 | - | 2 | 3 | 3 | 0 | 0 | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 1 |
-| mind | 2 | 0 | 3 | 11 | 2 | - | 15 | 3 | 0 | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 10 | 21 |
-| shared | 2 | . | 3 | 2 | 3 | 15 | - | 18 | 1 | 3 | 2 | 3 | 4 | 2 | 3 | 2 | 9 | 3 | 6 | 1 |
-| society | 4 | 1 | 4 | 3 | 3 | 3 | 18 | - | 2 | 4 | 6 | 5 | 4 | 7 | 5 | 2 | 14 | 5 | 11 | 10 |
+| physics | - | 1 | 2 | 2 | 2 | 2 | 2 | 4 | 0 | 0 | . | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 14 | 3 |
+| collision | 1 | - | 0 | 1 | 0 | 0 | 1 | 1 | . | 0 | 0 | 0 | . | 0 | 0 | 0 | 0 | 0 | 2 | . |
+| nature | 2 | 0 | - | 2 | 2 | 3 | 3 | 4 | 0 | 0 | 0 | 2 | 2 | 2 | 2 | 3 | 3 | 12 | 7 | 4 |
+| body | 2 | 1 | 2 | - | 3 | 11 | 2 | 3 | 0 | 0 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | 3 | 6 | 6 |
+| animals | 2 | 0 | 2 | 3 | - | 2 | 3 | 3 | 0 | 0 | . | 2 | 3 | 2 | 2 | 2 | 2 | 4 | 2 | 3 |
+| mind | 2 | 0 | 3 | 11 | 2 | - | 15 | 3 | 0 | 1 | 0 | 4 | 2 | 2 | 2 | 2 | 4 | 5 | 11 | 24 |
+| shared | 2 | 1 | 3 | 2 | 3 | 15 | - | 18 | 1 | 3 | 2 | 4 | 4 | 2 | 3 | 2 | 9 | 3 | 6 | 9 |
+| society | 4 | 1 | 4 | 3 | 3 | 3 | 18 | - | 2 | 4 | 6 | 5 | 4 | 7 | 5 | 3 | 14 | 5 | 13 | 17 |
 | bonds | 0 | . | 0 | 0 | 0 | 0 | 1 | 2 | - | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | . | . | . |
-| work | 0 | 0 | 0 | 0 | 0 | 1 | 3 | 4 | 0 | - | 1 | 1 | 0 | 1 | 0 | 0 | 1 | 0 | 1 | . |
-| entertainment | . | 0 | 0 | 0 | . | 0 | 2 | 6 | 0 | 1 | - | . | 0 | 0 | 0 | 1 | 0 | 0 | 1 | . |
-| markets | 2 | 0 | 2 | 3 | 2 | 4 | 3 | 5 | 0 | 1 | . | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 6 |
-| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | 0 | 0 | 0 | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 1 |
-| politics | 2 | 0 | 2 | 2 | 2 | 2 | 2 | 7 | 0 | 1 | 0 | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 2 |
-| municipal | 2 | 0 | 2 | 2 | 2 | 2 | 3 | 5 | 0 | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 7 | 4 | . |
-| media | 2 | 0 | 3 | 2 | 2 | 2 | 2 | 2 | 0 | 0 | 1 | 4 | 2 | 2 | 2 | - | 7 | 8 | 14 | 9 |
-| space | 2 | 0 | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 3 | 3 | 2 | 3 | 7 | - | 59 | 14 | 5 |
-| buildings | 3 | 0 | 12 | 3 | 4 | 5 | 3 | 5 | . | 0 | 0 | 7 | 2 | 3 | 7 | 8 | 59 | - | 59 | 25 |
-| play | 13 | 1 | 7 | 6 | 2 | 10 | 6 | 11 | . | 1 | 1 | 9 | 2 | 2 | 4 | 14 | 14 | 59 | - | 39 |
-| room | 3 | . | 1 | 4 | 1 | 21 | 1 | 10 | . | . | . | 6 | 1 | 2 | . | 9 | 5 | 25 | 39 | - |
+| work | 0 | 0 | 0 | 0 | 0 | 1 | 3 | 4 | 0 | - | 1 | 1 | 0 | 1 | 0 | 1 | 1 | 0 | 1 | 1 |
+| entertainment | . | 0 | 0 | 0 | . | 0 | 2 | 6 | 0 | 1 | - | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 1 | 1 |
+| markets | 2 | 0 | 2 | 3 | 2 | 4 | 4 | 5 | 0 | 1 | 1 | - | 5 | 2 | 4 | 4 | 3 | 7 | 9 | 8 |
+| money | 2 | . | 2 | 2 | 3 | 2 | 4 | 4 | 0 | 0 | 0 | 5 | - | 2 | 2 | 2 | 3 | 2 | 2 | 3 |
+| politics | 2 | 0 | 2 | 2 | 2 | 2 | 2 | 7 | 0 | 1 | 0 | 2 | 2 | - | 2 | 2 | 2 | 3 | 2 | 3 |
+| municipal | 2 | 0 | 2 | 2 | 2 | 2 | 3 | 5 | 0 | 0 | 0 | 4 | 2 | 2 | - | 2 | 3 | 9 | 4 | 2 |
+| media | 2 | 0 | 3 | 2 | 2 | 2 | 2 | 3 | 0 | 1 | 1 | 4 | 2 | 2 | 2 | - | 7 | 10 | 15 | 14 |
+| space | 2 | 0 | 3 | 2 | 2 | 4 | 9 | 14 | 1 | 1 | 0 | 3 | 3 | 2 | 3 | 7 | - | 60 | 14 | 11 |
+| buildings | 3 | 0 | 12 | 3 | 4 | 5 | 3 | 5 | . | 0 | 0 | 7 | 2 | 3 | 9 | 10 | 60 | - | 68 | 34 |
+| play | 14 | 2 | 7 | 6 | 2 | 11 | 6 | 13 | . | 1 | 1 | 9 | 2 | 2 | 4 | 15 | 14 | 68 | - | 52 |
+| room | 3 | . | 4 | 6 | 3 | 24 | 9 | 17 | . | 1 | 1 | 8 | 3 | 3 | 2 | 14 | 11 | 34 | 52 | - |
 
-15 of 190 pairs have no link yet:
+8 of 190 pairs have no link yet:
 
-collision - nature; collision - shared; collision - money; collision - room; body - collision; animals - entertainment; bonds - collision; bonds - buildings; bonds - play; bonds - room; entertainment - physics; entertainment - markets; entertainment - room; municipal - room; room - work
+collision - money; collision - room; animals - entertainment; bonds - collision; bonds - buildings; bonds - play; bonds - room; entertainment - physics

@@ -6,6 +6,18 @@
 // systems that own the two bodies play the reaction (a glance and a half-step, a stumble, a fall).
 // Pure: no scene. A body is { sys, id, kind, x, z, r | (hl, hw, ry), m, vx, vz, fixed, y, ref }.
 import { massOf } from '../open/contact.js';
+import { ANSUR } from '../body.js';
+import { TIE } from '../social/graph.js';
+
+// collision <- shared: people who share a household (or are kin) stand and walk nearer each other than strangers do (proxemics: the
+// personal zone shrinks with the tie). kin(a, b) names the tie ('household', 'spouse', 'parent'...), its TIE strength (shared mind, graph.js)
+// takes this share off the gap they keep [S: a shape, the share]
+export const PROX = { share: 0.35 };
+const closeness = (kin, a, b) => { const t = kin ? kin(a, b) : null; return t ? PROX.share * (TIE[t] ?? 0) : 0; };
+
+// collision <- body: a person's circle is half their shoulder breadth (bideltoid, ANSUR II, in the body model),
+// so a broad man and a slight woman do not take the same room on a street (a body-measure reference; the 0.25 m it replaces was the mean)
+export const shoulderR = fem => ANSUR.bideltoid[fem ? 2 : 0] / 200;
 
 // m: a body's own mass for the share; fixed bodies (a car that is not being shoved, him on his own two feet in his own
 // collision code) take none of the push [S: PART]
@@ -31,7 +43,7 @@ function intoBox(x, z, r, b) {
 // bodies: the frame's list. solidOut(b, out) -> true and out.{x,z} the push out of walls, if b is inside one.
 // seen: the pairs in touch last frame (a Set the caller keeps), so a contact is reported once, when it starts.
 // Returns { moves: Map(body -> {dx, dz}), contacts: [{ a, b, close, nx, nz }], parted, walled }.
-export function part(bodies, { solidOut = null, seen = null } = {}) {
+export function part(bodies, { solidOut = null, seen = null, kin = null } = {}) {
   const grid = new Map(), moves = new Map(), contacts = [], now = new Set(); let parted = 0, walled = 0;
   const reach = b => b.hl ? Math.hypot(b.hl, b.hw) : b.r;
   for (const b of bodies) { b.m ??= massOf(b.kind); b._dx = 0; b._dz = 0;
@@ -46,7 +58,7 @@ export function part(bodies, { solidOut = null, seen = null } = {}) {
       const pk = a.uid < b.uid ? a.uid + ':' + b.uid : b.uid + ':' + a.uid; if (done.has(pk)) continue; done.add(pk);
       let nx, nz, depth;
       if (a.hl || b.hl) { const [bx, c, sg] = a.hl ? [a, b, -1] : [b, a, 1]; const h = intoBox(c.x, c.z, c.r, bx); if (!h) continue; nx = h.nx * sg; nz = h.nz * sg; depth = h.depth; }
-      else { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = a.r + b.r; if (d >= need) continue;
+      else { const dx = b.x - a.x, dz = b.z - a.z, d = Math.hypot(dx, dz), need = (a.r + b.r) * (1 - closeness(kin, a, b)); if (d >= need) continue;
         if (d > 1e-6) { nx = dx / d; nz = dz / d; } else { nx = 1; nz = 0; } depth = need - d; }
       // n points from a to b
       if (round === 0) { now.add(pk); if (!seen?.has(pk)) contacts.push({ a, b, close: Math.max(0, (a.vx || 0) * nx + (a.vz || 0) * nz - (b.vx || 0) * nx - (b.vz || 0) * nz), nx, nz }); }

@@ -26,6 +26,7 @@ import { makeFarCrowd, roadsNear } from '../world/farcrowd.js';
 import { shared } from '../look.js';
 import { throwBody, placeBody } from './thrown.js';
 import { WARY } from './contact.js';
+import { shoulderR } from '../world/bodyspace.js';
 import { makeKerbStop } from './kerbstop.js';
 import { streetDoors } from '../world/kits/buildings.js';
 
@@ -642,7 +643,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       if (n.bump) { const p = at(T.R, T.mid + n.Lp.x); vx = n.bump.vx * p.tx - n.bump.vz * p.tz; vz = n.bump.vx * p.tz + n.bump.vz * p.tx; }
       else if (n.kind === 'walk' && n.state === 'walk' && !n.held && !n.yieldT) { const p = at(T.R, T.mid + n.Lp.x); vx = p.tx * n.dir * n.speed; vz = p.tz * n.dir * n.speed; }
       const down = !!n.bump && (n.bump.band === 'hit' || n.bump.band === 'crash');
-      out.push({ n, T, x: g.x, z: g.z, vx, vz, r: 0.25, kind: 'person', down });
+      out.push({ n, T, x: g.x, z: g.z, vx, vz, r: shoulderR(n.fem), kind: 'person', down });
       if (down && n.bump.t > 0.28) { const p = at(T.R, T.mid + n.Lp.x), ux = n.bump.ux * p.tx - n.bump.uz * p.tz, uz = n.bump.ux * p.tz + n.bump.uz * p.tx;   // lying (once fallen): the body too
         out.push({ n, T, x: g.x + ux * 0.85, z: g.z + uz * 0.85, vx, vz, r: 0.3, kind: 'person', down, part: 'body' }); }
     }

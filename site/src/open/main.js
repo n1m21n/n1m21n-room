@@ -3125,7 +3125,7 @@ function holdApart(dt) {
     if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz); else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; }
     b.x += m.dx; b.z += m.dz; PART_STATS.steered = (PART_STATS.steered || 0) + 1;
   }
-  const R = part(B, { solidOut, seen: PART_SEEN });
+  const R = part(B, { solidOut, seen: PART_SEEN, kin: (a, b) => { if (a.sys !== 'street' || b.sys !== 'street') return null; const pa = TOWN.people[a.ref.n?.pid ?? a.ref.pid], pb = TOWN.people[b.ref.n?.pid ?? b.ref.pid]; return pa && pb && pa.hh != null && pa.hh === pb.hh ? 'household' : null; } });
   for (const [b, m] of R.moves) {
     if (b.sys === 'street') townLife.nudge(b.ref, m.dx, m.dz);
     else if (b.sys === 'dogs') { const q = b.ref; q.x += m.dx; q.z += m.dz; q.g.position.x = q.x; q.g.position.z = q.z; }
