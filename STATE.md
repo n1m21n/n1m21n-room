@@ -26,6 +26,8 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   `research/open-world/complexity-map/STATUS.md`).
 - 2026-12-23: corridor signs point the way out. Wholesale market checked at 7:00: 23 people at work inside, 3 at the
   gate, none clipped; only the road outside is bare (out of town), left as is.
+- 2026-12-23: walking stutter from farm fields fixed (grass edges built without triangulation; repeated shapes welded
+  once). Worst planting slice on a 27 s walk on the laptop: 25 ms (was 44-77). Real tablet not measured.
 
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
 

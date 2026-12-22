@@ -65,11 +65,18 @@ function cropTex(kind) {
 }
 // a row of standing crop: one sheet with a jagged top (stalk tips), running along z, base on y = 0
 function fringeGeo(len, hLo, hHi, step, r, wave = null) {
-  const s = new THREE.Shape(); s.moveTo(0, 0);
-  for (let x = 0; x <= len; x += step) { const m = wave ? wave(x) : 1; s.lineTo(x, r.range(hLo, hHi) * 0.82 * m); s.lineTo(Math.min(len, x + step / 2), r.range(hLo, hHi) * m); }
-  s.lineTo(len, 0); s.closePath();
-  const g = new THREE.ShapeGeometry(s, 1), uv = g.attributes.uv, p = g.attributes.position;
-  for (let i = 0; i < p.count; i++) uv.setXY(i, p.getX(i) * 0.7, 1 - p.getY(i) / (hHi * 1.05));
+  const top = [];                                            // the jagged outline, left to right
+  for (let x = 0; x <= len; x += step) { const m = wave ? wave(x) : 1; top.push(x, r.range(hLo, hHi) * 0.82 * m, Math.min(len, x + step / 2), r.range(hLo, hHi) * m); }
+  top.push(len, 0);
+  // a strip of quads from the base to the outline: no polygon triangulation (that took tens of ms a field)
+  const n = top.length / 2, pos = new Float32Array(n * 6), nor = new Float32Array(n * 6), uv = new Float32Array(n * 4), idx = [];
+  for (let i = 0; i < n; i++) {
+    const x = top[i * 2], y = top[i * 2 + 1];
+    pos.set([x, 0, 0, x, y, 0], i * 6); nor.set([0, 0, 1, 0, 0, 1], i * 6); uv.set([x * 0.7, 1, x * 0.7, 1 - y / (hHi * 1.05)], i * 4);
+    if (i) { const k = i * 2; idx.push(k - 2, k, k + 1, k - 2, k + 1, k - 1); }
+  }
+  const g = new THREE.BufferGeometry(); g.setIndex(idx);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
   return g.rotateY(-Math.PI / 2).translate(0, 0, -len / 2);
 }
 // soil ridges across the field: a soft surface with a bump per row; rows wobble a little along z and the soil heaves, so it reads as earth, not planks
@@ -214,17 +221,17 @@ export const NATURE = {
           g.add(ends.mesh('#C9A24A', { mat: 'fabric', matScale: 4, ink: false }));
         }
       } else if (crop === 'cabbage') {                                               // rosettes on the ridge tops: outer leaves and a pale heart
-        const leaves = fuse(), hearts = fuse();
+        const leaves = fuse(), hearts = fuse(), leaf = new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), heart = new THREE.SphereGeometry(0.11, 7, 6);   // one shape each, placed many times
         for (let k = 0; k < rows; k++) for (let z = -d / 2 + 0.3; z < d / 2 - 0.2; z += 0.45) {
           const x = xs(k) + r.jitter(0.04), zz = z + r.jitter(0.05);
-          leaves.add(new THREE.SphereGeometry(0.2, 8, 5, 0, Math.PI * 2, 0, Math.PI / 2), [x, 0.14, zz], [0, r.range(0, 6), 0], [1, 0.55, 1]);
-          hearts.ball(0.11, [x, 0.2, zz], [1, 0.85, 1], 7);
+          leaves.add(leaf, [x, 0.14, zz], [0, r.range(0, 6), 0], [1, 0.55, 1]);
+          hearts.add(heart, [x, 0.2, zz], [0, 0, 0], [1, 0.85, 1]);
         }
         g.add(leaves.mesh('#3F8A4A', { mat: 'leaf', ink: 0.004 }));
         g.add(hearts.mesh('#A8D47A', { mat: 'leaf', ink: 0.003 }));
       } else {                                                                       // fallow: clods on the turned soil
-        const clods = fuse();
-        for (let k = 0; k < rows * 10; k++) clods.add(new THREE.IcosahedronGeometry(r.range(0.05, 0.11), 0), [r.range(-w / 2, w / 2), 0.17, r.range(-d / 2, d / 2)], [r.f(), r.f(), r.f()], [1, 0.6, 1]);
+        const clods = fuse(), clod = new THREE.IcosahedronGeometry(1, 0);
+        for (let k = 0; k < rows * 10; k++) { const R = r.range(0.05, 0.11); clods.add(clod, [r.range(-w / 2, w / 2), 0.17, r.range(-d / 2, d / 2)], [r.f(), r.f(), r.f()], [R, R * 0.6, R]); }
         g.add(clods.mesh(s.soil, { mat: 'plaster', ink: 0.003 }));
       }
       return g;

@@ -96,7 +96,8 @@ export function fuse() {
   };
   // the merged hull: each piece's welded shape, placed (normals ride the same transform), non-indexed, merged
   const hullGeo = () => {
-    return mergeMoved(hulls.map(h => ({ g: h.weld ? hullGeometry(h.g) : h.g, m: h.s ? h.m.clone().multiply(S.makeScale(...h.s)) : h.m })), ['position', 'normal']);
+    const W = new Map(), weld = g => W.get(g) || W.set(g, hullGeometry(g)).get(g);   // a shape placed many times is welded once
+    return mergeMoved(hulls.map(h => ({ g: h.weld ? weld(h.g) : h.g, m: h.s ? h.m.clone().multiply(S.makeScale(...h.s)) : h.m })), ['position', 'normal']);
   };
   const api = {
     add, addM,
