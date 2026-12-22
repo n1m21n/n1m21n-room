@@ -326,6 +326,8 @@ async function walls(B) {
       if (r.crossed) await B.note('walls', target, steps, [{ kind: ride ? 'ride-through-wall' : 'hero-through-wall', sev: 1, msg: `${mode} at full speed went ${r.crossed} m into or past a ${t.key} solid${t.name ? ' (' + t.name + ')' : ''}`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
       if (ride) await page.evaluate(() => { const W = window.world; for (let k = 0; k < 90 && W.ride?.stall > 0; k++) W.step(1, 1 / 30, false); });   // a hard crash stalls it for a moment (main.js): back off once it turns over
       r = await B.drive({ n: 30, keys: ['KeyS'], yaw: ride ? undefined : yaw + Math.PI });
+      // (a crash bounces it back, maybe up against what is behind: stuck only if forward does not move it either)
+      if (r.moved < 0.4 && ride) r = await B.drive({ n: 30, keys: ['KeyW'] });
       if (r.moved < 0.4 && (await page.evaluate(() => !!window.world.ride))) await B.note('walls', target, steps, [{ kind: 'ride-stuck-on-wall', sev: 2, msg: `after hitting a ${t.key} solid on a ${mode}, reversing moved it only ${r.moved} m in 1 s`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
       await page.evaluate(() => window.world.unride());
       coverage.walls.push({ target, mode }); coverage.surfaces[t.key] = (coverage.surfaces[t.key] || 0) + 1;
