@@ -25,8 +25,6 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 
 Branch `claude/project-thread-8ajj99` merged into `main`; nothing deployed. Pick up here:
 
-- **Night dog bark** (`play/systems.mjs`): dog 2115 rests, not fled, no bark. Try 4 (run 49553639187) prints why
-  (known, said lately, inside, night); it was cancelled at the pause, so rerun `systems` and fix the cause from that.
 - **Nature rescore**: the ground stills were black (camera inside his own head); fixed in the test (hero hidden for the
   shot). If the stills are clear on the rerun, nature Readability goes to 3 (average 2.53, passing).
 - **Tablet speed** (`gameplay-perf`, CPU x2): last measured before the plan worker, 26.2 fps standing, 18.2 walking,
