@@ -23,7 +23,9 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   (`LIVERY` in `world/kits/public.js`); nine entry halls checked in stills. Laptop, hand-stepped in a browser: walking
   median 7.5 ms a frame, driving 13.7 ms. No real tablet measured.
 - Still open: frame rate on a real tablet, pillar scores (7 of 20 systems pass;
-  `research/open-world/complexity-map/STATUS.md`), an empty street at the wholesale market (out of town).
+  `research/open-world/complexity-map/STATUS.md`).
+- 2026-12-23: corridor signs point the way out. Wholesale market checked at 7:00: 23 people at work inside, 3 at the
+  gate, none clipped; only the road outside is bare (out of town), left as is.
 
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
 
