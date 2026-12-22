@@ -4,14 +4,15 @@
 // the one light, the night and the print style fall on it like on everything else.
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
-import { mesh } from '../look.js';
+import { addInk } from '../look.js';
+import { tmat } from '../world/parts.js';
 
 // the paints, picked off the loops
 const C = { cream: '#F6E9D2', red: '#D7263D', pink: '#FF7BAC', deep: '#8E1F4F', blue: '#2F6FE0', night: '#232A6B',
   teal: '#2AA198', green: '#3E9B4F', gold: '#F4B41A', orange: '#F2711C', violet: '#7B4BC4', ink: '#141026', white: '#FBF8F0' };
 
 // sky: the box round him the things drift in (metres), how high they hang, and how fast the air carries them (m/s)
-export const DRIFT = { span: 420, low: 30, high: 62, speed: 1.1, bob: 1.6, ink: 0.16 };
+export const DRIFT = { span: 420, low: 30, high: 62, speed: 1.1, bob: 1.6, ink: 0.07 };
 // heads: one person in this many wears one, sized to the body it sits on
 export const HEADS = { oneIn: 7, ink: 0.006 };
 
@@ -27,16 +28,29 @@ const cone = (r, h, n = 8) => new THREE.ConeGeometry(r, h, n);
 const rod = (r, h, n = 6) => new THREE.CylinderGeometry(r, r, h, n);
 const ring = (r, t, n = 24, arc = Math.PI * 2) => new THREE.TorusGeometry(r, t, 6, n, arc);
 
-// a list of [colour, shape] becomes one mesh a colour: few draw calls however many pieces
+// a list of [colour, shape] becomes ONE mesh: each shape's uv points at its colour in a shared palette strip, so a whole
+// object is one draw (and one ink hull), and the bake merges neighbours into one too
+const HEX = Object.values(C);
+const PAL = (() => {
+  const data = new Uint8Array(HEX.length * 4);
+  HEX.forEach((h, i) => data.set([1, 3, 5].map(k => parseInt(h.slice(k, k + 2), 16)).concat(255), i * 4));
+  const t = new THREE.DataTexture(data, HEX.length, 1);
+  t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true;
+  return t;
+})();
 function build(parts, ink) {
-  const by = new Map();
-  for (const [col, g] of parts) (by.get(col) ?? by.set(col, []).get(col)).push(g.index ? g.toNonIndexed() : g);
+  const geos = parts.map(([col, shape]) => {
+    const g = shape.index ? shape.toNonIndexed() : shape, n = g.attributes.position.count, u = (HEX.indexOf(col) + 0.5) / HEX.length;
+    const uv = new Float32Array(n * 2);
+    for (let i = 0; i < n; i++) { uv[i * 2] = u; uv[i * 2 + 1] = 0.5; }
+    g.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    return g;
+  });
+  const m = new THREE.Mesh(mergeGeometries(geos), tmat('#ffffff', { map: PAL }));
+  m.material.side = THREE.DoubleSide;
+  addInk(m, ink);
   const group = new THREE.Group();
-  for (const [col, gs] of by) {
-    const m = mesh(mergeGeometries(gs), col, { ink });
-    m.material.side = THREE.DoubleSide;
-    group.add(m);
-  }
+  group.add(m);
   return group;
 }
 
@@ -186,12 +200,12 @@ function doorMesh() {
   for (const s of [-1, 1]) p.push([C.red, at(box(0.14, h + 0.14, 0.18), s * (w / 2 + 0.07), (h + 0.14) / 2, 0)]);
   p.push([C.red, at(box(w + 0.42, 0.18, 0.22), 0, h + 0.09, 0)], [C.white, at(box(w + 0.5, 0.1, 0.5), 0, 0.05, 0)], [C.blue, at(box(w, h, 0.04), 0, h / 2, 0)]);
   for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1 - 0.5) * (w - 0.14), y = 0.18 + ((i * 0.357) % 1) * (h - 0.34), r = i % 7 ? 0.018 : 0.045;
-    for (const s of [-1, 1]) p.push([i % 7 ? C.white : C.yellow, at(new THREE.OctahedronGeometry(r), x, y, s * 0.03)]); }
+    for (const s of [-1, 1]) p.push([i % 7 ? C.white : C.gold, at(new THREE.OctahedronGeometry(r), x, y, s * 0.03)]); }
   return build(p, HEADS.ink);
 }
 // grounds: the town's open lots; floor(x, z): the ground's height there
 export function makeSurrealDoors({ grounds, floor, from }) {
-  const group = new THREE.Group(), doors = [], lots = grounds(from[0], from[1], DOORS.reach)
+  const group = new THREE.Group(), doors = [], lots = grounds(from[0], from[1], DOORS.reach).filter(L => !L.play)   // not on a playground: the door stood in the slide
     .map(L => ({ L, d: Math.hypot(L.x - from[0], L.z - from[1]) })).sort((a, b) => a.d - b.d).map(o => o.L);
   const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) >= DOORS.apart;
   const used = [];

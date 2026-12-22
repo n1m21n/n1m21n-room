@@ -597,7 +597,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
     const out = [];
     for (let i = ci(x - r); i <= ci(x + r); i++) for (let j = cj(z - r); j <= cj(z + r); j++) {
       const e = idx.get(key(i, j)); if (!e) continue;
-      for (const L of [...e.lots.filter(l => l.open), ...e.fac.filter(f => GREEN[f.name] != null)]) if (Math.hypot(L.x - x, L.z - z) < r) out.push({ id: lotKey(L), x: L.x, z: L.z, a: L.a, w: L.w, d: L.d, ward: L.ward });
+      for (const L of [...e.lots.filter(l => l.open), ...e.fac.filter(f => GREEN[f.name] != null)]) if (Math.hypot(L.x - x, L.z - z) < r) out.push({ id: lotKey(L), x: L.x, z: L.z, a: L.a, w: L.w, d: L.d, ward: L.ward, play: L.name === 'tot lot' });
     }
     return out;
   }
