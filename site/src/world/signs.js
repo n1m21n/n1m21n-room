@@ -136,15 +136,20 @@ export function signsFor(o) {
   const u = o.userData, rooms = u.rooms || [], portals = u.portals || [], B = buildingOf(o), scripts = scriptsFor(B), look = B.owner || 'municipal';
   const g = new THREE.Group(); g.name = 'signs'; g.userData.noCollide = true;
   const byName = Object.fromEntries(rooms.map(r => [r.space, r]));
-  let doors = 0, exits = 0;
+  let doors = 0, exits = 0; const hung = new Set();      // a door listed from both its rooms gets one board a side
   // a one-room place (a founded shop): its door is the only way out, plain to see. Exit signs are for buildings of rooms
   const one = rooms.filter(isIndoor).length < 2;
+  // steps (doors) from each room to the open air: in a corridor, the door that leads on towards it is signed as the way out
+  const far = new Map(rooms.filter(r => !isIndoor(r)).map(r => [r.space, 0])), indoor = n => byName[n] && isIndoor(byName[n]);
+  for (const q of portals) for (const [a, b] of [[q.a, q.b], [q.b, q.a]]) if (indoor(a) && !indoor(b)) far.set(b, 0);
+  for (let grew = true; grew;) { grew = false; for (const q of portals) for (const [a, b] of [[q.a, q.b], [q.b, q.a]]) if (far.has(a) && !(far.get(b) <= far.get(a) + 1)) { far.set(b, far.get(a) + 1); grew = true; } }
   for (const q of portals) {
     if (q.w > 3) continue;
     for (const [from, to] of [[q.a, q.b], [q.b, q.a]]) {
       const rf = byName[from], rt = byName[to]; if (!rf || !isIndoor(rf)) continue;     // read from inside a room
       const box = boxAt(rooms, from, q.at); if (!box) continue;
-      const out = !rt || !isIndoor(rt); if (out && one) continue;
+      const key = from + '>' + to + '@' + q.at.map(Math.round); if (hung.has(key)) continue; hung.add(key);
+      const out = !rt || !isIndoor(rt) || (roomKind(rf) === 'corridor' && far.get(to) < far.get(from)); if (out && one) continue;
       const lines = out ? say(EXIT, scripts.slice(0, 2)) : roomLabel(roomKind(rt), scripts.slice(0, 2));
       if (!lines.length) continue;
       const { axis, c, into } = doorWall(box, q.at), m = board(lines, { look: out ? 'exit' : look, w: out ? 0.8 : 1.0, h: out ? 0.24 : 0.28 });
