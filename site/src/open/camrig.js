@@ -11,6 +11,8 @@
 //                        boxes say (glass panes and doorways have none)
 //   lift                 pulled in close, the lens rises (up to the ceiling) so it looks over his shoulder, not at his hair
 //   near plane           whatever is left (a box the cast slipped past) pushes the lens out
+//   room to look         indoors, standing with a wall at his back (the lens would sit on his head), the lens swings round
+//                        to the nearest side that has room; never while he walks (the walk follows the lens) or you drag
 //   glide                on a new context the lens swings behind him (as walking through a door); when the pivot jumps
 //                        (a door, a floor, getting on or off) the pivot snaps and the drawn lens travels over ~1 s from
 //                        where it was, past his old head and his new one (the way he went), to its new place; a teleport
@@ -31,6 +33,7 @@ export const CAM = {
   IN: 24,           // m/s the lens may come in when something is behind him (a pop of 4 m in one frame is a cut; this is a quick swing in, the near-plane and line-of-sight checks below still keep it out of walls)
   OUT: 2.2,         // ease-out rate after a pull-in (1/s: ~0.5 s to settle)
   LIFT: 0.25, LIFT_MAX: 0.45,  // rise per metre pulled in, and the most it rises (the aim rises 60% of it: a level look)
+  CLOSE: 0.9, CLEAR: 1.2,     // a lens nearer than CLOSE is on his head (main.js hides him); it swings to a side with CLEAR behind him
   GLIDE: 1.0,       // seconds for the pivot to glide after a jump
   SWING: 0.3,       // of the glide, the seconds spent swinging onto the line he went along
   JUMP: 0.8,        // a pivot move larger than this in one frame is a jump (door, floor, mount)
@@ -84,6 +87,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
       if (cam.yawWant != null) { let dy = cam.yawWant - cam.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); cam.yaw += dy * k; }
       if (cam.pitchT > CAM.GLIDE) cam.pitchT = cam.yawWant = null;
     }
+    const still = !snap && pivot.distanceTo(last) < 0.01;
     // the pivot: snaps on a cut, glides on a jump, follows tightly otherwise
     if (snap) { cam.target.copy(pivot); last.copy(pivot); glide = 0; path = 0; snap = false; cam.hold = Infinity; }
     else if (!oldGlide && Math.abs(pivot.y - last.y) > 1.5 && Math.hypot(pivot.x - last.x, pivot.z - last.z) < 1) { cam.target.copy(pivot); glide = path = 0; cam.hold = Infinity; }   // a floor by key: a cut, as a lift (walking the stairs never jumps)
@@ -123,6 +127,19 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     let side = cam.side;
     if (side > 0.01) { const t = cast(piv, rt, side + CAM.R, CAM.R * 0.6, up, off); side = Math.max(0, Math.min(side, t - CAM.R)); }
     sh.copy(piv).addScaledVector(rt, side); cam.sideNow = side;
+    if (!still || cam.drag || ctx !== 'interior') cam.seek = null;
+    else if (cam.seek == null && cam.yawWant == null) {
+      const reach = yaw => {                              // the room straight behind him, looking this way
+        sv.set(Math.sin(yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(yaw) * Math.cos(cam.pitch));
+        const t = cast(piv, sv, CAM.CLEAR + CAM.R, CAM.R, rt, up);
+        return (room && piv.x > room.x0 && piv.x < room.x1 && piv.z > room.z0 && piv.z < room.z1 ? Math.min(t, inRoom(piv, sv, t, room)) : t) - CAM.R;
+      };
+      if (reach(cam.yaw) < CAM.CLOSE) for (const a of [0.5, -0.5, 1, -1, 1.6, -1.6, 2.4, -2.4, Math.PI]) if (reach(cam.yaw + a) >= CAM.CLEAR) { cam.seek = cam.yaw + a; break; }
+    }
+    if (cam.seek != null) {
+      cam.yaw += (cam.seek - cam.yaw) * Math.min(1, dt * 4); if (Math.abs(cam.seek - cam.yaw) < 0.02) cam.seek = null;
+      off.set(Math.sin(cam.yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(cam.yaw) * Math.cos(cam.pitch));
+    }
     // the lens: back along off, pulled in by the first hit, easing out again
     let t = cast(sh, off, cam.dist + CAM.R, CAM.R, rt, up);
     // over the shoulder pulled in hard, but straight behind him there is room: ease the shoulder in (and back out once the
