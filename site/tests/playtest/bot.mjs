@@ -41,7 +41,8 @@ async function main() {
   const { page, errors, done } = await boot('playtest-' + TAG, { hour: HOUR, query: `${RAIN ? '&rain=1' : '&rain=0'}&seed=${SEED}` });
   await page.evaluate(`(${installProbe})()`);
   await page.evaluate(h => { window.world.__hour = h; }, HOUR);
-  await page.keyboard.press('ShiftLeft');          // the sound starts on a first key, as for a player
+  await page.keyboard.press('KeyW');               // the sound starts on a first key, as for a player (a lone Shift does not count as one)
+  if ((await page.evaluate(() => window.world.audio.report().state)) !== 'running') console.log('  no sound in this browser: what is heard is not checked');
   const B = { page, errors, errN: 0, t0, ctxOf: { rain: RAIN } };
   // a browser dialog (alert/confirm) freezes the game for a player: file it and close it
   page.on('dialog', d => { const sig = `dialog|${d.message().slice(0, 80)}`; const f = findings.get(sig); if (f) f.count++; else findings.set(sig, { sig, kind: 'browser-dialog', sev: 2, msg: `a ${d.type()} popped up: "${d.message().slice(0, 160)}"`, target: B.where || '', journey: B.J || '', count: 1, seed: SEED, steps: [...(B.lastSteps || [])] }); d.dismiss().catch(() => {}); });

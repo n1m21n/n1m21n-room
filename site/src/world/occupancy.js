@@ -336,15 +336,16 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
         const staffRooms = rooms.filter(q => uses.some(u => u.staffOnly && u.room === q.space)), inner = rooms.filter(q => !OUTDOOR.has(q.space));
         const pool = staffRooms.length ? staffRooms : inner;
         // a spot a body fits in (not among the seats of a raked house or behind a desk): the first of a few seeded tries that fits
-        for (let k = 0; k < 24 && !spot && pool.length; k++) {
-          const r = pool[Math.floor(h01(seed, 'room', p.id, k) * pool.length)], b = r?.box; if (!b) continue;
+        for (let k = 0; k < 48 && !spot && pool.length; k++) {
+          const from = k < 24 || !inner.length ? pool : inner;   // the staff rooms full of furniture or seats: any room inside
+          const r = from[Math.floor(h01(seed, 'room', p.id, k) * from.length)], b = r?.box; if (!b) continue;
           const c = { x: b[0] + 0.8 + h01(seed, 'px', p.id, k) * Math.max(0, b[3] - b[0] - 1.6), y: b[1], z: b[2] + 0.8 + h01(seed, 'pz', p.id, k) * Math.max(0, b[5] - b[2] - 1.6) };
           if (fits(c.x, c.y, c.z)) spot = c;
         }
       }
       const a = mk(p.role, p.id, warm ? u || spot : null);     // opened mid-shift: already at the post (they came in before he did)
       if (u) { u.by = a.id; a.use = u.i; goTo(a, u, 'use'); }
-      else goTo(a, spot || { ...a.door }, 'post');
+      else goTo(a, spot || settle(a.door) || { ...a.door }, 'post');
     }
   }
   function visitorArrives(s) {

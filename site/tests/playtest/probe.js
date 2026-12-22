@@ -133,7 +133,7 @@ export function installProbe() {
     }
     // weather heard indoors: under a roof with walls, in rain, the street bus should be shut down (shelter near 1)
     const rain = ctx.rain ?? (W.wet?.rain || 0), ind = indoors(p);
-    if (rain > 0.2 && ind) { const sh = W.audio.shelter ?? 0;
+    if (rain > 0.2 && ind && W.audio.report().state === 'running') { const sh = W.audio.shelter ?? 0;
       if (sh < 0.5) out.push({ kind: 'rain-heard-indoors', sev: 2, msg: `inside (${ind.facility || ind.site || ind.how}${ind.space ? ' ' + ind.space : ''}) the rain outside plays at ${Math.round((1 - 0.8 * sh) * 100)}% (shelter ${sh.toFixed(2)})`, at, key: `${ind.facility || ind.site || ind.how}:${ind.space || ''}` }); }
     // people in the building he is in: buried, floating, inside furniture
     const B = ctx.people === false ? null : building();

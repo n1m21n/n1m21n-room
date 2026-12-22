@@ -106,6 +106,7 @@ import { lightsOf, pickLights, KINDS } from './lights.js';
 import { setPools } from './pools.js';
 const heads = [], HEAD_AT = new THREE.Vector3(0, 0.9, 4.5);
 import { roomsOf, acousticSpace, underRoof } from './rooms.js';
+import { roomFor } from '../world/spaces.js';
 import { makeLife } from './life.js';
 import { settings, mountSettings } from '../settings.js';
 import { warmSociety } from '../society/live.js';
@@ -2616,7 +2617,18 @@ function acousticNow(sp) {
   const st = SPIRAL && sp.zone === 'town' ? SPIRAL.streetAt(H.pos.x, H.pos.z)?.kind : sndAt.kind;
   // plan 21 C4: the live insides' rooms too (kit A floors: towngen floorFrame), each read once per built floor
   const live = liveRooms();
-  return (acSpace = acousticSpace(H.pos, live.length ? [...chunks.values(), ...live] : chunks.values(), inside, st || sp.street, sp.zone));
+  const ac = acousticSpace(H.pos, live.length ? [...chunks.values(), ...live] : chunks.values(), inside, st || sp.street, sp.zone);
+  // inside a walk-in building but in none of its declared rooms (a passage, a landing, the way in): still under its roof
+  return (acSpace = !inside && !ac.key && !SPACE_OPEN.has(ac.space) && inShell(H.pos) || ac);
+}
+const SPACE_OPEN = new Set(['square', 'platform', 'bandstand', 'pavilion', 'shed', 'stall', 'washing_pens', 'pyre_shelter']), _shell = new THREE.Vector3(), SHELL_IN = 0.3;
+function inShell(p) {
+  for (const site of SITES) {
+    if (!site.live.size || !site.anchor) continue;
+    const q = site.anchor.worldToLocal(_shell.copy(p)), [x0, y0, z0, x1, y1, z1] = site.box;
+    if (q.x > x0 + SHELL_IN && q.x < x1 - SHELL_IN && q.z > z0 + SHELL_IN && q.z < z1 - SHELL_IN && q.y > y0 - 0.2 && q.y < y1) return { space: 'passage', key: 'room:passage', room: roomFor('home', 2.4, 6, 3) };
+  }
+  return null;
 }
 function soundPlace(x, z) {
   const [i, j] = chunkOf(x, z), k = `${i},${j}`;
