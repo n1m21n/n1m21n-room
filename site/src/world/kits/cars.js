@@ -165,7 +165,8 @@ export function buildCar(c) {
   // roof skin: the top of the arch, a hair outside, over the flat of the roof
   const roofStrip = z => { const h = s.gTop(z) - s.gBase, a = s.gHW(z), pts = []; for (let j = 0; j <= 12; j++) { const t = Math.PI * (0.84 - 0.68 * j / 12), cx = pw(Math.cos(t), 2 / s.gP), sy = Math.abs(Math.sin(t)) ** (2 / s.gP); pts.push([cx * (a * (1 - s.tumble * sy) + 0.012), s.gBase + h * sy + 0.012, z]); } return pts; };
   const rz0 = s.zRR + (c.tail === 'box' || c.tail === 'bed' ? 0.0 : 0.04), rz1 = s.zRF - 0.04;
-  F.roof.add(loft(zs(rz0, rz1, 12).map(roofStrip), false, false));
+  { const roof = loft(zs(rz0, rz1, 12).map(roofStrip), false, false); F.roof.add(roof);
+    if (c.kind === 'bus') { const under = roof.clone(); under.index.array.reverse(); under.computeVertexNormals(); F.roof.add(under); } }   // a bus roof is above the eye: seen from below too
   // pillars follow the glass surface (tubes through sampled surface points)
   const pillar = (pts, r, tgt = F.roof) => { const curve = new THREE.CatmullRomCurve3(pts.map(p => new THREE.Vector3(...p))); tgt.add(new THREE.TubeGeometry(curve, 10, r, 6, false)); };
   const sideLine = (zFrom, zTo, n = 10) => sx => Array.from({ length: n + 1 }, (_, i) => { const z = zFrom + (zTo - zFrom) * i / n, h = s.gTop(z) - s.gBase; return s.gPoint(z, sx, clamp(h / 0.06) * 0.86, 0.01); });
@@ -174,8 +175,9 @@ export function buildCar(c) {
     pillar(sideLine(s.zRF, s.zRR)(sx), 0.022);                                                                // roof rail
     const thickC = c.tail === 'notch' || c.tail === 'fast' ? 0.045 : 0.06;
     pillar(sideLine(s.zRR + 0.02, s.zE + 0.01)(sx), thickC);                                                  // C / D
-    const nB = c.style === 'van' ? 2 : c.doors >= 4 ? 1 : 0;
-    for (let k = 1; k <= nB; k++) { const z = s.zRF + (s.zRR - s.zRF) * (c.style === 'van' ? k / 3 : 0.48); pillar([0, 0.5, 0.97].map(f => s.gPoint(z, sx, f, 0.008)), 0.04); }
+    const bus = c.kind === 'bus', even = bus || c.style === 'van';                // a bus: a window every 1.3 m or so
+    const nB = bus ? Math.floor((s.zRF - s.zRR) / 1.3) - 1 : c.style === 'van' ? 2 : c.doors >= 4 ? 1 : 0;
+    for (let k = 1; k <= nB; k++) { const z = s.zRF + (s.zRR - s.zRF) * (even ? k / (nB + 1) : 0.48); pillar([0, 0.5, 0.97].map(f => s.gPoint(z, sx, f, 0.008)), bus ? 0.055 : 0.04); }
     if (c.doors === 2 || c.tail === 'notch' || c.tail === 'hatch') { const z = s.zRR + (s.zRF - s.zRR) * 0.12; pillar([0, 0.5, 0.97].map(f => s.gPoint(z, sx, f, 0.008)), 0.05); }  // quarter glass split
   }
   // pickup: the cab's back wall in paint, the bed as a dark well on top of the rear body

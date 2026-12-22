@@ -1269,7 +1269,7 @@ function nearestVehicle() {
   const [ci, cj] = chunkOf(H.pos.x, H.pos.z);
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full' || !c.p.vehicles) continue;
-    for (const v of c.p.vehicles) { if (taken.has(v.id) || KN.knocked.has(v.id)) continue; const d = Math.hypot(v.x - H.pos.x, v.z - H.pos.z); if (d < bd) { bd = d; best = { v, c }; } }
+    for (const v of c.p.vehicles) { if (v.stand || taken.has(v.id) || KN.knocked.has(v.id)) continue; const d = Math.hypot(v.x - H.pos.x, v.z - H.pos.z); if (d < bd) { bd = d; best = { v, c }; } }
   }
   for (const l of loose) { const d = Math.hypot(l.live.g.position.x - H.pos.x, l.live.g.position.z - H.pos.z); if (d < bd) { bd = d; best = { l }; } }
   return best;
@@ -1324,7 +1324,7 @@ function tapTargets(r = 18) {
   const out = [], [ci, cj] = chunkOf(H.pos.x, H.pos.z), near = (x, z) => Math.hypot(x - H.pos.x, z - H.pos.z) < r;
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) {
     const c = chunks.get(i + ',' + j); if (!c || c.lod !== 'full') continue;
-    for (const v of c.p.vehicles || []) if (!taken.has(v.id) && !KN.knocked.has(v.id) && near(v.x, v.z)) out.push({ kind: 'ride', x: v.x, z: v.z, y: 0.8, reach: 2.4, t: { v, c } });
+    for (const v of c.p.vehicles || []) if (!v.stand && !taken.has(v.id) && !KN.knocked.has(v.id) && near(v.x, v.z)) out.push({ kind: 'ride', x: v.x, z: v.z, y: 0.8, reach: 2.4, t: { v, c } });
     if (c.p.zone !== 'city') continue;
     for (const lot of c.p.st.lots) {
       const d0 = doorOf(lot), wx = c.p.x + d0.x, wz = c.p.z + d0.z;

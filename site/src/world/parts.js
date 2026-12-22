@@ -328,7 +328,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
   group.updateMatrixWorld(true);
   if (due()) yield 'bake';                                    // a building's inside is thousands of parts: each walk over them is a step
   const inv = new THREE.Matrix4().copy(group.matrixWorld).invert(), m = new THREE.Matrix4();
-  const solids = new Map(), hulls = new Map(), keep = [], boxes = [], inner = new Set(), mi = new THREE.Matrix4(), names = globalThis.__boxNames ? [] : null;
+  const solids = new Map(), hulls = new Map(), panes = new Map(), keep = [], boxes = [], inner = new Set(), mi = new THREE.Matrix4(), names = globalThis.__boxNames ? [] : null;
   const addBoxes = o => {                                     // o's box, or its baked group's boxes once
     if (ground) return;
     for (let p = o.parent; p && p !== group; p = p.parent) if (p.boxes) { if (!inner.has(p)) { inner.add(p); moveBoxes(boxes, p.boxes, mi.multiplyMatrices(inv, p.matrixWorld)); if (names) for (const n of p.boxNames || p.boxes.filter((_, i) => i % BOX_N === 0).map(() => '?')) names.push(n); } return; }
@@ -360,6 +360,9 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (due()) yield 'bake';
     let vis = true; for (let p = o; p && p !== group; p = p.parent) if (!p.visible || p.userData.live) vis = false;
     if (!vis) continue;
+    if (o.name === 'car glass' || o.name === 'car screen') {       // a parked car's windows: merged by their shared tint (they were dropped with the hulls)
+      const g = clean(o.geometry, ['position', 'normal']); xform(g, m.multiplyMatrices(inv, o.matrixWorld));
+      (panes.get(o.material) || panes.set(o.material, { mask: o.layers.mask, geos: [] }).get(o.material)).geos.push({ done: g, n: g.attributes.position.count }); continue; }
     if (o.layers.mask !== 1) {                                   // an ink hull (its own layer), child of its solid
       const w = o.material.uniforms?.uW?.value; if (w == null || !MATS_SET.has(o.parent?.material)) continue;   // kept parts keep their hulls
       const thru = o.parent && boxFlags(o.parent, group) < 0, k = w.toFixed(4) + '|' + o.layers.mask + (thru ? '|thru' : ''); m.multiplyMatrices(inv, o.matrixWorld);
@@ -396,6 +399,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
     if (!hm) { hm = new THREE.ShaderMaterial({ uniforms: { uW: { value: w }, uBoil: mat.uniforms.uBoil, uCut: { value: 0 }, ...(thru ? { uWind: shared.uWind } : {}) }, vertexShader: mat.vertexShader, fragmentShader: mat.fragmentShader, side: mat.side }); HULLS.set(k, hm); }
     yield* writeSteps(geos, ['position', 'normal', ...(thru ? ['aSway'] : [])], g => { const h = new THREE.Mesh(g, hm); h.layers.mask = mask; h.renderOrder = 1; out.add(h); });
   }
+  for (const [mat, { mask, geos }] of panes) yield* writeSteps(geos, ['position', 'normal'], g => { const me = new THREE.Mesh(g, mat); me.layers.mask = mask; me.renderOrder = 2; me.name = 'car panes'; out.add(me); });
   for (const o of keep) { if (due()) yield 'bake'; const c = o.clone(); m.multiplyMatrices(inv, o.matrixWorld); c.matrix.copy(m); c.matrix.decompose(c.position, c.quaternion, c.scale); out.add(c); }
   if (due()) yield 'baked';                                   // what the caller does next is its own step, not the last merge's
   return out;

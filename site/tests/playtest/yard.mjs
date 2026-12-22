@@ -1,21 +1,20 @@
-// Look at a works yard from outside: node tests/playtest/yard.mjs "water works" [--run=yard]
+// Look at a works yard from its gate, and count the hands there: node tests/playtest/yard.mjs "water works,slaughterhouse" [--run=yard]
 import fs from 'node:fs';
 import path from 'node:path';
-import { boot, settle } from '../play/lib.mjs';
+import { boot } from '../play/lib.mjs';
 import { arg, run as runMain, ROOT } from '../lib/harness.mjs';
-const NAME = process.argv[2] || 'water works', DIR = path.resolve(ROOT, '../build-cache/review/playtest', arg('run') || 'yard'); fs.mkdirSync(DIR, { recursive: true });
+const NAMES = (process.argv[2] || 'water works').split(','), DIR = path.resolve(ROOT, '../build-cache/review/playtest', arg('run') || 'yard'); fs.mkdirSync(DIR, { recursive: true });
 runMain(async () => {
   const B = await boot('yard');
   const { page } = B;
-  const f = await page.evaluate(n => window.world.walkins().find(f => f.name === n), NAME);
-  console.log('facility', JSON.stringify(f));
-  for (const [k, [dx, dz]] of Object.entries({ south: [0, 40], east: [40, 0] })) {
-    await page.evaluate((x, z) => window.world.teleport(x, z, Math.atan2(0, 0)), f.x + dx, f.z + dz);
-    await settle(page); await page.evaluate(() => window.world.step(30, 1 / 30, false));
-    await page.evaluate(([x, z, ox, oz]) => { const W = window.world, T = W.THREE, e = new T.Vector3(x + ox, 14, z + oz), a = new T.Vector3(x, 2, z);
-      W.preRender = () => { W.camera.position.copy(e); W.camera.lookAt(a); W.camera.updateMatrixWorld(); }; W.step(2, 1 / 30, true); W.preRender = null; }, [f.x, f.z, dx, dz]);
-    await page.screenshot({ path: path.join(DIR, `${NAME.replace(/ /g, '-')}-${k}.jpg`), type: 'jpeg', quality: 72 });
-    console.log('shot', k, await page.evaluate(() => JSON.stringify([...window.world.chunks.values()].filter(c => c.mesh || c.group).length)));
+  for (const n of NAMES) {
+    const r = await page.evaluate(n => { const W = window.world, F = W.frontNamed(n, W.H.pos.x, W.H.pos.z); if (!F) return null; W.teleportTo(F); for (let k = 0; k < 600 && W.landing; k++) W.step(1, 1 / 30, false); W.step(90, 1 / 30, false);
+      const hands = [...W.chunks.values()].flatMap(c => c.yard?.people || []), folk = [...W.chunks.values()].flatMap(c => c.g?.userData?.yardFolk || []).length;
+      // the whole plot from above its front
+      const f = F.box, [ox, oz] = F.o, y = W.H.pos.y, r = Math.max(f.w, f.d); W.preRender = () => { W.camera.position.set(f.x + ox * r * 0.75, y + r * 0.6, f.z + oz * r * 0.75); W.camera.lookAt(f.x, y, f.z); W.camera.updateMatrixWorld(); }; W.step(2, 1 / 30, true); W.preRender = null;
+      return { hands: hands.length, folk }; }, n);
+    console.log(n, JSON.stringify(r));
+    await page.screenshot({ path: path.join(DIR, `${n.replace(/ /g, '-')}.jpg`), type: 'jpeg', quality: 72 });
   }
   return B.done();
 });

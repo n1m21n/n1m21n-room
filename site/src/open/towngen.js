@@ -1116,6 +1116,14 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         }
       }
     }
+    // the buses at the bus stands (and a taxi where a bay is short), in the pad's bays: the town's own, not for taking
+    for (const piece of e.fac) {
+      const P = padOf(piece); if (!P?.bays.length) continue;
+      const foot = kitAFoot(piece.whole || piece);
+      P.bays.forEach((b, n) => { const [x, z] = toWorld(piece, b.u, b.v); if (ci(x) !== i || cj(z) !== j || (foot && pierces(foot, piece, { w: 3, d: 3 }, x, z))) return;
+        const ry = (b.along ? Math.atan2(Math.cos(piece.a), Math.sin(piece.a)) : -piece.a) + (b.flip ? Math.PI : 0), id = `bay${key(i, j)}:${Math.round(x)},${Math.round(z)}`;
+        out.push({ id, plan: planVehicle(childSeed(world, id), { kind: b.kind }), x, z, ry, y: 0, stand: true }); });
+    }
     // plan 21 C6: cars in the pay-and-park lots, as full as the hour makes them (lotState: main passes the live hours state)
     for (const f of e.fac) {
       const L = f.name === 'parking' && own(f, i, j) ? lotOf(f) : null; if (!L) continue;

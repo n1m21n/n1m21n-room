@@ -44,7 +44,7 @@ export async function start() {
     server.close = async () => new Promise(r => server.httpServer.close(r));
   }
   if (!url) {
-    server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1' }, logLevel: 'error' });
+    server = await createServer({ root: ROOT, server: { port: 5190, strictPort: false, host: '127.0.0.1', hmr: false, watch: null }, logLevel: 'error' });   // no watching: an edit mid-run must not reload the page
     await server.listen(); url = server.resolvedUrls.local[0].replace(/\/$/, '');
   }
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: true, protocolTimeout: 400000 * SLOW, args: [...GL_ARGS, '--autoplay-policy=no-user-gesture-required', '--no-sandbox', '--enable-precise-memory-info', '--js-flags=--expose-gc'] });

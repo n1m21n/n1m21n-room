@@ -76,6 +76,7 @@ const CELL = { shed: 30, containers: 24, heaps: 26, tanks: 24, buses: 28, canopy
 
 // --------------------------------------------------------------------------------------------- the generators
 // each fills a rect (cu, cv, rw x rd) and pushes parts and plants; along = the long side runs along u
+const BUS_LEN = 8.8;              // m: the shortest bay a town bus fits (cars.js bus: wheelbase and overhangs)
 const G = {
   shed(o, r, cu, cv, rw, rd) {
     const yard = rw >= rd && rd >= 22 && r.chance(0.5);   // trucks at its door: the shed steps back to leave them the cell's front 10 m
@@ -124,8 +125,9 @@ const G = {
     const along = rw >= rd, n = Math.max(1, Math.floor((along ? rd : rw) * 0.8 / 4)), L = Math.min(11, (along ? rw : rd) * 0.8);
     o.parts.push({ t: 'box', u: cu, v: cv, y: 5.6, w: rw * 0.9, h: 0.3, d: rd * 0.9, col: '#8F969A', mat: 'steel' });   // the canopy
     for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, -1], [0, 1]]) o.parts.push({ t: 'box', u: cu + a * rw * 0.43, v: cv + b * rd * 0.43, y: 2.8, w: 0.3, h: 5.6, d: 0.3, col: '#6F7478', mat: 'steel' });
+    // the bays: real buses stand in them (towngen.js parked); a bay too short for a bus takes a taxi
     for (let k = 0; k < n; k++) { if (r.chance(0.2)) continue; const t = (k - (n - 1) / 2) * 4;
-      o.parts.push({ t: 'box', u: cu + (along ? 0 : t), v: cv + (along ? t : 0), y: 1.7, w: along ? L : 2.5, h: 3.0, d: along ? 2.5 : L, col: r.pick(['#C8553D', '#2F6E9E', '#E0A82E', '#D9D2C2']), mat: 'metal', small: true }); }
+      o.bays.push({ u: cu + (along ? 0 : t), v: cv + (along ? t : 0), along, kind: L >= BUS_LEN ? 'bus' : 'taxi', flip: r.chance(0.3) }); }
   },
   canopy(o, r, cu, cv, rw, rd) {
     const w = rw * 0.88, d = rd * 0.82, h = r.range(4.2, 5.5);
@@ -177,7 +179,7 @@ const CROWN = 3;   // half a yard tree's crown, metres
 // the run's ends. No core, or a core across this run, the run's middle
 export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1 } = {}) {
   const r = rng(seed), wr = rng(childSeed(seed, 'wall')), trim = wr.pick(TRIM);
-  const o = { parts: [], plants: [], cells: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
+  const o = { parts: [], plants: [], cells: [], bays: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
   // show against guard: what it holds (guard 0..1, the caller's: a night watch, a works yard) against its means to show off
   const show = r.range(0.3, 1) * (1 - guard), railed = show > FENCE.open * (1 - show);
   const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;

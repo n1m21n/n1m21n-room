@@ -409,6 +409,7 @@ export const ALLOW = {
   'world/visitors.js#planVisitors': B('fun and rest: who goes to the beach, jungle or country is who wanted to', 'day.js outings', 5),
   'world/visitors.js#spawnVisitors': B('fun and rest: visitors arrive when their outing starts', 'day.js outings', 5),
   'world/visitors.js#SPOTS': S('where visitors stand'),
+  'world/visitors.js#spawnYardFolk': B('security and esteem: a works\' own hands are at their work there', 'occupancy.js STAFF: how many (towngen.js yardFolk)', 5),
   'world/townplan.js#POP': B('shelter and work: the town is as big as the people who came for jobs and stayed', 'town.js migration + econ jobs', '4b'),
   'world/townplan.js#BANDS': B('shelter: each ring is built when the town needed room', 'town.js migration + land market', '4b'),
   'world/townplan.js#LAND': B('land use follows what people needed and could pay for', 'econ land market', '4b'),
