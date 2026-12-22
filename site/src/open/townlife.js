@@ -31,7 +31,7 @@ import { shoulderR } from '../world/bodyspace.js';
 import { makeKerbStop } from './kerbstop.js';
 import { streetDoors } from '../world/kits/buildings.js';
 
-const WIN = 90, ON = 70, OFF = 100;
+const WIN = 90, REACH = { on: 70, off: 100 }, REACH_LOW = { on: 40, off: 70 };   // m from him a road comes alive / goes; a tablet keeps the nearer one (frame rate)
 // plan 22 R3: one road network. Nothing is made or taken away where he can see it (SEEN metres: past it the haze and the
 // far crowd have it); a car takes a junction's other road when its driver's way lies there (plan 31 T4: routes.js, no
 // turn dice), always at its road's end, or turns round at a dead end; VARS models of each kind, each its own seed
@@ -66,6 +66,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // bare: no people at all (the lab, in node): two-wheelers go out with no rider figure, so the traffic mix is the game's
   let nearKeys = [];
   const roads = town.roads, live = new Map(), proto = new Map(), queue = [], group = new THREE.Group(); group.name = 'townlife'; group.userData.holds = true; scene.add(group);
+  const { on: ON, off: OFF } = low ? REACH_LOW : REACH;
   const maxRoads = low ? 5 : 8, scale = low ? 0.6 : 1, VARS = low ? 3 : 5, RIDERS = low ? 24 : 44;
   const turning = [], riders = [], free = [], tr = rng(childSeed(world, 'tlturn'));
   // plan 31 T4: every driver is going somewhere. The network and the places people drive to (lots by floor area), made once

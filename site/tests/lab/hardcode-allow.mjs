@@ -222,7 +222,7 @@ export const ALLOW = {
   'social/day.js#openFor': T('the day of the year from a day count (365 a year), to look up the shop\'s hours'),
   'social/day.js#openUntil': T('the day of the year from a day count (365 a year), to look up the shop\'s hours'),
   'open/townlife.js#WALK': S('pavement width'), 'open/townlife.js#WALK_Y': S('pavement height'), 'open/townlife.js#WIN': T('lane window'),
-  'open/townlife.js#ON': T('streaming radius'), 'open/townlife.js#OFF': T('streaming radius'), 'open/townlife.js#SEEN': T('seen radius'),
+  'open/townlife.js#REACH': T('streaming radius'), 'open/townlife.js#REACH_LOW': T('streaming radius, tablet'), 'open/townlife.js#SEEN': T('seen radius'),
   'open/townlife.js#VARS': S('paint variants'), 'open/townlife.js#repaint': S('vehicle paint'), 'open/townlife.js#RIDERS': C('riders per two-wheeler', { check: true }),
   'open/townlife.js#update:clock': T('lane-scan timer'),
   'open/main.js#FILL_DAY': C('picture: how bright a room reads by day, judged from tour stills'),
