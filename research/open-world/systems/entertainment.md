@@ -136,3 +136,8 @@ Sound 1 → 2, the rest as r3 · average 2.00
   the house is heard at its door, and buying a ticket makes its own sound. Not judged by ear.
 
 Every pillar is now 2 or more. Not a pass: the average needs 2.5, so nine pillars have to reach 3.
+
+## r5 (2026-12-23)
+- Readability: each cinema now puts this week's picture and ticket price on a board in its front window
+  (main.js `filmBoards`, drawn within 90 m). Seen in a local browser run at 17:00; the first placement was half behind the
+  pier and was moved. Score left at 2: one view, no night or tablet still yet.

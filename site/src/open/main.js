@@ -2697,6 +2697,7 @@ function hud() {
   econDay();                                                                                                   // 35 A: the purse in each mind
   if (SPIRAL) clinicBenches();                                                                                 // 35 E: who waits at the clinic
   if (SPIRAL) priceBoards();
+  if (SPIRAL) filmBoards();                                                                                    // entertainment: this week's picture, out front
   if (SPIRAL) paperBoards();                                                                                   // 34 W8: the day's paper                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
@@ -2895,6 +2896,22 @@ const RATE = { readM: 8, said: new Map(), t: 0 };
 // the town plan's frame: the plan's z is the world's less SPIRAL.dz (towngen.js puts every lot at z + dz). The agents
 // (strays, rounds, the plan's lots) speak in the plan's frame; he and the meshes in the world's
 const DZ = SPIRAL?.dz || 0, hpz = () => H.pos.z - DZ;
+// the picture house's own board by its street door: this week's title and the price, the words its counter card gives
+const FILMS = new Map();
+function filmBoards() {
+  for (const s of PUBLIC_SITES.values()) {
+    if (s.f.name !== 'cinema') continue;
+    const near = Math.hypot(s.at[0] - H.pos.x, s.at[1] - H.pos.z) < 90, old = FILMS.get(s.id);
+    const show = near && showAt(TOWN, 'cinema', s.f.x, s.f.z - DZ, day), key = show ? show.title + '|' + show.fee : '';
+    if (old?.key === key) continue;
+    if (old) { scene.remove(old.m); old.m.geometry.dispose(); old.m.material.map?.dispose(); old.m.material.dispose(); FILMS.delete(s.id); }
+    if (!show) continue;
+    const m = board([['en', 'NOW SHOWING'], ['en', show.title], ['en', show.fee > 0 ? `Ticket ${money(Math.max(1, Math.round(show.fee)))}` : 'Free']], { look: 'private', w: 1.28, h: 0.94, px: 256 });
+    const lx = (s.b.x0 + s.b.x1) / 2 + 3.25, lz = s.b.z1 + 0.52, c = Math.cos(s.ry), n = Math.sin(s.ry);   // on the front window, clear of the pier
+    m.position.set(s.at[0] + lx * c + lz * n, 1.85, s.at[1] - lx * n + lz * c); m.rotation.y = s.ry;
+    scene.add(m); FILMS.set(s.id, { key, m });
+  }
+}
 // 35 A (mind -> money): once a day each town person's mind takes in what their household's year is short (temper.js
 // econOf): it raises their stress and, past the rest of the spending, their hunger; their thoughts and mood follow
 let econDayDone = -1;
