@@ -269,6 +269,8 @@ async function buildings(B) {
         await B.go(sp.x, sp.z, yaw);
         const pre = await page.evaluate(() => window.__pt.indoors());
         if (pre) continue;                                                   // already under a roof (an arcade, a porch): not a wall test
+        // a spot already in something (a neighbour's wall, a fence) is no start: a ride put there is shoved through the wall it was to hit
+        if (await page.evaluate((x, z, r) => { const W = window.world, y = W.groundAt(x, z); return !!W.solids3d.pushFlat(x, z, y + 0.35, y + 1.5, r, { x: 0, z: 0 }); }, sp.x, sp.z, mode === 'motorbike' || mode === 'hatch' ? 2.2 : 0.3)) continue;
         if (mode === 'motorbike' || mode === 'hatch') await page.evaluate((k, yaw) => { const W = window.world; const live = W.rideHere(k, yaw); W.ride.v = live.maxV; }, mode, yaw);
         const keys = mode === 'crawl' ? ['KeyW'] : ['KeyW', 'ShiftLeft'], tap = mode === 'sprint-jump' ? { 12: 'Space', 30: 'Space', 50: 'Space' } : mode === 'crawl' ? { 0: 'KeyC' } : null;
         r = await B.drive({ n: 90, keys, yaw, tap, hitch: mode === 'walk-hitch' || mode === 'motorbike', near: [[dx, dz]], every: 3 });

@@ -313,7 +313,7 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   for (const L of P.lots) { const o = { ...L, z: L.z + dz }; const r = Math.hypot(L.w, L.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
   const WHOLES = [], MAINS = new Map();                          // MAINS: each facility's biggest piece, the one with its gate (fronts)
-  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, ward: f.ward, whole }; const r = Math.hypot(q.w, q.d) / 2;
+  for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, ward: f.ward, whole }; (whole.strips ||= []).push(o); const r = Math.hypot(q.w, q.d) / 2;
     if (!(MAINS.get(whole)?.w * MAINS.get(whole)?.d >= o.w * o.d)) MAINS.set(whole, o);
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
   // plan 21 C2: street-name posts at every junction, direction boards on the main roads, a post and shelter at every stop
@@ -411,8 +411,11 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
       for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const [x, z] = toWorld(M.f, M.u + a * M.w / 2, M.v + b * M.d / 2); cs.push(toLocal(piece, x, z)); }
       const core = [Math.min(...cs.map(c => c[0])), Math.min(...cs.map(c => c[1])), Math.max(...cs.map(c => c[0])), Math.max(...cs.map(c => c[1]))];
       const door = KIT_A && PUBLIC[piece.name] ? kitADoor(piece.whole) : null, gate = door && toLocal(piece, door[0], door[1]);
-      const side = M.f === piece ? M.s : frontOf(piece), ps = childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`);
-      P = { core, main: M, ...padKit(piece, { core, gate, front: side, seed: ps, guard: guardOf(piece.name) }) };
+      const side = M.f === piece || door ? M.s : frontOf(piece), ps = childSeed(world, `pad:${piece.name}:${Math.round(piece.x)},${Math.round(piece.z)}`);
+      // a big plot is planned as strips along its road: one compound, so no wall on an edge another strip carries on past
+      const inStrip = (u, v) => { const [x, z] = toWorld(piece, u, v); return piece.whole.strips.some(q => { if (q === piece) return false; const [a, b] = toLocal(q, x, z); return Math.abs(a) < q.w / 2 && Math.abs(b) < q.d / 2; }); };
+      const joined = { l: inStrip(-piece.w / 2 - 2, 0), r: inStrip(piece.w / 2 + 2, 0), f: inStrip(0, piece.d / 2 + 2), b: inStrip(0, -piece.d / 2 - 2) };
+      P = { core, main: M, ...padKit(piece, { core, gate, joined, front: side, seed: ps, guard: guardOf(piece.name) }) };
       // the grounds (world/grounds.js): the walk runs from the gate the wall left open; the drive on from it to the road
       const mine = core[2] - core[0] > 0 && Math.abs((core[0] + core[2]) / 2) < piece.w / 2;
       const gu = gate ? gate[0] : mine ? (core[0] + core[2]) / 2 : 0;

@@ -241,7 +241,8 @@ const CROWN = 3;   // half a yard tree's crown, metres
 // the gate stands in front of the main building's street door (gate: [u, v], when the caller knows it and it is on this
 // run's side), else in line with the main building: the middle of the core's span along the run; kept a half gate from
 // the run's ends. No core, or a core across this run, the run's middle
-export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1 } = {}) {
+// joined: { l, r, f, b }: that edge runs on into another strip of the same plot (no wall there)
+export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1, joined = {} } = {}) {
   const r = rng(seed), wr = rng(childSeed(seed, 'wall')), trim = wr.pick(TRIM);
   const o = { taxis: f.group === 'transport', parts: [], plants: [], cells: [], bays: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
   // show against guard: what it holds (guard 0..1, the caller's: a night watch, a works yard) against its means to show off
@@ -251,9 +252,9 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
   if (walls) {
     const gates = front ? [front] : [1, -1];
     const run = (u0, v0, u1, v1, gap) => { const L = Math.hypot(u1 - u0, v1 - v0), n = Math.max(1, Math.ceil(L / PAD.seg)), alongU = Math.abs(u1 - u0) > Math.abs(v1 - v0);
-      const atDoor = gate && alongU && Math.sign(gate[1]) === Math.sign(v0) && gate[0] > Math.min(u0, u1) && gate[0] < Math.max(u0, u1);
+      const atDoor = gate && alongU && gap;   // the gap is where the door is, on this strip or not: a door by a strip's edge opens both
       const cu = atDoor ? (gate[0] - u0) * Math.sign(u1 - u0) : core && alongU && core[0] < Math.max(u0, u1) && core[2] > Math.min(u0, u1) && !(core[1] < v0 + 0.5 && core[3] > v0 - 0.5) ? ((core[0] + core[2]) / 2 - u0) * Math.sign(u1 - u0) : L / 2;
-      const gc = L <= PAD.gate + 0.6 ? L / 2 : Math.min(L - PAD.gate / 2 - 0.3, Math.max(PAD.gate / 2 + 0.3, cu)), mid0 = gc - PAD.gate / 2, mid1 = gc + PAD.gate / 2;
+      const gc = atDoor ? cu - PAD.gate / 4 : L <= PAD.gate + 0.6 ? L / 2 : Math.min(L - PAD.gate / 2 - 0.3, Math.max(PAD.gate / 2 + 0.3, cu)), mid0 = gc - PAD.gate / 2, mid1 = gc + PAD.gate / 2;
       for (let k = 0; k < n; k++) { let a = k / n * L, b = (k + 1) / n * L;
         const segs = gap ? [[a, Math.min(b, mid0)], [Math.max(a, mid1), b]] : [[a, b]];
         for (const [s0, s1] of segs) { if (s1 - s0 < 0.3) continue; const c = (s0 + s1) / 2, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
@@ -261,12 +262,14 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
           o.parts.push({ t: 'cwall', u, v, y: h / 2, w: alongU ? s1 - s0 : 0.25, h, d: alongU ? 0.25 : s1 - s0, along: alongU, col: o.wallCol, mat: 'plaster', wall: true });
           if (gap && alongU) dress(o, wr, f, { u, v, len: s1 - s0, h, out: Math.sign(v0) }, trim);
           if (lowW) o.parts.push({ t: 'rail', u, v, y: FENCE.sill + (FENCE.rail - FENCE.sill) / 2, w: alongU ? s1 - s0 : 0.06, h: FENCE.rail - FENCE.sill, d: alongU ? 0.06 : s1 - s0, along: alongU, col: '#2F3A40', mat: 'steel', wall: true }); } }
+      // each strip puts up the gate parts that stand on its own run
+      const on = (x, half = 0.3) => x >= half - 0.3 && x <= L - half + 0.3;
       if (gap) { const c = gc, t = c / L, u = u0 + (u1 - u0) * t, v = v0 + (v1 - v0) * t;
-        if (alongU) o.arch ||= { u, v, out: Math.sign(v0) };       // where a name goes up over the gate, facing the road
-        for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
-        for (const s of [-1, 1]) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 2.92, w: 0.76, h: 0.24, d: 0.76, col: trim, mat: 'concrete', wall: true, small: true });   // the pier caps
+        if (alongU && c >= 0 && c <= L) o.arch ||= { u, v, out: Math.sign(v0) };       // where a name goes up over the gate, facing the road
+        for (const s of [-1, 1]) if (on(c + s * (PAD.gate / 2 + 0.3), 0.38)) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 1.4, w: 0.6, h: 2.8, d: 0.6, col: o.wallCol, mat: 'plaster', wall: true });
+        for (const s of [-1, 1]) if (on(c + s * (PAD.gate / 2 + 0.3), 0.38)) o.parts.push({ t: 'box', u: u + (alongU ? s * (PAD.gate / 2 + 0.3) : 0), v: v + (alongU ? 0 : s * (PAD.gate / 2 + 0.3)), y: 2.92, w: 0.76, h: 0.24, d: 0.76, col: trim, mat: 'concrete', wall: true, small: true });   // the pier caps
         // the gate: two grille leaves, one swung back against the wall inside (open by day: the place is in use), one shut
-        o.parts.push({ t: 'rail', gate: true, u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 0.95, w: alongU ? PAD.gate / 2 - 0.2 : 0.06, h: 1.8, d: alongU ? 0.06 : PAD.gate / 2 - 0.2, along: alongU, col: '#3E4A52', mat: 'steel', small: true });
+        if (on(c - PAD.gate / 4, PAD.gate / 4)) o.parts.push({ t: 'rail', gate: true, u: u - (alongU ? PAD.gate / 4 : 0), v: v - (alongU ? 0 : PAD.gate / 4), y: 0.95, w: alongU ? PAD.gate / 2 - 0.2 : 0.06, h: 1.8, d: alongU ? 0.06 : PAD.gate / 2 - 0.2, along: alongU, col: '#3E4A52', mat: 'steel', small: true });
         // the open leaf folds back on whichever side has room inside the plot and clear of the building
         const leaf = PAD.gate / 2 - 0.2, in_ = -Math.sign(alongU ? v0 : u0);
         for (const side of [1, -1]) {
@@ -276,10 +279,10 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
           o.parts.push({ t: 'rail', gate: true, u: lu, v: lv, y: 0.95, w, h: 1.8, d, along: !alongU, col: '#3E4A52', mat: 'steel', small: true });
           break;
         } } };
-    run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));
-    run(-hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, gates.includes(-1));
-    run(-hw + 0.3, -hd + 0.3, -hw + 0.3, hd - 0.3, false);
-    run(hw - 0.3, -hd + 0.3, hw - 0.3, hd - 0.3, false);
+    if (!joined.f) run(-hw + 0.3, hd - 0.3, hw - 0.3, hd - 0.3, gates.includes(1));
+    if (!joined.b) run(-hw + 0.3, -hd + 0.3, hw - 0.3, -hd + 0.3, gates.includes(-1));
+    if (!joined.l) run(-hw + 0.3, -hd + 0.3, -hw + 0.3, hd - 0.3, false);
+    if (!joined.r) run(hw - 0.3, -hd + 0.3, hw - 0.3, hd - 0.3, false);
   }
   // the cells: the ground inside the wall, in cells sized for the programme, skipping the core
   const prog = BY_NAME[f.name] || BY_GROUP[f.group] || [['trees', 1]], tot = prog.reduce((a, p) => a + p[1], 0);
