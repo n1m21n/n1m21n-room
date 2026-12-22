@@ -24,5 +24,20 @@ await run(async () => {
     return [...seen.values()]; });
   console.log('odd heads near: ' + (heads.map(h => h.name).join(', ') || 'none'));
   for (const h of heads) await shoot(h.name, [h.at[0] + h.f[0] * 1.6, h.at[1] + 0.1, h.at[2] + h.f[2] * 1.6], [h.at[0], h.at[1] - 0.2, h.at[2]]);
+  // the doors: one up close, then walk into it and see that he comes out at its partner
+  const d = await page.evaluate(() => window.world.sdoors?.doors.map(d => ({ x: d.x, y: d.y, z: d.z, a: d.a, to: [d.to.x, d.to.z] })) || []);
+  if (!d.length) R.fail('doors', 'no doors stood up');
+  else {
+    const a = d[0], s = Math.sin(a.a), c = Math.cos(a.a);
+    await page.evaluate((x, z) => { const W = window.world; W.preRender = null; W.teleport(x, z); }, a.x + s * 4, a.z + c * 4);
+    await settle(page);
+    await shoot('door', [a.x + s * 4.5 + c * 1.5, a.y + 1.9, a.z + c * 4.5 - s * 1.5], [a.x, a.y + 1.3, a.z]);
+    const end = await page.evaluate((x, z) => { const W = window.world; W.preRender = null; W.H.pos.set(x, W.H.pos.y, z); W.step(2, 1 / 30, false); return [W.H.pos.x, W.H.pos.z]; }, a.x, a.z);
+    const off = Math.hypot(end[0] - a.to[0], end[1] - a.to[1]);
+    console.log(`${d.length} doors; came out ${off.toFixed(1)} m from the partner`);
+    if (off > 4) R.fail('doors', 'walking in did not take him to the partner');
+    await settle(page); await page.evaluate(() => window.world.step(30, 1 / 30, true));
+    await page.screenshot({ path: path.join(out, 'door-out.png') });
+  }
   await done();
 });

@@ -171,3 +171,44 @@ export function makeSurrealSky() {
     },
   };
 }
+
+// Red doors standing on open ground, a night sky in each: walk into one and step out of its partner across town.
+export const DOORS = { pairs: 3, reach: 600, apart: 220, w: 1.15, h: 2.3, step: 0.45, out: 1.6 };
+function doorMesh() {
+  const { w, h } = DOORS, box = (x, y, z) => new THREE.BoxGeometry(x, y, z), p = [];
+  const at = (g, x, y, z = 0) => g.translate(x, y, z);
+  for (const s of [-1, 1]) p.push([C.red, at(box(0.14, h + 0.14, 0.18), s * (w / 2 + 0.07), (h + 0.14) / 2, 0)]);
+  p.push([C.red, at(box(w + 0.42, 0.18, 0.22), 0, h + 0.09, 0)], [C.white, at(box(w + 0.5, 0.1, 0.5), 0, 0.05, 0)], [C.blue, at(box(w, h, 0.04), 0, h / 2, 0)]);
+  for (let i = 0; i < 26; i++) { const x = ((i * 0.618) % 1 - 0.5) * (w - 0.14), y = 0.18 + ((i * 0.357) % 1) * (h - 0.34), r = i % 7 ? 0.018 : 0.045;
+    for (const s of [-1, 1]) p.push([i % 7 ? C.white : C.yellow, at(new THREE.OctahedronGeometry(r), x, y, s * 0.03)]); }
+  return build(p, HEADS.ink);
+}
+// grounds: the town's open lots; floor(x, z): the ground's height there
+export function makeSurrealDoors({ grounds, floor, from }) {
+  const group = new THREE.Group(), doors = [], lots = grounds(from[0], from[1], DOORS.reach)
+    .map(L => ({ L, d: Math.hypot(L.x - from[0], L.z - from[1]) })).sort((a, b) => a.d - b.d).map(o => o.L);
+  const far = (a, b) => Math.hypot(a.x - b.x, a.z - b.z) >= DOORS.apart;
+  const used = [];
+  for (const A of lots) { if (used.length >= DOORS.pairs * 2) break; if (used.some(u => Math.hypot(u.x - A.x, u.z - A.z) < 60)) continue;
+    const B = lots.find(b => far(A, b) && !used.includes(b) && used.every(u => Math.hypot(u.x - b.x, u.z - b.z) >= 60)); if (!B) continue;
+    used.push(A, B);
+    const pair = [A, B].map(L => { const g = doorMesh(), y = floor(L.x, L.z); g.position.set(L.x, y, L.z); g.rotation.y = L.a || 0; group.add(g);
+      return { g, x: L.x, y, z: L.z, a: L.a || 0 }; });
+    pair[0].to = pair[1]; pair[1].to = pair[0]; doors.push(...pair);
+  }
+  let held = null;                                              // the door he just stepped out of: it waits till he is clear
+  // at: his position; returns where to put him, or null
+  function tick(at) {
+    if (held && Math.hypot(at.x - held.x, at.z - held.z) > DOORS.out + 0.3) held = null;
+    for (const d of doors) {
+      if (d === held || Math.abs(at.y - d.y) > 1.5) continue;
+      const dx = at.x - d.x, dz = at.z - d.z, c = Math.cos(d.a), s = Math.sin(d.a), across = dx * c - dz * s, depth = dx * s + dz * c;
+      if (Math.abs(across) < DOORS.w / 2 && Math.abs(depth) < DOORS.step) {
+        const t = d.to, side = depth >= 0 ? -1 : 1, yaw = t.a + (side > 0 ? 0 : Math.PI);
+        held = t; return { x: t.x + Math.sin(t.a) * side * DOORS.out, z: t.z + Math.cos(t.a) * side * DOORS.out, yaw };
+      }
+    }
+    return null;
+  }
+  return { group, doors, tick };
+}
