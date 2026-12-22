@@ -118,7 +118,9 @@ export function installProbe() {
       if (!W.bodyFreeHere()) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid', at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
       // under a floor: a walkable top 25 cm to 1.2 m over his feet, straight above them, and his feet inside that slab
       const up = S3.down(p.x, p.z, p.y + 1.2, p.y + 0.25, 1);
-      if (up && up.n[1] > 0.7 && S3.pushFlat(p.x, p.z, p.y + 0.05, p.y + 0.2, 0.05, tmp)) out.push({ kind: 'hero-below-floor', sev: 1, msg: `his feet are ${(up.y - p.y).toFixed(2)} m under a floor, inside its slab`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+      // (a floor is wide: a window ledge or a shelf over his shins is found above him at one spot only)
+      const wide = up && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].filter(([ox, oz]) => { const h = S3.down(p.x + ox, p.z + oz, up.y + 0.05, up.y - 0.1, 1); return h; }).length >= 3;
+      if (up && wide && up.n[1] > 0.7 && S3.pushFlat(p.x, p.z, p.y + 0.05, p.y + 0.2, 0.05, tmp)) out.push({ kind: 'hero-below-floor', sev: 1, msg: `his feet are ${(up.y - p.y).toFixed(2)} m under a floor, inside its slab`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
       let surf = g; for (const [ox, oz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const h = S3.down(p.x + ox, p.z + oz, p.y + 0.3, p.y - 4, 0); if (h && h.y > surf) surf = h.y; }
       if (H.onGround && !W.ride && p.y > surf + 0.35) out.push({ kind: 'hero-floating', sev: 2, msg: `he stands ${(p.y - surf).toFixed(2)} m above the floor`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
     }
