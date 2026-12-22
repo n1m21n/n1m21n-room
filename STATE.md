@@ -10,7 +10,14 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   substation has transformers, braced gantries and pylons; yard hands stand at the gates.
 - A plot planned as strips now has one compound wall (no walls inside it), the gate's open half faces the door, and
   parked vehicles leave the way to a public door clear.
-- Still open: full playtest to 0 blockers and 0 major, frame rate (GitHub `profile` run before a merge), pillar scores.
+- Fixed: people indoors lost their heads when they glanced at him (two things named `LOOK` in `crowd.js`); rain
+  is now muffled in passages and half-built insides; staff with no free post no longer stand inside furniture.
+- Playtest: teleports 0 findings (179/179), map edges and key mashing 0. Walls, vehicles and buildings are being
+  rerun after fixing the bot's own false alarms (`build-cache/review/playtest/full3`).
+- Frame rate (GitHub run 51085342989, a slow runner): 24-25 fps standing, walking and driving; CPU about 24 ms a frame,
+  GPU 13 ms. Not passing yet: most CPU is three.js walking about 11,600 traffic and people objects each frame.
+  `gameplay-perf` (tablet) was rerun; read it before changing anything.
+- Still open: full playtest to 0 blockers and 0 major, frame rate, pillar scores (5 of 20 systems pass).
 - Weekly and covered markets: the town's agents have founded none on the game's seed, so there is nothing to visit.
 
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
