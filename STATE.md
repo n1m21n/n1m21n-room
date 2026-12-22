@@ -12,13 +12,14 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   parked vehicles leave the way to a public door clear.
 - Fixed: people indoors lost their heads when they glanced at him (two things named `LOOK` in `crowd.js`); rain
   is now muffled in passages and half-built insides; staff with no free post no longer stand inside furniture.
-- Playtest: teleports 0 findings (179/179), map edges and key mashing 0. Walls, vehicles and buildings are being
-  rerun after fixing the bot's own false alarms (`build-cache/review/playtest/full3`).
-- Frame rate (GitHub run 51085342989, a slow runner): 24-25 fps standing, walking and driving; CPU about 24 ms a frame,
-  GPU 13 ms. Not passing yet: most CPU is three.js walking about 11,600 traffic and people objects each frame.
-  `gameplay-perf` (tablet) was rerun; read it before changing anything.
-- Still open: full playtest to 0 blockers and 0 major, frame rate, pillar scores (5 of 20 systems pass).
-- Weekly and covered markets: the town's agents have founded none on the game's seed, so there is nothing to visit.
+- Playtest, last full runs (`build-cache/review/playtest/full3`, `rainfull`): teleports 0 findings (179/179), walls
+  and vehicles 0, map edges and key mashing 0, buildings in rain half 0 findings. Left: in two secondary schools the
+  camera squeezes in (now hides him) and once on a stair his legs are in an overhanging slab (236, 1.4, -787); minor
+  ones: a few people drawn 0.5 m up, one town hall worker in furniture, one office door hard to find from inside.
+- Frame rate: tablet test failed on 2026-12-22 (standing 19.8, walking 20.8, driving 23.5 fps; needs 30). Tablets now
+  keep the nearer live traffic reach; rerun `gameplay-perf` and compare. Desktop runner 24-25 fps.
+- Still open: frame rate, pillar scores (5 of 20 systems pass; `research/open-world/complexity-map/STATUS.md`),
+  interiors that look alike (plain office-like rooms), an empty street at the wholesale market (out of town).
 
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
 
