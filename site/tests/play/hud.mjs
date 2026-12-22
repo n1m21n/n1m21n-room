@@ -1,11 +1,10 @@
-// Plan 22 R4 gate (played): the screen and the way. Two boots: desktop at 11:00 and touch at 21:00 (many places shut).
+// Plan 22 R4 gate (played): the screen and the map. Two boots: desktop at 11:00 and touch at 21:00 (many places shut).
 //  1. HUD: at 1440x900 and 1280x720 (desktop), 1024x768 and 1366x1024 (touch), with every piece up at once (place, clock,
-//     wallet, errand, needs, the satchel and music row, the minimap, the guide, a person card, a prompt, a toast), the
+//     wallet, errand, needs, the satchel and music row, the minimap, a person card, a prompt, a toast), the
 //     on-screen box of every fixed piece: none may overlap another, all inside the screen. Bar: 0 overlaps.
-//  2. The way: a pin on a walk-in place 150-500 m off; the route runs on road centre lines, the metres count down as he
-//     goes along it, the arrow points down the road when the camera looks down it, and he is told when he is there.
+//  2. The map: a click marks a place; going there lands him outside its front door.
 //  3. Doors: walk-in places are marked open / shut; at a shut one's door E says when it opens; at a home E says so.
-// Stills: hud-<size>.png, map-route.png, guide-*.png, door-shut.png to build-cache/review/play/hud/.
+// Stills: hud-<size>.png, map*.png, landed.png, door-shut.png to build-cache/review/play/hud/.
 //   node tests/play/hud.mjs
 import { boot, settle, SPAWN } from './lib.mjs';
 import { run } from '../lib/harness.mjs';
@@ -46,7 +45,7 @@ const outside = ({ out, vw, vh }) => out.filter(b => b[1] < -0.5 || b[2] < -0.5 
 // everything up at once
 const fill = page => page.evaluate(() => {
   const W = window.world, u = W.ui;
-  if (!W.way.to) { const f = W.walkins().sort((a, b) => Math.hypot(a.x - W.H.pos.x, a.z - W.H.pos.z) - Math.hypot(b.x - W.H.pos.x, b.z - W.H.pos.z))[3]; W.setPin({ x: f.x, z: f.z, name: f.name, mine: true }); }
+  if (!W.mark) { const f = W.walkins().sort((a, b) => Math.hypot(a.x - W.H.pos.x, a.z - W.H.pos.z) - Math.hypot(b.x - W.H.pos.x, b.z - W.H.pos.z))[3]; W.setMark(f.x, f.z); }
   u.errand('errand 1/2: a stamp at the post office: 240 m NE');
   u.person({ id: 'gate', name: 'Asha Kulkarni', age: 34, job: 'postal clerk', col: '#C98B5E', home: 'Tilak Path', work: 'the post office', family: 'married, 2 children' }, null);
   u.prompt([['E', 'ride the scooter']]);
@@ -65,7 +64,7 @@ async function hudPass(page, R, out, sizes, mode) {
     console.log(`${mode} ${w}x${h}: ${b.out.length} pieces (${b.out.map(q => q[0]).join(', ')}); overlaps: ${ov.join('; ') || 'none'}; off screen: ${off.join(', ') || 'none'}`);
     R.expect(ov.length === 0, `hud-${w}x${h}`, `${b.out.length} HUD pieces, ${ov.length} overlaps`, ov.slice(0, 4).join('; '));
     R.expect(off.length === 0, `inside-${w}x${h}`, `${off.length} pieces past the screen edge`, off.join(', '));
-    R.expect(['mini', 'guide', 'person', 'prompt'].every(k => b.out.some(q => q[0].includes(k))), `pieces-${w}x${h}`, 'minimap, guide, person card and prompt all on screen');
+    R.expect(['mini', 'person', 'prompt'].every(k => b.out.some(q => q[0].includes(k))), `pieces-${w}x${h}`, 'minimap, person card and prompt all on screen');
     if (mode === 'touch') { const t = await taps(page); console.log(`  tap targets ${t.all}, under ${TAP} px: ${t.small.map(q => `${q[0]} ${q[1]}x${q[2]}`).join('; ') || 'none'}`);
       R.expect(t.small.length === 0, `taps-${w}x${h}`, `${t.small.length} of ${t.all} tap targets under ${TAP} px`, t.small.slice(0, 6).map(q => `${q[0]} ${q[1]}x${q[2]}`).join('; ')); }
     await page.screenshot({ path: `${out}/hud-${mode}-${w}x${h}.png` });
@@ -81,57 +80,15 @@ run(async () => {
   R.expect(marks.n >= 10, 'walkins', `${marks.n} walk-in places marked, ${marks.open} open at 11:00`);
   await hudPass(page, R, out, SIZES.desk, 'desk');
 
-  // the way: a pin on a walk-in place 150-500 m off
-  const way = await page.evaluate(() => {
-    const W = window.world, h = W.H.pos, c = W.walkins().map(f => ({ ...f, d: Math.hypot(f.x - h.x, f.z - h.z) })).filter(f => f.d > 150 && f.d < 500).sort((a, b) => a.d - b.d)[0];
-    if (!c) return null;
-    W.setPin({ x: c.x, z: c.z, name: c.name, mine: true });
-    let t = performance.now(); const r0 = W.router.route(h.x, h.z, c.x, c.z), first = performance.now() - t;
-    t = performance.now(); for (let k = 0; k < 5; k++) W.router.route(h.x, h.z, c.x, c.z); const again = (performance.now() - t) / 5;
-    if (!r0) return { c, none: true, first };
-    let offRoad = 0; for (const [x, z] of r0.pts.slice(1, -1)) if (W.router.nearest(x, z).d > 1.5) offRoad++;
-    return { c, pts: r0.pts, len: r0.len, offRoad, first, again };
-  });
-  R.expect(way && !way.none, 'route', way ? (way.none ? `no route to ${way.c.name}` : `${way.c.name} ${way.c.d.toFixed(0)} m off by air: a ${way.len.toFixed(0)} m way, ${way.pts.length} points`) : 'no walk-in place 150-500 m off');
-  if (way && !way.none) {
-    R.expect(way.offRoad === 0, 'on-roads', `${way.offRoad} of ${way.pts.length - 2} route points off a road centre line`);
-    R.expect(way.len < way.c.d * 3, 'sane-length', `way ${way.len.toFixed(0)} m against ${way.c.d.toFixed(0)} m by air`);
-    R.expect(way.first < 2500 && way.again < 60, 'route-time', `first route ${way.first.toFixed(0)} ms (the network's links), then ${way.again.toFixed(1)} ms`);
-    // walk it: at 10, 35, 60, 85 % of the way, facing down the road; the metres left and the arrow
-    const legs = [];
-    for (const f of [0.1, 0.35, 0.6, 0.85]) {
-      const r = await page.evaluate((f, P) => {
-        const W = window.world, cum = [0]; for (let i = 1; i < P.length; i++) cum.push(cum[i - 1] + Math.hypot(P[i][0] - P[i - 1][0], P[i][1] - P[i - 1][1]));
-        const s = cum.at(-1) * f; let i = cum.findIndex(c => c >= s); i = Math.max(1, i);
-        const [ax, az] = P[i - 1], [bx, bz] = P[i], t = (s - cum[i - 1]) / ((cum[i] - cum[i - 1]) || 1), x = ax + (bx - ax) * t, z = az + (bz - az) * t;
-        const j = Math.min(P.length - 1, i + 3), yaw = Math.atan2(-(P[j][0] - x), -(P[j][1] - z));
-        W.teleport(x, z, yaw); W.cam.yaw = yaw; W.cam.pitch = 0.25;
-        for (let k = 0; k < 300 && [...W.chunks.values()].some(c => c.building); k += 10) W.step(10, 1 / 30, false);
-        W.cam.yaw = yaw; W.step(12, 1 / 30, true); W.cam.yaw = yaw; W.step(1, 1 / 30, true);
-        const g = document.querySelector('.guide'), txt = g.hidden ? '' : g.textContent, m = txt.match(/([\d.]+) (k?m)\s*$/), tr = g.firstChild.style.transform.match(/-?[\d.]+/);
-        return { f, txt, metres: m ? +m[1] * (m[2] === 'km' ? 1000 : 1) : null, turn: tr ? +tr[0] : null };
-      }, f, way.pts);
-      legs.push(r); console.log(`  at ${(f * 100) | 0}%: "${r.txt}" arrow ${r.turn}°`);
-      await page.screenshot({ path: `${out}/guide-${(f * 100) | 0}.png` });
-    }
-    const down = legs.every((q, i) => q.metres != null && (!i || q.metres < legs[i - 1].metres));
-    R.expect(down, 'counts-down', legs.map(q => q.metres).join(' > ') + ' m left');
-    R.expect(legs.every(q => q.turn != null && Math.abs(q.turn) <= 50), 'arrow', `arrow off straight ahead: ${legs.map(q => q.turn + '°').join(', ')} (camera looking down the way)`);
-    // the big map with the way on it
-    await page.evaluate(() => { const W = window.world; W.mapZoom(-1); W.ui.map(true); });
-    await page.screenshot({ path: `${out}/map-route.png` });
-    // a click on the map: drops a pin there (the map's own transform), a click on it takes it away
-    const click = await page.evaluate(() => {
-      const W = window.world, v = W.mapView; W.mapClick(v.W / 2 + 120, v.H / 2 - 80); const p = W.way.to && { ...W.way.to };
-      const X = v.W / 2 + (p.x - v.cx) * v.s, Y = v.H / 2 + (p.z - v.cz) * v.s; W.mapClick(X, Y); const gone = !W.way.to;
-      W.setPin(p); return { p, gone };
-    });
-    R.expect(click.p && click.gone, 'pin-click', `a click put a pin at ${click.p?.x.toFixed(0)},${click.p?.z.toFixed(0)} (${click.p?.name}); a click on it took it away: ${click.gone}`);
-    await page.evaluate(c => { const W = window.world; W.ui.map(false); W.mapZoom(1); W.setPin({ x: c.x, z: c.z, name: c.name, mine: true }); }, way.c);
-    // there: within 10 m he is told, and the pin goes
-    const there = await page.evaluate(c => { const W = window.world; W.teleport(c.x + 4, c.z + 4); W.step(12, 1 / 30, true); return { toast: document.querySelector('.toast').textContent, pin: !!W.way.to }; }, way.c);
-    R.expect(/there/.test(there.toast) && !there.pin, 'arrival', `"${there.toast}", pin ${there.pin ? 'still up' : 'cleared'}`);
-  }
+  // the teleport: a click on the map marks the place under it, a second click there goes to its front door
+  await page.evaluate(() => { const W = window.world; W.mapZoom(-1); W.ui.map(true); });
+  await page.screenshot({ path: `${out}/map.png` });
+  const click = await page.evaluate(() => { const W = window.world, v = W.mapView; W.mapClick(v.W / 2 + 120, v.H / 2 - 80); return W.mark && { name: W.mark.name, x: W.mark.x, z: W.mark.z }; });
+  await page.screenshot({ path: `${out}/map-marked.png` });
+  R.expect(!!click, 'mark', `a click marked ${click?.name} at ${click?.x.toFixed(0)},${click?.z.toFixed(0)}`);
+  const there = await page.evaluate(() => { const W = window.world; W.goMark(); for (let k = 0; k < 600 && W.landing; k++) W.step(1, 1 / 30, false); W.step(8, 1 / 30, true); return { landed: W.landed, map: W.ui.mapOpen, free: W.bodyFreeHere() }; });
+  R.expect(there.landed?.spot && !there.map && there.free, 'teleport', `landed at the ${there.landed?.name}, ${there.landed?.spot?.d} m out from its door`);
+  await page.screenshot({ path: `${out}/landed.png` });
   // a home: E there says it is a home and where to look
   const home = await page.evaluate(([x, z]) => {
     const W = window.world; W.teleport(x, z + W.town.dz); W.step(10, 1 / 30, false);

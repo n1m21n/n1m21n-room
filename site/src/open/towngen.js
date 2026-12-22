@@ -36,7 +36,7 @@ import { streetAsset, streetAssetSteps } from '../world/assets/street.js';
 import { planVehicle } from '../world/kits/vehicles.js';
 import { CAR_KINDS } from '../world/kits/cars.js';
 import { plant, plantHeight } from '../world/kits/trees.js';
-import { townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
+import { HALL, townHallSteps, hallInsideSteps, hallPictures } from '../world/kits/townhall.js';
 import { registerHours } from './hoursfx.js';
 import { registerUse } from './useworld.js';
 import { addSite } from '../world/interiors.js';
@@ -312,8 +312,9 @@ export function makeTownWorld(world, { PX, PZ, beachZ0, farMat, lotState, standi
   water.forEach((Wt, k) => index(Wt.pts, Wt.w / 2 + 2, e => e.water.add(k)));
   for (const L of P.lots) { const o = { ...L, z: L.z + dz }; const r = Math.hypot(L.w, L.d) / 2;
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).lots.push(o); }
-  const WHOLES = [];
+  const WHOLES = [], MAINS = new Map();                          // MAINS: each facility's biggest piece, the one with its gate (fronts)
   for (const f of P.facilities) { const whole = { ...f, z: f.z + dz }; delete whole.pieces; WHOLES.push(whole); for (const q of f.pieces || [f]) { const o = { ...q, z: q.z + dz, group: f.group, name: f.name, ward: f.ward, whole }; const r = Math.hypot(q.w, q.d) / 2;
+    if (!(MAINS.get(whole)?.w * MAINS.get(whole)?.d >= o.w * o.d)) MAINS.set(whole, o);
     for (let i = ci(o.x - r); i <= ci(o.x + r); i++) for (let j = cj(o.z - r); j <= cj(o.z + r); j++) slot(i, j).fac.push(o); } }
   // plan 21 C2: street-name posts at every junction, direction boards on the main roads, a post and shelter at every stop
   const SIGNS = new Map();
@@ -1146,11 +1147,31 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       if (d < R) out.push({ x0: ax, z0: az, x1: bx, z1: bz, hw: Wt.w / 2, d }); } });
     return out.sort((a, b) => a.d - b.d);
   }
+  // the front of a place, for the map's teleport (open/teleport.js), world coords: at = its street door (a yard or a
+  // ground: its gate), o = the unit way out of it, away from the building; box = its footprint { x, z, a, w, d }
+  function facilityFront(f) {
+    const out = (at, ox, oz) => ({ kind: 'facility', name: f.name, x: f.x, z: f.z, at, o: [ox, oz], box: { x: f.x, z: f.z, a: f.a, w: f.w, d: f.d } });
+    if (f.name === 'town hall' && HALL_KIT) { const ry = f.z - dz >= 0 ? 0 : Math.PI, s = Math.sin(ry), c = Math.cos(ry);
+      return out([f.x + s * HALL.front, f.z + c * HALL.front], -s, -c); }
+    if (KIT_A && PUBLIC[f.name]) { const d = kitADoor(f); if (d) { const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a; return out(d, Math.sin(ry), Math.cos(ry)); } }
+    const q = MAINS.get(f), G = padOf(q)?.ground, s = G ? G.s : frontOf(q);
+    return out(toWorld(q, G ? G.gate[0] : 0, s * q.d / 2), -Math.sin(q.a) * s, Math.cos(q.a) * s);
+  }
+  // a lot's: the middle of its front face; once its chunk has built it, its own street door. null: no building stands there
+  function lotFront(L) {
+    if (!('under' in L)) L.under = underPublic(L);
+    if (L.under || L.open || L.use === 'site' || !L.floors) return null;
+    const ry = L.side === 1 ? Math.PI - L.a : -L.a, s = Math.sin(ry), c = Math.cos(ry), b = L.b, door = b && streetDoors(b)[0];
+    const push = b ? L.d / 2 - b.z1 - EDGE - inset(L) : 0, u = door ? door[0] : 0, v = door ? door[2] + push : L.d / 2 - inset(L) - EDGE;
+    return { kind: 'lot', lot: L, name: L.shop?.plan.name || (L.use === 'home' || L.use === 'tower' || L.use === 'village' ? 'a house' : `the ${L.use}`), x: L.x, z: L.z,
+      at: [L.x + u * c + v * s, L.z - u * s + v * c], o: [s, c], box: { x: L.x, z: L.z, a: L.a, w: L.w, d: L.d } };
+  }
+  const lotsAll = () => { const seen = new Set(); for (const e of idx.values()) for (const L of e.lots) seen.add(L); return [...seen]; };
   const WATER_Y = waterY({}) + 0.02;                                   // the surface box's top
   // where a facility's walk-in building stands, given a plan facility or a piece of one; back in the plan's frame (z less dz)
   function footOf(f) {
     const W = f.whole || WHOLES.find(w => w.name === f.name && w.x === f.x && Math.abs(w.z - dz - f.z) < 0.01), F = W && kitAFoot(W);
     return F ? { ...F, z: F.z - dz } : null;
   }
-  return { plan: P, planBG: BG, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, spawn, streetAt, waterAt, waterSegs, get waterY() { return WATER_Y; }, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
+  return { plan: P, planBG: BG, dz, zone, ground, fade, hill, townD, padOf, toWorld, build, footOf, facilities: WHOLES, facilityFront, lotFront, lotsAll, spawn, streetAt, waterAt, waterSegs, get waterY() { return WATER_Y; }, parked, roads, index: idx, ci, cj, stopLines, junctions, PX, PZ, lots, openGrounds };
 }

@@ -53,7 +53,12 @@ body.touch .items button,body.touch .sfoot .done{min-height:44px;box-sizing:bord
 .map canvas{display:block;width:100%;aspect-ratio:840/760;border:2px solid var(--ink);border-radius:14px;background:var(--hi)}
 .legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:9px;font-size:11px}.legend span{display:inline-flex;align-items:center;gap:5px}
 .legend i{width:11px;height:11px;border-radius:3px;border:1.5px solid var(--ink)}.legend .shopdot{border-radius:50%;background:var(--pink)}.legend .you{border-radius:50%;background:var(--blue)}.legend .opendot{border-radius:50%;background:#2E9E5B}.legend .shutdot{border-radius:50%;background:#8A8794}.legend .pindot{border-radius:50% 50% 50% 0;background:var(--pink)}.legend .hint{opacity:.6;margin-left:auto}
-.map canvas{cursor:crosshair}
+.map canvas{cursor:crosshair;touch-action:none}
+.mgo{display:flex;gap:8px;margin-top:8px}.mgo select,.mgo button{font:500 13px 'DM Mono',monospace;border:1.5px solid var(--ink);border-radius:8px;padding:5px 9px;background:var(--paper);color:var(--ink);min-width:0}
+.mgo select{flex:1}.mgo .go{flex:1.4;background:var(--ink);color:var(--spiral);box-shadow:2px 2px 0 var(--pink);cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+body.touch .mgo select,body.touch .mgo button{min-height:44px}
+.veil{position:fixed;inset:0;z-index:9;display:flex;align-items:center;justify-content:center;background:var(--paper);color:var(--ink);font:700 26px 'Bricolage Grotesque',sans-serif;text-transform:lowercase;padding:24px;text-align:center}
+.veil[hidden]{display:none}
 .tag{position:fixed;left:0;top:0;padding:3px 10px;background:var(--paper);border:2px solid var(--ink);border-radius:999px;box-shadow:2px 2px 0 var(--pink);font:500 11px 'DM Mono',monospace;pointer-events:none;z-index:3;white-space:nowrap}
 .person{left:calc(var(--edge) + var(--sl));bottom:calc(var(--edge) + var(--sb) + 164px);width:min(262px,calc(100vw - 2*var(--edge) - var(--sl) - var(--sr)));box-shadow:4px 4px 0 var(--pink);pointer-events:none}
 .phead{display:flex;gap:11px;align-items:center;margin-bottom:9px}.phead .face{width:38px;height:38px;border-radius:50%;border:2px solid var(--ink);flex:0 0 auto}
@@ -61,9 +66,6 @@ body.touch .items button,body.touch .sfoot .done{min-height:44px;box-sizing:bord
 .pgrid{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:12px}.pgrid span{opacity:.6}.pgrid b{font-weight:500}
 .mini{position:fixed;left:calc(var(--edge) + var(--sl));bottom:calc(var(--edge) + var(--sb));width:150px;height:150px;z-index:3;cursor:pointer;border-radius:50%;box-shadow:3px 3px 0 var(--ink)}
 @media (max-width:640px){.mini{width:96px;height:96px}}
-.guide{position:fixed;left:50%;top:calc(var(--edge) + var(--st) + var(--hud) + 10px);transform:translateX(-50%);max-width:calc(100vw - 2*var(--edge) - var(--sl) - var(--sr) - 460px);z-index:4;pointer-events:none;background:var(--ink);color:var(--spiral);box-shadow:2px 2px 0 var(--pink)}
-.guide span{overflow:hidden;text-overflow:ellipsis}.guide .arr{font-style:normal;font-weight:700;font-size:15px;display:inline-block;width:14px;text-align:center}
-@media (max-width:640px){.guide{top:calc(var(--edge) + var(--st) + 2*var(--hud) + 20px);max-width:calc(100vw - 2*var(--edge) - var(--sl) - var(--sr))}}
 .fps{position:fixed;left:calc(var(--edge) + var(--sl) + 162px);bottom:calc(4px + var(--sb));font-size:10px;opacity:.55;z-index:3}
 #curtain{position:fixed;inset:0;display:grid;place-items:center;background:var(--paper);transition:opacity .5s;z-index:9;padding:var(--edge)}
 #curtain.gone{opacity:0;pointer-events:none}
@@ -125,7 +127,6 @@ body.touch .keysbtn{display:none}
 .mrow>span:first-child{font-size:12px}
 body.touch .sfoot .done,body.touch .shop .done{min-width:72px;min-height:44px}
 body.touch .toast{top:auto;bottom:calc(var(--edge) + var(--sb) + 210px)}
-@media (max-width:900px){body.touch .guide{top:auto;bottom:calc(var(--edge) + var(--sb) + 160px);max-width:calc(100vw - 2*var(--edge) - var(--sl) - var(--sr))}}
 body.touch .keysbtn{right:calc(var(--edge) + env(safe-area-inset-right));bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 92px);height:44px;padding:0 18px}
 body.touch .keys{bottom:calc(var(--edge) + env(safe-area-inset-bottom) + 148px);width:min(320px,calc(100vw - 2*var(--edge)))}
 .keys .tgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px}

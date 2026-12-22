@@ -5,7 +5,7 @@
 // rain heard indoors, an interior empty when the sim says it is busy, vehicles missing, riders off their bikes, console
 // errors, hitches) and keeps a colour still of the first time each problem shows.
 //
-//   node tests/playtest/bot.mjs [--journeys=buildings,walls,rides,edges,spam,hours,show] [--seed=1] [--shard=0/3]
+//   node tests/playtest/bot.mjs [--journeys=teleports,buildings,walls,rides,edges,spam,hours,show] [--seed=1] [--shard=0/3]
 //                               [--only=<building name>] [--max=<buildings>] [--rain=1] [--run=<name>]
 //   node tests/playtest/report.mjs [--run=<name>]       -> PLAYTEST_REPORT.md from every shard of a run
 //
@@ -18,7 +18,7 @@ import { arg, run as runMain, ROOT } from '../lib/harness.mjs';
 import { installProbe } from './probe.js';
 
 const RUN = arg('run') || 'latest', SEED = +(arg('seed') || 1), [SH, NSH] = (arg('shard') || '0/1').split('/').map(Number);
-const JOURNEYS = (arg('journeys') || 'buildings,walls,rides,edges,spam,hours,show').split(',');
+const JOURNEYS = (arg('journeys') || 'teleports,buildings,walls,rides,edges,spam,hours,show').split(',');
 const ONLY = arg('only'), MAX = +(arg('max') || 1e9), RAIN = +(arg('rain') || 0), HOUR = +(arg('hour') || 11);
 export const DIR = path.resolve(ROOT, '../build-cache/review/playtest', RUN);
 const STILLS = path.join(DIR, 'stills'); fs.mkdirSync(STILLS, { recursive: true });
@@ -29,7 +29,7 @@ const rng = s => () => { s |= 0; s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s
 
 // ---- findings: one row per problem (kind + where), its first sighting with a still, the steps there and a count ----
 const clock = h => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
-const findings = new Map(), coverage = { buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
+const findings = new Map(), coverage = { teleports: [], buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
 let still = 0;
 function base(J, target) { return `node tests/playtest/bot.mjs --journeys=${J}${target && J === 'buildings' ? ` --only="${target}"` : ''} --seed=${SEED}${RAIN ? ' --rain=1' : ''}${HOUR !== 11 ? ' --hour=' + HOUR : ''}`; }
 
@@ -117,7 +117,7 @@ async function main() {
     const [dx, dz] = site.door; return [dx - -Math.sin(site.yaw) * 8, dz - -Math.cos(site.yaw) * 8, site.yaw];
   };
 
-  const J = { buildings, walls, rides, edges, spam, hours, show, streetdiag };
+  const J = { teleports, buildings, walls, rides, edges, spam, hours, show, streetdiag };
   for (const name of JOURNEYS) {
     if (!J[name]) { console.log('no journey', name); continue; }
     const t = Date.now(); console.log(`\n== ${name}`);
@@ -147,6 +147,39 @@ if (arg('resume') && fs.existsSync(path.join(DIR, TAG + '.json'))) {
   console.log(`resuming: ${findings.size} findings, ${coverage.buildings.length} buildings done`);
 }
 const LEGS = +(arg('legs') || 7), WALLS = +(arg('walls') || 8);
+
+// ---- teleports: every facility's front, and houses round the town, as the map sends him there ----
+async function teleports(B) {
+  const { page } = B, HOUSES = +(arg('houses') || 40), R = rng(SEED * 17);
+  const all = await page.evaluate(() => window.world.town.facilities.map(f => ({ name: f.name, x: f.x, z: f.z })));
+  const lots = await page.evaluate(() => window.world.town.lotsAll().filter(L => window.world.town.lotFront(L)).map(L => ({ name: 'house', x: L.x, z: L.z })));
+  for (let i = lots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [lots[i], lots[j]] = [lots[j], lots[i]]; }
+  const marks = [...(ONLY ? all.filter(f => ONLY.split(',').includes(f.name)) : all), ...(ONLY ? [] : lots.slice(0, HOUSES))].filter((_, i) => i % NSH === SH).slice(0, MAX);
+  console.log(`${marks.length} landings in this shard`);
+  const shown = new Set();
+  for (const [i, m] of marks.entries()) {
+    const target = `${m.name} at ${m.x.toFixed(0)},${m.z.toFixed(0)}`, steps = [`boot at ${HOUR}:00, seed ${SEED}`, `open the map, mark the ${target}, teleport`];
+    const landed = await B.ev(m => { const W = window.world; W.landed = null; W.setMark(m.x, m.z); W.goMark(); for (let k = 0; k < 600 && W.landing; k++) W.step(1, 1 / 30, false); W.step(6, 1 / 30, false); return W.landed; }, m);
+    if (!landed?.spot) { await B.note('teleports', target, steps, [{ kind: 'teleport-failed', sev: 1, msg: `no landing at the ${target}`, at: [m.x, 0, m.z], key: 'none' }]); coverage.teleports.push({ target, ok: false }); continue; }
+    const { spot, at: door, o } = landed, p = await page.evaluate(() => window.__pt.hero()), at = [p.x, p.y, p.z];
+    const out = (p.x - door[0]) * o[0] + (p.z - door[1]) * o[1], far = Math.hypot(p.x - door[0], p.z - door[1]);
+    const chk = await page.evaluate(() => ({ iss: window.__pt.check({}), ind: window.__pt.indoors() }));
+    const bad = chk.iss.filter(x => /^hero|^camera/.test(x.kind));
+    if (chk.ind) bad.push({ kind: 'landed-indoors', sev: 2, msg: `teleport to the ${target} landed him indoors (${chk.ind.facility || chk.ind.site || chk.ind.how})`, at, key: 'indoors' });
+    if (out < 0.5 || far > 16 || spot.lat == null) bad.push({ kind: 'landed-off-the-door', sev: 2, msg: `teleport to the ${target} landed him ${far.toFixed(1)} m from its door, ${out.toFixed(1)} m out in front`, at, key: 'door' });
+    else if (!spot.clear) bad.push({ kind: 'door-not-in-sight', sev: 3, msg: `teleport to the ${target}: something stands between him and its door`, at, key: 'sight' });
+    const first = !shown.has(m.name); shown.add(m.name);
+    if (first) await B.shot(`land-${slug(m.name)}`);
+    // he can walk off the spot (not boxed in)
+    let w = await B.drive({ n: 30, keys: ['KeyS'] }); if (w.moved < 0.3) w = await B.drive({ n: 30, keys: ['KeyA'] });
+    if (w.moved < 0.3) bad.push({ kind: 'landed-boxed-in', sev: 2, msg: `teleport to the ${target}: he could not walk off the spot`, at, key: 'boxed' });
+    await B.note('teleports', target, steps, bad);
+    coverage.teleports.push({ target, ok: !bad.length, far: +far.toFixed(1), secs: landed.t, still: first ? `stills/land-${slug(m.name)}.jpg` : null });
+    if (bad.length || i % 20 === 0) console.log(`  ${i + 1}/${marks.length} ${target}: ${bad.length ? bad.map(b => b.kind).join(',') : 'ok'} (${far.toFixed(1)} m from the door)`);
+    if (i % 10 === 9) await save(page, B.t0);
+  }
+  const n = coverage.teleports.length; console.log(`  ${coverage.teleports.filter(t => t.ok).length}/${n} landings clean`);
+}
 
 // ---- buildings: every walk-in, through its door, round its rooms, back out, then its walls hit from outside ----
 async function buildings(B) {

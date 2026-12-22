@@ -13,7 +13,7 @@ const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'sh
 
 // what a standard pad calls the button that stands for each key (input.js BTN)
 const PADGLYPH = { Space: 'A', KeyC: 'B', KeyE: 'X', Tab: 'Y', KeyQ: 'LB', KeyH: 'RB', Digit1: '↑', Digit2: '→', Digit3: '↓', Digit4: '←' };
-export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, pad = () => false, onKey = () => {}, onPrompt = () => {}, onPause = () => {}, onStuck = () => {}, onMapClick = () => {}, onZoom = () => {} }) {
+export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false, touch = () => false, pad = () => false, onKey = () => {}, onPrompt = () => {}, onPause = () => {}, onStuck = () => {}, onMapClick = () => {}, onZoom = () => {}, onMapPan = () => {}, onMapOpen = () => {}, onGo = () => {}, onPlace = () => {}, places = () => [] }) {
   const root = document.body;
   // top left: where he is, and the clock
   const chrome = $('div', 'chrome');
@@ -33,7 +33,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   const prompt = $('div', 'prompt'), toast = $('div', 'toast');
   const keysBtn = $('button', 'pill keysbtn', '<kbd>?</kbd>keys'), keys = $('div', 'card keys');
   keys.hidden = true;
-  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['J', 'phone: an errand, the way'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
+  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['J', 'phone: an errand'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
     .map(([k, t]) => `<div class="krow"><kbd>${k}</kbd><span>${t}</span></div>`).join('');
   const deskKeys = keys.innerHTML;
   const touchKeys = '<h3>moves</h3><div class="tgrid">' + TOUCH_KEYS.map(([c, t]) => `<button class="pill" data-code="${c}">${t}</button>`).join('') + '</div>';
@@ -47,14 +47,27 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   const read = $('div', 'card shop read'); read.hidden = true;
   read.addEventListener('click', e => { if (e.target.closest('.done')) read.hidden = true; });
   shop.addEventListener('click', e => { const b = e.target.closest('[data-k]'); if (b) onBuy(+b.dataset.k); else if (e.target.closest('.done')) onClose(); });
-  // plan 22 R4: a click on the map drops a pin (on a pin: takes it away), + and - zoom
-  const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="z" data-z="1" aria-label="zoom in">+</button><button class="z" data-z="-1" aria-label="zoom out">−</button><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="legend"></div>');
+  // a click on the map marks a place (again on the mark, or the go button: there, at its front door); a drag looks round;
+  // the list marks the nearest of a place's name; + and - zoom
+  const map = $('div', 'card map', '<div class="mhead"><h3>map</h3><span class="mwhere"></span><button class="z" data-z="1" aria-label="zoom in">+</button><button class="z" data-z="-1" aria-label="zoom out">−</button><button class="x" aria-label="close map">Tab</button></div><canvas width="840" height="760"></canvas><div class="mgo"><select aria-label="find a place"></select><button class="go" hidden></button></div><div class="legend"></div>');
   map.hidden = true;
   const mcv = map.querySelector('canvas'), mctx = mcv.getContext('2d');
-  map.querySelector('.legend').innerHTML = [['city', 'town'], ['beach', 'beach'], ['sea', 'sea'], ['jungle', 'jungle'], ['country', 'fields']].map(([z, t]) => `<span><i style="background:${ZONE_COL[z]}"></i>${t}</span>`).join('') + '<span><i class="opendot"></i>open, go in</span><span><i class="shutdot"></i>shut now</span><span><i class="pindot"></i>your pin</span><span><i class="you"></i>you</span><span class="hint">click the map: drop a pin</span>';
+  map.querySelector('.legend').innerHTML = [['city', 'town'], ['beach', 'beach'], ['sea', 'sea'], ['jungle', 'jungle'], ['country', 'fields']].map(([z, t]) => `<span><i style="background:${ZONE_COL[z]}"></i>${t}</span>`).join('') + '<span><i class="opendot"></i>open, go in</span><span><i class="shutdot"></i>shut now</span><span><i class="pindot"></i>marked</span><span><i class="you"></i>you</span><span class="hint">mark a place, then teleport</span>';
   map.querySelector('.x').onclick = () => ui.map(false);
   for (const b of map.querySelectorAll('.z')) b.onclick = () => { onZoom(+b.dataset.z); ui.drawMap(); };
-  mcv.addEventListener('click', e => { const r = mcv.getBoundingClientRect(); onMapClick((e.clientX - r.left) * mcv.width / r.width, (e.clientY - r.top) * mcv.height / r.height); ui.drawMap(); });
+  const pick = map.querySelector('select'), go = map.querySelector('.go');
+  pick.addEventListener('change', () => { if (pick.value) { onPlace(pick.value); ui.drawMap(); } pick.blur(); });
+  go.addEventListener('click', () => onGo());
+  // a press that moves 6 px is a drag (the map follows the finger); else a mark, at the point let go
+  const at = e => { const r = mcv.getBoundingClientRect(); return [(e.clientX - r.left) * mcv.width / r.width, (e.clientY - r.top) * mcv.height / r.height]; };
+  let press = null;
+  mcv.addEventListener('pointerdown', e => { if (e.button > 0) return; press = { p: at(e), from: at(e), dragged: false }; mcv.setPointerCapture?.(e.pointerId); });
+  mcv.addEventListener('pointermove', e => { if (!press) return; const p = at(e); if (!press.dragged && Math.hypot(p[0] - press.from[0], p[1] - press.from[1]) < 6) return;
+    press.dragged = true; onMapPan(p[0] - press.p[0], p[1] - press.p[1]); press.p = p; ui.drawMap(); });
+  mcv.addEventListener('pointerup', e => { if (press && !press.dragged) { onMapClick(...at(e)); ui.drawMap(); } press = null; });
+  mcv.addEventListener('pointercancel', () => { press = null; });
+  // the landing: the screen is paper while the street there goes up
+  const veil = $('div', 'veil'); veil.hidden = true;
   mcv.addEventListener('wheel', e => { e.preventDefault(); onZoom(e.deltaY < 0 ? 1 : -1); ui.drawMap(); }, { passive: false });
   const tag = $('div', 'tag'), person = $('div', 'card person'); person.hidden = true; tag.hidden = true;
   const fps = $('div', 'fps'); fps.hidden = !debug;
@@ -62,8 +75,6 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   // the stick on touch), clear of the satchel and the music row; a click or tap opens the big map
   const mini = $('canvas', 'mini'); mini.width = mini.height = 220; mini.hidden = !miniDraw; const nctx = mini.getContext('2d');
   mini.title = 'map'; mini.addEventListener('click', () => ui.map(true));
-  // plan 22 R4: the way to the pin (or the errand): an arrow turned to the road ahead as he sees it, the place, the metres left
-  const guide = $('div', 'pill guide', '<i class="arr">↑</i><span></span>'); guide.hidden = true;
   // B10: the pause card: big buttons, the same on a keyboard and a finger
   const pausec = $('div', 'card pausec', '<h3>paused</h3><div class="pbtns"><button data-a="resume">resume</button><button data-a="settings">settings</button><button data-a="moves">controls</button><button data-a="stuck">stuck? take me out</button><button data-a="sound">sound on / off</button></div>');
   pausec.hidden = true; pausec.setAttribute('role', 'dialog'); pausec.setAttribute('aria-label', 'paused');
@@ -75,7 +86,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
     else if (a === 'stuck') { ui.pause(false); onStuck(); }
     else if (a === 'sound') onKey('KeyM');
   });
-  root.append(chrome, needs, prompt, pausec, toast, keysBtn, keys, shop, read, map, tag, person, fps, mini, guide);
+  root.append(chrome, needs, prompt, pausec, toast, keysBtn, keys, shop, read, map, tag, person, fps, mini, veil);
 
   let toastT = 0, mapOn = false, last = {};
   const set = (k, v, fn) => { if (last[k] !== v) { last[k] = v; fn(v); } };   // touch the DOM only on change
@@ -126,20 +137,16 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
         `<div class="sfoot"><span class="pill wallet"><i class="coin"></i><b>${esc(s.purse)}</b>${s.bag ? `<small>bag ${s.bag}</small>` : ''}</span><button class="done"><kbd>E</kbd>done</button></div>`;
       shop.hidden = false;
     },
-    // g: { to, metres, turn (radians, 0 = straight ahead as the camera looks) } | null
-    guide(g) {
-      if (!g || mapOn) { guide.hidden = true; last.guide = null; return; }
-      guide.hidden = false;
-      const m = g.metres < 1000 ? `${Math.round(g.metres / 10) * 10} m` : `${(g.metres / 1000).toFixed(1)} km`;
-      set('guide', g.to + m, () => { guide.lastChild.textContent = `${g.to} · ${m}`; });
-      guide.firstChild.style.transform = `rotate(${(g.turn * 180 / Math.PI).toFixed(0)}deg)`;
-    },
     mini(show = true) { if (!miniDraw) return; mini.hidden = !show || mapOn; if (!mini.hidden) miniDraw(nctx, mini.width, mini.height); },
     get mapOpen() { return mapOn; },
     hasPrompt() { return prompt.classList.contains('on'); },
     get pauseOpen() { return !pausec.hidden; },
     pause(on = pausec.hidden) { if (on === !pausec.hidden) return; pausec.hidden = !on; if (on) { keys.hidden = true; pausec.querySelector('button').focus?.(); } onPause(on); },
-    map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) { map.querySelector('.x').textContent = touch() ? 'close' : 'Tab'; ui.drawMap(); } },
+    map(on = !mapOn) { mapOn = on; map.hidden = !on; if (on) { map.querySelector('.x').textContent = touch() ? 'close' : 'Tab'; onMapOpen();
+      if (pick.options.length < 2) pick.innerHTML = '<option value="">find a place…</option>' + places().map(n => `<option>${esc(n)}</option>`).join('');
+      pick.value = ''; ui.drawMap(); } },
+    marked(name) { go.hidden = !name; if (name) go.textContent = `teleport to ${name}`; },
+    veil(text) { veil.hidden = !text; if (text) veil.textContent = text; },
     drawMap() { if (!mapOn) return; const w = mapDraw(mctx, mcv.width, mcv.height); if (w) map.querySelector('.mwhere').textContent = w; },
     // p: { name, age, job, home, work, family } | null; at: [x, y] screen point over the head
     person(p, at) {

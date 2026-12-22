@@ -38,7 +38,7 @@ export const ALLOW = {
   'social/names.js': S('names, syllables, belief names'), 'social/homes.js': S('town chunk bounds'),
 
   // ---- tools
-  'open/probes.js': T('lighting probes'), 'open/touch.js': T('touch input'), 'open/route.js': T('route maths'),
+  'open/teleport.js': S('where he stands in front of a door'), 'open/probes.js': T('lighting probes'), 'open/touch.js': T('touch input'),
   'open/useworld.js': T('use maths'), 'open/stale.js': S('how long a registry waits for a street still building'), 'open/lod.js': T('level-of-detail buckets and tries'), 'open/solids3d.js#CELL': T('collision grid'),
   'open/life.js': T('sim minutes per real second'), 'open/hours_stub.js': P('1440 minutes a day'),
   'open/main.js': S('render, sky, grade, camera, HUD and walk feel'),

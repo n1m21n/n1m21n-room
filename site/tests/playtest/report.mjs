@@ -29,8 +29,8 @@ for (const s of shards) for (const f of s.findings) {
 const list = [...rows.values()].sort((a, b) => (a.sev - b.sev) || (b.count - a.count));
 
 // ---- coverage ----
-const C = { buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
-for (const s of shards) { for (const k of ['buildings', 'walls', 'rides', 'edges', 'spam', 'hours', 'show']) C[k].push(...(s.coverage[k] || []));
+const C = { teleports: [], buildings: [], walls: [], rides: [], edges: [], spam: [], hours: [], show: [], surfaces: {}, errors: 0 };
+for (const s of shards) { for (const k of ['teleports', 'buildings', 'walls', 'rides', 'edges', 'spam', 'hours', 'show']) C[k].push(...(s.coverage[k] || []));
   for (const [k, n] of Object.entries(s.coverage.surfaces || {})) C.surfaces[k] = (C.surfaces[k] || 0) + n; C.errors += s.coverage.errors || 0; }
 
 const L = [];
@@ -58,6 +58,7 @@ list.forEach((r, i) => {
 });
 
 L.push('## Coverage', '');
+if (C.teleports.length) L.push('', `**Teleports:** ${C.teleports.filter(t => t.ok).length} of ${C.teleports.length} landings clean (outside the front door, on solid ground, able to walk off).`, '');
 if (C.buildings.length) {
   const b = C.buildings, n = k => b.filter(x => x[k]).length;
   L.push(`### Buildings: ${n('entered')} of ${b.length} entered, ${n('out')} walked out again, ${b.reduce((a, x) => a + (x.walls || 0), 0)} wall runs`, '');

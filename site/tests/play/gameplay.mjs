@@ -167,7 +167,7 @@ R.expect(dist(s0, s1) > 1.5, 'B2', `one finger on the stick: he walked ${dist(s0
 // ------------------------------------------------------------------ C: the screen at iPad sizes
 const everyPiece = () => page.evaluate(() => {
   const W = window.world, u = W.ui;
-  if (!W.way.to) { const f = W.walkins().sort((a, b) => Math.hypot(a.x - W.H.pos.x, a.z - W.H.pos.z) - Math.hypot(b.x - W.H.pos.x, b.z - W.H.pos.z))[3]; W.setPin({ x: f.x, z: f.z, name: f.name, mine: true }); }
+  if (!W.mark) { const f = W.walkins().sort((a, b) => Math.hypot(a.x - W.H.pos.x, a.z - W.H.pos.z) - Math.hypot(b.x - W.H.pos.x, b.z - W.H.pos.z))[3]; W.setMark(f.x, f.z); }
   u.errand('errand 1/2: a stamp at the post office: 240 m NE');
   u.person({ id: 'gate', name: 'Asha Kulkarni', age: 34, job: 'postal clerk', col: '#C98B5E', home: 'Tilak Path', work: 'the post office', family: 'married, 2 children' }, null);
   u.prompt([['E', 'ride the scooter'], ['G', 'throw it']]); u.toast("You're there: the post office."); W.step(8, 1 / 30, true);

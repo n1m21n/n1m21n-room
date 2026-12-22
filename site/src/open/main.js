@@ -55,7 +55,7 @@ import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS
 import { collide, collideTurned, boxPush } from './collide.js';
 import { lotAt, mayPark } from '../world/parkinglot.js';
 import { stateAt, simMinOf, nextChange, nextOpen } from '../world/hours.js';
-import { makeRouter, remaining } from './route.js';
+import { nearestFront, namedFront, landingSpot, faceDoor } from './teleport.js';
 import { PUBLIC } from '../world/kits/public.js';
 import { drawTownMap } from './townmap.js';
 import { roadNames } from '../world/streetsigns.js';
@@ -181,7 +181,8 @@ let kbSeen = false;                                     // a real key has been p
 let tpad = null;                                        // touch play (touch.js): made once the camera exists
 let UW = null;   // the open world's use points (useworld.js), made once the town's money is known
 const ui = makeUI({ onBuy: k => buy(k), onClose: () => closeShop(), mapDraw, miniDraw: SPIRAL ? miniDraw : null, debug: TEST || !!Q.get('fps'), touch: () => !!tpad?.on && INPUT.S.last !== 'pad' && !(INPUT.S.last === 'keys' && kbSeen), pad: () => INPUT.S.last === 'pad', onKey: code => onKey(code), onPrompt: l => tpad?.verb(l), onPause: on => setPaused(on), onStuck: () => rescue(),
-  onMapClick: (x, y) => mapClick(x, y), onZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); } });
+  onMapClick: (x, y) => mapClick(x, y), onZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); },
+  onMapPan: (dx, dy) => mapPan(dx, dy), onMapOpen: () => { mapAt = null; }, onGo: () => goMark(), onPlace: n => markNamed(n), places: () => SPIRAL ? [...new Set(SPIRAL.facilities.map(f => f.name))].sort() : [] });
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: !!Q.get('test') });
 // the tablet tier (LOW): picked on touch devices and phone GPUs unless quality is 'sharp'; ?tier=low|high forces it.
 // Fewer pixels (1 per CSS pixel), no bloom / sun shafts / dust motes, smaller and slower-updating shadow maps, a
@@ -1245,7 +1246,7 @@ function talkNear() {
   if (!r) return;
   stopFor(best, TALK.hold, H.pos.x, H.pos.z); talking = best;
   // step 17 (D8, follow): the place they point him to goes on his map as the pin, so he can walk where they said
-  if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setPin({ x: r.to.x, z: r.to.z, name: `the ${r.to.use}` }); say(r.line + ' (on your map)'); }
+  if (again && r.to && Number.isFinite(r.to.x) && Math.hypot(r.to.x - H.pos.x, r.to.z - H.pos.z) > TALK.here) { setMark(r.to.x, r.to.z); say(r.line + ' (on your map)'); }
   else say(r.line);
 }
 function say(t) { ui.toast(t); }
@@ -2287,6 +2288,7 @@ function walkStep(dt) {
     }
   }
   if (U && U.there && dir.lengthSq() <= 0.01) placed = true;   // also while the use blends out
+  if (LANDING) dir.set(0, 0, 0);                     // the street is still going up round him
   const moving = dir.lengthSq() > 0.01;
   if (moving) { dir.normalize(); H.move = H.move === 'box' || H.move === 'kick' ? H.move : null; }
   if (H.land) { H.land.t += dt / clipDur('land'); if (H.land.t >= 1) H.land = null; }
@@ -2675,7 +2677,6 @@ function hud() {
   if (SPIRAL) priceBoards();
   if (SPIRAL) paperBoards();                                                                                   // 34 W8: the day's paper                                                                                   // 34 W7: the grocers' boards                                                                                     // 34 W6: the town's dogs
   if (SPIRAL) roundWalkers();                                                                                  // step 16: the post and the paper
-  if (!inside) wayTick(); else ui.guide(null);                                                                // plan 22 R4
   ui.needs(life.act ? life.label(life.act) : 'idle', life.m);
   ui.fps(fps);
   const v = !ride && !inside && !H.sit && nearestVehicle(), d = !ride && !inside && !H.sit && !v && nearestDoor();
@@ -2770,13 +2771,13 @@ function personStep() {
   const r = canvas.getBoundingClientRect();
   ui.person(personInfo(lookN.pid), _v.z < 1 ? [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height] : null);
 }
-// ------------------------------------------------------------------------------------------------ the way (plan 22 R4)
+// ------------------------------------------------------------------------------------------------ the doors and the teleport
 // The places he can walk into (kit A public buildings and the town hall), marked on both maps: open or shut by their
-// hours, a shut one with the time it opens. A pin (a click on the big map, or the errand's place when he has no pin of his
-// own) gets a way along the roads (route.js) and the guide pill: an arrow to the road 12 m ahead, the metres left.
+// hours, a shut one with the time it opens. A mark on the big map (a click, or a place from its list) and he teleports to
+// the front of the nearest building (teleport.js): outside its door, on solid ground, facing it. The errand's place shows
+// as a mark too.
 const MAP_SCALES = [2.4, 1.2, 0.6, 0.3];
-let mapZoom = 0;
-const ROUTER = SPIRAL ? makeRouter(SPIRAL) : null;
+let mapZoom = 0, mapAt = null;                            // mapAt: where the big map is looking once he drags it (null: at him)
 const WALKIN = SPIRAL ? [...new Set([...SPIRAL.index.values()].flatMap(e => e.fac.map(q => q.whole || q)))].filter(f => PUBLIC[f.name] || f.name === 'town hall') : [];
 const simNow = () => simMinOf(TOWN.year, day % 365, hour);
 // when, from now: '14:00' today, 'tomorrow 07:30', 'in 4 days' within the week, 'in 12 weeks' past it
@@ -2796,38 +2797,59 @@ function doorState(f) {                                  // { open, opens: 'HH:M
   doorCache.set(f, s = { open, opens }); return s;
 }
 const doorMarks = () => WALKIN.map(f => ({ x: f.x, z: f.z, name: f.name, ...doorState(f) }));
-const WAY = { to: null, route: null, t: 0, said: false };   // to: { x, z, name, mine }
-function setPin(p) { WAY.to = p; WAY.route = null; WAY.t = 0; }
+let MARK = null;                                          // { x, z, name, front }: the place marked on the map
+function setMark(x, z, front = null) {
+  if (!SPIRAL) return;
+  front ??= nearestFront(SPIRAL, x, z); MARK = { x: front.x, z: front.z, name: front.name, front }; ui.marked(MARK.name);
+}
 function mapClick(X, Y) {
   if (!mapView) return;
   const { cx, cz, s, W, H: Hh } = mapView, x = cx + (X - W / 2) / s, z = cz + (Y - Hh / 2) / s;
-  if (WAY.to?.mine && Math.hypot(WAY.to.x - x, WAY.to.z - z) * s < 16) return setPin(null);           // on his pin: take it away
-  let f = null, bd = 16 / s; for (const q of WALKIN) { const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; f = q; } }
-  setPin(f ? { x: f.x, z: f.z, name: f.name, mine: true } : { x, z, name: 'your pin', mine: true });
+  if (MARK && Math.hypot(MARK.x - x, MARK.z - z) * s < 16) return goMark();                              // on the mark again: go
+  setMark(x, z);
 }
-function wayTick() {
-  if (!ROUTER) return ui.guide(null);
-  if (!WAY.to?.mine) {                                     // no pin of his own: the errand's place, if he has one
-    const w = ERR.state.errand && ERR.way(H.pos), p = w?.place;
-    if (!p) { if (WAY.to) setPin(null); return ui.guide(null); }
-    if (!WAY.to || WAY.to.x !== p.x || WAY.to.z !== p.z) setPin({ x: p.x, z: p.z, name: p.name, mine: false });
-  }
-  const at = ride ? ride.live.g.position : H.pos, to = WAY.to, crow = Math.hypot(to.x - at.x, to.z - at.z);
-  if (crow < 10) {                                         // there
-    if (to.mine) { say(`You're there: ${to.name}.`); setPin(null); return ui.guide(null); }
-    return ui.guide({ to: to.name, metres: crow, turn: turnTo(to.x, to.z) });
-  }
-  let r = WAY.route && remaining(WAY.route.pts, at.x, at.z);
-  if (!r || r.off > 12 || performance.now() - WAY.t > 1000) {
-    WAY.t = performance.now(); const rt = ROUTER.route(at.x, at.z, to.x, to.z);
-    if (rt) { WAY.route = rt; r = remaining(rt.pts, at.x, at.z); }
-  }
-  const ahead = r ? r.ahead : [to.x, to.z];
-  ui.guide({ to: to.name, metres: r ? r.left : crow, turn: turnTo(ahead[0], ahead[1]) });
+function mapPan(dx, dy) {                                  // a drag on the big map (canvas pixels)
+  if (!mapView) return; const at = mapAt || { x: mapView.cx, z: mapView.cz };
+  mapAt = { x: at.x - dx / mapView.s, z: at.z - dy / mapView.s };
 }
-function turnTo(x, z) {                                    // radians off the camera's straight ahead, + to the right
-  const at = ride ? ride.live.g.position : H.pos, dx = x - at.x, dz = z - at.z, fy = cam.yaw;
-  return Math.atan2(dx * Math.cos(fy) - dz * Math.sin(fy), -dx * Math.sin(fy) - dz * Math.cos(fy));
+function markNamed(name) {                                 // from the map's list: the nearest of that name, shown in the middle
+  const at = ride ? ride.live.g.position : H.pos, front = SPIRAL && namedFront(SPIRAL, name, at.x, at.z);
+  if (front) { setMark(front.x, front.z, front); mapAt = { x: front.x, z: front.z }; }
+}
+// the landing: cut to the door, wait for the street round it to be built, then stand him on a free spot in front of it
+let LANDING = null;                                        // { front, t, settled }
+function goMark() { if (MARK) teleportTo(MARK.front); }
+function teleportTo(front) {
+  if (paused) return; if (ui.mapOpen) ui.map(false); MARK = null; ui.marked(null);
+  const [ax, az] = front.at, [ox, oz] = front.o;
+  world.teleport(ax + ox * 2.4, az + oz * 2.4, faceDoor(front)); H.unstick = 0; H.speed = 0; H.vy = 0; H.yaw = faceDoor(front) + Math.PI; hero.rotation.y = H.yaw;
+  LANDING = { front, t: 0, settled: 0 }; ui.veil(`to ${front.name}`);
+}
+// a body fits there, out of doors, on dry solid ground; clear: nothing at chest height between it and the door
+function landFree(front, x, z, clear) {
+  const y = feetAt(x, z); if (y < SEA_Y + 0.3 || !bodyFree(S3, x, z, y)) return false;
+  if (collide(new THREE.Vector3(x, 0, z), 0.35, solidsNear(x, z)) || vehiclesNear(x, z, 1.5).some(o => collideTurned(new THREE.Vector3(x, 0, z), 0.35, o))) return false;
+  const up = S3.down(x, z, y + 2.4, y + 0.3, 0); if (up && up.n[1] > 0.7 && S3.pushFlat(x, z, y + 0.05, y + 0.2, 0.05, _push)) return false;   // not inside a floor slab
+  for (const S of SITES) { if (!S.box) continue; S.anchor.updateWorldMatrix(true, false); const p = _v.set(x, y + 0.5, z).applyMatrix4(_wm.copy(S.anchor.matrixWorld).invert()), b = S.box;
+    if (p.x > b[0] && p.x < b[3] && p.z > b[2] && p.z < b[5] && (p.z < b[5] - 0.9)) return false; }      // not under its roof (the front's porch edge is fine)
+  if (clear) { const [ax, az] = front.at, [ox, oz] = front.o, dx = ax + ox * 0.6 - x, dz = az + oz * 0.6 - z, d = Math.hypot(dx, dz);
+    if (d > 0.3 && S3.ray({ x, y: y + 1.1, z }, { x: dx / d, y: 0, z: dz / d }, d)) return false; }
+  return true;
+}
+function feetAt(x, z) { const g0 = groundAt(WORLD, x, z), top = S3.down(x, z, g0 + UNSTICK_UP, g0 - 0.3, 0); return top && top.n[1] >= WALK_NY ? Math.max(g0, top.y) : g0; }
+function landTick(dt) {
+  if (!LANDING) return;
+  const L = LANDING; L.t += dt; H.speed = 0; H.vy = 0;
+  const near = [...chunks.values()].some(c => c.building && Math.hypot(c.p.x - H.pos.x, c.p.z - H.pos.z) < PX * 1.5);
+  L.settled = near ? 0 : L.settled + 1;
+  if (L.t < 8 && L.settled < 8) return;                    // the street still going up (8 s at most)
+  if (L.front.lot) L.front = SPIRAL.lotFront(L.front.lot) || L.front;      // its own door, now it is built
+  const spot = landingSpot(L.front, (x, z, clear) => landFree(L.front, x, z, clear));
+  if (spot) { const y = feetAt(spot.x, spot.z), face = faceDoor(L.front);
+    H.pos.set(spot.x, y, spot.z); H.onGround = true; H.yaw = face + Math.PI; hero.rotation.y = H.yaw; cam.yaw = face; cam.target.set(spot.x, y + 1.4, spot.z); camRig.cut(); }
+  else rescue();
+  world.landed = { name: L.front.name, kind: L.front.kind, at: L.front.at, o: L.front.o, spot, t: +L.t.toFixed(2) };
+  LANDING = null; ui.veil(null); say(`${L.front.name[0].toUpperCase()}${L.front.name.slice(1)}.`);
 }
 // at a place he can walk into that is shut: its name and when it opens; at a home: that it is a home
 const WALKIN_ID = new Map(WALKIN.map(f => [f.name === 'town hall' ? 'townhall' : `fac:${f.name}:${Math.round(f.x)},${Math.round(f.z)}`, f]));
@@ -3412,7 +3434,9 @@ const shutSay = q => `${q.name[0].toUpperCase() + q.name.slice(1)} · shut${q.op
 const RNAMES = SPIRAL ? roadNames(SPIRAL.roads) : [], STOPS = SPIRAL ? SPIRAL.plan.stops.map(q => ({ ...q, z: q.z + SPIRAL.dz })) : [];
 const townMap = (ctx, W, Hh, mini) => { const f = ride ? ride.live.g.position : H.pos, yaw = ride ? ride.live.g.rotation.y : H.yaw;
   return drawTownMap(ctx, W, Hh, { plan: SPIRAL.plan, roads: SPIRAL.roads, dz: SPIRAL.dz, you: { x: f.x, z: f.z, yaw }, scale: mini ? 1.1 : MAP_SCALES[mapZoom], names: RNAMES, stops: STOPS, mini,
-    route: WAY.route?.pts, pin: WAY.to, doors: doorMarks(!mini) }); };
+    pin: MARK || errandMark(), centre: mini ? null : mapAt, doors: doorMarks(!mini) }); };
+// the errand's place, marked on the map (no way drawn to it: he goes as he likes)
+const errandMark = () => (ERR.state.errand && ERR.way(H.pos)?.place) || null;
 let roadHere = '', miniT = 0, mapView = null;
 function miniDraw(ctx, W, Hh) { roadHere = townMap(ctx, W, Hh, true).where; }
 function mapDraw(ctx, W, Hh) {
@@ -3696,6 +3720,7 @@ function frame() {
   if (SPIRAL) houseHeard(dt);
   if (SPIRAL && PART_ON) holdApart(dt);   // collision: every mover near him held apart, and out of walls (world/bodyspace.js)
   mk('part');
+  landTick(dt);                                             // the map's teleport, while the street there goes up
   if ((hudT -= dt) < 0) { hudT = 0.25; hud(); }
   ui.tick(dt); personStep();
   mk('hudui');
@@ -3839,9 +3864,9 @@ const world = window.world = {
     loose.push({ live }); mount({ l: loose.at(-1), now: true }); return ride.live;
   },
   unride() { if (!ride) return; const g = ride.live.g; scene.remove(g); scene.add(hero); hero.visible = true; hero.position.copy(g.position); hero.rotation.set(0, ride.h, 0); ride = null; R.rest(); },
-  way: WAY, setPin, mapClick, sites: () => [...SITES].filter(S => walkinOf(S.id)).map(S => { const f = walkinOf(S.id), d = S.doors[0]; S.anchor.updateWorldMatrix(true, false);
+  get mark() { return MARK; }, setMark, mapClick, goMark, teleportTo, landed: null, get landing() { return !!LANDING; }, frontNear: (x, z) => nearestFront(SPIRAL, x, z), frontNamed: (n, x, z) => namedFront(SPIRAL, n, x, z), sites: () => [...SITES].filter(S => walkinOf(S.id)).map(S => { const f = walkinOf(S.id), d = S.doors[0]; S.anchor.updateWorldMatrix(true, false);
     const p = new THREE.Vector3(d[0], 0, d[2] + 1.2).applyMatrix4(S.anchor.matrixWorld), q = new THREE.Vector3(0, 0, -1).transformDirection(S.anchor.matrixWorld);
-    return { id: S.id, name: f.name, x: f.x, z: f.z, door: [p.x, p.z], yaw: Math.atan2(-q.x, -q.z), ...doorState(f) }; }), walkins: () => WALKIN.map(f => ({ name: f.name, x: f.x, z: f.z, ...doorState(f) })), router: ROUTER, shutHere, homeNear, walkinNear,
+    return { id: S.id, name: f.name, x: f.x, z: f.z, door: [p.x, p.z], yaw: Math.atan2(-q.x, -q.z), ...doorState(f) }; }), walkins: () => WALKIN.map(f => ({ name: f.name, x: f.x, z: f.z, ...doorState(f) })), shutHere, homeNear, walkinNear,
   mapZoom: d => { mapZoom = Math.max(0, Math.min(MAP_SCALES.length - 1, mapZoom - d)); return MAP_SCALES[mapZoom]; }, get mapView() { return mapView; }, ui,
   cam, use, mount: () => { const v = nearestVehicle(); if (v) mount(v); return !!v; }, enter: () => { const d = nearestDoor(); if (d && !d.shut) enter(d, 0); return !!d && !d.shut; },
   stairs, rig: () => R, move: id => { H.move = id; H.moveT = 0; }, crawl: on => { H.crawl = on; },
