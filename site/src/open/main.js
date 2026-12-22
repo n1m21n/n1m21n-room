@@ -2618,15 +2618,15 @@ function acousticNow(sp) {
   // plan 21 C4: the live insides' rooms too (kit A floors: towngen floorFrame), each read once per built floor
   const live = liveRooms();
   const ac = acousticSpace(H.pos, live.length ? [...chunks.values(), ...live] : chunks.values(), inside, st || sp.street, sp.zone);
-  // inside a walk-in building but in none of its declared rooms (a passage, a landing, the way in): still under its roof
+  // in a walk-in building's box but in none of its declared rooms (a passage, a landing, the way in): indoors if a roof is over him
   return (acSpace = !inside && !ac.key && !SPACE_OPEN.has(ac.space) && inShell(H.pos) || ac);
 }
 const SPACE_OPEN = new Set(['square', 'platform', 'bandstand', 'pavilion', 'shed', 'stall', 'washing_pens', 'pyre_shelter']), _shell = new THREE.Vector3(), SHELL_IN = 0.3;
 function inShell(p) {
   for (const site of SITES) {
-    if (!site.live.size || !site.anchor) continue;
+    if (!site.anchor) continue;   // (also while its inside is still being built)
     const q = site.anchor.worldToLocal(_shell.copy(p)), [x0, y0, z0, x1, y1, z1] = site.box;
-    if (q.x > x0 + SHELL_IN && q.x < x1 - SHELL_IN && q.z > z0 + SHELL_IN && q.z < z1 - SHELL_IN && q.y > y0 - 0.2 && q.y < y1) return { space: 'passage', key: 'room:passage', room: roomFor('home', 2.4, 6, 3) };
+    if (q.x > x0 + SHELL_IN && q.x < x1 - SHELL_IN && q.z > z0 + SHELL_IN && q.z < z1 - SHELL_IN && q.y > y0 - 0.2 && q.y < y1 && S3.down(p.x, p.z, p.y + y1 - q.y, p.y + 1.9, 1)) return { space: 'passage', key: 'room:passage', room: roomFor('home', 2.4, 6, 3) };
   }
   return null;
 }

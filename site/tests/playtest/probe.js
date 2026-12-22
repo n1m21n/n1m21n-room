@@ -34,7 +34,7 @@ export function installProbe() {
   function indoors(p = heroPos()) {
     if (W.inside) return { how: 'lot', site: W.inside.id || W.inside.key || null };
     for (const b of scanKits()) { const r = roomOf(b, p); if (r) return { how: 'kit', facility: b.userData.facility, space: r.space }; }
-    const s = siteAt(p); if (s) return { how: 'site', site: s };
+    const s = siteAt(p); if (s && S3.down(p.x, p.z, p.y + 14, p.y + 1.9, 1)) return { how: 'site', site: s };   // (its box takes in the forecourt: only under a roof)
     return null;
   }
 
@@ -133,8 +133,10 @@ export function installProbe() {
     }
     // weather heard indoors: under a roof with walls, in rain, the street bus should be shut down (shelter near 1)
     const rain = ctx.rain ?? (W.wet?.rain || 0), ind = indoors(p);
-    if (rain > 0.2 && ind && W.audio.report().state === 'running') { const sh = W.audio.shelter ?? 0;
-      if (sh < 0.5) out.push({ kind: 'rain-heard-indoors', sev: 2, msg: `inside (${ind.facility || ind.site || ind.how}${ind.space ? ' ' + ind.space : ''}) the rain outside plays at ${Math.round((1 - 0.8 * sh) * 100)}% (shelter ${sh.toFixed(2)})`, at, key: `${ind.facility || ind.site || ind.how}:${ind.space || ''}` }); }
+    const OPEN_SIDED = new Set(['square', 'platform', 'bandstand', 'pavilion', 'shed', 'stall', 'washing_pens', 'pyre_shelter']);   // a roof with no walls: the rain is meant to be heard there
+    if (rain > 0.2 && ind && W.audio.report().state === 'running') { let sh = W.audio.shelter ?? 0;
+      if (sh < 0.5) { W.acoustic(); W.step(1, 1 / 30, false); sh = W.audio.shelter ?? 0; }   // the room is looked up 4 times a real second; the bot steps faster than that
+      if (sh < 0.5 && !OPEN_SIDED.has(W.acoustic()?.space)) out.push({ kind: 'rain-heard-indoors', sev: 2, msg: `inside (${ind.facility || ind.site || ind.how}${ind.space ? ' ' + ind.space : ''}) the rain outside plays at ${Math.round((1 - 0.8 * sh) * 100)}% (shelter ${sh.toFixed(2)}; heard as ${W.acoustic()?.space ?? 'nothing'}${W.paused ? ', paused' : ''}${W.inside ? ', in a lot' : ''})`, at, key: `${ind.facility || ind.site || ind.how}:${ind.space || ''}` }); }
     // people in the building he is in: buried, floating, inside furniture
     const B = ctx.people === false ? null : building();
     if (B) for (const f of B.feet) {
