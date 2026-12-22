@@ -81,6 +81,8 @@ body.touch .mgo select,body.touch .mgo button{min-height:44px}
 .lerr{color:var(--pink);margin:10px 0 0}
 @media (prefers-reduced-motion:reduce){.lbar i{transition:none}}
 @media (max-width:640px){.needs{width:180px}.shop{left:calc(var(--edge) + var(--sl));right:calc(var(--edge) + var(--sr));width:auto;top:auto;bottom:calc(70px + var(--sb));transform:none;max-height:calc(100vh - 90px - var(--st) - var(--sb))}.person{width:auto;right:calc(var(--edge) + var(--sr) + 90px)}}
+/* narrower than the whole top row: the errand chips drop under the music buttons, clear of the needs card */
+@media (max-width:900px){.chrome .rt .errand{position:fixed;left:calc(var(--edge) + var(--sl));top:calc(var(--edge) + var(--st) + 3 * (var(--hud) + 10px) + 8px);height:auto;min-height:var(--hud);padding-top:6px;padding-bottom:6px;max-width:calc(100vw - 2 * var(--edge) - 230px);text-align:left}.chrome .rt .errand.dues{top:calc(var(--edge) + var(--st) + 4 * (var(--hud) + 10px) + 8px)}}
 @media (prefers-reduced-motion:reduce){.prompt,.toast{transition:none}}
 /* touch play (src/open/touch.js): shown only while body.touch; keyboard hints hidden there */
 .joy,.tpad,.lkeys.t{display:none}
