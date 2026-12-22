@@ -2144,6 +2144,7 @@ function travStep(dt) {
   const feetClear = () => { hero.updateWorldMatrix(true, true); for (const sd of ['L', 'R']) { const fb = man.bones['foot' + sd]; if (!fb) continue; fb.getWorldPosition(_tv); const n = S3.push(_tv, 0.07, _push3); if (n) { _tv.x += _push3.x; _tv.y += _push3.y; _tv.z += _push3.z; R.footTo(sd, _tv); } } };
   feetClear(); kneeClear(); feetClear();               // the feet's IK can swing a knee back in, and a knee's swing a foot
   liftLeft = Math.max(liftLeft, 0.1); kneeClear();     // last word to the knees: up to 10 cm more lift this frame
+  H.pos.y = Math.max(H.pos.y, Math.min(T.from.y, T.end.y));   // a hold that reaches down to the edge never takes his feet through the floor he left or lands on
   T.prevY = H.pos.y;
   if (done) { H.trav = null; H.onGround = true; H.vy = 0; audio.fx('land'); }
   return { moving: false, run: false };
