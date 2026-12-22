@@ -90,6 +90,12 @@ export function headKind(seed) {
   const r = hash(seed % 9973, 3);
   return r * HEADS.oneIn < 1 ? HEAD_KINDS[Math.floor(hash(seed % 9973, 5) * HEAD_KINDS.length)] : null;
 }
+// indoors: something hung under the ceiling of a big enough room, a different thing in each, so no two plain rooms read alike
+export const INDOOR = { oneIn: 2, minArea: 12, scale: 2.2, drop: 0.55 };
+export function makeRoomPiece(seed, area) {
+  const n = seed % 9973; if (area < INDOOR.minArea || hash(n, 11) * INDOOR.oneIn >= 1) return null;
+  const g = build(HEAD[HEAD_KINDS[Math.floor(hash(n, 13) * HEAD_KINDS.length)]](), HEADS.ink); g.name = 'roompiece'; g.scale.setScalar(INDOOR.scale); g.rotation.y = hash(n, 17) * Math.PI * 2; return g;
+}
 export const makeHead = kind => { const g = build(HEAD[kind](), HEADS.ink); g.name = 'oddhead-' + kind; return g; };
 
 // ---------------------------------------------------------------- the sky

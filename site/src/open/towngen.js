@@ -17,7 +17,7 @@ import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { buildFit, planFit } from '../world/kits/shopfit.js';
 import { planBuilding, planBuildingSteps, buildBuilding, buildBuildingSteps, floorInsideSteps, streetDoors, streetDoorSpans, COVER } from '../world/kits/buildings.js';
-import { makePainting, PAINTINGS } from './surreal.js';
+import { makePainting, makeRoomPiece, INDOOR, PAINTINGS } from './surreal.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
 import { hoursFor } from '../world/hours.js';
@@ -129,6 +129,8 @@ export function* publicInsideSteps(b, f, fac) {
   if (frame) Object.assign(ib.userData, { facility: fac.type, rooms: frame.rooms, portals: frame.portals, occUses: [...use, ...seats] });   // S5 finds it (occupancy_mount.js)
   for (const ug of g.children) for (const rg of ug.children) {
     const m = rg.userData.room; if (!m) continue;
+    const odd = makeRoomPiece(childSeed(hash32(fac?.id ?? ''), `room${f}:${Math.round(ug.position.x + rg.position.x)},${Math.round(ug.position.z + rg.position.z)}`), m.W * m.D);
+    if (odd) { odd.position.set(ug.position.x + rg.position.x, ug.position.y + b.FH - INDOOR.drop, ug.position.z + rg.position.z); ib.add(odd); }
     if (m.W * m.D > 30) yield 'slice';                                // a big room's detail is ~3.5 ms: a slice of its own
     const d = roomDetail(m.plan, {}); d.position.set(ug.position.x + rg.position.x, ug.position.y, ug.position.z + rg.position.z); ib.add(d);
     if (due()) yield 'detail:' + m.type;

@@ -389,6 +389,7 @@ export const ALLOW = {
   'open/agents/market.js#GROCER': S('the goods a grocer sells and what each weighs; priced by weight from the town\'s own week of food, nothing from outside'),
   'open/surreal.js#DRIFT': S('how the things in the sky look to hang and drift: the box round the eye, their heights, the pace the air carries them'),
   'open/surreal.js#HEADS': S('a look only, the painted layer: which people are drawn with a surreal head; nothing in the sim reads it'),
+  'open/surreal.js#INDOOR': S('the surreal pieces hung in public rooms: how often, the smallest room that gets one, size and drop below the ceiling'),
   'open/surreal.js#PAINT': S('rooftop paintings: one building in this many, panel size, height off the roof and how big the thing leaning out is'),
   'open/surreal.js#DOORS': S('the floating red doors: how many pairs, how far out they are looked for, how far apart partners are, door size and the step that takes him through'),
   'open/skylife.js#RAIN': S('how the falling rain is drawn: streaks in a box round the eye at a large drop\'s fall speed (about 9 m/s), leaning with the wind'),
