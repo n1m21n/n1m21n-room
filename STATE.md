@@ -19,8 +19,11 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
   walk-in buildings found nobody else raised, buried or in furniture, the town hall worker included.)
 - Frame rate: tablet test failed on 2026-12-22 (standing 19.8, walking 20.8, driving 23.5 fps; needs 30). Tablets now
   keep the nearer live traffic reach; rerun `gameplay-perf` and compare. Desktop runner 24-25 fps.
-- Still open: frame rate, pillar scores (5 of 20 systems pass; `research/open-world/complexity-map/STATUS.md`),
-  interiors that look alike (plain office-like rooms), an empty street at the wholesale market (out of town).
+- 2026-12-23 (branch `claude/surreal-city`): each public building type has its own wall dado and floor
+  (`LIVERY` in `world/kits/public.js`); nine entry halls checked in stills. Laptop, hand-stepped in a browser: walking
+  median 7.5 ms a frame, driving 13.7 ms. No real tablet measured.
+- Still open: frame rate on a real tablet, pillar scores (7 of 20 systems pass;
+  `research/open-world/complexity-map/STATUS.md`), an empty street at the wholesale market (out of town).
 
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
 

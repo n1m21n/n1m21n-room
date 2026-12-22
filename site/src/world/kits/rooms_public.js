@@ -55,11 +55,20 @@ export function look(fr, c, kit, opts = {}, room = null) {
   const dk = kit.wet ? 'tile' : wk === 'brick' || wk === 'board' ? null : fr.pick(['plaster', 'plaster', 'tile', ch.means > 0.5 ? 'panel' : 'plaster', ch.age > 0.6 ? null : 'plaster']);
   const band = !dk ? null : dk === 'tile' ? { kind: 'tile', a: hsl(hue + fr.range(-40, 40), fr.range(0.05, 0.3), fr.range(0.72, 0.9)), b: '#FBF8E8', y0: 0, y1: q(kit.wet ? fr.range(...L.tileY) : fr.range(...L.dadoY)), seed: fr.int(1, 1e6), all: true }
     : { kind: dk, a: dk === 'panel' ? hsl(fr.range(18, 32), 0.4, fr.range(0.3, 0.45)) : dado, b: dado, y0: 0, y1: q(fr.range(...L.dadoY)), seed: fr.int(1, 1e6), all: true };
-  return {
+  const out = {
     floor: { kind: fk, a: fa, b: fb, seed: fr.int(1, 1e6) },
     wall: { kind: wk, a: wa, b: wk === 'stripe' || wk === 'pattern' ? c.wall2 : wa, seed: fr.int(1, 1e6) },
     band, char: ch, curtains: ch.upkeep * (0.5 + ch.means) > 0.35,
   };
+  // the building's own livery (public.js): its wall, floor and dado colour in every dry room
+  const lv = opts.home?.livery;
+  if (lv && !kit.wet) {
+    c.wall = lv.wall; c.trim = lv.dado;
+    out.floor = { ...out.floor, kind: lv.floor, a: lv.a, b: lv.b };
+    out.wall = { kind: 'plaster', a: lv.wall, b: lv.wall, seed: out.wall.seed };
+    out.band = { kind: 'plaster', a: lv.dado, b: lv.dado, y0: 0, y1: band?.y1 ?? q(fr.range(...L.dadoY)), seed: out.wall.seed, all: true };
+  }
+  return out;
 }
 export const base = { H: [3.2, 3.6], look, public: true };
 

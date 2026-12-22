@@ -95,6 +95,33 @@ export const PUBLIC = {
   'cemetery': { ground: 'graves', max: [14, 10], floors: 1, H: 4.0, entry: 'office', landing: 'waiting', rooms: ['office', 'waiting', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'mourn, register, visit' },
   'hill shrine': { max: [16, 14], floors: 1, H: 4.6, entry: 'prayer_hall', landing: 'waiting', rooms: ['sanctum', 'store'], fill: ['prayer_hall', 'store'], hours: 'dawn to night', uses: 'pray, sit' },
 };
+// each building's own paint and floor, so two halls never read as the same room. A family shares its wall and floor
+// ([wall, floor kind, floor, fleck]); every type then has its own dado colour
+const FAMILY = {
+  civic: ['#EFE3C2', 'checker', '#C9B48C', '#7C6A50'], post: ['#F6E7C8', 'terrazzo', '#C98D72', '#7E3B2C'],
+  care: ['#DDEFE4', 'tiles', '#E4EEE8', '#9DBFB0'], law: ['#E9D9B6', 'concrete', '#9A8F7E', '#5E564A'],
+  home: ['#F7DECF', 'planks', '#C58A62', '#8A5A3C'], school: ['#F8E8B0', 'terrazzo', '#D9B98C', '#9C5B3B'],
+  read: ['#E7DCC4', 'planks', '#9E6B45', '#63402A'], play: ['#E9D8F0', 'checker', '#D7A6C4', '#4B3A72'],
+  travel: ['#F3E2C6', 'checker', '#D8CBB0', '#B5552F'], works: ['#D9DDE0', 'concrete', '#8F969C', '#565E66'],
+  trade: ['#D8ECEA', 'tiles', '#C4DAD8', '#5E8E8C'], calm: ['#F4EFE2', 'terrazzo', '#D8D0BC', '#8C836C'],
+};
+const DADO = {
+  civic: { 'municipal council': '#2F6B4F', 'district office': '#6E5A2E', 'utility offices': '#2D6F8E', 'office block': '#4A4F7A', 'telephone exchange': '#8A3F5C' },
+  post: { 'post office': '#C03A2B', 'bank': '#1F3F73' },
+  care: { 'dispensary': '#3E9C7A', 'health centre': '#2E8C9C', 'nursing home': '#7A8FD0', 'hospital': '#2F7F6A', 'vet clinic': '#8AA23C' },
+  law: { 'police outpost': '#3F5A8A', 'police station': '#27406B', 'court and sub-jail': '#6A2F33' },
+  home: { 'old age home': '#B06A7A', 'orphanage': '#D9772F', "women's hostel": '#8E5AA0', 'hotel': '#7C2F4A' },
+  school: { 'coaching centre': '#5B5FC0', 'childcare': '#E0607E', 'nursery': '#F08A3C', 'primary school': '#2E78C0', 'secondary school': '#2F7A4A', 'college': '#8C3A2E', 'ITI': '#46606E' },
+  read: { 'library': '#3F5D45', 'ward reading room': '#7A4B30' },
+  play: { 'cinema': '#8E1F4F', 'community hall': '#C2543A', 'pool, gym and indoor hall': '#1F86B5', 'stadium': '#D13F32', 'playing field': '#4E9A3A', 'common': '#C98A1E', 'botanical garden': '#2F7D3A' },
+  travel: { 'railway station': '#8C3B25', 'bus stand': '#E07A24', 'interstate bus stand': '#2A6FA8', 'bus depot': '#A8432A', 'tram depot': '#2F7D78', 'jetty and boatyard': '#1D5C86', 'petrol pump': '#2C9A55', 'fire station': '#C62F25' },
+  works: { 'goods yard': '#B87A1E', 'industrial estate': '#D99A12', 'water works': '#1E78B4', 'sewage pumping station': '#5C7A3A', 'sewage treatment plant': '#3A7A62', 'substation': '#E0B010', 'dump and recycling yard': '#3C8A4C' },
+  trade: { 'wholesale market and cold storage': '#2D7C86', 'slaughterhouse': '#A04438', 'fish landing': '#2B5F93', 'laundry yard': '#6F7CC8' },
+  calm: { 'cremation ground': '#8A8272', 'cemetery': '#66745C', 'hill shrine': '#D2872A' },
+};
+export const LIVERY = Object.fromEntries(Object.entries(DADO).flatMap(([fam, types]) => Object.entries(types).map(([t, dado]) => {
+  const [wall, floor, a, b] = FAMILY[fam]; return [t, { wall, dado, floor, a, b }];
+})));
 // what each place's own work leaves in its plain rooms (waiting room, offices, counter, hall): the pieces that say
 // which building you are in. A row per program, as PUBLIC is; dressPublic places what fits
 export const KEEPS = {
@@ -330,7 +357,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
     if (!L) continue;
     const kinds = assign(P, L, nf).floors[f];
     const hr = rng(childSeed(seed, 'home' + f)), sc = makeScheme(hr.child('scheme'));
-    const home = { char: { ...character(rng(childSeed(seed, 'char:' + opts.type)), opts.char), keeps: KEEPS[opts.type] }, scheme: sc, floor: { kind: 'terrazzo', a: '#C9BFA6', b: '#8E857A', seed: hr.int(1, 1e6) }, wall: { kind: 'plaster', a: hr.pick(['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2']), b: '#FBF8E8', seed: hr.int(1, 1e6) } };
+    const home = { char: { ...character(rng(childSeed(seed, 'char:' + opts.type)), opts.char), keeps: KEEPS[opts.type] }, livery: LIVERY[opts.type], scheme: sc, floor: { kind: 'terrazzo', a: '#C9BFA6', b: '#8E857A', seed: hr.int(1, 1e6) }, wall: { kind: 'plaster', a: hr.pick(['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2']), b: '#FBF8E8', seed: hr.int(1, 1e6) } };
     const rooms = [];
     let ok = true;
     for (const [i, c] of [...L.cells, L.hall].entries()) {
