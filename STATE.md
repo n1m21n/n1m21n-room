@@ -34,10 +34,6 @@ Branch `claude/project-thread-8ajj99` merged into `main`; nothing deployed. Pick
   58 ms in node; run 49553243500 was cancelled before it ran, so rerun `gameplay-perf` and record it on the buildings card.
 - **Frame rate**: buildings Performance is 1, the only pillar under 2 for buildings. Next big build steps: kitA shell
   63 ms, townedge 45, baked 40, townpole 30-38, crate 37, shop 37.
-- **Work card**: commuters should wear their post's uniform on the street. Found on the way: `world/pedestrians.js`
-  `walker()` copies only seed, fem, age and pid, so a town walker's umbrella, shopping and tired gait are dropped.
-  Plan: export `uniformOf` (`world/occupancy_view.js`), add `wear` in main.js `whoOnRoad` for 'to work' / 'from work' /
-  'to the night shift' when `postOf` has a post, carry `wear`, `carry`, `tired` through `walker()`, spread `wear` in its `lookOf`.
 
 ## Look pass, plan 36 L0-L5 (cloud session, 2026-12-14)
 

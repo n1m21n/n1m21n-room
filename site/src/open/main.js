@@ -126,7 +126,8 @@ import { USE_CLIPS } from './clips.js';
 import { makeUseWorld, registerUse, forgetUse } from './useworld.js';
 import { stale, within } from './stale.js';
 import { showAt, goersAt } from './agents/fun.js';
-import { jobsBoard } from './agents/work.js';
+import { jobsBoard, postOf } from './agents/work.js';
+import { uniformOf } from '../world/occupancy_view.js';
 import { makeErrands } from './errands.js';
 import { dent, lampOut, crack, makeSmoke } from './damage.js';
 import { throwBody, placeBody } from './thrown.js';
@@ -650,7 +651,7 @@ const tripsNow = () => { const ref = [0, 1, 2, 3, 4, 5, 6].map(k => tripsUnderwa
 // roads he is among, so no one walks two at once), as many as the road's walk holds; the rest of the walk is passers-by
 // Bonds r1: who walks with whom: a household, or two courting (each other's court), one road and side by side
 const walkKey = id => { const P = TOWN.people[id]; return P.court != null && TOWN.people[P.court]?.court === id ? 'c' + Math.min(id, P.court) : P.hh ?? id; };
-const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => { const L = lookPid(q.id), p = TOWN.people[L.pid]; return { ...L, act: q.act, hh: walkKey(q.id), spouse: p?.spouse ?? null, court: p?.court ?? null }; }); };
+const whoOnRoad = (k, n, keys) => { const i = keys.indexOf(k); if (i < 0) return []; return townCrowd().street.filter(q => q.act !== 'sitting out' && q.act !== 'selling' && q.act !== 'buying' && hash32(`road/${walkKey(q.id)}`) % keys.length === i).sort((x, y) => String(walkKey(x.id)).localeCompare(String(walkKey(y.id)))).slice(0, n).map(q => { const L = lookPid(q.id), p = TOWN.people[L.pid]; return { ...L, ...wearFor(q.id, q.act), act: q.act, hh: walkKey(q.id), spouse: p?.spouse ?? null, court: p?.court ?? null }; }); };
 // those sitting out now, each at the front door of the home they live in (townlife.js gives them a stool there)
 const sittingOut = () => townCrowd().street.filter(q => q.act === 'sitting out').flatMap(q => { const P = TOWN.people[q.id], L = TOWN._plan?.E.H.get(P.hh)?.lot; if (!L) return [];
   const d = lotDoor(L); return [{ ...lookPid(q.id), x: d.x, z: d.z + SPIRAL.dz, w: L.w }]; });
@@ -891,6 +892,9 @@ const boughtBy = id => { const P = TOWN.people[id]; return !!P && dayOf(TOWN, P,
 // 34 W5: a bruise from being knocked down walks the same as being worn out, whichever is the more (jolt.js)
 const tiredOf = id => Math.max(moodOn(TOWN, id, day % 365 - 1)?.worn || 0, joltOf(TOWN, id, nowMin())?.hurt || 0);
 const lookPid = id => ({ ...lookOf(TOWN, TOWN.people[id]), pid: id, tired: tiredOf(id), ...(umbrellaOn(TOWN, id, day % 365) ? { carry: 'umbrella' } : boughtBy(id) ? { carry: 'veg' } : {}) });
+// on the way to or from a post they wear what everyone at it wears inside (world/occupancy_view.js)
+const COMMUTE = new Set(['to work', 'from work', 'to the night shift']);
+const wearFor = (id, act) => { const q = COMMUTE.has(act) && postOf(TOWN, TOWN.people[id]); return q ? { wear: uniformOf(WORLD, q.role) } : null; };
 function rosterOf(c) {                                  // who of the town is on this core street now
   if (!c.rosterAt) { const q = streetPeople(TOWN, townCrowd(), c.p.i, c.p.j, c.p.st.kind === 'alley' ? 12 : c.p.st.kind === 'market' ? 10 : 7); c.rosterAt = q.map(x => x.id); c.rosterAct = new Map(q.map(x => [x.id, x.act])); c.roster = new Set(c.rosterAt); }
   return c.rosterAt;
@@ -905,13 +909,13 @@ function streamPeople(x, z) {
     const near = c.lod === 'full' && c.p.zone === 'city' && d < 18;
     if (near && !c.people && n === 0) {
       const town = inCore(c.p) && !BUG;
-      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(id => ({ ...lookPid(id), act: c.rosterAct.get(id) })) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'alley' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'alley' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
+      c.people = spawnPeople(c.p.st, crowdBase, town ? { lazy: true, who: rosterOf(c).map(id => ({ ...lookPid(id), ...wearFor(id, c.rosterAct.get(id)), act: c.rosterAct.get(id) })) } : { lazy: true, walkers: Math.round((c.p.st.kind === 'alley' ? 11 : c.p.st.kind === 'market' ? 9 : 6) * (LOW ? 0.6 : 1)), mix: c.p.st.kind === 'alley' ? 0.6 : c.p.st.kind === 'market' ? 0.5 : 0.2 });
       c.people.group.position.set(c.p.x, 0, c.p.z); scene.add(c.people.group); n++;
       if (BUG === 'freeze') for (const q of c.people.people) q.speed = 0;
       if (BUG === 'personoverlap') { const w = c.people.people.filter(q => q.kind === 'walk'); for (const q of w) { q.side = w[0].side; q.dir = w[0].dir; q.lane = w[0].lane; q.speed = w[0].speed; q.p.g.position.x = w[0].p.g.position.x; if (q.L) q.L.x = w[0].L?.x ?? q.L.x; } }
     } else if (!near && c.people && d > 40) { dropPeople(c.people.group); c.people = null; }
     else if (c.people && c.roster && inCore(c.p) && n === 0) {     // the roster moved on: one newcomer per tick, at a street end
-      const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add({ ...lookPid(miss), act: c.rosterAct.get(miss) }); n++; }
+      const miss = rosterOf(c).find(id => !c.people.has(id)); if (miss != null) { c.people.add({ ...lookPid(miss), ...wearFor(miss, c.rosterAct.get(miss)), act: c.rosterAct.get(miss) }); n++; }
     }
     // households out in nature, on the nature chunks near town
     const wild = c.p.zone === 'beach' || c.p.zone === 'jungle' || c.p.zone === 'country';

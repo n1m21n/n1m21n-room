@@ -29,7 +29,7 @@ export function mouthAt(t, seed) {
 const band = st => { const w = st.front - st.road / 2; return st.kind === 'alley' ? [0.35, st.front - 0.55] : [st.road / 2 + Math.min(0.85, w * 0.3), st.front - Math.min(0.9, w * 0.35)]; };   // the walkable band (a alley: the whole lane); never empty on a narrow walk
 function walker(st, seed, i, r, look = null) {
   const [z0, z1] = band(st), side = i % 2 ? 1 : -1, laneT = r.range(0.15, 0.85);
-  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, x: r.range(st.x0 != null ? st.x0 + 1 : -st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
+  return { kind: 'walk', seed: look?.seed ?? seed, fem: look?.fem, age: look?.age, pid: look?.pid ?? null, wear: look?.wear, carry: look?.carry, tired: look?.tired, x: r.range(st.x0 != null ? st.x0 + 1 : -st.L / 2, st.x1 != null ? st.x1 - 1 : st.L / 2), z: side * (z0 + (z1 - z0) * laneT), lane: laneT, side, dir: r.chance(0.5) ? 1 : -1, z0, z1, crossP: r.range(0.15, 0.5) };
 }
 // the house fronts of a street (a lane house stands back behind its yard), and a stool carried out to one, facing the road
 function doorsOf(st) {
@@ -129,7 +129,7 @@ export function spawnPeople(st, base, opts = {}) {
   const blocks = st.items.map(it => ({ x: it.x, z: it.z, r: { lamp: 0.35, tree: 0.6, bench: 1.0, bin: 0.4, bollard: 1.0, stall: 1.3 }[it.id] }));
   const lookOf = d => {
     const lane = !d.pid && opts.mix && rng(childSeed(d.seed, 'style')).f() < opts.mix;   // opts.mix: share in lane dress
-    return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : d.carry ? { carry: d.carry } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}), ...(d.tired ? { tired: d.tired } : {}) };
+    return { ...(lane ? {} : { style: 'everyday' }), ...(d.kind === 'sell' ? { carry: 'none' } : d.carry ? { carry: d.carry } : {}), ...(d.fem != null ? { fem: d.fem } : {}), ...(d.age ? { age: d.age } : {}), ...(d.tired ? { tired: d.tired } : {}), ...d.wear };
   };
   const make = (d, made = null) => {
     const p = made || makePerson(base, genPerson(d.seed, lookOf(d)));
