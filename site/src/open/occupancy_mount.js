@@ -82,7 +82,8 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
       if (solids) { const S3 = solids(); if (S3) for (const a of S.live.agents) {   // feet on the floor the building really has (a stage, a ramped house, a landing: the room boxes only say 0)
         if (a.state !== 'post' && a.state !== 'walk' && a.state !== 'wait') continue;
         w4.set(a.x, a.y, a.z); S.b.localToWorld(w4); const h = S3.down(w4.x, w4.z, w4.y + (a.state === 'post' ? FLOOR.post : FLOOR.up), w4.y - FLOOR.down, 1);
-        if (h) { w4.y = h.y; S.b.worldToLocal(w4); a.y = w4.y; } } }
+        const gy = h ? h.y : world.groundAt?.(w4.x, w4.z);   // no solid under him: the open ground is the floor
+        if (h || (gy < w4.y && gy > w4.y - FLOOR.down)) { w4.y = gy; S.b.worldToLocal(w4); a.y = w4.y; } } }
       S.crowd?.update(S.live.house.sat);
       world.camera.getWorldPosition(eye); S.b.worldToLocal(eye);
       S.walkers.update(S.live.agents, S.live.uses, eye, dt, me);
