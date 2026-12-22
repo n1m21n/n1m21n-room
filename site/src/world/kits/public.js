@@ -95,6 +95,67 @@ export const PUBLIC = {
   'cemetery': { ground: 'graves', max: [14, 10], floors: 1, H: 4.0, entry: 'office', landing: 'waiting', rooms: ['office', 'waiting', 'store', 'toilet'], fill: ['store'], hours: 'dawn to dusk', uses: 'mourn, register, visit' },
   'hill shrine': { max: [16, 14], floors: 1, H: 4.6, entry: 'prayer_hall', landing: 'waiting', rooms: ['sanctum', 'store'], fill: ['prayer_hall', 'store'], hours: 'dawn to night', uses: 'pray, sit' },
 };
+// what each place's own work leaves in its plain rooms (waiting room, offices, counter, hall): the pieces that say
+// which building you are in. A row per program, as PUBLIC is; dressPublic places what fits
+export const KEEPS = {
+  'library': ['bookshelf', 'silence_board', 'paper_stand'],
+  'ward reading room': ['paper_stand', 'silence_board', 'bookshelf'],
+  'municipal council': ['records_rack', 'token_board', 'almirah'],
+  'district office': ['records_rack', 'almirah', 'token_board'],
+  'post office': ['sacks', 'platform_scale', 'cartons'],
+  'utility offices': ['token_board', 'gauge_board', 'queue_rail'],
+  'office block': ['water_cooler', 'phone_booth', 'plant'],
+  'telephone exchange': ['phone_booth', 'gauge_board', 'key_board'],
+  'dispensary': ['medicine_rack', 'eye_chart', 'cross_board'],
+  'health centre': ['cross_board', 'eye_chart', 'chart'],
+  'nursing home': ['cross_board', 'medicine_rack', 'chart'],
+  'hospital': ['cross_board', 'chart', 'token_board'],
+  'vet clinic': ['chart', 'medicine_rack', 'cross_board'],
+  'police outpost': ['radio_set', 'key_board', 'notice_board'],
+  'police station': ['radio_set', 'key_board', 'safe'],
+  'court and sub-jail': ['scales_board', 'records_rack', 'queue_rail'],
+  'old age home': ['bookshelf', 'tv_unit', 'rug'],
+  'orphanage': ['toy_shelf', 'chart', 'bookshelf'],
+  "women's hostel": ['locker_bank', 'bookshelf', 'key_board'],
+  'coaching centre': ['chart', 'glass_cupboard', 'bookshelf'],
+  'childcare': ['toy_shelf', 'chart', 'play_mat'],
+  'nursery': ['toy_shelf', 'chart', 'play_mat'],
+  'primary school': ['chart', 'glass_cupboard', 'toy_shelf'],
+  'secondary school': ['glass_cupboard', 'chart', 'bookshelf'],
+  'college': ['glass_cupboard', 'bookshelf', 'locker_bank'],
+  'ITI': ['tool_board', 'locker_bank', 'chart'],
+  'bank': ['safe', 'token_board', 'queue_rail'],
+  'hotel': ['key_rack', 'luggage_rack', 'station_clock'],
+  'cinema': ['reel_rack', 'menu_board', 'house_lamp'],
+  'community hall': ['music_stand', 'cartons', 'menu_board'],
+  'pool, gym and indoor hall': ['locker_bank', 'scoreboard', 'dumbbell_rack'],
+  'stadium': ['scoreboard', 'locker_bank', 'changing_bench'],
+  'playing field': ['scoreboard', 'changing_bench', 'locker_bank'],
+  'common': ['music_stand', 'plant_bench', 'plant'],
+  'botanical garden': ['plant_bench', 'plant', 'plant'],
+  'fire station': ['radio_set', 'hook_rail', 'key_board'],
+  'railway station': ['timetable', 'station_clock', 'luggage_rack'],
+  'bus stand': ['timetable', 'luggage_rack', 'station_clock'],
+  'interstate bus stand': ['timetable', 'luggage_rack', 'token_board'],
+  'bus depot': ['timetable', 'tyre_stack', 'key_board'],
+  'tram depot': ['timetable', 'tool_board', 'oil_drums'],
+  'goods yard': ['platform_scale', 'crate_stack', 'sacks'],
+  'jetty and boatyard': ['tool_board', 'oil_drums', 'timetable'],
+  'industrial estate': ['tool_board', 'control_panel', 'cartons'],
+  'wholesale market and cold storage': ['platform_scale', 'sack_stack', 'crate_stack'],
+  'slaughterhouse': ['platform_scale', 'hook_rail', 'cold_rack'],
+  'fish landing': ['platform_scale', 'crate_stack', 'cold_rack'],
+  'laundry yard': ['cloth_bundles', 'drying_line', 'platform_scale'],
+  'dump and recycling yard': ['platform_scale', 'sacks', 'cartons'],
+  'water works': ['gauge_board', 'pipe_run', 'control_panel'],
+  'sewage pumping station': ['gauge_board', 'pipe_run', 'switchgear'],
+  'sewage treatment plant': ['gauge_board', 'pipe_run', 'control_panel'],
+  'substation': ['switchgear', 'control_panel', 'gauge_board'],
+  'petrol pump': ['oil_drums', 'tyre_stack', 'cartons'],
+  'cremation ground': ['wood_stack', 'wall_plaque', 'water_cooler'],
+  'cemetery': ['wall_plaque', 'plant', 'lamp_stand'],
+  'hill shrine': ['lamp_stand', 'floor_rug', 'wall_niche'],
+};
 export const PUBLIC_TYPES = Object.keys(PUBLIC);
 // the footprint a type's building takes on a plot w x d (m, rooms only: the core and skin go round it)
 export function publicSize(type, w, d) {
@@ -269,7 +330,7 @@ export function* planPublicFloorSteps(seed, opts = {}) {
     if (!L) continue;
     const kinds = assign(P, L, nf).floors[f];
     const hr = rng(childSeed(seed, 'home' + f)), sc = makeScheme(hr.child('scheme'));
-    const home = { char: character(rng(childSeed(seed, 'char:' + opts.type)), opts.char), scheme: sc, floor: { kind: 'terrazzo', a: '#C9BFA6', b: '#8E857A', seed: hr.int(1, 1e6) }, wall: { kind: 'plaster', a: hr.pick(['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2']), b: '#FBF8E8', seed: hr.int(1, 1e6) } };
+    const home = { char: { ...character(rng(childSeed(seed, 'char:' + opts.type)), opts.char), keeps: KEEPS[opts.type] }, scheme: sc, floor: { kind: 'terrazzo', a: '#C9BFA6', b: '#8E857A', seed: hr.int(1, 1e6) }, wall: { kind: 'plaster', a: hr.pick(['#EEE6C8', '#DCE8D2', '#DCE6EA', '#F1E9D2']), b: '#FBF8E8', seed: hr.int(1, 1e6) } };
     const rooms = [];
     let ok = true;
     for (const [i, c] of [...L.cells, L.hall].entries()) {

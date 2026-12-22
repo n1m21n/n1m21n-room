@@ -53,8 +53,8 @@ function fixtures(p, r0, extra = []) {
 // a public room's small things, from its building's character and its own size (no list per room): a cared-for place
 // has plants, pictures and a clock; one with means has lamps and a cooler; a worn one has cartons and a bucket.
 // DRESS: how many things a square metre carries and the odds each family is wanted; the allow row says why
-export const DRESS = { perM2: 0.12, max: 9, wet: ['bucket', 'plant'], big: 50, hangEvery: 4, facing: 3, hung: ['painting', 'wall_plaque', 'notice_board', 'chart', 'calendar', 'wall_shelf', 'painting'] };
-function dressPublic(p, r, ch, kit) {
+export const DRESS = { perM2: 0.12, max: 9, wet: ['bucket', 'plant'], big: 50, hangEvery: 4, facing: 3, plain: ['waiting', 'office', 'cabin', 'records', 'counter_hall', 'hall'], hung: ['painting', 'wall_plaque', 'notice_board', 'chart', 'calendar', 'wall_shelf', 'painting'] };
+function dressPublic(p, r, ch, kit, type) {
   const area = p.room.W * p.room.D, n = Math.min(DRESS.max, Math.round(area * DRESS.perM2 * (0.5 + ch.upkeep)));
   if (kit.wet) { dress(p, r.child('wet'), r.shuffle(DRESS.wet).slice(0, 1)); return; }
   const want = [                                                             // [id, how much this building wants it]
@@ -64,6 +64,7 @@ function dressPublic(p, r, ch, kit) {
     ['dresser', 0.2 + ch.means * 0.5], ['wardrobe', kit.lodges ? 0.9 : 0],   // drawers; a wardrobe where people change or sleep
     ['steel_rack', (1 - ch.means) * 0.3], ['cartons', (1 - ch.upkeep) * 0.6], ['bucket', (1 - ch.upkeep) * 0.3],
   ];
+  if (DRESS.plain.includes(type) && ch.keeps) dress(p, r.child('keeps'), ch.keeps.filter(id => FURN[id]));   // the building's own things first
   const have = new Set(p.items.map(i => i.id)), pick = [];
   for (const [id, w] of r.shuffle(want)) if (pick.length < n && FURN[id] && r.f() < w && !(have.has(id) && FURN[id].place !== 'hang' && id !== 'plant')) pick.push(id);
   dress(p, r, pick);
@@ -263,7 +264,7 @@ export function* planRoomSteps(type, seed, opts = {}) {
     let c = makeScheme(r.child('scheme'));
     if (kit.look) {
       c = { ...c }; const lk = kit.look(r.child('look'), c, kit, opts, room);
-      if (kit.public && !kit.bare) dressPublic(p, r.child('dresspub'), lk.char, kit);
+      if (kit.public && !kit.bare) dressPublic(p, r.child('dresspub'), lk.char, kit, type);
       return { type, seed, attempt, room, scheme: c, ...lk, items: p.items, plan: p, public: !!kit.public, noFan: !!kit.noFan };
     }   // a pack's own look (P1: distemper over a dado)
     const fr = r.child('finish');
