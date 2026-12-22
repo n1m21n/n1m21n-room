@@ -198,7 +198,7 @@ const DPR = Math.min(devicePixelRatio, Q.get('dpr') ? +Q.get('dpr') : QDPR[setti
 renderer.setPixelRatio(DPR); renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.debug.checkShaderErrors = Q.has('test');   // asking the driver after every new shader stalls the frame it appears in
 renderer.info.autoReset = false;   // counted per frame over every pass (shadow, contact, fill, ink, composite); reset in frame()
-const comp = makeCompositor(renderer, { samples: matchMedia('(pointer: coarse)').matches ? 2 : 4 });
+const comp = makeCompositor(renderer, { samples: 2 });          // 4x cost a tenth of the frame at laptop retina size and looked the same as 2x
 comp.mat.uniforms.uTone.value = 1;                     // Block D: filmic shoulder + eye adaptation (exposure eased in frame())
 let exposure = 1, lastCalls = 0;
 const contactMap = Q.has('noshadow') ? null : makeContactMap(renderer, LOW ? { size: 512, every: 12 } : {});
