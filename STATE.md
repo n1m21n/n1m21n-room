@@ -15,7 +15,8 @@ Continuing from a new account or a cloud session: read this file, then [CLAUDE.m
 - Playtest, last full runs (`build-cache/review/playtest/full3`, `rainfull`): teleports 0 findings (179/179), walls
   and vehicles 0, map edges and key mashing 0, buildings in rain half 0 findings. Left: in two secondary schools the
   camera squeezes in (now hides him) and once on a stair his legs are in an overhanging slab (236, 1.4, -787); minor
-  ones: a few people drawn 0.5 m up, one town hall worker in furniture, one office door hard to find from inside.
+  ones: one office door hard to find from inside. (2026-12-23: people 0.5 m up fixed; an 11 o'clock sweep of the
+  walk-in buildings found nobody else raised, buried or in furniture, the town hall worker included.)
 - Frame rate: tablet test failed on 2026-12-22 (standing 19.8, walking 20.8, driving 23.5 fps; needs 30). Tablets now
   keep the nearer live traffic reach; rerun `gameplay-perf` and compare. Desktop runner 24-25 fps.
 - Still open: frame rate, pillar scores (5 of 20 systems pass; `research/open-world/complexity-map/STATUS.md`),
