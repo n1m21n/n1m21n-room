@@ -160,6 +160,8 @@ const G = {
     const along = rw >= rd, rows = Math.max(1, Math.floor((along ? rd : rw) / 6)), n = Math.max(1, Math.floor((along ? rw : rd) * 0.9 / 2.7));
     if ((along ? rd : rw) < 4.4 || (along ? rw : rd) < 2) return;   // too narrow to park in
     for (let b = 0; b < rows; b++) for (let k = 0; k < n; k++) { if (r.chance(0.3)) continue; const s = (k - (n - 1) / 2) * 2.7, t = (b - (rows - 1) / 2) * 6;
+      // at a stop or a station the cars waiting are taxis (towngen.js parked stands real ones in these bays)
+      if (o.taxis) { o.bays.push({ u: cu + (along ? s : t), v: cv + (along ? t : s), along: !along, kind: 'taxi', flip: b % 2 === 1 }); continue; }
       o.parts.push({ t: 'box', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 0.75, w: along ? 1.8 : 4.2, h: 1.4, d: along ? 4.2 : 1.8, col: r.pick(['#E8E4DA', '#B8B4AC', '#2B2D33', '#A3362E', '#2F5D8C', '#F0C23A']), mat: 'metal', small: true }); }
   },
   gantry(o, r, cu, cv, rw, rd) {
@@ -179,7 +181,7 @@ const CROWN = 3;   // half a yard tree's crown, metres
 // the run's ends. No core, or a core across this run, the run's middle
 export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls = true, guard = 1 } = {}) {
   const r = rng(seed), wr = rng(childSeed(seed, 'wall')), trim = wr.pick(TRIM);
-  const o = { parts: [], plants: [], cells: [], bays: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
+  const o = { taxis: f.group === 'transport', parts: [], plants: [], cells: [], bays: [], wallCol: wr.pick(WALLC[f.group] || WALLC.civic) };
   // show against guard: what it holds (guard 0..1, the caller's: a night watch, a works yard) against its means to show off
   const show = r.range(0.3, 1) * (1 - guard), railed = show > FENCE.open * (1 - show);
   const hw = f.w / 2, hd = f.d / 2, m = PAD.inset;

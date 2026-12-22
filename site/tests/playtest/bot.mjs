@@ -410,7 +410,7 @@ async function hours(B) {
   const { page } = B;
   const dz = await page.evaluate(() => window.world.town.dz);
   const spots = await page.evaluate(dz => { const W = window.world, F = W.town.plan.facilities, by = n => F.find(f => f.name === n);
-    const L = [['start street', W.H.pos.x, W.H.pos.z]]; for (const n of ['town hall', 'weekly market', 'covered market', 'bus stand', 'railway station', 'park']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
+    const L = [['start street', W.H.pos.x, W.H.pos.z]]; for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
     return L; }, dz);
   const H = [6, 9, 13, 17.5, 20, 23, 2];
   const all = { cars: 0, kinds: {} };
@@ -469,7 +469,7 @@ async function show(B) {
 async function streetdiag(B) {
   const { page } = B;
   const spots = await page.evaluate(() => { const W = window.world, dz = W.town.dz, F = W.town.plan.facilities, L = [['start street', W.H.pos.x, W.H.pos.z]];
-    for (const n of ['town hall', 'weekly market', 'covered market', 'bus stand', 'railway station']) { const f = F.find(f => f.name === n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); } return L; });
+    for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = F.find(f => f.name === n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); } return L; });
   console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, dz = W.town.dz; return W.town.plan.facilities.filter(f => /market|station|bus|square|bazaar/.test(f.name)).map(f => [f.name, Math.round(f.x), Math.round(f.z + dz)]); })));
   console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, T = W.town, dz = T.dz, out = {}; for (const k of ['facilities', 'lots', 'town']) { const a = T.plan[k]; out[k] = Array.isArray(a) ? a.length : typeof a; }
     out.mk = (T.plan.facilities || []).concat(T.plan.lots || []).filter(f => /market/.test(f.name || f.kind || '')).slice(0, 6).map(f => [f.name, f.group, Math.round(f.x), Math.round(f.z + dz)]);
