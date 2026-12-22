@@ -51,6 +51,7 @@ import { setFacePx } from '../creator.js';
 setFacePx(256);
 setTeePx(128);
 import { buildCity } from '../city.js';
+import { weldSteps } from './weld.js';
 import { L, CW, PX, PZ, SEA_Y, SHORE_Z, BEACH_Z0, CORE, zoneOf, chunkOf, planChunk, groundAt, buildCityFullSteps, buildCityFar, citySolids, setPlots, setStalls, beachHeight, jungleHeight, countryHeight, setTownWorld, farMat } from './citygen.js';
 import { makeTownWorld, NIGHT_GLOWS, INSIDES, PUBLIC_SITES, LOT_SITES, HOME_OWNS, SHUTTERS, TRADES, lotSiteId, SHELF_FILL, lotDoor, HOME_SITES } from './towngen.js';
 import { collide, collideTurned, boxPush } from './collide.js';
@@ -839,7 +840,9 @@ const opens = (lot, sh) => OPEN_ALL || (sh ? sh.open : lot.open);
 function bgNext(gen) { const bg = SPIRAL?.planBG; if (bg) bg.on = true; try { return gen.next(); } finally { if (bg) bg.on = false; } }
 function* chunkSteps(p, lod) {
   solidsOf(p); markOpen(p);
-  if (p.zone === 'town') { const g = yield* SPIRAL.build(p, lod); if (lod === 'full') yield* parkedAhead(p); return g; }
+  if (p.zone === 'town') { const g = yield* SPIRAL.build(p, lod);
+    if (lod === 'full') { yield* weldSteps(g, o => NIGHT_GLOWS.has(o)); yield* parkedAhead(p); }   // one draw per material in the block
+    return g; }
   if (p.zone !== 'city') return yield* buildNatureSteps(p, p.items, lod);
   if (lod !== 'full') return buildCityFar(p, WORLD);
   const g = yield* buildCityFullSteps(p, WORLD, { night: isNight });
@@ -1808,7 +1811,7 @@ function enter(d, f) {
   if (inside?.g) { scene.remove(inside.g); forgetParts(inside.g); release(inside.g); }
   dropShop();
   const facade = c.g.children.find(o => o.userData?.lot === lot) || c.g.getObjectByProperty?.('name', `building:${b.kind}:${b.seed}`);
-  if (facade) facade.visible = false;
+  if (facade) { facade.visible = false; facade.userData.show?.(false); }
   const g = buildBuilding(b, { interiors: f, cell: true, bake: false, shopCols: lot.shops.map(s => s.ci), shopFit: Object.fromEntries(lot.shops.map(s => [s.ci, s.plan])) });
   g.position.set(c.p.x + lot.x, 0.15 + (lot.y || 0), c.p.z + lot.z); g.rotation.y = lot.ry; scene.add(g); g.updateMatrixWorld(true);
   // solids: every upright thing on this floor that he could walk into
@@ -1864,7 +1867,7 @@ function leave() {
   dropShop();
   scene.remove(inside.g); forgetParts(inside.g); release(inside.g);
   S3.remove('inside'); S3.only(null);
-  if (inside.facade) inside.facade.visible = true;
+  if (inside.facade) { inside.facade.visible = true; inside.facade.userData.show?.(true); }
   inside = null; audio.fx('door'); say('outside');
 }
 
