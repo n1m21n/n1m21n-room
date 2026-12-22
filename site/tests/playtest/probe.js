@@ -82,7 +82,8 @@ export function installProbe() {
       if (q.y < g - 0.3) out.issues.push({ kind: 'npc-vehicle-below-ground', sev: 2, msg: `a ${kind} is ${(g - q.y).toFixed(2)} m under the road`, at: r2([q.x, q.y, q.z]), key: kind });
       // riders: wrists on the grips and feet on the pegs (the riders gate's bars, loosened to 8 cm so only clear misses count)
       const rd = m.userData.rider, bars = M.bars ? [...M.bars].sort((a, b) => b[0] - a[0]) : M.wheel;
-      if (rd && rd.parent && bars) { m.updateWorldMatrix(true, true); let worst = 0;
+      // (a rider getting off or walking to their door is still the bike's child, but off the seat: not riding)
+      if (rd && rd.parent === m && Math.hypot(rd.position.x - (M.seat?.[0] || 0), rd.position.z - (M.seat?.[2] || 0)) < 0.2 && bars) { m.updateWorldMatrix(true, true); let worst = 0;
         for (const [i, sd] of ['L', 'R'].entries()) { const b = bone(rd, 'hand' + sd); if (!b) continue; b.getWorldPosition(v); const w = m.localToWorld(new T.Vector3(...bars[i])); worst = Math.max(worst, v.distanceTo(w)); }
         if (worst > 0.08) out.issues.push({ kind: 'rider-hands-off', sev: 3, msg: `a ${kind} rider's hands are ${(worst * 100).toFixed(0)} cm off the grips`, at: r2([q.x, q.y, q.z]), key: kind }); }
     }
@@ -149,11 +150,19 @@ export function installProbe() {
   function drive(o) {
     const K = W.keys, seen = new Map(), every = o.every || 5, ms = [];
     K.clear(); for (const k of o.keys || []) K.add(k);
-    const p0 = heroPos().clone(); let minNear = Infinity, last = heroPos().clone(), still = 0, stuck = 0, f = 0, stop = null;
+    const p0 = heroPos().clone(); let prev = null, crossed = 0;
+    // o.face: a wall's face (its centre, outward normal d, run l, half depth ea, half run eo, top): crossed is how far past
+    // it he got while between its ends and under its top; sliding by an end or jumping over is not through it
+    const face = () => { const F = o.face, p = heroPos(), a = (p.x - F.cx) * F.dx + (p.z - F.cz) * F.dz, l = (p.x - F.cx) * F.lx + (p.z - F.cz) * F.lz;
+      if (p.y < F.top - 0.3 && Math.abs(l) < F.eo - 0.1) { if (Math.abs(a) < F.ea - 0.05) crossed = Math.max(crossed, F.ea - a); else if (prev && prev.a > 0 && a < 0) crossed = Math.max(crossed, F.ea - a); }
+      prev = { a }; };
+    if (o.face) face();
+    let minNear = Infinity, last = heroPos().clone(), still = 0, stuck = 0, f = 0, stop = null;
     for (; f < o.n; f++) {
       if (o.aim) { const p = heroPos(); W.cam.yaw = Math.atan2(-(o.aim[0] - p.x), -(o.aim[1] - p.z)); } else if (o.yaw != null) W.cam.yaw = o.yaw;
       if (o.tap?.[f]) W.key(o.tap[f]);
       const t0 = performance.now(); W.step(1, o.hitch && f % 2 ? 0.05 : 1 / 30, false); const dt = performance.now() - t0;
+      if (o.face) face();
       if (f % every) { ms.push(dt); continue; }
       ms.push(dt);
       const p = heroPos();
@@ -169,7 +178,7 @@ export function installProbe() {
     }
     K.clear();
     const e = heroPos();
-    return { issues: [...seen.values()], frames: f, moved: +Math.hypot(e.x - p0.x, e.z - p0.z).toFixed(2), minNear: +minNear.toFixed(2), stuck, stop, end: hero(), ind: indoors(), ms };
+    return { issues: [...seen.values()], frames: f, moved: +Math.hypot(e.x - p0.x, e.z - p0.z).toFixed(2), minNear: +minNear.toFixed(2), stuck, stop, crossed: +crossed.toFixed(2), end: hero(), ind: indoors(), ms };
   }
 
   window.__pt = { siteAt, route, hero, check, life, indoors, building, heroPos, kits: scanKits, roomOf, drive };

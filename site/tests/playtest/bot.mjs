@@ -310,7 +310,7 @@ async function walls(B) {
             const sg = k % 2 ? 1 : -1, dx = b[o + 3 + a * 3] * sg, dz = b[o + 5 + a * 3] * sg, sx = cx + dx * (ea + 8), sz = cz + dz * (ea + 8), sy = W.groundAt(sx, sz);
             if (Math.abs(sy - g) > 1 || S3.pushFlat(sx, sz, sy + 0.2, sy + 1.8, 1.2, tmp)) continue;
             const hit = S3.ray({ x: sx, y: g + 1, z: sz }, { x: -dx, y: 0, z: -dz }, 10); if (!hit || Math.abs(hit.t - 8) > 0.3) continue;
-            out.push({ key, k, cx, cz, dx, dz, ea, sx, sz, g, name: S.names?.[k] || '' }); } } }
+            const o2 = 3 - up - a; out.push({ key, k, cx, cz, dx, dz, ea, sx, sz, g, lx: b[o + 3 + o2 * 3], lz: b[o + 5 + o2 * 3], eo, top: cy + ey, name: S.names?.[k] || '' }); } } }
       out.sort((p, q) => ((p.k * 2654435761) >>> 0) % 991 - ((q.k * 2654435761) >>> 0) % 991);
       const seen = new Set(); return out.filter(t => { const id = t.key + t.k; if (seen.has(id)) return false; seen.add(id); return true; }).slice(0, 24); });
     const MODES = ['sprint', 'sprint-jump', 'walk-hitch', 'bicycle', 'scooter', 'motorbike', 'hatch', 'taxi'];
@@ -320,10 +320,9 @@ async function walls(B) {
       await B.go(t.sx, t.sz, yaw);
       const ride = !mode.startsWith('sprint') && !mode.startsWith('walk');
       if (ride) await page.evaluate((k, yaw) => { const W = window.world, live = W.rideHere(k, yaw); W.ride.v = live.maxV; }, mode, yaw);
-      let r = await B.drive({ n: 90, keys: ride ? ['KeyW'] : ['KeyW', 'ShiftLeft'], yaw, tap: mode === 'sprint-jump' ? { 8: 'Space', 30: 'Space' } : null, hitch: mode === 'walk-hitch' || i % 3 === 0, every: 3 });
+      let r = await B.drive({ n: 90, keys: ride ? ['KeyW'] : ['KeyW', 'ShiftLeft'], yaw, tap: mode === 'sprint-jump' ? { 8: 'Space', 30: 'Space' } : null, hitch: mode === 'walk-hitch' || i % 3 === 0, every: 3, face: t });
       await B.note('walls', target, steps, r);
-      const past = await page.evaluate(t => { const p = window.__pt.heroPos(); return (p.x - t.cx) * t.dx + (p.z - t.cz) * t.dz; }, t);
-      if (past < t.ea - 0.05) await B.note('walls', target, steps, [{ kind: ride ? 'ride-through-wall' : 'hero-through-wall', sev: 1, msg: `${mode} at full speed went ${(t.ea - past).toFixed(2)} m into or past a ${t.key} solid${t.name ? ' (' + t.name + ')' : ''}`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
+      if (r.crossed) await B.note('walls', target, steps, [{ kind: ride ? 'ride-through-wall' : 'hero-through-wall', sev: 1, msg: `${mode} at full speed went ${r.crossed} m into or past a ${t.key} solid${t.name ? ' (' + t.name + ')' : ''}`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
       r = await B.drive({ n: 30, keys: ['KeyS'], yaw: ride ? undefined : yaw + Math.PI });
       if (r.moved < 0.4 && (await page.evaluate(() => !!window.world.ride))) await B.note('walls', target, steps, [{ kind: 'ride-stuck-on-wall', sev: 2, msg: `after hitting a ${t.key} solid on a ${mode}, reversing moved it only ${r.moved} m in 1 s`, at: [r.end.x, r.end.y, r.end.z], key: mode }]);
       await page.evaluate(() => window.world.unride());
