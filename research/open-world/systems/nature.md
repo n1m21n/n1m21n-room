@@ -74,3 +74,12 @@ Next lifts (r2): Look 3 (a storm day dark and raining on screen), Life 3 (birds 
 - Interaction 2 → 3: birds come to his crumbs (nature-birds-crumbs); a flock lifts when he comes at it.
 - Average 42/17 = 2.47. Not passing yet: Readability needs the green and bare grounds side by side (those stills sat in
   the tree crowns; reframed at his eye, rerun due).
+
+## r5 (2026-12-23, headless play on the laptop, overhead stills)
+
+- The council parks, playing fields and tot lots now follow their ward's green as the open plots do: grass colour from
+  straw to lush, trodden patches, fewer rim and inside trees when dry.
+- Compared: the tot lot of ward 16 (green 0.53) reads bright green; ward 12 (0.29) reads dull olive. Street trees from
+  outside the park still cover part of the bare one, and the trodden patches are faint.
+- Readability 2 to 3. Average 43/17 = 2.53, every pillar at 2 or more: passes (my own scoring).
+

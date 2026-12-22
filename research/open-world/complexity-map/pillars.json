@@ -29,22 +29,22 @@
    2,
    2,
    3,
-   2,
-   2,
-   3,
-   3,
    3,
    2,
    3,
+   3,
+   3,
+   3,
+   3,
    2,
    2,
-   2,
+   3,
    2,
    3,
    2,
    2
   ],
-  "notes": "r1 2026-12-10: storm gust blows street bins over in play; ward green grows its grounds thick or thin; showers on the game clock and seed. Average 2.24, every pillar at 2: NOT passing. Lift next: Look (storm on screen), Life (birds seen), Readability (verge colour), Edge cases."
+  "notes": "r5 2026-12-23: the ward parks' grass, wear and planting follow the ward's green; greenest and barest tot lots compared in overhead stills taken in play (bright green against dull olive; big street trees still cover part of the bare one). Readability 3. Average 2.53: passes."
  },
  "body": {
   "card": "research/open-world/systems/body.md",

@@ -591,7 +591,21 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
   const GREEN = { 'ward park': 1, 'botanical garden': 1, common: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
   // 35 nature r2: the ward's green read off the grass itself: straw where its trees and verges have gone, deep where kept
   const GRASS = { dry: new THREE.Color('#B3A46B'), lush: new THREE.Color('#74B552') };   // [S]
-  const grassOf = ward => { const g = greenNow(ward); return g == null ? '#8FBF6A' : '#' + GRASS.dry.clone().lerp(GRASS.lush, Math.min(1, Math.max(0, g))).getHexString(); };
+  // wards sit in a narrow middle band of green, so the colour runs over that band or two parks look alike
+  const SPAN = [0.2, 0.65];   // [S] green at which the grass is full straw, full lush
+  const lushOf = ward => { const g = greenNow(ward); return g == null ? null : Math.min(1, Math.max(0, (g - SPAN[0]) / (SPAN[1] - SPAN[0]))); };
+  const grassOf = ward => { const t = lushOf(ward); return t == null ? '#8FBF6A' : '#' + GRASS.dry.clone().lerp(GRASS.lush, t).getHexString(); };
+  // trodden earth showing through: the barer the ward, the more of the ground is worn. Its own seed, so nothing else moves
+  const WORN = 9;   // [S] m2 of ground per patch at no green at all
+  function wear(c, L, X, Z, ppm) {
+    const g = greenNow(L.ward); if (g == null) return;
+    const R = rng(childSeed(world, 'worn' + lotKey(L))), cs = Math.cos(L.a), sn = Math.sin(L.a);
+    c.fillStyle = 'rgba(181,152,110,0.85)';
+    for (let k = Math.round(L.w * L.d * (1 - g) * (1 - g) / WORN); k > 0; k--) {
+      const r = R.range(0.6, 2), u = R.range(-1, 1) * Math.max(0, L.w / 2 - r), v = R.range(-1, 1) * Math.max(0, L.d / 2 - r);
+      c.beginPath(); c.ellipse(X(L.x + cs * u - sn * v), Z(L.z + sn * u + cs * v), r * ppm, r * 0.65 * ppm, R.f() * Math.PI, 0, Math.PI * 2); c.fill();
+    }
+  }
   // the open grassed grounds near a place (open plots and the parks), for the birds (skylife.js)
   function openGrounds(x, z, r) {
     const out = [];
@@ -614,12 +628,14 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         for (const [u, v] of [[-a, -b], [a, -b], [a, b], [-a, b]]) c.lineTo(X(o.x + cs * u - sn * v), Z(o.z + sn * u + cs * v)); c.closePath(); c.fill(); };
       const line = (pts, lw, col, dash) => { c.strokeStyle = col; c.lineWidth = lw * ppm; c.lineCap = 'round'; c.lineJoin = 'round'; c.setLineDash(dash ? dash.map(d => d * ppm) : []); c.beginPath(); for (const [x, z] of pts) c.lineTo(X(x), Z(z)); c.stroke(); c.setLineDash([]); };
       if (e) {
-      for (const f of e.fac) poly(f, GREEN[f.name] != null ? '#8FA266' : GROUP_PAD[f.group] || '#D0C8B4', 0.5);
+      for (const f of e.fac) poly(f, GREEN[f.name] != null ? grassOf(f.ward) : GROUP_PAD[f.group] || '#D0C8B4', 0.5);
+      for (const f of e.fac) if (GREEN[f.name] != null) wear(c, f, X, Z, ppm);   // the parks show their ward's green as the open plots do
       // each plot's own ground; a neighbour chunk's too, whose drive may reach into this one
       const near = new Set(); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) for (const f of idx.get(key(i + a, j + b))?.fac || []) near.add(f);
       if (ppm >= 3) for (const f of near) { const G = GREEN[f.name] == null && padOf(f)?.ground; if (G) { if (due()) yield 'townground:paint'; paintGrounds(c, (u, v) => { const [x, z] = toWorld(f, u, v); return [X(x), Z(z)]; }, ppm, G, G.seed); } }
       if (due()) yield 'townground:paint';
       for (const L of e.lots) poly(L, L.open ? grassOf(L.ward) : L.use === 'site' ? '#B8A483' : L.use === 'village' ? '#B9B08E' : '#A9A294', 0.4);
+      for (const L of e.lots) if (L.open) wear(c, L, X, Z, ppm);
       for (const k of e.water) { const Wt = water[k]; line(Wt.pts, Wt.w + 3, '#8F8A6E'); line(Wt.pts, Wt.w, '#3F6F86'); }
       if (cj(rail.pts[0][1]) === j || Math.abs(rail.pts[0][1] - (j * PZ)) < PZ) { line(rail.pts, rail.w, '#7A7064'); line(rail.pts, 1.8, '#3A3530', [0.3, 0.6]); }
       const rs = [...e.roads].map(k => roads[k]);
@@ -929,12 +945,13 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       }
       for (const f of e.fac) {
         const share = GREEN[f.name]; if (share == null || !own(f, p.i, p.j)) continue;
+        const t = lushOf(f.ward), thick = t == null ? 1 : 0.3 + 0.9 * t, rim = t == null ? 0.85 : 0.35 + 0.6 * t;   // [S] the park's own trees follow its ward too
         const cs = Math.cos(f.a), sn = Math.sin(f.a), P2 = (u, v) => [f.x + cs * u - sn * v, f.z + sn * u + cs * v], a = f.w / 2 - 1.5, b = f.d / 2 - 1.5;
         for (const [u0, v0, u1, v1] of [[-a, -b, a, -b], [a, -b, a, b], [a, b, -a, b], [-a, b, -a, -b]]) {
           const n = Math.max(1, Math.floor(Math.hypot(u1 - u0, v1 - v0) / 7));
-          for (let k = 0; k < n; k++) if (pr.chance(0.85)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
+          for (let k = 0; k < n; k++) if (pr.chance(rim)) { if (due()) yield 'townedge'; grow('broadleaf', ...P2(u0 + (u1 - u0) * (k + 0.5) / n, v0 + (v1 - v0) * (k + 0.5) / n)); }
         }
-        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share); k > 0; k--) { if (due()) yield 'townpark'; const kind = pr.pick(['broadleaf', 'bush', 'bush', 'grass']), u = pr.range(-a + 2, a - 2), v = pr.range(-b + 2, b - 2);
+        if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share * thick); k > 0; k--) { if (due()) yield 'townpark'; const kind = pr.pick(['broadleaf', 'bush', 'bush', 'grass']), u = pr.range(-a + 2, a - 2), v = pr.range(-b + 2, b - 2);
           if (!(f.name === 'tot lot' && Math.hypot(u, v) < PLAY_CLEAR)) grow(kind, ...P2(u, v)); }   // nothing planted on the swings and slide
       }
       for (const L of e.lots) {                                                         // the agents' grounds: trees round the edge, some inside

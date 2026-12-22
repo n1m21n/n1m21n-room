@@ -8,7 +8,7 @@ Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored
 |---|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|--|
 | physics | 3 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 2 | 3 | 2 | 3 | 2 | 2 | 2.53 | 2 | yes |
 | collision | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2.06 | 2 | no |
-| nature | 2 | 2 | 3 | 2 | 2 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2.35 | 2 | no |
+| nature | 2 | 2 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 3 | 2 | 2 | 3 | 2 | 3 | 2 | 2 | 2.53 | 2 | yes |
 | body | 3 |  |  |  |  |  | 3 |  |  |  |  |  |  |  |  |  |  | 3.00 | 3 | no |
 | animals | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 3 | 3 | 3 | 3 | 2 | 3 | 2 | 2 | 2 | 2 | 2.53 | 2 | yes |
 | mind |  |  |  |  |  |  | 2 | 2 | 2 |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
@@ -27,12 +27,11 @@ Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored
 | play |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | room |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 
-5 of 20 systems pass; 18 have a card.
+6 of 20 systems pass; 18 have a card.
 
 ### Gaps
 
 - collision: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Perf, Read, Mean, Edge, Ref, UI
-- nature: avg 2.35, needs 3 more points; at 2: Dim, Loc, Inter, Sound, Life, Coll, Perf, Read, Mean, Ref, UI
 - body: avg 3.00, needs 0 more points; at 2: 
 - mind: avg 2.00, needs 2 more points; at 2: Seed, Time, Life, Edge
 - shared: avg 2.00, needs 2 more points; at 2: Seed, Life, Edge
