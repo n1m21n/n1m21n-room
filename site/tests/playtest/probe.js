@@ -115,11 +115,11 @@ export function installProbe() {
     if (!Number.isFinite(p.x + p.y + p.z)) return [{ kind: 'hero-nan', sev: 1, msg: 'his position is NaN', at: [0, 0, 0], key: 'nan' }];
     const g = W.groundAt(p.x, p.z);
     if (!W.ride && !H.sit && !W.fall && !H.swim && !W.inside) {
-      if (!W.bodyFreeHere()) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid', at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+      if (!W.bodyFreeHere() && !W.bodyFreeAt(p.x, p.z, p.y + 0.05)) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid', at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
       // under a floor: a walkable top 25 cm to 1.2 m over his feet, straight above them, and his feet inside that slab
       const up = S3.down(p.x, p.z, p.y + 1.2, p.y + 0.25, 1);
       // (a floor is wide: a window ledge or a shelf over his shins is found above him at one spot only)
-      const wide = up && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].filter(([ox, oz]) => { const h = S3.down(p.x + ox, p.z + oz, up.y + 0.05, up.y - 0.1, 1); return h; }).length >= 3;
+      const wide = up && [[0.3, 0], [-0.3, 0], [0, 0.3], [0, -0.3]].filter(([ox, oz]) => { const h = S3.down(p.x + ox, p.z + oz, up.y + 0.05, up.y - 0.1, 1); return h; }).length === 4;
       if (up && wide && up.n[1] > 0.7 && S3.pushFlat(p.x, p.z, p.y + 0.05, p.y + 0.2, 0.05, tmp)) out.push({ kind: 'hero-below-floor', sev: 1, msg: `his feet are ${(up.y - p.y).toFixed(2)} m under a floor, inside its slab`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
       let surf = g; for (const [ox, oz] of [[0, 0], [0.18, 0], [-0.18, 0], [0, 0.18], [0, -0.18]]) { const h = S3.down(p.x + ox, p.z + oz, p.y + 0.3, p.y - 4, 0); if (h && h.y > surf) surf = h.y; }
       if (H.onGround && !W.ride && p.y > surf + 0.35) out.push({ kind: 'hero-floating', sev: 2, msg: `he stands ${(p.y - surf).toFixed(2)} m above the floor`, at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
@@ -139,6 +139,10 @@ export function installProbe() {
       if (sh < 0.5 && !OPEN_SIDED.has(W.acoustic()?.space)) out.push({ kind: 'rain-heard-indoors', sev: 2, msg: `inside (${ind.facility || ind.site || ind.how}${ind.space ? ' ' + ind.space : ''}) the rain outside plays at ${Math.round((1 - 0.8 * sh) * 100)}% (shelter ${sh.toFixed(2)}; heard as ${W.acoustic()?.space ?? 'nothing'}${W.paused ? ', paused' : ''}${W.inside ? ', in a lot' : ''})`, at, key: `${ind.facility || ind.site || ind.how}:${ind.space || ''}` }); }
     // people in the building he is in: buried, floating, inside furniture
     const B = ctx.people === false ? null : building();
+    // a pose that came out as not-a-number: that part of them is not drawn at all (a head gone from its shoulders)
+    if (B) for (const e of W.occupancy.walkers?.pool.values() || []) { const b = e.p?.bones; if (!b) continue;
+      const gone = Object.keys(b).filter(n => !Number.isFinite(b[n].quaternion.x));
+      if (gone.length) { const q = e.g.getWorldPosition(v); out.push({ kind: 'person-part-gone', sev: 2, msg: `in the ${B.facility}, someone's ${gone.slice(0, 3).join(', ')} cannot be drawn`, at: r2([q.x, q.y, q.z]), key: B.facility }); break; } }
     if (B) for (const f of B.feet) {
       const k = `${B.facility}:${f.state}`;
       if (f.d < -0.25 && !f.free) out.push({ kind: 'npc-buried', sev: 2, msg: `in the ${B.facility}, someone (${f.state}${f.role ? ', ' + f.role : ''}) has feet ${(-f.d).toFixed(2)} m under the floor`, at: r2([f.x, f.y, f.z]), key: k });

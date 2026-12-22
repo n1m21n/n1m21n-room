@@ -394,7 +394,7 @@ export function* makePersonSteps(baseScene, P) {
   yield 'person';                                                    // plan 10 A1: clone, cloth, merge each a step
   const outer = new THREE.Group(), lift = new THREE.Group(); outer.add(lift); lift.add(root); outer.userData.crowd = true; outer.userData.reach = 3;   // lift: longer legs stand taller; reach: metres they and what they hold take up (world/cull.js)
   const C = P.clothes, sk = P.skin, skSh = shadeOf(sk, 0.6);
-  const LOOK = {
+  const SKINS = {
     skin: [sk, { shadeCol: skSh, shade: 1, ink: 0.011 }],
     face: [null, { shadeCol: skSh, shade: 0.35, ink: 0.013 }],
     ear: [sk, { shadeCol: skSh, shade: 1, ink: 0.008 }],
@@ -418,7 +418,7 @@ export function* makePersonSteps(baseScene, P) {
   const morph = headMorph(P.head), hisHair = P.hair.style === 'his';
   const BB = P.body.B, bp = BB && bodyParams(BB), ff = BB && faceField(BB, P.quirk, P.mouth.w);
   for (const o of meshes) {
-    const name = o.material.name, [color, opts] = LOOK[name] || ['#ff00ff', {}]; o.userData.part = name;
+    const name = o.material.name, [color, opts] = SKINS[name] || ['#ff00ff', {}]; o.userData.part = name;
     if (name === 'face') yield 'person';                              // the face's refine and paint are steps of their own
     // the head shape is real geometry: face, ears and his hair all ride the same field
     if (name === 'face' || (hisHair && (name === 'hair' || name === 'hair_hi'))) o.geometry = yield* morphGeometrySteps(name === 'face' && ff ? refineFront(o.geometry) : o.geometry.clone(), name === 'face' && ff ? v => { ff(v); morph(v); } : morph, MORPH_STEP);   // a few thousand points a step
