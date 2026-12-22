@@ -17,7 +17,7 @@ Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored
 | bonds | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
 | work | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.06 | 2 | no |
 | entertainment | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.00 | 2 | no |
-| markets | 2 | 3 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 2 | 2 | 2 | 2 | 2 | 2 | 2.29 | 2 | no |
+| markets | 2 | 3 | 3 | 3 | 2 | 3 | 2 | 3 | 3 | 3 | 2 | 2 | 3 | 2 | 3 | 2 | 2 | 2.53 | 2 | yes |
 | money | 3 | 2 | 2 | 2 | 2 | 3 | 3 | 3 | 3 | 3 | n/a | 2 | 3 | 2 | 3 | 2 | 2 | 2.50 | 2 | yes |
 | politics | 2 | 2 | 2 | 2 | 2 | 3 | 2 | 3 | 3 | 3 | n/a | 2 | 3 | 3 | 3 | 3 | 2 | 2.50 | 2 | yes |
 | municipal |  |  |  |  |  |  | 2 | 2 |  |  |  |  |  |  | 2 |  |  | 2.00 | 2 | no |
@@ -27,7 +27,7 @@ Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored
 | play |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 | room |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  |  | not scored | | no |
 
-6 of 20 systems pass; 18 have a card.
+7 of 20 systems pass; 18 have a card.
 
 ### Gaps
 
@@ -39,7 +39,6 @@ Built from pillars.json and data.json (2026-12-21, 1150063). Pass = every scored
 - bonds: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - work: avg 2.06, needs 8 more points; at 2: Dim, Loc, Look, Inter, Sound, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
 - entertainment: avg 2.00, needs 9 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI
-- markets: avg 2.29, needs 4 more points; at 2: Dim, Look, Inter, Sound, Seed, Coll, Perf, Read, Mean, Edge, Ref, UI
 - municipal: avg 2.00, needs 2 more points; at 2: Seed, Time, Edge
 - space: avg 2.00, needs 2 more points; at 2: Seed, Time, Edge
 - buildings: avg 1.94, needs 10 more points; at 2: Dim, Loc, Look, Inter, Sound, Soc, Seed, Time, Life, Sys, Coll, Perf, Read, Mean, Edge, Ref, UI

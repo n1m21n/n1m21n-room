@@ -166,8 +166,8 @@
   "scores": [
    2,
    3,
-   2,
-   2,
+   3,
+   3,
    2,
    3,
    2,
@@ -176,13 +176,13 @@
    3,
    2,
    2,
+   3,
    2,
-   2,
-   2,
+   3,
    2,
    2
   ],
-  "notes": "r4 2026-12-11: slate and sold-out checked in play (18/18), debt saved across reload, ADA and RDR2 references on the card. Average 2.29, every pillar at 2: NOT passing. Lift next: Interaction (take goods off the shelf), Look, Readability, Seeds."
+  "notes": "r4 2026-12-15 (card table): 43/17 = 2.53, passing. The score file had stayed at r1."
  },
  "money": {
   "card": "research/open-world/systems/money.md",
