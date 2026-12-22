@@ -24,6 +24,10 @@ await run(async () => {
     return [...seen.values()]; });
   console.log('odd heads near: ' + (heads.map(h => h.name).join(', ') || 'none'));
   for (const h of heads) await shoot(h.name, [h.at[0] + h.f[0] * 1.6, h.at[1] + 0.1, h.at[2] + h.f[2] * 1.6], [h.at[0], h.at[1] - 0.2, h.at[2]]);
+  // the rooftop paintings, nearest first, from across the street
+  const art = await page.evaluate(() => { const H = window.world.H.pos; return [...window.world.paintings.values()].sort((a, b) => Math.hypot(a[0] - H.x, a[2] - H.z) - Math.hypot(b[0] - H.x, b[2] - H.z)).slice(0, 3); });
+  if (!art.length) R.fail('paintings', 'none on the roofs near him');
+  for (const [i, [x, y, z, fx, fz]] of art.entries()) await shoot(`painting-${i}`, [x + fx * 9 + fz * 3, y + 1, z + fz * 9 - fx * 3], [x, y + 1.6, z]);
   // the doors: one up close, then walk into it and see that he comes out at its partner
   const d = await page.evaluate(() => window.world.sdoors?.doors.map(d => ({ x: d.x, y: d.y, z: d.z, a: d.a, to: [d.to.x, d.to.z] })) || []);
   if (!d.length) R.fail('doors', 'no doors stood up');

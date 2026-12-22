@@ -17,6 +17,7 @@ import { box, at, tiledBox, bake, bakeSteps, canvasTex, due, geoPart } from '../
 import { planShop, buildShopSteps } from '../world/kits/shops.js';
 import { buildFit, planFit } from '../world/kits/shopfit.js';
 import { planBuilding, planBuildingSteps, buildBuilding, buildBuildingSteps, floorInsideSteps, streetDoors, streetDoorSpans, COVER } from '../world/kits/buildings.js';
+import { makePainting, PAINTINGS } from './surreal.js';
 import { PUBLIC, publicSize } from '../world/kits/public.js';
 import { poolMesh } from './pools.js';
 import { hoursFor } from '../world/hours.js';
@@ -750,6 +751,9 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
               front: { x: ax + cs * x + sn * fz0, z: az - sn * x + cs * fz0 } }; TRADES.set(`${lotSiteId(L)}:${t.kind}`, e); made.push(e);
           }
           if (L.shop) { const sg = yield* buildShopSteps(L.shop.plan, L.shop.x1 - L.shop.x0 + 0.1); sg.position.set((L.shop.x0 + L.shop.x1) / 2, 0, b.z1 + EDGE + 0.02); raw.add(sg); }
+          const art = b.floors && makePainting(childSeed(world, `art${Math.round(L.x)},${Math.round(L.z)}`), b.x1 - b.x0 - 0.4);
+          if (art) { art.position.set((b.x0 + b.x1) / 2, b.floors * b.FH + 0.4, b.z1 - 0.4); raw.add(art);
+            const out = push + art.position.z; PAINTINGS.set(`${Math.round(L.x)},${Math.round(L.z)}`, [L.x + fx * out, art.position.y + 0.15, L.z + fz * out, fx, fz]); }
           yield 'townkit';
           const bg = yield* bakeSteps(raw); raw.traverse(o => { if (o.isMesh) o.geometry.dispose(); });
           bg.position.set(lx + fx * push, 0.15, lz + fz * push); bg.rotation.y = kry; bg.userData.lot = L; g.add(bg);

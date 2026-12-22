@@ -32,7 +32,7 @@ import { spilled, laidDown, struck, stoodUp, onStreet, freshSpots, saveOf, resto
 import { massOf, band as bandOf, bandPeople, tieOf, meetSecs, impulse1D, gripFor, gripAt, personKg, knocked, caredOn, friendKnocked, waryRoads, parkedKnocked } from './contact.js';
 import { makeKnock, KNOCK } from './knock.js';
 import { makeRain, makeBirds } from './skylife.js';
-import { makeSurrealSky, makeSurrealDoors } from './surreal.js';
+import { makeSurrealSky, makeSurrealDoors, PAINTINGS } from './surreal.js';
 import { makeShopBirds } from './shopbirds.js';
 import { gustOn, tipGust, greenOf } from './agents/green.js';
 import { grocerBase, localLevel } from './agents/market.js';
@@ -3936,7 +3936,7 @@ const world = window.world = {
     return { w, h, px };
   },
   async still(name) { comp.render(scene, camera); const url = canvas.toDataURL('image/png'); await fetch('/__still?name=' + name, { method: 'POST', body: url }); },
-  wet: WET, wind: WIND, rainFx: RAIN_FX, surreal: SURREAL, sdoors: SDOORS, birds: BIRDS, shopBirds: SHOP_BIRDS, grounds: SPIRAL?.openGrounds, standBack,   // 35 nature r2
+  wet: WET, wind: WIND, rainFx: RAIN_FX, surreal: SURREAL, sdoors: SDOORS, paintings: PAINTINGS, birds: BIRDS, shopBirds: SHOP_BIRDS, grounds: SPIRAL?.openGrounds, standBack,   // 35 nature r2
   acoustic: () => { acAt = 0; return acousticNow(soundPlace(H.pos.x, H.pos.z)); },   // the room he is heard in (tests/play/cinema.mjs)
   windShift(dt) { WIND.t += dt; shared.uWind.value.w += dt; },   // tests/light-probe.mjs --motion: the wind's clock alone
   // plan 13 pricing: the same frame drawn with one system off and on in turn (GPU-synced), medians in ms

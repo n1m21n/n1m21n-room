@@ -212,3 +212,23 @@ export function makeSurrealDoors({ grounds, floor, from }) {
   }
   return { group, doors, tick };
 }
+
+// A painting stood on a roof, facing the street, with what is in it leaning out of the frame.
+export const PAINT = { oneIn: 9, w: 3, h: 2.2, lift: 0.5, pop: 5 };
+export const PAINTINGS = new Map();   // where each one stands: [x, y, z, facing x, facing z]
+export function makePainting(seed, room) {
+  const h = (Math.imul(seed >>> 0 || 1, 2654435761) >>> 8);
+  if (h % PAINT.oneIn) return null;
+  const w = Math.min(PAINT.w, room), tall = w * PAINT.h / PAINT.w, g = new THREE.Group(), p = [];
+  const box = (col, bw, bh, x, y, z) => p.push([col, new THREE.BoxGeometry(bw, bh, 0.08).translate(x, y, z)]);
+  const sky = [C.blue, C.pink, C.teal, C.violet][(h >>> 4) % 4];
+  box(sky, w, tall, 0, PAINT.lift + tall / 2, 0);
+  box(C.green, w, tall * 0.2, 0, PAINT.lift + tall * 0.1, 0.02);
+  for (const s of [-1, 1]) { box(C.gold, 0.12, tall + 0.24, s * (w / 2 + 0.06), PAINT.lift + tall / 2, 0.04); box(C.gold, w + 0.24, 0.12, 0, PAINT.lift + tall / 2 + s * (tall / 2 + 0.06), 0.04);
+    box(C.ink, 0.08, PAINT.lift + 0.2, s * w * 0.35, PAINT.lift / 2, -0.08); }
+  for (let i = 0; i < 4; i++) box(C.white, 0.3, 0.1, (((h >>> (i + 3)) % 17) / 16 - 0.5) * (w - 0.5), PAINT.lift + tall * (0.6 + 0.09 * i), 0.05);
+  g.add(build(p, HEADS.ink));
+  const thing = makeHead(HEAD_KINDS[(h >>> 9) % HEAD_KINDS.length]);
+  thing.scale.setScalar(w / PAINT.w * PAINT.pop); thing.position.set(0, PAINT.lift + tall * 0.45, 0.35); g.add(thing);
+  return g;
+}
