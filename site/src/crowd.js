@@ -176,6 +176,10 @@ function* teeTexSteps(C, seed, p = C.pattern) {
     for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) { g.fillStyle = r.pick(pal); g.fillRect(x, y, 64, 64); }
     g.strokeStyle = '#F4F1E8'; g.lineWidth = 3; g.setLineDash([7, 6]); for (let k = 0; k <= 256; k += 64) { g.beginPath(); g.moveTo(k + 4, 0); g.lineTo(k + 4, 256); g.moveTo(0, k + 4); g.lineTo(256, k + 4); g.stroke(); } g.setLineDash([]); }
   if (p === 'sun') for (let i = 0; i < 16; i++) { g.fillStyle = cols[1 + (i % 2)]; g.beginPath(); g.moveTo(128, 128); g.arc(128, 128, 200, i / 16 * Math.PI * 2, (i + 0.5) / 16 * Math.PI * 2); g.fill(); }
+  if (p === 'cloudsky') { g.fillStyle = '#2F6FE0'; g.fillRect(0, 0, 256, 256); g.fillStyle = '#FBF8F0';   // the surreal layer: a top cut from the sky
+    for (let i = 0; i < 9; i++) { const x = (i % 3) * 86 + r.range(0, 40), y = Math.floor(i / 3) * 86 + r.range(20, 50); for (const [dx, dy, rad] of [[0, 0, 16], [18, -8, 20], [38, 0, 15]]) { g.beginPath(); g.arc(x + dx, y + dy, rad, 0, Math.PI * 2); g.fill(); } } }
+  if (p === 'eyes') for (let y = 32; y < 256; y += 64) for (let x = (y > 128 ? 32 : 0) + 24; x < 256; x += 64) {   // or one that looks back
+    for (const [col, rx, ry] of [['#FBF8F0', 22, 13], ['#2AA198', 9, 9], ['#141026', 4, 4]]) { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill(); } }
   if (p === 'stripe') { const w = r.range(10, 28), gap = r.range(18, 46); for (let y = 0; y < 256; y += w + gap) g.fillRect(0, y, 256, w); }
   if (p === 'check') { g.globalAlpha = 0.55; for (let x = 0; x < 256; x += 48) g.fillRect(x, 0, 18, 256); for (let y = 0; y < 256; y += 48) g.fillRect(0, y, 256, 18); g.globalAlpha = 1; }
   if (p === 'dots') for (let y = 12; y < 256; y += 32) for (let x = (y / 32 % 2) * 16 + 8; x < 256; x += 32) { g.beginPath(); g.arc(x, y, 6, 0, Math.PI * 2); g.fill(); }
@@ -408,7 +412,7 @@ export function* makePersonSteps(baseScene, P) {
     hair: [P.hair.col, { shadeCol: shadeOf(P.hair.col, 0.5), shade: 0.6, ink: 0.014, twoSided: true }],
     hair_hi: [P.hair.hi, { ink: false, unlit: true, onTop: true }],
   };
-  const tee = yield* teeTexSteps(C, P.seed);
+  const tee = yield* teeTexSteps(C, P.seed, headKind(P.seed) ? (P.seed % 2 ? 'cloudsky' : 'eyes') : C.pattern);
   if (C.pantsPat) yield 'person';
   const legs = C.pantsPat ? yield* teeTexSteps({ ...C, top: C.pants }, P.seed + 5, C.pantsPat) : null;
   yield 'person';
