@@ -49,6 +49,8 @@ function build(parts, ink) {
   const m = new THREE.Mesh(mergeGeometries(geos), tmat('#ffffff', { map: PAL }));
   m.material.side = THREE.DoubleSide;
   addInk(m, ink);
+  const u = m.children[0].material.uniforms;   // the far-line haze dithers a big shape's outline into beads against the sky: keep it solid
+  u.uHaze = { value: 0 }; u.uAir = { value: new THREE.Vector4() };
   const group = new THREE.Group();
   group.add(m);
   return group;
@@ -114,9 +116,11 @@ export const makeHead = kind => { const g = build(HEAD[kind](), HEADS.ink); g.na
 
 // ---------------------------------------------------------------- the sky
 function balloon() {
-  const p = [[C.cream, put(ball(6, 22, 16), [0, 4, 0], [], [1, 1.12, 1])]];
+  // the stripes are painted on: one skin, one outline (raised ribs each drew their own and roughed up the edge)
+  const p = [], step = Math.PI / 4, stripe = 0.09;
+  const skin = (col, segs, from, span) => p.push([col, put(ball(6, segs, 20, from, span), [0, 4, 0], [], [1, 1.12, 1])]);
+  for (let i = 0; i < 8; i++) { skin(C.cream, 4, i * step + stripe, step - stripe); skin(i % 2 ? C.red : C.violet, 1, i * step, stripe); }
   eyeOn(p, 2.6, 4.4, 4.2);
-  for (let i = 0; i < 8; i++) p.push([i % 2 ? C.red : C.violet, put(ring(6.02, 0.16, 36, Math.PI), [0, 4, 0], [0, i / 8 * Math.PI * 2, -Math.PI / 2], [1.12, 1, 1])]);
   for (const x of [-1, 1]) for (const z of [-1, 1]) p.push([C.ink, put(rod(0.05, 5), [x * 1.3, -3.9, z * 1.1])]);
   p.push([C.pink, put(box(3.2, 2.2, 2.6), [0, -7.4, 0])], [C.red, put(cone(2.7, 1.8, 4), [0, -5.4, 0], [0, Math.PI / 4, 0])],
     [C.night, put(box(0.7, 1.2, 0.1), [0, -7.9, 1.31])], [C.gold, put(box(0.6, 0.6, 0.1), [-1, -7.1, 1.31])], [C.gold, put(box(0.6, 0.6, 0.1), [1, -7.1, 1.31])],
