@@ -2,6 +2,17 @@
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 
+## Current, 2026-12-22 (cloud session, branch `claude/intelligent-cannon-aumf3z`)
+
+- Route following is gone. The map marks a place and teleports to its front door (`open/teleport.js`); the bot's
+  `teleports` journey landed 179/179 clean.
+- Bus stands hold real buses, station car bays hold taxis. Works pads have settling tanks, filter beds and mains; the
+  substation has transformers, braced gantries and pylons; yard hands stand at the gates.
+- A plot planned as strips now has one compound wall (no walls inside it), the gate's open half faces the door, and
+  parked vehicles leave the way to a public door clear.
+- Still open: full playtest to 0 blockers and 0 major, frame rate (GitHub `profile` run before a merge), pillar scores.
+- Weekly and covered markets: the town's agents have founded none on the game's seed, so there is nothing to visit.
+
 ## Paused, 2026-12-15 (owner: "merge everything and stop, we'll continue later")
 
 Branch `claude/project-thread-8ajj99` merged into `main`; nothing deployed. Pick up here:
