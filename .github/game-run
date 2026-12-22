@@ -1,3 +1,2 @@
-# speed A/B: the surreal layer on and off
+# last: speed with the surreal layer on and off (fails 30 fps both ways)
 gameplay-perf
-perf-nosurreal
