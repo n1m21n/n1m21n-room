@@ -321,7 +321,7 @@ let litKey = -1; const litHome = new Map(), homeIn = townAgentsIn(TOWN);   // st
 let skyRain = 0;                  // the rain as the sky shows it: eases to the live rain over a few seconds
 const STORM_DIM = 0.25;           // [S] sunlight lost under a full downpour's cloud
 let heroHid = false;
-const LENS_CLOSE = 0.85;       // [S: a shape] metres from the lens to his chest under which his own body is hidden
+const LENS_CLOSE = 0.85;       // [S: a shape] metres from the lens to his chest or head under which his own body is hidden
 function setSky() {
   let a = SKY[0], b = SKY[1];
   for (let k = 0; k < SKY.length - 1; k++) if (hour >= SKY[k][0] && hour <= SKY[k + 1][0]) { a = SKY[k]; b = SKY[k + 1]; break; }
@@ -2493,7 +2493,8 @@ function cameraStep(dt, m) {
   if (ride?.live.ride === 'car') hero.visible = true;
   { const h = man?.bones?.head; if (h) { h.userData.size ??= h.scale.x; const k = hb ? 1e-3 : h.userData.size; if (h.scale.x !== k) h.scale.setScalar(k); } }
   { // a lens jammed against his head (a tight alley, a crowd at his back) would be filled by his own hair: hide him while it is that close, show him again as it comes out
-    const dd = Math.hypot(camera.position.x - H.pos.x, camera.position.z - H.pos.z, camera.position.y - (H.pos.y + 1.0));
+    const lx = camera.position.x - H.pos.x, lz = camera.position.z - H.pos.z, ly = camera.position.y - H.pos.y;
+    const dd = Math.min(Math.hypot(lx, lz, ly - 1.0), Math.hypot(lx, lz, ly - 1.5));   // his chest or his head, whichever is nearer (a squeezed lens looks down over his hair)
     if (ride?.live.ride !== 'car' && !hb) { if (dd < LENS_CLOSE) { hero.visible = false; heroHid = true; } else if (heroHid) { hero.visible = true; heroHid = false; } }
   }
   if (hb) { const g = ride.live.g; hb.getWorldPosition(_eye); _fw.set(0, 0, 1).applyQuaternion(g.quaternion);
