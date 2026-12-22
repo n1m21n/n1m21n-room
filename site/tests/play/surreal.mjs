@@ -1,0 +1,28 @@
+// The surreal layer, to look at: each thing in the sky from below and beside it, townsfolk with odd heads up close,
+// and the street under it all. -> build-cache/review/play/surreal/*.png (GitHub keeps them as the run's artifact).
+import path from 'node:path';
+import { boot, settle } from './lib.mjs';
+import { run } from '../lib/harness.mjs';
+
+await run(async () => {
+  const { page, out, R, done } = await boot('surreal', { hour: 11, tier: 'high' });
+  await settle(page);
+  // hold the camera where a still asks for it
+  const shoot = async (name, eye, at) => {
+    await page.evaluate((e, a) => { const W = window.world; W.preRender = () => { W.camera.position.set(...e); W.camera.lookAt(...a); W.camera.updateMatrixWorld(); }; W.step(3, 1 / 30, true); }, eye, at);
+    await page.screenshot({ path: path.join(out, name + '.png') });
+  };
+  await page.evaluate(() => window.world.step(30, 1 / 30, true));
+  await page.screenshot({ path: path.join(out, 'street.png') });
+  const things = await page.evaluate(() => window.world.surreal.things.map(o => o.g.position.toArray()));
+  if (!things.length) R.fail('sky', 'nothing adrift');
+  for (const [i, p] of things.slice(0, 5).entries()) await shoot(`sky-${i}`, [p[0] + 9, p[1] - 8, p[2] + 24], p);
+  // one of each head kind that the town near him is wearing
+  const heads = await page.evaluate(() => { const W = window.world, seen = new Map(), v = new W.THREE.Vector3(), f = new W.THREE.Vector3();
+    W.scene.updateMatrixWorld(true);
+    W.scene.traverseVisible(o => { if (!o.name.startsWith('oddhead-') || seen.has(o.name)) return; o.getWorldPosition(v); o.getWorldDirection(f); seen.set(o.name, { name: o.name, at: v.toArray(), f: f.toArray() }); });
+    return [...seen.values()]; });
+  console.log('odd heads near: ' + (heads.map(h => h.name).join(', ') || 'none'));
+  for (const h of heads) await shoot(h.name, [h.at[0] + h.f[0] * 1.6, h.at[1] + 0.1, h.at[2] + h.f[2] * 1.6], [h.at[0], h.at[1] - 0.2, h.at[2]]);
+  await done();
+});

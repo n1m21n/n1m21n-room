@@ -12,6 +12,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { addToes } from './anim/toes.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { headKind, makeHead } from './open/surreal.js';
 import { toon, addInk, mesh, hullGeometry, hullVert, INK_LAYER } from './look.js';
 import { batchKey, batchMat, batchAttrs } from './batch.js';
 import { genBody, bodyParams, fieldFrom, faceField, headFromBody, PKEYS, statureFit } from './body.js';
@@ -447,7 +448,7 @@ export function* makePersonSteps(baseScene, P) {
   yield 'person';
   const bones = {};
   root.traverse(o => { if (o.isBone) { bones[o.name] = o; o.userData.rest = o.quaternion.clone(); } });
-  const HF = frame(root, bones.head), HP = frame(root, bones.hips), CH = frame(root, bones.chest), HR = frame(root, bones.handR);   // before the shape scales: add-ons grow with the body
+  const HF = frame(root, bones.head), HP = frame(root, bones.hips), CH = frame(root, bones.chest), HR = frame(root, bones.handR), NF = frame(root, bones.neck);   // before the shape scales: add-ons grow with the body
   pruneBones(root);                                                 // after the frames: the bones that carry nothing are skipped by the renderer's walk
 
   root.scale.setScalar(P.h);
@@ -564,6 +565,10 @@ export function* makePersonSteps(baseScene, P) {
   if (P.carry === 'umbrella') { add(CH, new THREE.CylinderGeometry(0.012, 0.012, 0.95, 6), '#2B2B33', 0.1, 0.42, 0.2, { ink: 0.002 });
     add(CH, new THREE.ConeGeometry(0.55, 0.22, 8), C.accent, 0.1, 0.92, 0.2, { ink: 0.008, mat: 'plastic' }); }
   if (P.carry === 'phone') { prop = add(HR, new THREE.BoxGeometry(0.045, 0.09, 0.012), '#141026', 0, -0.07, 0.03, { ink: 0.003 }); }
+
+  // one in a few wears a surreal head (open/surreal.js): their own shrinks away into the collar, hair and all
+  const odd = headKind(P.seed);
+  if (odd) { bones.head.scale.setScalar(0.001); const h = makeHead(odd); h.position.copy(HF.userData.at).sub(NF.userData.at); h.position.y += SKY; NF.add(h); }
 
   yield 'person';
   // ---- motion
