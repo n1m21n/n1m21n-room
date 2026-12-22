@@ -158,7 +158,8 @@ export function installProbe() {
   function drive(o) {
     const K = W.keys, seen = new Map(), every = o.every || 5, ms = [];
     K.clear(); for (const k of o.keys || []) K.add(k);
-    const p0 = heroPos().clone(); let prev = null, crossed = 0;
+    const p0 = heroPos().clone(); let prev = null, crossed = 0; let prev2 = null;
+    const BRIEF = new Set(['hero-in-solid', 'camera-in-solid', 'ride-in-solid']);
     // o.face: a wall's face (its centre, outward normal d, run l, half depth ea, half run eo, top): crossed is how far past
     // it he got while between its ends and under its top; sliding by an end or jumping over is not through it
     const face = () => { const F = o.face, p = heroPos(), a = (p.x - F.cx) * F.dx + (p.z - F.cz) * F.dz, l = (p.x - F.cx) * F.lx + (p.z - F.cz) * F.lz;
@@ -175,7 +176,9 @@ export function installProbe() {
       ms.push(dt);
       const p = heroPos();
       if (o.near) for (const [x, z] of o.near) minNear = Math.min(minNear, Math.hypot(p.x - x, p.z - z));
-      for (const i of check(o.ctx || {})) { const k = i.kind + '|' + i.key; if (!seen.has(k)) seen.set(k, { ...i, frame: f }); }
+      // (a body or camera clipped for one frame of running is never seen: these count only if still so at the next check)
+      const now = check(o.ctx || {}), had = prev2; prev2 = new Set(now.map(i => i.kind));
+      for (const i of now) { if (BRIEF.has(i.kind) && !had?.has(i.kind)) continue; const k = i.kind + '|' + i.key; if (!seen.has(k)) seen.set(k, { ...i, frame: f }); }
       // stuck: keys held, and under 5 cm moved in 3 s while not in a cut scene
       const d = Math.hypot(p.x - last.x, p.z - last.z); last.copy(p);
       if ((o.keys || []).length && d < 0.05 * every / 90) still += every; else still = 0;
