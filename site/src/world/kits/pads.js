@@ -55,9 +55,9 @@ const BY_NAME = {
   'goods yard': [['containers', 4], ['shed', 2], ['trucks', 2]],
   'dump and recycling yard': [['heaps', 5], ['skips', 2], ['shed', 1]],
   'wholesale market and cold storage': [['canopy', 3], ['shed', 2], ['trucks', 2]],
-  'sewage treatment plant': [['tanks', 5], ['block', 1], ['trees', 1]],
-  'water works': [['tanks', 4], ['block', 1], ['trees', 2]],
-  'substation': [['gantry', 4], ['block', 1]],
+  'sewage treatment plant': [['tanks', 5], ['pipes', 2], ['trees', 1]],
+  'water works': [['tanks', 4], ['pipes', 2], ['trees', 1]],
+  'substation': [['gantry', 3], ['transformers', 3], ['pylon', 1]],
   'bus depot': [['buses', 4], ['canopy', 1], ['block', 1]], 'tram depot': [['buses', 3], ['shed', 2]],
   'bus stand': [['buses', 3], ['canopy', 2]], 'interstate bus stand': [['buses', 3], ['canopy', 2], ['cars', 1]],
   'railway station': [['canopy', 2], ['cars', 2], ['trees', 1]], 'parking': [['cars', 5]],
@@ -72,10 +72,13 @@ const BY_GROUP = {
   health: [['trees', 2], ['cars', 2], ['block', 1]], safety: [['cars', 2], ['trees', 2], ['block', 1]],
   civic: [['trees', 2], ['cars', 2], ['block', 1]], culture: [['trees', 3], ['cars', 1], ['canopy', 1]],
 };
-const CELL = { shed: 30, containers: 24, heaps: 26, tanks: 24, buses: 28, canopy: 22, block: 26, field: 34, trees: 20, graves: 20, cars: 20, gantry: 22, trucks: 20, skips: 20 };
+const CELL = { shed: 30, containers: 24, heaps: 26, tanks: 24, buses: 28, canopy: 22, block: 26, field: 34, trees: 20, graves: 20, cars: 20, gantry: 22, transformers: 20, pylon: 20, pipes: 22, trucks: 20, skips: 20 };
 
 // --------------------------------------------------------------------------------------------- the generators
 // each fills a rect (cu, cv, rw x rd) and pushes parts and plants; along = the long side runs along u
+// a bar from a to b (pad [u, v] at heights ya, yb): u v w d its footprint, so the pad's own checks read it like any part
+const strut = (a, ya, b, yb, r, col, mat, small = false) => ({ t: 'strut', u: (a[0] + b[0]) / 2, v: (a[1] + b[1]) / 2, y: (ya + yb) / 2, du: b[0] - a[0], dy: yb - ya, dv: b[1] - a[1], r,
+  w: Math.abs(b[0] - a[0]) + 2 * r, d: Math.abs(b[1] - a[1]) + 2 * r, col, mat, small });
 const BUS_LEN = 8.8;              // m: the shortest bay a town bus fits (cars.js bus: wheelbase and overhangs)
 const G = {
   shed(o, r, cu, cv, rw, rd) {
@@ -109,9 +112,39 @@ const G = {
       const P = (off, y, a, h, b, c) => o.parts.push({ t: 'box', u: u + (along ? 0 : off), v: v + (along ? off : 0), y, w: along ? a : b, h, d: along ? b : a, col: c, mat: 'metal', small: true });
       P(-1.2, 1.9, 2.5, 2.9, 6, '#D9D2C2'); P(3.0, 1.4, 2.4, 2.4, 2.1, col); }
   },
+  // water and sewage works: a round settling tank (low wall, water, rim, a walkway to the drive in the middle) or a
+  // bank of rectangular filter beds, each open so the water shows
   tanks(o, r, cu, cv, rw, rd) {
-    const n = rw > 30 || rd > 30 ? 2 : 1, R = Math.min(rw / n, rd) * 0.38, h = r.range(3, 7), col = r.pick(['#C9C2B4', '#B4B9BC', '#D6D0C2']);
-    for (let k = 0; k < n; k++) { const u = cu + (k - (n - 1) / 2) * (rw / n); o.parts.push({ t: 'cyl', u, v: cv, y: h / 2, r: R, h, col, mat: 'concrete' }); o.parts.push({ t: 'cyl', u, v: cv, y: h + 0.15, r: R * 0.98, h: 0.3, col: '#8C8F90', mat: 'steel' }); }
+    const wall = r.pick(['#C9C2B4', '#B4B9BC', '#D6D0C2']), water = r.pick(['#4E7C78', '#557A68', '#46727E']), h = r.range(1.3, 2.2);
+    const box = (u, v, y, w, hh, d, col, mat, small) => o.parts.push({ t: 'box', u, v, y, w, h: hh, d, col, mat, small });
+    if (r.chance(0.6)) {
+      const n = rw > 30 || rd > 30 ? 2 : 1, R = Math.min(rw / n, rd) * 0.4;
+      for (let k = 0; k < n; k++) { const u = cu + (k - (n - 1) / 2) * (rw / n);
+        o.parts.push({ t: 'cyl', u, v: cv, y: h / 2, r: R, h, w: 2 * R, d: 2 * R, col: wall, mat: 'concrete' });
+        o.parts.push({ t: 'cyl', u, v: cv, y: h + 0.02, r: R - 0.25, h: 0.04, w: 2 * R - 0.5, d: 2 * R - 0.5, col: water, mat: 'glass', small: true });
+        o.parts.push({ t: 'ring', u, v: cv, y: h + 0.1, r: R - 0.12, tube: 0.18, w: 2 * R, d: 2 * R, col: wall, mat: 'concrete' });
+        box(u, cv, h + 0.55, 2 * R, 0.14, 1.1, '#6F7478', 'steel');
+        for (const e of [-0.55, 0.55]) { box(u, cv + e, h + 1.55, 2 * R, 0.06, 0.06, '#E0A82E', 'paint', true);
+          for (let x = -R + 0.4; x < R; x += 1.8) box(u + x, cv + e, h + 1.07, 0.06, 0.96, 0.06, '#E0A82E', 'paint', true); }
+        o.parts.push({ t: 'cyl', u, v: cv, y: h + 1.0, r: 0.45, h: 1.2, w: 0.9, d: 0.9, col: '#4E6A78', mat: 'metal', small: true }); }
+    } else {
+      const along = rw >= rd, L = (along ? rw : rd) * 0.9, T = (along ? rd : rw) * 0.8, n = Math.max(2, Math.floor(L / 5));
+      const at = (s, t) => [cu + (along ? s : t), cv + (along ? t : s)], put = (s, t, y, ls, hh, lt, col, mat, small) => { const [u, v] = at(s, t); box(u, v, y, along ? ls : lt, hh, along ? lt : ls, col, mat, small); };
+      for (let k = 0; k <= n; k++) put(-L / 2 + k * (L / n), 0, h / 2, 0.35, h, T, wall, 'concrete');
+      for (const e of [-1, 1]) put(0, e * T / 2, h / 2, L, h, 0.35, wall, 'concrete');
+      for (let k = 0; k < n; k++) put(-L / 2 + (k + 0.5) * (L / n), 0, h - 0.35, L / n - 0.35, 0.1, T - 0.35, water, 'glass', true);
+      put(0, T / 2 + 0.5, 0.55, L, 0.5, 0.5, '#4E6A78', 'metal');            // the header pipe that feeds the beds
+    }
+  },
+  // the big mains between the tanks: two or three painted pipes on saddles, a valve wheel on each
+  pipes(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, L = (along ? rw : rd) * 0.88, n = r.int(2, 3), col = r.pick(['#4E6A78', '#5E7A4A', '#8A4B3A']);
+    const at = (s, t) => [cu + (along ? s : t), cv + (along ? t : s)];
+    for (let k = 0; k < n; k++) { const t = (k - (n - 1) / 2) * 1.5, y = 0.9;
+      o.parts.push(strut(at(-L / 2, t), y, at(L / 2, t), y, 0.32, col, 'metal'));
+      for (let s = -L / 2 + 1; s < L / 2; s += 4) { const [u, v] = at(s, t); o.parts.push({ t: 'box', u, v, y: 0.3, w: 0.8, h: 0.6, d: 0.8, col: '#A9A497', mat: 'concrete', small: true }); }
+      const [u, v] = at(r.range(-0.3, 0.3) * L, t); o.parts.push({ t: 'cyl', u, v, y: y + 0.55, r: 0.07, h: 0.5, w: 0.14, d: 0.14, col: '#3E4A52', mat: 'steel', small: true });
+      o.parts.push({ t: 'ring', u, v, y: y + 0.85, r: 0.34, tube: 0.05, w: 0.72, d: 0.72, col: '#C0392E', mat: 'paint', small: true }); }
   },
   heaps(o, r, cu, cv, rw, rd) {
     const n = r.int(2, 3);
@@ -164,11 +197,40 @@ const G = {
       if (o.taxis) { o.bays.push({ u: cu + (along ? s : t), v: cv + (along ? t : s), along: !along, kind: 'taxi', flip: b % 2 === 1 }); continue; }
       o.parts.push({ t: 'box', u: cu + (along ? s : t), v: cv + (along ? t : s), y: 0.75, w: along ? 1.8 : 4.2, h: 1.4, d: along ? 4.2 : 1.8, col: r.pick(['#E8E4DA', '#B8B4AC', '#2B2D33', '#A3362E', '#2F5D8C', '#F0C23A']), mat: 'metal', small: true }); }
   },
+  // the switchyard: two braced portals carrying three phases on insulator strings, the wires running between them
   gantry(o, r, cu, cv, rw, rd) {
-    const w = rw * 0.8, d = rd * 0.7;
-    for (const a of [-1, 1]) for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu + a * w / 2, v: cv + b * d / 2, y: 4.5, w: 0.4, h: 9, d: 0.4, col: '#9AA0A4', mat: 'steel' });
-    for (const b of [-1, 1]) o.parts.push({ t: 'box', u: cu, v: cv + b * d / 2, y: 8.8, w: w + 0.4, h: 0.4, d: 0.4, col: '#9AA0A4', mat: 'steel' });
-    for (let k = 0; k < 3; k++) o.parts.push({ t: 'box', u: cu + (k - 1) * w * 0.3, v: cv, y: 1.4, w: 2.4, h: 2.8, d: 2, col: '#7E8A70', mat: 'metal' });
+    const w = rw * 0.8, d = rd * 0.7, H = 8, col = '#9AA0A4', S = (a, y0, b, y1, rr = 0.07, c = col, small = false) => o.parts.push(strut(a, y0, b, y1, rr, c, 'steel', small));
+    for (const b of [-1, 1]) { const v = cv + b * d / 2;
+      for (const a of [-1, 1]) { const u = cu + a * w / 2;
+        S([u - 0.3, v], 0, [u - 0.3, v], H, 0.09); S([u + 0.3, v], 0, [u + 0.3, v], H, 0.09);
+        for (let y = 0; y < H - 0.1; y += 1.6) S([u - 0.3, v], y, [u + 0.3, v], y + 1.6, 0.04, col, true); }
+      S([cu - w / 2, v], H, [cu + w / 2, v], H, 0.09); S([cu - w / 2, v], H - 0.7, [cu + w / 2, v], H - 0.7, 0.09);
+      for (let x = -w / 2, k = 0; x < w / 2 - 0.1; x += w / 8, k++) S([cu + x, v], k % 2 ? H : H - 0.7, [cu + x + w / 8, v], k % 2 ? H - 0.7 : H, 0.04, col, true);
+      for (let k = -1; k <= 1; k++) { const u = cu + k * w * 0.3; S([u, v], H - 0.75, [u, v], H - 1.7, 0.05);
+        for (let y = H - 0.95; y > H - 1.65; y -= 0.22) o.parts.push({ t: 'cyl', u, v, y, r: 0.16, h: 0.08, w: 0.32, d: 0.32, col: '#6A3A2E', mat: 'paint', small: true }); } }
+    for (let k = -1; k <= 1; k++) S([cu + k * w * 0.3, cv - d / 2], H - 1.7, [cu + k * w * 0.3, cv + d / 2], H - 1.7, 0.03, '#2E3338');
+  },
+  // the transformers: a tank on a plinth, cooling fins down both flanks, three ribbed bushings and an oil drum on top
+  transformers(o, r, cu, cv, rw, rd) {
+    const along = rw >= rd, n = (along ? rw : rd) > 16 ? 2 : 1, col = r.pick(['#7E8A70', '#8A9298', '#6E8078']);
+    const box = (u, v, y, w, h, d, c, mat, small) => o.parts.push({ t: 'box', u, v, y, w, h, d, col: c, mat, small });
+    for (let k = 0; k < n; k++) { const s = (k - (n - 1) / 2) * 7, u = cu + (along ? s : 0), v = cv + (along ? 0 : s);
+      box(u, v, 0.2, 4, 0.4, 3.4, '#A9A497', 'concrete');
+      box(u, v, 1.7, 2.6, 2.6, 2, col, 'metal');
+      for (let q = -1.05; q <= 1.05; q += 0.3) for (const e of [-1, 1]) box(u + q, v + e * 1.35, 1.6, 0.08, 2.1, 0.6, col, 'metal', true);
+      for (const q of [-0.8, 0, 0.8]) { o.parts.push({ t: 'cyl', u: u + q, v, y: 3.55, r: 0.09, h: 1.1, w: 0.18, d: 0.18, col: '#6A3A2E', mat: 'paint' });
+        for (let y = 3.2; y < 3.95; y += 0.18) o.parts.push({ t: 'cyl', u: u + q, v, y, r: 0.19, h: 0.06, w: 0.38, d: 0.38, col: '#8C4A38', mat: 'paint', small: true }); }
+      o.parts.push(strut([u - 1, v - 0.7], 3.5, [u + 1, v - 0.7], 3.5, 0.32, col, 'metal')); }
+  },
+  // one lattice pylon: four legs drawing in as they rise, braced, two cross arms with their strings
+  pylon(o, r, cu, cv, rw, rd) {
+    const H = r.range(16, 20), base = Math.min(3, Math.min(rw, rd) * 0.3), top = 0.7, col = '#8F969A', at = (y, a, b) => { const q = base + (top - base) * y / H; return [cu + a * q, cv + b * q]; };
+    const C = [[-1, -1], [1, -1], [1, 1], [-1, 1]], n = 5;
+    for (const [a, b] of C) o.parts.push(strut(at(0, a, b), 0, at(H, a, b), H, 0.11, col, 'steel'));
+    for (let i = 0; i < n; i++) { const y0 = i * H / n, y1 = (i + 1) * H / n; for (let j = 0; j < 4; j++) { const [a, b] = C[j], [c, e] = C[(j + 1) % 4];
+      o.parts.push(strut(at(y0, a, b), y0, at(y1, c, e), y1, 0.05, col, 'steel', true)); o.parts.push(strut(at(y1, a, b), y1, at(y1, c, e), y1, 0.05, col, 'steel', true)); } }
+    for (const [y, L] of [[H - 0.4, 3.6], [H - 3, 4.4]]) { o.parts.push(strut([cu - L, cv], y, [cu + L, cv], y, 0.09, col, 'steel'));
+      for (const a of [-1, 1]) o.parts.push(strut([cu + a * L, cv], y, [cu + a * L, cv], y - 1.1, 0.07, '#6A3A2E', 'paint')); }
   },
 };
 
@@ -234,7 +296,7 @@ export function padKit(f, { core = null, gate = null, front = 1, seed = 1, walls
     }
     let x = r.f() * tot, kind = prog[0][0]; for (const [k, w] of prog) { x -= w; if (x <= 0) { kind = k; break; } }
     const rw = R[2] - R[0], rd = R[3] - R[1];
-    if (Math.min(rw, rd) < 7 && ['shed', 'buses', 'field', 'containers', 'tanks', 'block'].includes(kind)) kind = rw * rd > 40 ? 'trees' : 'cars';
+    if (Math.min(rw, rd) < 7 && ['shed', 'buses', 'field', 'containers', 'tanks', 'block', 'pylon', 'transformers'].includes(kind)) kind = rw * rd > 40 ? 'trees' : 'cars';
     o.cells.push({ R, kind }); G[kind](o, r, (R[0] + R[2]) / 2, (R[1] + R[3]) / 2, rw, rd);
   }
   // the way from the street to the front is kept open: no tree whose crown would stand between the road and the name board

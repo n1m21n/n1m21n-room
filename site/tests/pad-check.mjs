@@ -29,6 +29,7 @@ for (const f of pieces) {
   const A = PAD.apron, m = PAD.inset;
   mark(-hw, -hd, hw, -hd + m); mark(-hw, hd - m, hw, hd); mark(-hw, -hd, -hw + m, hd); mark(hw - m, -hd, hw, hd);   // the wall's strip
   mark(P.core[0] - A, P.core[1] - A, P.core[2] + A, P.core[3] + A);
+  for (const b of P.bays || []) { const L = b.kind === 'bus' ? 9 : 4.2, hu = (b.along ? L : 2) / 2, hv = (b.along ? 2 : L) / 2; mark(b.u - hu - A, b.v - hv - A, b.u + hu + A, b.v + hv + A); }   // a vehicle waiting in its bay covers ground too
   for (const q of P.parts) {
     const [u0, v0, u1, v1] = footprint(q); mark(u0 - A, v0 - A, u1 + A, v1 + A);
     if (u0 < -hw - 0.1 || u1 > hw + 0.1 || v0 < -hd - 0.1 || v1 > hd + 0.1) { outside++; if (outside < 4) fail(`${f.name} at ${f.x | 0},${f.z | 0}: a ${q.t} outside the pad`); }

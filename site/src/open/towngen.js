@@ -495,7 +495,14 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       solidBox(); }
     else if (q.t === 'lamp') { put(box(1.2, 0.05, 0.06, '#F4F8FF', { ink: false, unlit: true }), q.y - 0.03); put(box(1.26, 0.04, 0.1, '#8A8F96', { mat: 'metal', ink: 0.004 }), q.y + 0.02); }   // a tube light (its pool: padLights)
     else if (q.t === 'box') put(box(q.w, q.h, q.d, q.col, { mat: q.mat, ink: q.small ? 0.006 : 0.012 }), q.y);
-    else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
+    else if (q.t === 'cyl') put(geoPart(new THREE.CylinderGeometry(q.r, q.r, q.h, q.r < 0.5 ? 8 : 18), q.col, { mat: q.mat, ink: 0.012 }), q.y);
+    else if (q.t === 'ring') put(geoPart(new THREE.TorusGeometry(q.r, q.tube, 5, 24).rotateX(Math.PI / 2), q.col, { mat: q.mat, ink: false }), q.y);
+    else if (q.t === 'strut') {                             // a bar between two points; its one collision box lies along it
+      const d = new THREE.Vector3(q.du, q.dy, q.dv), L = d.length(), turn = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize());
+      put(geoPart(new THREE.CylinderGeometry(q.r, q.r, L, q.r < 0.1 ? 4 : 7), q.col, { mat: q.mat, ink: q.small || q.r < 0.06 ? false : 0.008 }), q.y).quaternion.copy(turn);
+      const x = new THREE.Vector3(q.r, 0, 0).applyQuaternion(turn), y = new THREE.Vector3(0, L / 2, 0).applyQuaternion(turn), z = new THREE.Vector3(0, 0, q.r).applyQuaternion(turn);
+      g.boxes = [0, q.y, 0, x.x, x.y, x.z, y.x, y.y, y.z, z.x, z.y, z.z];
+    }
     else if (q.t === 'cone') put(geoPart(new THREE.ConeGeometry(q.r, q.h, 9), q.col, { mat: q.mat, ink: 0.01 }), q.y);
     else if (q.t === 'block') { const hgt = q.floors * FH + 0.6; put(tiledBox(q.w, hgt, q.d, farMat(q.col), 3, { mat: 'plaster', ink: 0.02 }), hgt / 2); put(box(q.w + 0.2, 0.35, q.d + 0.2, '#9E978A', { mat: 'concrete', ink: 0.01 }), hgt + 0.17); }
     else if (q.t === 'gable') {                             // a shed: walls, gable ends, two roof slabs, the ridge along its long side
