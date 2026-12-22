@@ -21,7 +21,7 @@ try {
   // D1 load: navigation to the first playable frame, cold cache
   await page.setCacheEnabled(false);
   const t0 = Date.now();
-  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&touch=1&steps=1', { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
+  await page.goto(ctx.url + '/world.html?town=spiral&hour=11&touch=1&steps=1' + (process.env.PERF_QUERY || ''), { waitUntil: 'domcontentloaded', timeout: 60000 * SLOW });
   const first = await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint')[0]?.startTime || 0, { timeout: 60000 * SLOW, polling: 100 }).then(h => h.jsonValue());
   await page.waitForFunction(() => window.world?.ready, { timeout: 300000 * SLOW, polling: 250 });
   const load = (Date.now() - t0) / 1000;
