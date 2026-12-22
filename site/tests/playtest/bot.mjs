@@ -248,6 +248,13 @@ async function buildings(B) {
           await B.drive({ n: 40, keys: ['KeyW'], yaw });
           r = await B.drive({ n: 150, keys: ['KeyW'], aim: [dx - fx * 2, dz - fz * 2], stopAt: [dx - fx * 2, dz - fz * 2], stopR: 1.2 });
         }
+        // still in: a player reads the room and goes round by the corridor, which steering straight cannot. Find a way a body
+        // fits (a 0.2 m grid over what is solid at shin to chest height) and walk it; trapped is only when there is none
+        for (let k = 0; k < 3 && !(r.stop === 'at' || (!r.ind && !r.end.inside)); k++) {
+          const way = await page.evaluate(([gx, gz]) => window.__pt.route(gx, gz), [dx - fx * 2, dz - fz * 2]);
+          if (!way) break;
+          for (const q of way) { r = await B.drive({ n: 60, keys: ['KeyW'], aim: q, stopAt: q, stopR: 0.35 }); if (!r.ind && !r.end.inside) break; }
+        }
         cov.out = r.stop === 'at' || (!r.ind && !r.end.inside);
         if (!cov.out) await B.note('buildings', f.name, steps, [{ kind: 'no-way-out', sev: 3, msg: `steering straight for the ${f.name}'s door from inside, he did not get out in 12 s (${r.stuck ? 'stuck ' + (r.stuck / 30).toFixed(1) + ' s' : 'moved ' + r.moved + ' m'}); a player may get lost or blocked`, at: [r.end.x, r.end.y, r.end.z], key: 'exit' }]);
       }

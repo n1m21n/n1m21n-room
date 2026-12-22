@@ -470,6 +470,7 @@ function gateArch(name, solid, x, z, ry) {
     b.position.set(x + s * side * (A.t / 2 + 0.01), y, z + c * side * (A.t / 2 + 0.01)); b.rotation.y = ry + (side < 0 ? Math.PI : 0); g.add(b); }
   g.name = 'gate name'; return g;
 }
+const DOORWAY = { out: 9, half: 1.8 };                    // the way up to a public door kept clear of parked vehicles: how far out from it, and either side (m)
 const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a planted trunk takes, for the same test
   function pierces(F, piece, q, wx, wz) {
     const ca = Math.cos(piece.a), sa = Math.sin(piece.a), long = q.w >= q.d, L = long ? q.w : q.d, n = Math.max(1, Math.ceil(L / 0.5));
@@ -1094,6 +1095,13 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
   function parked(i, j) {
     const e = idx.get(key(i, j)), out = []; if (!e) return out;
     // the town's own vehicles, as [[model, weight]] for a car bay or a kerb strip; null: the old dice
+    // nobody leaves a vehicle across the way up to a public door: the lines from the doors round here out to the road
+    const ways = [];
+    if (KIT_A) for (let di = -1; di <= 1; di++) for (let dj = -1; dj <= 1; dj++) for (const piece of idx.get(key(i + di, j + dj))?.fac || []) {
+      const f = piece.whole; if (!PUBLIC[f.name] || ways.some(w => w.f === f)) continue;
+      const d = kitADoor(f); if (!d) continue; const ry = frontOf(f) > 0 ? -f.a : Math.PI - f.a; ways.push({ f, d, o: [Math.sin(ry), Math.cos(ry)] });
+    }
+    const inWay = (x, z) => ways.some(({ d, o }) => { const ex = x - d[0], ez = z - d[1], out = ex * o[0] + ez * o[1]; return out > -0.5 && out < DOORWAY.out && Math.abs(ex * o[1] - ez * o[0]) < DOORWAY.half; });
     const P = standingNow(), standing = car => P && Object.entries(P.reduce((m, o) => { if ((o.v.mode === 'car') === car) m[o.v.model] = (m[o.v.model] || 0) + o.w; return m; }, {}));
     for (const k of e.roads) {
       const R = roads[k]; if (R.kind === 'alley') continue;
@@ -1121,6 +1129,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
                 for (const q of around) if (lineD(cx, cz, q.pts) < laneEdge(q)) inLane = true; }
               if (inLane) continue;
             }
+            if (inWay(x, z)) continue;
             out.push({ id: `t${key(i, j)}:${out.length}`, plan: v, x, z, ry: car ? head : head + side * 0.5, y: car ? 0 : WALK_Y });
           }
         }

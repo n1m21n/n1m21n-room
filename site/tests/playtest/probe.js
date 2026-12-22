@@ -97,6 +97,18 @@ export function installProbe() {
   }
 
   // the one-frame invariants: him, his ride, sound, the building he is in
+  // the way on foot from where he stands to (gx, gz): waypoints a body of 0.22 m fits along, or null when there is none
+  function route(gx, gz, step = 0.2) {
+    const p = heroPos(), x0 = Math.min(p.x, gx) - 16, z0 = Math.min(p.z, gz) - 16, nx = Math.ceil((Math.abs(gx - p.x) + 32) / step), nz = Math.ceil((Math.abs(gz - p.z) + 32) / step);
+    const at = (i, j) => [x0 + i * step, z0 + j * step], from = new Int32Array(nx * nz).fill(-1), open = (i, j) => { const [x, z] = at(i, j); return !S3.pushFlat(x, z, p.y + 0.3, p.y + 1.4, 0.22, tmp); };
+    const s = Math.round((p.x - x0) / step) * nz + Math.round((p.z - z0) / step), q = [s]; from[s] = s; let best = -1;
+    for (let h = 0; h < q.length && best < 0; h++) { const c = q[h], i = c / nz | 0, j = c % nz;
+      for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const u = i + a, v = j + b, k = u * nz + v; if (u < 0 || v < 0 || u >= nx || v >= nz || from[k] >= 0 || !open(u, v)) continue;
+        from[k] = c; q.push(k); if (Math.hypot(x0 + u * step - gx, z0 + v * step - gz) < 0.6) { best = k; break; } } }
+    if (best < 0) return null;
+    const way = []; for (let k = best; k !== s; k = from[k]) way.push(at(k / nz | 0, k % nz));
+    way.reverse(); return way.filter((_, i) => i % 3 === 2 || i === way.length - 1);
+  }
   function check(ctx = {}) {
     const out = [], H = W.H, p = heroPos(), at = r2([p.x, p.y, p.z]);
     if (!Number.isFinite(p.x + p.y + p.z)) return [{ kind: 'hero-nan', sev: 1, msg: 'his position is NaN', at: [0, 0, 0], key: 'nan' }];
@@ -160,6 +172,6 @@ export function installProbe() {
     return { issues: [...seen.values()], frames: f, moved: +Math.hypot(e.x - p0.x, e.z - p0.z).toFixed(2), minNear: +minNear.toFixed(2), stuck, stop, end: hero(), ind: indoors(), ms };
   }
 
-  window.__pt = { siteAt, hero, check, life, indoors, building, heroPos, kits: scanKits, roomOf, drive };
+  window.__pt = { siteAt, route, hero, check, life, indoors, building, heroPos, kits: scanKits, roomOf, drive };
   return true;
 }
