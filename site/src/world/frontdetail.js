@@ -23,7 +23,8 @@ export const FD = {
   pipe: 0.055,                                                                          // a rain pipe's radius
   mural: { min: 2.4, h: 2.2 },                                                          // a blank stretch this wide takes a painting
   arch: { t: 0.09, rise: 0.55 },                                                        // [S] a moulding a hand wide; the head over a window a low curve
-  plinth: { h: 0.45, d: 0.07 },                                                         // [S] a knee-high base band
+  plinth: { h: 0.45, d: 0.07 },
+  blind: { min: 3.2, gap: 1.7, w: 0.75, h: 1.3 }, // [S] a row of blind arched windows where a long wall has none                                                         // [S] a knee-high base band
 };
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 const hsl = (h, s, l) => '#' + new THREE.Color().setHSL((((h % 360) + 360) % 360) / 360, s, l).getHexString();
@@ -199,13 +200,25 @@ function architecture(g, b, r, ch, front) {
       if (!busy && from == null) from = t;
       if (busy && from != null) { if (!best || t - from > best[1] - best[0]) best = [from, t]; from = null; }
     }
-    if (best && best[1] - best[0] >= FD.mural.min && r.chance(side === 'S' ? 0.65 : 0.4)) {
+    const painted = best && best[1] - best[0] >= FD.mural.min && r.chance(side === 'S' ? 0.65 : 0.4);
+    if (painted) {
       const w = Math.min(4.8, best[1] - best[0] - 0.4), t = (best[0] + best[1]) / 2, y = b.floors > 1 ? b.FH + 1.4 : Math.min(top - FD.mural.h / 2 - 0.4, 2.7), hue = r.range(0, 360);
       put(t, y, w, FD.mural.h, 0.03, hsl(hue, 0.28, 0.83), { mat: 'paint', ink: 0.012 });
       const lean = r.chance(0.5) ? 1 : -1;                                 // one big shape, two small, off centre, room to breathe
       [[-0.2, 0, 0.36, 0.62], [0.24, 0.2, 0.14, 0.24], [0.3, -0.22, 0.1, 0.14]].forEach(([u, v, pw, ph], k) => { const [x, z] = S.at(t + lean * u * w), d = 0.04 + k * 0.004;
         g.add(nocol(at(box(pw * w, ph * FD.mural.h, 0.012, hsl(hue + [150, 0, 40][k], 0.4, [0.5, 0.42, 0.62][k]), { mat: 'paint', ink: false }), x + nx * d, y + v * FD.mural.h, z + nz * d, ry))); });
     }
+    // the kit's arched bays, so a shed wall is not one flat slab: high up where a tall single storey is blank above its
+    // windows, else along a long stretch that has neither window nor painting
+    const B = FD.blind, under = holes.reduce((m, w) => w.wall === side ? Math.max(m, w.y1) : m, 2.6), tall = b.floors === 1 && top - under > B.h + 1.1;
+    const run = tall ? [0.6, S.len - 0.6] : !painted && best && best[1] - best[0] >= B.min ? best : null;
+    if (run) { const len = run[1] - run[0], k = Math.floor(len / B.gap), h = Math.min(B.h, top * 0.4), y = tall ? (under + top) / 2 - 0.2 : top - C.h - h / 2 - B.w / 2 - 0.15;
+      for (let i = 0; i < k; i++) { const t = run[0] + len * (i + 0.5) / k, [x, z] = S.at(t);
+        put(t, y, B.w + 0.16, h + 0.08, 0.04, stone, { mat: 'concrete', ink: 0.007 });
+        put(t, y, B.w, h - 0.06, 0.055, '#56666C', { mat: 'glass', ink: false });
+        put(t, y, 0.05, h - 0.06, 0.07, stone, { mat: 'concrete', ink: false });
+        arch(g, x + nx * 0.06, y + h / 2, z + nz * 0.06, ry, B.w / 2 + 0.06, FD.arch.rise, stone);
+        put(t, y - h / 2 - 0.08, B.w + 0.3, 0.1, 0.12, stone, { mat: 'concrete', ink: 0.007 }); } }
   }
   // rain pipes down two corners, clamped at each floor
   for (const [x, z] of r.shuffle([[b.x0 - e - 0.08, b.z1 - 0.35], [b.x1 + e + 0.08, b.z1 - 0.35], [b.x0 - e - 0.08, b.z0 + 0.35], [b.x1 + e + 0.08, b.z0 + 0.35]]).slice(0, 2)) {

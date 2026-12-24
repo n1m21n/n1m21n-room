@@ -54,6 +54,17 @@ import { railGeo, containerGeo, compoundWallGeo, plinthCol, ribCol, boxHull, ISO
 import { chunkPlants } from '../world/plantinst.js';
 import { tradeFront, WIDTH as HT_WIDTH, DEPTH as HT_DEPTH } from './hometrade.js';
 
+// one faceted leaf clump, the same hand as the boulders and tree crowns; a hedge is many of these overlapping, never a crate
+function mound(l, h, w) {
+  const g = new THREE.IcosahedronGeometry(0.5, Math.max(l, w) < 0.35 ? 0 : 1), P = g.attributes.position;
+  for (let i = 0; i < P.count; i++) {
+    const x = P.getX(i), y = P.getY(i), z = P.getZ(i), n = 1 + 0.18 * Math.sin(x * 9.1 + y * 13.7 + z * 11.3 + l * 17);   // same at a shared corner, so faces stay joined
+    P.setXYZ(i, x * l * n, y * h * n, z * w * n);
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
 // panes that glow only after dark (main.js shows them when the night is deep enough)
 export const NIGHT_GLOWS = new Set();
 // furnishings drawn only while the camera is in or close to their building (the hall's 570 seats): main.js shows them
@@ -1024,7 +1035,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
           if (due()) yield 'townkit';                                                  // the piece's parts worked out, then built (a step ran 91 ms)
           const nx0 = -tz, nz0 = tx, W2 = (u, v) => [mx + tx * u + nx0 * v - ox, mz + tz * u + nz0 * v - oz];
           const put2 = (list, into) => { for (const [u, v, l, wd, h, y, col, mat, ry] of list) { const [x2, z2] = W2(u, v), c = Math.cos(ry), sn = Math.sin(ry);
-            const o = into === paved ? geoPart(new THREE.PlaneGeometry(l, wd).rotateX(-Math.PI / 2), col, { mat, ink: false }) : box(l, h, wd, col, { mat, ink: 0.004 });   // paint and asphalt: a top face only
+            const o = into === paved ? geoPart(new THREE.PlaneGeometry(l, wd).rotateX(-Math.PI / 2), col, { mat, ink: false }) : mat === 'leaf' ? geoPart(mound(l, h, wd), col, { mat, ink: 0.004 }) : box(l, h, wd, col, { mat, ink: 0.004 });   // paint and asphalt: a top face only
             into.add(at(o, x2, into === paved ? y + h / 2 : y, z2, -Math.atan2(c * tz + sn * nz0, c * tx + sn * nx0))); } };
           put2(rp.ground, paved); if (due()) yield 'townpaint'; put2(rp.solid, solid);
           put2(rp.plants, solid);                                                     // the median hedge is a body he walks round, not through (owner 12-08)
