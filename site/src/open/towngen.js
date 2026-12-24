@@ -287,9 +287,9 @@ export function* lotShopInsideSteps(b, sh, lot = null) {
   if (sh.plan.kind === 'grocery' && lot) Object.assign(ib.userData, { facility: 'grocer', ...lotShopFrame(b, sh, F) });
   return ib;
 }
-const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#98B078', culture: '#DCCDE0', transport: '#BDB8B0' };
+const GROUP_PAD = { education: '#C6D0B0', health: '#E0D3CE', safety: '#CBD2D9', civic: '#D3D0C8', utility: '#C9BFB0', market: '#DCD1B2', play: '#98B078', culture: '#D8D0DC', transport: '#BDB8B0' };
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
-const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
+const ERA_WALL = ['#D6BCA6', '#DFCBB0', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
 // standingNow() (step 14b): the town's own vehicles, [{ v: { mode, model }, w }] (social/travel.js fleetOf); a kerb or lot holds only those. Unset (tests of the bare plan): the old dice
 // [S: a shape] the planting a ground keeps at no green at all: its edge trees and a few hardy bushes

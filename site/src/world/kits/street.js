@@ -23,7 +23,7 @@ export const STREET_KINDS = {
   // pedestrians.js), not from the street kind
   alley: { road: [3.0, 3.9], walk: [0.9, 1.3], kinds: { shophouse: 3, house: 3 }, gap: 0.03, trees: 0, stalls: 0.9, awnings: 0.9, shops: 0.95 },
 };
-const AWN = ['#E0368F', '#F2643A', '#3FC1B0', '#2E3BDB', '#F4D35E', '#2E9E5B', '#FBF8E8'];
+const AWN = ['#B96488', '#CF7F5A', '#66ADA3', '#53639F', '#DEC679', '#5A8F6C', '#F4F1E4'];
 
 // ---------------------------------------------------------------------------------------------------------- plan
 export function planStreet(seed, opts = {}) {

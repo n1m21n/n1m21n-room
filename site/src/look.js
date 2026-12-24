@@ -156,6 +156,7 @@ const matGLSL = /* glsl */`
       float mo = n3(p * 2.2) * 0.6 + n3(p * 9.0) * 0.4;
       b = mix(b, mo > 0.5 ? lite : dark, smoothstep(0.56, 0.62, abs(mo - 0.5) + 0.5) * 0.35 * k);
       b = mix(b, dark, dots(p * 90.0, 0.975) * 0.7 * k);
+      b *= 0.93 + 0.14 * n3(p * 0.7);                 // broad weathered patches, a wall is never one flat tone
     } else if (m == 4) {                            // metal: brushed streaks along the part
       float s = n3(vec3(o * 420.0, along * 3.0));
       b = mix(b, s > 0.5 ? lite : dark, smoothstep(0.62, 0.7, abs(s - 0.5) + 0.5) * 0.5 * k);

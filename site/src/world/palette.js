@@ -4,14 +4,14 @@
 import { PAL } from '../textures.js';
 
 // wall paints: light, slightly dusty pastels that hold up under the indigo shade
-export const WALLS = ['#F1E9D2', '#FBF8E8', '#D4CEF0', '#C6E6DE', '#F4C9B8', '#F1E6B2', '#BFD0F4', '#F2BFD6', '#A9E0D2',
-  '#D9C9F2', '#F7D9A8', '#E3EFC9', '#F6D3E2', '#CFE3F7', '#EADBC8'];
-// strong riso inks for accents (doors, upholstery, appliances, signs)
-export const INKS = [PAL.red, PAL.mag, PAL.blue, PAL.teal, PAL.orange, PAL.green, PAL.violet, PAL.spiral, '#7FA6FF', '#FF8FB1', '#2E3BDB'];
+export const WALLS = ['#ECE6D4', '#F4F1E4', '#D3CFE0', '#C9DDD4', '#E9CBBB', '#E9E0BC', '#C3CEE2', '#E5C6D0', '#B7D6CA',
+  '#D4CADF', '#EBD6B2', '#DCE5C9', '#ECD5D9', '#CEDCE6', '#E3D7C6'];
+// faded riso inks for accents (doors, upholstery, appliances, signs)
+export const INKS = ['#C9555A', '#B85C8A', '#4A5DA8', '#5FA9A0', '#D07F52', '#55906A', '#6E5594', '#DCC877', '#8CA5D0', '#DD98A8', '#3F4E99'];
 // woods, light to dark
 export const WOODS = ['#E2B07A', '#D49A62', '#C8553D', '#A8673F', '#8A4A2E', '#6B3A26', '#F0CFA0'];
 // fabrics: muted + strong
-export const FABRICS = ['#3A49C9', '#E0368F', '#3FC1B0', '#F2643A', '#5A22B8', '#2E9E5B', '#F6E27A', '#B8B5F0', '#8A1F3D', '#1B6B45', '#F7A39F', '#2A1A9E'];
+export const FABRICS = ['#5563A6', '#BC628F', '#66AFA4', '#D27F5C', '#6A4C93', '#57906C', '#E3D393', '#B9B6D8', '#853A50', '#3C6A52', '#E6ACA6', '#423A80'];
 // metals / appliance whites
 export const METALS = ['#C9CCD6', '#2A2A35', '#FBF8E8', '#9AA3B5', '#3A3550'];
 export const FLOORS = ['#C8553D', '#D49A62', '#E2B07A', '#B8B5F0', '#9FC9C0', '#F1E9D2', '#C9C2B0', '#8E86B8', '#E8C6A0'];
@@ -23,8 +23,8 @@ export function scheme(r, style = r.weighted({ calm: 3, bold: 2, mono: 1, warm: 
   let accent = pick(INKS), accent2 = pick(INKS.filter(c => c !== accent));
   let fabric = pick(FABRICS), wood = pick(WOODS), floor = pick(FLOORS);
   if (style === 'mono') { accent2 = accent; fabric = accent; }
-  if (style === 'warm') { accent = r.pick([PAL.red, PAL.orange, PAL.mag, PAL.spiral]); wood = r.pick(WOODS.slice(0, 4)); }
-  if (style === 'cool') { accent = r.pick([PAL.blue, PAL.teal, PAL.violet, '#7FA6FF']); fabric = r.pick(['#3A49C9', '#3FC1B0', '#5A22B8', '#2A1A9E', '#B8B5F0']); }
+  if (style === 'warm') { accent = r.pick(['#C9555A', '#D07F52', '#B85C8A', '#DCC877']); wood = r.pick(WOODS.slice(0, 4)); }
+  if (style === 'cool') { accent = r.pick(['#4A5DA8', '#5FA9A0', '#6E5594', '#8CA5D0']); fabric = r.pick(['#5563A6', '#66AFA4', '#6A4C93', '#423A80', '#B9B6D8']); }
   if (style === 'calm') { fabric = r.pick(['#B8B5F0', '#9FC9C0', '#F7A39F', '#E2B07A', '#C9C2B0', fabric]); }
   return {
     style, wall, wall2: pick(WALLS.filter(c => c !== wall)), floor, trim: r.chance(0.7) ? PAL.white : pick(INKS),

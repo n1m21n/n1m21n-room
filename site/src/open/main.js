@@ -251,8 +251,11 @@ const sky = new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.Shad
         float lit = 0.55 + 0.45 * max(dot(vD, normalize(uSun)), 0.0), body = smoothstep(cov, cov + 0.4, n);
         vec3 cc = mix(uHor * 1.04, uSunCol * 0.96, 0.35 * lit * (1.0 - uNight)) * (1.0 - 0.18 * body);
         cc = mix(cc, mix(uHor, vec3(0.62, 0.66, 0.72), 0.6), uCloud.y * 0.5);
+        cc = mix(cc, vec3(0.95, 0.93, 0.87), 0.3 * body * (1.0 - uNight) * (1.0 - uCloud.y));
         cc = mix(cc, uTop * 1.6 + vec3(0.02, 0.025, 0.04), smoothstep(0.55, 1.0, uNight));
-        c = mix(c, min(cc, vec3(0.97)), d * 0.85); star *= 1.0 - d; }
+        c = mix(c, min(cc, vec3(0.97)), d * 0.85); star *= 1.0 - d;
+        float wi = vn(vec2(p.x * 0.6 + p.y * 0.3, p.y * 3.5) + 7.0) * 0.65 + vn(vec2(p.x * 1.7, p.y * 8.0)) * 0.35;   // thin wisps, drawn out along the wind
+        c = mix(c, vec3(0.95, 0.94, 0.9), smoothstep(0.58, 0.9, wi) * 0.4 * smoothstep(0.05, 0.3, vD.y) * (1.0 - uNight) * (1.0 - uCloud.y)); }
       c += star;
       gl_FragColor = vec4(c, 1.0); }`,
 }));
@@ -282,8 +285,8 @@ const PLANTS_I = makePlantInstancer({ low: LOW }); scene.add(PLANTS_I.group);   
 const C = (a) => new THREE.Color(a);
 const SKY = [  // hour -> [top, horizon]
   [0, C('#060B1A'), C('#16213A')], [5, C('#141E44'), C('#5A5FA8')], [6.5, C('#7FA6FF'), C('#F7A39F')], [8, C('#8FC3F0'), C('#F7D3C8')],
-  [10, C('#6FA9E6'), C('#D6E6F2')], [14, C('#6AA5E4'), C('#D9E7F0')],
-  [16, C('#7FB2E8'), C('#F2DFC4')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#1C2452'), C('#B0567E')], [21, C('#060B1A'), C('#16213A')], [24, C('#060B1A'), C('#16213A')]];
+  [10, C('#86AFD2'), C('#DCEADF')], [14, C('#83ABD0'), C('#E6EBDC')],
+  [16, C('#90B2CE'), C('#F0E3C9')], [18.2, C('#6A4BE0'), C('#F29A6E')], [19.5, C('#1C2452'), C('#B0567E')], [21, C('#060B1A'), C('#16213A')], [24, C('#060B1A'), C('#16213A')]];
 // plan 26 D2: one grade per hour, eased between: [hour, lift, gamma, gain, shadow tint, highlight tint] (look.js grade()).
 // Gentle: the owner's gloomy mornings and dusk stay; this only warms the highlights at the low sun and cools the shadows after it
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z), ONE = V3(1, 1, 1);

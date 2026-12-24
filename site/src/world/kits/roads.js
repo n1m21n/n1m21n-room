@@ -53,8 +53,10 @@ export function roadPiece(R, { len, n, inJ = false, nearJ = false, approach = 0,
     // a clipped hedge in runs with gaps (bougainvillea / duranta on a median): boxes, not grown plants, which cost
     // thousands of vertices each
     for (const [u0, u1] of [[-len / 2 + 0.3, -0.4], [0.4, len / 2 - 0.3]]) if (r.chance(0.8)) {
-      const hh = r.range(0.45, 0.7); out.plants.push([(u0 + u1) / 2, 0, u1 - u0, 2 * m - 0.7, hh, 0.16 + hh / 2, r.pick(['#5B7A36', '#4F6E33', '#66853C']), 'leaf', 0]);
-      if (r.chance(0.3)) out.plants.push([(u0 + u1) / 2 + r.range(-0.6, 0.6), 0, 0.5, 2 * m - 0.6, 0.12, 0.16 + hh, r.pick(['#C2457A', '#D9658E', '#E7A93B']), 'leaf', 0]);   // flowers on top
+      const hh = r.range(0.45, 0.7), k = Math.max(1, Math.round((u1 - u0) / 1.1)), cw = (u1 - u0) / k, col = r.pick(['#70885C', '#62805C', '#849866']);
+      for (let i = 0; i < k; i++) { const h = hh * r.range(0.7, 1.15);        // clipped mounds, not one long block
+        out.plants.push([u0 + cw * (i + 0.5), 0, cw * 0.92, (2 * m - 0.7) * r.range(0.82, 1), h, 0.16 + h / 2, shade(col, r.range(-0.08, 0.08)), 'leaf', 0]); }
+      if (r.chance(0.3)) out.plants.push([(u0 + u1) / 2 + r.range(-0.6, 0.6), 0, 0.5, 2 * m - 0.6, 0.12, 0.16 + hh, r.pick(['#BC7590', '#CF92A0', '#D8B070']), 'leaf', 0]);   // flowers on top
     }
     if (n % 4 === 1) out.lamps.push({ u: 0, v: 0 });
   }

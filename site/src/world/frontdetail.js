@@ -10,7 +10,7 @@ import { rng, childSeed } from './seed.js';
 import { streetDoorSpans } from './kits/buildings.js';
 
 export const FD = {
-  paintS: [0.18, 0.62], paintL: [0.55, 0.8], trimL: [0.3, 0.46], greyAge: 0.5,       // fresh paint is full, old paint greys
+  paintS: [0.12, 0.4], paintL: [0.62, 0.83], trimL: [0.36, 0.52], greyAge: 0.5,       // chalky paint, never loud; old paint greys
   shade: { d: 0.5, th: 0.08, over: 0.18 },                                             // a sunshade: a forearm deep, past the window by a hand
   bar: { gap: 0.16, t: 0.025, proud: 0.09 },                                           // grille bars a child's head apart, just off the glass
   wall: 0.17,                                                                           // the outer face past the room's wall (wall + skin)
@@ -22,16 +22,29 @@ export const FD = {
   tooth: { w: 0.16, h: 0.14, d: 0.16, gap: 0.42 },                                      // the brackets under the parapet
   pipe: 0.055,                                                                          // a rain pipe's radius
   mural: { min: 2.4, h: 2.2 },                                                          // a blank stretch this wide takes a painting
+  arch: { t: 0.09, rise: 0.55 },                                                        // [S] a moulding a hand wide; the head over a window a low curve
+  plinth: { h: 0.45, d: 0.07 },                                                         // [S] a knee-high base band
 };
 const nocol = o => { o.userData.phys = 'none'; o.userData.noCollide = true; return o; };
 const hsl = (h, s, l) => '#' + new THREE.Color().setHSL((((h % 360) + 360) % 360) / 360, s, l).getHexString();
 const lerp = ([a, b], t) => a + (b - a) * t;
+const ARCH = new THREE.TorusGeometry(1, 0.075, 4, 12, Math.PI), TUFT = new THREE.IcosahedronGeometry(1, 0);
+// a curved head of moulding over an opening: half-width half, springing at y, on a wall facing ry
+function arch(g, x, y, z, ry, half, rise, col) {
+  const m = box(1, 1, 1, col, { mat: 'concrete', ink: false }); m.geometry = ARCH;
+  m.position.set(x, y, z); m.rotation.y = ry; m.scale.set(half, half * rise, FD.arch.t * 8); g.add(nocol(m));
+}
+// a soft faceted tuft of leaves or flowers
+function tuft(g, x, y, z, s, col, turn) {
+  const m = box(1, 1, 1, col, { mat: 'leaf', ink: false }); m.geometry = TUFT;
+  m.position.set(x, y, z); m.rotation.set(turn, turn * 2.3, 0); m.scale.set(s, s * 0.85, s); g.add(nocol(m));
+}
 
 export function paintFront(F, ch) {
   const dull = 1 - ch.age * FD.greyAge * (1 - ch.upkeep);
   const s = lerp(FD.paintS, ch.means * 0.5 + ch.upkeep * 0.5) * dull, l = lerp(FD.paintL, ch.upkeep);
   const wall = hsl(ch.hue, s, l), trim = hsl(ch.hue + (ch.means > 0.5 ? 180 : 20), s * 0.8, lerp(FD.trimL, ch.means));
-  F.a = F.b = wall; F.trim = trim; F.door = trim; F.frame = hsl(ch.hue + 180, 0.25, 0.22);
+  F.a = F.b = wall; F.trim = trim; F.door = hsl(ch.hue + 140, 0.34, 0.42); F.frame = hsl(ch.hue + 180, 0.25, 0.22);
   if (F.base) F.base.a = hsl(ch.hue, s * 0.6, l * 0.7);
   if (F.para) F.para = F.para.map((_, i) => hsl(ch.hue + 150 + i * 24, s + 0.1, 0.52));
   if (F.accent) F.accent = trim;
@@ -54,9 +67,9 @@ function* windows(b) {
 
 function potPlant(g, r, x, z, col) {
   g.add(at(cyl(FD.pot.r, FD.pot.r * 0.72, FD.pot.h, col, { mat: 'clay', ink: 0.006 }, 10), x, FD.pot.h / 2, z));
-  const n = r.int(2, 4), green = r.pick(['#3F7A3A', '#5B8C3E', '#2F6B4A', '#7A9A3C']);
+  const n = r.int(2, 4), green = r.pick(['#52744A', '#6C8A55', '#426453', '#849A58']);
   for (let k = 0; k < n; k++) { const s = r.range(0.13, 0.24);
-    g.add(nocol(at(box(s * 1.6, s * 1.8, s * 1.6, green, { mat: 'leaf', ink: false }), x + r.range(-0.1, 0.1), FD.pot.h + s * 0.8 + k * 0.1, z + r.range(-0.1, 0.1), r.range(0, 3)))); }
+    tuft(g, x + r.range(-0.1, 0.1), FD.pot.h + s * 0.7 + k * 0.1, z + r.range(-0.1, 0.1), s, green, r.range(0, 3)); }
 }
 function bike(g, r, x, z, col) {
   const R = FD.bike.r;
@@ -73,7 +86,7 @@ export function frontDetail(b, seed) {
   const ch = unit.unit0.home.char, r = rng(childSeed(seed, 'front')), F = b.facade, front = b.z1 + FD.wall;
   // what this building's people do to windows: shade them (heat), bar them (something worth taking), grow under them
   const shade = r.chance(0.35 + ch.age * 0.5), barred = r.chance(0.2 + ch.means * 0.5), blooms = ch.upkeep * ch.means > r.range(0.15, 0.6);
-  const awning = !shade && r.chance(0.6), cloth = hsl(r.range(0, 360), 0.55, 0.46), pot = r.pick(['#B5603C', '#D4874F', '#E8E2D4', hsl(ch.hue + 180, 0.4, 0.45)]);
+  const awning = !shade && r.chance(0.6), cloth = hsl(r.range(0, 360), 0.34, 0.55), pot = r.pick(['#B5603C', '#D4874F', '#E8E2D4', hsl(ch.hue + 180, 0.4, 0.45)]);
   const shadeCol = r.chance(0.5) ? F.trim : '#E4DED2';
   const ground = [];
   for (const w of windows(b)) {
@@ -83,6 +96,7 @@ export function frontDetail(b, seed) {
       const off = d => [w.x + w.nx * d, w.z + w.nz * d];
       if (shade) { const [x, z] = off(FD.shade.d / 2);
         g.add(nocol(at(box(W, FD.shade.th, FD.shade.d, shadeCol, { mat: 'concrete', ink: 0.008 }), x, y + w.y1 + 0.1, z, w.ry))); }
+      else if (!awning && w.y0 < 1.6) arch(g, w.x + w.nx * 0.03, y + w.y1 + 0.02, w.z + w.nz * 0.03, w.ry, w.w / 2 + 0.06, FD.arch.rise, shadeCol);
       else if (awning && w.y0 < 1.6) { const [x, z] = off(0.34), m = box(W, 0.04, 0.72, cloth, { mat: 'fabric', ink: 0.006 });
         m.position.set(x, y + w.y1 + 0.02, z); m.rotation.order = 'YXZ'; m.rotation.y = w.ry; m.rotation.x = 0.45; g.add(nocol(m)); }
       if (barred && f === 0) {
@@ -94,9 +108,9 @@ export function frontDetail(b, seed) {
       if (blooms && w.y0 > 0.5 && r.chance(0.7)) {
         const [x, z] = off(0.17);
         g.add(nocol(at(box(w.w * 0.9, 0.16, 0.22, pot, { mat: 'clay', ink: 0.005 }), x, y + w.y0 - 0.12, z, w.ry)));
-        const bloom = r.pick(['#E0447A', '#F2A33A', '#E8E04A', '#C93A3A', '#9A62C8']);
+        const bloom = r.pick(['#C9728E', '#D89A62', '#E2D58C', '#B85A5A', '#9A80BC']);
         for (let k = 0; k < Math.max(2, Math.round(w.w / 0.28)); k++) { const s = r.range(-w.w * 0.4, w.w * 0.4);
-          g.add(nocol(at(box(0.18, 0.13, 0.16, k % 2 ? bloom : '#4E8238', { mat: 'leaf', ink: false }), x - w.nz * s, y + w.y0 + 0.02, z + w.nx * s, w.ry))); }
+          tuft(g, x - w.nz * s, y + w.y0 + 0.02, z + w.nx * s, 0.11, k % 2 ? bloom : '#5C7E46', s * 7); }
       }
     }
   }
@@ -107,6 +121,12 @@ export function frontDetail(b, seed) {
   const free = (x, half) => x - half > b.x0 + 0.2 && x + half < b.x1 - 0.2 && !doors.some(d => Math.abs(d - x) < FD.clear / 2 + half) && !busy.some(([a, e]) => x + half > a && x - half < e);
   const taken = [], claim = half => { for (let k = 0; k < 24; k++) { const x = r.range(b.x0 + half + 0.3, b.x1 - half - 0.3);
     if (free(x, half) && !taken.some(([a, h]) => Math.abs(a - x) < h + half + 0.2)) { taken.push([x, half]); return x; } } return null; };
+  // the entrance is the symmetrical thing: a round head over the door and a matched pair of pots
+  for (const [x, , w, h] of streetDoorSpans(b)) {
+    arch(g, x, h + 0.04, front + 0.05, 0, w / 2 + 0.14, 1, shadeCol);
+    for (const s of [-1, 1]) { const px = x + s * (w / 2 + 0.5);
+      if (px > b.x0 + 0.3 && px < b.x1 - 0.3 && !busy.some(([a, e]) => px > a && px < e)) potPlant(g, rng(childSeed(seed, 'pair' + x.toFixed(1))), px, front + FD.pot.r + 0.08, pot); }
+  }
   // a notice board where people are told things: any building the public queues in
   if (rooms.some(m => ['counter_hall', 'waiting', 'reading_room'].includes(m.type)) && r.chance(0.75)) {
     const x = claim(0.9);
@@ -117,7 +137,7 @@ export function frontDetail(b, seed) {
   }
   // bikes of those who work here, as many as the rooms are for
   const bikes = Math.min(6, Math.round(rooms.length * r.range(0.2, 0.7)));
-  if (bikes) { const x = claim(bikes * FD.bike.gap / 2); if (x != null) for (let k = 0; k < bikes; k++) bike(g, r, x - bikes * FD.bike.gap / 2 + FD.bike.gap * (k + 0.5), front + 0.8, hsl(r.range(0, 360), 0.45, 0.35)); }
+  if (bikes) { const x = claim(bikes * FD.bike.gap / 2); if (x != null) for (let k = 0; k < bikes; k++) bike(g, r, x - bikes * FD.bike.gap / 2 + FD.bike.gap * (k + 0.5), front + 0.8, hsl(r.range(0, 360), 0.3, 0.4)); }
   // somewhere to sit and wait outside
   for (let k = 0; k < (rooms.some(m => m.type === 'waiting') ? r.int(1, 2) : 0); k++) { const x = claim(FD.bench.w / 2); if (x == null) break;
     const B = FD.bench, z = front + 0.45;
@@ -165,6 +185,8 @@ function architecture(g, b, r, ch, front) {
   const piers = r.chance(0.4 + ch.means * 0.5), teeth = r.chance(0.25 + ch.age * 0.6);
   for (const [side, S] of Object.entries(faces)) {
     const [nx, nz] = S.n, ry = Math.atan2(nx, nz), put = (t, y, w, h, d, col, o) => { const [x, z] = S.at(t); g.add(nocol(at(box(w, h, d, col, o), x + nx * d / 2, y, z + nz * d / 2, ry))); };
+    for (let t = 0.25; t < S.len; t += 0.5) if (!(side === 'S' && doors.some(d => Math.abs(d - (b.x0 + t)) < FD.clear / 2))) put(t, FD.plinth.h / 2, 0.5, FD.plinth.h, FD.plinth.d, '#B7AE9E', { mat: 'concrete', ink: false });
+    put(S.len / 2, top + C.h / 2, S.len + 0.36, C.h, C.d * 2, stone, { mat: 'concrete', ink: 0.007 });
     for (let f = 1; f <= b.floors; f++) put(S.len / 2, f * b.FH - C.h / 2, S.len + 0.2, C.h, C.d, stone, { mat: 'concrete', ink: 0.007 });
     const n = Math.max(1, Math.round(S.len / FD.pier.gap));
     if (piers) for (let k = 0; k <= n; k++) { const t = Math.min(S.len - 0.2, Math.max(0.2, S.len * k / n));
@@ -179,9 +201,10 @@ function architecture(g, b, r, ch, front) {
     }
     if (best && best[1] - best[0] >= FD.mural.min && r.chance(side === 'S' ? 0.65 : 0.4)) {
       const w = Math.min(4.8, best[1] - best[0] - 0.4), t = (best[0] + best[1]) / 2, y = b.floors > 1 ? b.FH + 1.4 : Math.min(top - FD.mural.h / 2 - 0.4, 2.7), hue = r.range(0, 360);
-      put(t, y, w, FD.mural.h, 0.03, hsl(hue, 0.45, 0.82), { mat: 'paint', ink: 0.012 });
-      for (let k = 0; k < r.int(4, 9); k++) { const pw = r.range(0.25, w * 0.4), ph = r.range(0.25, FD.mural.h * 0.55), [x, z] = S.at(t + r.range(-(w - pw) / 2, (w - pw) / 2)), d = 0.04 + k * 0.004;
-        g.add(nocol(at(box(pw, ph, 0.012, hsl(hue + r.pick([0, 40, 150, 200]), 0.62, r.range(0.35, 0.62)), { mat: 'paint', ink: false }), x + nx * d, y + r.range(-(FD.mural.h - ph) / 2, (FD.mural.h - ph) / 2), z + nz * d, ry))); }
+      put(t, y, w, FD.mural.h, 0.03, hsl(hue, 0.28, 0.83), { mat: 'paint', ink: 0.012 });
+      const lean = r.chance(0.5) ? 1 : -1;                                 // one big shape, two small, off centre, room to breathe
+      [[-0.2, 0, 0.36, 0.62], [0.24, 0.2, 0.14, 0.24], [0.3, -0.22, 0.1, 0.14]].forEach(([u, v, pw, ph], k) => { const [x, z] = S.at(t + lean * u * w), d = 0.04 + k * 0.004;
+        g.add(nocol(at(box(pw * w, ph * FD.mural.h, 0.012, hsl(hue + [150, 0, 40][k], 0.4, [0.5, 0.42, 0.62][k]), { mat: 'paint', ink: false }), x + nx * d, y + v * FD.mural.h, z + nz * d, ry))); });
     }
   }
   // rain pipes down two corners, clamped at each floor
