@@ -70,7 +70,7 @@ function entryOf(sp, v, tier) {
 }
 const IDENT = new THREE.Matrix4();
 // the far shape: a tapered trunk to the crown and a squashed ball of the leaf colour (its leaves' mean colour)
-const MASS_LEAF = { emergent: '#3E6E3A', rainCanopy: '#2F7A4A', understory: '#3E8E50', palm: '#4C8A3A', bigleaf: '#2E9E5B', fern: '#4FA060', bush: '#3A7D44', broadleaf: '#4E8A3E', conifer: '#2F5E3A' };
+const MASS_LEAF = { emergent: '#48684A', rainCanopy: '#40705A', understory: '#4C7454', palm: '#567848', bigleaf: '#4E8462', fern: '#608A64', bush: '#46704E', broadleaf: '#587A4A', conifer: '#345440' };
 function massShape(sp, v, M) {
   const g = new THREE.Group(), r = Math.max(0.4, M.r * 0.8), cy = Math.max(r * 0.6, M.crown), tx = M.top?.x || 0, tz = M.top?.z || 0, tree = TREE.has(sp);
   const low = (geo, col, mat, ink) => addInk(new THREE.Mesh(geo, tmat(col, { mat })), ink);     // 20 faces a crown, 5 sides a trunk

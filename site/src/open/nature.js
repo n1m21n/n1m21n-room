@@ -7,12 +7,13 @@ import { box, cyl, ball, at, bake, bakeSteps, due, canvasTex, tiledBox, tmat } f
 import { L, CW, PX, PZ, SEA_Y, BEACH_J, JUNGLE_I, jungleHeight, beachHeight, countryHeight } from './citygen.js';
 import { streetAsset } from '../world/assets/street.js';
 import { natureAsset } from '../world/assets/nature.js';
+import { fuse } from '../world/assets/kit.js';
 import { SPECIES, plant, plantHeight, shadowGeo, shadowMat } from '../world/kits/trees.js';
 import { instanced, chunkPlants } from '../world/plantinst.js';
 
-const LEAF = ['#2E9E5B', '#1F7A5C', '#3FAF6A', '#5BBF6E', '#2AA198', '#6CC17A'];
+const LEAF = ['#4C7A50', '#3F6A56', '#668A56', '#7E9A62', '#4F8478', '#8AA26C'];
 const TRUNK = ['#6B4E3A', '#8A5A3C', '#5A4030'];
-const FLOWER = ['#E0368F', '#F4D35E', '#F2643A', '#FBF8E8', '#B8B5F0'];
+const FLOWER = ['#C2557F', '#E3C26A', '#D9785A', '#F4EEDC', '#A79FD0', '#8E5A78'];
 
 // ------------------------------------------------------------------------------------------------ plans
 export function planNature(p) {
@@ -86,9 +87,32 @@ export function natureSolids(p, items) {
 }
 
 // ------------------------------------------------------------------------------------------------ parts
+// a meadow patch: tufts of pointed blades all over, and two or three clumps of one flower each, heads nodding at different heights
+function bladeGeo(r, n, spread, h) {
+  const pos = [], nor = [], uv = [];
+  for (let k = 0; k < n; k++) {
+    const a = r.range(0, 6.3), d = r.f() * spread, x = Math.cos(a) * d, z = Math.sin(a) * d, t = r.range(0, 6.3), H = h * r.range(0.55, 1.25), w = 0.022, lx = Math.cos(t), lz = Math.sin(t);
+    const l = [x - lz * w, 0, z + lx * w], q = [x + lz * w, 0, z - lx * w], tip = [x + lx * H * 0.45, H, z + lz * H * 0.45];
+    for (const v of [l, q, tip, l, tip, q]) { pos.push(...v); nor.push(lx * 0.25, 0.97, lz * 0.25); uv.push(0.5, v[1] > 0 ? 1 : 0); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  return g;
+}
 function flowers(r) {
-  const g = new THREE.Group();
-  for (let k = 0; k < 9; k++) { const x = r.range(-0.8, 0.8), z = r.range(-0.8, 0.8); g.add(at(cyl(0.01, 0.01, 0.35, '#2E9E5B', { mat: 'leaf', ink: false }, 4), x, 0.17, z), at(ball(0.06, r.pick(FLOWER), { mat: 'leaf', ink: 0.003, unlit: true }), x, 0.36, z)); }
+  const g = new THREE.Group(), grass = fuse(), pale = fuse();
+  for (let k = 0; k < 7; k++) grass.add(bladeGeo(r, 9, 0.16, r.range(0.16, 0.34)), [r.range(-1.1, 1.1), 0, r.range(-1.1, 1.1)]);
+  g.add(grass.mesh(r.pick(LEAF), { mat: 'leaf', ink: false }));
+  for (let c = r.int(2, 3); c > 0; c--) {
+    const heads = fuse(), cx = r.range(-0.8, 0.8), cz = r.range(-0.8, 0.8);
+    for (let k = r.int(5, 9); k > 0; k--) {
+      const x = cx + r.range(-0.3, 0.3), z = cz + r.range(-0.3, 0.3), y = r.range(0.18, 0.42), R = r.range(0.04, 0.07);
+      heads.add(new THREE.ConeGeometry(R, R * 0.5, 6), [x, y, z], [Math.PI + r.range(-0.35, 0.35), r.f(), r.range(-0.35, 0.35)]);
+      pale.add(new THREE.OctahedronGeometry(R * 0.32, 0), [x, y + R * 0.3, z]);
+    }
+    g.add(heads.mesh(r.pick(FLOWER), { mat: 'leaf', ink: false }));
+  }
+  g.add(pale.mesh('#E8C45A', { mat: 'leaf', ink: false }));
   return g;
 }
 function umbrella(r) {
@@ -118,10 +142,24 @@ function log(r) {
   if (r.chance(0.4)) g.add(at(cyl(0.05, 0.03, 0.5, bark, { mat: 'wood', ink: 0.004 }, 5), r.range(-0.3, 0.3) * L, R * 1.4, 0).rotateX(r.range(-0.9, 0.9)));      // a snapped branch
   return g;
 }
-// a cluster of stones half sunk in the ground; h scales the cluster
+// faceted stones half sunk in the ground, one big and a few small beside it; now and then two balanced; h scales the cluster
+function facetGeo(r, R, flat) {
+  const g = new THREE.IcosahedronGeometry(R, 0), p = g.attributes.position, seen = new Map();
+  for (let i = 0; i < p.count; i++) {
+    const key = p.getX(i).toFixed(3) + p.getY(i).toFixed(3) + p.getZ(i).toFixed(3);
+    let k = seen.get(key); if (k === undefined) seen.set(key, k = r.range(0.7, 1.25));
+    p.setXYZ(i, p.getX(i) * k, p.getY(i) * k * flat, p.getZ(i) * k);
+  }
+  g.computeVertexNormals();
+  return g;
+}
 function stones(r, it) {
-  const g = new THREE.Group(), n = r.int(2, 6), k0 = it?.h ?? 1;
-  for (let k = 0; k < n; k++) { const s = r.range(0.06, 0.22) * k0; g.add(at(ball(s, r.pick(['#8C8577', '#9A948A', '#6E6A66', '#A89F90']), { mat: 'stone', ink: 0.004 }, r.range(1, 1.6), r.range(0.45, 0.7), r.range(0.9, 1.3)), r.range(-0.5, 0.5) * k0, s * 0.25, r.range(-0.4, 0.4) * k0).rotateY(r.range(0, 6))); }
+  const g = new THREE.Group(), n = r.int(1, 4), k0 = it?.h ?? 1, main = fuse(), side = fuse();
+  const R = r.range(0.2, 0.34) * k0;
+  main.add(facetGeo(r, R, r.range(0.55, 0.75)), [0, R * 0.2, 0], [0, r.range(0, 6), r.range(-0.15, 0.15)]);
+  if (r.chance(0.18)) main.add(facetGeo(r, R * 0.55, 0.6), [R * 0.1, R * 0.85, 0], [0, r.range(0, 6), 0]);
+  for (let k = 0; k < n; k++) { const s = R * r.range(0.25, 0.5), a = r.range(0, 6.3), d = R * r.range(1.1, 1.8); side.add(facetGeo(r, s, 0.65), [Math.cos(a) * d, s * 0.2, Math.sin(a) * d], [0, r.range(0, 6), 0]); }
+  g.add(main.mesh(r.pick(['#9C968A', '#AAA294', '#8A877F']), { mat: 'stone', ink: 0.005 }), side.mesh('#B4AD9E', { mat: 'stone', ink: 0.003 }));
   return g;
 }
 const fieldCrop = (r, c) => c === 'green' ? r.pick(['green', 'green', 'cabbage']) : c === 'fallow' ? r.pick(['fallow', 'stubble']) : 'wheat';
@@ -135,7 +173,11 @@ const MAKE = new Proxy(MAKE_OLD, { get: (o, id) => SPECIES[id] ? (r, it) => plan
 let grassTex = null, litterTex = null;
 // forest floor: leaf litter and moss in the canopy's shade, dark olive with brown and a few lit flecks
 const litter = () => litterTex ||= canvasTex(256, 256, (c, w, h) => { c.fillStyle = '#3E4A26'; c.fillRect(0, 0, w, h); const R = rng(9); for (let k = 0; k < 1400; k++) { c.fillStyle = R.pick(['#5A4A2C', '#4B5A2A', '#33401F', '#6B5A34', '#2C3A1E', '#7A8A3A']); c.save(); c.translate(R.f() * w, R.f() * h); c.rotate(R.f() * 6.28); c.fillRect(-3, -1.5, 6, 3); c.restore(); } });
-const grass = () => grassTex ||= canvasTex(128, 128, (c, w, h) => { const q = rng(106); c.fillStyle = '#5BAF5E'; c.fillRect(0, 0, w, h); for (let k = 0; k < 300; k++) { c.fillStyle = ['#4C9E52', '#6CC17A', '#3E8E4A'][k % 3]; c.fillRect(q.f() * w, q.f() * h, 2, 5); } });
+const grass = () => grassTex ||= canvasTex(256, 256, (c, w, h) => {
+  const q = rng(106); c.fillStyle = '#7A9A60'; c.fillRect(0, 0, w, h);
+  for (let k = 0; k < 60; k++) { const x = q.f() * w, y = q.f() * h, rx = q.range(12, 40); c.fillStyle = ['rgba(150,160,100,0.3)', 'rgba(86,120,82,0.3)', 'rgba(176,160,112,0.22)'][k % 3]; for (const dx of [-w, 0, w]) for (const dy of [-h, 0, h]) { c.beginPath(); c.ellipse(x + dx, y + dy, rx, rx * 0.6, k, 0, 6.3); c.fill(); } }
+  for (let k = 0; k < 1100; k++) { c.fillStyle = ['#66884F', '#8FAE72', '#557A4C', '#A3B47A'][k % 4]; c.fillRect(q.f() * w, q.f() * h, 2, 5); }
+});
 
 // ---- beach sand: one picture across the whole band (x repeats every SAND_X m, z runs from the promenade wall to past the
 // waterline), so it can hold what real beaches show in bands: dry trodden sand with footprint trails at the back, the wrack
@@ -229,12 +271,12 @@ const jPath = () => jPathTex ||= canvasTex(512, 448, (c, w, h) => {           //
   }
 });
 const cTrack = () => cTrackTex ||= canvasTex(512, 320, (c, w, h) => {          // 8 m along x 5 m across: a farm track, two ruts and grass between
-  const R = rng(409), GR = ['#4C9E52', '#6CC17A', '#3E8E4A'];
-  c.fillStyle = '#5BAF5E'; c.fillRect(0, 0, w, h); c.globalAlpha = 0.45; groundSpecks(c, w, h, R, GR, 4200, 6, 15); c.globalAlpha = 1;
+  const R = rng(409), GR = ['#66884F', '#8FAE72', '#557A4C'];
+  c.fillStyle = '#7A9A60'; c.fillRect(0, 0, w, h); c.globalAlpha = 0.45; groundSpecks(c, w, h, R, GR, 4200, 6, 15); c.globalAlpha = 1;
   for (const dv of [-0.15, 0.15]) {
     c.save(); c.translate(0, dv * h); wornBand(c, w, h, R, 0.07, '#9C8462', { n: 900, cols: ['#8C7656', '#AA9270', '#7E6A4C', '#B8A07A'], s: 3 }); c.restore();
   }
-  for (let k = 0; k < 500; k++) { c.fillStyle = R.pick(['#6CC17A', '#8AA858', '#4C9E52', '#B8A860']); c.save(); c.translate(R.f() * w, h / 2 + R.range(-0.07, 0.07) * h); c.rotate(R.range(-0.4, 0.4)); c.globalAlpha = 0.6; c.fillRect(-2, -6, 4, 12); c.globalAlpha = 1; c.restore(); }   // the crown strip's taller grass
+  for (let k = 0; k < 500; k++) { c.fillStyle = R.pick(['#8FAE72', '#96A468', '#66884F', '#B0A470']); c.save(); c.translate(R.f() * w, h / 2 + R.range(-0.07, 0.07) * h); c.rotate(R.range(-0.4, 0.4)); c.globalAlpha = 0.6; c.fillRect(-2, -6, 4, 12); c.globalAlpha = 1; c.restore(); }   // the crown strip's taller grass
   for (let k = 0; k < 60; k++) { const x = R.f() * w, y = h / 2 + R.pick([-1, 1]) * 0.15 * h + R.range(-10, 10), r = R.range(1.5, 4); c.fillStyle = R.pick(['#9A948A', '#C9B79A', '#8C8577']); c.beginPath(); c.ellipse(x, y, r, r * 0.7, 0, 0, 6.3); c.fill(); }   // gravel in the ruts
 });
 function pathRibbon(p, hfn, tex, width) {

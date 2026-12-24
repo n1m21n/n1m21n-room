@@ -9,6 +9,7 @@
 //
 //   world x = plan x;  world z = plan z + dz, so the plan's beach line sits on the old world's beach (BEACH_Z0)
 import * as THREE from 'three';
+import { NATURE_PROPS } from './nature.js';
 import { makeTownPlan, LAND, R_OUT, BANDS, lineD } from '../world/townplan.js';
 import { WALK, KERB, WALK_Y } from '../world/frontage.js';
 import { FOUNDED, BOOTHS } from '../world/founded.js';
@@ -286,7 +287,7 @@ export function* lotShopInsideSteps(b, sh, lot = null) {
   if (sh.plan.kind === 'grocery' && lot) Object.assign(ib.userData, { facility: 'grocer', ...lotShopFrame(b, sh, F) });
   return ib;
 }
-const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#8FBF6A', culture: '#DCCDE0', transport: '#BDB8B0' };
+const GROUP_PAD = { education: '#C9D7A8', health: '#E6D2CC', safety: '#C9D2DE', civic: '#D3D0C8', utility: '#CBBFAE', market: '#E2D2A8', play: '#98B078', culture: '#DCCDE0', transport: '#BDB8B0' };
 const GROUP_WALL = { education: '#E8E0C8', health: '#F1ECE4', safety: '#D9DEE6', civic: '#E2DED4', utility: '#B9AE9C', market: '#E8D6B0', culture: '#E9DCC8', transport: '#C9C4BA' };
 const ERA_WALL = ['#D9B79A', '#E2C9A8', '#E8DCC4', '#D6D2C6', '#E4E1D8', '#EDEBE4'];
 
@@ -590,11 +591,11 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
   const PLAY_CLEAR = 7;   // m: the play set and its benches (landmarks.js playSet) reach this far from the middle
   const GREEN = { 'ward park': 1, 'botanical garden': 1, common: 0.25, 'playing field': 0.25, 'tot lot': 0.6 };   // play pads painted grass, with trees (share inside)
   // 35 nature r2: the ward's green read off the grass itself: straw where its trees and verges have gone, deep where kept
-  const GRASS = { dry: new THREE.Color('#B3A46B'), lush: new THREE.Color('#74B552') };   // [S]
+  const GRASS = { dry: new THREE.Color('#B3A46B'), lush: new THREE.Color('#7F9E62') };   // [S]
   // wards sit in a narrow middle band of green, so the colour runs over that band or two parks look alike
   const SPAN = [0.2, 0.65];   // [S] green at which the grass is full straw, full lush
   const lushOf = ward => { const g = greenNow(ward); return g == null ? null : Math.min(1, Math.max(0, (g - SPAN[0]) / (SPAN[1] - SPAN[0]))); };
-  const grassOf = ward => { const t = lushOf(ward); return t == null ? '#8FBF6A' : '#' + GRASS.dry.clone().lerp(GRASS.lush, t).getHexString(); };
+  const grassOf = ward => { const t = lushOf(ward); return t == null ? '#98B078' : '#' + GRASS.dry.clone().lerp(GRASS.lush, t).getHexString(); };
   // trodden earth showing through: the barer the ward, the more of the ground is worn. Its own seed, so nothing else moves
   const WORN = 9;   // [S] m2 of ground per patch at no green at all
   function wear(c, L, X, Z, ppm) {
@@ -935,7 +936,15 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
       const grow = (id, x, z, sc = 1) => { if (!clear(x, z) || inBuilding(x, z) || (id !== 'grass' && hidesFront(x, z))) return;   // nothing tall or woody on the ground out from a building's front (a trunk stood in the botanical garden's doorway: playtest)
         const seed = pr.int(1, 1e6), o = plant(id, seed, plantHeight(id, seed) * sc), m = o.g || o; m.position.set(x - ox, 0, z - oz); m.rotation.y = pr.range(0, 6.28); greens.add(m);
         if ((id === 'broadleaf' || id === 'conifer') && o.h > 3) (g.userData.perches ||= []).push([x - ox, o.h, z - oz, o.r || 1]); };   // 35 nature: where the street birds sit (shopbirds.js)
+      // meadows: one wide drift of flowers and two small ones, off centre, thick in the middle and thinning out (its own
+      // seed, so no tree moves)
+      const fr = rng(childSeed(world, 'meadow' + key(p.i, p.j)));
+      const meadow = (cx, cz, rx, rz) => { const big = Math.max(1, Math.min(5, Math.round(rx * rz / 600)));   // a wide park carries more drifts
+        for (const [n, k] of [...Array(big).fill([14, 1]), [4, 0.5], [4, 0.5]]) { const mx = cx + fr.range(-rx, rx), mz = cz + fr.range(-rz, rz);
+        for (let i = 0; i < n; i++) { const x = mx + fr.range(-5, 5) * k, z = mz + fr.range(-4, 4) * k; if (!clear(x, z, 1.4) || inBuilding(x, z)) continue;
+          const m = NATURE_PROPS.flowers(fr); m.position.set(x - ox, 0, z - oz); m.rotation.y = fr.range(0, 6.28); m.scale.setScalar(1.4); greens.add(m); } } };
       if (openLand(e)) {
+        meadow(ox, oz, PX / 2 - 12, PZ / 2 - 10);
         for (let gk = pr.int(3, 5); gk > 0; gk--) {
           const gx = ox + pr.range(-PX / 2 + 6, PX / 2 - 6), gz = oz + pr.range(-PZ / 2 + 5, PZ / 2 - 5);
           for (let k = pr.int(8, 16); k > 0; k--) { if (due()) yield 'towngrove'; grow(pr.chance(0.8) ? 'broadleaf' : 'conifer', gx + pr.range(-9, 9), gz + pr.range(-7, 7)); }   // D0: ~2 ms a tree
@@ -953,6 +962,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         }
         if (share >= 0.6) for (let k = Math.round(f.w * f.d / 60 * share * thick); k > 0; k--) { if (due()) yield 'townpark'; const kind = pr.pick(['broadleaf', 'bush', 'bush', 'grass']), u = pr.range(-a + 2, a - 2), v = pr.range(-b + 2, b - 2);
           if (!(f.name === 'tot lot' && Math.hypot(u, v) < PLAY_CLEAR)) grow(kind, ...P2(u, v)); }   // nothing planted on the swings and slide
+        if (f.name === 'botanical garden' || f.name === 'ward park') meadow(f.x, f.z, Math.max(0, Math.min(a, b) - 6), Math.max(0, Math.min(a, b) - 6));
       }
       for (const L of e.lots) {                                                         // the agents' grounds: trees round the edge, some inside
         if (!L.open || !own(L, p.i, p.j)) continue;
@@ -963,6 +973,7 @@ const TRUNK = { w: 0.8, d: 0.8 };                         // the ground a plante
         }
         const g = greenNow(L.ward), kept = g == null ? 1 : BARE + (1 - BARE) * g;   // 35 nature r1: a ward kept green grows its ground thick, a trodden dry one thin
         for (let k = Math.round(L.w * L.d / 60 * share * kept); k > 0; k--) { if (due()) yield 'townpark'; grow(pr.pick(['broadleaf', 'bush', 'bush', 'grass']), ...P2(pr.range(-a + 1, a - 1), pr.range(-b + 1, b - 1))); }
+        if (L.use === 'ward park') meadow(L.x, L.z, Math.max(0, Math.min(a, b) - 6), Math.max(0, Math.min(a, b) - 6));
         // step 16: the ground's notice board on two posts, where the ward's shops pin whether they open (together.js: who
         // comes to the ground reads it); its own object so reading it is a use point
         if (L.use === 'ward park') { const s = { w: 1.2, d: 0.04, h: 0.8 }, nb = new THREE.Group(), br = FURN.notice_board.make(rng(childSeed(world, `board${Math.round(L.x)},${Math.round(L.z)}`)), s, {});

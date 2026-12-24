@@ -387,6 +387,7 @@ export const ALLOW = {
   'open/satchel.js': B('hunger and wants: prices from the econ market', 'econ.js prices', 4),
   'open/till.js#FEES': B('every fee and price comes from the econ market and the seller\'s costs (the grocer\'s shelf does since 35 Markets r1: market.js; the rest still a hand list)', 'econ.js prices', 4),
   'open/agents/market.js#GROCER': S('the goods a grocer sells and what each weighs; priced by weight from the town\'s own week of food, nothing from outside'),
+  'open/weld.js#PER': S('most vertices one merged mesh holds, so its upload stays inside a frame'),
   'open/surreal.js#DRIFT': S('how the things in the sky look to hang and drift: the box round the eye, their heights, the pace the air carries them'),
   'open/surreal.js#HEADS': S('a look only, the painted layer: which people are drawn with a surreal head; nothing in the sim reads it'),
   'open/surreal.js#INDOOR': S('the surreal pieces hung in public rooms: how often, the smallest room that gets one, size and drop below the ceiling'),

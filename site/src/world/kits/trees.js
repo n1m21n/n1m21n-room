@@ -12,13 +12,17 @@ import { fuse } from '../assets/kit.js';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { shared } from '../../look.js';
 
-// greens in four families, four values each: under/inside -> top/outside. A crown is built as 3-4 merged meshes (one
-// per value), so a tree costs ~5 draw calls and the value ladder fakes the light falling on one mass from above
+// leaf colours in families, four values each: under/inside -> top/outside. A crown is built as 3-4 merged meshes (one
+// per value), so a tree costs ~5 draw calls and the value ladder fakes the light falling on one mass from above.
+// Muted on purpose: sage and olive greens, with a rare blossom, wine or teal tree among them
 const GREENS = {
-  yellow: ['#3E5A1E', '#5E7F2A', '#86A93A', '#B5CC5A'],
-  mid: ['#2A5A30', '#3A7A3C', '#58A04C', '#8AC264'],
-  blue: ['#21514A', '#2E6A5A', '#45907A', '#6CB494'],
-  dark: ['#1E4234', '#285A42', '#3A7452', '#579462'],
+  yellow: ['#485A2A', '#66783A', '#8A9C50', '#B3BE72'],
+  mid: ['#32543A', '#46704A', '#63905C', '#8DB27C'],
+  blue: ['#28504A', '#386A5E', '#51887A', '#7AAC98'],
+  dark: ['#243E34', '#305242', '#416A52', '#5E8A68'],
+  teal: ['#1F4A4A', '#2E6866', '#438A82', '#6BAAA0'],
+  blossom: ['#8E5462', '#B06E7C', '#CF9098', '#E6BAB6'],
+  wine: ['#4A2A38', '#663848', '#824C5C', '#A06878'],
 };
 const BARK = { pale: ['#B9B2A2', '#A8A190', '#C9C3B5'], brown: ['#5A4434', '#6E5440', '#4A3A2E'], grey: ['#8E8677', '#A0978A', '#7E776C'] };
 
@@ -30,43 +34,63 @@ let LITE = false;                                        // far chunks: fewer, c
 const ink = w => (LITE ? false : w);
 const V3 = (x, y, z) => new THREE.Vector3(x, y, z);
 
-// ------------------------------------------------------------------------------------------------ crown clumps
-// a smooth leaf clump: an indexed icosphere (so normals are smooth, no facets) pushed by low lobes plus small
-// scallops, which give the cauliflower edge of a leaf mass; the bottom flattened like real clumps
-const CLUMP = new Map();
-function clumpGeo(k) {
-  const key = (k % 8) + (LITE ? 100 : 0);
-  if (CLUMP.has(key)) return CLUMP.get(key);
-  let g = new THREE.IcosahedronGeometry(1, LITE ? 1 : 2); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
-  const p = g.attributes.position, v = new THREE.Vector3(), s = key * 1.7 + 0.3;
+// ------------------------------------------------------------------------------------------------ crown pads
+// a leaf pad: a small lumpy heart with separate pointed leaves lying round it, domed on top and flat below. The leaves
+// carry outward normals, so a pad still takes the light as one rounded thing. No ink: the leaf points are the edge
+const PAD = new Map();
+function lumpGeo(k, detail) {
+  let g = new THREE.IcosahedronGeometry(1, detail); g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
+  const p = g.attributes.position, v = new THREE.Vector3(), s = k * 1.7 + 0.3;
   for (let i = 0; i < p.count; i++) {
-    v.fromBufferAttribute(p, i); const d = v.clone().normalize();
-    const n = 0.11 * Math.sin(d.x * 3.1 + s) * Math.cos(d.z * 2.9 - s) + 0.07 * Math.sin(d.y * 4.7 + d.x * 2.3 + s * 2)
-      + (LITE ? 0 : 0.045 * Math.sin(d.x * 11 + s) * Math.sin(d.y * 9.5 - s) * Math.sin(d.z * 10.3 + s));
-    v.multiplyScalar(1 + n); if (v.y < -0.5) v.y = -0.5 + (v.y + 0.5) * 0.5;
+    v.fromBufferAttribute(p, i);
+    v.multiplyScalar(1 + 0.16 * Math.sin(v.x * 3.1 + s) * Math.cos(v.z * 2.9 - s) + 0.1 * Math.sin(v.y * 4.7 + v.x * 2.3 + s * 2));
+    if (v.y < -0.4) v.y = -0.4 + (v.y + 0.4) * 0.4;
     p.setXYZ(i, v.x, v.y, v.z);
   }
   g.computeVertexNormals(); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.count * 2), 2));
-  CLUMP.set(key, g); return g;
+  return g;
 }
-// a crown as one mass: a dark core, a clump on every branch tip, and clumps filling an ellipsoid shell, each sorted into
-// a value by where it sits (low / inside = dark, high / outside = light). Merged per value.
-function crownMass(g, r, fam, { c, rx, ry, tips = [], tipSize, fill, fillSize, flat = 0.8, inkW = 0.012, core = 0.6 }) {
+function padGeo(k) {
+  const key = (k % 8) + (LITE ? 100 : 0);
+  if (PAD.has(key)) return PAD.get(key);
+  const r = rng(4111 + key), n = LITE ? 16 : 56, len = LITE ? 0.62 : 0.4;
+  const core = lumpGeo(key, LITE ? 0 : 1).scale(0.74, 0.7, 0.74).toNonIndexed();
+  const pos = [...core.attributes.position.array], nor = [...core.attributes.normal.array], d = V3(0, 0, 0), t = V3(0, 0, 0), q = V3(0, 0, 0);
+  for (let i = 0; i < n; i++) {
+    const y = 1 - (i + 0.5) / n * 1.5, a = i * 2.39996 + r.range(-0.3, 0.3), s = Math.sqrt(Math.max(0, 1 - y * y));   // golden angle: even, not gridded
+    d.set(Math.cos(a) * s, y, Math.sin(a) * s);
+    const B = d.clone().multiplyScalar(r.range(0.72, 0.98)); B.y *= 0.82;
+    t.set(r.range(-1, 1), r.range(-0.7, 0.4), r.range(-1, 1)).addScaledVector(d, -t.dot(d)).normalize();             // along the pad's surface
+    q.crossVectors(d, t).normalize();
+    const L = len * r.range(0.75, 1.25), W = L * 0.34;
+    const tip = B.clone().addScaledVector(t, L).addScaledVector(d, L * 0.35), l = B.clone().addScaledVector(q, W), rr = B.clone().addScaledVector(q, -W);
+    const m = d.clone().setY(d.y + 0.35).normalize();
+    for (const v of [l, rr, tip, l, tip, rr]) { pos.push(v.x, v.y, v.z); nor.push(m.x, m.y, m.z); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(pos.length / 3 * 2), 2));
+  PAD.set(key, g); return g;
+}
+// a crown as separate pads with sky between them: one on every branch tip, more spread over an ellipsoid shell, each
+// sorted into a value by where it sits (low / inside = dark, high / outside = light). Merged per value. core: a dark
+// heart for low plants that must not be seen through (bushes)
+function crownMass(g, r, fam, { c, rx, ry, tips = [], tipSize, fill, fillSize, flat = 0.8, core = 0 }) {
   const G = GREENS[fam], tones = [fuse(), fuse(), fuse(), fuse()];
   const put = (p, s, bias = 0) => {
     const t = (p.y - c.y) / ry, out = Math.hypot(p.x - c.x, p.z - c.z) / rx;
     const v = t * 0.9 + out * 0.55 + r.range(-0.25, 0.25) + bias;
     const tone = v < -0.35 ? 0 : v < 0.25 ? 1 : v < 0.8 ? 2 : 3;
-    tones[tone].add(clumpGeo(r.int(0, 1e6)), p.toArray(), [0, r.range(0, 6.3), 0], [s, s * flat, s]);
+    tones[tone].add(padGeo(r.int(0, 1e6)), p.toArray(), [r.range(-0.14, 0.14), r.range(0, 6.3), r.range(-0.14, 0.14)], [s, s * flat * 0.72, s]);
   };
-  tones[0].add(clumpGeo(r.int(0, 1e6)), c.toArray(), [0, r.range(0, 6.3), 0], [rx * core, ry * core * 1.15, rx * core]);   // the shaded core
+  if (core) tones[0].add(lumpGeo(r.int(0, 8), 1), c.toArray(), [0, r.range(0, 6.3), 0], [rx * core, ry * core * 1.15, rx * core]);
   for (const tp of tips) put(tp.p, tipSize * r.range(0.8, 1.15));
-  if (LITE) fill = Math.max(3, Math.round(fill * 0.45));
+  fill = Math.max(3, Math.round(fill * (LITE ? 0.45 : 0.8)));
   for (let k = 0; k < fill; k++) {
     const u = r.range(-0.75, 1), a = r.range(0, 6.28), s = Math.sqrt(1 - u * u), q = r.range(0.55, 0.85);
     put(V3(c.x + Math.cos(a) * s * rx * q, c.y + u * ry * q, c.z + Math.sin(a) * s * rx * q), fillSize * r.range(0.75, 1.15));
   }
-  tones.forEach((t, k) => { if (t.count) g.add(t.mesh(G[k], { mat: 'leaf', ink: ink(k ? inkW : inkW * 0.8) })); });
+  tones.forEach((t, k) => { if (t.count) g.add(t.mesh(G[k], { mat: 'leaf', ink: false })); });
 }
 
 // ------------------------------------------------------------------------------------------------ branches
@@ -158,7 +182,7 @@ const ribRods = (fz, rib, r0, r1) => { for (let i = 0; i < rib.length - 1; i++) 
 // broadleaf: meadow, park, street and lone field tree. A short trunk forks into 3-4 scaffold limbs, each splits twice;
 // a clump sits on every twig end, so the crown hangs on its branches instead of floating. h ~ 4..22
 function broadleaf(r, h) {
-  const g = new THREE.Group(), bark = fuse(), fam = r.weighted({ mid: 4, yellow: 2, dark: 2 }), tips = [];
+  const g = new THREE.Group(), bark = fuse(), fam = r.weighted({ mid: 4, yellow: 2, dark: 2, teal: 1.2, blossom: 1.2, wine: 0.8 }), tips = [];
   const fork = h * r.range(0.28, 0.4), w = h * r.range(0.3, 0.45), tr = 0.1 + h * 0.022;
   const top = V3(r.range(-0.15, 0.15) * fork * 0.2, fork, r.range(-0.15, 0.15) * fork * 0.2), tt = trunk(bark, r, top, tr);
   const sp = { depth: LITE ? 1 : 2, limbs: r.int(3, 4), spread: 0.62, up: 0.18 };
@@ -183,7 +207,7 @@ function emergent(r, h) {
   branch(bark, r, top, V3(0, 1, 0), h * 0.16, tt, 1, sp, tips);
   g.add(bark.mesh(r.pick(BARK.pale), { mat: 'wood', ink: ink(0.01) }));
   const w = h * r.range(0.24, 0.3);
-  crownMass(g, r, fam, { c: V3(top.x, h * 0.88, top.z), rx: w, ry: h * 0.07, tips, tipSize: w * 0.34, fill: 12, fillSize: w * 0.36, flat: 0.55, inkW: 0.016 });
+  crownMass(g, r, fam, { c: V3(top.x, h * 0.88, top.z), rx: w, ry: h * 0.07, tips, tipSize: w * 0.34, fill: 12, fillSize: w * 0.36, flat: 0.55 });
   return done(g, h, 0.86);
 }
 // rainforest canopy tree: a slimmer trunk, a rounder dense crown, lianas hanging out of it. h ~ 12..26
@@ -194,7 +218,7 @@ function rainCanopy(r, h) {
   branch(bark, r, top, V3(0, 1, 0), h * 0.15, tt, sp.depth, sp, tips);
   g.add(bark.mesh(r.pick([...BARK.pale, ...BARK.grey]), { mat: 'wood', ink: ink(0.009) }));
   const w = h * r.range(0.22, 0.28);
-  crownMass(g, r, fam, { c: V3(top.x, h * 0.8, top.z), rx: w, ry: h * 0.15, tips, tipSize: w * 0.34, fill: 13, fillSize: w * 0.38, flat: 0.85, inkW: 0.014 });
+  crownMass(g, r, fam, { c: V3(top.x, h * 0.8, top.z), rx: w, ry: h * 0.15, tips, tipSize: w * 0.34, fill: 13, fillSize: w * 0.38, flat: 0.85 });
   if (!LITE && r.chance(0.6)) {                                          // lianas: loose curves from the crown's edge
     const li = fuse();
     for (let k = 0, n = r.int(2, 4); k < n; k++) { const a = r.range(0, 6.28), x = top.x + Math.cos(a) * w * 0.7, z = top.z + Math.sin(a) * w * 0.7, y0 = h * 0.72, y1 = r.range(h * 0.15, h * 0.4);
@@ -205,13 +229,13 @@ function rainCanopy(r, h) {
 }
 // understory: a small tree under the canopy; the crown starts where the trunk forks. h ~ 3.5..10
 function understory(r, h) {
-  const g = new THREE.Group(), bark = fuse(), fam = r.weighted({ dark: 3, blue: 2, mid: 1 }), tips = [], tr = 0.07 + h * 0.012;
+  const g = new THREE.Group(), bark = fuse(), fam = r.weighted({ dark: 3, blue: 2, mid: 1, blossom: 1, wine: 0.6 }), tips = [], tr = 0.07 + h * 0.012;
   const top = V3(r.range(-0.3, 0.3), h * 0.42, r.range(-0.3, 0.3)), tt = trunk(bark, r, top, tr);
   const sp = { depth: 1, limbs: 3, spread: 0.6, up: 0.3 };
   branch(bark, r, top, V3(0, 1, 0), h * 0.22, tt, 1, sp, tips);
   g.add(bark.mesh(r.pick(BARK.grey), { mat: 'wood', ink: ink(0.006) }));
   const w = h * r.range(0.26, 0.34);
-  crownMass(g, r, fam, { c: V3(top.x, h * 0.72, top.z), rx: w, ry: h * 0.2, tips, tipSize: w * 0.38, fill: 9, fillSize: w * 0.42, flat: 0.9, inkW: 0.01 });
+  crownMass(g, r, fam, { c: V3(top.x, h * 0.72, top.z), rx: w, ry: h * 0.2, tips, tipSize: w * 0.38, fill: 9, fillSize: w * 0.42, flat: 0.9 });
   return done(g, h, 0.68);
 }
 // conifer: drooping jagged skirts stacked up a straight trunk, wide at the foot, a thin leader at the top. h ~ 6..24
@@ -300,7 +324,7 @@ function fern(r, h) {
 // bush: one dense rounded mass of clumps sitting on the ground, a few twigs at the foot, sometimes in flower
 function bush(r, h) {
   const g = new THREE.Group(), fam = r.pick(['mid', 'dark', 'yellow']), w = h * r.range(0.65, 0.9);
-  crownMass(g, r, fam, { c: V3(0, h * 0.5, 0), rx: w, ry: h * 0.42, fill: 13, fillSize: w * 0.42, flat: 0.85, inkW: 0.008, core: 0.5 });
+  crownMass(g, r, fam, { c: V3(0, h * 0.5, 0), rx: w, ry: h * 0.42, fill: 13, fillSize: w * 0.42, flat: 0.85, core: 0.5 });
   if (!LITE && r.chance(0.35)) {                                         // in flower: dots on the sunny side
     const fl = fuse();
     for (let k = 0; k < 28; k++) { const u = r.range(0.1, 1), a = r.range(0, 6.28), s = Math.sqrt(1 - u * u); fl.ball(0.035 * h + 0.02, [Math.cos(a) * s * w * 0.95, h * 0.48 + u * h * 0.47, Math.sin(a) * s * w * 0.95], [1, 1, 1], 5); }
