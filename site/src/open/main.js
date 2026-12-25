@@ -1861,12 +1861,14 @@ function coreRect(I) {
   const s = I.lot.ry ? -1 : 1, ax = I.c.p.x + I.lot.x + s * core.x0, bx2 = I.c.p.x + I.lot.x + s * core.x1, z0 = I.c.p.z + I.lot.z + s * I.lot.b.z0, z1 = I.c.p.z + I.lot.z + s * I.lot.b.z1;
   return [Math.min(ax, bx2), Math.min(z0, z1), Math.max(ax, bx2), Math.max(z0, z1)];
 }
+const LIFT_V = 1.1;   // m/s: a stair taken by the key, about a flight's pace at a stroll (plan 37 B2)
 function stairs(dir) {
   if (!inside) return;
   const f = inside.f + dir; if (f < 0 || f > inside.lot.b.floors - 1) return say(dir > 0 ? 'top floor' : 'ground floor');
   const cr = coreRect(inside); if (!cr) return say('no stairs here');
   const keep = H.pos.clone(); H.inFromStairs = true;
-  enter(inside.door, f); H.pos.x = keep.x; H.pos.z = keep.z;
+  H.onFlight = true; enter(inside.door, f); H.onFlight = false; H.pos.x = keep.x; H.pos.z = keep.z;   // plan 37 B2: he rises to the next floor at a stair's pace (H.lift), not in one frame
+  H.lift = { to: inside.y0 }; H.entry = null;
 }
 function leave() {
   dropShop();
@@ -2409,11 +2411,12 @@ function walkStep(dt) {
   if (H.swim && !wasSwim) { audio.fx('splash'); H.move = null; H.crawl = false; }
   const floorY = H.swim ? SEA_Y : gy;
   if (!H.onGround) { H.vy -= 12 * dt; H.pos.y += H.vy * dt; H.fallTop = Math.max(H.fallTop ?? H.pos.y, H.pos.y); if (H.pos.y <= floorY) { H.pos.y = floorY; H.onGround = true; H.vy = 0; audio.fx('land'); const drop = H.fallTop - floorY; if (drop > 2.5 && !H.swim && !inside) fallDown(drop); else if (drop > 1.1 && !H.swim) H.land = { t: 0, k: Math.min(1, drop / 2.5) }; H.fallTop = null; } }
-  else if (floorY < H.pos.y - 0.35 && !H.swim) { H.onGround = false; H.vy = 0; }                       // walked off an edge
+  else if (floorY < H.pos.y - 0.35 && !H.swim && !H.lift) { H.onGround = false; H.vy = 0; }                       // walked off an edge
   else {
     // on a flight the body rises with the flight's slope, as far up a frame as the ground he covered climbs (the rise
     // between here and the floor a going ahead), not each tread's whole rise at once (a 10-13 cm snap a frame at a run)
     let dy = (floorY - H.pos.y) * Math.min(1, dt * 14);
+    if (H.lift) { const to = H.lift.to - H.pos.y; dy = Math.abs(to) < 0.01 ? to : Math.sign(to) * Math.min(Math.abs(to), LIFT_V * dt); if (Math.abs(to) < 0.01) H.lift = null; }   // B2
     if (dy > 0 && H.going > 0) { const x2 = H.pos.x + Math.sin(H.yaw) * H.going, z2 = H.pos.z + Math.cos(H.yaw) * H.going, b2 = inside ? inside.yg : groundAt(WORLD, x2, z2), g2 = Math.max(b2, boxFloor(x2, z2, feet, feet + STEP_UP, b2)), rise = g2 - floorY;
       if (rise > RISER_MIN && rise <= STEP_UP) { H.climb = rise / H.going; H.climbT = STAIR_HOLD; } }
     // the slope is kept a moment past the top tread: the lag the flight left is caught up at that rate on the landing,
