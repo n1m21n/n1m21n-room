@@ -872,7 +872,7 @@ function placeChunk(p, lod, g, night, ms) {
   }
   lap('city');
   if (p.zone === 'town' && lod === 'full') { bakeParked(c); lap('parked'); KN.chunkIn(c, twoOf(c)); lap('knock'); layMarks(c); lap('marks'); }   // the spiral town's kerbs (towngen parked); its moving life is townlife.js
-  if (lod === 'full') S3.add(p.key, g); lap('solids');                // plan 11 P1.1: the parts he stands on and bumps into
+  S3.add(p.key, g); lap('solids');   // plan 37 A1: far chunks too: their coarse boxes (about 92 % of what full detail stops, tests/solid-far.mjs) stand before the full drawing arrives                // plan 11 P1.1: the parts he stands on and bumps into
   g.userData.still = true; if (c.parked) c.parked.userData.still = true;
   scene.add(g); chunks.set(p.key, c); BUILT.push([p.key, p.zone, lod, Math.round(ms)]);
   lap('add'); startFade(g, ghost);
