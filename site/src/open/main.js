@@ -2397,6 +2397,7 @@ function walkStep(dt) {
     const FH = inside.lot.b.FH, nf = H.pos.y > inside.y0 + FH * 0.5 + 0.05 ? inside.f + 1 : H.pos.y < inside.y0 - FH * 0.5 + 0.05 ? inside.f - 1 : inside.f;
     if (nf !== inside.f && nf >= 0 && nf < inside.lot.b.floors) { H.onFlight = true; H.inFromStairs = true; const k = { x: p.x, z: p.z }; enter(inside.door, nf); H.onFlight = false; p.x = k.x; p.z = k.z; }
   }
+  const px0 = H.pos.x, pz0 = H.pos.z;
   H.pos.x = p.x; H.pos.z = p.z;
   // height: the ground (or this floor), gravity, the sea
   const base = inside ? inside.yg : groundAt(WORLD, H.pos.x, H.pos.z), feet = H.pos.y;   // indoors the slabs and steps are boxes; yg is the ground floor
@@ -2420,6 +2421,12 @@ function walkStep(dt) {
     if (dy > 0 && H.climbT > 0) { H.climbT -= dt; dy = Math.min(dy, Math.max(H.speed, 1) * dt * H.climb * STAIR_CATCH); }
     else if (dy <= 0) H.climbT = 0;
     H.pos.y += dy;
+  }
+  // the push above met the walls at his old height; a flight lifts him, a jump raises him, and a wall that starts higher is
+  // now at his chest. Push again at the height he ended at; if that fails too, he stays where he stood (plan 37 A5)
+  if (!placed && !H.swim && !H.sit && !ride && !H.lift && BUG !== 'wall' && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) {
+    const q = _last.set(H.pos.x, 0, H.pos.z);
+    if (!bodyPush(S3, q, H.pos.y)) { H.pos.x = q.x; H.pos.z = q.z; } else if (bodyFree(S3, px0, pz0, H.pos.y)) { H.pos.x = px0; H.pos.z = pz0; }
   }
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
