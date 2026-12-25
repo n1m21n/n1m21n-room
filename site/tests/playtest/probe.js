@@ -149,7 +149,7 @@ export function installProbe() {
       const k = `${B.facility}:${f.state}`;
       if (f.d < -0.25 && !f.free) out.push({ kind: 'npc-buried', sev: 2, msg: `in the ${B.facility}, someone (${f.state}${f.role ? ', ' + f.role : ''}) has feet ${(-f.d).toFixed(2)} m under the floor`, at: r2([f.x, f.y, f.z]), key: k });
       else if (f.d > 0.4 && /post|walk|wait/.test(f.state)) out.push({ kind: 'npc-floating', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands ${f.d.toFixed(2)} m above the floor`, at: r2([f.x, f.y, f.z]), key: k });
-      if (!f.free && /walk|wait|post/.test(f.state)) out.push({ kind: 'npc-in-solid', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands inside furniture or a wall`, at: r2([f.x, f.y, f.z]), key: k });
+      if (!f.free && /walk|wait|post/.test(f.state)) out.push({ kind: 'npc-in-solid', sev: 3, msg: `in the ${B.facility}, someone (${f.state}) stands inside furniture or a wall (${(W.boxesAt(f.x, f.y + 0.05, f.z, 0.24) || []).slice(0, 2).join(' | ') || 'edge'})`, at: r2([f.x, f.y, f.z]), key: k });
     }
     return out;
   }
