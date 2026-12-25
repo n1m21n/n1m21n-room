@@ -80,6 +80,7 @@ lighting system that clashes in 5 files; take pieces only).
 | E3b | `tests/vehicles.mjs` fails 2 of 8, and did before this plan: sedans and buses drive or park though nobody owns one. Fix the cause | 8 of 8 |
 | E4 | Re-score all 20 systems from what was seen in play. Paper scores that do not hold come down | `STATUS.md` rebuilt |
 | E5 | **Naman plays 10 minutes** and says what still feels wrong | his list fixed |
+| E6 | **Close the old plans.** Re-check every open or part item in `TRACKER.md` (509 on 2026-12-10, before later work) and in plans 10 to 36 against the game as it is now. Each one ends as: done (with the check that shows it), moved into a phase F to J here, or proposed to drop with a reason. Re-check items marked done too, starting with plan 25 (people are still passable indoors). Edit the curated rows in `sweep.mjs`, never `TRACKER.md` itself. **Naman** sees the drop list before anything is dropped | 0 items without an answer; every plan 10 to 36 has one line at its top: closed, and where its leftovers went |
 
 ### Phases F to J. Then make it beautiful
 | Phase | What |
