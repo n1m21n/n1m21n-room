@@ -119,7 +119,7 @@ async function main() {
   };
 
   B.start = await page.evaluate(() => [window.world.H.pos.x, window.world.H.pos.z]);   // the start street, before any journey moves him
-  const J = { teleports, buildings, walls, rides, edges, spam, hours, show, streetdiag };
+  const J = { teleports, buildings, walls, rides, edges, spam, hours, show, streetdiag, atdiag };
   for (const name of JOURNEYS) {
     if (!J[name]) { console.log('no journey', name); continue; }
     const t = Date.now(); console.log(`\n== ${name}`);
@@ -501,4 +501,15 @@ async function streetdiag(B) {
       return { st: { spawned: s.spawned, refused: s.refused, room: s.room, slow: s.slow }, at: [+h.x.toFixed(0), +h.z.toFixed(0)], dist: [...new Set(dist)].slice(0, 12), live: W.townLife.liveRoads?.(), kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
     console.log(' ', name, JSON.stringify(r));
   }
+}
+
+// --at=x,z[,y]: stand him there (as the bot found him) and hold forward 3 s, tracing what the game thinks each few frames
+async function atdiag(B) {
+  const { page } = B, [x, z] = (arg('at') || '0,0').split(',').map(Number);
+  await B.go(x, z, +(arg('yaw') || 0));
+  const r = await page.evaluate(() => { const W = window.world, H = W.H, out = [];
+    for (let f = 0; f < 120; f++) { W.keys.clear(); if (f > 20) W.keys.add('KeyW'); W.step(1, 1 / 30, false);
+      if (f % 6 === 0) out.push({ f, p: [+H.pos.x.toFixed(2), +H.pos.y.toFixed(2), +H.pos.z.toFixed(2)], sp: +H.speed.toFixed(2), un: +(+H.unstick || 0).toFixed(2), held: H.stuckN || 0, inside: !!W.inside, free: W.bodyFreeHere(), boxes: W.boxesAt(H.pos.x, H.pos.y + 0.05, H.pos.z).slice(0, 3) }); }
+    return out; });
+  for (const o of r) console.log(JSON.stringify(o));
 }
