@@ -14,7 +14,7 @@
 // Room sound (research/open-world/18-room-acoustics.md): main.js names the space he is in (src/open/rooms.js) and the
 // room bus loads it; the hero's own sounds (steps, doors, one-shots) go dry and into the room. Recorded beds carry
 // their own room and stay dry. ?rooms=0 is the old single reverb, for the off/on.
-import { loudest, tableGain } from './level.js';
+import { loudest, tableGain, trimOf, gainOf } from './level.js';
 import { makeSpatialMix } from '../spatial.js';
 import { attachResample } from './audio-resample.js';   // the resampled sound language (src/sound/): ?snd=0 turns it off
 import { makeCafeProgram } from '../cafe-music.js';
@@ -178,7 +178,7 @@ export function makeAudio() {
       if (!c) {
         c = { bufs: null, t: 0 }; this.cache.set(n, c);
         const urls = e.loop ? [`${AMB}${n}.mp3`] : Array.from({ length: e.n }, (_, k) => `${AMB}${n}_${k}.mp3`);
-        Promise.all(urls.map(u => fetch(u).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)))).then(b => { c.bufs = b; this.trim(); }).catch(() => this.cache.delete(n));
+        Promise.all(urls.map(u => fetch(u).then(r => r.arrayBuffer()).then(b => ctx.decodeAudioData(b)))).then(b => { if (!e.loop && b.length > 1) { const lv = b.map(x => loudest(x.getChannelData(0), x.sampleRate)); b.forEach((x, k) => { x.lvl = gainOf(trimOf(lv[k], lv)); }); } c.bufs = b; this.trim(); }).catch(() => this.cache.delete(n));
       }
       c.t = now(); return c.bufs;
     },
@@ -239,8 +239,8 @@ export function makeAudio() {
     // one recorded shot (an event set picks one take); false if it is not loaded yet
     play(n, gain, to = fxOut, pan = 0, rate = 1) {
       const b = this.get(n); if (!b?.length) return false;
-      const src = ctx.createBufferSource(); src.buffer = b[(Math.random() * b.length) | 0]; src.playbackRate.value = rate * rnd(0.96, 1.04);
-      const g = ctx.createGain(); g.gain.value = gain; const p = ctx.createStereoPanner(); p.pan.value = pan;
+      const src = ctx.createBufferSource(); src.buffer = b[(Math.random() * b.length) | 0]; src.playbackRate.value = rate * rnd(0.96, 1.04);   // takes of one sound are levelled (level.js)
+      const g = ctx.createGain(); g.gain.value = gain * (src.buffer.lvl ?? 1); const p = ctx.createStereoPanner(); p.pan.value = pan;
       src.connect(g).connect(p).connect(to); src.start(); return true;
     },
     pick(at) { const l = this.pl?.[at[0]]?.[at[1]]; return l ? l[(Math.random() * l.length) | 0] : null; },
