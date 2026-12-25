@@ -127,7 +127,7 @@ export function makeCamRig({ THREE, camera, S3, ground, seaY, oldGlide = false }
     let side = cam.side;
     if (side > 0.01) { const t = cast(piv, rt, side + CAM.R, CAM.R * 0.6, up, off); side = Math.max(0, Math.min(side, t - CAM.R)); }
     sh.copy(piv).addScaledVector(rt, side); cam.sideNow = side;
-    if (!still || cam.drag || ctx !== 'interior') cam.seek = null;
+    if (!still || cam.drag || (ctx !== 'interior' && ctx !== 'street')) cam.seek = null;
     else if (cam.seek == null && cam.yawWant == null) {
       const reach = yaw => {                              // the room straight behind him, looking this way
         sv.set(Math.sin(yaw) * Math.cos(cam.pitch), Math.sin(cam.pitch), Math.cos(yaw) * Math.cos(cam.pitch));
