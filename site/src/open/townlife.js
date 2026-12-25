@@ -176,7 +176,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
     const called = pull(R, lo, hi);   // what the places beside the road draw: callers come by cart, bus and bike as well as on foot
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
-      const n0 = Math.max(1, Math.round((Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 + called / (2 * lanesOf(R).length)) * scale)), n = Math.round(n0 * trips());
+      const n0 = Math.max(1, Math.round((Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 + called / (2 * lanesOf(R).length)) * scale)), n = Math.max(Math.round(n0 * trips()), called > 0 && li === 0 ? 1 : 0);   // a place that draws callers keeps one car a way on its road at every hour
       T.base = (T.base || 0) + n0; T.want += n;
       const own = rides();
       for (let q = 0; q < n; q++) { const kind = rideOf(own, r, R.kind === 'lane'); if (kind) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind, fresh: fresh ? time + 1.5 : 0 }); }   // fresh: may appear in view only till then (the teleport's first moment)
@@ -869,5 +869,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { liveRoads: () => [...live].map(([k, T]) => ({ k, kind: T.R.kind, short: !!T.short, cars: T.cars.length, lo: T.lo | 0, hi: T.hi | 0 })), haltNow: (hero, o) => kerb.pick(0, live, hero, true, o), parkedNow: () => kerb.parked().map(H => ({ phase: H.phase, t: H.t, car: H.c, rider: !!H.c.rider })), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
+  return { liveRoads: () => [{ queue: queue.length, carsN, free: free.length, riderN, time: +time.toFixed(1) }, ...[...live].map(([k, T]) => ({ k, kind: T.R.kind, short: !!T.short, cars: T.cars.length, lo: T.lo | 0, hi: T.hi | 0 }))], haltNow: (hero, o) => kerb.pick(0, live, hero, true, o), parkedNow: () => kerb.parked().map(H => ({ phase: H.phase, t: H.t, car: H.c, rider: !!H.c.rider })), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }

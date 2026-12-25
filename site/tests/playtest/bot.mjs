@@ -424,7 +424,8 @@ async function hours(B) {
   const { page } = B;
   const dz = await page.evaluate(() => window.world.town.dz);
   const spots = await page.evaluate(([dz, st]) => { const W = window.world, F = W.town.plan.facilities, by = n => F.find(f => f.name === n);
-    const L = [['start street', st[0], st[1]]]; for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); }
+    const L = [['start street', st[0], st[1]]]; for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = by(n) || F.find(f => f.name.includes(n)); if (f) { const c = Math.cos(f.a), sn = Math.sin(f.a), roadD = ([px, pz]) => { let d = 1e9; for (const R of Object.values(W.town.roads)) { if (R.kind === 'alley') continue; for (const q of R.pts) d = Math.min(d, Math.hypot(q[0] - px, q[1] - pz)); } return d; };
+      const fr = [1, -1].map(sg => [f.x - sn * sg * (f.d / 2 + 6), f.z + dz + c * sg * (f.d / 2 + 6)]).sort((p, q) => roadD(p) - roadD(q))[0]; L.push([n, fr[0], fr[1]]); } }
     return L; }, [dz, B.start]);
   const H = [6, 9, 13, 17.5, 20, 23, 2];
   const all = { cars: 0, kinds: {} };
@@ -483,17 +484,20 @@ async function show(B) {
 async function streetdiag(B) {
   const { page } = B;
   const spots = await page.evaluate(st => { const W = window.world, dz = W.town.dz, F = W.town.plan.facilities, L = [['start street', st[0], st[1]]];
-    for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = F.find(f => f.name === n) || F.find(f => f.name.includes(n)); if (f) L.push([n, f.x + (f.w || 20) / 2 + 6, f.z + dz]); } return L; }, B.start);
+    for (const n of ['town hall', 'common', 'wholesale market and cold storage', 'bus stand', 'railway station']) { const f = F.find(f => f.name === n) || F.find(f => f.name.includes(n)); if (f) { const c = Math.cos(f.a), sn = Math.sin(f.a), roadD = ([px, pz]) => { let d = 1e9; for (const R of Object.values(W.town.roads)) { if (R.kind === 'alley') continue; for (const q of R.pts) d = Math.min(d, Math.hypot(q[0] - px, q[1] - pz)); } return d; };
+      const fr = [1, -1].map(sg => [f.x - sn * sg * (f.d / 2 + 6), f.z + dz + c * sg * (f.d / 2 + 6)]).sort((p, q) => roadD(p) - roadD(q))[0]; L.push([n, fr[0], fr[1]]); } } return L; }, B.start);
   console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, dz = W.town.dz; return W.town.plan.facilities.filter(f => /market|station|bus|square|bazaar/.test(f.name)).map(f => [f.name, Math.round(f.x), Math.round(f.z + dz)]); })));
   console.log(JSON.stringify(await page.evaluate(() => { const W = window.world, T = W.town, dz = T.dz, out = {}; for (const k of ['facilities', 'lots', 'town']) { const a = T.plan[k]; out[k] = Array.isArray(a) ? a.length : typeof a; }
     out.mk = (T.plan.facilities || []).concat(T.plan.lots || []).filter(f => /market/.test(f.name || f.kind || '')).slice(0, 6).map(f => [f.name, f.group, Math.round(f.x), Math.round(f.z + dz)]);
     const st = T.plan.facilities.find(f => f.name === 'railway station'), near = []; for (const [k, R] of Object.entries(T.roads)) { let d = 1e9; for (const [x, z] of R.pts) d = Math.min(d, Math.hypot(x - st.x, z - (st.z + dz))); near.push([d | 0, R.kind, R.w, k]); } near.sort((a, b) => a[0] - b[0]); out.rail = near.slice(0, 6); return out; })));
-  for (const [name, x, z] of spots) {
-    await B.go(x, z, 0.6);
+  for (const [name, x0, z0] of spots) {
+    const [x, z, yaw] = [x0, z0, 0.6];
+    await B.go(x, z, yaw);
     await page.evaluate(() => { const W = window.world; W.setHour(13); W.step(240, 1 / 30, false); });
     const r = await page.evaluate(() => { const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z), kinds = {}; let n = 0;
       for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const e = T.index.get(i + ',' + j); if (!e) continue; for (const k of e.roads) { const R = T.roads[k]; kinds[R.kind] = (kinds[R.kind] || 0) + 1; n++; } }
-      const s = W.townLife.stats; return { at: [+h.x.toFixed(0), +h.z.toFixed(0)], live: W.townLife.liveRoads?.(), kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
+      const s = W.townLife.stats; const dist = []; for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const e = T.index.get(i + ',' + j); if (!e) continue; for (const k of e.roads) { const R = T.roads[k]; if (R.kind === 'alley') continue; let d = 1e9; for (const [x, z] of R.pts) d = Math.min(d, Math.hypot(x - h.x, z - h.z)); dist.push(R.kind + k + ':' + (d | 0)); } }
+      return { st: { spawned: s.spawned, refused: s.refused, room: s.room, slow: s.slow }, at: [+h.x.toFixed(0), +h.z.toFixed(0)], dist: [...new Set(dist)].slice(0, 12), live: W.townLife.liveRoads?.(), kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
     console.log(' ', name, JSON.stringify(r));
   }
 }
