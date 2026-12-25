@@ -115,7 +115,9 @@ export function installProbe() {
     if (!Number.isFinite(p.x + p.y + p.z)) return [{ kind: 'hero-nan', sev: 1, msg: 'his position is NaN', at: [0, 0, 0], key: 'nan' }];
     const g = W.groundAt(p.x, p.z);
     if (!W.ride && !H.sit && !W.fall && !H.swim && !W.inside) {
-      if (!W.bodyFreeHere() && !W.bodyFreeAt(p.x, p.z, p.y + 0.05)) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid: ' + W.boxesAt(p.x, p.y + 0.05, p.z).join(' | '), at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
+      // a thin level plate (a stair tread, a threshold) whose top is within a step of his feet is a step he is climbing, not a wall he is in
+      const stepOnly = () => { const L = W.boxesAt(p.x, p.y + 0.05, p.z); return L.length && L.every(q => { const f = String(q).split(','); return f[6] === 'level' && +f[4] <= 0.1 && +f[1] + +f[4] - p.y <= 0.45; }); };
+      if (!W.bodyFreeHere() && !W.bodyFreeAt(p.x, p.z, p.y + 0.05) && !stepOnly()) out.push({ kind: 'hero-in-solid', sev: 2, msg: 'he is standing inside a solid: ' + W.boxesAt(p.x, p.y + 0.05, p.z).join(' | '), at, key: `${Math.round(p.x / 4)},${Math.round(p.z / 4)}` });
       // under a floor: a walkable top 25 cm to 1.2 m over his feet, straight above them, and his feet inside that slab
       const up = S3.down(p.x, p.z, p.y + 1.2, p.y + 0.25, 1);
       // (a floor is wide: a window ledge or a shelf over his shins is found above him at one spot only)
