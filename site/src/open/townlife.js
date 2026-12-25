@@ -550,7 +550,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
           const vt = room ? Math.min(6, c.d.v0 * 0.55) : 0;
           c.v = Math.min(c.v, Math.sqrt(vt * vt + 2 * c.d.b * Math.max(0, dist)));
         }
-        if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(); }
+        if (L.honks) { stats.honks = (stats.honks || 0) + L.honks; horn?.(c.m?.position); }
         for (const c of cars) {                                                  // plan 25 C1: a car he hit stands, shoved, then eases back into lane
           const k = c.hit; if (!k) continue;
           c.v = 0; c.x = c.px + k.va * dt; c.pass = clampN(c.pp + k.vl * dt, -1.4, 1.4); c.passTo = null; c.passX = null;
@@ -798,7 +798,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     if (T) { const p = at(T.R, c.x); va = dvx * p.tx + dvz * p.tz; vl = dvx * -p.tz + dvz * p.tx; }
     c.hit = { t: Math.max(c.hit?.t || 0, hold), va, vl }; c.v = 0;
     stats.knocks = (stats.knocks || 0) + 1;
-    if (band !== 'brush') horn?.();
+    if (band !== 'brush') horn?.(c.m?.position);
   };
   // plan 25 C6: a two-wheeler hit hard goes down. The rider is thrown with what they had (thrown.js), the bike leaves
   // the traffic and slides as a knock body (main.js downTwo -> knock.js); the rider lies, gets up, stands a while, and
@@ -816,7 +816,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     drop(c); c.down = true;
     downTwo(c.m, c.kind, dvx + fx * cv * 0.5, dvz + fz * cv * 0.5, band);
     stats.downs = (stats.downs || 0) + 1;
-    if (band !== 'brush') horn?.();
+    if (band !== 'brush') horn?.(c.m?.position);
   }
   const _q2 = new THREE.Quaternion(), _e2 = new THREE.Euler(0, 0, 0, 'YXZ');
   let RKIT = null;
