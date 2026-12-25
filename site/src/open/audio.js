@@ -14,7 +14,7 @@
 // Room sound (research/open-world/18-room-acoustics.md): main.js names the space he is in (src/open/rooms.js) and the
 // room bus loads it; the hero's own sounds (steps, doors, one-shots) go dry and into the room. Recorded beds carry
 // their own room and stay dry. ?rooms=0 is the old single reverb, for the off/on.
-import { loudest, trimOf, gainOf } from './level.js';
+import { loudest, tableGain } from './level.js';
 import { makeSpatialMix } from '../spatial.js';
 import { attachResample } from './audio-resample.js';   // the resampled sound language (src/sound/): ?snd=0 turns it off
 import { makeCafeProgram } from '../cafe-music.js';
@@ -89,7 +89,8 @@ export function makeAudio() {
   function take(n, gain = 0.5, rate = 1) {
     const l = takes[n]; if (!l?.length) return false;
     const b = l[(Math.random() * l.length) | 0], s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * rnd(0.93, 1.07);
-    const g = ctx.createGain(); g.gain.value = gain * gainOf(l.length > 1 && b.loudDb != null ? trimOf(b.loudDb, l.map(x => x.loudDb)) : 0);   // C1: every take of this sound as loud as the mean one s.connect(g).connect(fxOut); s.start(); return true;
+    const g = ctx.createGain(); g.gain.value = b.loudDb != null ? tableGain(n, b.loudDb, gain) : gain;   // C1 + C2: every take of a sound at the table's level for it (open/level.js)
+    s.connect(g).connect(fxOut); s.start(); return true;
   }
   // a looping filtered-noise bed whose level is set every frame
   function noiseBed(type, f, q, dest = out) {

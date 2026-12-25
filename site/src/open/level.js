@@ -13,3 +13,9 @@ export function loudest(data, rate, win = WIN_S) {
 }
 export const trimOf = (db, all) => { const m = all.reduce((s, x) => s + x, 0) / all.length; return Math.min(TRIM.up, Math.max(TRIM.down, m - db)); };
 export const gainOf = dB => Math.pow(10, dB / 20);
+// Plan 37 C2: one loudness table. Where a sound is meant to sit, in dB over the street bed, and the gain its callers
+// have always used for it (a call's own gain is a share of that: a far step is quieter than a near one).
+export const BED = -34;   // LUFS the street bed sits at when the town is awake
+export const TARGET = { step: 2, cloth: 0, doorOpen: 5, doorShut: 5, bump: 5 }, NOMINAL = { step: 0.35, cloth: 0.4, doorOpen: 0.5, doorShut: 0.35, bump: 0.5 };
+// the gain for take `n` of loudness `db` (its loudest 0.4 s) called with `gain`: loudness at the table's target when the caller's gain is its nominal
+export const tableGain = (n, db, gain) => TARGET[n] == null ? gain : gain / NOMINAL[n] * gainOf(BED + TARGET[n] - db);
