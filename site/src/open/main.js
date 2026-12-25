@@ -2350,6 +2350,8 @@ function walkStep(dt) {
       const x = H.pos.x + Math.cos(a / n * 6.283) * r, z = H.pos.z + Math.sin(a / n * 6.283) * r, g0 = groundAt(WORLD, x, z), top = S3.down(x, z, H.pos.y + UNSTICK_UP, g0 - 0.3, 0), y = top && top.n[1] >= WALK_NY ? Math.max(g0, top.y) : g0;   // a floor slab he landed inside (a hall's plinth) counts: he is lifted onto its top
       if (Math.abs(y - H.pos.y) < UNSTICK_UP && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.24, solidsNear(x, z))) { H.pos.set(x, y, z); cam.target.set(x, y + 1.4, z); break unstick; }
     } }
+  // standing still, a part that streams in round him (a rail at waist height) is found within half a second, not at his next step
+  if (!(H.unstick > 0) && !moving && !inside && !ride && !H.sit && (H.idleChk = (H.idleChk || 0) + dt) > 0.5) { H.idleChk = 0; if (!bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) H.unstick = 0.5; }
   const stepDist = H.speed * dt, nSteps = Math.max(1, Math.ceil(stepDist / 0.15));
   const p = H.pos.clone(), dirVec = new THREE.Vector3(Math.sin(H.yaw), 0, Math.cos(H.yaw));
   // each sub-step against the 2D solids and the box world; a step that leaves him in something (two boxes pushing
