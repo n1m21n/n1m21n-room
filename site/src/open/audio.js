@@ -14,6 +14,7 @@
 // Room sound (research/open-world/18-room-acoustics.md): main.js names the space he is in (src/open/rooms.js) and the
 // room bus loads it; the hero's own sounds (steps, doors, one-shots) go dry and into the room. Recorded beds carry
 // their own room and stay dry. ?rooms=0 is the old single reverb, for the off/on.
+import { loudest, trimOf, gainOf } from './level.js';
 import { makeSpatialMix } from '../spatial.js';
 import { attachResample } from './audio-resample.js';   // the resampled sound language (src/sound/): ?snd=0 turns it off
 import { makeCafeProgram } from '../cafe-music.js';
@@ -37,8 +38,9 @@ export function makeAudio() {
     ctx = new AC();
     out = ctx.createGain(); out.gain.value = muted ? 0 : 0.85;
     const comp = ctx.createDynamicsCompressor(); comp.threshold.value = -16; comp.ratio.value = 4;
-    out.connect(comp).connect(ctx.destination);
-    meter = ctx.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0; comp.connect(meter);   // what the player hears: read by level()
+    const lim = ctx.createDynamicsCompressor(); lim.threshold.value = -3; lim.knee.value = 0; lim.ratio.value = 20; lim.attack.value = 0.002; lim.release.value = 0.1;   // C2: nothing leaves the world's output over -3 dBFS
+    out.connect(comp).connect(lim).connect(ctx.destination);
+    meter = ctx.createAnalyser(); meter.fftSize = 2048; meter.smoothingTimeConstant = 0; lim.connect(meter);   // what the player hears: read by level()
     white = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
     const w = white.getChannelData(0); for (let i = 0; i < w.length; i++) w[i] = Math.random() * 2 - 1;
     sp = makeSpatialMix(ctx, out, { mode: settings.get('sound.spatial'), reverb: 0.14 });
@@ -57,7 +59,7 @@ export function makeAudio() {
     for (const [n, k] of [['step', 5], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
   }
   function load(n, i) {
-    fetch(`/media/sfx/${n}_${i}.mp3`).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => b && ctx.decodeAudioData(b)).then(buf => { if (buf) (takes[n] ||= []).push(buf); }).catch(() => {});
+    fetch(`/media/sfx/${n}_${i}.mp3`).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => b && ctx.decodeAudioData(b)).then(buf => { if (buf) { buf.loudDb = loudest(buf.getChannelData(0), buf.sampleRate); (takes[n] ||= []).push(buf); } }).catch(() => {});
   }
   const wake = () => { init(); if (ctx?.state === 'suspended' && !document.hidden) ctx.resume(); };
   for (const ev of ['pointerdown', 'keydown', 'touchend']) addEventListener(ev, wake, { capture: true, passive: true });
@@ -86,8 +88,8 @@ export function makeAudio() {
   }
   function take(n, gain = 0.5, rate = 1) {
     const l = takes[n]; if (!l?.length) return false;
-    const s = ctx.createBufferSource(); s.buffer = l[(Math.random() * l.length) | 0]; s.playbackRate.value = rate * rnd(0.93, 1.07);
-    const g = ctx.createGain(); g.gain.value = gain; s.connect(g).connect(fxOut); s.start(); return true;
+    const b = l[(Math.random() * l.length) | 0], s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * rnd(0.93, 1.07);
+    const g = ctx.createGain(); g.gain.value = gain * gainOf(l.length > 1 && b.loudDb != null ? trimOf(b.loudDb, l.map(x => x.loudDb)) : 0);   // C1: every take of this sound as loud as the mean one s.connect(g).connect(fxOut); s.start(); return true;
   }
   // a looping filtered-noise bed whose level is set every frame
   function noiseBed(type, f, q, dest = out) {
