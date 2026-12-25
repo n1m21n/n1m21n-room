@@ -1120,7 +1120,7 @@ function carRect(x, z, ry, len, wid) {                  // the axis-aligned boun
 // ------------------------------------------------------------------------------------------------ him
 const hero = new THREE.Group(); scene.add(hero);
 let man = null, R = null, USER = null, LOCO = null, locoOn = false, locoWas = false, locoT = 0;   // USER: the use player (use.js makeUser), made with the rig
-const H = { pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, move: null, moveT: 0, mode: 'walk', swim: false, crawl: false, money: 150, bag: [] };
+const H = { stuckN: 0, pos: hero.position, vy: 0, onGround: true, yaw: 0, speed: 0, ph: 0, move: null, moveT: 0, mode: 'walk', swim: false, crawl: false, money: 150, bag: [] };
 // the satchel (satchel.js) holds what the café sold him; consume.js plays eating and drinking over whatever the legs do
 const satchel = makeSatchel({ onUse: id => startEat(id), onDoc: id => id === 'paper' ? readNow(true) : say(`${DOCS[id].label}: ${DOCS[id].blurb}`), say: t => say(t), money: { get: () => H.money, set: v => { H.money = v; } } });
 let eater = null;                                      // makeConsumer, once the body is loaded
@@ -2346,7 +2346,7 @@ function walkStep(dt) {
   // after a teleport the parts round him stream in over a few frames: if he lands in one (a hedge, a post, a wall), he
   // moves to the nearest spot his body fits, rings of 25 cm out to 6 m (owner 12-08: never stand inside a thing)
   if (H.unstick > 0) { H.unstick -= dt;
-    if (!moving && !inside && !ride && !H.sit && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) unstick: for (let r = 0.25; r <= 6; r += 0.25) for (let a = 0, n = Math.ceil(r * 8); a < n; a++) {
+    if ((!moving || H.stuckN >= 3) && !inside && !ride && !H.sit && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) unstick: for (let r = 0.25; r <= 6; r += 0.25) for (let a = 0, n = Math.ceil(r * 8); a < n; a++) {
       const x = H.pos.x + Math.cos(a / n * 6.283) * r, z = H.pos.z + Math.sin(a / n * 6.283) * r, g0 = groundAt(WORLD, x, z), top = S3.down(x, z, H.pos.y + UNSTICK_UP, g0 - 0.3, 0), y = top && top.n[1] >= WALK_NY ? Math.max(g0, top.y) : g0;   // a floor slab he landed inside (a hall's plinth) counts: he is lifted onto its top
       if (Math.abs(y - H.pos.y) < UNSTICK_UP && bodyFree(S3, x, z, y) && !collide(new THREE.Vector3(x, 0, z), 0.24, solidsNear(x, z))) { H.pos.set(x, y, z); cam.target.set(x, y + 1.4, z); break unstick; }
     } }
@@ -2426,8 +2426,9 @@ function walkStep(dt) {
   // now at his chest. Push again at the height he ended at; if that fails too, he stays where he stood (plan 37 A5)
   if (!placed && !H.swim && !H.sit && !ride && !H.lift && BUG !== 'wall' && !bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) {
     const q = _last.set(H.pos.x, 0, H.pos.z);
-    if (!bodyPush(S3, q, H.pos.y)) { H.pos.x = q.x; H.pos.z = q.z; } else if (bodyFree(S3, px0, pz0, H.pos.y)) { H.pos.x = px0; H.pos.z = pz0; }
-  }
+    if (!bodyPush(S3, q, H.pos.y)) { H.pos.x = q.x; H.pos.z = q.z; H.stuckN = 0; } else if (bodyFree(S3, px0, pz0, H.pos.y)) { H.pos.x = px0; H.pos.z = pz0; H.stuckN = 0; }
+    else if (++H.stuckN >= 3 && !(H.unstick > 0)) H.unstick = 0.5;   // pushed and held back and still in it for three frames: the nearest spot that fits
+  } else H.stuckN = 0;
   if (BUG === 'sink' && !H.swim) H.pos.y = floorY - 0.6;
   hero.rotation.y = H.yaw;
   // the body
