@@ -305,11 +305,14 @@ export function makeTownPlan(seed, opts = {}) {
   // road from its wall to the nearest street that takes traffic, so carts, buses and walkers reach it like any other
   // front. Big ones get a local street, small ones a lane. Facilities nearest the street go first, so a farther one
   // joins the roads already made
-  const reachable = f => { let d = Infinity, at = null; for (const R of roads) { if (R.kind === 'alley') continue; for (const q of R.pts) { const e = Math.hypot(q[0] - f.x, q[1] - f.z); if (e < d) { d = e; at = q; } } } return { d: d - Math.hypot(f.w, f.d) / 2, at }; };
-  for (const f of [...facilities].sort((p, q) => reachable(p).d - reachable(q).d)) {
-    const { d, at } = reachable(f); if (d < APPROACH + 4 || !at) continue;
-    const L = Math.hypot(at[0] - f.x, at[1] - f.z), ux = (at[0] - f.x) / L, uz = (at[1] - f.z) / L, n = Math.ceil((L + 4) / 3), pts = [];
-    for (let k = 0; k <= n; k++) pts.push([f.x + ux * (L + 4) * k / n, f.z + uz * (L + 4) * k / n]);
+  // the street end is the one the building's front faces (the nearer long side, as the public-front rule below picks it)
+  const fronts = f => [1, -1].map(sg => { const c = Math.cos(f.a), n = Math.sin(f.a), v = sg * (f.d / 2 + 2); return [f.x - n * v, f.z + c * v]; });
+  const reachable = (f, [px, pz]) => { let d = Infinity, at = null; for (const R of roads) { if (R.kind === 'alley') continue; for (const q of R.pts) { const e = Math.hypot(q[0] - px, q[1] - pz); if (e < d) { d = e; at = q; } } } return { d, at }; };
+  const nearest = f => fronts(f).map(q => ({ q, ...reachable(f, q) })).sort((p, q) => p.d - q.d)[0];
+  for (const f of [...facilities].sort((p, q) => nearest(p).d - nearest(q).d)) {
+    const { q: from, d, at } = nearest(f); if (d < APPROACH + 4 || !at) continue;
+    const L = d, ux = (at[0] - from[0]) / L, uz = (at[1] - from[1]) / L, n = Math.ceil((L + 4) / 3), pts = [];
+    for (let k = 0; k <= n; k++) pts.push([from[0] + ux * (L + 4) * k / n, from[1] + uz * (L + 4) * k / n]);
     const kind = f.area >= 5000 ? 'local' : 'lane';
     freeRuns(pts, seg => add({ kind, w: ROAD[kind], pts: seg }, true));
   }
