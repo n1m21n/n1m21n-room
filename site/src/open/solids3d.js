@@ -197,7 +197,7 @@ export function makeSolids() {
             const k = (r - d) / d; dx *= k; dz *= k;
           }
         }
-        out.x += dx; out.z += dz; hits++; break;
+        out.x += dx; out.z += dz; hits++; if (out.log) out.log.push([b[i], b[i + 1], b[i + 2], b[i + 12], b[i + 13], b[i + 14], tilt ? 'tilt' : 'level'].map(v => typeof v === 'number' ? +v.toFixed(2) : v).join(',')); break;
       }
     });
     return hits;
