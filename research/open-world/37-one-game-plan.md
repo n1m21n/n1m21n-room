@@ -155,3 +155,5 @@ checks that start cold.
 | Date | Branch | Step | Result |
 |---|---|---|---|
 | 2026-12-25 | `main` | review | 38 written. Fixed: missing sixth footstep file, tail lights floating off vans, wagons and SUVs. Live site is the build before these two fixes |
+| 2026-12-25 | `claude/plan-37` | A1 (node half) | Far chunks now add their coarse solids at once (`main.js` placeChunk). `tests/solid-far.mjs`: far boxes stop 91.7 % (209 of 228) of the spots full-detail boxes stop, 8-49 ms a chunk against 93-617 ms. `solid-walk` still passes (0 through, 0 inside). Browser half (no frame with a drawn building and no solids) not checked |
+| 2026-12-25 | `claude/plan-37` | A2 (node half) | `world/interiors.js`: a doorway is blocked in the solids while his entry floor is unbuilt and he is outside within 8 m; bigger build bites within 16 m of the door. `tests/door-ready.mjs`: 5 runs, 0 frames with an open door on an unbuilt floor; cold arrival at 5 m shuts the door 6 frames. `tests/interiors.mjs` frame p99 still over 4 ms (hall 10 ms, was 7.8 before this change; grey 5). Several jobs at once: not done. Over 100 doors in a real run: not checked |

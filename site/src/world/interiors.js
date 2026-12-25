@@ -20,13 +20,15 @@ import { STEP, BOX_N, release } from './parts.js';
 export const SITES = new Set();
 // [S: a shape] a site whose anchor is not in the scene this long after it was first looked at never will be (a stepped street build takes well under this)
 const UNSHOWN_MS = 60000;
+const GATE = { r: 0.95, h: 1.15, shut: 8 };       // the block across a doorway (m, half sizes), and how near (m) a door shuts while its floor is not ready
+const RUSH = { near: 16, k: 4 };                  // within this many m of a door whose floor is missing, a slice may be this many times longer
 export function addSite(site) { site.live = new Map(); site.seen = false; SITES.add(site); return site; }
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inv = new THREE.Matrix4(), _bb = new THREE.Box3();
 const rootOf = o => { while (o.parent) o = o.parent; return o; };
 
 export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, budget = 4, show = 8, sites = SITES } = {}) {
-  const stats = { slices: 0, maxSlice: 0, sliceMs: [], built: 0, freed: 0, live: 0, peakLive: 0, buildMs: [], attachMs: 0, aborted: 0 };
+  const stats = { slices: 0, maxSlice: 0, sliceMs: [], built: 0, freed: 0, live: 0, peakLive: 0, buildMs: [], attachMs: 0, aborted: 0, gates: 0 };
   let job = null, lastT = null;                         // { site, k, gen, t0, ms, out }; the last tick's time (fans)
 
   const key = (site, k) => 'int:' + site.id + ':' + k;
@@ -54,7 +56,21 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
     if (job.out) release(job.out);
     job = null; stats.aborted++;
   }
+  // plan 37 A2: a door stays shut (a block in the doorway) while his floor is not built, and only while he is outside
+  function gate(site, on) {
+    if (!!site.gated === on) return;
+    site.gated = on;
+    for (let i = 0; i < site.doors.length; i++) {
+      const k = 'int:gate:' + site.id + ':' + i;
+      if (!on) { solids?.remove(k); continue; }
+      const [x, y, z] = site.doors[i], o = new THREE.Object3D(); o.position.set(x, y + GATE.h, z); site.anchor.add(o);
+      o.boxes = [0, 0, 0, GATE.r, 0, 0, 0, GATE.h, 0, 0, 0, GATE.r, 0]; o.updateMatrixWorld(true);
+      solids?.add(k, o); site.anchor.remove(o);
+    }
+    stats.gates += on ? 1 : 0;
+  }
   function freeSite(site) {
+    gate(site, false);
     if (job?.site === site) abort();
     for (const k of [...site.live.keys()]) free(site, k);
   }
@@ -129,13 +145,16 @@ export function makeInteriors({ solids, scene, near = 30, far = 60, max = 3, bud
       }
       if (job) {
         const st = STEP.t, sm = STEP.ms;
-        STEP.t = performance.now(); STEP.ms = budget * 0.25; // a step yields after a quarter of the slice: one more unit of work must still fit
+        const rush = job.site.floor == null && job.site.d < RUSH.near && job.k === (job.site.entry || 0) ? 1 + (RUSH.k - 1) * (1 - job.site.d / RUSH.near) : 1;   // A2: nearer the door, bigger bites
+        const slice = budget * 0.25 * rush;
+        STEP.t = performance.now(); STEP.ms = slice; // a step yields after a quarter of the slice: one more unit of work must still fit
         try {
-          let r; do { r = job.gen.next(); stats.phase = r.done ? 'done' : r.value; } while (!r.done && r.value !== 'slice' && performance.now() - t0 < budget * 0.25);   // 'slice': the next step is big, start it in a fresh slice
+          let r; do { r = job.gen.next(); stats.phase = r.done ? 'done' : r.value; } while (!r.done && r.value !== 'slice' && performance.now() - t0 < slice);   // 'slice': the next step is big, start it in a fresh slice
           if (r.done) job.out = r.value;
         } finally { STEP.t = st; STEP.ms = sm; }
       }
     }
+    for (const site of sites) gate(site, keep.includes(site) && site.floor == null && site.d < GATE.shut && !site.live.has(site.entry || 0));
     // a live inside draws while the camera is within `show` m of it (as open/main.js showInsides did)
     let live = 0; const dt = Math.min(0.1, (t0 - (lastT ?? t0)) / 1000); lastT = t0;
     for (const site of sites) for (const g of site.live.values()) {
