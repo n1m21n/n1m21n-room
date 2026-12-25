@@ -150,6 +150,16 @@ checks that start cold.
   of the first forest; the V4 character sheets.
 - **Agent:** everything technical.
 
+### The batch for Naman (one ask, kept current)
+
+1. **Merge** `claude/plan-37` into `main`, once the bot shows 0 blockers and 0 majors and the GitHub gates pass (not asked yet).
+2. **Drop list**: the 229 proposed drops in `39-closeout.md`; yes or no per row, then the "closed, leftovers went to X" line goes atop plans 10-36.
+3. **Listen** (C6): scooter loop, rain in and out, door sounds, footsteps.
+4. **Play ten minutes** (E5).
+5. **On the Mac**: a recorded car idle loop (C4), real baked kits (F), the download MP3s, full TV episodes.
+6. **Decide**: the kits' licence, the look of the first forest, the V4 character sheets.
+7. **Deploy**: only by hand from his Mac, after 1.
+
 ## Progress
 
 | Date | Branch | Step | Result |
