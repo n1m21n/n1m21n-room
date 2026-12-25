@@ -419,7 +419,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
       const near = [...want].filter(([k, d]) => d < ON && !live.has(k)).sort((a, b) => a[1] - b[1]);
       const jump = hero0 ? Math.hypot(hero.x - hero0.x, hero.z - hero0.z) : Infinity, jumped = jump > 25 || time < 3; hero0 = { x: hero.x, z: hero.z };   // a teleport (or the start): fill at once
       nearKeys = [...want].filter(([, d]) => d < ON).sort((a, b) => a[1] - b[1]).slice(0, maxRoads).map(([k]) => k);   // the roads he is among: the town's walkers share them
-      for (const [k] of near) { if (live.size >= maxRoads) break; const t0 = performance.now(); live.set(k, open(k, hero.x, hero.z, jumped)); tm('open', t0); }
+      // one road is opened a frame (an open is a 10-50 ms job); the next waits for the next frame. A jump fills at once.
+      let opened = 0;
+      for (const [k] of near) { if (live.size >= maxRoads) break; if (opened && !jumped) { clock = 0.5; break; } const t0 = performance.now(); live.set(k, open(k, hero.x, hero.z, jumped)); tm('open', t0); opened++; }
       for (const T of live.values()) follow(T, hero.x, hero.z);
       // plan 22 R3: a road short of its traffic (cars that turned off, or the far end's) gets one at a seam he can't see,
       // driving in from there (never at a road's end: nothing comes out of a dead end)
