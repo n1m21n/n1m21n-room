@@ -507,9 +507,10 @@ async function streetdiag(B) {
 async function atdiag(B) {
   const { page } = B, [x, z] = (arg('at') || '0,0').split(',').map(Number);
   await B.go(x, z, +(arg('yaw') || 0));
-  const r = await page.evaluate(() => { const W = window.world, H = W.H, out = [];
-    for (let f = 0; f < 120; f++) { W.keys.clear(); if (f > 20) W.keys.add('KeyW'); W.step(1, 1 / 30, false);
-      if (f % 6 === 0) out.push({ f, p: [+H.pos.x.toFixed(2), +H.pos.y.toFixed(2), +H.pos.z.toFixed(2)], sp: +H.speed.toFixed(2), un: +(+H.unstick || 0).toFixed(2), held: H.stuckN || 0, inside: !!W.inside, free: W.bodyFreeHere(), boxes: W.boxesAt(H.pos.x, H.pos.y + 0.05, H.pos.z).slice(0, 3) }); }
-    return out; });
+  const ks = (arg('keys') || 'KeyW').split(',');
+  const r = await page.evaluate(ks => { const W = window.world, H = W.H, out = [];
+    for (let f = 0; f < 120; f++) { W.keys.clear(); if (f > 20) for (const k of ks) W.keys.add(k); W.step(1, 1 / 30, false);
+      if (f % 3 === 0) out.push({ f, p: [+H.pos.x.toFixed(2), +H.pos.y.toFixed(2), +H.pos.z.toFixed(2)], sp: +H.speed.toFixed(2), un: +(+H.unstick || 0).toFixed(2), held: H.stuckN || 0, inside: !!W.inside, free: W.bodyFreeHere(), vy: +(+H.vy || 0).toFixed(2), g: H.onGround ? 1 : 0, boxes: W.boxesAt(H.pos.x, H.pos.y + 0.05, H.pos.z).slice(0, 3) }); }
+    return out; }, ks);
   for (const o of r) console.log(JSON.stringify(o));
 }
