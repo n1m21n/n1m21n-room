@@ -869,5 +869,5 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   // 35 physics Life: the roads with a fresh crash on them (main.js sets them each day from contact.js waryRoads)
   let wary = new Set();
   const setWary = s => { wary = s; };
-  return { haltNow: (hero, o) => kerb.pick(0, live, hero, true, o), parkedNow: () => kerb.parked().map(H => ({ phase: H.phase, t: H.t, car: H.c, rider: !!H.c.rider })), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
+  return { liveRoads: () => [...live].map(([k, T]) => ({ k, kind: T.R.kind, short: !!T.short, cars: T.cars.length, lo: T.lo | 0, hi: T.hi | 0 })), haltNow: (hero, o) => kerb.pick(0, live, hero, true, o), parkedNow: () => kerb.parked().map(H => ({ phase: H.phase, t: H.t, car: H.c, rider: !!H.c.rider })), halting: () => { const h = kerb.now(); return h && { phase: h.phase, t: h.t, car: h.c }; }, roadFolk, talk, setSpots, spotBoxes, setWary, prewarm, protos: () => [...proto.values()].map(p => p.m), update, stats, red, cars, bodies, knock, walkers, people, shove, nudge, greet, touches, group, thrown, turning };
 }

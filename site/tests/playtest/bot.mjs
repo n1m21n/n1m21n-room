@@ -493,7 +493,7 @@ async function streetdiag(B) {
     await page.evaluate(() => { const W = window.world; W.setHour(13); W.step(240, 1 / 30, false); });
     const r = await page.evaluate(() => { const W = window.world, T = W.town, h = W.H.pos, ci = T.ci(h.x), cj = T.cj(h.z), kinds = {}; let n = 0;
       for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const e = T.index.get(i + ',' + j); if (!e) continue; for (const k of e.roads) { const R = T.roads[k]; kinds[R.kind] = (kinds[R.kind] || 0) + 1; n++; } }
-      const s = W.townLife.stats; return { at: [+h.x.toFixed(0), +h.z.toFixed(0)], kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
+      const s = W.townLife.stats; return { at: [+h.x.toFixed(0), +h.z.toFixed(0)], live: W.townLife.liveRoads?.(), kinds, roads: s.roads, cars: s.cars, walkers: s.walkers, far: [s.farWalkers, s.farCars], life: window.__pt.life(80) }; });
     console.log(' ', name, JSON.stringify(r));
   }
 }
