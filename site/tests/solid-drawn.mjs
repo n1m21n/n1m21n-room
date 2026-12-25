@@ -59,6 +59,8 @@ function phantom(g, S, feet, box, tries = 4000) {
         const lo = Math.min(P3[0].y, P3[1].y, P3[2].y), hi = Math.max(P3[0].y, P3[1].y, P3[2].y), f = feet(P3[0].x, P3[0].z, lo) ?? 0; if (hi < f + 0.4 || lo > f + 1.8) continue;
         const L = Math.max(P3[0].distanceTo(P3[1]), P3[1].distanceTo(P3[2]), P3[2].distanceTo(P3[0])), m = Math.min(200, Math.ceil(L / 0.2) + 1);
         for (let i = 0; i <= m; i++) for (let j = 0; j <= m - i; j++) { q.set(0, 0, 0).addScaledVector(P3[0], 1 - (i + j) / m).addScaledVector(P3[1], i / m).addScaledVector(P3[2], j / m); if (q.y > f + 0.35 && q.y < f + 1.85) near.add(k3(q.x, 0, q.z)); } } } });
+  // trees are drawn by the plant instancer (world/plantinst.js), not as meshes in the group: a tree's trunk is drawn at its foot
+  g.traverse(o => { for (const q of o.userData.plants || []) { const w3 = o.localToWorld(new THREE.Vector3(q.x, 0, q.z)), wx = w3.x, wz = w3.z; for (let i = -2; i <= 2; i++) for (let j = -2; j <= 2; j++) near.add(k3(wx + i * CELL, 0, wz + j * CELL)); } });
   const drawn = (x, z) => { for (let i = -3; i <= 3; i++) for (let j = -3; j <= 3; j++) if (near.has(k3(x + i * CELL, 0, z + j * CELL))) return true; return false; };
   for (let t = 0; t < tries; t++) { let x = r.range(box[0], box[2]), z = r.range(box[1], box[3]), f = feet(x, z, 0); if (f == null || !bodyFree(S, x, z, f)) continue;
     const a = r.range(0, 6.283); for (let d = 0; d < 6; d += 0.1) { x += Math.sin(a) * 0.1; z += Math.cos(a) * 0.1; if (x < box[0] || x > box[2] || z < box[1] || z > box[3]) break; const nf = feet(x, z, f); if (nf == null) break; f = nf; if (!bodyFree(S, x, z, f)) { blocked++; if (!drawn(x, z)) { none++; if (at.length < 3) at.push([x, z].map(v => +v.toFixed(1)).join(',')); } break; } } }

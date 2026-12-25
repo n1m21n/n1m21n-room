@@ -335,6 +335,9 @@ function swayAttr(g, o, group, inv) {
 function noteThru(o, m) {
   o.geometry.computeBoundingBox(); const v = o.geometry.boundingBox.clone().applyMatrix4(m).getSize(new THREE.Vector3()); if (v.y < 0.6 || Math.max(v.x, v.z) < 0.3) return;
   let n = ''; for (let p = o; p; p = p.parent) if (p.name || p.userData?.id || p.userData?.kit) { n += (n ? ' < ' : '') + (p.name || p.userData.id || p.userData.kit); if (n.length > 40) break; }
+  if (!n) { let sway = false, sheet = Math.min(v.x, v.y, v.z) < 0.15; for (let q = o.parent; q; q = q.parent) if (q.userData?.sway != null) sway = true;   // plan 37 A6: a name by what it is made of
+    const ac = o.geometry.attributes.aCol; if (ac && !sway) { const i = (ac.count >> 1); if (ac.getY(i) > ac.getX(i) && ac.getY(i) > ac.getZ(i)) sway = true; }   // green: a bush
+    n = sway || (!ac && v.y < 1.2) ? 'foliage (a crown, hedge or low plant: leaves let a body through)' : sheet ? 'thin sheet (poster, banner, cloth: no body in it)' : `(unnamed: ${o.geometry.attributes.position.count} verts)`; }
   const e = globalThis.__thruNames.get(n) || { n: 0, size: [0, 0, 0] }; e.n++; if (v.x * v.y * v.z >= e.size[0] * e.size[1] * e.size[2]) e.size = v.toArray(); globalThis.__thruNames.set(n, e);
 }
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
