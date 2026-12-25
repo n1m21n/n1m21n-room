@@ -392,6 +392,8 @@ export const ALLOW = {
   'open/weld.js#PER': S('most vertices one merged mesh holds, so its upload stays inside a frame'),
   'open/surreal.js#DRIFT': S('how the things in the sky look to hang and drift: the box round the eye, their heights, the pace the air carries them'),
   'open/surreal.js#HEADS': S('a look only, the painted layer: which people are drawn with a surreal head; nothing in the sim reads it'),
+  'open/surreal.js#PAL': S('a look only: the ink colours the surreal pieces are painted from'),
+  'open/surreal.js#HEAD': S('a look only: the shapes of the surreal heads, their parts, sizes and colours; nothing in the sim reads them'),
   'open/surreal.js#INDOOR': S('the surreal pieces hung in public rooms: how often, the smallest room that gets one, size and drop below the ceiling'),
   'open/surreal.js#PAINT': S('rooftop paintings: one building in this many, panel size, height off the roof and how big the thing leaning out is'),
   'open/surreal.js#DOORS': S('the floating red doors: how many pairs, how far out they are looked for, how far apart partners are, door size and the step that takes him through'),
