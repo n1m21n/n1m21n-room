@@ -415,6 +415,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       for (let k = 0; k < 11; k++) { const x = -1.8 + nr.f() * 3.6, y = FY + 1.35 + nr.f() * 1.1; if (Math.abs(x) < 0.6) continue;
         S(0.26 + nr.f() * 0.12, 0.3 + nr.f() * 0.12, 0.01, nr.pick(['#F4EEDC', '#F4EEDC', '#F7E08A', '#BFD8E8', '#F2C2B0']), x, y, nz - 0.06, { ink: false }); }
       pics.push({ tex: memo(seed + 'p2', () => posterTex(rng(childSeed(seed, 'poster2')))), w: 0.8, h: 1.2, x: 0, y: FY + 1.9, z: nz - 0.07, ry: Math.PI }); }
+    if (due()) yield 'hall';
     // benches against the glass, and the foyer's globe lamps
     for (const bx of [-2.5, 2.5, 7.4]) {   // the third by the trophy case; the west end is the ticket line's
       for (const [w, h, d, y, z] of [[2, 0.06, 0.45, 0.42, -15.85], [2, 0.36, 0.05, 0.72, -16.05]]) S(w, h, d, '#6B4A2E', bx, FY + y, z, { mat: 'wood', ink: 0.004 }).userData.noStep = true;
@@ -422,6 +423,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       for (const dx of [-0.5, 0.5]) seats.push([bx + dx, FY, -15.85, 0]);
     }
     for (let x = -6; x <= 6; x += 3) { S(0.02, 0.9, 0.02, '#3A2E26', x, PL + fh - 0.45, -14, { ink: false }); tgt.add(at(ball(0.22, '#FFE9B8', { ink: false, unlit: true }), x, PL + fh - 1.05, -14)); }
+    if (due()) yield 'hall';
     // the foyer's walls and floor dressed, each town hall its own: teak panelling under a rail between the stairs, a
     // painted mural high over the notice board, two framed programmes, potted palms and a runner in from the middle doors
     { const fr = rng(childSeed(seed, 'foyer')), wz = -11.15 - 0.02, teak = fr.pick(['#6B4A2E', '#5A3A24', '#7B5434', '#4E3626']), rail = fr.pick(['#D4AF37', '#8A6A3A', '#3A2E26']);
@@ -432,6 +434,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
         S(1.04, 1.44, 0.04, rail, sd * 3.75, FY + 2.15, wz, { mat: 'wood', ink: 0.004 });
         pics.push({ tex: memo(seed + 'prog' + sd, () => posterTex(rng(childSeed(seed, 'prog' + sd)))), w: 0.9, h: 1.3, x: sd * 3.75, y: FY + 2.15, z: wz - 0.03, ry: Math.PI });
       }
+      if (due()) yield 'hall';
       S(6.7, 1.84, 0.05, teak, 0, FY + 3.85, wz, { mat: 'wood', ink: 0.006 });
       pics.push({ tex: memo(seed + 'foymural', () => muralTex(rng(childSeed(seed, 'foymural')))), w: 6.4, h: 1.6, x: 0, y: FY + 3.85, z: wz - 0.035, ry: Math.PI });
       const pot = fr.pick(['#B5562F', '#2E5D4B', '#3C5A7A', '#8E5A2B']);
@@ -588,6 +591,7 @@ export function* townHallSteps(seed, { lod = 'full', part = 'all' } = {}) {
       { space: 'school_dance', box: [ix0, FL, 3, cx0, CEIL, sz1 - WT] }, { space: 'school_office', box: [-17, FL, sz0 + WT, ix1, CEIL, -12.2] },
       { space: 'school_lobby', box: [ix0, FL, sz0 + WT, -17, CEIL, -11] }, { space: 'school_lobby', box: [-17, FL, -12.2, cx0, CEIL, -11] }, { space: 'school_corridor', box: [cx0, FL, -12.2, ix1, CEIL, sz1 - WT] }); }
   solid.userData.pics = pics; solid.userData.lights = lights;            // the lamps' light after dark (open/lights.js)
+  if (due()) yield 'hall';
   // the doorways between them (portals): near one, the room through it is heard too ([x, y, z] its middle, w its half reach)
   const portals = [
     ...[-1, 1].map(sx => ({ a: 'hall_house', b: 'hall_foyer', at: [sx * (DX0 + DX1) / 2, XLAND + 1.2, -11], w: 2 })),
