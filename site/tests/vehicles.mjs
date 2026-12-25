@@ -21,7 +21,7 @@ let pass = 0, fail = 0;
 const ok = (c, msg) => { if (c) pass++; else { fail++; console.log('FAIL', msg); } };
 const T = makeTown({ seed }), hh = [...T.hh.values()], ws = alive(T).filter(p => p.mode);
 const fleet = hh.flatMap(h => h.fleet || []), models = new Set(fleet.map(v => v.model));
-const cabs = new Set(['taxi', 'hatch', 'sedan', 'van']);   // a driver's trade car (travel.js), on the road only in their hours
+const cabs = new Set(['taxi', 'hatch', 'sedan', 'van', 'bus']);   // 'bus': the town's own transit service (the bus depot's fleet), not a household's   // a driver's trade car (travel.js), on the road only in their hours
 
 // paid
 ok(fleet.length > 0 && T.flow.vehicle > 0, `paid: ${fleet.length} vehicles, ${T.flow.vehicle} tha of instalments`);
@@ -54,7 +54,7 @@ const TW = town(seed).T, still = {};
 for (const [x, z] of roadSpots(4)) for (let di = -2; di <= 2; di++) for (let dj = -2; dj <= 2; dj++)
   for (const o of TW.parked(TW.ci(x) + di, TW.cj(z) + dj)) still[o.plan.kind] = (still[o.plan.kind] || 0) + 1;
 const sk = Object.keys(still);
-ok(sk.length > 0 && sk.every(k => models.has(k)), `parked: ${JSON.stringify(still)}`);
+ok(sk.length > 0 && sk.every(k => models.has(k) || k === 'bus'), `parked: ${JSON.stringify(still)}`);
 
 // rain: the same queue of cars covers less road in a wet minute, and drives as before once it dries
 const run = wet => { const cs = [0, 12, 24, 36].map((x, i) => ({ id: 'w' + i, x, v: 0, len: 4, wid: 1.8, lane: '1:0', lat: 0, dir: 1, d: driverOf(i + 1, 'car') })); weatherOn(cs, wet);
