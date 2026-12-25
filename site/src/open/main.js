@@ -3794,7 +3794,8 @@ function frame() {
   const near = nearOf(focus.x, focus.z); let sPl;
   shiftBell();
   JUKE.setShelter(audio.shelter);
-  audio.tick({ downs: locoOn ? footDowns : null, dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
+  audio.tick({ downs: locoOn ? footDowns : null, dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: WET.rain || 0,   // the one weather: the picture's, read once a second (was liveRain() again every frame)
+    ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
   if (SPIRAL) houseHeard(dt);
