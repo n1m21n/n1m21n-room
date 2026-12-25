@@ -1,4 +1,9 @@
-# State, 2026-12-11
+# State
+
+**2026-12-25: the live plan is [research/open-world/37-one-game-plan.md](research/open-world/37-one-game-plan.md)**, fixes
+first (solid world, doors and stairs, sound, loading), after the review in
+[38-review-2026-12-25.md](research/open-world/38-review-2026-12-25.md). All work is combined on `main`. Everything below is history;
+where it disagrees with plan 37, plan 37 wins.
 
 Continuing from a new account or a cloud session: read this file, then [CLAUDE.md](CLAUDE.md) (setup, rules, tests).
 

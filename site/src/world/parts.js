@@ -331,6 +331,12 @@ function swayAttr(g, o, group, inv) {
   g.setAttribute('aSway', new THREE.BufferAttribute(a, 1));
   return g;
 }
+// tests/solid-drawn.mjs only: what carries the walk-through mark yet is big enough to stop a body, by name
+function noteThru(o, m) {
+  o.geometry.computeBoundingBox(); const v = o.geometry.boundingBox.clone().applyMatrix4(m).getSize(new THREE.Vector3()); if (v.y < 0.6 || Math.max(v.x, v.z) < 0.3) return;
+  let n = ''; for (let p = o; p; p = p.parent) if (p.name || p.userData?.id || p.userData?.kit) { n += (n ? ' < ' : '') + (p.name || p.userData.id || p.userData.kit); if (n.length > 40) break; }
+  const e = globalThis.__thruNames.get(n) || { n: 0, size: [0, 0, 0] }; e.n++; if (v.x * v.y * v.z >= e.size[0] * e.size[1] * e.size[2]) e.size = v.toArray(); globalThis.__thruNames.set(n, e);
+}
 // in steps: pauses every ~150 pieces and between materials, so a street's ground (thousands of pieces) never takes a frame
 export function* bakeSteps(group, { ground = false } = {}) {
   group.updateMatrixWorld(true);
@@ -340,7 +346,7 @@ export function* bakeSteps(group, { ground = false } = {}) {
   const addBoxes = o => {                                     // o's box, or its baked group's boxes once
     if (ground) return;
     for (let p = o.parent; p && p !== group; p = p.parent) if (p.boxes) { if (!inner.has(p)) { inner.add(p); moveBoxes(boxes, p.boxes, mi.multiplyMatrices(inv, p.matrixWorld)); if (names) for (const n of p.boxNames || p.boxes.filter((_, i) => i % BOX_N === 0).map(() => '?')) names.push(n); } return; }
-    const f = boxFlags(o, group); if (f < 0) return;
+    const f = boxFlags(o, group); if (f < 0) { if (globalThis.__thruNames) noteThru(o, m); return; }
     const at = boxes.length; pushBox(boxes, o.geometry, m, f + boxCol(o.material) * 256);
     if (names && boxes.length > at) { const n = [], add = (boxes.length - at) / BOX_N; for (let p = o; p && p !== group; p = p.parent) if (p.name || p.userData.id) n.push(p.name || p.userData.id); const nm = (n.join('<') || '') + '|' + o.geometry.type.replace('Geometry', '') + '|' + (o.material?.userData?.key || o.material?.name || ''); for (let q = 0; q < add; q++) names.push(nm); }   // ?boxes debug
   };

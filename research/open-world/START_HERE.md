@@ -1,3 +1,5 @@
+> **Old page. The live plan is [37-one-game-plan.md](37-one-game-plan.md) (2026-12-25).** Kept for reference.
+
 # START HERE (updated 2026-12-09, after steps 1-5)
 
 This is the one file to open next session. Steps 1-5 of the old order are done (details in NEXT_SESSION.md).

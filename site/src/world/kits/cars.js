@@ -246,7 +246,7 @@ export function buildCar(c) {
   }
   const tailY = c.tail === 'notch' ? c.belt - 0.1 : c.tail === 'bed' ? c.belt - 0.16 : c.belt - 0.06;
   if (c.tails === 'bar') F.tail.ball(1, [0, tailY, zAt(0, -1) + 0.03], [s.W2 * 0.88, 0.05, 0.05], 16);
-  if (c.tails === 'tall') for (const sx of [-1, 1]) { const x = sx * s.W2 * 0.9; F.tail.ball(1, [x, tailY + 0.12, zAt(x, -1) + 0.03], [0.07, 0.26, 0.05], 10); F.amber.ball(1, [x, tailY - 0.06, zAt(x, -1) + 0.03], [0.05, 0.05, 0.04], 8); }   // the box tail's tall lamps in the D pillars
+  if (c.tails === 'tall') for (const sx of [-1, 1]) { const x = sx * s.W2 * 0.86; F.tail.ball(1, [x, tailY - 0.13, zAt(x, -1) + 0.03], [0.07, 0.17, 0.05], 10); F.amber.ball(1, [x, tailY - 0.35, zAt(x, -1) + 0.03], [0.05, 0.05, 0.04], 8); }   // the box tail's tall lamps, on the body below the window line (above it the glass steps in and they hung in the air)
   else for (const sx of [-1, 1]) { const x = sx * s.W2 * 0.74; F.tail.ball(0.13, [x, tailY, zAt(x, -1) + 0.035], [1, c.tail === 'box' ? 1.3 : 0.55, 0.4], 10); }
   F.plate.box(0.46, 0.11, 0.02, [0, s.bot(s.zr) + 0.2, s.zr - 0.025]);
   F.plate.box(0.4, 0.1, 0.02, [0, s.bot(s.zf) + 0.12, s.zf + 0.025]);

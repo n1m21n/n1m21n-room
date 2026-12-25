@@ -54,7 +54,7 @@ export function makeAudio() {
     eng = engine();
     rec.init(); tex = texture();
     rsm = attachResample({ ctx, out, roomIn: sp.roomIn, onLegacyScale: k => { rec.k = k; } });
-    for (const [n, k] of [['step', 6], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
+    for (const [n, k] of [['step', 5], ['doorOpen', 2], ['doorShut', 4], ['bump', 5], ['cloth', 4]]) for (let i = 0; i < k; i++) load(n, i);
   }
   function load(n, i) {
     fetch(`/media/sfx/${n}_${i}.mp3`).then(r => (r.ok ? r.arrayBuffer() : null)).then(b => b && ctx.decodeAudioData(b)).then(buf => { if (buf) (takes[n] ||= []).push(buf); }).catch(() => {});

@@ -1,17 +1,102 @@
-# 37. One game: live, on the desktop, with the 3D kits
+# 37. One game: solid first, then beautiful
 
-2026-12-25. Awaiting Naman's sign-off. Branch `claude/combined`. Numbers marked (measured) were taken today; the rest are from STATE.md.
+Rewritten 2026-12-25 after Naman's review. **This is the only live plan.** Plans 20 to 36 are reference.
+What is broken and why, with numbers and code lines: [38-review-2026-12-25.md](38-review-2026-12-25.md).
+
+## How to run this plan ("pursue the plan")
+
+1. When Naman says "pursue the plan" or "pursue the goal", that is his go-ahead for phases A to E. Phases F to J need his
+   yes to the one-line pitch in section 7 first, unless he says to do the whole plan.
+2. `git fetch`, then look in the Progress table at the bottom. Continue on the newest branch named there, or start from `main`.
+3. Take the first open step. Build it, run its check, tick it with the number you got, commit, push. Go straight to the next.
+4. Do not stop to report between steps. Stop only for something marked **Naman**, or when all allowed phases are done.
+5. In the cloud: node checks and the Vite bundle run there; anything that needs the game on screen runs on GitHub
+   (`.github/game-run`, see CLAUDE.md). While it runs, build the next step.
+6. Never without his OK in that chat: deploy, publish a release, merge to `main`. Pushing a branch is fine.
+7. A step is done when its check passes, not when the code is written. If a check cannot run, write "not checked" in the table.
 
 ## 1. Goal
-One version of the game, live on the site and as a Mac app, that then gets the kits' nature, animals, objects and surfaces, better characters, and a pass on all 17 pillars in every system.
+
+He can walk anywhere in town, through any door, up any stair, and nothing lets him through that should not, nothing jumps,
+nothing is too loud, and nothing is still loading in front of him. Then the kits, nature, characters and play loop go on top.
 
 ## 2. Scope
-In: go live, Mac app, kits, characters, speed, pillars, play loop. Not in: a new engine, Windows build, phone app, `claude/materials-riso` as a whole (a second lighting system that clashes in 5 files; take pieces only).
 
-## 3. Approach: how the kits get in
+In: phases A to J. Not in: a new engine, a Windows build, a phone app, `claude/materials-riso` as a whole (a second
+lighting system that clashes in 5 files; take pieces only).
+**Rule until phase E is done: no new systems, places or features.** Only what a fix needs.
+
+## 3. Approach
+
+- Fix the shared rule once, not the spot: one answer to "is there something solid here?", used by him, every person, every
+  vehicle and the camera.
+- Nothing is drawn near him that is not solid, and nothing can be entered before its floor is ready.
+- Every fix is checked by walking it, in node where possible.
+
+## 4. Steps
+
+### Phase A. One solid world
+| # | Build | Done when |
+|---|---|---|
+| A1 | **Solids before pictures.** Split a chunk's solid boxes from its full-detail drawing and load them for every chunk within 60 m, before it is shown. Now they exist only at full detail, within 30 m, one chunk at a time (`main.js:875`, `FULL_D` `:406`) | On a run and a drive across 20 streets, 0 frames with a drawn building nearer than 40 m and no solids; no single load over 8 ms |
+| A2 | **Interiors ready before the door.** Start a building's ground floor on approach, its solids first; a door stays closed until its floor is ready; allow several jobs, nearest first (`world/interiors.js`) | At a run, 0 doors open onto a floor without solids, over 100 doors |
+| A3 | **People take up space everywhere.** One list of bodies: walkers, crowds, visitors, keepers, yard hands, animals, him. `personContact`, `holdApart` and `bodiesNear` read it, indoors too | 200 walks at a person, half indoors: passes through 0 |
+| A4 | **Walkers see the world.** Each step of a street person tests the same solids he does, with a cheap turn-aside; no person inside a wall, stall, car or another person (`townlife.js roadBoxes`) | 10 minutes of street life in node on 5 seeds: people inside a solid under 0.1 % of samples |
+| A5 | **One collision system.** Move the 2D rectangles into the 3D one, remove the drops in `inside.solids`, keep the street solid while he is inside | `solid-drawn`, `solid-walk` and `insides` pass; one set of code left |
+| A6 | **Clean up.** Remove invisible walls (list in 38), name the 193 unnamed walk-through shapes and make the real ones solid, no pushes over 0.5 m from `H.unstick` | invisible walls under 0.2 % on the street; unnamed 0 |
+
+### Phase B. Doors, stairs and camera: no skipped steps
+| # | Build | Done when |
+|---|---|---|
+| B1 | **Walk in.** The door swings, he walks through the gap, the room is already there, the front stays until he is through. Replaces the jump in `enter()` (`main.js:1812`) and `leave()` (`:1873`) | His position never moves more than 0.15 m in a frame through 100 doors in and out |
+| B2 | **Climb.** Stairs are ramps he walks, next floor ready before he is halfway (`:1868`, `:2372`); lifts have a ride | The `stairs` gate passes; the same 0.15 m rule over 50 stairs |
+| B3 | **Other jumps.** Sitting, getting in and out of cars, using things: he walks to the spot, turns, then acts. Map travel gets a proper cut | The 0.15 m rule across every verb in `use.js`; map travel is the only exception |
+| B4 | **Camera.** In tight places it slides along the wall, then goes over the shoulder; he is never hidden just because the lens is squeezed | 60 tight spots: he is in the picture in all of them; lens inside a wall 0 |
+
+### Phase C. Sound that sits right
+| # | Build | Done when |
+|---|---|---|
+| C1 | **Level every file.** A trim per file from `data/sound-loudness.json`, so takes of one sound match | takes of one sound within 2 dB |
+| C2 | **One loudness table.** Targets against the street bed: footsteps +2, cloth 0, door +5, bump +5, bell +6, car passing +6, thunder +10 dB. Limiter on the world's output | every sound within 2 dB of its target, computed in node |
+| C3 | **Sound has a place.** Horns, cars, doors, voices and birds come from the thing that made them, fade with distance, are muffled by walls. No random sides | every one-shot has a source position |
+| C4 | **Real sounds.** Replace noise beds, buzzing engines and beeps with recordings already in the project; list what is missing. Remove the constant vinyl layer | synthetic sources in town: 0, or listed with a reason |
+| C5 | **Tied to the act.** Door sounds follow the door from B1; steps follow the foot and the ground | sound within 50 ms of the contact |
+| C6 | **Naman listens** to a 60 s walk: street, shop, home, night | his yes |
+
+### Phase D. Loading and speed
+| # | Build | Done when |
+|---|---|---|
+| D1 | **Measure first.** `tests/load-profile.mjs` and `gameplay-perf` on GitHub, split by job | a table of the ten longest jobs |
+| D2 | **No freezes.** World building moves to a worker or into slices under 8 ms. One freeze today is 9.6 s | longest freeze while loading under 100 ms, while playing under 50 ms |
+| D3 | **Ready means ready.** The curtain lifts when the ring of streets around him is complete, with people, solids and sound. The bar shows real work done | nothing pops in within 60 m in the first 30 s; in play within 12 s on the laptop |
+| D4 | **Frame rate.** Fewer draws, cheaper update | 60 fps on the laptop, 30 on a tablet, street and driving |
+
+### Phase E. Play it like a player
+| # | Build | Done when |
+|---|---|---|
+| E1 | First errand is near (under 200 m) and open. Shut places look shut from the street | 50 fresh starts in node, all reachable and open |
+| E2 | Map key, menus and errand text checked at laptop and tablet size; short text, readable over any background | pictures of each |
+| E3 | Everything not checked in 38: driving, saves, touch, night, rain | each has a result in 38 |
+| E3b | `tests/vehicles.mjs` fails 2 of 8, and did before this plan: sedans and buses drive or park though nobody owns one. Fix the cause | 8 of 8 |
+| E4 | Re-score all 20 systems from what was seen in play. Paper scores that do not hold come down | `STATUS.md` rebuilt |
+| E5 | **Naman plays 10 minutes** and says what still feels wrong | his list fixed |
+
+### Phases F to J. Then make it beautiful
+| Phase | What |
+|---|---|
+| F. Kits | The baker and loader below, starting with one forest: 6 trees, 8 plants, 4 rocks |
+| G. Nature | Remaining plants and rocks, terrain, water, sky. Animals: deer, hare, horse, crow, duck, heron first |
+| H. Surfaces and objects | Textures, then props by what the agents ask for most. Street and building fronts first: they look plain from afar |
+| I. Characters | Finish the V4 body, face, hands, hair and clothes on the same bone names; then body types, ages and outfits |
+| J. Play loop and agents | A first ten minutes with a clear aim. Agents that remember him, ask him for things, and change the town because of what he did. The Mac app on GitHub Releases |
+
+Every phase after E holds the numbers from A to D: they are run again at the end of each phase.
+
+### How the kits get in (phase F)
+
 The kits are Python shapes made for path-traced stills. The game draws in real time. So each kit is baked once into a small game file.
 
-| Measured today (default settings) | Middle triangle count | Largest |
+| Measured 2026-12-25 (default settings) | Middle triangle count | Largest |
 |---|---|---|
 | Trees (20 of 37) | 105,651 | 390,912 |
 | Rocks (9 of 15) | 81,920 | 122,880 |
@@ -36,27 +121,36 @@ One raw tree is too heavy for the game, so the baker comes first.
 | character | pose and movement reference for the shared rig |
 | camera, move, composition | photo mode and cutscene cameras |
 
-## 4. Steps
-1. **Live.** Run the combined game once, look at it, fix what is broken, then deploy.
-2. **Desktop.** Mac app 0.1 on GitHub Releases. Local fonts. Apple notarising later (paid developer account).
-3. **Speed first.** Profile, then cut the game's own update time. Target: 60 fps on the laptop, 30 on a tablet. Every later step has to hold it.
-4. **Baker with one forest.** 6 trees, 8 plants, 4 rocks, one picture before and after, frame time before and after.
-5. **Nature and animals.** Remaining plants and rocks, terrain, water, sky. Animals: deer, hare, horse, crow, duck and heron first.
-6. **Surfaces and objects.** Textures, then props by what the agents ask for most.
-7. **Characters.** Finish the V4 body, face, hands, hair and clothes on the same bone names, so all existing motions keep working. Then body types, ages, faces and outfits from that one base.
-8. **Play loop.** A first ten minutes with a clear aim: arrive, first errand, earn, spend, meet someone, choose a home or a trade.
-9. **Pillars.** Order: buildings (Performance is 1), collision, work, bonds, entertainment; then finish the cards for body, mind, shared, society, municipal, space; then play and room.
-10. **Agents.** Agents that remember him, ask him for things, and change the town because of what he did.
+The kit sources live on Naman's Mac (Creative Studio), not in this repository. Baking happens there, or he OKs putting the
+baked files here first. The kits' licence for a public repository is his choice (section 7).
 
 ## 5. Risks
-- Heavy shapes: the budget gate.
-- Two styles in one world: every baked kit goes through the game's materials and ink line.
-- Speed: the app uses the same game code, so it does not fix slow code by itself.
-- The site's background playlist is other artists' music. The app ships without it and plays the Naraka album.
+
+- Solids for more chunks cost memory and time: boxes only, no meshes, loaded in slices.
+- Moving from two collision systems to one can break working places: A5 comes after A1 to A4, with the walk tests as the net.
+- Real stairs and doors show rooms that never lined up with their fronts: `insides` lists them, fix the generator.
+- GitHub's Mac queue is slow: never wait on it, keep building.
+- Two styles in one world: every baked kit goes through the game's materials and ink line. The bake refuses heavy shapes.
+- The site's playlist is other artists' music: never in this repository or the app.
 
 ## 6. Proof
-A picture and a frame time before and after each step, and the pillar table with evidence for each score. A score is raised only for something seen or measured.
+
+For each phase: the check numbers before and after, and pictures of the same places. For C and E, Naman's own ears and hands.
+A pillar score goes up only for something seen or measured in play.
+
+Checks that exist: `cd site && node tests/solid-drawn.mjs`, `tests/solid-walk.mjs`, `tests/overlap.mjs`, `tests/insides.mjs`.
+On GitHub: `collide`, `stairs`, `player-walk`, `person-steps`, `rooms-walk`, `popin`, `gameplay-perf`, `street-sound`.
+Note: `solid-walk` and `insides` start with everything loaded, so they pass today while the game does not. A1 and A2 need
+checks that start cold.
 
 ## 7. Decisions
-- Naman: go live; GitHub release; look of the first forest; V4 character sheets.
-- Agent: everything technical above.
+
+- **Naman:** sound by ear (C6); his ten minutes (E5); each deploy, release and merge to `main`; the kits' licence; the look
+  of the first forest; the V4 character sheets.
+- **Agent:** everything technical.
+
+## Progress
+
+| Date | Branch | Step | Result |
+|---|---|---|---|
+| 2026-12-25 | `main` | review | 38 written. Fixed: missing sixth footstep file, tail lights floating off vans, wagons and SUVs. Live site is the build before these two fixes |

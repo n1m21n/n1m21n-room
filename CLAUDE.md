@@ -1,7 +1,12 @@
 # n1m21n room
 
 Two things live here: the website (naman.infinitedevices.org: the 3D room, music, art) and an open-world town game
-built on it. **Read [STATE.md](STATE.md) first**: goals, scores, what is open.
+built on it.
+
+**"Pursue the plan" or "pursue the goal" means [research/open-world/37-one-game-plan.md](research/open-world/37-one-game-plan.md)**:
+the only live plan. Open it first, follow its "How to run this plan", take the first open step and keep going.
+[38-review-2026-12-25.md](research/open-world/38-review-2026-12-25.md) says what is broken and why.
+[STATE.md](STATE.md) is the history and the scores.
 
 ## Start here on a fresh cloud machine
 
@@ -41,7 +46,7 @@ there (such as film-studio), carry on without it.
   each change. While any check or run is going, work on other parts in parallel. Never end a turn, or poll, just to wait
   for one. (The owner has said this many times: it is a standing rule.)
 - Keep working while tests run. Start a run, take the next open item, look at the run between items.
-- Don't end a turn while items in STATE.md are open, unless a decision is the owner's.
+- Don't end a turn while steps in plan 37 are open, unless a decision is the owner's.
 - Cloud first: browser tests run on GitHub, not on the owner's laptop. Keep laptop load light. Do not start the game
   in a browser on the laptop.
 - Build more than you test. `node --check` and the one check you affected; no new test per feature.
