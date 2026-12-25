@@ -1275,7 +1275,7 @@ function shiftBell() {
     if (!BELL.at.includes(f.name)) continue;
     const d = Math.hypot(f.x - H.pos.x, f.z + SPIRAL.dz - H.pos.z); if (d > BELL.reach) { bellWas.delete(f); continue; }
     const open = !!realState(f.name, t)?.open, was = bellWas.get(f); bellWas.set(f, open);
-    if (was !== undefined && was !== open) { audio.fx('shiftbell', { gain: 1 - d / BELL.reach }); say(`The ${f.name} bell: ${open ? 'in you come' : 'out for the day'}.`); }
+    if (was !== undefined && was !== open) { audio.fx('shiftbell', { at: { x: f.x, y: H.pos.y, z: f.z + SPIRAL.dz }, gain: 1 - d / BELL.reach }); say(`The ${f.name} bell: ${open ? 'in you come' : 'out for the day'}.`); }
   }
 }
 
@@ -3156,7 +3156,7 @@ function dogSay(q, kind, dist, t) {
   // a huff (brushed past by a walker or another dog) keeps its own gap: it never stops the growl or bark that warns him off
   const gap = kind === 'huff' ? 'huffT' : 'saidT';
   if (dist > DOG.hear || q[gap] > t - BARK.gap * 1000) return; q[gap] = t;
-  audio.fx('dog', { kind, gain: Math.min(1, BARK.ref / Math.max(BARK.ref, dist)) });
+  audio.fx('dog', { at: { x: q.x, y: H.pos.y, z: q.z }, kind, gain: Math.min(1, BARK.ref / Math.max(BARK.ref, dist)) });
   world.dogSaid = { kind, at: +(t / 1000).toFixed(1), id: q.d.id };
   (world.dogLog ||= []).push(world.dogSaid); if (world.dogLog.length > 40) world.dogLog.shift();
   // a bark carries: dogs that hear it (DOG.hear) and have not spoken lately answer, a beat later, and theirs carry on
@@ -3211,7 +3211,7 @@ function chatHeard(B, dt) {
   for (const b of B) { if (b.sys !== 'street' || !b.ref.n.with) continue; const d = Math.hypot(b.x - H.pos.x, b.z - H.pos.z); if (d < near) { near = d; best = b; } }
   if (!best) return;
   const q = TOWN.people[best.ref.n.pid];
-  audio.fx('murmur', { gain: 1 - near / CHAT.hear, f: best.ref.n.fem ? 220 : 150 });
+  audio.fx('murmur', { at: { x: best.x, y: H.pos.y, z: best.z }, gain: 1 - near / CHAT.hear, f: best.ref.n.fem ? 220 : 150 });
   chatT = CHAT.rest * (1.5 - (q?.traits.soc ?? 0.5));
 }
 // a house with its goers in it is heard from its door and inside (Entertainment): the film at a cinema, balls and voices
@@ -3226,7 +3226,7 @@ function houseHeard(dt) {
     if (!/cinema|indoor hall/.test(f.name)) continue;
     const d = Math.hypot(f.x - x, f.z - z); if (d > HOUSE.hear) continue;
     const g = goersAt(TOWN, f, day, hour, whereAt), n = g.sample.length + g.more;
-    if (n) audio.fx('house', { film: f.name === 'cinema', gain: (1 - d / HOUSE.hear) * Math.min(1, 0.4 + n / HOUSE.full) });
+    if (n) audio.fx('house', { at: { x: f.x, y: H.pos.y, z: f.z + (SPIRAL?.dz || 0) }, film: f.name === 'cinema', gain: (1 - d / HOUSE.hear) * Math.min(1, 0.4 + n / HOUSE.full) });
     return;
   }
 }
