@@ -2,6 +2,7 @@
 // A tiny server on this Mac only (127.0.0.1, fixed port so saves stay put) hands the files to WebKit; nothing is reachable from the network.
 //   n1m21n-world               play
 //   n1m21n-world --serve       only the file server (tests)
+//   n1m21n-world --tour    play by itself for under two minutes in a throwaway save: pictures, frame times and errors into $TOUR_DIR, quit
 //   n1m21n-world --check       load check.html instead of the game, print what this Mac's WebKit supports, quit
 import AppKit
 import WebKit
@@ -14,6 +15,18 @@ let root = (Bundle.main.resourceURL ?? URL(fileURLWithPath: ".")).appendingPathC
 
 let TYPES = ["html": "text/html; charset=utf-8", "js": "text/javascript; charset=utf-8", "json": "application/json", "css": "text/css", "wasm": "application/wasm",
              "glb": "model/gltf-binary", "webp": "image/webp", "png": "image/png", "svg": "image/svg+xml", "mp3": "audio/mpeg", "m4a": "audio/mp4", "ogg": "audio/ogg", "wav": "audio/wav", "mid": "audio/midi", "gz": "application/octet-stream"]
+
+let TOUR_JS = """
+(() => { const err = [], f = []; let last = 0;
+  addEventListener('error', e => err.push(e.message || ('file ' + (e.target?.src || e.target?.href))), true); addEventListener('unhandledrejection', e => err.push('promise ' + (e.reason?.message || e.reason)));
+  const ce = console.error; console.error = (...a) => { err.push('console ' + a.map(String).join(' ').slice(0, 300)); ce(...a); };
+  try { localStorage.setItem('n1m21n-jukebox', 'off'); } catch {}
+  const t = q => { if (last) f.push(q - last); last = q; requestAnimationFrame(t); }; requestAnimationFrame(t);
+  window.__tour = { read() { const s = f.splice(0).sort((a, b) => a - b), n = s.length, sum = s.reduce((a, b) => a + b, 0); const e = err.splice(0);
+      return JSON.stringify({ frames: n, fps: +(1000 * n / sum).toFixed(1), median: Math.round(s[n >> 1]), p95: Math.round(s[Math.floor(n * .95)]), worst: Math.round(s[n - 1]), over100: s.filter(x => x > 100).length, errors: [...new Set(e)].slice(0, 6), text: document.body.innerText.replace(/\\s+/g, ' ').slice(0, 260) }); },
+    key(code, ms) { const o = { code, key: code.replace(/^Key/, '').toLowerCase(), bubbles: true, cancelable: true }; document.body.dispatchEvent(new KeyboardEvent('keydown', o)); setTimeout(() => document.body.dispatchEvent(new KeyboardEvent('keyup', o)), ms); } };
+})();
+"""
 
 final class Files {
   let q = DispatchQueue(label: "files", attributes: .concurrent)
@@ -88,6 +101,10 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     let cfg = WKWebViewConfiguration()
     cfg.mediaTypesRequiringUserActionForPlayback = []
     cfg.userContentController.add(self, name: "check")
+    if args.contains("--tour") {
+      cfg.websiteDataStore = .nonPersistent()
+      cfg.userContentController.addUserScript(WKUserScript(source: TOUR_JS, injectionTime: .atDocumentStart, forMainFrameOnly: true))
+    }
     web = WKWebView(frame: .zero, configuration: cfg)
     web.navigationDelegate = self; web.uiDelegate = self; web.allowsMagnification = false; web.allowsBackForwardNavigationGestures = false
     let s = NSScreen.main?.visibleFrame ?? NSRect(x: 0, y: 0, width: 1280, height: 800)
@@ -95,7 +112,25 @@ final class App: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDele
     win.title = "n1m21n world"; win.backgroundColor = .black; win.collectionBehavior = .fullScreenPrimary; win.contentView = web; win.center(); win.setFrameAutosaveName("world")
     win.isReleasedWhenClosed = false; win.makeKeyAndOrderFront(nil); win.makeFirstResponder(web); NSApp.activate(ignoringOtherApps: true)
     web.load(URLRequest(url: URL(string: "http://127.0.0.1:\(port)/\(args.contains("--check") ? "check.html" : "world.html")")!))
+    if args.contains("--tour") { tour() }
     if args.contains("--check") { DispatchQueue.main.asyncAfter(deadline: .now() + 20) { print("check: no answer in 20 s"); exit(1) } }
+  }
+  // [second, name, keys to press (ms held)]
+  func tour() {
+    let dir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["TOUR_DIR"] ?? NSTemporaryDirectory())
+    let steps: [(Double, String, [(String, Int)])] = [(20, "1-start", [("KeyW", 7000)]), (32, "2-walk", [("KeyW", 9000), ("ShiftLeft", 9000)]), (44, "3-run", [("KeyJ", 80)]), (50, "4-phone", [("KeyJ", 80)]),
+      (54, "5-street", [("Tab", 80)]), (60, "6-map", [("Tab", 80)]), (66, "7-after-map", [("KeyD", 1500), ("KeyW", 9000)]), (80, "8-end", [])]
+    for (t, name, keys) in steps {
+      DispatchQueue.main.asyncAfter(deadline: .now() + t) {
+        self.web.takeSnapshot(with: nil) { im, e in
+          if let d = im?.tiffRepresentation, let b = NSBitmapImageRep(data: d)?.representation(using: .jpeg, properties: [.compressionFactor: 0.8]) { try? b.write(to: dir.appendingPathComponent(name + ".jpg")) } else { print("no picture \(name) \(String(describing: e))") }
+          self.web.evaluateJavaScript("__tour.read()") { v, _ in print(name, v ?? "no answer"); fflush(stdout)
+            for (k, ms) in keys { self.web.evaluateJavaScript("__tour.key('\(k)',\(ms))") }
+            if name == steps.last!.1 { exit(0) } }
+        }
+      }
+    }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 100) { print("tour: stopped at 100 s"); exit(1) }
   }
   func fail(_ t: String) { let a = NSAlert(); a.messageText = "The game could not start"; a.informativeText = t; a.runModal(); NSApp.terminate(nil) }
   func applicationShouldTerminateAfterLastWindowClosed(_ s: NSApplication) -> Bool { true }
