@@ -19,7 +19,7 @@ import { installProbe } from './probe.js';
 
 const RUN = arg('run') || 'latest', SEED = +(arg('seed') || 1), [SH, NSH] = (arg('shard') || '0/1').split('/').map(Number);
 const JOURNEYS = (arg('journeys') || 'teleports,buildings,walls,rides,edges,spam,hours,show').split(',');
-const ONLY = arg('only'), MAX = +(arg('max') || 1e9), RAIN = +(arg('rain') || 0), HOUR = +(arg('hour') || 11);
+const ONLY = arg('only'), ONLYL = ONLY ? ONLY.split(ONLY.includes('|') ? '|' : ',') : [], MAX = +(arg('max') || 1e9), RAIN = +(arg('rain') || 0), HOUR = +(arg('hour') || 11);
 export const DIR = path.resolve(ROOT, '../build-cache/review/playtest', RUN);
 const STILLS = path.join(DIR, 'stills'); fs.mkdirSync(STILLS, { recursive: true });
 const TAG = `${JOURNEYS.join('+')}-${SH}of${NSH}${RAIN ? '-rain' : ''}-h${HOUR}`;
@@ -105,7 +105,7 @@ async function main() {
     await page.screenshot({ path: path.join(STILLS, name + '.jpg'), type: 'jpeg', quality: 72 });
     await page.evaluate(() => { window.world.hero.visible = window.world.__heroVis ?? true; });
   };
-  B.go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw ?? window.world.cam.yaw), x, z, yaw); await settle(page); await page.evaluate(() => window.world.step(20, 1 / 30, false)); };
+  B.go = async (x, z, yaw) => { await page.evaluate((x, z, yaw) => window.world.teleport(x, z, yaw ?? window.world.cam.yaw), x, z, yaw); await settle(page); await page.evaluate(() => { const W = window.world; for (let k = 0; k < 900 && (W.pending() > 0 || W.fading); k += 10) W.step(10, 1 / 30, false); W.step(20, 1 / 30, false); }); };   // and until the chunks round him are at full detail, as a player's would be
   B.drive = o => page.evaluate(o => window.__pt.drive(o), { ctx: B.ctxOf, ...o });
   // where a player stands to look at a place: 8 m out from its street door (the spot as given when it has none built)
   B.front = async (name, x, z) => {
@@ -155,7 +155,7 @@ async function teleports(B) {
   const all = await page.evaluate(() => window.world.town.facilities.map(f => ({ name: f.name, x: f.x, z: f.z })));
   const lots = await page.evaluate(() => window.world.town.lotsAll().filter(L => window.world.town.lotFront(L)).map(L => ({ name: 'house', x: L.x, z: L.z })));
   for (let i = lots.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [lots[i], lots[j]] = [lots[j], lots[i]]; }
-  const marks = [...(ONLY ? all.filter(f => ONLY.split(',').includes(f.name)) : all), ...(ONLY ? [] : lots.slice(0, HOUSES))].filter((_, i) => i % NSH === SH).slice(0, MAX);
+  const marks = [...(ONLY ? all.filter(f => ONLYL.includes(f.name)) : all), ...(ONLY ? [] : lots.slice(0, HOUSES))].filter((_, i) => i % NSH === SH).slice(0, MAX);
   console.log(`${marks.length} landings in this shard`);
   const shown = new Set();
   for (const [i, m] of marks.entries()) {
@@ -186,7 +186,7 @@ async function teleports(B) {
 async function buildings(B) {
   const { page } = B;
   let list = await page.evaluate(() => window.world.walkins());
-  list = list.filter((f, i) => ONLY ? ONLY.split(',').includes(f.name) : i % NSH === SH).filter(f => !coverage.buildings.some(c => c.name === f.name && c.done)).slice(0, MAX);
+  list = list.filter((f, i) => ONLY ? ONLYL.includes(f.name) : i % NSH === SH).filter(f => !coverage.buildings.some(c => c.name === f.name && c.done)).slice(0, MAX);
   console.log(`${list.length} buildings in this shard`);
   for (const f of list) {
     const R = rng(SEED ^ hash(f.name)), steps = [`boot the town at ${HOUR}:00${RAIN ? ' in rain' : ''}, seed ${SEED}`, `teleport to ${f.name} (${f.x.toFixed(0)}, ${f.z.toFixed(0)})`];
@@ -319,6 +319,7 @@ async function walls(B) {
       const mode = MODES[(i + Math.floor(R() * 8)) % MODES.length], yaw = Math.atan2(t.dx, t.dz), target = `${t.key} box ${t.k}${t.name ? ' ' + t.name : ''} at ${t.cx.toFixed(0)},${t.cz.toFixed(0)}`;
       const steps = [`boot at ${HOUR}:00, seed ${SEED}`, `teleport to ${t.sx.toFixed(1)}, ${t.sz.toFixed(1)} facing the ${t.key} box ${t.k} 8 m ahead`, `${mode} into it at full speed for 3 s, then back off with S for 1 s`];
       await B.go(t.sx, t.sz, yaw);
+      if (!await page.evaluate(t => { const W = window.world, h = W.solids3d.ray({ x: t.sx, y: t.g + 1, z: t.sz }, { x: -t.dx, y: 0, z: -t.dz }, 10); return !!h && Math.abs(h.t - 8) < 0.6; }, t)) continue;   // the coarse far box it was picked from gave way to the chunk's real walls: not a wall to test
       const ride = !mode.startsWith('sprint') && !mode.startsWith('walk');
       if (ride) await page.evaluate((k, yaw) => { const W = window.world, live = W.rideHere(k, yaw); W.ride.v = live.maxV; }, mode, yaw);
       let r = await B.drive({ n: 90, keys: ride ? ['KeyW'] : ['KeyW', 'ShiftLeft'], yaw, tap: mode === 'sprint-jump' ? { 8: 'Space', 30: 'Space' } : null, hitch: mode === 'walk-hitch' || i % 3 === 0, every: 3, face: t });
