@@ -301,6 +301,19 @@ export function makeTownPlan(seed, opts = {}) {
     freeRuns(pts, seg => add({ kind: 'alley', w: ROAD.alley, pts: seg }, true));
   }
 
+  // a way in for every place that stands off the street (the market, the yards, the station, the works): a straight
+  // road from its wall to the nearest street that takes traffic, so carts, buses and walkers reach it like any other
+  // front. Big ones get a local street, small ones a lane. Facilities nearest the street go first, so a farther one
+  // joins the roads already made
+  const reachable = f => { let d = Infinity, at = null; for (const R of roads) { if (R.kind === 'alley') continue; for (const q of R.pts) { const e = Math.hypot(q[0] - f.x, q[1] - f.z); if (e < d) { d = e; at = q; } } } return { d: d - Math.hypot(f.w, f.d) / 2, at }; };
+  for (const f of [...facilities].sort((p, q) => reachable(p).d - reachable(q).d)) {
+    const { d, at } = reachable(f); if (d < APPROACH + 4 || !at) continue;
+    const L = Math.hypot(at[0] - f.x, at[1] - f.z), ux = (at[0] - f.x) / L, uz = (at[1] - f.z) / L, n = Math.ceil((L + 4) / 3), pts = [];
+    for (let k = 0; k <= n; k++) pts.push([f.x + ux * (L + 4) * k / n, f.z + uz * (L + 4) * k / n]);
+    const kind = f.area >= 5000 ? 'local' : 'lane';
+    freeRuns(pts, seg => add({ kind, w: ROAD[kind], pts: seg }, true));
+  }
+
   // lots: one row each side of every street, sized by the band's era; anything that would overlap water, a road, a
   // facility, the square or another lot is skipped. Past the town's edge they are villages (not in the town's count)
   for (const kind of ['spiral', 'radial', 'local', 'cross', 'alley', 'lane', 'highway']) for (const R of roads.filter(q => q.kind === kind)) {

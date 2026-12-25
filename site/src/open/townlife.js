@@ -174,8 +174,9 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
     roadBoxes(T);
     const r = rng(childSeed(world, 'townlife' + k)), span = hi - lo; T.want = 0; T.made = 0;
     // cars: each direction, each lane, spread over the window (scooters only on the narrow lanes)
+    const called = pull(R, lo, hi);   // what the places beside the road draw: callers come by cart, bus and bike as well as on foot
     if (CARS[R.kind]) for (const dir of [1, -1]) for (const [li, off] of lanesOf(R).entries()) {
-      const n0 = Math.max(1, Math.round(Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 * scale)), n = Math.round(n0 * trips());
+      const n0 = Math.max(1, Math.round((Math.min(CARS[R.kind] / lanesOf(R).length, load ?? Infinity) * span / 100 + called / (2 * lanesOf(R).length)) * scale)), n = Math.round(n0 * trips());
       T.base = (T.base || 0) + n0; T.want += n;
       const own = rides();
       for (let q = 0; q < n; q++) { const kind = rideOf(own, r, R.kind === 'lane'); if (kind) queue.push({ T, dir, lane: `${dir}:${li}`, lat: -dir * off, s: lo + (q + r.range(0.1, 0.8)) / n * span, seed: childSeed(world, `tl${k},${dir},${li},${q}`), kind, fresh: fresh ? time + 1.5 : 0 }); }   // fresh: may appear in view only till then (the teleport's first moment)
