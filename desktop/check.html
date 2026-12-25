@@ -1,0 +1,13 @@
+<!doctype html><meta charset="utf-8"><title>check</title><body style="background:#111;color:#eee;font:16px sans-serif">checking this Mac…<canvas id="c"></canvas>
+<script type="module">
+const o = {}, t = async (k, f) => { try { o[k] = await f(); } catch (e) { o[k] = 'NO: ' + e.message; } };
+await t('webgl2', () => { const g = c.getContext('webgl2'), e = g.getExtension('WEBGL_debug_renderer_info'); return `${e ? g.getParameter(e.UNMASKED_RENDERER_WEBGL) : 'yes'}, max texture ${g.getParameter(g.MAX_TEXTURE_SIZE)}`; });
+await t('save', () => { const n = +(localStorage.getItem('check') || 0) + 1; localStorage.setItem('check', n); return `kept, opened ${n} times`; });
+await t('town file', async () => (await new Response((await fetch('/settled-town.bin.gz')).body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()).byteLength + ' bytes');
+await t('man', async () => (await (await fetch('/media/man/man.glb')).arrayBuffer()).byteLength + ' bytes');
+await t('worker', () => new Promise((y, n) => { const w = new Worker(URL.createObjectURL(new Blob(['postMessage("yes")'], { type: 'text/javascript' })), { type: 'module' }); w.onmessage = e => y(e.data); w.onerror = () => n(Error('blocked')); }));
+await t('song', async () => { const l = await (await fetch('/media/playlist/list.json')).json(); const a = new Audio('/media/playlist/' + l[0].file); a.muted = true; await a.play(); return `${l.length} songs, first plays, ${a.duration | 0} s`; });
+await t('mouse look', () => 'requestPointerLock' in c); await t('controller', () => !!navigator.getGamepads);
+await t('frames', () => new Promise(y => { let n = 0, s = performance.now(); const f = q => { n++; q - s > 1000 ? y(n + ' a second on an empty page') : requestAnimationFrame(f); }; requestAnimationFrame(f); }));
+webkit.messageHandlers.check.postMessage(JSON.stringify(o, null, 1));
+</script>
