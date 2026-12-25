@@ -38,7 +38,7 @@ function run() { runMain(main); }
 
 async function main() {
   const t0 = Date.now();
-  const { page, errors, done } = await boot('playtest-' + TAG, { hour: HOUR, query: `${RAIN ? '&rain=1' : '&rain=0'}&seed=${SEED}` });
+  const { page, errors, done } = await boot('playtest-' + TAG, { hour: HOUR, query: `${RAIN ? '&rain=1' : '&rain=0'}&seed=${SEED}&boxes=1` });
   await page.evaluate(`(${installProbe})()`);
   await page.evaluate(h => { window.world.__hour = h; }, HOUR);
   await page.keyboard.press('KeyW');               // the sound starts on a first key, as for a player (a lone Shift does not count as one)

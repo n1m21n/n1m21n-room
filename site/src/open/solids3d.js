@@ -88,7 +88,7 @@ export function makeSolids() {
           if (S.seen[i] === stamp) continue; S.seen[i] = stamp;
           const q = i * 6, bb = S.bb;
           if (bb[q] > x1 || bb[q + 3] < x0 || bb[q + 1] > y1 || bb[q + 4] < y0 || bb[q + 2] > z1 || bb[q + 5] < z0) continue;
-          fn(S.b, i * F);
+          fn(S.b, i * F, S, i);
         }
       }
     }
@@ -167,7 +167,7 @@ export function makeSolids() {
   // pushes; the ground probe and the head check handle those. fn(flags) can skip boxes. Returns the hit count.
   function pushFlat(x, z, y0, y1, r, out, fn) {
     out.x = out.z = 0; let hits = 0;
-    each(x - r, y0, z - r, x + r, y1, z + r, (b, i) => {
+    each(x - r, y0, z - r, x + r, y1, z + r, (b, i, SS, k) => {
       if (fn && !fn(b[i + 15])) return;
       // a level box is met at the one height nearest its centre; a tilted one (a newspaper stand's sloped board, a
       // leaning plank) may pass him there and cut him higher or lower, so it is tried at five heights through him
@@ -197,7 +197,7 @@ export function makeSolids() {
             const k = (r - d) / d; dx *= k; dz *= k;
           }
         }
-        out.x += dx; out.z += dz; hits++; if (out.log) out.log.push([b[i], b[i + 1], b[i + 2], b[i + 12], b[i + 13], b[i + 14], tilt ? 'tilt' : 'level'].map(v => typeof v === 'number' ? +v.toFixed(2) : v).join(',')); break;
+        out.x += dx; out.z += dz; hits++; if (out.log) out.log.push([b[i], b[i + 1], b[i + 2], b[i + 12], b[i + 13], b[i + 14], tilt ? 'tilt' : 'level', SS.names?.[k] || '?'].map(v => typeof v === 'number' ? +v.toFixed(2) : v).join(',')); break;
       }
     });
     return hits;
