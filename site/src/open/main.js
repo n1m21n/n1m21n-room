@@ -2160,7 +2160,9 @@ function travStep(dt) {
   liftLeft = Math.max(liftLeft, 0.1); kneeClear();     // last word to the knees: up to 10 cm more lift this frame
   H.pos.y = Math.max(H.pos.y, Math.min(T.from.y, T.end.y));   // a hold that reaches down to the edge never takes his feet through the floor he left or lands on
   T.prevY = H.pos.y;
-  if (done) { H.trav = null; H.onGround = true; H.vy = 0; audio.fx('land'); }
+  if (done) { H.trav = null; H.onGround = true; H.vy = 0; audio.fx('land');
+    // the hold ends where the edge is, which can be a hand inside the next tread or rail: pushed out the frame he lands (plan 37 A5, bot)
+    if (!bodyFree(S3, H.pos.x, H.pos.z, H.pos.y)) { const q = _last.set(H.pos.x, 0, H.pos.z); bodyPush(S3, q, H.pos.y); if (bodyFree(S3, q.x, q.z, H.pos.y)) { H.pos.x = q.x; H.pos.z = q.z; } else H.unstick = 0.5; } }
   return { moving: false, run: false };
 }
 const _push3 = { x: 0, y: 0, z: 0 }, _hF = new THREE.Vector3(), _hG = new THREE.Vector3();
