@@ -248,7 +248,7 @@ export function makeAudio() {
     report() { return { beds: [...this.live].map(([slot, v]) => ({ slot, name: v.name, g: +v.g.toFixed(2) })), loaded: [...this.cache.values()].filter(c => c.bufs).length, cached: this.cache.size }; },
   };
 
-  let stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
+  let lastDowns = null, stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   let theirT = 0;
   return {
     get muted() { return muted; },
@@ -330,11 +330,11 @@ export function makeAudio() {
       } else set(eng.g.gain, 0, 0.15);
       // freewheel ticks on the bicycle
       if (s.mode === 'ride' && s.ride === 'bicycle' && Math.abs(s.speed) > 0.5 && s.gas < 0.1) { tickT -= dt * Math.abs(s.speed) * 3; if (tickT < 0) { tickT = 1; hiss({ f: 5000, q: 6, gain: 0.02, d: 0.015 }); } }
-      // footsteps
+      // footsteps: on the foot's touchdown when the gait reports it (s.downs), else on a timer
+      let fall = s.downs != null && lastDowns != null && s.downs !== lastDowns; lastDowns = s.downs ?? null;
       if (s.mode === 'walk' && s.moving && s.onGround) {
-        stepT -= dt * (1.6 + s.speed * 0.55);
-        if (stepT < 0) {
-          stepT = 1;
+        if (s.downs == null) { stepT -= dt * (1.6 + s.speed * 0.55); fall = stepT < 0; if (fall) stepT = 1; }
+        if (fall) {
           const sf = s.surface === 'floor' ? (s.shop ? 'tile' : 'wood') : s.surface, rs = rec.pl?.steps[sf];
           if (rsm?.step(s)) { /* resampled step: heel, toe, weight */ }
           else if (rs && rec.play(rs[(Math.random() * rs.length) | 0], 0.5, fxOut, rnd(-0.15, 0.15))) { /* recorded step */ }

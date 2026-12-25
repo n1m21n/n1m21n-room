@@ -2467,7 +2467,7 @@ function walkStep(dt) {
 const _fb = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()], HEEL = 0.02;   // HEEL: rad of heel lift that counts as down
 const feetDown = () => !locoOn || !LOCO || LOCO.feet.every(ft => ft.st === 'stance' && !ft.step && Math.abs(ft.phi) < HEEL) && LOCO.squared();   // and both heels down (a heel still up from the last push-off came down 3 cm under the clip)
 // walk, run, start, stop, turn on the spot and standing: loco.js on the legs and trunk, the arms swinging with the feet
-let onSteps = false;
+let onSteps = false, footDowns = null;   // footDowns: how many touchdowns the gait has made (sound follows the foot)
 // on a flight the walk cycle swings the feet as if over level ground: a foot that would go into a tread (its sole under
 // the step's top at the ankle or the toe, TOE m ahead along his heading) is lifted onto it by the leg's own IK
 const TOE = 0.14, _ftT = new THREE.Vector3(), _fqT = [new THREE.Vector3(), new THREE.Vector3()];
@@ -2490,6 +2490,7 @@ function strideOrStand(dt) {
   if (!locoWas) LOCO.invalidate();                    // something else had the body: start from a fresh stance
   R.rest(); locoT += dt; locoOn = true;
   const g = LOCO.update({ x: H.pos.x, z: H.pos.z, floor: H.pos.y, heading: H.yaw, speed: sp, run, dt, t: locoT, breath: heroBreath(dt, sp) * (1 - a) });
+  footDowns = g.downs;
   const amp = a * (0.5 + 0.35 * run);
   for (const [sd, sg] of [['L', 1], ['R', -1]]) {
     const ss = g.sFoot * sg;
@@ -3797,7 +3798,7 @@ function frame() {
   const near = nearOf(focus.x, focus.z); let sPl;
   shiftBell();
   JUKE.setShelter(audio.shelter);
-  audio.tick({ dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
+  audio.tick({ downs: locoOn ? footDowns : null, dt, near, night: night > 0.4, mode: ride ? 'ride' : 'walk', ride: ride?.live.ride, speed: ride ? ride.v : H.speed, gas: ride ? ride.gas : 0, onGround: H.onGround, surface: surfaceAt(H.pos.x, H.pos.z), moving: m.moving && H.speed > 0.3, dancing: H.move === 'dance' || H.move === 'dance2', inside: !!inside, hour, rain: Q.has('rain') ? +Q.get('rain') : liveRain(), ...(sPl = soundPlace(focus.x, focus.z)), acoustic: acousticNow(sPl), ...soundSpace() });
   mk('audio');
   if (SPIRAL) strayDogs();   // every frame: bodies that move and push (hud() runs four times a second)
   if (SPIRAL) houseHeard(dt);

@@ -156,7 +156,7 @@ export function makeLoco(man, opts = {}) {
         if (ft.st === 'stance' && uPrev[k] < D && u >= D) {   // lift
           ft.st = 'swing'; ft.from.ank.copy(ft.ank); ft.from.yaw = ft.yaw; ft.from.phi = ft.phi; ft.step = null;
         } else if (ft.st === 'swing' && !ft.step && u < D && uPrev[k] >= D) {   // touch down where the landing was aimed
-          ft.st = 'stance'; ft.A0.copy(ft.land || ft.A0); ft.yaw = ft.landYaw ?? ft.yaw;
+          ft.st = 'stance'; ft.A0.copy(ft.land || ft.A0); ft.yaw = ft.landYaw ?? ft.yaw; S.downs = (S.downs || 0) + 1;
         }
       }
       if (ft.st === 'swing' && !ft.step) {
@@ -188,7 +188,7 @@ export function makeLoco(man, opts = {}) {
           const s = ft.step; s.t += dt; const x = Math.min(1, s.t / s.dur), e = x * x * (3 - 2 * x);
           ft.ank.lerpVectors(s.from, s.to, e); ft.ank.y += 0.055 * Math.sin(Math.PI * x);
           ft.yaw = lerpAng(s.fromYaw, s.toYaw, e); ft.phi = -0.2 * Math.sin(Math.PI * x) * (1 - x);
-          if (x >= 1) { ft.step = null; ft.st = 'stance'; ft.A0.copy(s.to); ft.yaw = s.toYaw; ft.phi = 0; }
+          if (x >= 1) { S.downs = (S.downs || 0) + 1; ft.step = null; ft.st = 'stance'; ft.A0.copy(s.to); ft.yaw = s.toYaw; ft.phi = 0; }
         }
       }
       if (!busy) for (const ft of feet) {
@@ -274,7 +274,7 @@ export function makeLoco(man, opts = {}) {
       fo.quaternion.copy(pq.multiply(qf));
       fo.updateMatrixWorld(true);
     }
-    return { sFoot: S.sFoot, moving: S.moving, amt, run, roll: S.roll, shift: S.shiftA };
+    return { downs: S.downs || 0, sFoot: S.sFoot, moving: S.moving, amt, run, roll: S.roll, shift: S.shiftA };
   }
   // standing square: no foot further in front of the hips than a standing step brings back (a use waits for it)
   const squared = () => feet.every(ft => (ft.A0.x - S.px) * Math.sin(S.yawPrev) + (ft.A0.z - S.pz) * Math.cos(S.yawPrev) <= STAND_AHEAD);
