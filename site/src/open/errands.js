@@ -87,9 +87,20 @@ export function makeErrands({ T = null, pay = null, places = () => [], wallet, s
   const S = { errand: null, step: 0, done: 0, paid: 0, spent: 0, who: null, asker: null };
   // he can only be sent where the town has such a place
   const can = e => e.steps.every(([type]) => places().some(p => p.name === type));
-  function offer() {
+  // plan 37 E1: the first errand is one he can start now: its first place is open and close (under FIRST_NEAR m of him)
+  const FIRST_NEAR = 200;
+  const openNear = (type, pos) => {
+    const t = simMin(); let best = Infinity;
+    for (const p of places()) { if (p.name !== type) continue; let ok = true; if (t != null) try { ok = realState({ type, name: type, id: p.id }, t).open !== false; } catch { /* */ } if (ok) best = Math.min(best, Math.hypot(p.x - pos.x, p.z - pos.z)); }
+    return best;
+  };
+  function offer(pos = null) {
     if (S.errand) return S.errand;
-    const list = ERRANDS.filter(can); if (!list.length) { say('Nobody needs anything just now.'); return null; }
+    let list = ERRANDS.filter(can); if (!list.length) { say('Nobody needs anything just now.'); return null; }
+    if (pos && S.done === 0) {                          // near and open; none near: the nearest one that is open at all
+      const dist = new Map(list.map(q => [q, openNear(q.steps[0][0], pos)])), near = list.filter(q => dist.get(q) < FIRST_NEAR);
+      if (near.length) list = near; else { const lo = Math.min(...dist.values()); if (lo < Infinity) list = list.filter(q => dist.get(q) === lo); }
+    }
     const e = r.pick(list), people = T?.people?.filter(p => p.died == null && p.left == null && p.money > 50) || [];
     Object.assign(S, { errand: e, step: 0, spent: 0, who: r.pick(WHO), asker: people.length ? r.pick(people) : null });
     say(`The phone rings: ${S.who} asks you to ${e.ask}.`);

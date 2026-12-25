@@ -1221,7 +1221,7 @@ function onKey(code) {
   if (code === 'Tab') return ui.map();
   if (code === 'Escape' && ui.mapOpen) return ui.map(false);
   if (code === 'KeyB') { if (lookN) personCardOpen = !personCardOpen; else say('stand near someone and look at them'); return; }
-  if (code === 'KeyJ') { if (ERR.state.errand) { const w = ERR.way(H.pos); say(w ? w.say : 'nowhere in town does that'); } else ERR.offer(); return; }
+  if (code === 'KeyJ') { if (ERR.state.errand) { const w = ERR.way(H.pos); say(w ? w.say : 'nowhere in town does that'); } else ERR.offer(H.pos); return; }
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
   if (code === 'KeyQ' && !inside && UW?.leave()) return;
@@ -2729,7 +2729,7 @@ function hud() {
     const now = performance.now(); if (ringLast && now - ringLast < 1000) playT += (now - ringLast) / 1000; ringLast = now;   // play time: a tab away does not count
   }
   if (!ringDone && playT > RING_AT) {
-    ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer()?.id || null }; } }
+    ringDone = true; if (!ERR.state.errand) { audio.fx('bell'); setTimeout(() => audio.fx('bell'), 450); world.rang = { at: +playT.toFixed(1), errand: ERR.offer(H.pos)?.id || null }; } }
   if (SPIRAL) { lotKeepers(); tradeKeepers(); shutters(); }                                                                                    // START_HERE step 3
   if (SPIRAL) rateNotice();                                                                                    // 34 W4: what keeps this place
   econDay();                                                                                                   // 35 A: the purse in each mind
