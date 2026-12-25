@@ -343,9 +343,10 @@ export function makeLive(occ, f, frame, { cap = 40, speed = 1.25, t0 = 0, seed =
           if (fits(c.x, c.y, c.z)) spot = c;
         }
       }
+      if (!u && !spot && !settle(openDoors()[0] || doors[0])) continue;          // plan 37 A3: nowhere a body fits: they are not drawn (they stood inside furniture at the door)
       const a = mk(p.role, p.id, warm ? u || spot : null);     // opened mid-shift: already at the post (they came in before he did)
       if (u) { u.by = a.id; a.use = u.i; goTo(a, u, 'use'); }
-      else goTo(a, spot || settle(a.door) || { ...a.door }, 'post');
+      else goTo(a, spot || settle(a.door), 'post');
     }
   }
   function visitorArrives(s) {

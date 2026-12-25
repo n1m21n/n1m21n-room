@@ -21,7 +21,7 @@ export const SITES = new Set();
 // [S: a shape] a site whose anchor is not in the scene this long after it was first looked at never will be (a stepped street build takes well under this)
 const UNSHOWN_MS = 60000;
 const GATE = { r: 0.95, h: 1.15, shut: 8 };       // the block across a doorway (m, half sizes), and how near (m) a door shuts while its floor is not ready
-const RUSH = { near: 16, k: 4 };                  // within this many m of a door whose floor is missing, a slice may be this many times longer
+const RUSH = { near: 16, k: 2 };                  // within this many m of a door whose floor is missing, a slice may be this many times longer
 export function addSite(site) { site.live = new Map(); site.seen = false; SITES.add(site); return site; }
 
 const _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _inv = new THREE.Matrix4(), _bb = new THREE.Box3();
