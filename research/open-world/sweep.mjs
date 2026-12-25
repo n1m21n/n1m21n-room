@@ -10,11 +10,13 @@ import { execSync } from 'node:child_process';
 
 const ROOT = process.cwd(), OW = 'research/open-world';
 const MEM = path.join(process.env.HOME, '.claude/projects/-Users-namansoni-music-videos-n1m21n-room/memory');
-const read = f => fs.readFileSync(f.startsWith('memory/') ? path.join(MEM, f.slice(7)) : path.join(ROOT, f), 'utf8').split('\n');
+const read = f => { const p = f.startsWith('memory/') ? path.join(MEM, f.slice(7)) : path.join(ROOT, f); return fs.existsSync(p) ? fs.readFileSync(p, 'utf8').split('\n') : []; };   // a Mac-only memory file may be missing on a cloud machine
 const cache = {};
 const lines = f => (cache[f] ??= read(f));
 function at(f, needle) {
-  const L = lines(f), i = L.findIndex(l => l.includes(needle));
+  const L = lines(f);
+  if (!L.length && f.startsWith('memory/')) return `${f}:?`;   // the owner's Mac memory file: not here, keep the cite unresolved
+  const i = L.findIndex(l => l.includes(needle));
   if (i < 0) throw new Error(`cite gone: ${f} has no "${needle}"`);
   return `${f}:${i + 1}`;
 }
