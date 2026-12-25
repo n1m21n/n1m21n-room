@@ -86,10 +86,15 @@ export function makeAudio() {
     if (mat === 'wood') tone({ f: 220 * rt, f2: 170 * rt, type: 'square', gain: 0.03 * g, d: 0.08 });
     if (glass || (band === 'crash' && mat === 'metal')) for (let k = 0; k < IMPACT.shards; k++) hiss({ t: now() + 0.02 + k * 0.035 * (1 + (k % 3) * 0.4), f: 5200 + 900 * (k % 4), type: 'highpass', gain: 0.04 * g, d: 0.05 });
   }
+  let fxAt = null;   // the place of the one-shot being played (fx's s0.at), for take()
   function take(n, gain = 0.5, rate = 1) {
     const l = takes[n]; if (!l?.length) return false;
     const b = l[(Math.random() * l.length) | 0], s = ctx.createBufferSource(); s.buffer = b; s.playbackRate.value = rate * rnd(0.93, 1.07);
     const g = ctx.createGain(); g.gain.value = b.loudDb != null ? tableGain(n, b.loudDb, gain) : gain;   // C1 + C2: every take of a sound at the table's level for it (open/level.js)
+    if (fxAt && sp) {                                  // C3: it comes from where it happened: placed, faded with distance, muffled behind a wall
+      const v = sp.source({ ref: 4, send: 0.1 }); v.at(fxAt.x, fxAt.y ?? 0, fxAt.z); v.occlusion = fxAt.occ ?? 0; v.update();
+      s.connect(g).connect(v.input); s.onended = () => v.dispose(); s.start(); return true;
+    }
     s.connect(g).connect(fxOut); s.start(); return true;
   }
   // a looping filtered-noise bed whose level is set every frame
@@ -348,7 +353,8 @@ export function makeAudio() {
         }
       } else beatN = 0;
     },
-    fx(n, s0 = {}) {
+    fx(n, s0 = {}) { fxAt = s0.at || null; try { return this.fxPlay(n, s0); } finally { fxAt = null; } },
+    fxPlay(n, s0 = {}) {
       if (!ctx || ctx.state !== 'running') return;
       if (rsm?.fx(n, s0)) return;
       const R = k => { const n2 = rec.pick(['fx', k]); return n2 && rec.play(n2, 0.6); };

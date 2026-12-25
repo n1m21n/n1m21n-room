@@ -663,7 +663,7 @@ const sittingOut = () => townCrowd().street.filter(q => q.act === 'sitting out')
 // a townsperson's step as loud as his own (recorded at 0.5) from his feet, falling off as one over the distance (a point
 // source in the open), faded out over the last two metres before it is no longer played
 const EAR_FEET = 1.5, STEP_GAIN = 0.5, STEP_HEARD = 9;
-function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < STEP_HEARD) audio.fx('theirstep', { gain: STEP_GAIN * Math.min(1, EAR_FEET / d) * Math.min(1, (STEP_HEARD - d) / 2) }); }
+function theirStep(x, z) { if (inside) return; const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < STEP_HEARD) audio.fx('theirstep', { at: { x, y: H.pos.y, z }, gain: STEP_GAIN * Math.min(1, EAR_FEET / d) * Math.min(1, (STEP_HEARD - d) / 2) }); }
 // someone talking near him: a syllable each time their mouth opens (pedestrians.js mouthAt), their pitch their own
 function theirVoice(x, z, vowel, seed) { const d = Math.hypot(x - H.pos.x, z - H.pos.z); if (d < 7 && !inside) audio.fx('theirvoice', { gain: 0.07 * (1 - d / 7), f: 105 + (Math.abs(seed * 37) % 130), vowel }); }
 const townLife = SPIRAL ? makeTownLife({ world: WORLD, town: SPIRAL, scene, low: LOW, step: (x, z) => theirStep(x, z), voice: (...a) => theirVoice(...a), trips: tripsNow, who: whoOnRoad, sitters: sittingOut, rides: () => ridesUnderway(TOWN, day, hour, dayOf), wet: () => (WET.rain || 0) > 0.2, solids: () => S3, parked: parkedCars, homes: () => HOME_SITES, groundAt: (x, z) => groundAt(WORLD, x, z), off: Q.get('life') === '0', crowdBase: () => crowdBase, horn: () => audio.fx('horn'),
