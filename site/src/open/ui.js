@@ -9,7 +9,7 @@ const NEEDS = ['energy', 'hunger', 'fun', 'social', 'hygiene', 'stress'];
 
 const CODE = { E: 'KeyE', Q: 'KeyQ', H: 'KeyH', F: 'KeyF', G: 'KeyG' };      // prompt keys -> key codes (touch: the prompt's buttons press them)
 // touch: the moves card (the keys card's place): every key that is not walking, looking or the prompt, as buttons
-const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['Tab', 'map']];
+const TOUCH_KEYS = [['Digit1', 'dance'], ['Digit2', 'side step'], ['Digit3', 'shadow box'], ['Digit4', 'kick'], ['KeyC', 'crawl'], ['Digit6', 'wave'], ['KeyM', 'sound on / off'], ['KeyB', 'who is this'], ['Tab', 'map']];
 
 // what a standard pad calls the button that stands for each key (input.js BTN)
 const PADGLYPH = { Space: 'A', KeyC: 'B', KeyE: 'X', Tab: 'Y', KeyQ: 'LB', KeyH: 'RB', Digit1: '↑', Digit2: '→', Digit3: '↓', Digit4: '←' };
@@ -33,7 +33,7 @@ export function makeUI({ onBuy, onClose, mapDraw, miniDraw = null, debug = false
   const prompt = $('div', 'prompt'), toast = $('div', 'toast');
   const keysBtn = $('button', 'pill keysbtn', '<kbd>?</kbd>keys'), keys = $('div', 'card keys');
   keys.hidden = true;
-  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['J', 'phone: an errand'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
+  keys.innerHTML = '<h3>keys</h3>' + [['WASD', 'walk'], ['shift', 'run'], ['space', 'jump'], ['E', 'use, go in, ride, buy'], ['J', 'phone: an errand'], ['B', 'who is this'], ['I', 'satchel'], ['Q', 'downstairs'], ['C', 'crawl'], ['1-6', 'dance, step, box, kick, crawl, wave'], ['H', 'horn or bell'], ['Tab', 'map'], ['M', 'sound'], ['drag', 'look around'], ['wheel', 'zoom']]
     .map(([k, t]) => `<div class="krow"><kbd>${k}</kbd><span>${t}</span></div>`).join('');
   const deskKeys = keys.innerHTML;
   const touchKeys = '<h3>moves</h3><div class="tgrid">' + TOUCH_KEYS.map(([c, t]) => `<button class="pill" data-code="${c}">${t}</button>`).join('') + '</div>';

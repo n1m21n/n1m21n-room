@@ -114,7 +114,7 @@ function parkVehicles(p, r) {
   for (const sz of [-1, 1]) {
     for (let x = -L / 2 + r.range(2, 6); x < L / 2 - 3; x += r.range(3.2, 8)) {   // B3: kerbs packed with bikes and cars
       if (st.crossing != null && Math.abs(x - st.crossing) < 3.5) continue;
-      const vs = childSeed(p.seed, `v${sz}${Math.round(x)}`), v = planVehicle(vs, r.chance(st.kind === 'market' ? 0.7 : 0.45) ? { kind: r.pick(['bicycle', 'scooter', 'scooter', 'motorbike']) } : {});
+      const vs = childSeed(p.seed, `v${sz}${Math.round(x)}`), v = planVehicle(vs, r.chance(st.kind === 'market' ? 0.35 : 0.22) ? { kind: r.pick(['bicycle', 'scooter', 'motorbike']) } : {});
       const two = ['bicycle', 'scooter', 'motorbike'].includes(v.kind);
       if (two && st.items.some(it => Math.sign(it.z) === sz && Math.abs(it.x - x) < 1.6)) continue;
       if (!two && !parksCars(st, sz)) continue;                             // market lanes are too narrow to park a car; a main road parks one kerb

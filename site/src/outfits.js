@@ -22,6 +22,52 @@ const PRINTS = {
     for (let a = 0; a < Math.PI * 9; a += 0.08) { const r = 6 + a * 7.5, x = w * 0.5 + Math.cos(a) * r, y = h * 0.42 + Math.sin(a) * r; a ? g.lineTo(x, y) : g.moveTo(x, y); }
     g.stroke();
   }),
+  tiedye: () => tex(512, 512, (g, w, h) => {
+    const gr = g.createRadialGradient(w * 0.5, h * 0.48, 20, w * 0.5, h * 0.5, w * 0.65);
+    gr.addColorStop(0, '#FFE36A'); gr.addColorStop(0.28, '#F61D77'); gr.addColorStop(0.55, '#4334DE'); gr.addColorStop(0.8, '#18B25C'); gr.addColorStop(1, '#1A1438');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    g.globalAlpha = 0.28; g.strokeStyle = '#FFF6D8'; g.lineWidth = 10;
+    for (let r = 36; r < 290; r += 38) { g.beginPath(); for (let a = 0; a <= Math.PI * 2.02; a += 0.12) { const rr = r + Math.sin(a * 6 + r * 0.06) * 14; const x = w * 0.5 + Math.cos(a) * rr, y = h * 0.48 + Math.sin(a) * rr; a ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); }
+  }),
+  psychwave: () => tex(512, 512, (g, w, h) => {
+    const cols = ['#1E1A6E', '#6D22C8', '#E2588F', '#FFB400', '#3F78F0', '#18D29C'];
+    for (let y = 0; y < h; y += 26) {
+      g.fillStyle = cols[(y / 26) % cols.length | 0];
+      g.beginPath(); g.moveTo(0, y);
+      for (let x = 0; x <= w; x += 16) g.lineTo(x, y + Math.sin(x * 0.035 + y * 0.025) * 14);
+      g.lineTo(w, y + 36); g.lineTo(0, y + 36); g.closePath(); g.fill();
+    }
+  }),
+  eyetee: () => tex(512, 512, (g, w, h) => {
+    g.fillStyle = '#18112E'; g.fillRect(0, 0, w, h);
+    g.save(); g.translate(w * 0.5, h * 0.44);
+    g.fillStyle = '#F6EAD2'; g.beginPath(); g.moveTo(-125, 0); g.quadraticCurveTo(0, -105, 125, 0); g.quadraticCurveTo(0, 105, -125, 0); g.fill();
+    g.fillStyle = '#4334DE'; g.beginPath(); g.arc(0, 0, 48, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#F8DC61'; g.beginPath(); g.arc(0, 0, 28, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#140F15'; g.beginPath(); g.arc(0, 0, 14, 0, Math.PI * 2); g.fill();
+    g.fillStyle = '#FFFFFF'; g.beginPath(); g.arc(-10, -12, 7, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }),
+  checker: () => tex(256, 256, (g, w, h) => {
+    const s = 32;
+    for (let y = 0; y < h; y += s) for (let x = 0; x < w; x += s) {
+      g.fillStyle = ((x / s + y / s) % 2 === 0) ? '#F6EAD2' : '#1E1A2E';
+      g.fillRect(x, y, s, s);
+    }
+  }),
+  sunset: () => tex(256, 256, (g, w, h) => {
+    const gr = g.createLinearGradient(0, 0, 0, h);
+    gr.addColorStop(0, '#3B2C9E'); gr.addColorStop(0.35, '#E2588F'); gr.addColorStop(0.7, '#F26723'); gr.addColorStop(1, '#F8DC61');
+    g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  }),
+  patchwork: () => tex(256, 256, (g, w, h) => {
+    const cs = ['#3B2BB0', '#E8263F', '#E8B53A', '#18B25C', '#B148E8', '#F4EFA1'];
+    let k = 0;
+    for (let y = 0; y < h; y += 64) for (let x = 0; x < w; x += 64) {
+      g.fillStyle = cs[(k * 5 + 1) % cs.length]; g.fillRect(x, y, 64, 64);
+      g.strokeStyle = '#140F15'; g.lineWidth = 4; g.strokeRect(x, y, 64, 64); k++;
+    }
+  }),
 };
 const SOLID = c => ({ color: c });
 const printCache = {};
@@ -33,18 +79,35 @@ export const SLOTS = {
     { id: 'none', name: 'no hat', sw: 'transparent' },
     { id: 'beanie-red', name: 'red beanie', sw: '#E8263F', hat: 'beanie', color: '#E8263F' },
     { id: 'beanie-mustard', name: 'mustard beanie', sw: '#E8B53A', hat: 'beanie', color: '#E8B53A' },
+    { id: 'beanie-cobalt', name: 'cobalt beanie', sw: '#4334DE', hat: 'beanie', color: '#4334DE' },
+    { id: 'beanie-acid', name: 'acid beanie', sw: '#9BE22D', hat: 'beanie', color: '#9BE22D' },
+    { id: 'beanie-lav', name: 'lavender beanie', sw: '#B8B5F0', hat: 'beanie', color: '#B8B5F0' },
     { id: 'cap-teal', name: 'teal cap', sw: PAL.teal, hat: 'cap', color: PAL.teal },
     { id: 'cap-ink', name: 'black cap', sw: '#1A1438', hat: 'cap', color: '#1A1438' },
+    { id: 'cap-red', name: 'red cap', sw: '#E8263F', hat: 'cap', color: '#E8263F' },
     { id: 'bucket-cream', name: 'cream bucket hat', sw: PAL.cream, hat: 'bucket', color: '#EFE6B8' },
+    { id: 'bucket-ink', name: 'ink bucket hat', sw: '#1A1438', hat: 'bucket', color: '#1A1438' },
+    { id: 'bucket-psych', name: 'violet bucket hat', sw: '#8A3FB0', hat: 'bucket', color: '#8A3FB0' },
   ],
   upper: [
     { id: 'liquid', name: 'liquid tee', sw: 'linear-gradient(160deg,#1E1A6E,#3B2BB0 35%,#E0368F 55%,#6A4BE0 80%)', print: 'liquid', collar: '#B8B5F0' },
     { id: 'breton', name: 'breton stripe', sw: 'repeating-linear-gradient(180deg,#FBF8E8 0 4px,#1E1A6E 4px 7px)', print: 'breton', collar: '#1E1A6E' },
     { id: 'flannel', name: 'red flannel', sw: 'repeating-linear-gradient(90deg,#C8303F 0 6px,#5A1020 6px 9px)', print: 'flannel', collar: '#5A1020' },
     { id: 'spiral', name: 'spiral tee', sw: 'radial-gradient(circle,#E0368F 0 3px,#F4EFA1 3px 6px,#E0368F 6px 8px,#F4EFA1 8px)', print: 'spiral', collar: '#E0368F' },
+    { id: 'tiedye', name: 'tie-dye tee', sw: 'radial-gradient(circle,#FFE36A,#F61D77 35%,#4334DE 70%,#18B25C)', print: 'tiedye', collar: '#FFE36A' },
+    { id: 'psychwave', name: 'psych wave tee', sw: 'linear-gradient(180deg,#1E1A6E,#6D22C8,#E2588F,#FFB400,#18D29C)', print: 'psychwave', collar: '#FFB400' },
+    { id: 'eyetee', name: 'all-seeing tee', sw: 'radial-gradient(circle,#F8DC61 18%,#4334DE 34%,#F6EAD2 52%,#18112E 58%)', print: 'eyetee', collar: '#F8DC61' },
+    { id: 'checker', name: 'checker tee', sw: 'conic-gradient(#1E1A2E 25%,#F6EAD2 0 50%,#1E1A2E 0 75%,#F6EAD2 0)', print: 'checker', collar: '#E8263F' },
+    { id: 'sunset', name: 'sunset ombre', sw: 'linear-gradient(180deg,#3B2C9E,#E2588F,#F26723,#F8DC61)', print: 'sunset', collar: '#3B2C9E' },
+    { id: 'patchwork', name: 'patchwork tee', sw: 'conic-gradient(#3B2BB0,#E8263F,#E8B53A,#18B25C,#B148E8)', print: 'patchwork', collar: '#140F15' },
     { id: 'mustard', name: 'mustard tee', sw: '#E8B53A', ...SOLID('#E8B53A'), shadeCol: '#8A5A12', collar: '#B8862A' },
     { id: 'ink', name: 'black tee', sw: '#1A1438', ...SOLID('#221A44'), shadeCol: '#0B0820', collar: '#3B2BB0' },
     { id: 'teal', name: 'teal tee', sw: PAL.teal, ...SOLID(PAL.teal), shadeCol: '#1E5E66', collar: '#F4EFA1' },
+    { id: 'cobalt', name: 'cobalt tee', sw: '#4334DE', ...SOLID('#4334DE'), shadeCol: '#1E1A6E', collar: '#F8DC61' },
+    { id: 'maroon', name: 'maroon tee', sw: '#7B1E3A', ...SOLID('#7B1E3A'), shadeCol: '#38091A', collar: '#F6EAD2' },
+    { id: 'sage', name: 'sage tee', sw: '#8FA567', ...SOLID('#8FA567'), shadeCol: '#43522C', collar: '#141A12' },
+    { id: 'coral', name: 'coral tee', sw: '#F06A5E', ...SOLID('#F06A5E'), shadeCol: '#8E2822', collar: '#F6EAD2' },
+    { id: 'acid', name: 'acid lime tee', sw: '#9BE22D', ...SOLID('#9BE22D'), shadeCol: '#2E6A12', collar: '#140F15' },
   ],
   lower: [
     { id: 'indigo', name: 'indigo jeans', sw: '#3A49C9', color: '#3A49C9', shadeCol: '#232A8F' },
@@ -53,6 +116,14 @@ export const SLOTS = {
     { id: 'cream', name: 'cream chinos', sw: '#E8DFC0', color: '#E8DFC0', shadeCol: '#9C8C66' },
     { id: 'red', name: 'red trousers', sw: '#C8303F', color: '#C8303F', shadeCol: '#6E1424' },
     { id: 'lav', name: 'lavender pants', sw: PAL.lav, color: PAL.lav, shadeCol: '#5A50B8' },
+    { id: 'cobalt', name: 'cobalt jeans', sw: '#1F37C9', color: '#1F37C9', shadeCol: '#0D1470' },
+    { id: 'mustard', name: 'mustard chinos', sw: '#D9A226', color: '#D9A226', shadeCol: '#7A5208' },
+    { id: 'terracotta', name: 'terracotta pants', sw: '#AF5F52', color: '#AF5F52', shadeCol: '#5E2920' },
+    { id: 'teal', name: 'teal cargos', sw: '#247E7E', color: '#247E7E', shadeCol: '#0E4244' },
+    { id: 'plum', name: 'plum trousers', sw: '#6B2F70', color: '#6B2F70', shadeCol: '#321036' },
+    { id: 'charcoal', name: 'charcoal joggers', sw: '#3B3A45', color: '#3B3A45', shadeCol: '#1C1B24' },
+    { id: 'mint', name: 'mint chinos', sw: '#98D4B8', color: '#98D4B8', shadeCol: '#3F7860' },
+    { id: 'rust', name: 'rust jeans', sw: '#9E3E26', color: '#9E3E26', shadeCol: '#4E1A0E' },
   ],
   shoes: [
     { id: 'boots', name: 'black boots', sw: 'linear-gradient(180deg,#141026 70%,#E8263F 70%)', boot: '#141026', bootSh: '#0B0B0B', sole: '#E8263F', soleSh: '#A3122E' },
@@ -60,6 +131,13 @@ export const SLOTS = {
     { id: 'brown', name: 'brown boots', sw: 'linear-gradient(180deg,#6B3A22 70%,#2A1A12 70%)', boot: '#6B3A22', bootSh: '#3A1C10', sole: '#2A1A12', soleSh: '#120A06' },
     { id: 'lav', name: 'lavender sneakers', sw: 'linear-gradient(180deg,#B8B5F0 70%,#FBF8E8 70%)', boot: '#B8B5F0', bootSh: '#5A50B8', sole: '#FBF8E8', soleSh: '#A9A4C8' },
     { id: 'red', name: 'red high-tops', sw: 'linear-gradient(180deg,#E8263F 70%,#FBF8E8 70%)', boot: '#E8263F', bootSh: '#7E1426', sole: '#FBF8E8', soleSh: '#A9A4C8' },
+    { id: 'cobalt', name: 'cobalt high-tops', sw: 'linear-gradient(180deg,#1F37C9 70%,#F8DC61 70%)', boot: '#1F37C9', bootSh: '#0D1470', sole: '#F8DC61', soleSh: '#9A7008' },
+    { id: 'mustard', name: 'mustard suede', sw: 'linear-gradient(180deg,#E0A21A 70%,#2A1A12 70%)', boot: '#E0A21A', bootSh: '#8A5A08', sole: '#2A1A12', soleSh: '#120A06' },
+    { id: 'acid', name: 'acid runners', sw: 'linear-gradient(180deg,#9BE22D 70%,#140F15 70%)', boot: '#9BE22D', bootSh: '#2E6A12', sole: '#140F15', soleSh: '#050408' },
+    { id: 'terracotta', name: 'terracotta boots', sw: 'linear-gradient(180deg,#AF5F52 70%,#E8DFC0 70%)', boot: '#AF5F52', bootSh: '#5E2920', sole: '#E8DFC0', soleSh: '#9C8C66' },
+    { id: 'chrome', name: 'silver sneakers', sw: 'linear-gradient(180deg,#C8D4E8 70%,#3F78F0 70%)', boot: '#C8D4E8', bootSh: '#5A6A8C', sole: '#3F78F0', soleSh: '#163580' },
+    { id: 'plum', name: 'plum boots', sw: 'linear-gradient(180deg,#6B2F70 70%,#E2588F 70%)', boot: '#6B2F70', bootSh: '#321036', sole: '#E2588F', soleSh: '#7E1E4A' },
+    { id: 'ink-gold', name: 'ink & gold boots', sw: 'linear-gradient(180deg,#1A1438 70%,#F8DC61 70%)', boot: '#1A1438', bootSh: '#0A0718', sole: '#F8DC61', soleSh: '#9A7008' },
   ],
 };
 export const SLOT_NAMES = { hat: 'hat', upper: 'upper', lower: 'lower', shoes: 'shoes' };

@@ -1220,6 +1220,7 @@ function onKey(code) {
   if (satchel.key(code)) return;
   if (code === 'Tab') return ui.map();
   if (code === 'Escape' && ui.mapOpen) return ui.map(false);
+  if (code === 'KeyB') { if (lookN) personCardOpen = !personCardOpen; else say('stand near someone and look at them'); return; }
   if (code === 'KeyJ') { if (ERR.state.errand) { const w = ERR.way(H.pos); say(w ? w.say : 'nowhere in town does that'); } else ERR.offer(); return; }
   if (code === 'KeyM') { audio.setMuted(!audio.muted); say(audio.muted ? 'sound off' : 'sound on'); }
   if (code === 'KeyE') use();
@@ -2794,11 +2795,14 @@ function personInfo(pid) {
   const bond = mate ? `${q.spouse != null ? 'married to' : 'courting'} ${nameOf(mate)}${feel(q.bond)}` : q.exes?.length ? `on their own, ${q.exes.length} before` : null;
   return { id: pid, name: nameOf(q), age: a, job, work, home, family, bond, means, spend, year, worry, clinic, emotion, thought, col: FACE[pid % FACE.length] };
 }
+let personCardOpen = false;                             // the bio card opens on B (or its button), never by itself while he passes someone
 function personStep() {
-  if (!lookN || !lookN.p.g.parent) { ui.person(null); return; }
+  if (!lookN || !lookN.p.g.parent) { personCardOpen = false; ui.person(null); return; }
   const b = lookN.p.bones?.head || lookN.p.g; b.getWorldPosition(_v); _v.y += 0.38; _v.project(camera);
   const r = canvas.getBoundingClientRect();
-  ui.person(personInfo(lookN.pid), _v.z < 1 ? [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height] : null);
+  const pt = _v.z < 1 ? [r.left + (_v.x + 1) / 2 * r.width, r.top + (1 - _v.y) / 2 * r.height] : null;
+  if (personCardOpen) ui.person(personInfo(lookN.pid), pt);
+  else ui.person(null, pt);
 }
 // ------------------------------------------------------------------------------------------------ the doors and the teleport
 // The places he can walk into (kit A public buildings and the town hall), marked on both maps: open or shut by their

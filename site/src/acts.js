@@ -172,13 +172,13 @@ function handShape(Bn, side, g, spec) {
   }
   return { f: G.f, fa: st.fa, fb: st.fb, t: st.t };
 }
-function resetFingers(Bn, side) { for (const f of [...FING, 'thb']) for (const i of '12') Bn[f + i + side].quaternion.copy(Bn[f + i + side].userData.rest); }
+function resetFingers(Bn, side) { for (const f of [...FING, 'thb']) for (const i of '123') Bn[f + i + side]?.quaternion.copy(Bn[f + i + side].userData.rest); }
 export function relaxHands(Bn, g = 'relax') { if (!Bn.idx1L) return; HAND.delete(Bn); for (const sd of 'LR') { resetFingers(Bn, sd); shapeHand(Bn, sd, g); } }
 
 // extra finger curl on top of whatever grip is set (emotion: tension curls, tremor flickers)
 export function curlFingers(Bn, amt) {
   if (!amt || !Bn.idx1L) return;
-  for (const sd of 'LR') for (const k of ['idx1', 'mid1', 'rng1', 'pky1', 'idx2', 'mid2', 'rng2', 'pky2']) Bn[k + sd]?.quaternion.multiply(q.setFromEuler(e.set(amt * (k.endsWith('2') ? 1.2 : 1), 0, 0)));
+  for (const sd of 'LR') for (const k of ['idx1', 'mid1', 'rng1', 'pky1', 'idx2', 'mid2', 'rng2', 'pky2', 'idx3', 'mid3', 'rng3', 'pky3']) Bn[k + sd]?.quaternion.multiply(q.setFromEuler(e.set(amt * (k.endsWith('2') ? 1.2 : k.endsWith('3') ? 0.9 : 1), 0, 0)));
 }
 
 // apply a spec to the man (root already placed at the spot); returns the spec
@@ -355,8 +355,8 @@ export const ACTS = {
       // strumming hand (ref: players from the front): loose fist round the pick, back of the hand out to us, the wrist
       // leading - fingers trail up on the down stroke and down on the up stroke
       hand: { handR: [[0.3 - x * 2.5, -0.9, 0.02], [0, 0.3, -1]], handL: [GUP, [0, 0, 1]] },
-      grip: { handR: 'pick', handL: 'relax' },
-      pole: { handR: [-0.9, 0.3, 0.2], handL: [0.15, -0.7, 0.1] },          // strumming forearm over the bout's edge
+      grip: { handR: 'pick', handL: 'hold' },
+      pole: { handR: [-0.65, 0.1, 0.1], handL: [0.18, -0.7, 0.1] },          // strumming forearm over the bout's edge
     };
   },
   // sax (alto, ref: a standing player, sax hung in front of the right hip): lips on the mouthpiece, left hand on the upper
@@ -583,7 +583,7 @@ export const ACTS = {
       ik: { ...sitLegs(0.34, 0.142), handL: EAT.left, handR: B => lerp3(onKnee('R', -0.005)(B), add(tip(B), H.at), settle) },
       hand: { handL: [[0.2, 0, 1], [0, -1, 0]], handR: mixH(KNEE_HAND, H.hand, settle) },
       grip: { handL: 'flat', handR: settle > 0.5 ? 'hold' : 'relax' },
-      pole: { handL: [0.5, -0.3, -0.3], handR: [-0.55, -0.4, -0.2] },
+      pole: { handL: [0.5, -0.3, -0.3], handR: [-0.62, -0.25, 0.18] },
     };
   },
   // phone (side table by the bean bag, top PHONE.table): picks it up off the table and talks with it at his right ear,
@@ -644,7 +644,7 @@ export const ACTS = {
       ik: { ...sitLegs(0.09, 0.445, 0.09), handR: lerp3([-0.24, 0.88, 0.05], H.at, k), handL: pal ? lerp3([0.24, 0.88, 0.05], EASEL.palette, k) : [0.22, 0.88, 0.04] },
       hand: { handR: mixH([[0, -1, 0], [1, 0, 0]], H.hand, k), handL: pal ? mixH([[0, -1, 0], [-1, 0, 0]], EASEL.paletteH, k) : [[0, -1, 0], [-1, 0, 0]] },
       grip: { handR: k > 0.5 ? 'hold' : 'relax', handL: pal ? 'flat' : 'relax' },
-      pole: { handR: [-0.45, -0.55, -0.1], handL: [0.5, -0.5, -0.2] },
+      pole: { handR: [-0.55, -0.45, 0.15], handL: [0.5, -0.5, -0.2] },
     };
   },
   // writing a letter at the desk: left hand holds the sheet down, the pen runs along the lines, a pause to think
@@ -750,7 +750,7 @@ export const WATER = { P: 4.5, stool: [-0.32, 0.64, 0.24], y: 0.98, z: 0.42, car
 // easel: canvas centre EASEL.canvas (w x h, its top leaning back `tilt` m per m), palette on the left palm, brush in the right
 export const EASEL = {
   canvas: { y: 1.32, z: 0.64, w: 0.6, h: 0.74, tilt: 0.1 }, dipEvery: 9, dab: [0.14, 1.08, 0.42], dabF: [0.4, -0.5, 0.8],
-  F: [-0.1, 0.25, 1], N: [0.75, -0.6, 0], palette: [0.27, 1.0, 0.3], paletteH: [[-0.2, 0, 1], [0, 1, 0]],
+  F: [-0.1, 0.25, 1], N: [0.35, -0.92, -0.15], palette: [0.27, 1.0, 0.3], paletteH: [[-0.2, 0, 1], [0, 1, 0]],
 };
 // desk writing: the sheet lies in front of him on the desk (chair frame), top surface WRITE.y
 export const WRITE = { y: 0.724, z: 0.26, F: [0.15, -0.55, 0.8], N: [0.55, -0.8, 0] };   // sheet on the desk's near edge, short of the keyboard
@@ -779,7 +779,7 @@ export function cookProps(u, t) {
   return { shake, dy, tip: [px + Math.cos(w) * 0.05, py + 0.015 + dy, pz + Math.sin(w) * 0.04], handle: [px + Math.cos(COOK.ry) * h, py + 0.03 + dy, pz - Math.sin(COOK.ry) * h], w };
 }
 // kitchen chair (seat top 0.47) at the table (top 0.85, edge 0.28 ahead): his bowl just ahead and to his left
-export const EAT = { y: -0.38, P: 4.2, bowl: [0.04, 0.88, 0.46], left: [0.2, 0.885, 0.36], bowlH: [[0.25, -0.8, 0.55], [1, 0, 0]], mouthH: [[0.4, 0.25, -1], [0, 1, 0.2]] };
+export const EAT = { y: -0.38, P: 4.2, bowl: [0.04, 0.88, 0.46], left: [0.2, 0.885, 0.36], bowlH: [[0.25, -0.8, 0.55], [1, 0, 0]], mouthH: [[0.85, 0.28, -0.28], [0.0, 0.72, -0.68]] };
 
 // guitar held on the body: lower bout centre, neck toward his left and up 25 deg, face out (+z). Body: lower bout r 0.23,
 // 0.074 deep each side; neck 0.07 wide x 0.04 deep from 0.37 to 1.07 along it
@@ -793,7 +793,7 @@ const GUP = [-Math.cos(GUITAR_AT.rotZ), -Math.sin(GUITAR_AT.rotZ), 0];       // 
 // hands on the winds: [fingers, palm] per hand. Sax: both hands wrap round the body from his side, fingers onto the
 // front keys. Flute: left palm toward him under the tube, right hand behind it with the fingers over the top
 const SAX_HAND = { handL: [[-0.85, -0.35, -0.2], [-0.25, 0, -1]], handR: [[0.35, -0.2, 0.9], [1, 0, 0]] };
-const FLUTE_HAND = { handL: [[0.1, 0.7, 0.7], [0, 0.4, 0.9]], handR: [[0.1, 0.55, 0.83], [0, -0.1, 1]] };
+const FLUTE_HAND = { handL: [[0.1, 0.7, 0.7], [0, 0.4, 0.9]], handR: [[0.1, 0.55, 0.83], [0, -0.85, 0.5]] };
 // a wind player: breathing between phrases, fingers pressing on each note, a slow lean with the line
 function windAct(u, t, sp, HANDS, HAND, pole) {
   const tt = sp?.tt ?? t * (sp?.tempo || 1.0), pos = sp?.song ? songPos(sp.song, tt) : -1;
@@ -806,7 +806,7 @@ function windAct(u, t, sp, HANDS, HAND, pole) {
     face: breath > 0.5 ? 'calm' : now(t, 0.27, 0.75) ? 'delighted' : 'calm',
     fk: { spine: [0.02 + lean, 0, 0], chest: [-0.02 - breath * 0.04, 0, 0], neck: [0.02, 0, 0], head: [0.03, 0, 0] },
     ik: { handL: at(HANDS.handL, 1), handR: at(HANDS.handR, -1) },
-    hand: HAND, grip: { handL: 'relax', handR: 'relax' }, pole,
+    hand: HAND, grip: { handL: 'cup', handR: 'cup' }, pole,
   };
 }
 
