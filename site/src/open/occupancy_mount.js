@@ -103,6 +103,8 @@ export function mountOccupancy(world, { plan, seed = 1, mindLOD = null, hero, cl
     get ms() { return +S.ms.toFixed(3); }, get msMax() { return +S.msMax.toFixed(2); }, resetMs() { S.msMax = 0; },
     counts(t = simMin()) { let staff = 0, visitors = 0, seated = 0; for (const f of occ.facs) { const c = occ.counts(f, t, f.type === 'town hall' ? 570 : 0); staff += c.staff; visitors += c.visitors; seated += c.seated; } return { staff, visitors, seated }; },
     rescan: scan,
+    // plan 37 A3: the people in the building as bodies in the world (x, z, y, r), the ones within r m of (x, z)
+    bodies(x, z, r) { if (!S.live || !S.b) return []; const out = []; S.b.updateMatrixWorld(true); for (const a of S.live.agents) { if (a.state === 'out') continue; v.set(a.x, a.y, a.z); S.b.localToWorld(v); if (Math.abs(v.x - x) < r && Math.abs(v.z - z) < r) out.push({ x: v.x, y: v.y, z: v.z, r: PART_R, ref: a }); } return out; },
     // how many of the drawn bodies stand where a body does not fit (inside a shelf, a counter, a wall): the clip count
     // collision: pairs of people inside closer than two bodies (occupancy PART_R each, less a slop), on one floor
     overlaps() { if (!S.live) return null; const a = S.live.agents.filter(a => a.state !== 'out'); let n = 0;

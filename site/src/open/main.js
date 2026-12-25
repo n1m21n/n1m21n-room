@@ -2169,8 +2169,33 @@ const _push3 = { x: 0, y: 0, z: 0 }, _hF = new THREE.Vector3(), _hG = new THREE.
 // a closing step is one 1-D impulse by mass (70 kg each), the band from the people's scale: they take a brush (a look,
 // a step), a bump (a stagger, arms out) or go down; he loses what the impulse takes. One knock per person per 0.8 s.
 const _met = new WeakMap();
+// plan 37 A3: every body that is not a street walker or a dog (crowds, the people inside, visitors in nature, yard hands), as
+// { x, z, y, r } in the world, the ones within r m of (x, z): the one list him and the walkers read
+const _bw = new THREE.Vector3();
+function placedBodies(x, z, r) {
+  const out = [], add = (g, rr = 0.25) => { g.getWorldPosition(_bw); if (Math.abs(_bw.x - x) < r && Math.abs(_bw.z - z) < r) out.push({ x: _bw.x, y: _bw.y, z: _bw.z, r: rr }); };
+  for (const c of chunks.values()) {
+    if (distToChunk(c.p, x, z) > r) continue;
+    if (c.people?.people) for (const q of c.people.people) if (q.p?.g) add(q.p.g);
+    for (const L of [c.visitors, c.yard]) if (L?.people) for (const n of L.people) if (n.q?.g) add(n.q.g);
+  }
+  if (inside || world.occupancy?.live) for (const b of world.occupancy?.bodies?.(x, z, r) || []) out.push(b);
+  return out;
+}
+// he and the placed bodies: pushed out to touching, as with a walker but with no knock
+function placedContact(p) {
+  for (const b of placedBodies(p.x, p.z, 1.2)) {
+    if (Math.abs(b.y - H.pos.y) > 1.2) continue;                                   // another floor
+    const R = BODY_R + b.r, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz); if (d >= R) continue;
+    const nx = d > 1e-6 ? dx / d : 1, nz = d > 1e-6 ? dz / d : 0, ox = p.x, oz = p.z;
+    p.x = b.x + nx * R; p.z = b.z + nz * R;
+    if (!bodyFree(S3, p.x, p.z, H.pos.y)) { p.x = ox; p.z = oz; }                  // nowhere to slide: he stops
+  }
+}
 function personContact(p, dirVec) {
-  if (!townLife || inside || H.swim || ride) return;
+  if (H.swim || ride) return;
+  placedContact(p);
+  if (!townLife || inside) return;
   const hvx = dirVec.x * H.speed, hvz = dirVec.z * H.speed, now = performance.now() / 1000;
   for (const b of townLife.people(p.x, p.z, 1.2)) {
     const R = BODY_R + b.r, dx = p.x - b.x, dz = p.z - b.z, d = Math.hypot(dx, dz);
@@ -3146,6 +3171,7 @@ function bodiesNear(x, z, r) {
       vx: Math.sin(c.ry) * c.v, vz: Math.cos(c.ry) * c.v, fixed: true, ref: c });
   }
   for (const q of DOGS.values()) if (q.at && Math.abs(q.x - x) < r && Math.abs(q.z - z) < r) B.push({ sys: 'dogs', uid: 'd' + q.d.id, id: q.d.id, kind: 'dog', x: q.x, z: q.z, y: q.y, r: DOG.body / 2, vx: 0, vz: 0, ref: q });
+  if (!inside) for (const q of placedBodies(x, z, r)) B.push({ sys: 'placed', uid: 'p' + Math.round(q.x * 10) + ',' + Math.round(q.z * 10), id: 'p', kind: 'person', x: q.x, z: q.z, y: q.y, r: q.r, vx: 0, vz: 0, fixed: true, ref: q });   // plan 37 A3: crowds, visitors, yard hands stand in the same list
   if (!inside && !ride && !H.swim) B.push({ sys: 'hero', uid: 'h', id: 'h', kind: 'person', x: H.pos.x, z: H.pos.z, y: H.pos.y, r: BODY_R, vx: Math.sin(H.yaw) * (H.speed || 0), vz: Math.cos(H.yaw) * (H.speed || 0), fixed: true, ref: H });   // his pace: the others see him coming
   return B;
 }
