@@ -429,11 +429,12 @@ async function hours(B) {
     return L; }, [dz, B.start]);
   const H = [6, 9, 13, 17.5, 20, 23, 2];
   const all = { cars: 0, kinds: {} };
-  for (const [name, x, z] of spots.filter((_, i) => i % NSH === SH || NSH > spots.length)) {
+  for (const [name, x, z] of spots.filter((sp, i) => ONLY ? ONLYL.includes(sp[0]) : i % NSH === SH || NSH > spots.length)) {
     const [fx, fz, fy] = await B.front(name, x, z); await B.go(fx, fz, fy);
     for (const h of H) {
       B.hour = h;
       await page.evaluate(h => { const W = window.world; W.setHour(h); W.__hour = h; W.step(240, 1 / 30, false); }, h);
+      if (process.env.HOURDIAG) console.log('   ', JSON.stringify(await page.evaluate(() => ({ at: [window.world.H.pos.x | 0, window.world.H.pos.z | 0], live: window.world.townLife.liveRoads() }))));
       const L = await page.evaluate(() => window.__pt.life(80)), steps = [`boot${RAIN ? ' in rain' : ''}, seed ${SEED}`, `teleport to the ${name} (${x.toFixed(0)}, ${z.toFixed(0)})`, `set the hour to ${h}, run 8 s`];
       await B.note('hours', `${name} @${h}`, steps, L.issues);
       const r = await B.drive({ n: 30, keys: [] }); await B.note('hours', `${name} @${h}`, steps, r);

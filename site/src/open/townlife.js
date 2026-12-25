@@ -161,7 +161,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   const pull = (R, lo, hi) => {
     let n = 0;
     for (const f of town.plan?.facilities || []) {
-      const h = project(R, f.x, f.z + (town.dz || 0)); if (h.s < lo - 20 || h.s > hi + 20 || Math.abs(h.lat) > 35) continue;
+      const h = project(R, f.x, f.z + (town.dz || 0)), r = Math.max(f.w || 0, f.d || 0) / 2; if (h.s < lo - 20 - r || h.s > hi + 20 + r || Math.abs(h.lat) - r > 35) continue;   // from its edge, not its middle: a big yard's callers start at its gate
       n += drawOf(f) / 4;
     }
     return n;
@@ -169,7 +169,7 @@ export function makeTownLife({ world, town, scene, makeCar, crowdBase, solids = 
   function open(k, hx, hz, fresh = false) {
     const R = roads[k], h = project(R, hx, hz); arc(R);
     const lo = Math.max(0, h.s - WIN), hi = Math.min(R.total, h.s + WIN), T = { k, R, lo, hi, cars: [], people: null, mid: (lo + hi) / 2 };
-    if (hi - lo < 24) { T.short = true; return T; }
+    if (hi - lo < 24 && !pull(R, lo, hi)) { T.short = true; return T; }   // a stub a place draws callers to still has its people
     T.junc = (town.junctions?.(k) || []).filter(J => CARS[roads[J.other].kind]);   // the roads traffic can take from this one
     roadBoxes(T);
     const r = rng(childSeed(world, 'townlife' + k)), span = hi - lo; T.want = 0; T.made = 0;
