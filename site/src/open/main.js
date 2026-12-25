@@ -1093,8 +1093,9 @@ function parkedCars(x0, z0, x1, z1) {   // [x, z, ry, length, width] of the park
     for (const v of planChunk(WORLD, i, j).vehicles || []) if (!taken.has(v.id) && !['bicycle', 'scooter', 'motorbike'].includes(v.plan.kind) && v.x > x0 && v.x < x1 && v.z > z0 && v.z < z1) out.push([v.x, v.z, v.ry, v.plan.len, 1.8]);
   return out;
 }
+const NO_RECTS = Object.freeze([]);
 function solidsNear(x, z) {
-  if (inside) return inside.solids;
+  if (inside) return NO_RECTS;               // inside, the 3D boxes (S3 'inside') are the only walls (plan 37 A5)
   const [ci, cj] = chunkOf(x, z), out = [];
   for (let i = ci - 1; i <= ci + 1; i++) for (let j = cj - 1; j <= cj + 1; j++) { const p = planChunk(WORLD, i, j); for (const s of solidsOf(p)) out.push(s); if (p.vehicles) for (const v of p.vehicles) if (!taken.has(v.id) && !['bicycle', 'scooter', 'motorbike'].includes(v.plan.kind)) out.push(carRect(v.x, v.z, v.ry, v.plan.len, 1.8)); }
   for (const l of loose) if (l.live.ride === 'car') out.push(carRect(l.live.g.position.x, l.live.g.position.z, l.live.g.rotation.y, l.live.len, l.live.wid));
@@ -1818,19 +1819,12 @@ function enter(d, f) {
   if (facade) { facade.visible = false; facade.userData.show?.(false); }
   const g = buildBuilding(b, { interiors: f, cell: true, bake: false, shopCols: lot.shops.map(s => s.ci), shopFit: Object.fromEntries(lot.shops.map(s => [s.ci, s.plan])) });
   g.position.set(c.p.x + lot.x, 0.15 + (lot.y || 0), c.p.z + lot.z); g.rotation.y = lot.ry; scene.add(g); g.updateMatrixWorld(true);
-  // solids: every upright thing on this floor that he could walk into
-  const y0 = 0.15 + (lot.y || 0) + f * b.FH, solids = [], bx = new THREE.Box3();
-  g.traverse(o => {
-    if (!o.isMesh || o.userData.inkOf) return;
-    bx.setFromObject(o); const h = bx.max.y - bx.min.y, wx = bx.max.x - bx.min.x, wz = bx.max.z - bx.min.z;
-    if (h < 0.3 || bx.min.y > y0 + 1.0 || bx.max.y < y0 + 0.35 || (wx > 3.5 && wz > 3.5) || wx * wz > 14) return;
-    solids.push([bx.min.x, bx.min.z, bx.max.x, bx.max.z]);
-  });
+  const y0 = 0.15 + (lot.y || 0) + f * b.FH;   // his floor's walls and furniture are boxes in the one collision world (S3), no second list
   const baked = bake(g); g.traverse(m => m.geometry?.dispose()); scene.remove(g);
   baked.position.copy(g.position); baked.rotation.copy(g.rotation); scene.add(baked);
   baked.updateMatrixWorld(true); S3.add('inside', baked); S3.only('inside');   // inside: his floor's walls, furniture, slabs
   const s = lot.ry ? -1 : 1, rect = [c.p.x + lot.x - lot.w / 2, c.p.z + lot.z - lot.d / 2, c.p.x + lot.x + lot.w / 2, c.p.z + lot.z + lot.d / 2];
-  inside = { c, lot, f, g: baked, solids, rect, y0, yg: 0.15 + (lot.y || 0), facade, door: d };
+  inside = { c, lot, f, g: baked, rect, y0, yg: 0.15 + (lot.y || 0), facade, door: d };
   const door = doorOf(lot);
   // entry spot: well inside the door (the lobby's middle, short of the stairs), so the camera behind him has room
   const inward = Math.max(1.1, Math.min(2.6, (door.core ? Math.min(4.2, b.D * 0.42) : b.D * 0.5) - 1.0));
@@ -1873,7 +1867,7 @@ function stairs(dir) {
 function leave() {
   dropShop();
   scene.remove(inside.g); forgetParts(inside.g); release(inside.g);
-  S3.remove('inside'); S3.only(null);
+  S3.remove('inside'); S3.remove('inside:glass'); S3.only(null);
   if (inside.facade) { inside.facade.visible = true; inside.facade.userData.show?.(true); }
   inside = null; audio.fx('door'); say('outside');
 }
@@ -1950,7 +1944,9 @@ function setupShop(d, y0) {
   const S = { sh, site, biz, who, name: sh.plan.name, prices: priceList(sh.plan), talk: at2(P.talk.x, P.talk.z), open: false, keeper: null };
   // the glass either side of the door is a wall from in here
   const sd = shopDoorOf(lot, sh), seg = [[sh.x0, sd.bx - sd.doorW / 2], [sd.bx + sd.doorW / 2, sh.x1]];
-  for (const [a, e] of seg) if (e - a > 0.05) { const p = toW(c, lot, a, b.z1), q = toW(c, lot, e, b.z1 + 0.35); inside.solids.push([Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z)]); }
+  const gl = [];   // the glass is boxes in the one collision world: set 'inside:glass' (plan 37 A5)
+  for (const [a, e] of seg) if (e - a > 0.05) { const p = toW(c, lot, a, b.z1), q = toW(c, lot, e, b.z1 + 0.35); gl.push([Math.min(p.x, q.x), Math.min(p.z, q.z), Math.max(p.x, q.x), Math.max(p.z, q.z)]); }
+  if (gl.length) { const o = new THREE.Object3D(), bx = new Float32Array(gl.length * 13); gl.forEach(([x0, z0, x1, z1], k) => { bx.set([(x0 + x1) / 2, y0 + 1.2, (z0 + z1) / 2, (x1 - x0) / 2, 0, 0, 0, 1.2, 0, 0, 0, (z1 - z0) / 2, 0], k * 13); }); o.boxes = bx; S3.add('inside:glass', o); }
   if (who && crowdBase) {
     const age = ageOf(TOWN, who), k = makePerson(crowdBase, genPerson(hash32(`keeper:${who.id}`), { style: 'everyday', carry: 'none', fem: who.sex === 'f', age: age < 30 ? 'young' : age < 58 ? 'mid' : 'old' }));
     const w = at2(P.keeper.x, P.keeper.z); k.g.position.set(w.x, y0, w.z); k.g.rotation.y = lot.ry + P.keeper.ry; scene.add(k.g); k.walk(0, 0); S.keeper = k; S.t = 0;

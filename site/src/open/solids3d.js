@@ -5,7 +5,7 @@
 //
 //   add(key, obj)          every baked group under obj, in world space (obj's matrices as they are now)
 //   remove(key)
-//   only(key | null)       queries see just that set (inside a building: its own walls, not the street's shell)
+//   only(key | null)       queries see just that set and the sets named `key:...` (inside a building: its own walls and shopfront glass, not the street's shell)
 //   ray(o, d, far)         first box face along a ray: { t, n, flags } or null
 //   down(x, z, y0, y1, skip)   the highest box top under (x, z) between y1 and y0 (flags & skip left out): { y, n, flags } or null
 //   push(p, r, out)        how far a sphere at p must move to leave every box: out (x, y, z), returns the hit count
@@ -80,7 +80,7 @@ export function makeSolids() {
   function each(x0, y0, z0, x1, y1, z1, fn) {
     stamp++;
     for (const [key, S] of sets) {
-      if (only && key !== only) continue;
+      if (only && key !== only && !key.startsWith(only + ':')) continue;   // 'inside' also shows its extras, 'inside:glass'
       if (x1 < S.x0 || x0 > S.x1 || z1 < S.z0 || z0 > S.z1) continue;
       for (let ci = Math.floor(x0 / CELL); ci <= Math.floor(x1 / CELL); ci++) for (let cj = Math.floor(z0 / CELL); cj <= Math.floor(z1 / CELL); cj++) {
         const l = S.grid.get(cellKey(ci, cj)); if (!l) continue;
@@ -206,7 +206,7 @@ export function makeSolids() {
   function seat(x, z, y, r) {
     let best = null, bd = r * r;
     for (const [key, S] of sets) {
-      if (only && key !== only) continue;
+      if (only && key !== only && !key.startsWith(only + ':')) continue;   // 'inside' also shows its extras, 'inside:glass'
       const q = S.seats; if (!q.length || x + r < S.x0 || x - r > S.x1 || z + r < S.z0 || z - r > S.z1) continue;
       for (let i = 0; i < q.length; i += 4) { const dd = (q[i] - x) ** 2 + (q[i + 2] - z) ** 2; if (dd < bd && Math.abs(q[i + 1] - y) < 0.6) { bd = dd; best = { x: q[i], y: q[i + 1], z: q[i + 2], yaw: q[i + 3] }; } }
     }
