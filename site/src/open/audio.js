@@ -248,7 +248,7 @@ export function makeAudio() {
     report() { return { beds: [...this.live].map(([slot, v]) => ({ slot, name: v.name, g: +v.g.toFixed(2) })), loaded: [...this.cache.values()].filter(c => c.bufs).length, cached: this.cache.size }; },
   };
 
-  let lastDowns = null, stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
+  let engRec = null, lastDowns = null, stepT = 0, tickT = 0, birdT = 2, hornT = 6, beatT = 0, beatN = 0, swellT = 0;
   let theirT = 0;
   return {
     get muted() { return muted; },
@@ -326,8 +326,13 @@ export function makeAudio() {
         const base = s.ride === 'scooter' ? 70 : s.ride === 'motorbike' ? 45 : 38, v = Math.abs(s.speed);
         set(eng.o1.frequency, base + v * (s.ride === 'car' ? 4 : 7) + s.gas * 15); set(eng.o2.frequency, (base + v * 5) * 0.501);
         set(eng.fl.frequency, 300 + v * 40 + s.gas * 600); set(eng.lfo.frequency, base * 0.25 + v * 0.8);
-        set(eng.g.gain, (s.ride === 'car' ? 0.05 : 0.07) * (0.5 + s.gas * 0.5));
-      } else set(eng.g.gain, 0, 0.15);
+        // a two-wheeler is the recorded scooter loop (pitch follows speed and gas); the synth engine stays for the car (no car loop recorded yet)
+        const rb = s.ride !== 'car' ? rec.get('scooter_loop') : null;
+        if (rb?.length && !engRec) { const src = ctx.createBufferSource(); src.buffer = rb[0]; src.loop = true; const g = ctx.createGain(); g.gain.value = 0; src.connect(g).connect(fxOut); src.start(); engRec = { src, g }; }
+        if (engRec && s.ride !== 'car') {
+          set(engRec.src.playbackRate, 0.75 + Math.min(1.1, v * 0.045) + s.gas * 0.15); set(engRec.g.gain, 1.1 * (0.55 + s.gas * 0.45)); set(eng.g.gain, 0, 0.15);
+        } else { set(eng.g.gain, (s.ride === 'car' ? 0.05 : 0.07) * (0.5 + s.gas * 0.5)); if (engRec) set(engRec.g.gain, 0, 0.15); }
+      } else { set(eng.g.gain, 0, 0.15); if (engRec) set(engRec.g.gain, 0, 0.15); }
       // freewheel ticks on the bicycle
       if (s.mode === 'ride' && s.ride === 'bicycle' && Math.abs(s.speed) > 0.5 && s.gas < 0.1) { tickT -= dt * Math.abs(s.speed) * 3; if (tickT < 0) { tickT = 1; hiss({ f: 5000, q: 6, gain: 0.02, d: 0.015 }); } }
       // footsteps: on the foot's touchdown when the gait reports it (s.downs), else on a timer
