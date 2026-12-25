@@ -1846,10 +1846,11 @@ function enter(d, f) {
     for (let k = k0; k >= k1; k -= 0.2) { const q = at(k, 0); if (clear(q)) return q; }
     return at(k1, 0);
   };
-  if (f === 0 && !H.inFromStairs && !d.shop) { const q = spot((k, l = 0) => ({ x: c.p.x + door.x + s * l, z: c.p.z + door.z - s * (0.6 + k) }), inward, 0.5); H.pos.set(q.x, y0, q.z); H.yaw = s > 0 ? Math.PI : 0; }
+  // plan 37 B1: he is not moved to the spot: he walks there through the doorway (walkStep, H.entry), the room already built round him
+  if (f === 0 && !H.inFromStairs && !d.shop) { const q = spot((k, l = 0) => ({ x: c.p.x + door.x + s * l, z: c.p.z + door.z - s * (0.6 + k) }), inward, 0.5); H.entry = { x: q.x, z: q.z, t: 4 }; }
   if (f === 0 && d.shop && !H.inFromStairs) {          // as deep as 2.6 m in, stepping back toward the door until he is clear of shelves
     const sd = shopDoorOf(lot, d.shop), w = spot((k, l = 0) => toW(c, lot, sd.bx + l, sd.front - 0.17 - k), Math.min(2.6, b.D * 0.5), 0.9);
-    H.pos.set(w.x, y0, w.z); H.yaw = s > 0 ? Math.PI : 0; setupShop(d, y0); }
+    H.entry = { x: w.x, z: w.z, t: 4 }; setupShop(d, y0); }
   if (!H.onFlight) { H.pos.y = y0; H.onGround = true; H.vy = 0; }      // walked up or down a flight: he stays where his feet are
   audio.fx(f === 0 && !H.inFromStairs ? 'door' : 'stairs'); H.inFromStairs = false;
   if (inside.shop) { const S = inside.shop; say(S.biz ? `${S.name}  -  ${S.who.given} ${S.who.family} at the counter` : `${S.name}  -  closed, to let`); }
@@ -2312,7 +2313,9 @@ function walkStep(dt) {
   const mv = INPUT.move(), run = mv.speed >= INTUNE.RUN - 0.01 || !!H.go?.run;
   const fw = new THREE.Vector3(-Math.sin(cam.yaw), 0, -Math.cos(cam.yaw)), rt = new THREE.Vector3(-fw.z, 0, fw.x);
   const dir = fw.multiplyScalar(mv.y).addScaledVector(rt, mv.x);
-  if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }   // a tapped target: walk to it, then use it
+  if (H.go) { if (dir.lengthSq() > 0.01 || inside || H.sit) H.go = null; else goStep(dt, dir); }
+  if (H.entry) { const dx = H.entry.x - H.pos.x, dz = H.entry.z - H.pos.z, dd = Math.hypot(dx, dz);   // B1: the walk in from the door to the spot inside
+    if (dir.lengthSq() > 0.01 || dd < 0.2 || (H.entry.t -= dt) < 0 || !inside || H.sit) H.entry = null; else dir.set(dx / dd, 0, dz / dd); }   // a tapped target: walk to it, then use it
   // a use (plan 22 R2): he walks to where the point puts his feet, glides the last 30 cm, turns to face it, and only then
   // does the clip play; a step of his own ends it
   // (use.js picked the spot from the thing's real face: active.at). In the last 30 cm and while there he is placed, not
@@ -2389,7 +2392,7 @@ function walkStep(dt) {
   if (BUG === 'jitter' && !moving) p.x += (frames % 2 ? 1 : -1) * 0.06;
   if (inside) {
     const [x0, z0, x1, z1] = inside.rect;
-    if (inside.f === 0 && (p.x < x0 - 0.2 || p.x > x1 + 0.2 || p.z < z0 - 0.2 || p.z > z1 + 0.2)) { H.pos.x = p.x; H.pos.z = p.z; leave(); return { moving, run }; }
+    if (inside.f === 0 && !H.entry && (p.x < x0 - 0.2 || p.x > x1 + 0.2 || p.z < z0 - 0.2 || p.z > z1 + 0.2)) { H.pos.x = p.x; H.pos.z = p.z; leave(); return { moving, run }; }
     if (inside.f > 0) { p.x = THREE.MathUtils.clamp(p.x, x0 + 0.3, x1 - 0.3); p.z = THREE.MathUtils.clamp(p.z, z0 + 0.3, z1 - 0.3); }
     // plan 11 P1.4: the flights are real steps; past half a floor up or down he is on the next floor, which is built
     // around him where he stands (the floor above his own is cut away, the ones below stay)
