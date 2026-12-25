@@ -3876,9 +3876,17 @@ async function boot() {
     streamChunks(x0, z0, 40);
     const n = job ? job.p.st ? job.p.st.items.length / 4 + job.p.st.lots.length * 2 + 4 : (job.p.items?.length || 30) / 3 + 2 : 0;
     est = Math.max(est, n);
-    show('laying the streets', 0.24 + 0.66 * (job ? Math.min(0.98, job.n / (est || 1)) : 0.1));
+    show('laying the streets', 0.24 + 0.6 * (job ? Math.min(0.98, job.n / (est || 1)) : 0.1));
     await paint();
   }
+  // D3 (plan 37): ready means the ring round him is complete: every chunk within FULL_D is built at full detail, so nothing near
+  // pops in over his first steps. Bounded (a slow phone still gets in), and the bar shows the real count of chunks done.
+  { const near = () => { const [ci, cj] = chunkOf(x0, z0); let all = 0, done = 0;
+      for (let i = ci - RF.i; i <= ci + RF.i; i++) for (let j = cj - RF.j; j <= cj + RF.j; j++) { if (zoneOf(i, j) === 'sea') continue;
+        const p = planChunk(WORLD, i, j); if (distToChunk(p, x0, z0) >= FULL_D) continue; all++; if (chunks.get(p.key)?.lod === 'full') done++; }
+      return [done, all]; };
+    const tRing = performance.now() + (LOW ? 15000 : 10000);
+    for (let [d, a] = near(); d < a && performance.now() < tRing; [d, a] = near()) { streamChunks(x0, z0, 40); show('finishing the streets round him', 0.84 + 0.06 * (a ? d / a : 1)); await paint(); } }
   mark('chunks');
   if (townLife?.prewarm) { let f = 0; while (f < 1) { f = townLife.prewarm(LOW ? 40 : 30); show('starting the traffic', 0.9 + 0.03 * f); await paint(); }
     const tmp = new THREE.Scene(), ms = townLife.protos(); ms.forEach(m => tmp.add(m)); try { renderer.compile(tmp, camera, scene); } catch (err) { console.warn('car compile', err.message); } ms.forEach(m => tmp.remove(m));   // D0: their shaders now, not the first time one drives into view
