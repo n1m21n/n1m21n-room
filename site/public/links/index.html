@@ -282,12 +282,14 @@
 
     .cta-star {
       position: relative;
-      width: 46px;
-      height: 46px;
+      width: 38px;
+      height: 38px;
+      align-self: center;
+      margin-right: 2px;
       flex-shrink: 0;
       display: grid;
       place-items: center;
-      transform: rotate(8deg);
+      transform: rotate(-6deg);
       filter: drop-shadow(1.5px 1.5px 0 var(--ink));
       animation: star-pop 2.4s ease-in-out infinite;
     }
@@ -305,7 +307,7 @@
       font-family: "Bricolage Grotesque", sans-serif;
       font-stretch: 75%;
       font-weight: 800;
-      font-size: 10.5px;
+      font-size: 9px;
       letter-spacing: 0.04em;
       color: #FFFFFF;
       text-transform: uppercase;
@@ -313,8 +315,8 @@
     }
 
     @keyframes star-pop {
-      0%, 100% { transform: rotate(8deg) scale(1); }
-      50% { transform: rotate(12deg) scale(1.07); }
+      0%, 100% { transform: rotate(-6deg) scale(1); }
+      50% { transform: rotate(-3deg) scale(1.04); }
     }
 
     .socials {
